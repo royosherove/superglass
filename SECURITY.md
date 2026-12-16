@@ -356,7 +356,10 @@ folder is yours alone.
   did not download that copy. The server's log gets one line for each download and each check: the host and what came of
   it, never the rest of the address. “Forget the copy of the linked diagram”, in the list of commands or in
   the shape's menu, asks you first and then has the server remove what it keeps of that one address. That
-  asks no host, and going inside the shape then asks you again before anything is downloaded.
+  asks no host, and going inside the shape then asks you again before anything is downloaded. “Kept copies
+  of linked diagrams…”, in the list of commands, lists the copies that the workspace keeps: for that the
+  server asks no host and opens no copy, and tells the page of each copy only its host, when it was
+  downloaded, what its files weigh and the hash that names them, never an address.
 - **Packs from GitHub.** `superglass pack install` calls outside only when you run it with the address of a
   repository on GitHub, or of a folder in one. It then asks `codeload.github.com` once, for one zip file of that repository. It sends the
   address and that Superglass asks, and nothing else: no login, no token, no cookie. It follows no redirect,
@@ -366,7 +369,9 @@ folder is yours alone.
   the same way, within the same bounds, for two requests of the app's own page (`POST /api/pack-install`).
   The first hands it such an address: the server answers what an install would do, with a
   random word for that answer, and writes nothing. That answer also holds the files of up to six samples
-  of each pack that would be installed, as text from that zip file. The second names that word and the
+  of each pack that would be installed, as text from that zip file. The page reads each sample with the
+  readers that it uses for an installed pack and shows its own drawing of it; the name of a sample is plain
+  text. The second names that word and the
   packs to install: the
   server asks the same host once more, for the commit that the first answer showed, and writes only the
   packs that the request names, and only where an install would still do with each what the first answer

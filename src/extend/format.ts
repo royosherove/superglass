@@ -159,11 +159,12 @@ export function inMarks(words: string): string {
 }
 const BREAKS_ALL = new RegExp(BREAKS.source, 'g')
 /**
- * Every run of marks that could close a quotation to the eye: the straight and the typographic double marks, the
- * angle marks, the double primes and the fullwidth mark, and apostrophes, backticks, single typographic marks
- * and primes, two of which side by side read as one double mark.
+ * Every run of marks that could close a quotation to the eye: the straight, the typographic, the low and the
+ * heavy double marks, the angle marks, the primes and the fullwidth marks, and apostrophes, backticks and single
+ * marks, two of which side by side read as one double mark. A letter that only looks like one stays as it is:
+ * the apostrophe of a name, the marks of Armenian and Hebrew, the corners of Chinese and Japanese.
  */
-const MARKS = /["'`\u00ab\u00bb\u2018-\u201f\u2032\u2033\u2035\u2036\u301d\u301e\uff02]+/g
+const MARKS = /["'`\u00ab\u00bb\u2018-\u201f\u2032-\u2037\u2039\u203a\u2057\u275b-\u2760\u276e\u276f\u2e42\u301d-\u301f\uff02\uff07\u{1f676}-\u{1f678}]+/gu
 
 const number = (n: number): string => n.toLocaleString('en-US')
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { declarations, followed, sheet } from './testing/sheet'
+import { declarations, followed, inside, sheet } from './testing/sheet'
 
 /**
  * What the chat's sheet says of the room over its foot. What a window paints is measured in the app
@@ -36,5 +36,45 @@ describe('the things to ask once a message went', () => {
   it('take the height of one of them at two lines at the most where the text is larger than usual, and scroll in it', () => {
     expect(declarations(css, ':root[data-text-size] .agent__log ~ .agent__foot .agent__asks').get('max-height')).toBe('calc(2 * 1.3 * var(--text-sm) + 16px)')
     expect(declarations(css, '.agent__asks').get('overflow-y')).toBe('auto')
+  })
+})
+
+describe('what gives way where the foot has less room than it would take', () => {
+  const files = sheet('ui/agent/files.css')
+  /** The rules that hold where a browser knows an item's basis by its content and a line's height by its unit. */
+  const known = inside(css, '@supports (flex-basis: content) and (height: 1lh)')
+
+  it('the things to ask first, then a sentence above the box, then the box: each step a million times as readily as the next', () => {
+    const steps = declarations(css, '.agent')
+    expect([steps.get('--agent-gives-first'), steps.get('--agent-gives-second')]).toEqual(['1000000000000', '1000000'])
+    expect(declarations(css, '.agent__asks').get('flex-shrink')).toBe('var(--agent-gives-first)')
+    for (const sentence of ['.agent__files-said', '.agent__pictures-said']) expect(declarations(known, sentence).get('flex'), sentence).toBe('0 var(--agent-gives-second) content')
+    expect(declarations(css, '.agent__composer > .agent__box').get('flex')).toBe('0 1 auto')
+  })
+
+  it('a sentence keeps three of its lines, or all of them where it has fewer, and its words scroll in what it keeps', () => {
+    for (const sentence of ['.agent__files-said', '.agent__pictures-said']) {
+      const rule = declarations(known, sentence)
+      expect([rule.get('height'), rule.get('min-height')], sentence).toEqual(['3lh', 'auto'])
+      const words = declarations(known, `${sentence} > .k-status__text`)
+      expect([words.get('align-self'), words.get('min-height'), words.get('overflow-y')], sentence).toEqual(['stretch', '0', 'auto'])
+    }
+  })
+
+  it('the box scrolls its own text where it shows fewer of its lines', () => {
+    expect(declarations(css, '.agent__composer > .agent__box').get('overflow-y')).toBe('auto !important')
+  })
+
+  it('the chips and the pictures give nothing: what stands above the box are pieces of the foot itself, with the 4px between them kept', () => {
+    for (const [wrapper, its] of [['.agent__files', files], ['.agent__pictures', sheet('ui/agent/pictures.css')]] as const) {
+      expect(declarations(its, wrapper).get('display'), wrapper).toBe('contents')
+      expect(declarations(css, `${wrapper} > :not(:last-child)`).get('margin-bottom'), wrapper).toBe('calc(var(--sp-1) - var(--agent-composer-gap))')
+    }
+    expect(declarations(files, '.agent__files-wait').get('flex')).toBe('none')
+  })
+
+  it('the line of files that wait shows three lines of its words at the most and scrolls in them', () => {
+    const words = declarations(files, '.agent__files-ask > .k-status__text')
+    expect([words.get('max-height'), words.get('overflow-y')]).toEqual(['3lh', 'auto'])
   })
 })

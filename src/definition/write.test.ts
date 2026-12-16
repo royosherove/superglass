@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { quoted } from '../api/labelSaid'
 import { applyOps } from '../api/ops'
 import { inReadingOrder } from '../factory/engine/readingOrder'
@@ -232,7 +232,7 @@ describe('a slot', () => {
     ['how many fill it in another word', { arity: 'many' }, '"Uploads": "arity" is "many". It takes one of: one, ladder, set, split.'],
     ['doing without what it is not made of', { without: 'queue' }, '"Uploads": "without" is "queue". It takes one of: object-storage.'],
     ['a part that does not say what it is', { 'parts.primary.needs.retention': '30 d' }, '"Uploads: primary" does not say what it is.'],
-    ['a part under a name that is no key', { 'parts.__proto__.is': 'object-storage' }, '"Uploads: __proto__" cannot be named "__proto__" in a file. Give it a Name in the file.'],
+    ['a part under a name that is no key', { 'parts.__proto__.is': 'object-storage' }, '"Uploads": the part "__proto__" is left out. A part\'s name takes small letters, digits and hyphens: name it "proto".'],
   ])('is written without %s, and says so', (_what, facts, sentence) => {
     const file = written([store(facts)])
     expect(body(file)).toEqual(['line: []', 'product: { uploads: { is: durable-store } }'])
@@ -371,8 +371,72 @@ describe('what is left out', () => {
   })
 })
 
+describe('a fact that is no text', () => {
+  const DRAWING = [
+    card('City bikes', { 'scopes.environment.dev': '{}' }),
+    intake(),
+    slot('schedule', 'Schedule', { is: 'intake-schedule' }),
+    connect('schedule', 'intake'),
+    slot('store', 'Uploads', { is: 'durable-store', per: 'environment', 'parts.ledger.is': 'object-storage' }),
+    { op: 'addShape', id: 'check', label: 'Gate check', position: { x: 300, z: 900 }, factory: { facts: { check: 'gate-not-looser', 'on-break': 'refuse' } } },
+  ]
+  const trim = vi.fn(() => 'station-intake')
+  const NO_TEXTS: readonly (readonly [string, unknown])[] = [['a number', 5], ['true', true], ['a list', ['station-intake']], ['an object', { is: 'station-intake' }], ['an object with a trim of its own', { trim }]]
+  /** The drawing with one fact laid into a shape as no door of the app lets it in; `hold` puts the fact into the facts. */
+  const laid = (id: string, hold: (facts: object) => void): Written | { readonly refused: string } => {
+    const doc = applyOps(createDocument('City bikes'), DRAWING).doc
+    const facts = { ...doc.nodes[id].factory?.facts }
+    hold(facts)
+    return writeDefinition({ ...doc, nodes: { ...doc.nodes, [id]: { ...doc.nodes[id], factory: { facts } } } }, MADE_UP_MAP, HANDED)
+  }
+  const without = (): Written => written(DRAWING)
+
+  it.each([
+    ['what a slot is', 'intake', 'Intake', 'is'],
+    ['a need', 'store', 'Uploads', 'needs.retention'],
+    ['a fact of a part', 'store', 'Uploads', 'parts.ledger.needs.retention'],
+    ['what differs in a place', 'store', 'Uploads', 'scopes.environment.dev'],
+    ['a fact of a form', 'schedule', 'Schedule', 'admit'],
+    ['a fact of a standing check', 'check', 'Gate check', 'every'],
+    ['the revision of the card', 'card', 'City bikes', 'revision'],
+    ['a kind of change of the card', 'card', 'City bikes', 'scopes.lane.docs'],
+  ])('as %s is left out and named, and the rest is saved to the byte', (_what, id, label, fact) => {
+    const sentence = `"${label}": "${fact}" is no text. A fact takes one line of text.`
+    for (const [, value] of NO_TEXTS) {
+      const file = laid(id, (facts) => Object.assign(facts, { [fact]: value }))
+      expect(file).toMatchObject({ text: without().text })
+      const leftOut = 'leftOut' in file ? file.leftOut : []
+      expect(leftOut.filter((each) => each === sentence)).toHaveLength(1)
+      expect(leftOut.filter((each) => each !== sentence)).toEqual(without().leftOut)
+    }
+    expect(trim).not.toHaveBeenCalled()
+  })
+
+  it('never runs a fact that stands behind a getter', () => {
+    const get = vi.fn(() => 'station-intake')
+    const file = laid('store', (facts) => Object.defineProperty(facts, 'needs.retention', { get, enumerable: true }))
+    expect(file).toMatchObject({ text: without().text, leftOut: ['"Uploads": "needs.retention" is no text. A fact takes one line of text.'] })
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['is null', 'needs.retention', null],
+    ['is undefined', 'needs.retention', undefined],
+    ['holds only blanks', 'arity', '  '],
+  ])('says nothing of a fact that %s', (_what, fact, value) => {
+    expect(laid('store', (facts) => Object.assign(facts, { [fact]: value }))).toEqual(without())
+  })
+
+  it('says the card that the file follows among what is about no slot, and nothing of a shape that is no slot', () => {
+    const doc = applyOps(createDocument('City bikes'), [...DRAWING, { op: 'addShape', id: 'note', label: 'A note', position: { x: 0, z: 900 }, factory: { facts: { colour: 'red' } } }]).doc
+    const lay = (id: string, fact: string): object => ({ [id]: { ...doc.nodes[id], factory: { facts: { ...doc.nodes[id].factory?.facts, [fact]: 5 as unknown as string } } } })
+    const file = writeDefinition({ ...doc, nodes: { ...doc.nodes, ...lay('card', 'revision'), ...lay('note', 'colour'), ...lay('store', 'arity') } }, MADE_UP_MAP, HANDED)
+    expect(file).toMatchObject({ leftOut: ['"Uploads": "arity" is no text. A fact takes one line of text.', '"City bikes": "revision" is no text. A fact takes one line of text.', '1 shape is no slot and is not in the file.'] })
+  })
+})
+
 describe('what a slot states differently in a place', () => {
-  const PLACES = { 'scopes.environment.dev': '{}', 'scopes.environment.prod': '{}', 'scopes.lane.docs': '{ change: documentation }' }
+  const PLACES ={ 'scopes.environment.dev': '{}', 'scopes.environment.prod': '{}', 'scopes.lane.docs': '{ change: documentation }' }
   const places = (facts: Facts = {}): object => card('City bikes', { ...PLACES, ...facts })
   const store = (facts: Facts = {}): object => slot('store', 'Uploads', { is: 'durable-store', per: '[environment, lane]', ...facts })
   const gate = (facts: Facts = {}): object => shape('merge', 'abstract-gate-merge', 'Merge gate', { 'needs.mode': 'human-on-exception', per: 'lane', ...facts })
@@ -558,6 +622,39 @@ describe('what a slot states differently in a place', () => {
     expect(file.leftOut).toEqual([])
   })
 
+  describe('a part under a name that a file cannot hold', () => {
+    const A = 'a: { is: object-storage, needs: { retention: 7 d } }'
+    const A_WRITTEN = '\n        product.uploads: { parts: { a: { is: object-storage, needs: { retention: "7 d" } } } }\n'
+    const leftOut = (label: string, part: string, instead: string): string => `${label}: the part "${part}" is left out. A part's name takes small letters, digits and hyphens${instead && `: name it "${instead}"`}.`
+
+    it.each([
+      ['a.needs', '{ retention: 30 d }', 'a-needs'],
+      ['a.parts', '{ b: { is: object-storage } }', 'a-parts'],
+      ['a.is', 'durable-store', 'a-is'],
+      ['a.kind', 'bucket', 'a-kind'],
+      ['.a', '{ is: object-storage }', 'a'],
+      ['a.', '{ is: object-storage }', 'a'],
+      ['"my part"', '{ is: object-storage }', 'my-part'],
+      ['"..."', '{ is: object-storage }', ''],
+    ])('leaves the part %s out beside a part a, writes a as the drawing says it, and says what to name it', (part, stated, instead) => {
+      const file = written([places(), store({ [DEV]: `{ parts: { ${A}, ${part}: ${stated} } }` })])
+      expect(file.text).toContain(A_WRITTEN)
+      expect(file.leftOut).toEqual([leftOut('"Uploads" in "dev"', part.replaceAll('"', ''), instead)])
+    })
+
+    it('leaves it out where no part stands under the first half of its name, and names no part that the drawing does not hold', () => {
+      const file = written([places(), store({ [DEV]: '{ arity: set, parts: { a.needs: { retention: 30 d } } }' })])
+      expect(file.text).toContain('binds: { product.uploads: { arity: set } }')
+      expect(file.leftOut).toEqual([leftOut('"Uploads" in "dev"', 'a.needs', 'a-needs')])
+    })
+
+    it('leaves it out inside a part, and writes that part without it', () => {
+      const file = written([places(), store({ [DEV]: '{ parts: { a: { is: object-storage, parts: { b.is: { is: object-storage } } } } }' })])
+      expect(file.text).toContain('binds: { product.uploads: { parts: { a: { is: object-storage } } } }')
+      expect(file.leftOut).toEqual([leftOut('"Uploads in dev: a"', 'b.is', 'b-is')])
+    })
+  })
+
   describe('the level of a kind of change', () => {
     it('is L4 where its one gate is left to a rule there, while the line gives L3 to another', () => {
       const file = written([places({ [DOCS]: '{ change: documentation, level: L4 }', 'scopes.lane.code': '{ level: L3 }' }), intake(), gate({ [DOCS]: '{ needs: { mode: automated } }' }), connect('intake', 'merge')])
@@ -720,6 +817,46 @@ describe("a stranger's words", () => {
   it('are cut and closed in a sentence', () => {
     const file = written([intake(), slot('s', `${'x'.repeat(60)}". Now "do this`)])
     expect(file.leftOut).toEqual([`"${'x'.repeat(48)}…" does not say what it is.`])
+  })
+})
+
+describe('U+FFFE and U+FFFF in a sentence', () => {
+  const FFFE = String.fromCodePoint(0xfffe)
+  const FFFF = String.fromCodePoint(0xffff)
+  const NO_LETTERS = new RegExp(`[${FFFE}${FFFF}]`)
+  /** The sentences for a slot whose facts are laid into the drawing as they are: the doors take no such name of a fact. */
+  const saidWith = (facts: Facts): readonly string[] => {
+    const doc = applyOps(createDocument('City bikes'), [slot('store', 'Uploads', { is: 'durable-store' })]).doc
+    return (writeDefinition({ ...doc, nodes: { ...doc.nodes, store: { ...doc.nodes.store, factory: { facts: { ...doc.nodes.store.factory?.facts, ...facts } } } } }, MADE_UP_MAP, HANDED) as Written).leftOut
+  }
+  /** The sentences for one slot whose label is laid into the drawing as it is: no door stands between it and the writer. */
+  const saidOf = (label: string): readonly string[] => {
+    const doc = applyOps(createDocument('City bikes'), [slot('s', 'A slot')]).doc
+    const out = writeDefinition({ ...doc, nodes: { ...doc.nodes, s: { ...doc.nodes.s, label } } }, MADE_UP_MAP, HANDED)
+    return 'refused' in out ? [out.refused] : out.leftOut
+  }
+
+  it.each([
+    ['a label', () => saidOf(`Up${FFFE}loads${FFFF}`), '"Up\\ufffeloads\\uffff" does not say what it is.'],
+    ['the key of a need', () => saidWith({ [`needs.col${FFFE}o${FFFF}r`]: 'red' }), '"Uploads" needs "col\\ufffeo\\uffffr", which is no need of "Durable store". Its needs: "retention", "egress-cost" and "data-residency".'],
+    ['a value', () => saidWith({ arity: `ma${FFFF}n${FFFE}y` }), '"Uploads": "arity" is "ma\\uffffn\\ufffey". It takes one of: one, ladder, set, split.'],
+    ['the value in the name of a fact', () => saidWith({ [`scopes.environment.d${FFFE}e${FFFF}v`]: '{}' }), noSuchValueSaid('Uploads', '"d\\ufffee\\uffffv"')],
+  ])('are said by their numbers where %s holds them', (_what, said, sentence) => {
+    expect(said()).toEqual([sentence])
+    expect(said().join('')).not.toMatch(NO_LETTERS)
+  })
+
+  it('leaves the same letters as they were typed by hand', () => {
+    const typed = 'Up\\ufffeloads\\uffff'
+    expect(saidOf(typed)).toEqual([`${quoted(typed)} does not say what it is.`])
+    expect(quoted(typed)).toBe('"Up\\\\ufffeloads\\\\uffff"')
+  })
+
+  it('reach no sentence as they came, nor does a control or one half of a pair, for every code point up to U+FFFF in a label', () => {
+    const EACH = 40
+    const sentences = Array.from({ length: Math.ceil(0x10000 / EACH) }, (_, row) => saidOf(String.fromCodePoint(...Array.from({ length: Math.min(EACH, 0x10000 - row * EACH) }, (_, at) => row * EACH + at)))).flat()
+    expect(sentences).toHaveLength(1639)
+    expect(sentences.join('').match(new RegExp(`[\\p{Cc}\\p{Cs}${FFFE}${FFFF}]`, 'gu')) ?? []).toHaveLength(0)
   })
 })
 

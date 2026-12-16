@@ -64,6 +64,26 @@
   color: var(--text-muted);
 }
 
+/* The samples of a pack: one line under its name. The pictures keep their size at every size of text and take no press. */
+.pack-install__samples {
+  flex-basis: 100%;
+  display: flex;
+  gap: var(--sp-2);
+  color: var(--text-muted);
+}
+
+.pack-install__sample {
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+}
+
+/* A sample with no shape and no picture: a plain place. */
+.pack-install__sample:empty {
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+
 .pack-install__why {
   flex-basis: 100%;
   color: var(--text-muted);

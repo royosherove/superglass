@@ -81,6 +81,7 @@ describe('the words of the simple UI’s two lines', () => {
       SEE_ALL: 'See all',
       notShown: expect.any(Function),
       CONTINUE: 'Continue',
+      JUMP: 'Jump',
       LAYER_ALONE: 'Layer',
       LAYER: 'Layer:',
       LAYER_IN_HAND_SAYS: 'The active layer. New shapes are added to it.',

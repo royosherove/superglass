@@ -3,6 +3,8 @@
  */
 import { FILES_A_MESSAGE, fileNameOfPath } from '../../api/chatFiles'
 import { PICTURE_BYTES, PICTURE_FILE_BYTES, PICTURE_PIXELS, PICTURES_A_MESSAGE } from '../../api/chatPictures.mjs'
+import { showLines } from '../../api/fields'
+import { oneLine } from '../../api/labelSaid'
 import { sizeWords } from '../../files/words'
 import type { Seems } from '../../fromFile/secrets'
 import { fileNamed, seemsSecretSays } from '../../fromFile/words'
@@ -325,9 +327,17 @@ const isOrAre = (names: readonly string[], one: string, several: string): string
 const chooseTheFolder = (names: readonly string[]): string => `Choose the folder ${isOrAre(names, 'it is', 'they are')} in.`
 /** Above the box, beside the button that chooses their folder: files that the server did not find in the whole folder of the chat. */
 export const notInFolder = (names: readonly string[]): string => `${firstAndMore(names)} ${isOrAre(names, 'is', 'are')} not in the folder of this chat. ${chooseTheFolder(names)}`
+/** The most of a sentence of the server that the chat shows or says, in UTF-16 units. */
+const MOST_OF_A_SERVER_SENTENCE = 400
+/**
+ * A sentence that the server sends back with a message, as the chat shows and says it. It is the words of a
+ * stranger: on one line, its first 400 units and an ellipsis where it is longer, every mark that no person sees
+ * written out by its number, as a label of a drawing is said.
+ */
+export const serverSaid = (sentence: string): string => showLines(oneLine(sentence, MOST_OF_A_SERVER_SENTENCE))
 /**
  * Above the box, where the server did not take a message because one of its files is not in the folder of the
- * chat: the server's sentence, to the letter. The server says a long path by its first letters and an ellipsis,
+ * chat: the server's sentence, as `serverSaid` gives it. The server says a long path by its first letters and an ellipsis,
  * and the name of the file is then gone: where one file that was sent has a path that begins so, it is named
  * after the sentence. Where more than one begins so, which of them the server meant is not known here, and the
  * sentence stands alone.

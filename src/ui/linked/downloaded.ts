@@ -40,13 +40,24 @@ export function remembered(key: string, folder: string): Record<string, unknown>
 
 /**
  * Keeps `value` under `key` for an address of a workspace folder, as the newest of that folder, or forgets the
- * address where the value is `undefined`. The folder is then the one written last.
+ * address where the value is `undefined`. The folder is then the one written last. Forgetting an address that
+ * the folder does not hold writes nothing: what is remembered of every folder stays, in its order.
  */
 export function rememberFor(key: string, folder: string, address: string, value: number | undefined): void {
   const kept = remembered(key, folder)
+  if (value === undefined && !Object.hasOwn(kept, address)) return
   const addresses = value === undefined ? without(kept, address) : withNewest(kept, address, value, MOST_ADDRESSES)
   saveJson(key, withNewest(savedFields(key) ?? {}, folder, addresses, MOST_FOLDERS))
 }
+
+/** The addresses that the browser keeps something of under `key`, for the workspace folder that the server names: none where no server names one. */
+export async function addressesRemembered(key: string): Promise<string[]> {
+  const folder = await workspaceFolder()
+  return folder === null ? [] : Object.keys(remembered(key, folder))
+}
+
+/** The addresses whose download the person said yes to, in this workspace folder. */
+export const ownDownloads = (): Promise<string[]> => addressesRemembered(KEY)
 
 /** Remembers that the person just had this copy of the address downloaded by their own yes: when it was downloaded, as its card says. */
 export async function noteOwnDownload(address: string, card: LinkedCard): Promise<void> {
@@ -61,7 +72,7 @@ export async function forgetDownload(address: string): Promise<void> {
 }
 
 /** Whether a kept copy is the person's own download: this browser remembers the yes to this very copy, by when it was downloaded. */
-export async function isOwnDownload(address: string, card: LinkedCard): Promise<boolean> {
+export async function isOwnDownload<Copy extends Pick<LinkedCard, 'fetched'>>(address: string, card: Copy): Promise<boolean> {
   const folder = await workspaceFolder()
   return folder !== null && remembered(KEY, folder)[address] === card.fetched
 }

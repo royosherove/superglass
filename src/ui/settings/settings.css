@@ -459,6 +459,33 @@
   white-space: nowrap;
 }
 
+/*
+ * While the chosen voice is not offered, one line under the heading's line says which voice reads: the heading,
+ * the name and the switch keep their line above it, and a long name in the sentence is cut on one line.
+ */
+.settings__part-line:has(> .settings__voice-instead) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.settings__part-line:has(> .settings__voice-instead) > .settings__voice-reads {
+  justify-self: end;
+  max-width: 100%;
+}
+
+.settings__voice-instead {
+  grid-column: 1 / -1;
+}
+
+.settings__voice-instead > bdi {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
 .settings__voice {
   display: flex;
   flex-direction: column;

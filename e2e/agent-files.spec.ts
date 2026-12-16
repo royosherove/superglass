@@ -756,3 +756,126 @@ test('a message whose file is not in the folder of the chat comes back to the me
   expect([server.posted[1].message, server.posted[1].folder, server.posted[1].files]).toEqual(['Draw these notes', elsewhere, undefined])
   expect(errors).toEqual([])
 })
+
+test('"Try again" stays under a message that could not be sent after the next message was sent, and sends it again as the newest message', async ({ page }) => {
+  const { server, errors } = await openChat(page)
+  const turns = page.locator('.agent__turn')
+  const asked = page.locator('.agent__turn .agent__said-text')
+  const again = page.getByRole('button', { name: 'Try again' })
+  server.refuses = 'The stand-in takes no message now.'
+  await messageBox(page).click()
+  await page.keyboard.type('Draw the first')
+  await page.keyboard.press('Enter')
+  await expect(again).toHaveCount(1)
+  server.refuses = null
+  await messageBox(page).click()
+  await page.keyboard.type('Draw the second')
+  await page.keyboard.press('Enter')
+  await expect(turns.nth(1)).toHaveAttribute('data-agent-turn', 'done')
+  expect(server.posted.map((turn) => turn.message)).toEqual(['Draw the first', 'Draw the second'])
+
+  // The button stands under the first message, which did not go, and under no other.
+  await expect(again).toHaveCount(1)
+  await expect(turns.first().getByRole('button', { name: 'Try again' })).toBeVisible()
+  await expect(asked).toHaveText(['Draw the first', 'Draw the second'])
+
+  // Pressed with a key: one turn more is posted, with the words of the first, and it is the last row.
+  await again.focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => server.posted.length).toBe(3)
+  expect(server.posted[2].message).toBe('Draw the first')
+  await expect(asked).toHaveText(['Draw the first', 'Draw the second', 'Draw the first'])
+  await expect(turns.first()).toHaveAttribute('data-agent-turn', 'failed')
+  await expect(messageBox(page)).toBeFocused()
+  expect(errors).toEqual([])
+})
+
+/** Where the panel, the box, the line under it and Send stand, and how much of the sentence above the box is in sight, once two readings a frame apart agree. */
+async function footAtRest(page: Page) {
+  const read = () =>
+    page.evaluate((box) => {
+      const span = (selector: string) => {
+        const { top, bottom } = document.querySelector(selector)!.getBoundingClientRect()
+        return [Math.round(top), Math.round(bottom)]
+      }
+      const words = document.querySelector<HTMLElement>('.agent__files-said .k-status__text')
+      const said = words === null ? null : { lines: words.clientHeight / Number.parseFloat(getComputedStyle(words).lineHeight), cut: words.scrollHeight - words.clientHeight }
+      return new Promise<string>((done) => requestAnimationFrame(() => done(JSON.stringify({ panel: span('[data-agent-panel]'), box: span(box), hint: span('#agent-composer-hint'), send: span('[data-agent-send]'), said }))))
+    }, BOX)
+  let last = ''
+  await expect
+    .poll(async () => {
+      const now = await read()
+      const still = now === last
+      last = now
+      return still
+    })
+    .toBe(true)
+  return JSON.parse(last) as { panel: number[]; box: number[]; hint: number[]; send: number[]; said: { lines: number; cut: number } | null }
+}
+
+for (const shell of SHELLS) {
+  test(`in the ${shell} interface, in a low window: the message box, the line under it and Send stay inside the panel with a long reason and a long message above and in the box, and with files that wait`, async ({ page }) => {
+    const { server, errors } = await openChat(page, shell)
+    if (shell === 'simple') await page.getByRole('button', { name: 'Agent chat' }).click()
+    await expect(messageBox(page)).toBeInViewport({ ratio: 1 })
+    const inside = ({ panel, box, hint, send }: Awaited<ReturnType<typeof footAtRest>>) => box[0] >= panel[0] && Math.max(box[1], hint[1], send[1]) <= panel[1]
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    const withRoom = await footAtRest(page)
+    const sideways = await scrollingSideways(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+
+    // A message with a file comes back with the reason of the server above the box: six lines of it at this width.
+    const place = 'reports-of-the-whole-year/quarterly-figures-of-the-shop/drafts-for-the-meeting/note.md'
+    server.places = { 'note.md': place }
+    expect(await tellOfFiles(page, ['note.md'], await overTheBox(page), ['drop'])).toEqual([true])
+    await expect(chipNames(page)).toHaveText(['note.md'])
+    server.refuses = `"${`${FOLDER}/${place}`.slice(0, 79)}…" is not in the folder of this chat. Choose the folder it is in, or take the file off the message.`
+    server.refusalCode = 'file-outside-folder'
+    await messageBox(page).click()
+    await page.keyboard.type('line 1')
+    await page.keyboard.press('Enter')
+    await expect(page.locator(SAID_ABOVE)).toHaveText(`${server.refuses} The file is "note.md".`)
+    server.refuses = null
+    await expect(messageBox(page)).toHaveValue('line 1')
+    for (let line = 2; line <= 12; line += 1) {
+      await page.keyboard.press('Shift+Enter')
+      await page.keyboard.type(`line ${line}`)
+    }
+
+    // The reason keeps three of its lines and its end is reached by scrolling in it; the box shows fewer of its lines.
+    const low = await footAtRest(page)
+    expect(inside(low), JSON.stringify(low)).toBe(true)
+    expect(low.said!.lines).toBeLessThanOrEqual(3.05)
+    expect(low.said!.cut).toBeGreaterThan(0)
+    expect(await page.locator(SAID_ABOVE).evaluate((words) => ((words.scrollTop = words.scrollHeight), Math.ceil(words.scrollTop + words.clientHeight) >= words.scrollHeight))).toBe(true)
+    expect(await scrollingSideways(page)).toEqual(sideways)
+
+    // "Put away" is the stop before the box, and takes the reason.
+    await page.keyboard.press('Shift+Tab')
+    await expect(page.locator('.agent__files-said').getByRole('button', { name: 'Put away' })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.locator(SAID_ABOVE)).toHaveCount(0)
+    await expect(messageBox(page)).toBeFocused()
+
+    // Three files that the folder does not hold wait beside the first, in two rows, with their line and its button.
+    await tellOfFiles(page, ['one.html', 'two.md', 'three.pdf'], await overTheBox(page), ['drop'])
+    await expect(page.locator(WAITS)).toHaveCount(3)
+    await expect(page.locator(ASK).getByRole('button')).toBeVisible()
+    const full = await footAtRest(page)
+    expect(inside(full), JSON.stringify(full)).toBe(true)
+    expect(await scrollingSideways(page)).toEqual(sideways)
+
+    // With everything taken off again, in a window with room, the box and Send stand where they stood.
+    for (let chip = 0; chip < 4; chip += 1) {
+      await page.locator(`${WAITS} button, ${CHIP} button`).first().focus()
+      await page.keyboard.press('Enter')
+    }
+    await expect(page.locator(`${WAITS}, ${CHIP}`)).toHaveCount(0)
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.press('Backspace')
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    expect(await footAtRest(page)).toEqual(withRoom)
+    expect(errors).toEqual([])
+  })
+}

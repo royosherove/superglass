@@ -167,12 +167,20 @@ describe('saving the drawing as a definition file', () => {
     expect(downloads.map((download) => download.name)).toEqual([FILE])
   })
 
-  it('writes no file for a drawing with a fact that is no text, asks for no place, and says so in one sentence', async () => {
+  it('saves a drawing with a fact that is no text without that fact, and names the fact in the message', async () => {
+    const doc = applyOps(createDocument('Untitled diagram'), FIRST_DRAWING).doc
+    const intake = { ...doc.nodes.intake, factory: { facts: { ...doc.nodes.intake.factory?.facts, about: 5 as unknown as string } } }
+    useDoc.getState().setDocument({ ...doc, nodes: { ...doc.nodes, intake } })
+    await saveDefinition()
+    expect(await downloads[0].text()).toBe(KEPT)
+    expect(toasts.all).toEqual([expect.objectContaining({ message: `Downloaded “${FILE}”: ${HOLDS}. 1 thing is not in the file: "Intake": "about" is no text. A fact takes one line of text.`, tone: 'success' })])
+  })
+
+  it('writes no file for a drawing that cannot be read, asks for no place, and says so in one sentence', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const { save } = installPickers({ save: diskFile('ours.yaml').handle })
     const doc = applyOps(createDocument('Untitled diagram'), FIRST_DRAWING).doc
-    const intake = { ...doc.nodes.intake, factory: { facts: { about: 5 as unknown as string } } }
-    useDoc.getState().setDocument({ ...doc, nodes: { ...doc.nodes, intake } })
+    useDoc.getState().setDocument({ ...doc, layers: 5 as unknown as typeof doc.layers })
     await saveDefinition()
     expect(save).not.toHaveBeenCalled()
     expect(downloads).toHaveLength(0)

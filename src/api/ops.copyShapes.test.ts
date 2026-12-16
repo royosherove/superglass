@@ -42,6 +42,10 @@ const refusal = (doc: ArchDocument, ops: unknown[]): string => {
 
 const overlap = (a: NodeItem, b: NodeItem): boolean => rectsIntersect(footprintBounds(a), footprintBounds(b))
 
+/** What the answer adds where a "position" laid copies exactly on their originals: one copy, and two. */
+const ONE_ON_ITS_ORIGINAL = 'Of these, 1 copy lies exactly on its original. Without "position" the copies stand beside their originals.'
+const TWO_ON_THEIR_ORIGINALS = 'Of these, 2 copies lie exactly on their originals. Without "position" the copies stand beside their originals.'
+
 describe('copyShapes within one diagram', () => {
   it('copies one shape beside its original, on its layer, with everything the shape holds, and answers the new id', () => {
     const given = applyOps(start(), [{ op: 'updateShape', shape: 'a', rotation: 90, size: { width: 200 }, explanation: 'Checks the style.' }]).doc
@@ -84,6 +88,89 @@ describe('copyShapes within one diagram', () => {
       { x: 1000, z: 520 },
       { x: 1300, z: 520 },
     ])
+  })
+
+  it('a position at the middle of one shape lays the copy exactly on it, and the answer says so', () => {
+    const { doc, results } = applyOps(start(), [{ op: 'copyShapes', shapes: ['a'], position: { x: 0, z: 0 } }])
+    expect(results[0].say).toBe(`Copied 1 shape to x 0, z 0 in the diagram: the new shape is n1. ${ONE_ON_ITS_ORIGINAL}`)
+    expect(doc.nodes.n1.position).toEqual(doc.nodes.a.position)
+    expect(applyOps(start(), [{ op: 'copyShapes', shapes: ['a', 'Lint', 'a'], into: 'root', position: { x: 0, z: 0 } }]).results[0].say).toBe(results[0].say)
+  })
+
+  it('a position within half a step of the grid of that middle does too where the drawing snaps', () => {
+    const { doc, results } = applyOps(start(), [{ op: 'setSettings', snapToGrid: true, gridSize: 40 }, { op: 'copyShapes', shapes: ['a'], position: { x: 19, z: -19 } }])
+    expect(results[1].say).toBe(`Copied 1 shape to x 19, z -19 in the diagram: the new shape is n1. ${ONE_ON_ITS_ORIGINAL}`)
+    expect(doc.nodes.n1.position).toEqual({ x: 0, z: 0 })
+  })
+
+  it('with a layer named, only the copy that lands on the layer of its original is counted', () => {
+    const { doc, results } = applyOps(start(), [{ op: 'copyShapes', shapes: ['b', 'd'], layer: 'l2', position: { x: 450, z: 0 } }])
+    expect(results[0].say).toBe(`Copied 2 shapes and 1 connector to x 450, z 0 on layer "Agents" (l2): the new shapes are n1, n2 and the new connector is e1. ${ONE_ON_ITS_ORIGINAL}`)
+    expect([doc.nodes.n1, doc.nodes.n2].map((copy) => [copy.layerId, copy.position])).toEqual([
+      ['l2', { x: 300, z: 0 }],
+      ['l2', { x: 600, z: 0 }],
+    ])
+  })
+
+  it('two shapes of one layer copied to their middle: both are counted', () => {
+    const { doc, results } = applyOps(start(), [{ op: 'copyShapes', shapes: ['a', 'b'], position: { x: 150, z: 0 } }])
+    expect(results[0].say).toBe(`Copied 2 shapes and 1 connector to x 150, z 0 in the diagram: the new shapes are n1, n2 and the new connector is e1. ${TWO_ON_THEIR_ORIGINALS}`)
+    expect([doc.nodes.n1.position, doc.nodes.n2.position]).toEqual([doc.nodes.a.position, doc.nodes.b.position])
+  })
+
+  it('one unit from the middle in a drawing that does not snap: no word of it', () => {
+    const { doc, results } = applyOps(start(), [{ op: 'copyShapes', shapes: ['a'], position: { x: 1, z: 0 } }])
+    expect(results[0].say).toBe('Copied 1 shape to x 1, z 0 in the diagram: the new shape is n1.')
+    expect(doc.nodes.n1.position).toEqual({ x: 1, z: 0 })
+  })
+
+  it('the same middle into another diagram: no word of it', () => {
+    const { doc, results } = applyOps(start(), [{ op: 'createSubDiagram', shape: 'd', name: 'Inside' }, { op: 'copyShapes', shapes: ['a'], into: 'Inside', position: { x: 0, z: 0 } }])
+    expect(results[1].say).toBe('Copied 1 shape to x 0, z 0 in sub-diagram "Inside" (g1): the new shape is n1.')
+    expect(doc.diagrams?.g1.nodes.n1.position).toEqual({ x: 0, z: 0 })
+  })
+
+  it('a position at the middle of another shape: no word of it', () => {
+    const { doc, results } = applyOps(start(), [{ op: 'copyShapes', shapes: ['a'], position: { x: 300, z: 0 } }])
+    expect(results[0].say).toBe('Copied 1 shape to x 300, z 0 in the diagram: the new shape is n1.')
+    expect(doc.nodes.n1.position).toEqual(doc.nodes.b.position)
+  })
+
+  it('the same operation twice with a position far from the originals: no word of it, and the second copy stands where the first stands', () => {
+    const far = { op: 'copyShapes', shapes: ['a'], position: { x: 1000, z: 500 } }
+    const { doc, results } = applyOps(start(), [far, far])
+    expect(results.map((result) => result.say)).toEqual(['Copied 1 shape to x 1000, z 500 in the diagram: the new shape is n1.', 'Copied 1 shape to x 1000, z 500 in the diagram: the new shape is n2.'])
+    expect([doc.nodes.n1.position, doc.nodes.n2.position]).toEqual([far.position, far.position])
+  })
+
+  it('a copy on its original that a later operation removes: the sentence of the copies that stand, alone', () => {
+    const { doc, results } = applyOps(start(), [
+      { op: 'copyShapes', shapes: ['a', 'b'], position: { x: 150, z: 0 } },
+      { op: 'removeShape', shape: 'n1' },
+    ])
+    expect(results[0].say).toBe('A later operation of this batch took some of the copies made here away again: n2 stands at its end.')
+    expect(doc.nodes.n2.position).toEqual(doc.nodes.b.position)
+  })
+
+  it('copied to their own place and the originals removed in the same batch (a move): no word of it', () => {
+    const { doc, results } = applyOps(start(), [
+      { op: 'copyShapes', shapes: ['a'], position: { x: 0, z: 0 } },
+      { op: 'removeShape', shape: 'a' },
+    ])
+    expect(results[0].say).toBe('Copied 1 shape to x 0, z 0 in the diagram: the new shape is n1.')
+    expect(doc.nodes.n1.position).toEqual({ x: 0, z: 0 })
+    expect(doc.nodes.a).toBeUndefined()
+  })
+
+  it('an original that a later operation of the batch moves away is not counted, and one that an earlier operation moved is', () => {
+    const copy = { op: 'copyShapes', shapes: ['a'], position: { x: 0, z: 0 } }
+    const away = { op: 'updateShape', shape: 'a', position: { x: 0, z: 400 } }
+    const after = applyOps(start(), [copy, away])
+    expect(after.results[0].say).toBe('Copied 1 shape to x 0, z 0 in the diagram: the new shape is n1.')
+    expect([after.doc.nodes.n1.position, after.doc.nodes.a.position]).toEqual([copy.position, away.position])
+    const before = applyOps(start(), [away, { ...copy, position: away.position }])
+    expect(before.results[1].say).toBe(`Copied 1 shape to x 0, z 400 in the diagram: the new shape is n1. ${ONE_ON_ITS_ORIGINAL}`)
+    expect(before.doc.nodes.n1.position).toEqual(before.doc.nodes.a.position)
   })
 
   it('lays every copy on the named layer at the place of its original, and beside where that is the layer of an original', () => {

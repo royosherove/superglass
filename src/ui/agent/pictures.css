@@ -7,9 +7,7 @@
 /* The strip: a row of thumbnails, each with its x, and under it one sentence at the most. */
 .agent__pictures {
   --agent-pictures-side: var(--agent-waiting-side);
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
+  display: contents;
 }
 
 .agent__pictures-wait {

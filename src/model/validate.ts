@@ -1810,6 +1810,9 @@ function buildEdge(
   }
   // Optional: a connector that says no size for its text follows its drawing, and has no such property.
   put(edge.style, 'fontSize', style.optional('fontSize', textSize))
+  // Optional too: a connector that says no colour for its text or for the plate under it has no such property.
+  put(edge.style, 'textColor', style.optional('textColor', color))
+  put(edge.style, 'textBackground', style.optional('textBackground', color))
   readDrawn(report, style, edge.style, CONNECTOR_DRAWN)
   const flow = buildEdgeFlow(r)
   if (flow) edge.flow = flow
@@ -4264,7 +4267,7 @@ const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'labe
 const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'wide', 'outLabel', 'backLabel', 'hidden'])
 const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'inside', 'insideAt'])
 const INSIDE_PLACE_KEYS = keysOf<InsidePlace>()(['side', 'offset'])
-const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity', 'fontSize', 'colorDrawn'])
+const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity', 'fontSize', 'textColor', 'textBackground', 'colorDrawn'])
 const EDGE_FLOW_KEYS = keysOf<EdgeFlow>()(['enabled', 'speed', 'weight', 'color', 'size'])
 
 // The AI factory parts: the run properties of a shape and of a connector, and the document's scenarios, kinds of

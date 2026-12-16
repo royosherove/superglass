@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { askInstall, askPlan, refusesTheAddress } from './install'
+import { PACK_LIMITS } from './manifest'
+import { SAMPLE_PICTURES_MOST } from './sampleFiles'
 import type { Refused } from './install'
 
 /** The page's asker of an install of packs from GitHub, with the server stood in. */
@@ -45,7 +47,7 @@ describe('asking what an install would do', () => {
     expect(sent).toEqual([{ address: '/api/pack-install', init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address: ' https://github.com/octo/shapes/tree/main/sets?x=1 ' }), signal: asker.signal } }])
   })
 
-  it('takes of a pack its id, its name, its two counts, what would be left of it and what an install does; which pack it replaces only of a replace, and why only of a pack that is left out', async () => {
+  it('takes of a pack its id, its name, its two counts, what would be left of it, what an install does and its samples; which pack it replaces only of a replace, and why only of a pack that is left out', async () => {
     const packs = [card('new', 'install', { left: ['One picture is left.'], why: 'not said of an install', replaces: 'x' }), card('old', 'replace', { replaces: 'old' }), card('here', 'same'), card('c4', 'left-out', { why: 'Left out.' })]
     answer = { status: 200, body: planOf(packs, { said: ['One folder is no pack.'] }) }
     expect(await ask()).toEqual({
@@ -53,11 +55,12 @@ describe('asking what an install would do', () => {
       folder: 'sets',
       said: ['One folder is no pack.'],
       word: 'w'.repeat(22),
+      pictures: [],
       packs: [
-        { id: 'new', name: 'new pack', icons: 3, shapes: 2, left: ['One picture is left.'], does: 'install', replaces: null, why: null },
-        { id: 'old', name: 'old pack', icons: 3, shapes: 2, left: [], does: 'replace', replaces: 'old', why: null },
-        { id: 'here', name: 'here pack', icons: 3, shapes: 2, left: [], does: 'same', replaces: null, why: null },
-        { id: 'c4', name: 'c4 pack', icons: 3, shapes: 2, left: [], does: 'left-out', replaces: null, why: 'Left out.' },
+        { id: 'new', name: 'new pack', icons: 3, shapes: 2, left: ['One picture is left.'], does: 'install', replaces: null, why: null, samples: [] },
+        { id: 'old', name: 'old pack', icons: 3, shapes: 2, left: [], does: 'replace', replaces: 'old', why: null, samples: [] },
+        { id: 'here', name: 'here pack', icons: 3, shapes: 2, left: [], does: 'same', replaces: null, why: null, samples: [] },
+        { id: 'c4', name: 'c4 pack', icons: 3, shapes: 2, left: [], does: 'left-out', replaces: null, why: 'Left out.', samples: [] },
       ],
     })
   })
@@ -129,5 +132,66 @@ describe('asking for an install', () => {
   ])('says of a refusal %s', async (_, came, refused) => {
     answer = came
     expect(await askInstall('w', TICKS)).toEqual(refused)
+  })
+})
+
+describe('the samples of the packs of a plan', () => {
+  const SHAPE = JSON.stringify({ name: 'Data object', hint: 'A record that a task reads', group: 'Architecture', kind: 'cylinder', style: { fill: '#8e47ff' } })
+  const NO_SHAPE = { kind: null, fill: null }
+  const pictured = (...ids: string[]) => ids.map((id) => ({ id, picture: `picture of ${id}` }))
+
+  /** The plan of an answer whose packs hand these samples, each pack one that would be installed unless `does` says another. */
+  async function planWith(samplesOfPacks: unknown[], does = 'install') {
+    answer = { status: 200, body: planOf(samplesOfPacks.map((sampleFiles, at) => card(`pack-${at}`, does, { sampleFiles }))) }
+    const plan = await ask()
+    if (plan === null || 'refused' in plan) throw new Error('no plan came')
+    return plan
+  }
+
+  it('keeps of a sample the name, the kind and the colour that the reader of a copied shape takes of its file, and its id as its name where no file is taken; the text of its picture waits beside the plan, under its sample', async () => {
+    const { packs, pictures } = await planWith([[{ id: 'data', shape: SHAPE, picture: 'P1' }, { id: 'no-file', picture: 'P2' }, { id: 'not-taken', shape: '{ "kind": "no such kind" }' }, { id: 'alone' }]])
+    const [{ samples }] = packs
+    expect(samples).toEqual([{ name: 'Data object', kind: 'cylinder', fill: '#8e47ff' }, { name: 'no-file', ...NO_SHAPE }, { name: 'not-taken', ...NO_SHAPE }, { name: 'alone', ...NO_SHAPE }])
+    expect(pictures).toEqual([
+      { of: samples[0], text: 'P1' },
+      { of: samples[1], text: 'P2' },
+    ])
+    expect(pictures[1].of).toBe(samples[1])
+  })
+
+  it('takes six samples of a pack: a seventh is passed over, and so is a second one under one id', async () => {
+    const { packs, pictures } = await planWith([pictured('a', 'b', 'c', 'd', 'e', 'f', 'g'), [{ id: 'a' }, { id: 'a', picture: 'of the second a' }, { id: 'b' }]])
+    expect(packs.map(({ samples }) => samples.map(({ name }) => name))).toEqual([['a', 'b', 'c', 'd', 'e', 'f'], ['a', 'b']])
+    expect(pictures.map(({ text }) => text)).toEqual(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => `picture of ${id}`))
+  })
+
+  it('hands on the pictures of twelve packs of six samples and no more: the sample of a picture past them is kept without it', async () => {
+    const { packs, pictures } = await planWith(Array.from({ length: 13 }, () => pictured('a', 'b', 'c', 'd', 'e', 'f')))
+    expect([SAMPLE_PICTURES_MOST, pictures.length]).toEqual([12 * PACK_LIMITS.samples, 72])
+    expect(pictures.every(({ of }) => packs.slice(0, 12).some(({ samples }) => samples.includes(of)))).toBe(true)
+    expect(packs[12].samples).toHaveLength(6)
+  })
+
+  it('holds a text to the bound of its file by its count of signs, never of bytes: a picture of 60,000 signs of three bytes each waits and one of 60,001 signs does not; a file of a shape of more than 8,000 signs is not read', async () => {
+    const wide = String.fromCodePoint(0x20ac).repeat(60_000)
+    const padded = (signs: number): string => SHAPE + ' '.repeat(signs - SHAPE.length)
+    const { packs, pictures } = await planWith([[{ id: 'wide', picture: wide }, { id: 'long', picture: 'x'.repeat(60_001) }, { id: 'fits', shape: padded(8_000) }, { id: 'too-long', shape: padded(8_001) }]])
+    expect(pictures.map(({ text }) => text)).toEqual([wide])
+    expect(packs[0].samples.map(({ name }) => name)).toEqual(['wide', 'long', 'Data object', 'too-long'])
+  })
+
+  it('takes no sample of a pack that an install would not write, whatever the answer holds', async () => {
+    const taken = []
+    for (const does of ['install', 'replace', 'same', 'left-out']) {
+      const { packs, pictures } = await planWith([pictured('a', 'b')], does)
+      taken.push([packs[0].samples.length, pictures.length])
+    }
+    expect(taken).toEqual([[2, 2], [2, 2], [0, 0], [0, 0]])
+  })
+
+  it('drops for a field of the wrong kind that one sample or that one text, and never the row', async () => {
+    const { packs, pictures } = await planWith(['a text', [null, 7, { id: 7 }, { id: '' }, { id: 'kept', shape: 9, picture: ['x'] }, { id: '__proto__', shape: {}, picture: 'P' }]])
+    expect(packs.map(({ id, samples }) => [id, samples])).toEqual([['pack-0', []], ['pack-1', [{ name: 'kept', ...NO_SHAPE }, { name: '__proto__', ...NO_SHAPE }]]])
+    expect(pictures).toEqual([{ of: packs[1].samples[1], text: 'P' }])
   })
 })

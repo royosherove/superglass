@@ -2,6 +2,7 @@ import { currentDoc, goToLayer, keepShown, revealNodes, toast } from '../../comm
 import type { CommandDef } from '../../commands/meta'
 import { shortcutLabel } from '../../commands/registry'
 import { checkScenario, readFactory } from '../../factory/engine'
+import type { FactoryGraph } from '../../factory/engine'
 import { subDiagramsOf, trailOf } from '../../model/diagrams'
 import { insideShape, liveDiagrams, lostInsides } from '../../model/insideEnds'
 import { resolveEdgeFactory, resolveNodeFactory } from '../../model/factory'
@@ -248,14 +249,16 @@ export function unwrapHints(doc: ArchDocument, shape: NodeItem, inner: SubDiagra
 
 /**
  * How many steps of each scenario's story cannot happen as the drawing stands, by the scenario's id. Empty where
- * the engine cannot read the drawing: nothing is said of its stories then.
+ * the engine cannot read the drawing: nothing is said of its stories then. The drawing is read as a factory at the
+ * first scenario that has a step: where none has one, it is not read.
  */
 export function stepsThatCannot(doc: ArchDocument): Map<ID, number> {
   const out = new Map<ID, number>()
   try {
-    const graph = readFactory(doc)
+    let graph: FactoryGraph | undefined
     for (const scenario of doc.factory?.scenarios ?? []) {
       if (!scenario?.steps?.length) continue
+      graph ??= readFactory(doc)
       out.set(scenario.id, checkScenario(graph, scenario).filter((problem) => problem.code === 'stepCannotHappen').length)
     }
   } catch {

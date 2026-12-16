@@ -24,32 +24,32 @@ export function withLabelsAsked(doc: ArchDocument, asked: LabelsAsked): ArchDocu
   return asked === 'document' ? doc : { ...doc, settings: { ...doc.settings, labelMode: asked } }
 }
 
+/** The view and the camera that a picture was asked with, and the saved views of the diagram it is of. */
+type Pictured = { mode: unknown; camera?: unknown; views: readonly SavedView[] }
+
 /**
- * Whether the caller wrote that the labels of this picture lie: a 3D picture asked with "flat", or with
+ * Whether the caller wrote that the labels of this picture lie: a picture of the 3D view asked with "flat", or with
  * "document" where the document says flat. With no word on labels nothing was written, whatever the document says.
  */
-export function namesLie(asked: LabelsAsked | undefined, mode: unknown, doc: ArchDocument): boolean {
-  if (asked === undefined || mode === '2d') return false
+export function namesLie(asked: LabelsAsked | undefined, picture: Pictured, doc: ArchDocument): boolean {
+  if (asked === undefined || isFlatView(picture)) return false
   return withLabelsAsked(doc, asked).settings.labelMode !== 'billboard'
 }
 
 /** What the job handed to the page says of the names: that they are the document's, or nothing, and the page's own switch stands. */
-export function namesForPage(asked: LabelsAsked | undefined, mode: unknown, doc: ArchDocument): { names?: 'document' } {
-  return namesLie(asked, mode, doc) ? { names: 'document' } : {}
+export function namesForPage(asked: LabelsAsked | undefined, picture: Pictured, doc: ArchDocument): { names?: 'document' } {
+  return namesLie(asked, picture, doc) ? { names: 'document' } : {}
 }
 
-/** What the job handed to the page says of the names of the layers: that they are left out of a 3D picture, or nothing, and they stay. The flat view has none. */
-export function layerNamesForPage(asked: boolean | undefined, mode: unknown): { layerNames?: false } {
-  return asked === false && mode !== '2d' ? { layerNames: false } : {}
+/** What the job handed to the page says of the names of the layers: that they are left out of a picture of the 3D view, or nothing, and they stay. The flat view has none. */
+export function layerNamesForPage(asked: boolean | undefined, picture: Pictured): { layerNames?: false } {
+  return asked === false && !isFlatView(picture) ? { layerNames: false } : {}
 }
 
 /** Whether a caller asked for one of the two projections of a 3D picture. */
 export function isProjection(value: unknown): value is Projection {
   return PROJECTIONS.some((one) => one === value)
 }
-
-/** The view and the camera that a picture was asked with, and the saved views of the diagram it is of. */
-type Pictured = { mode: unknown; camera?: unknown; views: readonly SavedView[] }
 
 /** The saved view of the diagram that a camera names, by its id or its name. */
 function savedViewAsked(camera: unknown, views: readonly SavedView[]): SavedView | undefined {
@@ -77,8 +77,8 @@ export function projectionForPage(asked: Projection | undefined, picture: Pictur
 }
 
 /** Whether a picture of the 3D view has no perspective: "orthographic" was asked, or nothing was asked and the camera is a saved view of the diagram that has none. */
-export function drawnWithoutPerspective(asked: Projection | undefined, { mode, camera, views }: Pictured): boolean {
-  return mode !== '2d' && (asked ?? savedViewAsked(camera, views)?.pose.projection) === 'orthographic'
+export function drawnWithoutPerspective(asked: Projection | undefined, picture: Pictured): boolean {
+  return !isFlatView(picture) && (asked ?? savedViewAsked(picture.camera, picture.views)?.pose.projection) === 'orthographic'
 }
 
 /** The files that no camera of the page draws: the texts and drawings made without a page, and the 3D model. */
@@ -111,11 +111,14 @@ export function cameraStandsNamesUp(camera: string | undefined, views: readonly 
 
 /** Whether the names of this picture are SEEN lying: the caller wrote that they lie, and the camera is high enough to leave them lying. */
 export function namesShownLying(asked: LabelsAsked | undefined, picture: { mode: unknown; camera?: string; views: readonly SavedView[] }, doc: ArchDocument): boolean {
-  return namesLie(asked, picture.mode, doc) && !cameraStandsNamesUp(picture.camera, picture.views)
+  return namesLie(asked, picture, doc) && !cameraStandsNamesUp(picture.camera, picture.views)
 }
 
 /** Said with a picture of a wide diagram whose names are shown lying: nothing draws them a second time. */
 export const LYING_NAMES_ARE_SMALL = 'Names lie as the document has them, and some are too small to read in a picture this wide: "labels": "billboard" turns them to the camera.'
+
+/** Said under a picture that was asked with the flat view and a camera, which is a picture of the 3D view. It says nothing back. */
+export const A_CAMERA_IS_OF_THE_3D_VIEW = 'A camera is of the 3D view, so this is not the flat picture: leave "camera" out for the flat view from above.'
 
 /** What each value of "labels" does to shape names and zone titles in a 3D picture. */
 export const LABELS_WAYS =
@@ -130,8 +133,7 @@ export const LAYER_NAMES_WAY = '3D pictures of a diagram whose layer sheets are 
 export const PROJECTION_WAY = '3D pictures: "orthographic" draws the view without perspective, "perspective" with it, whatever the camera or the saved view says. Default: a preset camera has perspective, a saved view its own.'
 
 /** Said where a projection is asked of a file that no camera draws. It names no field and says nothing back. */
-export const PROJECTION_NEEDS_A_CAMERA =
-  'Only a picture or a clip of the diagram itself takes a projection, or a PDF or a deck that does not leave out the picture of the view: leave the projection out for a story, the results, a movie, a text and every other file.'
+export const PROJECTION_NEEDS_A_CAMERA = 'Leave the projection out: only a picture or a clip of the diagram itself has one, or a PDF or a deck with its picture of the view.'
 
 /** What no value of "labels" changes. */
 export const LABELS_NEVER_REACH = 'A connector\'s label always faces the camera in 3D, a layer\'s name always faces the camera, and a camera lower than 20 degrees ("front", "side") stands every name up, whatever is asked.'

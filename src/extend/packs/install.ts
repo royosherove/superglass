@@ -4,12 +4,18 @@
  *
  * The browser says who asks, and the route trusts nothing else: no header is written here but the type of the
  * body. Every word of an answer is a stranger's or the server's. Each field is read for what it must be, a text
- * is cut to a length, and of a pack only texts, counts and what an install would do are taken.
+ * is cut to a length, and of a pack only texts, counts, what an install would do and its samples are taken. The
+ * file of a sample's shape is read by the reader of a copied shape and its text is not kept; the text of a
+ * sample's picture is handed on beside the plan, for the reader of a pack's picture.
  */
+import { readCopiedShape } from '../../packs/copied'
 import { isRaw, sentences, texts } from './client'
 import type { Raw } from './client'
-import { PACK_ROWS_MOST } from './manifest'
+import { COPIED_SHAPE_LISTS } from './lists'
+import { PACK_LIMITS, PACK_ROWS_MOST } from './manifest'
 import { packsAreMarked } from './marked'
+import { SAMPLE_LIMITS, SAMPLE_PICTURES_MOST } from './sampleFiles'
+import type { Sample, SamplePicture } from './sampleFiles'
 import { boundedTo } from './sentence'
 
 const INSTALL_ADDRESS = '/api/pack-install'
@@ -32,6 +38,8 @@ export interface PlannedPack {
   replaces: string | null
   /** Why it is left out, in the server's sentence; null where it is not. */
   why: string | null
+  /** Its samples in the order of the answer: only of a pack that an install would write. */
+  samples: Sample[]
 }
 
 /** What an install of the packs of one folder would do. */
@@ -46,11 +54,19 @@ export interface Plan {
   word: string
 }
 
+/** A plan as it comes: with the texts of the pictures of its samples, which wait to be read and are no part of the plan that is kept. */
+export interface PlanCame extends Plan {
+  pictures: SamplePicture[]
+}
+
 /** A pack that an install names, with what the plan said an install does with it. */
 export interface Tick {
   id: string
   does: 'install' | 'replace'
 }
+
+/** Whether an install writes a pack of which the plan says this. */
+export const isWritten = (does: Does): does is Tick['does'] => does === 'install' || does === 'replace'
 
 /** What an install did, each pack by its id. `stopped` is the route's sentence where the install stopped at a pack; null where every pack was installed. */
 export interface Installed {
@@ -75,7 +91,33 @@ const count = (value: unknown): number => (typeof value === 'number' && Number.i
 const isDoes = (value: unknown): value is Does => DOES.some((word) => word === value)
 const idOf = (value: unknown): string | null => (isRaw(value) && typeof value.id === 'string' && value.id !== '' ? value.id : null)
 
-function readPlanned(value: unknown): PlannedPack | null {
+/** The text of a file of a sample where the answer hands one of `most` signs at the most. The bounds are bytes of the file, and a text never has more signs than its file has bytes. */
+const fileText = (value: unknown, most: number): string | null => (typeof value === 'string' && value.length <= most ? value : null)
+
+/**
+ * The samples that an answer hands for a pack: its first `PACK_LIMITS.samples` entries, a second one under one
+ * id passed over. The file of a shape is read here and its text let go; the text of a picture is laid into
+ * `pictures` under its sample.
+ */
+function readSamples(value: unknown, pictures: SamplePicture[]): Sample[] {
+  const samples: Sample[] = []
+  const ids = new Set<string>()
+  for (const one of Array.isArray(value) ? value.slice(0, PACK_LIMITS.samples) : []) {
+    const id = idOf(one)
+    if (id === null || !isRaw(one) || ids.has(id)) continue
+    ids.add(id)
+    const file = fileText(one.shape, PACK_LIMITS.shapeBytes)
+    const read = file === null ? null : readCopiedShape(id, file, COPIED_SHAPE_LISTS)
+    const shape = read?.ok ? read.shape : null
+    const sample: Sample = { name: shape?.name || id, kind: shape?.kind ?? null, fill: shape?.style?.fill ?? null }
+    samples.push(sample)
+    const text = fileText(one.picture, SAMPLE_LIMITS.pictureBytes)
+    if (text !== null) pictures.push({ of: sample, text })
+  }
+  return samples
+}
+
+function readPlanned(value: unknown, pictures: SamplePicture[]): PlannedPack | null {
   const id = idOf(value)
   if (id === null || !isRaw(value) || !isDoes(value.does)) return null
   const { does } = value
@@ -88,18 +130,27 @@ function readPlanned(value: unknown): PlannedPack | null {
     does,
     replaces: does === 'replace' && typeof value.replaces === 'string' ? value.replaces : null,
     why: does === 'left-out' ? said(value.why) : null,
+    samples: isWritten(does) ? readSamples(value.sampleFiles, pictures) : [],
   }
 }
 
-/** The plan of an answer; null where the answer names no word or lists no packs. A pack is a row once: a second one under the same id is passed over. */
-function readPlan(answer: Raw): Plan | null {
+/**
+ * The plan of an answer; null where the answer names no word or lists no packs. A pack is a row once: a second
+ * one under the same id is passed over, with its samples. Of the pictures of the samples the first
+ * `SAMPLE_PICTURES_MOST` are handed on; the sample of a later one is kept without it.
+ */
+function readPlan(answer: Raw): PlanCame | null {
   if (typeof answer.word !== 'string' || answer.word === '' || !Array.isArray(answer.packs)) return null
   const packs: PlannedPack[] = []
+  const pictures: SamplePicture[] = []
   for (const one of answer.packs.slice(0, PACK_ROWS_MOST)) {
-    const pack = readPlanned(one)
-    if (pack && !packs.some(({ id }) => id === pack.id)) packs.push(pack)
+    const ofPack: SamplePicture[] = []
+    const pack = readPlanned(one, ofPack)
+    if (!pack || packs.some(({ id }) => id === pack.id)) continue
+    packs.push(pack)
+    pictures.push(...ofPack.slice(0, SAMPLE_PICTURES_MOST - pictures.length))
   }
-  return { from: said(answer.from) ?? '', folder: said(answer.folder) ?? '', said: sentences(answer.said), packs, word: answer.word }
+  return { from: said(answer.from) ?? '', folder: said(answer.folder) ?? '', said: sentences(answer.said), packs, word: answer.word, pictures }
 }
 
 const idsOf = (value: unknown): string[] => (Array.isArray(value) ? value.slice(0, PACK_ROWS_MOST).flatMap((one) => idOf(one) ?? []) : [])
@@ -141,7 +192,7 @@ async function send(body: unknown, signal?: AbortSignal): Promise<{ status: numb
  * the request through `signal`: the server then ends what it asked of GitHub too. On a page that no server of
  * packs handed out nothing is asked.
  */
-export async function askPlan(address: string, signal: AbortSignal): Promise<Plan | Refused | null> {
+export async function askPlan(address: string, signal: AbortSignal): Promise<PlanCame | Refused | null> {
   if (!packsAreMarked()) return NOT_ANSWERED
   const came = await send({ address }, signal)
   if (came === null) return null

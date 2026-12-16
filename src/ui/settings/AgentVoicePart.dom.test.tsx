@@ -13,9 +13,9 @@ import { setAloud } from '../voice/aloudWay'
 import { voiceCommands } from '../voice/commands'
 import { voice } from '../voice/voice'
 import { chooseVoice } from '../voice/voiceChoice'
-import { ALOUD_HINT, ALOUD_TITLE, NO_VOICE_HERE } from '../voice/words'
+import { ALOUD_HINT, ALOUD_TITLE, EVERY_VOICE_SHARES_ITS_NAME, NO_VOICE_HERE } from '../voice/words'
 import { AGENT_STYLE_PART_ID } from './agentStyleWords'
-import { AGENT_VOICE_PART_ID, AGENT_VOICE_TITLE, BROWSER_DEFAULT, HEAR_IT, HEARD_SENTENCE, NO_VOICE_MATCHES, NOT_HEARD, SEARCH_VOICES, VOICES_LIST } from './agentVoiceWords'
+import { AGENT_VOICE_PART_ID, AGENT_VOICE_TITLE, BROWSER_DEFAULT, HEAR_IT, HEARD_SENTENCE, NO_VOICE_MATCHES, NOT_HEARD, readsInstead, SEARCH_VOICES, VOICES_LIST } from './agentVoiceWords'
 import { CONNECTIONS_PART_ID } from './connectionsWords'
 import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
@@ -36,6 +36,13 @@ const CHIARA: ListedVoice = { name: 'Chiara', lang: 'it-IT', localService: true,
 const REMOTE: ListedVoice = { ...REMOTE_DEFAULT, default: false }
 /** A voice that is not made on this computer and bears the name and the language of `voice`. */
 const remoteLike = (voice: ListedVoice): ListedVoice => ({ ...voice, localService: false, default: false, voiceURI: `far ${voice.voiceURI}` })
+/** A copy of `voice` whose name throws as it is read. */
+const unnamed = (voice: ListedVoice): ListedVoice =>
+  Object.defineProperty({ ...voice }, 'name', {
+    get: () => {
+      throw new Error('refused')
+    },
+  })
 
 const CHOSEN = 'superglass.voice.chosen'
 let page: { host: HTMLDivElement; root: Root }
@@ -49,6 +56,8 @@ const line = () => part().querySelector<HTMLButtonElement>('.settings__part-head
 const rows = () => document.getElementById(line().getAttribute('aria-controls')!)!
 const toggle = () => part().querySelector<HTMLInputElement>('[role="switch"]')!
 const reads = () => part().querySelector('.settings__voice-reads')?.textContent
+/** The line under the heading's line that says which voice reads in place of the chosen one: null where it is not said. */
+const instead = () => part().querySelector('.settings__part-line [role="status"]')?.textContent ?? null
 const field = () => rows().querySelector<HTMLInputElement>('input')
 const list = () => rows().querySelector<HTMLElement>('[role="listbox"]')
 const options = () => [...rows().querySelectorAll<HTMLElement>('[role="option"]')]
@@ -328,19 +337,22 @@ describe('the part "The agent’s voice" of Settings', () => {
 
   describe('asks the browser anew', () => {
     it.each([
-      ['has no voice at all', []],
-      ['lists remote voices alone', [REMOTE_DEFAULT, REMOTE]],
-      ['lists, beside remote voices, only voices that share their name and their language with one of them', [remoteLike(ALBA), ALBA, BRUNO, remoteLike(BRUNO)]],
-    ])('where it %s: the switch is greyed and keeps what was kept, no name stands beside the heading, the rows say so once, with no field, no list and no button, and the row of the list of commands is greyed for the same reason', (_which, voices) => {
+      ['has no voice at all', [], NO_VOICE_HERE],
+      ['lists remote voices alone', [REMOTE_DEFAULT, REMOTE], NO_VOICE_HERE],
+      ['lists, beside remote voices, only voices that share their name and their language with one of them', [remoteLike(ALBA), ALBA, BRUNO, remoteLike(BRUNO)], EVERY_VOICE_SHARES_ITS_NAME],
+      ['lists only voices of this computer whose name a remote voice bears in another language', [ALBA, { ...remoteLike(ALBA), lang: 'cy-GB' }], EVERY_VOICE_SHARES_ITS_NAME],
+      ['lists, beside voices of this computer, a remote voice whose name throws as it is read', [ALBA, unnamed(REMOTE), BRUNO], NO_VOICE_HERE],
+    ])('where it %s: the switch is greyed and keeps what was kept, no name stands beside the heading, the rows say so once, with no field, no list and no button, and the row of the list of commands is greyed for the same reason', (_which, voices, why) => {
       lay(voices)
+      chooseVoice('bruno')
       act(() => setAloud(true))
       registerCommands(splitDefs(voiceCommands()))
-      expect([getCommand('voice.aloud')?.enabled?.(), commandUnavailable('voice.aloud')]).toEqual([false, NO_VOICE_HERE])
+      expect([getCommand('voice.aloud')?.enabled?.(), commandUnavailable('voice.aloud')]).toEqual([false, why])
       openOnAgent()
-      expect([toggle().disabled, toggle().checked, reads()]).toEqual([true, true, ''])
+      expect([toggle().disabled, toggle().checked, toggle().title, reads(), instead()]).toEqual([true, true, why, '', null])
       openRows()
-      expect(rows().textContent).toBe(NO_VOICE_HERE)
-      expect(sayings()).toEqual([NO_VOICE_HERE])
+      expect(rows().textContent).toBe(why)
+      expect(sayings()).toEqual([why])
       expect([field(), list(), button(HEAR_IT)]).toEqual([null, null, undefined])
     })
 
@@ -354,6 +366,24 @@ describe('the part "The agent’s voice" of Settings', () => {
       ['lists only things that are no voice', () => [null, undefined, 7, 'Alba']],
     ])('where it %s: the tab "Agent" stands all the same, the switch is greyed, and the rows say once that there is no voice', (_which, getVoices) => {
       Object.assign((globalThis as unknown as { speechSynthesis: object }).speechSynthesis, { getVoices })
+      openOnAgent()
+      expect([tab('Agent').getAttribute('aria-selected'), toggle().disabled, reads()]).toEqual(['true', true, ''])
+      openRows()
+      expect(sayings()).toEqual([NO_VOICE_HERE])
+      expect([field(), list(), button(HEAR_IT)]).toEqual([null, null, undefined])
+    })
+
+    it.each([
+      ['speechSynthesis', new Error('refused')],
+      ['speechSynthesis', 'refused'],
+      ['SpeechSynthesisUtterance', new Error('refused')],
+    ])('where the page’s %s throws as it is read: the tab "Agent" stands all the same, the switch is greyed, and the rows say once that there is no voice', (name, thrown) => {
+      Object.defineProperty(globalThis, name, {
+        configurable: true,
+        get: () => {
+          throw thrown
+        },
+      })
       openOnAgent()
       expect([tab('Agent').getAttribute('aria-selected'), toggle().disabled, reads()]).toEqual(['true', true, ''])
       openRows()
@@ -408,8 +438,41 @@ describe('the part "The agent’s voice" of Settings', () => {
       aloud.voices = [remoteLike(BRUNO), ALBA, BRUNO, CHIARA]
       openRows()
       expect([reads(), marked(), said().map(([name]) => name), kept.getItem(CHOSEN)]).toEqual(['Alba', [BROWSER_DEFAULT], [BROWSER_DEFAULT, 'Alba', 'Chiara'], 'bruno'])
+      expect(instead()).toBe(readsInstead('Bruno', 'Alba').join(''))
       press(button(HEAR_IT))
       expect(aloud.asked).toEqual([{ text: HEARD_SENTENCE, voice: ALBA }])
+    })
+
+    it('as Settings opens: a chosen voice that is not offered for its name is named in one line under the heading’s line, with the voice that reads, the heading closed and the switch without a title; the line is gone when the choice reads again', () => {
+      chooseVoice('bruno')
+      aloud.voices = [ALBA, BRUNO, remoteLike(BRUNO)]
+      openOnAgent()
+      expect([rows().hidden, reads(), instead(), toggle().disabled, toggle().getAttribute('title')]).toEqual([true, 'Alba', 'Bruno shares its name with an online voice, so Alba reads instead.', false, null])
+      expect(part().innerHTML).not.toContain('bruno')
+      aloud.voices = [ALBA, BRUNO]
+      openRows()
+      expect([reads(), instead(), marked()]).toEqual(['Bruno', null, ['Bruno']])
+    })
+
+    it('the line of a chosen voice that is not offered is gone at once when another voice is picked, and what is kept is that voice', () => {
+      chooseVoice('bruno')
+      aloud.voices = [ALBA, BRUNO, remoteLike(BRUNO), CHIARA]
+      openOnAgent()
+      openRows()
+      expect(instead()).toBe(readsInstead('Bruno', 'Alba').join(''))
+      press(options()[2])
+      expect([reads(), instead(), kept.getItem(CHOSEN)]).toEqual(['Chiara', null, 'chiara'])
+    })
+
+    it('a kept choice that names no voice made on this computer says nothing: a remote voice under that key, and a text that names no voice', () => {
+      chooseVoice('bruno')
+      aloud.voices = [ALBA, { ...BRUNO, localService: false }, CHIARA]
+      openOnAgent()
+      expect([reads(), instead()]).toEqual(['Alba', null])
+      chooseVoice('a voice that was never listed')
+      aloud.voices = [ALBA, BRUNO, remoteLike(BRUNO)]
+      openRows()
+      expect([reads(), instead()]).toEqual(['Alba', null])
     })
 
     it('at each press of "Hear it": a voice that left since the rows opened does not speak, and the default does', () => {

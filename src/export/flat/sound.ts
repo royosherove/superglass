@@ -16,12 +16,17 @@ function number(value: unknown, fallback: number, min = -Infinity, max = Infinit
   return typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback
 }
 
+/** A colour written with six digits, or undefined for what is no colour. */
+function colorIfAny(value: unknown): Color | undefined {
+  return isHexColor(value) ? toHex(parseHex(value)) : undefined
+}
+
 function color(value: unknown, fallback: Color): Color {
-  return isHexColor(value) ? toHex(parseHex(value)) : fallback
+  return colorIfAny(value) ?? fallback
 }
 
 function autoColor(value: unknown): AutoColor {
-  return isHexColor(value) ? toHex(parseHex(value)) : 'auto'
+  return colorIfAny(value) ?? 'auto'
 }
 
 export function soundNode(node: NodeItem): NodeItem {
@@ -62,6 +67,9 @@ export function soundNode(node: NodeItem): NodeItem {
 
 export function soundEdge(edge: EdgeItem): EdgeItem {
   const style = { ...DEFAULT_EDGE_STYLE, ...edge.style }
+  // The colours of its text and of the plate under it stand only where they are colours.
+  const textColor = colorIfAny(style.textColor)
+  const textBackground = colorIfAny(style.textBackground)
   return {
     ...edge,
     label: typeof edge.label === 'string' ? edge.label : '',
@@ -72,6 +80,8 @@ export function soundEdge(edge: EdgeItem): EdgeItem {
       arrowStart: ARROW_HEADS.includes(style.arrowStart) ? style.arrowStart : 'none',
       arrowEnd: ARROW_HEADS.includes(style.arrowEnd) ? style.arrowEnd : 'none',
       opacity: number(style.opacity, 1, 0, 1),
+      ...(textColor && { textColor }),
+      ...(textBackground && { textBackground }),
     },
   }
 }

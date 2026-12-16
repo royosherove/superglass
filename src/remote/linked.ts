@@ -1,4 +1,5 @@
-import { LINK_ADDRESS_SAYS } from '../model/linkAddress'
+import { isHash } from '../files/sha256'
+import { LINK_ADDRESS_SAYS, readLinkAddress } from '../model/linkAddress'
 import type { LinkAddressRule } from '../model/linkAddress'
 
 /**
@@ -10,10 +11,13 @@ import type { LinkAddressRule } from '../model/linkAddress'
  * once and keep a copy, after a person said yes to the question that shows the address. `check` has the server
  * ask the host whether the diagram has changed since. `update` makes a changed diagram that a check found the
  * copy, and `previous` puts the copy before it back: neither reaches a host. `forget` has the server remove what
- * it keeps of the address, after a person said so to a question of its own, and reaches no host either.
+ * it keeps of the address, after a person said so to a question of its own, and reaches no host either. One
+ * more call names no address: `list` asks which copies the workspace keeps, for the window that lists them
+ * (src/ui/linked/keptCopies.ts). It reaches no host and changes nothing.
  *
  * Every answer is read field by field into one of the kinds below. Of what the server says the page keeps a
- * kind, a status as a number, the place a host sends on to and two facts of a copy's card, and never a sentence.
+ * kind, a status as a number, the place a host sends on to, two facts of a copy's card and the rows of the list,
+ * and never a sentence.
  */
 
 const ROUTE = '/api/linked'
@@ -142,11 +146,14 @@ const CARD_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 /** How many characters of a copy's name the page takes from a card: a diagram's name is no longer. */
 const NAME_AT_MOST = 200
 
+/** A time as the server writes one, in milliseconds since 1970; not a number where it is written in any other way. */
+const timeOf = (fetched: unknown): number => (typeof fetched === 'string' && CARD_TIME.test(fetched) ? Date.parse(fetched) : Number.NaN)
+
 /** The card of a kept copy, where it says when the copy was downloaded in a way the page can read. */
 function cardOf(card: unknown): LinkedCard | null {
   if (typeof card !== 'object' || card === null) return null
   const { name, fetched, fetchedHere, changed, previous } = card as Record<string, unknown>
-  const at = typeof fetched === 'string' && CARD_TIME.test(fetched) ? Date.parse(fetched) : Number.NaN
+  const at = timeOf(fetched)
   if (!Number.isFinite(at)) return null
   return { name: typeof name === 'string' ? name.slice(0, NAME_AT_MOST) : '', fetched: at, fetchedHere: fetchedHere === true, changed: changed === true, previous: previous === true }
 }
@@ -178,16 +185,16 @@ async function answerOf<Yes>(response: Response, read: ReadsYes<Yes>): Promise<Y
 }
 
 /**
- * Says one word to the server about the diagram at `address`, which is written as `readLinkAddress` keeps it:
- * the one place that sends to the route. Never rejects. Null where the asker ended the request through
- * `signal`: the server then ends what it asked of a host too.
+ * Says one word to the server: about the diagram at `address`, which is written as `readLinkAddress` keeps it,
+ * or `list`, which names no address. The one place that sends to the route. Never rejects. Null where the asker
+ * ended the request through `signal`: the server then ends what it asked of a host too.
  */
-async function say<Yes>(word: LinkedWord | 'check' | 'forget', address: string, signal: AbortSignal, read: ReadsYes<Yes>): Promise<Yes | LinkedRefusal | null> {
+async function say<Yes>(sent: { address: string; do: LinkedWord | 'check' | 'forget' } | { do: 'list' }, signal: AbortSignal, read: ReadsYes<Yes>): Promise<Yes | LinkedRefusal | null> {
   try {
     const response = await fetch(ROUTE, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ address, do: word }),
+      body: JSON.stringify(sent),
       signal,
     })
     return await answerOf(response, read)
@@ -198,7 +205,7 @@ async function say<Yes>(word: LinkedWord | 'check' | 'forget', address: string, 
 
 /** Asks the server for a copy of the diagram at `address`, by the word that says which. */
 export function askLinked(word: LinkedWord, address: string, signal: AbortSignal): Promise<LinkedAnswer | null> {
-  return say(word, address, signal, copyOf)
+  return say({ address, do: word }, signal, copyOf)
 }
 
 /**
@@ -206,7 +213,7 @@ export function askLinked(word: LinkedWord, address: string, signal: AbortSignal
  * asks a host about one address once a minute at the most, and answers what it found last inside that minute.
  */
 export function askLinkedCheck(address: string, signal: AbortSignal): Promise<LinkedChecked | null> {
-  return say('check', address, signal, findingOf)
+  return say({ address, do: 'check' }, signal, findingOf)
 }
 
 /** The server keeps nothing of the address any more; or why it still may. */
@@ -214,5 +221,51 @@ export type LinkedForgotten = { forgotten: true } | LinkedRefusal
 
 /** Has the server remove what it keeps of the diagram at `address`. Of its yes the page reads nothing but that it is one. */
 export function askLinkedForget(address: string, signal: AbortSignal): Promise<LinkedForgotten | null> {
-  return say('forget', address, signal, () => ({ forgotten: true }))
+  return say({ address, do: 'forget' }, signal, () => ({ forgotten: true }))
+}
+
+/** One copy that the workspace keeps, as the server lists it: it names no address, since none is kept. */
+export interface ListedCopy {
+  /** The SHA-256 of the copy's address, which names its files in the folder. */
+  hash: string
+  /** The host that the folder names for it. Somebody else's word until an address that this browser knows bears it out. */
+  host: string
+  /** When the folder says it was downloaded, in milliseconds since 1970. */
+  fetched: number
+  /** What its files weigh in the folder, in bytes. */
+  bytes: number
+  /** Whether the server that answered downloaded it since it started. */
+  fetchedHere: boolean
+}
+
+/** The copies that the workspace keeps, and whether its folder holds more than the server looked at. */
+export interface LinkedList {
+  copies: ListedCopy[]
+  more: boolean
+}
+
+/** How many copies the page takes from a list, whatever came: the server answers no more. */
+const MOST_LISTED = 200
+
+/** One row of a list, where every field of it reads as the server writes one; the page reads a host again as an address's own. */
+function listedOf(row: unknown): ListedCopy | null {
+  if (typeof row !== 'object' || row === null) return null
+  const { hash, host, fetched, bytes, fetchedHere } = row as Record<string, unknown>
+  const named = typeof host === 'string' ? readLinkAddress(`https://${host}/`) : null
+  const at = timeOf(fetched)
+  if (!isHash(hash) || named === null || 'refused' in named || named.host !== host || !Number.isFinite(at)) return null
+  if (typeof bytes !== 'number' || !Number.isInteger(bytes) || bytes < 0) return null
+  return { hash, host: named.host, fetched: at, bytes, fetchedHere: fetchedHere === true }
+}
+
+/** A list, row by row: a row with a field that is not as the server writes it is no row. */
+function listOf(fields: Record<string, unknown> | null): LinkedList | LinkedRefusal {
+  if (!Array.isArray(fields?.copies)) return { why: 'failed' }
+  const copies = fields.copies.slice(0, MOST_LISTED).flatMap((row: unknown) => listedOf(row) ?? [])
+  return { copies, more: fields.more === true || fields.copies.length > MOST_LISTED }
+}
+
+/** Asks the server which copies of linked diagrams the workspace keeps. The server asks no host and changes nothing for it. */
+export function askLinkedList(signal: AbortSignal): Promise<LinkedList | LinkedRefusal | null> {
+  return say({ do: 'list' }, signal, listOf)
 }

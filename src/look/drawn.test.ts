@@ -156,6 +156,14 @@ const WORK_IN_A_LOOK: Array<[name: string, doc: ArchDocument, steps: HandStep[]]
   ['a database that becomes a zone and the same database again while Dark stands, then Neon', drawing([{ op: 'addShape', id: 'd', concept: 'database', label: 'd' }, box('a')]), [{ look: 'dark' }, { ops: become('d', { kind: 'zone' }) }, { ops: become('d', { concept: 'database' }) }, { look: 'neon' }]],
   ['a box in a stock fill and an ellipse with a border of its own, wrapped into a shape before Neon and unwrapped after it, all in one batch', wrapped(), [{ look: 'neon', before: { ops: WRAP }, after: { ops: UNWRAP } }]],
   ['the same two wrapped before Neon and unwrapped after it in one batch, while Dark stands', wrapped(), [{ look: 'dark' }, { look: 'neon', before: { ops: WRAP }, after: { ops: UNWRAP } }]],
+  ['a box with a border of its own that becomes a zone with a line of Neon in one operation, while Neon stands', twoBoxes({ stroke: '#222222' }), [{ look: 'neon' }, { ops: become('a', { kind: 'zone', style: { stroke: '#e8fbff' } }) }]],
+  ['a box with a border of its own that becomes a zone and gets a line of Neon in the next operation of the batch, while Neon stands', twoBoxes({ stroke: '#222222' }), [{ look: 'neon' }, { ops: [...become('a', { kind: 'zone' }), ...restyle('a', { stroke: '#e8fbff' })] }]],
+  ['a box that becomes an ellipse with a dark fill of Dark in one operation, while Dark stands', twoBoxes({}), [{ look: 'dark' }, { ops: become('a', { kind: 'ellipse', style: { fill: '#1b212d' } }) }]],
+  ['a box that becomes a zone at a wash of a look in one operation, and one in the next operation of the batch, while Dark stands', twoBoxes({}), [{ look: 'dark' }, { ops: become('a', { kind: 'zone', style: { opacity: 0.3 } }) }, { ops: [...become('b', { kind: 'zone' }), ...restyle('b', { opacity: 0.3 })] }]],
+  ['every box made a zone with a line of Neon by one rule, while Neon stands', twoBoxes({ stroke: '#222222' }), [{ look: 'neon' }, { ops: [{ op: 'updateWhere', shapes: { kind: 'box' }, set: { kind: 'zone', style: { stroke: '#e8fbff' } } }] }]],
+  ['a box that is added and gets a dark fill and a line of Neon in the next operation of the batch, while Neon stands', twoBoxes({}), [{ look: 'neon' }, { ops: [box('n'), ...restyle('n', { fill: '#0b0f17', stroke: '#e8fbff' })] }]],
+  ['a box that is added after Neon in the batch that lays it and gets a dark fill and a line of Neon in the next operation', twoBoxes({}), [{ look: 'neon', after: { ops: [box('n'), ...restyle('n', { fill: '#0b0f17', stroke: '#e8fbff' })] } }]],
+  ['two shapes wrapped while Neon stands, and a dark fill of Dark on the shape that wraps them in the next operation of the batch', wrapped(), [{ look: 'neon' }, { ops: [...WRAP, ...restyle('w', { fill: '#1b212d' })] }]],
 ]
 
 describe('after work in a look, "As drawn" gives the drawing that the same work makes with no look', () => {

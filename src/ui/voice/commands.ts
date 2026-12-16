@@ -3,9 +3,9 @@ import { aloudWay, setAloud } from './aloudWay'
 import { openHearing } from './hearing/open'
 import { sendWay } from './sendWay'
 import { turnsOff } from './store'
-import { canReadAloud, voice } from './voice'
+import { canReadAloud, voice, whyNoVoice } from './voice'
 import { noBoxHere } from './where'
-import { ALOUD_HINT, ALOUD_KEYWORDS, ALOUD_TITLE, HEARING_HINT, HEARING_KEYWORDS, HEARING_TITLE, LISTEN_KEYWORDS, LISTEN_TITLE, listenHint, NO_VOICE_HERE } from './words'
+import { ALOUD_HINT, ALOUD_KEYWORDS, ALOUD_TITLE, HEARING_HINT, HEARING_KEYWORDS, HEARING_TITLE, LISTEN_KEYWORDS, LISTEN_TITLE, listenHint } from './words'
 
 /**
  * The command of the microphone: "Talk to the agent", a toggle, in the list of commands and the Agent menu.
@@ -55,7 +55,7 @@ const aloud: CommandDef = {
   run: () => setAloud(!aloudWay.getState().on),
   checked: () => aloudWay.getState().on,
   enabled: canReadAloud,
-  meta: { hint: ALOUD_HINT, unavailable: () => (canReadAloud() ? undefined : NO_VOICE_HERE) },
+  meta: { hint: ALOUD_HINT, unavailable: () => (canReadAloud() ? undefined : whyNoVoice()) },
 }
 
 export function voiceCommands(): CommandDef[] {

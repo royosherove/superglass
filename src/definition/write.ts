@@ -7,7 +7,7 @@ import { readLine, writeLine } from './oneLine'
 import type { Line, Pair } from './oneLine'
 import { MOST, REFUSED, sentences, sentencesThere } from './said'
 import type { Say } from './said'
-import { byKey, itemsOf, listOf, needsWritten, sentence, slotPairs, told, whyNotWritten, word } from './slotKeys'
+import { byKey, itemsOf, listOf, needsWritten, partNameRefused, sentence, slotPairs, told, whyNotWritten, word } from './slotKeys'
 import type { Around, Facts } from './slotKeys'
 import { AXIS, BLOCK, CARD_FACT, FACT, FORM, GATE_NEED, HEAD, ITEM, KEPT_WORDS, MODE, OPEN, SCOPE, SLOT, asKey, blockOf, constraintOf, isCard, isCheck, isSlot, keyOf, needFact, partFact, scopeOf, slotIs } from './words'
 import type { Axis, Block } from './words'
@@ -85,7 +85,8 @@ const isValueName = (value: string): boolean => asKey(value) === value && value 
 
 /** The drawing as a definition file; or, in one sentence, why none is written. */
 export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Handed): Written | { readonly refused: string } {
-  const shapes = handed.inReadingOrder(drawing)
+  const noText = new Map<NodeItem, readonly string[]>()
+  const shapes = handed.inReadingOrder(drawing).map((shape) => textsAlone(shape, noText))
   const slotShapes = shapes.filter(isSlot)
   if (slotShapes.length === 0) return { refused: REFUSED.noSlot }
   if (slotShapes.length > MOST.slots) return { refused: REFUSED.tooManySlots(slotShapes.length) }
@@ -96,6 +97,10 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
   const card = cards[0]
   const cardFacts = card ? factsOf(card) : {}
   const cardLabel = card?.label ?? ''
+  for (const [shape, facts] of noText) {
+    const into = shape === card ? left.rest : isSlot(shape) || isCheck(shape) ? left.keys : []
+    into.push(...facts.map((fact) => said.noText(shape.label, fact)))
+  }
   const axes = new Set(Object.keys(cardFacts).flatMap((fact) => scopeOf(fact)?.axis ?? []))
   const constraints = needsWritten(cardLabel, constraintFacts(cardFacts), byKey(sharedNeeds(map)), 'which is no need that every slot can have', { map, said, forAll: new Map(), axes, keys: left.rest, gone: left.gone }, left.rest)
   const around: Around = { map, said, forAll: new Map(constraints.map(([key, line]): [string, string] => [key, lineText(line)])), axes, keys: left.keys, gone: left.gone }
@@ -280,6 +285,24 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
   return { text, factory, slots: written.size, forms: [...formsOfStation.values()].reduce((sum, stated) => sum + stated.length, 0), checks: stood.length, leftOut: [...left.slots, ...left.keys, ...left.gone, ...left.rest] }
 }
 
+/**
+ * The shape with the facts that are a text alone: the one place that takes a fact that is no text out, in front of
+ * every reader of a fact. Such a fact is asked nothing, so that nothing of it runs: one behind a getter is no text
+ * either. `noText` takes the names of those facts under the shape that is read; a fact that is missing says nothing.
+ */
+function textsAlone(shape: NodeItem, noText: Map<NodeItem, readonly string[]>): NodeItem {
+  const facts: unknown = shape.factory?.facts
+  if (typeof facts !== 'object' || facts === null) return shape
+  const held = Object.keys(facts).map((fact): [string, unknown] => {
+    const value = Object.getOwnPropertyDescriptor(facts, fact)
+    return [fact, value && 'value' in value ? value.value : value]
+  })
+  if (held.every(([, value]) => typeof value === 'string')) return shape
+  const read: NodeItem = { ...shape, factory: { ...shape.factory, facts: Object.fromEntries(held.filter((each): each is [string, string] => typeof each[1] === 'string')) } }
+  noText.set(read, held.flatMap(([fact, value]) => (typeof value === 'string' || value === undefined || value === null ? [] : fact)))
+  return read
+}
+
 /** The list that stands under a key, made where none stands there yet. */
 function listAt<Item>(lists: Map<string, Item[]>, key: string): Item[] {
   const list = lists.get(key) ?? []
@@ -308,12 +331,22 @@ function usesWritten(label: string, stated: string | undefined, paths: ReadonlyS
 /** A value in braces as the fact of a shape says it: a text as it reads, and with its quotes where they say that it is no flag and no number; anything else as one line. */
 const asTyped = (line: Line, keepsQuotes = false): string => (line.kind === 'text' && !(keepsQuotes && line.quoted) ? line.text : writeLine(line))
 
-/** The keys of a slot in braces as the facts of a shape say them: a need and a fact of a part each under its dotted name. A part that is no mapping says nothing of what it is. */
-function asFacts(pairs: readonly Pair[]): [string, string][] {
+/**
+ * The keys of a slot in braces as the facts of a shape say them: a need and a fact of a part each under its dotted
+ * name. A part that is no mapping says nothing of what it is. A part whose name a file cannot hold is left out
+ * here with its sentence, so that a dot in its name never makes it a fact of another part. `label` names the slot,
+ * or the part, that says these keys.
+ */
+function asFacts(pairs: readonly Pair[], label: string, around: Around): [string, string][] {
   return pairs.flatMap(([key, line]): [string, string][] => {
     if (key === SLOT.needs && line.kind === 'mapping') return line.pairs.map(([need, value]) => [needFact(need), asTyped(value, true)])
-    if (key === SLOT.parts && line.kind === 'mapping') return line.pairs.flatMap(([part, stated]) => (stated.kind === 'mapping' ? asFacts(stated.pairs) : [[FACT.is, ''] satisfies [string, string]]).map(([fact, text]): [string, string] => [partFact(part, fact), text]))
-    return [[key, asTyped(line)]]
+    if (key !== SLOT.parts || line.kind !== 'mapping') return [[key, asTyped(line)]]
+    return line.pairs.flatMap(([part, stated]) => {
+      const why = partNameRefused(label, part, around.said)
+      if (why !== undefined) around.keys.push(why)
+      const own = why !== undefined ? [] : stated.kind === 'mapping' ? asFacts(stated.pairs, `${label}: ${part}`, around) : [[FACT.is, ''] satisfies [string, string]]
+      return own.map(([fact, text]): [string, string] => [partFact(part, fact), text])
+    })
   })
 }
 
@@ -339,7 +372,7 @@ function differsThere(slot: Slot, value: string, fact: string, text: string, lay
     else if (noMapping) there.keys.push(said.notTaken(name, key, writeLine(line), said.keysInBraces))
     return !noKey && !noMapping
   })
-  const own: Facts = Object.fromEntries(asFacts(stated.filter(([key]) => key !== SLOT.uses)))
+  const own: Facts = Object.fromEntries(asFacts(stated.filter(([key]) => key !== SLOT.uses), name, there))
   const is = told(own, FACT.is) ?? slot.is
   const laid = { ...slot.facts, ...own }
   const elsewhere = is !== slot.is && (entryOf(around.map, is)?.part === PART.form || blockOf({ ...slot.shape, factory: { facts: { [FACT.is]: is } } }, layerName, around.map) !== slot.block)

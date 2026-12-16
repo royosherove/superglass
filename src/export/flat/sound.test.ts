@@ -17,6 +17,15 @@ describe('soundNode / soundEdge', () => {
     expect(soundEdge(edge)).toEqual(edge)
   })
 
+  it('keeps the colour of the text of a connector and of the plate under it where each is a colour, and leaves anything else out', () => {
+    const edge = createEdge({ id: 'e', source: 'a', target: 'b', label: 'x', style: { textColor: '#FE6', textBackground: ' #101820 ' } })
+    // Each written with six digits, as every colour of a saved file.
+    expect(soundEdge(edge).style).toMatchObject({ textColor: '#ffee66', textBackground: '#101820' })
+    const bad = createEdge({ id: 'e', source: 'a', target: 'b', label: 'x' })
+    Object.assign(bad.style, { textColor: 'red', textBackground: 7 })
+    expect(['textColor', 'textBackground'].filter((key) => key in soundEdge(bad).style)).toEqual([])
+  })
+
   it('repairs numbers that are missing, not finite or out of range', () => {
     const broken = createNode({ id: 'a', layerId: 'l' })
     broken.position = { x: Number.NaN, z: Infinity }

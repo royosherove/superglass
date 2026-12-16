@@ -30,6 +30,10 @@ const FLOW_PAUSED = 'Data flow paused'
 /** The command that puts a run back at the breakpoint that it left, and the rows of the list of commands. */
 const BACK = 'debug.backToBreakpoint'
 const STEP_BACK = 'run.stepBack'
+/** The jump to the next breakpoint, "Play" of a run, and the command that puts a run back at its start. */
+const TO_BREAKPOINT = 'debug.toBreakpoint'
+const PLAY = 'run.toggle'
+const TO_START = 'run.restart'
 const ROWS_OF_COMMANDS = '.palette__rows [role="option"]'
 /** "More" at the end of the place line, and the list that it opens. */
 const MORE_BUTTON = `${PLACE} [data-testid="lean-more"] button`
@@ -490,6 +494,119 @@ test('in Observe More holds the jump and the clearing of all once a breakpoint i
   await expect.poll(() => title(CLEAR_ALL)).toBe(toClear)
   await holdsBoth()
   await closeList(page)
+
+  expect(errors).toEqual([])
+})
+
+test('with less motion asked of the system the chip of a stop in Observe offers the jump to the next breakpoint: a press lands on the next stop and says the next number; with the setting given back the button is Continue again and plays on', async ({ page }) => {
+  const errors = await openApp(page, `${OBSERVE}&shell=lean`)
+  await viewsHaveSaid(page)
+  await viewAtRest(page)
+  await expect(page.locator(PLACE)).toBeVisible()
+  await runIsReady(page)
+  await watchRegion(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await breakpointOn(page, 'Review agent')
+
+  // Observe opens with the run at its end: back to the start by its key, then the jump by its key lands on the first stop.
+  await page.keyboard.press((await registered(page, TO_START)).key)
+  await page.waitForFunction(() => window.__app.factory.useRun.getState().time === 0)
+  await toNextStop(page, () => jump(page))
+  await expect(page.locator(STOP_WORDS)).toHaveText(/^Paused at Review agent: .+\.$/)
+  const [which, stops] = await counted(page)
+  expect(stops).toBeGreaterThan(which)
+
+  // The chip's one button is the jump, named by the title that the page's list of commands has for it.
+  const { title } = await registered(page, TO_BREAKPOINT)
+  const button = page.locator(`${CHIP} button`)
+  await expect(button).toHaveCount(1)
+  await expect(button).toHaveAttribute('data-command', TO_BREAKPOINT)
+  await expect(button).toHaveAccessibleName(title)
+
+  // A press of the pointer: the run stands at a later moment, at the next stop of the same total.
+  const from = await time(page)
+  await toNextStop(page, () => press(page, button))
+  expect(await time(page)).toBeGreaterThan(from)
+  await expect(page.locator(STOP_WORDS)).toHaveText(/^Paused at Review agent: .+\.$/)
+  expect(await counted(page)).toEqual([which + 1, stops])
+
+  // The setting given back and nothing else touched: the one button is "Play" by itself, and a press plays on.
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(button).toHaveAttribute('data-command', PLAY)
+  await expect(button).toHaveCount(1)
+  await expect(button).not.toHaveAccessibleName(title)
+  await press(page, button)
+  await expect.poll(() => plays(page)).toBe(true)
+
+  expect(errors).toEqual([])
+})
+
+/** What the page reports of the stop to an agent that reads the view; undefined with no stop. */
+const reportedStop = (page: Page): Promise<{ words: string; rows: string[] } | undefined> => page.evaluate(() => window.__app.remote.currentViewState().stop as { words: string; rows: string[] } | undefined)
+/** The rows of the watch window, in their order. */
+const WATCH_ROWS = '.watch-window .watch-group__row'
+
+/** Sets or clears the breakpoint of the shape of this name by its key, and lets the shape go. */
+async function turnBreakpoint(page: Page, name: string): Promise<void> {
+  const pick = (label: string | null) =>
+    page.evaluate((called) => {
+      const { useDoc, useUI } = window.__app
+      const shapes = Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>
+      useUI.getState().select({ nodeIds: called === null ? [] : [shapes.find((one) => one.label === called)!.id], edgeIds: [] })
+    }, label)
+  await pick(name)
+  await page.keyboard.press('Alt+p')
+  await pick(null)
+}
+
+test('at a breakpoint the page reports the stop that its line says, with the same count and the rows of the watch window; once the run goes on it reports none; on a plain diagram it reports the sentence of the data flow alone', async ({ page }) => {
+  const errors = await openApp(page, `${OBSERVE}&shell=lean`)
+  await viewsHaveSaid(page)
+  await viewAtRest(page)
+  await expect(page.locator(PLACE)).toBeVisible()
+  await runIsReady(page)
+  await watchRegion(page)
+  expect(await reportedStop(page)).toBeUndefined()
+  await breakpointOn(page, 'Review agent')
+  await toNextStop(page, () => play(page))
+
+  // At the stop: the words of the chip and its count, and the rows of the watch window once it is asked for.
+  const chipSays = async (): Promise<string> => `${await page.locator(STOP_WORDS).innerText()} ${await page.locator(STOP_COUNT).innerText()}`
+  expect((await reportedStop(page))?.words).toBe(await chipSays())
+  await page.evaluate((id) => window.__app.runCommand(id), WATCH[0])
+  await expect(page.locator(WATCH_ROWS).first()).toBeVisible()
+  const rows = await page.locator(WATCH_ROWS).allInnerTexts()
+  expect(rows.length).toBeGreaterThan(2)
+  expect((await reportedStop(page))?.rows).toEqual(rows)
+
+  // After the jump: the count of the chip, and the rows of the window as it follows the stop.
+  await toNextStop(page, () => jump(page))
+  const [which, stops] = await counted(page)
+  expect(which).toBe(2)
+  const second = await reportedStop(page)
+  expect(second?.words).toBe(await chipSays())
+  expect(second?.words.endsWith(` Breakpoint 2 of ${stops}.`)).toBe(true)
+  expect(second?.rows).toEqual(await page.locator(WATCH_ROWS).allInnerTexts())
+
+  // The breakpoint cleared at the stop: none, though the run stands there; set again: the same stop.
+  await turnBreakpoint(page, 'Review agent')
+  await expect.poll(() => reportedStop(page)).toBeUndefined()
+  expect(await plays(page)).toBe(false)
+  await turnBreakpoint(page, 'Review agent')
+  await expect.poll(async () => (await reportedStop(page))?.words).toBe(second?.words)
+
+  // Once the run goes on: none.
+  await play(page)
+  await expect.poll(async () => (await plays(page)) && (await reportedStop(page)) === undefined).toBe(true)
+
+  // A plain diagram: the sentence of the data flow, and no row.
+  await opened(page, PLAIN, false)
+  await breakpointOn(page, 'Analytics')
+  await play(page)
+  await expect.poll(() => page.evaluate(() => window.__app.sim.useSim.getState().playing as boolean)).toBe(true)
+  await page.waitForFunction(() => !window.__app.sim.useSim.getState().playing, null, { timeout: 75_000 })
+  await expect(page.locator(STOP_WORDS)).toHaveText(/^Paused at Analytics: .+\.$/)
+  expect(await reportedStop(page)).toEqual({ words: await page.locator(STOP_WORDS).innerText(), rows: [] })
 
   expect(errors).toEqual([])
 })

@@ -98,6 +98,7 @@ vi.mock('../../../scene/diagramTransition', async () => {
 import { advancePlayback, openScenario, playhead, stageScope, useRun } from '../../../factory'
 import type { Beat, FactoryGraph, RunReader } from '../../../factory/engine/types'
 import { factoryDoc } from '../../../factory/engine/testkit'
+import { hold, LATER, TODAY, twoPhases } from '../../../factory/runStore.phasesTestkit'
 import { planShots, routeShot } from '../../../scene/factory/director'
 import type { Shot } from '../../../scene/factory/director'
 import { dressFor } from '../../../factory/story/dress'
@@ -111,6 +112,7 @@ import { captionRoom } from '../../../scene/factory/stageText'
 import { diveFollowsCamera, setDiveFollowsCamera } from '../../../scene/layerDive'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
+import { inHandSentence } from '../../agent/context'
 import { factoryViewParts } from '../slots'
 import { followStory, toggleRoute } from './actions'
 import { runBeats, STORY_DEFAULTS, useStory } from './store'
@@ -2134,5 +2136,41 @@ describe('the same picture', () => {
     expect(samePicture(a, pose([0, 700, 0], [0, -300, 0], 1, 'orthographic'))).toBe(true)
     expect(samePicture(a, pose([0, 1000, 0], [0, 0, 0], 1.2, 'orthographic'))).toBe(false)
     expect(samePicture(a, pose([5, 1000, 0], [5, 0, 0], 1, 'orthographic'))).toBe(false)
+  })
+})
+
+describe('where a phase holds the stage', () => {
+  afterEach(() => {
+    hold(null)
+  })
+
+  /** Every shape and connector that the stage was dressed for a step at, as a run names them. */
+  const dressedAt = (): string[] =>
+    dressed.mock.calls.flatMap(([, , , , , beat]) => (beat === null ? [] : [...beat.nodes, ...beat.edges].map((id) => (beat.scope === '' ? id : `${beat.scope}/${id}`))))
+
+  /** Tells the story of the drawing of two phases step by step, to its last step. */
+  function tellToTheEnd(): number {
+    enter()
+    run().ensure()
+    const steps = runBeats().length
+    for (let at = 0; at < steps; at++) run().seekBeat(at)
+    return steps
+  }
+
+  it('with the first phase holding dresses the stage for no step at a shape that the phase lacks, and the step in hand that the chat is told is a step of that telling; with all phases at once a step is at such a shape', () => {
+    useDoc.getState().setDocument(twoPhases())
+    hold(TODAY)
+    const steps = tellToTheEnd()
+    expect(steps).toBeGreaterThan(0)
+    expect(dressedAt().length).toBeGreaterThan(0)
+    expect(dressedAt().filter((id) => LATER.includes(id))).toEqual([])
+    expect(inHandSentence(null)).toContain(`Step ${steps} of ${steps}, Step ${steps}: Words of step ${steps}`)
+
+    leave()
+    dressed.mockClear()
+    hold(null)
+    useDoc.getState().setDocument(twoPhases())
+    tellToTheEnd()
+    expect(dressedAt()).toEqual(expect.arrayContaining(['late']))
   })
 })

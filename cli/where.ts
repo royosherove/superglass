@@ -212,6 +212,22 @@ export function forgivingId(written: string): { current: () => string; run: <T>(
   }
 }
 
+/** What a command says where the address answers as a server of the app does and hands back, for a drawing, something that is none. */
+export const noDrawingSaid = (url: string): string =>
+  `What answers at ${url} is not ${NAME.withArticle} server that this command can read a drawing from. Give the address of your ${NAME.display} server with --server, or work on a folder with --dir.`
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/**
+ * Whether what a server handed back for a drawing has the parts that every drawing has. Only the sort of each
+ * part is asked and nothing inside it, so a drawing of an earlier or a later version reads as one of today.
+ */
+function hasThePartsOfADrawing(answer: unknown): boolean {
+  if (!isObject(answer) || !isObject(answer.document)) return false
+  const { settings, layers, views, nodes, edges } = answer.document
+  return isObject(settings) && Array.isArray(layers) && Array.isArray(views) && isObject(nodes) && isObject(edges)
+}
+
 function serverHandle(client: ArchClient, written: string, workspace: string): DiagramHandle {
   const id = forgivingId(written)
   return {
@@ -223,6 +239,7 @@ function serverHandle(client: ArchClient, written: string, workspace: string): D
     describe: () => `${showId(id.current())} on ${client.url}`,
     read: () => id.run(async (name) => {
       const fetched = await client.get(name)
+      if (!hasThePartsOfADrawing(fetched)) throw new CliError(noDrawingSaid(client.url), EXIT.unavailable)
       return { document: fetched.document, revision: fetched.revision, warnings: fetched.warnings, kept: keptAnswered(fetched) }
     }),
     apply: (ops, options = {}) => id.run(async (name) => {

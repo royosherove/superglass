@@ -145,15 +145,23 @@ describe('who may open the question', () => {
     expect(importersOf('setYes', 'src/ui/linked/standingYes.ts')).toEqual(['src/ui/linked/download.ts', 'src/ui/linked/forget.ts'])
   })
 
-  it('has a forget sent by one file, by one door that the answer of its question alone opens; the command alone opens that question', () => {
+  it('has a forget sent by one file, by one door that the answer of its question alone opens; the command and the list of the kept copies alone open that question', () => {
     expect(importersOf('askLinkedForget', 'src/remote/linked.ts')).toEqual(['src/ui/linked/forget.ts'])
     expect(importersOf('forgetByAnswer', 'src/ui/linked/forget.ts')).toEqual(['src/ui/linked/ForgetQuestion.tsx'])
-    expect(importersOf('askToForget', 'src/ui/linked/forget.ts')).toEqual(['src/commands/defs/diagrams.ts'])
+    expect(importersOf('askToForget', 'src/ui/linked/forget.ts')).toEqual(['src/commands/defs/diagrams.ts', 'src/ui/linked/KeptList.tsx'])
     // What the browser and the page forget with it is forgotten by that door alone.
     expect(importersOf('forgetDownload', 'src/ui/linked/downloaded.ts')).toEqual(['src/ui/linked/forget.ts'])
     expect(importersOf('forgetMet', 'src/ui/linked/opened.ts')).toEqual(['src/ui/linked/forget.ts'])
     // A row of the shape's own menu runs the command: the menu itself names no door of a forget.
     expect(importsOf('src/scene/overlay/contextMenu.ts').filter((line) => line.from.includes('ui/linked/forget'))).toEqual([])
+  })
+
+  it('has the list of the kept copies asked for by one file, whose door the command alone opens; the window sends nothing itself', () => {
+    expect(importersOf('askLinkedList', 'src/remote/linked.ts')).toEqual(['src/ui/linked/keptCopies.ts'])
+    expect(importersOf('openKeptList', 'src/ui/linked/keptCopies.ts')).toEqual(['src/commands/defs/diagrams.ts'])
+    expect(importsOf('src/ui/linked/KeptList.tsx').filter((line) => /remote\/linked|forgetByAnswer/.test(`${line.from} ${line.takes}`))).toEqual([])
+    // The list reads itself again after a forget: it hears of one from the door of the forget, and from nowhere else.
+    expect(importersOf('useForgetsAnswered', 'src/ui/linked/forget.ts')).toEqual(['src/ui/linked/keptCopies.ts'])
   })
 
   it('keeps the yes in a file that the menu of a shape can read: it names no module of the chat and none that asks a host', () => {

@@ -173,6 +173,32 @@ describe('colours', () => {
     return { shapes, connectors }
   }
 
+  it('writes the text of a connector in its own colour on a plate of its own colour, on a page and with none', () => {
+    const doc = sample('#0f2440')
+    Object.assign(doc.edges.auto.style, { textColor: '#ffe066', textBackground: '#101820' })
+    for (const flat of [buildFlatDiagram(doc), buildFlatDiagram(doc, { background: null })]) {
+      const label = byId(flat).connectors.auto.label
+      expect(label?.color).toBe('#ffe066')
+      expect(label?.plate).toMatchObject({ color: '#101820', opacity: EDGE_LABEL.flatOpacity })
+    }
+    // On a plate of its own colour a text that says no colour is in the ink that reads on the plate.
+    delete doc.edges.auto.style.textColor
+    expect(byId(buildFlatDiagram(doc)).connectors.auto.label?.color).toBe(INK_LIGHT)
+    doc.edges.auto.style.textBackground = '#ffe066'
+    expect(byId(buildFlatDiagram(doc)).connectors.auto.label?.color).toBe(INK_DARK)
+    // A see-through connector: its text is mixed toward the page, its plate is not.
+    Object.assign(doc.edges.auto.style, { textColor: '#e5383b', opacity: 0.5 })
+    const faint = byId(buildFlatDiagram(doc)).connectors.auto.label
+    expect(faint?.color).toBe(mix('#0f2440', '#e5383b', 0.5))
+    expect(faint?.plate?.color).toBe('#ffe066')
+  })
+
+  it('draws a connector whose colours of the text are no colours as one that says neither', () => {
+    const doc = sample('#0f2440')
+    Object.assign(doc.edges.auto.style, { textColor: 'red', textBackground: 'none' })
+    expect(byId(buildFlatDiagram(doc)).connectors.auto.label).toEqual(byId(buildFlatDiagram(sample('#0f2440'))).connectors.auto.label)
+  })
+
   it('resolves auto inks against a dark background', () => {
     const flat = buildFlatDiagram(sample('#0f2440'))
     const { shapes, connectors } = byId(flat)

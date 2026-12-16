@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LINK_ADDRESS_SAYS } from '../model/linkAddress'
 import type { LinkAddressRule } from '../model/linkAddress'
-import { askLinked, askLinkedCheck, askLinkedForget } from './linked'
+import { askLinked, askLinkedCheck, askLinkedForget, askLinkedList } from './linked'
 import type { LinkedAnswer } from './linked'
 
 const ADDRESS = 'https://diagrams.example/team/payments.superglass.json'
@@ -230,5 +230,60 @@ describe('what the server answers, read field by field', () => {
     expect(await ask(answeredNoJson(405))).toEqual({ why: 'no-server' })
     expect(await ask(answeredNoJson(404))).toEqual({ why: 'no-server' })
     expect(await ask(answeredNoJson(502))).toEqual({ why: 'failed' })
+  })
+})
+
+describe('the request for the list of the copies that the workspace keeps', () => {
+  const HASH = 'ab'.repeat(32)
+  const ROW = { hash: HASH, host: 'diagrams.example', fetched: '2026-12-05T16:12:00.000Z', bytes: 2048, fetchedHere: true }
+  const READ = { hash: HASH, host: 'diagrams.example', fetched: Date.parse(ROW.fetched), bytes: 2048, fetchedHere: true }
+  const list = (response: Response): ReturnType<typeof askLinkedList> => {
+    fetched.mockResolvedValue(response)
+    return askLinkedList(new AbortController().signal)
+  }
+
+  it('is one POST with the word "list" and no address, and reads each copy field by field', async () => {
+    expect(await list(answered(200, { copies: [{ ...ROW, address: ADDRESS, name: 'Payments' }], more: false }))).toEqual({ copies: [READ], more: false })
+    expect(fetched).toHaveBeenCalledTimes(1)
+    const [url, init] = fetched.mock.calls[0]
+    expect([url, init.method, JSON.parse(init.body as string)]).toEqual(['/api/linked', 'POST', { do: 'list' }])
+  })
+
+  it.each([
+    ['a hash that is no SHA-256', { hash: 'abc' }],
+    ['a host in capital letters', { host: 'Diagrams.Example' }],
+    ['this computer for its host', { host: 'localhost' }],
+    ['markup for its host', { host: `${String.fromCodePoint(60)}b${String.fromCodePoint(62)}.example` }],
+    ['a host with a mark that turns the direction of the text', { host: `a${String.fromCodePoint(0x202e)}b.example` }],
+    ['a host of 300 letters', { host: `${'a'.repeat(300)}.example` }],
+    ['a time in another form', { fetched: 'Sat, 05 Dec 2026 16:12:00 GMT' }],
+    ['a time that is a number', { fetched: 1_780_000_000_000 }],
+    ['a weight below nought', { bytes: -1 }],
+    ['a weight that is no whole number', { bytes: 1.5 }],
+    ['a weight that is a text', { bytes: '2048' }],
+  ])('takes a copy with %s for no row', async (_what, wrong) => {
+    expect(await list(answered(200, { copies: [{ ...ROW, ...wrong }, ROW, 'no row', null], more: false }))).toEqual({ copies: [READ], more: false })
+  })
+
+  it('takes 200 rows at the most, whatever came, and says that there are more', async () => {
+    const many = Array.from({ length: 201 }, (_, n) => ({ ...ROW, hash: n.toString(16).padStart(64, '0') }))
+    const read = await list(answered(200, { copies: many, more: false }))
+    expect(read).toMatchObject({ more: true })
+    expect((read as { copies: unknown[] }).copies).toHaveLength(200)
+  })
+
+  it('reads that the folder holds more only from a plain yes, and that a server downloaded a copy only from a plain yes', async () => {
+    expect(await list(answered(200, { copies: [{ ...ROW, fetchedHere: 'yes' }], more: 'yes' }))).toEqual({ copies: [{ ...READ, fetchedHere: false }], more: false })
+    expect(await list(answered(200, { copies: [], more: true }))).toEqual({ copies: [], more: true })
+  })
+
+  it.each([
+    [200, { copies: 'none' }, 'failed'],
+    [200, null, 'failed'],
+    [403, { error: 'A sentence of the server.', code: 'linked-needs-the-app' }, 'needs-the-app'],
+    [400, { error: 'A sentence of the server.', code: 'bad-request' }, 'failed'],
+    [404, {}, 'no-server'],
+  ])('reads a %i that brings no list as a kind, and never a sentence of the server', async (status, body, why) => {
+    expect(await list(answered(status, body))).toEqual({ why })
   })
 })

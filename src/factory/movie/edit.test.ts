@@ -153,6 +153,7 @@ describe('camera marks whose step is gone', () => {
     const orphan = homeless({ ...movie, plays: { story: 's_gone' } }, story.doc)
     expect(orphan).toEqual({ story: true, marks: [] })
     expect(homelessWords(orphan)).toBe('The story of this movie was removed: the movie is kept and is not played.')
+    expect(homelessWords(orphan, true)).toBe('The scenario of this movie was removed: the movie is kept and is not played.')
   })
 })
 

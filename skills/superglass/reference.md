@@ -126,7 +126,7 @@ A failure prints `{ "error": "…", "exit": 4, "opIndex": 1 }` on standard error
 | `screenshot_diagram` | `id`, `view?` (`3d`, `2d`), `camera?`, `width?`, `height?`, `diagram?` | the picture, as an image you can see |
 | `delete_diagram` | `id` | |
 | `open_in_browser` | `id`, `view?`, `launch?` | the address of the app showing it (and opens the browser unless `launch: false` or the open app already has the diagram) |
-| `get_view` | `id` | what the person has on screen: 2D / 3D, the open inner diagram, the selection, what is shown, layers in focus; in Basic, whether the data flow is playing, paused or stopped and which shapes' data is shown alone |
+| `get_view` | `id` | what the person has on screen: 2D / 3D, the open inner diagram, the selection, what is shown, layers in focus; in Basic, whether the data flow is playing, paused or stopped and which shapes' data is shown alone; at a breakpoint, where the run paused, which breakpoint it is of how many, and the rows of the watch window |
 | `select` | `id`, `shapes?`, `connectors?`, `frame?`, `diagram?` | selects them in the app (nothing: clears) |
 | `show_only` | `id`, `shapes` or `where` (`concept`, `kind`, `family`, `does`), `frame?`, `diagram?` | only these shapes are shown, until `show_all`; `where: { "family": "Agents" }` shows the agents |
 | `show_all` | `id`, `layers?`, `frame?` | everything shown again |
@@ -251,7 +251,7 @@ A list of JSON objects, each with an `op`. A batch is applied in order, as a who
 | `linkSubDiagram` | `shape` or `shapes`, `to`! (a sub-diagram, or `null` to unlink; one nobody points at is removed) |
 | `wrapShapes` | `shapes`! (two or more, by id or label), `concept` or `kind` (what the new shape is; default: a rounded box), `label`, `layer` (the one of their layers it stands on; default: the one that holds most of them), `id`. They and the connectors between them become the diagram inside one new shape; connectors to other shapes end at it, each saying the shape it led to (`toInside`, `fromInside`) |
 | `unwrapShape` | `shape`! (one with a diagram inside that no other shape opens). The reverse of `wrapShapes`: the diagram inside comes back onto the diagram the shape stands on, each connector that ended at the shape ends at the shape inside it said, the scenarios follow, and the shape goes. The result lists the shapes that came out and says what was done, as the app's toast does: where the connectors that said no shape inside end and start now, and "1 story has steps that cannot happen now" where a scenario's story went through the shape in one step and has none for what came out |
-| `copyShapes` | `shapes`! (one or more, by id or label), `into` (the diagram the copies go to: a sub-diagram id or name, or `root`; default: the diagram the shapes are in), `layer` (every copy stands on this layer of that diagram; default: each on the layer of its original, and in another diagram on the same storeys, counted from its ground layer), `position` {x, z} (where the middle of the copies lands; default: beside the originals, or at their own places on another layer or in another diagram). Copies the shapes with the connectors between them; a copy opens the same diagram inside as its original. To move shapes into another diagram, copy them there and remove the originals in the same batch. The result lists the new shapes (`ids`, in the order named) and the new connectors (`connectors`). For three copies, send it three times. |
+| `copyShapes` | `shapes`! (one or more, by id or label), `into` (the diagram the copies go to: a sub-diagram id or name, or `root`; default: the diagram the shapes are in), `layer` (every copy stands on this layer of that diagram; default: each on the layer of its original, and in another diagram on the same storeys, counted from its ground layer), `position` {x, z} (where the middle of the copies lands; default: beside the originals, or at their own places on another layer or in another diagram; at the middle of the originals the copies lie exactly on them, and `say` tells you so). Copies the shapes with the connectors between them; a copy opens the same diagram inside as its original. To move shapes into another diagram, copy them there and remove the originals in the same batch. The result lists the new shapes (`ids`, in the order named) and the new connectors (`connectors`). For three copies, send it three times. |
 | `groupShapes` | `shape` or `shapes` (two or more of one layer), `id`. Makes them a group, as Group does in the app: a person picks and moves them as one. A shape of another group brings its group. The result has the id of the group and every shape in it |
 | `ungroupShapes` | `shape` or `shapes` (one shape of a group is enough). Every group that a named shape is in becomes separate shapes again |
 | `saveView` | `name`, `look`: `iso` (default) \| `top` \| `front` \| `side`, or `position` and `target` (each `[x, y, z]`, y up), `projection` (`perspective` or `orthographic`; it goes with `look` too), `zoom`, `start`: `true` makes it the start view, the view the drawing opens with (one at the most for each diagram: with `diagram` it is the view from which a person who goes inside that shape is shown its diagram; `false` takes the mark off; with `start` and nothing of the camera a view that is there keeps its camera) |
@@ -355,8 +355,9 @@ it can be used.
   `tiles`, `notation`, `schematic`, `slate`, `pictograms`, `silhouettes`, `factory-floor`) restyles every concept shape and nothing else. Sizes
   differ between themes: `superglass catalogue --theme <theme>` / `get_catalogue {id}` lists them for one.
   A dark or a neon look of all its colours: `{ "op": "setSettings", "palette": "dark" }` (or `neon`). The answer
-  counts what turned and how many colours of your own became automatic; to take in shapes that were added
-  since, set it again. `none` brings back every colour that the look turned and nobody changed since.
+  counts what turned and how many colours of your own became automatic. A shape that is added while the look
+  stands comes in the look; to take in what was pasted since, set it again. `none` brings back every colour
+  that the look turned and nobody changed since.
 - **A picture of your own** for a shape: `addShape` with `artSvg` (SVG text: a `viewBox` and plain filled shapes).
   To change it, `updateShape` with `artSvg`: the shape keeps its id, its connectors and its steps. Removing it and
   adding another under the same id in ONE batch is refused (an id that a batch removed stays in use until the
@@ -420,7 +421,7 @@ change their VIEW and leave the diagram alone:
 
 | | MCP tool | Command line |
 | --- | --- | --- |
-| what they are looking at and have selected ("this", "these"), and while they present the slide in hand (`slide in hand: view 2 of 5, "Detail"`) | `get_view` | `superglass view <diagram>` |
+| what they are looking at and have selected ("this", "these"), and while they present the slide in hand (`slide in hand: view 2 of 5, "Detail"`), and at a breakpoint where the run paused | `get_view` | `superglass view <diagram>` |
 | select shapes | `select` | `superglass view <diagram> select <shape>…` |
 | show only some shapes; everything again | `show_only`, `show_all` | `… show-only <shape>…`, `… show-all` |
 | dim all layers but some; hide layers on their screen; bring one back | `focus_layers` | `… focus <layer>…`, `… hide <layer>…`, `… show <layer>…` |

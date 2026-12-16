@@ -48,6 +48,13 @@
   --agent-waiting-side: calc(8 * var(--sp-1));
   --agent-composer-gap: 6px;
   --agent-pictures-row: calc(var(--agent-waiting-side) + var(--agent-composer-gap));
+  /*
+   * How readily a piece of the foot gives way where the foot has less room than it would take: the things to ask
+   * first, then a sentence above the box, then the box (which shrinks by 1). Each step is a million times the
+   * next, so a piece has given all it can before the next gives a pixel.
+   */
+  --agent-gives-first: 1000000000000;
+  --agent-gives-second: 1000000;
 }
 
 /* Files held over the tab (src/ui/agent/filesHeld.ts): the frame of the drawing's drop (.so-drop of
@@ -447,9 +454,11 @@
 
 /*
  * The foot never leaves the panel. Where the header and the foot together are taller than the panel (a long note
- * in the header of a narrow panel in a low window) the foot is as high as the room that is left: the message box
- * and its row stay whole, and the suggestions under them scroll (.agent__asks, below). The foot itself scrolls
- * nothing: a notice hangs out of it, over the conversation.
+ * in the header of a narrow panel in a low window) the foot is as high as the room that is left, and its pieces
+ * give way in one order: the suggestions under the box scroll (.agent__asks, below), then a sentence above the
+ * box keeps three of its lines and scrolls, then the box shows fewer of its lines. The chips, the pictures, the
+ * line under the box and its row stay whole. The foot itself scrolls nothing: a notice hangs out of it, over the
+ * conversation.
  */
 .agent__foot {
   position: relative;
@@ -571,12 +580,55 @@
   display: flex;
   flex-direction: column;
   gap: var(--agent-composer-gap);
-  /* It may be lower than what it holds: its suggestions then scroll, and nothing else of it gives way. */
+  /* It may be lower than what it holds: its pieces then give way in their order. */
   min-height: 0;
 }
 
 .agent__composer > :not(.agent__asks) {
   flex: none;
+}
+
+/*
+ * The box gives way last: it shows fewer of its lines, one at the least, and scrolls its own text. The field
+ * writes `hidden` on itself while its text fits the height it asked for, which this overrules.
+ */
+.agent__composer > .agent__box {
+  flex: 0 1 auto;
+  overflow-y: auto !important;
+}
+
+/*
+ * What stands above the box (the files and the pictures that wait, each with its sentence) are pieces of the
+ * foot itself, so that each gives way, or does not, in the foot's one order: the 4px between two of them are kept.
+ */
+.agent__files > :not(:last-child) {
+  margin-bottom: calc(var(--sp-1) - var(--agent-composer-gap));
+}
+
+.agent__pictures > :not(:last-child) {
+  margin-bottom: calc(var(--sp-1) - var(--agent-composer-gap));
+}
+
+/*
+ * A sentence above the box gives way before the box: down to three of its lines, or to all of them where it has
+ * fewer, and its words scroll in what it keeps, with its button beside them. Its least height is the lesser of
+ * its own and of the height said here; that holds only for a piece whose basis is its content, so the height is
+ * said only where a browser knows such a basis.
+ */
+@supports (flex-basis: content) and (height: 1lh) {
+  .agent__files-said,
+  .agent__pictures-said {
+    flex: 0 var(--agent-gives-second) content;
+    height: 3lh;
+    min-height: auto;
+  }
+
+  .agent__files-said > .k-status__text,
+  .agent__pictures-said > .k-status__text {
+    align-self: stretch;
+    min-height: 0;
+    overflow-y: auto;
+  }
 }
 
 .agent__composer-row {
@@ -646,6 +698,7 @@
   padding: 4px;
   overflow-y: auto;
   list-style: none;
+  flex-shrink: var(--agent-gives-first);
 }
 
 /*

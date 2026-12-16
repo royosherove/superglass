@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { Group } from 'three'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { HEAD_IN_FLIGHT } from '../../geometry/shownStretch'
-import { resolveEdgeColor, selectionColor } from '../../model/colors'
+import { edgeTextColors, resolveEdgeColor, selectionColor } from '../../model/colors'
 import { connectorTextSize } from '../../model/textSize'
 import type { Color, EdgeItem, ID, Vec2 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -226,6 +226,9 @@ function ShownEdge({
   // The colour the connector glows in is its own, at full strength: its halo's, and what the line and arrowheads
   // of a faint connector come up to. A mark keeps its colour whatever travels; it grows heavier and has the halo.
   const own = resolveEdgeColor(edge, background)
+  // The plate under the text follows the page unless the connector says a colour for it.
+  const textColours = edgeTextColors(edge, background)
+  const ownPlate = textColours.ownPlate ? textColours.plate : undefined
   // What React paints the parts with: the connector as it is with no lens.
   const rest = edgeColours(look, own, null, marked)
   // What is painted over them (tint.ts), read by the parts every frame: the colour of the connector's group in
@@ -409,6 +412,7 @@ function ShownEdge({
           at={labelAt}
           color={rest.label}
           background={background}
+          plate={ownPlate}
           fontSize={fontSize}
           flat={flat}
           halfWidth={halfWidth}

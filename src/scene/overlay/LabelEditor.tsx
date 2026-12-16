@@ -7,7 +7,7 @@ import '../../assets/fonts/dejavu-sans-mono/mono.css'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { TEXT_FIELD } from '../../commands/defs/homeLoopWords'
-import { inkFor, labelOnBackground, resolveTextColor } from '../../model/colors'
+import { edgeTextColors, inkFor, labelOnBackground, resolveTextColor } from '../../model/colors'
 import { homeLoopsOf } from '../../model/homeLoop'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -85,7 +85,7 @@ function OpenEditor({ target: asked }: { target: EditingTarget }) {
     lineHeight: lineHeightOf(initial, node?.style.font),
     color: nodeInk ?? (edge ? edgeLook(edge, background, PLAIN).label : homeLoop ? tintOn(homeLoop.color, background) : undefined),
     // What the text is read against, for when the field needs a backing of its own.
-    '--so-backing': node && !labelOnBackground(node) ? node.style.fill : background,
+    '--so-backing': node && !labelOnBackground(node) ? node.style.fill : edge ? edgeTextColors(edge, background).plate : background,
     // Standing up, a shape's name is on a tag in the shape's colour, in the ink for that (as NodeMesh hands
     // them to the label), also when lying down it is a caption read against the sheet.
     '--so-tag': node?.style.fill,

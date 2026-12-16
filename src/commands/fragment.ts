@@ -428,6 +428,8 @@ function parseEdge(raw: unknown, nodeIds: ReadonlySet<ID>): EdgeItem | null {
       arrowEnd: oneOf(style.arrowEnd, ARROW_HEADS),
       opacity: finite(style.opacity, 0, 1),
       fontSize: finite(style.fontSize, TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most),
+      textColor: color(style.textColor),
+      textBackground: color(style.textBackground),
       colorDrawn: autoColor(style.colorDrawn),
     }),
     flow: Object.keys(flow).length > 0 ? flow : undefined,

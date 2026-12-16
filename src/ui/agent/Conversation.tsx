@@ -103,7 +103,7 @@ function useClock(on: boolean): number {
 }
 
 /** The last line of a turn: what the agent is doing right now, or how the turn ended. */
-function TurnEnd({ turn, last }: { turn: ChatTurn; last: boolean }) {
+function TurnEnd({ turn, last, resting }: { turn: ChatTurn; last: boolean; resting: boolean }) {
   const stopping = useAgent((s) => s.stopping === turn.key)
   const working = isWorking(turn)
   const now = useClock(working)
@@ -138,7 +138,10 @@ function TurnEnd({ turn, last }: { turn: ChatTurn; last: boolean }) {
       {turn.status === 'failed' ? 'Try again' : 'Ask again'}
     </Button>
   )
-  const again = last && turn.message && (unheld ? <span className="agent__pictures-again">{pasteToAskAgain(turn.pictures?.length ?? 0)}</span> : askAgain)
+  // Under the last turn; and under every message that was not sent (it failed and holds no name of the server),
+  // wherever it stands, while no agent works: a press sends it again as the newest message, and its row stays.
+  const notSent = turn.status === 'failed' && turn.id === null
+  const again = (last || (resting && notSent)) && turn.message && (unheld ? <span className="agent__pictures-again">{pasteToAskAgain(turn.pictures?.length ?? 0)}</span> : askAgain)
   // How the turn ended, in the words that are also what copying it gives (`endWords`).
   const words = endWords(turn)
   if (turn.status === 'stopped') {
@@ -182,6 +185,8 @@ interface TurnProps {
   chatId: string
   turn: ChatTurn
   last: boolean
+  /** True while no agent works in the chat. */
+  resting: boolean
   /** Which of the turn's two messages Tab stops at, if either: the conversation has one such stop. */
   stop: 'asked' | 'answer' | null
   /** True for two seconds after the answer was copied: its button says so. */
@@ -192,7 +197,7 @@ interface TurnProps {
   onCopy: (id: string, text: string, whose: 'asked' | 'answer') => void
 }
 
-const Turn = memo(function Turn({ chatId, turn, last, stop, copied, onStop, onCopy }: TurnProps) {
+const Turn = memo(function Turn({ chatId, turn, last, resting, stop, copied, onStop, onCopy }: TurnProps) {
   const working = isWorking(turn)
   const ids = messageIds(turn)
   const answer = working ? '' : answerCopyText(turn)
@@ -258,7 +263,7 @@ const Turn = memo(function Turn({ chatId, turn, last, stop, copied, onStop, onCo
             <Activity key={i} lines={item.lines} live={working && i === turn.items.length - 1} of={turn.id === null ? null : { chatId, turn: turn.id }} />
           ),
         )}
-        <TurnEnd turn={turn} last={last} />
+        <TurnEnd turn={turn} last={last} resting={resting} />
         {answer && (
           <div className="agent__tools" data-copied={copied ? '' : undefined}>
             <Button
@@ -343,6 +348,7 @@ export function Conversation({ chat }: { chat: Chat }) {
               chatId={chat.chatId}
               turn={turn}
               last={i === chat.turns.length - 1}
+              resting={!isWorking(lastTurn)}
               stop={at === ids.asked ? 'asked' : at === ids.answer ? 'answer' : null}
               copied={copied === ids.answer}
               onStop={setStop}

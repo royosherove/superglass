@@ -18,6 +18,12 @@ export const BROWSER_DEFAULT = 'Browser default'
 /** Said in place of the list where no row holds the letters typed. */
 export const NO_VOICE_MATCHES = 'No voice matches.'
 
+/**
+ * Said under the heading's line while the voice that a person chose is not offered and another reads: the name
+ * of the chosen voice, the words after it, the name of the voice that reads, and the sentence's end.
+ */
+export const readsInstead = <Name>(chosen: Name, reads: Name): [Name, string, Name, string] => [chosen, ' shares its name with an online voice, so ', reads, ' reads instead.']
+
 /** The button that says one sentence in the voice that reads now. */
 export const HEAR_IT = 'Hear it'
 

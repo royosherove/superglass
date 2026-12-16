@@ -162,6 +162,8 @@ export function notShown(shown: number | null, total: number, layers: number, hi
 
 /** The press of the chip that says where a run stands at a breakpoint: the simple UI's word for Play at a stop. */
 export const CONTINUE = 'Continue'
+/** The press of that chip where it is the jump to the next breakpoint: the first word of the command's title, which is the button's tip and name. */
+export const JUMP = 'Jump'
 
 /*
  * The words of the foot line, which stands in the status bar's cell: every other word of it is the classic

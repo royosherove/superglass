@@ -11,7 +11,7 @@ import { maxTextureSize, stageSize } from '../capture'
 import type { PixelSize } from '../capture'
 import { exportText, handedRunName, isSlowFormat, storyBoard } from '../index'
 import type { ExportFormat, ExportWhat } from '../index'
-import { filmOf, filmSize, filmTimesOf, filmWeight, sizeWords, stopsThatFit } from '../movie'
+import { filmOf, filmSize, filmStops, filmTimesOf, filmWeight, sizeWords, stopsThatFit } from '../movie'
 import { canRecord, cannotRecordMessage, documentCanDive, documentHasFlow, filmTooLong, playbackFactsOf, storyLimit } from '../video'
 import type { VideoFormat } from '../video'
 import { movieOnDialog, useMovieChosen, useMovieOnDialog } from './movieChosen'
@@ -237,19 +237,20 @@ export function useUnavailableFormats(): Partial<Record<ExportFormat, string>> {
 
 /**
  * What the dialog says of a movie's film before it is made ("16 steps, about 1 min 24 s, 1920 × 1080, about 28
- * MB"), or why it cannot be made in this format; null in a document with no movie. Pure.
+ * MB"; "5 stops, …" of a run that nobody told), or why it cannot be made in this format; null in a document with
+ * no movie. Pure. (Exported for its tests.)
  */
-function filmSaid(doc: ArchDocument, movieId: ID | null, format: VideoFormat, chosen: PixelSize | null): { made: string } | { refused: string } | null {
+export function filmSaid(doc: ArchDocument, movieId: ID | null, format: VideoFormat, chosen: PixelSize | null): { made: string } | { refused: string } | null {
   const movie = movieOnDialog(doc, movieId)
   if (!movie) return null
   const film = filmOf(doc, movie.id)
   if ('refused' in film) return film
   const times = filmTimesOf(doc, film)
   const fits = stopsThatFit(times, storyLimit(format))
-  if (fits) return { refused: filmTooLong(format, fits) }
-  const steps = times.beats.reduce((count, beat) => count + beat.steps.length, 0)
+  const { count, stop } = filmStops(times)
+  if (fits) return { refused: filmTooLong(format, fits, film, stop) }
   const size = filmSize(movie.shape, format, chosen)
-  return { made: `${steps === 1 ? '1 step' : `${steps} steps`}, about ${clipLength(times.seconds)}, ${sizeWords(size)}, about ${filmWeight(times, size, format)} MB` }
+  return { made: `${count} ${count === 1 ? stop.one : stop.many}, about ${clipLength(times.seconds)}, ${sizeWords(size)}, about ${filmWeight(times, size, format)} MB` }
 }
 
 /** `filmSaid` of the movie the dialog is on, in the size chosen for it; null for a format that is no film. */

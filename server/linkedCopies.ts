@@ -3,6 +3,7 @@ import { accessSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, open
 import type { Stats } from 'node:fs'
 import path from 'node:path'
 import { isHash } from '../src/files/sha256'
+import { readLinkAddress } from '../src/model/linkAddress'
 import type { LinkAddress } from '../src/model/linkAddress'
 import { DocumentError, parseDocument, serializeDocument } from '../src/model/validate'
 import type { DocumentErrorKind } from '../src/model/validate'
@@ -42,6 +43,8 @@ import type { Validators } from './outside'
  * a dot and no file in it ends as a diagram's does, so nothing that lists, reads or watches diagrams sees it.
  *
  * Only `forgetCopy` removes what is kept of an address for good, and only the route's word `forget` calls it.
+ * `listCopies` says which copies the folder keeps, from its names and its small files alone: it opens no
+ * diagram, and it writes, moves and makes nothing.
  */
 
 /** The folder's name in the workspace. */
@@ -571,4 +574,56 @@ export function forgetCopy(dir: string, target: LinkAddress): Forgotten {
   }
   if (lay.length === 0) return 'no-copy'
   return lay.some((file) => seenAt(file) !== undefined) ? 'not-removed' : 'forgotten'
+}
+
+/** What the list says of one kept copy: what the app's page shows of it, and never an address, a name or a path. */
+export interface ListedCopy {
+  /** The SHA-256 of the address, which names the files: by it the page holds the copy against an address that it knows. */
+  hash: string
+  /** The host that the small file names. */
+  host: string
+  /** When the small file says the copy was downloaded. */
+  fetched: string
+  /** What lies under the four names of the copy weighs as it lies, in bytes: plain files alone. */
+  bytes: number
+  /** True where this running server downloaded this very copy itself. */
+  fetchedHere: boolean
+}
+
+/**
+ * The copies that the folder keeps, `MOST_ADDRESSES` of them at the most, and whether it holds more than were
+ * looked at. A copy is a small file of this version that reads field by field as this server writes one, and
+ * whose host is a name that the host of a link can have. Only the folder's names and its small files are read,
+ * each as every file here is: to its bound, never through a link, never waiting for what is no file. What a
+ * copy weighs is looked at and not opened. Nothing where the folder is not the server's own: listing makes none.
+ */
+export function listCopies(dir: string): { copies: ListedCopy[]; more: boolean } {
+  const folder = path.join(dir, LINKED_FOLDER)
+  let names: string[] = []
+  try {
+    if (isOwnFolder(folder)) names = readdirSync(folder)
+  } catch {
+    // A folder that cannot be read lists nothing.
+  }
+  const smallFiles = names.slice(0, MOST_NAMES).filter((name) => SMALL_FILE.test(name))
+  const copies = smallFiles.slice(0, MOST_ADDRESSES).flatMap((name): ListedCopy[] => {
+    const place: Place = { folder, hash: name.slice(0, name.indexOf('.')) }
+    let said: unknown
+    try {
+      said = JSON.parse(textOf(at(place, SMALL), SMALL_BYTES) ?? '')
+    } catch {
+      return []
+    }
+    const copy = keptOf(said)
+    if (copy === null) return []
+    const { version, host } = said as Record<string, unknown>
+    const named = typeof host === 'string' ? readLinkAddress(`https://${host}/`) : null
+    if (version !== VERSION || named === null || 'refused' in named || named.host !== host) return []
+    const bytes = [COPY, SMALL, NEXT, PREVIOUS].reduce((sum, ending) => {
+      const there = lookAt(at(place, ending))
+      return there?.isFile() ? sum + there.size : sum
+    }, 0)
+    return [{ hash: place.hash, host: named.host, fetched: copy.facts.fetched, bytes, fetchedHere: wroteHere.get(at(place, COPY)) === saidOf(copy) }]
+  })
+  return { copies, more: names.length > MOST_NAMES || smallFiles.length > MOST_ADDRESSES }
 }

@@ -2,22 +2,26 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { LET_LAYER_DOWN, LET_LAYER_DOWN_TITLE } from '../../commands/defs/layerRaise'
 import { inFactory } from '../../commands/interface'
 import { commandUnavailable } from '../../commands/meta'
-import { runCommand } from '../../commands/registry'
+import { liveChord, onCommandsChanged, runCommand } from '../../commands/registry'
 import { useRun } from '../../factory'
-import { CONTINUE, notShown, SEE_ALL } from '../../factory/words/leanLines'
+import { reducedMotion } from '../../factory/runStore'
+import { CONTINUE, JUMP, notShown, SEE_ALL } from '../../factory/words/leanLines'
 import { WATCH_HINT_AT_STOP } from '../../factory/words/watch'
+import { NEXT_TITLE } from '../../runDebug/words'
 import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { useRunDebug } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
+import { TO_BREAKPOINT } from '../breakpoints/ids'
 import { stopCountNow, stopSaysNow } from '../breakpoints/onStop'
 import { CommandButton } from '../chrome/CommandButton'
 import { useCommand } from '../chrome/useCommand'
 import { raisedLabel } from '../chrome/statusText'
 import { useCounts, useRaised } from '../chrome/useStatus'
-import { Tooltip } from '../kit'
+import { Button, Tooltip } from '../kit'
 import { useListStands } from '../layersHidden/stands'
 import { onBreakMark } from '../runWatch/follow'
+import { useReducedMotion } from '../tutorials/useReducedMotion'
 import { notShownNow } from './layerRows'
 
 /*
@@ -58,29 +62,68 @@ export function onStopChange(listener: () => void): () => void {
   return () => stops.forEach((stop) => stop())
 }
 
+/** What `play` of the run's store asks before it plays nothing: the run goes by the clock and less motion is asked of it. */
+const playsNothingNow = (): boolean => useRun.getState().motion === 'time' && reducedMotion()
+
+/**
+ * Whether "Play" plays nothing by itself here: a run that goes by the clock, on a computer that asks for less
+ * motion. A run in steps plays there, each step landing at once, and so does everything while a picture or a
+ * film is made or a movie drives. The one place that answers it, for the sentence of the place and for the
+ * stop's chip: it follows the computer's setting while the page is open, and the stores that `onStopChange` hears.
+ */
+export function usePlaysNothing(): boolean {
+  const lessMotion = useReducedMotion()
+  const nothing = useSyncExternalStore(onStopChange, playsNothingNow, playsNothingNow)
+  return lessMotion && nothing
+}
+
+/**
+ * The jump to the next breakpoint as a chip's button: one word, so that the count of the stop keeps its room. The
+ * command's own title is its tip and its name for a screen reader. The tip names the key that the list of
+ * commands shows for the jump, which is on no function key; the button is grey where the jump cannot run.
+ */
+function JumpButton() {
+  const { title = NEXT_TITLE, enabled } = useCommand(TO_BREAKPOINT)
+  const chord = useSyncExternalStore(onCommandsChanged, () => liveChord(TO_BREAKPOINT))
+  return (
+    <Tooltip content={title} shortcut={chord} side="bottom">
+      <Button size="sm" aria-label={title} data-command={TO_BREAKPOINT} disabled={!enabled} onClick={() => void runCommand(TO_BREAKPOINT)}>
+        {JUMP}
+      </Button>
+    </Tooltip>
+  )
+}
+
 /** The words that `said` ends with after a blank, taken off: what stands before them. */
 const without = (said: string, end: string): string => said.slice(0, -end.length - 1)
 
 /**
  * A run that stands at a breakpoint: the stop's own sentence; then which stop it is and how many there are
- * ("Breakpoint 2 of 18."); then how the values are found, until they were seen once; and "Continue". Where the
- * line is short the hint gives way before the count, and the sentence is never cut. The count is handed in by
- * the one place that laid it after the sentence (`stopCountNow`), and is taken off the end as the hint is: no
- * word is looked for in the sentence.
+ * ("Breakpoint 2 of 18."); then how the values are found, until they were seen once; and one button. The button
+ * is "Continue", which plays on; in AI factory, where "Play" plays nothing by itself (`usePlaysNothing`), it is
+ * the jump to the next breakpoint. Where the line is short the hint gives way before the count, and the sentence
+ * is never cut. The count is handed in by the one place that laid it after the sentence (`stopCountNow`), and is
+ * taken off the end as the hint is: no word is looked for in the sentence.
  */
 function StopChip() {
   const says = useSyncExternalStore(onStopChange, stopSaysNow, stopSaysNow)
   const count = useSyncExternalStore(onStopChange, stopCountNow, stopCountNow)
-  const play = PLAY[inFactory() ? 'factory' : 'basic']
+  const factory = inFactory()
+  const jumps = usePlaysNothing() && factory
+  const play = PLAY[factory ? 'factory' : 'basic']
   const title = useCommand(play).title
   if (says === null) return null
   const hint = says.endsWith(` ${WATCH_HINT_AT_STOP}`) ? WATCH_HINT_AT_STOP : undefined
   const counted = hint === undefined ? says : without(says, hint)
   return (
     <Chip name="stop" words={count === null ? counted : without(counted, count)} count={count ?? undefined} more={hint}>
-      <CommandButton command={play} label={title ?? CONTINUE} size="sm" tooltipSide="bottom">
-        {CONTINUE}
-      </CommandButton>
+      {jumps ? (
+        <JumpButton />
+      ) : (
+        <CommandButton command={play} label={title ?? CONTINUE} size="sm" tooltipSide="bottom">
+          {CONTINUE}
+        </CommandButton>
+      )}
     </Chip>
   )
 }

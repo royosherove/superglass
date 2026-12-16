@@ -1,4 +1,4 @@
-import { graphOfRun, openScenario, runReader, useRun } from '../../factory/runStore'
+import { graphOfRun, openScenario, phaseOfRun, runReader, useRun } from '../../factory/runStore'
 import { verdict, verdictText } from '../../factory/simulate'
 import { factoryOf, hasLoad, isTour } from '../../model/factory'
 import type { AgentUiContext } from '../../remote/agent'
@@ -6,6 +6,7 @@ import { currentViewState } from '../../remote/uiActions'
 import { useDoc } from '../../store/docStore'
 import { isBuiltInView, useUI } from '../../store/uiStore'
 import { viewRow } from '../factory/viewList'
+import { saidAsOfPhase } from '../phases/words'
 
 /** The most of a sentence for what is in hand that goes out with a turn. */
 const MOST_IN_HAND = 400
@@ -31,8 +32,15 @@ function sentence(text: string | null | undefined, most = MOST_IN_HAND): string 
  *   of what limits how much the load gets done, or of why nothing does. None while the card has no such
  *   sentence yet (no load on the stage, or the bottleneck not read yet): the verdict is Simulate's to say.
  * - In every view: nothing while the run on the stage is a recorded one.
+ * - Where the run on the stage is of a phase, the sentence ends with the phase (", as of “Pilot”").
  */
 export function inHandSentence(picked: string | null, bottleneck: string | null = null): string | null {
+  const said = saidInHand(picked, bottleneck)
+  return said === null ? null : saidAsOfPhase(said, phaseOfRun(), MOST_IN_HAND)
+}
+
+/** That sentence as the open view says it, before the phase of the run. */
+function saidInHand(picked: string | null, bottleneck: string | null): string | null {
   const view = useUI.getState().factoryView
   const state = useRun.getState()
   // A recorded run is somebody's real system (the owner's feature "traces"): the tab says that one is on its

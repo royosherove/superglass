@@ -148,6 +148,7 @@ describe('the words of a check for changes', () => {
       previous: 'Use the previous copy of the linked diagram',
       itself: 'Check the linked diagram when I go inside',
       forget: 'Forget the copy of the linked diagram',
+      list: 'Kept copies of linked diagrams…',
     })
     expect([COPY_ROWS.check('example.com'), COPY_ROWS.stop('example.com'), COPY_ROWS.update('example.com'), COPY_ROWS.previous('example.com', 'updated')]).toEqual([
       'Check example.com for changes',
@@ -247,7 +248,7 @@ describe('why no diagram came, in a person’s words', () => {
     [{ why: 'failed' }, 'Something went wrong on the server, and nothing was downloaded.'],
     [{ why: 'no-server' }, 'No Superglass server that downloads linked diagrams answers here.'],
     [{ why: 'no-copy' }, 'No copy of this diagram is kept: go inside the shape to download it.'],
-    [{ why: 'full' }, 'The folder of linked diagrams in this workspace is full, so nothing was downloaded. Empty its folder .linked to make room.'],
+    [{ why: 'full' }, `The folder of linked diagrams in this workspace is full, so nothing was downloaded. To make room, choose “${COPY_COMMANDS.list}” in the list of commands and forget copies that you no longer need, or empty its folder .linked.`],
     [{ why: 'cannot-keep' }, 'The server could not write into the folder of linked diagrams in this workspace, so nothing was kept or changed.'],
     [{ why: 'no-next' }, 'No changed diagram waits to be taken: choose “Check the linked diagram for changes” first.'],
     [{ why: 'not-put-back' }, 'The folder “.linked” of the workspace could not be written, and not every file could be put back where it was. Nothing was removed: your copy is in that folder, whole, but it may lie under another name. docs/running.md says how to bring it back.'],

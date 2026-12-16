@@ -66,6 +66,7 @@ const NIGHT = '#0f2440'
 const INK = '#f5f7fb'
 const READS = '#7fd6e8'
 const WRITES = '#3d6dff'
+const OWN_PLATE = '#ffe066'
 
 let root: ReconcilerRoot<HTMLCanvasElement>
 let store: RootStore
@@ -84,7 +85,7 @@ function frame(): void {
   })
 }
 
-function mount(text: string, color: Color = INK): void {
+function mount(text: string, color: Color = INK, ownPlate?: Color): void {
   const fade: EdgeFade = { layers: { source: 'l', target: 'l' }, opacity: 1 }
   act(() => {
     store = root.render(
@@ -93,6 +94,7 @@ function mount(text: string, color: Color = INK): void {
         at={{ x: 0, y: 0, z: 0 }}
         color={color}
         background={NIGHT}
+        plate={ownPlate}
         fontSize={connectorTextSize(undefined, {})}
         flat
         halfWidth={30}
@@ -206,5 +208,31 @@ describe('a label painted with the system\'s fonts, in the colour of its lens', 
     for (let i = 0; i < 3; i++) frame()
     expect(seen.painted.at(-1)?.color).toBe(INK)
     expect(seen.painted).toHaveLength(4)
+  })
+})
+
+describe('a label on a plate of its own colour', () => {
+  const shows = (colour: Color) => plate().material.visible && plate().material.color.equals(new THREE.Color(colour))
+
+  it('keeps the plate in that colour under a lens and whatever colour is behind the scene', () => {
+    mount('reads', INK, OWN_PLATE)
+    expect(shows(OWN_PLATE)).toBe(true)
+    tint = WRITES
+    frame()
+    expect(shows(OWN_PLATE)).toBe(true)
+    state().scene.background = new THREE.Color('#ffffff')
+    frame()
+    expect(shows(OWN_PLATE)).toBe(true)
+  })
+
+  it('draws the plate where nothing is behind the scene, where a plate that follows the page is not drawn', () => {
+    mount('reads')
+    state().scene.background = null
+    frame()
+    expect(plate().material.visible).toBe(false)
+    mount('reads', INK, OWN_PLATE)
+    state().scene.background = null
+    frame()
+    expect(shows(OWN_PLATE)).toBe(true)
   })
 })

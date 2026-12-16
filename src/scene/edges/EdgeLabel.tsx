@@ -58,6 +58,8 @@ export interface EdgeLabelProps {
   color: Color
   /** The scene's background, for the plate that keeps lines from striking through the text. */
   background: Color
+  /** The colour that the connector says for the plate. Absent: the plate follows what is behind the scene. */
+  plate?: Color
   /** The size of the text, in world units. */
   fontSize: number
   /** Lie flat on the layer (the 2D view) rather than face the camera. */
@@ -82,7 +84,8 @@ export interface EdgeLabelProps {
  * fonts (`SystemText`, as the shapes' names are): the text renderer would go and fetch a font for it from a
  * public server, and without a network the label would never appear.
  *
- * In a lens the text is in the colour of the connector's group (tint.ts); the plate stays the background's.
+ * In a lens the text is in the colour of the connector's group (tint.ts); the plate stays the background's, or
+ * the connector's own.
  * The text renderer takes the colour as it draws. A painted text is a picture, and is painted again, once,
  * when the lens gives it another colour.
  */
@@ -91,6 +94,7 @@ export function EdgeLabel({
   at,
   color,
   background,
+  plate: ownPlate,
   fontSize,
   flat,
   halfWidth,
@@ -116,7 +120,7 @@ export function EdgeLabel({
     [onMeasure],
   )
   const shape = useMemo(() => plateShape(halfWidth, halfHeight), [halfWidth, halfHeight])
-  const fallback = useMemo(() => new ThreeColor(background), [background])
+  const fallback = useMemo(() => new ThreeColor(ownPlate ?? background), [ownPlate, background])
 
   // Orientation is set every frame rather than as a prop: in 3D it follows the camera.
   useFrame(({ camera, scene }) => {
@@ -153,10 +157,11 @@ export function EdgeLabel({
     if (!material) return
     // The plate takes the colour actually behind the scene, which an export may have replaced. With no
     // background at all (a transparent export) there is nothing to match: the gap in the line does the job.
+    // A plate in a colour that the connector says is drawn in it, whatever is behind the scene.
     const behind = scene.background
-    const solid = behind instanceof ThreeColor
-    material.visible = solid || behind !== null
-    material.color.copy(solid ? behind : fallback)
+    const follows = ownPlate === undefined && behind instanceof ThreeColor
+    material.visible = ownPlate !== undefined || behind !== null
+    material.color.copy(follows ? behind : fallback)
   })
 
   return (
@@ -165,7 +170,7 @@ export function EdgeLabel({
         <shapeGeometry args={[shape, 6]} />
         <meshBasicMaterial
           ref={plate}
-          color={background}
+          color={ownPlate ?? background}
           toneMapped={false}
           polygonOffset
           polygonOffsetFactor={0}

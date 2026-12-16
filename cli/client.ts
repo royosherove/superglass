@@ -2,7 +2,7 @@ import { request as httpRequest } from 'node:http'
 import type { IncomingHttpHeaders } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import type { Catalogue, CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, FactoryReport, OpResult, RunAnswer, RunRequest, ScenarioInfo, UiAction, ViewState } from '../src/api'
-import { show } from '../src/api/fields'
+import { isRecord, OpError, show } from '../src/api/fields'
 import type { LivePassed } from '../src/api/liveMessage'
 import type { ViewReport } from '../src/api/view'
 import { variableValue, variableWritten } from '../src/api/variables.mjs'
@@ -277,6 +277,32 @@ interface CallOptions {
   signal?: AbortSignal
 }
 
+/** What a batch is answered where a field of an operation, named by its path inside it, holds what JSON makes of a number such as 1e999. */
+export function numberTooLargeSaid(index: number, op: string, field: string): string {
+  return new OpError(index, op, `${show(field)} holds a number that is too large to be a number.`).message
+}
+
+/**
+ * The refusal of a batch that holds a number too large to be one: the first such place, at any depth of an
+ * operation, in the form of a refusal of the server. Written into a request the number would be null, which an
+ * operation reads as "back to the usual": so such a batch is not sent.
+ */
+function numberTooLarge(ops: readonly unknown[]): ServerError | undefined {
+  for (const [index, op] of ops.entries()) {
+    if (!isRecord(op)) continue
+    const open: Array<[value: unknown, field: string]> = Object.entries(op).reverse().map(([key, value]) => [value, key])
+    for (let next = open.pop(); next !== undefined; next = open.pop()) {
+      const [value, field] = next
+      if (value === Infinity || value === -Infinity) {
+        return new ServerError(400, numberTooLargeSaid(index, (typeof op.op === 'string' && op.op) || 'unknown', field), { opIndex: index })
+      }
+      if (Array.isArray(value)) for (let at = value.length - 1; at >= 0; at -= 1) open.push([value[at], `${field}[${at}]`])
+      else if (isRecord(value)) for (const key of Object.keys(value).reverse()) open.push([value[key], `${field}.${key}`])
+    }
+  }
+  return undefined
+}
+
 export class ArchClient {
   /** `http://127.0.0.1:4317` */
   readonly url: string
@@ -418,7 +444,9 @@ export class ArchClient {
     return (await this.json<{ diagrams: DiagramInfo[] }>('GET', '/api/diagrams')).diagrams
   }
 
-  create(input: { name?: string; id?: string; document?: unknown; ops?: readonly unknown[] }): Promise<CreatedDiagram> {
+  async create(input: { name?: string; id?: string; document?: unknown; ops?: readonly unknown[] }): Promise<CreatedDiagram> {
+    const refused = numberTooLarge(input.ops ?? [])
+    if (refused) throw refused
     return this.json<CreatedDiagram>('POST', '/api/diagrams', { body: input })
   }
 
@@ -430,7 +458,9 @@ export class ArchClient {
     return this.json<DiagramOutline>('GET', `${ArchClient.at(id)}/outline?format=json`)
   }
 
-  applyOps(id: string, ops: readonly unknown[], ifRevision?: number, dryRun = false): Promise<AppliedOps> {
+  async applyOps(id: string, ops: readonly unknown[], ifRevision?: number, dryRun = false): Promise<AppliedOps> {
+    const refused = numberTooLarge(ops)
+    if (refused) throw refused
     return this.json<AppliedOps>('POST', `${ArchClient.at(id)}/ops`, { body: dryRun ? { ops, dryRun: true } : { ops }, headers: ArchClient.ifMatch(ifRevision) })
   }
 

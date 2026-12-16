@@ -105,6 +105,28 @@ export function resolveEdgeColor(edge: EdgeItem, background: string): Color {
   return edge.style.color === 'auto' ? inkFor(background) : edge.style.color
 }
 
+/** The colours of the text of a connector and of the plate under that text. */
+export interface EdgeTextColors {
+  text: Color
+  plate: Color
+  /** The connector says the colour of the plate itself: the plate does not follow the ground. */
+  ownPlate: boolean
+}
+
+/**
+ * The colour of the text of a connector and of the plate under it, on a ground. The text is in its own colour
+ * where the connector says one; else, on a plate of its own colour, in the ink that reads on that plate; else in
+ * the colour of the line. The plate is in its own colour, else in the colour of the ground. The text of a
+ * see-through connector is mixed toward the ground, as its line is (scene/edges/look.ts); its plate never is.
+ */
+export function edgeTextColors(edge: EdgeItem, background: string): EdgeTextColors {
+  const { textColor, textBackground } = edge.style
+  const ownPlate = textBackground !== undefined
+  const said = textColor ?? (ownPlate ? inkFor(textBackground) : resolveEdgeColor(edge, background))
+  const opacity = Math.max(0, Math.min(1, edge.style.opacity))
+  return { text: opacity >= 1 ? said : mix(background, said, opacity), plate: textBackground ?? background, ownPlate }
+}
+
 export function resolveAuto(color: AutoColor, fallback: Color): Color {
   return color === 'auto' ? fallback : color
 }

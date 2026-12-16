@@ -77,3 +77,30 @@ describe('the sentences of the pictures that go with a message', () => {
     expect(words.waitingTitle(1, 1, made, 'Claude Code')).not.toMatch(/\bF\d{1,2}\b/)
   })
 })
+
+describe('a sentence that the server sends back with a message, as the chat shows and says it', () => {
+  const mark = (point: number): string => String.fromCodePoint(point)
+
+  it('of 180 plain letters is said to the letter', () => {
+    const plain = `${'a sentence '.repeat(16)}ends`
+    expect([plain.length, words.serverSaid(plain)]).toEqual([180, plain])
+  })
+
+  it('of 100,000 letters is said by its first 400 and an ellipsis', () => {
+    expect(words.serverSaid('x'.repeat(100_000))).toBe(`${'x'.repeat(400)}…`)
+  })
+
+  it('with a line break, a tab, a run of blanks and marks that no person sees stands on one line, each mark written out by its number', () => {
+    const sentence = ['one', mark(0x0a), 'two', mark(0x09), 'three   four', mark(0x202e), 'five', mark(0x2066), 'six', mark(0x200b), 'seven', mark(0x1b), 'eight', mark(0x07), 'nine'].join('')
+    expect(words.serverSaid(sentence)).toBe('one two three four\\u202efive\\u2066six\\u200bseven\\u001beight\\u0007nine')
+  })
+
+  it('counts a mark as one letter of the 400 and writes it out after the cut', () => {
+    expect(words.serverSaid(mark(0x202e).repeat(401))).toBe(`${'\\u202e'.repeat(400)}…`)
+  })
+
+  it('with markup is said as the text it is, letter for letter', () => {
+    const markup = '<img src="x" onerror="alert(1)"> <b>bold</b> &amp; [a link](https://example.com)'
+    expect(words.serverSaid(markup)).toBe(markup)
+  })
+})

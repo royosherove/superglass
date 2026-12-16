@@ -1,4 +1,5 @@
 import { FONT_STEPS } from '../../commands/styleOps'
+import { joinsLook } from '../../look/joins'
 import { createNode } from '../../model/defaults'
 import { layerElevation } from '../../model/layers'
 import type { ID, NodeItem, Vec2 } from '../../model/types'
@@ -56,5 +57,5 @@ export function grownToRead(text: Pick<NodeItem, 'size' | 'style'>, scale: numbe
 export function newTextLook(spec: PlacingSpec, layerId: ID, at: Vec2): Pick<NodeItem, 'size' | 'style'> | undefined {
   if (spec.kind !== 'text' || spec.own || spec.concept || spec.imageSrc) return undefined
   const where = { x: at.x, y: layerElevation(getDoc(), layerId), z: at.z }
-  return grownToRead(createNode({ kind: 'text', layerId, drawing: getDoc().settings }), viewScale(where, worldToScreen))
+  return grownToRead(joinsLook(createNode({ kind: 'text', layerId, drawing: getDoc().settings }), getDoc().settings), viewScale(where, worldToScreen))
 }

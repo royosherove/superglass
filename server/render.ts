@@ -30,10 +30,9 @@ import { documentMarkdown } from '../src/api/document/markdown'
 import { DocumentOutgrown } from '../src/api/document/runs'
 import { show, showSome } from '../src/api/fields'
 import { textSaid } from '../src/api/labelSaid'
-import { tellingOf } from '../src/api/movieFilm'
 import { MAKE_A_MOVIE } from '../src/api/movieTold'
 import { innerDiagram } from '../src/api/view'
-import { filmOf } from '../src/export/movie'
+import { filmOf, filmTimesOf } from '../src/export/movie'
 import type { Film } from '../src/export/movie'
 import { addChromiumLine, isRelease, PICTURES_IN_A_RELEASE } from '../cli/host/installed'
 
@@ -356,16 +355,20 @@ const plain = (written: string): string => written.replace(/\s+/g, ' ').trim().t
 
 /**
  * The film of the movie an option names (its id or its name; nothing: the document's first), checked before a
- * browser is asked. A movie that is not there, one of a run and one whose story was removed are refused in the
+ * browser is asked. A movie that is not there and one whose story or scenario was removed are refused in the
  * sentence the app's own export says (`filmOf`); a run's option has no place beside a movie, whose film is of
- * its own story; and a picture (png) is of ONE second of the film, which the film must have.
+ * its own story or, for a movie of a run, of its own scenario; and a picture (png) is of ONE second of the
+ * film, which the film must have: its length is the one the export dialog says (`filmTimesOf`).
  * @throws ExportError
  */
 function filmAsked(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions): Film {
   if (options.movie !== undefined && typeof options.movie !== 'string') throw new ExportError('"options.movie" must be the id or the name of a movie.')
-  const given = RUN_OPTIONS.find((key) => options[key] !== undefined)
-  if (given !== undefined) throw new ExportError(`A movie's film is of its own story, told whole: leave "options.${given}" out.`)
   const film = filmOf(doc, options.movie)
+  const given = RUN_OPTIONS.find((key) => options[key] !== undefined)
+  if (given !== undefined) {
+    const own = !('refused' in film) && film.run ? 'scenario, played whole' : 'story, told whole'
+    throw new ExportError(`A movie's film is of its own ${own}: leave "options.${given}" out.`)
+  }
   // The dialog's sentence says how a person makes a movie: who asks here is an agent, and is told its own way as well.
   if ('refused' in film) throw new ExportError((doc.factory?.movies ?? []).length === 0 ? `${film.refused} ${MAKE_A_MOVIE}` : film.refused)
   const { second } = options
@@ -373,8 +376,7 @@ function filmAsked(doc: ArchDocument, format: ExportFormat, options: ExportReque
     if (second !== undefined) throw new ExportError(`"options.second" goes with a picture of the film (png): ${format === 'mp4' ? 'an' : 'a'} ${format} is the whole film.`)
     return film
   }
-  const told = tellingOf(film.movie, doc, (story) => stagedRun(doc, story, 'lead').reader.beats())
-  const seconds = Math.floor(told.times.seconds * 10) / 10
+  const seconds = Math.floor(filmTimesOf(doc, film).seconds * 10) / 10
   if (typeof second !== 'number' || !Number.isFinite(second) || second < 0 || second > seconds) {
     const films = orList(EXPORT_WHATS.movie.formats.filter((one) => one !== 'png'))
     throw new ExportError(`A picture of a movie is of one second of its film: say "options.second", from 0 to ${seconds} (the film of ${show(film.movie.name)} is ${seconds} s long). The film itself is exported as ${films}.`)
@@ -1121,8 +1123,8 @@ export class Exporter {
         focus,
         run,
         settle: typeof settle === 'number' && settle >= 0 ? Math.min(settle, 10_000) : 700,
-        ...namesForPage(options.labelMode, mode, doc),
-        ...layerNamesForPage(options.layerNames, mode),
+        ...namesForPage(options.labelMode, { mode, camera: view, views: doc.views }, doc),
+        ...layerNamesForPage(options.layerNames, { mode, camera: view, views: doc.views }),
         ...projectionForPage(options.projection, { mode, camera: view, views: doc.views }),
       }
       let timer: ReturnType<typeof setTimeout> | undefined

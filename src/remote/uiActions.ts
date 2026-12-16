@@ -10,7 +10,7 @@ import { workspaceLabel } from '../extend/workspace'
 import { cardSentence, inLineAt, triedRows } from '../factory/bottleneck'
 import { recordEnd } from '../factory/engine/measures'
 import { PLAYS_NO_RUN_WHILE_MARKED } from '../factory/picture'
-import { baselineReader, factoryGraph, graphOfRun, openScenario, pickScenario, runReader, useRun } from '../factory/runStore'
+import { baselineReader, graphOfRun, openScenario, phaseOfRun, pickScenario, runReader, useRun, whatIfIdleInRun } from '../factory/runStore'
 import { chainOfCard, stageWaits, waitCard } from '../factory/stage'
 import { chipWords, nameNow, workName } from '../factory/words'
 import { flattenToRoot } from '../model/diagrams'
@@ -30,9 +30,11 @@ import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { FACTORY_LENSES, FACTORY_VIEWS, isAddedView, isBuiltInView, useUI } from '../store/uiStore'
 import type { AddedView, AppMode, FactoryLens, FactoryView, UIState, ViewMode, ViewPreset } from '../store/uiStore'
+import { stopSaidNow } from '../ui/breakpoints/onStop'
 import { playStartsNoRunHere } from '../ui/factory/picture/actions'
 import { goToView } from '../ui/inspector/views'
 import { presentingKeys } from '../ui/modes/words'
+import { saidAsOfPhase } from '../ui/phases/words'
 
 /**
  * Things an agent can do to the VIEW of a diagram in an open tab, as opposed to the diagram itself
@@ -90,16 +92,21 @@ function plateWords(): string | null {
   return (title && text ? `${title}: ${text}` : title || text) || null
 }
 
+/** The most of a headline that the server keeps (`readViewState`). */
+const MOST_HEADLINE = 200
+
 /**
  * The run on the stage in one line, as the strip's chip says it (2.5): its headline, and the two rows the chip
  * has of its own for a run, a tour in the lead's part ("A tour in 8 steps: nothing travels") and a run of the
  * open inner diagram by itself ("This diagram alone: …"). Never what an edit did, which the chip says in its
- * place for six seconds; empty while there is no run.
+ * place for six seconds; empty while there is no run. Where the run is of a phase the line ends with the phase
+ * (", as of “Pilot”"), whole within what the server keeps of a headline.
  */
 function headlineWords(): string {
   const { run, part, alone } = useRun.getState()
   if (!run) return ''
-  return chipWords({ run, status: 'ready', graph: graphOfRun(), scenario: openScenario(), part, advice: [], whatIf: null, alone, lastChange: null, now: 0 }).text
+  const said = chipWords({ run, status: 'ready', graph: graphOfRun(), scenario: openScenario(), part, advice: [], whatIf: null, alone, lastChange: null, now: 0 }).text
+  return saidAsOfPhase(said, phaseOfRun(), MOST_HEADLINE)
 }
 
 /**
@@ -112,12 +119,13 @@ function headlineWords(): string {
  * that record), once the runtime has that run; until then, and where that says nothing, `sayConstraint`'s. With
  * the what-if of "Send more work until it no longer keeps up" on the stage (its `play`): what the push came to, in Simulate's
  * sentence. Null in Basic, while no bottleneck is read, while the record on the stage
- * is not the load's (the sentence is said in that record's numbers), and where nothing is said.
+ * is not the load's (the sentence is said in that record's numbers), and where nothing is said. `whatIf` is
+ * the what-if that the report speaks of (`whatIfSaid`).
  */
-function bottleneckWords(): string | null {
-  const { run, constraint, tried, whatIf, comparing } = useRun.getState()
+function bottleneckWords(whatIf: ID | null): string | null {
+  const { run, constraint, tried, comparing } = useRun.getState()
   if (useUI.getState().appMode !== 'factory' || !run || run.part !== 'load' || !constraint) return null
-  const graph = factoryGraph()
+  const graph = graphOfRun()
   const reader = runReader()
   const scenario = openScenario()
   const staged = whatIf === null ? null : ((scenario.whatIfs ?? []).find((one) => one.id === whatIf) ?? null)
@@ -178,6 +186,15 @@ function slidesWords(): SlidesSaid | undefined {
   return readSlides(word === 'step' && recordedOnStage() ? { word, at: 0, count: 0 } : { word, at, count, name, closing: at > count })
 }
 
+/**
+ * The what-if that a report speaks of: the one on the stage, and none where that one changes nothing in the run
+ * of a phase, which is then a run with no what-if. The name and the sentence of the bottleneck both ask here.
+ */
+function whatIfSaid(): ID | null {
+  const { whatIf } = useRun.getState()
+  return whatIf === null || whatIfIdleInRun() ? null : whatIf
+}
+
 /** What this tab shows right now, as it is reported to the server (and through it to an agent). */
 export function currentViewState(): ViewState {
   const ui = useUI.getState()
@@ -186,10 +203,12 @@ export function currentViewState(): ViewState {
   // A recorded run is somebody's real system: nothing of it leaves the machine (the owner's feature "traces").
   // While one is on the stage the tab says that there is one and no word or number of it.
   const recorded = run.run?.source === 'recorded'
-  const bottleneck = recorded ? null : bottleneckWords()
+  const whatIf = whatIfSaid()
+  const bottleneck = recorded ? null : bottleneckWords(whatIf)
   const waiting = recorded ? null : waitingWords()
   const flow = flowWords()
   const slides = ui.presenting ? slidesWords() : undefined
+  const stop = recorded ? null : stopSaidNow()
   return {
     selection: { shapes: [...ui.selection.nodeIds], connectors: [...ui.selection.edgeIds] },
     shown: ui.shownNodeIds ? [...ui.shownNodeIds] : null,
@@ -208,7 +227,7 @@ export function currentViewState(): ViewState {
     steps: recorded ? 0 : run.beats,
     run: { status: run.status, headline: recorded ? RECORDED_RUN : headlineWords() },
     part: run.part,
-    whatIf: run.whatIf === null ? null : (openScenario().whatIfs?.find((one) => one.id === run.whatIf)?.name ?? null),
+    whatIf: whatIf === null ? null : (openScenario().whatIfs?.find((one) => one.id === whatIf)?.name ?? null),
     lens: ui.lens[ui.factoryView],
     presenting: ui.presenting,
     following: !recorded && run.run && run.followCase !== null ? workName(doc, run.run, run.followCase) : null,
@@ -218,6 +237,7 @@ export function currentViewState(): ViewState {
     ...(waiting === null ? {} : { waiting }),
     ...(flow === null ? {} : { flow }),
     ...(slides === undefined ? {} : { slides }),
+    ...(stop === null ? {} : { stop }),
     ...viewSeen(),
   }
 }

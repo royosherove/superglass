@@ -5,7 +5,7 @@ import path from 'node:path'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument } from '../src/model/defaults'
 import { parseDocument, serializeDocument } from '../src/model/validate'
-import { LINKED_FOLDER, MOST_ADDRESSES, MOST_FOLDER_BYTES, asDiagram, dropNext, forgetCopy, keepCopy, keepNext, keptCopy, noRoomFor, sha256Of, swapPrevious, takeNext } from './linkedCopies'
+import { LINKED_FOLDER, MOST_ADDRESSES, MOST_FOLDER_BYTES, asDiagram, dropNext, forgetCopy, keepCopy, keepNext, keptCopy, listCopies, noRoomFor, sha256Of, swapPrevious, takeNext } from './linkedCopies'
 import type { CopyFacts } from './linkedCopies'
 import { MOST_BYTES } from './outside'
 
@@ -863,5 +863,113 @@ describe('forgetting what is kept of an address', () => {
     expect(forgetCopy(dir, FLOW)).toBe('forgotten')
     for (const [name, text] of lay) writeFileSync(path.join(folder, name), text)
     expect(keptCopy(dir, FLOW)).toMatchObject({ fetchedHere: false, previous: false })
+  })
+})
+
+describe('the list of the copies that the folder keeps', () => {
+  /** The hash that names the files of a copy that came with the folder: the SHA-256 of some address that nobody here knows. */
+  const hashOf = (n: number): string => sha256Of(`an address that nobody here knows ${n}`)
+  const smallText = (host: string, more: Record<string, unknown> = {}): string => JSON.stringify({ version: 1, host, ...FACTS, written: sha256Of(WRITTEN), ...more })
+  /** The two files of a copy as they come with a workspace from somebody else. */
+  function lay(hash: string, small: string = smallText(FLOW.host)): void {
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(path.join(folder, `${hash}.json`), WRITTEN)
+    writeFileSync(path.join(folder, `${hash}.meta.json`), small)
+  }
+  /** What the files whose names begin with a hash weigh together. */
+  const weightOf = (hash: string): number => readdirSync(folder).filter((name) => name.startsWith(hash)).reduce((sum, name) => sum + lstatSync(path.join(folder, name)).size, 0)
+  /** Every name of the folder with what lies under it, to the byte. */
+  const asItLies = (): Array<[string, string]> => readdirSync(folder).sort().map((name) => [name, readFileSync(path.join(folder, name), 'utf8')])
+  const NOTHING = { copies: [], more: false }
+
+  it('says of each copy the hash that names its files, its host, when it was downloaded, what its files weigh and whether this server downloaded it, and nothing else', () => {
+    keepCopy(dir, FLOW, WRITTEN, FACTS)
+    lay(hashOf(1), smallText('other.example', { fetched: '2026-11-30T08:00:00.000Z' }))
+    writeFileSync(path.join(folder, `${hashOf(1)}.previous.json`), 'ten bytes.')
+    const { copies, more } = listCopies(dir)
+    expect(more).toBe(false)
+    expect(copies).toHaveLength(2)
+    expect(copies).toEqual(
+      expect.arrayContaining([
+        { hash: HASH, host: 'diagrams.example', fetched: FACTS.fetched, bytes: weightOf(HASH), fetchedHere: true },
+        { hash: hashOf(1), host: 'other.example', fetched: '2026-11-30T08:00:00.000Z', bytes: weightOf(hashOf(1)), fetchedHere: false },
+      ]),
+    )
+    expect(JSON.stringify(copies)).not.toMatch(/private-plans|Linked flow|token|v7/)
+  })
+
+  it('lists nothing and makes nothing where the workspace has no such folder, or a link stands in its place', () => {
+    expect(listCopies(dir)).toEqual(NOTHING)
+    expect(existsSync(folder)).toBe(false)
+    const elsewhere = path.join(dir, 'elsewhere')
+    mkdirSync(elsewhere)
+    writeFileSync(path.join(elsewhere, `${HASH}.json`), WRITTEN)
+    writeFileSync(path.join(elsewhere, `${HASH}.meta.json`), smallText(FLOW.host))
+    symlinkSync(elsewhere, folder)
+    expect(listCopies(dir)).toEqual(NOTHING)
+    expect(readdirSync(elsewhere)).toHaveLength(2)
+  })
+
+  it('leaves the folder as it lay, to the byte, and what this running server remembers of its own download', () => {
+    keepCopy(dir, FLOW, WRITTEN, FACTS)
+    lay(hashOf(1))
+    const before = asItLies()
+    listCopies(dir)
+    listCopies(dir)
+    expect(asItLies()).toEqual(before)
+    expect(keptCopy(dir, FLOW)).toMatchObject({ fetchedHere: true })
+  })
+
+  it('opens no diagram: a copy whose diagram is a pipe is a row at once, and a pipe or a link under one of its names weighs nothing', () => {
+    const outside = path.join(dir, 'outside.json')
+    writeFileSync(outside, WRITTEN)
+    mkdirSync(folder)
+    writeFileSync(path.join(folder, `${hashOf(1)}.meta.json`), smallText(FLOW.host))
+    execFileSync('mkfifo', [path.join(folder, `${hashOf(1)}.json`)])
+    symlinkSync(outside, path.join(folder, `${hashOf(1)}.next.json`))
+    expect(listCopies(dir).copies).toEqual([{ hash: hashOf(1), host: FLOW.host, fetched: FACTS.fetched, bytes: smallText(FLOW.host).length, fetchedHere: false }])
+  })
+
+  it.each([
+    ['is of another version', smallText(FLOW.host, { version: 2 })],
+    ['weighs more than 4,096 bytes', smallText(FLOW.host, { more: 'x'.repeat(4096) })],
+    ['is no JSON', 'host=diagrams.example'],
+    ['names a time that is not written as the server writes one', smallText(FLOW.host, { fetched: 'yesterday' })],
+    ['names no host', smallText(FLOW.host, { host: 7 })],
+    ['names this computer for its host', smallText('localhost')],
+    ['names a host in capital letters', smallText('Diagrams.Example')],
+    ['names markup for its host', smallText(`${String.fromCodePoint(60)}b${String.fromCodePoint(62)}.example`)],
+    ['names a host with a mark that turns the direction of the text', smallText(`a${String.fromCodePoint(0x202e)}b.example`)],
+    ['names a host of 300 letters', smallText(`${'a'.repeat(300)}.example`)],
+  ])('has no row for a copy whose small file %s', (_what, small) => {
+    lay(hashOf(1), small)
+    lay(hashOf(2))
+    expect(listCopies(dir).copies.map((row) => row.hash)).toEqual([hashOf(2)])
+  })
+
+  it('has no row for a small file that is a link or a pipe, and does not wait for the pipe', () => {
+    const outside = path.join(dir, 'outside.meta.json')
+    writeFileSync(outside, smallText(FLOW.host))
+    mkdirSync(folder)
+    symlinkSync(outside, path.join(folder, `${hashOf(1)}.meta.json`))
+    execFileSync('mkfifo', [path.join(folder, `${hashOf(2)}.meta.json`)])
+    expect(listCopies(dir)).toEqual(NOTHING)
+  })
+
+  it(`answers ${MOST_ADDRESSES} rows at the most, and says that the folder holds more`, () => {
+    for (let n = 0; n < MOST_ADDRESSES; n += 1) lay(hashOf(n))
+    expect(listCopies(dir)).toMatchObject({ more: false })
+    expect(listCopies(dir).copies).toHaveLength(MOST_ADDRESSES)
+    lay(hashOf(MOST_ADDRESSES))
+    expect(listCopies(dir).more).toBe(true)
+    expect(listCopies(dir).copies).toHaveLength(MOST_ADDRESSES)
+  })
+
+  it('looks at 2,000 names of the folder at the most, and says that the folder holds more', () => {
+    mkdirSync(folder)
+    for (let n = 0; n < 2000; n += 1) writeFileSync(path.join(folder, `other-${n}.txt`), '')
+    expect(listCopies(dir)).toEqual(NOTHING)
+    writeFileSync(path.join(folder, 'other-2000.txt'), '')
+    expect(listCopies(dir).more).toBe(true)
   })
 })

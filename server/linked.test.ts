@@ -10,6 +10,7 @@ import { createDocument } from '../src/model/defaults'
 import type { LinkAddress } from '../src/model/linkAddress'
 import { parseDocument, serializeDocument } from '../src/model/validate'
 import { TECH } from '../src/name.mjs'
+import { COPY_COMMANDS } from '../src/ui/linked/words'
 import { startServer } from './app'
 import type { RunningServer } from './app'
 import { linkedRoute } from './linked'
@@ -306,7 +307,10 @@ describe("POST /api/linked from the app's own page", () => {
   ])('refuses a request with %s, and looks nothing up', async (_what, sent) => {
     const { status, body } = await send(ownPage(), sent).answered
     expect(status).toBe(400)
-    expect(body).toEqual({ error: 'Send { "address": "https://…", "do": "fetch" or "open" or "check" or "update" or "previous" or "forget" } and nothing else.', code: 'bad-request' })
+    expect(body).toEqual({
+      error: 'Send { "address": "https://…", "do": "fetch" or "open" or "check" or "update" or "previous" or "forget" } and nothing else, or { "do": "list" } alone for the list of the copies that are kept.',
+      code: 'bad-request',
+    })
     nothingAsked()
   })
 
@@ -592,7 +596,7 @@ describe('POST /api/linked keeps what it downloads', () => {
     await mkdir(folder)
     for (let nth = 1; nth <= 200; nth += 1) await writeFile(path.join(folder, `${sha256Of(`address ${nth}`)}.meta.json`), '')
     const { status, body } = await ask(FLOW)
-    expect([status, body]).toEqual([507, { error: 'The folder “.linked” of the workspace keeps 200 linked diagrams and 500 MB at the most, and it is full. Delete files from that folder to make room.', code: 'full' }])
+    expect([status, body]).toEqual([507, { error: `The folder “.linked” of the workspace keeps 200 linked diagrams and 500 MB at the most, and it is full. To make room, forget copies that you no longer need: in the app, choose “${COPY_COMMANDS.list}” in the list of commands. Or delete files from that folder.`, code: 'full' }])
     nothingAsked()
   })
 
@@ -1222,5 +1226,58 @@ describe('POST /api/linked forgets what is kept of an address when the page asks
     expect((await ask(FLOW, 'open')).body.code).toBe('no-copy')
     expect((await ask(FLOW)).body.code).toBe('cannot-keep')
     nothingAsked()
+  })
+})
+
+describe('POST /api/linked lists the copies that the workspace keeps when the page asks', () => {
+  const LIST = JSON.stringify({ do: 'list' })
+  const list = (): Promise<Answered> => send(ownPage(), LIST).answered
+  /** Every name of the folder with what lies under it weighs. */
+  const asItLies = async (): Promise<Array<[string, number]>> => Promise.all((await readdir(folder)).sort().map(async (name) => [name, (await readFile(path.join(folder, name))).length] as [string, number]))
+
+  it('answers of each copy its hash, its host, when it was downloaded, what its files weigh and that this server downloaded it: no address, no name, nobody asked, no line logged and the folder as it lay', async () => {
+    await ask(FLOW)
+    standIn.reset()
+    logged.length = 0
+    const before = await asItLies()
+    const { status, body, text } = await list()
+    const weight = before.filter(([name]) => name.startsWith(HASH)).reduce((sum, [, bytes]) => sum + bytes, 0)
+    expect(status).toBe(200)
+    expect(body).toEqual({ copies: [{ hash: HASH, host: 'diagrams.example', fetched: new Date().toISOString(), bytes: weight, fetchedHere: true }], more: false })
+    expect(text).not.toMatch(/private-plans|token|Linked flow/)
+    nothingAsked()
+    expect(logged).toEqual([])
+    expect(await asItLies()).toEqual(before)
+  })
+
+  it('answers an empty list where the workspace keeps none, and makes no folder', async () => {
+    const { status, body } = await list()
+    expect([status, body]).toEqual([200, { copies: [], more: false }])
+    expect(await readdir(path.dirname(folder))).not.toContain(LINKED_FOLDER)
+  })
+
+  it('waits for no request that is under way to a host, and is counted in no rate', async () => {
+    const letGo = holdAnswer()
+    const downloading = ask()
+    await expect.poll(() => standIn.got.length).toBe(1)
+    for (let asked = 0; asked < 8; asked += 1) expect((await list()).status).toBe(200)
+    letGo()
+    expect((await downloading).status).toBe(201)
+    expect((await ask()).status).toBe(201)
+  })
+
+  it.each([
+    ['from a page of another site', (): Promise<Answered> => send({ ...ownPage(), Origin: 'https://example.com' }, LIST).answered, 403],
+    ['under another host name', (): Promise<Answered> => send({ ...ownPage(), Host: 'elsewhere.example' }, LIST).answered, 403],
+    ['sent by a GET', (): Promise<Answered> => send(ownPage(), '', 'GET').answered, 405],
+    ['sent as plain text', (): Promise<Answered> => send({ ...ownPage(), 'Content-Type': 'text/plain' }, LIST).answered, 415],
+    ['with an address beside the word', (): Promise<Answered> => send(ownPage(), JSON.stringify({ address: FLOW, do: 'list' })).answered, 400],
+    ['with a third field', (): Promise<Answered> => send(ownPage(), JSON.stringify({ do: 'list', all: true })).answered, 400],
+  ])('lists nothing %s', async (_what, asked, refused) => {
+    await ask(FLOW)
+    const { status, body, text } = await asked()
+    expect(status).toBe(refused)
+    expect(body).not.toHaveProperty('copies')
+    expect(text).not.toContain('diagrams.example')
   })
 })

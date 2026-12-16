@@ -1,12 +1,13 @@
-import { chmodSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { chmodSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
+import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createDocument } from '../src/model/defaults'
 import type { ArchDocument } from '../src/model/types'
 import { LIMITS } from '../src/model/validate'
-import { EARLIER_STATE_TOO_LONG_NOT_KEPT, earlierStateMovedAside, earlierStateNotMoved, earlierStateNotOpened } from './history'
+import { DIAGRAM_FILE_BYTES } from './diagramBytes'
+import { EARLIER_STATE_TOO_LONG_NOT_KEPT, earlierStateMovedAside, earlierStateNotMoved, earlierStateNotOpened, earlierStateNotRemoved } from './history'
 import { Workspace } from './workspace'
 
 /*
@@ -15,12 +16,13 @@ import { Workspace } from './workspace'
  * refused in a sentence that names that file. The drawings are small: the length of a drawing file is lowered in
  * memory to one character under the state. And one whose newest earlier state cannot be opened: it is refused
  * in a sentence of its own, and nothing is moved or removed. What the system answers to a second name for a file
- * and to the opening of one is told where a row needs an answer that it cannot bring about.
+ * and to the opening and the removal of one is told where a row needs an answer that it cannot bring about.
  */
 
 const system = vi.hoisted(() => ({
   beforeSecondName: undefined as ((name: string) => void) | undefined,
   beforeOpen: undefined as ((file: string) => void) | undefined,
+  beforeRemoval: undefined as ((file: string) => void) | undefined,
 }))
 
 vi.mock('node:fs/promises', async (original) => {
@@ -33,7 +35,11 @@ vi.mock('node:fs/promises', async (original) => {
     system.beforeOpen?.(String(file))
     return real.open(file, ...how)
   }
-  return { ...real, link, open }
+  const rm: typeof real.rm = async (file, ...how) => {
+    system.beforeRemoval?.(String(file))
+    return real.rm(file, ...how)
+  }
+  return { ...real, link, open, rm }
 })
 
 const NOTHING_HELD_BACK = process.platform === 'win32' || process.getuid?.() === 0
@@ -66,6 +72,7 @@ const refusal = (): Promise<unknown> =>
 beforeEach(async () => {
   system.beforeSecondName = undefined
   system.beforeOpen = undefined
+  system.beforeRemoval = undefined
   dir = await mkdtemp(path.join(tmpdir(), 'arch3d-undo-aside-'))
   states = path.join(dir, '.history', 'line')
   workspace = new Workspace(dir)
@@ -75,7 +82,8 @@ beforeEach(async () => {
 
 afterEach(async () => {
   ;(LIMITS as { text: number }).text = REAL
-  chmodSync(states, 0o755)
+  // A row that deleted the diagram left no folder of its earlier states.
+  await chmod(states, 0o755).catch(() => undefined)
   await rm(dir, { recursive: true, force: true })
 })
 
@@ -114,12 +122,13 @@ describe('an undo of a drawing in a workspace whose newest earlier state is long
     ['moved', earlierStateMovedAside(aside(999_999_999))],
     ['removed, as three lie aside', EARLIER_STATE_TOO_LONG_NOT_KEPT],
     ['left where it is', earlierStateNotMoved('ENAMETOOLONG')],
+    ['not removed, as three lie aside', earlierStateNotRemoved('ENAMETOOLONG')],
     ['not opened', earlierStateNotOpened('ENAMETOOLONG')],
   ])('says in at most 300 plain letters that the state was %s', (_what, said) => {
     expect([said.length <= 300, /^[ -~]+$/.test(said)]).toEqual([true, true])
   })
 
-  it('takes the number after the largest that stands there, whatever stands under it: a link, a folder and a file of another hand are left as they are', async () => {
+  it('takes the first number under which nothing stands, whatever stands under the others: a link, a folder and a file of another hand are left as they are', async () => {
     const outside = path.join(dir, 'outside.txt')
     writeFileSync(outside, 'outside')
     symlinkSync(outside, path.join(states, aside(1)))
@@ -132,6 +141,37 @@ describe('an undo of a drawing in a workspace whose newest earlier state is long
     expect(readFileSync(path.join(states, aside(4)), 'utf8')).toBe(tooLong)
     expect([lstatSync(path.join(states, aside(1))).isSymbolicLink(), lstatSync(path.join(states, aside(2))).isDirectory()]).toEqual([true, true])
     expect([readFileSync(outside, 'utf8'), readFileSync(path.join(states, aside(3)), 'utf8')]).toEqual(['outside', 'of another hand'])
+  })
+
+  it('takes number 1 beside a link to nothing under the last number, and the link is as it was', async () => {
+    const last = path.join(states, aside(999_999_999))
+    symlinkSync(path.join(dir, 'nothing'), last)
+    const tooLong = newestTooLong()
+
+    expect(await refusal()).toEqual(['invalid', 400, earlierStateMovedAside(aside(1))])
+    expect([readFileSync(path.join(states, aside(1)), 'utf8'), readlinkSync(last)]).toEqual([tooLong, path.join(dir, 'nothing')])
+  })
+
+  it('counts only a state that was moved among the three that lie aside: beside three small files under such names the state is moved, and they stay as they are', async () => {
+    for (const number of [1, 2, 3]) writeFileSync(path.join(states, aside(number)), `small ${number}`)
+    const tooLong = newestTooLong()
+
+    expect(await refusal()).toEqual(['invalid', 400, earlierStateMovedAside(aside(4))])
+    expect([1, 2, 3, 4].map((number) => readFileSync(path.join(states, aside(number)), 'utf8'))).toEqual(['small 1', 'small 2', 'small 3', tooLong])
+  })
+
+  it('counts a plain file under such a name that is as long as a moved state, whatever it holds: beside three of them the state is removed', async () => {
+    newestTooLong()
+    const asLong = LIMITS.text + 1
+    for (const number of [1, 2, 3]) {
+      writeFileSync(path.join(states, aside(number)), '')
+      truncateSync(path.join(states, aside(number)), asLong)
+    }
+
+    expect(await refusal()).toEqual(['invalid', 400, EARLIER_STATE_TOO_LONG_NOT_KEPT])
+    expect(kept().filter((name) => !name.endsWith('.json'))).toEqual([aside(1), aside(2), aside(3)])
+    expect([1, 2, 3].map((number) => lstatSync(path.join(states, aside(number))).size)).toEqual([asLong, asLong, asLong])
+    expect(kept().filter((name) => name.endsWith('.json'))).toHaveLength(4)
   })
 
   it('writes over no name that is laid between its look at the folder and the move: it looks again and takes the next number', async () => {
@@ -170,6 +210,57 @@ describe('an undo of a drawing in a workspace whose newest earlier state is long
 
     expect(await refusal()).toEqual(['invalid', 400, earlierStateNotMoved('EACCES')])
     expect([kept(), readFileSync(newest(), 'utf8')]).toEqual([before, tooLong])
+  })
+
+  it.skipIf(NOTHING_HELD_BACK)('says that the state could not be removed where three lie aside in a folder that cannot be written to: every name is as it was, and the state is removed once the folder can be written to', async () => {
+    for (const mark of ['1', '2', '3']) {
+      newestTooLong(mark)
+      await refusal()
+    }
+    newestTooLong('4')
+    const before = kept()
+    chmodSync(states, 0o555)
+
+    expect(await refusal()).toEqual(['invalid', 400, earlierStateNotRemoved('EACCES')])
+    expect(await refusal()).toEqual(['invalid', 400, earlierStateNotRemoved('EACCES')])
+    expect(kept()).toEqual(before)
+
+    chmodSync(states, 0o755)
+    expect(await refusal()).toEqual(['invalid', 400, EARLIER_STATE_TOO_LONG_NOT_KEPT])
+  })
+
+  it.each([
+    ['two states moved aside before it', 2],
+    ['none moved aside before it', 0],
+  ])('gives no second name aside to a state that lies under one already, with %s: its first name ends, and the sentence names the file that it lies under', async (_what, before) => {
+    for (let mark = 1; mark <= before; mark += 1) {
+      newestTooLong(String(mark))
+      await refusal()
+    }
+    const tooLong = newestTooLong()
+    const lies = path.join(states, aside(before + 1))
+    linkSync(newest(), lies)
+
+    expect(await refusal()).toEqual(['invalid', 400, earlierStateMovedAside(aside(before + 1))])
+    expect(kept().filter((name) => !name.endsWith('.json'))).toEqual(Array.from({ length: before + 1 }, (_, at) => aside(at + 1)))
+    expect([readFileSync(lies, 'utf8'), lstatSync(lies).nlink]).toEqual([tooLong, 1])
+  })
+
+  it('goes to the state before it where the state is gone at the moment that it is to be removed, as three lie aside', async () => {
+    for (const mark of ['1', '2', '3']) {
+      newestTooLong(mark)
+      await refusal()
+    }
+    newestTooLong('4')
+    const state = newest()
+    system.beforeRemoval = (file) => {
+      if (file !== state) return
+      system.beforeRemoval = undefined
+      rmSync(state)
+    }
+
+    const undone = await workspace.undo('line')
+    expect([names(undone.document), undone.remaining]).toEqual([[], 0])
   })
 
   it('moves the state once where ten undos are asked at once: the others go on as undos after it do', async () => {
@@ -233,5 +324,54 @@ describe('an undo of a drawing in a workspace whose newest earlier state cannot 
 
     const undone = await workspace.undo('line')
     expect([names(undone.document), undone.remaining]).toEqual([['First', 'Second', 'Third'], 3])
+  })
+
+  /** What another hand lays under the newest name, and whether it stands there. */
+  const laid: Array<[what: string, lay: (state: string, outside: string) => void, stands: (state: string) => boolean]> = [
+    [
+      'a link to a file outside the workspace',
+      (state, outside) => {
+        rmSync(state)
+        symlinkSync(outside, state)
+      },
+      (state) => lstatSync(state).isSymbolicLink(),
+    ],
+    [
+      'a folder',
+      (state) => {
+        rmSync(state)
+        mkdirSync(state)
+      },
+      (state) => lstatSync(state).isDirectory(),
+    ],
+    ['a file past the size of a drawing file', (state) => truncateSync(state, DIAGRAM_FILE_BYTES + 1), (state) => lstatSync(state).size === DIAGRAM_FILE_BYTES + 1],
+  ]
+
+  it.each(laid)('goes to the state before it where %s stands under the newest name at the moment that it is opened, and leaves what stands there as it is', async (_what, lay, stands) => {
+    const beside = await mkdtemp(path.join(tmpdir(), 'arch3d-undo-outside-'))
+    onTestFinished(() => rm(beside, { recursive: true, force: true }))
+    const outside = path.join(beside, 'outside.txt')
+    writeFileSync(outside, 'outside')
+    const state = newest()
+    system.beforeOpen = (file) => {
+      if (file !== state) return
+      system.beforeOpen = undefined
+      lay(state, outside)
+    }
+
+    const undone = await workspace.undo('line')
+    expect([names(undone.document), undone.remaining]).toEqual([['First', 'Second', 'Third'], 3])
+    expect([stands(state), readFileSync(outside, 'utf8')]).toEqual([true, 'outside'])
+  })
+})
+
+describe('an earlier state that an undo of a drawing in a workspace moved aside', () => {
+  it('is removed with the other earlier states of its diagram when the diagram is deleted', async () => {
+    newestTooLong()
+    expect(await refusal()).toEqual(['invalid', 400, earlierStateMovedAside(aside(1))])
+    expect(kept()).toContain(aside(1))
+
+    await workspace.remove('line')
+    expect(readdirSync(path.join(dir, '.history'))).toEqual([])
   })
 })

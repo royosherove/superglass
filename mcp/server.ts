@@ -24,7 +24,7 @@ import { EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
 import { isOwnFolder } from '../server/agent/scratch'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
-import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LYING_NAMES_ARE_SMALL, PROJECTION_WAY, drawnWithoutPerspective, namesShownLying } from '../server/pictureNames'
+import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, A_CAMERA_IS_OF_THE_3D_VIEW, LYING_NAMES_ARE_SMALL, PROJECTION_WAY, drawnWithoutPerspective, isFlatView, namesShownLying } from '../server/pictureNames'
 import { PROJECTIONS } from '../src/model/choices'
 import { fileEndsRead } from '../src/model/fileEnds'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
@@ -170,8 +170,9 @@ interface PictureSize {
 /**
  * What the picture tool asks the server to draw. A picture of a run (`staged`) asks for a step also where no beat
  * was given, counted from 0 as the server counts; the work "first" is asked as the lead and the what-if "none" is
- * not asked. The flat view alone has no label mode. The names of the layers are asked only where the tool was
- * given a word on them.
+ * not asked. The flat view has no label mode; with a camera the picture is of the 3D view and has one (the tool
+ * has not read the drawing here: the server answers for a saved view). The names of the layers are asked only
+ * where the tool was given a word on them.
  */
 export function pictureOptions(asked: PictureAsked, size: PictureSize, staged: boolean): ExportRequestOptions {
   const { view, camera, layer, shapes, labels, layerNames, projection, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
@@ -180,7 +181,7 @@ export function pictureOptions(asked: PictureAsked, size: PictureSize, staged: b
   if (diagram !== undefined) exportOptions.diagram = diagram
   if (layer !== undefined) exportOptions.layer = layer
   if (shapes !== undefined) exportOptions.shapes = shapes
-  if (view !== '2d') exportOptions.labelMode = labels ?? 'billboard'
+  if (!isFlatView({ mode: view, camera, views: [] })) exportOptions.labelMode = labels ?? 'billboard'
   if (layerNames !== undefined) exportOptions.layerNames = layerNames
   if (projection !== undefined) exportOptions.projection = projection
   if (staged) {
@@ -206,15 +207,18 @@ export function pictureLines(name: string, asked: PictureAsked, size: PictureSiz
   const closeUp = layer !== undefined ? `, layer ${show(layer)} alone` : shapes !== undefined ? `, closed in on ${shapes.length} ${shapes.length === 1 ? 'shape' : 'shapes'}` : ''
   const shown = diagram === undefined ? undefined : [...checked.checked, ...checked.notChecked].find((row) => row.diagram === diagram || row.name === diagram)
   const inside = shown?.diagram ? (fetched.document.diagrams?.[shown.diagram] ?? fetched.document) : fetched.document
-  const noPerspective = drawnWithoutPerspective(projection, { mode: view, camera, views: inside.views }) ? ', without perspective' : ''
+  const picture = { mode: view, camera, views: inside.views }
+  const flat = isFlatView(picture)
+  const noPerspective = drawnWithoutPerspective(projection, picture) ? ', without perspective' : ''
   const lines = [
-    `${pictureOfText(name, shown)} in the ${view === '2d' ? '2D view, from above' : `3D view${camera ? ` (${camera})` : ''}`}${noPerspective}${closeUp}${running}, ${size.width} x ${size.height}. To keep a picture as a file, use export_diagram.`,
+    `${pictureOfText(name, shown)} in the ${flat ? '2D view, from above' : `3D view${camera ? ` (${camera})` : ''}`}${noPerspective}${closeUp}${running}, ${size.width} x ${size.height}. To keep a picture as a file, use export_diagram.`,
   ]
+  if (view === '2d' && !flat) lines.push(A_CAMERA_IS_OF_THE_3D_VIEW)
   if (staged) lines.push(...leadSaid(fetched.document, part))
   const xs = Object.values(inside.nodes).flatMap((node) => [node.position.x - node.size.width / 2, node.position.x + node.size.width / 2])
   if (layer === undefined && shapes === undefined && xs.length > 0 && Math.max(...xs) - Math.min(...xs) > READABLE_SPAN) {
     lines.push('This diagram is wide, so labels are small here: look closer with "layer" (one layer at a time) or "shapes".')
-    if (namesShownLying(exportOptions.labelMode, { mode: view, camera, views: inside.views }, fetched.document)) lines.push(LYING_NAMES_ARE_SMALL)
+    if (namesShownLying(exportOptions.labelMode, picture, fetched.document)) lines.push(LYING_NAMES_ARE_SMALL)
   }
   const findings = checked.findings.filter((finding) => (finding.diagram ?? null) === (shown?.diagram ?? null))
   lines.push(findings.length === 0 ? 'The check finds nothing wrong with how it is drawn.' : `The check finds:\n${findings.slice(0, 12).map((finding) => `- ${finding.message}`).join('\n')}${findings.length > 12 ? `\n- and ${findings.length - 12} more (check_diagram lists them all).` : ''}`)
@@ -223,7 +227,7 @@ export function pictureLines(name: string, asked: PictureAsked, size: PictureSiz
   const plain = (words: string): string => words.replace(/\s+/g, ' ').trim().toLowerCase()
   const named = (node: { id: string; label: string; layerId: string }): boolean =>
     shapes !== undefined ? shapes.some((one) => one === node.id || plain(one) === plain(node.label)) : inside.layers.some((one) => one.id === node.layerId && (one.id === layer || one.name === layer))
-  const names = staged ? null : pictureNames(fetched.document, { diagram: shown?.diagram ?? null, ...size, flat: view === '2d', facing: view !== '2d' && (labels ?? 'billboard') === 'billboard', ...(shapes !== undefined || layer !== undefined ? { framed: named } : {}) })
+  const names = staged ? null : pictureNames(fetched.document, { diagram: shown?.diagram ?? null, ...size, flat, facing: !flat && (labels ?? 'billboard') === 'billboard', ...(shapes !== undefined || layer !== undefined ? { framed: named } : {}) })
   if (names) lines.push(names)
   const litStep = staged && time === undefined && part !== 'load' && layer === undefined && shapes === undefined ? stepCloseIn(fetched.document, { scenario, beat: beat ?? 1, diagram: shown?.diagram ?? null }) : null
   if (litStep) lines.push(litStep)
@@ -538,7 +542,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Read a diagram',
       description:
-        'Read a diagram. Returns a compact text outline by default: the phases of the drawing, each by its id and name (a drawing with none says there how to add one), then the layers from the top down, each shape with its id, label, [concept, kind] and position, the connectors that leave it, and on a shape or a connector that is not there in every phase the id of the phase it comes in with or is gone from, then the diagrams inside shapes, then its scenarios with their numbered steps, then its decisions with their tags. Every id in the outline can be used in an operation; a phase\'s is also what run_scenario takes as "phase". A look on a line is changed by its field, in "style" of updateShape or updateConnector: on a shape outline colour is stroke, outline width is strokeWidth, text colour is textColor, mark colour is markColor and text size is fontSize; on a connector colour is color and text size is fontSize; the others (fill, bold, italic, font, opacity, width) have the word as their field. Read the outline before changing a diagram you did not just make. Ask for "json" only when you need the whole document: it is large, and its "phases" is the list of the phases, empty on a drawing with none. Where the diagram holds look properties that this version does not know and keeps, a last line names the first 50 of them and counts the rest.',
+        'Read a diagram. Returns a compact text outline by default: the phases of the drawing, each by its id and name (a drawing with none says there how to add one), then the layers from the top down, each shape with its id, label, [concept, kind] and position, the connectors that leave it, and on a shape or a connector that is not there in every phase the id of the phase it comes in with or is gone from, then the diagrams inside shapes, then its scenarios with their numbered steps, then its decisions with their tags. Every id in the outline can be used in an operation; a phase\'s is also what run_scenario takes as "phase". A look on a line is changed by its field, in "style" of updateShape or updateConnector: on a shape outline colour is stroke, outline width is strokeWidth, text colour is textColor, mark colour is markColor and text size is fontSize; on a connector colour is color and text size is fontSize; the others (fill, bold, italic, font, opacity, width) have the word as their field. The line "Settings:" says the settings of the drawing: setSettings sets them, and get_catalogue with "operation": "setSettings" gives its fields. Read the outline before changing a diagram you did not just make. Ask for "json" only when you need the whole document: it is large, and its "phases" is the list of the phases, empty on a drawing with none. Where the diagram holds look properties that this version does not know and keeps, a last line names the first 50 of them and counts the rest.',
       inputSchema: z.strictObject({
         id: diagramId,
         format: z.enum(['outline', 'json']).optional().describe(`"outline" (default): the diagram as text. "json": the full ${NAME.display} document; a file that it keeps from a factory folder is named by its path and size, without its text.`),

@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { movieOfStory } from '../../factory/movie/auto'
+import { movieOfRun, movieOfStory } from '../../factory/movie/auto'
 import { toldStory } from '../../factory/movie/testkit'
 import type { Movie } from '../../model/movie'
 import { aiSoftwareFactory } from '../../samples/softwareFactory'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { entriesListed, formatList, WHAT_ORDER } from './formats'
-import { documentHasMovie, entryWithMovie, movieOnDialog, openMovieExport, useMovieChosen } from './movieChosen'
+import { documentHasMovie, entryWithMovie, movieForDialog, movieOnDialog, openMovieExport, useMovieChosen } from './movieChosen'
 import type { MovieOnDialog } from './movieChosen'
 import { DEFAULT_SETTINGS, entryListed, entryOnOpen, entryTitle, exportOptions, leadSentence, outputFileName } from './settings'
 import type { ExportContext, ExportSettings } from './settings'
@@ -40,6 +40,14 @@ describe('which movie the export dialog is on', () => {
     expect(movieOnDialog(doc, null)).toBe(launch)
     expect(movieOnDialog(doc, 'mv_gone')).toBe(launch)
     expect(movieOnDialog(told.doc, 'mv_1')).toBeNull()
+  })
+
+  it('is handed to the dialog with what its file is said by: its name, whether it leaves its captions out and whether it plays a run', () => {
+    expect(movieForDialog(launch, null)).toEqual({ id: 'mv_1', name: 'Launch film', ...(launch.shape ? { shape: launch.shape } : {}), size: null })
+    const run = movieOfRun(told.scenario, { id: 'mv_3', name: 'A day' })
+    expect(movieForDialog({ ...run, captions: false }, { width: 1280, height: 720 })).toMatchObject({ id: 'mv_3', name: 'A day', captions: false, run: true, size: { width: 1280, height: 720 } })
+    expect(leadSentence(chosen('mp4'), contextOn(movieForDialog(run, null)))).toContain('while the run plays')
+    expect(leadSentence(chosen('mp4'), contextOn(movieForDialog(launch, null)))).toContain('while the story is told')
   })
 
   it('opens the dialog on "The movie" with that movie chosen, from whichever view, until the dialog closes', () => {

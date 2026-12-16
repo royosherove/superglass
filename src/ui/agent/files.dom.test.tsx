@@ -2,12 +2,12 @@
 import { act } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AgentApiError } from '../../remote/agent'
-import { agent } from './agent'
-import { beginTurn, emptyChat } from './chat'
+import { agent, useAgent } from './agent'
+import { applyEvent, beginTurn, chatForgotten, emptyChat, turnAccepted, turnRefused } from './chat'
 import type { Chat, TurnPicture } from './chat'
 import { Conversation } from './Conversation'
 import { box, composer, eachCaseOnAPageOfItsOwn, hint, host, JPEG, posted, press, pressReturn, root, showComposer, type } from './testing/picturesPage'
-import { CHAT_WORKS_THERE, chooseFolderOf, chooseTheirFolder, ESC_STOPS_LOOKING, FILES_WAIT, folderFirstOrOff, LOOKING_FOR_FILES, notInFolder, removeFile, STOP_LOOKING, tooManyFiles, WAITS_FOR_FOLDER } from './words'
+import { CHAT_WORKS_THERE, chooseFolderOf, chooseTheirFolder, ESC_STOPS_LOOKING, FILES_WAIT, folderFirstOrOff, LOOKING_FOR_FILES, notInFolder, pasteToAskAgain, removeFile, STOP_LOOKING, tooManyFiles, WAITS_FOR_FOLDER } from './words'
 
 /** The files that wait above the message box (./FilesAbove.tsx), in the page: the chips, their x, the one sentence, and Enter. */
 
@@ -167,6 +167,18 @@ describe('the files that wait above the message box', () => {
     expect([box().value, names(), posted.mock.calls.length]).toEqual(['Draw this page', ['index.html'], 1])
     expect([...strip()!.querySelectorAll('.agent__files-said button')].map((one) => one.textContent)).toEqual(['Put away'])
   })
+
+  it('a sentence of the server with markup, a line break and 100,000 letters stands above the box as one line of text: its first 400 letters and an ellipsis, and no node of its own', async () => {
+    showComposer()
+    waiting([PAGE])
+    const markup = '<img src="x" onerror="alert(1)"> is not in the folder'
+    posted.mockRejectedValueOnce(new AgentApiError('refused', `${markup}${String.fromCodePoint(0x0a)}of this chat. ${'x'.repeat(100_000)}`, 403, 'file-outside-folder'))
+    type('Draw this page')
+    await pressReturn()
+    const line = `${markup} of this chat. ${'x'.repeat(400 - markup.length - ' of this chat. '.length)}…`
+    await vi.waitFor(() => expect(said()).toBe(line))
+    expect(host.querySelector('.agent__files-said .k-status__text')!.children).toHaveLength(0)
+  })
 })
 
 describe('the files of a message in the conversation', () => {
@@ -281,5 +293,84 @@ describe('a file that waits for its folder, above the message box', () => {
     act(() => agent.layWaiting('checkout', [REPORT]))
     act(() => void agent.lookForFiles('checkout'))
     expect([lookingLine() !== null, line(), waitChips().length]).toEqual([true, null, 1])
+  })
+})
+
+describe('"Try again" under a message that was not sent', () => {
+  /** The conversation that the store holds, drawn as the tab draws it. */
+  function Live() {
+    const chat = useAgent((state) => state.chats.checkout)
+    return chat ? <Conversation chat={chat} /> : null
+  }
+  const show = (chat: Chat) =>
+    act(() => {
+      agent.store.setState({ chats: { checkout: chat } })
+      root.render(<Live />)
+    })
+  const row = (at: number) => host.querySelectorAll<HTMLElement>('.agent__turn')[at]
+  const again = (at: number) => row(at).querySelector<HTMLButtonElement>('.agent__end button') ?? undefined
+  /** Each row of the conversation: its message, how its turn stands, and what stands beside its last line (the word of the button, or the line in its place). */
+  const rows = () => [...host.querySelectorAll<HTMLElement>('.agent__turn')].map((one) => [one.querySelector('.agent__said-text')?.textContent, one.dataset.agentTurn, one.querySelector('.agent__end .k-status__action')?.textContent ?? null])
+
+  const lastKey = (chat: Chat): string => chat.turns[chat.turns.length - 1].key
+  const asked = (chat: Chat, message: string, pictures: TurnPicture[] = []): Chat => beginTurn(chat, message, 500, 'Claude Code', null, null, pictures)
+  const notSent = (chat: Chat, message: string, pictures: TurnPicture[] = []): Chat => {
+    const next = asked(chat, message, pictures)
+    return turnRefused(next, lastKey(next), 'The message could not be sent.')
+  }
+  const taken = (chat: Chat, message: string, id: string): Chat => {
+    const next = asked(chat, message)
+    return turnAccepted(next, lastKey(next), id)
+  }
+  const answered = (chat: Chat, message: string, id: string): Chat => applyEvent(taken(chat, message, id), { type: 'done', turn: id, ok: true, stopped: false }, 600)
+  const twoNotSent = (): Chat => answered(notSent(notSent(emptyChat('c1', 'checkout'), 'First'), 'Second'), 'Third', '7')
+
+  it('stands under each of two messages that were not sent, and not under the message after them that went', () => {
+    show(twoNotSent())
+    expect(rows()).toEqual([
+      ['First', 'failed', 'Try again'],
+      ['Second', 'failed', 'Try again'],
+      ['Third', 'done', null],
+    ])
+  })
+
+  it('pressed under the first of them: one request goes with its words, the message stands again as the newest row, and the rows before it stand in their order', async () => {
+    show(twoNotSent())
+    await press(again(0))
+    await vi.waitFor(() => expect(rows()).toHaveLength(4))
+    expect([posted.mock.calls.length, posted.mock.calls[0]?.[1]]).toEqual([1, expect.objectContaining({ message: 'First' })])
+    expect(rows().map(([message, stands]) => [message, stands])).toEqual([
+      ['First', 'failed'],
+      ['Second', 'failed'],
+      ['Third', 'done'],
+      ['First', 'working'],
+    ])
+  })
+
+  it('while the agent works on a later message no such button stands, and asking again sends nothing', async () => {
+    const chat = taken(notSent(emptyChat('c1', 'checkout'), 'First'), 'Second', '7')
+    show(chat)
+    expect(rows()).toEqual([
+      ['First', 'failed', null],
+      ['Second', 'working', null],
+    ])
+    await act(() => agent.retry(chat.turns[0].key))
+    expect(posted).not.toHaveBeenCalled()
+  })
+
+  it('stands also under a message that the agent was working on when the server lost the chat, after the next message went', () => {
+    show(answered(chatForgotten(taken(emptyChat('c1', 'checkout'), 'First', '1'), 'The server was started again.'), 'Second', '7'))
+    expect(rows()).toEqual([
+      ['First', 'failed', 'Try again'],
+      ['Second', 'done', null],
+    ])
+  })
+
+  it('under an earlier message that went with a picture whose bytes the page holds no more, the line that says to paste it again stands in the place of the button', () => {
+    show(answered(notSent(emptyChat('c1', 'checkout'), 'First', [{ type: 'image/jpeg', bytes: 10, data: JPEG }]), 'Second', '7'))
+    expect(rows()).toEqual([
+      ['First', 'failed', pasteToAskAgain(1)],
+      ['Second', 'done', null],
+    ])
   })
 })

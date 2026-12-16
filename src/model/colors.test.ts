@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { contrast } from './colors'
+import { contrast, edgeTextColors, INK_DARK, INK_LIGHT, mix } from './colors'
+import { createEdge } from './defaults'
+import type { EdgeStyle } from './types'
 
 describe('contrast', () => {
   it('is 21 for black on white', () => {
@@ -17,5 +19,40 @@ describe('contrast', () => {
   it('gives the WCAG ratio: the grey #767676 is the darkest that is 4.5 to 1 on white', () => {
     expect(contrast('#767676', '#ffffff')).toBeCloseTo(4.54, 2)
     expect(contrast('#777777', '#ffffff')).toBeLessThan(4.5)
+  })
+})
+
+describe('the colours of the text of a connector and of the plate under it', () => {
+  const LIGHT = '#ffffff'
+  const DARK = '#0f2440'
+  const line = (style: Partial<EdgeStyle> = {}) => createEdge({ id: 'e', source: 'a', target: 'b', label: 'asks', style })
+
+  it('with neither said: the text in the colour of the line and the plate in the colour of the ground, light and dark', () => {
+    expect(edgeTextColors(line(), LIGHT)).toEqual({ text: INK_DARK, plate: LIGHT, ownPlate: false })
+    expect(edgeTextColors(line(), DARK)).toEqual({ text: INK_LIGHT, plate: DARK, ownPlate: false })
+    expect(edgeTextColors(line({ color: '#e5383b' }), DARK)).toEqual({ text: '#e5383b', plate: DARK, ownPlate: false })
+  })
+
+  it('a colour of the text alone: the text in it, the plate in the colour of the ground', () => {
+    expect(edgeTextColors(line({ color: '#e5383b', textColor: '#ffe066' }), DARK)).toEqual({ text: '#ffe066', plate: DARK, ownPlate: false })
+  })
+
+  it('a colour of the plate alone: the plate in it and the text in the ink that reads on it, whatever the ground and the line', () => {
+    for (const ground of [LIGHT, DARK]) {
+      expect(edgeTextColors(line({ color: '#e5383b', textBackground: '#101820' }), ground)).toEqual({ text: INK_LIGHT, plate: '#101820', ownPlate: true })
+      expect(edgeTextColors(line({ textBackground: '#ffe066' }), ground)).toEqual({ text: INK_DARK, plate: '#ffe066', ownPlate: true })
+    }
+  })
+
+  it('both: each as it is said', () => {
+    expect(edgeTextColors(line({ textColor: '#ffe066', textBackground: '#101820' }), LIGHT)).toEqual({ text: '#ffe066', plate: '#101820', ownPlate: true })
+  })
+
+  it('a see-through connector: its text is mixed toward the ground, its plate never', () => {
+    expect(edgeTextColors(line({ color: '#e5383b', opacity: 0.25 }), DARK)).toEqual({ text: mix(DARK, '#e5383b', 0.25), plate: DARK, ownPlate: false })
+    expect(edgeTextColors(line({ textColor: '#ffe066', textBackground: '#101820', opacity: 0.25 }), LIGHT)).toEqual({ text: mix(LIGHT, '#ffe066', 0.25), plate: '#101820', ownPlate: true })
+    // An opacity outside nought to one is held there.
+    expect(edgeTextColors(line({ textColor: '#ffe066', opacity: 3 }), DARK).text).toBe('#ffe066')
+    expect(edgeTextColors(line({ textColor: '#ffe066', opacity: -1 }), DARK).text).toBe(mix(DARK, '#ffe066', 0))
   })
 })

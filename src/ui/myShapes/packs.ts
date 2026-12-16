@@ -37,7 +37,7 @@ const shown = (text: string): string => (SHOWS_NOTHING.test(text) ? '' : text)
  * A pack's own name as one line of what a person sees, `NAME_MOST` characters at the most: a longer one is cut
  * and says so by its last character. None where nothing shows of the name before that mark.
  */
-function ownNameShown(name: string): string {
+export function ownNameShown(name: string): string {
   const line = seenLine(name)
   const within = boundedTo(line, NAME_MOST)
   return shown(within === line ? line : within.slice(0, -1)) && within
@@ -223,4 +223,24 @@ export async function withMoreIcons(pack: Pack, tiles: PackTiles, roads: IconRoa
   // fewer than the pictures it read, so that the next reading always begins further on.
   const done = reached === icons.length ? names.length : Math.max(reached, names.indexOf(icons[reached].name))
   return { shapes: [...tiles.shapes, ...shapes], asked: tiles.asked + done, unread: tiles.unread + done - shapes.length, failed: false }
+}
+
+/**
+ * Reads the pictures that wait, as `withMoreIcons` reads those of a pack: one import after another, the page
+ * given a turn before each, and each artwork that the importer wrote handed to `lay` with what it is the picture
+ * of. A text leaves `waiting` when its turn comes, so no further picture is read once that list is emptied. The
+ * reading also ends once its imports took `READING_TAKES_MOST` together: what it did not reach is let go.
+ */
+export async function readWaiting<Of>(waiting: { of: Of; text: string }[], lay: (of: Of, artSvg: string) => void, roads: Pick<IconRoads, 'read' | 'now'> = ROADS): Promise<void> {
+  let took = 0
+  while (took <= READING_TAKES_MOST) {
+    await aTurn()
+    const next = waiting.shift()
+    if (next === undefined) return
+    const from = roads.now()
+    const artSvg = await artworkOf(next.text, roads.read)
+    took += roads.now() - from
+    if (artSvg !== null) lay(next.of, artSvg)
+  }
+  waiting.length = 0
 }

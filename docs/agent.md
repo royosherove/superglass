@@ -169,8 +169,9 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   What you say while an answer is read is not taken as a message, but for “quiet”, “stop” and “stop
   listening”: say it again after. The same switch is in Settings, on the tab Agent, under “The agent's voice”:
   open the heading to search the voices of your computer and pick the one that reads. “Hear it” there says one
-  sentence in that voice. A voice that shares its name with an online voice is not offered. The
-  row is greyed in a browser that offers no voice of its own computer.
+  sentence in that voice. A voice that shares its name with an online voice is not offered. If you had chosen
+  it, a line under the switch says so and names the voice that reads instead. The
+  row is greyed in a browser that offers no other voice of its own computer.
 - **A sign over the diagram while the agent works.** At the bottom right of the diagram a small sign says
   “Agent at work” and counts the time, even when the Agent tab is hidden or the side panel is closed. When
   the agent is done, the sign says “Agent is done” for four seconds, then goes away. If the agent fails,
@@ -2020,6 +2021,9 @@ that are not served from this machine. On top of that:
 - **"The agent gave no answer: …"** under a turn: the agent ended the turn without saying anything. The
   chat says so under its steps: how many steps it took, how many did not work and whether anything was
   changed. Where nothing was changed, **Try again** sends your message once more.
+- **"Try again"** under a message that could not be sent stays there after you send another one, while the
+  agent is not working: it sends the message again as your newest message, with its files; a message that went
+  with pictures says to paste them again instead.
 - **"… is not installed on this machine"**: install the harness (the sentence says how) or pick another. To
   add an agent of your own, edit `agent.json`: [Adding a harness](#adding-a-harness) (the chat names the file
   under that sentence and links to `docs/agent.md` as plain text).

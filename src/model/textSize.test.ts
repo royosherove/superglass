@@ -95,6 +95,14 @@ describe('a file that says a size for the text on connectors', () => {
     expect('fontSize' in knownEdgeStyle(none, own)).toBe(false)
     expect(knownEdgeStyle(own, none).fontSize).toBe(26)
   })
+
+  it('a look that one connector takes from another carries the colour of its text and of the plate under it: after the look of a connector that says neither, a connector says neither', () => {
+    const none = drawing().edges.e.style
+    const own = { ...none, textColor: '#ffe066', textBackground: '#101820' }
+    expect(knownEdgeStyle(own, none)).toMatchObject({ textColor: '#ffe066', textBackground: '#101820' })
+    const taken = knownEdgeStyle(none, own)
+    expect(['textColor', 'textBackground'].filter((key) => key in taken)).toEqual([])
+  })
 })
 
 /** The drawing as a file, with this value where a file says the size of the text on the shapes of the drawing. */

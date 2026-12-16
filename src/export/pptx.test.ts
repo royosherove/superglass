@@ -1476,3 +1476,16 @@ describe('a name that stands apart from its shape', () => {
     expect(frame(box).cx / scale).toBeCloseTo(label.width * SPARE + 2 * label.plate!.padX, 0)
   })
 })
+
+describe('the text of a connector in colours of its own, on a slide', () => {
+  it('is written in its colour on a plate of its colour', async () => {
+    const doc = createDocument('Test')
+    const layerId = doc.layers[0].id
+    const edge = createEdge({ id: 'line', source: 'a', target: 'b', label: 'asks', style: { textColor: '#FE6', textBackground: '#101820' } })
+    const deck = await deckOf(docWith([createNode({ id: 'a', layerId, label: 'A' }), createNode({ id: 'b', layerId, label: 'B', x: 400 })], [edge], doc))
+    const label = named(deck.slides[1], 'Label: asks').xml
+    expect(label).toContain('<a:srgbClr val="101820"><a:alpha val="90000"/></a:srgbClr>')
+    // A colour of three digits is written with six, as a slide needs it.
+    expect(label).toContain('<a:srgbClr val="FFEE66"/>')
+  })
+})

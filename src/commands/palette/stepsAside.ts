@@ -429,6 +429,14 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: 'The four commands of a person’s own shapes are found by everyday words of their titles and keywords, and three of them are greyed until a shape of one’s own is selected or a drawing has just lost something: the one that forgets a kept shape took the first row for "take out" from the row that takes a step from a run (which can run where this one cannot), for "kept" from the download of what was set aside and for "library" from the row that inserts a service of AWS. Those rows lead again and the command stands right under them; its own phrase, typed further, leads with it.',
   },
   {
+    aside: 'diagram.keptLinked',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['kept'],
+    inBasicToo: true,
+    why: 'The command that lists the copies of linked diagrams that the workspace keeps begins its title with "kept", which led with the download of what was set aside and, right under it, the command that forgets a kept shape. Those rows lead again for "kept" alone and the command stands right under them; its title typed further ("kept c") leads with it.',
+  },
+  {
     aside: 'phase.start',
     for: 'insert.concept.factory-stage',
     when: 'whether or not the other can run',
@@ -1264,6 +1272,11 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     commands: ['diagram.checkLinked', 'diagram.updateLinked', 'diagram.previousLinked', 'diagram.itselfLinked', 'diagram.forgetLinked'],
     words: ['linked'],
     why: 'The five commands about the copy that the workspace keeps of a linked diagram say everyday words in their titles ("check", "changes", "update", "use", "previous", "copy", "when", "go", "inside", "forget"). Read with them, "link" led with them, greyed, where the connector’s tool and its rows led, "changes" led with the check where the rows of a scenario’s changes and of the flags led, and "inside" would list the switch among the commands that go inside a shape. They stand behind until "linked", their own word, is typed whole: every sentence of the app that names one of them names it by its whole title, and a Diagram shape’s own menu has them as rows.',
+  },
+  {
+    commands: ['diagram.keptLinked'],
+    words: ['kept'],
+    why: 'The command that lists the copies of linked diagrams that the workspace keeps says everyday words in its title ("copies", "of", "linked", "diagrams") and can always run, where the five about one copy rest unless a Diagram shape is selected. It stands behind until "kept", the word that its title begins with, is typed whole: "linked" and "linked diagram" lead with the five as they did, and "copy", "copies" and "diagram" with what they led with.',
   },
   {
     commands: ['loop.while', 'loop.recursive', 'loop.none'],

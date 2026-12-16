@@ -262,7 +262,7 @@ up the app.
 | Where | What |
 | --- | --- |
 | `W/<id>.superglass.json` | one diagram a file, with its scenarios and the runs you kept. This is your work. |
-| `W/.history/` | the last 50 states of each diagram, for undo |
+| `W/.history/` | the last 50 states of each diagram, for undo; a state that was too long to undo lies there as `too-long-to-undo-<number>.json.aside` (how to get it back: [api.md](api.md), "POST /api/diagrams/:id/undo") |
 | `W/.superglass-started.json` | 32 bytes: the address of the app `start` last started for this folder, by which the other commands find an app on another port. Written at every start, and again under the file's earlier name so that an older copy of the app finds it; both stay after a stop, and an old one harms nothing. Safe to delete. |
 | `W/extensions/` | views and icon sets you added (File, Extensions) |
 | `W/packs/` | the packs you copy in or install, each a folder of its own ([api.md](api.md), "Packs"). Superglass makes the empty folder when it starts. Only `superglass pack install`, `superglass pack remove` and a request of the app's own page that installs packs from GitHub (`POST /api/pack-install`) write there. A pack that you replace or remove is moved to `W/packs/.removed/`, not deleted. |

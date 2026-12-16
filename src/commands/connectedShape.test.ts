@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { parseArtwork, registerShapeTheme, serializeArtwork } from '../art'
 import { defaultShapeTheme } from '../art/registry'
 import robot from '../art/testing/robot.svg?raw'
+import { LOOKS, shapeIntoLook } from '../look/palette'
 import { CONCEPTS, DEFAULT_EDGE_STYLE } from '../model/defaults'
 import { connectDefaults, defaultLinkRole, LINK_ROLE_STYLE } from '../model/factory'
 import { FIXTURE_PHASES, phasesFixture } from '../model/phasesFixture'
@@ -677,5 +678,32 @@ describe('what the keys add while a phase is in hand', () => {
       expect(connectInOrder([added, 'n_production'])).toBe(1)
       expect(connectorsFrom(added, 'n_production')[0]).not.toHaveProperty('phase')
     }
+  })
+})
+
+describe.each(LOOKS)('while the drawing is in the look "%s"', (look) => {
+  const PICKS = [{ kind: 'box' }, { kind: 'note' }, { kind: 'zone' }, { concept: 'database' }, { own: { kind: 'box', label: 'Mine', style: { fill: '#c0ffee' } } }] as const
+
+  it('a shape that is picked comes in the look, and the one that is picked for a connector lands in it in one step', () => {
+    const layerId = doc().layers[0].id
+    const plain = PICKS.map((spec) => shapeAsPicked(spec, layerId))
+    useDoc.getState().setDrawingLook(look)
+    expect(PICKS.map((spec) => shapeAsPicked(spec, layerId).style)).toEqual(plain.map((shape) => shapeIntoLook(shape, doc().settings).style))
+    select(['b'])
+    const before = steps()
+    const id = addPickedShape({ kind: 'box' }, layerId)!
+    expect([node(id).style, steps()]).toEqual([shapeIntoLook(plain[0], doc().settings).style, before + 1])
+  })
+
+  it('a shape that is made like its source has the style of its source to the letter, with what is kept beside it, and out of the look both are as with no look', () => {
+    select(['a'])
+    const twin = node(addConnectedShape('right')!).style
+    undo()
+    useDoc.getState().setDrawingLook(look)
+    select(['a'])
+    const id = addConnectedShape('right')!
+    expect(node(id).style).toEqual(node('a').style)
+    useDoc.getState().setDrawingLook('none')
+    expect([node(id).style, node('a').style]).toEqual([twin, twin])
   })
 })

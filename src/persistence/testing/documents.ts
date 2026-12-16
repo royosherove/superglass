@@ -449,7 +449,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       routing: 'curved',
       label: 'calls',
       labelAlong: 0.25,
-      style: { color: '#e5383b', width: 4, dash: 'dotted', arrowStart: 'dot', arrowEnd: 'none', opacity: 0.25, fontSize: 18, colorDrawn: '#101060' },
+      style: { color: '#e5383b', width: 4, dash: 'dotted', arrowStart: 'dot', arrowEnd: 'none', opacity: 0.25, fontSize: 18, textColor: '#fff4d6', textBackground: '#3a2a08', colorDrawn: '#101060' },
       flow: { enabled: false, speed: 120, weight: 3, color: 'auto', size: 9 },
       factory: RUN_CONNECTOR,
       waypoints: [
@@ -637,7 +637,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
           routing: 'straight',
           label: 'feeds',
           labelAlong: 0.8,
-          style: { color: 'auto', width: 1.5, dash: 'dashed', arrowStart: 'arrow', arrowEnd: 'dot', opacity: 0.6, fontSize: 9.5, colorDrawn: 'auto' },
+          style: { color: 'auto', width: 1.5, dash: 'dashed', arrowStart: 'arrow', arrowEnd: 'dot', opacity: 0.6, fontSize: 9.5, textColor: '#102a43', textBackground: '#e6f0ff', colorDrawn: 'auto' },
           flow: { enabled: true, speed: 60, weight: 0.5, color: '#2fc5a0', size: 3 },
           factory: RUN_CONNECTOR,
           waypoints: [{ x: 130, z: 12.5 }],
@@ -1429,13 +1429,15 @@ export function problems(doc: ArchDocument): string[] {
         if ('labelAlong' in edge) check(num(edge.labelAlong, 0, 1), `${w} label place`)
         // What a loop says of itself: one of two words, and only on a connector from a shape to itself.
         if ('logic' in edge) check(['while', 'recursive'].includes(edge.logic as string) && edge.source.nodeId === edge.target.nodeId, `${w} logic`)
-        if (plain(edge.style, `${w} style`, ['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'], ['fontSize', ...Object.values(CONNECTOR_DRAWN)], true)) {
+        if (plain(edge.style, `${w} style`, ['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'], ['fontSize', 'textColor', 'textBackground', ...Object.values(CONNECTOR_DRAWN)], true)) {
           const kept = (edge.style as Record<string, unknown>).colorDrawn
           if (kept !== undefined) check(inLook && auto(kept), `${w} colour kept from before the look`)
           const s = edge.style
           check(auto(s.color), `${w} colour`)
           check(num(s.width, 0.1, 100) && num(s.opacity, 0, 1), `${w} style numbers`)
           if ('fontSize' in s) check(num(s.fontSize, 1, 1000), `${w} text size`)
+          if ('textColor' in s) check(hex(s.textColor), `${w} text colour`)
+          if ('textBackground' in s) check(hex(s.textBackground), `${w} text background`)
           check(['solid', 'dashed', 'dotted'].includes(s.dash), `${w} dash`)
           check(['none', 'arrow', 'dot', 'bar'].includes(s.arrowStart) && ['none', 'arrow', 'dot', 'bar'].includes(s.arrowEnd), `${w} arrows`)
         }

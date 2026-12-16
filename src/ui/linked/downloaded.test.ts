@@ -34,6 +34,40 @@ describe('forgetting the download of an address', () => {
     await forgetDownload(ADDRESS)
     expect(kept()).toEqual({ '/home/me/diagrams': { [ADDRESS]: FOUND.fetched } })
   })
+
+  /** Twenty workspace folders, each with one download remembered: as many as the browser keeps. */
+  const rememberTwenty = async (): Promise<void> => {
+    for (let n = 0; n < 20; n++) {
+      vi.mocked(workspaceFolder).mockResolvedValue(`/home/me/w${n}`)
+      await noteOwnDownload(ADDRESS, FOUND)
+    }
+  }
+
+  it('writes nothing in a workspace folder of which it remembers nothing: twenty folders stay as they were, and no entry is laid for a twenty-first', async () => {
+    await rememberTwenty()
+    const before = localStorage.getItem('superglass.linked.yes.v1')
+    vi.mocked(workspaceFolder).mockResolvedValue('/home/me/w20')
+    await forgetDownload(ADDRESS)
+    expect(localStorage.getItem('superglass.linked.yes.v1')).toBe(before)
+    expect(Object.keys(kept() as object)).toHaveLength(20)
+  })
+
+  it('leaves the order of the folders as it was where the folder does not hold the address', async () => {
+    await rememberTwenty()
+    vi.mocked(workspaceFolder).mockResolvedValue('/home/me/w0')
+    await forgetDownload(OTHER)
+    expect(Object.keys(kept() as object)[0]).toBe('/home/me/w0')
+  })
+
+  it('writes the folder as the newest where it takes an address out', async () => {
+    await rememberTwenty()
+    vi.mocked(workspaceFolder).mockResolvedValue('/home/me/w0')
+    await forgetDownload(ADDRESS)
+    const folders = Object.keys(kept() as object)
+    expect(folders).toHaveLength(20)
+    expect(folders[19]).toBe('/home/me/w0')
+    expect((kept() as Record<string, unknown>)['/home/me/w0']).toEqual({})
+  })
 })
 
 describe('whether a kept copy is the person’s own download', () => {

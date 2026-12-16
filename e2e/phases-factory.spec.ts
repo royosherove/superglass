@@ -332,3 +332,33 @@ for (const [ui, shell] of INTERFACES) {
     expect(errors).toEqual([])
   })
 }
+
+test('with a phase in hand in Simulate the page reports the run as of that phase and a kept run is named with it; with all phases at once neither names a phase', async ({ page }) => {
+  await page.setViewportSize(SIZES[0])
+  const errors = await openApp(page, EXAMPLE)
+  await viewAtRest(page)
+  const headline = () => page.evaluate(() => window.__app.remote.currentViewState().run.headline as string)
+  const keptNames = () => page.evaluate(() => ((window.__app.useDoc.getState().doc.factory?.kept ?? []) as Array<{ name: string }>).map((run) => run.name))
+  const keep = () => page.evaluate(() => window.__app.runCommand('run.keep'))
+  const OF_PILOT = `, as of ${String.fromCharCode(0x201c)}Pilot${String.fromCharCode(0x201d)}`
+
+  await phase(page, 'Pilot').click()
+  await place(page, 'Simulate').click()
+  await runStands(page, WITH_PILOT, true)
+  await runStands(page, WITH_SCALE, false)
+  expect((await headline()).endsWith(OF_PILOT)).toBe(true)
+  await keep()
+  expect(await keptNames()).toEqual(['Run 1 (Pilot)'])
+  expect((await toasts(page)).filter((message) => message.startsWith('Kept as') && message.includes('Run 1 (Pilot)'))).toHaveLength(1)
+  await page.getByRole('button', { name: /^Compared with/ }).click()
+  await page.getByRole('combobox', { name: 'Compared with' }).click()
+  await expect(page.getByRole('option', { name: /Run 1 \(Pilot\)/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await page.getByTestId('phase-all').click()
+  await runStands(page, WITH_SCALE, true)
+  expect(await headline()).not.toContain('as of')
+  await keep()
+  expect(await keptNames()).toEqual(['Run 1 (Pilot)', 'Run 2'])
+  expect(errors).toEqual([])
+})

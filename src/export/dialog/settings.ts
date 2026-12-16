@@ -458,16 +458,16 @@ const ENTRY_LEAD: Record<Exclude<ExportWhat, 'diagram'>, Partial<Record<ExportFo
 
 /** The sentence under an entry other than the diagram: what will be made. Empty for the diagram, whose formats say their own. */
 /** A movie's film in a sentence: what the file will hold, with the captions in the picture or without them, as the movie says. */
-function movieLead(captions: boolean): string {
+function movieLead(captions: boolean, run: boolean): string {
   const dress = captions ? 'with the captions in the picture, no interface and no sound' : 'without captions, with no interface and no sound'
-  return `The movie as Play shows it: the camera follows its marks while the story is told, ${dress}. MP4 is the format slides take.`
+  return `The movie as Play shows it: the camera follows its marks while the ${run ? 'run plays' : 'story is told'}, ${dress}. MP4 is the format slides take.`
 }
 
 export function leadSentence(settings: Pick<ExportSettings, 'what' | 'format'>, context: Pick<ExportContext, 'factory'>): string {
   const what = whatOf(settings, context)
   if (what === 'diagram') return ''
   const format = formatOf(settings, context)
-  if (what === 'movie' && format === 'mp4') return movieLead(context.factory?.movie?.captions !== false)
+  if (what === 'movie' && format === 'mp4') return movieLead(context.factory?.movie?.captions !== false, context.factory?.movie?.run === true)
   return ENTRY_LEAD[what][format] ?? ''
 }
 

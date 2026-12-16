@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { applyOps } from '../api'
-import { lookGround, madeAutomatic, turned } from '../look/palette'
+import { lookGround, LOOKS, madeAutomatic, shapeIntoLook, turned } from '../look/palette'
 import type { LookAsked } from '../look/palette'
 import { drawingByChance, handSteps, walked, walkedWithTwin, writtenAndRead } from '../look/testing/chance'
 import type { HandStep } from '../look/testing/chance'
 import { FOUR_AUTOMATIC, FOUR_CHOSEN, fourOf, OWN_COLOURS } from '../look/testing/ownColours'
 import { createDocument } from '../model/defaults'
+import type { NewNodeInput } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { serializeDocument } from '../model/validate'
 import { useDoc } from './docStore'
@@ -105,9 +106,21 @@ describe('the step that turns a drawing to a look', () => {
       lay(look)
       return doc()
     }
-    /** The one value that the step changed, written as the twin has it; with Undo and Redo after it for every other drawing. */
+    /** The one value that the step changed, written as the twin has it, or the shape that it added, added where the twin has it; with Undo and Redo after it for every other drawing. */
     const byAStep = (again: boolean) => (from: ArchDocument, step: HandStep, twin: ArchDocument): ArchDocument => {
-      const { wrote } = step
+      const { wrote, added } = step
+      if (added) {
+        const { kind, concept, label, style } = (step.ops ?? [])[0] as Pick<NewNodeInput, 'kind' | 'concept' | 'label' | 'style'>
+        const { layerId, position } = twin.nodes[added]
+        useDoc.getState().setDocument(from)
+        useDoc.getState().addNode({ id: added, kind, concept, label, style, layerId, x: position.x, z: position.z })
+        if (again) {
+          useDoc.getState().undo()
+          useDoc.getState().redo()
+        }
+        // What the step writes on its new shape after it added it goes by the operations.
+        return applyOps(doc(), (step.ops ?? []).slice(1)).doc
+      }
       if (!wrote) return applyOps(from, step.ops ?? []).doc
       useDoc.getState().setDocument(from)
       const styleOf = (one: ArchDocument): Record<string, unknown> => one[wrote.in][wrote.id].style as object as Record<string, unknown>
@@ -168,5 +181,50 @@ describe('the step that turns a drawing to a look', () => {
     // @ts-expect-error nor is the canvas colour that the look replaced
     const over: Parameters<ReturnType<typeof useDoc.getState>['updateSettings']>[0] = { paletteOver: '#ffffff' }
     expect([look, over]).toHaveLength(2)
+  })
+})
+
+describe('a shape that a step of the store adds while a look stands', () => {
+  const add = (input: Partial<NewNodeInput>) => (): string => useDoc.getState().addNode({ id: 'new', layerId: doc().groundLayerId, x: 600, z: 0, ...input })
+  const ADDS: Array<[name: string, add: () => string | null]> = [
+    ['a plain box', add({ kind: 'box' })],
+    ['a sticky note', add({ kind: 'note' })],
+    ['a zone', add({ kind: 'zone' })],
+    ['a text', add({ kind: 'text' })],
+    ['a ready-made database', add({ concept: 'database' })],
+    ['a box in a fill and a line of its own', add({ kind: 'box', style: { fill: '#c0ffee', stroke: '#002200' } })],
+    ['the shape that wraps two shapes', () => useDoc.getState().wrapNodes(['white', 'note'], { kind: 'roundedBox', label: 'Both' })],
+  ]
+
+  describe.each(LOOKS)('in the look "%s"', (look) => {
+    it.each(ADDS)('%s comes in the look in the step that adds it, one Undo takes it and one Redo brings it back in the look, the look laid again writes no step, and "none" gives the shape that the same step adds with no look', (_name, added) => {
+      const twinId = added() ?? ''
+      const twin = doc().nodes[twinId]
+      useDoc.getState().setDocument(drawing())
+      lay(look)
+      const before = steps()
+      const id = added() ?? ''
+      const inLook = doc().nodes[id].style
+      expect(inLook).toEqual(shapeIntoLook(twin, doc().settings).style)
+      expect(steps()).toBe(before + 1)
+      useDoc.getState().undo()
+      expect(doc().nodes[id]).toBeUndefined()
+      useDoc.getState().redo()
+      expect(doc().nodes[id].style).toEqual(inLook)
+      const stands = doc()
+      lay(look)
+      expect([doc() === stands, steps()]).toEqual([true, before + 1])
+      lay('none')
+      expect(doc().nodes[id].style).toEqual(twin.style)
+    })
+
+    it('a box that is added in the fill and the line of the box beside it stands in them, and "none" leaves it in them', () => {
+      lay(look)
+      const { fill, stroke } = doc().nodes.white.style
+      const id = add({ kind: 'box', style: { fill, stroke } })()
+      expect([doc().nodes[id].style.fill, doc().nodes[id].style.stroke]).toEqual([fill, stroke])
+      lay('none')
+      expect([doc().nodes[id].style.fill, doc().nodes[id].style.stroke]).toEqual([fill, stroke])
+    })
   })
 })

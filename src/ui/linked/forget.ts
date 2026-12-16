@@ -23,6 +23,9 @@ import { FORGET_SAYS, notForgottenSays } from './words'
 /** The address that the question is about, while it is open. One question at a time. */
 export const useForgetQuestion = create<{ asked: LinkAddress | null }>()(() => ({ asked: null }))
 
+/** How many forgets the server has answered, whatever it said: the list of the kept copies reads itself again at each (./keptCopies.ts). */
+export const useForgetsAnswered = create<{ count: number }>()(() => ({ count: 0 }))
+
 /** Opens the question for an address. Nothing happens while a shape is in hand or a label is typed. */
 export function askToForget(asked: LinkAddress): void {
   if (!handIsBusy()) useForgetQuestion.setState({ asked })
@@ -42,6 +45,7 @@ export async function forgetByAnswer(asked: LinkAddress): Promise<void> {
   if (!serverMayBeAsked()) return
   const answer = await askLinkedForget(asked.address, new AbortController().signal)
   if (answer === null) return
+  useForgetsAnswered.setState(({ count }) => ({ count: count + 1 }))
   // The server keeps nothing of the address where it removed the copy and where none was kept; anything else leaves the copy there.
   const noneWasKept = 'why' in answer && answer.why === 'no-copy'
   if ('why' in answer && !noneWasKept) {

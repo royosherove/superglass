@@ -399,3 +399,67 @@ describe('parseDocument only lets embedded pictures through', () => {
     expect(performance.now() - started).toBeLessThan(5000)
   })
 })
+
+describe('parseDocument reads the colour of the text of a connector and of the plate under it', () => {
+  const FIELDS = ['textColor', 'textBackground'] as const
+  /** The complete fixture read with these two values on its first connector; undefined takes the property away. */
+  function read(textColor: unknown, textBackground: unknown) {
+    const input = full()
+    const style = at(input, 'edges', 'e_ab', 'style')
+    for (const [key, value] of [['textColor', textColor], ['textBackground', textBackground]] as const) {
+      if (value === undefined) delete style[key]
+      else style[key] = value
+    }
+    const { doc, warnings } = expectSound(input)
+    return { doc, warnings, style: doc.edges.e_ab.style }
+  }
+
+  it('keeps both as they are written, writes them after the size of the text, and the file read again gives the same file', () => {
+    const { doc, warnings, style } = read('#AbC', '#102030')
+    expect([style.textColor, style.textBackground, warnings]).toEqual(['#AbC', '#102030', []])
+    const file = serializeDocument(doc)
+    expect(file).toMatch(/"fontSize":\s*18,\s*"textColor":\s*"#AbC",\s*"textBackground":\s*"#102030",\s*"colorDrawn"/)
+    expect(serializeDocument(expectSound(JSON.parse(file)).doc)).toBe(file)
+  })
+
+  it('takes the spaces around a colour off and says so', () => {
+    const { style, warnings } = read(' #e5383b ', undefined)
+    expect(style.textColor).toBe('#e5383b')
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toContain('"style.textColor" had spaces around it, which were removed.')
+  })
+
+  it('a connector that says neither has neither property, in memory and in the file, and its file read again gives the same file', () => {
+    const { doc, style, warnings } = read(undefined, undefined)
+    expect(FIELDS.filter((key) => key in style)).toEqual([])
+    expect(warnings).toEqual([])
+    const file = serializeDocument(doc)
+    expect(FIELDS.filter((key) => key in at(JSON.parse(file), 'edges', 'e_ab', 'style'))).toEqual([])
+    expect(serializeDocument(expectSound(JSON.parse(file)).doc)).toBe(file)
+  })
+
+  /** A colour, then a line break, markup, a mark that turns the line and a mark of no width. */
+  const HOSTILE = String.fromCodePoint(0x23, 0x66, 0x66, 0x66, 0x0a, 0x3c, 0x62, 0x3e, 0x202e, 0x200b)
+  it.each([
+    ['a colour by its name', 'red'],
+    ['the word auto', 'auto'],
+    ['the word none', 'none'],
+    ['a number', 7],
+    ['a colour of five digits', '#12345'],
+    ['a list', ['#ffffff']],
+    ['a text of 300 letters', 'a'.repeat(300)],
+    ['a text with a line break, markup and marks that are not seen', HOSTILE],
+  ])('%s is left out of each of the two and said, short and without its marks, and the connector reads as one that says neither', (_, value) => {
+    const neither = read(undefined, undefined).style
+    for (const key of FIELDS) {
+      const { style, warnings } = key === 'textColor' ? read(value, undefined) : read(undefined, value)
+      expect(style).toEqual(neither)
+      expect(FIELDS.filter((field) => field in style)).toEqual([])
+      expect(warnings).toHaveLength(1)
+      expect(warnings[0]).toContain(`"style.${key}"`)
+      expect(warnings[0]).toMatch(/ignored\.$/)
+      expect(warnings[0].length).toBeLessThan(200)
+      expect(/[\n\u202e\u200b]/.test(warnings[0])).toBe(false)
+    }
+  })
+})

@@ -133,6 +133,14 @@ describe('files chosen for the next message', () => {
     expect([seen.searches.length, state().files.checkout.length, state().fileTrouble.checkout]).toEqual([1, FILES_A_MESSAGE, tooManyFiles(FILES_A_MESSAGE + 1)])
   })
 
+  it('a refused search says the sentence of the server on one line: its first 400 letters and an ellipsis, a mark that no person sees written out by its number', async () => {
+    const refused = await asking([chosen('a.md')], () => {
+      throw new AgentApiError('busy', `Another search${String.fromCodePoint(0x0a)}is running.${String.fromCodePoint(0x202e)} ${'x'.repeat(100_000)}`, 409)
+    })
+    await refused.add()
+    expect(refused.state().fileTrouble.checkout).toBe(`Another search is running.\\u202e ${'x'.repeat(400 - 'Another search is running.'.length - 2)}…`)
+  })
+
   it('a server from before the search, a refusal and a search that gets no answer lay no chip and say one sentence, a refusal in the server\'s words', async () => {
     const old = await asking([chosen('a.md')], { search: 'none' })
     await old.add()

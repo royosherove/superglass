@@ -1,10 +1,12 @@
 import { show } from '../api/fields'
 import { readFactory, readRun, simulate } from '../factory/engine'
 import { homeless } from '../factory/movie/edit'
-import { filmTimes } from '../factory/movie/times'
+import { filmTimes, stopsAsShown } from '../factory/movie/times'
 import type { FilmTimes } from '../factory/movie/times'
 import { homelessWords } from '../factory/movie/words'
 import { startCaption } from '../factory/story/captions'
+import { stopWords } from '../factory/words/stops'
+import type { StopWords } from '../factory/words/stops'
 import { flattenToRoot } from '../model/diagrams'
 import { scenariosOf } from '../model/factory'
 import { MOVIE_DEFAULTS } from '../model/movie'
@@ -30,7 +32,9 @@ export function moviesOf(doc: ArchDocument): readonly Movie[] {
 /** What a movie's film is of: what `recordVideo` puts on the stage before the first frame, and takes off after the last. */
 export interface Film {
   movie: Movie
-  /** The scenario whose story the film tells, whichever scenario is in hand when it is asked for. */
+  /** True for a movie of a run: the film plays the run of the scenario stop by stop. Absent: it tells the scenario's story. */
+  run?: true
+  /** The scenario whose story the film tells, or whose run it plays, whichever scenario is in hand when it is asked for. */
   scenario: ID
   /** The view mode the film is in. */
   mode: MovieMode
@@ -51,7 +55,8 @@ function quoted(movies: readonly Movie[]): string {
 /**
  * The film of the movie asked for by its id or its name; with nothing asked, of the document's first movie. A
  * movie that is not there is refused in a sentence that names the movies there are; one whose story was removed
- * in the sentence the Movie view says of it; one of a run in a sentence of its own, until a run is filmed.
+ * in the sentence the Movie view says of it, and one whose run has no scenario any more in the like sentence of
+ * a run. A movie of a run is filmed as a movie of a story is: the film is of the scenario that the movie names.
  */
 export function filmOf(doc: ArchDocument, asked?: string): Film | NoFilm {
   const movies = moviesOf(doc)
@@ -61,24 +66,43 @@ export function filmOf(doc: ArchDocument, asked?: string): Film | NoFilm {
     const has = movies.length === 1 ? `Its movie is ${quoted(movies)}.` : `Its movies are ${quoted(movies)}.`
     return { refused: `There is no movie ${show(asked)} in this diagram. ${has}` }
   }
+  const { plays } = movie
+  const run = playsRun(movie)
   const lost = homeless(movie, doc)
-  if (lost.story) return { refused: homelessWords(lost) }
-  if (!('story' in movie.plays)) return { refused: `The movie ${show(movie.name)} plays a run. Only a movie of a story can be exported so far.` }
-  const { story, steps } = movie.plays
-  return { movie, scenario: story, mode: movie.mode ?? MOVIE_DEFAULTS.mode, ...(steps ? { steps } : {}) }
+  if (lost.story) return { refused: homelessWords(lost, run) }
+  const mode = movie.mode ?? MOVIE_DEFAULTS.mode
+  if (!('story' in plays)) return { movie, run: true, scenario: plays.run, mode }
+  return { movie, scenario: plays.story, mode, ...(plays.steps ? { steps: plays.steps } : {}) }
+}
+
+/** Whether a movie plays the run of its scenario; else it tells the scenario's story. */
+export function playsRun(movie: Pick<Movie, 'plays'>): boolean {
+  return !('story' in movie.plays)
 }
 
 /**
- * The time line of a film before it is made, for whoever says its length then: the story worked out as the API
- * works one out, with the words a capture shows before the first step. The recorder asks `filmTimes` of the
- * playback's own stops once the story is on the stage.
+ * The time line of a film before it is made, for whoever says its length then: the scenario of the film (its
+ * story, or its run) worked out as the API works one out, with the words a capture shows before the first stop
+ * and at every stop.
+ * The recorder asks `filmTimes` of the playback's own stops once the scenario is on the stage.
  */
 export function filmTimesOf(doc: ArchDocument, film: Film): FilmTimes {
   const scenario = scenariosOf(doc).find((one) => one.id === film.scenario)
   if (!scenario) return filmTimes([], film.movie, '')
   const graph = readFactory(flattenToRoot(doc))
-  const beats = readRun(simulate(graph, scenario, { part: 'lead' }), graph).beats()
-  return filmTimes(beats, film.movie, startCaption(scenario, beats.length, true).text)
+  const run = simulate(graph, scenario, { part: 'lead' })
+  const reader = readRun(run, graph)
+  const beats = reader.beats()
+  return filmTimes(stopsAsShown({ doc, graph, run, reader, scenario }, beats), film.movie, startCaption(scenario, beats.length, true).text)
+}
+
+/**
+ * The stops of a film as they are counted and called, on the Movie view's card and in the export dialog: the
+ * steps that the film tells where its scenario is told, else the stops of the run.
+ */
+export function filmStops(times: Pick<FilmTimes, 'beats'>): { count: number; stop: StopWords } {
+  const steps = times.beats.flatMap((beat) => beat.steps)
+  return { count: steps.length || times.beats.length, stop: stopWords({ steps }) }
 }
 
 /** The name of the movie a film would be of, as its file is named after it; null where there is no such film. */

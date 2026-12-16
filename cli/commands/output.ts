@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { EXPORT_FORMATS, EXPORT_WHATS, isExportFormat, notExportedAs, refuseSecondFile } from '../../server'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../../server'
-import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS } from '../../server/pictureNames'
+import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, isFlatView } from '../../server/pictureNames'
 import { FACTORY_LENS_IDS, PICTURE_SIZE } from '../../src/api'
 import { show } from '../../src/api/fields'
 import { withoutUnseen } from '../../src/api/unseen'
@@ -172,6 +172,14 @@ async function exportTo(ctx: Context, args: Parsed, format: ExportFormat, out: s
 const inFlags = (words: string): string => words.replace(/"(shapes|scenario)"/g, '--$1')
 
 /** An option's row of the help: its words on lines of 100 characters, each line after the first under the first's words. */
+/** Said under --camera by both helps: what a camera does where the flat view is asked too. */
+const CAMERA_IS_OF_THE_3D_VIEW = '                         (of the 3D view: for the flat picture give --view 2d alone)'
+
+/** The options of docs/api.md that have no flag and no example in the row of --option: the help of export names them by their keys, and the page says what each does. */
+const MORE_OPTIONS = ['labelMode', 'shapes', 'framing', 'padding', 'title', 'motion', 'settle', 'timeout']
+const MODEL_OPTIONS = ['sheets', 'labels', 'base']
+export const OPTIONS_BY_KEY_ALONE = [...MORE_OPTIONS, ...MODEL_OPTIONS]
+
 function optionRow(option: string, words: string): string {
   const lines = ['']
   for (const word of words.split(' ')) {
@@ -263,6 +271,7 @@ ${RUN_HELP}
                          - writes it to standard output
   --view <2d|3d>         pictures and video: the flat view from above, or the 3D view (default 3d)
   --camera <name>        pictures and video: iso (default), top, front, side, or a saved view's name or id
+${CAMERA_IS_OF_THE_3D_VIEW}
   --width <px>           pictures and video: size in pixels (pictures default to 3200 x 2000, video
   --height <px>          to 1920 x 1080)
   --scale <n>            pictures: a multiple of the 1600 x 1000 stage instead of a size (default 2)
@@ -281,6 +290,9 @@ ${RUN_HELP}
                          --option pageSize=a4 --option embedFont=false --option viewport.width=1200
                          --option fontFace=Calibri (pptx: the font of all text)
                          --option projection=orthographic (a 3D picture without perspective)
+                         --option layerNames=false (a 3D picture with the sheets hidden: no layer names)
+                         others by key: ${MORE_OPTIONS.join(', ')}
+                         and for a 3D model: ${MODEL_OPTIONS.join(', ')}
 
 ${GLOBAL_HELP}
                          (with --json: { out, format, bytes, mime, renderer })
@@ -379,6 +391,7 @@ Options
                          (default: a new .png with the diagram's name in the current folder)
   --view <3d|2d>         the 3D view (default), or the flat view from above
   --camera <name>        iso (default), top, front, side, or a saved view's name or id
+${CAMERA_IS_OF_THE_3D_VIEW}
   --width <px>           size in pixels (default ${SCREENSHOT_SIZE.width} x ${SCREENSHOT_SIZE.height})
   --height <px>
   --scale <n>            a multiple of the ${SCREENSHOT_SIZE.width} x ${SCREENSHOT_SIZE.height} stage instead of a size: 2 for print
@@ -418,9 +431,9 @@ Examples
     }
     const shapes = names(args, 'shapes')
     if (shapes !== undefined) options.shapes = shapes
-    // A picture to read: in 3D the labels face the camera unless asked otherwise.
+    // A picture to read: in 3D the labels face the camera unless asked otherwise. The drawing has not been read: the server answers for a saved view.
     const labels = oneOf(text(args, 'labels'), '--labels', LABELS_ASKED) ?? 'billboard'
-    if (options.mode !== '2d' && options.labelMode === undefined) options.labelMode = labels
+    if (!isFlatView({ mode: options.mode, camera: options.view, views: [] }) && options.labelMode === undefined) options.labelMode = labels
     // A size of its own, unless the caller chose one (or a scale, which is a size).
     const sized = options.width === undefined && options.height === undefined && options.scale === undefined ? { ...SCREENSHOT_SIZE, ...options } : options
     return exportTo(ctx, args, format, out, sized, 'screenshot')

@@ -35,7 +35,9 @@ import { getRoutes } from '../geometry/routing'
 import { glyphIds, hasGlyph } from '../glyphs'
 import { keepFont, keepIconMode, present, readFont, readIconMode, sayFontWraps } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
-import { handWins, standing } from '../look/hand'
+import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/hand'
+import type { BatchHand } from '../look/hand'
+import { joinsLook } from '../look/joins'
 import { keptOf, LOOKS_ASKED, withKept } from '../look/kept'
 import { applyLook, shapeIntoLook, shapeOutOfLook } from '../look/palette'
 import type { LookAsked } from '../look/palette'
@@ -70,7 +72,7 @@ import type { StepShapeList } from '../model/stepFields'
 import { readingOrder } from '../commands/navigate'
 import { changeMark } from '../workMark/marked'
 import type { MarkChange } from '../workMark/marked'
-import { asTextSizeField, boundMetBy, SHAPE_TEXT_SIZE, shapeTextSize, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD, withShapeTextSize } from '../model/textSize'
+import { asTextSizeField, boundMetBy, SHAPE_TEXT_SIZE, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD, withShapeTextSize } from '../model/textSize'
 import type { TextSizeBound } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import { cleanText, FACTORY_LIMITS, isFactName, isOutcomeName, isUsableId as fileKeepsId, LIMITS, writtenTooLong } from '../model/validate'
@@ -584,7 +586,8 @@ export interface SetSettingsOp {
    * plain shapes in stock colours, the wash of zones, and every line, text and connector colour that would not
    * read there); `"none"` brings back every colour that the look turned and nobody changed since. The answer
    * counts what turned and how many colours of your own became automatic. A `background` in the same operation
-   * stands in place of the canvas colour of the look. To take in shapes that were added since, set the look again.
+   * stands in place of the canvas colour of the look. A shape that is added while the look stands comes in the
+   * look; to take in what was pasted since, set the look again.
    */
   palette?: LookAsked
   /**
@@ -1419,7 +1422,7 @@ interface Context {
   /** The connectors that loop over themselves, as the layouts found them since the last operation that was no layout. */
   loopsFound: LoopsKept['found']
   /** Where a hand began: the drawing at the start of the batch, then as the last look that the batch laid left it. What the batch wrote since is a hand's (src/look/hand.ts). */
-  hand: { from: ArchDocument }
+  hand: BatchHand
   /** The loops of the working copy counted once, while one addLoop follows another; absent, a loop is counted as it comes. Only addLoop reads it. */
   loopCounts?: HomeLoopCounts
   /** The interface the batch draws for: what `connect` gives a new connector, and what `reverse` lays and says of a run (12.1). */
@@ -1438,7 +1441,16 @@ interface Context {
    * which is right for an operation that works in one diagram. A reference of a scenario names its own diagram.
    */
   elsewhere?: (scope: Scope) => string
+  /** What each copyShapes of this batch laid exactly on its originals, by the index of the operation: counted as the batch ends. */
+  laidOnOriginals: Map<number, LaidOnOriginals>
   warn: (message: string) => void
+}
+
+/** The copies that one copyShapes laid exactly on their originals, each original beside its copy. */
+interface LaidOnOriginals {
+  pairs: [original: ID, copy: ID][]
+  /** How many letters the first sentence of its answer has: how many of them lie so is said after it. */
+  first: number
 }
 
 function nameShape(node: NodeItem): string {
@@ -2566,7 +2578,9 @@ const addShape: Handler = (c, f, scope) => {
   if (position === null) c.placedForYou.add(id)
   const twin = Object.values(scope.content.nodes).find((n) => n.label.trim() !== '' && normal(n.label) === normal(node.label))
   if (twin) c.warn(`a shape labelled ${quoted(node.label)} already exists (${twin.id}), so the label no longer says which one: refer to these two by id (${twin.id}, ${id}).`)
+  node.style = joinsLook(node, c.doc.settings).style
   scope.content.nodes[id] = node
+  laidIntoLook(c.hand, scope.content, node, c.doc.settings)
   explain?.([id], [])
   phases?.([id], [])
   const built = builtParts(node)
@@ -2671,7 +2685,6 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     else if (clearConcept) delete node.concept
     if (concept && hadOwnPicture) ownPictureWent(c, node)
     if (kind !== undefined && kind !== node.kind) changeKind(shapeThemeOf(c.doc), node, kind)
-    if (sort) node.style = shapeIntoLook(node, c.doc.settings).style
     if (!wasZone && node.kind === 'zone') noZoneRoundALoop(c, scope, node, zoneBy)
     if (size) Object.assign(node.size, size)
     if (style) layStyle(node.style, withMarkColour(c, node, style))
@@ -2680,6 +2693,11 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     keepColours(c, node, style)
     keepFont(c, node, style)
     keepIconMode(c, node, style, hadIconMode)
+    // The style of this operation is on the shape as drawn when it goes into the look again: it is the hand's, and what the batch writes after it is too.
+    if (sort) {
+      node.style = shapeIntoLook(node, c.doc.settings).style
+      laidIntoLook(c.hand, scope.content, node, c.doc.settings)
+    }
     if (rotation !== undefined) node.rotation = rotation
     if (sim) node.sim = { ...node.sim, ...sim }
     if (clearFactory) delete node.factory
@@ -3627,10 +3645,10 @@ function shapeFontSizeAsked(f: Fields): number | null | undefined {
   return asked === undefined ? undefined : (asTextSizeField(asked) ?? f.number('shapeFontSize', TEXT_SIZE_FIELD.least, TEXT_SIZE_FIELD.most))
 }
 
-/** Why the drawing keeps its number for the text on its shapes: what a text would come to, the number that stands, and which way to go. */
-function shapeTextStays(asked: number | null, size: number, met: TextSizeBound, stands: number): string {
+/** Why the drawing keeps its number for the text on its shapes: what a text would come to, and which way to go. */
+function shapeTextStays(asked: number | null, size: number, met: TextSizeBound): string {
   const small = met === 'least'
-  return `"shapeFontSize" ${asked === null ? `null goes back to ${size}, which` : size} would make some text on a shape too ${small ? 'small' : 'large'} to keep its proportions. Nothing was changed: the drawing stays at ${stands}. Send a number ${small ? 'larger' : 'smaller'} than ${size}.`
+  return `"shapeFontSize" ${asked === null ? `null goes back to ${size}, which` : size} would make some text on a shape too ${small ? 'small' : 'large'} to keep its proportions. Nothing was changed. Send a number ${small ? 'larger' : 'smaller'} than ${size}.`
 }
 
 const setSettings: Handler = (c, f, scope) => {
@@ -3696,7 +3714,7 @@ const setSettings: Handler = (c, f, scope) => {
     // As the field in Settings: nothing is written where a text would come to the least or the most a size may be.
     const size = shapeFontSize ?? SHAPE_TEXT_SIZE
     const met = boundMetBy(c.doc, size)
-    if (met) c.fail(shapeTextStays(shapeFontSize, size, met, shapeTextSize(settings)))
+    if (met) c.fail(shapeTextStays(shapeFontSize, size, met))
     const sized = withShapeTextSize(c.doc, size)
     if (sized.settings.shapeFontSize === undefined) delete settings.shapeFontSize
     else settings.shapeFontSize = sized.settings.shapeFontSize
@@ -3714,13 +3732,13 @@ const setSettings: Handler = (c, f, scope) => {
   if (palette === undefined) return { op: 'setSettings' }
   // Last, on the drawing as the fields above left it: a background of this operation stands in place of the ground of the look.
   // What the batch wrote up to here is a hand's, settled before the look is laid; the hand begins again on what the look leaves.
-  const turn = applyLook(handWins(c.hand.from, c.doc), palette, keptOf(settings), background)
+  const turn = applyLook(handWins(began(c.hand, c.doc), c.doc), palette, keptOf(settings), background)
   const canvas = turn.doc.settings.background !== settings.background
   c.doc.settings = withKept(turn.doc.settings, turn.kept)
   c.doc.nodes = turn.doc.nodes
   c.doc.edges = turn.doc.edges
   if (turn.doc.diagrams) c.doc.diagrams = turn.doc.diagrams
-  c.hand.from = standing(c.doc)
+  beginsAgain(c.hand, c.doc)
   return { op: 'setSettings', say: lookLaidSays(palette, turn.count, canvas, leftToTheme(turn.count, shapeThemeOf(c.doc))) }
 }
 
@@ -3800,11 +3818,12 @@ const wrapShapes: Handler = (c, f, scope) => {
   }
   const held = Object.keys(c.doc.diagrams ?? {}).length
   if (held >= LIMITS.diagrams) c.fail(`the document holds ${held} diagrams inside shapes, as many as a file may (${LIMITS.diagrams}): a wrap makes one more.`)
-  const shape = wrapShape(c.doc, { concept: concept?.id, kind, label: label ?? '' }, id)
+  const shape = joinsLook(wrapShape(c.doc, { concept: concept?.id, kind, label: label ?? '' }, id), c.doc.settings)
   const plan = planWrap(scope.content, picked.map((node) => node.id), shape, { layerId: layer?.id, grid: c.doc.settings.snapToGrid ? c.doc.settings.gridSize : undefined })
   if (!plan) return c.fail(`these shapes cannot be wrapped: fewer than two of them are shapes of ${scope.where}.`)
   const made = { diagram: c.ids.make('g'), layers: plan.layers.map(() => c.ids.make('l')) }
   applyWrap(c.doc, scope.content, scope.diagramId, plan, made)
+  laidIntoLook(c.hand, scope.content, scope.content.nodes[plan.shape.id], c.doc.settings)
   const inner = c.doc.diagrams?.[made.diagram]
   const ends = plan.crossing.length
   return {
@@ -3859,14 +3878,16 @@ function unwrapWays(c: Context, scope: Scope, shape: NodeItem, inner: SubDiagram
 /**
  * How many steps of each scenario's story cannot happen on the drawing as it stands in the middle of a batch, by
  * the scenario's id (the engine's `stepCannotHappen`, as the toast of the app's Unwrap counts them). Empty where
- * the engine cannot read the drawing: nothing is said of its stories then.
+ * the engine cannot read the drawing: nothing is said of its stories then. The drawing is read as a factory at
+ * the first scenario that has a step: where none has one, it is not read.
  */
 function stepsThatCannot(doc: ArchDocument): Map<ID, number> {
   const out = new Map<ID, number>()
   try {
-    const graph = factoryAsItStands(doc)
+    let graph: FactoryGraph | undefined
     for (const scenario of doc.factory?.scenarios ?? []) {
       if (!scenario?.steps?.length) continue
+      graph ??= factoryAsItStands(doc)
       out.set(scenario.id, checkScenario(graph, scenario).filter((problem) => problem.code === 'stepCannotHappen').length)
     }
   } catch {
@@ -4035,7 +4056,8 @@ function warnOfOwnDiagrams(c: Context, target: Scope, copies: readonly Pick<Node
  * store's `insertFragment` and this operation its two callers, and where no place is given the copies stand
  * where Duplicate lays them (`copyOffsetAmong` of src/geometry/copyBeside.ts), seeing every shape of a shown
  * layer in their way. `ids` are the new shapes in the order their originals were named, `connectors` the new
- * connectors.
+ * connectors. Where a "position" lays copies exactly on their originals the answer says how many lie so as the
+ * batch ends (`copiesOnOriginalsSaid`).
  */
 const copyShapes: Handler = (c, f, scope) => {
   const written = f.peek('shapes')
@@ -4066,7 +4088,7 @@ const copyShapes: Handler = (c, f, scope) => {
   const taking = onto ? [onto] : storeys ? [...new Set(storeys.layerOf.values())] : scope.content.layers.filter((one) => stood.has(one.id))
   for (const layer of taking) takesCopies(c, layer)
 
-  // A copy that would lie on its original stands beside it; on another layer or in another diagram it keeps the place of its original.
+  // With no "position" a copy that would lie on its original stands beside it; on another layer or in another diagram it keeps the place of its original.
   const beside = !elsewhere && position === undefined && (onto === undefined || stood.has(onto.id))
   const bounds = footprintUnion(originals)
   let offset: Vec2 = { x: 0, z: 0 }
@@ -4092,6 +4114,8 @@ const copyShapes: Handler = (c, f, scope) => {
   const made = layCopies(c.doc, target.content, { nodes: shapes, edges: between }, { offset, layerId: onto?.id, fallbackLayerId: groundOf(target.content).id, inHand: null, id: (prefix) => c.ids.make(prefix) })
   const copyOf = new Map(originals.map((node, at) => [node, made.nodeIds[at]]))
   const ids = [...named].flatMap((node) => copyOf.get(node) ?? [])
+  // The copies that the position laid exactly on their originals, each original beside its copy: in their diagram, shifted by nothing, on the layer of the original.
+  const onOriginals = position && !elsewhere && offset.x === 0 && offset.z === 0 ? originals.flatMap((node, at): [ID, ID][] => (!onto || onto.id === node.layerId ? [[node.id, made.nodeIds[at]]] : [])) : []
 
   const some = (count: number, one: string): string => `${count} ${one}${count === 1 ? '' : 's'}`
   const theirs = ids.length === 1 ? 'its original' : 'their originals'
@@ -4104,6 +4128,7 @@ const copyShapes: Handler = (c, f, scope) => {
   if (storeys && storeys.added.length > 0) lines.push(`Added the ${storeys.added.length === 1 ? 'layer' : 'layers'} ${listed(storeys.added.map(nameLayer))} to keep the copies on the storeys of their originals.`)
   const opening = shapes.filter((node) => node.explodesTo).length
   if (opening > 0) lines.push(opening === 1 ? '1 copy opens the same diagram as its original.' : `${opening} copies open the same diagrams as their originals.`)
+  if (onOriginals.length > 0) c.laidOnOriginals.set(c.index, { pairs: onOriginals, first: lines[0].length })
   return { op: 'copyShapes', ids, connectors: made.edgeIds, say: lines.join(' ') }
 }
 
@@ -5927,6 +5952,33 @@ function copiesThatStand(doc: ArchDocument, results: OpResult[]): OpResult[] {
   })
 }
 
+/** What an answer of copyShapes says of copies that lie exactly on their originals, with the way on: the same operation without a position lays them beside. */
+const lieOnOriginals = (count: number): string => `Of these, ${count === 1 ? '1 copy lies exactly on its original' : `${count} copies lie exactly on their originals`}. Without "position" the copies stand beside their originals.`
+
+/**
+ * The answers of a batch with the copies that lie exactly on their originals counted as its end leaves the
+ * drawing: a copy that stands, on an original that stands, in one diagram, on one layer, at one place. A copy or
+ * an original that a later operation of the batch moved or took away is not counted, and where none is left
+ * the answer says nothing of it. The count is said after the first sentence of the answer.
+ */
+function copiesOnOriginalsSaid(doc: ArchDocument, results: OpResult[], laid: Context['laidOnOriginals']): OpResult[] {
+  if (laid.size === 0) return results
+  const diagrams = allScopes(doc).map((scope) => scope.content.nodes)
+  const lies = ([original, copy]: [ID, ID]): boolean =>
+    diagrams.some((nodes) => {
+      if (!Object.hasOwn(nodes, original) || !Object.hasOwn(nodes, copy)) return false
+      const [on, laidOn] = [nodes[original], nodes[copy]]
+      return on.layerId === laidOn.layerId && on.position.x === laidOn.position.x && on.position.z === laidOn.position.z
+    })
+  return results.map((result, index) => {
+    const note = laid.get(index)
+    const lying = note?.pairs.filter(lies).length ?? 0
+    if (!note || lying === 0) return result
+    const said = result.say ?? ''
+    return { ...result, say: `${said.slice(0, note.first)} ${lieOnOriginals(lying)}${said.slice(note.first)}` }
+  })
+}
+
 /** The name of an operation as it was sent, or '' where it has none. */
 const opName = (raw: unknown): string => (isRecord(raw) && typeof raw.op === 'string' ? raw.op : '')
 
@@ -5961,7 +6013,8 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const written = { explanations: 0 }
   const arranging = { work: 0 }
   const loopsFound: LoopsKept['found'] = new Map()
-  const hand = { from: start }
+  const laidOnOriginals: Context['laidOnOriginals'] = new Map()
+  const hand = batchHand(start)
   let loopCounts: HomeLoopCounts | undefined
 
   ops.forEach((raw, index) => {
@@ -5981,7 +6034,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     // What the layouts found of connectors that loop over themselves is true only while one layout follows another:
     // any other operation may bend a connector.
     if (name !== 'layout') loopsFound.clear()
-    const c: Context = { doc: work, ids, placedForYou, scenariosSet, connectorsNoted, unexplained, written, arranging, loopsFound, hand, loopCounts, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+    const c: Context = { doc: work, ids, placedForYou, scenariosSet, connectorsNoted, unexplained, written, arranging, loopsFound, laidOnOriginals, hand, loopCounts, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
     const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : name === 'updateWhere' ? UPDATE_WHERE_ROADS : ROADS)
     f.peek('op')
     const stood = thingsStanding(work)
@@ -6011,7 +6064,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const leftLoops: LeftMember[] = []
   // And a shape that the batch left alone with the word of its group wears it no more, as on the page: said like the loops.
   const leftGroups: NodeItem[] = []
-  const left = handWins(hand.from, withoutUnshown(settleGroups(start, withoutLostHomeLoops(start, work, (lost) => leftLoops.push(lost)), (shape) => leftGroups.push(shape))))
+  const left = handWins(began(hand, work), withoutUnshown(settleGroups(start, withoutLostHomeLoops(start, work, (lost) => leftLoops.push(lost)), (shape) => leftGroups.push(shape))))
   warnings.push(...leftLoops.slice(0, MOST_LEFT_SAID).map(passesNoMore))
   if (leftLoops.length > MOST_LEFT_SAID) warnings.push(moreLeftHomeLoops(leftLoops.length - MOST_LEFT_SAID))
   warnings.push(...leftGroups.slice(0, MOST_LEFT_SAID).map(inNoGroupAnyMore))
@@ -6028,7 +6081,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   // Nor is a file read that is longer than so many characters: a batch may not leave a drawing that is written longer.
   const tooLong = writtenTooLong(after)
   if (tooLong) throw new OpError(0, 'batch', batchTooLong(tooLong))
-  return { doc: after, results: copiesThatStand(left, results), warnings }
+  return { doc: after, results: copiesThatStand(left, copiesOnOriginalsSaid(left, results, laidOnOriginals)), warnings }
 }
 
 /**

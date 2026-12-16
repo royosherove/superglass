@@ -37,6 +37,7 @@ const UPDATE = 'diagram.updateLinked'
 const PREVIOUS = 'diagram.previousLinked'
 const ITSELF = 'diagram.itselfLinked'
 const FORGET = 'diagram.forgetLinked'
+const LIST = 'diagram.keptLinked'
 const CHECKS_KEPT = 'superglass.linked.checks.v1'
 const MET: MetCopy = { name: 'Payments', fetched: 1_780_000_000_000, own: true, here: false, changed: false, previous: false }
 
@@ -67,7 +68,21 @@ beforeEach(() => {
 
 describe('the commands about the kept copy of a linked diagram', () => {
   it('are titled as the app’s sentences name them', () => {
-    expect([CHECK, UPDATE, PREVIOUS, ITSELF, FORGET].map((id) => getCommand(id)!.title)).toEqual([COPY_COMMANDS.check, COPY_COMMANDS.update, COPY_COMMANDS.previous, COPY_COMMANDS.itself, COPY_COMMANDS.forget])
+    expect([CHECK, UPDATE, PREVIOUS, ITSELF, FORGET, LIST].map((id) => getCommand(id)!.title)).toEqual([
+      COPY_COMMANDS.check,
+      COPY_COMMANDS.update,
+      COPY_COMMANDS.previous,
+      COPY_COMMANDS.itself,
+      COPY_COMMANDS.forget,
+      COPY_COMMANDS.list,
+    ])
+  })
+
+  it('has the list of the kept copies as a command that can always run: it leads its own title, and “linked” leads with the check still', () => {
+    expect([enabled(LIST), commandUnavailable(LIST)]).toEqual([true, undefined])
+    expect([leads(COPY_COMMANDS.list), leads('kept copies'), leads('linked')]).toEqual([LIST, LIST, CHECK])
+    selectDiagramShape(ASKED.address)
+    expect([enabled(LIST), leads('linked'), leads('linked diagram')]).toEqual([true, CHECK, CHECK])
   })
 
   it('asks before it forgets: the command opens the question about the address of the selected Diagram shape, and sends nothing', () => {

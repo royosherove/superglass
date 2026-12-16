@@ -19,6 +19,8 @@ import { showLines } from './fields'
  * links it to that same address). What the pack says about itself stands as a quotation, and what it says of
  * its author, version and license stands in quotation marks, so that none of it reads as the app's own words.
  * The names of its icons are file names that a stranger chose: they stand alone in a quotation of their own.
+ * A mark that nobody sees or that a terminal obeys stands on the page by its number (`showLines`), so the page
+ * is the same text wherever it is printed, written to a file or sent as JSON.
  *
  * Pure: it reads no folder and no clock. The same pack gives the same page, byte for byte.
  */
@@ -39,7 +41,10 @@ export interface PageExtra {
 }
 
 /** How many icons a page names at the most: a pack may bring thousands, and a person reads the page. */
-export const PAGE_ICONS_MOST = 300
+export const PAGE_ICONS_MOST = 100
+
+/** What is drawn as nothing or as a blank: of a name that holds nothing else, a page shows nothing. */
+const DRAWN_AS_NOTHING = /\s|\u2800|\u200d|\ufe0e|\ufe0f/g
 
 /** The signs that Markdown or HTML reads as more than a letter, wherever they stand in a line. */
 const READ_AS_MORE = /[\\`*_[\]<>|&#~]/g
@@ -77,10 +82,21 @@ const INSTALL = [
 
 /** The icons of the pack by their names, in the order of the code of their letters, so that every disk gives the same page. */
 function icons(names: readonly string[]): string[] {
-  if (names.length === 0) return []
-  const first = names.toSorted().slice(0, PAGE_ICONS_MOST)
-  const ofHowMany = names.length > first.length ? ` The first ${first.length} of ${counted(names.length, 'icon')}:` : ''
-  return ['## Icons', `Place an icon on a diagram with Insert > My shapes.${ofHowMany}`, `> ${first.map(plain).join(', ')}`]
+  const named = namesToSay(names)
+  if (named.length === 0) return []
+  const first = named.slice(0, PAGE_ICONS_MOST)
+  const ofHowMany = named.length > first.length ? ` The first ${first.length} of ${counted(names.length, 'icon')}:` : ''
+  return ['## Icons', `Place an icon on a diagram with Insert > My shapes.${ofHowMany}`, `> ${first.join(', ')}`]
+}
+
+/**
+ * The names that a page can say, each as the page writes it and each once: none longer than the name of a file
+ * of a pack may be (asked before anything else, so a name of any length costs nothing), and none of which
+ * nothing is seen.
+ */
+function namesToSay(names: readonly string[]): string[] {
+  const written = names.filter((name) => name.length <= PACK_LIMITS.fileName).toSorted().map(plain)
+  return [...new Set(written)].filter((name) => name.replace(DRAWN_AS_NOTHING, '') !== '')
 }
 
 const row = (cells: readonly string[]): string => `| ${cells.join(' | ')} |`
@@ -107,7 +123,7 @@ export function copiedPackPage(card: PackCard, shapes: readonly PageShape[], ext
     ...icons(extra.icons ?? []),
     ...(extra.example ? ['## Example', `This folder holds ${plain(extra.example)}. Open it in ${NAME.display} with File > Open diagram.`] : []),
   ]
-  return `${parts.join('\n\n')}\n`
+  return showLines(`${parts.join('\n\n')}\n`)
 }
 
 /** A pack of a workspace as an agent is told of it: its card, and its shapes that were taken. */

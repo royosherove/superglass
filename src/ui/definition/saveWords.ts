@@ -11,7 +11,7 @@ export const FILE_SORT = 'Factory definition'
 /** Where the map did not come, nothing is written. */
 export const MAP_DID_NOT_COME = 'The definition was not saved: the list of what a slot can be did not load. Check the connection, then save it again.'
 
-/** Where the drawing holds something that the writer cannot read (a fact that is no text), nothing is written. */
+/** Where the writer cannot read the drawing at all, nothing is written. */
 export const NOT_READ = 'The definition was not saved: something in this drawing could not be read.'
 
 /** `file` is the file as a sentence names it; `holds` says its slots and forms, and its standing checks where it has one. */

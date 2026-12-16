@@ -58,6 +58,15 @@ function drawing(labelMode: 'flat' | 'billboard' = 'flat'): ArchDocument {
   return doc
 }
 
+/** A saved view that looks at the middle from 1000 units away: straight down without perspective, which keeps the flat view flat, or tilted. */
+const PLAN: SavedView = { id: 'v-plan', name: 'Plan', pose: { position: [0, 1000, 0], target: [0, 0, 0], projection: 'orthographic', zoom: 1 } }
+const TILTED: SavedView = { id: 'v-tilted', name: 'Tilted', pose: { position: [0, 800, 600], target: [0, 0, 0], projection: 'orthographic', zoom: 1 } }
+
+/** The drawing with those two saved views. */
+function drawingWithViews(): ArchDocument {
+  return { ...drawing(), views: [PLAN, TILTED] }
+}
+
 /** A picture through the exporter's own door: the job the page was handed, and what the function did with the app, in order. */
 async function pictured(doc: ArchDocument, options: ExportRequestOptions): Promise<{ job: Record<string, unknown>; calls: string[] }> {
   const exporter = new Exporter({ appUrl: () => 'http://app.test' })
@@ -75,6 +84,9 @@ const LYING: Array<[string, ArchDocument, ExportRequestOptions]> = [
   ['"flat" was asked of a drawing whose labels face the camera', drawing('billboard'), { labelMode: 'flat' }],
   ['"document" was asked and the document says flat', drawing(), { labelMode: 'document' }],
   ['"document" was asked, closed in on shapes', drawing(), { labelMode: 'document', shapes: ['n_a'], width: 1280, height: 800 }],
+  ['"flat" was asked of the flat view with a preset camera, which is a picture of the 3D view', drawing(), { mode: '2d', view: 'iso', labelMode: 'flat' }],
+  ['"document" was asked of the flat view with a preset camera and the document says flat', drawing(), { mode: '2d', view: 'top', labelMode: 'document' }],
+  ['"flat" was asked of the flat view with a saved view that is tilted', drawingWithViews(), { mode: '2d', view: 'Tilted', labelMode: 'flat' }],
 ]
 
 const AS_BEFORE: Array<[string, ArchDocument, ExportRequestOptions]> = [
@@ -83,6 +95,9 @@ const AS_BEFORE: Array<[string, ArchDocument, ExportRequestOptions]> = [
   ['"document" was asked and the document\'s labels face the camera', drawing('billboard'), { labelMode: 'document' }],
   ['a flat picture, with "flat" asked', drawing(), { mode: '2d', labelMode: 'flat' }],
   ['a flat picture, with "document" asked', drawing(), { mode: '2d', labelMode: 'document' }],
+  ['the flat view with a saved view that looks straight down without perspective, with "flat" asked', drawingWithViews(), { mode: '2d', view: 'Plan', labelMode: 'flat' }],
+  ['the flat view with that saved view, with "document" asked', drawingWithViews(), { mode: '2d', view: 'v-plan', labelMode: 'document' }],
+  ['the flat view with a preset camera and no word on labels', drawing(), { mode: '2d', view: 'iso' }],
 ]
 
 beforeEach(() => {
@@ -130,10 +145,21 @@ describe('a 3D picture asked with "layerNames": false has no name of a layer whe
   })
 
   it.each<[string, ExportRequestOptions]>([
+    ['a preset camera', { mode: '2d', view: 'iso', layerNames: false }],
+    ['a saved view that is tilted', { mode: '2d', view: 'Tilted', layerNames: false }],
+  ])('the flat view asked with %s is a picture of the 3D view: the job says so there too', async (_camera, options) => {
+    const { job, calls } = await pictured(drawingWithViews(), options)
+    expect(job.layerNames).toBe(false)
+    expect(calls).toEqual(['chooseLayerNames(never)', 'setDocument'])
+  })
+
+  it.each<[string, ExportRequestOptions]>([
     ['"layerNames": true', { layerNames: true }],
     ['"layerNames": false in the flat view, which has no name of a layer', { mode: '2d', layerNames: false }],
+    ['"layerNames": false in the flat view with a saved view that looks straight down without perspective', { mode: '2d', view: 'Plan', layerNames: false }],
+    ['the flat view with a preset camera and no word on the names of the layers', { mode: '2d', view: 'iso' }],
   ])('%s: the plain job, and the page is told nothing of the names of the layers', async (_asked, options) => {
-    const { job, calls } = await pictured(drawing(), options)
+    const { job, calls } = await pictured(drawingWithViews(), options)
     expect(Object.keys(job).sort()).toEqual(PLAIN_JOB)
     expect(job.options).not.toHaveProperty('layerNames')
     expect(calls).toEqual(['setDocument'])

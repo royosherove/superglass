@@ -13,7 +13,7 @@ import type { RoutedEdge } from '../geometry/routeTypes'
 import { artworkParts, kindHasBody, nodeParts, topFaceInset } from '../geometry/shapes3d'
 import type { ArtworkParts, NodeParts } from '../geometry/shapes3d'
 import { ZONE_WALL, zoneWallStrength } from '../geometry/zoneWall'
-import { inkFor, isDark, mix, resolveStroke, resolveTextColor } from '../model/colors'
+import { edgeTextColors, inkFor, isDark, mix, resolveStroke, resolveTextColor } from '../model/colors'
 import { KINDS } from '../model/defaults'
 import { openDiagramName } from '../model/diagrams'
 import { nodeRotationY } from '../model/geometry'
@@ -851,7 +851,7 @@ function buildEdge(kit: Kit, edge: EdgeItem, route: RoutedEdge, sheets: readonly
           color: look.label,
           maxWidth: Infinity,
           align: 'center',
-          plate: kit.background,
+          plate: edgeTextColors(edge, kit.background).plate,
           plateShape: { padX: EDGE_LABEL.padX, padY: EDGE_LABEL.padY, radius: EDGE_LABEL.cornerRadius },
         },
         `${name} label`,

@@ -5,6 +5,7 @@ import type { Movie } from '../model/movie'
 import type { ArchDocument } from '../model/types'
 import { aiSoftwareFactory } from '../samples/softwareFactory'
 import { filmOf } from './movie'
+import { filmOnStage } from './video'
 
 /**
  * The sentences that refuse a film name the movies that a drawing holds and the text that a movie was asked
@@ -42,7 +43,8 @@ describe('a name in the sentence that refuses a film', () => {
   })
 
   it('a movie of a run is named with its unseen marks written out', () => {
-    const run = movieOfRun(told.scenario, { id: 'mv_3', name: HIDDEN })
-    expect(filmOf(holding([run]))).toEqual({ refused: `The movie ${HIDDEN_SAID} plays a run. Only a movie of a story can be exported so far.` })
+    const film = filmOf(holding([movieOfRun(told.scenario, { id: 'mv_3', name: HIDDEN })]))
+    if ('refused' in film) throw new Error(film.refused)
+    expect(() => filmOnStage(film, null, [], '', 'mp4')).toThrow(`Nothing of this drawing runs yet: there is nothing to film for the movie ${HIDDEN_SAID}.`)
   })
 })

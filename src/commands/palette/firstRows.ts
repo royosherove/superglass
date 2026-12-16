@@ -1111,7 +1111,7 @@ const THE_SHAPES_OF_ONES_OWN: FirstRows[] = [
   { typed: 'take out of my shapes', state: 'BASIC', first: ['insert.unkeepShape'], greyed: ['insert.unkeepShape'], whole: true, rule: THE_OWN_SHAPES_WORDS },
   { typed: 'remove from my shapes', state: 'B0', first: ['insert.unkeepShape'], greyed: ['insert.unkeepShape'], whole: true, rule: THE_OWN_SHAPES_WORDS },
   { typed: 'remove from my shapes', state: 'BASIC', first: ['insert.unkeepShape'], greyed: ['insert.unkeepShape'], whole: true, rule: THE_OWN_SHAPES_WORDS },
-  { typed: 'kept', state: 'B0', first: ['file.downloadSetAside', 'insert.unkeepShape'], greyed: ['file.downloadSetAside', 'insert.unkeepShape'], rule: UNDER_WHAT_LED_FOR_OWN_SHAPES },
+  { typed: 'kept', state: 'B0', first: ['file.downloadSetAside', 'insert.unkeepShape', 'diagram.keptLinked'], greyed: ['file.downloadSetAside', 'insert.unkeepShape'], rule: UNDER_WHAT_LED_FOR_OWN_SHAPES },
   { typed: 'library', state: 'B0', first: ['insert.aws', 'insert.unkeepShape'], greyed: ['insert.unkeepShape'], rule: UNDER_WHAT_LED_FOR_OWN_SHAPES },
   { typed: 'remove from', state: 'B0', first: ['story.retell', 'insert.unkeepShape'], greyed: ['story.retell', 'insert.unkeepShape'], rule: UNDER_WHAT_LED_FOR_OWN_SHAPES },
 ]

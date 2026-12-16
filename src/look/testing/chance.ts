@@ -115,8 +115,6 @@ export function walked(doc: ArchDocument, lay: (doc: ArchDocument, look: LookAsk
 /** Colours and washes that a person chooses while a look stands: among them a dark fill of each look, lines of Neon, its connector colour and washes of a look. */
 const HAND_COLOURS = ['#222222', '#111111', '#fefefe', '#00ff00', '#123456', '#abcdef', '#ff0000', '#0000ff', '#777777', '#e8e8e8', '#000000', '#c0ffee', '#ffffff', '#dfe5ee', '#1b212d', '#0b0f17', '#4cc9ff', '#e8fbff', '#39ff88', '#3df5ff']
 const HAND_WASHES = [0.5, 0.7, 0.05, 1, 0.22, 0.3]
-/** The same without what a look writes: for a shape that is added while a look stands. */
-const ADDED_COLOURS = HAND_COLOURS.filter((colour) => !ofALook(colour))
 /** What a shape becomes while a look stands: a ready-made shape, a plain shape again, another outline. */
 const OTHER_SORTS = [{ concept: 'database' }, { concept: 'database' }, { concept: null }, { kind: 'zone' }, { kind: 'box' }, { kind: 'note' }, { kind: 'roundedBox' }, { kind: 'ellipse' }] as const
 const ADDED_KINDS = ['box', 'roundedBox', 'note', 'zone', 'text', 'ellipse', 'cylinder', 'actor'] as const
@@ -135,6 +133,8 @@ export interface HandStep {
   ops?: readonly unknown[]
   /** Where the change wrote one value of a shape or connector of the first diagram: a row can write it by a step of its own. */
   wrote?: { in: 'nodes' | 'edges'; id: string; field: string }
+  /** The shape that the change adds to the first diagram: a row can add it by a step of its own. */
+  added?: string
   /** True where the drawing is written and read again. */
   read?: true
 }
@@ -144,8 +144,10 @@ export interface HandStep {
  * again or switched (one in four with a canvas colour, one in three with a change by hand in its batch, before
  * it, after it or both), changes by hand, and the drawing written and read. The changes by hand touch one value
  * of a shape or connector (a fill, a line, a text colour, a wash, a width), the canvas, every shape at once, add
- * a shape, or make a shape another sort of shape (a ready-made one, a plain one again, another outline); they
- * reach the diagram inside the first box too.
+ * a shape (in colours of its own or in colours and a wash that a look writes, alone or in the batch of a look,
+ * before the look or after it, some written on in the batch that adds them), or make a shape another sort of
+ * shape (a ready-made one, a plain one again, another outline; some with a colour in the same operation or in
+ * the next one of the batch); they reach the diagram inside the first box too.
  */
 export function handSteps(seed: number): HandStep[] {
   const next = numbers(seed + 0x5eed)
@@ -167,15 +169,31 @@ export function handSteps(seed: number): HandStep[] {
     const field = pick(['color', 'color', 'width'])
     return { ops: [{ op: 'updateConnector', connector: id, style: { [field]: field === 'width' ? pick([1, 4]) : pick(HAND_COLOURS) } }], wrote: { in: 'edges', id, field } }
   }
-  const oneValue = (): HandStep => (next() < 0.7 ? onAShape() : onAConnector())
+  const aNewShape = (): HandStep => {
+    const id = `a${added++}`
+    const kind = pick(ADDED_KINDS)
+    const style = {
+      ...(next() < 0.6 ? { fill: pick(HAND_COLOURS) } : {}),
+      ...(next() < 0.4 ? { stroke: pick(HAND_COLOURS) } : {}),
+      ...(next() < 0.4 ? { textColor: pick(HAND_COLOURS) } : {}),
+      ...(kind === 'zone' && next() < 0.5 ? { opacity: pick(HAND_WASHES) } : {}),
+    }
+    const add = next() < 0.15 ? { op: 'addShape', id, concept: 'database', label: id, style } : { op: 'addShape', id, kind, label: id, style }
+    // One in three is written on in the batch that adds it.
+    return { ops: next() < 0.33 ? [add, { op: 'updateShape', shape: id, style: { [pick(['fill', 'stroke'])]: pick(HAND_COLOURS) } }] : [add], added: id }
+  }
+  const inTheBatch = (): HandStep => {
+    const what = next()
+    return what < 0.55 ? onAShape() : what < 0.75 ? onAConnector() : aNewShape()
+  }
   while (steps.length < count) {
     const what = next()
     if (steps.length === 0 || what < 0.22) {
       const step: HandStep = next() < 0.25 ? { look: pick(['dark', 'neon'] as const), background: pick(HAND_COLOURS) } : { look: pick(['dark', 'neon'] as const) }
       if (next() < 0.33) {
         const where = next()
-        if (where < 0.7) step.before = oneValue()
-        if (where > 0.3) step.after = oneValue()
+        if (where < 0.7) step.before = inTheBatch()
+        if (where > 0.3) step.after = inTheBatch()
       }
       steps.push(step)
     } else if (what < 0.55) {
@@ -183,16 +201,18 @@ export function handSteps(seed: number): HandStep[] {
     } else if (what < 0.67) {
       steps.push(onAConnector())
     } else if (what < 0.77) {
-      const id = `a${added++}`
-      const style = { ...(next() < 0.6 ? { fill: pick(ADDED_COLOURS) } : {}), ...(next() < 0.4 ? { stroke: pick(ADDED_COLOURS) } : {}), ...(next() < 0.4 ? { textColor: pick(ADDED_COLOURS) } : {}) }
-      steps.push({ ops: [next() < 0.15 ? { op: 'addShape', id, concept: 'database', label: id, style } : { op: 'addShape', id, kind: pick(ADDED_KINDS), label: id, style }] })
+      steps.push(aNewShape())
     } else if (what < 0.83) {
       steps.push({ ops: [{ op: 'setSettings', background: pick(HAND_COLOURS) }] })
     } else if (what < 0.9) {
       steps.push({ ops: [{ op: 'updateShape', shapes: 'all', style: { strokeWidth: pick([1, 3]) } }] })
     } else if (what < 0.96) {
       const id = `s${1 + Math.floor(next() * (shapes - 1))}`
-      steps.push({ ops: [{ op: 'updateShape', shape: id, ...pick(OTHER_SORTS) }] })
+      const sort = { op: 'updateShape', shape: id, ...pick(OTHER_SORTS) }
+      const style = { [pick(['fill', 'stroke'])]: pick(HAND_COLOURS) }
+      // Half of them with a colour: in the operation that changes the sort, or in the next one of its batch.
+      const how = next()
+      steps.push({ ops: how < 0.5 ? [sort] : how < 0.75 ? [{ ...sort, style }] : [sort, { op: 'updateShape', shape: id, style }] })
     } else steps.push({ read: true })
   }
   return steps
@@ -209,10 +229,16 @@ export interface Walker {
   batch?: (doc: ArchDocument, ops: readonly unknown[]) => ArchDocument
 }
 
-/** True where a change by hand writes the very values that stand: it is no change, in a look or out of one. */
-function standsAlready(doc: ArchDocument, step: HandStep): boolean {
-  const op = step.ops?.[0] as { shape?: string; connector?: string; diagram?: string; style?: Record<string, unknown> } | undefined
-  if (!op?.style) return false
+/**
+ * True where a change by hand writes the very values that stand: it is no change, in a look or out of one. Of a
+ * change in several operations the last one is asked, on the drawing as the ones before it leave it. An
+ * operation that adds a shape or makes one another sort is a change whatever style it says.
+ */
+function standsAlready(drawing: ArchDocument, step: HandStep): boolean {
+  const ops = step.ops ?? []
+  const op = ops.at(-1) as { op?: string; kind?: unknown; concept?: unknown; shape?: string; connector?: string; diagram?: string; style?: Record<string, unknown> } | undefined
+  if (!op?.style || op.op === 'addShape' || op.kind !== undefined || op.concept !== undefined) return false
+  const doc = ops.length > 1 ? applyOps(drawing, ops.slice(0, -1)).doc : drawing
   const content = op.diagram ? Object.values(doc.diagrams ?? {}).find((sub) => sub.name === op.diagram) : doc
   const item = op.connector !== undefined ? content?.edges[op.connector] : content?.nodes[op.shape ?? '']
   return item !== undefined && Object.entries(op.style).every(([field, value]) => (item.style as object as Record<string, unknown>)[field] === value)

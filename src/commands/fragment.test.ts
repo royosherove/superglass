@@ -277,6 +277,37 @@ describe('serializeFragment and parseFragment', () => {
     expect(sizesOf(read)).toEqual([kept, kept ?? createNode({ layerId: 'base' }).style.fontSize])
     expect('fontSize' in read!.edges.find(({ id }) => id === 'ab')!.style).toBe(kept !== undefined)
   })
+
+  /** The text of a copy of the three shapes in which the connector `ab` says these colours for its text and for the plate under it. */
+  function copyIn(textColor: string, textBackground: string): string {
+    const doc = sample()
+    Object.assign(doc.edges.ab.style, { textColor, textBackground })
+    return serializeFragment(buildFragment(doc, ['a', 'b', 'c'], 'base')!)
+  }
+  /** What a copy that was read says as the colour of the text of the connector `ab` and of the plate under it. */
+  const textColoursOf = (read: ReturnType<typeof parseFragment>) => {
+    const style = read!.edges.find(({ id }) => id === 'ab')!.style
+    return { textColor: style.textColor, textBackground: style.textBackground, said: ['textColor', 'textBackground'].filter((key) => key in style) }
+  }
+
+  it('a connector that says a colour for its text and for the plate under it comes back with both', () => {
+    expect(textColoursOf(parseFragment(copyIn('#ffe066', '#1A2')))).toEqual({ textColor: '#ffe066', textBackground: '#1A2', said: ['textColor', 'textBackground'] })
+  })
+
+  it('a connector that says neither comes back with neither', () => {
+    expect(textColoursOf(parseFragment(serializeFragment(buildFragment(sample(), ['a', 'b', 'c'], 'base')!))).said).toEqual([])
+  })
+
+  it.each(['"red"', '"auto"', '"none"', '"#12345"', '7', 'null', 'true', '["#ffffff"]', '{"colour":"#ffffff"}'])(
+    'a copied text that says %s as the colour of the text of a connector or of the plate under it is read without a throw, and the colour is left out',
+    (written) => {
+      for (const [field, other] of [['textColor', 'textBackground'], ['textBackground', 'textColor']] as const) {
+        const text = copyIn('#ffe066', '#101820').replace(`"${field}":"${field === 'textColor' ? '#ffe066' : '#101820'}"`, `"${field}":${written}`)
+        expect(text).toContain(`"${field}":${written}`)
+        expect(textColoursOf(parseFragment(text)).said).toEqual([other])
+      }
+    },
+  )
 })
 
 describe('retargetFragment', () => {

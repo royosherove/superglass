@@ -108,7 +108,7 @@ export const NAME_EXAMPLES: Partial<Record<OpName, Example[]>> = {
   rename: [{ name: 'Inside again', diagram: 'Inside C' }],
   createSubDiagram: [{ shape: 'c', name: 'Inside C again' }],
   linkSubDiagram: [{ shape: 'c', to: null }],
-  copyShapes: [{ shapes: ['c'] }, { shapes: ['deep'], diagram: 'Inside C', into: 'root' }],
+  copyShapes: [{ shapes: ['c'] }, { shapes: ['deep'], diagram: 'Inside C', into: 'root' }, { shapes: ['a'], position: { x: 0, z: 0 } }],
   saveView: [{ name: 'Front door' }, { name: 'Front door', start: true }],
   setScenario: [
     { scenario: 'A day', removeWhatIf: ['Two at B'] },

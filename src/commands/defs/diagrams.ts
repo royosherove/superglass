@@ -14,6 +14,7 @@ import { checkByPress, takePrevious, takeUpdate } from '../../ui/linked/check'
 import { askToForget } from '../../ui/linked/forget'
 import { goInsideByPress } from '../../ui/linked/goInside'
 import { goKept } from '../../ui/linked/kept'
+import { openKeptList } from '../../ui/linked/keptCopies'
 import { copyInFront, inPlace, useMetCopies } from '../../ui/linked/opened'
 import { pressIsFor } from '../../ui/linked/rowPress'
 import { switchYes, yesStands } from '../../ui/linked/standingYes'
@@ -377,6 +378,14 @@ export function diagramCommands(): CommandDef[] {
       run: aboutCopy(askToForget),
       enabled: () => copyAddress() !== undefined,
       meta: { hint: 'Asks first, then removes the kept copy', unavailable: NEEDS_ADDRESS },
+    },
+    {
+      // The list shows, and forgets only by the question of a forget: opening it changes nothing, so it can always run.
+      id: 'diagram.keptLinked',
+      title: COPY_COMMANDS.list,
+      group: 'View',
+      run: () => void openKeptList(),
+      meta: { hint: 'Every copy that this workspace keeps, with Forget for each' },
     },
     ...SIMILAR.map(similarCommand),
   ]

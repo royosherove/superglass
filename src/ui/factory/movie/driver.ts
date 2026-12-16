@@ -18,6 +18,7 @@ import { readItem, storageIsThere, writeItem } from '../../../store/browserMemor
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import type { ViewMode } from '../../../store/uiStore'
+import { stopsOnStage } from './stops'
 import { MOTION_ASKED_KEY, movieInHand, moviesOf, useMovie } from './store'
 import type { FilmPlace } from './words'
 
@@ -59,7 +60,7 @@ export function filmInHand(): Film | null {
   const doc = useDoc.getState().doc
   if (made && made.movie === movie && made.beats === beats && made.doc === doc && made.width === size.width && made.height === size.height) return made.film
   const framed = framing(movie.shape, { width: size.width, height: size.height })
-  const times = filmTimes(beats, movie, startCaption(openScenario(), beats.length, true).text)
+  const times = filmTimes(stopsOnStage(), movie, startCaption(openScenario(), beats.length, true).text)
   const film: Film = { movie, framing: framed, times, plan: planPath(movie, beats, doc, { picture: framed.picture, times }) }
   made = { movie, beats, doc, width: size.width, height: size.height, film }
   return film

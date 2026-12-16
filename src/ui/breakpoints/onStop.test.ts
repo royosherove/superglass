@@ -22,9 +22,13 @@ import { asWhereNoFolderCame, folderHasCome, placeLineStands } from '../chrome/l
 import { StageStatus } from '../chrome/StageStatus'
 import * as onStop from './onStop'
 import { installBreakStops, sentenceOf, stopCountNow } from './onStop'
+import { stopFacts } from '../runWatch/facts'
+import { watchRows } from '../runWatch/rows'
 
 /** The stop's sentence for the simple UI's chip, as the file answers it (undefined before the export is laid). */
 const stopSaysNow = (): string | null | undefined => (onStop as { stopSaysNow?: () => string | null }).stopSaysNow?.()
+/** What is said of the stop to an agent that reads the view, as the file answers it (undefined before the export is laid). */
+const stopSaidNow = (): { words: string; rows: string[] } | null | undefined => (onStop as { stopSaidNow?: () => { words: string; rows: string[] } | null }).stopSaidNow?.()
 /** What is said of the stop with no hint of the pointer, as the file answers it (undefined before the export is laid). */
 const stopWordsNow = (): string | null | undefined => (onStop as { stopWordsNow?: () => string | null }).stopWordsNow?.()
 
@@ -590,5 +594,59 @@ describe('the stop and the stage’s status region, which a screen reader hears'
       settle()
       expect(told()).toEqual(['Data flow playing', flowStopSentence(shapeInSentence(doc().nodes.b.label))])
     })
+  })
+})
+
+describe('what is said of the stop to an agent that reads the view', () => {
+  beforeEach(() => {
+    open('simulate')
+    setBreakpoints(doc(), ['b'], true)
+  })
+
+  afterEach(() => {
+    startShell(null)
+    asWhereNoFolderCame()
+    ui().setShowUI(true)
+  })
+
+  it('is what is said of the stop, with its count, and the rows of the watch window in their order: the same in the simple UI and in the classic one', () => {
+    playToStop()
+    const classic = stopSaidNow()
+    expect(classic).toEqual({ words: `Paused at Route: task 1. ${stopCount(1, STOPS)}`, rows: watchRows(stopFacts()!).rows.map((row) => row.words) })
+    expect(classic?.words).toBe(stopWordsNow())
+    expect(classic?.rows.length).toBeGreaterThan(2)
+    startShell('lean')
+    folderHasCome()
+    expect(stopSaidNow()).toEqual(classic)
+  })
+
+  it('has no hint of the pointer and no row that is not of the list', () => {
+    playToStop()
+    expect(JSON.stringify(stopSaidNow())).not.toContain(WATCH_HINT_AT_STOP)
+  })
+
+  it('is nothing wherever nothing is said of the stop: with no stop, once the run goes on, with the breakpoint cleared at the stop, and in Basic', () => {
+    expect([stopWordsNow(), stopSaidNow()]).toEqual([null, null])
+    playToStop()
+    expect(stopSaidNow()).not.toBeNull()
+    setBreakpoints(doc(), ['b'], false)
+    expect([stopWordsNow(), stopSaidNow()]).toEqual([null, null])
+    setBreakpoints(doc(), ['b'], true)
+    expect(stopSaidNow()).not.toBeNull()
+    // Basic, whose data flow stands at no stop: the run of AI factory is not its stop.
+    useRunDebug.setState({ flowStopped: null })
+    ui().setAppMode('basic')
+    expect([stopWordsNow(), stopSaidNow()]).toEqual([null, null])
+    ui().setAppMode('factory')
+    run().play()
+    advancePlayback(1 / 60)
+    expect([stopWordsNow(), stopSaidNow()]).toEqual([null, null])
+  })
+
+  it('of the data flow of Basic is its sentence, with no rows', () => {
+    ui().setAppMode('basic')
+    bridge.store = null
+    useRunDebug.setState({ flowStopped: { shape: 'b', time: flowEngine.stats.time } })
+    expect(stopSaidNow()).toEqual({ words: flowStopSentence(shapeInSentence(doc().nodes.b.label)), rows: [] })
   })
 })

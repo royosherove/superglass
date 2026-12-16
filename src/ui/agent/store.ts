@@ -20,7 +20,7 @@ import { forgetRecentFolder, rememberFolder } from './recentFolders'
 import { backInChat, newChatSays, retoldAfterReload, THE_AGENT, whatIsLeft } from './history/words'
 import type { Taken, WaitingPicture } from './pictures'
 import { webAsked } from './webReach'
-import { chatCouldNotStart, fileRemoved, FILES_NEED_FOLDER, outsideFolderSays, FILES_NOT_HELD, FILES_WENT_NEED_FOLDER, filesAdded, folderChosen, NO_FILES_HERE, NO_FOLDER_CHOSEN, NO_PICTURES_HERE, NO_PICTURES_IN_TUTORIAL, PICTURE_TOO_HEAVY, PICTURE_TOO_LARGE, pictureRemoved, picturesAdded, savedToWorkspace, SERVE_COMMAND, STOPPED_LOOKING, tooManyPictures } from './words'
+import { chatCouldNotStart, fileRemoved, FILES_NEED_FOLDER, outsideFolderSays, FILES_NOT_HELD, FILES_WENT_NEED_FOLDER, filesAdded, folderChosen, NO_FILES_HERE, NO_FOLDER_CHOSEN, NO_PICTURES_HERE, NO_PICTURES_IN_TUTORIAL, PICTURE_TOO_HEAVY, PICTURE_TOO_LARGE, pictureRemoved, picturesAdded, savedToWorkspace, SERVE_COMMAND, serverSaid, STOPPED_LOOKING, tooManyPictures } from './words'
 
 /**
  * The agent chat's state and what drives it (docs/ARCHITECTURE.md §4.16): whether the local server and its
@@ -940,6 +940,8 @@ export function createAgent(deps: AgentDeps): Agent {
         return true
       } catch (error) {
         const reason = error instanceof AgentApiError ? error.reason : 'refused'
+        // What the server sent back with the message enters the chat here, once: every place below shows or says this line. Null where it sent none.
+        const sentence = error instanceof Error && error.message ? serverSaid(error.message) : null
         // In a chat that was left meanwhile there is no turn to show in its place and no box to put the message back into.
         if (reason === 'busy' && get().chats[diagram]?.chatId !== chatId) return false
         /** The message leaves the conversation; one that was typed in the box goes back there, unless the box holds words by then, with what went above it. */
@@ -963,7 +965,7 @@ export function createAgent(deps: AgentDeps): Agent {
           // Only into a box that stands as the message left it: where words were typed or something came above it
           // meanwhile, nothing of the box is touched, and the message stays a failed one with "Try again" (below).
           backToBox()
-          const why = outsideFolderSays(error.message, named)
+          const why = outsideFolderSays(sentence ?? '', named)
           set((s) => ({ fileTrouble: { ...s.fileTrouble, [diagram]: why } }))
           // What a screen reader was told last is that the message was sent: it is told the sentence once.
           announce(why)
@@ -971,10 +973,10 @@ export function createAgent(deps: AgentDeps): Agent {
           change(diagram, chatId, (c) => turnRefused(c, key, SERVER_GONE))
           void agent.check()
         } else if (reason === 'unavailable') {
-          change(diagram, chatId, (c) => turnRefused(c, key, words(error, 'The agent chat is not available on this server yet.')))
+          change(diagram, chatId, (c) => turnRefused(c, key, sentence ?? 'The agent chat is not available on this server yet.'))
           set({ service: 'unavailable' })
         } else {
-          change(diagram, chatId, (c) => turnRefused(c, key, words(error, 'The message could not be sent.')))
+          change(diagram, chatId, (c) => turnRefused(c, key, sentence ?? 'The message could not be sent.'))
           if (error instanceof AgentApiError && FOLDER_REFUSALS.has(error.code ?? '')) {
             answeredForFolder(diagram, folder, harness, false)
             // A folder the server will not take for the folder's own sake is offered no more among the recent ones.

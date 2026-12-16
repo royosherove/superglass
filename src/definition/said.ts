@@ -1,9 +1,11 @@
+import { byNumber } from './oneLine'
 import type { Axis } from './words'
 
 /**
  * Every sentence of the writer of a definition file: what it says of a thing of the drawing that is not in the
  * file, and why it writes no file at all. A word of the drawing (a label, a key, a value) reaches a sentence only
  * through `say`, which the writer's caller hands: it cuts the word and puts it in quotes that it cannot close.
+ * U+FFFE and U+FFFF of the word are said by their numbers, as the file writes them.
  * The reader of a value is handed `say` too, for the key that its own sentence names.
  */
 
@@ -44,8 +46,12 @@ export const REFUSED = {
   tooLong: (letters: number): string => `The definition would be ${grouped(letters)} letters long; a file holds ${grouped(MOST.letters)} at the most.`,
 } as const
 
-/** The sentences for what is not in the file, each for the words that `say` says. */
-export function sentences(say: Say) {
+/** U+FFFE and U+FFFF, which are no letters. */
+const NO_LETTERS = /[\ufffe\uffff]/g
+
+/** The sentences for what is not in the file, each for the words that `handed` says, with no such mark as it came. */
+export function sentences(handed: Say) {
+  const say: Say = (word) => handed(word).replace(NO_LETTERS, (mark) => byNumber(mark.charCodeAt(0)))
   const notOf = (label: string, value: string, thing: string): string => `${say(label)}: ${say(value)} is no ${thing} of this definition.`
   return {
     /* How a word of the drawing is said: for the reader of a value, whose sentence stands beside these. */
@@ -73,7 +79,9 @@ export function sentences(say: Say) {
     statedElsewhere: (label: string, key: string): string => `${say(label)} needs ${say(key)}: a definition does not state it, because its values name products.`,
     notTaken: (label: string, key: string, text: string, takes: string): string => `${say(label)}: ${say(key)} is ${say(text)}. ${takes}`,
     noValue: (label: string, key: string): string => `${say(label)}: ${say(key)} has no value.`,
+    noText: (label: string, fact: string): string => `${say(label)}: ${say(fact)} is no text. A fact takes one line of text.`,
     againstAll: (label: string, key: string, text: string, forAll: string): string => `${say(label)}: ${say(key)} is ${say(text)}, and the definition says ${say(forAll)} for every slot.`,
+    partName: (label: string, part: string, instead: string): string => `${say(label)}: the part ${say(part)} is left out. A part's name takes small letters, digits and hyphens${instead === '' ? '' : `: name it ${say(instead)}`}.`,
     noSuchKey: (label: string, key: string): string => `${say(label)} says ${say(key)}: a definition has no such key there.`,
     oneOf: (words: readonly string[]): string => `It takes one of: ${words.join(', ')}.`,
     aList: 'It takes a list, such as [a, b].',

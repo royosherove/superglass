@@ -1,4 +1,5 @@
 import { readFactory } from '../../factory/engine/graph'
+import { drawingOfRun } from '../../factory/runStore'
 import type { registerAdvice } from '../../factory/runStore'
 import { everyContent } from '../../model/factory'
 import type { Phased } from '../../model/phases'
@@ -14,6 +15,8 @@ import { useUI } from '../../store/uiStore'
  * so it is not "to fix" there. With no phase holding (all phases at once, every view but Phases) the whole drawing
  * is asked, as before. The list stays ONE list, the runtime's (`useRun.advice`): the function Build hands the
  * runtime is wrapped here, so the check, its count, the list "To fix", the chip and the marks on shapes agree.
+ * The runtime hands over the graph of the drawing that a run is of (`drawingOfRun`): where that is the drawing on
+ * the stage the check takes the graph as it is handed, and it reads the drawing itself only where it is not.
  */
 
 type Advise = Parameters<typeof registerAdvice>[0]
@@ -21,7 +24,7 @@ type Advise = Parameters<typeof registerAdvice>[0]
 export function asOfPhaseOnStage(advise: Advise): Advise {
   return (doc, graph, scenario) => {
     const asOf = docOnStage(doc)
-    return asOf === doc ? advise(doc, graph, scenario) : advise(asOf, readFactory(asOf), scenario)
+    return advise(asOf, asOf === drawingOfRun(doc) ? graph : readFactory(asOf), scenario)
   }
 }
 

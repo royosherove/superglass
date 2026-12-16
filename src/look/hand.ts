@@ -12,7 +12,9 @@ import type { LookOf } from './palette'
  * Every step of the store and every batch of operations passes here with the drawing at its start and at its
  * end, so no command, no panel and no operation knows what a look keeps. A step of the store that lays a look
  * says what the look found and what it left: everything else between the start and the end is a hand's. A batch
- * passes here before each look that it lays, and its hand begins again on what that look left (`standing`).
+ * passes here before each look that it lays, and its hand begins again on what that look left (`standing`). So it
+ * does, for one shape, on a shape that the batch laid into the look itself (a new shape, a shape that became
+ * another sort): what the batch writes on that shape after it is a hand's (`BatchHand`).
  */
 
 type Styled = { style: object }
@@ -35,6 +37,46 @@ export function standing<D extends Drawing>(drawing: D): D {
   const copies = <T extends Styled>(items: Record<ID, T>): Record<ID, T> => Object.fromEntries(Object.entries(items).map(([id, one]) => [id, { ...one, style: { ...one.style } }]))
   const content = <C extends Content>(of: C): C => ({ ...of, nodes: copies(of.nodes), edges: copies(of.edges) })
   return { ...content(drawing), diagrams: drawing.diagrams && Object.fromEntries(Object.entries(drawing.diagrams).map(([id, sub]) => [id, content(sub)])) }
+}
+
+/**
+ * The hand of a batch: the drawing where it began, and each shape that the batch laid into the look since, as it
+ * was laid. A batch holds one copy of each such shape and nothing else of the drawing.
+ */
+export interface BatchHand {
+  from: ArchDocument
+  laid: Map<Content, Map<ID, NodeItem>>
+}
+
+export function batchHand(from: ArchDocument): BatchHand {
+  return { from, laid: new Map() }
+}
+
+/** `node` of `content` stands as the batch laid it into the look of the drawing: the hand goes on from there. Nothing is held in no look. */
+export function laidIntoLook(hand: BatchHand, content: Content, node: NodeItem, look: LookOf): void {
+  if (look.palette === undefined) return
+  const shapes = hand.laid.get(content) ?? new Map<ID, NodeItem>()
+  hand.laid.set(content, shapes.set(node.id, { ...node, style: { ...node.style } }))
+}
+
+/** The hand begins again on the drawing as it stands: after a look that the batch laid. */
+export function beginsAgain(hand: BatchHand, drawing: ArchDocument): void {
+  hand.from = standing(drawing)
+  hand.laid.clear()
+}
+
+/** Where the hand of a batch began, for `handWins`: with each shape that the batch laid into the look since, in its diagram of `now`. */
+export function began(hand: BatchHand, now: ArchDocument): ArchDocument {
+  const { from, laid } = hand
+  if (laid.size === 0) return from
+  const withLaid = <C extends Content>(was: C | undefined, content: Content): C | undefined => {
+    const shapes = laid.get(content)
+    return shapes ? ({ ...was, nodes: { ...was?.nodes, ...Object.fromEntries(shapes) }, edges: was?.edges ?? {} } as C) : was
+  }
+  const next: ArchDocument = { ...from, ...withLaid(from, now) }
+  if (now.diagrams) next.diagrams = Object.fromEntries(Object.entries(now.diagrams).flatMap(([id, sub]) => [withLaid(from.diagrams?.[id], sub)].flatMap((one) => (one ? [[id, one]] : []))))
+  if (now.trail && from.trail) next.trail = from.trail.map((frame, index) => (now.trail?.[index] ? (withLaid(frame, now.trail[index]) ?? frame) : frame))
+  return next
 }
 
 /** A shape or a connector: the names that it is kept under, those that one of them can hold, how a look turns one alone, and whether two are of one sort. */

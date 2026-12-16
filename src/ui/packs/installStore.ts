@@ -1,11 +1,12 @@
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
-import { askInstall, askPlan, refusesTheAddress } from '../../extend/packs/install'
+import { askInstall, askPlan, isWritten, refusesTheAddress } from '../../extend/packs/install'
 import type { Installed, Plan, PlannedPack, Refused, Tick } from '../../extend/packs/install'
 import { useUI } from '../../store/uiStore'
 import { lookAtOnce } from '../myShapes/start'
 import { useInstallOpen } from './installOpen'
 import { NOT_ANSWERED, SEE_WHAT_WAS_INSTALLED, stoppedSays } from './installWords'
+import { forgetSamples, readNoMore, readSamples } from './samplesDrawn'
 
 /** What stands under the field in place of a list: the sentences, and whether they are about the text of the field. */
 interface Refusal {
@@ -22,7 +23,8 @@ export interface Outcome {
 /**
  * The one request under way and what came of the last one. It lives while the dialog stands or an install runs,
  * and is emptied when both have ended. Nothing of it is kept anywhere else: not the address, not the list, not
- * the word of a plan.
+ * the word of a plan. The texts of the pictures of a list's samples are no part of it: they wait in
+ * ./samplesDrawn.ts until each is read, and are let go when the dialog is left, at the next look and at an install.
  */
 interface Install {
   /** The server is asked what an install would do. */
@@ -41,7 +43,7 @@ const EMPTY: Install = { looking: false, installing: false, refusal: null, plan:
 export const useInstall = create<Install>(() => EMPTY)
 
 /** Whether an install writes the pack: only such a row has a tick box. */
-export const canBeTicked = (pack: PlannedPack): boolean => pack.does === 'install' || pack.does === 'replace'
+export const canBeTicked = (pack: PlannedPack): boolean => isWritten(pack.does)
 
 /** The look that is under way: ended when the dialog is left. */
 let asked: AbortController | null = null
@@ -61,11 +63,18 @@ export function look(typed: string): void {
   const mine = new AbortController()
   asked = mine
   useInstall.setState({ ...EMPTY, looking: true })
+  forgetSamples()
   void askPlan(address, mine.signal).then((came) => {
     // What comes after the dialog was left changes nothing.
     if (asked !== mine || came === null) return
     asked = null
-    useInstall.setState('refused' in came ? { ...EMPTY, refusal: refusalOf(came) } : { ...EMPTY, plan: came, ticked: new Set(came.packs.flatMap((pack) => (pack.does === 'install' ? pack.id : []))) })
+    if ('refused' in came) {
+      useInstall.setState({ ...EMPTY, refusal: refusalOf(came) })
+      return
+    }
+    const { pictures, ...plan } = came
+    useInstall.setState({ ...EMPTY, plan, ticked: new Set(plan.packs.flatMap((pack) => (pack.does === 'install' ? pack.id : []))) })
+    readSamples(pictures)
   })
 }
 
@@ -82,6 +91,7 @@ export function tick(id: string, on: boolean): void {
 /**
  * Installs the ticked packs of the plan: the word of that answer and, for each ticked row, its id and what the
  * answer said an install does with it, copied. A word is sent once: whatever comes back, the list is taken away.
+ * No further picture of a sample is read from here on.
  */
 export function install(): void {
   const { plan, ticked, looking, installing } = useInstall.getState()
@@ -89,6 +99,7 @@ export function install(): void {
   const write = plan.packs.flatMap((pack): Tick[] => ((pack.does === 'install' || pack.does === 'replace') && ticked.has(pack.id) ? [{ id: pack.id, does: pack.does }] : []))
   if (write.length === 0) return
   useInstall.setState({ installing: true })
+  readNoMore()
   void askInstall(plan.word, write).then((came) => cameOf(plan, came))
 }
 
@@ -102,6 +113,7 @@ export function install(): void {
  */
 function cameOf(plan: Plan, came: Installed | Refused): void {
   const stands = useInstallOpen.getState().open
+  forgetSamples()
   if ('refused' in came) {
     useInstall.setState(stands ? { ...EMPTY, refusal: refusalOf(came, [SEE_WHAT_WAS_INSTALLED]) } : EMPTY)
     return
@@ -120,11 +132,13 @@ function leaveForTheCard(): void {
 
 /**
  * The dialog is left: a look that is under way is called off, so that the server ends what it asked of GitHub.
- * An install is not: it runs to its end, and what it came to is acted on then.
+ * An install is not: it runs to its end, and what it came to is acted on then. The pictures of the samples go
+ * with the dialog, those that wait and those that were drawn.
  */
 export function leave(): void {
   asked?.abort()
   asked = null
+  forgetSamples()
   useInstallOpen.setState({ open: false })
   if (!useInstall.getState().installing) useInstall.setState(EMPTY)
 }

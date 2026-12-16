@@ -11,7 +11,7 @@ import { folderFromDialog, sayDialogIsOpen } from './folderDialog'
 import type { DialogAsking } from './folderDialog'
 import { folderInUse, harnessInUse, sameFile, TUTORIAL_CHAT } from './store'
 import type { Agent, AgentState, WaitingFile } from './store'
-import { chooseFolderOf, FILES_NOT_LOOKED_FOR, FOLDER_FIRST, NO_CHAT_FOR_FILES, NO_FILE_SEARCH, NO_FILES_HERE, NO_FILES_IN_TUTORIAL, noFolderForAgent, notInFolder, notInSearched, secretByName, tooManyFiles } from './words'
+import { chooseFolderOf, FILES_NOT_LOOKED_FOR, FOLDER_FIRST, NO_CHAT_FOR_FILES, NO_FILE_SEARCH, NO_FILES_HERE, NO_FILES_IN_TUTORIAL, noFolderForAgent, notInFolder, notInSearched, secretByName, serverSaid, tooManyFiles } from './words'
 
 /**
  * "Add files to the message" (the chat's menu and the command; docs/agent.md, "The folder the agent works in"):
@@ -153,8 +153,8 @@ async function lookIn(key: string, folder: string, asked: readonly FileToFind[],
     const answer = await find(folder, asked, harnessInUse(state())?.id)
     outcome = answer.search === 'none' ? { paths: [], waits: null, said: NO_FILE_SEARCH } : { ...found(folder, asked, answer.files), said: first }
   } catch (error) {
-    // A refusal is the server's own sentence, to the letter.
-    outcome = { paths: [], waits: null, said: error instanceof AgentApiError ? error.message : FILES_NOT_LOOKED_FOR }
+    // A refusal is the server's own sentence, on its one bounded line.
+    outcome = { paths: [], waits: null, said: error instanceof AgentApiError ? serverSaid(error.message) : FILES_NOT_LOOKED_FOR }
   }
   if (!ended()) return false
   const stands = folderInUse(state(), key)

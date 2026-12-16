@@ -1,9 +1,11 @@
 import { flushSync } from '@react-three/fiber'
+import { show } from '../api/fields'
 import { BEAT_SECONDS, beatRest, openScenario, pickScenario, playhead, playheadRested, restorePlayback, RUN_SPEEDS, runBeats, snapshotPlayback, stageScope, useRun, WATCH_SECONDS } from '../factory'
 import type { RunState } from '../factory'
 import { showFilmOf } from '../factory/movie/driving'
 import { filmSecond, filmTimes } from '../factory/movie/times'
 import type { FilmTimes } from '../factory/movie/times'
+import type { StopWords } from '../factory/words/stops'
 import { exactRoutes } from '../geometry/routing'
 import { parseHex } from '../model/colors'
 import { contentBounds, DEG2RAD } from '../model/geometry'
@@ -25,6 +27,7 @@ import { buildTopology } from '../sim/topology'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import type { ViewMode } from '../store/uiStore'
+import { stopsOnStage } from '../ui/factory/movie/stops'
 import {
   beginCapture,
   borrowDocument,
@@ -39,7 +42,7 @@ import {
   withCaptureLock,
 } from './capture'
 import type { CaptureBackground, PixelSize, TurnFraming } from './capture'
-import { filmOf, filmParts, stopsThatFit } from './movie'
+import { filmOf, filmParts, filmStops, stopsThatFit } from './movie'
 import type { Film } from './movie'
 import { stageInTurn } from './story/capture'
 import { filmPace } from './timeLeft'
@@ -453,7 +456,8 @@ export function planStory(steps: VideoMotion['steps'], facts: PlaybackFacts, for
  */
 export function storyTooLong(format: VideoFormat, fits?: { first: number; last: number }, said: TooLongWords = A_STORY_TOO_LONG): string {
   const limit = storyLimit(format) / 60
-  const range = !fits ? '' : fits.first === fits.last ? ` Step ${fits.first} fits.` : ` Steps ${fits.first} to ${fits.last} fit.`
+  const stop = said.stop ?? A_STORY_TOO_LONG.stop
+  const range = !fits ? '' : fits.first === fits.last ? ` ${capital(stop.one)} ${fits.first} fits.` : ` ${capital(stop.many)} ${fits.first} to ${fits.last} fit.`
   const clip = format === 'mp4' ? 'an MP4' : `a ${FORMAT_NAME[format]}`
   return `${said.what} than ${clip} can be (${limit} ${limit === 1 ? 'minute' : 'minutes'}).${range} ${said.toDo}`
 }
@@ -462,16 +466,22 @@ export function storyTooLong(format: VideoFormat, fits?: { first: number; last: 
 interface TooLongWords {
   what: string
   toDo: string
+  /** What the stops that fit are called; absent: steps, as a story's are. */
+  stop?: StopWords
 }
-const A_STORY_TOO_LONG: TooLongWords = { what: 'This story takes longer to tell', toDo: 'Choose a range of its steps.' }
+const A_STORY_TOO_LONG = { what: 'This story takes longer to tell', toDo: 'Choose a range of its steps.', stop: { one: 'step', many: 'steps' } } satisfies TooLongWords
+
+const capital = (word: string): string => `${word.charAt(0).toUpperCase()}${word.slice(1)}`
 
 /**
  * `storyTooLong` for a movie's film. The dialog offers no range of steps for a movie, so nobody is told to choose
- * one: a GIF, which holds a minute, names the formats that hold ten.
+ * one: a GIF, which holds a minute, names the formats that hold ten. A movie of a run plays every stop of its
+ * run, so nobody is told to make it shorter. `stop`: what the film's stops are called (`filmStops`).
  */
-export function filmTooLong(format: VideoFormat, fits: { first: number; last: number }): string {
-  const toDo = format === 'gif' ? 'Export it as MP4 or WebM, or make a shorter movie.' : 'Make a shorter movie.'
-  return storyTooLong(format, fits, { what: 'This movie is longer', toDo })
+export function filmTooLong(format: VideoFormat, fits: { first: number; last: number }, film: Pick<Film, 'run'> = {}, stop?: StopWords): string {
+  const shorter = film.run ? 'A movie of a run plays every stop, so this one cannot be exported.' : 'Make a shorter movie.'
+  const toDo = format !== 'gif' ? shorter : film.run ? 'Export it as MP4 or WebM.' : 'Export it as MP4 or WebM, or make a shorter movie.'
+  return storyTooLong(format, fits, { what: 'This movie is longer', toDo, ...(stop ? { stop } : {}) })
 }
 
 /**
@@ -1751,14 +1761,17 @@ export interface FilmTold {
  * The time line of a movie's film from the stops of the story on the stage (`filmTimes`), and the story's plan
  * made as long as the film is: its opening and its ending are counted, and the title is held inside the opening
  * and no longer. A film that is longer than a story may be is refused in a movie's sentence (`filmTooLong`), with the
- * stops that fit, before the stage is touched. `beats`: the story's stops as the playback counts them; `title`:
- * the words on the stage before the first of them. (Exported for its tests.)
+ * stops that fit, before the stage is touched. `beats`: the story's stops as the playback counts them, with the
+ * words the stage shows at each (`stopsOnStage`); `title`: the words on the stage before the first of them.
+ * (Exported for its tests.)
  */
 export function filmOnStage(film: Film, story: PlaybackPlan | null, beats: Parameters<typeof filmTimes>[0], title: string, format: VideoFormat): FilmTold {
-  if (!story?.story) throw new Error(`The story of the movie "${film.movie.name}" has no steps yet: there is nothing to film.`)
+  if (!story?.story) {
+    throw new Error(film.run ? `Nothing of this drawing runs yet: there is nothing to film for the movie ${show(film.movie.name)}.` : `The story of the movie "${film.movie.name}" has no steps yet: there is nothing to film.`)
+  }
   const times = filmTimes(beats, film.movie, title)
   const fits = stopsThatFit(times, storyLimit(format))
-  if (fits) throw new Error(filmTooLong(format, fits))
+  if (fits) throw new Error(filmTooLong(format, fits, film, filmStops(times).stop))
   return { movie: film.movie, times, told: { ...story, seconds: times.seconds, cut: false, story: { ...story.story, title: times.before } } }
 }
 
@@ -1808,7 +1821,9 @@ export interface PathCamera {
  * for the capture's frame (`poseOnStage`). No second and no pose is reckoned here: the step, its glide and its
  * rest are the playback's own, and `stood` is the frames of the clip drawn since the step or its glide last
  * moved, or since the playback stopped, over the rate: the time line reads it only where nothing else moves the
- * film (the opening, the ending). The playback ends a rest up to a frame short of its planned length (the
+ * film (the opening, the ending). While the playback plays a step nothing has stood: a rest that outlasts its
+ * plan holds the film's second, and the ending is counted from the frame the playback stops in, as Play on the
+ * Movie view counts it. The playback ends a rest up to a frame short of its planned length (the
  * frame in which the rest ends adds nothing to it), so once it has stopped on a step whose glide is done that
  * step's rest is over as the time line has it (`ends - arrives`). (Exported for its tests.)
  */
@@ -1819,8 +1834,9 @@ export function followPath(times: FilmTimes, path: PathPlan, framed: FilmFraming
   return {
     frame(head) {
       const moved = last === null || head.beat !== last.beat || head.progress !== last.progress
-      // The playback stopped in the frame before this one: it has not stood for a frame yet.
-      if (moved || (last?.playing === true && !head.playing)) stood = 0
+      // The playback stopped in the frame before this one: it has not stood for a frame yet. Nor has it while it
+      // plays a step: a rest that lasts longer than planned takes nothing from the ending.
+      if (moved || (last?.playing === true && !head.playing) || (head.playing && head.beat >= 0)) stood = 0
       else stood += 1
       last = head
       const beat = times.beats.find((one) => one.index === head.beat)
@@ -1913,7 +1929,7 @@ async function record(
   const facts = moves ? await playbackFacts(held, signal, options.motion?.playback === 'story') : null
   const playback = moves ? planPlayback(options.motion, facts, format) : null
   // A movie's film has the movie's own time line: its opening, the story's stops, its ending.
-  const filmed = film ? filmOnStage(film, playback, runBeats(), facts?.title ?? '', format) : null
+  const filmed = film ? filmOnStage(film, playback, stopsOnStage(), facts?.title ?? '', format) : null
   const plan = planVideo(options, {
     viewMode: useUI.getState().viewMode,
     hasFlow: documentHasFlow(useDoc.getState().doc),

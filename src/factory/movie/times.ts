@@ -1,7 +1,8 @@
 import type { MarkAt, Movie } from '../../model/movie'
 import { clamp } from '../../model/geometry'
-import type { ID } from '../../model/types'
-import type { Beat } from '../engine/types'
+import type { ArchDocument, FactoryRun, ID, Scenario } from '../../model/types'
+import type { Beat, FactoryGraph, RunReader } from '../engine/types'
+import { captionFor } from '../story/captions'
 import { restOn, STORY_PACE } from '../story/storyboard'
 
 /**
@@ -73,9 +74,28 @@ export function stopsOf(plays: Movie['plays'], count: number): [first: number, l
   return [first, clamp(Math.floor(span(asked?.[1])) || count, first, Math.max(first, count))]
 }
 
+/** A run as the words of its stops are read from it: the drawing, its factory, the run with its reader, and the scenario it is of. */
+export interface RunShown {
+  doc: ArchDocument
+  graph: FactoryGraph
+  run: FactoryRun
+  reader: RunReader
+  scenario: Scenario
+}
+
 /**
- * The film's time line. `beats`: the stops of the story, as the playback counts them (`runBeats()` in the page,
- * the reader's beats elsewhere). `title`: the words that stand on the stage before the first step, which the
+ * The stops of a run, each with the words that the stage shows at it (`captionFor`). The playback rests on a
+ * stop for as long as those words take to read, so a film's time line is made of these stops wherever its
+ * length is said, played or filmed. Where nobody told the scenario the words are the sentence a story writes of
+ * the stop, which is not the one the record keeps (`Beat.say`); a told step has its own words in both.
+ */
+export function stopsAsShown(shown: RunShown, beats: readonly Beat[]): Beat[] {
+  return beats.map((beat) => ({ ...beat, say: captionFor(shown.doc, shown.graph, shown.run, shown.scenario, beat, { reader: shown.reader, beats }).text }))
+}
+
+/**
+ * The film's time line. `beats`: the stops of the story with the words the stage shows at each (`stopsAsShown`
+ * of `runBeats()` in the page, of the reader's beats elsewhere). `title`: the words that stand on the stage before the first step, which the
  * film holds INSIDE its opening: it stands for the longer of the two. A film that begins past the first stop
  * begins at rest on the stop before and holds no title, as a clip of a story does. Each beat glides for
  * `STORY_PACE.glide` and rests for as long as its caption takes to read; then come `ending` seconds. With no

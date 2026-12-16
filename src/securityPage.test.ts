@@ -310,6 +310,13 @@ describe('what SECURITY.md says of the requests that a program can have the serv
     expect(part).toContain(`“${COPY_COMMANDS.forget}”, in the list of commands or in the shape's menu, asks you first and then has the server remove what it keeps of that one address. That asks no host, and going inside the shape then asks you again before anything is downloaded.`)
   })
 
+  it('says that the list of the kept copies of linked diagrams asks no host and opens no copy, and what the server tells the page of each', () => {
+    const part = (partUnder('\n## What it calls outside your computer\n') ?? '').replace(/\s+/g, ' ')
+    expect(part).toContain(
+      `“${COPY_COMMANDS.list}”, in the list of commands, lists the copies that the workspace keeps: for that the server asks no host and opens no copy, and tells the page of each copy only its host, when it was downloaded, what its files weigh and the hash that names them, never an address.`,
+    )
+  })
+
   it('says of the browser that it keeps for which linked diagrams the app checks by itself, and when it last asked', () => {
     const said = pageAt('../SECURITY.md').replace(/\s+/g, ' ')
     expect(said).toContain('In the same way and within the same bound it keeps for which linked diagrams the app checks for changes by itself, and when it last asked, by workspace folder and address.')

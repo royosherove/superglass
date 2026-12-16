@@ -16,8 +16,9 @@ import { DIAGRAM_FILE_BYTES } from './diagramBytes'
  *
  * A state that is longer than a diagram's file may be is no step of an undo: the undo that meets it is refused
  * and moves it aside in the same folder, under a name that is made here (`asideName`), and the refusal names
- * that file. At the most `KEEP_ASIDE` of them lie there for a diagram. A newest state that cannot be opened
- * stops the undo, which says so and changes nothing, until the file can be read or is taken out of the folder.
+ * that file. At the most `KEEP_ASIDE` of them lie there for a diagram: only a state that was moved counts, not
+ * any other file under such a name. A newest state that cannot be opened stops the undo, which says so and
+ * changes nothing, until the file can be read or is taken out of the folder.
  *
  * The states are kept, read and removed only in a real folder: where `.history` or the folder of a diagram in
  * it is a link, or no folder, nothing is kept and what stands there is left as it is. In that folder an earlier
@@ -41,6 +42,14 @@ const asideName = (number: number): string => `${ASIDE[0]}${number}${ASIDE[1]}`
 function asideNumber(name: string): number | null {
   const digits = name.startsWith(ASIDE[0]) && name.endsWith(ASIDE[1]) ? name.slice(ASIDE[0].length, -ASIDE[1].length) : ''
   return /^[1-9]\d{0,8}$/.test(digits) ? Number(digits) : null
+}
+
+/** The first number, from 1 up, that is none of those. */
+function firstFree(numbers: number[]): number {
+  const taken = new Set(numbers)
+  let free = 1
+  while (taken.has(free)) free += 1
+  return free
 }
 
 /** True where a folder stands that is no link, or nothing stands there yet. */
@@ -108,14 +117,19 @@ export async function remember(dir: string, id: string, text: string): Promise<v
   }
 }
 
-/** The newest state went between the look at its folder and the step: another undo took it at that moment. */
+/**
+ * The newest state went between the look at its folder and the step: another undo took it at that moment, or what
+ * stands under its name is no earlier state any more. The next look at the folder does not meet it.
+ */
 const TAKEN = 'taken'
 
 /**
  * The newest earlier state that is kept, with its file; null when there is nothing to go back to; `TAKEN` where
- * it is gone since the look at the folder.
- * @throws DocumentError where it stands and cannot be opened and read as an earlier state: nothing is moved or
- *   removed, and no older state is taken in its place, which would put back another drawing than was asked for
+ * it is gone since the look at the folder, or where what stands under its name by then is no earlier state (a
+ * link, a folder, a file past the size): that is not followed, read or removed.
+ * @throws DocumentError where a plain file of a diagram's size stands there and cannot be opened and read:
+ *   nothing is moved or removed, and no older state is taken in its place, which would put back another drawing
+ *   than was asked for
  */
 async function newestState(dir: string, id: string): Promise<{ file: string; text: string } | typeof TAKEN | null> {
   const folder = await folderOf(dir, id)
@@ -124,7 +138,8 @@ async function newestState(dir: string, id: string): Promise<{ file: string; tex
   const file = path.join(folder, newest)
   const text = await textOf(file)
   if (typeof text === 'string') return { file, text }
-  if (text.why === 'ENOENT') return TAKEN
+  // One more look at the name itself, only after a refusal: the sentence is said of a file that the next undo meets again.
+  if (text.why === 'ENOENT' || !(await lstat(file).then(isEarlierState, () => false))) return TAKEN
   throw new DocumentError(earlierStateNotOpened(text.why), 'unreadable')
 }
 
@@ -152,6 +167,10 @@ export const EARLIER_STATE_TOO_LONG_NOT_KEPT = `${TOO_LONG}, so the drawing was 
 export const earlierStateNotMoved = (why: string): string =>
   `${TOO_LONG} and could not be moved aside${inBrackets(why)}, so nothing was changed. An undo goes no further back until it can be moved.`
 
+/** Said by an undo whose newest earlier state is too long and stays where it is, as `KEEP_ASIDE` states lie aside already and it cannot be removed. `why`: as for `earlierStateNotMoved`. */
+export const earlierStateNotRemoved = (why: string): string =>
+  `${TOO_LONG} and could not be removed${inBrackets(why)}, so nothing was changed: ${KEEP_ASIDE} such states already lie aside ${AMONG_THE_STATES}. An undo goes no further back until it can be removed.`
+
 /** Said by an undo whose newest earlier state cannot be opened and read: nothing is moved or removed. `why`: the short name that the system gives, or an empty text. */
 export const earlierStateNotOpened = (why: string): string =>
   `The newest earlier state of this drawing could not be opened${inBrackets(why)}, so nothing was changed. An undo goes no further back until that file can be read or is taken out of the earlier states of this drawing, under ${HISTORY_FOLDER} beside the drawing.`
@@ -173,7 +192,16 @@ function nameOf(failure: unknown): string {
   return typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,31}$/.test(code) ? code : ''
 }
 
-const isPlainFile = (at: string): Promise<boolean> => lstat(at).then((found) => found.isFile(), () => false)
+/**
+ * True where a state that was moved aside lies under that name: a plain file that is longer, in bytes, than a
+ * diagram's file may have characters, as every state that is moved is. The length is the one that the system
+ * says of the file, whatever the file holds.
+ */
+const isMovedState = (at: string): Promise<boolean> =>
+  lstat(at).then(
+    (found) => found.isFile() && found.size > LIMITS.text,
+    () => false,
+  )
 
 /** True where two names stand for one file. */
 const areOneFile = (one: string, other: string): Promise<boolean> =>
@@ -183,22 +211,42 @@ const areOneFile = (one: string, other: string): Promise<boolean> =>
   )
 
 /**
+ * The name aside that a state lies under already, where another undo of it gave it one at that moment: one file
+ * under two names. Null where the state has one name: a state that is moved for the first time pays one look.
+ */
+async function nameAsideOf(file: string, folder: string, numbers: number[]): Promise<string | null> {
+  const names = await lstat(file).then(
+    (found) => found.nlink,
+    () => 1,
+  )
+  if (names === 1) return null
+  for (const number of numbers) if (await areOneFile(file, path.join(folder, asideName(number)))) return asideName(number)
+  return null
+}
+
+/**
  * Takes a state that is too long out of the steps of an undo: the name that it lies under now, in its own folder,
- * or null where `KEEP_ASIDE` plain files lie aside already and the state is removed. The move is a second name
+ * or null where `KEEP_ASIDE` moved states lie aside already (`isMovedState`): the state is then left as it is,
+ * for `setAside` to remove. A state that lies under a name aside already gets no second one, whatever the count
+ * is: its first name ends and that name is the answer. The name
+ * takes the first number, from 1 up, under which nothing stands in the folder. The move is a second name
  * for the same file and then the end of the first: nothing is copied or opened for writing, and the system gives
  * no second name where anything stands under it, so nothing is written over. Where a name was laid there since
  * the look, by another undo of this state, that name is the answer; by another hand, the folder is looked at again.
- * @throws what the system says where the state can be neither moved nor removed: it stays where it is
+ * @throws what the system says where the state cannot be moved: it stays where it is
  */
 async function movedAside(file: string, looks = 3): Promise<string | null> {
   const folder = path.dirname(file)
   const numbers = (await readdir(folder)).map(asideNumber).filter((number) => number !== null)
-  const plain = await Promise.all(numbers.map((number) => isPlainFile(path.join(folder, asideName(number)))))
-  if (plain.filter(Boolean).length >= KEEP_ASIDE) {
+  const lies = await nameAsideOf(file, folder, numbers)
+  if (lies !== null) {
+    // Only the first name ends: a name aside that this undo did not give is never taken back.
     await rm(file, { force: true })
-    return null
+    return lies
   }
-  const name = asideName(Math.max(0, ...numbers) + 1)
+  const moved = await Promise.all(numbers.map((number) => isMovedState(path.join(folder, asideName(number)))))
+  if (moved.filter(Boolean).length >= KEEP_ASIDE) return null
+  const name = asideName(firstFree(numbers))
   if (asideNumber(name) === null) throw new Error('No number is left for a name aside.')
   const aside = path.join(folder, name)
   try {
@@ -217,12 +265,18 @@ async function movedAside(file: string, looks = 3): Promise<string | null> {
 
 /** What an undo says of a state that is too long, once it is moved aside, removed or left where it is; `TAKEN` where it is there no more. */
 async function setAside(file: string): Promise<string> {
+  const unlessGone = (error: unknown, said: (why: string) => string): string => (nameOf(error) === 'ENOENT' ? TAKEN : said(nameOf(error)))
   try {
     const name = await movedAside(file)
-    return name === null ? EARLIER_STATE_TOO_LONG_NOT_KEPT : earlierStateMovedAside(name)
+    if (name !== null) return earlierStateMovedAside(name)
   } catch (error) {
-    return nameOf(error) === 'ENOENT' ? TAKEN : earlierStateNotMoved(nameOf(error))
+    return unlessGone(error, earlierStateNotMoved)
   }
+  // No force: a state that another undo took at this moment is not said removed.
+  return rm(file).then(
+    () => EARLIER_STATE_TOO_LONG_NOT_KEPT,
+    (error: unknown) => unlessGone(error, earlierStateNotRemoved),
+  )
 }
 
 /**
@@ -238,7 +292,7 @@ async function setAside(file: string): Promise<string> {
  */
 export async function stepBack<Written>(dir: string, id: string, write: (earlier: ArchDocument) => Promise<Written | null>): Promise<SteppedBack<Written> | null> {
   const stepped = await step(dir, id, write)
-  // One more look where another undo took the newest state at that moment; after it, nothing is said to be kept.
+  // One more look where the newest state was taken or was no earlier state any more at that moment; after it, nothing is said to be kept.
   const again = stepped === TAKEN ? await step(dir, id, write) : stepped
   return again === TAKEN ? null : again
 }

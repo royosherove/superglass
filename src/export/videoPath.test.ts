@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CLASSIC_THEME } from '../art/registry'
-import { advancePlayback, playhead, playheadRested, useRun } from '../factory'
-import { movieOfStory } from '../factory/movie/auto'
+import { advancePlayback, openScenario, playhead, playheadRested, runBeats, runNamesGraph, runReader, useRun } from '../factory'
+import { movieOfRun, movieOfStory } from '../factory/movie/auto'
 import { filmShowsCaptions, showFilmOf } from '../factory/movie/driving'
 import { toldStory } from '../factory/movie/testkit'
 import { filmSecond, filmTimes } from '../factory/movie/times'
+import { startCaption } from '../factory/story/captions'
+import { dressFor } from '../factory/story/dress'
+import { factoryOf } from '../model/factory'
 import type { CameraPose } from '../model/types'
 import { loadSample } from '../samples'
 import { aiSoftwareFactory } from '../samples/softwareFactory'
@@ -12,8 +15,9 @@ import { cameraAt, planPath } from '../scene/movie/path'
 import { poseOnStage } from '../scene/movie/views'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
+import { stopsOnStage } from '../ui/factory/movie/stops'
 import { filmOf, stopsThatFit } from './movie'
-import { captureFraming, filmOnStage, filmTooLong, followPath, planStory, planVideo, storyOpenFor } from './video'
+import { captureFraming, filmOnStage, filmTooLong, followPath, planStory, planVideo, storyOpenFor, tellStory } from './video'
 import type { FilmHead, PlaybackFacts } from './video'
 
 const FPS = 30
@@ -85,6 +89,17 @@ describe('the camera of a movie in a clip, frame by frame', () => {
     expect(ending[45]).toEqual(poseFor({ beat: lastBeat.index, progress: 1, rested: lastBeat.ends - lastBeat.arrives, stood: 45 / FPS }))
     expect(ending.filter((pose) => pose !== null)).toHaveLength(Math.round(times.ending * FPS))
     expect(ending[Math.round(times.ending * FPS)]).toBeNull()
+  })
+
+  it('holds the second through a rest on the last step that outlasts its plan, and plays the whole ending out once the playback has stopped', () => {
+    const camera = followPath(times, path, framed, FPS)
+    const planned = lastBeat.ends - lastBeat.arrives
+    const atEnd = poseOnStage(cameraAt(path, lastBeat.ends), framed)
+    // The words on the stage take longer to read than the time line took them to: two seconds more of rest.
+    for (let n = 0; n < 2 * FPS; n++) expect(camera.frame({ beat: lastBeat.index, progress: 1, rested: planned + n / FPS, playing: true })).toEqual(atEnd)
+    const stopped: FilmHead = { beat: lastBeat.index, progress: 1, rested: planned + 2, playing: false }
+    const ending = Array.from({ length: Math.round(times.ending * FPS) + 5 }, () => camera.frame(stopped))
+    expect(ending.filter((pose) => pose !== null)).toHaveLength(Math.round(times.ending * FPS))
   })
 
   it('is over where the telling has stopped on a step and no second passes any more', () => {
@@ -174,6 +189,21 @@ describe('a movie\'s film as a story\'s plan', () => {
     expect(() => filmOnStage(film, null, [], '', 'mp4')).toThrow('The story of the movie "Launch film" has no steps yet: there is nothing to film.')
   })
 
+  it('refuses a movie of a run where nothing runs in a sentence that names the movie and no story', () => {
+    expect(() => filmOnStage({ ...film, run: true }, null, [], '', 'mp4')).toThrow('Nothing of this drawing runs yet: there is nothing to film for the movie "Launch film".')
+  })
+
+  it('says of a movie of a run that is longer than a clip may be the stops that fit in the word of its playback bar, and tells nobody to make a shorter movie', () => {
+    const stops = { one: 'stop', many: 'stops' }
+    expect(filmTooLong('gif', { first: 1, last: 9 }, { run: true }, stops)).toBe('This movie is longer than a GIF can be (1 minute). Stops 1 to 9 fit. Export it as MP4 or WebM.')
+    expect(filmTooLong('gif', { first: 1, last: 1 }, { run: true }, stops)).toBe('This movie is longer than a GIF can be (1 minute). Stop 1 fits. Export it as MP4 or WebM.')
+    expect(filmTooLong('webm', { first: 1, last: 40 }, { run: true }, stops)).toBe('This movie is longer than a WebM can be (10 minutes). Stops 1 to 40 fit. A movie of a run plays every stop, so this one cannot be exported.')
+    expect(filmTooLong('mp4', { first: 1, last: 40 }, { run: true })).toBe('This movie is longer than an MP4 can be (10 minutes). Steps 1 to 40 fit. A movie of a run plays every stop, so this one cannot be exported.')
+    const fits = stopsThatFit(times, 60)
+    if (!fits) throw new Error('The film of the test fits a GIF.')
+    expect(() => filmOnStage({ ...film, run: true }, story, told.beats, told.title, 'gif')).toThrow(`This movie is longer than a GIF can be (1 minute). Steps ${fits.first} to ${fits.last} fit. Export it as MP4 or WebM.`)
+  })
+
   it('leaves the plan of a clip that names no movie as it was: a path is not read by the plan', () => {
     const context = { viewMode: '3d' as const, hasFlow: true, canDive: true }
     expect(planVideo({ format: 'mp4', motion: { orbit: 90, path: 'mv_1' } }, context)).toEqual(planVideo({ format: 'mp4', motion: { orbit: 90 } }, context))
@@ -231,5 +261,70 @@ describe('the film a clip says to the stage', () => {
     expect(filmShowsCaptions()).toBe(true)
     await back()
     expect(given).toBe(true)
+  })
+})
+
+describe('a film made frame by frame of the playback\'s own clock', () => {
+  /**
+   * The frames a clip of the first movie of the example gets, as the recorder makes them: the title held, the
+   * story set going, the camera asked of the playhead before every frame, the playback moved a frame on after
+   * it. The stage is stood in for by the pure half that dresses it: each stop wears the caption `dressFor` gives.
+   */
+  function filmed(sample: string, scenario: string | null, run: boolean): { frames: number; seconds: number; playing: boolean; story: string } {
+    const doc = loadSample(sample, CLASSIC_THEME)
+    if (!doc) throw new Error('The example did not load')
+    useUI.getState().setAppMode('factory')
+    useUI.getState().setFactoryView('story')
+    useDoc.getState().setDocument(doc)
+    if (scenario) useUI.getState().setScenario(scenario)
+    const playback = useRun.getState()
+    playback.setSpeed(1)
+    playback.wantPart('lead')
+    playback.rerun()
+    playback.restart()
+    const beats = runBeats()
+    const story = openScenario()
+    const made = run ? movieOfRun(story, { id: 'mv_1', name: 'A day' }) : movieOfStory(story, beats, { id: 'mv_1', name: 'A day' })
+    const film = filmOf({ ...doc, factory: { ...factoryOf(doc), movies: [made] } })
+    const reader = runReader()
+    const record = useRun.getState().run
+    if ('refused' in film || !reader || !record) throw new Error('There is nothing to film')
+    const worn = (beat: number): string =>
+      beat < 0
+        ? startCaption(story, beats.length, true).text
+        : (dressFor(doc, runNamesGraph(), record, reader, story, beats[beat], { beats, scope: '', nameTag: true, arrived: true, capture: true }).caption?.text ?? '')
+    const facts: PlaybackFacts = { motion: 'beats', beats: beats.length, captions: beats.map((beat) => beat.say), title: worn(-1), ended: 0, time: 0 }
+    const { times: line, told: plan } = filmOnStage(film, planStory(undefined, facts), stopsOnStage(), worn(-1), 'mp4')
+    const shape = captureFraming(made.shape, STAGE, CLIP)
+    const camera = followPath(line, planPath(made, beats, doc, { picture: shape.picture, times: line }), shape, FPS)
+    const telling = tellStory(plan, FPS)
+    let frames = 0
+    for (; frames < 2 * line.seconds * FPS; frames++) {
+      telling.frame(frames)
+      const { cursor } = playhead()
+      const at = cursor.at === 'beat' ? { beat: cursor.beat.index, progress: cursor.progress } : { beat: -1, progress: 0 }
+      useRun.getState().setCaption({ text: worn(at.beat) })
+      if (camera.frame({ ...at, rested: playheadRested(), playing: useRun.getState().playing }) === null) break
+      advancePlayback(1 / FPS, true)
+    }
+    const { playing } = useRun.getState()
+    useRun.getState().pause()
+    return { frames, seconds: line.seconds, playing, story: story.name }
+  }
+
+  it('films a movie of a run that nobody told to the end of its time line, its ending with it: every stop rests for the words the stage shows there', () => {
+    const { frames, seconds, playing } = filmed('line-to-finish', null, true)
+    // The playback has told the run out before the film ends: nothing of the last rest or of the ending is lost.
+    expect(playing).toBe(false)
+    // A rest ends up to a frame short of its plan, and the title is held a frame over: a frame a stop at the most.
+    expect(Math.abs(frames - seconds * FPS)).toBeLessThan(8)
+  })
+
+  it('films a movie of a told story as long as its time line, which is the one its own words make', () => {
+    const { frames, seconds, playing, story } = filmed('ticket-to-pull-request', 's_told', false)
+    expect(playing).toBe(false)
+    expect(Math.abs(frames - seconds * FPS)).toBeLessThan(16)
+    const kept = toldStory(loadSample('ticket-to-pull-request', CLASSIC_THEME) ?? told.doc, story)
+    expect(seconds).toBe(filmTimes(kept.beats, movieOfStory(kept.scenario, kept.beats, { id: 'mv_1', name: 'A day' }), kept.title).seconds)
   })
 })

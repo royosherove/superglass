@@ -1,5 +1,6 @@
 import { revealNodes, untoast } from '../../commands/context'
 import { inFactory } from '../../commands/interface'
+import type { StopSaid } from '../../api/view'
 import { factoryGraph, runReader, stageScope, useRun } from '../../factory'
 import { breakNumber, breaksOutOfFlow, breaksOutOfRun, breaksOutOfTelling, notePlayBegins, runStandsAtStop } from '../../factory/breakStop'
 import { shapeWords } from '../../factory/observe/say'
@@ -13,6 +14,8 @@ import { breakpointsNow, useRunDebug } from '../../store/runDebug'
 import type { FlowStop, RunStop } from '../../store/runDebug'
 import { messageLife, useUI } from '../../store/uiStore'
 import { onVoiceChange, placeLineStands } from '../chrome/leanStands'
+import { stopFacts } from '../runWatch/facts'
+import { watchRows } from '../runWatch/rows'
 import { onValuesSeen, withWatchHint } from '../runWatch/useWatchHint'
 import { flowAtStop } from './flowAtStop'
 
@@ -171,6 +174,18 @@ export function stopWordsNow(): string | null {
   const sentence = sentenceOf(stopped)
   const count = stopCountNow()
   return count === null ? sentence : `${sentence} ${count}`
+}
+
+/**
+ * What an agent that reads the view is told of the stop, now: what is said of it (`stopWordsNow`) and, for a
+ * run, the rows of the watch window in their order, each to the letter of the screen; Basic's data flow keeps
+ * no record and has no rows. Null wherever nothing is said of the stop.
+ */
+export function stopSaidNow(): StopSaid | null {
+  const words = stopWordsNow()
+  if (words === null) return null
+  const facts = inFactory() ? stopFacts() : null
+  return { words, rows: facts === null ? [] : watchRows(facts).rows.map((row) => row.words) }
 }
 
 /**

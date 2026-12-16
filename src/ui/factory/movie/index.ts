@@ -24,8 +24,8 @@ function hint(): string | null {
 
 /**
  * Puts the view's handle for tests and harness scripts on the page: `window.__app.movie`: the movie in hand,
- * the film's second the page is at, the pose on this stage at a second, whether the film moves, and the
- * pictures a second of the last Play.
+ * the film's second the page is at, how many seconds the film lasts, the pose on this stage at a second,
+ * whether the film moves, and the pictures a second of the last Play.
  */
 function publish(): void {
   const debug = (globalThis as { __app?: Record<string, unknown> }).__app
@@ -37,6 +37,7 @@ function publish(): void {
       const now = film()
       return now ? secondNow(now) : null
     },
+    lasts: () => film()?.times.seconds ?? null,
     cameraAt: (second: number) => {
       const now = film()
       return now ? poseAt(now, second) : null

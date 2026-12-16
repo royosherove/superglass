@@ -5,7 +5,7 @@ import { openDiagramOfWorkspace } from '../../remote/openDiagram'
 import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { messageLife, useUI } from '../../store/uiStore'
-import { browsersOwnVoice } from '../../voice/aloud/browsersOwn'
+import { browsersOwnVoice, voicesNotOffered } from '../../voice/aloud/browsersOwn'
 import { createPlayer } from '../../voice/aloud/player'
 import type { Player } from '../../voice/aloud/player'
 import { browserMicrophone } from '../../voice/microphone'
@@ -25,7 +25,7 @@ import { createVoice } from './store'
 import type { ChatDoor, TurnSeen, VoiceState } from './store'
 import { voiceChoice } from './voiceChoice'
 import { noBoxHere } from './where'
-import { MADE_A_DIAGRAM } from './words'
+import { EVERY_VOICE_SHARES_ITS_NAME, MADE_A_DIAGRAM, NO_VOICE_HERE } from './words'
 
 const lastOfChat = (): ChatTurn | undefined => agent.store.getState().chats[useRemote.getState().documentId ?? '']?.turns.at(-1)
 
@@ -95,6 +95,12 @@ const player = createPlayer({
 
 /** Whether this browser has a voice made on this computer to read an answer aloud with. */
 export const canReadAloud = (): boolean => player.canSpeak()
+
+/**
+ * Why no voice reads aloud in this browser: an online voice bears the name of each voice of this computer, or
+ * the browser lists none. The command's reason and the part of Settings read this one answer.
+ */
+export const whyNoVoice = (): string => (voicesNotOffered().length > 0 ? EVERY_VOICE_SHARES_ITS_NAME : NO_VOICE_HERE)
 
 /** The same player for the sentence that lets a person hear a voice in Settings: an answer and that sentence are never said at once. */
 export const previewPlayer: Pick<Player, 'say' | 'stop'> = player

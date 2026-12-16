@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyOps } from '.'
-import { lookGround, LOOKS } from '../look/palette'
+import { lookGround, LOOKS, shapeIntoLook } from '../look/palette'
 import { FOUR_CHOSEN, fourOf, OWN_COLOURS } from '../look/testing/ownColours'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
@@ -138,5 +138,53 @@ describe('setSettings "palette"', () => {
 
   it('says nothing of a look where no look is asked for', () => {
     expect(set(drawing(), { showGrid: false }).say).toBeUndefined()
+  })
+})
+
+describe('a shape that an operation adds while a look stands', () => {
+  const add = (shape: object) => [{ op: 'addShape', id: 'new', label: 'New', ...shape }]
+  const ADDS: Array<[name: string, ops: unknown[]]> = [
+    ['a plain box', add({ kind: 'box' })],
+    ['a sticky note', add({ kind: 'note' })],
+    ['a zone', add({ kind: 'zone' })],
+    ['a text', add({ kind: 'text' })],
+    ['a ready-made database', add({ concept: 'database' })],
+    ['a box in a fill and a line of its own', add({ kind: 'box', style: { fill: '#c0ffee', stroke: '#002200' } })],
+    ['the shape that wraps two shapes', [{ op: 'wrapShapes', shapes: ['white', 'note'], id: 'new', label: 'New' }]],
+  ]
+
+  describe.each(LOOKS)('in the look "%s"', (look) => {
+    it.each(ADDS)('%s comes in the look, the look set again turns nothing, and "none" gives the drawing that the same operation makes with no look', (_name, ops) => {
+      const plain = drawing()
+      const twin = applyOps(plain, ops).doc
+      const lit = applyOps(set(plain, { palette: look }).after, ops).doc
+      expect(lit.nodes.new.style).toEqual(shapeIntoLook(twin.nodes.new, lit.settings).style)
+      expect(serializeDocument(set(lit, { palette: look }).after)).toBe(serializeDocument(lit))
+      expect(serializeDocument(set(lit, { palette: 'none' }).after)).toBe(serializeDocument(twin))
+      const oneBatch = applyOps(plain, [{ op: 'setSettings', palette: look }, ...ops]).doc
+      expect(serializeDocument(oneBatch)).toBe(serializeDocument(lit))
+    })
+
+    it('a box that is added in the fill and the line of the box beside it stands in them, and "none" leaves it in them', () => {
+      const plain = drawing()
+      const dressed = set(plain, { palette: look }).after
+      const { fill, stroke } = dressed.nodes.white.style
+      const ops = add({ kind: 'box', style: { fill, stroke } })
+      const lit = applyOps(dressed, ops).doc
+      expect([lit.nodes.new.style.fill, lit.nodes.new.style.stroke]).toEqual([fill, stroke])
+      const back = set(lit, { palette: 'none' }).after
+      expect([back.nodes.new.style.fill, back.nodes.new.style.stroke]).toEqual([fill, stroke])
+      expect(serializeDocument(back)).toBe(serializeDocument(applyOps(plain, ops).doc))
+    })
+
+    it('a copy of a box that is made while the look stands has the style of its original to the letter, with what is kept beside it, and "none" gives both as with no look', () => {
+      const copy = [{ op: 'copyShapes', shapes: ['white'] }]
+      const lit = applyOps(set(drawing(), { palette: look }).after, copy)
+      const id = (lit.results[0] as { ids: string[] }).ids[0]
+      expect(lit.doc.nodes[id].style).toEqual(lit.doc.nodes.white.style)
+      const back = set(lit.doc, { palette: 'none' }).after
+      expect(back.nodes[id].style).toEqual(drawing().nodes.white.style)
+      expect(back.nodes.white.style).toEqual(drawing().nodes.white.style)
+    })
   })
 })

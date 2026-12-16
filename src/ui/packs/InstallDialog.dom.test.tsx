@@ -20,6 +20,22 @@ vi.mock('../../extend/packs/marked', () => ({ packsAreMarked: () => true }))
 const start = vi.hoisted(() => ({ lookAtOnce: vi.fn() }))
 vi.mock('../myShapes/start', () => start)
 
+/**
+ * The reader of a pack's picture stood in: it keeps each text that it is handed and how many places of samples
+ * the page held then, makes one artwork of its own of every text but one that says "refused" or "breaks", and
+ * waits from the picture at `heldFrom` on until a row lets it go.
+ */
+const importer = vi.hoisted(() => ({ handed: [] as string[], placesThen: [] as number[], heldFrom: Infinity, release: [] as Array<() => void> }))
+vi.mock('../../art/importSvg', async (original) => ({
+  ...(await original<typeof import('../../art/importSvg')>()),
+  importSvgArtwork: async (text: string) => {
+    importer.placesThen.push(document.querySelectorAll('.pack-install__sample').length)
+    if (importer.handed.push(text) > importer.heldFrom) await new Promise<void>((go) => importer.release.push(go))
+    if (text.includes('breaks')) throw new Error('the importer broke')
+    return text.includes('refused') ? null : { svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#1c7ed6"/></svg>', problems: [] }
+  },
+}))
+
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 interface Sent {
@@ -341,5 +357,125 @@ describe('the dialog “Install packs from GitHub”', () => {
     expect(chips().every((name) => name.length <= 40)).toBe(true)
     expect(chips()).toContain('Restart Superglass now')
     expect(dialog()!.textContent).toContain(markup)
+  })
+})
+
+describe('the samples of a pack in the list of the dialog', () => {
+  const shape = (name: string, fill?: string): string => JSON.stringify({ name, hint: 'A hint', group: 'Architecture', kind: 'cylinder', ...(fill && { style: { fill } }) })
+  const QUEUE = { id: 'queue', shape: shape('Queue', '#8e47ff'), picture: 'the picture of queue' }
+  const ROUTER = { id: 'router', picture: 'the picture of router' }
+  const sampled = (id: string, does: string, sampleFiles: unknown[]) => card(id, `${id} pack`, does, { sampleFiles, ...(does === 'replace' && { replaces: id }) })
+  const row = (at: number): Element => dialog()!.querySelectorAll('.pack-install__row')[at]
+  const places = (at: number): Element[] => [...row(at).querySelectorAll('.pack-install__sample')]
+  const drawn = (at: number): string[] => places(at).map((place) => (place.querySelector('.art-icon') ? 'picture' : place.querySelector('svg') ? 'outline' : 'plain'))
+  const aFew = async (): Promise<void> => {
+    for (let turn = 0; turn < 5; turn++) await settle()
+  }
+  /** Lets the importer go on and gives every picture that waits its turn. */
+  const allRead = async (): Promise<void> => {
+    importer.heldFrom = Infinity
+    for (const go of importer.release.splice(0)) go()
+    for (let turn = 0; turn < 30; turn++) await settle()
+  }
+  const nothingDrawnIsKept = async (): Promise<boolean> => (await import('./samplesDrawn')).useSamplesDrawn.getState().drawn.size === 0
+
+  beforeEach(() => {
+    Object.assign(importer, { handed: [], placesThen: [], heldFrom: Infinity, release: [] })
+  })
+
+  it('draws one line of the samples of a pack after what it brings, in each row that has a tick box, ticked or not: first the outline of each shape, or a plain place where a sample has no shape, then its picture; a row without a tick box draws none whatever the answer holds, and a pack that brings no sample has no line', async () => {
+    importer.heldFrom = 0
+    await looked(planOf([sampled('new', 'install', [QUEUE, ROUTER]), sampled('old', 'replace', [QUEUE]), sampled('here', 'same', [QUEUE]), card('bare', 'Bare pack', 'install')]))
+    await aFew()
+    expect([0, 1, 2, 3].map((at) => row(at).querySelectorAll('.pack-install__samples').length)).toEqual([1, 1, 0, 0])
+    expect(row(1).querySelector('.pack-install__brings')!.nextElementSibling!.className).toBe('pack-install__samples')
+    expect([drawn(0), drawn(1), ticks().map((one) => one.checked)]).toEqual([['outline', 'plain'], ['outline'], [true, false, true]])
+    await allRead()
+    expect([drawn(0), drawn(1)]).toEqual([['picture', 'picture'], ['picture']])
+    expect(importer.handed).toEqual(['the picture of queue', 'the picture of router', 'the picture of queue'])
+  })
+
+  it('reads no picture before the rows stand; when the pictures come the words of the rows, the ticks and the keyboard are as they were, and a tick starts no reading and changes no line', async () => {
+    importer.heldFrom = 0
+    await looked(planOf([sampled('new', 'install', [QUEUE, ROUTER]), sampled('old', 'replace', [QUEUE])]))
+    await aFew()
+    const stands = () => [rows(), ticks().map((one) => one.checked), document.activeElement === ticks()[0]]
+    const before = stands()
+    expect(importer.placesThen).toEqual([3])
+    await allRead()
+    expect(stands()).toEqual(before)
+    press(ticks()[1])
+    await allRead()
+    expect([importer.handed.length, drawn(0), drawn(1), ticks().map((one) => one.checked)]).toEqual([3, ['picture', 'picture'], ['picture'], [true, true]])
+  })
+
+  it('draws of each sample what is read of it: its picture where the importer made one; else the outline of its shape, in its colour where its file says one; and a plain place where it has no shape and no picture', async () => {
+    const files = [
+      { id: 'honest', shape: shape('Honest', '#8e47ff'), picture: 'an honest picture' },
+      { id: 'refused', shape: shape('Refused', '#8e47ff'), picture: 'a refused picture' },
+      { id: 'breaks', shape: shape('Breaks'), picture: 'a picture that breaks' },
+      { id: 'no-picture', shape: shape('No picture') },
+      { id: 'not-taken', shape: '{ "kind": "no such kind" }', picture: 'an honest picture beside a file that is not taken' },
+      { id: 'alone' },
+    ]
+    await looked(planOf([sampled('new', 'install', files)]))
+    await allRead()
+    expect(drawn(0)).toEqual(['picture', 'outline', 'outline', 'outline', 'picture', 'plain'])
+    const [, refused, breaks, , , alone] = places(0)
+    expect([refused.innerHTML.includes('#8e47ff'), breaks.innerHTML.includes('#8e47ff'), breaks.innerHTML.includes('currentColor'), alone.innerHTML]).toEqual([true, false, true, ''])
+  })
+
+  it('names each picture for a listener by what its sample is called, as text: the name of its shape, else its id, cut as the name of a pack is; the line is a group named “Samples”; a sample of whose name nothing shows is hidden from a listener; no picture takes the keyboard', async () => {
+    const [less, greater] = [String.fromCodePoint(0x3c), String.fromCodePoint(0x3e)]
+    const markup = `${less}img src=x onerror="window.hit=1"${greater}`
+    const turned = `${String.fromCodePoint(0x202e)}Turned${String.fromCodePoint(0x2066)}`
+    const files = [{ id: 'queue', shape: shape('Queue') }, { id: markup }, { id: 'turned', shape: shape(turned) }, { id: 'n'.repeat(60) }, { id: String.fromCodePoint(0x200b, 0x2800) }]
+    await looked(planOf([sampled('new', 'install', files)]))
+    await allRead()
+    const line = row(0).querySelector('.pack-install__samples')!
+    expect([line.getAttribute('role'), line.getAttribute('aria-label')]).toEqual(['group', 'Samples'])
+    expect(places(0).map((place) => [place.getAttribute('role'), place.getAttribute('aria-label'), place.getAttribute('aria-hidden')])).toEqual([
+      ['img', 'Queue', null],
+      ['img', markup, null],
+      ['img', 'Turned', null],
+      ['img', `${'n'.repeat(39)}…`, null],
+      [null, null, 'true'],
+    ])
+    expect(dialog()!.querySelectorAll('img, image, script, a, iframe, object, embed, link, style, form, foreignObject').length).toBe(0)
+    expect((window as { hit?: number }).hit).toBeUndefined()
+    expect(line.querySelectorAll('[tabindex], button, input').length).toBe(0)
+  })
+
+  it('lets every text that waits go when the dialog is left: no further picture is read, nothing drawn is kept, and the store holds no text of a picture', async () => {
+    importer.heldFrom = 1
+    await looked(planOf([sampled('new', 'install', [QUEUE, ROUTER, { id: 'third', picture: 'the picture of third' }])]))
+    await aFew()
+    expect([importer.handed.length, drawn(0), JSON.stringify(useInstall.getState()).includes('the picture of')]).toEqual([2, ['picture', 'plain', 'plain'], false])
+    press(button('Not now'))
+    await allRead()
+    expect([importer.handed.length, await nothingDrawnIsKept()]).toEqual([2, true])
+  })
+
+  it('starts anew at a second “Look”: what waited of the first list is let go, and a picture of it that is read late is laid nowhere', async () => {
+    importer.heldFrom = 0
+    await looked(planOf([sampled('new', 'install', [QUEUE, ROUTER])]))
+    await aFew()
+    await looked(planOf([sampled('next', 'install', [{ id: 'only', picture: 'the picture of only' }, { id: 'bare' }])]), 'octo/other')
+    await aFew()
+    await allRead()
+    expect([importer.handed, drawn(0)]).toEqual([['the picture of queue', 'the picture of only'], ['picture', 'plain']])
+  })
+
+  it('lets them go at “Install”: the pictures that were read stay while it installs, the request that installs holds the word and the ticks alone, and nothing drawn is kept once it has answered', async () => {
+    importer.heldFrom = 1
+    await looked(planOf([sampled('next', 'install', [QUEUE, ROUTER, { id: 'third', picture: 'the picture of third' }])]))
+    await aFew()
+    holds = true
+    answers.push({ status: 200, body: did(['next']) })
+    press(button('Install'))
+    await allRead()
+    expect([importer.handed.length, drawn(0), sent[1].body]).toEqual([2, ['picture', 'plain', 'plain'], { word: 'the-word-of-this-plan', write: [{ id: 'next', does: 'install' }] }])
+    await letGo()
+    expect(await nothingDrawnIsKept()).toBe(true)
   })
 })

@@ -14,12 +14,16 @@ import type { MetCopy, WhichCopy } from './opened'
  * The titles of the commands about the copy that the workspace keeps of a linked diagram, as the list of commands
  * shows them and as the app's sentences name them.
  */
+/** The name of the list of the copies that the workspace keeps: its command's title, and its window's. */
+const KEPT_COPIES = 'Kept copies of linked diagrams'
+
 export const COPY_COMMANDS = {
   check: 'Check the linked diagram for changes',
   update: 'Update the linked diagram',
   previous: 'Use the previous copy of the linked diagram',
   itself: 'Check the linked diagram when I go inside',
   forget: 'Forget the copy of the linked diagram',
+  list: `${KEPT_COPIES}…`,
 } as const
 
 export const QUESTION = {
@@ -49,7 +53,7 @@ export function hasLookAlikeLetters(host: string): boolean {
  * When a copy was downloaded. The app's one way of saying a moment speaks of the past of this year, so a time
  * ahead of the clock, which only a file from elsewhere names, and a day of another year are said as their date.
  */
-function whenOf(copy: MetCopy, now: number): string {
+function whenOf(copy: Pick<MetCopy, 'fetched'>, now: number): string {
   const at = new Date(copy.fetched)
   if (copy.fetched > now || at.getFullYear() !== new Date(now).getFullYear()) return dayWithYear(at)
   return whenSaid(at.toISOString(), new Date(now))
@@ -59,7 +63,7 @@ function whenOf(copy: MetCopy, now: number): string {
  * Who downloaded a kept copy, as far as the app knows. Of a copy that neither the person nor this server
  * downloaded no time is named: when the workspace's folder says it was downloaded is somebody else's word.
  */
-function whoseDownload(copy: MetCopy, now: number): string {
+export function whoseDownload(copy: Pick<MetCopy, 'own' | 'here' | 'fetched'>, now: number): string {
   if (copy.own) return `your download of ${whenOf(copy, now)}`
   return copy.here ? `this server’s download of ${whenOf(copy, now)}` : 'not checked against the address'
 }
@@ -126,7 +130,7 @@ const SAYS: Record<Exclude<LinkedWhy, 'refused-address' | 'host-said'>, string> 
   failed: 'Something went wrong on the server, and nothing was downloaded.',
   'no-server': `No ${NAME.display} server that downloads linked diagrams answers here.`,
   'no-copy': 'No copy of this diagram is kept: go inside the shape to download it.',
-  full: 'The folder of linked diagrams in this workspace is full, so nothing was downloaded. Empty its folder .linked to make room.',
+  full: `The folder of linked diagrams in this workspace is full, so nothing was downloaded. To make room, choose “${COPY_COMMANDS.list}” in the list of commands and forget copies that you no longer need, or empty its folder .linked.`,
   'cannot-keep': `${CANNOT_WRITE}, so nothing was kept or changed.`,
   'no-next': `No changed diagram waits to be taken: choose “${COPY_COMMANDS.check}” first.`,
   'no-previous': `No earlier copy of this diagram is kept: one is kept each time you choose “${COPY_COMMANDS.update}”.`,
@@ -267,3 +271,16 @@ const FORGET_FAILED = 'Something went wrong on the server. The copy may still be
 export function notForgottenSays(refusal: LinkedRefusal): string {
   return refusal.why === 'failed' ? FORGET_FAILED : refusalSays(refusal)
 }
+
+/** Every word of the window that lists the copies of linked diagrams that the workspace keeps. */
+export const KEPT_LIST = {
+  title: KEPT_COPIES,
+  about: 'Every copy that this workspace keeps, the newest download first. Forget asks first, then removes the copy.',
+  none: 'This workspace keeps no copy of a linked diagram.',
+  more: 'The folder of linked diagrams holds more copies than this list shows.',
+  unknown: 'This browser does not know the address of this copy. The host is what the folder of linked diagrams names.',
+  wayOut: `To forget it, select a Diagram shape that links to it and choose “${COPY_COMMANDS.forget}”.`,
+  itself: 'checked by itself',
+  forget: 'Forget',
+  forgetFrom: (host: string): string => `Forget the copy from ${host}`,
+} as const

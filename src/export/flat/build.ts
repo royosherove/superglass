@@ -7,7 +7,7 @@ import { nodeFootprint, pointInOutline } from '../../geometry/outline'
 import { exactRoutes } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { zoneWallStrength } from '../../geometry/zoneWall'
-import { inkFor, isHexColor, luminance, mix, parseHex, resolveEdgeColor, resolveStroke, resolveTextColor, toHex } from '../../model/colors'
+import { edgeTextColors, inkFor, isHexColor, luminance, mix, parseHex, resolveEdgeColor, resolveStroke, resolveTextColor, toHex } from '../../model/colors'
 import { KINDS, nodeLabelPlacement } from '../../model/defaults'
 import type { LabelPlacement } from '../../model/defaults'
 import { subDiagramsOf } from '../../model/diagrams'
@@ -422,8 +422,8 @@ function betweenOutlines(points: Pt[], source: NodeItem, target: NodeItem): Pt[]
   return toTarget ? toTarget.reverse() : null
 }
 
-/** The label of a line: small text on a plate in the colour of the page, centred on a place. Of a connector, and of a trip of a loop. */
-function lineLabel(text: string, anchor: Pt, color: Color, inkBackground: Color, fontSize: number): FlatLabel {
+/** The label of a line: small text on a plate, centred on a place. Of a connector, and of a trip of a loop, whose plate is in the colour of the page. */
+function lineLabel(text: string, anchor: Pt, color: Color, plate: Color, fontSize: number): FlatLabel {
   const lineHeight = fontSize * EDGE_LABEL.lineHeight
   const maxWidth = LINE_LABEL_MAX_WIDTH * (fontSize / CONNECTOR_TEXT_SIZE)
   const wholeWords = keepsWordsWhole('line')
@@ -444,7 +444,7 @@ function lineLabel(text: string, anchor: Pt, color: Color, inkBackground: Color,
     color,
     width: blockWidth(lines, fontSize, false, false),
     height: lines.length * lineHeight,
-    plate: { color: inkBackground, opacity: EDGE_LABEL.flatOpacity, padX: EDGE_LABEL.padX, padY: EDGE_LABEL.padY, radius: EDGE_LABEL.cornerRadius },
+    plate: { color: plate, opacity: EDGE_LABEL.flatOpacity, padX: EDGE_LABEL.padX, padY: EDGE_LABEL.padY, radius: EDGE_LABEL.cornerRadius },
   }
 }
 
@@ -466,12 +466,13 @@ function connectorLook(edge: EdgeItem, source: NodeItem, target: NodeItem, inkBa
 }
 
 /**
- * The label of a connector at a place. It is written in its connector's colour, as on the stage
- * (scene/edges/look.ts): a see-through connector's is that colour mixed toward the page.
+ * The label of a connector at a place, in the colours that the stage draws it in (`edgeTextColors`): written in
+ * its connector's colour unless the connector says another for its text or for the plate under it, and a
+ * see-through connector's mixed toward the page.
  */
 function connectorLabel(text: string, anchor: Pt, edge: EdgeItem, inkBackground: Color, fontSize: number): FlatLabel {
-  const color = resolveEdgeColor(edge, inkBackground)
-  return lineLabel(text, anchor, edge.style.opacity >= 1 ? color : mix(inkBackground, color, Math.max(0, edge.style.opacity)), inkBackground, fontSize)
+  const { text: color, plate } = edgeTextColors(edge, inkBackground)
+  return lineLabel(text, anchor, color, plate, fontSize)
 }
 
 function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, route: RoutedEdge, inkBackground: Color, fontSize: number): FlatConnector | null {

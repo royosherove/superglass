@@ -19,6 +19,7 @@ export {
   lensReading,
   noteTrial,
   openScenario,
+  phaseOfRun,
   pickScenario,
   playhead,
   playheadRested,
@@ -35,6 +36,7 @@ export {
   stageScope,
   useRun,
   WATCH_SECONDS,
+  whatIfIdleInRun,
 } from './runStore'
 export type { Callout, CompareWith, PlaybackSnapshot, RunPart, RunState, TriedRun } from './runStore'
 // The fingerprint of a round's ground (`TriedRun.ground`, `Kept.ground`): its one writer is the pure folder's.

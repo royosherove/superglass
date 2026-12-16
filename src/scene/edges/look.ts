@@ -1,4 +1,4 @@
-import { hoverColor, inkFor, mix, resolveEdgeColor, selectionColor } from '../../model/colors'
+import { edgeTextColors, hoverColor, inkFor, mix, resolveEdgeColor, selectionColor } from '../../model/colors'
 import { DEFAULT_EDGE_STYLE } from '../../model/defaults'
 import { TONE_COLORS } from '../../model/factory'
 import { CONNECTOR_TEXT_SIZE } from '../../model/textSize'
@@ -99,11 +99,12 @@ export function edgeLook(edge: EdgeItem, background: Color, state: EdgeState): E
   const opacity = Math.max(0, Math.min(1, edge.style.opacity))
   const faded = (color: Color) => (opacity >= 1 ? color : mix(background, color, opacity))
   const width = ownWidth(edge)
+  const label = edgeTextColors(edge, background).text
   if (state.selected) {
-    return { line: selectionColor(background), label: faded(base), width: width + Math.max(1, width * 0.4) }
+    return { line: selectionColor(background), label, width: width + Math.max(1, width * 0.4) }
   }
-  if (state.hovered) return { line: hoverColor(background), label: faded(base), width }
-  return { line: faded(base), label: faded(base), width }
+  if (state.hovered) return { line: hoverColor(background), label, width }
+  return { line: faded(base), label, width }
 }
 
 export interface HeadSize {

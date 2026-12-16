@@ -24,6 +24,8 @@ export const ALOUD_TITLE = 'Read the agent’s answers aloud'
 export const ALOUD_KEYWORDS = 'out loud narrate'
 export const ALOUD_HINT = 'A voice of this computer reads each answer; nothing is sent'
 export const NO_VOICE_HERE = 'This browser has no voice on this computer to read aloud with'
+/** Said in its place where the browser lists voices of this computer and an online voice bears the name of each. */
+export const EVERY_VOICE_SHARES_ITS_NAME = 'Every voice of this computer shares its name with an online voice, so none is offered'
 
 export const LISTENING = 'Listening'
 /** The sign's head while an answer is read aloud, and the same in the short sign's one word. */

@@ -1,11 +1,13 @@
 import { create } from 'zustand'
 import type { StoreApi, UseBoundStore } from 'zustand'
+import { nameOnOneLine } from '../api/labelSaid'
 import { trailOf } from '../model/diagrams'
 import { BUILT_IN_SCENARIOS, DEFAULT_FACTORY_DOC, factoryOf, hasLoad, scenarioIdFromOutside, scenariosOf } from '../model/factory'
 import type { Tone } from '../model/factory'
 import { notMeantToRun } from '../model/notMeantToRun'
+import { phasesOf } from '../model/phases'
 import { STEP_NO_RUN_READS, stepWithout, type StepNoRunReads } from '../model/stepFields'
-import type { ArchDocument, DiagramContent, EdgeRef, FactoryRun, ID, NodeItem, NodeRef, RunSummary, Scenario, ScenarioChange, ScenarioStart, Seconds, StationId, WhatIf } from '../model/types'
+import type { ArchDocument, DiagramContent, EdgeRef, FactoryRun, ID, NodeItem, NodeRef, Phase, RunSummary, Scenario, ScenarioChange, ScenarioStart, Seconds, StationId, WhatIf } from '../model/types'
 import { bridge } from '../scene/bridge'
 import { browserKey, readItem, writeItem } from '../store/browserMemory'
 import { docOnStage } from '../store/docOnStage'
@@ -841,6 +843,21 @@ function drawingRun(): ArchDocument {
 }
 
 /**
+ * The phase that the run on the stage is of, as the drawing holds it; null where the run is of every phase at
+ * once. A phase is answered only for a run that stands ready and was worked out on the drawing as of the phase
+ * that holds the stage: in the moment after a press on another phase, while the run before still stands or the
+ * next is being worked out, nothing is named. Null too for a recorded run and while no run is on the stage.
+ */
+export function phaseOfRun(): Phase | null {
+  const { doc } = useDoc.getState()
+  const held = useUI.getState().phaseHolds?.phase
+  if (held === undefined || drawingOfRun(doc) === doc) return null
+  const { run, status } = useRun.getState()
+  if (!run || run.source === 'recorded' || status !== 'ready' || made?.basis !== graphOfRun().basis) return null
+  return phasesOf(doc).find((phase) => phase.id === held) ?? null
+}
+
+/**
  * The drawing that the panels and the commands read to change it: the document with every phase, and in the
  * view "Phases", which changes nothing by a panel, the drawing as its stage shows it.
  */
@@ -858,6 +875,34 @@ function scenarioRun(scenario: Scenario): Scenario {
   const { doc } = useDoc.getState()
   const drawing = drawingOfRun(doc)
   return drawing === doc ? scenario : (scenariosOf(drawing).find((one) => one.id === scenario.id) ?? scenario)
+}
+
+/**
+ * True where the what-if on the stage changes something in the document and nothing in the run of a phase:
+ * every change of it is at a shape or a connector that the phase lacks, so the run is a run with no what-if.
+ */
+export function whatIfIdleInRun(): boolean {
+  const { whatIf } = useRun.getState()
+  if (whatIf === null || phaseOfRun() === null) return false
+  const changes = (scenario: Scenario): number => scenario.whatIfs?.find((one) => one.id === whatIf)?.changes.length ?? 0
+  const scenario = openScenario()
+  return changes(scenario) > 0 && changes(scenarioRun(scenario)) === 0
+}
+
+/** The most letters of the name that a kept run is given: the room that a message of the page has for one name. */
+const KEPT_NAME_MOST = 40
+
+/**
+ * The name that a kept run is given where none is handed in: its count, and for a run of a phase the phase in
+ * round brackets, "Run 3 (Pilot)". The name of the phase stands on one line with no mark that is not seen, and
+ * is cut inside the brackets, so that the brackets close wherever the name is said whole.
+ */
+function keptName(count: number): string {
+  const phase = phaseOfRun()
+  if (phase === null) return `Run ${count}`
+  const room = KEPT_NAME_MOST - `Run ${count} ()`.length
+  const letters = [...nameOnOneLine(phase.name)]
+  return `Run ${count} (${letters.length > room ? `${letters.slice(0, room - 1).join('').trimEnd()}…` : letters.join('')})`
 }
 
 /** Starts the engine on a graph of the drawing that the run is of, with the scenario as that drawing has it. */
@@ -3811,7 +3856,7 @@ export const useRun: UseBoundStore<StoreApi<RunState>> = create<RunState>()((set
       return
     }
     const docStore = useDoc.getState()
-    const label = name?.trim() || `Run ${factoryOf(docStore.doc).kept.length + 1}`
+    const label = name?.trim() || keptName(factoryOf(docStore.doc).kept.length + 1)
     try {
       docStore.keepRun(engine.summarize(run, label, new Date().toISOString()))
     } catch (error) {

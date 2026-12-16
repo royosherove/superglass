@@ -6,9 +6,12 @@ import type { Fastest } from './pace'
 
 /** The sentences of a movie that more than one place says (the movie's brief, rule 10: "movie", "camera mark", never "keyframe" or "pin"). */
 
-/** What is said of the camera marks, or of the whole movie, that are kept and not played; nothing where all of it plays. */
-export function homelessWords({ story, marks }: Homeless): string {
-  if (story) return 'The story of this movie was removed: the movie is kept and is not played.'
+/**
+ * What is said of the camera marks, or of the whole movie, that are kept and not played; nothing where all of it
+ * plays. `run`: the movie plays a run, whose scenario is no story.
+ */
+export function homelessWords({ story, marks }: Homeless, run = false): string {
+  if (story) return `The ${run ? 'scenario' : 'story'} of this movie was removed: the movie is kept and is not played.`
   if (marks.length === 0) return ''
   return marks.length === 1 ? '1 camera mark was on a step that was removed: it is not played.' : `${marks.length} camera marks were on a step that was removed: they are not played.`
 }

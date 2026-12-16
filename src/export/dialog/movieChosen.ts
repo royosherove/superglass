@@ -6,7 +6,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { PixelSize } from '../capture'
 import type { ExportWhat } from '../index'
-import { moviesOf } from '../movie'
+import { moviesOf, playsRun } from '../movie'
 
 /**
  * Which movie the export dialog is on, in this browser (the film's brief, item 4). The Movie view's card and its
@@ -52,8 +52,15 @@ export interface MovieOnDialog {
   shape?: MovieShape
   /** False for a movie that leaves its captions out: the dialog says so of its file. */
   captions?: false
+  /** True for a movie of a run: the dialog says of its file that the run plays. */
+  run?: true
   /** The size chosen for the film; null: the shape's first. */
   size: PixelSize | null
+}
+
+/** A movie as the dialog's pure rules are handed it, with the size chosen for its film. Pure. */
+export function movieForDialog(movie: Movie, size: PixelSize | null): MovieOnDialog {
+  return { id: movie.id, name: movie.name, ...(movie.shape ? { shape: movie.shape } : {}), ...(movie.captions === false ? { captions: false as const } : {}), ...(playsRun(movie) ? { run: true as const } : {}), size }
 }
 
 /** The movie the dialog is on and the size chosen for its film; null in a document with no movie. */
@@ -63,7 +70,7 @@ export function useMovieOnDialog(): MovieOnDialog | null {
   const size = useMovieChosen((s) => s.size)
   return useMemo(() => {
     const movie = movieOnDialog(doc, movieId)
-    return movie ? { id: movie.id, name: movie.name, ...(movie.shape ? { shape: movie.shape } : {}), ...(movie.captions === false ? { captions: false as const } : {}), size } : null
+    return movie ? movieForDialog(movie, size) : null
   }, [doc, movieId, size])
 }
 

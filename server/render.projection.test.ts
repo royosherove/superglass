@@ -262,3 +262,10 @@ describe('the flat view has no perspective to choose', () => {
     expect(afterTheDocument()).toEqual(['picture'])
   })
 })
+
+describe('the sentence that refuses a projection for a file that no camera draws', () => {
+  it('begins with what to do and has 130 letters at the most', () => {
+    expect(PROJECTION_NEEDS_A_CAMERA).toMatch(/^Leave the projection out: /)
+    expect(PROJECTION_NEEDS_A_CAMERA.length).toBeLessThanOrEqual(130)
+  })
+})

@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { customCommands } from '../commands/defs/custom'
 import { fileCommands } from '../commands/defs/file'
 import type { PackCard } from '../extend/packs/card'
-import { NO_MANIFEST } from '../extend/packs/manifest'
+import { inMarks } from '../extend/format'
+import { NO_MANIFEST, PACK_LIMITS } from '../extend/packs/manifest'
 import { NAME } from '../name.mjs'
 import { copiedPackPage, PAGE_ICONS_MOST } from './copiedPackPage'
+import { showLines } from './fields'
 import type { PageShape } from './copiedPackPage'
 
 /**
@@ -147,6 +149,15 @@ This folder holds example.superglass.json. Open it in Superglass with File > Ope
     expect(said({})).toBe('0 shapes.')
   })
 
+  it('says an author who writes every kind of quotation mark between two straight marks, and none of those kinds stands inside them', () => {
+    const ofTheFirstTwoPlanes = Array.from({ length: 0x20000 }, (_, code) => code).filter((code) => code < 0xd800 || code > 0xdfff).map((code) => String.fromCodePoint(code))
+    const kinds = ofTheFirstTwoPlanes.filter((mark) => mark !== "'" && inMarks(mark) === `"'"`)
+    expect(kinds).toContain(String.fromCodePoint(0x1f678))
+    const line = copiedPackPage(card({ author: kinds.map((mark) => `a${mark}`).join(''), license: 'MIT' }), [], {}).split('\n\n')[2]
+    expect(line.match(/"/g)).toHaveLength(6)
+    expect(kinds.filter((mark) => mark !== '"' && line.includes(mark))).toEqual([])
+  })
+
   it('says how to install the pack above the table of its shapes, in the same words on every page', () => {
     const pages = [copiedPackPage(card(), [], {}), copiedPackPage(card({ name: 'Other', about: NO_MANIFEST, release: '', shapes: 1, icons: 2 }), [shape('a')], { example: 'example.superglass.json', icons: ['a', 'b'] })]
     for (const page of pages) expect(page.trimEnd().split('\n\n').filter((_, at, blocks) => blocks[at - 1] === '## Install')).toEqual([INSTALL_LINE])
@@ -176,8 +187,35 @@ This folder holds example.superglass.json. Open it in Superglass with File > Ope
     [PAGE_ICONS_MOST + 1, String(PAGE_ICONS_MOST + 1)],
     [2000, '2,000'],
   ])('names the first icons of %i up to the bound, and says of how many', (count, written) => {
-    expect(PAGE_ICONS_MOST).toBe(300)
-    expect(iconsSaid(numbered(count).toReversed())).toEqual([`${PLACE} The first 300 of ${written} icons:`, `> ${numbered(PAGE_ICONS_MOST).join(', ')}`])
+    expect(iconsSaid(numbered(count).toReversed())).toEqual([`${PLACE} The first ${PAGE_ICONS_MOST} of ${written} icons:`, `> ${numbered(PAGE_ICONS_MOST).join(', ')}`])
+  })
+
+  it('says of a pack of 2,000 icons how many of them the page names', () => {
+    const [says, line] = iconsSaid(numbered(2000))
+    expect(says).toBe(`${PLACE} The first 100 of 2,000 icons:`)
+    expect(line.split(', ')).toHaveLength(PAGE_ICONS_MOST)
+  })
+
+  it('names no icon of which nothing is seen: not an empty name, and not a name of blanks or of marks that are drawn as nothing', () => {
+    // Made from their numbers: the soft hyphen, two wide blanks, the blank of braille, the joiner and the two selectors of an emoji.
+    const unseen = [0xad, 0xa0, 0x3000, 0x2800, 0x200d, 0xfe0e, 0xfe0f].map((code) => String.fromCodePoint(code))
+    for (const name of ['', ' ', ...unseen, unseen.join('')]) expect(iconsSaid([name, 'bell']), `U+${name.codePointAt(0)?.toString(16)}`).toEqual([PLACE, '> bell'])
+  })
+
+  it('has no heading for the icons of a pack of whose names nothing is seen', () => {
+    expect(copiedPackPage(card({ icons: 2 }), [], { icons: ['', String.fromCodePoint(0x2800)] })).toBe(copiedPackPage(card({ icons: 2 }), [], {}))
+  })
+
+  it('names once the icons whose names read the same on the page', () => {
+    expect(iconsSaid(['bell', 'bell ', `bell${String.fromCodePoint(0xad)}`, 'crate'])).toEqual([PLACE, '> bell, crate'])
+  })
+
+  it('names no icon whose name is longer than the name of a file of a pack may be: thousands of such names add no letter to the page', () => {
+    const longest = 'a'.repeat(PACK_LIMITS.fileName)
+    expect(iconsSaid([`${longest}b`, longest])).toEqual([PLACE, `> ${longest}`])
+    const long = Array.from({ length: 2000 }, (_, at) => String(at).padEnd(5000, 'x'))
+    expect(copiedPackPage(card({ icons: 2001 }), [], { icons: [...long, 'bell'] })).toBe(copiedPackPage(card({ icons: 2001 }), [], { icons: ['bell'] }))
+    expect(copiedPackPage(card({ icons: 2000 }), [], { icons: long })).not.toContain('## Icons')
   })
 
   it('keeps every name of an icon plain and inside the one quotation of the names: none is read as Markdown, becomes a link, begins a line or stands among the words of the app', () => {
@@ -191,6 +229,14 @@ This folder holds example.superglass.json. Open it in Superglass with File > Ope
     expect(line).toContain('> \\# h, \\- g, 1\\. j, \\<b\\>e\\</b\\>, \\> i, \\[f\\](https\\://example.com), a \\| b, c \\` d, k, l, ')
     expect(line).toContain(', www\\.example.com, x. Superglass has checked this pack')
     expect([...line].filter((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) > 126)).toEqual([])
+  })
+
+  it('writes a mark that nobody sees by its number wherever a pack has one, and keeps the joiner and the selector that a sign of several parts needs', () => {
+    const [tag, filler, joiner, selector] = [0xe0041, 0x3164, 0x200d, 0xfe0f].map((code) => String.fromCodePoint(code))
+    const page = copiedPackPage(card({ name: `a${tag}b`, author: `c${filler}d`, icons: 2 }), [shape('s', { name: `e${tag}f`, hint: `g${filler}h` })], { icons: [`i${tag}j`, `k${joiner}l${selector}`] })
+    expect(showLines(page)).toBe(page)
+    expect(page).toContain(`# a${showLines(tag)}b\n`)
+    expect(page).toContain(`> i${showLines(tag)}j, k${joiner}l${selector}\n`)
   })
 
   it('says nothing about a folder of pictures that has no pack file: what the app says of such a folder is not the pack\'s word', () => {

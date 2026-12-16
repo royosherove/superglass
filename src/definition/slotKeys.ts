@@ -175,10 +175,10 @@ export function slotPairs(label: string, is: string, facts: Facts, around: Aroun
 /** The facts of a part that a rule of a slot reads, beside its needs and its own parts. */
 const OF_A_PART: ReadonlySet<string> = new Set([FACT.is, FACT.kind, FACT.about, FACT.prefer, FACT.arity, FACT.without, FACT.holds])
 
-/** Says each fact of a part that no rule reads, as a key that a part does not have: every fact of a part is meant for the file, and none of these is written. Needs and parts that are no mapping where the slot differs say what they take. A fact that is no text says nothing here. */
+/** Says each fact of a part that no rule reads, as a key that a part does not have: every fact of a part is meant for the file, and none of these is written. Needs and parts that are no mapping where the slot differs say what they take. */
 function sayNoKeysOfAPart(label: string, facts: Facts, { said, there, keys }: Around): void {
   for (const fact of Object.keys(facts)) {
-    const text = typeof facts[fact] === 'string' ? told(facts, fact) : undefined
+    const text = told(facts, fact)
     if (text === undefined || OF_A_PART.has(fact) || needOf(fact) !== undefined || partOf(fact) !== undefined) continue
     keys.push(there && (fact === SLOT.needs || fact === SLOT.parts) ? said.notTaken(label, fact, text, said.keysInBraces) : said.noSuchKey(label, fact))
   }
@@ -193,6 +193,9 @@ function axisRefused(item: string, label: string, { said, axes, gone }: Around):
   return ''
 }
 
+/** Why no part is written under this name: a file names a part by small letters, digits and hyphens. Nothing where the name is so. `label` names what holds the part. */
+export const partNameRefused = (label: string, part: string, said: Sentences): string | undefined => (part !== '' && asKey(part) === part ? undefined : said.partName(label, part, asKey(part)))
+
 /** The parts of a slot, each by a slot's rules from the facts that name it. */
 function partsWritten(label: string, facts: Facts, around: Around): Pair[] {
   const byPart = new Map<string, Record<string, string>>()
@@ -204,7 +207,7 @@ function partsWritten(label: string, facts: Facts, around: Around): Pair[] {
   for (const [part, own] of byPart) {
     const name = `${label}: ${part}`
     const is = told(own, FACT.is)
-    const why = asKey(part) !== part ? around.said.keptWord(name, part) : part.length > MOST.key ? around.said.longKey(name, part.length) : whyNotWritten(name, is, own, around)
+    const why = partNameRefused(label, part, around.said) ?? (part.length > MOST.key ? around.said.longKey(name, part.length) : whyNotWritten(name, is, own, around))
     if (why !== undefined || is === undefined) around.keys.push(why ?? around.said.noIs(name))
     else pairs.push([part, { kind: 'mapping', pairs: slotPairs(name, is, own, around, true) }])
   }

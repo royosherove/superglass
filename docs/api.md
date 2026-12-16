@@ -612,7 +612,11 @@ whose newest earlier state is no drawing answers `400` too, and that state is no
 the state before it, where one is kept. One whose newest earlier state is longer than a drawing file may be
 answers `400` and moves that state aside in the same folder, as `too-long-to-undo-<number>.json.aside`: the
 message names the file, and an undo does not count it any more. At most three such files are kept for a
-diagram: while three lie there, such a state is removed, and the message says so. One whose newest earlier
+diagram: while three lie there, such a state is removed, and the message says so. A file that was moved aside
+is the drawing as it was before that change. To get it back, save a copy of it on one line, which is shorter,
+outside that folder and under a name that no file has yet (for example, from the workspace folder:
+`jq -c . .history/<id>/too-long-to-undo-1.json.aside > back.superglass.json`), and open the copy like any
+drawing file. These files stay until you remove them or delete the diagram. One whose newest earlier
 state cannot be opened (a file that the server may not read) answers `400` and changes nothing: undo goes on
 once that file can be read or is taken out of the folder. Where the
 earlier state cannot be removed once the diagram is put back (a `.history` folder that cannot be written to),
@@ -1267,9 +1271,10 @@ afterwards are drawn in the new theme. Run `layout` or `check` afterwards when s
 would not read there), and `"none"` brings back every colour that the look turned and nobody changed since. The
 answer says in one line what turned, how many colours of your own became automatic, how many shapes keep the
 colours of their shape theme (`"slate"` suits a dark canvas) and how many keep a fill of their own. A
-`background` in the same operation stands in place of the canvas colour of the look. To take in shapes that
-were added since, set the look again. In the app it is "Drawing look: Dark", "Drawing look: Neon" and
-"Drawing look: As drawn" in the list of commands, which Ctrl+K (Cmd+K on a Mac) opens.
+`background` in the same operation stands in place of the canvas colour of the look. A shape that is added
+while the look stands comes in the look; to take in what was pasted since, set the look again. In the app it
+is "Drawing look: Dark", "Drawing look: Neon" and "Drawing look: As drawn" in the list of commands, which
+Ctrl+K (Cmd+K on a Mac) opens.
 
 ```json
 { "op": "setSettings", "background": "paper", "layerSpacing": 320, "sim": { "speed": 1.5 } }
@@ -1357,7 +1362,8 @@ its explanation) and opens the same diagram inside. A copy is never locked.
 Optional: `into` (the diagram the copies go to: the id or name of a diagram inside a shape, or `"root"` for
 the main diagram; default: the diagram the shapes are in), `layer` (every copy goes onto this layer of that
 diagram; default: each copy on the layer of its original) and `position` (`{ "x", "z" }`: where the middle of
-the copies lands; default: beside the originals, or with `layer` or `into` at the places of the originals).
+the copies lands; default: beside the originals, or with `layer` or `into` at the places of the originals; at
+the middle of the originals the copies lie exactly on them, and `say` tells you so).
 
 Copies that go into another diagram keep their storeys: the lowest layer the shapes stand on lands on the
 ground layer of that diagram and the others as many layers above it. A layer that is missing there is added,
@@ -1916,7 +1922,7 @@ no `second` it is the film itself (export_diagram with `"what": "movie"`;
 first. Both are made by the app in headless Chromium, frame by frame as the Movie view plays: a film takes about
 as long as it lasts, a picture as long as the film up to its second. `width` or `height` scales the film's own
 picture (1920 x 1080 for 16:9). Refused with `400` before a browser is started: a diagram with no movie, a movie
-that is not there, a movie of a run, a run's option (`scenario`, `beat`, `time`, `part`, `whatIf`, `lens`, `work`)
+that is not there, a run's option (`scenario`, `beat`, `time`, `part`, `whatIf`, `lens`, `work`)
 beside a movie, a `second` beside a film, and a picture with no `second` or one past the film's end (the
 sentence says the film's length).
 
@@ -2965,7 +2971,7 @@ How it went: done in 1.2 h, $1.80, one person, once.
 | Option | Default | |
 | --- | --- | --- |
 | `mode` | `"3d"` | `"2d"` for the flat view from above |
-| `view` | the iso view | `iso`, `top`, `front`, `side`, or the name or id of a saved view |
+| `view` | the iso view | `iso`, `top`, `front`, `side`, or the name or id of a saved view. With the flat view asked too, a camera still gives a picture of the 3D view; only a saved view that looks straight down without perspective keeps it flat. |
 | `viewport` | `{ "width": 1600, "height": 1000 }` | size of the stage in CSS pixels |
 | `theme` | `"dark"` | `"light"` |
 | `settle` | `700` | milliseconds to wait before rendering |
@@ -3379,6 +3385,8 @@ program to fetch from the web, and the command line and the MCP server have no t
 - `POST /api/linked` with `{ "address": "https://…", "do": "<word>" }` and no other field, 8 KB at the most.
   The address is `https`, on its usual port, with no name or password, to a host that has a name of the
   web, and written as the URL parser spells it, without a fragment.
+- `POST /api/linked` with `{ "do": "list" }` and no other field asks which copies the workspace keeps. A
+  list with an address, or any other word without one, is a `400`.
 - The words. `fetch`: the copy that the server keeps of the address, where it keeps one, and nobody is
   asked; else the one download, which is kept. `open`: the kept copy alone, and nothing of any network.
   `check`: the address is asked whether its file has changed since the copy was downloaded; a file that
@@ -3386,7 +3394,9 @@ program to fetch from the web, and the command line and the MCP server have no t
   becomes the copy, and the copy becomes the previous one. `previous`: the copy and the previous one change
   places, and at the same word again they change back. `update` and `previous` ask nobody. `forget`: the
   server removes what it keeps of the address (the copy, a changed file that waits, the previous copy and
-  the small file beside them) and asks nobody; no file of another address is touched.
+  the small file beside them) and asks nobody; no file of another address is touched. `list`, the one word
+  that is sent without an address: the copies that the folder keeps, read from its names and its small
+  files alone; nobody is asked, no diagram is opened and nothing is written.
 - `fetch`, `open`, `update` and `previous` answer `200 { address, host, card, document }` for a kept copy,
   and `fetch` answers `201` with the same for a download that was kept just now. `document` is the diagram
   as the validator understood the kept file at this request, written again by the server: never the bytes
@@ -3420,6 +3430,13 @@ program to fetch from the web, and the command line and the MCP server have no t
   stands under one of its names, or a file could not be removed): what is left there is removed by hand, and
   where the copy itself went no copy of the address is answered from then on. A forget is no request to a host: it is counted in
   no limit below and waits for no download.
+- `list` answers `200 { copies, more }`. `copies` has 200 entries at the most, each
+  `{ hash, host, fetched, bytes, fetchedHere }`: the SHA-256 that names the copy's files, the host and the
+  time of the download as the small file says them, what the files of the copy weigh in the folder, and
+  whether this running server downloaded the copy itself. It has no address (the server keeps none), no
+  name of a diagram and no path. `more` is `true` where the folder holds more than was looked at. A list
+  is no request to a host: it is counted in no limit below, waits for no download and writes no line of
+  the log.
 - The copies are kept in the folder `.linked` of the workspace, for 200 addresses and 500 MB at the most
   ([running.md](running.md), "What is kept where"). No other route lists or reads them.
 - A refusal is `{ error, code }`: `403` `linked-needs-this-computer` (the server answers other computers
@@ -3541,17 +3558,18 @@ A tab also says what is being watched in the AI factory interface. `view` has:
 | `appMode`, `factoryView` | the interface (`"factory"` or `"basic"`) and the view that is open (`build`, `story`, `simulate`, `observe`, `bottleneck`, `movie`, `phases`) |
 | `scenario` | the id of the scenario in hand |
 | `part` | the part of it on the stage: `"lead"` or `"load"` |
-| `whatIf` | the name of the what-if on the stage, or `null` |
+| `whatIf` | the name of the what-if on the stage, or `null`; also `null` where the run is of the phase in hand and the what-if changes nothing as of that phase |
 | `lens` | the lens of the open view (the thirteen ids of the `factory` action below) |
 | `playing`, `time`, `beat`, `steps` | whether it plays, the seconds into the run, the step (-1 before the first) and how many steps the run on the stage has |
 | `flow` | in the Basic interface, the data flow: `state` (`"playing"`, `"paused"` or `"stopped"`) and `only`, the labels of the shapes whose data is shown alone, with `Loops` where the row Loops is shown with them (empty: every colour is shown). Absent in AI factory |
-| `run` | `status` (`none`, `working`, `ready` or `old`) and `headline`, the sentence the strip shows ("Done in 1.2 h, $1.80"; for a tour "A tour in 8 steps: nothing travels") |
+| `run` | `status` (`none`, `working`, `ready` or `old`) and `headline`, the sentence the strip shows ("Done in 1.2 h, $1.80"; for a tour "A tour in 8 steps: nothing travels"); where the run is of the phase in hand, the headline ends with the phase (", as of “Pilot”") |
 | `presenting` | whether the tab is presenting (the interface hidden, only the stage shown). The person walks a presentation slide by slide with their own keys: a slide is a step of the story in AI factory, a saved view in Basic, a phase in the Phases view |
 | `slides` | only while the tab presents: `word` (what a slide is there: `step`, `view` or `phase`), `at` (the slide in hand, counted from 1; 0 when none is in hand yet: in AI factory that is the start, before the first step), `count` (how many there are; 0 where none is counted: a run that goes in time, a recorded run), `name` (of a saved view or of a phase) and `closing: true` on the slide that closes the walk of the phases |
 | `following` | the name of the piece of work that is followed, or `null` |
 | `picked` | in Observe the picked row, in Build the open finding, in one line; else `null` |
 | `bottleneck` | what limits how much the load on the stage gets done, in the sentence of the Bottleneck view's card (in that view it is what the person has in hand): with a what-if on the stage where the bottleneck is now against the run with no what-if, and with the what-if of "Send more work until it no longer keeps up" what the push came to; told again when it is read, which is a moment after the run is ready; absent while the stage has no load, or none is read |
 | `waiting` | what work waits for at the playhead, as the legend says it in one sentence ("Reviewers sets the pace: 403 wait, closed until Mon 09:00."); absent while nothing waits |
+| `stop` | only while a run is paused at a breakpoint: `words`, where it paused and which breakpoint it is of how many, as the screen says it ("Paused at Review agent: pull request 10. Breakpoint 2 of 3."; 400 characters at most), and `rows`, what the watch window shows there, in its order (24 rows at most, 400 characters each). `text` says it after `Playback:`, in a line `At a breakpoint: …` and, under `At this stop:`, a line for each row. In the Basic interface, while the data flow is paused at a breakpoint: `words` alone ("Paused at Analytics: a packet arrived."), said after `Data flow:`, and no rows. Absent with no such stop |
 | `toFix` | how many findings will not run or are worth fixing: what the strip counts (ideas are not counted) |
 
 `text` then ends with a line for each. A tab on the example of [Factories and scenarios](#factories-and-scenarios),

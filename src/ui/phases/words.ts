@@ -2,6 +2,7 @@ import { nameInMarks, nameInMarksWhole, nameOnOneLine, textSaid } from '../../ap
 import { phaseBrings, thingsSaid } from '../../api/roadmapText'
 import { lettersOf } from '../../model/letters'
 import type { PhaseNews, PhaseNewsList, PhaseRemoval } from '../../model/phases'
+import type { Phase } from '../../model/types'
 
 /**
  * Every sentence of the phases' bar, its commands and its messages: one place for each, so that the bar, the
@@ -534,4 +535,20 @@ export const SWITCH_STORY = 'Switch to that story'
 export function storyDoesNotFit(story: string, phase: string, fits: string | undefined): string {
   const cannot = `The story ${nameInMarksWhole(story)} has steps that cannot happen in ${nameInMarks(phase)}.`
   return fits === undefined ? cannot : `${cannot} ${nameInMarksWhole(fits)} fits.`
+}
+
+/**
+ * A sentence of a run with the phase that the run is of at its end, ", as of “Pilot”", in `most` letters at the
+ * most: the sentence is cut to make room and the clause stands whole. A full stop that ends the sentence ends it
+ * still. The sentence as it is where there is none, where the run is of no phase, and where the name would leave
+ * the sentence less than half of the room.
+ */
+export function saidAsOfPhase(sentence: string, phase: Pick<Phase, 'name'> | null, most: number): string {
+  if (sentence === '' || phase === null) return sentence
+  const stop = sentence.endsWith('.') ? '.' : ''
+  const clause = `, as of ${nameInMarks(phase.name)}${stop}`
+  const room = most - clause.length
+  if (room < most / 2) return sentence
+  const before = sentence.slice(0, sentence.length - stop.length)
+  return `${before.length > room ? `${before.slice(0, room - 1).trimEnd()}…` : before}${clause}`
 }

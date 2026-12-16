@@ -1,5 +1,51 @@
 # Changelog
 
+## Unreleased
+
+- docs/api.md says how to get back an earlier state that an undo moved aside: save a copy of the file on one
+  line and open the copy.
+- When an undo moves a too-long earlier state aside, only such states count toward the three that are kept
+  and the file gets the first free number. Each message says what happened to the state: moved, removed or
+  left where it is.
+- An agent that reads your view now reads the stop too: while a run is paused at a breakpoint, get_view and
+  superglass view say where it paused, which breakpoint it is of how many, and what the watch window shows there.
+- When your agent copies shapes to the very place of their originals, `copyShapes` says in its answer how many
+  copies lie exactly on their originals. Without `position` the copies stand beside them.
+- When you save a definition as a file, a part whose name the file cannot hold, such as a name with a dot, is
+  left out, and the message tells you what to name it instead.
+- The page that `superglass pack check <folder> --page` prints names up to 100 icons, each name once. With
+  `--json`, the page is the same text that the command prints.
+- A batch of operations on a drawing with no story is applied sooner.
+- A picture asked with `--view 2d` and a camera is a picture of the 3D view, so its labels and layer names can
+  now be asked as for any 3D picture: `--labels flat`, `--option layerNames=false`. `superglass screenshot` and
+  `screenshot_diagram` turn its names to the camera unless you ask otherwise, as in every 3D picture.
+  `superglass export --help` shows `--option layerNames=false`.
+- A movie of a run can be exported. Press Export on the Movie card, or choose The movie in Export;
+  `superglass export --what movie` and export_diagram make the same film.
+- In Settings, on the tab Agent, “The agent's voice” says why no voice is offered when every voice of your
+  computer shares its name with an online voice, and tells you when the voice you chose is no longer offered.
+- In the Agent tab a long message and a long reason above the message box scroll in their own room, so that the
+  message box and Send keep in view where the window has room for them.
+- Try again stays under a message that could not be sent after you send another one. It sends the message again
+  as your newest message, with its files.
+- The list of Install packs from GitHub (Settings, Icon packs) shows up to six sample shapes of each pack, so
+  you can see what a pack holds before you install it. Point at a sample to read its name; a screen reader
+  says it too.
+- The tool `get_diagram` tells your agent that the line `Settings:` of the outline says the settings of a
+  drawing and that `setSettings` sets them, so it reads a setting without asking for the whole drawing.
+- Kept copies of linked diagrams, in the list of commands, Ctrl+K (Cmd+K on a Mac), lists every copy of a
+  linked diagram that the workspace keeps: where it came from, when, and what it weighs. Forget on a row
+  removes that copy, after it asked.
+- A run that you keep while a phase is in hand is named with the phase, as in Run 3 (Pilot). Find it under
+  Compared with in the panel of Simulate.
+- With a phase in hand, an agent that reads your view and the chat are told which phase the numbers of the run
+  are of: the headline ends with the phase, as in 80 of 239 done, $3.59 each, as of “Pilot”.
+- With reduced motion switched on in your system, when a run in Observe, Simulate or Bottleneck is paused at a
+  breakpoint in the simple UI, the button on the line under the top bar is Jump: one press, or Alt+J (Option+J on
+  a Mac), takes the run to the next breakpoint.
+- A shape that you add while a drawing is in Dark or Neon comes in that look, like the shapes around it. As drawn
+  gives it back in its usual colours.
+
 ## 0.5.0
 
 - When another drawing opens while you hold a handle of the selection, carry an arrow at the edge of a diagram

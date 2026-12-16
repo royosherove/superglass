@@ -4,7 +4,7 @@ import { AgentApiError } from '../../remote/agent'
 import type { AgentHarnessList } from '../../remote/agent'
 import { setup, TAKING_FOLDERS } from './testing/fakeAgent'
 import { DEFAULT_WEB_STAND, useWebReach } from './webReach'
-import { chatFromRecord } from './chat'
+import { answerCopyText, chatFromRecord } from './chat'
 import { fileRemoved, FILES_NEED_FOLDER, FILES_NOT_HELD, FILES_WENT_NEED_FOLDER, NO_FILES_HERE, NO_PICTURES_HERE, outsideFolderSays, removeFile, STOPPED_LOOKING, tooManyFiles } from './words'
 
 /** The files that wait above the message box, in the chat's store: on the fake server. */
@@ -286,6 +286,31 @@ describe('a message that goes with files', () => {
       await agent.send('Draw this')
       expect([chat().turns.map((turn) => [turn.status, turn.error]), state().drafts.checkout, state().files.checkout, state().fileTrouble.checkout]).toEqual([[['failed', refusal.message]], '', undefined, undefined])
     }
+  })
+
+  /** A sentence as a stranger may send it: the path by its first letters, a line break, a mark that turns the direction of the text, and 100,000 letters. */
+  const HEAD = `"${PAGE.slice(0, 20)}…" is not in the folder`
+  const STRANGE = `${HEAD}${String.fromCodePoint(0x0a)}of this chat.${String.fromCodePoint(0x202e)} ${'x'.repeat(100_000)}`
+  /** That sentence on one line, its first 400 letters and an ellipsis, the mark written out by its number. */
+  const ON_ONE_LINE = `${HEAD} of this chat.\\u202e ${'x'.repeat(400 - HEAD.length - ' of this chat.'.length - 2)}…`
+
+  it('refused so in a sentence of several lines and 100,000 letters: above the box and to a screen reader it is the same one line of 400 letters, with the name of the file whole after it', async () => {
+    const { agent, fake, state } = await taking()
+    fake.startAnswer = () => {
+      throw new AgentApiError('refused', STRANGE, 403, 'file-outside-folder')
+    }
+    agent.layFiles('checkout', [PAGE], null)
+    await agent.send('Draw this')
+    expect([state().fileTrouble.checkout, state().announcement.text]).toEqual([`${ON_ONE_LINE} The file is "index.html".`, `${ON_ONE_LINE} The file is "index.html".`])
+  })
+
+  it('refused in such a sentence with no code: under the failed message and in what copying it gives, the sentence is that one line', async () => {
+    const { agent, fake, chat } = await taking()
+    fake.startAnswer = () => {
+      throw new AgentApiError('refused', STRANGE, 403)
+    }
+    await agent.send('Draw this')
+    expect([chat().turns[0].error, answerCopyText(chat().turns[0])]).toEqual([ON_ONE_LINE, ON_ONE_LINE])
   })
 
   it('"Try again" that is refused for a file that is not in the folder stays a failed message with the sentence under it', async () => {

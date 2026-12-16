@@ -5,10 +5,7 @@
  */
 
 .agent__files {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  min-width: 0;
+  display: contents;
 }
 
 /* The conversation gives its spare room to the chips as it does to pictures that wait: a row of chips moves nothing. */
@@ -19,6 +16,7 @@
 
 /* Two rows of chips are in sight at the most: more of them scroll inside the strip, so that the message box stays in the window. */
 .agent__files-wait {
+  flex: none;
   max-height: calc(2 * var(--agent-waiting-side) + var(--sp-1));
   overflow-y: auto;
   display: flex;
@@ -73,6 +71,12 @@
 .agent__files-ask {
   flex-wrap: wrap;
   min-width: 0;
+}
+
+/* A line that wraps its button cannot give way as a sentence does: its words are three lines at the most, and scroll in them. */
+.agent__files-ask > .k-status__text {
+  max-height: 3lh;
+  overflow-y: auto;
 }
 
 /* The files of a sent message: their plates at the message's side of the conversation, above its words. */

@@ -1,3 +1,4 @@
+import { joinsLook } from '../../look/joins'
 import { conceptById, createEdge, createNode } from '../../model/defaults'
 import { AUTO_SOURCE, CONCEPT_DEFAULTS, connectDefaults, edgeLookForRole, outcomeTone, relookDefaults, resolveEdgeFactory } from '../../model/factory'
 import { shapeThemeOf } from '../../model/themes'
@@ -90,7 +91,7 @@ function handsOn(draft: ArchDocument, from: ID, outcome: string, to?: ID, spoken
  * footprint and the name under it, so that the name does not land on the shape south of it either.
  */
 function addShape(draft: ArchDocument, concept: string, layerId: ID, where: (size: PlaceSize) => Vec2, run?: Partial<NodeFactory>): NodeItem {
-  const node = createNode({ concept, layerId, x: 0, z: 0, theme: shapeThemeOf(draft), drawing: draft.settings })
+  const node = joinsLook(createNode({ concept, layerId, x: 0, z: 0, theme: shapeThemeOf(draft), drawing: draft.settings }), draft.settings)
   const spot = where(placeSizeOf(node))
   node.position = { x: spot.x, z: spot.z }
   if (run) node.factory = { ...run }

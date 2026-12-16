@@ -124,13 +124,22 @@ describe('the three rows of the look of a whole drawing', () => {
     expect(messages()).toEqual(['This drawing is in the look Dark already.'])
   })
 
-  it('pressed again after a shape was added it takes that shape in, as one more step', () => {
+  it('pressed again after a shape was pasted from a drawing in no look it takes that shape in, as one more step', () => {
+    const pasted = applyOps(doc(), [{ op: 'addShape', id: 'pasted', kind: 'box', label: 'Pasted since', style: { fill: 'white' } }]).doc.nodes.pasted
+    runCommand(DARK)
+    // A paste lays its shapes as they were copied.
+    useDoc.getState().setDocument({ ...doc(), nodes: { ...doc().nodes, pasted } })
+    runCommand(DARK)
+    expect(doc().nodes.pasted.style.fill).not.toBe(pasted.style.fill)
+    expect(messages()).toEqual([expect.stringMatching(/^Drawing look: Dark\. 1 colour changed\./)])
+  })
+
+  it('pressed again after a shape was added it says that the drawing is in the look already: the shape came in the look', () => {
     runCommand(DARK)
     useDoc.getState().setDocument(applyOps(doc(), [{ op: 'addShape', id: 'added', kind: 'box', label: 'Added since', style: { fill: 'white' } }]).doc)
-    const added = doc().nodes.added.style.fill
+    const before = steps()
     runCommand(DARK)
-    expect(doc().nodes.added.style.fill).not.toBe(added)
-    expect(messages()).toEqual([expect.stringMatching(/^Drawing look: Dark\. 1 colour changed\./)])
+    expect([steps(), messages()]).toEqual([before, ['This drawing is in the look Dark already.']])
   })
 
   it('names no icon set where the drawing is drawn in the set that suits a dark canvas already', () => {

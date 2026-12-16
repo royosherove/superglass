@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, toSettingsTab, viewAtRest } from './helpers.ts'
+import { lastNodeIds, nodeCount, openApp, toSettingsTab, viewAtRest } from './helpers.ts'
 
 /** The look of a whole drawing, by the list of commands: dark, neon, and back as it was drawn. */
 
@@ -265,3 +265,48 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     expect(errors).toEqual([])
   })
 }
+
+test('a box and a database added while the drawing is in Neon stand in the look at once, the look set again turns nothing, and As drawn gives the shapes that the same keys add with no look', async ({ page }) => {
+  const errors = await openApp(page, INTERFACES.classic)
+  const styleOf = async (id: string) => ((await drawing(page)).nodes[id] as unknown as { style: Record<string, unknown> }).style
+  /** A shape taken by "/" and its name with nothing selected and dropped by Enter: its id, once the drawing holds it. */
+  const added = async (name: string, leads: string): Promise<string> => {
+    const before = await nodeCount(page)
+    await page.evaluate(() => window.__app.useUI.getState().clearSelection())
+    await page.keyboard.press('/')
+    await page.keyboard.type(name)
+    await expect(page.locator('[role="dialog"] [role="option"][aria-selected="true"]')).toContainText(leads)
+    await page.keyboard.press('Enter')
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().placing !== null)).toBe(true)
+    await page.keyboard.press('Enter')
+    await expect.poll(() => nodeCount(page)).toBe(before + 1)
+    const [id] = await lastNodeIds(page, 1)
+    await page.keyboard.press('Escape')
+    return id
+  }
+
+  // With no look: the two shapes as their keys add them, and the box is the neighbour of the next one.
+  const neighbour = await added('box', 'Box')
+  const plainBox = await styleOf(neighbour)
+  const plainDatabase = await styleOf(await added('database', 'Database'))
+
+  await runByWords(page, WORDS[NEON], NEON)
+  await expect.poll(async () => (await drawing(page)).settings.palette).toBe('neon')
+  const box = await added('box', 'Box')
+  const database = await added('database', 'Database')
+  const worn = await styleOf(neighbour)
+  expect(worn.fill).not.toBe(plainBox.fill)
+  expect(await styleOf(box)).toEqual(worn)
+  expect(await styleOf(database)).toEqual(plainDatabase)
+
+  // The look set again finds nothing to turn: no step of Undo, and the message says so.
+  const before = await steps(page)
+  await runByWords(page, WORDS[NEON], NEON)
+  await expect.poll(async () => (await messages(page)).at(-1)).toContain('already')
+  expect(await steps(page)).toBe(before)
+
+  await runByWords(page, WORDS[AS_DRAWN], AS_DRAWN)
+  await expect.poll(async () => (await drawing(page)).settings.palette).toBeUndefined()
+  expect([await styleOf(box), await styleOf(database), await styleOf(neighbour)]).toEqual([plainBox, plainDatabase, plainBox])
+  expect(errors).toEqual([])
+})

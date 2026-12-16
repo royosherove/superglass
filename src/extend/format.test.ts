@@ -333,6 +333,23 @@ describe("a stranger's word in a sentence of the app's", () => {
     expect(said("a''b``c\u2033d\uff02e\u00abf\u00bbg\u2018\u2019h")).toBe(`"a'b'c'd'e'f'g'h"`)
   })
 
+  it.each([0x2034, 0x2037, 0x2039, 0x203a, 0x2057, 0x275b, 0x275c, 0x275d, 0x275e, 0x275f, 0x2760, 0x276e, 0x276f, 0x2e42, 0x301f, 0xff07, 0x1f676, 0x1f677, 0x1f678].map((code) => [code.toString(16), String.fromCodePoint(code)]))(
+    'has the prime, the angle mark, the low mark, the heavy mark or the wide apostrophe U+%s said as an apostrophe, and a run of them as one',
+    (_, mark) => {
+      expect(said(`a${mark}b`)).toBe(`"a'b"`)
+      expect(said(`a${mark}${mark}"${mark}b`)).toBe(`"a'b"`)
+    },
+  )
+
+  it('keeps a letter that only looks like a quotation mark, and every word and sign that holds none, as it came', () => {
+    // The apostrophe of a name, the marks of Armenian, Hebrew and NKo, the ditto mark and the corners of Chinese and Japanese.
+    const letters = [0x02bc, 0x055a, 0x05f3, 0x05f4, 0x07f4, 0x07f5, 0x3003, 0x300c, 0x300d, 0x300e, 0x300f, 0xfe41, 0xfe42, 0xff62, 0xff63]
+    for (const code of letters) expect(said(`a${String.fromCodePoint(code)}b`), code.toString(16)).toBe(`"a${String.fromCodePoint(code)}b"`)
+    // A letter with two dots above, a word in Hebrew letters, a word in Japanese letters and a family of three as one sign.
+    const words = [[0xe4], [0x5e9, 0x5dc, 0x5d5, 0x5dd], [0x65e5, 0x672c, 0x8a9e], [0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467]].map((codes) => String.fromCodePoint(...codes))
+    for (const word of words) expect(said(word)).toBe(`"${word}"`)
+  })
+
   it('loses the Arabic letter mark, as it loses every other mark that turns the direction of a line', () => {
     expect(said('a\u061cb')).toBe('"a b"')
   })

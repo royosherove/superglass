@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { onCommandsChanged, shortcutLabel } from '../../commands/registry'
 import { nameOnOneLine, saidName } from '../../drop/words'
 import { useRun } from '../../factory'
-import { reducedMotion } from '../../factory/runStore'
 import { BASIC, BASIC_SAYS, OUT, pressedShape, runSays } from '../../factory/words/leanLines'
 import { kindName, namesItsKind } from '../../model/shapeWords'
 import type { NodeItem } from '../../model/types'
@@ -24,8 +23,7 @@ import { ScenarioPicker } from '../factory/ScenarioPicker'
 import { viewRow } from '../factory/viewList'
 import { Tooltip } from '../kit'
 import { useRunInHand } from '../runDebug/shown'
-import { useReducedMotion } from '../tutorials/useReducedMotion'
-import { Chips, onStopChange, PLAY } from './Chips'
+import { Chips, onStopChange, PLAY, usePlaysNothing } from './Chips'
 import { useSaid } from './hearer'
 import { LastSaid, SaidAloud } from './LastSaid'
 import { PLACE_FORMS, useLineFit } from './lineFit'
@@ -176,8 +174,8 @@ const SAYS_A_RUN: ReadonlyMap<AnyView, { namesKey: boolean }> = new Map<AnyView,
  * names that key: in a place of `SAYS_A_RUN` a run in hand, under the name of the place's tab; in Basic the data
  * flow, under the name of Basic's. Each is asked of ../factory/readout.ts, in AI factory the run alone and in Basic
  * the flow alone. Undefined in every other place and where there is nothing to say: the place then says what it is
- * for. Where the run goes by the clock and the computer asks for less motion, nothing plays by itself (`play` of
- * the run's store says so), so no key is named there: the state alone. The line hears the stores by what the answer is, so the counters of a flow that turn redraw nothing while
+ * for. Where the run goes by the clock and the computer asks for less motion, nothing plays by itself
+ * (`usePlaysNothing` of ./Chips.tsx answers it), so no key is named there: the state alone. The line hears the stores by what the answer is, so the counters of a flow that turn redraw nothing while
  * the answer stands. The words are no live region: a screen reader hears a run from the stage's own
  * (../chrome/announce.ts), once.
  */
@@ -189,10 +187,7 @@ function useRunSays(factory: boolean, view: AnyView): string | undefined {
   const key = useSyncExternalStore(onCommandsChanged, PLAY_KEY[plays], PLAY_KEY[plays])
   const ofRun = useRun(({ run, status, motion, time, beat, beats }) => (factory ? runStands({ run, status, motion, time, beat, beats, playing, inHand, stopSpeaks: stopped }) : null))
   const ofFlow = useSim(({ stats }) => (factory ? null : flowStands({ playing, stopSpeaks: stopped, stats })))
-  // The hook hears the computer's setting turn while the page is open; the store gives the answer that its `play` asks.
-  const byClock = useRun((state) => state.motion === 'time')
-  const lessMotion = useReducedMotion()
-  const playsNothing = byClock && lessMotion && reducedMotion()
+  const playsNothing = usePlaysNothing()
   const ofPlace = SAYS_A_RUN.get(view)
   const place = factory ? ofPlace && viewRow(view)?.name : BASIC
   const namesKey = factory ? ofPlace?.namesKey && !playsNothing : true

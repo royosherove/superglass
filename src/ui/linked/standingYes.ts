@@ -2,7 +2,7 @@ import type { LinkAddress } from '../../model/linkAddress'
 import { notify } from '../../persistence/notify'
 import { workspaceFolder, workspaceFolderNow } from '../../remote/workspaceFolder'
 import { browserKey } from '../../store/browserMemory'
-import { remembered, rememberFor } from './downloaded'
+import { addressesRemembered, remembered, rememberFor } from './downloaded'
 import { ITSELF_SAYS, refusalSays } from './words'
 
 /**
@@ -24,6 +24,9 @@ const KEY = browserKey('linked.checks.v1')
 
 /** The workspace's folder, asked of the server where the page has not heard it yet: from then on `yesStands` answers at once. Null where no server names one. Never rejects. */
 export const learnFolder = (): Promise<string | null> => workspaceFolder()
+
+/** The addresses that the yes stands for, in this workspace folder. */
+export const addressesWithYes = (): Promise<string[]> => addressesRemembered(KEY)
 
 /** The moment that is kept for an address of a workspace folder; undefined where no yes stands there. */
 function momentOf(ofFolder: string | null, address: string): number | undefined {

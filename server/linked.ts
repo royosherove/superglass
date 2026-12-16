@@ -3,7 +3,7 @@ import { LINK_ADDRESS_SAYS, readLinkAddress } from '../src/model/linkAddress'
 import type { LinkAddress } from '../src/model/linkAddress'
 import type { DocumentErrorKind } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
-import { LINKED_FOLDER, MOST_ADDRESSES, MOST_FOLDER_BYTES, asDiagram, dropNext, forgetCopy, keepCopy, keepNext, keptCopy, noRoomFor, sha256Of, swapPrevious, takeNext } from './linkedCopies'
+import { LINKED_FOLDER, MOST_ADDRESSES, MOST_FOLDER_BYTES, asDiagram, dropNext, forgetCopy, keepCopy, keepNext, keptCopy, listCopies, noRoomFor, sha256Of, swapPrevious, takeNext } from './linkedCopies'
 import type { CopyFacts, KeptCopy, NotBrought } from './linkedCopies'
 import { getOutside, validatorsOf } from './outside'
 import type { Asked, Going, OutsideAnswer, Validators } from './outside'
@@ -30,6 +30,10 @@ import { pressRefusal } from './ownPage'
  * - `forget`: removes what the workspace keeps of the address: the copy, a changed file that waits, the previous
  *   copy and the small file beside them. It asks nobody, and it touches no file of another address.
  *
+ * One request has another form: `{ "do": "list" }`, with no address and no other field, asks which copies the
+ * workspace keeps. It is answered from the names of the folder and its small files alone: nobody is asked, no
+ * diagram is opened, nothing is written or made, no line is logged and it counts in no limit below.
+ *
  * Who may ask: the app's own page, on a server that answers this computer alone (`pressRefusal`). The route
  * stands for a press that a person made after the page asked them. A request has no field that says yes, so a
  * diagram, the command line, the MCP server and an agent have no way to it. A program on this computer that
@@ -49,6 +53,12 @@ import { pressRefusal } from './ownPage'
  * itself, by a check or when a file was taken: any other file in those places is as if none lay there.
  *
  * The answer of `forget` is `200 { address, host }` and nothing else.
+ *
+ * The answer of `list` is `200 { copies, more }`. `copies` has 200 entries at the most, each
+ * `{ hash, host, fetched, bytes, fetchedHere }`: the SHA-256 that names the copy's files, the host and the time
+ * of the download as the small file says them, what the files of the copy weigh in the folder, and whether
+ * this running server downloaded it. It never has an address (none is kept), a diagram's name or a path.
+ * `more` is true where the folder holds more than was looked at.
  *
  * The answer of `check` is `200 { address, host, card, found }` and no document: `found` is `same` or `changed`.
  * An answer that is given from the last check, with nobody asked, also says `soon: true`, a refusal too; its
@@ -97,9 +107,11 @@ export const AT_MOST = [
   { within: HOUR, most: 60, says: 'This server downloads or checks 60 linked diagrams an hour at the most. Try again later.' },
 ] as const
 
-/** What a request may ask for. */
+/** What a request may ask for of one address. */
 const WORDS = ['fetch', 'open', 'check', 'update', 'previous', 'forget'] as const
 type Word = (typeof WORDS)[number]
+/** The one word that is sent with no address: which copies the workspace keeps. */
+const LIST = 'list'
 
 const NEEDS = {
   'needs-this-computer': 'This server answers other computers too, or this request came from one: a linked diagram is downloaded only on the computer the server runs on, for the app it serves there.',
@@ -107,7 +119,7 @@ const NEEDS = {
 } as const
 const NEEDS_JSON = 'A request for a linked diagram is sent as JSON, with Content-Type: application/json.'
 const REQUEST_TOO_LARGE = 'The request is larger than a request for a linked diagram can be (8 KB).'
-const WHAT_TO_SEND = `Send { "address": "https://…", "do": ${WORDS.map((word) => `"${word}"`).join(' or ')} } and nothing else.`
+const WHAT_TO_SEND = `Send { "address": "https://…", "do": ${WORDS.map((word) => `"${word}"`).join(' or ')} } and nothing else, or { "do": "${LIST}" } alone for the list of the copies that are kept.`
 const NOT_AS_KEPT = `The address is not written as ${NAME.display} keeps it. Send it as the app shows it.`
 const NO_COPY = 'No copy of this linked diagram is kept in the workspace.'
 const NOTHING_THERE = {
@@ -115,8 +127,10 @@ const NOTHING_THERE = {
   previous: { code: 'no-previous', says: 'No earlier copy of this linked diagram is kept.' },
 } as const
 const NOT_WRITTEN = `The folder “${LINKED_FOLDER}” of the workspace could not be written`
+/** The app's command that lists the kept copies, by its title there (`COPY_COMMANDS.list` of src/ui/linked/words.ts, which the server may not read). */
+const LIST_COMMAND = 'Kept copies of linked diagrams…'
 const NO_ROOM = {
-  full: `The folder “${LINKED_FOLDER}” of the workspace keeps ${MOST_ADDRESSES} linked diagrams and ${MOST_FOLDER_BYTES / (1024 * 1024)} MB at the most, and it is full. Delete files from that folder to make room.`,
+  full: `The folder “${LINKED_FOLDER}” of the workspace keeps ${MOST_ADDRESSES} linked diagrams and ${MOST_FOLDER_BYTES / (1024 * 1024)} MB at the most, and it is full. To make room, forget copies that you no longer need: in the app, choose “${LIST_COMMAND}” in the list of commands. Or delete files from that folder.`,
   'cannot-keep': `${NOT_WRITTEN}, so the linked diagram is not kept.`,
 } as const
 /** What a check says where the folder cannot be written, before the host is asked and after its changed file has come: the copy is kept, as it was. */
@@ -229,8 +243,8 @@ export async function bodyOf(req: IncomingMessage): Promise<string | null | type
   return Buffer.concat(chunks).toString('utf8')
 }
 
-/** What a request asks for; null where the body is anything but the two fields, as they are named above. */
-function whatIsAsked(body: string): { address: string; word: Word } | null {
+/** What a request asks for: a word about an address, or the list; null where the body is anything but one of the two forms that are named above. */
+function whatIsAsked(body: string): { address: string; word: Word } | typeof LIST | null {
   let sent: unknown
   try {
     sent = JSON.parse(body)
@@ -239,8 +253,10 @@ function whatIsAsked(body: string): { address: string; word: Word } | null {
   }
   if (typeof sent !== 'object' || sent === null || Array.isArray(sent)) return null
   const { address, do: said, ...more } = sent as Record<string, unknown>
+  if (Object.keys(more).length > 0) return null
+  if (said === LIST) return address === undefined ? LIST : null
   const word = WORDS.find((known) => known === said)
-  return typeof address === 'string' && word !== undefined && Object.keys(more).length === 0 ? { address, word } : null
+  return typeof address === 'string' && word !== undefined ? { address, word } : null
 }
 
 const told = (status: number, code: string, error: string, more: Record<string, unknown> = {}): Told => ({ status, body: { error, code, ...more } })
@@ -489,6 +505,7 @@ export async function linkedRoute({ req, res, parts, thisComputerOnly, dir, send
   if (body === null) return tell(told(413, 'request-too-large', REQUEST_TOO_LARGE))
   const sent = whatIsAsked(body)
   if (sent === null) return tell(told(400, 'bad-request', WHAT_TO_SEND))
+  if (sent === LIST) return tell({ status: 200, body: listCopies(dir) })
   const target = readLinkAddress(sent.address)
   if ('refused' in target) return tell(told(422, 'refused-address', LINK_ADDRESS_SAYS[target.refused], { rule: target.refused }))
   if (target.address !== sent.address) return tell(told(422, 'refused-address', NOT_AS_KEPT, { rule: 'spelling' }))

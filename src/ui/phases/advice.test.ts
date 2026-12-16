@@ -3,12 +3,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetApp } from '../../commands/defs/testkit'
 import { registerAdvice, useRun } from '../../factory'
 import { adviseFactory } from '../../factory/advice'
+import { readFactory } from '../../factory/engine/graph'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { asOfPhaseOnStage, onPhaseOnStageChanged } from './advice'
 import { startHolding } from './hold'
 
+vi.mock('../../factory/engine/graph', async (original) => {
+  const real = await original<typeof import('../../factory/engine/graph')>()
+  return { ...real, readFactory: vi.fn(real.readFactory) }
+})
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
 vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
@@ -78,5 +83,39 @@ describe('the check reads the drawing on the stage', () => {
     useUI.setState({ factoryView: 'phases' })
     expect(useUI.getState().phaseHolds?.phase).toBe(TODAY)
     expect(aboutLone()).toBe(false)
+  })
+})
+
+describe('how often the drawing is read for the run and the check together', () => {
+  /** How many times a drawing is read while `act` runs. */
+  function readings(act: () => void): number {
+    vi.mocked(readFactory).mockClear()
+    act()
+    return vi.mocked(readFactory).mock.calls.length
+  }
+  const relabel = (): void => useDoc.getState().updateNode(LONE, { label: 'Lone audit, twice' })
+  const dragOnce = (): void => {
+    useDoc.getState().begin()
+    useDoc.getState().updateNode(LONE, { position: { x: 950 } })
+  }
+  const letGo = (): void => useDoc.getState().commit()
+
+  beforeEach(() => {
+    useUI.setState({ factoryView: 'build' })
+  })
+
+  it('in Build with a phase holding, a change of a label is one reading, and the end of a gesture none more', () => {
+    showPhase(PILOT)
+    expect(useUI.getState().phaseHolds?.phase).toBe(PILOT)
+    expect(readings(relabel)).toBe(1)
+    expect(readings(dragOnce)).toBe(1)
+    expect(readings(letGo)).toBe(0)
+    expect(aboutLone()).toBe(true)
+  })
+
+  it('with all phases at once it is the same count', () => {
+    expect(readings(relabel)).toBe(1)
+    expect(readings(dragOnce)).toBe(1)
+    expect(readings(letGo)).toBe(0)
   })
 })

@@ -64,4 +64,16 @@ export async function standInVoice(page: Page, voices: ListedVoice[]): Promise<v
   }, voices)
 }
 
+/** Before the page loads: a page whose speech throws as it is read. */
+export async function speechThatThrows(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      get: () => {
+        throw new Error('The speech of this page is refused.')
+      },
+    })
+  })
+}
+
 export const voiceAsked = (page: Page): Promise<VoiceAsked> => page.evaluate(() => (window as unknown as WithVoice).__voiceAsked)

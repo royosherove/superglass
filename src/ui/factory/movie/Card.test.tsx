@@ -3,11 +3,13 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { useMovieChosen } from '../../../export/dialog/movieChosen'
 import { openScenario } from '../../../factory'
 import { movieOfRun } from '../../../factory/movie/auto'
 import { NOTHING_TO_RUN } from '../../../factory/words/headline'
 import { createDocument } from '../../../model/defaults'
 import { useDoc } from '../../../store/docStore'
+import { useUI } from '../../../store/uiStore'
 import { makeMovie } from './actions'
 import { Card } from './Card'
 import { stageAway, stageWithRun, stageWithStory } from './testkit'
@@ -65,7 +67,7 @@ describe('the Movie view\'s card', () => {
       act(() => button(MAKE_RUN_MOVIE)?.click())
       expect(state()).toBe('movie')
       expect(line()).toMatch(/^A working day, run movie: \d+ stops, about .+, 2 camera marks$/)
-      expect(buttons()).toEqual([PLAY, ADD_VIEW])
+      expect(buttons()).toEqual([PLAY, ADD_VIEW, EXPORT])
       expect(document.activeElement).toBe(button(PLAY))
     })
 
@@ -77,12 +79,15 @@ describe('the Movie view\'s card', () => {
       expect(button(MAKE_RUN_MOVIE)?.disabled).toBe(true)
     })
 
-    it('says a movie of the run in the stops that the playback bar counts and has Play and Add this view, and no Export', () => {
+    it('says a movie of the run in the stops that the playback bar counts and has Play, Add this view and Export, which opens the export dialog on that movie', () => {
       useDoc.getState().setMovies([movieOfRun(openScenario(), { id: 'r', name: 'A run', mode: '3d' })])
       show()
       expect(state()).toBe('movie')
       expect(line()).toMatch(/^A run: \d+ stops, about .+, 2 camera marks$/)
-      expect(buttons()).toEqual([PLAY, ADD_VIEW])
+      expect(buttons()).toEqual([PLAY, ADD_VIEW, EXPORT])
+      act(() => button(EXPORT)?.click())
+      expect([useUI.getState().dialog, useMovieChosen.getState().movieId, useMovieChosen.getState().asked]).toEqual(['export', 'r', true])
+      act(() => useUI.getState().openDialog(null))
     })
   })
 })

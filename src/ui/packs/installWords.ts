@@ -27,6 +27,9 @@ export const SEE_WHAT_WAS_INSTALLED = 'Look at the address again to see what was
 /** The line over the rows: the repository and the folder stand between its parts, each as the server wrote it; where the address named no folder, the repository alone. */
 export const CAME_FROM = { before: 'From ', between: ', folder ', after: ':' }
 
+/** What a listener hears the line of a pack's samples called. */
+export const SAMPLES = 'Samples'
+
 /** What stands before the name of a pack in a row that has no tick box. */
 export const PACK = 'Pack '
 

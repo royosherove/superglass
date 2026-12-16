@@ -189,7 +189,7 @@ echo '[{"op":"saveView","name":"Overview","start":true}]' | superglass apply che
 
 | Command | |
 | --- | --- |
-| `superglass view <diagram>` | what the person who has the diagram open in the app is looking at: 2D or 3D, the inner diagram that is open, what is selected, what is shown, the layers in focus, and in the Basic interface whether the data flow is playing, paused or stopped and, when only some of its data is shown, which shapes send it; while the tab presents, the slide in hand, of how many, and the name of a saved view or of a phase (`slide in hand: view 2 of 5, "Detail"`) |
+| `superglass view <diagram>` | what the person who has the diagram open in the app is looking at: 2D or 3D, the inner diagram that is open, what is selected, what is shown, the layers in focus, and in the Basic interface whether the data flow is playing, paused or stopped and, when only some of its data is shown, which shapes send it; while the tab presents, the slide in hand, of how many, and the name of a saved view or of a phase (`slide in hand: view 2 of 5, "Detail"`); while a run is paused at a breakpoint, where it paused, which breakpoint it is of how many, and what the watch window shows there |
 | `superglass view <diagram> select [<shape>…] [--connector <id>]` | select these shapes (none: clear the selection) |
 | `superglass view <diagram> show-only <shape>… [--keep-view]` | show only these shapes and the connectors between them, and frame them. With no shape, `show-only --family Agents` shows the shapes that match a rule and prints their ids: `--concept`, `--kind`, `--family` and `--does`, each of which may be repeated |
 | `superglass view <diagram> show-all` | show everything again, a layer taken off the screen with `hide` too |
@@ -479,7 +479,7 @@ says which file is there and exits with 4.
 | Flag | [Export option](api.md#exports) | |
 | --- | --- | --- |
 | `--view 2d\|3d` | `mode` | the flat view from above, or the 3D view (default) |
-| `--camera <name>` | `view` | `iso` (default), `top`, `front`, `side`, or a saved view's name or id |
+| `--camera <name>` | `view` | `iso` (default), `top`, `front`, `side`, or a saved view's name or id. With the flat view asked too, a camera still gives a picture of the 3D view; only a saved view that looks straight down without perspective keeps it flat. |
 | `--width <px>`, `--height <px>` | `width`, `height` | pictures and video |
 | `--scale <n>` | `scale` | pictures: a multiple of the 1600 x 1000 stage |
 | `--background <c>` | `background` | `document`, `transparent`, or a colour |

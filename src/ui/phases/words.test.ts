@@ -3,7 +3,7 @@ import { newsOf, noSuchPhase, planRemovePhase } from '../../model/phases'
 import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureTurned } from '../../model/phasesFixture'
 import type { PhaseNewsList } from '../../model/phases'
 import { expectNameSaidSafely, UNSEEN_NAME, UNSEEN_NAME_SAID } from '../../testing/namesSaid'
-import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromPhaseOnSays, fromTheFirstSays, goneFrom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedFromPhaseOnSays, ownColoursSays, sameAgainSays, stillFromSays, movedInEveryPhaseSays, placesGo, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW } from './words'
+import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromPhaseOnSays, fromTheFirstSays, goneFrom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedFromPhaseOnSays, ownColoursSays, sameAgainSays, stillFromSays, movedInEveryPhaseSays, placesGo, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, saidAsOfPhase, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW } from './words'
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
 const NO_NEWS = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [] }
@@ -447,5 +447,22 @@ describe('why the model refuses a change of the phases, as the page says it', ()
     expect(refusalSays(noSuchPhase(doc, 'Later'))).toBe(`No phase “Later”. The phases are “Today”, “${UNSEEN_NAME_SAID}”, “Scale”.`)
     const honest = noSuchPhase(phasesFixture(), 'Café "x" \\ y')
     expect(refusalSays(honest)).toBe(honest)
+  })
+})
+
+describe('the clause that says which phase a sentence of a run is of', () => {
+  const said = (name: string): string => saidAsOfPhase('80 of 239 done, $3.59 each', { name }, 200)
+
+  it('ends the sentence with the name of the phase between the marks of the app', () => {
+    expect(said('Pilot')).toBe(`80 of 239 done, $3.59 each, as of ${String.fromCharCode(0x201c)}Pilot${String.fromCharCode(0x201d)}`)
+  })
+
+  it('says the name as every sentence of the app says a name of a drawing', () => {
+    expectNameSaidSafely(said)
+  })
+
+  it('leaves a sentence with no phase, and no sentence, as they are', () => {
+    expect(saidAsOfPhase('Keeps up.', null, 200)).toBe('Keeps up.')
+    expect(saidAsOfPhase('', { name: 'Pilot' }, 200)).toBe('')
   })
 })

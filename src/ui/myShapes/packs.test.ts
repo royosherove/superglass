@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ICONS_A_REQUEST } from '../../extend/packs/client'
 import type { Pack } from '../../extend/packs/client'
-import { iconCount, NO_TILES, noPackYet, packBrings, packNameOf, packsAreReadFrom, packSays, packTitle, tilesSay, withMoreIcons } from './packs'
+import { iconCount, NO_TILES, noPackYet, packBrings, packNameOf, packsAreReadFrom, packSays, packTitle, readWaiting, tilesSay, withMoreIcons } from './packs'
 import type { IconRoads } from './packs'
 
 const pack = (over: Partial<Pack> = {}): Pack => ({ id: 'hello', name: 'Hello pack', byHand: true, icons: [], shapes: [], mark: 'm1', left: [], faults: [], ...over })
@@ -379,5 +379,56 @@ describe("a pack's name of which nothing shows", () => {
   it('is "Unnamed pack" only where nothing of the folder\'s name shows either', () => {
     expect(named(JOINER, FILLER.repeat(3))).toBe('Unnamed pack')
     expect(named('', ' ')).toBe('Unnamed pack')
+  })
+})
+
+describe('the pictures that wait for their reading', () => {
+  const waitingOf = (...texts: string[]) => texts.map((text) => ({ of: text.toUpperCase(), text }))
+
+  it('are read one after another in their order, the page given a turn before each and before the first; each artwork that the importer wrote is laid with what it is the picture of, and nothing for a picture that it refused or broke on', async () => {
+    const { roads, imported, mostInHand } = standIns((text) => (text === 'b' ? 'nothing' : text === 'c' ? 'throws' : undefined))
+    const order: string[] = []
+    const laid: string[] = []
+    setTimeout(() => order.push('what the page had waiting'))
+    await readWaiting(waitingOf('a', 'b', 'c', 'd'), (of, artSvg) => laid.push(`${of}: ${artSvg}`), {
+      ...roads,
+      read: async (text) => {
+        order.push(`reads ${text}`)
+        setTimeout(() => order.push(`the page's turn after ${text}`))
+        return roads.read(text)
+      },
+    })
+    expect(order.slice(0, 4)).toEqual(['what the page had waiting', 'reads a', "the page's turn after a", 'reads b'])
+    expect([imported, mostInHand(), laid]).toEqual([['a', 'b', 'c', 'd'], 1, ['A: artwork of a', 'D: artwork of d']])
+  })
+
+  it('let each text go when its turn comes, and no further picture is read once the list is emptied', async () => {
+    const waiting = waitingOf('a', 'b', 'c', 'd')
+    const { roads, imported } = standIns()
+    const stillWaited: number[] = []
+    await readWaiting(
+      waiting,
+      () => {
+        stillWaited.push(waiting.length)
+        if (stillWaited.length === 2) waiting.length = 0
+      },
+      roads,
+    )
+    expect([imported, stillWaited]).toEqual([['a', 'b'], [3, 2]])
+  })
+
+  it('end once they took two seconds together: of five pictures of 900 ms each the importer is handed three, and those it did not reach are let go', async () => {
+    const waiting = waitingOf('a', 'b', 'c', 'd', 'e')
+    const { roads, imported } = standIns()
+    let clock = 0
+    await readWaiting(waiting, () => undefined, {
+      ...roads,
+      read: async (text) => {
+        clock += 900
+        return roads.read(text)
+      },
+      now: () => clock,
+    })
+    expect([imported, waiting]).toEqual([['a', 'b', 'c'], []])
   })
 })

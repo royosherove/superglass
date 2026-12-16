@@ -32,6 +32,7 @@ import type { TextSizeBound } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import { isAlready } from '../model/become'
 import { handWins } from '../look/hand'
+import { joinsLook } from '../look/joins'
 import { keptOf, withKept } from '../look/kept'
 import { applyLook, shapeIntoLook, shapeOutOfLook } from '../look/palette'
 import type { LookAsked, LookCount } from '../look/palette'
@@ -355,14 +356,17 @@ function applyNodePatch(node: NodeItem, patch: NodePatch): void {
   if (factory) setBag(node, mergeFactory(node.factory, factory))
 }
 
+/** What the style of a connector may leave unsaid: the size of its text (its drawing's then), the colour of its text and of the plate under it. */
+const UNSAID_IN_EDGE_STYLE = ['fontSize', 'textColor', 'textBackground'] as const
+
 function applyEdgePatch(edge: EdgeItem, patch: EdgePatch): void {
   const { style, flow, source, target, factory, ...rest } = patch
   Object.assign(edge, rest)
   // A text that is emptied forgets where a person put it along the line: a text set later stands where the app puts it.
   if (rest.label === '') delete edge.labelAlong
   if (style) Object.assign(edge.style, style)
-  // A connector that gives the size of its text back to its drawing keeps no such property.
-  if (edge.style.fontSize === undefined) delete edge.style.fontSize
+  // A connector that gives one of these back keeps no such property.
+  for (const key of UNSAID_IN_EDGE_STYLE) if (edge.style[key] === undefined) delete edge.style[key]
   if (flow) edge.flow = { ...edge.flow, ...flow }
   // An end that is given another shape lets go of the shape inside it said, unless the same patch says one.
   for (const [end, to] of [[edge.source, source], [edge.target, target]] as const) {
@@ -1001,7 +1005,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   addNode: (input) => {
     // A new concept shape is drawn the way the diagram's own shape theme draws it.
-    const node = createNode({ ...input, theme: input.theme ?? shapeThemeOf(get().doc), drawing: get().doc.settings, phase: phaseOfNew(get().doc, input.phase, get().phaseForNew) })
+    const node = joinsLook(createNode({ ...input, theme: input.theme ?? shapeThemeOf(get().doc), drawing: get().doc.settings, phase: phaseOfNew(get().doc, input.phase, get().phaseForNew) }), get().doc.settings)
     get().apply((d) => {
       d.nodes[node.id] = node
     })
@@ -1354,8 +1358,9 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     const wrap = readyWrap(get().doc, ids, as)
     if (!wrap) return null
     const comesIn = earliestOf(get().doc, wrap.plan.inside)
+    const plan = { ...wrap.plan, shape: joinsLook(wrap.plan.shape, get().doc.settings) }
     get().apply((d) => {
-      applyWrap(d as ArchDocument, d as ArchDocument, d.openDiagramId ?? null, wrap.plan, wrap.ids)
+      applyWrap(d as ArchDocument, d as ArchDocument, d.openDiagramId ?? null, plan, wrap.ids)
       // The shape that holds them comes in with the earliest of them, so that none of them leaves a phase it was in.
       if (comesIn) d.nodes[wrap.plan.shape.id].phase = comesIn
     })

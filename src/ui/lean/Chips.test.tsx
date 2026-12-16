@@ -1,25 +1,29 @@
 // @vitest-environment jsdom
 import { act } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from '../../commands/context'
 import { registerAllCommands } from '../../commands/defs'
 import { LET_LAYER_DOWN, RAISE_LAYER } from '../../commands/defs/layerRaise'
 import { resetApp } from '../../commands/defs/testkit'
-import { getCommand, registerCommands, runCommand } from '../../commands/registry'
-import { CONTINUE, SEE_ALL } from '../../factory/words/leanLines'
+import { getCommand, isFunctionKey, liveChord, registerCommands, runCommand } from '../../commands/registry'
+import { useRun } from '../../factory'
+import { CONTINUE, JUMP, SEE_ALL } from '../../factory/words/leanLines'
 import { WATCH_HINT_AT_STOP } from '../../factory/words/watch'
-import { stopCount } from '../../runDebug/words'
+import { NEXT_TITLE, stopCount } from '../../runDebug/words'
 import { useDoc } from '../../store/docStore'
 import { useRunDebug } from '../../store/runDebug'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { TO_BREAKPOINT } from '../breakpoints/ids'
 import { asWhereNoFolderCame, folderHasCome } from '../chrome/leanStands'
 import { leanGivesDocksBack } from '../factory/leanDocks'
+import { Kbd } from '../kit'
 import { HOVER_DELAY } from '../kit/Tooltip'
 import { leanGivesSidePanelBack } from '../sidePanel/away'
-import { Chips } from './Chips'
+import { Chips, PLAY } from './Chips'
 import { startHearer, useSaid } from './hearer'
 import { NOTHING_SAID } from './lineSays'
 
@@ -47,25 +51,26 @@ const more = (name: string) => chip(name)?.querySelector('.lean-chip__more')?.te
 const counted = (name: string) => chip(name)?.querySelector('.lean-chip__count')?.textContent ?? null
 const button = (name: string) => chip(name)?.querySelector<HTMLButtonElement>('button') ?? null
 const press = (on: Element) => act(() => void on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
-/** What the chip says at a rest of the pointer on its words. */
-function tip(name: string): string {
+/** What the chip says at a rest of the pointer on its words, or on another part of it: the tip as the page draws it. */
+function tipDrawn(name: string, part = '.lean-chip__says'): Element | null {
   vi.useFakeTimers()
   try {
     const pointer = (kind: string) => {
       const event = new MouseEvent(kind, { bubbles: true })
       Object.defineProperty(event, 'pointerType', { value: 'mouse' })
-      act(() => void chip(name)!.querySelector('.lean-chip__says')!.dispatchEvent(event))
+      act(() => void chip(name)!.querySelector(part)!.dispatchEvent(event))
     }
     pointer('pointerover')
     act(() => void vi.advanceTimersByTime(HOVER_DELAY))
-    const said = document.querySelector('.k-tooltip')?.textContent ?? ''
+    const drawn = document.querySelector('.k-tooltip')?.cloneNode(true) as Element | undefined
     pointer('pointerout')
     act(() => void vi.advanceTimersByTime(HOVER_DELAY))
-    return said
+    return drawn ?? null
   } finally {
     vi.useRealTimers()
   }
 }
+const tip = (name: string): string => tipDrawn(name)?.textContent ?? ''
 /** The stop's sayer answers another sentence: the chip reads it again when the run's debugger changes. */
 const stopSays = (says: string | null, count: string | null = null) =>
   act(() => {
@@ -181,6 +186,103 @@ describe('the chips of the place line', () => {
     expect(ran).toEqual(['run.toggle', 'flow.toggle'])
     stopSays(null)
     expect(chip('stop')).toBeNull()
+  })
+
+  describe('the one button of the stop’s chip where “Play” plays nothing by itself', () => {
+    /** The computer's answer to whether less motion is asked, with whoever hears it turn while the page is open. */
+    const computer = { lessMotion: false, hears: new Set<() => void>() }
+    const asksLessMotion = (asked: boolean) =>
+      act(() => {
+        computer.lessMotion = asked
+        for (const heard of computer.hears) heard()
+      })
+    const goesBy = (motion: 'beats' | 'time') => act(() => useRun.setState({ motion }))
+    /** The button's word, its name where that is more than the word, its command, and how many buttons the chip has. */
+    const stopButton = () => [button('stop')?.textContent, button('stop')?.getAttribute('aria-label'), button('stop')?.getAttribute('data-command'), chip('stop')?.querySelectorAll('button').length]
+    const jump = [JUMP, NEXT_TITLE, TO_BREAKPOINT, 1]
+    const playOn = [CONTINUE, null, PLAY.factory, 1]
+    /** The title and the key cap in the tip of the chip's button. */
+    const buttonTip = () => {
+      const drawn = tipDrawn('stop', 'button')
+      return [drawn?.firstChild?.textContent, drawn?.querySelector('.k-kbd')?.outerHTML]
+    }
+    const cap = (chord: string | undefined) => renderToStaticMarkup(<Kbd chord={chord!} />)
+
+    beforeEach(() => {
+      computer.lessMotion = false
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        get matches() {
+          return computer.lessMotion && query.includes('prefers-reduced-motion')
+        },
+        media: query,
+        addEventListener: (_: string, heard: () => void) => computer.hears.add(heard),
+        removeEventListener: (_: string, heard: () => void) => computer.hears.delete(heard),
+      }))
+      // Drawn anew, so that the chip hears this computer.
+      act(() => page.root.render(null))
+      act(() => page.root.render(<Chips />))
+      recorded(PLAY.factory)
+      recorded(PLAY.basic)
+      goesBy('time')
+      stopSays(`Paused at Route: task 2. ${stopCount(2, 18)}`, stopCount(2, 18))
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      computer.hears.clear()
+    })
+
+    it('offers the jump to the next breakpoint in a run that goes by the clock while the computer asks for less motion: one button of one word, named by the title of the command, and a press runs the jump once and never “Play”', () => {
+      recorded(TO_BREAKPOINT)
+      asksLessMotion(true)
+      expect(stopButton()).toEqual(jump)
+      press(button('stop')!)
+      expect(ran).toEqual([TO_BREAKPOINT])
+      expect([words('stop'), counted('stop')]).toEqual(['Paused at Route: task 2.', stopCount(2, 18)])
+    })
+
+    it('keeps “Continue” over “Play” in a run that goes in steps while the computer asks for less motion, and in a run by the clock while it asks for none', () => {
+      expect(stopButton()).toEqual(playOn)
+      asksLessMotion(true)
+      goesBy('beats')
+      expect(stopButton()).toEqual(playOn)
+      press(button('stop')!)
+      expect(ran).toEqual([PLAY.factory])
+    })
+
+    it('keeps “Continue” over the data flow’s command on a plain diagram, also while the computer asks for less motion and the run last went by the clock', () => {
+      asksLessMotion(true)
+      act(() => useUI.setState({ appMode: 'basic' }))
+      stopSays('Paused at Orders: a packet arrived.')
+      expect(stopButton()).toEqual([CONTINUE, null, PLAY.basic, 1])
+      press(button('stop')!)
+      expect(ran).toEqual([PLAY.basic])
+    })
+
+    it('turns the button when the computer’s setting turns while the chip stands, both ways, with nothing else touched', () => {
+      asksLessMotion(true)
+      expect(stopButton()).toEqual(jump)
+      asksLessMotion(false)
+      expect(stopButton()).toEqual(playOn)
+      asksLessMotion(true)
+      expect(stopButton()).toEqual(jump)
+    })
+
+    it('keeps “Continue” while a picture is made, also while the computer asks for less motion', () => {
+      asksLessMotion(true)
+      act(() => useUI.setState({ exporting: true }))
+      expect(stopButton()).toEqual(playOn)
+      act(() => useUI.setState({ exporting: false }))
+      expect(stopButton()).toEqual(jump)
+    })
+
+    it('says in the tip of the jump’s button the title of the command with the key that the list of commands shows for it, which is no function key; the tip of “Continue” names the first key of “Play”', () => {
+      registerAllCommands()
+      const shown = liveChord(TO_BREAKPOINT)
+      expect(buttonTip()).toEqual([getCommand(PLAY.factory)?.title, cap(getCommand(PLAY.factory)?.keys?.[0])])
+      asksLessMotion(true)
+      expect([shown !== undefined && !isFunctionKey(shown), buttonTip()]).toEqual([true, [NEXT_TITLE, cap(shown)]])
+    })
   })
 
   it('says which stop it is after the sentence of the stop’s chip and before how the values are found, each in a part of its own: the count and the hint, the count alone, the hint alone, the sentence alone; the tip says the whole; a sentence that ends in words like a count stays whole', () => {

@@ -827,3 +827,22 @@ describe('a word that is wider than its line', () => {
     expect(onBox.join('')).toBe(LONG)
   })
 })
+
+describe('the text of a connector in colours of its own', () => {
+  it('fills the plate of its label and its words with them', () => {
+    const doc = createDocument('Two shapes')
+    const layerId = doc.layers[0].id
+    doc.nodes.a = createNode({ id: 'a', layerId, label: 'A' })
+    doc.nodes.b = createNode({ id: 'b', layerId, label: 'B', x: 400 })
+    doc.edges.line = createEdge({ id: 'line', source: 'a', target: 'b', label: 'asks' })
+    const label = (drawing: ArchDocument) => parse(renderFlatSvg(buildFlatDiagram(drawing)).svg).querySelector('g[data-label-for="line"]')!
+    const usual = label(doc).outerHTML
+    Object.assign(doc.edges.line.style, { textColor: '#ffe066', textBackground: '#101820' })
+    const own = label(doc)
+    expect(own.querySelector('rect')?.getAttribute('fill')).toBe('#101820')
+    expect(own.outerHTML).toContain('fill="#ffe066"')
+    // Nothing but the two colours differs from the label of a connector that says neither.
+    const colours = /fill="#[0-9a-f]+"/g
+    expect(own.outerHTML.replace(colours, '')).toBe(usual.replace(colours, ''))
+  })
+})

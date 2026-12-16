@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../../server/app'
 import { PACK_PAGE } from '../../server/packInstall/testing/trees'
+import { showLines } from '../../src/api/fields'
 import type { PackListing } from '../../src/extend/packs/manifest'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
@@ -324,6 +325,18 @@ describe('superglass pack check', () => {
     const plain = JSON.parse((await check(HELLO, '--json')).out) as Record<string, unknown>
     const paged = JSON.parse((await check(HELLO, '--json', '--page')).out) as Record<string, unknown>
     expect(paged).toEqual({ ...plain, page: `${(await check(HELLO, '--page')).out}\n` })
+  })
+
+  it('says with --json the page that --page prints, letter for letter, of a pack that has marks that nobody sees in its name, its author and the name of an icon', async () => {
+    // Made from their numbers: a tag character, two fillers of Hangul and a mark of mathematics that is drawn as nothing.
+    const unseen = [0xe0041, 0x115f, 0x3164, 0x2061].map((code) => String.fromCodePoint(code)).join('')
+    const folder = await copyOfHello('page-unseen', { name: `Un${unseen}seen`, author: `Some${unseen}one` })
+    await writeFile(path.join(folder, 'icons', `be${unseen}ll.svg`), SVG)
+    const printed = (await check(folder, '--page')).out
+    const { page } = JSON.parse((await check(folder, '--json', '--page')).out) as { page: string }
+    expect(page).toBe(`${printed}\n`)
+    expect(showLines(page)).toBe(page)
+    expect(page.split(showLines(unseen))).toHaveLength(4)
   })
 
   it('says on the page how to open the example drawing only where a file of that name lies in the folder, and not where it is a link', async () => {

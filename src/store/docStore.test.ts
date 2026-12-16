@@ -520,3 +520,14 @@ describe('document store: layers', () => {
     expect(new Set(names).size).toBe(names.length)
   })
 })
+
+describe('document store: the colours of the text of a connector', () => {
+  it('a patch that hands undefined for the colour of the text or of the plate under it leaves no such property', () => {
+    const layerId = s().doc.layers[0].id
+    const id = s().addEdge({ source: s().addNode({ layerId, x: 0 }), target: s().addNode({ layerId, x: 300 }) })!
+    s().updateEdge(id, { style: { textColor: '#e5383b', textBackground: '#101820' } })
+    expect(s().doc.edges[id].style).toMatchObject({ textColor: '#e5383b', textBackground: '#101820' })
+    s().updateEdge(id, { style: { textColor: undefined, textBackground: undefined } })
+    expect(['textColor', 'textBackground'].filter((key) => key in s().doc.edges[id].style)).toEqual([])
+  })
+})

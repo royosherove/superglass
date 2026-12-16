@@ -221,17 +221,26 @@ describe('setSettings "shapeFontSize": the size of the text on the shapes of the
     const tall = standingAt(SHAPE_TEXT_SIZE, 100)
     const kept = structuredClone(tall)
     expect(refused(tall, { op: 'addShape', kind: 'box', id: 'new' }, { op: 'setSettings', shapeFontSize: field.most })).toBe(
-      `ops[1] (setSettings): "shapeFontSize" ${field.most} would make some text on a shape too large to keep its proportions. Nothing was changed: the drawing stays at ${SHAPE_TEXT_SIZE}. Send a number smaller than ${field.most}.`,
+      `ops[1] (setSettings): "shapeFontSize" ${field.most} would make some text on a shape too large to keep its proportions. Nothing was changed. Send a number smaller than ${field.most}.`,
     )
     expect(tall).toEqual(kept)
     expect(typedInSettings(structuredClone(tall), field.most)).toEqual([tall.settings.shapeFontSize, sizes(tall), 'most'])
     const small = standingAt(60, 3)
     expect(refused(small, { op: 'setSettings', shapeFontSize: 20 })).toBe(
-      'ops[0] (setSettings): "shapeFontSize" 20 would make some text on a shape too small to keep its proportions. Nothing was changed: the drawing stays at 60. Send a number larger than 20.',
+      'ops[0] (setSettings): "shapeFontSize" 20 would make some text on a shape too small to keep its proportions. Nothing was changed. Send a number larger than 20.',
     )
     expect(refused(small, { op: 'setSettings', shapeFontSize: null })).toBe(
-      `ops[0] (setSettings): "shapeFontSize" null goes back to ${SHAPE_TEXT_SIZE}, which would make some text on a shape too small to keep its proportions. Nothing was changed: the drawing stays at 60. Send a number larger than ${SHAPE_TEXT_SIZE}.`,
+      `ops[0] (setSettings): "shapeFontSize" null goes back to ${SHAPE_TEXT_SIZE}, which would make some text on a shape too small to keep its proportions. Nothing was changed. Send a number larger than ${SHAPE_TEXT_SIZE}.`,
     )
+  })
+
+  it('a batch that sets a size and then a size that meets a bound is refused in a sentence that names only the size it met', () => {
+    const tall = standingAt(SHAPE_TEXT_SIZE, 100)
+    const kept = structuredClone(tall)
+    const why = refused(tall, { op: 'setSettings', shapeFontSize: 30 }, { op: 'setSettings', shapeFontSize: field.most })
+    expect(why).toContain(`too large to keep its proportions. Nothing was changed. Send a number smaller than ${field.most}.`)
+    expect([why.includes('30'), why.includes('stays at')]).toEqual([false, false])
+    expect(tall).toEqual(kept)
   })
 
   it('stands beside the other settings of one operation: each is kept', () => {

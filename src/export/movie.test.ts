@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest'
+import { readFactory, readRun, simulate } from '../factory/engine'
 import { movieOfRun, movieOfStory } from '../factory/movie/auto'
 import { toldStory } from '../factory/movie/testkit'
-import { filmTimes } from '../factory/movie/times'
+import { filmTimes, stopsAsShown } from '../factory/movie/times'
 import { homelessWords } from '../factory/movie/words'
+import { flattenToRoot } from '../model/diagrams'
+import { scenariosOf } from '../model/factory'
 import type { Movie } from '../model/movie'
 import type { ArchDocument } from '../model/types'
+import { ticketToPullRequest } from '../samples/factory/ticketToPullRequest'
 import { aiSoftwareFactory } from '../samples/softwareFactory'
 import { EXPORT_WHAT, exportsAs, exportText } from './index'
-import { filmName, filmOf, filmParts, filmSize, filmSizes, filmTimesOf, filmWeight, moviesOf, stopsThatFit } from './movie'
+import { filmName, filmOf, filmParts, filmSize, filmSizes, filmStops, filmTimesOf, filmWeight, moviesOf, stopsThatFit } from './movie'
 import { STORY_LIMITS } from './video'
 
 const told = toldStory(aiSoftwareFactory(), 'A chat message becomes a release')
@@ -49,9 +53,57 @@ describe('which film a movie is', () => {
     expect(filmOf(holding([gone]))).toEqual({ refused: homelessWords({ story: true, marks: [] }) })
   })
 
-  it('refuses a movie of a run, which is not filmed yet, in a sentence of its own', () => {
+  it('is, for a movie of a run, of the scenario that the movie names, played as a run', () => {
     const run = movieOfRun(told.scenario, { id: 'mv_3', name: 'A day' })
-    expect(filmOf(holding([run]))).toEqual({ refused: 'The movie "A day" plays a run. Only a movie of a story can be exported so far.' })
+    expect(filmOf(holding([run]))).toEqual({ movie: run, run: true, scenario: told.scenario.id, mode: '3d' })
+    expect(filmOf(holding([launch]))).not.toHaveProperty('run')
+    expect(filmName(holding([run]))).toBe('A day')
+  })
+
+  it('refuses a movie of a run whose scenario was removed in a sentence that names no story', () => {
+    const gone = movieOfRun({ ...told.scenario, id: 'sc_no_longer_there' }, { id: 'mv_3', name: 'A day' })
+    expect(filmOf(holding([gone]))).toEqual({ refused: 'The scenario of this movie was removed: the movie is kept and is not played.' })
+  })
+
+  it('is still of the built-in scenario once the drawing holds a copy of that scenario: every drawing keeps the built-in one', () => {
+    const { doc, scenario } = untold()
+    const run = movieOfRun(scenario, { id: 'mv_3', name: 'A day' })
+    if (doc.factory) Object.assign(doc.factory, { scenarios: [{ ...structuredClone(scenario), id: 'sc_copy' }], movies: [run] })
+    const film = filmOf(doc)
+    expect(film).toEqual({ movie: run, run: true, scenario: scenario.id, mode: '3d' })
+    if ('refused' in film) throw new Error(film.refused)
+    expect(filmStops(filmTimesOf(doc, film)).count).toBeGreaterThan(1)
+  })
+})
+
+/** The example "A ticket becomes a merged pull request" with no scenario of its own: its work runs, and nobody told a story of it. */
+function untold(): { doc: ArchDocument; scenario: ReturnType<typeof scenariosOf>[number] } {
+  const doc = ticketToPullRequest()
+  if (doc.factory) doc.factory.scenarios = []
+  return { doc, scenario: scenariosOf(doc)[0] }
+}
+
+describe('the stops of a film, as they are counted and called', () => {
+  it('are the stops of the run where nobody told the scenario, and the film is as long as the time line of those stops with the words the stage shows at each', () => {
+    const { doc, scenario } = untold()
+    const run = movieOfRun(scenario, { id: 'mv_3', name: 'A day' })
+    if (doc.factory) doc.factory.movies = [run]
+    const film = filmOf(doc)
+    if ('refused' in film) throw new Error(film.refused)
+    const played = toldStory(doc, scenario.name)
+    const times = filmTimesOf(doc, film)
+    const graph = readFactory(flattenToRoot(doc))
+    const record = simulate(graph, scenario, { part: 'lead' })
+    expect(times).toEqual(filmTimes(stopsAsShown({ doc, graph, run: record, reader: readRun(record, graph), scenario }, played.beats), run, played.title))
+    expect(times.seconds).not.toBe(filmTimes(played.beats, run, played.title).seconds)
+    expect(played.beats.length).toBeGreaterThan(1)
+    expect(filmStops(times)).toEqual({ count: played.beats.length, stop: { one: 'stop', many: 'stops' } })
+  })
+
+  it('are the steps that the film tells where the scenario is told, for a story and for a run of it alike', () => {
+    const steps = { count: told.scenario.steps.length, stop: { one: 'step', many: 'steps' } }
+    expect(filmStops(filmTimes(told.beats, launch, told.title))).toEqual(steps)
+    expect(filmStops(filmTimes(told.beats, movieOfRun(told.scenario, { id: 'mv_3', name: 'A day' }), told.title))).toEqual(steps)
   })
 })
 

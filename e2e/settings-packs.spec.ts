@@ -144,6 +144,14 @@ const planRows = (page: Page): Promise<string[]> => installer(page).locator('.pa
 const saidAs = (page: Page, role: 'alert' | 'status'): Locator => installer(page).locator(`[role="${role}"] p`)
 const theCard = (page: Page): Locator => page.locator('.pack-card')
 
+/** What a place of the page holds beside text: how many elements a stranger could have made, and every attribute that holds a letter of theirs. */
+const made = (place: Locator): Promise<[number, string[]]> =>
+  place.evaluate((root) => {
+    const all = [...root.querySelectorAll('*')]
+    const theirs = all.flatMap((one) => [...one.attributes].map(({ value }) => value)).filter((value) => /hit\(|onerror|javascript|Restart/i.test(value))
+    return [root.querySelectorAll('img, script, a, iframe, object, embed, form, style, link').length, theirs]
+  })
+
 /** What the stood-in route of installs answers, in turn, every body that the page sent to it, and how many of its requests the page ended. */
 interface Installs {
   answers: Array<{ status: number; json?: unknown; wait?: Promise<void> }>
@@ -493,13 +501,6 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await lookAt(page, 'octo/shapes/sets')
       await expect(ticks(page).first()).toBeFocused()
 
-      /** What a place of the page holds beside text: how many elements a stranger could have made, and every attribute that holds a letter of theirs. */
-      const made = (place: Locator): Promise<[number, string[]]> =>
-        place.evaluate((root) => {
-          const all = [...root.querySelectorAll('*')]
-          const theirs = all.flatMap((one) => [...one.attributes].map(({ value }) => value)).filter((value) => /hit\(|onerror|javascript|Restart/i.test(value))
-          return [root.querySelectorAll('img, script, a, iframe, object, embed, form, style, link').length, theirs]
-        })
       expect(await made(installer(page))).toEqual([0, []])
       expect(await installer(page).locator('.k-namechip').allTextContents()).toEqual([picture, order, picture, script, link.slice(0, 39) + '…'])
       await expect(installer(page).locator('.pack-install__from')).toHaveText(`From ${picture}, folder ${link}:`)
@@ -509,6 +510,107 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect(theCard(page).locator('.k-namechip')).toHaveText(picture)
       expect(await made(theCard(page))).toEqual([0, []])
       expect(await page.evaluate(() => (window as unknown as { hits: number }).hits)).toBe(0)
+    })
+
+    test('the list draws up to six samples of a pack from the one answer and names each as text: a picture that carries a script draws nothing of its own and runs nothing, the tick boxes stand still, and nothing more is asked', async ({ page }) => {
+      const sign = (...points: number[]): string => String.fromCodePoint(...points)
+      const tag = (inside: string): string => `${sign(0x3c)}${inside}${sign(0x3e)}`
+      const drawing = (inside: string, more = ''): string => `${tag(`svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 100"${more}`)}${inside}${tag('/svg')}`
+      const honest = drawing(tag('rect x="10" y="30" width="80" height="40" rx="8" fill="#1c7ed6"/'))
+      const away = 'https://outside.example/x'
+      // A script, a handler, a page inside it, a picture, a part and a style from outside, and a link that would run.
+      const carries = drawing(
+        [
+          `${tag('script')}hit()${tag('/script')}`,
+          tag('rect x="10" y="60" width="80" height="30" fill="#c2255c" onclick="hit()"/'),
+          `${tag('foreignObject width="10" height="10"')}${tag('body xmlns="http://www.w3.org/1999/xhtml" onload="hit()"')}${tag('/body')}${tag('/foreignObject')}`,
+          tag(`image href="${away}.png" width="10" height="10" onerror="hit()"/`),
+          tag(`use xlink:href="${away}.svg#part"/`),
+          `${tag('style')}@import url(${away}.css); rect { fill: url(${away}.svg#paint) }${tag('/style')}`,
+          `${tag('a href="javascript:hit()"')}${tag('circle cx="50" cy="30" r="20" fill="#c2255c"/')}${tag('/a')}`,
+        ].join(''),
+        ' onload="hit()"',
+      )
+      const file = (name: string): string => JSON.stringify({ name, hint: 'A hint', group: 'Agents', kind: 'hexagon', style: { fill: '#2f7de1' } })
+      const markup = tag('b onerror=hit()')
+      const samples = [
+        { id: 'honest', shape: file('Router'), picture: honest },
+        { id: 'carries', shape: file('Carrier'), picture: carries },
+        { id: 'turned', shape: file(`${sign(0x202e)}Turned${sign(0x2066)} ${markup}`) },
+        { id: 'words', shape: file('Words'), picture: 'Only words: no drawing.' },
+        { id: 'not-taken', shape: JSON.stringify({ name: 'Not taken', kind: 'no such kind', onload: 'hit()' }), picture: honest },
+        { id: `id${sign(0x202e)}-turned`, picture: 'x'.repeat(60_001) },
+        { id: 'seventh', shape: file('Seventh'), picture: honest },
+      ]
+      const twoMore = [
+        { id: 'alpha', shape: file('Alpha'), picture: honest },
+        { id: 'beta', shape: file('Beta') },
+      ]
+      const plan = [planned('new', 'New pack', 'install', { sampleFiles: samples }), planned('old', 'Old pack', 'replace', { replaces: 'old', sampleFiles: twoMore }), planned('here', 'Here pack', 'same', { sampleFiles: twoMore })]
+      const listed: Listed = { packs: [] }
+      const installs = installsOf(planOf(plan), { status: 200, json: didOf(['new']) })
+      await page.addInitScript(() => {
+        Object.assign(window, { hits: 0, hit: () => (window as unknown as { hits: number }).hits++ })
+      })
+      const outside: string[] = []
+      page.on('request', (request) => {
+        if (!/^(https?:\/\/(127\.0\.0\.1|localhost)[:/]|data:|blob:)/.test(request.url())) outside.push(request.url())
+      })
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      await openInstaller(page, query, listed, installs)
+      // Every request of the page from here on: none while a person types, one for the look, none for a sample.
+      const asked: string[] = []
+      page.on('request', (request) => asked.push(`${request.method()} ${new URL(request.url()).pathname}`))
+      await page.keyboard.type('octo/shapes/sets')
+      expect(asked).toEqual([])
+      await page.keyboard.press('Enter')
+      await expect(ticks(page).first()).toBeFocused()
+
+      const places = (row: number): Locator => installer(page).locator('.pack-install__row').nth(row).locator('.pack-install__sample')
+      const drawn = (row: number): Promise<string[]> => places(row).evaluateAll((all) => all.map((place) => (place.querySelector('.art-icon') ? 'picture' : place.querySelector('svg') ? 'outline' : 'plain')))
+      const boxes = (): Promise<number[][]> => ticks(page).evaluateAll((all) => all.map((tick) => Object.values(tick.getBoundingClientRect().toJSON() as Record<string, number>)))
+      const stood = await boxes()
+      // The pictures are read one after another: the count of those that are drawn is read once it stands still.
+      let pictures = -1
+      await expect
+        .poll(
+          async () => {
+            const was = pictures
+            pictures = await installer(page).locator('.pack-install__sample .art-icon').count()
+            return pictures === was ? pictures : 'still coming'
+          },
+          { intervals: [500] },
+        )
+        .toBe(4)
+      expect(await boxes()).toEqual(stood)
+      expect([await drawn(0), await drawn(1), await drawn(2)]).toEqual([['picture', 'picture', 'outline', 'outline', 'picture', 'plain'], ['picture', 'outline'], []])
+      expect(await ticks(page).evaluateAll((all) => all.map((tick) => (tick as HTMLInputElement).checked))).toEqual([true, false])
+
+      // No element that a stranger could have made. The one attribute that holds a letter of theirs is the name of a sample, as text.
+      const turned = `Turned ${markup}`
+      expect(await made(installer(page))).toEqual([0, [turned]])
+      await expect(installer(page).locator('image, foreignObject')).toHaveCount(0)
+
+      // A listener hears each line as a group and each picture by the name of its sample; the pointer reads that name in a hint.
+      const lines = installer(page).getByRole('group', { name: 'Samples', exact: true })
+      await expect(lines).toHaveCount(2)
+      expect(await lines.first().getByRole('img').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')))).toEqual(['Router', 'Carrier', turned, 'Words', 'not-taken', 'id-turned'])
+      await expect(lines.first().getByRole('img', { name: turned, exact: true })).toHaveCount(1)
+      await places(0).nth(2).hover()
+      await expect(page.getByRole('tooltip')).toHaveText(turned)
+      expect(await made(page.getByRole('tooltip'))).toEqual([0, []])
+
+      // No picture takes the keyboard: Tab from the first tick box is on the next one.
+      await page.keyboard.press('Tab')
+      await expect(ticks(page).nth(1)).toBeFocused()
+      expect(asked).toEqual(['POST /api/pack-install'])
+
+      listed.packs = [inWorkspace('new', 'New pack')]
+      await footButton(page, 'Install').press('Enter')
+      await expect(theCard(page).locator('.k-namechip')).toHaveText('New pack')
+      expect(installs.sent).toEqual([{ address: 'octo/shapes/sets' }, { word: WORD, write: [{ id: 'new', does: 'install' }] }])
+      expect([await page.evaluate(() => (window as unknown as { hits: number }).hits), outside, errors]).toEqual([0, [], []])
     })
 
     test('the dialog takes the address of a repository: the line over the list names no folder, the packs stand in the order of the answer with their ticks, and Install sends the ticked ones', async ({ page }) => {

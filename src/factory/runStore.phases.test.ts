@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { factoryOf } from '../model/factory'
 import type { FactoryRun, ID } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { clearAllBreakpoints, setBreakpoints } from '../store/runDebug'
 import { useUI } from '../store/uiStore'
 import type { FactoryView } from '../store/uiStore'
 import { breaksOutOfRun, breaksOutOfTelling } from './breakStop'
-import { graphOfRun, openScenario, REDO_DELAY, runNamesGraph, useRun } from './runStore'
+import { graphOfRun, openScenario, phaseOfRun, REDO_DELAY, runNamesGraph, useRun } from './runStore'
 import { hold, LATER, NEXT, TODAY, twoPhases } from './runStore.phasesTestkit'
 
 /*
@@ -217,5 +218,159 @@ describe('a breakpoint on a shape that the phase on the stage lacks', () => {
     hold(null)
     moment()
     expect(never()).toEqual([])
+  })
+})
+
+describe('which phase the run on the stage is of', () => {
+  const of = (): ID | null => phaseOfRun()?.id ?? null
+
+  beforeEach(() => {
+    useUI.setState({ factoryView: 'simulate' })
+  })
+
+  afterEach(() => {
+    useUI.setState({ phaseAt: null })
+  })
+
+  it('is none with all phases at once, and none while no run is on the stage', () => {
+    hold(TODAY)
+    expect(of()).toBeNull()
+    hold(null)
+    run().play()
+    expect(run().status).toBe('ready')
+    expect(of()).toBeNull()
+  })
+
+  it('is each phase once its run stands, as the drawing holds it: its id and its name', () => {
+    hold(TODAY)
+    run().play()
+    expect(phaseOfRun()).toEqual({ id: TODAY, name: 'Today' })
+    hold(NEXT)
+    moment()
+    expect(phaseOfRun()).toEqual({ id: NEXT, name: 'Next' })
+  })
+
+  it('is none in the moment after a press on another phase, while the run of the phase before still stands, and the phase now shown once the run is worked out again', () => {
+    hold(TODAY)
+    run().play()
+    hold(NEXT)
+    expect(run().status).toBe('old')
+    expect(of()).toBeNull()
+    moment()
+    expect(run().status).toBe('ready')
+    expect(of()).toBe(NEXT)
+  })
+
+  it('is none while a run is being worked out', () => {
+    hold(TODAY)
+    run().play()
+    expect(of()).toBe(TODAY)
+    useRun.setState({ status: 'working' })
+    expect(of()).toBeNull()
+  })
+
+  it('is the phase while its run plays', () => {
+    hold(TODAY)
+    run().play()
+    run().seekBeat(1)
+    run().play()
+    expect(run().playing).toBe(true)
+    expect(of()).toBe(TODAY)
+  })
+
+  it('is the phase for the diagram inside a shape run alone', () => {
+    useDoc.getState().apply((doc) => {
+      delete doc.edges.toW
+    })
+    useDoc.getState().enterDiagram('w')
+    hold(TODAY)
+    run().play()
+    expect(run().alone).toBe(true)
+    expect(of()).toBe(TODAY)
+  })
+
+  it('is none for a recorded run', () => {
+    hold(TODAY)
+    run().play()
+    expect(of()).toBe(TODAY)
+    useRun.setState({ run: { ...record(), source: 'recorded' } })
+    expect(of()).toBeNull()
+  })
+
+  it('is none in Bottleneck, where no phase holds the stage whatever is in hand', () => {
+    useUI.setState({ factoryView: 'bottleneck', phaseAt: TODAY })
+    run().play()
+    expect(run().status).toBe('ready')
+    expect(of()).toBeNull()
+  })
+
+  it('is none in Basic, where a phase holds the stage and a run is of the whole document', () => {
+    hold(TODAY)
+    run().play()
+    expect(of()).toBe(TODAY)
+    useUI.setState({ appMode: 'basic' })
+    expect(useUI.getState().phaseHolds?.phase).toBe(TODAY)
+    expect(of()).toBeNull()
+  })
+})
+
+describe('the name of a run that is kept', () => {
+  const kept = (): string[] => factoryOf(useDoc.getState().doc).kept.map((one) => one.name)
+
+  beforeEach(() => {
+    useUI.setState({ factoryView: 'simulate' })
+  })
+
+  it('with all phases at once is its count alone, and with a phase holding ends with the name of the phase in round brackets', () => {
+    run().play()
+    run().keep()
+    hold(TODAY)
+    moment()
+    run().keep()
+    hold(NEXT)
+    moment()
+    run().keep()
+    expect(kept()).toEqual(['Run 1', 'Run 2 (Today)', 'Run 3 (Next)'])
+  })
+
+  it('in the moment after a press on another phase names no phase: never the phase that only holds now', () => {
+    hold(TODAY)
+    run().play()
+    hold(NEXT)
+    run().keep()
+    expect(kept()).toEqual(['Run 1'])
+  })
+
+  it('is the name that is handed in, as it is handed', () => {
+    hold(TODAY)
+    run().play()
+    run().keep('Before the pilot')
+    expect(kept()).toEqual(['Before the pilot'])
+  })
+
+  it('has the name of the phase on one line, with no mark that is not seen', () => {
+    const [BREAK, TURNS] = [0x0a, 0x202e].map((code) => String.fromCodePoint(code))
+    useDoc.getState().apply((doc) => {
+      doc.phases![0].name = `Pi${BREAK}lot${TURNS}`
+    })
+    hold(TODAY)
+    run().play()
+    run().keep()
+    const [name] = kept()
+    expect(name.startsWith('Run 1 (Pi lot')).toBe(true)
+    expect(name.endsWith(')')).toBe(true)
+    expect(name).not.toContain(BREAK)
+    expect(name).not.toContain(TURNS)
+  })
+
+  it('cuts a long name of a phase inside the brackets: the name has forty letters at the most and its bracket closes', () => {
+    useDoc.getState().apply((doc) => {
+      doc.phases![0].name = 'P'.repeat(45)
+    })
+    hold(TODAY)
+    run().play()
+    run().keep()
+    expect(kept()).toEqual([`Run 1 (${'P'.repeat(31)}${String.fromCharCode(0x2026)})`])
+    expect(kept()[0]).toHaveLength(40)
   })
 })

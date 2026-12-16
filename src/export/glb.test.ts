@@ -354,6 +354,21 @@ describe('buildModel', () => {
     dispose()
   })
 
+  it('paints the label of a connector in the colours that the connector says for its text and for the plate under it', () => {
+    const doc = sampleDocument()
+    const asked = (): { color: string; plate?: string } | undefined => {
+      const specs: Array<{ text: string; color: string; plate?: string }> = []
+      buildModel(doc, {}, (spec) => (specs.push(spec), null)).dispose()
+      return specs.find((spec) => spec.text === 'calls')
+    }
+    const usual = asked()
+    expect(usual?.plate).toBe(doc.settings.background)
+    Object.assign(doc.edges.e_1.style, { textBackground: '#ffe066' })
+    expect(asked()).toMatchObject({ color: '#16181d', plate: '#ffe066' })
+    Object.assign(doc.edges.e_1.style, { textColor: '#e5383b' })
+    expect(asked()).toMatchObject({ color: '#e5383b', plate: '#ffe066' })
+  })
+
   it('paints a label once for everything that reads and looks the same', () => {
     const doc = createDocument('Fleet')
     const layer = doc.layers[0].id

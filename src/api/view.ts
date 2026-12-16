@@ -7,6 +7,7 @@ import { flattenToRoot } from '../model/diagrams'
 import { hasLoad, isTour, scenarioIdFromOutside, scenariosOf } from '../model/factory'
 import type { ArchDocument, DiagramContent, ID, NodeItem, Scenario, Seconds } from '../model/types'
 import { partWhileMarked } from '../factory/picture'
+import { AT_THIS_STOP } from '../factory/words/watch'
 import { NAME } from '../name.mjs'
 import { shapeTest } from '../model/shapeFilter'
 import { isUsableId } from '../model/validate'
@@ -348,6 +349,21 @@ const SHAPE_IS_SAID = `${SHAPE_IS_FIELDS.slice(0, -1)
 const RULE_LIKE = '{ "family": "Agents" }'
 
 /** What a tab says a person is looking at. Ids are of the diagram that is on the stage. */
+/** The longest words of a stop, the most rows of one and the longest row, counted as a tab sends them. */
+export const LONGEST_STOP_WORDS = 400
+export const MOST_STOP_ROWS = 24
+export const LONGEST_STOP_ROW = 400
+
+/**
+ * What a tab says of the stop at a breakpoint that it is paused at, in the words of its screen: where the run
+ * paused with which breakpoint it is of how many, and the rows of the watch window in their order. Of the data
+ * flow of Basic the sentence alone: it keeps no record, so there are no rows.
+ */
+export interface StopSaid {
+  words: string
+  rows: string[]
+}
+
 export interface ViewState {
   selection: { shapes: ID[]; connectors: ID[] }
   /** The shapes "show only" is limited to, or null when everything is shown. */
@@ -410,6 +426,8 @@ export interface ViewState {
   flow?: { state: (typeof FLOW_STATES)[number]; only: string[] }
   /** The slides of the presentation, said only while the tab presents. Absent at rest and from a tab of a build before it. */
   slides?: SlidesSaid
+  /** The stop at a breakpoint that the run, or the data flow of Basic, is paused at. Absent with no such stop and from a tab of a build before it. */
+  stop?: StopSaid
 }
 
 /** A camera as a page reports it and as `saveView` takes it: where it stands, what it looks at, its lens and zoom. */
@@ -957,6 +975,14 @@ export function readSlides(input: unknown): SlidesSaid | undefined {
   return { word, at: Math.min(input.at, input.count), count: input.count, ...(name === null ? {} : { name }), ...(input.closing === true ? { closing: true } : {}) }
 }
 
+/** What a tab says of a stop, cleaned: each text on one line and cut at its bound, the first `mostRows` rows. Undefined for anything without words. */
+function readStop(input: unknown, mostRows: number): StopSaid | undefined {
+  if (!isRecord(input)) return undefined
+  const words = line(input.words, LONGEST_STOP_WORDS)
+  if (words === null) return undefined
+  return { words, rows: (Array.isArray(input.rows) ? input.rows.slice(0, mostRows) : []).flatMap((row) => line(row, LONGEST_STOP_ROW) ?? []) }
+}
+
 /** The view state a tab sent, cleaned: anything that is not as expected becomes its empty value. Never throws. */
 export function readViewState(input: unknown): ViewState {
   const raw = isRecord(input) ? input : {}
@@ -978,6 +1004,7 @@ export function readViewState(input: unknown): ViewState {
   const flowState = FLOW_STATES.find((id) => id === flowSaid.state)
   const flowOnly = (Array.isArray(flowSaid.only) ? flowSaid.only : []).flatMap((name) => line(name, 120) ?? []).slice(0, MAX_FLOW_ONLY)
   const slides = raw.presenting === true ? readSlides(raw.slides) : undefined
+  const stop = readStop(raw.stop, raw.appMode === 'factory' ? MOST_STOP_ROWS : 0)
   // Said only by a tab that says them: an older tab's report reads as it did.
   const reach: Partial<ViewState> = {
     ...(zoom === undefined ? {} : { zoom }),
@@ -989,6 +1016,7 @@ export function readViewState(input: unknown): ViewState {
     ...(typeof raw.seen === 'boolean' ? { seen: raw.seen } : {}),
     ...(flowState === undefined ? {} : { flow: { state: flowState, only: flowOnly } }),
     ...(slides === undefined ? {} : { slides }),
+    ...(stop === undefined ? {} : { stop }),
   }
   return {
     ...reach,
@@ -1216,6 +1244,12 @@ function slidesClause(slides: SlidesSaid | undefined): string {
   return slides.word === 'view' ? '; no saved view yet, so no slide' : '; no slide is counted'
 }
 
+/** The lines of a stop at a breakpoint: its words, then its rows under the head of the watch window, each on a line of its own. None with no stop. */
+function stopLines(stop: StopSaid | undefined): string[] {
+  if (!stop) return []
+  return [`At a breakpoint: ${stop.words}`, ...(stop.rows.length > 0 ? [`${AT_THIS_STOP}:`, ...stop.rows.map((row) => `  ${row}`)] : [])]
+}
+
 /** How the line of the interface ends: nothing at rest, and while the tab presents that it does and the slide in hand. */
 const presentingSaid = (view: ViewState): string => (view.presenting ? `${PRESENTING_SAID}${slidesClause(view.slides)}` : '')
 
@@ -1227,7 +1261,8 @@ const presentingSaid = (view: ViewState): string => (view.presenting ? `${PRESEN
  * factory interface the view that is open, the scenario in hand and the part of it on the stage, the what-if,
  * the lens, the run and where the playhead is, the piece of work that is followed, what is picked, the
  * bottleneck of the load and what work waits for at the playhead (ai-factory-toc.md, T8.2), and how much there
- * is to fix, each in the words the screen says it in (12.3).
+ * is to fix, each in the words the screen says it in (12.3); and while the run, or the data flow of Basic, is
+ * paused at a breakpoint, the stop as the screen says it.
  */
 export function describeView(view: ViewState | null, document?: ArchDocument): string {
   if (!view) return 'No tab has this diagram open, so there is no view to report.'
@@ -1277,7 +1312,7 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
     else {
       const state = { working: 'being worked out', ready: 'on the stage', old: 'out of date (the factory or the scenario changed since)' }[view.run.status]
       lines.push(`Run: ${state}${view.run.headline ? `: ${view.run.headline}` : ''}`)
-      lines.push(`Playback: ${view.playing ? 'playing' : 'paused'} at ${playheadSaid(view, scenario)}`)
+      lines.push(`Playback: ${view.playing ? 'playing' : 'paused'} at ${playheadSaid(view, scenario)}`, ...stopLines(view.stop))
     }
     if (view.following) lines.push(`Following: ${JSON.stringify(view.following)}`)
     // What is picked is a row in Observe, and in Build the finding that is open.
@@ -1291,7 +1326,7 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
     // Basic says nothing of its interface at rest; while it presents (the drawing's saved views, one after another) it says so.
     if (view.presenting) lines.push(`Interface: Basic${presentingSaid(view)}`)
     // The names are a tab's words: said as a message says any text.
-    if (view.flow) lines.push(`Data flow: ${view.flow.state}${view.flow.only.length > 0 ? `, showing only the data from ${named(view.flow.only.map((name) => show(name)))}` : ''}`)
+    if (view.flow) lines.push(`Data flow: ${view.flow.state}${view.flow.only.length > 0 ? `, showing only the data from ${named(view.flow.only.map((name) => show(name)))}` : ''}`, ...stopLines(view.stop))
   }
   return textSaid(lines.join('\n'))
 }

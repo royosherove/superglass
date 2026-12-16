@@ -2,6 +2,7 @@ import { asideSaid } from '../../api/view'
 import { connectedPosition } from '../../commands/connected'
 import { phaseForNew, revealNodes, toast } from '../../commands/context'
 import { getCommand, shortcutLabel } from '../../commands/registry'
+import { joinsLook } from '../../look/joins'
 import { conceptById, createEdge, createNode, KINDS } from '../../model/defaults'
 import type { NewEdgeInput, NewNodeInput } from '../../model/defaults'
 import { homeLoopByHand } from '../../geometry/homeLoopLayout'
@@ -311,7 +312,7 @@ export function connectToItself(shapeId: ID): ID | null {
  * source's own.
  */
 function shapeLike(source: NodeItem, at: Vec2): NodeItem {
-  if (source.kind === 'image') return createNode({ layerId: source.layerId, x: at.x, z: at.z, drawing: getDoc().settings })
+  if (source.kind === 'image') return joinsLook(createNode({ layerId: source.layerId, x: at.x, z: at.z, drawing: getDoc().settings }), getDoc().settings)
   const concept = conceptById(source.concept)
   const node = createNode({
     kind: source.kind,
@@ -389,7 +390,7 @@ export function addConnectedCopy(sourceId: ID, side: DotSide, at: Vec2): ID | nu
  */
 export function addConnectedPick(sourceId: ID, side: DotSide, at: Vec2, spec: PlacingSpec): ID | null {
   return addConnected(sourceId, side, (source) =>
-    createNode({ ...inputFor(spec), layerId: source.layerId, x: at.x, z: at.z, theme: shapeThemeOf(getDoc()), drawing: getDoc().settings }),
+    joinsLook(createNode({ ...inputFor(spec), layerId: source.layerId, x: at.x, z: at.z, theme: shapeThemeOf(getDoc()), drawing: getDoc().settings }), getDoc().settings),
   )
 }
 

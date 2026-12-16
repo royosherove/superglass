@@ -126,7 +126,7 @@ function standsBare(text: string): boolean {
 }
 
 /** One half of a letter by its number, as JSON writes a control. */
-const byNumber = (half: number): string => `\\u${half.toString(16).padStart(4, '0')}`
+export const byNumber = (half: number): string => `\\u${half.toString(16).padStart(4, '0')}`
 
 /** A whole pair of code units, or one half of a pair that stands alone: such a half is no letter, and a reader of YAML refuses it by its number. */
 const PAIR_OR_HALF = /[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g

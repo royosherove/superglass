@@ -253,6 +253,10 @@ export interface EdgeStyle {
   opacity: number
   /** The size of the connector's text, in world units. Absent: the drawing's (src/model/textSize.ts). */
   fontSize?: number
+  /** The colour of the connector's text. Absent: the colour of its line, or the ink that reads on a plate of its own colour (./colors.ts). */
+  textColor?: Color
+  /** The colour of the plate under the connector's text. Absent: the colour of the page. */
+  textBackground?: Color
   /** The colour that the look of the drawing took, as it was drawn (./drawn.ts). */
   colorDrawn?: AutoColor
 }

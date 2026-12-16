@@ -16,7 +16,7 @@ import { fontsOfDeck } from '../src/testing/deckFonts'
 import { NAME, TECH } from '../src/name.mjs'
 import { resolveGroup, selectCatalogue } from './commands/catalogue'
 import { nameFromFile } from './commands/diagrams'
-import { exportOptions, formatFromFile } from './commands/output'
+import { exportOptions, formatFromFile, OPTIONS_BY_KEY_ALONE } from './commands/output'
 import { mcpConfig } from './commands/running'
 import { catalogue } from '../src/api'
 import { EXIT } from './errors'
@@ -270,6 +270,23 @@ describe('on a file, with no server', () => {
     expect(fonts.runs).toContain('Calibri')
     expect(fonts.whole).not.toContain('Arial Narrow')
     expect((await arch3d(['export', '--help'], { cwd: dir })).out).toContain('--option fontFace=Calibri')
+  })
+
+  it('shows --option layerNames=false in the help of export, and every option that the row of --option names is one that the page of the API has for an export', async () => {
+    const help = (await arch3d(['export', '--help'], { cwd: dir })).out
+    const from = help.indexOf('  --option <key=value>')
+    const row = help.slice(from, help.indexOf('\n\n', from))
+    expect(row).toContain('--option layerNames=false')
+    const api = await readFile(path.resolve(__dirname, '../docs/api.md'), 'utf8')
+    /** A part of the page: from its heading to the next heading of that level. */
+    const part = (heading: string): string => api.slice(api.indexOf(`\n## ${heading}\n`)).split('\n## ')[1]
+    const page = part('Exports') + part('Looking at part of a diagram')
+    const shown = [...row.matchAll(/--option (\w+)[=.]/g)].map((found) => found[1])
+    expect(shown).toHaveLength(7)
+    for (const key of [...shown, ...OPTIONS_BY_KEY_ALONE]) {
+      expect(row).toContain(key)
+      expect(page).toContain(`\`${key}\``)
+    }
   })
 
   it('refuses what cannot be applied, changes nothing, and exits with 4', async () => {

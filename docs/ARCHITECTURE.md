@@ -985,7 +985,9 @@ of the value with `Drawn` after it (`src/model/drawn.ts`); `src/look/kept.ts` ma
 `palette` and `paletteOver`. One store step (`setDrawingLook`) and the handler of `setSettings` lay it and tell
 `handWins` what the look wrote; one function (`handWins`, `src/look/hand.ts`) takes a kept value away when
 anything else changes the value beside it, and a shape that becomes another sort of shape goes out of the look
-and into it again (`shapeOutOfLook`, `shapeIntoLook`). Nothing draws from the settings or from what is kept.
+and into it again (`shapeOutOfLook`, `shapeIntoLook`). Whatever makes a new shape hands it to `joinsLook`
+(`src/look/joins.ts`), which lays it into the look of its drawing; a copy stays as its original. Nothing draws
+from the settings or from what is kept.
 
 ### 4.8 Clipboard and images (commands module)
 
@@ -1439,7 +1441,10 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
   `diagram.itselfLinked` switches it) and a day has gone by (`src/ui/linked/checkDue.ts`). A change is offered and never taken by itself.
   `diagram.forgetLinked` opens a question (`src/ui/linked/ForgetQuestion.tsx`), and its answer alone opens the one
   door of `src/ui/linked/forget.ts`: the server removes what it keeps of that address, and the browser and the
-  page forget what they kept of it.
+  page forget what they kept of it. `diagram.keptLinked` opens the list of every kept copy
+  (`src/ui/linked/keptCopies.ts`, shown by `src/ui/linked/KeptList.tsx`): the server's word `list` names no
+  address, so the page pairs each copy with an address that this browser knows, and a row forgets through
+  that same question alone.
 
 ### 4.11 Automation: API, CLI, MCP server, agent skill
 
@@ -2203,7 +2208,7 @@ stage ◀── the diagram's own event stream: document changes (they animate i
   back to the box as a busy server puts it back, where the box stands as the message left it (`boxAsLeft`: no
   words, nothing above it, nothing read or looked for, no sentence); otherwise it stays a failed turn with
   "Try again" and the box is not touched. The server's sentence is laid in `fileTrouble`, above the
-  box, with the name of the file after it where the server said its path by its first letters and one file that was sent begins so (`outsideFolderSays`). A sent message shows the names of its files and never a path (`ChatTurn.fileNames`,
+  box, with the name of the file after it where the server said its path by its first letters and one file that was sent begins so (`outsideFolderSays`). A sentence that the server sends back with a message enters the chat through `serverSaid` (`words.ts`): one line, its first 400 letters and an ellipsis, every mark that no person sees written out by its number, and the same line above the box, under a failed turn, in the copy of that turn and in the live region. A sent message shows the names of its files and never a path (`ChatTurn.fileNames`,
   `SaidFiles.tsx`). The page reads no byte of a chosen file and keeps no path in the browser's memory.
   Files dragged onto the Agent tab are taken by the root of the chat (`useFilesHeld`, `filesHeld.ts`): it takes
   every drag that carries files, so the two refusals that the drawing's drop keeps on the window step aside, and
@@ -3628,7 +3633,9 @@ window" says which file holds what.
   list is open, and at every other time the list is a row of "More". `Chips.tsx` says two standing conditions, each with the one press
   that ends it: a run at a breakpoint (the stop's own sentence, then which stop it is and how many there are,
   read from `stopSaysNow` and `stopCountNow` of `src/ui/breakpoints/onStop.ts`, which says no message where the
-  place line stands) and shapes that are not
+  place line stands; its one button is "Continue" over Play, and in AI factory "Jump" over the jump to the next
+  breakpoint where `usePlaysNothing` of that file answers that Play plays nothing by itself: a run that goes by
+  the clock on a computer that asks for less motion) and shapes that are not
   shown (the bar on the drawing is not drawn there: `src/scene/SceneOverlay.tsx`); an agent at work is said by
   the sign over the diagram (`src/ui/agentSign`) in both interfaces. The line is
   laid by the house's measured fit (`lineFit.ts` over `src/ui/chrome/freeRoom.ts`): it is the room, its one

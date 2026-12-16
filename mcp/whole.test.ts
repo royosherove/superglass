@@ -7,7 +7,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { OPS, OPS_RULES } from '../cli/vocabulary'
 import { CHAT_TOOLS } from '../server/agent/harnesses'
-import { OP_NAMES } from '../src/api'
+import { describeDocument, OP_NAMES } from '../src/api'
+import { createDocument } from '../src/model/defaults'
 import { Backend } from './backend'
 import { createMcpServer } from './server'
 
@@ -120,6 +121,18 @@ describe.each(['an agent outside', 'the chat'] as const)('the description of a t
     expect(inside).toContain('takes "diagram": "<sub-diagram id or name>" to work inside the diagram a shape explodes into')
     expect(description).toContain('When an operation is refused the answer says which one, which field and what would have been accepted, and nothing is changed')
     expect(description.endsWith('"dryRun": true tries a batch and changes nothing.')).toBe(true)
+  })
+
+  it('says for get_diagram in one sentence which line of the outline says the settings, which operation sets them and where its fields are read', () => {
+    const [, , settingsLine] = describeDocument(createDocument('New')).split('\n')
+    const head = settingsLine.slice(0, settingsLine.indexOf(' '))
+    const naming = descriptionOf(handed[who], 'get_diagram')
+      .split(/(?<=\.) (?=[A-Z])/)
+      .filter((sentence) => sentence.includes(`"${head}"`))
+    expect(naming).toHaveLength(1)
+    const sets = OP_NAMES.filter((name) => naming[0].includes(`${name} sets them`))
+    expect(sets).toEqual(['setSettings'])
+    expect(naming[0]).toContain(`get_catalogue with "operation": "${sets[0]}" gives its fields`)
   })
 })
 

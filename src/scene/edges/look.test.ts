@@ -294,3 +294,12 @@ describe('the sources and the plate under the text of a line', () => {
     expect(others.filter(([, text]) => platesMadeIn(text).length > 0 || text.includes('EDGE_LABEL') || text.includes('estimateLabel(')).map(([file]) => file)).toEqual([])
   })
 })
+
+describe('the label of a connector that says colours for its text', () => {
+  it('is in the colour of the text at rest, selected and under the pointer, and in the ink of its plate where only the plate says a colour', () => {
+    const own = createEdge({ id: 'e', source: 'a', target: 'b', style: { color: '#e5383b', textColor: '#ffe066' } })
+    for (const state of [IDLE, { ...IDLE, selected: true }, { ...IDLE, hovered: true }]) expect(edgeLook(own, DARK, state).label).toBe('#ffe066')
+    const plated = createEdge({ id: 'e', source: 'a', target: 'b', style: { color: '#e5383b', textBackground: '#ffe066' } })
+    expect(edgeLook(plated, DARK, IDLE)).toMatchObject({ label: inkFor('#ffe066'), line: '#e5383b' })
+  })
+})

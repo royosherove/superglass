@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { planStory, playbackFactsOf } from '../../export/video'
+import { flattenToRoot } from '../../model/diagrams'
+import { scenariosOf } from '../../model/factory'
 import type { Movie } from '../../model/movie'
 import { ticketToPullRequest } from '../../samples/factory/ticketToPullRequest'
 import { aiSoftwareFactory } from '../../samples/softwareFactory'
+import { readFactory, readRun, simulate } from '../engine'
 import type { Beat } from '../engine/types'
+import { captionFor } from '../story/captions'
 import { STORY_PACE } from '../story/storyboard'
 import { toldStory } from './testkit'
 import type { ToldStory } from './testkit'
-import { filmSecond, filmTimes, secondsOf } from './times'
+import { filmSecond, filmTimes, secondsOf, stopsAsShown } from './times'
 
 const STORIES: [string, () => ToldStory][] = [
   ['A chat message becomes a release', () => toldStory(aiSoftwareFactory(), 'A chat message becomes a release')],
@@ -85,6 +89,33 @@ describe('the time line of a film', () => {
       expect(secondsOf(is, { step })).toBe(at?.begins)
     }
     expect(secondsOf(is, { step: 'd' })).toBeGreaterThan(secondsOf(was, { step: 'd' }) ?? Number.NaN)
+  })
+})
+
+describe('the stops of a run with the words the stage shows at each', () => {
+  /** The stops of a story as shown, with what they are read from. */
+  function shown(story: ToldStory): { stops: Beat[]; words: string[] } {
+    const graph = readFactory(flattenToRoot(story.doc))
+    const run = simulate(graph, story.scenario, { part: 'lead' })
+    const reader = readRun(run, graph)
+    const stops = stopsAsShown({ doc: story.doc, graph, run, reader, scenario: story.scenario }, story.beats)
+    return { stops, words: story.beats.map((one) => captionFor(story.doc, graph, run, story.scenario, one, { reader, beats: story.beats }).text) }
+  }
+
+  it.each(STORIES)('are the stops of the told story "%s" to the letter: its time line is the one its own words make', (_name, make) => {
+    const story = make()
+    expect(shown(story).stops).toEqual(story.beats)
+  })
+
+  it('carry the sentence that a story writes of a stop where nobody told the scenario, which is not the one the record keeps: the stop rests for the words that are read there', () => {
+    const doc = ticketToPullRequest()
+    if (doc.factory) doc.factory.scenarios = []
+    const story = toldStory(doc, scenariosOf(doc)[0].name)
+    const { stops, words } = shown(story)
+    expect(stops.map((stop) => stop.say)).toEqual(words)
+    expect(words).not.toEqual(story.beats.map((stop) => stop.say))
+    expect(stops.map((stop) => ({ ...stop, say: '' }))).toEqual(story.beats.map((stop) => ({ ...stop, say: '' })))
+    expect(filmTimes(stops, { plays: { run: story.scenario.id } }, story.title).seconds).not.toBe(filmTimes(story.beats, { plays: { run: story.scenario.id } }, story.title).seconds)
   })
 })
 

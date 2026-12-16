@@ -13,7 +13,7 @@ import { freshPage, open, tabNames } from '../docTabs/testkit'
 import { mount, prepare, unmountAll } from '../factory/build/panel/testkit'
 import { askAbout, useLinkedQuestion } from './ask'
 import { LinkedQuestion, TAKES_NO_PRESS_MS } from './LinkedQuestion'
-import { ANSWER_IS_NO_DIAGRAM, QUESTION } from './words'
+import { ANSWER_IS_NO_DIAGRAM, COPY_COMMANDS, QUESTION } from './words'
 
 vi.mock('../../samples', async () => (await import('../../persistence/testing/app')).fakeSamplesModule())
 vi.mock('../../remote/workspaceFolder', () => ({ workspaceFolder: vi.fn(async () => '/home/me/diagrams') }))
@@ -466,7 +466,7 @@ describe('any other answer', () => {
     [422, { code: 'refused-address', rule: 'not-public' }, 'The name of that host leads to this computer or to a private network, not to the web.'],
     [403, { code: 'linked-needs-this-computer' }, 'This Superglass server answers other computers too. A linked diagram is downloaded only by a server that answers this computer alone.'],
     [500, { code: 'failed' }, 'Something went wrong on the server, and nothing was downloaded.'],
-    [507, { code: 'full' }, 'The folder of linked diagrams in this workspace is full, so nothing was downloaded. Empty its folder .linked to make room.'],
+    [507, { code: 'full' }, `The folder of linked diagrams in this workspace is full, so nothing was downloaded. To make room, choose “${COPY_COMMANDS.list}” in the list of commands and forget copies that you no longer need, or empty its folder .linked.`],
     [507, { code: 'cannot-keep' }, 'The server could not write into the folder of linked diagrams in this workspace, so nothing was kept or changed.'],
     [404, {}, 'No Superglass server that downloads linked diagrams answers here.'],
   ])('%i %j says its sentence in the question, which stays open with "Close", and opens nothing', async (status, body, sentence) => {
