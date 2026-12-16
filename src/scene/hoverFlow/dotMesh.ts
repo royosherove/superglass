@@ -14,7 +14,7 @@ import { HEAD_WIDE, RIM_PX, ROOM } from './figures'
 
 /*
  * The marks that show on the drawing which way a shape's connectors carry, as ONE instanced mesh: dots that
- * run, or where less motion is asked one arrowhead a connector that stands still; one draw call while a mark
+ * run, or where less motion is asked and on a large drawing one arrowhead a connector that stands still; one draw call while a mark
  * stands and none while none does. Its `frame` is handed for which shape the way is shown now and the camera;
  * everything else it reads through what it was made with. It makes the list of the connectors that carry only
  * when the shape, the routes as they are drawn or the picture of a run changed, spaces the dots anew only when
@@ -52,7 +52,7 @@ export interface FlowFigures {
   connectors: number
   /** How many dots stand now, or how many arrowheads. */
   dots: number
-  /** True while what stands are arrowheads that stand still, where less motion is asked: they ask for no frame. */
+  /** True while what stands are arrowheads that stand still, where less motion is asked and on a large drawing: they ask for no frame. */
   still: boolean
   /** How far the beat had gone at the last frame with dots, from 0 up to 1. */
   phase: number

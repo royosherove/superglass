@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { DOTS_UP_TO } from '../src/hoverFlow/large.ts'
 import { BEAT_MS } from '../src/hoverFlow/pace.ts'
 import { openApp, ui, viewAtRest } from './helpers.ts'
 import { PLAY_KEY } from './keys.ts'
@@ -604,5 +605,80 @@ test('on a plain diagram dots move in the card and on the drawing while the card
   await expect.poll(() => drawnAtRest(page), { timeout: 20_000 }).toBe(0)
 
   expect(await written(page)).toEqual(before)
+  expect(errors).toEqual([])
+})
+
+/**
+ * Lays a drawing with this many connectors through the store of the page: "Hub" with six shapes around it that
+ * hand off to it and six that it hands off to, and under them forty shapes that the other connectors join. Every
+ * shape and connector is a copy of one of the example; the connectors are straight and have no text.
+ */
+const layHub = (page: Page, connectors: number) =>
+  page.evaluate((count) => {
+    type Shape = { id: string; label: string; position: { x: number; z: number } }
+    type Line = { id: string; label: string; routing: string; waypoints?: unknown; labelAlong?: unknown; source: { nodeId: string }; target: { nodeId: string } }
+    const { useDoc } = window.__app
+    const doc = useDoc.getState().doc as { nodes: Record<string, Shape>; edges: Record<string, Line> }
+    const [shape, line] = [Object.values(doc.nodes).find((one) => one.label === 'Orders')!, Object.values(doc.edges)[0]]
+    const nodes: Record<string, Shape> = {}
+    const edges: Record<string, Line> = {}
+    const stand = (id: string, label: string, x: number, z: number) => (nodes[id] = { ...structuredClone(shape), id, label, position: { ...shape.position, x, z } })
+    const join = (from: string, to: string) => {
+      const id = `line${Object.keys(edges).length}`
+      const { waypoints: _bends, labelAlong: _place, ...plain } = structuredClone(line)
+      edges[id] = { ...plain, id, label: '', routing: 'straight', source: { ...plain.source, nodeId: from }, target: { ...plain.target, nodeId: to } }
+    }
+    stand('hub', 'Hub', 0, 0)
+    for (let at = 0; at < 12; at++) {
+      const turn = ((at * 30 + 15) * Math.PI) / 180
+      stand(`near${at}`, `Near ${at}`, Math.round(Math.cos(turn) * 700), Math.round(Math.sin(turn) * 700))
+      if (at < 6) join(`near${at}`, 'hub')
+      else join('hub', `near${at}`)
+    }
+    for (let at = 0; at < 40; at++) stand(`far${at}`, `Far ${at}`, (at % 8) * 260 - 910, 1100 + Math.floor(at / 8) * 200)
+    for (let at = 0; Object.keys(edges).length < count; at++) if (at % 40 !== (at * 7 + 3) % 40) join(`far${at % 40}`, `far${(at * 7 + 3) % 40}`)
+    useDoc.getState().setDocument({ ...doc, nodes, edges })
+  }, connectors)
+
+test('on a drawing with more connectors than the dots move on, a still arrowhead stands on each connector of the shape that carries, in the card and on the drawing, and the stage rests while the card is up; with one connector fewer the dots move', async ({ page }) => {
+  const errors = await openApp(page, 'app=basic&sample=layered-system&mode=2d')
+  const connectors = () => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.edges).length)
+  await layHub(page, DOTS_UP_TO + 1)
+  await expect.poll(connectors).toBe(DOTS_UP_TO + 1)
+  await page.evaluate(() => window.__app.runCommand('view.fit'))
+  await viewAtRest(page)
+  const asked = (await headsOf(page, 'Hub')).flow.asked
+
+  // One connector more than the dots move on: an arrowhead stands on each of the twelve lines of "Hub", six that come in and six that go out.
+  await restOn(page, 'Hub')
+  await expect(page.locator(MAP)).toHaveAttribute('data-flow', 'still')
+  await expect.poll(async () => await headsOf(page, 'Hub')).toMatchObject({ visible: true, flow: { still: true, connectors: 12, dots: 12, asked } })
+  const { heads } = await headsOf(page, 'Hub', true)
+  expect(heads.filter((head) => head.arrivesAt === 'Hub')).toHaveLength(6)
+  expect(heads.filter((head) => head.leaves === 'Hub')).toHaveLength(6)
+
+  // The card is still up, and the stage draws nothing more.
+  await expect.poll(() => drawnAtRest(page), { timeout: 30_000 }).toBe(0)
+  await expect(page.locator(MAP)).toHaveAttribute('data-flow', 'still')
+
+  await leave(page)
+  await expect.poll(async () => (await dotsOf(page)).visible).toBe(false)
+
+  // One connector that is none of the twelve is taken away: as many as the dots move on, and they move.
+  await page.evaluate(() => {
+    const { doc, removeEdges } = window.__app.useDoc.getState()
+    removeEdges([Object.keys(doc.edges).at(-1)])
+  })
+  await expect.poll(connectors).toBe(DOTS_UP_TO)
+  await restOn(page, 'Hub')
+  await expect(page.locator(MAP)).toHaveAttribute('data-flow', 'travel')
+  await expect.poll(async () => await dotsOf(page)).toMatchObject({ visible: true, flow: { still: false, connectors: 12 } })
+  await expect.poll(async () => (await dotsOf(page)).flow.asked).toBeGreaterThan(asked)
+
+  // The card goes: no dot, and the stage draws nothing more.
+  await leave(page)
+  await expect.poll(async () => (await dotsOf(page)).visible).toBe(false)
+  await expect.poll(() => drawnAtRest(page), { timeout: 30_000 }).toBe(0)
+
   expect(errors).toEqual([])
 })

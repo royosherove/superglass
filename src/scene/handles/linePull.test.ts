@@ -21,6 +21,7 @@ import { nameRoom } from '../nodes/labelLayout'
 import { giveBackBesideMoved, movedShapeSays, wentWithItSays } from './bendRemoval'
 import { drawnRoutes } from './carried'
 import { HANDLING_SAYS, pullAt, pullCursor, removeBend, removeBendInHand, startBendMove, startEndDrag, startLinePull } from './edgeDrags'
+import { cancelHandleDrag } from './drag'
 import { NONE_LEFT, useHandleState } from './handleStore'
 import { DRAG_THRESHOLD } from './metrics'
 import { doublingsBack, planOf } from './waypointMath'
@@ -865,5 +866,98 @@ describe('a pull on a connector of which an end stands elsewhere while a later p
     expect(bends(LINE)).not.toEqual(before)
     expect(past()).toBe(1)
     expect(toasts()).toEqual([])
+  })
+})
+
+describe('another drawing opens while a handle is held', () => {
+  /** The drawing on the stage again, with the same shapes and connectors, under another id. */
+  const twin = (): ArchDocument => ({ ...structuredClone(doc()), id: 'another' })
+  const open = (drawing: ArchDocument): ArchDocument => {
+    useDoc.getState().setDocument(drawing)
+    return doc()
+  }
+  /** What a drag leaves behind while it lasts: steps of Undo, an open step, the unsaved mark, the handle, the word of the drag and its cursor. */
+  const left = (): unknown[] => {
+    const { past, inGesture, dirty } = useDoc.getState()
+    const { pressed, dragging } = useHandleState.getState()
+    const cursor = Array.from(document.head.querySelectorAll('style')).some((style) => style.textContent?.includes('cursor'))
+    return [past.length, inGesture(), dirty, pressed, dragging, useUI.getState().gesture, cursor]
+  }
+  const NOTHING = [0, false, false, null, false, null, false]
+
+  // A row that failed with a handle in hand leaves the next one a free pointer.
+  afterEach(() => void cancelHandleDrag())
+
+  it('a bend point pressed and not yet dragged is let go there: moving on begins no drag, and letting go writes nothing and is no click', () => {
+    startLinePull(press(-80, 0), 'e_ab')
+    fire('pointermove', -80, 40)
+    fire('pointerup', -80, 40)
+    useHandleState.setState({ inHand: null })
+    startBendMove(press(-56, 40), 'e_ab', 1, { x: -56.25, y: 12, z: 40 })
+    const arrived = open(twin())
+    fire('pointermove', -56, 170)
+    fire('pointerup', -56, 170)
+    expect(doc()).toBe(arrived)
+    expect(left()).toEqual(NOTHING)
+    // A click on the dot would take the bend point in hand.
+    expect(useHandleState.getState().inHand).toBeNull()
+  })
+
+  it('a pulled line that has travelled ends the moment the other drawing opens, before the pointer moves again, and the move and the release after it write nothing', () => {
+    startLinePull(press(-80, 0), 'e_ab')
+    fire('pointermove', -80, 60)
+    expect(left().slice(4)).toEqual([true, 'move', true])
+    const arrived = open(twin())
+    expect(left()).toEqual(NOTHING)
+    fire('pointermove', -80, 120)
+    fire('pointerup', -80, 120)
+    expect(doc()).toBe(arrived)
+    expect(left()).toEqual(NOTHING)
+  })
+
+  it('the same drawing put anew under a pulled line ends nothing by itself: the line stays in hand until the pointer moves', () => {
+    startLinePull(press(-80, 0), 'e_ab')
+    fire('pointermove', -80, 60)
+    open(structuredClone(doc()))
+    expect(useHandleState.getState().dragging).toBe(true)
+    expect(useUI.getState().gesture).not.toBeNull()
+    fire('pointerup', -80, 60)
+    expect(left().slice(3)).toEqual(NOTHING.slice(3))
+  })
+
+  it('a press hears of other drawings from the moment it lands until it ends, however it ends, and no longer', () => {
+    let hearing = 0
+    const subscribe = useDoc.subscribe
+    const counted = vi.spyOn(useDoc, 'subscribe').mockImplementation(((listener: Parameters<typeof subscribe>[0]) => {
+      const off = subscribe(listener)
+      let on = true
+      hearing += 1
+      return () => {
+        if (on) hearing -= 1
+        on = false
+        off()
+      }
+    }) as typeof subscribe)
+    const ENDS: Array<() => unknown> = [
+      () => fire('pointerup', -80, 60),
+      () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })),
+      () => window.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1 })),
+      () => window.dispatchEvent(new Event('blur')),
+      () => open(twin()),
+    ]
+    try {
+      for (const travels of [false, true]) {
+        for (const end of ENDS) {
+          useDoc.getState().setDocument(tiny())
+          expect(startLinePull(press(-80, 0), 'e_ab')).toBe(true)
+          if (travels) fire('pointermove', -80, 60)
+          expect(hearing).toBe(1)
+          end()
+          expect(hearing).toBe(0)
+        }
+      }
+    } finally {
+      counted.mockRestore()
+    }
   })
 })

@@ -99,6 +99,8 @@ export function followLayerDrag(down: NamePress, layerId: ID, at: { x: number; z
   if (down.pointerType !== 'mouse' || down.button !== 0 || down.shiftKey || down.altKey || down.ctrlKey || down.metaKey) return () => false
   let dragged = false
   let raise: Raise | null = null
+  /** True once the drag has ended. Another drawing can end it inside the first write of its own beginning. */
+  let over = false
 
   const move = (e: PointerEvent) => {
     if (e.pointerId !== down.pointerId) return
@@ -108,6 +110,8 @@ export function followLayerDrag(down: NamePress, layerId: ID, at: { x: number; z
       if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) <= CLICK_SLOP) return
       dragged = true
       raise = begin(down, layerId, at)
+      // Ended while it began: what the beginning set is taken down, and nothing is laid in the drawing that opened.
+      if (over) return end()
     }
     if (!raise) return stop()
     pointer = { x: e.clientX, y: e.clientY }
@@ -122,6 +126,7 @@ export function followLayerDrag(down: NamePress, layerId: ID, at: { x: number; z
     useDoc.getState().setLayerGap(layerId, raise.room + roomShownAs(travel, currentDoc().settings.layerSpacing))
   }
   const end = () => {
+    over = true
     stop()
     pointer = null
     if (raise) useUI.getState().setGesture(null)

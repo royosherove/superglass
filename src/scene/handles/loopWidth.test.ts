@@ -445,6 +445,19 @@ describe('how a drag of a square ends', () => {
   })
 })
 
+describe('another drawing opens while a square is in hand', () => {
+  it('the drag ends there: the plate and the word of the drag go at once, and a window that loses focus after it writes nothing', () => {
+    const hand = hold('out')
+    hand.to(-30)
+    useDoc.getState().setDocument({ ...drawingOf([HOME, EAST], [['h', 'e']]), id: 'another' })
+    const arrived = held()
+    expect([useHandleState.getState().pressed, useDoc.getState().inGesture(), useUI.getState().gesture, plate()]).toEqual([null, false, null, null])
+    window.dispatchEvent(new Event('blur'))
+    hand.letGo()
+    expect(sameAs(held(), arrived)).toBe(true)
+  })
+})
+
 describe('a square at rest under the pointer and a double click on it', () => {
   const shaped = (): ArchDocument => patched(drawingOf([HOME, EAST], [['h', 'e']]), { wide: 0.3 })
   const twice = (): ThreeEvent<MouseEvent> => ({ stopPropagation: vi.fn() }) as unknown as ThreeEvent<MouseEvent>

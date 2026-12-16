@@ -32,6 +32,7 @@ import { show, showSome } from '../src/api/fields'
 import { textSaid } from '../src/api/labelSaid'
 import { tellingOf } from '../src/api/movieFilm'
 import { MAKE_A_MOVIE } from '../src/api/movieTold'
+import { innerDiagram } from '../src/api/view'
 import { filmOf } from '../src/export/movie'
 import type { Film } from '../src/export/movie'
 import { addChromiumLine, isRelease, PICTURES_IN_A_RELEASE } from '../cli/host/installed'
@@ -879,7 +880,7 @@ export class Exporter {
     const inHand = await withStoredPictures(flattenToRoot(source), this.files, format)
     let doc = inHand.doc
     if (options.diagram !== undefined) {
-      const inner = typeof options.diagram === 'string' ? diagramAsDocument(doc, options.diagram) : null
+      const inner = typeof options.diagram === 'string' && innerDiagram(doc, options.diagram) ? diagramAsDocument(doc, options.diagram) : null
       if (!inner) {
         const known = Object.keys(doc.diagrams ?? {})
         throw new ExportError(`"options.diagram" ${show(options.diagram)} is not a sub-diagram of this document${known.length ? ` (it has ${showSome(known, (id) => id)})` : ' (it has none)'}.`)

@@ -5,6 +5,7 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRun } from '../../factory/runStore'
 import type { Flowing } from '../../hoverFlow/flowing'
+import { DOTS_UP_TO, isLargeDrawing } from '../../hoverFlow/large'
 import { createLayer, createNode } from '../../model/defaults'
 import { drawing, wire } from '../../model/testing/drawing'
 import type { ArchDocument, EdgeItem, ID } from '../../model/types'
@@ -68,6 +69,7 @@ afterEach(() => {
   useSim.setState({ playing: false })
   pageFlow.tellPlaying(false)
   pageFlow.tellLessMotion(false)
+  pageFlow.tellLarge(false)
   vi.unstubAllGlobals()
 })
 
@@ -217,6 +219,58 @@ describe('which shape the page shows the way for', () => {
     show('agent', { by: 'pointer' })
 
     expect(told.map((answer) => answer?.travel)).toEqual([false])
+  })
+
+  it.each([
+    ['AI factory', 'factory'],
+    ['Basic', 'basic'],
+  ] as const)('in %s the map wears still on a drawing of one connector more than the dots move on', (_name, appMode) => {
+    act(() => useUI.setState({ appMode }))
+    act(() => useDoc.setState({ doc: hubOfTwelve(DOTS_UP_TO + 1) }))
+
+    show('hub', { by: 'pointer' })
+
+    expect(pageFlow.flowingNow()).toMatchObject({ of: { shape: 'hub' }, travel: false })
+    expect(worn()).toBe('still')
+  })
+
+  it('the map wears travel on a drawing of as many connectors as the dots move on', () => {
+    act(() => useDoc.setState({ doc: hubOfTwelve(DOTS_UP_TO) }))
+
+    show('hub', { by: 'pointer' })
+
+    expect(worn()).toBe('travel')
+  })
+
+  it('never answers that something travels for a card that comes on a drawing of one connector more', () => {
+    act(() => useDoc.setState({ doc: hubOfTwelve(DOTS_UP_TO + 1) }))
+
+    show('hub', { by: 'pointer' })
+
+    expect(told.map((answer) => answer?.travel)).toEqual([false])
+  })
+
+  it('a connector added while the card is up turns travel to still, and its undo turns it back, each told once', () => {
+    act(() => useDoc.setState({ doc: hubOfTwelve(DOTS_UP_TO) }))
+    show('hub', { by: 'pointer' })
+
+    act(() => void useDoc.getState().addEdge({ source: 'other0', target: 'other1' }))
+    const added = worn()
+    act(() => useDoc.getState().undo())
+
+    expect([added, worn()]).toEqual(['still', 'travel'])
+    expect(told.map((answer) => answer?.travel)).toEqual([true, false, true])
+  })
+
+  it('where less motion is asked the map of a drawing that is large no longer still wears still', () => {
+    lessMotion = true
+    act(() => useDoc.setState({ doc: hubOfTwelve(DOTS_UP_TO + 1) }))
+    show('hub', { by: 'pointer' })
+
+    act(() => useDoc.setState({ doc: hubOfTwelve(DOTS_UP_TO) }))
+
+    expect(told.map((answer) => answer?.travel)).toEqual([false])
+    expect(worn()).toBe('still')
   })
 
   it('answers for the pointer’s card that comes in the step in which the open card closes', () => {
@@ -371,6 +425,14 @@ describe('the way a stroke of the map wears', () => {
 })
 
 describe('what the hook of the map costs on a large drawing', () => {
+  it('the question whether a drawing is large walks its connectors once and reads none of them', () => {
+    const { doc, count } = connectorsCounted(hubOfTwelve(5000))
+
+    isLargeDrawing(doc)
+
+    expect(count).toEqual({ walks: 1, read: 0 })
+  })
+
   /** The hook alone, as the map of a card calls it. */
   const Told = ({ shape }: { shape: ID }) => (useHoverFlow('shape', shape), null)
 

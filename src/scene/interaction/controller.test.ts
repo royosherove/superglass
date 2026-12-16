@@ -4122,6 +4122,47 @@ describe('another drawing opens while something is in hand', () => {
     expect(useDoc.getState().past).toHaveLength(0)
   })
 
+  describe('a shape of the left bar', () => {
+    /** A button of the bar: it arms its shape as the press lands on it. */
+    let button: HTMLElement
+    const elementFromPoint = Object.getOwnPropertyDescriptor(document, 'elementFromPoint')
+    beforeEach(() => {
+      button = document.createElement('button')
+      button.addEventListener('pointerdown', () => ui().startPlacing({ concept: 'database' }))
+      document.body.append(button)
+      // A shape that is armed asks what is under the pointer: the stage.
+      Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => canvas })
+    })
+    afterEach(() => {
+      button.remove()
+      if (elementFromPoint) Object.defineProperty(document, 'elementFromPoint', elementFromPoint)
+      else Reflect.deleteProperty(document, 'elementFromPoint')
+    })
+
+    it('carried out of the bar by a press that is still down, it is put down: the tool is Select and letting go over the stage drops nothing', () => {
+      const twin = { ...structuredClone(doc()), id: 'another' }
+      button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, isPrimary: true, pointerId: 1, pointerType: 'mouse', clientX: 20, clientY: 20 }))
+      expect(ui().tool).toBe('place')
+      useDoc.getState().setDocument(twin)
+      const opened = doc()
+      expect([ui().tool, ui().placing]).toEqual(['select', null])
+      fire('pointerup', ...EMPTY)
+      expect(doc()).toBe(opened)
+      expect(shapeCount()).toBe(Object.keys(twin.nodes).length)
+      expect(useDoc.getState().past).toHaveLength(0)
+    })
+
+    it('armed with no press down, it stays armed: the next click on the stage drops it into the drawing that opened', () => {
+      const twin = { ...structuredClone(doc()), id: 'another' }
+      click(20, 20)
+      ui().startPlacing({ concept: 'database' })
+      useDoc.getState().setDocument(twin)
+      expect(ui().tool).toBe('place')
+      click(...EMPTY)
+      expect(shapeCount()).toBe(Object.keys(twin.nodes).length + 1)
+    })
+  })
+
   describe('with the selection kept to what the drawing holds, as the app keeps it', () => {
     let stopSync = (): void => {}
     beforeEach(() => {

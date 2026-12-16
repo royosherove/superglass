@@ -10,7 +10,7 @@ import { factoryProblems } from '../../src/api/factoryText'
 import { showWhole } from '../../src/api/fields'
 import { IMPORT_WORDS } from '../../src/api/traces'
 import { MOST_TUTORIAL_LINE, MOST_TUTORIAL_LINES } from '../../src/api/tutorialMark.mjs'
-import { addedViewSaid, FACTORY_VIEW_IDS, FACTORY_VIEW_NAMES, innerDiagram, isAddedViewId } from '../../src/api/view'
+import { addedViewSaid, FACTORY_VIEW_IDS, FACTORY_VIEW_NAMES, idSaid, innerDiagram, isAddedViewId } from '../../src/api/view'
 import type { AddedViewId, UiFactoryView } from '../../src/api/view'
 import { known } from '../../src/extend/known'
 import { adviseFactory, countFindings } from '../../src/factory/advice'
@@ -289,7 +289,7 @@ function quoted(text: string, most = 80): string {
 function named(content: DiagramContent, shapeIds: string[], most = 30): string {
   const parts = shapeIds.slice(0, most).map((shape) => {
     const node = shapeIn(content.nodes, shape)
-    return node ? `${shape} ${quoted(node.label)}` : shape
+    return node ? `${shape} ${quoted(node.label)}` : idSaid(shape)
   })
   if (shapeIds.length > most) parts.push(`and ${shapeIds.length - most} more`)
   return parts.join(', ')
@@ -298,7 +298,7 @@ function named(content: DiagramContent, shapeIds: string[], most = 30): string {
 function connectorsNamed(content: DiagramContent, edgeIds: string[], most = 20): string {
   const parts = edgeIds.slice(0, most).map((edge) => {
     const item = connectorIn(content.edges, edge)
-    if (!item) return edge
+    if (!item) return idSaid(edge)
     const from = content.nodes[item.source.nodeId]
     const to = content.nodes[item.target.nodeId]
     return `${edge} (${from ? quoted(from.label) : item.source.nodeId} to ${to ? quoted(to.label) : item.target.nodeId})`

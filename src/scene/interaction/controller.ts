@@ -128,6 +128,8 @@ let pressBeganOnStage = false
 let pressBeganOnButton = false
 let pressBeganAt = 0
 let armedAt = -1
+/** True from a press anywhere on the page until it is let go, taken away or left behind by the window. */
+let pressIsDown = false
 /**
  * True while a press that keeps what it arms armed is going on (Shift held, on a tile or a button: armed.ts):
  * from the moment it lands until its click has been delivered, with no key in between. A shape that is armed
@@ -1262,6 +1264,7 @@ function onPointerDown(e: PointerEvent): void {
   pressBeganOnButton =
     e.target instanceof Element && e.target.closest('button, [role="button"], [role="option"], [draggable="true"]') !== null
   pressBeganAt = performance.now()
+  pressIsDown = true
   endKeepingPress()
   keepingPress = pressKeepsArmed({ primary, onButton: pressBeganOnButton, shift: e.shiftKey })
   if (primary) lastPresses = [lastPresses[1], e]
@@ -1325,6 +1328,7 @@ function onPointerMove(e: PointerEvent): void {
 
 function onPointerUp(e: PointerEvent): void {
   notePointer(e)
+  pressIsDown = false
   setStagePressed(false)
   endKeepingPressSoon()
   const pressed = pressedOn
@@ -1339,14 +1343,21 @@ function onPointerUp(e: PointerEvent): void {
   // Dragging a shape straight out of the rail: the rail armed the place tool when the press began there,
   // and letting go over the stage drops the shape.
   const ui = useUI.getState()
-  if (ui.tool !== 'place' || !ui.placing || stageBusy(ui) || e.button !== 0 || pressBeganOnStage) return
-  // Only a press that started on the shape's button, or that armed the tool, is such a drag: letting go of a
-  // slider or a panel edge over the stage while a shape happens to be armed must not drop it.
-  if (!pressBeganOnButton && armedAt < pressBeganAt) return
+  if (!cameOutOfRail(ui) || stageBusy(ui) || e.button !== 0) return
   dropArmedShape(sampleOf(e))
 }
 
+/**
+ * Whether the latest press took the armed shape out of the rail: it began off the stage, on the shape's button
+ * or by arming the tool. Letting go of a slider or a panel edge over the stage while a shape happens to be
+ * armed is no such drag.
+ */
+function cameOutOfRail(ui: UIState): boolean {
+  return ui.tool === 'place' && ui.placing !== null && !pressBeganOnStage && (pressBeganOnButton || armedAt >= pressBeganAt)
+}
+
 function onPointerCancel(e: PointerEvent): void {
+  pressIsDown = false
   setStagePressed(false)
   // A press the browser took away has no click to come.
   endKeepingPress()
@@ -1437,6 +1448,7 @@ function tellClickSoon(click: StageClick): void {
 function onBlur(): void {
   interrupt()
   goDark()
+  pressIsDown = false
   setStagePressed(false)
   endKeepingPress()
 }
@@ -1541,7 +1553,13 @@ function onDocChange(state: DocState, prev: DocState): void {
   if (state.doc === prev.doc) return
   // Another drawing is on the stage: what is in hand was begun in the one that left, and ends as it does where
   // the window loses focus, so its release lays nothing here. A change of the same drawing ends nothing.
-  if (state.doc.id !== prev.doc.id) interrupt()
+  if (state.doc.id !== prev.doc.id) {
+    interrupt()
+    // A shape on its way out of the rail was meant for the drawing that left: it is put down, as Escape puts down
+    // a press with its armed shape. One that is armed with no press down stays armed.
+    const ui = useUI.getState()
+    if (pressIsDown && cameOutOfRail(ui)) ui.setTool('select')
+  }
   // The loop that is lit may be gone or lie elsewhere, in this drawing or in another that was opened.
   goDark()
   // Hiding or locking a layer changes what reacts; grid and spacing settings move the ghost.

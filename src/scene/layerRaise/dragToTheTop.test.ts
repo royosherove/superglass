@@ -202,6 +202,25 @@ describe('a layer held by its name when another drawing opens', () => {
     expect([toasts(), kept()]).toEqual([[], opened])
   })
 
+  it('ended inside the first write of its own beginning, it leaves nothing in hand: no word of a drag, no pointer, no room, no step of Undo and no sentence, at once and after two more moves and the release', () => {
+    setSpread(0)
+    // The drag begins by opening the Spread: whoever hears that write puts another drawing on the stage at once.
+    const off = useDoc.subscribe(() => {
+      off()
+      openACopy()
+    })
+    pressName()
+    send('pointermove', 400)
+    const opened = kept()
+    const left = () => [atRest(), room(), kept(), toasts()]
+    const nothing = [[null, null, false], {}, opened, []]
+    expect(left()).toEqual(nothing)
+    send('pointermove', 300)
+    send('pointermove', 200)
+    letGo()
+    expect(left()).toEqual(nothing)
+  })
+
   it('is still held after a change of the same drawing: let go at the top, it is hidden', () => {
     pressName()
     dragTo()

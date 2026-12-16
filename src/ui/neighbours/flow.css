@@ -30,7 +30,7 @@
   }
 }
 
-/* Less motion: nothing travels. An arrowhead that points right stands at the middle of the box, its upper and its lower half each a gradient. */
+/* Less motion or a large drawing: nothing travels. An arrowhead that points right stands at the middle of the box, its upper and its lower half each a gradient. */
 .neighbours[data-flow='still'] .neighbours__stroke[data-way] {
   background-image:
     linear-gradient(to top right, currentColor calc(50% - 0.5px), transparent calc(50% + 0.5px)), linear-gradient(to bottom right, currentColor calc(50% - 0.5px), transparent calc(50% + 0.5px));

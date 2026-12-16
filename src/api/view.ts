@@ -1077,11 +1077,11 @@ export function personNowSees(view: ViewState, document?: ArchDocument): string 
 export const innerDiagram = (doc: ArchDocument | undefined, id: ID) => (doc?.diagrams && Object.hasOwn(doc.diagrams, id) ? doc.diagrams[id] : undefined)
 
 /**
- * An id that a tab sent, as a sentence of the view says it: as it is where it is of the plain alphabet of a
+ * An id that a tab sent, as a sentence to an agent says it: as it is where it is of the plain alphabet of a
  * drawing's ids, so that whoever reads it can hand it back; any other word in its place is said as a name is
- * (`quoted`), on one line, cut and in quotation marks, so that it never reads on as words of the view.
+ * (`quoted`), on one line, cut and in quotation marks, so that it never reads on as words of the sentence.
  */
-const idSaid = (id: string): string => (isUsableId(id) ? id : quoted(id))
+export const idSaid = (id: string): string => (isUsableId(id) ? id : quoted(id))
 
 /** What `POST …/ui` adds to its answer for a request that asked for a report (`"report": true`) and that a page answered. */
 export interface ViewReport {

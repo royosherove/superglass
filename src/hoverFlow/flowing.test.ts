@@ -110,6 +110,52 @@ describe('the shape whose dots may move now', () => {
     expect(place.flowingNow()).toEqual({ of: { shape: 'lead' }, since: 1000, travel: false })
   })
 
+  it('answers on a large drawing, from the same moment, with nothing travelling', () => {
+    place.tellShown({ shape: 'lead' })
+    time = 1500
+
+    place.tellLarge(true)
+
+    expect(place.flowingNow()).toEqual({ of: { shape: 'lead' }, since: 1000, travel: false })
+  })
+
+  it('never answers that something travels for a card that comes up on a large drawing', () => {
+    place.tellLarge(true)
+    const travels: (boolean | undefined)[] = []
+    const stop = place.onFlowing(() => travels.push(place.flowingNow()?.travel))
+
+    place.tellShown({ shape: 'lead' })
+
+    expect(travels).toEqual([false])
+    stop()
+  })
+
+  it('tells its listeners once when the drawing turns large while a card is up, and once when it is large no longer', () => {
+    place.tellShown({ shape: 'lead' })
+    const travels: (boolean | undefined)[] = []
+    const stop = place.onFlowing(() => travels.push(place.flowingNow()?.travel))
+
+    place.tellLarge(true)
+    place.tellLarge(false)
+
+    expect(travels).toEqual([false, true])
+    stop()
+  })
+
+  it('lets nothing travel while less motion is asked or the drawing is large: neither lifts the other', () => {
+    place.tellShown({ shape: 'lead' })
+    place.tellLessMotion(true)
+    place.tellLarge(true)
+
+    place.tellLessMotion(false)
+    const withoutLessMotion = place.flowingNow()?.travel
+    place.tellLessMotion(true)
+    place.tellLarge(false)
+    const onASmallDrawing = place.flowingNow()?.travel
+
+    expect([withoutLessMotion, onASmallDrawing]).toEqual([false, false])
+  })
+
   it('tells a listener only where the answer changed', () => {
     const told = vi.fn()
     const stop = place.onFlowing(told)

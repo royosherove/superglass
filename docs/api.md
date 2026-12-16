@@ -608,8 +608,13 @@ saved from the app); again for the one before. The last 50 states are kept, in `
 workspace folder. Answers like `ops` does, with `remaining` (how many more steps back are kept), or `400` when
 there is nothing to undo. An undo that would leave the drawing longer than a drawing file may be (the runs kept
 in it stay) is refused the same way as a whole document (`400`), and the earlier state stays kept. An undo
-whose newest earlier state cannot be read as a drawing (it is longer than a drawing file may be, or it is no
-drawing) answers `400` too, but that state is not kept: the next undo goes to the state before it, where one is kept. Where the
+whose newest earlier state is no drawing answers `400` too, and that state is not kept: the next undo goes to
+the state before it, where one is kept. One whose newest earlier state is longer than a drawing file may be
+answers `400` and moves that state aside in the same folder, as `too-long-to-undo-<number>.json.aside`: the
+message names the file, and an undo does not count it any more. At most three such files are kept for a
+diagram: while three lie there, such a state is removed, and the message says so. One whose newest earlier
+state cannot be opened (a file that the server may not read) answers `400` and changes nothing: undo goes on
+once that file can be read or is taken out of the folder. Where the
 earlier state cannot be removed once the diagram is put back (a `.history` folder that cannot be written to),
 the undo is done all the same and its answer carries `note`, a sentence that says so. The undo after it stores
 nothing: where it can remove that state by then, it answers the diagram as it is, with `unchanged: true` and a

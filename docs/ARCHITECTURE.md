@@ -580,7 +580,8 @@ for no frame itself.
   treated as "pointer went down on empty space".
 - `cancelActiveGesture()` (same file) aborts the gesture in progress and returns true if there was one; the
   Escape command calls it. Handles cancel their own drags on Escape. Another drawing on the stage ends a gesture
-  in progress as a lost window does (`interrupt`): nothing is put back and nothing is laid.
+  in progress as a lost window does (`interrupt`): nothing is put back and nothing is laid; a handle that is held,
+  a rim arrow that is carried and a shape on its way out of the rail are let go with it.
 - While a gesture owns the pointer, call `bridge.camera?.setInputEnabled(false)` and re-enable it afterwards, and
   publish it with `useUI.setGesture(kind)` (the status bar and the floating toolbar react to it).
 - react-three-fiber's canvas listeners run before the camera controls' listeners for the same DOM event, so a
@@ -3847,9 +3848,10 @@ shows an explanation or a decision names it.
   is shown now, and `BEAT_MS` is how long one beat lasts. The place of the page is made once, in
   `src/ui/neighbours/flowPlace.ts`. The card writes it through `useHoverFlow` (`src/ui/neighbours/useHoverFlow.ts`), which
   the map of a card calls: it tells the place whether a run plays, or on a plain diagram (Basic) whether the data
-  flow plays, and whether less motion is asked, then the shape of the card, and nothing for the card that is open
-  or for a shape with no map. The box of the map wears
-  `data-flow` as the place answers (`travel`, or `still` where less motion is asked), and a stroke wears
+  flow plays, whether less motion is asked, and whether the drawing is a large one (`isLargeDrawing` of
+  `src/hoverFlow/large.ts`: more connectors than `DOTS_UP_TO`, told again whenever the drawing changes), then
+  the shape of the card, and nothing for the card that is open or for a shape with no map. The box of the map wears
+  `data-flow` as the place answers (`travel`, or `still` where less motion is asked and on a large drawing), and a stroke wears
   `data-way` (`one` or `both`, from `src/ui/neighbours/ways.ts`). The mark is painted by
   `src/ui/neighbours/flow.css` alone: a dot that crosses the stroke once a beat, or a still arrowhead; a test
   holds the sheet's time equal to `BEAT_MS`.
@@ -3865,7 +3867,7 @@ shows an explanation or a decision names it.
   named `hover-flow` (`dotMesh.ts`); `dots.ts` works out where each dot stands and `figures.ts` holds the
   sizes. The list of connectors is made only when the shape, the routes as they are drawn or the picture of a
   run changes, and the dots are spaced anew only when the camera moves. While no card is up the mesh is not
-  visible, costs no draw call and asks for no frame. With reduced motion each of those connectors wears one
+  visible, costs no draw call and asks for no frame. With reduced motion, and on a large drawing, each of those connectors wears one
   small still arrowhead at its middle instead of dots, drawn by the same mesh; it points the way the connector
   carries and asks for no frame while it stands. Nothing is drawn in a saved picture; what the mesh reads of the
   page is `reads.ts`, the same in both interfaces.

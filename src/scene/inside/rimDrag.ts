@@ -26,7 +26,7 @@ import { useRim } from './rimState'
  *   shape that takes no part in a run (the lists grey the same shapes);
  * - let go over such a shape: the connector in the diagram above says it, in one undo step (`setEndInside`).
  *   Let go over nothing, or Esc: nothing changed. Nothing is written while it is carried, so a slip never
- *   takes a way off;
+ *   takes a way off; another drawing that opens on the stage ends it the same way, pressed or carried;
  * - a press that never travels is a click: `onTap` (on the arrow and on the plate's words it goes to the
  *   shape outside, on the ring's square it opens the list);
  * - a press that travels takes the arrow's end, as a connector's end is taken: the arrow goes with the pointer
@@ -112,6 +112,8 @@ interface Session {
 }
 
 let session: Session | null = null
+/** Stops hearing the store: laid and taken off with the window listeners of the session. */
+let offStore: (() => void) | null = null
 
 const MODIFIER_KEYS = new Set(['Shift', 'Alt', 'Meta', 'Control', 'AltGraph', 'CapsLock'])
 
@@ -133,6 +135,9 @@ function listen(on: boolean): void {
   }
   if (on) window.addEventListener('blur', onBlur)
   else window.removeEventListener('blur', onBlur)
+  offStore?.()
+  // Another drawing on the stage: nothing was written, nothing is, and the press is no click. The same drawing put anew ends nothing.
+  offStore = on ? useDoc.subscribe((state, prev) => (session && state.doc.id !== prev.doc.id ? finish(session) : undefined)) : null
 }
 
 function setCursor(cursor: string): void {

@@ -3,7 +3,8 @@ import type { ID } from '../model/types'
 /*
  * For which shape the dots that show the way of its connectors may move now: one fact for the whole page, for
  * whoever draws them. It reads nothing itself: its writers say which card with a small map is up, whether a
- * run plays, whether a step moves and whether less motion is asked, and it is made with a clock.
+ * run plays, whether a step moves, whether less motion is asked and whether the drawing is a large one, and it
+ * is made with a clock.
  */
 
 export interface Flowing {
@@ -11,7 +12,7 @@ export interface Flowing {
   of: { shape: ID }
   /** The moment since which this answer stands, by the place's clock: the beat is counted from it. */
   since: number
-  /** False where less motion is asked: nothing travels. */
+  /** False where less motion is asked and on a large drawing: nothing travels. */
   travel: boolean
 }
 
@@ -28,6 +29,8 @@ export interface FlowingPlace {
   tellMoving(is: boolean): void
   /** Says whether less motion is asked. */
   tellLessMotion(is: boolean): void
+  /** Says whether the drawing is a large one (./large.ts). */
+  tellLarge(is: boolean): void
 }
 
 const same = (a: Flowing | null, b: Flowing | null): boolean => a === b || (a !== null && b !== null && a.of.shape === b.of.shape && a.since === b.since && a.travel === b.travel)
@@ -38,6 +41,7 @@ export function flowingPlace(clock: () => number): FlowingPlace {
   let playing = false
   let moving = false
   let lessMotion = false
+  let large = false
   let flowing: Flowing | null = null
   const listeners = new Set<() => void>()
 
@@ -45,7 +49,7 @@ export function flowingPlace(clock: () => number): FlowingPlace {
   function answer(): Flowing | null {
     if (shown === null || playing || moving) return null
     const since = flowing?.of.shape === shown.shape ? flowing.since : clock()
-    return { of: shown, since, travel: !lessMotion }
+    return { of: shown, since, travel: !lessMotion && !large }
   }
 
   /** Takes the answer anew after a writer spoke; the listeners are told where it changed. */
@@ -76,6 +80,10 @@ export function flowingPlace(clock: () => number): FlowingPlace {
     },
     tellLessMotion(is) {
       lessMotion = is
+      settle()
+    },
+    tellLarge(is) {
+      large = is
       settle()
     },
   }

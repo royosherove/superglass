@@ -18,6 +18,9 @@ import { DRAG_THRESHOLD } from './metrics'
  * claiming the press, silencing the camera, turning the whole drag into a single undo step, cancelling on
  * Escape, and always putting everything back however the drag ends.
  *
+ * Another drawing that opens on the stage ends it there: what was held belongs to the drawing that left, and
+ * nothing of it is written into the one that opened.
+ *
  * On a touch screen the camera is silenced only once the finger drags the handle: a second finger that lands
  * before that makes it a pinch, the handle lets go and the camera zooms (as for a finger on a shape, see the
  * interaction module).
@@ -87,6 +90,8 @@ interface Session {
 }
 
 let session: Session | null = null
+/** Stops hearing the store: laid and taken off with the window listeners of the session. */
+let offStore: (() => void) | null = null
 
 const MODIFIER_KEYS = new Set(['Shift', 'Alt', 'Meta', 'Control', 'AltGraph', 'CapsLock'])
 
@@ -118,6 +123,8 @@ function listen(on: boolean): void {
   // Not captured: a captured `blur` would also fire for every field that loses focus inside the page.
   if (on) window.addEventListener('blur', onBlur)
   else window.removeEventListener('blur', onBlur)
+  offStore?.()
+  offStore = on ? useDoc.subscribe((state, prev) => onDrawing(state.doc.id, prev.doc.id)) : null
 }
 
 /** Keeps the camera out of the drag: switched off once, and switched back on by `finish` only if it was. */
@@ -147,7 +154,7 @@ function finish(s: Session, how: Ending): void {
   if (s.started) {
     s.spec.ending?.()
     const doc = useDoc.getState()
-    // 'interrupted': someone else already closed the undo step (undo, a new document); leave history alone.
+    // 'interrupted': someone else already closed the undo step (undo, another drawing on the stage); leave history alone.
     if (how === 'commit') doc.commit()
     else if (how === 'cancel') doc.cancel()
     if (useUI.getState().gesture === s.spec.gesture) useUI.getState().setGesture(null)
@@ -249,6 +256,15 @@ function onBlur(): void {
   if (!s) return
   if (s.started && s.spec.releasesAtLostWindow) endAsReleased(s)
   else finish(s, s.started ? 'commit' : 'cancel')
+}
+
+/**
+ * Another drawing is on the stage: the handle is let go there. A drag that has travelled ends with its step
+ * already closed by the arrival; a press that has not is no click. The same drawing put anew ends nothing.
+ */
+function onDrawing(id: string, before: string): void {
+  const s = session
+  if (s && id !== before) finish(s, s.started ? 'interrupted' : 'cancel')
 }
 
 /**

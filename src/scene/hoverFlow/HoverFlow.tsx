@@ -9,7 +9,7 @@ import { PAGE_READS } from './reads'
 /**
  * WHICH WAY THE CONNECTORS OF A SHAPE CARRY, SHOWN ON THE DRAWING. While the card of a shape is up, a row of
  * small dots moves along each of its connectors that carries, from the shape it leaves to the shape it arrives
- * at, in step with the dots in the card. Where less motion is asked, one small arrowhead stands still at the
+ * at, in step with the dots in the card. Where less motion is asked, and on a large drawing, one small arrowhead stands still at the
  * middle of each of those connectors instead and points the same way. It judges nothing: which connectors carry is the rule's
  * (src/hoverFlow/rule.ts), for which shape and since when the place of the page says
  * (src/ui/neighbours/flowPlace.ts), and how far the beat has gone its pace (src/hoverFlow/pace.ts). It tells

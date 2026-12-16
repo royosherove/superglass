@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { clientAndItsNorthDot, glide } from './dotPull.ts'
 import type { Spot } from './dotPull.ts'
-import { edgeCount, homeLoopCount, homeLoopHeights, homeLoopPoint, nodeCount, nodePosition, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { edgeCount, handle, homeLoopCount, homeLoopHeights, homeLoopPoint, nodeCount, nodePosition, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
 /**
@@ -613,5 +613,72 @@ test('another drawing opens in the middle of a drag: the drag ends there and let
     const route = await shapeOnPage(page, 'n_b')
     await page.mouse.click(route.x, route.y)
     await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds as string[])).toEqual(['n_b'])
+  })
+})
+
+test('another drawing opens while a handle is held or a shape is dragged out of the left bar: it is let go there and letting go adds nothing to the drawing that opened', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'mode=2d&sample=tiny')
+  await viewAtRest(page)
+  const shapes = await nodeCount(page)
+  const asItStood = await page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
+  /** Opens the drawing as it stood before any press, as another drawing: the same shapes at the same places. */
+  const openACopy = (name: string) =>
+    page.evaluate(([json, as]) => window.__app.useDoc.getState().setDocument({ ...JSON.parse(json), id: 'd_' + as.replaceAll(' ', '_'), name: as }), [asItStood, name])
+  const drawingName = () => page.evaluate(() => window.__app.useDoc.getState().doc.name as string)
+  /** Every shape with its place and its size, as the drawing on the stage has them. */
+  const shapesNow = () =>
+    page.evaluate(() => JSON.stringify(Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { id: string; position: unknown; size: unknown }>).map((node) => [node.id, node.position, node.size])))
+  const shapesAsOpened = await shapesNow()
+  /** Selects the shape and presses the handle of its corner. */
+  const pressCorner = async (): Promise<Spot> => {
+    const shape = await shapeOnPage(page, 'n_a')
+    await page.mouse.click(shape.x, shape.y)
+    await expect.poll(() => handle(page, 'resize:se')).not.toBeNull()
+    const corner = (await handle(page, 'resize:se'))!
+    await page.mouse.move(corner.x, corner.y, { steps: 4 })
+    await page.mouse.down()
+    return corner
+  }
+
+  await test.step('a corner handle pressed and not yet dragged: after the copy opened, 130 px of travel and the release change no shape and make no step of Undo', async () => {
+    const corner = await pressCorner()
+    await openACopy('First copy')
+    await page.mouse.move(corner.x + 130, corner.y + 60, { steps: 8 })
+    expect(await ui<string | null>(page, 'gesture')).toBeNull()
+    await page.mouse.up()
+    await viewAtRest(page)
+    expect([await drawingName(), await shapesNow()]).toEqual(['First copy', shapesAsOpened])
+    expect(await undoSteps(page)).toBe(0)
+  })
+
+  await test.step('a corner handle dragged half way: the drag ends when the copy opens, before the pointer moves again, and the release writes nothing', async () => {
+    const corner = await pressCorner()
+    await page.mouse.move(corner.x + 60, corner.y + 30, { steps: 6 })
+    await expect.poll(() => ui<string | null>(page, 'gesture')).not.toBeNull()
+    await expect.poll(() => shapesNow()).not.toBe(shapesAsOpened)
+    await openACopy('Second copy')
+    await expect.poll(() => ui<string | null>(page, 'gesture')).toBeNull()
+    await page.mouse.up()
+    await viewAtRest(page)
+    expect([await drawingName(), await shapesNow()]).toEqual(['Second copy', shapesAsOpened])
+    expect(await undoSteps(page)).toBe(0)
+  })
+
+  await test.step('a shape carried out of the left bar: after the copy opened nothing is armed, and letting go over the diagram drops nothing', async () => {
+    const button = (await page.locator('[data-rail="family"]').first().boundingBox())!
+    const empty = await aboveClient(page)
+    await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2, { steps: 4 })
+    await page.mouse.down()
+    await page.mouse.move(empty.x, empty.y, { steps: 10 })
+    await expect.poll(() => ui<string>(page, 'tool')).toBe('place')
+    await openACopy('Third copy')
+    await expect.poll(() => ui<string>(page, 'tool')).toBe('select')
+    await page.mouse.up()
+    await viewAtRest(page)
+    expect(await nodeCount(page)).toBe(shapes)
+    expect([await drawingName(), await shapesNow()]).toEqual(['Third copy', shapesAsOpened])
+    expect(await undoSteps(page)).toBe(0)
+    expect(errors).toHaveLength(0)
   })
 })

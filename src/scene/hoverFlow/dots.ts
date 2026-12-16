@@ -11,7 +11,7 @@ import { DOT_PER_LINE, DOT_PX, HEAD_PER_DOT, MOST_A_LINE, ROOM, SPACE_PX } from 
  * row of dots, how far apart its dots stand for a camera, and where each stands at a moment of the beat. No
  * WebGL and no React: everything is handed in. Which connectors carry is the rule's (src/hoverFlow/rule.ts); a
  * route begins at the shape its connector leaves, so a row that runs from the start of its route to the end
- * moves toward the shape on what comes in and away from it on what goes out. Where less motion is asked a line
+ * moves toward the shape on what comes in and away from it on what goes out. Where less motion is asked, and on a large drawing, a line
  * gets one still arrowhead at its middle instead: its place and the direction of the line there.
  */
 

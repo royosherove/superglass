@@ -166,3 +166,39 @@ describe('a name that the drawing holds is said in letters alone, and a long lis
     expect(SCENARIO && noStepThere('"options.beat"', 9, SCENARIO, 0, { name: HIDDEN } as CaseSummary)).toBe(`"options.beat" 9 is not a step of ${said(HIDDEN)}: ${said(HIDDEN)} is followed, and the steps are then its own hops: it has none.`)
   })
 })
+
+/**
+ * A word that every object answers ("constructor", "toString") is a diagram of a drawing only where the drawing
+ * keeps one under it: an export that asks for such a word is refused as for any diagram that the drawing does
+ * not hold, whatever the format and with a run asked or not.
+ */
+describe("the diagram that an export asks for is one of the drawing's own", () => {
+  const EVERY_OBJECT_ANSWERS = Object.getOwnPropertyNames(Object.prototype)
+  const INSIDE = applyOps(DRAWING, [{ op: 'createSubDiagram', shape: 'a', name: 'Inside A' }]).doc
+  const DRAWINGS: [title: string, drawing: ArchDocument][] = [
+    ['with no diagram inside a shape', DRAWING],
+    ['with a diagram inside a shape', INSIDE],
+  ]
+  const ASKED = ['json', 'svg', 'png'].flatMap((format) =>
+    DRAWINGS.flatMap(([title, drawing]) => [
+      { format, title, drawing, run: {}, beside: 'alone' },
+      { format, title, drawing, run: { scenario: 'A day' }, beside: 'with a run' },
+    ]),
+  )
+
+  it.each(ASKED)('$format of a drawing $title, asked $beside: such a word is refused as any diagram that the drawing does not hold', async ({ format, drawing, run }) => {
+    const unknown = await refusal([format, { ...run, diagram: 'nope' }], drawing)
+    expect(unknown).toBe(`"options.diagram" "nope" is not a sub-diagram of this document (it has ${drawing === INSIDE ? 'g1' : 'none'}).`)
+    for (const word of EVERY_OBJECT_ANSWERS) expect(await refusal([format, { ...run, diagram: word }], drawing), word).toBe(unknown.replace('"nope"', `"${word}"`))
+  })
+
+  it('exports as JSON a diagram that a drawing made in memory keeps under such a word', async () => {
+    const drawing = structuredClone(INSIDE)
+    const own: string = 'constructor'
+    drawing.diagrams = { ...drawing.diagrams, [own]: { ...drawing.diagrams!.g1, id: own, name: 'Own' } }
+    const exporter = new Exporter({ appUrl: () => APP })
+    const file = await exporter.export(drawing, 'json', { diagram: own })
+    await exporter.close()
+    expect(JSON.parse(new TextDecoder().decode(file.bytes))).toMatchObject({ name: 'Own' })
+  })
+})

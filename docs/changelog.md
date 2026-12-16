@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- When another drawing opens while you hold a handle of the selection, carry an arrow at the edge of a diagram
+  inside a shape, or drag a shape out of the left bar, that ends there too. Letting go adds nothing to the drawing
+  that opened.
+- On a drawing with more than 500 connectors, the card of a shape shows which way its connectors lead with
+  small still arrowheads, on the drawing and in the card's small map, so that a large drawing stays smooth. On
+  smaller drawings small dots move along the connectors.
+- When an undo meets an earlier state that is too long to open as a drawing, it moves that state aside next to
+  the other earlier states, and the message names the file. An undo that stops at an earlier state it cannot
+  open says so.
 - In the simple UI, once a breakpoint is set, More in Observe has Jump to the next breakpoint and Clear all
   breakpoints, each with its key. After a clear, the same row puts the breakpoints back.
 - Your agent sets the text size on the shapes of a drawing: `shapeFontSize` in `setSettings`, from 6 to 200;

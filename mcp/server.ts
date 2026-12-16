@@ -28,6 +28,7 @@ import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_
 import { PROJECTIONS } from '../src/model/choices'
 import { fileEndsRead } from '../src/model/fileEnds'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
+import { connectorIn, shapeIn } from '../src/model/neighbours'
 import { phasesOf } from '../src/model/phases'
 import type { LoopLogic } from '../src/model/loopLogic'
 import type { ArchDocument, NodeItem, Projection } from '../src/model/types'
@@ -125,11 +126,11 @@ export function stepCloseIn(document: ArchDocument, asked: { scenario?: string; 
   const here = (diagram: string | undefined): boolean => (diagram ?? null) === asked.diagram
   const toldAlone = !steps.slice(0, asked.beat).some((one, index) => index > 0 && one.hops.length > 0 && one.say.trim() === '')
   const ends = step.hops.flatMap((hop) => {
-    const edge = here(hop.diagram) ? content?.edges[hop.edge] : undefined
+    const edge = here(hop.diagram) && content ? connectorIn(content.edges, hop.edge) : undefined
     return edge ? (hop.back ? [edge.target.nodeId, edge.source.nodeId] : [edge.source.nodeId, edge.target.nodeId]) : []
   })
   if (step.at && here(step.at.diagram)) ends.push(step.at.node)
-  const lit = toldAlone ? [...new Set(ends)].flatMap((id) => content?.nodes[id] ?? []) : []
+  const lit = toldAlone && content ? [...new Set(ends)].flatMap((id) => shapeIn(content.nodes, id) ?? []) : []
   if (lit.length === 0) return `Step ${asked.beat} is small in a picture of the whole drawing: add "shapes" with the ids of the step's shapes to close in on it.`
   // A label is a stranger's words in an answer an agent reads, and so is an id: each is said as a quotation, and a few of them.
   const names = lit.slice(0, NAMES_SAID).map((node) => (node.label.trim() ? show(node.label) : JSON.stringify(node.id)))
