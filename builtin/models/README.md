@@ -17,6 +17,7 @@ three products for it) or to an inference endpoint you run yourself (the SageMak
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
 - An LLM gateway here usually goes with: Model (`llm-inference`).
+- Packs with shapes of the same category: [Cloudflare services](../cloudflare/README.md).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

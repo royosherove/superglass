@@ -302,6 +302,9 @@
   "cloudflare-ssl-tls": { "glyph": "pen-tool", "why": "signs the certificate a site shows" },
   "cloudflare-magic-transit": { "glyph": "life-buoy", "why": "keeps a whole network afloat in a flood" },
   "cloudflare-network-firewall": { "glyph": "octagon-alert", "why": "a packet that breaks a rule stops here" },
+  "cloudflare-workflows": { "glyph": "iteration-cw", "why": "a step that is tried again until it passes" },
+  "cloudflare-workers-ai": { "glyph": "microchip", "why": "a model runs on the chips of the network" },
+  "cloudflare-ai-gateway": { "glyph": "glasses", "why": "every call to a model is watched" },
 
   "azure-app-service": { "glyph": "layout-dashboard", "why": "the screen of a web app" },
   "azure-functions": { "glyph": "message-square-code", "why": "code that answers a call" },

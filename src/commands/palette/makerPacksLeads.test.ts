@@ -90,12 +90,15 @@ const SPECT = `spect: ${c('aws-inspector')} -> ${c('cloudflare-spectrum')}`
 /** ON THE WAY TO “bot management”, in Basic alone, where Bottlerocket led, found by its begun name and a begun word of its hint. */
 const BOT_MA = `bot ma: ${c('aws-bottlerocket')} -> ${c('cloudflare-bot-management')}`
 
+/** ON THE WAY TO “workers ai”, where Spawn sub-agents led, found by an everyday word and a begun word of its hint; in the classic UI's list of Basic nothing led. Cloudflare Workers leads until the label is whole. */
+const WORKERS_A = `workers a: ${c('spawn-sub-agents')} -> ${c('cloudflare-workers')}`
+
 /** What is said of each list, opened by “/” or by any other door: the typings that lead to a shape of a maker's pack where another row led, each with what led. */
 const SAID_OF: Record<string, readonly string[]> = {
-  'full B0': [ARG, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DDO, DN, KU, KUBERNETES_EN, NETWORK_INT, SPECT, WAN, WORKERS],
+  'full B0': [ARG, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DDO, DN, KU, KUBERNETES_EN, NETWORK_INT, SPECT, WAN, WORKERS, WORKERS_A],
   'full BASIC': [ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DDO, DN, LOAD_BA, ...LOAD_BALANCER, NETWORK_INT, SPECT, WAN],
-  'lean B0': [ARG, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DDO, DN, KU, KUBERNETES_EN, NETWORK_INT, SPECT, WAN, WORKERS],
-  'lean BASIC': [ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DDO, DN, KUBERNETES_EN, LOAD_BA, NETWORK_INT, SPECT, WAN, WORKERS],
+  'lean B0': [ARG, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DDO, DN, KU, KUBERNETES_EN, NETWORK_INT, SPECT, WAN, WORKERS, WORKERS_A],
+  'lean BASIC': [ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DDO, DN, KUBERNETES_EN, LOAD_BA, NETWORK_INT, SPECT, WAN, WORKERS, WORKERS_A],
 }
 
 /** The command that each of these words leads to, typed whole, in every list, opened by “/” and by any other door. */
@@ -143,6 +146,17 @@ const STILL_LEADS: Record<string, string> = {
   network: c('boundary'),
   firewall: c('net-firewall'),
   'network firewall': c('aws-network-firewall'),
+  workflows: c('agent-step'),
+  workflow: c('durable-workflow'),
+  ai: c('agent'),
+  model: c('model'),
+  models: c('deepseek-harness'),
+  step: c('step'),
+  steps: 'help.tutorial.firstSteps',
+  code: c('code-push'),
+  wait: c('wait'),
+  calls: c('tool-call'),
+  answers: c('ci-fixer-agent'),
 }
 /**
  * The same for the words that lead with another row in a list of Basic than in the other lists: in the classic UI's list (`fullBasic`) and, where it
@@ -185,11 +199,18 @@ describe('the list of commands with the shapes of a cloud maker’s services', (
 /*
  * THE LIBRARY has one rule of who gives way (`searchLibrary`): a shape that names a product follows every shape that names none and that its name, a
  * label, an everyday word or its hint finds, until its whole name or the word that is its own is typed whole. Each typing for which an older
- * shape led and a shape of a maker's pack leads is named here, under that older shape: each is the word that is the shape's own, typed whole. Every
+ * shape led and a shape of a maker's pack leads is named here, under that older shape: the word that is the shape's own or its whole label, typed whole,
+ * or a typing on the way to its whole label. Every
  * beginning of every word of a name and of a hint is typed too, and none leads to a shape of a maker's pack where an older shape led.
  */
 const TYPED_INTO_THE_LIBRARY = [...new Set([...TYPED, ...hintTypingsOf([...IDS])])]
-const IN_THE_LIBRARY: Record<string, readonly string[]> = { 'spawn-sub-agents': ['workers'] }
+const IN_THE_LIBRARY: Record<string, readonly string[]> = {
+  'spawn-sub-agents': ['workers'],
+  // “workflows” is the whole label of Cloudflare Workflows, where Agent step led as the first shape of the family of that name.
+  'agent-step': ['workflows'],
+  // On the way to “ai gateway”, where Grok bot led, found by a word of its hint and its begun name.
+  'grok-bot': ['ai g'],
+}
 
 /** The older shape that each of these words leads to in the Library, typed whole. */
 const STILL_LEADS_IN_THE_LIBRARY: Record<string, string> = {
@@ -233,6 +254,16 @@ const STILL_LEADS_IN_THE_LIBRARY: Record<string, string> = {
   network: 'cloud-virtual-network',
   firewall: 'net-firewall',
   'network firewall': 'egress-gateway',
+  workflow: 'durable-workflow',
+  ai: 'agent',
+  model: 'embedding-model',
+  models: 'deepseek-harness',
+  step: 'step',
+  steps: 'planning',
+  code: 'code-push',
+  wait: 'wait',
+  calls: 'tool-call',
+  answers: 'ci-fixer-agent',
 }
 
 describe('the Library with the shapes of a cloud maker’s services', () => {
@@ -251,7 +282,7 @@ describe('the Library with the shapes of a cloud maker’s services', () => {
 /*
  * AMONG THE SHAPES OF THE MAKERS' PACKS a begun name moves from an earlier shape to a later one: every name of Cloudflare services begins with the maker's
  * word, and “cloud” begins it too. The shapes came in sets: the first twelve of Cloudflare services, its later set (the shapes of the table of twins from
- * Cloudflare Containers on), then one pack after another, then its third set (from Cloudflare Registrar on). Each typing that led to a shape of a maker's pack and leads to a shape of a later set is named
+ * Cloudflare Containers on), then one pack after another, then its third set (from Cloudflare Registrar on) and its fourth (from Cloudflare Workflows on). Each typing that led to a shape of a maker's pack and leads to a shape of a later set is named
  * here, under the shape that led: in the list of commands, the same in all four lists and by both doors, and in the Library, where the shape of the
  * earlier section leads among those that are found alike.
  */
@@ -263,9 +294,13 @@ const LATER_SET: ReadonlySet<string> = new Set(
   MAKER_SHAPES.slice(from('cloudflare-containers'), from('cloudflare-registrar')).map((shape) => shape.id).filter(OF_CLOUDFLARE),
 )
 /** The third set of Cloudflare services, which came after the packs of the other makers. */
-const THIRD_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(from('cloudflare-registrar')).map((shape) => shape.id).filter(OF_CLOUDFLARE))
-/** The sets that came after the first twelve shapes, in the order in which they came: the later set, then the shapes of each later pack by the beginning of their ids, then the third set. One more pack joins by one word. */
-const LATER_SETS: readonly ReadonlySet<string>[] = [LATER_SET, ...['azure-', 'gcp-'].map((maker) => new Set(MAKER_SHAPES.map((shape) => shape.id).filter((id) => id.startsWith(maker)))), THIRD_SET]
+const THIRD_SET: ReadonlySet<string> = new Set(
+  MAKER_SHAPES.slice(from('cloudflare-registrar'), from('cloudflare-workflows')).map((shape) => shape.id).filter(OF_CLOUDFLARE),
+)
+/** Its fourth set: the shapes of steps and of AI, which came last. */
+const FOURTH_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(from('cloudflare-workflows')).map((shape) => shape.id).filter(OF_CLOUDFLARE))
+/** The sets that came after the first twelve shapes, in the order in which they came: the later set, then the shapes of each later pack by the beginning of their ids, then the third set and the fourth. One more pack joins by one word. */
+const LATER_SETS: readonly ReadonlySet<string>[] = [LATER_SET, ...['azure-', 'gcp-'].map((maker) => new Set(MAKER_SHAPES.map((shape) => shape.id).filter((id) => id.startsWith(maker)))), THIRD_SET, FOURTH_SET]
 /** Whether a shape came after the set at this place: such a shape is left out of what stood before that set came. */
 const cameAfterSet = (at: number) => (shape: string): boolean => LATER_SETS.slice(at + 1).some((set) => set.has(shape))
 const shapeOf = (command: Command): string => command.id.replace('insert.concept.', '')
@@ -291,6 +326,8 @@ const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary', Reco
     'cloudflare-access': ['cloudflare ss'],
     'cloudflare-gateway': ['cloudflare network fi'],
     'cloudflare-ddos-protection': ['cloudflare sp'],
+    // On the way to “cloudflare ai gateway”, a name of the fourth set.
+    'cloudflare-containers': ['cloudflare ai'],
     // Cloudflare Network Interconnect led for these once it had come, where Cloudflare DNS and Cloudflare Tunnel led before it: Cloudflare Network Firewall leads.
     'cloudflare-network-interconnect': [
       ...['cloudflare n', 'cloudflare ne', 'cloudflare net', 'cloudflare netw', 'cloudflare netwo', 'cloudflare networ', 'cloudflare network'],
@@ -301,7 +338,7 @@ const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary', Reco
   inBasicToo: { 'cloudflare-load-balancing': ['load ba'] },
   // Here too every typing that begins with “cloud ” is on the way to a shape of Google Cloud services, and so is “run functions”.
   inTheLibrary: {
-    'cloudflare-workers': ['cloudflare ar', 'cloudflare bo', 'cloudflare co', 'cloudflare i'],
+    'cloudflare-workers': ['cloudflare ar', 'cloudflare bo', 'cloudflare co', 'cloudflare i', 'cloudflare wo', 'cloudflare wor', 'cloudflare work', 'cloudflare worke', 'cloudflare worker'],
     'cloudflare-pages': ['cloudflare p', 'cloudflare s'],
     'cloudflare-r2': ['cloud sto', 'cloud stor', 'cloud stora', 'cloud storag', 'cloud storage', 'cloudflare st'],
     'cloudflare-d1': ['cloud sq', 'cloud sql', 'cloudflare d'],
@@ -310,7 +347,10 @@ const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary', Reco
     // “cloud cdn” is the whole label of Google Cloud CDN: the Library lights that shape, where it lit Cloudflare CDN by the word that is its own.
     'cloudflare-cdn': ['cloud cdn', 'cloudflare n', 'cloudflare ne'],
     'cloudflare-load-balancing': ['cloudflare ac', 'cloudflare b', 'cloudflare sp'],
-    'cloudflare-waf': ['cloud fir', 'cloud fire', 'cloudflare a', 'cloudflare acc', 'cloudflare acce', 'cloudflare acces', 'cloudflare access', 'cloudflare ap', 'cloudflare h', 'cloudflare re'],
+    'cloudflare-waf': [
+      ...['cloud fir', 'cloud fire', 'cloudf', 'cloudfl', 'cloudfla', 'cloudflar', 'cloudflare', 'cloudflare a', 'cloudflare acc', 'cloudflare acce'],
+      ...['cloudflare acces', 'cloudflare access', 'cloudflare ap', 'cloudflare c', 'cloudflare h', 'cloudflare re', 'cloudflare w'],
+    ],
     'cloudflare-tunnel': [
       ...['cloudflare net', 'cloudflare netw', 'cloudflare netwo', 'cloudflare networ', 'cloudflare network'],
       ...['cloudflare network i', 'cloudflare network in', 'cloudflare network int', 'cloudflare network inte', 'cloudflare network inter'],
@@ -321,7 +361,11 @@ const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary', Reco
     'cloudflare-agents': ['cloudflare a'],
     'cloudflare-stream': ['cloudflare s'],
     'cloudflare-network-interconnect': ['cloudflare n', 'cloudflare ne', 'cloudflare net', 'cloudflare netw', 'cloudflare netwo', 'cloudflare networ', 'cloudflare network'],
-    'cloudflare-gateway': ['cloudflare network f', 'cloudflare network fi'],
+    'cloudflare-gateway': ['cloudflare g', 'cloudflare ga', 'cloudflare gat', 'cloudflare gate', 'cloudflare gatew', 'cloudflare gatewa', 'cloudflare network f', 'cloudflare network fi'],
+    // The shapes of the fourth set stand in the families Workflows and Models, whose sections come before those of the older shapes of the pack: for
+    // the begun maker's word and the begun names above (“cloudf”, “cloudflare wo”, “cloudflare g”) the shape of the earlier section leads among those
+    // that are found alike, until a whole name is typed. Cloudflare API Shield led for “cloudflare a” once it had come.
+    'cloudflare-api-shield': ['cloudflare a'],
     // On the way to “management”, a word of the label Bot Management: the shape of the earlier section leads among those that are found alike.
     'azure-api-management': ['managem', 'manageme', 'managemen', 'management'],
     // On the way to “cloud firestore”: Cloudflare Network Firewall, of the earlier section, is found by the same two begun words.

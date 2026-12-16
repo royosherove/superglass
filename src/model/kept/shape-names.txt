@@ -688,3 +688,6 @@ Cloudflare Turnstile	cloudflare-turnstile
 Cloudflare SSL/TLS	cloudflare-ssl-tls
 Cloudflare Magic Transit	cloudflare-magic-transit
 Cloudflare Network Firewall	cloudflare-network-firewall
+Cloudflare Workflows	cloudflare-workflows
+Cloudflare Workers AI	cloudflare-workers-ai
+Cloudflare AI Gateway	cloudflare-ai-gateway

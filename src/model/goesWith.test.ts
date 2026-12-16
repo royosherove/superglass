@@ -175,7 +175,7 @@ describe('what goes with a shape of the pack Open Factory Spec', () => {
 
   it('offers every shape of the catalogue but the workers, the stage, the two gateways, the approval gate and the inbox what goes with an agent, all eleven, or nothing', () => {
     const eleven = said(rowsOf('agent').map((row) => ({ row }) as Offer))
-    const others = CONCEPTS.filter((concept) => concept.kind !== 'zone' && ![...FACTORY_WORKERS, STAGE, ...GATEWAYS, GATE, INBOX].includes(concept.id))
+    const others = CONCEPTS.filter((concept) => concept.kind !== 'zone' && ![...FACTORY_WORKERS, STAGE, ...GATEWAYS, GATE, INBOX].includes(runsLike(concept.id)))
     const offered = others.map((concept) => said(rowsOf(concept.id).map((row) => ({ row }) as Offer)))
     expect(eleven).toHaveLength(11)
     expect(offered.filter((rows) => rows.length > 0 && rows.join() !== eleven.join())).toEqual([])
@@ -218,7 +218,7 @@ describe('what goes with a gateway and with an approval gate', () => {
   })
 
   it('counts every shape of the catalogue that runs as a model as a gateway\'s model, but not another gateway', () => {
-    const models = CONCEPTS.filter((concept) => concept.kind !== 'zone' && concept.id !== 'llm-gateway' && runsAs({ concept: concept.id, kind: 'box' }) === 'Models').map((concept) => concept.id)
+    const models = CONCEPTS.filter((concept) => concept.kind !== 'zone' && runsLike(concept.id) !== 'llm-gateway' && runsAs({ concept: concept.id, kind: 'box' }) === 'Models').map((concept) => concept.id)
     expect(models).toEqual(expect.arrayContaining(['llm-inference', 'bedrock', 'openrouter', 'inference-endpoint', 'model']))
     for (const concept of models) {
       const { doc, shapes } = drawingOf('llm-gateway', concept)
@@ -257,6 +257,7 @@ describe('what goes with a gateway and with an approval gate', () => {
       'workflow-3d: LLM gateway has AWS Bedrock, joined',
       'dev-workflow: LLM gateway has AWS Bedrock, joined',
       'factory-pack: LLM gateway has Claude Platform, near',
+      'factory-pack: AI Gateway has Inference endpoint, near',
       'ai-software-factory: LLM gateway has AWS Bedrock, joined',
       'ai-software-factory: LLM gateway has AWS Bedrock, joined',
       'whiteboard-workflow: LLM gateway has AWS Bedrock, joined',

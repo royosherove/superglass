@@ -309,6 +309,9 @@ cloudflare-turnstile
 cloudflare-ssl-tls
 cloudflare-magic-transit
 cloudflare-network-firewall
+cloudflare-workflows
+cloudflare-workers-ai
+cloudflare-ai-gateway
 azure-app-service
 azure-functions
 azure-kubernetes-service

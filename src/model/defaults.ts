@@ -377,12 +377,24 @@ export interface ConceptSpec {
  * in the order of the folders' names. A family of the Library is a pack, and so are a product's own shapes.
  */
 export const SHIPPED_PACKS: PackTaken<ShapeKind, ConceptGroup>[] = []
-const SHAPE_LISTS = { kinds: Object.keys(KINDS) as ShapeKind[], groups: CONCEPT_GROUPS, hasGlyph, shipped: readBefore, awsCategories: AWS_CATEGORY_TABLE.map(([name]) => name), plain: true }
-for (const found of shippedPacks()) SHIPPED_PACKS.push(takePack(found, 'shipped', SHAPE_LISTS))
+const SHAPE_LISTS = { kinds: Object.keys(KINDS) as ShapeKind[], groups: CONCEPT_GROUPS, hasGlyph, shipped: shippedShape, awsCategories: AWS_CATEGORY_TABLE.map(([name]) => name), plain: true }
+const FOLDERS = shippedPacks()
+const FILES = FOLDERS.reduce((files, folder) => files + folder.shapes.length, 0)
+const shapesTaken = (): ShapeSaid<ShapeKind, ConceptGroup>[] => SHIPPED_PACKS.flatMap((pack) => pack.shapes)
+/** The shapes that the reading before this one took. */
+let takenBefore: ShapeSaid<ShapeKind, ConceptGroup>[] = []
+// A file can be like a shape of a folder that is read after its own, so the folders are read again while a
+// reading takes more shapes than the one before it and a file is still left. A file that is like itself, like
+// a file that is like it or like no shape is taken by no reading: the readings end, and it is said once.
+do {
+  takenBefore = shapesTaken()
+  SHIPPED_PACKS.length = 0
+  for (const found of FOLDERS) SHIPPED_PACKS.push(takePack(found, 'shipped', SHAPE_LISTS))
+} while (shapesTaken().length > takenBefore.length && shapesTaken().length < FILES)
 
-/** A shape of the packs read so far, by its id: the shapes a file can say it is like. */
-function readBefore(id: string): ShapeSaid<ShapeKind, ConceptGroup> | undefined {
-  return SHIPPED_PACKS.flatMap((pack) => pack.shapes).find((shape) => shape.id === id)
+/** A shape that comes with the app, by its id: the shapes a file can say it is like, whatever folder each is in. */
+function shippedShape(id: string): ShapeSaid<ShapeKind, ConceptGroup> | undefined {
+  return [...shapesTaken(), ...takenBefore].find((shape) => shape.id === id)
 }
 
 /**

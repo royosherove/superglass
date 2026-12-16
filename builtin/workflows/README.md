@@ -17,6 +17,7 @@ they run. A wait parks the work, a batch passes items on together, and a join wa
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
 - An agent here usually goes with: Memory (`long-term-memory`), Sandbox (`sandbox`), a trigger (`trigger`), Model (`model`), Tools (`mcp-server`).
+- Packs with shapes of the same category: [Cloudflare services](../cloudflare/README.md).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

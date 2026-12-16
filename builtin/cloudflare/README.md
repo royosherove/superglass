@@ -1,14 +1,14 @@
 # Cloudflare services
 
-Cloudflare's services as shapes drawn by Superglass: code, stores, media, the edge in front of an origin and networks.
+Cloudflare's services as shapes drawn by Superglass: code, AI, stores, media, the edge before an origin and networks.
 
 **When to use it.** When a system runs on Cloudflare or stands behind it. For the frames round it, see Cloud; for the general shapes, see Architecture.
 
 **How the shapes go together.** A request comes by DNS, through the CDN and the WAF, to a Worker, or through a Tunnel to an origin. A Worker reads and writes
-R2, D1, KV and Queues.
+R2, D1, KV and Queues, and calls Workers AI through AI Gateway.
 
-- Pack `cloudflare`: 32 shapes, in the categories Access and safety (`superglass catalogue --group "Access and safety"`) and Architecture
-  (`--group Architecture`).
+- Pack `cloudflare`: 35 shapes, in the categories Workflows (`superglass catalogue --group Workflows`), Models (`--group Models`), Access and safety
+  (`--group "Access and safety"`) and Architecture (`--group Architecture`).
 - In the app: the Library, under Cloudflare services.
 - From a terminal: `superglass catalogue --pack cloudflare` prints this page.
 - By id: `superglass add-shape <diagram> --concept cloudflare-workers`, or [the operation](../../docs/api.md#operations)
@@ -18,9 +18,11 @@ R2, D1, KV and Queues.
   [addShape](../../docs/api.md#addshape) for an operation.
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
+- An LLM gateway here usually goes with: Model (`llm-inference`).
 - Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Access and safety](../access-and-safety/README.md),
   [Architecture](../architecture/README.md), [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md),
-  [Google Cloud services](../gcp/README.md), [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md).
+  [Google Cloud services](../gcp/README.md), [Models](../models/README.md), [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md),
+  [Workflows](../workflows/README.md).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes
@@ -89,10 +91,16 @@ R2, D1, KV and Queues.
   - Outline: rounded box. Category: Architecture. Label: Magic Transit.
 - **Cloudflare Network Firewall** (`cloudflare-network-firewall`): Filters the packets that go to and from your networks by rules, in Cloudflare's network.
   - Outline: hexagon. Category: Access and safety. Label: Network Firewall. Ends as allowed or denied when a diagram runs.
+- **Cloudflare Workflows** (`cloudflare-workflows`): Steps of code that run in order, wait and are tried again until each one passes.
+  - Outline: rounded box. Category: Workflows. Label: Workflows.
+- **Cloudflare Workers AI** (`cloudflare-workers-ai`): Runs AI models on Cloudflare's network, called from a Worker or over an API.
+  - Outline: rounded box. Category: Models. Label: Workers AI.
+- **Cloudflare AI Gateway** (`cloudflare-ai-gateway`): One way in for an app's calls to AI models: counts them, keeps answers and limits the rate.
+  - Outline: hexagon. Category: Models. Label: AI Gateway.
 
 Cloudflare®, Cloudflare Workers®, Cloudflare Pages™, Durable Objects™, Cloudflare Tunnel™, Cloudflare Access™, Cloudflare Gateway™, Cloudflare Stream™,
-Hyperdrive®, Argo Smart Routing™, Cloudflare WAN®, Cloudflare Registrar™, Cloudflare Spectrum™, API Shield®, Magic Transit® and Cloudflare Network Firewall® are
-trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions. The shapes in this pack are Superglass's own drawings,
-not Cloudflare's icons. Superglass is not affiliated with Cloudflare or endorsed by it.
+Hyperdrive®, Argo Smart Routing™, Cloudflare WAN®, Cloudflare Registrar™, Cloudflare Spectrum™, API Shield®, Magic Transit®, Cloudflare Network Firewall® and
+Workers AI® are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions. The shapes in this pack are
+Superglass's own drawings, not Cloudflare's icons. Superglass is not affiliated with Cloudflare or endorsed by it.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

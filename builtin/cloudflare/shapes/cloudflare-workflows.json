@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Workflows",
+  "label": "Workflows",
+  "hint": "Steps of code that run in order, wait and are tried again until each one passes",
+  "like": "code-step",
+  "glyph": "iteration-cw",
+  "style": { "fill": "#b15507" },
+  "order": 3720
+}

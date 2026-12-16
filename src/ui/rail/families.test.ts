@@ -137,7 +137,7 @@ describe('the two families of the AI factory (the core, section 6)', () => {
   })
 
   it('hold the concepts the design gives them', () => {
-    expect(ids('Workflows').toSorted()).toEqual(['agent-step', 'batch', 'code-step', 'durable-workflow', 'join', 'wait'])
+    expect(ids('Workflows').toSorted()).toEqual(['agent-step', 'batch', 'cloudflare-workflows', 'code-step', 'durable-workflow', 'join', 'wait'])
     expect(ids('Access and safety').toSorted()).toEqual([
       'access-policy',
       'audit-log',
@@ -165,7 +165,7 @@ describe('the two families of the AI factory (the core, section 6)', () => {
     expect(signatureConcept(workflows).id).toBe('agent-step')
     expect(signatureConcept(access).id).toBe('access-policy')
     expect(familyTooltip(workflows, signatureConcept(workflows))).toBe(
-      'Workflows. Click to add Agent step. Hold, right-click or press Right for all 6',
+      'Workflows. Click to add Agent step. Hold, right-click or press Right for all 7',
     )
     expect(familyTooltip(access, signatureConcept(access))).toBe(
       'Access and safety. Click to add Access policy. Hold, right-click or press Right for all 17',

@@ -36,6 +36,7 @@ const MAKER_GLYPHS: Record<string, string> = {
   'cloudflare-ddos-protection': 'waves', 'cloudflare-argo-smart-routing': 'shuffle', 'cloudflare-wan': 'combine', 'cloudflare-network-interconnect': 'link',
   'cloudflare-registrar': 'store', 'cloudflare-spectrum': 'binary', 'cloudflare-bot-management': 'bug', 'cloudflare-api-shield': 'circle-check',
   'cloudflare-turnstile': 'user-round', 'cloudflare-ssl-tls': 'pen-tool', 'cloudflare-magic-transit': 'life-buoy', 'cloudflare-network-firewall': 'octagon-alert',
+  'cloudflare-workflows': 'iteration-cw', 'cloudflare-workers-ai': 'microchip', 'cloudflare-ai-gateway': 'glasses',
   'azure-app-service': 'layout-dashboard', 'azure-functions': 'message-square-code', 'azure-kubernetes-service': 'anchor', 'azure-container-apps': 'boxes',
   'azure-blob-storage': 'file', 'azure-sql-database': 'text-search', 'azure-cosmos-db': 'braces', 'azure-service-bus': 'message-square',
   'azure-front-door': 'satellite-dish', 'azure-load-balancer': 'scale', 'azure-api-management': 'sliders-horizontal', 'azure-key-vault': 'lock',
@@ -76,9 +77,9 @@ const WITH_GLYPH = CONCEPTS.filter((concept) => concept.glyph !== undefined)
 const GLYPH_NAMES = JSON.parse(readFileSync(fileURLToPath(new URL('../glyphs/names.json', import.meta.url)), 'utf8')) as string[]
 
 describe('the glyph of a concept', () => {
-  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for Identity, for the named services, for the nine named agents and for the thirty-two services of Cloudflare, the twelve of Azure and the twelve of Google Cloud, each of those with a sign that no other of its pack has', () => {
+  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for Identity, for the named services, for the nine named agents and for the thirty-five services of Cloudflare, the twelve of Azure and the twelve of Google Cloud, each of those with a sign that no other of its pack has', () => {
     expect(Object.fromEntries(WITH_GLYPH.map((concept) => [concept.id, concept.glyph]))).toEqual(GLYPHS)
-    expect(WITH_GLYPH).toHaveLength(120)
+    expect(WITH_GLYPH).toHaveLength(123)
     expect(Object.keys(MAKER_GLYPHS)).toEqual(MAKER_SHAPES.map((shape) => shape.id))
     expect(new Set(Object.values(MAKER_GLYPHS)).size).toBe(MAKER_SHAPES.length)
   })

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Cloudflare services has three more shapes: Workflows, Workers AI and AI Gateway. In AI factory they run as AWS
+  Step Functions, AWS Bedrock and an LLM gateway do. Type "/" and a name such as Cloudflare Workers AI, or open
+  the Library and go to Cloudflare services.
 - When you export several formats at once, one message at the end names the formats that were exported and the
   ones that were not. While they are made, the Export window shows which format it is on, such as PDF, 2 of 3.
 - In the simple UI, a shape picked in the list of commands, Ctrl+K (Cmd+K on a Mac), lands on the drawing at once

@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare AI Gateway",
+  "label": "AI Gateway",
+  "hint": "One way in for an app's calls to AI models: counts them, keeps answers and limits the rate",
+  "like": "llm-gateway",
+  "glyph": "glasses",
+  "style": { "fill": "#b15507" },
+  "order": 3740
+}

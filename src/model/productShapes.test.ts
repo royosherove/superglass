@@ -67,8 +67,8 @@ describe('a product whose whole label of several words was typed leads before th
     expect(aWholeLabelLeads('cloud cdn', () => 'Cloud CDN')('cloud-session')).toBe(false)
   })
 
-  it('over the whole catalogue, says yes for its own label typed whole for Google Cloud CDN alone', () => {
-    expect(CONCEPTS.filter((concept) => aWholeLabelLeads(concept.label, labelOf)(concept.id)).map((concept) => concept.id)).toEqual(['gcp-cloud-cdn'])
+  it('over the whole catalogue, says yes for its own label typed whole for Cloudflare Workers AI and Google Cloud CDN alone', () => {
+    expect(CONCEPTS.filter((concept) => aWholeLabelLeads(concept.label, labelOf)(concept.id)).map((concept) => concept.id)).toEqual(['cloudflare-workers-ai', 'gcp-cloud-cdn'])
   })
 })
 

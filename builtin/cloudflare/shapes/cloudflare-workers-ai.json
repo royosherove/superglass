@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Workers AI",
+  "label": "Workers AI",
+  "hint": "Runs AI models on Cloudflare's network, called from a Worker or over an API",
+  "like": "bedrock",
+  "glyph": "microchip",
+  "style": { "fill": "#b15507" },
+  "order": 3730
+}
