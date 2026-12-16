@@ -425,6 +425,16 @@
   box-shadow: var(--shadow-pop);
   font-size: var(--text-md);
   pointer-events: auto;
+  /* It is taken anywhere and dragged to another corner (./useChipDrag.ts): the open hand where it is no button,
+     and a finger's drag moves the chip, not the page. It comes to rest at once: nothing here glides. */
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.ph-away[data-held],
+.ph-away[data-held] * {
+  cursor: grabbing;
 }
 
 /* Both bars stand where a phase holds the stage: the phases' first, "Show only" under it. Before

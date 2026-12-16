@@ -83,18 +83,23 @@ export const NOT_GONE_FROM = 'What is selected comes in with this phase or a lat
  * move it); it is longer than "Put the window back as it opens", which the word "window" led to before it. No key
  * of a move is a function key: a Mac reaches each.
  * The second says "Return", not "Put … back": "put in" and "back as before" lead to other commands in the list.
+ *
+ * And the one of the chip, `phase.chipCorner`: it names the chip by the words on it and has ONE word of its own,
+ * "corner": until that is typed it stands behind every other row of the list (its family in
+ * src/commands/palette/stepsAside.ts), so what is typed for the window leads where it led.
  */
 const WINDOW_NOUNS = 'window bar'
+/** The words IN SIGHT on the chip's button: a verb, so a person who never saw the x pressed knows what a press does. */
+export const SHOW_PHASES = 'Show phases'
 /** The grip's name in the window's head: what a pull at the head does (the kit says how after it). */
 export const MOVE_WINDOW = 'Move the phases’ window'
 export const WINDOW = {
   hide: { title: 'Hide the phases’ window', hint: 'Leaves a small chip in a corner of the drawing', cannot: 'The phases’ window is not in sight: show it first', keywords: `hide close put away x ${WINDOW_NOUNS}` },
   show: { title: 'Show the phases’ window', hint: 'Shows it again; where every phase is drawn it opens Phases first', cannot: 'The phases’ window is in sight already', keywords: `show open bring back chip ${WINDOW_NOUNS}` },
   move: { title: `${MOVE_WINDOW} with the arrow keys`, hint: 'Or drag the window by its top', keywords: `move drag carry grip arrows ${WINDOW_NOUNS}` },
+  corner: { title: `Put “${SHOW_PHASES}” in the next corner`, hint: 'Each run takes it one corner on, clockwise', cannot: 'The phases’ window is in sight: hide it first', elsewhere: `“${SHOW_PHASES}” is not in this view: open Phases first`, keywords: 'corner chip' },
   home: { title: 'Return the phases’ window to its place', hint: 'At the top of the drawing, where it first stood', cannot: 'The phases’ window is in its place already', keywords: `home reset first top place ${WINDOW_NOUNS}` },
 } as const
-/** The words IN SIGHT on the chip's button: a verb, so a person who never saw the x pressed knows what a press does. */
-export const SHOW_PHASES = 'Show phases'
 
 /** Why a command cannot run now, each an instruction. */
 export const NO_PHASES = 'This drawing has no phases yet'

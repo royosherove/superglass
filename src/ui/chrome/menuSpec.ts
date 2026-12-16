@@ -164,7 +164,7 @@ export const PHASES_MENU = 'Phases'
 /** Its first row in both menus: the way to a drawing's first phases and, once it has them, to choosing one with the arrow keys. Titled by its command. */
 const PHASE_START = extra('phase.start', PHASE_TITLES.start)
 /** Its rows of the phases' window in both menus, each titled by its command: of the two that show and hide the window, the one that can run. */
-const PHASE_WINDOW_ROWS = [rescue('phase.window', PHASE_WINDOW.show.title), rescue('phase.windowHide', PHASE_WINDOW.hide.title), rescue('phase.windowMove', PHASE_WINDOW.move.title), rescue('phase.windowHome', PHASE_WINDOW.home.title)]
+const PHASE_WINDOW_ROWS = [rescue('phase.window', PHASE_WINDOW.show.title), rescue('phase.windowHide', PHASE_WINDOW.hide.title), rescue('phase.windowMove', PHASE_WINDOW.move.title), rescue('phase.windowHome', PHASE_WINDOW.home.title), rescue('phase.chipCorner', PHASE_WINDOW.corner.title)]
 /** The submenu of the Factory menu that holds the steps of a piece of work: not "Steps", which the menu says of a scenario's. */
 export const STEPPING_MENU = 'Step a piece of work'
 /** The submenu of the Insert menu that holds what is brought in from a file. */

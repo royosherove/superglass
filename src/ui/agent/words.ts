@@ -147,15 +147,19 @@ export function folderInBrief(folder: string): string {
 }
 
 /**
- * The app's own line above the first message that the server took with a folder where the page does not know
- * the chat's last folder: a chat's first message, and the first after a reload or in a chat taken up from History.
+ * The app's own line above a message that the server took with another folder than the chat's last, or with a
+ * folder where the page does not know the last (a chat's first message, and the first after a reload or in a chat
+ * taken up from History), where the agent is not told the chat again.
  * Whoever says it hands it the path as the line is to show it: cut in its middle for the eyes (`folderInBrief`), or whole.
  */
 export function worksIn(folder: string): string {
   return `From this message on the agent works in ${folder}.`
 }
 
-/** The same above a later message taken in another folder than the chat's last. */
+/**
+ * The same where the agent is told the last part of the chat again. The server says which of the two holds at
+ * the start of the turn; where it says nothing, the agent is taken to be told again after a folder that the page knows.
+ */
 export function worksInAnother(folder: string): string {
   return `${worksIn(folder)} It is told the last part of this chat again.`
 }

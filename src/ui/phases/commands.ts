@@ -5,7 +5,7 @@ import { getCommand, registerCommands } from '../../commands/registry'
 import { phasesOf } from '../../model/phases'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { addPhase, askRemoveInHand, hasSelection, keyboardOnMark, movePhase, moveWindowByKeys, phaseInHand, putWindowHome, showPhase, showWindowInView, startPhases, stepPhase, thereAlways, windowInSight } from './actions'
+import { addPhase, askRemoveInHand, chipToNextCorner, hasSelection, keyboardOnMark, movePhase, moveWindowByKeys, phaseInHand, putWindowHome, showPhase, showWindowInView, startPhases, stepPhase, thereAlways, windowInSight } from './actions'
 import { phaseHoldsIn, startHolding } from './hold'
 import { startWalking } from './walk'
 import { rename } from './store'
@@ -25,6 +25,7 @@ const PHASE_WINDOW = 'phase.window'
 const PHASE_WINDOW_HIDE = 'phase.windowHide'
 const PHASE_WINDOW_MOVE = 'phase.windowMove'
 const PHASE_WINDOW_HOME = 'phase.windowHome'
+const PHASE_CHIP_CORNER = 'phase.chipCorner'
 
 function hasPhases(): boolean {
   return phasesOf(currentDoc()).length > 0
@@ -74,13 +75,16 @@ function startDef(): CommandDef {
  * `phase.window` shows it from everywhere it is not in sight and `phase.windowHide` hides it where it is:
  * each can run where the other cannot, so a list or a menu that asks which can run reads the
  * one a person means: who types "show" is never handed "hide". `phase.windowMove` puts the keyboard on its grip,
- * from everywhere; `phase.windowHome` puts a window that a person moved back in its place.
+ * from everywhere; `phase.windowHome` puts a window that a person moved back in its place. `phase.chipCorner` is
+ * of what stays while the window is away: each run takes that chip one corner of the stage on; it waits while the
+ * window is in sight and where no phase holds the stage.
  */
 const WINDOW_COMMANDS = [
   { id: PHASE_WINDOW, key: 'show', run: showWindowInView, cannot: () => (windowInSight() ? WINDOW.show.cannot : undefined) },
   { id: PHASE_WINDOW_HIDE, key: 'hide', run: putWindowAway, cannot: () => (windowInSight() ? undefined : WINDOW.hide.cannot) },
   { id: PHASE_WINDOW_MOVE, key: 'move', run: moveWindowByKeys, cannot: () => undefined },
   { id: PHASE_WINDOW_HOME, key: 'home', run: putWindowHome, cannot: () => (usePhasesWindow.getState().at ? undefined : WINDOW.home.cannot) },
+  { id: PHASE_CHIP_CORNER, key: 'corner', run: chipToNextCorner, cannot: () => (!phaseHoldsIn(useUI.getState()) ? WINDOW.corner.elsewhere : windowInSight() ? WINDOW.corner.cannot : undefined) },
 ] as const
 
 function windowDefs(): CommandDef[] {

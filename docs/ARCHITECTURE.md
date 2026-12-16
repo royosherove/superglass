@@ -2015,7 +2015,8 @@ stage ◀── the diagram's own event stream: document changes (they animate i
     person's style guide is one plain text file of the workspace folder, read at every message and written by
     Settings and, when the person's own message asks for it, by the agent's one tool (`server/agent/style.ts`):
     the tool's rule is asked of the message whole and of the message without the app's words.
-  - `GET /api/agent/chats/:chatId/events`: the turn as a stream: `text` (what the agent says, as it says it),
+  - `GET /api/agent/chats/:chatId/events`: the turn as a stream: `began` (how the agent takes the chat up: in
+    its own session, told the last part of the chat again, or a first turn), `text` (what the agent says, as it says it),
     `activity` (one plain line per thing it does: "Added 3 shapes", "Read the diagram"; `server/agent/activity.ts`
     writes them), `error`, `done`.
   - `DELETE /api/agent/chats/:chatId/turn`: stops the agent (the whole process group).
@@ -3691,7 +3692,10 @@ window" says which file holds what.
   lands the lit kind as a pick of that list lands, and then by Enter's own drop; Enter with Alt held, that
   list's key for a pick on its own (`PICK_ON_ITS_OWN_CHORD`), takes the connection off, so the same drop lands
   the kind alone though a shape is selected, and the line under the field names that key while one is
-  (`landsConnected`, short enough for one line); the list lays its opening as the
+  (`landsConnected`, short enough for one line); with nothing joined the line says where that drop lands,
+  under a pointer that rests on the drawing or else in the middle of what is in sight, and
+  `src/scene/pointerOver.ts` tells the open list when the pointer comes onto the stage or leaves it; the list
+  lays its opening as the
   door `openShapes` of `src/ui/chrome/leanStands.ts`. With nothing typed the list shows the library's own packs, or
   its families where a person chose "By category" in the Library (`namesOf` of `shapeRows.ts`, by the choice that
   `src/store/shapeGrouping.ts` keeps; the list has no control for it), with the basic shapes and what was used
@@ -4080,13 +4084,15 @@ step (`sortedForDelete`; `takeOut` of `src/commands/takeOut.ts`, which both call
 set: §4.17; `useUI.phaseHolds?.phase` is the one reader of which phase holds the stage, if any),
 `PhaseBar.tsx` the window (the kit's `FloatWindow`; `Picker.tsx` its radios and the chip's
 arrows, `keyboardAsked.ts` where a command puts the keyboard), `windowKept.ts` whether a person put the window
-away and where they moved it (the one reader and writer of the browser's key), `windowFrame.ts` where it may
+away, where they moved it and the corner of the chip (the one reader and writer of the browser's key), `windowFrame.ts` where it may
 stand, `ChipSeat.tsx` the one seat of the chip that stays while the window is put away, in every view where a
-phase holds the stage: a corner of that frame, the bottom right, or the next corner round where something
-stands there already (`chipCorner.ts`); the chip ends nothing of the stage's top and takes no room from a fit,
-`commands.ts` the sixteen commands `phase.*` (the window has four: `phase.window` to show it and
+phase holds the stage: a corner of that frame, the bottom right until a person moves it, or the next corner round where something
+stands there already (`chipCorner.ts`); a person drags the chip, taken anywhere but on the arrows of its picker,
+and let go it rests in the nearest corner that is free (`useChipDrag.ts`); the chip ends nothing of the stage's
+top and takes no room from a fit,
+`commands.ts` the seventeen commands `phase.*` (the window has four: `phase.window` to show it and
 `phase.windowHide` to hide it, each of which can run where the other cannot, `phase.windowMove` and
-`phase.windowHome`), `words.ts` every sentence, and `barParts.ts` the slot other parts mount through
+`phase.windowHome`; the chip has one, `phase.chipCorner`, which takes it one corner on while the window is away), `words.ts` every sentence, and `barParts.ts` the slot other parts mount through
 (`registerBarPart`, `registerPhaseFact`, `registerClosingSlide`). `there.ts` counts what is there, `arrive.ts`
 brings what came into the drawing clear of the window, and what another phase adds into view while it is drawn
 in: `hold.ts` asks the camera's least move for arriving shapes as the phase on the stage turns, also where a
@@ -4547,9 +4553,9 @@ The cheat sheet (`src/commands/cheatsheet/model.ts`) opens, in AI factory, on a 
 ends with these eight chords, and the open view's own commands after it (`SheetSection.band`), above the other
 groups. What the filter finds is one run of sections with no band, and so is Basic's sheet.
 
-**Phases** (§4.17, §4.30) the sixteen commands `phase.start`, `phase.next`, `phase.back`, `phase.everything`,
+**Phases** (§4.17, §4.30) the seventeen commands `phase.start`, `phase.next`, `phase.back`, `phase.everything`,
 `phase.add`, `phase.comesIn`, `phase.leaves`, `phase.always`, `phase.rename`, `phase.earlier`, `phase.later`,
-`phase.remove`, `phase.window`, `phase.windowHide`, `phase.windowMove`, `phase.windowHome`: group Factory, no
+`phase.remove`, `phase.window`, `phase.windowHide`, `phase.windowMove`, `phase.windowHome`, `phase.chipCorner`: group Factory, no
 key, in both interfaces. `phase.comesIn`, `phase.leaves` and `phase.always` run
 in every view; outside the view the first two open the right bar on the field's row (`keyboardOnMark` of
 src/ui/phases/actions.ts).

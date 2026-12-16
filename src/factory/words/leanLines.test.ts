@@ -200,6 +200,7 @@ describe('the words of the simple UI’s two lines', () => {
       SHAPES: 'Shapes',
       SHAPE_FIELD: 'Type what you need: person, AI agent, queue.',
       landsInTheMiddle: expect.any(Function),
+      landsWhereThePointerIs: expect.any(Function),
       landsConnected: expect.any(Function),
       layerTakesNone: expect.any(Function),
       noShapeFound: expect.any(Function),
@@ -263,6 +264,10 @@ describe('the words of the simple UI’s two lines', () => {
 
   it('says the line under the field of the list of shapes while a shape is selected, to the letter: the key that connects the kind at that shape’s right and the key that lands it on its own stand as they are handed', () => {
     expect([words.landsConnected('Store', '⌥⏎', 'Return'), words.landsConnected('Store', 'Alt+Enter', 'Enter')]).toEqual(['Return connects it at the right of Store. ⌥⏎ lands it on its own.', 'Enter connects it at the right of Store. Alt+Enter lands it on its own.'])
+  })
+
+  it('says the line under the field of the list of shapes while the pointer rests on the drawing, to the letter, with the word of the Enter key of either keyboard', () => {
+    expect(ENTER_WORDS.map(words.landsWhereThePointerIs)).toEqual(['Enter lands it where the pointer is. Drag a row to put it anywhere.', 'Return lands it where the pointer is. Drag a row to put it anywhere.'])
   })
 
   it('names the Enter key in the sentences of the three lists and in the line under the field of the list of shapes by the word that is handed, to the letter: “Enter” as Windows and Linux say it, “Return” as a Mac does', () => {

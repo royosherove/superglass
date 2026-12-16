@@ -329,6 +329,27 @@ describe('the phases’ window: moved by a person', () => {
     expect(find('phase-bar')!.hasAttribute('data-moved')).toBe(true)
   })
 
+  it('the command of the chip’s corner waits while the window is in sight and where no phase holds, and says why; with the window away each run takes the chip one corner on, round the four, with no key of its own', () => {
+    const corner = getCommand('phase.chipCorner')!
+    expect(corner.title).toBe(words.WINDOW.corner.title)
+    expect(corner.title).toContain(words.SHOW_PHASES)
+    expect(corner.keys ?? []).toEqual([])
+    expect(isEnabled(corner)).toBe(false)
+    expect(commandUnavailable('phase.chipCorner')).toBe(words.WINDOW.corner.cannot)
+    act(() => putWindowAway())
+    expect(isEnabled(corner)).toBe(true)
+    const seen: string[] = []
+    for (let run = 0; run < 4; run++) {
+      act(() => void runCommand('phase.chipCorner'))
+      seen.push(usePhasesWindow.getState().corner)
+    }
+    expect(seen).toEqual(['bottomLeft', 'topLeft', 'topRight', 'bottomRight'])
+    expect(usePhasesWindow.getState().away).toBe(true)
+    act(() => useUI.setState({ factoryView: 'bottleneck' }))
+    expect(isEnabled(corner)).toBe(false)
+    expect(commandUnavailable('phase.chipCorner')).toBe(words.WINDOW.corner.elsewhere)
+  })
+
   it('“Return the phases’ window to its place” is greyed while the window is in its place, and says why; moved, it runs from any view: from one that shows every phase it goes to Phases and shows the window at its first place', () => {
     expect(isEnabled(getCommand('phase.windowHome')!)).toBe(false)
     expect(commandUnavailable('phase.windowHome')).toBe(words.WINDOW.home.cannot)

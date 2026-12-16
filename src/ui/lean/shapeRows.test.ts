@@ -13,11 +13,13 @@ import { paletteRows } from '../../commands/palette/model'
 import type { PaletteItem } from '../../commands/palette/model'
 import { PICK_ON_ITS_OWN_CHORD, shapeOfRow } from '../../commands/palette/pickLands'
 import { allCommands, formatChord, keyWord, runCommand } from '../../commands/registry'
-import { landsConnected, landsInTheMiddle, layerTakesNone } from '../../factory/words/leanLines'
+import { landsConnected, landsInTheMiddle, landsWhereThePointerIs, layerTakesNone } from '../../factory/words/leanLines'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, KINDS, layCopiedConcepts, SHIPPED_PACKS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import type { Layer } from '../../model/types'
+import { bridge } from '../../scene/bridge'
 import { keepArmed } from '../../scene/interaction/armed'
+import { standInStage } from '../../scene/overlay/testing/fakeStage'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
@@ -327,6 +329,40 @@ describe('the line under the field of the list of shapes', () => {
     expect([says(agent).endsWith(`${ALONE_KEY} lands it on its own.`), says(rowOf(ZONE, 'zone')).includes(ALONE_KEY)]).toEqual([true, false])
     turnLayer({ locked: true })
     expect(says(agent)).not.toContain(ALONE_KEY)
+  })
+
+  /** The pointer rests on the drawing: a stage stands, and it knows of the pointer. */
+  const pointerOnTheDrawing = (): void => {
+    standInStage()
+    bridge.pointer.overStage = true
+  }
+
+  it('says where the pointer is while nothing is joined and the pointer rests on the drawing, and the middle of what is in sight once the pointer is off it', () => {
+    const agent = rowOf(AGENT, 'agent')
+    pointerOnTheDrawing()
+    expect([says(agent), says()]).toEqual([landsWhereThePointerIs(ENTER), landsWhereThePointerIs(ENTER)])
+    bridge.pointer.overStage = false
+    expect([says(agent), says()]).toEqual([landsInTheMiddle(ENTER), landsInTheMiddle(ENTER)])
+  })
+
+  it('lets a hidden or a locked layer in hand, and a shape that the kind joins, win over the pointer that rests on the drawing, the key of a landing on its own named as before', () => {
+    const agent = rowOf(AGENT, 'agent')
+    pointerOnTheDrawing()
+    select(['c'])
+    expect(says(agent)).toBe(landsConnected('Store', ALONE_KEY, ENTER))
+    turnLayer({ visible: false })
+    expect(says(agent)).toBe(layerTakesNone('Base', 'hidden'))
+    turnLayer({ visible: true, locked: true })
+    expect(says(agent)).toBe(layerTakesNone('Base', 'locked'))
+  })
+
+  it('follows the pointer for a zone though a shape is selected: nothing is joined to a zone', () => {
+    const zone = rowOf(ZONE, 'zone')
+    select(['c'])
+    pointerOnTheDrawing()
+    expect(says(zone)).toBe(landsWhereThePointerIs(ENTER))
+    bridge.pointer.overStage = false
+    expect(says(zone)).toBe(landsInTheMiddle(ENTER))
   })
 
   it('says why nothing can land while the layer in hand is hidden or locked, and where to turn that, to the letter', () => {

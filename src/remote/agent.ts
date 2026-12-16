@@ -8,6 +8,8 @@
  * What the panel makes of it is in `src/ui/agent`.
  */
 import { STYLE_ADDRESS } from '../api/agentStyle'
+import { chatBeganOf } from '../api/chatBegan'
+import type { ChatBegan } from '../api/chatBegan'
 import { fileNamesRead } from '../api/chatFiles'
 import { picturesRead } from '../api/chatPictures.mjs'
 import type { PictureCard } from '../api/chatPictures.mjs'
@@ -73,6 +75,8 @@ export interface AgentHarnessList {
   pictures?: true
   /** True when a message may name files under the folder the agent works in (docs/agent.md, "The folder the agent works in"): a server that does not say it is sent none. */
   files?: true
+  /** True when every turn begins by saying how the agent takes the chat up (the event `began`): a server that does not say it sends no such word. */
+  began?: true
 }
 
 /**
@@ -154,6 +158,8 @@ export type AgentTurnRequest = AgentTurnSubject & {
 
 /** One thing the agent's turn produced, as it happens. `seq` counts the events of a turn when the server numbers them. */
 export type AgentEvent =
+  /** The first of a turn, where the server says it: how the agent takes the chat up. The word chooses between sentences of the app and is never shown. */
+  | { type: 'began'; turn: string; chat: ChatBegan; seq?: number }
   | { type: 'text'; turn: string; delta: string; seq?: number }
   | { type: 'activity'; turn: string; line: string; kind: string; diagram?: string; seq?: number }
   | { type: 'error'; turn: string; message: string; seq?: number }
@@ -531,6 +537,7 @@ export function parseHarnessList(body: unknown): AgentHarnessList {
     ...(source.folders === true ? { folders: true } : {}),
     ...(source.pictures === true ? { pictures: true } : {}),
     ...(source.files === true ? { files: true } : {}),
+    ...(source.began === true ? { began: true } : {}),
   }
 }
 
@@ -541,6 +548,11 @@ export function parseAgentEvent(type: string, data: unknown): AgentEvent | null 
   if (turn === null) return null
   const seq = typeof data.seq === 'number' && Number.isFinite(data.seq) ? { seq: data.seq } : {}
   switch (type) {
+    case 'began': {
+      // One of the few words to the letter: anything else in its place is no event.
+      const chat = chatBeganOf(data.chat)
+      return chat === null ? null : { type, turn, chat, ...seq }
+    }
     case 'text': {
       const delta = typeof data.delta === 'string' ? data.delta : typeof data.text === 'string' ? data.text : ''
       return delta ? { type, turn, delta, ...seq } : null
@@ -872,7 +884,7 @@ export function createAgentClient(options: AgentClientOptions = {}): AgentClient
           return undefined
         }
       }
-      for (const type of ['text', 'activity', 'error', 'done'] as const) {
+      for (const type of ['began', 'text', 'activity', 'error', 'done'] as const) {
         stream.addEventListener(type, (event) => {
           if (ended) return
           // `error` is also what the browser calls a dropped connection: that one carries no data.

@@ -8,8 +8,10 @@ import { connectorsFrom, doc, node, resetApp, select, toasts, ui } from '../../c
 import { commandHint } from '../../commands/meta'
 import { PICK_ON_ITS_OWN_CHORD } from '../../commands/palette/pickLands'
 import { allCommands, formatChord, getCommand, keyWord, registerCommands, runCommand } from '../../commands/registry'
-import { landsConnected, landsInTheMiddle, layerTakesNone, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_SAYS, shapeListKeys, SHAPES } from '../../factory/words/leanLines'
+import { landsConnected, landsInTheMiddle, landsWhereThePointerIs, layerTakesNone, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_SAYS, shapeListKeys, SHAPES } from '../../factory/words/leanLines'
 import { SHIPPED_PACKS } from '../../model/defaults'
+import { standInStage } from '../../scene/overlay/testing/fakeStage'
+import { pointerIsOverStage } from '../../scene/pointerOver'
 import { useDoc } from '../../store/docStore'
 import { chooseShapeGrouping } from '../../store/shapeGrouping'
 import { startShell } from '../../store/shellChoice'
@@ -101,6 +103,17 @@ describe('“Shape…” and the list of shapes it opens', () => {
     expect([document.activeElement === field(), field().placeholder, field().getAttribute('aria-label')]).toEqual([true, SHAPE_FIELD, SHAPE_FIELD])
     expect([lands(), list()!.querySelector('[data-status-hint]')?.getAttribute('data-status-hint')]).toEqual([landsInTheMiddle(keyWord('Enter')), shapeListKeys(keyWord('Enter'))])
     expect(useUI.getState().dialog, 'the list of commands is not opened').toBeNull()
+  })
+
+  it('turns the line under its field when the pointer comes onto the drawing and when it leaves it, with no key pressed', () => {
+    draw()
+    press(button())
+    expect(lands()).toBe(landsInTheMiddle(keyWord('Enter')))
+    standInStage()
+    act(() => pointerIsOverStage(true))
+    expect(lands()).toBe(landsWhereThePointerIs(keyWord('Enter')))
+    act(() => pointerIsOverStage(false))
+    expect(lands()).toBe(landsInTheMiddle(keyWord('Enter')))
   })
 
   it('is lit while a kind of shape is in the hand, by whatever road it came there, and not while a text is in the hand or the hand is empty', () => {

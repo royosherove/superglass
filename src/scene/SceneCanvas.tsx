@@ -16,6 +16,7 @@ import { HereMarker } from './hereMarker/HereMarker'
 import { HoverFlow } from './hoverFlow/HoverFlow'
 import { PeekMark } from './peekMark/PeekMark'
 import { bridge } from './bridge'
+import { pointerIsOverStage } from './pointerOver'
 import { stageContent, useDiagramTransition } from './diagramTransition'
 import { EdgesView } from './EdgesView'
 import { ChangeFlags } from './flags/ChangeFlags'
@@ -252,7 +253,7 @@ export function SceneCanvas() {
   const trackPointer = (e: PointerEvent<HTMLDivElement>, overStage: boolean) => {
     bridge.pointer.clientX = e.clientX
     bridge.pointer.clientY = e.clientY
-    bridge.pointer.overStage = overStage
+    pointerIsOverStage(overStage)
   }
   // One element for the life of the stage: a new name or pixel ratio must not re-render the whole scene.
   const scene = useMemo(

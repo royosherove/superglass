@@ -97,6 +97,8 @@ export interface ConnectFacts {
   /** The server's own address, as a page or a program on this computer reaches it. */
   address: string
   reach: Reach
+  /** A command that is given no address finds this server. An older server has no such field. */
+  byItself?: boolean
   /** The workspace folder. */
   workspace: string
   /** The home folder of the user the server runs as: what `shownPath` draws as `~`. */

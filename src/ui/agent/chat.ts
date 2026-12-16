@@ -1,4 +1,6 @@
 import { stepsWords } from '../../api/agentAnswer'
+import { CHAT_BEGAN } from '../../api/chatBegan'
+import type { ChatBegan } from '../../api/chatBegan'
 import type { PictureCard } from '../../api/chatPictures.mjs'
 import type { AgentChatRecord, AgentEvent, AgentTurnPart } from '../../remote/agent'
 import { answeredBy, folderInBrief, withPictures, WORKS_IN_NONE, worksIn, worksInAnother } from './words'
@@ -74,6 +76,8 @@ export interface ChatTurn {
   unconfirmed: boolean
   /** True when the person asked for the stop. A turn can also be stopped by the server shutting down. */
   stopAsked: boolean
+  /** How the agent took the chat up for this turn, where the server said so at the turn's start. */
+  began?: ChatBegan
 }
 
 /** A line of the app's own in a conversation: not the person's, not the agent's, and never sent. */
@@ -86,6 +90,12 @@ export interface AppLine {
   whole?: string
   /** It says something that came about by the person's own doing (a task they did themselves). */
   byPerson: boolean
+  /**
+   * On a line of the folder that was laid before the server said how the agent takes the chat up: the turn it
+   * stands above (by its key), the folder as it was sent, and whether this page would say by itself that the
+   * agent is told the chat again. While that turn has said nothing, the line is not shown (`saidAfter`).
+   */
+  waits?: { turn: string; folder: string; told: boolean }
 }
 
 export interface Chat {
@@ -123,31 +133,65 @@ export function appSaid(chat: Chat, text: string, byPerson = false, after = chat
   return { ...chat, said: [...(chat.said ?? []), { key: nextKey(), after, text, byPerson, ...(whole === undefined ? {} : { whole }) }] }
 }
 
+/** A turn that is working and has said nothing yet: no event of it has come. */
+function unheard(turn: ChatTurn | undefined): boolean {
+  return turn !== undefined && isWorking(turn) && turn.seq === 0 && turn.items.length === 0 && turn.began === undefined
+}
+
+/**
+ * The line that says where the agent works from a message on; `told`: and that it is told the last part of the
+ * chat again. A long path is cut in its middle for the eyes (three lines of it do not fit under the header of a
+ * low window with a question and its answer), and the line is kept whole beside it.
+ */
+function worksInLine(folder: string, told: boolean): Pick<AppLine, 'text' | 'whole'> {
+  const say = told ? worksInAnother : worksIn
+  const text = say(folderInBrief(folder))
+  const whole = say(folder)
+  return whole === text ? { text } : { text, whole }
+}
+
+/**
+ * The line of the folder that waited for the first word of the turn `key` waits no more. `began`: that word,
+ * where it came: the line follows it. Without one the line stays as this page knows.
+ */
+function waitedFor(chat: Chat, key: string, began?: ChatBegan): Chat {
+  if (!chat.said?.some((line) => line.waits?.turn === key)) return chat
+  const said = chat.said.map((line): AppLine => {
+    if (line.waits?.turn !== key) return line
+    const told = began === undefined ? line.waits.told : began === CHAT_BEGAN.told
+    return { key: line.key, after: line.after, byPerson: line.byPerson, ...worksInLine(line.waits.folder, told) }
+  })
+  return { ...chat, said }
+}
+
 /**
  * The server took the turn `key`, which this page sent with the folder `sent` (as written; null for none). Where
- * that is another folder than the chat's last, a line of the app's own says so above the turn's message: the
- * agent works there from this message on, and is told the last part of the chat again. Where the page does not
- * know the chat's last folder (a chat's first turn, the first after a reload or in a chat taken up, turns that
- * were only followed), a folder is said plainly and no folder says nothing: whether the agent is told the chat
- * again is the server's to know there. Never before the server took the turn: nothing is said of a folder as a
- * fact until then.
+ * that is another folder than the chat's last, or a folder in a chat whose last folder the page does not know (a
+ * chat's first turn, the first after a reload or in a chat taken up, turns that were only followed), a line of
+ * the app's own says above the turn's message that the agent works there from this message on. Whether the agent
+ * is told the last part of the chat again is the server's to know: the line follows the word that the turn began
+ * with. `waits`: this server says that word at the start of every turn, so the line waits for it, and is not
+ * shown until the turn has said something. Where no word comes the page says what it knows: told again after a
+ * folder it knows, and plainly where it knows none. No folder after a folder is always told again, and no folder
+ * says nothing where the page knows none. Never before the server took the turn: nothing is said of a folder as
+ * a fact until then.
  */
-export function tookFolder(chat: Chat, key: string, sent: string | null): Chat {
+export function tookFolder(chat: Chat, key: string, sent: string | null, waits = false): Chat {
   const index = chat.turns.findIndex((turn) => turn.key === key)
   if (index < 0) return chat
   if (sent === (chat.folder ?? null)) return { ...chat, folder: sent }
   if (sent === null) return { ...appSaid(chat, WORKS_IN_NONE, false, index), folder: sent }
-  // A long path is cut in its middle for the eyes (three lines of it do not fit under the header of a low
-  // window with a question and its answer), and the line is kept whole beside it.
-  const say = chat.folder === undefined ? worksIn : worksInAnother
-  const line = say(folderInBrief(sent))
-  const whole = say(sent)
-  return { ...appSaid(chat, line, false, index, whole === line ? undefined : whole), folder: sent }
+  const told = chat.folder !== undefined
+  const line: AppLine = { key: nextKey(), after: index, byPerson: false, ...worksInLine(sent, told), waits: { turn: key, folder: sent, told } }
+  const next = { ...chat, said: [...(chat.said ?? []), line], folder: sent }
+  const turn = chat.turns[index]
+  return waits && unheard(turn) ? next : waitedFor(next, key, turn.began)
 }
 
-/** The app's own lines that stand after so many turns. */
+/** The app's own lines that stand after so many turns. A line of the folder that still waits for its turn's first word is not among them. */
 export function saidAfter(chat: Chat, turns: number): AppLine[] {
-  return (chat.said ?? []).filter((line) => line.after === turns)
+  const stillWaits = ({ waits }: AppLine): boolean => waits !== undefined && unheard(chat.turns.find((turn) => turn.key === waits.turn))
+  return (chat.said ?? []).filter((line) => line.after === turns && !stillWaits(line))
 }
 
 /**
@@ -258,7 +302,8 @@ export function turnDropped(chat: Chat, key: string): Chat {
 
 /** Ends a turn here, without word from the server (the server stopped answering, or the person gave up waiting). */
 export function turnAbandoned(chat: Chat, key: string, status: 'stopped' | 'failed', error: string | null = null): Chat {
-  return replaceTurn(chat, key, (turn) => (isWorking(turn) ? { ...turn, status, error, unconfirmed: true } : turn))
+  // A line of the folder that waited for this turn's first word stays as it is shown now, also where the turn comes back.
+  return waitedFor(replaceTurn(chat, key, (turn) => (isWorking(turn) ? { ...turn, status, error, unconfirmed: true } : turn)), key)
 }
 
 /** The person asked for the turn to be stopped. */
@@ -344,6 +389,9 @@ const FAILED_WITHOUT_WORDS = 'The agent stopped before it finished, without sayi
  * on its way, never to a turn that has ended, whatever name it carries: a server that was started again
  * counts its turns from 1 again, so the name alone can be that of a turn from before. A turn that has ended
  * still takes the server's last word on how (`done` after an error, or after a stop it was slow to confirm).
+ *
+ * How a turn began is kept with the turn, the first word of it alone: a line of the folder that waited for it
+ * follows it before it is shown (`tookFolder`), and a line that is shown never changes.
  */
 export function applyEvent(chat: Chat, event: AgentEvent, now: number): Chat {
   let target = chat.turns.find((turn) => turn.id === event.turn && isWorking(turn))
@@ -386,9 +434,12 @@ export function applyEvent(chat: Chat, event: AgentEvent, now: number): Chat {
   if (event.seq !== undefined && event.seq <= target.seq) return base
   const seq = event.seq ?? target.seq
 
-  return replaceTurn(base, target.key, (turn) => {
+  const waited = unheard(target)
+  const next = replaceTurn(base, target.key, (turn) => {
     const live = { ...turn, seq, activeAt: now }
     switch (event.type) {
+      case 'began':
+        return turn.began === undefined ? { ...live, began: event.chat } : live
       case 'text':
         return { ...live, items: withText(turn.items, event.delta) }
       case 'activity':
@@ -403,6 +454,7 @@ export function applyEvent(chat: Chat, event: AgentEvent, now: number): Chat {
       }
     }
   })
+  return event.type === 'began' && waited ? waitedFor(next, target.key, event.chat) : next
 }
 
 /** What the server remembers of a turn, put together the way the stream's events would have. */

@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { isOfficialArt, packArtwork } from '../../art'
+import { pointerOnStage } from '../../commands/context'
 import { layCfnTypeCommands } from '../../commands/defs/insertCfn'
 import { commandHint } from '../../commands/meta'
 import { nextCommandIndex } from '../../commands/palette/model'
@@ -8,6 +9,7 @@ import type { PaletteItem } from '../../commands/palette/model'
 import { allCommands, keyWord, onCommandsChanged, runCommand } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
 import { FAMILIES, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_SAYS, shapeListKeys, SHAPES } from '../../factory/words/leanLines'
+import { onPointerCrossesStage } from '../../scene/pointerOver'
 import { useDoc } from '../../store/docStore'
 import { useActiveLayer } from '../../store/selectors'
 import { useShapeGrouping } from '../../store/shapeGrouping'
@@ -42,8 +44,9 @@ import type { Family } from './shapeRows'
  * room for both, the area rolls with the names, as their end (./namesRoom.ts). What rolls has a soft edge
  * where it goes on (./cutEdges.ts). WITH LETTERS TYPED the
  * rows are the kinds of shape that the list of commands gives for them, the first lit (./shapeRows.ts). The
- * arrows move the light, and Return or a press on a row puts that kind on the drawing: in the middle of what is
- * in sight, or at the right of the one selected shape, connected from it; Return with Option held, the key of
+ * arrows move the light, and Return or a press on a row puts that kind on the drawing: under the pointer while
+ * it rests on the drawing, else in the middle of what is in sight, or at the right of the one selected shape,
+ * connected from it; Return with Option held, the key of
  * the list of commands, lands it on its own though a shape is selected. One line under the field says which
  * before the press, and names that key while a shape is selected; a strip under the rows says what the lit kind
  * is and what it goes with. A ROW THAT IS
@@ -204,9 +207,10 @@ function List({ close }: { close: () => void }) {
   const softEdges = (rolls: boolean) => (rolls ? { 'data-more-above': goesOn.above || undefined, 'data-more-below': goesOn.below || undefined, onScroll: goesOn.measure } : undefined)
   const layer = useActiveLayer()
   const door = useCommand(AWS_DOOR)
-  // What the line says hangs on what is selected and on the shapes' names: read again when either changes.
+  // What the line says hangs on what is selected, on the shapes' names and on whether the pointer rests on the drawing: read again when one of them changes.
   useUI((s) => s.selection)
   useDoc((s) => s.doc.nodes)
+  useSyncExternalStore(onPointerCrossesStage, pointerOnStage)
   const at = Math.min(lit, kinds.length - 1)
   const rowId = (index: number): string => `${listId}-${index}`
 

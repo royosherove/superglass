@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import type { MouseEvent } from 'react'
+import { useLeanInUse } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { saidInUse } from '../chrome/leanPlace'
 import { Button, Dialog, TabPanel, Tabs } from '../kit'
@@ -9,7 +10,7 @@ import { FoldLine, FoldRows } from './Fold'
 import { askedPart, askedTab, forgetAskedPart } from './openAt'
 import { PacksTab } from './PacksTab'
 import type { SettingsPart } from './part'
-import { onPartsChange, partsAtDefaults, resetParts, SETTINGS_PARTS } from './parts'
+import { onPartsChange, partsAtDefaults, partsThere, resetParts } from './parts'
 import { PACKS_TAB, resetReaches, SETTINGS_TABS } from './tabs'
 import type { PartsBehindHeading, SettingsTabId } from './tabs'
 import { DEFAULTS_ARE_BACK, DONE, DRAWINGS_OWN_LOOK, RESET, SETTINGS } from './words'
@@ -119,8 +120,8 @@ function Part({ part: { id, title, Beside, Body, folds = false }, strip }: { par
   )
 }
 
-/** The parts of the list with these ids, in the order of the ids, each as its tab draws it. */
-const partsDrawn = (ids: readonly string[], strip: string) => ids.flatMap((part) => SETTINGS_PARTS.filter(({ id }) => id === part)).map((part) => <Part key={part.id} part={part} strip={strip} />)
+/** The parts with these ids that are there in the interface in use, in the order of the ids, each as its tab draws it. */
+const partsDrawn = (ids: readonly string[], strip: string) => ids.flatMap((part) => partsThere().filter(({ id }) => id === part)).map((part) => <Part key={part.id} part={part} strip={strip} />)
 
 /**
  * A heading of a tab with parts behind it (./tabs.ts), drawn as a part whose rows fold: the heading is the line
@@ -152,8 +153,9 @@ const ENDS_WITH_DRAWINGS_LOOK: SettingsTabId = 'look'
 /**
  * The dialog while it is open: the strip of tabs and, under it, the lines of each tab (./tabs.ts): each part
  * under its heading, and the parts that a heading of the tab holds behind that heading. It is drawn anew whenever the dialog opens: the tab that was asked for shows, or the tab of
- * the part that was (./openAt.ts), else the first. Every part stays in the page while another tab shows, so that it
- * keeps what was typed into it and what it has read; a tab that does not show takes no room and no key. The tab
+ * the part that was (./openAt.ts), else the first. Every part that is there in the interface in use stays in the
+ * page while another tab shows, so that it keeps what was typed into it and what it has read; a tab that does not
+ * show takes no room and no key. The tab
  * of the icon packs is rows of words with a fold among them: its panel is itself a stop of the Tab key, so that
  * the keys that scroll have somewhere to work. The foot is the tab's own: its reset reaches the parts of the tab
  * that shows and no other. No sentence stands under the title: the one line that is no part's own ends a tab, in
@@ -162,8 +164,11 @@ const ENDS_WITH_DRAWINGS_LOOK: SettingsTabId = 'look'
 function Opened({ onClose }: { onClose: () => void }) {
   const strip = useId()
   const [shown, setShown] = useState(() => askedTab() ?? SETTINGS_TABS[0].id)
+  // The interface may change under the open dialog: the parts that are there now are drawn, and the foot is laid
+  // anew so that it counts, hears and resets those parts and no other.
+  const lean = useLeanInUse()
   return (
-    <Dialog open onClose={onClose} title={SETTINGS} width={600} className="settings" footer={<Foot key={shown} resets={resetReaches(shown)} onDone={onClose} />}>
+    <Dialog open onClose={onClose} title={SETTINGS} width={600} className="settings" footer={<Foot key={`${shown} ${lean}`} resets={resetReaches(shown)} onDone={onClose} />}>
       <Tabs id={strip} value={shown} tabs={SETTINGS_TABS.map(({ id, title }) => ({ value: id, label: title }))} onChange={setShown} aria-label={SETTINGS} />
       {SETTINGS_TABS.map((tab) => (
         <TabPanel key={tab.id} tabs={strip} value={tab.id} hidden={tab.id !== shown} className="settings__panel" tabIndex={tab.id === PACKS_TAB ? 0 : undefined}>

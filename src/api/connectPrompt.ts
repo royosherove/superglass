@@ -47,6 +47,14 @@ export function idAsWord(id: string, script: string): string {
 /** The word of a command for the diagram that a prompt is about: the place of the id where none is open. */
 const idWordOf = (facts: ConnectFacts, diagram: PromptDiagram): string => (diagram === null ? ID_PLACE : idAsWord(diagram.id, facts.command.script))
 
+/**
+ * What a command of the prompt ends with to reach the app: nothing where the server says that a command which is
+ * given no address finds it and a diagram is open, else `--server` and the address. With no diagram open the
+ * first command makes one, and a command that finds no app makes it in a folder of its own and reports no
+ * fault: there the address stays. Only the value `true` counts: an answer may carry anything under that key.
+ */
+const reaching = (facts: ConnectFacts, diagram: PromptDiagram): string => (facts.byItself === true && diagram !== null ? '' : ` --server ${facts.address}`)
+
 /** A diagram's id as a part of an address. Half of a mark that stands alone is part of no address: the place of the id stands for it. */
 const idInAddress = (id: string): string => (/[\ud800-\udfff]/u.test(id) ? ID_PLACE : encodeURIComponent(id))
 
@@ -58,13 +66,18 @@ export function openHere(diagram: Pick<OpenDiagram, 'id' | 'name'>): string {
 /**
  * The last two sentences of the prompt where the server takes live events; the panel "Live events" copies the
  * same, without the prompt. Made of the facts and the diagram's id alone, with the id as one word of the
- * command (`idAsWord`) and as an address holds it: each is run or asked as it stands.
+ * command (`idAsWord`) and as an address holds it: each is run or asked as it stands. Where the command
+ * carries no address the id is its last word: a blank ends it and a parenthesis opens what follows, so a line
+ * that is copied up to the next mark names the diagram alone.
  */
 export function liveWords(facts: ConnectFacts, diagram: PromptDiagram): string {
   const { address } = facts
   const inAddress = diagram === null ? ID_PLACE : idInAddress(diagram.id)
+  const reach = reaching(facts, diagram)
+  const command = `${commandLine(facts.command.script)} live ${idWordOf(facts, diagram)}`
+  const post = `POST them to ${address}/api/diagrams/${inAddress}/live`
   return (
-    `To show live events on the diagram, call the tool send_live_events, or pipe one JSON event a line into ${commandLine(facts.command.script)} live ${idWordOf(facts, diagram)} --server ${address}, or POST them to ${address}/api/diagrams/${inAddress}/live. ` +
+    `To show live events on the diagram, call the tool send_live_events, or pipe one JSON event a line into ${reach === '' ? `${command} (or ${post})` : `${command}${reach}, or ${post}`}. ` +
     'An event is {"from":"A","to":"B"} or {"node":"A"}: names are those written on the shapes; nothing is saved.'
   )
 }
@@ -80,7 +93,16 @@ export function connectPrompt(facts: ConnectFacts, diagram: PromptDiagram): stri
   // A server that keeps who spoke reads the agent's own name from the command line. What every command ends
   // with is written once, in the example: an address and a name said twice are a hundred characters of the bound.
   const named = facts.heard !== undefined
-  const to = `--server ${address}${named ? ' --as "<your own name>"' : ''}`
+  const reach = reaching(facts, diagram)
+  const to = `${reach}${named ? ' --as "<your own name>"' : ''}`
+  // Where the example carries no address, the prompt asks for `view` first and says when every command gets the
+  // address: `view` draws nothing and ends with a fault where it finds no app, so an agent has read what to do
+  // before its first shape. A blank follows the id there as in every command: a shell ends the word at it.
+  const asExample =
+    reach === ''
+      ? `${named ? 'always with the --as of' : 'as in'} this example; add --server ${address} to every command if view fails or one finds no server`
+      : `always with the --server${named ? ' and --as' : ''} of this example`
+  const view = reach === '' ? `first view ${id} to see what the person sees` : `view ${id} says what the person sees`
   const command = commandLine(facts.command.script)
   const skillFromApp = facts.skill.address === undefined ? '' : `, or ${facts.skill.address}/SKILL.md`
   const lines = [
@@ -92,9 +114,9 @@ export function connectPrompt(facts: ConnectFacts, diagram: PromptDiagram): stri
     '',
     'Use the first of these ways that you have:',
     `1. The ${NAME.display} MCP tools, if this session has them: ${diagram === null ? 'create_diagram' : 'get_view of that id'} first. If the tools do not know this diagram they speak to another server: use the command.`,
-    `2. The command by its full path, always with the --server${named ? ' and --as' : ''} of this example:`,
-    `   ${command} add-shape ${id} --concept service --label "Drawn from outside" ${to}`,
-    `   (${diagram === null ? 'new "<a name>" makes a diagram' : `view ${id} says what the person sees`}; --help lists every command.)`,
+    `2. The command by its full path, ${asExample}:`,
+    `   ${command} add-shape ${id} --concept service --label "Drawn from outside"${to}`,
+    `   (${diagram === null ? 'new "<a name>" makes a diagram' : view}; --help lists every command.)`,
     `3. The HTTP API: GET ${address}/api/diagrams lists the diagrams.`,
     '',
     `Read the ${NAME.display} skill first: ${facts.skill.folder}/SKILL.md on this computer${skillFromApp}.`,

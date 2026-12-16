@@ -20,7 +20,7 @@ vi.mock('../../scene/interaction', async () => (await import('../../commands/def
 /* The phases' commands as the app registers them: what each does, what it says when it cannot run, and that none has a key. */
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
-const IDS = ['phase.start', 'phase.next', 'phase.back', 'phase.everything', 'phase.add', 'phase.comesIn', 'phase.leaves', 'phase.always', 'phase.rename', 'phase.earlier', 'phase.later', 'phase.remove', 'phase.window', 'phase.windowHide', 'phase.windowMove', 'phase.windowHome']
+const IDS = ['phase.start', 'phase.next', 'phase.back', 'phase.everything', 'phase.add', 'phase.comesIn', 'phase.leaves', 'phase.always', 'phase.rename', 'phase.earlier', 'phase.later', 'phase.remove', 'phase.window', 'phase.windowHide', 'phase.windowMove', 'phase.windowHome', 'phase.chipCorner']
 const names = () => phasesOf(doc()).map((phase) => phase.name)
 
 beforeAll(() => {
@@ -37,13 +37,13 @@ function start(drawing = phasesFixture()): void {
 beforeEach(() => start())
 
 describe('the phases’ commands', () => {
-  it('are sixteen, in AI factory, each with no key of its own', () => {
+  it('are seventeen, in AI factory, each with no key of its own', () => {
     const mine = allCommands().filter((command) => command.id.startsWith('phase.'))
     expect(mine.map((command) => command.id)).toEqual(IDS)
     expect(mine.filter((command) => (command.keys ?? []).length > 0)).toEqual([])
   })
 
-  it('are the same sixteen in Basic, each with the title, the hint and the keywords that it has in AI factory', () => {
+  it('are the same seventeen in Basic, each with the title, the hint and the keywords that it has in AI factory', () => {
     const said = () => allCommands().flatMap((command) => (command.id.startsWith('phase.') ? [[command.id, command.title, command.keywords, commandHint(command.id)]] : []))
     const inFactory = said()
     useUI.setState({ appMode: 'basic' })
@@ -51,7 +51,7 @@ describe('the phases’ commands', () => {
     expect(said().map(([id]) => id)).toEqual(IDS)
   })
 
-  it('in Basic on a drawing with no phases only “Add phases to this drawing” can run: the other fifteen are grey and say that the drawing has no phases yet', () => {
+  it('in Basic on a drawing with no phases only “Add phases to this drawing” can run: the other sixteen are grey and say that the drawing has no phases yet', () => {
     start(sampleDocument())
     useUI.setState({ appMode: 'basic' })
     const mine = allCommands().filter((command) => command.id.startsWith('phase.'))

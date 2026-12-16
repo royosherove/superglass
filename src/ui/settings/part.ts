@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import type { Shell } from '../../store/shellChoice'
 
 /**
  * One part of the dialog "Settings": a person's own choices about one thing, under one heading. A part is one
@@ -27,6 +28,12 @@ export interface SettingsPart {
   reset: () => void
   /** Tells a reader whenever the answer of `atDefaults` may have changed; the answer ends the telling. */
   onChange: (reader: () => void) => () => void
+  /**
+   * The one interface in which the part stands; without it the part stands in both. In the other interface it
+   * is not drawn, and the reset of its tab neither counts nor brings back its choice, which stays as this
+   * browser keeps it. The table of the tabs (./tabs.ts) names the part all the same.
+   */
+  onlyIn?: Shell
 }
 
 /**

@@ -59,16 +59,23 @@ interface StandIn {
   dialog: { dialog: 'chosen'; folder: string } | { dialog: 'closed' } | { dialog: 'none' }
   /** How often it was asked for the dialog. */
   dialogsAsked: number
+  /** While set, the list of agents says that the server tells how each turn begins, and every turn's stream begins with this word. */
+  began: 'remembered' | 'told' | 'new' | null
 }
 
 const answerTo = (message: string): string => `The stand-in answers “${message}”.`
 
-/** A chat's stream as the server sends it: what it holds, then each turn's words and its end. */
-function streamOf(chat: KeptChat | undefined, chatId: string): string {
+/**
+ * A chat's stream as the server sends it: what it holds, then each turn's words and its end. `began`: the word
+ * that leads every turn, where a case set one; the numbers of the two events after it follow it.
+ */
+function streamOf(chat: KeptChat | undefined, chatId: string, began: StandIn['began']): string {
   const events = [`event: hello\ndata: ${JSON.stringify({ chatId, running: null, turns: chat?.turns.length ?? 0 })}\n\n`]
   for (const { turn, answer } of chat?.turns ?? []) {
-    events.push(`event: text\ndata: ${JSON.stringify({ turn, seq: 1, delta: answer })}\n\n`)
-    events.push(`event: done\ndata: ${JSON.stringify({ turn, seq: 2, ok: true })}\n\n`)
+    const led = began === null ? 0 : 1
+    if (began !== null) events.push(`event: began\ndata: ${JSON.stringify({ turn, seq: 1, chat: began })}\n\n`)
+    events.push(`event: text\ndata: ${JSON.stringify({ turn, seq: led + 1, delta: answer })}\n\n`)
+    events.push(`event: done\ndata: ${JSON.stringify({ turn, seq: led + 2, ok: true })}\n\n`)
   }
   return events.join('')
 }
@@ -81,7 +88,7 @@ function streamOf(chat: KeptChat | undefined, chatId: string): string {
 async function standInServer(page: Page, { folders = true, agents = [AGENT] }: { folders?: boolean; agents?: { id: string; name: string; folderNote?: string; signedOut?: boolean; note?: string }[] } = {}): Promise<StandIn> {
   const diagrams = new Map<string, { document: unknown; revision: number }>()
   const chats = new Map<string, KeptChat>()
-  const server: StandIn = { posted: [], refusal: null, dialog: { dialog: 'none' }, dialogsAsked: 0 }
+  const server: StandIn = { posted: [], refusal: null, dialog: { dialog: 'none' }, dialogsAsked: 0, began: null }
 
   const diagramAsked = (route: Route, id: string, rest: string): Promise<void> | void => {
     const held = diagrams.get(id)
@@ -110,7 +117,7 @@ async function standInServer(page: Page, { folders = true, agents = [AGENT] }: {
       chats.set(chatId, kept)
       return route.fulfill({ status: 202, json: { chatId, turn: kept.turns.length } })
     }
-    if (rest === '/events') return route.fulfill({ contentType: 'text/event-stream', body: streamOf(chat, chatId) })
+    if (rest === '/events') return route.fulfill({ contentType: 'text/event-stream', body: streamOf(chat, chatId, server.began) })
     if (rest === '/turn' && method === 'DELETE') return route.fulfill({ json: { chatId, turn: null, stopped: false } })
     if (rest === '' && method === 'DELETE') return route.fulfill({ json: { chatId, deleted: chats.delete(chatId) } })
     if (rest !== '' || method !== 'GET' || !chat) return route.fulfill({ status: 404, json: { error: 'The server knows no such chat.' } })
@@ -125,7 +132,7 @@ async function standInServer(page: Page, { folders = true, agents = [AGENT] }: {
       const method = route.request().method()
       if (pathname === '/api/health') return route.fulfill({ json: { ok: true, name: 'arch3d', api: 1 } })
       if (pathname === '/api/agent/harnesses') {
-        return route.fulfill({ json: { default: agents[0].id, harnesses: agents.map((agent) => ({ ...agent, installed: true })), keepsChats: true, ...(folders ? { folders: true } : {}) } })
+        return route.fulfill({ json: { default: agents[0].id, harnesses: agents.map((agent) => ({ ...agent, installed: true })), keepsChats: true, ...(folders ? { folders: true } : {}), ...(server.began === null ? {} : { began: true }) } })
       }
       if (pathname === '/api/agent/chats') return route.fulfill({ json: { chats: [], most: 200, folder: '/work/.chats' } })
       if (pathname === '/api/agent/folder-dialog' && method === 'POST') {
@@ -241,6 +248,29 @@ test('by the keyboard alone: "choose folder" goes to the field, the folder trave
   await page.keyboard.press('Enter')
   await expect.poll(() => conversation(page), { timeout: 20_000 }).toEqual(['done: Document this codebase', `the app: ${worksIn('~/code/shop')}`, 'done: And the tests?'])
   expect(server.posted[1]).toEqual({ message: 'And the tests?', folder: '~/code/shop' })
+  expect(errors).toEqual([])
+})
+
+test('after a reload a message in another folder: the line says the folder and that the agent is told the last part of the chat again', async ({ page }) => {
+  const server = await standInServer(page)
+  const errors = await openChatOnWorkspaceDiagram(page)
+  await setFolder(page, '~/code/shop')
+  await ask(page, 'Document this codebase')
+  expect(await conversation(page)).toEqual([`the app: ${worksIn('~/code/shop')}`, 'done: Document this codebase'])
+
+  // The page is loaded again, on a server that says how each turn begins: the agent is told the chat again.
+  server.began = 'told'
+  await page.reload()
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
+  await sideTab(page, 'Agent').click()
+  await expect.poll(() => conversation(page), { timeout: 20_000 }).toEqual(['done: Document this codebase'])
+  await setFolder(page, '~/code/other')
+  await ask(page, 'And the tests?')
+  // One line above the second question, with both sentences.
+  await expect
+    .poll(() => conversation(page), { timeout: 20_000 })
+    .toEqual(['done: Document this codebase', `the app: ${worksIn('~/code/other')} It is told the last part of this chat again.`, 'done: And the tests?'])
+  expect(server.posted[1]).toEqual({ message: 'And the tests?', folder: '~/code/other' })
   expect(errors).toEqual([])
 })
 

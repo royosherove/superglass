@@ -206,6 +206,7 @@ const RETOLD = 'again, shortened, and sees the diagram as it is now.'
 /**
  * What the agent will know of a chat a person went back to, said in the chat as a line of the app's own.
  * `remembers`: the agent in use holds the chat in a session of its own; otherwise it is told the last part again.
+ * A message that then goes with another folder is told again as well, and the line of the folder says so.
  */
 export function backInChat(agentName: string, remembers: boolean): string {
   return remembers ? `You are back in this chat. ${agentName} remembers it.` : `You are back in this chat. ${agentName} is told the last part of it ${RETOLD}`

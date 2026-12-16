@@ -1,3 +1,4 @@
+import { pointerOnStage } from '../../commands/context'
 import { shapeOnItsWay } from '../../commands/defs/packs'
 import { withCfnTypes } from '../../commands/palette/cfnTypeRows'
 import { paletteRows } from '../../commands/palette/model'
@@ -8,7 +9,7 @@ import type { Chosen } from '../../commands/palette/pickLands'
 import { isArmed, shapeAPickJoins, shapeJoinedByPicking } from '../../commands/place'
 import { formatChord, keyWord, runCommand } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
-import { landsConnected, landsInTheMiddle, layerTakesNone } from '../../factory/words/leanLines'
+import { landsConnected, landsInTheMiddle, landsWhereThePointerIs, layerTakesNone } from '../../factory/words/leanLines'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS } from '../../model/defaults'
 import type { Layer, NodeItem } from '../../model/types'
 import { staysArmed } from '../../scene/interaction/armed'
@@ -80,11 +81,12 @@ export function joinedBy(row: PaletteItem | undefined): NodeItem | null {
   return shape && shapeJoinedByPicking(shape)
 }
 
-/** The line under the field, said before the press: where the kind will land, with the key that lands it on its own, as the house says that chord, while a press would connect it; or why the layer in hand takes none. */
+/** The line under the field, said before the press: where the kind will land, with the key that lands it on its own, as the house says that chord, while a press would connect it; or why the layer in hand takes none. A kind that joins nothing lands under a pointer that rests on the drawing, as the drop itself asks it, and else in the middle of what is in sight. */
 export function landsSays(layer: Layer | undefined, from: NodeItem | null): string {
   if (layer && !layer.visible) return layerTakesNone(nameOf(layer.name), 'hidden')
   if (layer?.locked) return layerTakesNone(nameOf(layer.name), 'locked')
-  return from ? landsConnected(shapeName(from), formatChord(PICK_ON_ITS_OWN_CHORD), keyWord('Enter')) : landsInTheMiddle(keyWord('Enter'))
+  if (from) return landsConnected(shapeName(from), formatChord(PICK_ON_ITS_OWN_CHORD), keyWord('Enter'))
+  return pointerOnStage() ? landsWhereThePointerIs(keyWord('Enter')) : landsInTheMiddle(keyWord('Enter'))
 }
 
 /** What is still in the hand lands in the middle of what is in sight; where the layer in hand took no shape, the hand is emptied. */

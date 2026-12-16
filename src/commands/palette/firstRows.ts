@@ -2014,6 +2014,23 @@ const THE_PHASES_WINDOWS_MOVE: FirstRows[] = [
 ]
 
 /**
+ * WHAT STAYS OF THE PHASES' WINDOW GOES ONE CORNER ON: one command more, `phase.chipCorner`, which can run while the window is away. Its title names what
+ * stays by the words on it, "Show phases", beside "put", "in" and "next": IT STANDS BEHIND until its own word "corner" is typed whole, and behind whatever
+ * is typed while it cannot run (its family in ./stepsAside.ts).
+ *   THE WINDOW AWAY: “corner”, “next corner”   lead with it.   “show phases”, “put in”, “next”   lead with what they led with (“show phases” is a row of THE_PHASES_WINDOW).
+ *   THE WINDOW IN SIGHT: “next corner”   finds it alone and greyed: Enter does nothing.
+ */
+const THE_CHIPS_OWN_WORD_LEADS = 'the command that puts “Show phases” in the next corner leads once "corner" is typed whole, while it can run'
+const THE_CHIPS_CORNER_STANDS_BEHIND = 'the command that puts “Show phases” in the next corner stands behind until "corner" is typed, and while it cannot run'
+const THE_CHIPS_CORNER: FirstRows[] = [
+  { typed: 'corner', state: 'PHW_AWAY', first: ['phase.chipCorner'], rule: THE_CHIPS_OWN_WORD_LEADS },
+  { typed: 'next corner', state: 'PHW_AWAY', first: ['phase.chipCorner'], rule: THE_CHIPS_OWN_WORD_LEADS },
+  { typed: 'next corner', state: 'PHW_IN', first: ['phase.chipCorner'], greyed: ['phase.chipCorner'], rule: THE_CHIPS_CORNER_STANDS_BEHIND },
+  { typed: 'put in', state: 'PHW_AWAY', first: ['shape.putIn'], greyed: ['shape.putIn'], listed: ['phase.chipCorner'], rule: THE_CHIPS_CORNER_STANDS_BEHIND },
+  { typed: 'next', state: 'PHW_AWAY', first: ['run.stepForward'], listed: ['phase.chipCorner'], rule: THE_CHIPS_CORNER_STANDS_BEHIND },
+]
+
+/**
  * Talking to the agent (`voice.listen`, on a plain diagram as in AI factory). “microphone” leads with it (nothing was found).
  * “dictate”, “speak”, “speech”, “say”, “hands free” and its title lead with it WHILE IT CAN RUN (a pair of ./stepsAside.ts held off by its own command;
  * ./order.test.ts holds that half); in these states no microphone is at hand, it is greyed, and the row that led leads, the command right under it.
@@ -2757,6 +2774,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...THE_PHASES_VIEW,
   ...THE_PHASES_WINDOW,
   ...THE_PHASES_WINDOWS_MOVE,
+  ...THE_CHIPS_CORNER,
   ...THE_PHASE_A_SHAPE_COMES_IN_WITH,
   ...THE_PICTURES_MARK,
   ...THE_PLACES_VISITED,

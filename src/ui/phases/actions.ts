@@ -11,10 +11,11 @@ import { useUI } from '../../store/uiStore'
 import { ABOUT_FOLD } from '../aws/standsFor/open'
 import { unfold } from '../factory/build/panel/fieldParts'
 import { FACTORY_VIEW_INFO } from '../factory/views'
+import { chipCornerNow, nextRound } from './chipCorner'
 import { staysHereForPhases, inViewOfPhases, phaseHoldsIn, VIEW_OF_PHASES } from './hold'
 import { askRemoval, freshSettled, keyboardOnBar, MARK_ROW, nameFresh, rename, showFirstCard } from './store'
 import type { Mark } from './store'
-import { placeWindow, showWindow, usePhasesWindow } from './windowKept'
+import { placeWindow, seatChip, showWindow, usePhasesWindow } from './windowKept'
 import { AS_IT_WAS, atTheEnd, FIRST_NAMES, leftAsItWas, nextName, nowAlways, nowComeInWith, nowGoneFrom, refusalSays, removedSays } from './words'
 import type { MarksSaid } from './words'
 
@@ -90,6 +91,11 @@ export function showWindowInView(): void {
 export function moveWindowByKeys(): void {
   showWindowInView()
   keyboardOnBar('grip')
+}
+
+/** `phase.chipCorner`: what stays of a window put away goes one corner on from where it stands, clockwise; the keyboard stays where it was. */
+export function chipToNextCorner(): void {
+  seatChip(nextRound(chipCornerNow() ?? usePhasesWindow.getState().corner))
 }
 
 /** `phase.windowHome`: the window in sight, at its first place again. */

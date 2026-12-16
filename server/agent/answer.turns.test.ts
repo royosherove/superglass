@@ -84,7 +84,7 @@ const keptTurns = (chatId: string, turns: number): Promise<Array<Record<string, 
 describe('a turn that the agent ends without a word to the person, having changed nothing', () => {
   it('ends for the chat with its steps, one error that is the app\'s sentence of what the turn did, and done as a turn that did not finish', async () => {
     const events = await turn('answer-1', 'fake:wordless add what is missing')
-    expect(events.map((sent) => sent.event)).toEqual(['activity', 'activity', 'activity', 'activity', 'activity', 'error', 'done'])
+    expect(events.map((sent) => sent.event)).toEqual(['began', 'activity', 'activity', 'activity', 'activity', 'activity', 'error', 'done'])
     expect(events.filter((sent) => sent.event === 'activity').map((sent) => sent.data.kind)).toEqual(['read', 'read', 'other', 'other', 'other'])
     expect(events.at(-2)?.data).toMatchObject({ message: SENTENCE, cause: 'unknown' })
     expect(events.at(-1)?.data).toMatchObject({ ok: false })
@@ -115,7 +115,7 @@ describe('a turn that the agent ends without a word to the person, having change
 describe('a turn that the agent ends without a word to the person, having changed something', () => {
   it('ends well for the chat: its steps, the app\'s sentence as the answer, no error, and done as a turn that finished', async () => {
     const events = await turn('answer-2', 'fake:wordless changed')
-    expect(events.map((sent) => sent.event)).toEqual(['activity', 'activity', 'activity', 'activity', 'activity', 'activity', 'text', 'done'])
+    expect(events.map((sent) => sent.event)).toEqual(['began', 'activity', 'activity', 'activity', 'activity', 'activity', 'activity', 'text', 'done'])
     expect(events.at(-2)?.data).toMatchObject({ delta: SENTENCE_OF_A_CHANGE })
     expect(events.at(-1)?.data).toMatchObject({ ok: true })
   })

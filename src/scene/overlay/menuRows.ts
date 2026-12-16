@@ -4,6 +4,7 @@ import type { Command } from '../../commands/registry'
 import { useUI } from '../../store/uiStore'
 import type { MenuActionItem, MenuItem } from '../../ui/kit'
 import { bridge } from '../bridge'
+import { pointerIsOverStage } from '../pointerOver'
 import { keepingKeyboard } from './keepKeyboard'
 import type { Point } from './menuTarget'
 
@@ -23,7 +24,7 @@ export const SEPARATOR: MenuItem = { type: 'separator' }
 export function pointAt(at: Point): void {
   bridge.pointer.clientX = at.x
   bridge.pointer.clientY = at.y
-  bridge.pointer.overStage = true
+  pointerIsOverStage(true)
 }
 
 /** True in the AI factory interface. */

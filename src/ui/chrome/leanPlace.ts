@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { ArchDocument } from '../../model/types'
 import { browserKey, savedFields, saveJson } from '../../store/browserMemory'
 import { leanInUse } from '../../store/shellChoice'
+import { typedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
 import type { AnyView, UIState } from '../../store/uiStore'
 
@@ -48,6 +49,31 @@ export function nameLeads(): boolean {
   if (!nameLeadsHere()) return false
   const { nodeIds, edgeIds } = useUI.getState().selection
   return nodeIds.length + edgeIds.length === 1
+}
+
+/** What a typed letter does: it starts the name of a shape, it runs its shortcut, or nothing. */
+export type LetterDoes = 'name' | 'shortcut' | 'nothing'
+
+/**
+ * What a typed letter does, by the switch of single-key shortcuts, the interface in use and a person's choice
+ * (src/store/typedLetters.ts), where `drawingMade` says whether a drawing is made. With the switch off it does
+ * nothing, and in the classic UI it runs its shortcut, whatever the place and the choice: both are answered
+ * before either is asked. In the simple UI it starts the name of a shape where a drawing is made, unless the
+ * choice gives the letters to the shortcuts; where a run is read it runs its shortcut, and the choice is not asked.
+ */
+function letterDoes(singleKeys: boolean, drawingMade: () => boolean): LetterDoes {
+  if (!singleKeys) return 'nothing'
+  if (!leanInUse() || !drawingMade()) return 'shortcut'
+  return typedLetters() === 'shape' ? 'name' : 'shortcut'
+}
+
+/**
+ * What a typed letter does in the open place, now. Whoever acts on a typed letter or prints one asks here, and
+ * hands whether single-key shortcuts are on: that switch is the list of commands' own, and this file imports
+ * nothing of the commands.
+ */
+export function letterDoesHere(singleKeys: boolean): LetterDoes {
+  return letterDoes(singleKeys, () => DRAWN_IN.includes(placeNow()))
 }
 
 /*

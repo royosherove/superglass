@@ -1,6 +1,7 @@
 import { areDefaults } from '../../pointer/gestures'
 import { DEFAULT_SCROLL } from '../../pointer/scroll'
 import { isDefaultChoice } from '../../startEnd/flag/choice'
+import { leanInUse } from '../../store/shellChoice'
 import { AGENT_STYLE_PART } from './AgentStylePart'
 import { AGENT_VOICE_PART } from './AgentVoicePart'
 import { CARD_STAY_PART } from './CardStayPart'
@@ -25,7 +26,8 @@ import { ZONE_WALLS_PART, ZONE_WALLS_TITLE, ZoneWallPart, ZoneWallsShown } from 
 
 /**
  * The parts of the dialog "Settings", in the order they stand in it. A new part is one file, its rows, and one
- * row here: its heading, and how the dialog's foot asks it and resets it.
+ * row here: its heading, how the dialog's foot asks it and resets it, and the one interface it stands in where
+ * it does not stand in both.
  */
 export const SETTINGS_PARTS: readonly SettingsPart[] = [
   {
@@ -76,19 +78,28 @@ export const SETTINGS_PARTS: readonly SettingsPart[] = [
   AGENT_STYLE_PART,
 ]
 
+/**
+ * The parts of the list that are there in the interface in use, in the order of the list: every part but one
+ * that stands in the other interface only (`onlyIn`). Asked anew at each call: the interface may change.
+ */
+export function partsThere(): SettingsPart[] {
+  const inUse = leanInUse() ? 'lean' : 'full'
+  return SETTINGS_PARTS.filter(({ onlyIn = inUse }) => onlyIn === inUse)
+}
+
 /** Whether nothing in Settings differs from its defaults. */
 export function allAtDefaults(): boolean {
-  return SETTINGS_PARTS.every((part) => part.atDefaults())
+  return partsThere().every((part) => part.atDefaults())
 }
 
 /** Brings every part's defaults back. */
 export function resetAll(): void {
-  for (const part of SETTINGS_PARTS) part.reset()
+  for (const part of partsThere()) part.reset()
 }
 
-/** The parts of the list that these ids name: those that stand together on one tab (./tabs.ts). */
+/** The parts that these ids name, of those that are there: those that stand together on one tab (./tabs.ts). */
 function partsNamed(ids: readonly string[]): SettingsPart[] {
-  return SETTINGS_PARTS.filter((part) => ids.includes(part.id))
+  return partsThere().filter((part) => ids.includes(part.id))
 }
 
 /** Whether none of these parts differs from its defaults, whatever another part holds. */

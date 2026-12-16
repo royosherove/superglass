@@ -401,6 +401,50 @@ describe('a turn that names a folder', () => {
     expect(await started({})).toContain('--resume')
   })
 
+  it('every turn begins by saying how the agent takes the chat up: as a first turn, in its own session, or told the chat again', async () => {
+    const begins = async (more: Record<string, unknown>): Promise<Sent> => (await turn('f6-word', { message: 'fake:started', ...more }))[0]
+    // The first event of its turn: the turn, its number and the word, and nothing else.
+    expect(await begins({ folder: checkout })).toEqual({ event: 'began', data: { turn: 1, seq: 1, chat: 'new' } })
+    expect(await begins({ folder: checkout })).toEqual({ event: 'began', data: { turn: 2, seq: 1, chat: 'remembered' } })
+    expect((await begins({ folder: other })).data.chat).toBe('told')
+    expect((await begins({ folder: other })).data.chat).toBe('remembered')
+    // No folder after a folder.
+    expect((await begins({})).data.chat).toBe('told')
+    // The chat read back and its kept file say nothing of it.
+    expect(JSON.stringify((await call('GET', '/api/agent/chats/f6-word')).body)).not.toContain('began')
+    const kept = path.join(root, 'diagrams', '.chats')
+    const files = await Promise.all((await readdir(kept)).map((name) => readFile(path.join(kept, name), 'utf8')))
+    expect(files.some((file) => file.includes('f6-word'))).toBe(true)
+    expect(files.join('')).not.toContain('began')
+  })
+
+  it('a listener that joins while a turn runs is told how it began as well', async () => {
+    const stream = await listen('f6-late')
+    await stream.next()
+    expect((await call('POST', '/api/agent/chats/f6-late/turns', { diagram: 'flow', message: 'fake:hang' })).status).toBe(202)
+    await stream.until('text')
+    const late = await listen('f6-late')
+    expect((await late.next()).event).toBe('hello')
+    expect(await late.next()).toEqual({ event: 'began', data: { turn: 1, seq: 1, chat: 'new' } })
+    late.close()
+    await call('DELETE', '/api/agent/chats/f6-late/turn')
+    await stream.until('done')
+    stream.close()
+  })
+
+  it('a chat taken up after the server was started again begins told the chat again', async () => {
+    const own = await mkdtemp(path.join(root, 'began-'))
+    let server = await serve(own)
+    try {
+      expect((await turn('f6-anew', { message: 'fake:started', folder: checkout }, server.url))[0].data.chat).toBe('new')
+      await server.close()
+      server = await startServer({ dir: path.join(own, 'diagrams'), port: 0, appDir: path.join(own, 'app') })
+      expect((await turn('f6-anew', { message: 'fake:started', folder: checkout }, server.url))[0].data.chat).toBe('told')
+    } finally {
+      await server.close()
+    }
+  })
+
   it('a turn that is running keeps its folder', async () => {
     const stream = await listen('f7')
     await stream.next()

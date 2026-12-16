@@ -736,3 +736,23 @@ describe('asking the server where files lie under a folder', () => {
     expect(await client('network-error').asked.filePlaces(FOLDER, [page]).catch((e: unknown) => e)).toMatchObject({ reason: 'no-server' })
   })
 })
+
+describe('how a turn began, as the stream says it', () => {
+  it('is an event where the word is one of the few, to the letter', () => {
+    for (const chat of ['remembered', 'told', 'new']) expect(parseAgentEvent('began', { turn: 3, seq: 1, chat })).toEqual({ type: 'began', turn: '3', chat, seq: 1 })
+  })
+
+  it('is no event for anything else in the place of the word', () => {
+    const long = String.fromCodePoint(116).repeat(10_000)
+    // "told" inside a tag, made from its code points.
+    const markup = String.fromCodePoint(60, 98, 62, 116, 111, 108, 100, 60, 47, 98, 62)
+    for (const chat of ['Told', 'told ', 'again', '', 7, null, undefined, true, ['told'], { chat: 'told' }, long, markup]) expect(parseAgentEvent('began', { turn: 3, seq: 1, chat })).toBeNull()
+  })
+
+  it('is read from the list as a word of the server that sends it', () => {
+    const list = { default: 'claude', harnesses: [{ id: 'claude', name: 'Claude Code', installed: true }] }
+    expect(parseHarnessList({ ...list, began: true }).began).toBe(true)
+    expect(parseHarnessList({ ...list, began: 'true' })).not.toHaveProperty('began')
+    expect(parseHarnessList(list)).not.toHaveProperty('began')
+  })
+})

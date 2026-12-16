@@ -403,6 +403,8 @@ export const SHAPE_FIELD = 'Type what you need: person, AI agent, queue.'
 const A_ROW_CAN_BE_DRAGGED = 'Drag a row to put it anywhere.'
 /** The line under the field, before the press: the kind lands by itself; or beside the one selected shape, `name`, joined to it, unless `chord` is pressed: the key that lands it on its own, as it is handed; `enter` is the word of the Enter key on the person's keyboard, handed in the same way. That sentence is short so that it stands on one line at a larger text too. */
 export const landsInTheMiddle = (enter: string): string => `${enter} or a press lands it in the middle of what is in sight. ${A_ROW_CAN_BE_DRAGGED}`
+/** That line while the kind lands by itself and the pointer rests on the drawing: the drop puts it under the pointer. */
+export const landsWhereThePointerIs = (enter: string): string => `${enter} lands it where the pointer is. ${A_ROW_CAN_BE_DRAGGED}`
 export const landsConnected = (name: string, chord: string, enter: string): string => `${enter} connects it at the right of ${name}. ${chord} lands it on its own.`
 /** That line where the layer in hand takes no shape: `layer` is its name, and the foot's button of the layers is named as it reads. */
 export const layerTakesNone = (layer: string, why: 'hidden' | 'locked'): string => `${layer} is ${why}: nothing can land on it. ${why === 'hidden' ? SHOW : UNLOCK} it under “${LAYER} ${layer}”, at the foot.`

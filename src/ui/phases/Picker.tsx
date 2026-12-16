@@ -56,7 +56,7 @@ export function Picker({ phases, inHand, fits, letters }: { phases: readonly Pha
 }
 
 /** The class of the picker's two arrows: what a double press tells from a name. */
-const STEP = 'ph-step'
+export const STEP = 'ph-step'
 
 /**
  * "‹" or "›": the phase before or the phase after, by one press, named by its command's own words. Beside the

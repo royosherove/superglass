@@ -1183,6 +1183,12 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The command that puts every raised or hidden layer back has a title that begins with "put" and ends with "back", and a second line of everyday words: it led "put b" and "put back", where the command that puts cleared breakpoints back and the one that puts the window back led, stood second for "pu" and "put", and led "hidden". A new command takes no leading row from a typing that led before it came: it stands behind until "layers" is typed whole, and "put all layers back" and "layers back" lead to it.',
   },
   {
+    commands: ['phase.chipCorner'],
+    words: ['corner'],
+    alsoWhileItCannotRun: true,
+    why: 'The command that takes what stays of the phases’ window one corner on names it by the words on it, "Show phases", beside "put", "in" and "next", and can run exactly while the window is away: read with those words it would stand among the rows that "show phases", "put in" and "next" lead with. It stands behind until "corner" is typed whole and, while it cannot run, behind whatever is typed.',
+  },
+  {
     commands: ['phase.windowMove', 'phase.windowHome'],
     words: ['move', 'drag', 'carry', 'grip', 'home'],
     alsoWhileItCannotRun: true,

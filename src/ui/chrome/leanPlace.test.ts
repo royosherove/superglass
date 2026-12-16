@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startShell } from '../../store/shellChoice'
+import { chooseTypedLetters, resetTypedLetters } from '../../store/typedLetters'
 import { FACTORY_VIEWS, useUI } from '../../store/uiStore'
 import { doc } from '../../commands/defs/testkit'
-import { BASIC_PLACE, classicBarsHere, escCloses, escLetGo, forgetClassicBars, layEscDoor, layRewording, nameLeads, nameLeadsHere, placeNow, placeOf, saidInUse, setClassicBars } from './leanPlace'
-import type { LetGo } from './leanPlace'
+import { BASIC_PLACE, classicBarsHere, escCloses, escLetGo, forgetClassicBars, layEscDoor, layRewording, letterDoesHere, nameLeads, nameLeadsHere, placeNow, placeOf, saidInUse, setClassicBars } from './leanPlace'
+import type { LetGo, LetterDoes, Place } from './leanPlace'
 
 /* Where a person is in the simple UI (UI-v2): asked of the interface's store at the instant it is asked. */
 
@@ -189,5 +190,129 @@ describe('where Enter and a double press open a name in place', () => {
     selects(['a'])
     const read = vi.spyOn(useUI, 'getState')
     expect([nameLeads(), read.mock.calls.length]).toEqual([false, 0])
+  })
+})
+
+describe('what a typed letter does in the open place', () => {
+  const KEY = 'superglass.lean.letters'
+  /** How often the browser was asked for the choice, by a spy's calls. */
+  const readsOf = (calls: unknown[][]): number => calls.filter(([key]) => key === KEY).length
+
+  /** What stands at the head of each column of the table: the interface, a person's choice, and whether single-key shortcuts are on. */
+  const COLUMNS = [
+    ['lean', 'shape', true],
+    ['lean', 'shape', false],
+    ['lean', 'shortcuts', true],
+    ['lean', 'shortcuts', false],
+    ['full', 'shape', true],
+    ['full', 'shape', false],
+    ['full', 'shortcuts', true],
+    ['full', 'shortcuts', false],
+  ] as const
+  /** The whole table, written out: what a letter does in each of the eight places, under each column. */
+  const TABLE: ReadonlyArray<readonly [place: Place, does: readonly LetterDoes[]]> = [
+    ['build', ['name', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
+    ['story', ['shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
+    ['simulate', ['shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
+    ['observe', ['shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
+    ['bottleneck', ['shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
+    ['movie', ['shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
+    ['phases', ['shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
+    [BASIC_PLACE, ['name', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
+  ]
+  const PLACES = TABLE.map(([place]) => place)
+
+  /** The interface's store as it stands in a place. */
+  const standsIn = (place: Place) => (place === BASIC_PLACE ? { appMode: 'basic' as const } : { appMode: 'factory' as const, factoryView: place })
+
+  /** Lays the interface and the choice: the choice by its writer, and in the classic UI, where the writer writes nothing, by the word in the browser. */
+  function lay(shell: 'lean' | 'full', letters: 'shape' | 'shortcuts'): void {
+    startShell('lean')
+    if (shell === 'lean') return chooseTypedLetters(letters)
+    resetTypedLetters()
+    startShell('full')
+    if (letters === 'shortcuts') localStorage.setItem(KEY, letters)
+  }
+
+  /** The files anew, as a page that starts in the simple UI (`lean`) or the classic one (`full`) over what the browser keeps: nothing is asked yet. */
+  async function pageIn(shell: 'lean' | 'full') {
+    vi.resetModules()
+    const choice = await import('../../store/shellChoice')
+    const store = await import('../../store/uiStore')
+    const fresh = await import('./leanPlace')
+    choice.startShell(shell)
+    return { useUI: store.useUI, asks: fresh.letterDoesHere, does: (place: Place, singleKeys: boolean): LetterDoes => (store.useUI.setState(standsIn(place)), fresh.letterDoesHere(singleKeys)) }
+  }
+
+  beforeEach(() => localStorage.clear())
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    startShell('lean')
+    resetTypedLetters()
+    startShell('full')
+    localStorage.clear()
+  })
+
+  it('answers each of the 64 cells of two interfaces, eight places, two choices and the switch on and off as the table is written: the name of a shape in 2, its shortcut in 30, nothing in 32', () => {
+    expect(PLACES).toEqual([...FACTORY_VIEWS, BASIC_PLACE])
+    const cells = { name: 0, shortcut: 0, nothing: 0 }
+    COLUMNS.forEach(([shell, letters, singleKeys], column) => {
+      lay(shell, letters)
+      for (const [place, does] of TABLE) {
+        useUI.setState(standsIn(place))
+        const answer = letterDoesHere(singleKeys)
+        expect(answer, `${place}: ${shell}, ${letters}, the switch ${singleKeys ? 'on' : 'off'}`).toBe(does[column])
+        cells[answer] += 1
+      }
+    })
+    expect(cells).toEqual({ name: 2, shortcut: 30, nothing: 32 })
+  })
+
+  it('in a place that was added no drawing is made: in both interfaces and at both choices a letter runs its shortcut there with the switch on, and does nothing with it off', () => {
+    const answers = COLUMNS.map(([shell, letters, singleKeys]) => {
+      lay(shell, letters)
+      useUI.setState(standsIn('x-costs'))
+      return letterDoesHere(singleKeys)
+    })
+    expect(answers).toEqual(['shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing'])
+  })
+
+  it('a browser that keeps `on` for single-key shortcuts and nothing else answers in every interface and place as a browser that keeps nothing', async () => {
+    const everywhere = async (): Promise<LetterDoes[][]> => {
+      const answers: LetterDoes[][] = []
+      for (const shell of ['lean', 'full'] as const) {
+        const page = await pageIn(shell)
+        for (const singleKeys of [true, false]) answers.push(PLACES.map((place) => page.does(place, singleKeys)))
+      }
+      return answers
+    }
+    const keepsNothing = await everywhere()
+    expect(keepsNothing).toEqual([0, 1, 4, 5].map((column) => TABLE.map(([, does]) => does[column])))
+    localStorage.setItem('superglass.singleKeys', 'on')
+    expect(await everywhere()).toEqual(keepsNothing)
+  })
+
+  it('with the switch off, and in the classic UI, it answers before the interface’s store is read and before the browser is read (a guard)', async () => {
+    localStorage.setItem(KEY, 'shortcuts')
+    const browser = vi.spyOn(Storage.prototype, 'getItem')
+    for (const [shell, singleKeys, answer] of [['lean', false, 'nothing'], ['full', true, 'shortcut'], ['full', false, 'nothing']] as const) {
+      const page = await pageIn(shell)
+      page.useUI.setState(standsIn('build'))
+      const store = vi.spyOn(page.useUI, 'getState')
+      expect([page.asks(singleKeys), store.mock.calls.length, readsOf(browser.mock.calls)], `${shell}, the switch ${singleKeys ? 'on' : 'off'}`).toEqual([answer, 0, 0])
+    }
+  })
+
+  it('in the simple UI the choice is read in Build and on a plain diagram alone, when a letter is first asked about there, once', async () => {
+    localStorage.setItem(KEY, 'shortcuts')
+    const runIsRead: Place[] = [...PLACES.filter((place) => place !== 'build' && place !== BASIC_PLACE), 'x-costs']
+    for (const drawn of ['build', BASIC_PLACE] as const) {
+      const page = await pageIn('lean')
+      const browser = vi.spyOn(Storage.prototype, 'getItem')
+      expect([runIsRead.map((place) => page.does(place, true)), readsOf(browser.mock.calls)], drawn).toEqual([Array(7).fill('shortcut'), 0])
+      expect([page.does(drawn, true), page.does('build', true), page.does(BASIC_PLACE, true), readsOf(browser.mock.calls)], drawn).toEqual(['shortcut', 'shortcut', 'shortcut', 1])
+      browser.mockRestore()
+    }
   })
 })

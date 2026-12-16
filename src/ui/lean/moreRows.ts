@@ -125,6 +125,7 @@ const phasesWindow: ListRow = {
     { command: 'phase.windowHide', whileItCanRun: true },
     { command: 'phase.windowMove', whileItCanRun: true },
     { command: 'phase.windowHome', whileItCanRun: true },
+    { command: 'phase.chipCorner', whileItCanRun: true },
   ],
 }
 

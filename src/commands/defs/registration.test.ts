@@ -738,6 +738,7 @@ const KEYS: Record<string, string[]> = {
   'phase.windowHide': [],
   'phase.windowMove': [],
   'phase.windowHome': [],
+  'phase.chipCorner': [],
   'roadmap.show': [],
   'decisions.add': [],
   'decisions.open': [],
@@ -1075,7 +1076,7 @@ describe('the commands of the AI factory interface: the shared commands and the 
     // "Go to Movie" opens the sixth view and "Go to Phases" the seventh: no row of the table, and no chord.
     // "Set the team…" gives the selected shapes a team (src/ui/teams/commands.ts): no row, no chord.
     // The phases' twelve (src/ui/phases/commands.ts): no row of the table, and no chord.
-    const PHASES = ['phase.start', 'phase.next', 'phase.back', 'phase.everything', 'phase.add', 'phase.comesIn', 'phase.leaves', 'phase.always', 'phase.rename', 'phase.earlier', 'phase.later', 'phase.remove', 'phase.window', 'phase.windowHide', 'phase.windowMove', 'phase.windowHome']
+    const PHASES = ['phase.start', 'phase.next', 'phase.back', 'phase.everything', 'phase.add', 'phase.comesIn', 'phase.leaves', 'phase.always', 'phase.rename', 'phase.earlier', 'phase.later', 'phase.remove', 'phase.window', 'phase.windowHide', 'phase.windowMove', 'phase.windowHome', 'phase.chipCorner']
     expect(extra).toEqual([...PRESENTING, 'teams.set', 'arrange.lanes.team', 'arrange.lanes.back', ...PHASES, 'factory.view.movie', 'factory.view.phases', 'factory.present', 'factory.waits.previous', 'run.stepForward.page', 'run.stepBack.page', 'scenario.fromHere', 'scenario.new.day', 'scenario.new.week', 'startEnd.start', 'startEnd.end', 'factory.runsAsFactory', ...BREAKPOINTS, ...WATCH_WINDOW, ...STEPPING, 'factory.present.spotlight', 'run.luck.worst', 'run.luck.typical', 'run.luck.best', 'run.luck.own', 'run.open', 'aws.playRecorded', 'aws.standsFor'])
     // It is in the palette, as the way forward is (./factory.waits.test.ts): the hidden ones are the twins.
     expect(extra.filter((id) => getCommand(id)?.hidden)).toEqual([...PRESENTING, 'run.stepForward.page', 'run.stepBack.page'])

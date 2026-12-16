@@ -68,6 +68,8 @@ export interface AgentState {
   keepsChats: boolean
   /** True when the server starts the agent in a folder that a turn about a diagram names. */
   takesFolders: boolean
+  /** True when the server says at the start of every turn how the agent takes the chat up: the line of the folder waits for that word. */
+  turnsBegin: boolean
   /** True when the server says that a message may come with pictures: a server that does not is sent none. */
   takesPictures: boolean
   /** True when the server says that a message may name files under the folder the agent works in: a server that does not is sent none. */
@@ -441,6 +443,7 @@ export function createAgent(deps: AgentDeps): Agent {
     tutorials: false,
     keepsChats: false,
     takesFolders: false,
+    turnsBegin: false,
     takesPictures: false,
     takesFiles: false,
     folders: readFolders(),
@@ -773,7 +776,8 @@ export function createAgent(deps: AgentDeps): Agent {
    * A chat as the server has it, with what the agent in use will know of it as a line of the app's own. `taken`:
    * the person went back to it, and is told either way. A chat that came back by itself says so only where the
    * agent will be told its last part again: after the server was started again, and for an agent that keeps no
-   * session of its own. A server that keeps no chats tells nothing again.
+   * session of its own. A server that keeps no chats tells nothing again. A message that then goes with another
+   * folder is told again as well, and the line of the folder says so.
    */
   const withWhatIsKnown = (record: AgentChatRecord, diagram: string, taken: boolean): Chat => {
     const chat = chatFromRecord(record, diagram, deps.now())
@@ -931,7 +935,7 @@ export function createAgent(deps: AgentDeps): Agent {
         change(diagram, chatId, (c) => turnAccepted(c, key, started.turn))
         // Now, and not before, the conversation says where the agent works from this message on.
         if (takesFolders && !tutorial) {
-          change(diagram, chatId, (c) => tookFolder(c, key, folder))
+          change(diagram, chatId, (c) => tookFolder(c, key, folder, get().turnsBegin))
           answeredForFolder(diagram, folder, harness, true)
         }
         if (again) relisten(diagram, chatId)
@@ -1093,7 +1097,7 @@ export function createAgent(deps: AgentDeps): Agent {
         // again whenever it is drawn does not keep it looking).
         const had = get().harnesses
         const harnesses = quiet && JSON.stringify(list.harnesses) === JSON.stringify(had) ? had : list.harnesses
-        set({ service: 'ready', serviceError: null, harnesses, defaultHarness: list.default || null, configError: list.configError ?? null, tutorials: list.tutorials === true, keepsChats: list.keepsChats === true, takesFolders: list.folders === true, takesPictures: list.pictures === true, takesFiles: list.files === true })
+        set({ service: 'ready', serviceError: null, harnesses, defaultHarness: list.default || null, configError: list.configError ?? null, tutorials: list.tutorials === true, keepsChats: list.keepsChats === true, takesFolders: list.folders === true, turnsBegin: list.began === true, takesPictures: list.pictures === true, takesFiles: list.files === true })
         dropGoneChoices(harnesses)
       } catch (error) {
         const reason = error instanceof AgentApiError ? error.reason : 'refused'

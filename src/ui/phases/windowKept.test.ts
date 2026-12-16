@@ -60,6 +60,29 @@ describe('the phases’ window as a person left it, kept in this browser', () =>
     expect((await loaded()).usePhasesWindow.getState().at).toBeNull()
   })
 
+  it('keeps the chip’s corner beside the rest only while it is not the first one: back in the first corner the key is as it was', async () => {
+    const first = await loaded()
+    expect(first.usePhasesWindow.getState().corner).toBe('bottomRight')
+    first.putWindowAway()
+    first.seatChip('topLeft')
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ away: true, at: null, corner: 'topLeft' })
+    const second = await loaded()
+    expect(second.usePhasesWindow.getState()).toEqual({ away: true, at: null, corner: 'topLeft' })
+    // The window shown and put away again: the chip comes again in its corner.
+    second.showWindow()
+    second.putWindowAway()
+    expect((await loaded()).usePhasesWindow.getState().corner).toBe('topLeft')
+    second.seatChip('bottomRight')
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ away: true, at: null })
+  })
+
+  it('reads anything that is not one of the four corners as the first corner', async () => {
+    for (const kept of ['{"corner":"middle"}', '{"corner":3}', '{"corner":null}', '{"corner":["topLeft"]}', '{"corner":"TOPLEFT"}']) {
+      localStorage.setItem(KEY, kept)
+      expect((await loaded()).usePhasesWindow.getState().corner, kept).toBe('bottomRight')
+    }
+  })
+
   it('reads a place that is not two numbers as the first place', async () => {
     for (const kept of ['{"at":"here"}', '{"at":{"x":"1","y":2}}', '{"at":{"x":1}}', '{"at":[1,2]}', '{"at":{"x":null,"y":0}}']) {
       localStorage.setItem(KEY, kept)

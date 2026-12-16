@@ -261,6 +261,7 @@ test('in Basic the menu Flow has Phases: on a drawing with no phases its one row
   await expect(bar(page)).toHaveCount(0)
   const putAway = await openPhasesOfFlow(page)
   expect(putAway).toContain('phase.window')
+  expect(putAway).toContain('phase.chipCorner')
   expect(putAway).not.toContain('phase.windowHide')
   expect(putAway).not.toContain('roadmap.show')
   await menusEndInsideWindow(page)

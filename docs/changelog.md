@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- In the simple UI, when you open the list of shapes with the keyboard while the pointer rests on the
+  drawing, the line under its field says that Enter (Return on a Mac) puts the shape where the pointer is.
+- When you go on with a chat in another folder, after a reload or from History, the line above your message
+  also says that the agent is told the last part of the chat again.
+- When the app runs on its usual port and a diagram is open, the prompt from Connect your own agent gives your
+  agent commands without --server. On another port, or with no diagram open, it still adds --server with the
+  address.
 - The page that `superglass pack check <folder> --page` prints writes a name or a sentence of the pack that holds a
   dollar sign as code, and a cell of its table too where the cell holds no pipe and no backslash. A pack with no
   name of its own is headed by the name of its folder, written as code too.
@@ -31,7 +38,9 @@
 - In the example "Abstract factories with phases" (File, Browse examples, Factory specs), the phase "One
   cloud" draws Kiro in its own shapes: Kiro IDE in the spec store and Kiro CLI as the coding agent.
 - With the phases' window hidden, "Show phases" and the arrows that step the phases now stand in the bottom
-  right corner of the drawing, not over its top.
+  right corner of the drawing, not over its top. Drag them to another corner, or run the command Put "Show
+  phases" in the next corner, in "More", in the menu Phases and in the list of commands; this browser keeps the
+  corner.
 - In the advanced UI, after you click the Observe tab, the keys stay with the drawing, as after a click on any
   other tab: Tab selects the next shape. To walk the list of work by keys, press Shift+Q, or open Observe with
   Shift+4: the list then has the keyboard and shows it.

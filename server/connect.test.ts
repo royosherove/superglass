@@ -64,6 +64,8 @@ describe('GET /api/connect', () => {
     expect(await facts()).toEqual({
       address: base,
       reach: 'this-computer',
+      // A command that is given no address asks the usual port, and this server stands on another.
+      byItself: false,
       workspace: running.workspace.dir,
       home: homedir(),
       command: { script: cliScript(), built: expect.any(Boolean) },
@@ -225,7 +227,7 @@ describe('GET /api/connect', () => {
     expect(made).not.toContain(SECRET)
     expect(made).not.toContain(config)
     expect(made).not.toContain(path.basename(config))
-    expect(Object.keys(JSON.parse(text) as object).sort()).toEqual(['address', 'command', 'entry', 'home', 'live', 'mcp', 'open', 'reach', 'skill', 'workspace'])
+    expect(Object.keys(JSON.parse(text) as object).sort()).toEqual(['address', 'byItself', 'command', 'entry', 'home', 'live', 'mcp', 'open', 'reach', 'skill', 'workspace'])
     expect(Object.keys(read.command).sort()).toEqual(['built', 'script'])
     expect(Object.keys(read.skill).sort()).toEqual(['address', 'folder', 'found'])
     // Of the home it says a yes or a no for an agent, and no path.
@@ -275,6 +277,26 @@ describe('GET /api/connect', () => {
     expect((answered as ConnectFacts).reach).toBe(reach)
     // A server that was not handed the way in for live events says nothing of them.
     expect('live' in (answered as ConnectFacts)).toBe(false)
+  })
+
+  it.each([
+    [{ byItself: true }, true],
+    [{ byItself: false }, false],
+    [{}, false],
+  ])('says whether a command that is given no address finds it, as its host was told: %j answers %s', async (told, byItself) => {
+    let answered: unknown
+    await connectRoutes({ method: 'GET', headers: {} } as IncomingMessage, {} as ServerResponse, ['connect'], new URLSearchParams(), {
+      address: 'http://127.0.0.1:1',
+      host: '127.0.0.1',
+      workspace: new Workspace(path.join(root, 'diagrams')),
+      followers: new Map(),
+      tabsOn: () => 0,
+      send: (_res, _status, body) => {
+        answered = body
+      },
+      ...told,
+    })
+    expect((answered as ConnectFacts).byItself).toBe(byItself)
   })
 })
 

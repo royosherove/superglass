@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { packageRoot } from '../../cli/paths'
 import { AGENT_LABEL } from '../../src/api/agentLabel.mjs'
 import type { SetupCause } from '../../src/api/agentSetup'
+import { CHAT_BEGAN } from '../../src/api/chatBegan'
 import type { PictureCard, ServedPictures } from '../../src/api/chatPictures.mjs'
 import { variableSet } from '../../src/api/variables.mjs'
 import { sentHeader } from '../../src/api/wire.mjs'
@@ -176,7 +177,7 @@ type StopReason = 'stopped' | 'timeout' | 'output' | 'closing'
 type Subject = { sort: 'diagram'; id: string } | { sort: 'tutorial'; lines: string[] }
 
 interface StreamEvent {
-  event: 'text' | 'activity' | 'error' | 'done'
+  event: 'began' | 'text' | 'activity' | 'error' | 'done'
   data: Record<string, unknown>
 }
 
@@ -958,6 +959,8 @@ export function createAgentService(context: AgentContext): AgentService {
       // A session that is not taken up now will not know this turn: it is let go, so that its agent, asked again, is told the conversation.
       if (!resuming) chat.session = null
       const earlier = resuming ? [] : chat.turns.filter((other) => other !== turn && other.done).map((other) => retold(chat.chatId, other, recipe.id))
+      // The turn's first word on the stream: how the agent takes the chat up. A turn that was stopped in the waits above has ended, and nothing follows its end.
+      if (!turn.done) emit(chat, turn, 'began', { chat: resuming ? CHAT_BEGAN.remembered : earlier.length > 0 ? CHAT_BEGAN.told : CHAT_BEGAN.new })
       const account = await accountOf(chat, turn, subject, ui, earlier, pictures, folder)
       const system = systemPrompt(folder !== null, turn.web, toolsKey(recipe))
       // A harness with no place for standing instructions gets them at the top of the prompt.
@@ -1414,6 +1417,7 @@ export function createAgentService(context: AgentContext): AgentService {
         // `files`, that a message of such a turn may name files under that folder, when the app this server serves sends it: a tab that does not find it names none.
         // `pictures`, that a message may come with pictures: a tab that does not find it sends none, because an older server drops what it
         // does not know and answers as if it had them. A server that other computers reach says it too: a picture is data its sender brings.
+        // `began`, that every turn begins by saying how the agent takes the chat up (the event `began`): a tab that finds it lets its line of the folder wait for that word.
         // Last, the rows with what setting the agent up says of each, and where the server runs (setup.ts): on a
         // hosted server a harness's note is said its own way.
         return context.send(res, 200, {
@@ -1422,6 +1426,7 @@ export function createAgentService(context: AgentContext): AgentService {
           keepsChats: true,
           pictures: true,
           ...(context.thisComputerOnly === true ? { folders: true, files: true } : {}),
+          began: true,
           ...(setup.configError(settings) !== undefined ? { configError: setup.configError(settings) } : {}),
           ...setup.fields(settings, harnesses),
         })

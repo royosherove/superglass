@@ -108,6 +108,7 @@ async function connectFacts(host: ConnectHost, fresh: boolean): Promise<ConnectF
   return {
     address: host.address,
     reach: reachOf(host.host),
+    byItself: host.byItself === true,
     workspace: host.workspace.dir,
     home: homedir(),
     command: { script, built },

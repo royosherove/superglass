@@ -563,7 +563,9 @@ sees the diagram and no files.
   that the server did not take the last message with it, and nothing of starting
   ([When something goes wrong](#when-something-goes-wrong)). After a reload, or in a chat taken up from
   History, the line "From this message on the agent works in ~/code/shop." stands again above your next
-  message, where a folder is set.
+  message, where a folder is set. It ends with "It is told the last part of this chat again." when the server
+  had to tell the agent the chat again, which it does when the folder is another than the one the agent last
+  worked in.
 
 - **What is checked, at every message, before anything is started.** The path must be whole (`/Users/you/code/project`,
   or `~/code/project` for the home folder of the user who runs the server), be there, be a folder, and be one
@@ -1129,7 +1131,7 @@ rest of the API: of web pages, only the app this server serves is answered (safe
     { "id": "codex", "name": "Codex CLI", "installed": false, "inFolder": false, "note": "Install Codex CLI (npm install -g @openai/codex), then run \"codex login\".",
       "pictureNote": "Codex CLI may answer without seeing a picture: nobody has tried it, and the chat cannot show whether it looked.",
       "signIn": ["login"], "signInBy": "login", "untested": true, "how": { "install": "npm install -g @openai/codex", "login": "codex login" } } ],
-  "tutorials": true, "keepsChats": true, "pictures": true, "folders": true, "files": true, "place": "this-computer", "keys": false }
+  "tutorials": true, "keepsChats": true, "pictures": true, "folders": true, "files": true, "began": true, "place": "this-computer", "keys": false }
 ```
 
 The default comes first. `"tutorials": true` says that this server takes a turn about a tutorial
@@ -1140,7 +1142,8 @@ started in ([The folder the agent works in](#the-folder-the-agent-works-in)); a 
 can reach (`--host`) does not say it, and refuses every folder. `"files": true` says that the message of
 such a turn may name files under that folder
 ([`POST /api/agent/chats/:chatId/turns`](#post-apiagentchatschatidturns)); a server that other computers can
-reach does not say it, and takes no files. A harness that is given something of its own
+reach does not say it, and takes no files. `"began": true` says that every turn begins with the event `began`
+([`GET /api/agent/chats/:chatId/events`](#get-apiagentchatschatidevents)). A harness that is given something of its own
 in such a folder says so in one sentence, `folderNote` (Claude Code: "Claude Code is given tools that read files
 and none that changes one or runs a command. This was written from its documentation: nobody has tried it with
 a whole turn yet."). `"inFolder": true` on a harness says that a turn about a diagram may name a folder for it:
@@ -1322,6 +1325,7 @@ A stream of server-sent events (the style of the diagram event stream). It can b
 | Event | Data | When |
 | --- | --- | --- |
 | `hello` | `{ chatId, running, turns }` | First, on every connection: the number of the turn that is running (or `null`) and how many turns the chat has. A chat that is kept and that the server holds no turn of is taken up first, so `turns` counts its kept turns: a kept chat is never taken for one a server that was started again has lost. |
+| `began` | `{ turn, seq, chat }` | The first event of a turn: how the agent takes the chat up. `chat` is `remembered` (the agent goes on in its own session), `told` (it is told the last part of the chat again) or `new` (the chat has no earlier turn). A turn that was stopped before the agent was started has none. |
 | `text` | `{ turn, seq, delta }` | The agent's answer, as it is written. |
 | `activity` | `{ turn, seq, line, kind }` | One plain line per thing the agent did: "Read the diagram", "Added 3 shapes and 2 connectors", "Showed only 4 shapes". `kind` is `read`, `add`, `change`, `remove`, `view`, `agent` (a sub-agent) or `other`. |
 | `error` | `{ turn, seq, message, cause }` | Something went wrong, in a sentence. `cause` says what the sentence's words mean, where the server knows them: one of the causes that `src/api/agentSetup.ts` lists (`signed-out`, `key-refused`, `no-model-access`, `timeout` and the others), or `unknown`, never a guess. The turn still ends with `done`. |

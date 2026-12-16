@@ -133,7 +133,7 @@ describe('the one table of the rows of “More”', () => {
       'Rename, add, move and remove phases > <phase.start>, <phase.add>, <phase.rename>, <phase.earlier>, <phase.later>, <phase.remove>',
       'What a phase shows only?',
       'The business case…',
-      'The phases’ window, movable > <phase.window>?, <phase.windowHide>?, <phase.windowMove>?, <phase.windowHome>?',
+      'The phases’ window, movable > <phase.window>?, <phase.windowHide>?, <phase.windowMove>?, <phase.windowHome>?, <phase.chipCorner>?',
     ])
     expect(own('movie')).toEqual(['Spotlight while presenting'])
     expect(moreRows(BASIC_PLACE).pages.map(written)).toEqual(['Layers, all of them', 'Properties | With nothing pressed: speed and packet limit'])

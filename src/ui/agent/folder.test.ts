@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgentApiError } from '../../remote/agent'
 import { parseHarnessList } from '../../remote/agent'
+import type { AgentHarnessList } from '../../remote/agent'
 import { storedElsewhere } from '../../store/doorTestkit'
 import { memoryStorage } from '../../store/testkit'
 import type { Told } from '../../tutorials/running'
-import { applyEvent, beginTurn, emptyChat, saidAfter, tookFolder } from './chat'
+import { applyEvent, beginTurn, emptyChat, saidAfter, tookFolder, turnAbandoned, turnAccepted, turnRestarted } from './chat'
 import { FOLDER_KEY, forgetFolder } from './folderMemory'
 import { recentFolders } from './recentFolders'
 import { folderInUse, folderRefused, refusalWaits } from './store'
@@ -629,5 +630,139 @@ describe('the folder of a diagram that was just saved to the workspace', () => {
     // A folder set for it now is a new one: its note hangs.
     agent.chooseFolder('~/code/new')
     expect(state().folders['saved-diagram']).toEqual({ folder: '~/code/new' })
+  })
+})
+
+const TOLD_AGAIN = ' It is told the last part of this chat again.'
+const BACK_REMEMBERED = 'You are back in this chat. Claude Code remembers it.'
+
+/** A server that says at the start of every turn how the agent takes the chat up, with what a row needs of it. */
+async function saying(list: AgentHarnessList = { ...TAKING_FOLDERS, began: true }) {
+  const world = await taking(list)
+  /** The lines of the app's own that the conversation shows, top to bottom. */
+  const shown = () => Array.from({ length: world.chat().turns.length + 1 }, (_, after) => saidAfter(world.chat(), after).map((line) => line.text)).flat()
+  /** The server's word for the chat's last turn, numbered as the first event of that turn. */
+  const began = (chat: 'remembered' | 'told' | 'new') => world.fake.emit(world.chat().chatId, { type: 'began', turn: world.chat().turns.at(-1)!.id!, chat, seq: 1 })
+  /** A chat taken up from History that the agent in use remembers, with `folder` in the field. */
+  const takenUp = async (folder: string) => {
+    world.agent.chooseFolder(folder)
+    world.fake.records.set('kept-1', keptRecord('kept-1', { remembers: 'claude' }))
+    // The kept chat holds turn 1: the server names the next one 2.
+    world.fake.n = 1
+    expect(await world.agent.takeUp('kept-1')).toBe(true)
+    expect(shown()).toEqual([BACK_REMEMBERED])
+  }
+  return { ...world, shown, began, takenUp }
+}
+
+describe('the line that says where the agent works, on a server that says how each turn begins', () => {
+  it('in a chat taken up that the agent remembers, a message in a folder that the server tells again says so, under the line of the take-up', async () => {
+    const { agent, shown, began, takenUp } = await saying()
+    await takenUp('~/code/other')
+    await agent.send('And the tests?')
+    // The server took the message: the line waits for its word.
+    expect(shown()).toEqual([BACK_REMEMBERED])
+    began('told')
+    expect(shown()).toEqual([BACK_REMEMBERED, `From this message on the agent works in ~/code/other.${TOLD_AGAIN}`])
+  })
+
+  it('the same where the agent goes on in its own session: the line says the folder and no more', async () => {
+    const { agent, shown, began, takenUp } = await saying()
+    await takenUp('~/code/other')
+    await agent.send('And the tests?')
+    began('remembered')
+    expect(shown()).toEqual([BACK_REMEMBERED, 'From this message on the agent works in ~/code/other.'])
+  })
+
+  it('a folder written another way than the chat\'s last: plainly where the agent goes on in its session, and with the retelling where it is told again', async () => {
+    for (const [word, end] of [['remembered', ''], ['told', TOLD_AGAIN]] as const) {
+      const { agent, ask, shown, began } = await saying()
+      agent.chooseFolder('~/code/shop')
+      await ask('one')
+      agent.chooseFolder('/home/ada/code/shop')
+      await agent.send('two')
+      began(word)
+      expect(shown()).toEqual([W8, `From this message on the agent works in /home/ada/code/shop.${end}`])
+    }
+  })
+
+  it('the word before the server\'s answer and after it: one line, the same sentence; the word again changes nothing', async () => {
+    const line = `From this message on the agent works in ~/code/other.${TOLD_AGAIN}`
+    // Before: the stream is ahead of the answer to the request.
+    const early = await saying()
+    await early.takenUp('~/code/other')
+    let answer: () => void = () => undefined
+    early.fake.slow = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    const sending = early.agent.send('And the tests?')
+    await Promise.resolve()
+    early.fake.emit(early.chat().chatId, { type: 'began', turn: '2', chat: 'told', seq: 1 })
+    expect(early.shown()).toEqual([BACK_REMEMBERED])
+    answer()
+    await sending
+    expect(early.shown()).toEqual([BACK_REMEMBERED, line])
+    // After: nothing is shown until the word.
+    const late = await saying()
+    await late.takenUp('~/code/other')
+    await late.agent.send('And the tests?')
+    expect(late.shown()).toEqual([BACK_REMEMBERED])
+    late.began('told')
+    for (const world of [early, late]) {
+      world.began('remembered')
+      world.fake.emit(world.chat().chatId, { type: 'began', turn: world.chat().turns.at(-1)!.id!, chat: 'new' })
+      expect(world.shown()).toEqual([BACK_REMEMBERED, line])
+      expect(world.chat().said).toHaveLength(2)
+    }
+  })
+
+  it('a long path is cut in its middle and kept whole beside it, and both follow the word', async () => {
+    const long = '/home/ada/checkouts/customers/northwind/services/billing-and-invoices'
+    const { agent, chat, began, takenUp } = await saying()
+    await takenUp(long)
+    await agent.send('And the tests?')
+    began('told')
+    const { text, whole } = saidAfter(chat(), 1).at(-1)!
+    expect({ text, whole }).toEqual({ text: `From this message on the agent works in /home/ada/checkouts/…illing-and-invoices.${TOLD_AGAIN}`, whole: `From this message on the agent works in ${long}.${TOLD_AGAIN}` })
+  })
+
+  it('the same folder again gets no line, whatever the word', async () => {
+    const { agent, ask, shown, began } = await saying()
+    agent.chooseFolder('~/code/shop')
+    await ask('one')
+    await agent.send('two')
+    began('told')
+    expect(shown()).toEqual([W8])
+  })
+
+  it('where no word comes, the line is said as the page knows once the turn says anything else or ends, and does not change after', async () => {
+    const { agent, fake, chat, shown, began, takenUp } = await saying()
+    await takenUp('~/code/other')
+    await agent.send('And the tests?')
+    expect(shown()).toEqual([BACK_REMEMBERED])
+    fake.emit(chat().chatId, { type: 'text', turn: chat().turns.at(-1)!.id!, delta: 'They pass.', seq: 1 })
+    const plain = [BACK_REMEMBERED, 'From this message on the agent works in ~/code/other.']
+    expect(shown()).toEqual(plain)
+    began('told')
+    expect(shown()).toEqual(plain)
+  })
+
+  it('a turn that is given up before its first word shows the line, and the line stays when the turn comes back and says how it began', () => {
+    const sent = beginTurn(emptyChat('gave-up', 'checkout'), 'Document this', 0)
+    const key = sent.turns[0].key
+    const taken = tookFolder(turnAccepted(sent, key, '1'), key, '~/code/shop', true)
+    expect(saidAfter(taken, 0)).toEqual([])
+    const back = applyEvent(turnRestarted(turnAbandoned(taken, key, 'failed', 'The server is not answering.'), '1'), { type: 'began', turn: '1', chat: 'told', seq: 1 }, 0)
+    expect(saidAfter(back, 0).map((line) => line.text)).toEqual([W8])
+  })
+
+  it('a server whose list does not say it: the line stands at the answer as before, and a word that comes after changes nothing', async () => {
+    const { agent, shown, began, takenUp } = await saying(TAKING_FOLDERS)
+    await takenUp('~/code/other')
+    await agent.send('And the tests?')
+    const plain = [BACK_REMEMBERED, 'From this message on the agent works in ~/code/other.']
+    expect(shown()).toEqual(plain)
+    began('told')
+    expect(shown()).toEqual(plain)
   })
 })

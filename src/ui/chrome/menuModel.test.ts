@@ -86,8 +86,8 @@ describe('menu spec', () => {
     expect(staticCommandIds().filter((id) => id.startsWith('extend.'))).toEqual(['extend.manage'])
     // `stage`: "Open the right-click menu" in View > Canvas, the one row that says the canvas has a menu of its own.
     expect(staticCommandIds().filter((id) => id.startsWith('stage.'))).toEqual(['stage.menu'])
-    // `phase`: the way to a drawing’s first phases and the four rows of the phases’ window, under "Phases" in Flow: a drawing has phases in both interfaces.
-    expect(staticCommandIds().filter((id) => id.startsWith('phase.'))).toEqual(['phase.start', 'phase.window', 'phase.windowHide', 'phase.windowMove', 'phase.windowHome'])
+    // `phase`: the way to a drawing’s first phases and the five rows of the phases’ window and of what stays of it, under "Phases" in Flow: a drawing has phases in both interfaces.
+    expect(staticCommandIds().filter((id) => id.startsWith('phase.'))).toEqual(['phase.start', 'phase.window', 'phase.windowHide', 'phase.windowMove', 'phase.windowHome', 'phase.chipCorner'])
     // `debug`: a breakpoint’s two rows at the foot of Flow: it pauses Basic’s data flow too.
     expect(staticCommandIds().filter((id) => id.startsWith('debug.'))).toEqual(['debug.breakpoint', 'debug.breakpoints.clearAll'])
     // `startEnd`: "Set start point" and "Set end point" under one row, "Start and end points", the last of Flow: a sign in both interfaces (src/ui/startEnd).
@@ -669,12 +669,12 @@ describe('diagrams inside shapes, diving and layer focus', () => {
     expect(heightOf(resolveMenu(menu('edit'), context(everything)))).toBe(ROOM)
   })
 
-  it('keeps Flow with its row "Phases" inside that window, and the small list of phases, which opens beside its row, with all five of its rows', () => {
+  it('keeps Flow with its row "Phases" inside that window, and the small list of phases, which opens beside its row, with all six of its rows', () => {
     const flow = resolveMenu(menu('flow'), context(everything))
     expect(heightOf(flow)).toBe(330)
     const at = flow.findIndex((row) => row.type === 'submenu' && row.title === PHASES_MENU)
     const phases = flow[at] as SubmenuRow
-    expect(heightOf(phases.rows)).toBe(138)
+    expect(heightOf(phases.rows)).toBe(164)
     // The small list begins level with its row, so it ends no lower than the rows above it and its own height.
     expect(heightOf(flow.slice(0, at)) + heightOf(phases.rows)).toBeLessThanOrEqual(ROOM)
   })
@@ -923,7 +923,7 @@ describe('dynamic lists', () => {
 })
 
 describe('the rows of phases under "Phases", in the menu of each interface', () => {
-  const WINDOW = ['phase.window', 'phase.windowHide', 'phase.windowMove', 'phase.windowHome']
+  const WINDOW = ['phase.window', 'phase.windowHide', 'phase.windowMove', 'phase.windowHome', 'phase.chipCorner']
   const phasesOf = (specs: MenuSpec[], id: string): MenuEntry[] => {
     const entry = specs.find((spec) => spec.id === id)!.entries.find((one) => one.type === 'submenu' && one.label === PHASES_MENU)
     return entry?.type === 'submenu' ? entry.entries : []
@@ -935,7 +935,7 @@ describe('the rows of phases under "Phases", in the menu of each interface', () 
   }
   const resting = { enabled: () => false }
 
-  it('in the Factory menu: the way to the first phases, the roadmap, then the four rows of the phases’ window', () => {
+  it('in the Factory menu: the way to the first phases, the roadmap, then the five rows of the phases’ window and of what stays of it', () => {
     expect(staticCommandIds(phasesOf(FACTORY_MENUS, 'factory'))).toEqual(['phase.start', 'roadmap.show', ...WINDOW])
   })
 
