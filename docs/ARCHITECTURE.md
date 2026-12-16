@@ -3465,9 +3465,10 @@ read from a file a person has, placed on the shapes of the drawing and played li
   local server and the MCP server call it (`cli/commands/factory.ts`, `server/app.ts`, `mcp/server.ts`).
   `readImportRequest` tells a run request that is `importRun`'s (one with `import`) and refuses every other
   field beside it but `trace`, by the name that was given, so that a field a later build adds to a run request
-  is refused there too. The MCP tool is the one tool that reads a file at a path a language model gives, so
-  the path must end in .json, .jsonl or .ndjson (`importPath` in `mcp/server.ts`), and of a file that ends so
-  and is no trace the answer says that it is none and no character of it.
+  is refused there too. The MCP tool is one of the two tools that read a file at a path a language model
+  gives (the other is `create_diagram` with `fromDrawio`, by the endings .drawio and .dio), so the path must
+  end in .json, .jsonl or .ndjson (`importPath` in `mcp/server.ts`), and of a file that ends so and is no
+  trace the answer says that it is none and no character of it.
 - **Tests**: beside the code in both folders, and `src/api/traces.test.ts`, `server/traces.test.ts`,
   `cli/traces.test.ts` and `mcp/traces.test.ts`.
 

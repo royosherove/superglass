@@ -333,6 +333,10 @@ window, choosing an agent that cannot answer yet brings back the one line that s
   the select is told the whole name. "As it is set up" is never cut.
 - The words under the selects are one line, cut the same way, whole for a resting pointer. In a very low
   window they are left out, with the line that names the drawing, so the message box has more room.
+- A very low window has no room for the header and the message box together. The Agent tab then scrolls as a
+  whole: the message box and Send stay at its lower edge, with the conversation above them, and the header
+  scrolls under them. Scroll up to reach the selects, or press Shift+Tab from the message box: what takes the
+  keyboard comes into view. The things to ask under the message box keep two lines there and scroll.
 - The line of an empty chat, there while the agent in use cannot answer, is the last thing of the empty chat.
   Where the things to ask are higher than the room there is (in Basic, in a low window), it keeps to the foot of
   the empty chat, whole in view, and they scroll under it.
@@ -573,7 +577,8 @@ sees the diagram and no files.
   own sentence where the server has one. The note stands in the header, and the conversation begins under it;
   a long path is cut in its middle there and in the app's own line (a resting pointer and a screen reader have
   it whole, and so has the field). In a low window the note is one line: press it, or press Enter on
-  it, to read it whole. It goes by itself
+  it, to read it whole; in a very low one the header with the opened note scrolls under the conversation and
+  the message box. It goes by itself
   when the server has taken a message with that folder, and says nothing once the server has refused that
   very text; it comes again when another folder is set, and when an agent is chosen whose own sentence was
   not on the note you put away. No note comes while a message the server refused for its folder is still the

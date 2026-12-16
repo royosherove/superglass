@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { lstat, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, open, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -42,7 +42,7 @@ import type { ServedPictures } from '../src/api/chatPictures.mjs'
 import { DRAWING_IS_NO_INSTRUCTION } from '../src/api/drawingSays'
 import { EXPLANATION_MOST } from '../src/api/explanationField'
 import { EXTENSION_WORDS } from '../src/api/extensions'
-import { idToCopy, isRecord, LONGEST_FOUND_ID, show, showBare, showId, showLines, showWhole } from '../src/api/fields'
+import { idToCopy, isRecord, LONGEST_FOUND_ID, LONGEST_SHOWN, show, showBare, showId, showLines, showWhole } from '../src/api/fields'
 import { LIVE_MOST_EVENTS, passedOn } from '../src/api/liveMessage'
 import { noPhasesSaid } from '../src/api/phasesSaid'
 import { LIGHTS_BESIDE, LOOKS_WORN, SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
@@ -50,6 +50,10 @@ import { NAMES_SAID } from '../src/api/pictureNames'
 import { BREAKPOINT_VERBS, droppedSaid, FLOW_VERBS, innerDiagram, isAddedViewId, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, presentsAlone, refusedSaid, slideAsked, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../src/api/view'
 import type { ShapeIsField } from '../src/api/view'
 import { hasImportEnding, IMPORT_WORDS, importRun, readImportRequest, STANDARD_INPUT, traceFileName } from '../src/api/traces'
+import { readDrawio, tooLargeFor } from '../src/drawio'
+import { DRAWIO_LIMITS } from '../src/drawio/limits'
+import { leftOutLine, notChangedSays, readSays, refusedSays } from '../src/drawio/words'
+import { cutName } from '../src/drop/words'
 import { partWhileMarked } from '../src/factory/picture'
 import { CAPTION_LIMIT } from '../src/factory/story/captionFit'
 import { sayTooLarge, TRACE_LIMITS } from '../src/factory/traces'
@@ -507,7 +511,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       description:
         'Create a new diagram. Returns its id and the address where the user can watch it being drawn. Then add to it with add_shapes and connect_shapes.\n' +
         'Give "layers" when the system has tiers or concerns worth separating: they stack in 3D. Leave it out for a simple flow on one layer.\n' +
-        '"ops" can build the whole diagram in the same call, for example every shape and connector followed by { "op": "layout" }.',
+        '"ops" can build the whole diagram in the same call, for example every shape and connector followed by { "op": "layout" }.\n' +
+        FROM_DRAWIO.tool,
       inputSchema: z.strictObject({
         name: z.string().min(1).max(200).describe('The name shown in the app, such as "Checkout flow". The id is made from it: "checkout-flow".'),
         layers: z
@@ -522,19 +527,26 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .regex(/^[a-z0-9][a-z0-9_-]{0,79}$/)
           .optional()
           .describe('Choose the id instead of having it made from the name: lower-case letters, digits, "-" and "_".'),
+        fromDrawio: z
+          .strictObject({ path: z.string().min(1).max(4000) })
+          .optional()
+          .describe(FROM_DRAWIO.key),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ name, layers, ops, id }) =>
-      backend.call(async (client) => {
+    async ({ name, layers, ops, id, fromDrawio }) =>
+      backend.call(async (client, connection) => {
+        const drawn = fromDrawio === undefined ? undefined : await fromDrawioFile(connection.workspace, fromDrawio.path, { layers, ops })
         const layering = layerOps(layers ?? [])
         const batch = [...layering, ...(ops ?? [])]
-        const created = await client.create({ name, id, ops: batch.length > 0 ? batch : undefined })
+        const created = await client.create(drawn ? { name, id, document: { ...drawn.doc, name } } : { name, id, ops: batch.length > 0 ? batch : undefined })
         // Nothing opens a new diagram. The chat inside the app has no tool that opens one: it is told the address alone.
         // An app that is open adds the diagram as a tab: then no tool that opens a browser is named.
         const outside = toldATab(created) ? `${ADDED_AS_TAB}: tell the user to click its tab, or give them this address: ${created.url}` : `Not opened yet: open_in_browser opens it for the user, or give them this address: ${created.url}`
         const reach = options.chat ? `The user can watch it at ${created.url}` : outside
         const lines = [`Created "${created.id}" (${show(created.name)}): ${counts(created.summary)}.`, reach]
+        // Of a diagram made from a file the answer says what was read of the file, and nothing after it.
+        if (drawn) return say([...lines, '', ...drawn.lines].join('\n'))
         // The layer operations are this tool's own; what the caller sent starts after them.
         const own = (created.results ?? []).slice(layering.length)
         if (own.length > 0) lines.push('', appliedText({ ...created, results: own }))
@@ -1995,19 +2007,29 @@ function endingsOf(format: ExportFormat): readonly string[] {
 /** Said of a relative path of an import where the workspace is no folder on this computer: no other folder stands in for it. */
 export const IMPORT_NEEDS_WHOLE_PATH = 'A relative path is taken from the workspace folder, and that folder is not on this computer: give the whole path of the file.'
 
+/** A kind of file that a tool reads at a path that it was given: what such a path ends in, and the one sentence of a path that ends otherwise. */
+interface ReadAtPath {
+  /** True for a path that ends as a file of this kind may, with a name before the ending. */
+  ends: (wanted: string) => boolean
+  ending: string
+}
+
+/** A trace file, which `run_scenario` reads. */
+const TRACE_AT_PATH: ReadAtPath = { ends: hasImportEnding, ending: IMPORT_WORDS.ending }
+
 /**
- * Where a trace file is read from when `run_scenario` is given "import": { "path" }: the given path, a relative
- * one taken from the workspace folder.
+ * WHERE A FILE IS READ FROM THAT A TOOL WAS GIVEN A PATH TO: the given path, a relative one taken from the
+ * workspace folder.
  *
- * The path comes from a language model, and this is the one tool that reads a file at such a path. So it reads
- * only what can be a trace by its name: the path must end in .json, .jsonl or .ndjson. It cannot be pointed at
- * `.env`, `id_rsa` or `.zshrc`, and of a file that ends so and is no trace the answer says that it is none, and
- * no character of it.
+ * The path comes from a language model. So a tool reads only what can be a file of its kind by its name: the
+ * path must end as that kind ends, and a path that ends otherwise is refused before the disk is asked. It cannot
+ * be pointed at `.env`, `id_rsa` or `.zshrc`, and of a file that ends so and is not of the kind the answer says
+ * that it is none, and no character of it.
  *
- * @throws Error "The file to import must end in .json, .jsonl or .ndjson.", and `IMPORT_NEEDS_WHOLE_PATH`
+ * @throws Error the sentence of the kind's ending, and `IMPORT_NEEDS_WHOLE_PATH`
  */
-export function importPath(workspace: string, wanted: string, home: string = homedir()): string {
-  if (!hasImportEnding(wanted)) throw new Error(IMPORT_WORDS.ending)
+function pathToRead(workspace: string, wanted: string, kind: ReadAtPath, home: string): string {
+  if (!kind.ends(wanted)) throw new Error(kind.ending)
   // The workspace is a path on the server's machine. Where that is not this machine, a relative path has no
   // folder to start from: nothing is read from the system's temporary folder in its place.
   if (!isWhole(wanted, home) && !isHere(workspace)) throw new Error(IMPORT_NEEDS_WHOLE_PATH)
@@ -2015,9 +2037,66 @@ export function importPath(workspace: string, wanted: string, home: string = hom
 }
 
 /**
+ * The file at a path that a tool was given, and its size, which is asked before a byte is read. No refusal quotes
+ * the file or passes on what the system said of it: one fixed sentence each, with the path as it was given.
+ *
+ * @throws Error as `pathToRead`, and for a path where no file is and for a folder
+ */
+async function fileToRead(workspace: string, wanted: string, kind: ReadAtPath, home: string): Promise<{ file: string; size: number }> {
+  const file = pathToRead(workspace, wanted, kind, home)
+  const found = await stat(file).catch(() => null)
+  if (found?.isDirectory()) throw new Error(IMPORT_WORDS.folder(wanted))
+  if (!found?.isFile()) throw new Error(IMPORT_WORDS.noFile(wanted))
+  return { file, size: found.size }
+}
+
+/** What `bytesWithin` says of a file that holds more than its bound. */
+export const PAST_BOUND = Symbol('past the bound')
+
+/** Bytes asked of a file in one read. */
+const READ_AT_ONCE = 64 * 1024
+
+/**
+ * The bytes of a file, read no further than a bound. The size that the system says of a file does not bound the
+ * read: a file may grow after it was asked, and of some files the system says no size. So the bytes are counted
+ * as they come: no read asks for more than is left of the bound and one byte, and once that byte came the file
+ * is past its bound and nothing of it is handed on. The file is closed whatever came. A file at its bound is
+ * held twice for a moment, as the reads that came and as the bytes joined.
+ *
+ * @throws what the system says where the file cannot be opened or read: the caller says its own sentence
+ */
+export async function bytesWithin(file: string, most: number): Promise<Buffer | typeof PAST_BOUND> {
+  const handle = await open(file, 'r')
+  try {
+    const held: Buffer[] = []
+    for (let count = 0; ; ) {
+      const asked = Math.min(READ_AT_ONCE, most + 1 - count)
+      const { bytesRead, buffer } = await handle.read(Buffer.allocUnsafe(asked), 0, asked, null)
+      if (bytesRead === 0) return Buffer.concat(held)
+      count += bytesRead
+      if (count > most) return PAST_BOUND
+      held.push(buffer.subarray(0, bytesRead))
+    }
+  } finally {
+    await handle.close()
+  }
+}
+
+/**
+ * Where a trace file is read from when `run_scenario` is given "import": { "path" }: only a path that ends in
+ * .json, .jsonl or .ndjson.
+ *
+ * @throws Error "The file to import must end in .json, .jsonl or .ndjson.", and `IMPORT_NEEDS_WHOLE_PATH`
+ */
+export function importPath(workspace: string, wanted: string, home: string = homedir()): string {
+  return pathToRead(workspace, wanted, TRACE_AT_PATH, home)
+}
+
+/**
  * The text of the trace file `run_scenario` was given and the name it is said by: its base name, never its path.
- * The size of a file at a path is asked before it is read. No refusal quotes the file or passes on what the
- * system said of it: one fixed sentence each, with the path as it was given.
+ *
+ * A file at a path is read within the trace reader's limit of text, counted in bytes (`bytesWithin`), after its
+ * size was asked, and its bytes are taken as UTF-8.
  *
  * @throws Error for an "import" that is neither a path alone nor a text with its name, a path with another
  * ending, a relative one where the workspace is no folder on this computer, one where no file is, a folder, a
@@ -2029,12 +2108,73 @@ export async function importSource(workspace: string, given: { path?: string; te
     return { text: given.text, name: given.name }
   }
   if (given.text !== undefined || given.name !== undefined) throw new Error(IMPORT_WORDS.give)
-  const file = importPath(workspace, given.path, home)
-  const found = await stat(file).catch(() => null)
-  if (found?.isDirectory()) throw new Error(IMPORT_WORDS.folder(given.path))
-  if (!found?.isFile()) throw new Error(IMPORT_WORDS.noFile(given.path))
-  if (found.size > TRACE_LIMITS.text) throw new Error(sayTooLarge())
-  const text = await readFile(file, 'utf8').catch(() => null)
-  if (text === null) throw new Error(IMPORT_WORDS.unreadable(given.path))
-  return { text, name: traceFileName(file) }
+  const { file, size } = await fileToRead(workspace, given.path, TRACE_AT_PATH, home)
+  if (size > TRACE_LIMITS.text) throw new Error(sayTooLarge())
+  const bytes = await bytesWithin(file, TRACE_LIMITS.text).catch(() => null)
+  if (bytes === null) throw new Error(IMPORT_WORDS.unreadable(given.path))
+  if (bytes === PAST_BOUND) throw new Error(sayTooLarge())
+  return { text: bytes.toString('utf8'), name: traceFileName(file) }
+}
+
+/** What the path of a draw.io file ends in that a tool reads: declared once for the tools. */
+const DRAWIO_ENDINGS = ['.drawio', '.dio'] as const
+const DRAWIO_ENDS_IN = DRAWIO_ENDINGS.join(' or ')
+
+/** What `create_diagram` says of its key "fromDrawio", by which it reads a draw.io file. docs/mcp.md quotes the two refusals. */
+export const FROM_DRAWIO = Object.freeze({
+  endings: DRAWIO_ENDINGS,
+  /** What the key says of itself. */
+  key:
+    `A draw.io file on this machine to make the diagram from: { "path" }. The path must end in ${DRAWIO_ENDS_IN}; a relative path is taken from the workspace folder. ` +
+    'Send it with "name" (and "id") and nothing else. The file is read here and is not changed; the diagram made from it is saved like any other. ' +
+    'The answer says how many shapes and connectors were made and what was left out, and holds no word from inside the file.',
+  /** The line that the description of the tool ends with. */
+  tool: '"fromDrawio" makes the diagram from a draw.io file instead: send no "layers" and no "ops" with it.',
+  /** A path that ends otherwise. */
+  ending: `The draw.io file must end in ${DRAWIO_ENDS_IN}.`,
+  /** A field that builds a diagram, sent beside the key: by the name that was given. */
+  alone: (field: string): string =>
+    `With "fromDrawio" the diagram is made from the file alone, and ${show(field)} does not go with it: send "name", and "id" where you want one, and change the diagram afterwards with apply_ops.`,
+})
+
+/** A draw.io file by its name: a path that ends in one of the two endings, in any case, with a name before it. */
+const DRAWIO_AT_PATH: ReadAtPath = {
+  ends: (wanted) => {
+    const lower = wanted.trim().toLowerCase()
+    return FROM_DRAWIO.endings.some((ending) => lower.endsWith(ending) && lower.length > ending.length)
+  },
+  ending: FROM_DRAWIO.ending,
+}
+
+/**
+ * The diagram that a draw.io file at a path becomes, and what the answer says of the file: what was read, each
+ * kind that was left out, and that the file was not changed. The file is read in this process, once, after its
+ * size was asked and no further than the reader's limit (`bytesWithin`), and is handed to the reader with its
+ * base name, never its path. No sentence holds a word from inside the file: counts, the app's own words and the
+ * name of the file.
+ *
+ * @throws Error as `fileToRead`, for a file over the reader's limit, one that cannot be read and one that the
+ * reader refuses, each in one fixed sentence
+ */
+export async function drawioSource(workspace: string, wanted: string, home: string = homedir()): Promise<{ doc: ArchDocument; lines: string[] }> {
+  const { file, size } = await fileToRead(workspace, wanted, DRAWIO_AT_PATH, home)
+  const name = path.basename(file)
+  const said = cutName(name, LONGEST_SHOWN)
+  const tooLarge = tooLargeFor(size)
+  if (tooLarge) throw new Error(refusedSays(said, tooLarge, 'made'))
+  const bytes = await bytesWithin(file, DRAWIO_LIMITS.fileBytes).catch(() => null)
+  if (bytes === null) throw new Error(IMPORT_WORDS.unreadable(wanted))
+  if (bytes === PAST_BOUND) throw new Error(refusedSays(said, { kind: 'tooLarge' }, 'made'))
+  const read = await readDrawio(bytes, name)
+  if ('refused' in read) throw new Error(refusedSays(said, read.refused, 'made'))
+  return { doc: read.doc, lines: [readSays(said, read.counts), ...read.leftOut.map(leftOutLine), notChangedSays(said)] }
+}
+
+/**
+ * What `create_diagram` makes of "fromDrawio". The file alone makes the diagram: a field beside it that builds
+ * one is refused by its name before a file is looked at.
+ */
+async function fromDrawioFile(workspace: string, wanted: string, beside: { layers?: unknown; ops?: unknown }): Promise<{ doc: ArchDocument; lines: string[] }> {
+  for (const field of ['layers', 'ops'] as const) if (beside[field] !== undefined) throw new Error(FROM_DRAWIO.alone(field))
+  return drawioSource(workspace, wanted)
 }

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- An agent can make a diagram from a draw.io file: `create_diagram` of the MCP server takes `fromDrawio` with
+  the path of a `.drawio` or `.dio` file and answers with what was made and what was left out. Your draw.io
+  file is not changed.
+- In a very low window the Agent tab scrolls as a whole: the message box and Send stay in sight at its lower
+  edge, at every text size, and you scroll up to the selects.
+- In the Agent tab, Tab and Shift+Tab no longer stop for good on the text of an empty chat when a low window
+  makes it scroll: they go on to the next control.
 - An agent that takes the lights of a story step off (`setStep` with `lights` null or an empty list) is told
   that the step names no lights now. A light written by two shapes that no connector joins is refused with the
   field it was read under.

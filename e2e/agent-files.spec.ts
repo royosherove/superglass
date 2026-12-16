@@ -943,6 +943,9 @@ test('a message with a file that the server does not take because it is still wo
   expect(errors).toEqual([])
 })
 
+/** Whether the message box, the line under it and Send stand inside the tab. */
+const footInside = ({ panel, box, hint, send }: Awaited<ReturnType<typeof footAtRest>>) => box[0] >= panel[0] && Math.max(box[1], hint[1], send[1]) <= panel[1]
+
 /** Where the panel, the box, the line under it and Send stand, and how much of the sentence above the box is in sight, once two readings a frame apart agree. */
 async function footAtRest(page: Page) {
   const read = () =>
@@ -972,7 +975,7 @@ for (const shell of SHELLS) {
     const { server, errors } = await openChat(page, shell)
     if (shell === 'simple') await page.getByRole('button', { name: 'Agent chat' }).click()
     await expect(messageBox(page)).toBeInViewport({ ratio: 1 })
-    const inside = ({ panel, box, hint, send }: Awaited<ReturnType<typeof footAtRest>>) => box[0] >= panel[0] && Math.max(box[1], hint[1], send[1]) <= panel[1]
+    const inside = footInside
     await page.setViewportSize({ width: 1280, height: 1000 })
     const withRoom = await footAtRest(page)
     const sideways = await scrollingSideways(page)
@@ -1038,6 +1041,16 @@ const FOLDER_NOTE = '[data-agent-folder-note]'
 const NOTE_WHOLE = `Your next message asks to start the agent in ${FOLDER}, if it is there and may be used. What it reads there is sent to its provider, as your messages are, and may be quoted in its answers, kept with this chat.`
 const NOTE_LINE = `The agent's provider gets what the agent reads in ${FOLDER}.`
 
+/** What has the keyboard: whether it is of the head, whether it is the first select, and whether it stands whole inside the tab and above what the lowest tab holds at its lower edge (the conversation and the foot). */
+const keyboardAt = (page: Page) =>
+  page.evaluate(() => {
+    const has = document.activeElement!
+    const at = has.getBoundingClientRect()
+    const tab = document.querySelector('[data-agent-panel]')!
+    const held = [...tab.querySelectorAll(':scope > .agent__log, :scope > .agent__start, :scope > .agent__foot')].map((thing) => thing.getBoundingClientRect().top)
+    return { ofHead: has.closest('.agent__head') !== null, firstSelect: has.matches('[data-agent-setting="agent"] .k-select'), inSight: at.top >= tab.getBoundingClientRect().top - 0.5 && at.bottom <= Math.min(...held) + 0.5 }
+  })
+
 for (const shell of SHELLS) {
   test(`in the ${shell} interface, in a low window the note about the folder is one line that a press opens, and the message box and Send stay inside the tab`, async ({ page }) => {
     const { server, errors } = await openChat(page, shell)
@@ -1047,7 +1060,7 @@ for (const shell of SHELLS) {
     const line = note.locator('button[aria-expanded]')
     const putAway = note.getByRole('button', { name: 'Put away' })
     const headHeight = () => page.locator('.agent__head').evaluate((head) => Math.round(head.getBoundingClientRect().height))
-    const inside = ({ panel, box, hint, send }: Awaited<ReturnType<typeof footAtRest>>) => box[0] >= panel[0] && Math.max(box[1], hint[1], send[1]) <= panel[1]
+    const inside = footInside
     // The two lines of words under the selects: what answers, and the drawing the chat is about.
     const answers = page.locator('.agent__head > [data-agent-answers]')
     const workingOn = page.locator('.agent__head > .agent__diagram')
@@ -1091,12 +1104,13 @@ for (const shell of SHELLS) {
     server.places = { 'note.md': place }
     expect(await tellOfFiles(page, ['note.md'], await overTheBox(page), ['drop'])).toEqual([true])
     await expect(chipNames(page)).toHaveText(['note.md'])
-    server.refuses = `"${`${FOLDER}/${place}`.slice(0, 79)}…" is not in the folder of this chat. Choose the folder it is in, or take the file off the message.`
+    const refusal = `"${`${FOLDER}/${place}`.slice(0, 79)}…" is not in the folder of this chat. Choose the folder it is in, or take the file off the message.`
+    server.refuses = refusal
     server.refusalCode = 'file-outside-folder'
     await messageBox(page).click()
     await page.keyboard.type('line 1')
     await page.keyboard.press('Enter')
-    await expect(page.locator(SAID_ABOVE)).toHaveText(`${server.refuses} The file is "note.md".`)
+    await expect(page.locator(SAID_ABOVE)).toHaveText(`${refusal} The file is "note.md".`)
     server.refuses = null
     const reason = await footAtRest(page)
     expect(inside(reason), JSON.stringify(reason)).toBe(true)
@@ -1120,14 +1134,17 @@ for (const shell of SHELLS) {
     expect(inside(typed), JSON.stringify(typed)).toBe(true)
 
     // Everything taken off again. In a window of 1280 by 600 the two lines of words under the selects take no room: a screen reader has them, and the box and Send are inside the tab with nothing above the box.
-    for (let chip = 0; chip < 4; chip += 1) {
-      await page.locator(`${WAITS} button, ${CHIP} button`).first().focus()
-      await page.keyboard.press('Enter')
+    const takeAllOff = async () => {
+      for (let chip = 0; chip < 4; chip += 1) {
+        await page.locator(`${WAITS} button, ${CHIP} button`).first().focus()
+        await page.keyboard.press('Enter')
+      }
+      await expect(page.locator(`${WAITS}, ${CHIP}`)).toHaveCount(0)
+      await messageBox(page).click()
+      await page.keyboard.press('ControlOrMeta+A')
+      await page.keyboard.press('Backspace')
     }
-    await expect(page.locator(`${WAITS}, ${CHIP}`)).toHaveCount(0)
-    await messageBox(page).click()
-    await page.keyboard.press('ControlOrMeta+A')
-    await page.keyboard.press('Backspace')
+    await takeAllOff()
     await page.setViewportSize({ width: 1280, height: 600 })
     const lowest = await footAtRest(page)
     expect(inside(lowest), JSON.stringify(lowest)).toBe(true)
@@ -1137,7 +1154,40 @@ for (const shell of SHELLS) {
     await expect(answers).toHaveText(/^What will answer: \S/)
     await expect(workingOn).toHaveText(/^Working on \S/)
 
-    // By keys: Tab from the field of the folder reaches the line, and Enter opens the note in the head, whole, with "Put away"; the conversation begins under the head.
+    // The lowest tab scrolls as a whole and holds its foot at its lower edge. With a reason of the server above the box, the box and Send are inside the tab.
+    expect(await tellOfFiles(page, ['note.md'], await overTheBox(page), ['drop'])).toEqual([true])
+    await expect(chipNames(page)).toHaveText(['note.md'])
+    server.refuses = refusal
+    await messageBox(page).click()
+    await page.keyboard.type('line 1')
+    await page.keyboard.press('Enter')
+    await expect(page.locator(SAID_ABOVE)).toHaveText(`${refusal} The file is "note.md".`)
+    server.refuses = null
+    const reasonLowest = await footAtRest(page)
+    expect(inside(reasonLowest), JSON.stringify(reasonLowest)).toBe(true)
+
+    // With three files that wait they are inside it too. Shift+Tab from the box goes up through the head to its first select: whatever of the head takes the keyboard on the way is whole in sight, clear of what the tab holds.
+    await page.locator('.agent__files-said').getByRole('button', { name: 'Put away' }).click()
+    await expect(page.locator(SAID_ABOVE)).toHaveCount(0)
+    await tellOfFiles(page, ['one.html', 'two.md', 'three.pdf'], await overTheBox(page), ['drop'])
+    await expect(page.locator(WAITS)).toHaveCount(3)
+    const waitingLowest = await footAtRest(page)
+    expect(inside(waitingLowest), JSON.stringify(waitingLowest)).toBe(true)
+    await messageBox(page).click()
+    const stops: Awaited<ReturnType<typeof keyboardAt>>[] = []
+    for (let stop = 0; stop < 24 && stops.at(-1)?.firstSelect !== true; stop += 1) {
+      await page.keyboard.press('Shift+Tab')
+      const at = await keyboardAt(page)
+      if (at.ofHead) stops.push(at)
+    }
+    expect(stops.length).toBeGreaterThan(3)
+    expect(stops.at(-1)?.firstSelect).toBe(true)
+    expect(stops.filter((at) => !at.inSight)).toEqual([])
+    expect(inside(await footAtRest(page))).toBe(true)
+    await takeAllOff()
+    await footAtRest(page)
+
+    // By keys: Tab from the field of the folder reaches the line, and Enter opens the note in the head, whole, with "Put away".
     await field(page).click()
     for (let stop = 0; stop < 6 && !(await line.evaluate((button) => button === document.activeElement)); stop += 1) await page.keyboard.press('Tab')
     await expect(line).toBeFocused()
@@ -1146,12 +1196,16 @@ for (const shell of SHELLS) {
     await expect(line).toBeFocused()
     await expect(note.locator('.k-status')).toHaveText(NOTE_WHOLE)
     await expect(putAway).toBeInViewport({ ratio: 1 })
-    const open = await page.evaluate((selector) => {
-      const head = document.querySelector('.agent__head')!
-      return { head: head.getBoundingClientRect().bottom, note: document.querySelector(selector)!.getBoundingClientRect().bottom, next: head.nextElementSibling!.getBoundingClientRect().top }
-    }, FOLDER_NOTE)
+    const open = await page.evaluate((selector) => ({ head: document.querySelector('.agent__head')!.getBoundingClientRect().bottom, note: document.querySelector(selector)!.getBoundingClientRect().bottom }), FOLDER_NOTE)
     expect(open.note).toBeLessThanOrEqual(open.head)
-    expect(open.next).toBeGreaterThanOrEqual(open.head - 0.5)
+    // The head with its opened note is higher than the room above the foot: it scrolls under what the tab holds. The box and Send stay inside the tab, and "Put away" takes the keyboard whole in sight.
+    const opened = await footAtRest(page)
+    expect(inside(opened), JSON.stringify(opened)).toBe(true)
+    await page.keyboard.press('Tab')
+    await expect(putAway).toBeFocused()
+    expect(await keyboardAt(page)).toMatchObject({ ofHead: true, inSight: true })
+    await page.keyboard.press('Shift+Tab')
+    await expect(line).toBeFocused()
 
     // Space closes it to its line with the keyboard still on it; a press of the pointer opens it, and "Put away" takes the note for good.
     await page.keyboard.press('Space')
@@ -1167,6 +1221,69 @@ for (const shell of SHELLS) {
     await expect(answers).toBeInViewport({ ratio: 1 })
     await expect(workingOn).toBeInViewport({ ratio: 1 })
     expect(await headRoom()).toMatchObject({ answers: low.answers, workingOn: low.workingOn })
+    expect(errors).toEqual([])
+  })
+}
+
+for (const shell of SHELLS) {
+  test(`in the ${shell} interface at the largest text, in a window of 1280 by 600 the message box and Send stay inside the tab, with three files that wait too`, async ({ page }) => {
+    // The text size is the browser's to keep: it stands there before the page loads.
+    await page.addInitScript((step) => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step })), TEXT_STEPS.at(-1)!.step)
+    const { errors } = await openChat(page, shell)
+    if (shell === 'simple') await page.getByRole('button', { name: 'Agent chat' }).click()
+    await expect(messageBox(page)).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 600 })
+    const plain = await footAtRest(page)
+    expect(footInside(plain), JSON.stringify(plain)).toBe(true)
+    await tellOfFiles(page, ['one.html', 'two.md', 'three.pdf'], await overTheBox(page), ['drop'])
+    await expect(page.locator(WAITS)).toHaveCount(3)
+    const waiting = await footAtRest(page)
+    expect(footInside(waiting), JSON.stringify(waiting)).toBe(true)
+    expect(errors).toEqual([])
+  })
+
+  test(`in the ${shell} interface, in a window of 1280 by 600 the conversation follows its end as in a high one: the end of an answer is in sight above the box, and "Jump to latest" comes after a scroll upward`, async ({ page }) => {
+    const { errors } = await openChat(page, shell)
+    if (shell === 'simple') await page.getByRole('button', { name: 'Agent chat' }).click()
+    await expect(messageBox(page)).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 600 })
+    const answers = page.locator('.agent__turn')
+    for (const [at, said] of ['Draw a queue', 'Add a worker', 'Name the lines'].entries()) {
+      await messageBox(page).click()
+      await page.keyboard.type(said)
+      await page.keyboard.press('Enter')
+      await expect(answers).toHaveCount(at + 1)
+      await expect(answers.last()).toContainText(`The stand-in answers “${said}”.`)
+    }
+    /** Where the list of messages stands: at its end or not, how high it is, and whether it is inside the tab and above the foot with the end of the last answer in it. */
+    const list = () =>
+      page.evaluate(() => {
+        const tab = document.querySelector('[data-agent-panel]')!
+        const scrolls = tab.querySelector('.agent__log .k-msglist__scroll')!
+        const at = scrolls.getBoundingClientRect()
+        const lastAnswer = [...tab.querySelectorAll('.agent__turn')].at(-1)!.getBoundingClientRect()
+        return {
+          atEnd: scrolls.scrollHeight - scrolls.scrollTop - scrolls.clientHeight <= 1,
+          room: at.height,
+          inTab: at.top >= tab.getBoundingClientRect().top - 0.5,
+          aboveFoot: at.bottom <= tab.querySelector(':scope > .agent__foot')!.getBoundingClientRect().top + 0.5,
+          endInSight: lastAnswer.bottom <= at.bottom + 0.5 && lastAnswer.bottom > at.top,
+        }
+      })
+    const atItsEnd = { atEnd: true, inTab: true, aboveFoot: true, endInSight: true }
+    await footAtRest(page)
+    await expect.poll(list).toMatchObject(atItsEnd)
+    expect((await list()).room).toBeGreaterThanOrEqual(38)
+    const jump = page.getByRole('button', { name: 'Jump to latest' })
+    await expect(jump).toBeHidden()
+    const over = await middleOf(page, '.agent__log .k-msglist__scroll')
+    await page.mouse.move(over.x, over.y)
+    await page.mouse.wheel(0, -60)
+    await expect(jump).toBeVisible()
+    expect((await list()).atEnd).toBe(false)
+    await jump.click()
+    await expect.poll(list).toMatchObject(atItsEnd)
+    expect(footInside(await footAtRest(page))).toBe(true)
     expect(errors).toEqual([])
   })
 }

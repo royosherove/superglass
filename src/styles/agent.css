@@ -471,6 +471,57 @@
   border-top: 1px solid var(--line);
 }
 
+/*
+ * The lowest tab (src/ui/agent/tabLow.ts) has no room for its head and its foot together. There the tab scrolls
+ * as a whole, and what must stay in sight is held at its lower edge, over what scrolls: the foot, as high as what
+ * it holds, and above it the conversation, or the block of an empty chat, with the room it keeps. So the message
+ * box and Send are in sight whatever the head holds, the end of an answer is too, and the head is scrolled to.
+ * The foot gives way in its one order only where it would otherwise leave no room above it for what the
+ * conversation keeps and for one row of the head with its air. What takes the keyboard is brought clear of what
+ * is held, not behind it: the tab is told how high its foot is. Where everything fits, nothing is held and
+ * nothing scrolls.
+ */
+.agent--lowest {
+  /* What the conversation keeps above the foot: nothing while files or pictures wait (above, and files.css). */
+  --agent-kept-row: var(--agent-pictures-row);
+  overflow-y: auto;
+  scroll-padding-bottom: calc(var(--agent-held-foot, 0px) + var(--agent-kept-row));
+}
+
+.agent--lowest:has(.agent__files),
+.agent--lowest:has(.agent__pictures) {
+  --agent-kept-row: 0px;
+}
+
+.agent--lowest > .agent__log,
+.agent--lowest > .agent__start,
+.agent--lowest > .agent__foot {
+  position: sticky;
+  z-index: 1;
+  background: var(--bg-panel);
+}
+
+.agent--lowest > .agent__log,
+.agent--lowest > .agent__start {
+  bottom: var(--agent-held-foot, 0px);
+}
+
+.agent--lowest > .agent__foot {
+  bottom: 0;
+  flex-shrink: 0;
+  max-height: calc(100% - var(--agent-kept-row) - var(--control-h) - 2 * var(--sp-2));
+}
+
+/*
+ * The note of an agent hangs out of the head, over the conversation (src/ui/agent/settings.css). Where it meets
+ * what is held it stands above it, as it stands above the conversation in a higher tab, and it is no higher than
+ * a hanging thing is at the least: the room it is measured between the head and the foot is none under a held foot.
+ */
+.agent--lowest .agent__head-note {
+  z-index: 2;
+  max-height: 44px;
+}
+
 /* A wait holds the keyboard for the message box that follows it, and is no control: it shows no ring. */
 .agent__state[data-agent-wait]:focus-visible {
   outline: none;
@@ -705,9 +756,11 @@
  * Once a message went, what is said matters more than what could be asked. Where the text is larger than usual
  * (the page's root says so) the things to ask then take the height of one of them at two lines at the most, with
  * its padding and border and the list's own room for a focus ring, and scroll in it: the conversation has the
- * room they give. In an empty chat, and at the usual text, they stand whole.
+ * room they give. In an empty chat, and at the usual text, they stand whole: but for the lowest tab (above),
+ * where they take that height always, so that they never stand in the way of the head.
  */
-:root[data-text-size] .agent__log ~ .agent__foot .agent__asks {
+:root[data-text-size] .agent__log ~ .agent__foot .agent__asks,
+.agent--lowest .agent__asks {
   max-height: calc(2 * 1.3 * var(--text-sm) + 16px);
 }
 

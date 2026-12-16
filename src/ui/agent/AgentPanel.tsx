@@ -18,6 +18,7 @@ import { LOOKING_FOR_SERVER, NOT_KEPT_SAYS_CHAT } from './history/words'
 import { HarnessMissing, LocalOnly, NoServer, PracticeDrawing, ServerWaits, ServiceFailed, Suggestions, Unavailable, Waiting } from './States'
 import { useSavedOnOpening } from './savedOnOpening'
 import { harnessInUse, TUTORIAL_CHAT } from './store'
+import { useHeldFoot, useTabIsLow } from './tabLow'
 import { useTaskLine, useTutorialTitle } from './aboutTutorial'
 import { TutorialStart } from './TutorialChat'
 import { dropToAdd, SAVING_TO_WORKSPACE } from './words'
@@ -34,6 +35,8 @@ import { pastedInTheChat, typedOnAButton } from './wordsIntoBox'
  * thing the panel takes off the page stays with the panel, each time it is drawn anew (./keyboardStays.ts).
  * Files dragged from a folder of the computer are taken anywhere on it: while they are held over it, it wears
  * the frame of the drawing's drop with one sentence, and let go they wait above the message box (./filesHeld.ts).
+ * The lowest tab (./tabLow.ts) scrolls as a whole under its foot, so that the message box and Send stay in sight
+ * whatever the header holds (src/styles/agent.css, "the lowest tab").
  */
 export function ChatRoot({ state, children }: { state: string; children: ReactNode }) {
   const keyboardKept = useKeyboardKept()
@@ -42,10 +45,12 @@ export function ChatRoot({ state, children }: { state: string; children: ReactNo
     if (root.current) keepKeyboard(root.current, agent)
   })
   const filesHeld = useFilesHeld(root)
+  const { lowest } = useTabIsLow(root)
+  useHeldFoot(root, lowest)
   return (
     <section
       ref={root}
-      className="agent"
+      className={lowest ? 'agent agent--lowest' : 'agent'}
       aria-label="Agent chat"
       data-agent-panel=""
       data-agent-state={state}

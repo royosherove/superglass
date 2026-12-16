@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { hostsOf } from '../../api/webStands'
 import { useRemote } from '../../remote/status'
@@ -12,6 +13,7 @@ import { Composer } from './Composer'
 import { Suggestions } from './States'
 import { MOST_SUGGESTIONS, putInMessageBox, viewSuggestions, withSuggestion } from './suggestions'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from './testing/panelDom'
+import { TutorialStart } from './TutorialChat'
 import { SUGGESTIONS } from './words'
 
 /**
@@ -265,6 +267,12 @@ describe('the row under the message box', () => {
     expect(ideas()).toEqual([])
     expect(host.querySelector('.agent__start-title')?.textContent).toBe('Build with an agent')
     expect(host.querySelector('.agent__start-hint')?.textContent).toMatch(/^The agent sees the diagram, what you have selected and what you change as you go/)
+  })
+
+  it('stands in a block that is no stop of Tab, as the block of a chat about a tutorial is: where such a block scrolls a browser would stop there, and Tab pressed on it is the drawing\'s', () => {
+    show()
+    expect(host.querySelector('.agent__start')?.getAttribute('tabindex')).toBe('-1')
+    expect(renderToStaticMarkup(<TutorialStart />)).toMatch(/^<div class="agent__start" tabindex="-1"/)
   })
 
   it('holds five at most', () => {

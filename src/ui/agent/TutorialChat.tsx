@@ -3,6 +3,7 @@ import { useTutorialStands } from './aboutTutorial'
 import { tutorialAsks } from './asking'
 import { personDidLast } from './chat'
 import type { Chat } from './chat'
+import { START_BLOCK } from './startBlock'
 import { putInMessageBox } from './suggestions'
 
 /*
@@ -13,7 +14,7 @@ import { putInMessageBox } from './suggestions'
 /** The empty chat about a tutorial: who does what, in two short sentences. */
 export function TutorialStart() {
   return (
-    <div className="agent__start" data-agent-tutorial-start="">
+    <div {...START_BLOCK} data-agent-tutorial-start="">
       <h3 className="agent__start-title">Ask about this tutorial</h3>
       <p className="agent__start-hint">The agent answers in words; the card does the task. Nothing is sent until you press Enter.</p>
     </div>

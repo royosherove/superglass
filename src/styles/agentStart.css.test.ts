@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { HELD_FOOT } from '../ui/agent/tabLow'
 import { declarations, followed, inside, sheet } from './testing/sheet'
 
 /**
@@ -86,5 +87,48 @@ describe('what is said to a screen reader alone', () => {
     expect(declarations(css, '.agent__head').get('position')).toBe('relative')
     const line = declarations(css, '.agent__diagram')
     expect(['position', 'width', 'height', 'display', 'clip-path'].filter((property) => line.has(property))).toEqual([])
+  })
+})
+
+describe('the lowest Agent tab', () => {
+  const HELD = `var(${HELD_FOOT}, 0px)`
+
+  const KEPT = 'var(--agent-kept-row)'
+
+  it('scrolls as a whole, and brings what takes the keyboard clear of the foot it is told of and of what the conversation keeps above it: a row of pictures, and nothing while files or pictures wait', () => {
+    const tab = declarations(css, '.agent--lowest')
+    expect([tab.get('overflow-y'), tab.get('scroll-padding-bottom'), tab.get('--agent-kept-row')]).toEqual(['auto', `calc(${HELD} + ${KEPT})`, ROW])
+    for (const waiting of ['.agent--lowest:has(.agent__files)', '.agent--lowest:has(.agent__pictures)']) expect(declarations(css, waiting).get('--agent-kept-row'), waiting).toBe('0px')
+    // The same two as the rules that take the conversation's own room while something waits.
+    expect(declarations(css, '.agent:has(.agent__pictures) .agent__log').get('min-height')).toBe('0')
+    expect(declarations(sheet('ui/agent/files.css'), '.agent:has(.agent__files) .agent__log').get('min-height')).toBe('0')
+  })
+
+  it('holds its foot at its lower edge over what scrolls: as high as what it holds, on the panel’s own background, and never so high that the head has no row and the conversation no room above it', () => {
+    const foot = declarations(css, '.agent--lowest > .agent__foot')
+    expect([foot.get('position'), foot.get('bottom'), foot.get('flex-shrink'), foot.get('background')]).toEqual(['sticky', '0', '0', 'var(--bg-panel)'])
+    expect(foot.get('max-height')).toBe(`calc(100% - ${KEPT} - var(--control-h) - 2 * var(--sp-2))`)
+  })
+
+  it('holds the conversation, and the block of an empty chat, above that foot; the head is held by nothing: it scrolls', () => {
+    for (const middle of ['.agent--lowest > .agent__log', '.agent--lowest > .agent__start']) {
+      const held = declarations(css, middle)
+      expect([held.get('position'), held.get('bottom'), held.get('background')], middle).toEqual(['sticky', HELD, 'var(--bg-panel)'])
+    }
+    expect(declarations(css, '.agent--lowest > .agent__head').size).toBe(0)
+    expect(css).not.toMatch(/agent--lowest[^{]*agent__head(?![\w-])/)
+  })
+
+  it('lets the note of an agent, which hangs out of the head, stand above what is held, at the least height a hanging thing has', () => {
+    const held = declarations(css, '.agent--lowest > .agent__foot').get('z-index')
+    const note = declarations(css, '.agent--lowest .agent__head-note')
+    expect(Number(note.get('z-index'))).toBeGreaterThan(Number(held))
+    expect(note.get('max-height')).toBe('44px')
+    // The least height is the one the note has by its own rule where the room is small.
+    expect(declarations(sheet('ui/agent/settings.css'), '.agent__head-note').get('max-height')).toContain('min(var(--agent-room, 100vh), 44px)')
+  })
+
+  it('keeps the things to ask under the box to two lines that scroll, as a larger text does, in an empty chat too', () => {
+    expect(declarations(css, '.agent--lowest .agent__asks').get('max-height')).toBe('calc(2 * 1.3 * var(--text-sm) + 16px)')
   })
 })

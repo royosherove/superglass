@@ -106,9 +106,11 @@ arguments are the server's own.
   `[::1]`) is denied. [docs/agent.md](docs/agent.md) says under "The web" what a page from the web can then
   do. These flags are not tried with a whole message.
 - The chat's Superglass tools are allowed by name. Four are denied: `export_diagram`, `delete_diagram`,
-  `open_in_browser` and `send_live_events`. One of the allowed, `run_scenario`, reads a file at a path that
-  the agent names, anywhere on this computer that you can read: only a file whose name ends in `.json`,
+  `open_in_browser` and `send_live_events`. Two of the allowed read a file at a path that the agent names,
+  anywhere on this computer that you can read. `run_scenario` reads only a file whose name ends in `.json`,
   `.jsonl` or `.ndjson`, and of one that is no trace it says that it is none, and no character of it.
+  `create_diagram` reads only a file whose name ends in `.drawio` or `.dio`, and of one that is no draw.io
+  diagram it says that it is none, and no character of it.
 - Nobody is asked (`--permission-prompts none`), and what is not allowed by name is denied
   (`--permission-mode dontAsk`).
 - No slash commands. Your own login and user settings are used (`--setting-sources user`), and no project
@@ -539,6 +541,9 @@ never written.
 From a terminal, `superglass new --from-drawio` reads the file on this computer with the same reader, within
 the same bounds. The diagram that is made is written into the workspace or into the file that you named, or
 sent to the Superglass server that the command talks to; the draw.io file itself is sent nowhere.
+
+The MCP server reads such a file too, at a path that an agent names (`create_diagram` with `fromDrawio`):
+in its own process, by the same bounds, and only where the path ends in `.drawio` or `.dio`.
 
 ## What Superglass reads from a pack from somebody else
 

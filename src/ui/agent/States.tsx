@@ -13,6 +13,7 @@ import { useKeyboardStays } from './keyboardStays'
 import { OwnAgentLine, OwnAgentPart } from './OwnAgent'
 import { putOwnAgentAway } from './ownAgentRows'
 import { useWorkingChord } from './run'
+import { START_BLOCK } from './startBlock'
 import { canAnswer, harnessInUse } from './store'
 import { putInMessageBox, useViewSuggestions } from './suggestions'
 import { AGENT_DOCS, cannotAnswerLine, folderInBrief, folderNoteLine, folderNoteWords, NAME_A_FOLDER, NO_SERVER, SERVE_COMMAND, SUGGESTIONS, WAITING_FOR_SERVER, waitingHint } from './words'
@@ -599,7 +600,7 @@ export function Suggestions() {
   const takesFolders = useAgent((s) => s.takesFolders)
   const cannot = inUse && !canAnswer(inUse) ? cannotAnswerLine(inUse.name) : null
   return (
-    <div className="agent__start">
+    <div {...START_BLOCK}>
       <OwnAgentPart putAway={<PutAway toBox onPutAway={putOwnAgentAway} />} />
       <h3 className="agent__start-title">Build with an agent</h3>
       <p className="agent__start-hint">

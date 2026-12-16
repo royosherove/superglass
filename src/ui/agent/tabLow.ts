@@ -5,7 +5,8 @@ import { PANEL } from './keyboardStays'
 /**
  * How low the Agent tab is: low, where its head gives room to the message box, and the lowest, where it gives
  * more. One question, asked of the height of the tab alone: not of the window, of the width, or of what the
- * head, the conversation or the foot hold, so that nothing that gives way can bring itself back.
+ * head, the conversation or the foot hold, so that nothing that gives way can bring itself back. The header
+ * asks it for its lines, the tab for itself: the lowest tab scrolls as a whole.
  */
 
 /** Under this many px of height the tab is low. A window of 1280 by 720 is, one of 1280 by 800 is not. */
@@ -41,4 +42,29 @@ export function useTabIsLow(inside: RefObject<Element | null>): { low: boolean; 
     return () => observer?.disconnect()
   }, [inside])
   return { low, lowest }
+}
+
+/** The length the stylesheet of the chat reads: how high the foot is that the lowest tab holds at its lower edge. */
+export const HELD_FOOT = '--agent-held-foot'
+
+/**
+ * The lowest tab scrolls as a whole under its foot, which is held at its lower edge (src/styles/agent.css). The
+ * tab is told how high that foot is, in whole pixels: the conversation is held above it, and what takes the
+ * keyboard is brought clear of it, not behind it. It is told after every drawing, because the foot of one state
+ * of the chat is not the element of the next; a tab that is not the lowest, or shows no foot, is told nothing.
+ */
+export function useHeldFoot(tab: RefObject<HTMLElement | null>, held: boolean): void {
+  useLayoutEffect(() => {
+    const panel = tab.current
+    const foot = held ? panel?.querySelector(':scope > .agent__foot') : null
+    if (!panel || !foot) {
+      panel?.style.removeProperty(HELD_FOOT)
+      return
+    }
+    const tell = (): void => panel.style.setProperty(HELD_FOOT, `${Math.ceil(foot.getBoundingClientRect().height)}px`)
+    tell()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(tell)
+    observer?.observe(foot)
+    return () => observer?.disconnect()
+  })
 }
