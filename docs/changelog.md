@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A large drawing that is zoomed out now shows the names of up to 240 shapes at once, wherever a name has
+  room. It showed 60, so the other shapes had no name until you zoomed in on them. A drawing with more than 400
+  named shapes in view still shows 60, so that it stays quick.
 - When you open a recorded run, the breakpoints that your agent set are cleared and a message says how many.
   The ones you set yourself stay.
 - In the Export window you can tick several formats and press Export once. Each one is made in turn and

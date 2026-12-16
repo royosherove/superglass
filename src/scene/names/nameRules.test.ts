@@ -21,7 +21,9 @@ import {
   nameFloor,
   nameOrder,
   namePlaces,
+  NAMES_LARGE,
   NAMES_MOST,
+  NAMES_MOST_LARGE,
   namesInHand,
   overlapArea,
   ownSize,
@@ -379,17 +381,45 @@ describe('who shows and where', () => {
     if (putAlone && overlapArea(putAlone.box, big.box) > 0 && (both.cover.get('big') ?? 0) > 0) expect(putBoth?.place).not.toBe(putAlone.place)
   })
 
-  it('shows sixty names at the most, the last of the order going first, and every name in hand', () => {
+  /** This many shapes in rows of 25, on a stage that has room for the name of each. */
+  const namesInRows = (count: number): { asks: NameAsk[]; on: ReturnType<typeof stage> } => {
     const asks: NameAsk[] = []
-    for (let row = 0; row < 7; row++) for (let column = 0; column < 10; column++) asks.push(ask(`n${row}-${column}`, 20 + column * 90, 20 + row * 80))
-    const layout = layOutNames(asks, stage({ shapes: shapesOf(asks) }))
-    expect(layout.names.size).toBe(NAMES_MOST)
-    expect(layout.names.has('n0-0')).toBe(true)
-    expect(layout.names.has('n6-9')).toBe(false)
+    for (let at = 0; at < count; at++) asks.push(ask(`n${at}`, 20 + (at % 25) * 60, 20 + Math.floor(at / 25) * 58))
+    return { asks, on: stage({ frame: { width: 1600, height: 40 + Math.ceil(count / 25) * 58 }, shapes: shapesOf(asks) }) }
+  }
+
+  it.each([
+    ['the largest drawing that is not a large one', NAMES_LARGE, NAMES_MOST],
+    ['a large drawing', NAMES_LARGE + 1, NAMES_MOST_LARGE],
+  ])('shows no more names than its bound, the last of the order going first, and every name in hand: %s', (_, count, bound) => {
+    const { asks, on } = namesInRows(count)
+    const last = `n${count - 1}`
+    const layout = layOutNames(asks, on)
+    expect(layout.names.size).toBe(bound)
+    expect(layout.names.has('n0')).toBe(true)
+    expect(layout.names.has(last)).toBe(false)
+    expect(layout.why.get(last)).toBe(`more than ${bound} names`)
     const withHand = asks.map((entry, index) => (index === asks.length - 1 ? { ...entry, hand: true } : entry))
-    const second = layOutNames(withHand, stage({ shapes: shapesOf(asks) }))
-    expect(second.names.get('n6-9')?.hand).toBe(true)
-    expect(second.names.size).toBe(NAMES_MOST + 1)
+    const second = layOutNames(withHand, on)
+    expect(second.names.get(last)?.hand).toBe(true)
+    expect(second.names.size).toBe(bound + 1)
+  })
+
+  it('names a drawing of one shape more than a large one begins at as a bound of 60 does: the same names at the same places', () => {
+    const { asks, on } = namesInRows(NAMES_LARGE + 1)
+    const large = layOutNames(asks, on)
+    const sixty = layOutNames(asks, on, { most: 60 })
+    expect(sixty.names.size).toBe(60)
+    expect([...large.names]).toEqual([...sixty.names])
+    expect([...large.why]).toEqual([...sixty.why])
+  })
+
+  it('names every shape of a drawing of 150 shapes where each name has room: none waits for a zoom', () => {
+    const asks: NameAsk[] = []
+    for (let row = 0; row < 10; row++) for (let column = 0; column < 15; column++) asks.push(ask(`n${row}-${column}`, 20 + column * 60, 20 + row * 58))
+    const layout = layOutNames(asks, stage({ shapes: shapesOf(asks) }))
+    expect([...layout.why.values()]).toEqual([])
+    expect(layout.names.size).toBe(150)
   })
 
   it('keeps a name off a sign’s disc and off its text, its own shape’s and its neighbour’s', () => {

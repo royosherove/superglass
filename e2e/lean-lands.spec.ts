@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { landsInTheMiddle, landsWhereThePointerIs, SHAPE } from '../src/factory/words/leanLines.ts'
-import { ENTER_WORD, lastNodeIds, nodeCount, nodePosition, openApp, settled, shapeOnPage, stageCentre, stageKnowsOfPointer, viewAtRest } from './helpers.ts'
+import { ENTER_WORD, gridStep, lastNodeIds, nodeCount, nodePosition, onDrawing, openApp, settled, shapeOnPage, stageCentre, stageKnowsOfPointer, viewAtRest } from './helpers.ts'
 
 /*
  * WHERE Return LANDS A SHAPE FROM THE LIST OF SHAPES OF THE SIMPLE UI, AND WHAT THE LINE UNDER ITS FIELD SAYS OF
@@ -34,23 +34,6 @@ const shapesOnPage = async (page: Page): Promise<Spot[]> => {
   const ids = await lastNodeIds(page, await nodeCount(page))
   return Promise.all(ids.map((id) => shapeOnPage(page, id)))
 }
-
-/** One step of the drawing's grid, in the drawing's own units: a shape that lands is snapped to it. */
-const gridStep = (page: Page): Promise<number> => page.evaluate(() => window.__app.useDoc.getState().doc.settings.gridSize as number)
-
-/** Where a spot of the page is on the drawing's ground, in the drawing's own units. */
-const onDrawing = (page: Page, spot: Spot): Promise<Ground> =>
-  page.evaluate(({ x, y }) => {
-    const camera = window.__app.bridge.root!.camera
-    camera.updateMatrixWorld()
-    const rect = window.__app.bridge.root!.gl.domElement.getBoundingClientRect()
-    const through = camera.position.clone().set(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2, 0.5).unproject(camera)
-    const flat = 'isOrthographicCamera' in camera
-    const from = flat ? through : camera.position.clone()
-    const along = flat ? camera.getWorldDirection(camera.position.clone()) : through.clone().sub(from)
-    const reach = -from.y / along.y
-    return { x: from.x + along.x * reach, z: from.z + along.z * reach }
-  }, spot)
 
 /** The spot of a box that is farthest from every place in `clearOf`, `inside` px inside its edges. */
 function clearSpot(box: { left: number; top: number; right: number; bottom: number }, clearOf: Spot[], inside: number): Spot {

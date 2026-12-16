@@ -4,7 +4,7 @@ import { saidName } from '../src/drop/words.ts'
 import { BASIC, CLASSIC_BARS_HERE, CONNECT, EXAMPLE_IN_FRONT, landsConnected, landsInTheMiddle, MORE_ROWS, NOTHING_TO_PLAY, nothingToPlayFrom, PLACE_SAYS, PLAY, scenarioIs, SHAPE, TEXT, TOOLS } from '../src/factory/words/leanLines.ts'
 import { TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { shippedPacks } from '../src/testing/packFolders.ts'
-import { ALONE_KEY, byCategory, drag, edgeCount, ENTER_WORD, lastNodeIds, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { ALONE_KEY, byCategory, drag, edgeCount, ENTER_WORD, gridStep, lastNodeIds, nodeCount, nodePosition, onDrawing, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 import { STEP_CARD } from '../src/ui/runDebug/ids.ts'
 import { PLAY_KEY, pressChord, pressOrRun } from './keys.ts'
 
@@ -773,14 +773,17 @@ test('“Text”: a press lights it and puts a text in the hand, a click on the 
   await press(page, text)
   await expect.poll(() => lit(page)).toEqual([false, false, true])
   await page.mouse.move(spot!.x, spot!.y, { steps: 5 })
+  // The landing is read on the drawing, against the ground under the spot before the click: a text that lands near the
+  // stage's edge is then brought clear of it, so the view glides and the text's place on the page moves.
+  const [ground, step] = [await onDrawing(page, spot!), await gridStep(page)]
   await page.mouse.down()
   await page.mouse.up()
   await expect.poll(() => nodeCount(page), { message: 'the click lands one shape' }).toBe(shapes + 1)
   const [landed] = await lastNodeIds(page, 1)
   await expect(page.locator(NAME_FIELD)).toBeFocused()
-  const at = await shapeOnPage(page, landed)
+  const at = await nodePosition(page, landed)
   expect(
-    [await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].kind as string, landed), (await ui<{ id: string } | null>(page, 'editing'))?.id, Math.abs(at.x - spot!.x) < 60 && Math.abs(at.y - spot!.y) < 60, await lit(page), await inHand(page)],
+    [await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].kind as string, landed), (await ui<{ id: string } | null>(page, 'editing'))?.id, Math.abs(at.x - ground.x) <= step && Math.abs(at.z - ground.z) <= step, await lit(page), await inHand(page)],
     'a text, its name open, where the click was; no button is lit and the hand is empty',
   ).toEqual(['text', landed, true, [false, false, false], 'select'])
   expect(errors).toEqual([])

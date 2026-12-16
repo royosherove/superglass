@@ -3265,7 +3265,8 @@ and connectors' labels are not names.
   selected and the lit while six or fewer are (`NAMES_IN_HAND`), the shapes of the step in hand, the one
   whose sign beats, and the shapes that wear a sign of what work waits for or that a shown tie runs through,
   while six or fewer do. An ordinary name takes its first free place or does not
-  show (`layOutNames`), and at most `NAMES_MOST` (60) show at once.
+  show (`layOutNames`), and at most `NAMES_MOST` (240) show at once: `NAMES_MOST_LARGE` (60) where more than
+  `NAMES_LARGE` (400) names are asked for, since a layout tries every name against every shape.
 - **What gives way** (the stage's texts know of each other through the book of `src/scene/factory/stageText.ts`).
   A line under a shape that is not kept gives way to a name in hand; the tags of a connector give way to the
   names; a name keeps off the words beside a sign and off the work that rests at a shape, and off every text and

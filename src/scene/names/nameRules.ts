@@ -37,8 +37,18 @@ export const NAME_PAD = 1
 export const NAMES_IN_HAND = 6
 /** A shape with this many connectors or more is busy. */
 export const NAMES_BUSY = 5
-/** Readable names on the stage at once, at the most. */
-export const NAMES_MOST = 60
+/**
+ * Readable names on the stage at once, at the most. Under it room decides who shows: with a bound of 60 a
+ * drawing of a hundred shapes named its first sixty and left the rest bare until a person zoomed in on them.
+ */
+export const NAMES_MOST = 240
+/**
+ * A drawing that asks for more names than this is a large one and shows `NAMES_MOST_LARGE` at the most: a
+ * layout tries every name against every shape, and up to this many it adds little to a frame at rest.
+ */
+export const NAMES_LARGE = 400
+/** Readable names at once on a large drawing, at the most. */
+export const NAMES_MOST_LARGE = 60
 /** A readable name stands this far clear of its shape's box. */
 export const NAME_CLEAR = 3
 /** The air a name keeps from what stands before it. */
@@ -688,7 +698,7 @@ const NO_ROOMS: readonly Box[] = []
 export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: NameOptions = {}): NameLayout {
   const layout: NameLayout = opts.from ?? { names: new Map(), cover: new Map(), why: new Map() }
   const { names, cover, why } = layout
-  const most = opts.most ?? NAMES_MOST
+  const most = opts.most ?? (asks.length > NAMES_LARGE ? NAMES_MOST_LARGE : NAMES_MOST)
   const stack = opts.stack === true
   const { frame } = stage
   /** The lines of this drawing: a line that is stacked under its shape's name hangs there. */

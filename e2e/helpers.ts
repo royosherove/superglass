@@ -388,6 +388,23 @@ export const lastNodeIds = (page: Page, n: number) =>
 export const nodePosition = (page: Page, id: string) =>
   page.evaluate((nodeId) => window.__app.useDoc.getState().doc.nodes[nodeId].position as { x: number; z: number }, id)
 
+/** One step of the drawing's grid, in the drawing's own units: a shape that lands is snapped to it. */
+export const gridStep = (page: Page): Promise<number> => page.evaluate(() => window.__app.useDoc.getState().doc.settings.gridSize as number)
+
+/** Where a spot of the page is on the drawing's ground, in the drawing's own units. */
+export const onDrawing = (page: Page, spot: { x: number; y: number }): Promise<{ x: number; z: number }> =>
+  page.evaluate(({ x, y }) => {
+    const camera = window.__app.bridge.root!.camera
+    camera.updateMatrixWorld()
+    const rect = window.__app.bridge.root!.gl.domElement.getBoundingClientRect()
+    const through = camera.position.clone().set(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2, 0.5).unproject(camera)
+    const flat = 'isOrthographicCamera' in camera
+    const from = flat ? through : camera.position.clone()
+    const along = flat ? camera.getWorldDirection(camera.position.clone()) : through.clone().sub(from)
+    const reach = -from.y / along.y
+    return { x: from.x + along.x * reach, z: from.z + along.z * reach }
+  }, spot)
+
 /**
  * Whether a shape's body is whole on the stage as the camera shows it now: every corner of its box inside the
  * canvas. `raised` asks it of the same body that many units higher: where it would stand on a layer above.
