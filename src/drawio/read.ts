@@ -1,7 +1,9 @@
 import { is, XML_LIMITS } from '../solid/model/xml'
 import type { Held, XmlListener } from '../solid/model/xml'
 import { FIRST_ELEMENT } from './firstElement'
+import { cutTo } from '../model/line'
 import { emptyTally } from './kinds'
+import { labelOf } from './label'
 import { DRAWIO_LIMITS } from './limits'
 import { numberOf } from './number'
 import { NO_STYLE, styleOf } from './style'
@@ -18,7 +20,7 @@ export interface Cell {
   vertex: boolean
   edge: boolean
   hidden: boolean
-  /** The label as it is written. */
+  /** The label as a diagram keeps it, once the cell has ended. */
   value: string
   style: Style
   /** The numbers of its geometry: NaN where one is no number. A place that is not written is 0. */
@@ -59,8 +61,8 @@ const NOT_READ = 7
 
 const UTF8 = new TextDecoder('utf-8', { fatal: true })
 
-/** How many bytes of a value that was cut are whole characters: a character that the cut parted is left off. */
-function wholeCharacters({ bytes, length }: Held): number {
+/** How many of the first `length` bytes of a value that was cut there are whole characters: a character that the cut parted is left off. */
+function wholeCharacters(bytes: Uint8Array, length: number): number {
   let first = length - 1
   while (first > 0 && length - first < 4 && (bytes[first] & 0xc0) === 0x80) first--
   const lead = bytes[first]
@@ -68,13 +70,28 @@ function wholeCharacters({ bytes, length }: Held): number {
   return length - first < needs ? first : length
 }
 
-/** The text of a value in hand, up to its last whole character where it was cut; null where its bytes are no UTF-8. */
-function textOf(value: Held): string | null {
+/** The text of a value in hand, of its first `most` bytes where it has more, up to the last whole character where it goes on or was cut; null where its bytes are no UTF-8. */
+function textOf({ bytes, length, whole }: Held, most = length): string | null {
+  const kept = Math.min(length, most)
   try {
-    return UTF8.decode(value.bytes.subarray(0, value.whole || value.length === 0 ? value.length : wholeCharacters(value)))
+    return UTF8.decode(bytes.subarray(0, (whole && kept === length) || kept === 0 ? kept : wholeCharacters(bytes, kept)))
   } catch {
     return null
   }
+}
+
+/** A label or a style as far as it is read. `whole`: all of it was read, and nothing of it was cut or lost. */
+interface Read {
+  text: string
+  whole: boolean
+}
+
+const NOTHING_READ: Read = { text: '', whole: true }
+
+/** What is read of a label or a style: its first `most` bytes at the most, back to a whole character; nothing where its bytes are no UTF-8. */
+function readOf(value: Held, most: number): Read {
+  const text = textOf(value, most)
+  return { text: text ?? '', whole: value.whole && value.length <= most && text !== null }
 }
 
 /**
@@ -102,6 +119,10 @@ export class Reading implements XmlListener {
   private readonly places = new Uint8Array(XML_LIMITS.depth)
   private depth = 0
   private cell = newCell()
+  /** The label of the cell in hand as it was read. */
+  private label = NOTHING_READ
+  /** The characters that the labels of the cells to come may still keep: none once a label was cut to them. */
+  private room: number = DRAWIO_LIMITS.labelCharactersInAll
   private paged = false
   private layered = false
 
@@ -128,9 +149,11 @@ export class Reading implements XmlListener {
     return true
   }
 
-  /** Words stand in an element that ends: in the first page where no cells came, they are the page in its compressed form. */
+  /** Words stand in an element that ends: in the first page where no cells came, they are the page in its compressed form; in a cell they are not read, and counted. */
   holds(): boolean {
-    this.compressed = this.places[this.depth - 1] === PAGE && !this.paged
+    const place = this.places[this.depth - 1]
+    this.compressed = place === PAGE && !this.paged
+    if (place === CELL) this.tally.notRead++
     return !this.compressed
   }
 
@@ -152,6 +175,7 @@ export class Reading implements XmlListener {
       case ROOT:
         if (!is(name, 'mxCell')) return this.notRead()
         this.cell = newCell()
+        this.label = NOTHING_READ
         return CELL
       case CELL:
         return is(name, 'mxGeometry') ? GEOMETRY : this.notRead()
@@ -182,8 +206,8 @@ export class Reading implements XmlListener {
     else if (is(name, 'parent')) cell.parent = this.named(value, false)
     else if (is(name, 'source')) cell.source = this.named(value, false)
     else if (is(name, 'target')) cell.target = this.named(value, false)
-    else if (is(name, 'value')) cell.value = this.read(value)
-    else if (is(name, 'style')) cell.style = styleOf(this.read(value), value.whole)
+    else if (is(name, 'value')) this.label = readOf(value, DRAWIO_LIMITS.labelBytes)
+    else if (is(name, 'style')) cell.style = this.styled(readOf(value, DRAWIO_LIMITS.styleBytes))
     else if (is(name, 'vertex')) cell.vertex = is(value, '1')
     else if (is(name, 'edge')) cell.edge = is(value, '1')
     else if (is(name, 'visible')) cell.hidden = is(value, '0')
@@ -197,11 +221,25 @@ export class Reading implements XmlListener {
     else if (is(name, 'height')) cell.height = numberOf(value)
   }
 
-  /** A label or a style: what was handed of it. One that is not whole is counted; one whose bytes are no UTF-8 is not read, and counted. */
-  private read(value: Held): string {
-    const text = textOf(value)
-    if (text === null || !value.whole) this.tally.notRead++
-    return text ?? ''
+  /** A style as far as it was read: one that is not whole is read up to its last whole key, and counted. */
+  private styled({ text, whole }: Read): Style {
+    if (!whole) this.tally.notRead++
+    return styleOf(text, whole)
+  }
+
+  /**
+   * The label of a cell that has ended, as a diagram keeps it: its words where the style says that it is HTML,
+   * cleaned, as many characters as a label may have and as the labels of the file before it leave room for. One
+   * that was not whole as it was read, or is cut here, is counted once. The label that is cut to the room is the
+   * last that keeps a character: the labels after it are empty, also where the cut left room for a short one.
+   */
+  private labelled(cell: Cell): void {
+    const label = labelOf(this.label.text, cell.style.html)
+    const most = Math.min(DRAWIO_LIMITS.labelCharacters, this.room)
+    cell.value = cutTo(label, most)
+    const cut = cell.value.length < label.length
+    this.room = cut && most === this.room ? 0 : this.room - cell.value.length
+    if (!this.label.whole || cut) this.tally.notRead++
   }
 
   /** An id as a cell is named by it: nothing where it is not whole, longer than an id is kept, or no UTF-8. `own`: the cell's own id, which is then counted. */
@@ -213,6 +251,7 @@ export class Reading implements XmlListener {
 
   /** A cell has ended: it is kept while there is room for its kind, and counted either way. A second cell with one id, or with no parent, is not read. */
   private keep(cell: Cell): void {
+    this.labelled(cell)
     if (cell.edge) {
       if (++this.connectors > DRAWIO_LIMITS.ofEach) return
     } else if (cell.parent === null) {
@@ -221,6 +260,8 @@ export class Reading implements XmlListener {
         return
       }
       this.first = cell
+      // The first cell is what the layers lie under: one that is itself a shape is not drawn, and counted.
+      if (cell.vertex) this.tally.notRead++
     } else if (!this.isTheFirstLayer(cell) && ++this.others > DRAWIO_LIMITS.ofEach) return
     if (cell.id !== '') {
       if (this.byId.has(cell.id)) {

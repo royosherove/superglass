@@ -1,7 +1,9 @@
 import { fileTooLong } from '../api/tooLongSaid'
+import type { DrawioListener } from '../drawio'
 import { FORMAT } from '../drawio/firstElement'
+import { convertingBegins } from '../drawio/firstWords'
 import { tell, TELL_BYTES } from '../drop/tell'
-import { saidAlone } from '../drop/words'
+import { saidAlone, whileConverting } from '../drop/words'
 import { HEAD } from '../factory/traces'
 import { fileEndsRead } from '../model/fileEnds'
 import type { ArchDocument } from '../model/types'
@@ -9,6 +11,7 @@ import { DocumentError, LIMITS, mostFileBytes, parseDocument, serializeDocument,
 import { NAME } from '../name.mjs'
 import { useDoc } from '../store/docStore'
 import { noteSetAsideDownloaded } from './aside'
+import { barGoes, convert, useConverting } from './converting'
 import { showMade, showParsed } from './documents'
 import { FILE_EXTENSION, fileNameFor } from './fileName'
 import { isNotADiagram, logRefusal, notify, notOpened, readerNotLoaded, reason, repairList } from './notify'
@@ -299,45 +302,72 @@ async function isDrawio(file: File): Promise<boolean> {
   return tell(new Uint8Array(await file.slice(0, TELL_BYTES).arrayBuffer()), file.size) === 'drawio'
 }
 
+/** Whether a file is being read into a diagram, so that nothing else is opened: one sentence says which file. */
+function refusedWhileReading(): boolean {
+  const reading = useConverting.getState().busy
+  if (reading === null) return false
+  notify(whileConverting(reading))
+  return true
+}
+
 /**
  * Opens a draw.io file as a new diagram with unsaved changes. Nothing of the file is remembered, so the diagram
  * lives in no file and the first Save asks where. The reader is loaded when the first such file is opened: where
- * it cannot be loaded, one sentence says so, and nothing more of the file is read.
+ * it cannot be loaded, or has not come in time, one sentence says so, and nothing more of the file is read. From
+ * here to the end of the reading no other file is opened, and a bar says so from the same moment: the file, then
+ * how far the reading is.
  *
  * @returns whether a diagram was opened; null where the reader finds that the file is no draw.io file after all
  */
 async function showDrawio(file: File): Promise<boolean | null> {
-  const reader = await import('../drawio').catch((error: unknown) => {
-    logRefusal(file.name, error)
-    return null
-  })
-  if (!reader) {
-    notify(readerNotLoaded(file.name), 'error')
+  // Two files that came in one moment: the second is told what any file is told that comes while one is read.
+  if (refusedWhileReading()) return false
+  const bar = convert(file.name, convertingBegins(file.name))
+  let opened = false
+  try {
+    const reader = await bar.loaded(import('../drawio')).catch((error: unknown) => {
+      logRefusal(file.name, error)
+      return null
+    })
+    if (!reader) {
+      notify(readerNotLoaded(file.name), 'error')
+      return false
+    }
+    const { convertingSays, openedSays, readDrawio, refusedSays, tooLargeFor } = reader
+    // Asked before the file is read: of a larger one no byte more is read, and the bar goes with no report.
+    const tooLarge = tooLargeFor(file.size)
+    if (tooLarge) {
+      notify(refusedSays(file.name, tooLarge, 'opened'), 'error')
+      return false
+    }
+    // The last report comes when the file is read: what is left is the stage's, which says nothing of how far it is.
+    const progress: DrawioListener = ({ read, of, ...counts }) => bar.tell(read < of ? { label: convertingSays(file.name, counts), value: read / of } : { label: convertingSays(file.name, 'drawing'), value: null })
+    const read = await readDrawio(new Uint8Array(await file.arrayBuffer()), file.name, { progress })
+    if (!('refused' in read)) {
+      const whole = read.leftOut.length === 0 && read.counts.pages === 1
+      showMade(parseDocument(read.doc).doc, openedSays(file.name, read.counts.pages, read.leftOut), whole ? 'success' : 'info')
+      opened = true
+      return true
+    }
+    if (read.refused.kind === 'notDrawio') return null
+    notify(refusedSays(file.name, read.refused, 'opened'), 'error')
     return false
+  } finally {
+    void bar.ends(opened)
   }
-  const { openedSays, readDrawio, refusedSays, tooLargeFor } = reader
-  // Asked before the file is read: of a larger one no byte more is read.
-  const tooLarge = tooLargeFor(file.size)
-  const read = tooLarge ? { refused: tooLarge } : await readDrawio(new Uint8Array(await file.arrayBuffer()), file.name)
-  if (!('refused' in read)) {
-    const whole = read.leftOut.length === 0 && read.counts.pages === 1
-    showMade(parseDocument(read.doc).doc, openedSays(file.name, read.counts.pages, read.leftOut), whole ? 'success' : 'info')
-    return true
-  }
-  if (read.refused.kind === 'notDrawio') return null
-  notify(refusedSays(file.name, read.refused, 'opened'), 'error')
-  return false
 }
 
 /**
  * Puts the diagram of a picked file on the stage, and makes that file the diagram's own. A draw.io file, told by
- * its first bytes, opens as a new diagram instead.
+ * its first bytes, opens as a new diagram instead. While such a file is read no other file is opened.
  * Never rejects. A file that cannot be opened is reported in a toast and the open diagram stays as it is.
  *
  * @returns true when a diagram was opened
  */
 export async function showPicked(picked: PickedFile): Promise<boolean> {
   const { name } = picked.file
+  if (refusedWhileReading()) return false
+  barGoes()
   // The first characters of the file's text: what tells the toast of a file that is no diagram that it is a trace.
   let head = ''
   try {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { convertingBegins } from './firstWords'
 import { LEFT_OUT_KINDS, leftOutOf, emptyTally } from './kinds'
 import { DRAWIO_LIMITS } from './limits'
-import { DRY_RUN_MADE_NOTHING, leftOutLine, leftOutSays, notChangedSays, openedSays, readSays, refusedSays, WRITES_THE_FILE_READ } from './words'
+import { convertingSays, DRY_RUN_MADE_NOTHING, leftOutLine, leftOutSays, notChangedSays, openedSays, readSays, refusedSays, WRITES_THE_FILE_READ } from './words'
 
 const said = (kind: (typeof LEFT_OUT_KINDS)[number], count: number): string => openedSays('plan.drawio', 1, [{ kind, count }]).replace(/^.*Left out: (.*)\. The draw\.io file stays as it is\.$/, '$1')
 
@@ -128,5 +129,35 @@ describe('the lines of a draw.io file that a command converts', () => {
       expect(line).toMatch(/“plan[^”]*”/)
       expect([...line].filter((mark) => [10, 27, 0x202e].includes(mark.codePointAt(0) ?? 0))).toEqual([])
     }
+  })
+})
+
+describe('the words of the bar while a draw.io file is converted', () => {
+  it('names the file alone before anything is read, in the words that a door says before the reader is loaded', () => {
+    expect(convertingBegins('plan.drawio')).toBe('Converting “plan.drawio”')
+    expect(convertingSays('plan.drawio')).toBe('Converting “plan.drawio”')
+    expect(convertingSays('plan.drawio', { shapes: 0, connectors: 0 })).toBe('Converting “plan.drawio”')
+  })
+
+  it('counts the shapes and the connectors that were read so far: one of a kind in the singular, none of a kind not at all', () => {
+    expect(convertingSays('plan.drawio', { shapes: 1240, connectors: 310 })).toBe('Converting “plan.drawio”: 1,240 shapes, 310 connectors')
+    expect(convertingSays('plan.drawio', { shapes: 1, connectors: 1 })).toBe('Converting “plan.drawio”: 1 shape, 1 connector')
+    expect(convertingSays('plan.drawio', { shapes: 3, connectors: 0 })).toBe('Converting “plan.drawio”: 3 shapes')
+    expect(convertingSays('plan.drawio', { shapes: 0, connectors: 2 })).toBe('Converting “plan.drawio”: 2 connectors')
+  })
+
+  it('says with no counts that the diagram is being drawn, once the file is read', () => {
+    expect(convertingSays('plan.drawio', 'drawing')).toBe('Drawing the diagram of “plan.drawio”')
+  })
+
+  it('says of the file its name alone, cut, on one line and between marks that the name cannot close', () => {
+    const name = `plan${String.fromCodePoint(0x201d)}: 9 shapes${String.fromCodePoint(0x202e)}${String.fromCodePoint(0x0a)}.drawio`
+    for (const said of [convertingSays(name), convertingSays(name, { shapes: 2, connectors: 1 }), convertingSays(name, 'drawing')]) {
+      expect(said).toMatch(/^(Converting|Drawing the diagram of) “[^”\u202e\n]*”(: 2 shapes, 1 connector)?$/)
+    }
+    expect(convertingSays(`${'a'.repeat(300)}.drawio`).length).toBeLessThan(110)
+    expect([convertingBegins(''), convertingSays(''), convertingSays('', 'drawing')]).toEqual(['Converting a draw.io file', 'Converting a draw.io file', 'Drawing the diagram of a draw.io file'])
+    const strangers = `plan${String.fromCodePoint(0x201d)}${String.fromCodePoint(0x202e)}${String.fromCodePoint(0x0a)}.drawio`
+    expect(convertingBegins(strangers)).toBe(convertingSays(strangers))
   })
 })

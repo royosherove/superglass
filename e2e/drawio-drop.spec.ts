@@ -121,3 +121,132 @@ for (const [ui, shell] of [
     expect(errors).toEqual([])
   })
 }
+
+/** A thousand boxes in rows of forty, each joined to the next and the last to the first: as many of each as a file may hold. */
+const BIG_OF_EACH = 1000
+const BIG = (() => {
+  const ids = Array.from({ length: BIG_OF_EACH }, (_, n) => `s${n}`)
+  const boxes = ids.map((id, n) => cell(`id="${id}" value="Step ${n + 1}" style="rounded=0;html=1;" vertex="1" parent="1"`, `x="${(n % 40) * 160}" y="${Math.floor(n / 40) * 100}" width="120" height="60"`))
+  const arrows = ids.map((id, n) => arrow(`c${n}`, id, ids[(n + 1) % ids.length]))
+  return `<mxfile><diagram name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>${boxes.join('')}${arrows.join('')}</root></mxGraphModel></diagram></mxfile>`
+})()
+
+const BAR = '[data-testid="converting"]'
+/** A step of the page's clock in which one frame is drawn. */
+const FRAME = 20
+/** More steps than a file has reports. */
+const MOST_STEPS = 40
+const STILL = '“big.drawio” is still being converted, so nothing else was opened or added. Try again when it is done.'
+
+/** The page's clock stands still from here on, and goes on only by the hand of the case: a reading waits for a frame at each report. */
+async function holdTheClock(page: Page): Promise<void> {
+  await page.clock.install()
+  await page.clock.pauseAt(Date.now() + 1000)
+}
+
+const barWords = (page: Page) => page.locator(`${BAR} .k-progress__label`).textContent()
+
+for (const [ui, shell] of [
+  ['the classic UI', 'full'],
+  ['the simple UI', 'lean'],
+] as const) {
+  test(`in ${ui} a bar says which draw.io file is converted and how far, then that its diagram is being drawn, and is gone when the new tab stands`, async ({ page }) => {
+    const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
+    await viewAtRest(page)
+    const first = await onStage(page)
+    await expect(page.locator(BAR)).toHaveCount(0)
+    await holdTheClock(page)
+
+    await letGo(page, [{ name: 'big.drawio', text: BIG }])
+    const bar = page.locator(BAR)
+    await expect(bar).toBeVisible({ timeout: 60_000 })
+    await expect(bar.locator('.k-progress__label')).toHaveText('Converting “big.drawio”')
+    await expect(bar.locator('.k-progress__value')).toHaveText('0%')
+    // What a screen reader is told, once: it stays as it is while the words of the bar change.
+    await expect(bar.locator('[role="status"]')).toHaveText('Converting “big.drawio”')
+    // The bar takes no press: the pointer goes through it.
+    expect(await bar.evaluate((element) => getComputedStyle(element).pointerEvents)).toBe('none')
+
+    // A report at a time: the file is read as far as the case lets the frames be drawn.
+    const steps: string[] = []
+    for (let step = 0; step < MOST_STEPS && !(await barWords(page))?.startsWith('Drawing'); step++) {
+      steps.push(`${await barWords(page)} ${await bar.locator('.k-progress__value').textContent()}`)
+      await page.clock.runFor(FRAME)
+    }
+    expect(steps.length).toBeGreaterThan(10)
+    expect(steps.every((words) => /^Converting “big\.drawio”(: [\d,]+ shapes?(, [\d,]+ connectors?)?)? \d+%$/.test(words))).toBe(true)
+    expect(steps.at(-1)).toMatch(/^Converting “big\.drawio”: 1,000 shapes, [\d,]+ connectors \d\d%$/)
+
+    // The file is read. The bar says that the diagram is being drawn, with no per cent, and the drawing in front is still the first.
+    await expect(bar.locator('.k-progress__label')).toHaveText('Drawing the diagram of “big.drawio”')
+    await expect(bar.locator('.k-progress__value')).toHaveCount(0)
+    await expect(bar.locator('[role="status"]')).toHaveText('Converting “big.drawio”')
+    expect(await tabs(page)).toEqual([`${first.name}*`])
+
+    // The diagram stands in a tab of its own, and the bar is still there: it goes after a frame of the diagram.
+    await page.clock.runFor(FRAME)
+    await expect.poll(() => tabs(page), { timeout: 60_000 }).toEqual([first.name, 'big*'])
+    await expect(bar.locator('.k-progress__label')).toHaveText('Drawing the diagram of “big.drawio”')
+    await page.clock.resume()
+    await expect(bar).toHaveCount(0, { timeout: 60_000 })
+    await expect.poll(async () => (await onStage(page)).connectors, { timeout: 60_000 }).toBe(BIG_OF_EACH)
+    expect((await onStage(page)).labels).toHaveLength(BIG_OF_EACH)
+    await expect(said(page, shell, 'big.drawio')).toContainText(opened('big.drawio'), { timeout: 60_000 })
+    expect(errors).toEqual([])
+  })
+
+  test(`in ${ui} a second file that is let go while a draw.io file is converted is not taken, and one sentence says so`, async ({ page }) => {
+    const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
+    await viewAtRest(page)
+    const first = await onStage(page)
+    await holdTheClock(page)
+
+    await letGo(page, [{ name: 'big.drawio', text: BIG }])
+    await expect(page.locator(BAR)).toBeVisible({ timeout: 60_000 })
+    // A diagram and a picture: neither is opened or added while the first file is read.
+    await letGo(page, [{ name: 'plan.drawio', text: PLAN }])
+    await expect(said(page, shell, 'still being converted')).toContainText(STILL, { timeout: 60_000 })
+    await letGo(page, [{ name: 'photo.svg', text: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>', type: 'image/svg+xml' }])
+    expect([await onStage(page), await tabs(page)]).toEqual([first, [`${first.name}*`]])
+
+    // The first file goes on: one new tab, with its diagram, and the bar is gone.
+    await page.clock.resume()
+    await expect.poll(() => tabs(page), { timeout: 60_000 }).toEqual([first.name, 'big*'])
+    await expect(page.locator(BAR)).toHaveCount(0, { timeout: 60_000 })
+    await expect.poll(async () => (await onStage(page)).labels.length, { timeout: 60_000 }).toBe(BIG_OF_EACH)
+    expect(errors).toEqual([])
+  })
+
+  test(`in ${ui} the bar stands from the moment that a draw.io file is let go, while the part of the page that reads such files is still being loaded`, async ({ page }) => {
+    // The part that reads draw.io files, as a development server and as a build name it: it comes when the case lets it.
+    let comes: () => void = () => undefined
+    const held = new Promise<void>((resolve) => (comes = resolve))
+    await page.route(/\/src\/drawio\/index\.ts(\?.*)?$|\/assets\/drawio-[^/]*\.js$/, async (route) => {
+      await held
+      await route.continue()
+    })
+    const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
+    await viewAtRest(page)
+    const first = await onStage(page)
+
+    await letGo(page, [{ name: 'slow.drawio', text: PLAN }])
+    const bar = page.locator(BAR)
+    await expect(bar).toBeVisible({ timeout: 60_000 })
+    // The file alone, and activity with no per cent: nothing of the file is read yet.
+    await expect(bar.locator('.k-progress__label')).toHaveText('Converting “slow.drawio”')
+    await expect(bar.locator('.k-progress__value')).toHaveCount(0)
+    await expect(bar.locator('.k-progress')).toHaveClass(/is-indeterminate/)
+    await expect(bar.locator('[role="status"]')).toHaveText('Converting “slow.drawio”')
+    // What is let go meanwhile is told which file is being converted, under the bar that says so.
+    await letGo(page, [{ name: 'plan.drawio', text: PLAN }])
+    await expect(said(page, shell, 'still being converted')).toContainText(STILL.replace('big.drawio', 'slow.drawio'), { timeout: 60_000 })
+    await expect(bar).toBeVisible()
+    expect([await onStage(page), await tabs(page)]).toEqual([first, [`${first.name}*`]])
+
+    // The part comes: the file is read, its diagram stands in a tab of its own, and the bar is gone.
+    comes()
+    await expect.poll(() => tabs(page), { timeout: 60_000 }).toEqual([first.name, 'slow*'])
+    await expect(bar).toHaveCount(0, { timeout: 60_000 })
+    expect(errors).toEqual([])
+  })
+}

@@ -9,6 +9,12 @@
  * value not whole. Text between elements is stepped over, unless whoever listens asks for it: then what stands in
  * an element that holds no element, where it is one word of at most 32 bytes, as a number is written, is told
  * when the element ends. Comments, CDATA and processing instructions are stepped over.
+ *
+ * A CALLER MAY ASK TWO THINGS MORE OF A WALK (`XmlAsks`); a walk that asks nothing does neither. A bound of its
+ * own on the bytes of a value that are kept. And numbered references in a value (`&#10;`, `&#xA;`): each is read
+ * once, as the one character that it names, where XML allows that character and it is no control but a tab, a
+ * line feed or a carriage return; any other numbered reference leaves the value not whole, as a walk that asks
+ * nothing leaves it for every numbered reference. A value never holds more bytes than the file wrote for it.
  */
 import { isBlank, isLineEnd } from './bytes'
 
@@ -22,6 +28,17 @@ export const XML_LIMITS = {
   /** Bytes of an element's text that are kept, where it is listened for: a longer one is told as not whole. */
   textBytes: 32,
 } as const
+
+/** The most bytes of a value that a caller may ask a walk to keep. */
+export const XML_MOST_VALUE_BYTES = 65_536
+
+/** What a caller may ask of a walk beside its listener. */
+export interface XmlAsks {
+  /** Bytes of a value that are kept, in place of `XML_LIMITS.valueBytes`: a whole number from 1 to `XML_MOST_VALUE_BYTES`. */
+  valueBytes?: number
+  /** Numbered references are read in a value. */
+  numbered?: boolean
+}
 
 /** A name or a value in hand. It is the walker's own and is written over by the next one: read it at once. */
 export interface Held {
@@ -60,6 +77,8 @@ const APOSTROPHE = 0x27
 const AMPERSAND = 0x26
 const SEMICOLON = 0x3b
 const COLON = 0x3a
+const HASH = 0x23
+const SMALL_X = 0x78
 const DASH = 0x2d
 const CLOSING_BRACKET = 0x5d
 
@@ -76,6 +95,15 @@ const REFERENCES = [
   [0x61706f73, APOSTROPHE],
 ]
 const REFERENCE_LETTERS = 4
+/** The letters of a numbered reference between its ampersand and its semicolon: the last character fits in both writings. */
+const NUMBERED_LETTERS = 8
+/** How a numbered reference is written, where it is one: in tens, in sixteens, or with a letter that is no digit of its writing. */
+const NOT_NUMBERED = 0
+const TENS = 10
+const SIXTEENS = 16
+const NOT_READ = -1
+/** The first byte of a character of so many bytes, before the bits of the character that it carries. */
+const FIRST_BYTE = [0, 0, 0xc0, 0xe0, 0xf0]
 
 /** Where the walk stands. */
 const TEXT = 0
@@ -95,6 +123,9 @@ const COMMENT = 13
 const CDATA = 14
 const INSTRUCTION = 15
 const REFUSED = 16
+/** In a value that a character did not fit in, and in a reference there: nothing more of that value is kept. */
+const PAST = 17
+const PAST_ENTITY = 18
 
 const NOUGHT = 0x30
 
@@ -102,6 +133,24 @@ const isSpace = (byte: number): boolean => isBlank(byte) || isLineEnd(byte)
 
 const isNameByte = (byte: number): boolean =>
   byte > 0x20 && byte !== LESS && byte !== GREATER && byte !== SLASH && byte !== EQUALS_SIGN && byte !== DOUBLE_QUOTE && byte !== APOSTROPHE && byte !== AMPERSAND
+
+/** What a byte is worth as a digit of a writing in tens or in sixteens; -1 where it is none. */
+function digitOf(byte: number, radix: number): number {
+  const letter = byte | 0x20
+  const digit = byte >= NOUGHT && byte <= 0x39 ? byte - NOUGHT : letter >= 0x61 && letter <= 0x66 ? letter - 0x57 : -1
+  return digit < radix ? digit : -1
+}
+
+/** Whether a numbered reference may give this character: one that XML allows and that is no control but a tab, a line feed or a carriage return. */
+const isRead = (point: number): boolean =>
+  point === 0x09 || point === 0x0a || point === 0x0d || (point >= 0x20 && point <= 0x7e) || (point >= 0xa0 && point <= 0xd7ff) || (point >= 0xe000 && point <= 0xfffd) || (point >= 0x10000 && point <= 0x10ffff)
+
+/** The bytes of a value that a walk keeps: what its caller asks, which is the caller's to get right. */
+function valueBytesOf(asked: number | undefined): number {
+  if (asked === undefined) return XML_LIMITS.valueBytes
+  if (!Number.isInteger(asked) || asked < 1 || asked > XML_MOST_VALUE_BYTES) throw new RangeError(`A walk keeps from 1 to ${XML_MOST_VALUE_BYTES} bytes of a value, not ${asked}.`)
+  return asked
+}
 
 const held = (bytes: number): Held => ({ bytes: new Uint8Array(bytes), length: 0, whole: true })
 
@@ -153,12 +202,12 @@ export function wholeOf(value: Held): number {
 export class XmlWalk {
   private readonly listener: XmlListener
   private state = TEXT
-  private readonly name = held(XML_LIMITS.nameBytes)
-  private readonly value = held(XML_LIMITS.valueBytes)
+  private readonly name: Held
+  private readonly value: Held
   /** A number made of all the bytes of the name in hand: an end tag is held against its start by it. */
   private hash = 0
   /** That number for each element that is open. */
-  private readonly open = new Int32Array(XML_LIMITS.depth)
+  private readonly open: Int32Array
   private depth = 0
   /** The one outermost element has ended. */
   private rooted = false
@@ -170,12 +219,21 @@ export class XmlWalk {
   private run = 0
   private opening = COMMENT_OPENS
   private reference = 0
+  /** Whether numbered references are read, how the one in hand is written, and the number that its digits have made: -1 before its first digit. */
+  private readonly numbered: boolean
+  private radix = NOT_NUMBERED
+  private point = -1
   /** What stands between the tags since the last one, where it is listened for, and whether a blank has ended its word. */
-  private readonly words = held(XML_LIMITS.textBytes)
+  private readonly words: Held
   private wordEnded = false
 
-  constructor(listener: XmlListener) {
+  constructor(listener: XmlListener, asks: XmlAsks = {}) {
     this.listener = listener
+    this.numbered = asks.numbered === true
+    this.name = held(XML_LIMITS.nameBytes)
+    this.value = held(valueBytesOf(asks.valueBytes))
+    this.open = new Int32Array(XML_LIMITS.depth)
+    this.words = held(XML_LIMITS.textBytes)
   }
 
   /** Walks the next bytes of the file. False once the file is refused, and from then on. */
@@ -238,8 +296,18 @@ export class XmlWalk {
       case ENTITY:
         if (byte === this.quote || byte === LESS) return false
         if (byte === SEMICOLON) this.referred()
-        else this.reference = ++this.run > REFERENCE_LETTERS ? -1 : this.reference * 256 + byte
+        else {
+          this.reference = ++this.run > REFERENCE_LETTERS ? -1 : this.reference * 256 + byte
+          if (this.numbered) this.digit(byte)
+        }
         return true
+      case PAST:
+        if (byte === this.quote) return this.told()
+        if (byte === AMPERSAND) this.state = PAST_ENTITY
+        return byte !== LESS
+      case PAST_ENTITY:
+        if (byte === SEMICOLON) this.state = PAST
+        return byte !== this.quote && byte !== LESS
       case CLOSING:
         if (byte !== GREATER) return false
         this.depth--
@@ -309,10 +377,7 @@ export class XmlWalk {
 
   /** A byte of an attribute's value. */
   private valued(byte: number): boolean {
-    if (byte === this.quote) {
-      this.state = INSIDE
-      return this.listener.attribute(this.name, this.value)
-    }
+    if (byte === this.quote) return this.told()
     if (byte === LESS) return false
     if (byte === AMPERSAND) {
       this.reference = 0
@@ -322,12 +387,53 @@ export class XmlWalk {
     return true
   }
 
-  /** A reference in a value has ended: one of XML's own five is the byte it stands for, any other is not read. */
+  /** The quote that ends a value: the attribute is told. */
+  private told(): boolean {
+    this.state = INSIDE
+    return this.listener.attribute(this.name, this.value)
+  }
+
+  /** A reference in a value has ended: one of XML's own five is the byte it stands for, a numbered one that is read is its character, any other is not read. */
   private referred(): void {
+    this.state = VALUE
+    if (this.radix !== NOT_NUMBERED) return this.numberedEnds()
     const own = REFERENCES.find(([letters]) => letters === this.reference)
     if (own) add(this.value, own[1])
     else this.value.whole = false
-    this.state = VALUE
+  }
+
+  /** A letter of a reference, where numbered ones are read: `#` begins one, a small `x` after it writes it in sixteens, and every letter after is a digit of its writing, 8 letters at the most. */
+  private digit(byte: number): void {
+    if (this.run === 1) {
+      this.radix = byte === HASH ? TENS : NOT_NUMBERED
+      this.point = -1
+    } else if (this.radix === TENS && this.run === 2 && byte === SMALL_X) this.radix = SIXTEENS
+    else if (this.radix > NOT_NUMBERED) {
+      const digit = digitOf(byte, this.radix)
+      if (digit < 0 || this.run > NUMBERED_LETTERS) this.radix = NOT_READ
+      else this.point = this.point < 0 ? digit : this.point * this.radix + digit
+    }
+  }
+
+  /** A numbered reference has ended: the character that it names is written into the value, or the value is not whole. */
+  private numberedEnds(): void {
+    if (this.radix !== NOT_READ && isRead(this.point)) this.character(this.point)
+    else this.value.whole = false
+    this.radix = NOT_NUMBERED
+  }
+
+  /** Writes a character into the value as its bytes of UTF-8, all of them or none: where they do not all fit, the value is not whole and keeps nothing more. */
+  private character(point: number): void {
+    const { bytes, length } = this.value
+    const count = point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4
+    if (length + count > bytes.length) {
+      this.value.whole = false
+      this.state = PAST
+      return
+    }
+    bytes[length] = count === 1 ? point : FIRST_BYTE[count] | (point >> (6 * (count - 1)))
+    for (let at = 1; at < count; at++) bytes[length + at] = 0x80 | ((point >> (6 * (count - 1 - at))) & 0x3f)
+    this.value.length = length + count
   }
 
   /** A byte after an end tag's name: the tag must close the element that is open. */

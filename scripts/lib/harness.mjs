@@ -134,13 +134,30 @@ export const MARKER_OFF = { key: browserKey('marker'), value: '{"shown":"never"}
  * kept there: a script that is about the flags keeps its own choice first, or asks `withApp` for `flags`.
  */
 export async function keepFlagsOff(context) {
-  await context.addInitScript(({ key, value }) => {
-    try {
-      if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, value)
-    } catch {
-      // A page with no storage is not the app's (the blank first document of a tab opened with `noopener`).
-    }
-  }, FLAGS_OFF)
+  await context.addInitScript(keptWhereNothingIs, FLAGS_OFF)
+}
+
+/** Runs in the page before the app does, at every load: keeps a value under a key where nothing is kept there. */
+function keptWhereNothingIs({ key, value }) {
+  try {
+    if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, value)
+  } catch {
+    // A page with no storage is not the app's (the blank first document of a tab opened with `noopener`).
+  }
+}
+
+/** What keeps a walk's page in the advanced UI, and under which key (src/store/shellChoice.ts). */
+export const ADVANCED_UI = { key: browserKey('shell'), value: 'full' }
+
+/**
+ * Keeps the pages of a browser context, or one page, in the advanced UI. A browser that keeps nothing of the app
+ * is at its first run, which starts in the simple UI (src/store/shellChoice.ts), and a walk that empties its
+ * browser to begin anew is one. A walk that holds the advanced UI says so here: its person chose it, under the
+ * key the app keeps the choice under, before the page loads and where no choice is kept (as e2e/lean-opens.spec.ts
+ * does for its cases). A script about the simple UI names it in the address (shell=lean) or keeps its own choice.
+ */
+export async function keepAdvancedUI(pages) {
+  await pages.addInitScript(keptWhereNothingIs, ADVANCED_UI)
 }
 
 /**

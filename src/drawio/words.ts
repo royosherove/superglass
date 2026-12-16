@@ -1,6 +1,7 @@
 import { saidAlone } from '../drop/words'
 import { NAME } from '../name.mjs'
 import { FORMAT } from './firstElement'
+import { convertingBegins } from './firstWords'
 import type { LeftOut, LeftOutKind } from './kinds'
 import { DRAWIO_LIMITS } from './limits'
 
@@ -31,6 +32,20 @@ export function openedSays(fileName: string, pages: number, leftOut: readonly Le
   const others = pages > 2 ? ` The other ${count(pages - 1)} pages were not opened.` : pages === 2 ? ' The other page was not opened.' : ''
   const left = leftOut.length > 0 ? ` Left out: ${leftOut.map(leftOutSays).join('; ')}.` : ''
   return `${opened} as a new diagram, in ${NAME.possessive} own colours.${others}${left} The ${FORMAT} file stays as it is.`
+}
+
+/** One kind as the bar counts it: nothing where there is none of it. */
+const soFar = (n: number, one: string): string[] => (n === 0 ? [] : [`${count(n)} ${one}${n === 1 ? '' : 's'}`])
+
+/**
+ * THE WORDS OF THE BAR while a file is converted: the file and, while it is read, the shapes and the connectors
+ * that were read so far. `'drawing'`: the file is read and its diagram is being drawn, which is said with no
+ * counts, since the diagram may hold fewer than were read.
+ */
+export function convertingSays(fileName: string, at: { shapes: number; connectors: number } | 'drawing' = { shapes: 0, connectors: 0 }): string {
+  if (at === 'drawing') return `Drawing the diagram of ${saidAlone(fileName, `a ${FORMAT} file`)}`
+  const read = [...soFar(at.shapes, 'shape'), ...soFar(at.connectors, 'connector')].join(', ')
+  return `${convertingBegins(fileName)}${read && `: ${read}`}`
 }
 
 /** How the one sentence of a refusal ends, by where it is said: where a file is opened, and where a diagram is made of one. */

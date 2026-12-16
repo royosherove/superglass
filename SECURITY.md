@@ -534,9 +534,10 @@ never written.
 - **What is read.** Of the first page: the shapes with their place, size and label, and the connectors between
   two shapes. Colours, pictures, icons and links are not read. The message that follows says what was left out.
 - **The bounds.** A file of more than 32 MB, or with more than 1,000 shapes or 1,000 connectors, is not opened.
-  Elements lie at most 64 deep. A label or a style is read up to 512 bytes, an id up to 64 bytes, a number up
-  to 32 characters. A shape stands within 1,000,000 units of the middle, with sides from 1 to 100,000, under
-  at most 32 parents. The diagram's name is cut at 200 characters.
+  Elements lie at most 64 deep. A label is read up to 65,536 bytes and kept up to 10,000 characters, the
+  labels of one file up to 1,000,000 characters in all, a style is read up to 8,192 bytes, an id up to 64
+  bytes, a number up to 32 characters. A shape stands within 1,000,000 units of the middle, with sides from 1
+  to 100,000, under at most 32 parents. The diagram's name is cut at 200 characters.
 
 From a terminal, `superglass new --from-drawio` reads the file on this computer with the same reader, within
 the same bounds. The diagram that is made is written into the workspace or into the file that you named, or

@@ -1920,8 +1920,12 @@ label.k-iconbtn:hover {
   transition: width var(--dur) var(--ease);
 }
 
+/* No value: a stripe travels the track. It is moved by transform alone, which the browser animates beside the
+   page's own work, and it has its width at once: a width still on its way from a value is held for as long as
+   the page is busy, and the travel of a wider stripe carries it off the track. */
 .k-progress.is-indeterminate .k-progress__fill {
   width: 26%;
+  transition: none;
   animation: k-progress-slide 1.2s var(--ease) infinite;
 }
 

@@ -21,4 +21,8 @@ describe('the sources of the reader of a draw.io file', () => {
   it('declare the words of the first element in a file that imports nothing', () => {
     expect(importsOf('src/drawio/firstElement.ts')).toEqual([])
   })
+
+  it('declare the first words of the bar in a file that loads nothing more of the reader: a door says them while the reader is still being loaded', () => {
+    expect(loadedWith('src/drawio/firstWords.ts').files.filter((one) => one.startsWith('src/drawio/'))).toEqual(['src/drawio/firstElement.ts', 'src/drawio/firstWords.ts'])
+  })
 })

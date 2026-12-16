@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { declared, rules, sheet } from '../../styles/testing/sheet'
+import { declarations, declared, followed, rules, sheet } from '../../styles/testing/sheet'
 
 /**
  * The field in which a text is typed takes what it stands on from the editor as a custom property. Such a
@@ -15,5 +15,41 @@ describe('the style sheet of the field in which a text is typed', () => {
 
   it('lays the backing of a backed field, of the small field and of a tag as a colour and nothing more', () => {
     expect(laid).toEqual(['.so-editor[data-backed] { background-color }', '.so-editor[data-cramped] { background-color }', '.so-editor[data-tag] { background-color }'])
+  })
+})
+
+/**
+ * The bar of a file that is being converted stands where the hint of a held file stands, and its words are read
+ * as that hint is: the sheet gives them the hint's size and colour, and leaves the rest of the bar to the kit.
+ */
+describe('the style sheet of the bar of a file that is being converted', () => {
+  const overlay = sheet('scene/overlay/overlay.css')
+  const tokens = declarations(sheet('styles/tokens.css'), ':root')
+  const hint = declarations(overlay, '.so-drop__note')
+  const words = declarations(overlay, '.so-converting .k-progress__head')
+
+  it('lays the words of the bar, and the per cent with them, in the size and the colour of the hint of a held file, by the variables of that hint', () => {
+    expect([words.get('color'), words.get('font-size')]).toEqual([hint.get('color'), hint.get('font-size')])
+    // The hint's own: the full colour of text and the size of the interface's words, where the kit's bar is a size smaller and muted.
+    expect([words.get('color'), followed(words.get('font-size')!, tokens)]).toEqual(['var(--text)', '13px'])
+    const kit = declarations(sheet('styles/kit.css'), '.k-progress__head')
+    expect([kit.get('color'), followed(kit.get('font-size')!, tokens)]).toEqual(['var(--text-muted)', '12px'])
+    // The per cent takes its size from the words: no rule gives it one of its own.
+    expect(rules(`${overlay}${sheet('styles/kit.css')}`).filter(({ head, body }) => head.includes('k-progress__value') && declared(body).some(([property]) => property === 'font-size' || property === 'font'))).toEqual([])
+  })
+
+  it('breaks a name that has no place to break, as the hints of an empty page break one, so that the words and the per cent stay inside the bar; the per cent itself is never broken', () => {
+    expect([...declarations(overlay, '.so-converting .k-progress__label')]).toEqual([['overflow-wrap', declarations(overlay, '.so-hints').get('overflow-wrap')]])
+    expect(declarations(overlay, '.so-hints').get('overflow-wrap')).toBe('anywhere')
+    // What a rule gives the words and the per cent together breaks neither.
+    expect(words.has('overflow-wrap')).toBe(false)
+  })
+
+  it('types no figure for the words and names no other part of the bar: the track and its fill are the kit’s', () => {
+    expect([...words]).toEqual([
+      ['color', 'var(--text)'],
+      ['font-size', 'var(--text-md)'],
+    ])
+    expect(rules(overlay).filter(({ head }) => /k-progress/.test(head)).map(({ head }) => head)).toEqual(['.so-converting .k-progress__head', '.so-converting .k-progress__label'])
   })
 })

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A draw.io file that you open keeps the line breaks in its labels, and a long label is read whole, up to
+  10,000 characters, as long as the labels of the file hold no more than 1,000,000 characters together.
 - An agent can make a diagram from a draw.io file: `create_diagram` of the MCP server takes `fromDrawio` with
   the path of a `.drawio` or `.dio` file and answers with what was made and what was left out. Your draw.io
   file is not changed.
@@ -13,7 +15,8 @@
   that the step names no lights now. A light written by two shapes that no connector joins is refused with the
   field it was read under.
 - Drop a draw.io file on the drawing and Superglass converts it at once into a new diagram in its own tab.
-  Open diagram is also found by typing drawio.
+  A progress bar shows the name of the file and how far the conversion is. Open diagram is also found by
+  typing drawio.
 - File, Browse examples has a new tab, "Network", with a first example: "Bike stations on the network" shows a
   bike share's stations, depot and office with their modems, routers and switches, in three phases. Press Next
   phase to go from 4G only to fibre at the office and the depot, and on to a spare link between them.

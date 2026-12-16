@@ -139,6 +139,44 @@
   box-shadow: var(--shadow-pop);
 }
 
+/* The bar of a file that is being converted into a diagram: where the hint above stood, on a floating surface of
+   the interface and without the frame, which says that the stage takes what is held. The pointer goes through it. */
+.so-converting {
+  position: absolute;
+  top: calc(var(--sp-2) + var(--sp-4));
+  right: 0;
+  left: 0;
+  width: min(420px, calc(100% - 2 * var(--sp-4)));
+  margin-inline: auto;
+  padding: var(--sp-3);
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  pointer-events: none;
+  animation: so-appear var(--dur-fast) var(--ease);
+}
+
+/* Its words, and the per cent with them, are read at a glance, as the hint above is: in that hint's size and colour. */
+.so-converting .k-progress__head {
+  color: var(--text);
+  font-size: var(--text-md);
+}
+
+/* A file's name may be one long word: it wraps, so that the words and the per cent stay inside the bar. */
+.so-converting .k-progress__label {
+  overflow-wrap: anywhere;
+}
+
+/* Read to a screen reader, drawn for nobody: the bar's own words say the same. */
+.so-converting__said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* The way out for an SVG that lost something as it became a shape: one line where the hint above stood, with its
    button. A floating surface of the interface, so it takes the app's theme, not the diagram's. */
 .so-drop-offer {

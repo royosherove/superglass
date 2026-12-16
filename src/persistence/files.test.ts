@@ -11,6 +11,7 @@ import { boxWithALine, savedBefore, STOOD_AFTER_A_QUARTER } from '../testing/sav
 import { STRANGERS_NAME_ALONE, strangersName } from '../testing/strangersName'
 import { keeping } from '../ui/chrome/keeping'
 import { keepingFacts } from '../ui/chrome/useKeeping'
+import { barGoes, LOAD_BOUND, useConverting, waits } from './converting'
 import { openDocumentFromText } from './documents'
 import { openDocumentFromFile, pickFile, pickSaveLocation, saveDocumentToFile } from './files'
 import type { FileSort } from './files'
@@ -446,6 +447,177 @@ describe('opening a file', () => {
     const PLAN = drawn(box('a', 'Orders', 40), box('b', 'Billing', 240), arrow('c', 'source="a" target="b"'), arrow('d', 'source="a"'))
     const drawioFile = (name: string, text: string): File => new File([text], name, { type: '' })
     const OPENED = "Opened “plan.drawio” as a new diagram, in Superglass's own colours. Left out: 1 connector that ends on no shape. The draw.io file stays as it is."
+    const STILL = '“plan.drawio” is still being converted, so nothing else was opened or added. Try again when it is done.'
+
+    /** The waits of the bar, handed in: each is counted and answers at once, and the time stands still. */
+    let asked: string[]
+    /** The bound of the loading of the reader passes when a row says so: it never passes by itself. */
+    let boundPasses: () => void
+    /** The reader's part of the page is loaded only once the row lets it come. */
+    function readerHeld(): () => void {
+      let comes: () => void = () => undefined
+      const held = new Promise<void>((resolve) => (comes = resolve))
+      vi.doMock('../drawio', async () => {
+        await held
+        return vi.importActual('../drawio')
+      })
+      return comes
+    }
+    /** Every promise that was ready has run. */
+    const settled = async (): Promise<void> => {
+      for (let turn = 0; turn < 10; turn++) await Promise.resolve()
+    }
+
+    beforeEach(() => {
+      // No file is being read, whatever the row before left under way.
+      barGoes()
+      asked = []
+      vi.spyOn(waits, 'frame').mockImplementation(async () => void asked.push('frame'))
+      boundPasses = () => undefined
+      vi.spyOn(waits, 'rest').mockImplementation((ms) => {
+        asked.push(`rest ${ms} over ${openDocument().name}`)
+        return ms === LOAD_BOUND ? new Promise((resolve) => (boundPasses = resolve)) : Promise.resolve()
+      })
+      vi.spyOn(waits, 'now').mockReturnValue(0)
+    })
+
+    it('shows a bar from the moment that the file is taken to the last report: the file with no per cent, how far it is read with the shapes and connectors so far, then that the diagram is being drawn; the diagram is shown before the bar is asked to stay, and then the bar goes', async () => {
+      const before = openDocument().name
+      const seen: Array<{ label: string; value: number | null; over: string }> = []
+      const stop = useConverting.subscribe(({ bar }, was) => bar && bar !== was.bar && seen.push({ ...bar, over: openDocument().name }))
+      expect(await openDocumentFromFile(drawioFile('plan.drawio', PLAN))).toBe(true)
+      stop()
+      // Before anything of the file is read: its name, and activity with no per cent.
+      expect(seen.slice(0, 2)).toEqual([
+        { label: 'Converting “plan.drawio”', value: null, over: before },
+        { label: 'Converting “plan.drawio”', value: 0, over: before },
+      ])
+      expect(seen.at(-1)).toEqual({ label: 'Drawing the diagram of “plan.drawio”', value: null, over: before })
+      const read = seen.slice(1, -1)
+      expect(read.at(-1)!.label).toBe('Converting “plan.drawio”: 2 shapes, 2 connectors')
+      expect(read.every(({ value }, at) => value !== null && value < 1 && (at === 0 || value >= read[at - 1].value!))).toBe(true)
+      expect(read.length).toBeGreaterThan(10)
+      // The bound of the reader's loading, one frame for each report and one of the diagram, which stood when the bar was asked to stay.
+      await settled()
+      expect(asked).toEqual([`rest ${LOAD_BOUND} over ${before}`, ...seen.slice(1).map(() => 'frame'), 'frame', 'rest 600 over plan'])
+      expect(useConverting.getState()).toEqual({ bar: null, said: '', busy: null })
+      expect(toasts.messages()).toEqual([OPENED])
+    })
+
+    it('ends the bar at once and asks it to stay for nothing where the file is refused, and shows the file alone, with no report, for a file that is refused unread', async () => {
+      const before = openDocument().name
+      expect(await openDocumentFromFile(drawioFile('plan.drawio', PLAN.slice(0, -20)))).toBe(false)
+      expect(useConverting.getState().bar).toBeNull()
+      await settled()
+      expect(asked.length).toBeGreaterThan(1)
+      expect(asked.slice(1).every((wait) => wait === 'frame')).toBe(true)
+
+      asked = []
+      const shown = vi.fn()
+      const stop = useConverting.subscribe(({ bar }) => bar && shown(bar))
+      const large = drawioFile('big.drawio', PLAN)
+      Object.defineProperty(large, 'size', { value: FILE_LIMITS.file + 1 })
+      expect(await openDocumentFromFile(large)).toBe(false)
+      stop()
+      expect([shown.mock.calls, asked]).toEqual([[[{ label: 'Converting “big.drawio”', value: null }]], [`rest ${LOAD_BOUND} over ${before}`]])
+      expect(useConverting.getState()).toEqual({ bar: null, said: '', busy: null })
+    })
+
+    it('draws the bar from the moment that other files are refused: before the part that reads draw.io files is loaded and before the bytes of the file are asked', async () => {
+      const comes = readerHeld()
+      const before = openDocument()
+      const file = drawioFile('plan.drawio', PLAN)
+      const bytes = vi.spyOn(file, 'arrayBuffer')
+      try {
+        const first = openDocumentFromFile(file)
+        await vi.waitFor(() => expect(useConverting.getState().busy).toBe('plan.drawio'))
+        await settled()
+        expect(useConverting.getState()).toEqual({ bar: { label: 'Converting “plan.drawio”', value: null }, said: 'Converting “plan.drawio”', busy: 'plan.drawio' })
+        expect(bytes).not.toHaveBeenCalled()
+        expect(await openDocumentFromFile(drawioFile('second.drawio', PLAN))).toBe(false)
+        expect(toasts.messages()).toEqual([STILL])
+        expect(openDocument()).toBe(before)
+        comes()
+        expect(await first).toBe(true)
+      } finally {
+        comes()
+        vi.doUnmock('../drawio')
+      }
+      expect(openDocument().name).toBe('plan')
+      await settled()
+      expect(useConverting.getState()).toEqual({ bar: null, said: '', busy: null })
+    })
+
+    it('waits for the part that reads draw.io files no longer than its bound: past it the file is told what a file is told whose reader cannot be loaded, the bar goes, and the next file is taken', async () => {
+      const comes = readerHeld()
+      edit('Mine')
+      const before = openDocument()
+      try {
+        const first = openDocumentFromFile(drawioFile('plan.drawio', PLAN))
+        await vi.waitFor(() => expect(asked).toEqual([`rest ${LOAD_BOUND} over ${before.name}`]))
+        expect(useConverting.getState()).toMatchObject({ bar: { label: 'Converting “plan.drawio”', value: null }, busy: 'plan.drawio' })
+        boundPasses()
+        expect(await first).toBe(false)
+      } finally {
+        comes()
+        vi.doUnmock('../drawio')
+      }
+      expect(toasts.all).toEqual([expect.objectContaining({ message: '“plan.drawio” was not opened, because the part of Superglass that reads draw.io files could not be loaded: try again, or reload the page.', tone: 'error' })])
+      expect(useConverting.getState()).toEqual({ bar: null, said: '', busy: null })
+      expect([openDocument(), useDoc.getState().dirty]).toEqual([before, true])
+      toasts.clear()
+      expect(await openDocumentFromFile(drawioFile('second.drawio', PLAN))).toBe(true)
+      expect(openDocument().name).toBe('second')
+    })
+
+    it('opens nothing else while a file is read and says so in one sentence, and the drawing in front stays as it was until the diagram of the file stands', async () => {
+      const before = openDocument()
+      let drawn: () => void = () => undefined
+      vi.mocked(waits.frame).mockImplementationOnce(() => new Promise((resolve) => (drawn = resolve)))
+      const first = openDocumentFromFile(drawioFile('plan.drawio', PLAN))
+      await vi.waitFor(() => expect(useConverting.getState().busy).toBe('plan.drawio'))
+      expect(await openDocumentFromFile(jsonFile(`Payments${WRITTEN}`, serializeDocument(diagram('Payments'))))).toBe(false)
+      expect(await openDocumentFromFile(drawioFile('second.drawio', PLAN))).toBe(false)
+      // One sentence for each opening that was asked.
+      expect(toasts.all).toEqual([expect.objectContaining({ message: STILL, tone: 'info' }), expect.objectContaining({ message: STILL, tone: 'info' })])
+      expect(openDocument()).toBe(before)
+      drawn()
+      expect(await first).toBe(true)
+      expect(openDocument().name).toBe('plan')
+    })
+
+    it('reads one of two files that come in one moment, and tells the other that the first is still being converted', async () => {
+      const both = await Promise.all([openDocumentFromFile(drawioFile('plan.drawio', PLAN)), openDocumentFromFile(drawioFile('second.drawio', PLAN))])
+      expect([both, openDocument().name, toasts.messages()]).toEqual([[true, false], 'plan', [STILL, OPENED]])
+    })
+
+    it('takes the next file while the bar is only shown longer, and that bar goes at once', async () => {
+      vi.mocked(waits.rest).mockImplementation(() => new Promise(() => undefined))
+      expect(await openDocumentFromFile(drawioFile('plan.drawio', PLAN))).toBe(true)
+      await settled()
+      expect(useConverting.getState()).toMatchObject({ bar: { label: 'Drawing the diagram of “plan.drawio”' }, busy: null })
+      expect(await openDocumentFromFile(jsonFile(`Payments${WRITTEN}`, serializeDocument(diagram('Payments'))))).toBe(true)
+      expect(useConverting.getState().bar).toBeNull()
+      expect(await openDocumentFromFile(drawioFile('second.drawio', PLAN))).toBe(true)
+      expect(openDocument().name).toBe('second')
+      expect(toasts.messages().join(' ')).not.toContain('still being converted')
+    })
+
+    it('opens the diagram and leaves no bar where the frames of the page fail, and no failure is left for nobody to hear', async () => {
+      const unheard = vi.fn()
+      process.on('unhandledRejection', unheard)
+      try {
+        vi.mocked(waits.frame).mockImplementation(() => Promise.reject(new Error('no frame')))
+        expect(await openDocumentFromFile(drawioFile('plan.drawio', PLAN))).toBe(true)
+        // A failure that nobody heard is told a turn after the promises have run.
+        await new Promise((resolve) => setImmediate(resolve))
+      } finally {
+        process.off('unhandledRejection', unheard)
+      }
+      expect(unheard).not.toHaveBeenCalled()
+      expect([openDocument().name, useConverting.getState(), toasts.messages()]).toEqual(['plan', { bar: null, said: '', busy: null }, [OPENED]])
+      expect(await openDocumentFromFile(drawioFile('second.drawio', PLAN))).toBe(true)
+    })
 
     it('opens as a new diagram named as the file, with unsaved changes and no file of its own, and says what was left out', async () => {
       await openFromFile(drawioFile('plan.drawio', PLAN))

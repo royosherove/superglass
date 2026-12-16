@@ -9,13 +9,14 @@ import { isNoDiagram } from '../../drop/noDiagram'
 import { becomes, besideLast, FILE_SHAPE, typeTold } from '../../drop/plan'
 import { isCad, pictureType, tell, TELL_BYTES } from '../../drop/tell'
 import type { Told } from '../../drop/tell'
-import { altKept, AS_PICTURE, BESIDE_STAGE, FOLDER, notAsDrawn, saidName, shapeNameOf, WHILE_EXPORTING, WHILE_PRESENTING } from '../../drop/words'
+import { altKept, AS_PICTURE, BESIDE_STAGE, FOLDER, notAsDrawn, saidName, shapeNameOf, whileConverting, WHILE_EXPORTING, WHILE_PRESENTING } from '../../drop/words'
 import type { Taken } from '../../drop/words'
 import { isFileShape } from '../../ui/fileShape/fileShape'
 import { entryOf } from '../../files/table'
 import { snap } from '../../model/geometry'
 import type { ID } from '../../model/types'
 import { openFromFile } from '../../persistence'
+import { useConverting } from '../../persistence/converting'
 import { bodyModel } from '../../solid/body'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -23,6 +24,7 @@ import { inNewTab } from '../../ui/docTabs/openTabs'
 import { Button } from '../../ui/kit'
 import { placeOwnShape } from '../../ui/myShapes/place'
 import { addAsPictureInstead, standingOffer, useOfferedShape, useOfferPlace } from './asPicture'
+import { ConvertingBar } from './ConvertingBar'
 import { cascade, describeDrag, dragHint, firstOfDrop, flatFallbackMessage, leftOutMessage, noDiagramsOf, planDrop, skippedMessage, stoppedMessage, withFileShapes, withRest } from './dropFiles'
 import type { DragContent, DropOptions, DropPlan, DroppedPicture } from './dropFiles'
 import { dropSpotAt, followHeldFiles, keepDropSpot } from './dropSpot'
@@ -296,6 +298,9 @@ async function textIsNoDiagram(file: File): Promise<boolean> {
  */
 async function receive(dropped: File[], client: { x: number; y: number } | undefined, flat: boolean, stands: () => void = () => {}): Promise<void> {
   if (dropped.length === 0) return
+  // One file is converted at a time, and nothing is added to a drawing that is about to leave the front.
+  const reading = useConverting.getState().busy
+  if (reading !== null) return notify(whileConverting(reading))
   const { first, rest } = firstOfDrop(dropped)
   const read = await Promise.all(first.map(toldFile))
   const files = read.map(({ file }) => file)
@@ -362,6 +367,7 @@ export interface FileDropProps {
 export function FileDrop({ host, onHeldChange }: FileDropProps) {
   const [held, setHeld] = useState<Held | null>(null)
   const exporting = useUI((s) => s.exporting)
+  const converting = useConverting((s) => s.bar !== null)
   const swapping = useUI((s) => s.diagramTransition !== null)
   // In the AI factory interface a held JSON file may be a recorded run: the hint says both.
   const factory = useUI((s) => s.appMode === 'factory')
@@ -493,6 +499,8 @@ export function FileDrop({ host, onHeldChange }: FileDropProps) {
 
   // The stage still takes the drop while one diagram is swapped for another; only the frame steps aside.
   if (exporting) return null
+  // A file that is held meanwhile gets no hint: it would not be taken.
+  if (converting) return <ConvertingBar />
   if (held && !swapping) {
     return (
       <div className="so-drop" role="status" data-testid="drop-hint">

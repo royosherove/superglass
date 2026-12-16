@@ -560,7 +560,8 @@ function stepsOfCheckOne(kept = newMemory()) {
     {
       name: 'bottleneck-a-the-lead-meets-no-wait',
       async run(page, { theme, expect, log }) {
-        // A new browser: nothing of the app is in it. Then the example, by its address.
+        // A new browser: nothing of the app is in it but what the walk keeps before every load. Then the example, by
+        // its address.
         if (/^https?:/.test(page.url())) {
           await page.evaluate(() => {
             window.localStorage.clear()

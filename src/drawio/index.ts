@@ -18,7 +18,7 @@ import type { Refused } from './words'
 
 export type { LeftOut } from './kinds'
 export type { DrawioListener, DrawioProgress } from './progress'
-export { openedSays, refusedSays } from './words'
+export { convertingSays, openedSays, refusedSays } from './words'
 export type { Refused } from './words'
 
 /** What was read of a file: the diagram, how many pages the file has and how many shapes and connectors were made, and what was left out; or why it is not read. */
@@ -47,7 +47,7 @@ export async function readDrawio(bytes: Uint8Array, fileName: string, { progress
   const tooLarge = tooLargeFor(bytes.length)
   if (tooLarge) return { refused: tooLarge }
   const reading = new Reading()
-  const walk = new XmlWalk(reading)
+  const walk = new XmlWalk(reading, { valueBytes: Math.max(DRAWIO_LIMITS.labelBytes, DRAWIO_LIMITS.styleBytes), numbered: true })
   const tell = progress ? teller(progress, bytes.length) : null
   const step = tell ? stepOf(bytes.length) : DRAWIO_LIMITS.slice
   if (tell) await tell(0, soFar(0, 0))

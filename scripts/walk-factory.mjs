@@ -2330,6 +2330,10 @@ export async function walk(page, { theme = 'dark', shots = null, log = () => {},
   page.on('pageerror', onError)
   page.on('console', onConsole)
   if (shots) fs.mkdirSync(shots, { recursive: true })
+  // Every step holds the advanced UI, also the ones that empty the browser first: such a page is a first run, which
+  // would start in the simple UI.
+  const { keepAdvancedUI } = await import('./lib/harness.mjs')
+  await keepAdvancedUI(page)
 
   const wanted = only && only.length > 0 ? only.map((word) => word.trim().toLowerCase()).filter(Boolean) : null
   // By its name, its first word, its first two ('bottleneck-c') or the number of its check.
@@ -2407,7 +2411,8 @@ export async function walk(page, { theme = 'dark', shots = null, log = () => {},
     await runStep(step, asked(step))
   }
   if (viewsAsked.length > 0) {
-    // Checks 26 to 28 start on the reference as an example, in a browser that remembers nothing of check 1.
+    // Checks 26 to 28 start on the reference as an example, in a browser that remembers nothing of check 1 but
+    // the choice of the advanced UI, which is kept anew before the page loads.
     try {
       if (views.open) await views.open(page, theme)
       else {

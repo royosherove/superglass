@@ -1,6 +1,6 @@
 import { FILE_LIMITS } from '../files/limits'
 import { EXTENT, LIMITS, WORLD } from '../model/validate'
-import { XML_LIMITS } from '../solid/model/xml'
+import { XML_LIMITS, XML_MOST_VALUE_BYTES } from '../solid/model/xml'
 
 /** Every bound on a draw.io file that is read into a diagram. The sentences that name them are in `words.ts`. */
 export const DRAWIO_LIMITS = {
@@ -23,8 +23,18 @@ export const DRAWIO_LIMITS = {
   parents: 32,
   /** Elements that are open inside each other. */
   openElements: XML_LIMITS.depth,
-  /** Bytes of a label or a style that are read. */
-  valueBytes: XML_LIMITS.valueBytes,
+  /** Bytes of a label that are read: as many as the walk hands of a value at the most. */
+  labelBytes: XML_MOST_VALUE_BYTES,
+  /** Characters of a label that a diagram keeps. */
+  labelCharacters: LIMITS.label,
+  /**
+   * Characters of all the labels of one file together that a diagram keeps: the label that passes it is cut to
+   * the room that is left, and every label after it is empty. Why a million: the stage lays out every label of a
+   * diagram when it is opened, and ten times as many keep the page from answering for many seconds.
+   */
+  labelCharactersInAll: 1_000_000,
+  /** Bytes of a style that are read. */
+  styleBytes: 8_192,
   /** Bytes of an id by which a cell is named. */
   idBytes: 64,
   /** Characters of a number. */

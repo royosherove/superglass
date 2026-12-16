@@ -62,10 +62,34 @@ describe('a draw.io file read into a diagram', () => {
     expect(labels).toEqual(['Alpha\nBeta & Gamma <i> "x"\'', 'Alpha <b> &amp;'])
   })
 
-  it('keeps a label with a numbered reference without it, and counts it', async () => {
-    const { labels, count } = await opened(drawn(box('a', 'Alpha&#xa;Beta', 0, 0)))
+  it('keeps a plain label of two lines by each writing of the line feed, and one of three lines', async () => {
+    const { labels, leftOut } = await opened(drawn(box('a', 'Alpha&#xa;Beta', 0, 0), box('b', 'Alpha&#10;Beta', 0, 100), box('c', 'Alpha&#xA;Beta', 0, 200), box('d', 'Alpha&#10;Beta&#10;Gamma', 0, 300)))
+    expect(labels).toEqual(['Alpha\nBeta', 'Alpha\nBeta', 'Alpha\nBeta', 'Alpha\nBeta\nGamma'])
+    expect(leftOut).toEqual([])
+  })
+
+  it('reads a carriage return and a line feed as one line break, a tab as a tab and a character of four bytes by its number', async () => {
+    const { labels, leftOut } = await opened(drawn(box('a', 'Alpha&#13;&#10;Beta&#9;Gamma', 0, 0), box('b', 'Alpha&#x1F600;', 0, 100)))
+    expect(labels).toEqual(['Alpha\nBeta\tGamma', `Alpha${String.fromCodePoint(0x1f600)}`])
+    expect(leftOut).toEqual([])
+  })
+
+  it('keeps a label with a numbered reference to no character without it, and counts it', async () => {
+    const { labels, count } = await opened(drawn(box('a', 'Alpha&#0;Beta', 0, 0)))
     expect(labels).toEqual(['AlphaBeta'])
     expect(count('notRead')).toBe(1)
+  })
+
+  it('keeps of an HTML label whose tags are written by numbered references its words', async () => {
+    const { labels, leftOut } = await opened(drawn(box('a', '&#60;div&#62;Alpha&#60;br&#62;&#x3C;b&#x3E;Beta&#60;/b&#62;&#60;/div&#62;', 0, 0, 'html=1;')))
+    expect(labels).toEqual(['Alpha\nBeta'])
+    expect(leftOut).toEqual([])
+  })
+
+  it('carries a label of two lines on a connector as on a shape, and finds a cell by an id that is written with a numbered reference', async () => {
+    const { edges, leftOut } = await opened(drawn(box('p&#65;', 'Alpha', 0, 0), box('b', 'Beta', 0, 100), arrow('e', 'pA', 'b', '', 'Gamma&#10;Delta')))
+    expect(edges.map((edge) => edge.label)).toEqual(['Gamma\nDelta'])
+    expect(leftOut).toEqual([])
   })
 
   it('leaves out a connector that ends on no shape: a loose one, one on a group and one on a layer', async () => {
@@ -113,6 +137,14 @@ describe('a draw.io file read into a diagram', () => {
     expect(Object.fromEntries(answer.leftOut.map((one) => [one.kind, one.count]))).toEqual({ notRead: 8, pictures: 2, icons: 1, otherShapes: 1, merged: 1 })
     expect(answer.leftOut.map((one) => one.kind)).toEqual(['notRead', 'pictures', 'icons', 'otherShapes', 'merged'])
     expect(JSON.stringify(answer.doc)).not.toMatch(/example|png|https|data:/)
+  })
+
+  it('counts a first cell that is itself a shape, which is not drawn, and words that stand in a cell', async () => {
+    const first = cell('id="0" value="Ground" vertex="1"', geometry(0, 0))
+    const shaped = await opened(`<mxGraphModel><root>${first}<mxCell id="1" parent="0"/>${box('a', 'Alpha', 0, 0)}</root></mxGraphModel>`)
+    expect([shaped.labels, shaped.leftOut]).toEqual([['Alpha'], [{ kind: 'notRead', count: 1 }]])
+    const worded = await opened(drawn(box('a', 'Alpha', 0, 0), cell('id="g" style="group" vertex="1" parent="1"', 'Beta')))
+    expect([worded.labels, worded.count('notRead')]).toEqual([['Alpha'], 1])
   })
 
   it('counts a style only where it sets a look that a person would miss', async () => {

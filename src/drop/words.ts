@@ -29,6 +29,9 @@ export const WHILE_PRESENTING = 'Leave presenting to add files'
 /** What files are told that are let go while an export runs: nothing may change under a capture in progress. */
 export const WHILE_EXPORTING = 'Nothing was added: an export is running. Drop the files again when it is done.'
 
+/** What is told that is opened or let go while the file of this name is read into a diagram: one file is converted at a time. */
+export const whileConverting = (fileName: string): string => `${saidAlone(fileName, 'A file')} is still being converted, so nothing else was opened or added. Try again when it is done.`
+
 /** What files are told that are let go beside the stage, on a panel or a bar: where they would have become shapes. */
 export const BESIDE_STAGE = 'Nothing was added. Let files go on the drawing itself, not on a panel or a bar.'
 

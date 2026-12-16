@@ -4,6 +4,7 @@ import { arrow, box, drawn } from '../../drawio/testing/file'
 import { openedSays } from '../../drawio/words'
 import { isNoDiagram } from '../../drop/noDiagram'
 import { createDocument } from '../../model/defaults'
+import { convert } from '../../persistence/converting'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { takeDropped } from '../../ui/factory/traces/drop'
@@ -70,5 +71,16 @@ describe('a draw.io file that is let go on the drawing', () => {
     expect(useDoc.getState().doc.id).toBe(open)
     expect(Object.values(useDoc.getState().doc.nodes)).toMatchObject([{ kind: 'image' }])
     expect(Object.values(useDoc.getState().doc.files ?? {})).toMatchObject([{ name: 'plan.drawio' }])
+  })
+
+  it('takes nothing that is let go while a file is being read, a picture no more than a diagram, and says which file is read', async () => {
+    const reading = convert('plan.drawio', 'Converting “plan.drawio”', { frame: async () => undefined, rest: async () => undefined, now: () => 0 })
+    await takeChosenFiles([new File(['<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>'], 'photo.svg', { type: 'image/svg+xml' })])
+    await takeChosenFiles([plan('second.drawio')])
+    const still = '“plan.drawio” is still being converted, so nothing else was opened or added. Try again when it is done.'
+    expect([useDoc.getState().doc.id, labels(), said()]).toEqual([open, [], [still]])
+    await reading.ends(false)
+    await takeChosenFiles([plan('second.drawio')])
+    expect(useDoc.getState().doc.name).toBe('second')
   })
 })
