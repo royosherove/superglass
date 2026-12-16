@@ -4,8 +4,8 @@ import { NOT_KEPT, noteLines, noteOp, USUAL_FIGURES } from '../note'
 
 /**
  * THE TAIL of a drawing made from a file: the operations the agent's one batch ends with, handed to it to the
- * letter but for the words in braces. They are today's operations: the file itself as a shape (so the drawing
- * keeps what it was made from), the note a room reads, the arranging, and the mark that keeps a drawing with
+ * letter but for the words in braces. They are today's operations: the file itself as a shape where its card is in hand
+ * (so the drawing keeps what it was made from), the note a room reads, the arranging, and the mark that keeps a drawing with
  * nobody's figures from running by itself.
  */
 
@@ -31,15 +31,17 @@ export const NO_GUIDE_YET = 'no guide for this kind of file yet'
 /** A card with what a shape needs of it and nothing more. */
 export const cardOf = ({ hash, bytes, type, name }: Card): Card => ({ hash, bytes, type, name })
 
-/** The note's lines: the ones every such note has (`noteLines`), then the app's line on whose figures the shapes carry, and what became of the file. */
-function linesOf({ name, cut, sentAnyway }: Handed): string[] {
-  return [...noteLines(name, cut), USUAL_FIGURES, ...(sentAnyway ? [NOT_KEPT] : [])]
+/** Whether the drawing keeps the file as a shape: with its card in hand, and never a file that was sent anyway. */
+const isKept = ({ card, sentAnyway }: Handed): boolean => card !== null && !sentAnyway
+
+/** The note's lines: the ones every such note has (`noteLines`), then the app's line on whose figures the shapes carry, and the line that the file is not kept wherever the drawing has no shape of it. */
+function linesOf(handed: Handed): string[] {
+  return [...noteLines(handed.name, handed.cut), USUAL_FIGURES, ...(isKept(handed) ? [] : [NOT_KEPT])]
 }
 
 export function tailOps(handed: Handed): object[] {
-  const kept = handed.card !== null && !handed.sentAnyway
   return [
-    ...(kept ? [{ op: 'addShape', kind: 'image', label: handed.name, file: handed.card }] : []),
+    ...(isKept(handed) ? [{ op: 'addShape', kind: 'image', label: handed.name, file: handed.card }] : []),
     noteOp(linesOf(handed)),
     { op: 'layout' },
     { op: 'setFactory', picture: true },

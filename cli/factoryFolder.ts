@@ -20,7 +20,8 @@ import type { Because, FactoryFolderLimits, FactoryTree, FolderFile, FolderListi
  *   again: a plain file, the same one, of the same size. No more bytes are read from it than were listed and
  *   one, and where another count comes the look ends: nothing that was read before is kept.
  * - A FILE HAS ONE NAME: where the system says of the file that was opened that it has more than one (a hard
- *   link), its bytes may stand outside the folder as well: none of them is read, and the file is left and said.
+ *   link), its bytes may stand outside the folder as well: none of them is read, and the file is left and said,
+ *   with each of its names beside it that has the form of a file under way of a write (`ownSecondNames`).
  * - ONLY THE SPEC'S FOLDERS ARE ENTERED: a folder under which the spec names no file costs one name, whatever it
  *   holds, and a name that begins with a dot (`.git`, `.env`) is passed over at every depth.
  * - THE LOOK HAS AN END: names are taken one at a time and no more than `limits.names` of them in all, and a
@@ -140,7 +141,10 @@ function bytesOf(name: string, looked: BigIntStats, anyNames = false): Buffer | 
     const info = fstatSync(opened, { bigint: true })
     if (!info.isFile() || !isTheSame(info, looked) || info.size !== looked.size) throw new Changed()
     // A system that counts no names says 0 or 1: such a file is read.
-    if (info.nlink > 1n && !anyNames) return { severalNames: true }
+    if (info.nlink > 1n && !anyNames) {
+      const leftover = ownSecondNames(info)
+      return leftover.length === 0 ? { severalNames: true } : { severalNames: true, leftover }
+    }
     const size = Number(looked.size)
     // One byte more than was listed is asked for: a file that grew since is seen, and no more of it is read.
     const bytes = Buffer.alloc(size + 1)
@@ -441,13 +445,16 @@ function heldAgainst(name: string, bytes: Uint8Array): 'nothing' | 'same' | BigI
 }
 
 /**
- * Makes the file `name` in the folder that the process stands in, with these bytes: a new file, never one that
- * is there. A program may be run by whoever the mask of the person lets; no file gets another bit.
+ * Makes the file `name` in the folder that the process stands in, a new file and never one that is there, and
+ * hands it open for writing. A program may be run by whoever the mask of the person lets; no file gets another bit.
  */
-function madeWhole(name: string, { bytes, program }: OpenedFile): void {
-  const opened = openSync(name, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, program === true ? 0o777 : 0o666)
+const openedNew = (name: string, program: OpenedFile['program']): number => openSync(name, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, program === true ? 0o777 : 0o666)
+
+/** Writes these bytes into the file that was opened and closes it. It hands back which file that is, as the system says of what is open and not of a name. */
+function filled(opened: number, bytes: Uint8Array): BigIntStats {
   try {
     for (let at = 0; at < bytes.length; ) at += writeSync(opened, bytes, at, bytes.length - at)
+    return fstatSync(opened, { bigint: true })
   } finally {
     closeSync(opened)
   }
@@ -458,6 +465,30 @@ function madeWhole(name: string, { bytes, program }: OpenedFile): void {
  * called, so that every name that may be written can be, and led by a dot, so that a look passes it over.
  */
 const ownName = (): string => `.${randomBytes(6).toString('hex')}.tmp`
+
+/** The form of `ownName`. */
+const OWN_NAME = /^\.[0-9a-f]{12}\.tmp$/
+
+/**
+ * The names of the writer's own form, in the folder that the process stands in, that are second names of the
+ * very file `file`: a write that was cut after the file had its name leaves one. None is touched.
+ */
+function ownSecondNames(file: BigIntStats): string[] {
+  const names: string[] = []
+  try {
+    const opened = opendirSync('.')
+    try {
+      for (let entry = opened.readSync(), looked = 0; entry !== null && looked < FACTORY_FOLDER_LIMITS.names; entry = opened.readSync(), looked += 1) {
+        if (OWN_NAME.test(entry.name) && isTheSame(standingAt(entry.name), file)) names.push(entry.name)
+      }
+    } finally {
+      opened.closeSync()
+    }
+  } catch {
+    // A folder that cannot be listed names what it gave until then.
+  }
+  return names.sort(byCodeUnit)
+}
 
 /** Takes away a file that the writer made under a name of its own. False where it still stands. */
 function takenAway(name: string): boolean {
@@ -597,14 +628,19 @@ function writtenInto(folder: string, top: BigIntStats, files: readonly OpenedFil
       // The folder that was named is asked by its path before each file: where another stands there by now, the write ends.
       if (!isTheSame(standingAt(folder), top)) throw new Changed()
       goMaking(folders)
-      underway = ownName()
-      madeWhole(underway, file)
+      const own = ownName()
+      const opened = openedNew(own, file.program)
+      // The name is this write's own only now that the open has made the file: what stood there before is never taken away.
+      underway = own
+      const whole = filled(opened, file.bytes)
       if (stood === 'nothing') takeNewName(underway, name)
       else {
         // The file that is written over is the one that was looked at: one rename puts the whole new file in its place.
         if (!isTheSame(standingAt(name), stood)) throw new Changed()
         renameSync(underway, name)
       }
+      // The name is held against the file that was opened: where something else was put under the name under way, the write ends.
+      if (!isTheSame(standingAt(name), whole)) throw new Changed()
     } catch (error) {
       const leftBehind = underway !== undefined && !takenAway(underway) ? [...folders, underway].join('/') : undefined
       const left = plan.slice(nth).filter((one) => one.stood !== 'same').length
@@ -614,7 +650,18 @@ function writtenInto(folder: string, top: BigIntStats, files: readonly OpenedFil
     ;(stood === 'nothing' ? done.made : done.replaced).push(file.path)
     if (file.program === true) done.programs.push(file.path)
   }
-  return done
+  const leftover: NonNullable<FolderWritten['leftover']> = []
+  try {
+    for (const { file, folders, name, stood } of plan) {
+      if (stood !== 'same' || reach(folders) !== 'there') continue
+      const whole = standingAt(name)
+      if (typeof whole === 'string' || whole.nlink < 2n) continue
+      for (const second of ownSecondNames(whole)) leftover.push({ file: file.path, name: [...folders, second].join('/') })
+    }
+  } catch {
+    // A folder that changed or cannot be listed has its names said by the next write: every file is written.
+  }
+  return leftover.length === 0 ? done : { ...done, leftover }
 }
 
 /**
@@ -630,8 +677,9 @@ function writtenInto(folder: string, top: BigIntStats, files: readonly OpenedFil
  *   the files that differ are written over, and no other file is touched.
  * - A FILE HAS ITS NAME ONLY WHEN IT IS WHOLE: it is made new under a name of the writer, in its own folder,
  *   and then takes its name in one step. A name at which something stands that was not looked at is not
- *   written over: the write ends there.
- * - NOTHING IS DELETED but a file that this write made under a name of its own.
+ *   written over: the write ends there. So it does where the name, once taken, is not the file that was opened.
+ * - NOTHING IS DELETED but a file that this write made under a name of its own. A name of that form that an
+ *   earlier write, cut on the way, left as a second name of a file that stands whole is named and left.
  * - THE FIRST WRITE THAT THE SYSTEM REFUSES ENDS IT: the files before it are whole, and the same call again
  *   writes the rest.
  * It steps the process as a look does, so a process whose other threads read by a relative path must not call it.

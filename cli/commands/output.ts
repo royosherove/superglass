@@ -381,7 +381,7 @@ async function keptFolderListed(ctx: Context, args: Parsed): Promise<Outcome> {
   } else {
     if (out === undefined) throw new UsageError(KEPT_FOLDER.dryRunOnly, 'export')
     if (args.values.format !== undefined) throw new UsageError(KEPT_FOLDER.noFormat, 'export')
-    if (out === '') throw new UsageError(KEPT_FOLDER.outIsEmpty, 'export')
+    if (out.trim() === '') throw new UsageError(KEPT_FOLDER.outIsEmpty, 'export')
     if (out === '-' || out.toLowerCase().endsWith('.zip') || !isPath(out)) throw new UsageError(KEPT_FOLDER.outIsAFolder, 'export')
   }
   const { document, written: asWritten } = await (await openDiagram(args.positionals[0], ctx.globals, ctx.io)).read()
@@ -390,13 +390,17 @@ async function keptFolderListed(ctx: Context, args: Parsed): Promise<Outcome> {
   // What the reading of a diagram file left out of the key is said with the rest: the document knows nothing of it.
   const left = asWritten === undefined ? [] : leftOutOfFolder(asWritten())
   const leftOut = leftOutByReason(left)
-  const factoryFileLeft = files.some((file) => file.path === FACTORY_FILE) ? undefined : left.find((one) => one.path === FACTORY_FILE)
+  const noFactoryFile = !files.some((file) => file.path === FACTORY_FILE)
+  const factoryFileLeft = noFactoryFile ? left.find((one) => one.path === FACTORY_FILE) : undefined
   if (out !== undefined && factoryFileLeft !== undefined) throw new CliError(KEPT_FOLDER.factoryFileLeftOut(factoryFileLeft.why), EXIT.refused, { leftOut })
   if (files.length === 0) throw new CliError(KEPT_FOLDER.none(commandName()), EXIT.refused)
+  // Kept files of which none is factory.yaml, under that very path, are no factory folder: the dry run says so and a write writes nothing.
+  const without = noFactoryFile && factoryFileLeft === undefined
+  if (out !== undefined && without) throw new CliError(KEPT_FOLDER.refusedWithoutFactoryFile, EXIT.refused, leftOut.length === 0 ? {} : { leftOut })
   const { changed, moved, notWritten, differs } = folder
   const listed = (written: boolean) => ({ factory: folder.name ?? null, files, bytes: files.reduce((sum, file) => sum + file.bytes, 0), written, changed, moved, notWritten, differs, ...(leftOut.length === 0 ? {} : { leftOut }) })
   const now = [KEPT_FOLDER.now(folder), ...KEPT_FOLDER.leftOut(leftOut)].join('\n')
-  if (out === undefined) return { json: listed(false), text: now }
+  if (out === undefined) return without ? { json: { ...listed(false), noFactoryFile: true }, text: `${now}\n${KEPT_FOLDER.noFactoryFile}` } : { json: listed(false), text: now }
 
   const where = path.resolve(ctx.io.cwd, expandHome(out, ctx.io.home))
   const named = folderNamed(out, LONGEST_PATH)

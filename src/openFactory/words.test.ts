@@ -242,6 +242,12 @@ describe('why the files of a factory folder are not read', () => {
     expect(refusedSaid({ refused: 'factoryFileUnopened', because: 'noPermission' }, './f')).toBe('factory.yaml in ./f could not be opened: you have no permission there. Nothing was read.')
     expect(refusedSaid({ refused: 'factoryFileUnopened' }, './f')).toBe('factory.yaml in ./f could not be opened. Nothing was read.')
     expect(refusedSaid({ refused: 'factoryFileHasNames' }, './f')).toBe('factory.yaml in ./f has more than one name (a hard link), and such a file is not read. Nothing was read.')
+    expect(refusedSaid({ refused: 'factoryFileHasNames', leftover: ['.0123456789ab.tmp'] }, './f')).toBe(
+      'factory.yaml in ./f has more than one name (a hard link), and such a file is not read. Nothing was read. One of its names is .0123456789ab.tmp beside it, as a write that was cut leaves one: you may remove that name.',
+    )
+    expect(refusedSaid({ refused: 'factoryFileHasNames', leftover: ['.00000000000a.tmp', '.00000000000b.tmp'] }, './f')).toContain(
+      'Nothing was read. Among its names are .00000000000a.tmp, .00000000000b.tmp beside it, as a write that was cut leaves them: you may remove those names.',
+    )
     expect(notRead(group('unopened', 2))).toBe('Not read: 2 files that could not be opened.')
   })
 })
@@ -505,6 +511,20 @@ describe('what is said of a factory folder that was written', () => {
     ])
   })
 
+  it('names each second name that a cut write leaves with its file, and that it may be removed', () => {
+    const one = [{ file: 'factory.yaml', name: '.0123456789ab.tmp' }]
+    expect(KEPT_FOLDER.wrote('mill', { ...nothing, unchanged: twelve, leftover: one }).split('\n')).toEqual([
+      'Nothing needed writing: every file is already in mill with the same bytes.',
+      'Second name that a write leaves where it is cut: .0123456789ab.tmp of factory.yaml. Nothing is deleted: you may remove it, and the file stays whole.',
+    ])
+    const two = [...one, { file: 'skills/a/SKILL.md', name: 'skills/a/.ffffffffffff.tmp' }]
+    expect(KEPT_FOLDER.wrote('mill', { ...nothing, made: ['runners/a.yaml'], leftover: two }).split('\n').at(-1)).toBe(
+      'Second names that a write leaves where it is cut: .0123456789ab.tmp of factory.yaml, skills/a/.ffffffffffff.tmp of skills/a/SKILL.md. Nothing is deleted: you may remove them, and the files stay whole.',
+    )
+    const ten = Array.from({ length: 10 }, (_, at) => ({ file: `runners/r${at}.yaml`, name: `runners/.00000000000${at}.tmp` }))
+    expect(KEPT_FOLDER.wrote('mill', { ...nothing, leftover: ten })).toContain('runners/.000000000007.tmp of runners/r7.yaml and 2 more. Nothing is deleted')
+  })
+
   it('says in one sentence that nothing needed writing where every file stood', () => {
     expect(KEPT_FOLDER.wrote('out/mill', { ...nothing, unchanged: twelve })).toBe('Nothing needed writing: every file is already in out/mill with the same bytes.')
   })
@@ -579,6 +599,11 @@ describe('what is said of the files of a drawing that are in no folder written f
       'Left out: 1 file of the drawing with bytes that are not written as "text" or "base64".',
     ])
     expect(KEPT_FOLDER.leftOut([])).toEqual([])
+  })
+
+  it('says of a drawing whose kept files hold no factory.yaml that none is written, in the dry run and as a refusal', () => {
+    expect(KEPT_FOLDER.noFactoryFile).toBe('The drawing keeps no factory.yaml: a factory folder is not written without it.')
+    expect(KEPT_FOLDER.refusedWithoutFactoryFile).toBe('Nothing was written: the drawing keeps no factory.yaml, and a factory folder is not written without it.')
   })
 
   it('says in one sentence that nothing is written of a drawing whose factory.yaml is left out', () => {

@@ -243,7 +243,7 @@ function stateLine(read: string, lines: readonly string[]): number {
 }
 
 /** The bytes of a whole file as a caller holds them (a Buffer), which says where a text stands in them from a place on. */
-type Whole = Uint8Array & { indexOf: (text: string, from?: number) => number }
+export type Whole = Uint8Array & { indexOf: (text: string, from?: number) => number }
 
 /**
  * A Terraform state by its form whose word stands further on than a text is read (a state with sorted keys):

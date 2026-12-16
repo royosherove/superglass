@@ -176,7 +176,12 @@ worker stays under its old name beside the new one, and the answer names it.
 A diagram file that was changed by hand may hold a file that a factory folder cannot have: one with a path
 outside the folder, one past the bounds of a folder, or one marked as a program where none may stand. Such a
 file is not written. The answer says `Left out:` with the count, the reason and the first three names, and
-the other files are written. If `factory.yaml` is left out, nothing is written, with exit code 4.
+the other files are written. If `factory.yaml` is left out, or the drawing keeps no `factory.yaml` at all,
+nothing is written, with exit code 4.
+
+A write that is cut short, by a full disk or a closed terminal, can leave a second name beside a file that is
+whole: a dot, 12 letters and `.tmp`. The next write says `Second name that a write leaves where it is cut:`
+with that name and its file, and leaves it. Remove it yourself; the file stays as it is.
 
 ## What is read
 

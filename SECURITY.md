@@ -488,7 +488,9 @@ A factory folder written in the Open Factory Spec may come from somebody else. `
   and is followed as every command follows it: the answer then names the folder that the files stand in.
   A file that is there with other bytes is written over only with `--replace`; without it nothing is
   written and the files are named. No other file is touched and nothing is deleted. A file gets its name
-  once it is whole. Only a file of a skill (under `skills/<name>/` or `workers/<worker>/skills/<name>/`)
+  once it is whole. Where a write that was cut left a second name of a whole file beside it (one that
+  begins with a dot and ends in `.tmp`), the next write names it in its answer and leaves it for you to
+  remove. Only a file of a skill (under `skills/<name>/` or `workers/<worker>/skills/<name>/`)
   may be written so that it can be run, under whatever name the drawing gives it, and the answer names
   each one; no other file of the folder gets that mark. A name that not every disk can hold, such as
   `nul` or one that ends with a dot, is not written. Where a write fails on the way, the answer names

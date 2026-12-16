@@ -244,8 +244,15 @@ function whyUnread(refused: FileRefused): string {
   }
 }
 
+/** After the sentence of a file with several names: which of them a write that was cut left beside it, for the person to remove. Nothing where there is none. */
+function besideSaid(leftover: readonly string[] = []): string {
+  if (leftover.length === 0) return ''
+  const [are, leaves, those] = leftover.length === 1 ? ['One of its names is', 'leaves one', 'that name'] : ['Among its names are', 'leaves them', 'those names']
+  return ` ${are} ${pathsSaid(leftover)} beside it, as a write that was cut ${leaves}: you may remove ${those}.`
+}
+
 /** Why a file or a folder of the spec was not read, as a sentence of its own. `refused`: what its reading said, where it was opened. */
-function whyMissed({ why, because }: Missed, refused: FileRefused | undefined, limits: FactoryFolderLimits): string {
+function whyMissed({ why, because, leftover }: Missed, refused: FileRefused | undefined, limits: FactoryFolderLimits): string {
   switch (why) {
     case 'link':
       return 'this is a link, and a link is not followed.'
@@ -268,7 +275,7 @@ function whyMissed({ why, because }: Missed, refused: FileRefused | undefined, l
     case 'unopened':
       return because === 'noPermission' ? 'you have no permission to open this file.' : 'the file could not be opened.'
     case 'severalNames':
-      return 'the file has more than one name (a hard link), and such a file is not read.'
+      return `the file has more than one name (a hard link), and such a file is not read.${besideSaid(leftover)}`
     case 'unread':
       return refused === undefined ? 'the file could not be read.' : whyUnread(refused)
   }
@@ -415,6 +422,13 @@ function differsSaid({ newShapes, goneShapes, changedLines }: FolderNow['differs
 /** Paths one by one, the first `MOST_SAID` of them, then how many more there are. */
 const pathsSaid = (paths: readonly string[]): string => several(paths.slice(0, MOST_SAID), paths.length)
 
+/** The second names that a cut write left beside whole files, each with its file, and that the person may remove them: nothing is. */
+function leftoverSaid(leftover: NonNullable<FolderWritten['leftover']>): string {
+  const [names, it, stays] = leftover.length === 1 ? ['Second name', 'it', 'the file stays'] : ['Second names', 'them', 'the files stay']
+  const each = leftover.slice(0, MOST_SAID).map(({ file, name }) => `${nameSaid(name)} of ${nameSaid(file)}`)
+  return `${names} that a write leaves where it is cut: ${andMore(each, leftover.length)}. Nothing is deleted: you may remove ${it}, and ${stays} whole.`
+}
+
 /** Why a file cannot be written to every disk, as the words after its path. */
 function unwritableSaid(one: Unwritable): string {
   switch (one.why) {
@@ -531,19 +545,24 @@ export const KEPT_FOLDER = {
   leftOut: (left: readonly LeftOutFor[]): string[] => left.map(({ why, files, first }) => `Left out: ${counted(files, 'file')} of the drawing ${leftOutWhySaid(why)}${first.length === 0 ? '' : `: ${several(first, files)}`}.`),
   /** Why nothing is written of a drawing whose factory.yaml is left out. */
   factoryFileLeftOut: (why: LeftOutWhy): string => `Nothing was written: ${FACTORY_FILE} of the drawing is left out (${leftOutWhySaid(why)}), and a factory folder is not written without it.`,
+  /** What the dry run says of a drawing whose kept files hold no factory.yaml. */
+  noFactoryFile: `The drawing keeps no ${FACTORY_FILE}: a factory folder is not written without it.`,
+  /** Why nothing is written of such a drawing. */
+  refusedWithoutFactoryFile: `Nothing was written: the drawing keeps no ${FACTORY_FILE}, and a factory folder is not written without it.`,
   none: (command: string): string => `This drawing holds no factory folder. Draw one with: ${command} new --from-open-factory <folder>`,
   /**
    * The lines of a write, under what `now` says: the files that are new, those that were written over, how many
    * stood already, what still stands under an old name, and the programs. `folder`: the folder as a sentence
    * names it. Where nothing needed writing, one sentence says so in the place of the first three.
    */
-  wrote: (folder: string, { made, replaced, unchanged, programs, stays }: FolderWritten): string =>
+  wrote: (folder: string, { made, replaced, unchanged, programs, stays, leftover = [] }: FolderWritten): string =>
     [
       ...(made.length + replaced.length === 0 ? [`Nothing needed writing: every file is already in ${folder} with the same bytes.`] : []),
       ...(made.length === 0 ? [] : [`Wrote ${counted(made.length, 'file')} to ${folder}: ${pathsSaid(made)}.`]),
       ...(replaced.length === 0 ? [] : [`Written over${made.length === 0 ? ` in ${folder}` : ''}: ${pathsSaid(replaced)}.`]),
       ...(unchanged.length === 0 || made.length + replaced.length === 0 ? [] : [`Already there with the same bytes: ${counted(unchanged.length, 'file')}.`]),
       ...(stays.length === 0 ? [] : [`Still there under ${stays.length === 1 ? 'its old name' : 'their old names'}: ${pathsSaid(stays)}. Nothing is deleted: remove ${stays.length === 1 ? 'it' : 'them'} yourself if the factory should not have both.`]),
+      ...(leftover.length === 0 ? [] : [leftoverSaid(leftover)]),
       ...(programs.length === 0 ? [] : [`Made so that it can be run: ${pathsSaid(programs)}.`]),
     ].join('\n'),
   /** The folder of a write as its line names it where a link above it leads elsewhere. `folder`, `real`: the folder as it was typed and the folder that the files stand in, each as a sentence names it. */
@@ -570,7 +589,7 @@ export const KEPT_FOLDER = {
   replaceAlone: '--replace goes with --what open-factory --out <folder>: it writes over the files there that differ.',
   noFormat: '--format does not go with --what open-factory: each file of the folder is written as the drawing keeps it.',
   outIsAFolder: '--out names a folder here: the files of the factory folder are written into it.',
-  outIsEmpty: '--out needs a folder here, and an empty name is none: give --out . for the folder that the command runs in.',
+  outIsEmpty: '--out needs a folder here, and a name that is empty or all blanks is none: give --out . for the folder that the command runs in.',
 } as const
 
 /** Why a listing is not looked at. `folder`: the folder as a sentence names it. */
@@ -589,7 +608,7 @@ export function refusedSaid(refused: TreeRefused, folder: string, limits: Factor
     case 'factoryFileUnopened':
       return `${FACTORY_FILE} in ${folder} could not be opened${becauseSaid(refused.because)}. Nothing was read.`
     case 'factoryFileHasNames':
-      return `${FACTORY_FILE} in ${folder} has more than one name (a hard link), and such a file is not read. Nothing was read.`
+      return `${FACTORY_FILE} in ${folder} has more than one name (a hard link), and such a file is not read. Nothing was read.${besideSaid(refused.leftover)}`
     case 'factoryFileTooLarge':
       return `${FACTORY_FILE} in ${folder} has ${formatCount(refused.bytes)} bytes, and a file of more than ${formatCount(limits.fileBytes)} bytes is not read. Nothing was read.`
     case 'nothingLeftOut':

@@ -22,10 +22,10 @@ describe('the tail of a drawing made from a file', () => {
     expect(labelsOf(tailOps({ ...DEPLOY, cut: CUT }))[1]).toContain(cutSays(CUT))
   })
 
-  it('leaves the file out where no card is in hand: the note alone names it', () => {
+  it('the note of a drawing with no shape of the file ends with the line that the file is not kept', () => {
     const tail = tailOps({ ...DEPLOY, card: null })
     expect(tail).toHaveLength(3)
-    expect(labelsOf(tail)[0]).not.toContain(NOT_KEPT)
+    expect(labelsOf(tail)[0].split('\n').at(-1)).toBe(NOT_KEPT)
   })
 
   it('never keeps a file that seemed to hold a secret, and says so on the note', () => {

@@ -72,6 +72,8 @@ export interface Unopened {
   because?: Because
   /** Set where the file has a second name (a hard link): its bytes may stand outside the folder as well. */
   severalNames?: true
+  /** Its names beside it, in its own folder, that have the form of a file under way of a write: a write that was cut left one. */
+  leftover?: string[]
 }
 
 /** Why a file or a folder that the spec names was not read though nobody left it out. */
@@ -83,6 +85,8 @@ export interface Missed {
   why: MissedWhy
   /** Why a file could not be opened, where the system says. */
   because?: Because
+  /** The names beside a file with several names that a write that was cut left, where there is one. */
+  leftover?: string[]
 }
 
 /** Something that was not read. */
@@ -136,7 +140,8 @@ export interface FactoryTree {
  * it has more than one name; it is past the bound of a file.
  */
 export type TreeRefused =
-  | { refused: 'noFactoryFile' | 'factoryFileNotMet' | 'factoryFileIsALink' | 'factoryFileIsNoFile' | 'factoryFileUnseen' | 'factoryFileHasNames' }
+  | { refused: 'noFactoryFile' | 'factoryFileNotMet' | 'factoryFileIsALink' | 'factoryFileIsNoFile' | 'factoryFileUnseen' }
+  | { refused: 'factoryFileHasNames'; leftover?: string[] }
   | { refused: 'factoryFileUnopened'; because?: Because }
   | { refused: 'factoryFileTooLarge'; bytes: number }
   | { refused: 'nothingLeftOut'; path: string }
@@ -257,7 +262,7 @@ export function factoryTree(listing: FolderListing, { limits = FACTORY_FOLDER_LI
 }
 
 /** A tree without the files `gone`: they are left for the reason `why`, counted and said with the rest. */
-function without(tree: FactoryTree, why: 'unopened' | 'severalNames' | 'unread', gone: ReadonlyArray<Pick<Missed, 'path' | 'because'>>): FactoryTree {
+function without(tree: FactoryTree, why: 'unopened' | 'severalNames' | 'unread', gone: ReadonlyArray<Pick<Missed, 'path' | 'because' | 'leftover'>>): FactoryTree {
   if (gone.length === 0) return tree
   const sorted = gone.map((file) => file.path).sort(byCodeUnit)
   const files = tree.files.filter((file) => !sorted.includes(file.path))
@@ -266,7 +271,7 @@ function without(tree: FactoryTree, why: 'unopened' | 'severalNames' | 'unread',
     files,
     bytes: files.reduce((sum, file) => sum + file.bytes, 0),
     left: left.sort((a, b) => WHY_ORDER.indexOf(a.why) - WHY_ORDER.indexOf(b.why)),
-    missed: inOrder([...tree.missed, ...gone.map(({ path, because }) => ({ path, why, ...(because === undefined ? {} : { because }) }))]),
+    missed: inOrder([...tree.missed, ...gone.map(({ path, because, leftover }) => ({ path, why, ...(because === undefined ? {} : { because }), ...(leftover === undefined ? {} : { leftover }) }))]),
   }
 }
 
@@ -276,7 +281,7 @@ function without(tree: FactoryTree, why: 'unopened' | 'severalNames' | 'unread',
  */
 export function withoutUnopened(tree: FactoryTree, unopened: readonly Unopened[]): FactoryTree | TreeRefused {
   const factory = unopened.find((file) => file.path === FACTORY_FILE)
-  if (factory?.severalNames === true) return { refused: 'factoryFileHasNames' }
+  if (factory?.severalNames === true) return { refused: 'factoryFileHasNames', ...(factory.leftover === undefined ? {} : { leftover: factory.leftover }) }
   if (factory !== undefined) return { refused: 'factoryFileUnopened', ...(factory.because === undefined ? {} : { because: factory.because }) }
   const those = (severalNames: boolean): Unopened[] => unopened.filter((file) => (file.severalNames === true) === severalNames)
   return without(without(tree, 'unopened', those(false)), 'severalNames', those(true))

@@ -128,6 +128,8 @@ export interface FolderWritten {
   programs: string[]
   /** The folders and the files that moved and still stand under their old names. */
   stays: string[]
+  /** Each second name of a file of `unchanged`, in the folder of that file, that has the form of a file under way: a write that was cut left it, and it stands as it stood. Both by their paths from the top. */
+  leftover?: Array<{ file: string; name: string }>
 }
 
 /** Why nothing at all was written: no folder was made and no file was opened for writing. */

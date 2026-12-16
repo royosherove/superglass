@@ -14,7 +14,7 @@ import { listFactoryFolder, writeFactoryFolder } from './factoryFolder'
  */
 
 /** What a case sees of the disk and does to it at an exact moment, with no luck. */
-const disk = vi.hoisted((): { looked?: (asked: string) => void; noSecondName: boolean; forWriting: string[] } => ({ noSecondName: false, forWriting: [] }))
+const disk = vi.hoisted((): { looked?: (asked: string) => void; naming?: () => void; letters?: string; noSecondName: boolean; forWriting: string[] } => ({ noSecondName: false, forWriting: [] }))
 
 vi.mock('node:fs', async (original) => {
   const real = await original<typeof import('node:fs')>()
@@ -27,11 +27,29 @@ vi.mock('node:fs', async (original) => {
     if (typeof asked[1] === 'number' && (asked[1] & (real.constants.O_WRONLY | real.constants.O_RDWR)) !== 0) disk.forWriting.push(String(asked[0]))
     return real.openSync(...asked)
   }
+  /** What a case does the moment before a file is given a name, once. */
+  const named = (): void => {
+    const then = disk.naming
+    disk.naming = undefined
+    then?.()
+  }
   const linkSync = (...asked: Parameters<typeof real.linkSync>): void => {
     if (disk.noSecondName) throw Object.assign(new Error('EPERM: operation not permitted, link'), { code: 'EPERM' })
+    named()
     real.linkSync(...asked)
   }
-  return { ...real, lstatSync, openSync, linkSync }
+  const renameSync = (...asked: Parameters<typeof real.renameSync>): void => {
+    named()
+    real.renameSync(...asked)
+  }
+  return { ...real, lstatSync, openSync, linkSync, renameSync }
+})
+
+vi.mock('node:crypto', async (original) => {
+  const real = await original<typeof import('node:crypto')>()
+  /** The letters of a name under way: those that a case fixed, else by chance as always. */
+  const randomBytes = (size: number): Buffer => (disk.letters === undefined ? real.randomBytes(size) : Buffer.from(disk.letters, 'hex'))
+  return { ...real, randomBytes }
 })
 
 const made: string[] = []
@@ -118,6 +136,8 @@ const STOOD = process.cwd()
 
 afterEach(() => {
   disk.looked = undefined
+  disk.naming = undefined
+  disk.letters = undefined
   disk.noSecondName = false
   disk.forWriting = []
   expect(process.cwd()).toBe(STOOD)
@@ -298,6 +318,34 @@ describe('nothing is written outside the folder that is named', () => {
     expect(stamp(twin)).toBe(before)
   })
 
+  it('names each second name of its own form that stands beside a whole file, in the order of the files, and takes none away', async () => {
+    const folder = await place()
+    expect(writeFactoryFolder(folder, FILES)).toMatchObject({ made: PATHS })
+    linkSync(path.join(folder, 'skills/reply/SKILL.md'), path.join(folder, 'skills/reply/.ffffffffffff.tmp'))
+    for (const name of ['.0123456789ab.tmp', '.00000000000a.tmp']) linkSync(path.join(folder, 'factory.yaml'), path.join(folder, name))
+    // A second name that has not the form, a name of the form on another file, and one in another folder: none is named.
+    for (const name of ['.keep.tmp', '.0123456789AB.tmp', 'x.0123456789ab.tmp', 'runners/.bbbbbbbbbbbb.tmp']) linkSync(path.join(folder, 'factory.yaml'), path.join(folder, name))
+    writeFileSync(path.join(folder, '.aaaaaaaaaaaa.tmp'), 'mine\n')
+    const before = everything(folder)
+    disk.forWriting = []
+    for (const replace of [false, true]) {
+      expect(writeFactoryFolder(folder, FILES, { replace })).toEqual({
+        made: [],
+        replaced: [],
+        unchanged: PATHS,
+        programs: [],
+        stays: [],
+        leftover: [
+          { file: 'factory.yaml', name: '.00000000000a.tmp' },
+          { file: 'factory.yaml', name: '.0123456789ab.tmp' },
+          { file: 'skills/reply/SKILL.md', name: 'skills/reply/.ffffffffffff.tmp' },
+        ],
+      })
+    }
+    expect(everything(folder)).toEqual(before)
+    expect(disk.forWriting).toEqual([])
+  })
+
   it('refuses a folder where a file belongs, a file where a folder belongs and what is no plain file, with writing over asked too', async () => {
     const folder = await place()
     mkdirSync(path.join(folder, 'factory.yaml'))
@@ -392,6 +440,30 @@ describe('a folder that changes while it is written', () => {
     })
     expect(writeFactoryFolder(folder, FILES, { replace: true })).toEqual({ stopped: { at: 'factory.yaml', changed: true, written: [], left: 5 } })
     expect(everything(folder)).toEqual({ 'factory.yaml': `${PLAIN} theirs\n`, 'kept.yaml': `${PLAIN} name: other\n` })
+  })
+
+  it.each([false, true])('ends as changed where another thing took the place of the file under way before it was given its name (writing over: %s)', async (replace) => {
+    const { folder: real, asItWas } = await outside()
+    const folder = await place()
+    if (replace) writeFileSync(path.join(folder, 'factory.yaml'), 'name: other\n')
+    disk.letters = '0123456789ab'
+    disk.naming = () => {
+      renameSync(path.join(folder, '.0123456789ab.tmp'), path.join(folder, 'aside'))
+      symlinkSync(path.join(real, 'theirs.md'), path.join(folder, '.0123456789ab.tmp'))
+    }
+    expect(writeFactoryFolder(folder, FILES, { replace })).toEqual({ stopped: { at: 'factory.yaml', changed: true, written: [], left: 5 } })
+    expect(everything(folder)).toEqual({ aside: `${PLAIN} name: mill\n`, 'factory.yaml': `link to ${path.join(real, 'theirs.md')}` })
+    asItWas()
+  })
+
+  it('takes nothing away that stood at the name under way before the file was opened: the write ends there', async () => {
+    const folder = await place()
+    writeFileSync(path.join(folder, '.0123456789ab.tmp'), 'mine\n')
+    disk.letters = '0123456789ab'
+    const answer = writeFactoryFolder(folder, FILES, { replace: true })
+    expect(answer).toMatchObject({ stopped: { at: 'factory.yaml', written: [], left: 5 } })
+    expect('stopped' in answer && [(answer.stopped.error as NodeJS.ErrnoException).code, answer.stopped.leftBehind]).toEqual(['EEXIST', undefined])
+    expect(everything(folder)).toEqual({ '.0123456789ab.tmp': `${PLAIN} mine\n` })
   })
 })
 

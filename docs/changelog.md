@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `superglass export <diagram> --what open-factory --out <folder>` now names a leftover `.tmp` name that a
+  write that was cut left beside a whole file, and leaves it for you to remove. It writes nothing for a drawing
+  that keeps no `factory.yaml`, and an `--out` of blanks alone is refused.
 - Cloudflare services has three more shapes: Workflows, Workers AI and AI Gateway. In AI factory they run as AWS
   Step Functions, AWS Bedrock and an LLM gateway do. Type "/" and a name such as Cloudflare Workers AI, or open
   the Library and go to Cloudflare services.

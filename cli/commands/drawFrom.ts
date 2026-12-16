@@ -1,11 +1,8 @@
 import path from 'node:path'
-import { tell } from '../../src/drop/tell'
-import { typeOfBytes } from '../../src/files/kinds'
 import { cleanName } from '../../src/files/table'
-import { cutAtBound, HANDED_MOST, plainLines } from '../../src/fromFile/bounds'
+import { HANDED_MOST } from '../../src/fromFile/bounds'
 import { cardOf } from '../../src/fromFile/draft/tail'
-import { readable } from '../../src/fromFile/readable'
-import { keyFurtherOn, seemsSecret, stateFurtherOn } from '../../src/fromFile/secrets'
+import { held } from '../../src/fromFile/held'
 import type { Seems } from '../../src/fromFile/secrets'
 import { draftName, DRAW_MESSAGE, notPlainText, refusals, seemsSecretSays } from '../../src/fromFile/words'
 import { fileBlock } from '../../server/agent/fromFile/turn'
@@ -39,18 +36,13 @@ function wayOn(seems: Seems, sendAnyway: boolean): string {
   return sendAnyway ? ' --send-anyway does not print it either.' : ''
 }
 
-/** The file's text as an agent is handed it, judged, screened and cut by the piece's pure rules; a file that is no text, or seems to hold a secret, is refused in the piece's own words. */
-function handedOver(bytes: Buffer, name: string, sendAnyway: boolean): Pick<FileSubject, 'text' | 'cut' | 'sentAnyway'> {
-  const head = bytes.subarray(0, HANDED_MOST + 1)
-  const told = tell(head, bytes.length, name)
-  const can = readable(typeOfBytes(head), told)
-  if (can !== 'offer') throw new CliError(can === 'notText' ? notPlainText(name, ANY_AGENT) : told === 'empty' ? refusals.empty(name) : refusals.notHandedOver(name), EXIT.refused)
-  const handed = cutAtBound(head, bytes.length)
-  const read = plainLines(handed.text)
-  // The whole file is in hand: a key whose first line, and a state whose word, stands after what is read is known by it.
-  const seems = keyFurtherOn(bytes, handed.cut) ?? stateFurtherOn(bytes, read, handed.cut) ?? seemsSecret(name, read)
+/** The file's text as an agent is handed it, by the one answer to "may this file be handed to an agent", which is given the whole file; a file that is no text, or seems to hold a secret, is refused in the piece's own words. */
+function toPrint(bytes: Buffer, name: string, sendAnyway: boolean): Pick<FileSubject, 'text' | 'cut' | 'sentAnyway'> {
+  const { can, handed, seems } = held(name, { head: bytes.subarray(0, HANDED_MOST + 1), size: bytes.length, whole: bytes })
+  // What the file is comes before what it seems to hold.
+  if (handed === null) throw new CliError(can === 'notText' ? notPlainText(name, ANY_AGENT) : can === 'empty' ? refusals.empty(name) : refusals.notHandedOver(name), EXIT.refused)
   if (seems !== null && !(sendAnyway && seems.mayBeSent)) throw new CliError(`${seemsSecretSays(name, seems, ANY_AGENT)}${wayOn(seems, sendAnyway)}`, EXIT.refused)
-  return { text: read, cut: handed.cut, sentAnyway: seems !== null }
+  return { ...handed, sentAnyway: seems !== null }
 }
 
 const idsOf = async (where: Where): Promise<string[]> => (await (where.kind === 'server' ? where.client.list() : where.workspace.list())).map((diagram) => diagram.id)
@@ -78,7 +70,7 @@ async function drawFrom(ctx: Context, args: Parsed): Promise<Outcome> {
   const name = cleanName(text(args, 'name') ?? path.basename(file))
   const bytes = await fileBytes(file, name, ctx.io.pipeWithin)
   // Judged before anything is stored or printed: of a file that is refused nothing is kept.
-  const handed = handedOver(bytes, name, flag(args, 'send-anyway') === true)
+  const handed = toPrint(bytes, name, flag(args, 'send-anyway') === true)
   const where = await resolveWhere(ctx.globals, ctx.io)
   const card = cardOf(await stored(where, bytes, name))
   const id = freeId(name, await idsOf(where))

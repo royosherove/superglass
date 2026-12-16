@@ -3,7 +3,7 @@ import { cutAtBound, HANDED_MOST, plainLines } from './bounds'
 import { fixture } from './fixtures/read'
 import { held } from './held'
 import type { Held } from './held'
-import { seemsSecret } from './secrets'
+import { keyFurtherOn, seemsSecret, stateFurtherOn } from './secrets'
 import type { Seems } from './secrets'
 import { HONEST_LONG_LINE, KEYS_READ_WHOLE, LONG_LINES, longLine } from './testing/longLines'
 import { HARMLESS, WITH_A_SECRET } from './testing/madeFiles'
@@ -34,6 +34,9 @@ const byName = (looks: string, mayBeSent = true): Seems => ({ line: null, looks,
 
 /** A plain text that may go, whole and uncut. */
 const goes = (text: string): Held => ({ seems: null, can: 'offer', handed: { text, cut: null } })
+
+/** The three lengths that `longLine` makes a text in. */
+const LENGTHS = ['cut', 'under', 'ended'] as const
 
 /** Thirteen harmless lines, then the one that sets a password: it stands on line 14. */
 const PASSWORD_ON_14 = [...Array.from({ length: 13 }, (_, i) => `step_${i + 1}: made up`), PASSWORD_LINE]
@@ -185,7 +188,6 @@ describe('a text longer than what an agent is handed', () => {
 })
 
 describe('a text whose last line within the bound does not end there', () => {
-  const LENGTHS = ['cut', 'under', 'ended'] as const
   const found = ({ line, looks, mayBeSent }: (typeof LONG_LINES)[number]): Seems => onLine(line, looks, mayBeSent)
 
   /** The rule asked of the text of every byte that is read: up to the bound, on the edge of a character. */
@@ -255,5 +257,63 @@ describe('a line of the text with no way on', () => {
 
   it('is left out where a way on exists, where the name alone says it and where nothing is found', () => {
     for (const answer of [ask('notes.yml', lines(PASSWORD_LINE)), ask('prod.tfstate', NOTHING), held('prod.tfstate'), ask('notes.md', 'four')]) expect('never' in answer).toBe(false)
+  })
+})
+
+describe('a caller that has the whole file in hand', () => {
+  /** The function asked as a caller asks it that holds every byte of a file. */
+  const askWhole = (name: string, whole: Buffer): Held => held(name, { head: whole.subarray(0, HANDED_MOST + 1), size: whole.length, whole })
+
+  /** Both searches of the whole file and then the rule for the lines that are handed, each asked by itself in that order. */
+  const eachAsked = (name: string, whole: Buffer): Seems | null => {
+    const { text, cut } = cutAtBound(whole.subarray(0, HANDED_MOST + 1), whole.length)
+    const read = plainLines(text)
+    return keyFurtherOn(whole, cut) ?? stateFurtherOn(whole, read, cut) ?? seemsSecret(name, read)
+  }
+
+  const STEPS = '      - run: make\n'.repeat(4_000)
+  const BUILT = Array.from({ length: 2_000 }, (_, n) => `    {"mode": "managed", "name": "made-up-${n}", "type": "aws_instance"}`).join(',\n')
+  /** The first line of a key on line 4,002, far behind the bound. */
+  const KEY_FAR_BEHIND: MadeFile = { name: 'late.yml', text: `${STEPS}key: |\n  ${KEY_LINE}\n  TUFERS1VUA==\n` }
+  /** One long line: the bound splits the first line of a key. */
+  const KEY_ACROSS_THE_BOUND: MadeFile = { name: 'one-line.yml', text: `key: "${'x'.repeat(59_980)}${KEY_LINE}\\nTUFERS1VUA=="` }
+  /** A Terraform state with sorted keys: the word of its version stands on line 2,006, behind the bound. */
+  const STATE_WORD_BEHIND: MadeFile = { name: 'layout.json', text: lines('{', '  "lineage": "made-up",', '  "resources": [', BUILT, '  ],', '  "serial": 1,', '  "terraform_version": "1.9.0",', '  "version": 4', '}') }
+  const BEHIND = [KEY_FAR_BEHIND, KEY_ACROSS_THE_BOUND, STATE_WORD_BEHIND]
+
+  it('with the whole file in hand the lines that are handed are asked of the rule, and what stands behind them is searched for a private key and a Terraform state', () => {
+    const inLengths = [...LONG_LINES, HONEST_LONG_LINE].flatMap((form) => LENGTHS.map((length) => ({ name: form.name, text: longLine(form, length) })))
+    for (const { name, text } of [...HARMLESS, ...WITH_A_SECRET, ...inLengths, ...KEYS_READ_WHOLE, ...BEHIND]) {
+      const whole = Buffer.from(text)
+      const { can, handed } = ask(name, whole)
+      const answer = askWhole(name, whole)
+      expect([name, answer.seems, answer.can, answer.handed]).toEqual([name, eachAsked(name, whole), can, handed])
+    }
+    expect(BEHIND.map(({ name, text }) => askWhole(name, Buffer.from(text)).seems)).toEqual([onLine(4_002, 'a private key', false), onLine(1, 'a private key', false), onLine(2_006, STATE, false)])
+  })
+
+  it('a text longer than the bound is searched in the whole file, and a file that cannot be handed as text is not searched', () => {
+    /** Every byte of a text, and how often it was asked where a text stands in it. */
+    const counting = (text: string): { whole: Buffer; asked: () => number } => {
+      const bytes = Buffer.from(text)
+      let asked = 0
+      const where = (words: string, from?: number): number => {
+        asked += 1
+        return bytes.indexOf(words, from)
+      }
+      return { whole: Object.assign(bytes.subarray(0), { indexOf: where }), asked: () => asked }
+    }
+    const text = longLine(HONEST_LONG_LINE, 'cut')
+    const handedAsText = counting(text)
+    expect(askWhole(HONEST_LONG_LINE.name, handedAsText.whole).can).toBe('offer')
+    expect(handedAsText.asked()).toBeGreaterThan(0)
+    const underTheNameOfAPicture = counting(text)
+    expect(askWhole('sketch.png', underTheNameOfAPicture.whole).can).toBe('none')
+    expect(underTheNameOfAPicture.asked()).toBe(0)
+  })
+
+  it('a private key or a Terraform state that is found behind the lines is what takes the way on away', () => {
+    expect(askWhole(KEY_FAR_BEHIND.name, Buffer.from(KEY_FAR_BEHIND.text)).never).toEqual(onLine(4_002, 'a private key', false))
+    expect(askWhole(STATE_WORD_BEHIND.name, Buffer.from(STATE_WORD_BEHIND.text)).never).toEqual(onLine(2_006, STATE, false))
   })
 })

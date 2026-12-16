@@ -186,6 +186,8 @@ describe('what a door could not open', () => {
         { path: 'runners/c.yaml', why: 'severalNames' },
       ],
     })
+    expect(withoutUnopened(made, [{ path: 'factory.yaml', severalNames: true, leftover: ['.0123456789ab.tmp'] }])).toEqual({ refused: 'factoryFileHasNames', leftover: ['.0123456789ab.tmp'] })
+    expect(withoutUnopened(made, [{ path: 'runners/c.yaml', severalNames: true, leftover: ['.0123456789ab.tmp'] }])).toMatchObject({ missed: [{ path: 'runners/c.yaml', why: 'severalNames', leftover: ['.0123456789ab.tmp'] }] })
     expect(withoutUnopened(made, [{ path: 'factory.yaml', severalNames: true }])).toEqual({ refused: 'factoryFileHasNames' })
   })
 })

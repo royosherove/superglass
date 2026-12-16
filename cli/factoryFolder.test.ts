@@ -593,6 +593,17 @@ describe('a factory folder as its files are opened', () => {
     expect(read(folder)).toEqual({ tree: { refused: 'factoryFileHasNames' }, files: [] })
   })
 
+  it('names with such a file each of its names beside it that has the form of a file under way of a write, and no other name', async () => {
+    const folder = await folderWith(['factory.yaml', 'workers/foreman/worker.md'])
+    linkSync(path.join(folder, 'workers/foreman/worker.md'), path.join(folder, 'workers/foreman/.0123456789ab.tmp'))
+    // A name that has not the form, and one of the form in another folder: neither is named.
+    linkSync(path.join(folder, 'workers/foreman/worker.md'), path.join(folder, 'workers/foreman/.keep.tmp'))
+    linkSync(path.join(folder, 'workers/foreman/worker.md'), path.join(folder, '.ffffffffffff.tmp'))
+    expect(read(folder).tree).toMatchObject({ missed: [{ path: 'workers/foreman/worker.md', why: 'severalNames', leftover: ['.0123456789ab.tmp'] }] })
+    for (const name of ['.00000000000b.tmp', '.00000000000a.tmp']) linkSync(path.join(folder, 'factory.yaml'), path.join(folder, name))
+    expect(read(folder)).toEqual({ tree: { refused: 'factoryFileHasNames', leftover: ['.00000000000a.tmp', '.00000000000b.tmp'] }, files: [] })
+  })
+
   it('lists a file once where it stands under factory.yaml and under the same name in other capitals, as a disk without capitals hands it', async () => {
     const folder = await folderWith(['factory.yaml', 'FACTORY.YAML'])
     // One file under two names: the nearest that a disk which tells capitals apart comes to one that does not.

@@ -1,4 +1,4 @@
-import { chmod, cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { chmod, cp, link, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -193,6 +193,22 @@ describe('superglass export <diagram> --what open-factory --out <folder>', () =>
     for (const more of [[], ['--replace']]) expect(await said(['export', 'ticket-line', ...OUT, 'out/ticket-line', ...more, '--dir', workspace], row)).toEqual({ exit: EXIT.ok, out: again, err: '' })
   })
 
+  it('names a second name that a cut write left beside a whole file, in one line and as leftover in --json, and removes nothing', async () => {
+    const workspace = await changedDrawing()
+    const row = await emptyFolder()
+    const command = ['export', 'ticket-line', ...OUT, 'out', '--dir', workspace]
+    await said(command, row)
+    await link(path.join(row, 'out/factory.yaml'), path.join(row, 'out/.0123456789ab.tmp'))
+    const before = await everyFile(row)
+    expect((await said(command, row)).out.split('\n').slice(-2)).toEqual([
+      'Nothing needed writing: every file is already in out with the same bytes.',
+      'Second name that a write leaves where it is cut: .0123456789ab.tmp of factory.yaml. Nothing is deleted: you may remove it, and the file stays whole.',
+    ])
+    expect(JSON.parse((await said([...command, '--json'], row)).out).leftover).toEqual([{ file: 'factory.yaml', name: '.0123456789ab.tmp' }])
+    expect(await everyFile(row)).toEqual(before)
+    expect(before).toContain('out/.0123456789ab.tmp')
+  })
+
   it('writes nothing into a folder in which a file differs and names the file (exit 4); with --replace it writes over that file alone and names what stays under its old name', async () => {
     const workspace = await changedDrawing()
     const row = await emptyFolder()
@@ -320,6 +336,32 @@ describe('superglass export <diagram> --what open-factory --out <folder>', () =>
     expect([dry.exit, dry.out.split('\n').at(-1)]).toEqual([EXIT.ok, 'Left out: 1 file of the drawing marked as a program where none may stand: factory.yaml.'])
   })
 
+  it.each([
+    ['is not among them', (files: Array<{ path: unknown }>) => files.filter((one) => one.path !== 'factory.yaml')],
+    ['is spelled Factory.yaml', (files: Array<{ path: unknown }>) => files.map((one) => (one.path === 'factory.yaml' ? { ...one, path: 'Factory.yaml' } : one))],
+    ['is written ./factory.yaml', (files: Array<{ path: unknown }>) => files.map((one) => (one.path === 'factory.yaml' ? { ...one, path: './factory.yaml' } : one))],
+    ['has a path that is no text', (files: Array<{ path: unknown }>) => files.map((one) => (one.path === 'factory.yaml' ? { ...one, path: 7 } : one))],
+  ])('writes nothing of a drawing whose kept files hold no factory.yaml (it %s) and says so in one sentence (exit 4); the dry run names it and ends 0', async (_, without) => {
+    const row = await emptyFolder()
+    const file = path.join(row, 'desk.superglass.json')
+    await said(['new', '--from-open-factory', 'ticket-line', '--file', file])
+    const drawing = JSON.parse(await readFile(file, 'utf8'))
+    drawing.factoryFolder.files = without(drawing.factoryFolder.files)
+    await writeFile(file, JSON.stringify(drawing))
+    for (const more of [[], ['--replace']]) {
+      expect(await said(['export', file, ...OUT, 'out/folder', ...more], row)).toEqual({
+        exit: EXIT.refused,
+        out: '',
+        err: 'superglass: Nothing was written: the drawing keeps no factory.yaml, and a factory folder is not written without it.',
+      })
+    }
+    expect(JSON.parse((await said(['export', file, '--json', ...OUT, 'out/folder'], row)).err)).toMatchObject({ exit: EXIT.refused })
+    expect(await everyFile(row)).toEqual(['desk.superglass.json'])
+    const dry = await said(['export', file, '--what', 'open-factory', '--dry-run'], row)
+    expect([dry.exit, dry.out.split('\n').at(-1)]).toEqual([EXIT.ok, 'The drawing keeps no factory.yaml: a factory folder is not written without it.'])
+    expect(JSON.parse((await said(['export', file, '--json', '--what', 'open-factory', '--dry-run'], row)).out)).toMatchObject({ written: false, noFactoryFile: true })
+  })
+
   it.skipIf(process.getuid?.() === 0)('stops at the first file that the disk refuses and says what was written before it and how many files were not (exit 1); the same command again writes the rest', async () => {
     const workspace = await changedDrawing()
     const row = await emptyFolder()
@@ -383,7 +425,11 @@ describe('superglass export <diagram> --what open-factory --out <folder>', () =>
       const answer = await said(['export', 'ticket-line', ...OUT, out, ...more, '--dir', workspace], row)
       return [answer.exit, answer.out, answer.err.split('\n')[0]]
     }
-    for (const more of [[], ['--replace']]) expect(await first('', more)).toEqual([EXIT.usage, '', 'superglass: --out needs a folder here, and an empty name is none: give --out . for the folder that the command runs in.'])
+    // A name of blanks alone is no name either: a space, a no-break space and a wide space, each made from its number.
+    const blanks = [0x20, 0xa0, 0x3000].map((mark) => String.fromCodePoint(mark))
+    for (const out of ['', ...blanks, blanks.join(''), blanks[0].repeat(3)]) {
+      for (const more of [[], ['--replace']]) expect(await first(out, more)).toEqual([EXIT.usage, '', 'superglass: --out needs a folder here, and a name that is empty or all blanks is none: give --out . for the folder that the command runs in.'])
+    }
     expect(await everyFile(row)).toEqual(['mine.txt'])
     expect((await first('.', ['--replace']))[0]).toBe(EXIT.ok)
     expect(await everyFile(row)).toEqual(['mine.txt', ...holding((await listed(workspace)).map((file) => file.path))].sort())

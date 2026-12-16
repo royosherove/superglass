@@ -287,6 +287,50 @@ describe('superglass draw-from', () => {
     expect(fenced(ran.out)).toBe(text)
   })
 
+  /** A file of a case's own, written under the name it is given. */
+  async function written(dir: string, name: string, bytes: Uint8Array | string): Promise<string> {
+    const file = path.join(await folder(dir), name)
+    await writeFile(file, bytes)
+    return file
+  }
+
+  /** A file that is refused for what it is, with the flag or without it: the one sentence, no word of a secret, and nothing stored. */
+  async function refusedForWhatItIs(file: string, said: string): Promise<void> {
+    const dir = await folder(`refused-${path.basename(file)}`)
+    for (const flags of [[], ['--send-anyway']]) {
+      const ran = await arch3d(['draw-from', file, ...flags], { cwd: dir })
+      expect([file, ran.code, ran.out]).toEqual([file, EXIT.refused, ''])
+      expect(ran.err).toContain(said)
+      expect(ran.err).not.toContain('seems to hold a secret')
+      expect(ran.err).not.toContain('--send-anyway')
+    }
+    expect(await readdir(dir)).toEqual([])
+  }
+
+  const notHandedOver = (name: string): string => `"${name}" is not a text an agent can be handed: a shape is drawn from it, or it is a picture or a 3D model.`
+  // The eight bytes that begin a PNG, and the length of its first chunk.
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d])
+  // "%PDF-1.7", a line feed, and the four high bytes that a PDF carries on its second line.
+  const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a])
+
+  it('says of an empty file that there is nothing to draw from, with the flag or without it, and stores nothing', async () => {
+    await refusedForWhatItIs(await written('empty-files', 'empty.yml', ''), '"empty.yml" is empty: there is nothing to draw from.')
+  })
+
+  it('says of a picture that it is not a text an agent can be handed, with the flag or without it, and stores nothing', async () => {
+    await refusedForWhatItIs(await written('picture-files', 'photo.png', PNG), notHandedOver('photo.png'))
+  })
+
+  it('says of a 3D model that it is not a text an agent can be handed, with the flag or without it, and stores nothing', async () => {
+    await refusedForWhatItIs(path.join(FIXTURES, 'fixtures/model.obj'), notHandedOver('model.obj'))
+  })
+
+  it('says what a file that is no text is, and nothing of what its name or its text seems to hold: an empty file, a PDF and a text under the name of a picture', async () => {
+    await refusedForWhatItIs(await written('named-files', 'prod.tfstate', ''), '"prod.tfstate" is empty: there is nothing to draw from.')
+    await refusedForWhatItIs(await written('named-files', 'credentials.pdf', PDF), '"credentials.pdf" is not plain text: it cannot be handed to any agent yet.')
+    await refusedForWhatItIs(await written('named-files', 'credentials.png', 'password: hunter2\n'), notHandedOver('credentials.png'))
+  })
+
   it('refuses a folder and a device at the path, and reads nothing of them', async () => {
     const dir = await folder('not-a-file')
     const onFolder = await arch3d(['draw-from', '.'], { cwd: dir })
