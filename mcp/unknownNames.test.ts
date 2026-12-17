@@ -2,6 +2,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { CHAT_TOOLS, DENIED_TOOLS } from '../server/agent/harnesses'
 import { show } from '../src/api/fields'
 import type { Backend } from './backend'
 import { createMcpServer } from './server'
@@ -33,14 +34,14 @@ interface Connected {
 const made: Connected[] = []
 
 /** A server of the tools with a client of its own. Its backend refuses every call. */
-async function connected(): Promise<Connected> {
+async function connected(options: { chat?: readonly string[]; chatId?: string } = {}): Promise<Connected> {
   const backend = {
     call: async () => {
       throw new Error(NO_SERVER)
     },
     close: async () => {},
   } as unknown as Backend
-  const server = createMcpServer(backend, { launch: () => true })
+  const server = createMcpServer(backend, { launch: () => true, ...options })
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
   const client = new Client({ name: 'unknown-names-test', version: '1.0.0' })
   await Promise.all([server.connect(serverSide), client.connect(clientSide)])
@@ -54,11 +55,48 @@ async function answer(client: Client, name: string, args: Record<string, unknown
   return result.content.map((block) => block.text ?? '').join('\n')
 }
 
+type Tool = Awaited<ReturnType<Client['listTools']>>['tools'][number]
+
+/** The last line of a refusal of an argument that a tool does not have: its arguments as the list of the tools names them. */
+function takes(tool: Tool): string {
+  return `${tool.name} takes: ${Object.keys(tool.inputSchema.properties ?? {})
+    .map((name) => `"${name}"`)
+    .join(', ')}.`
+}
+
+/** The answer to a call of a tool that is not on a list: the names of that list, in its order. */
+async function noSuchTool(asking: Client, name: string): Promise<string> {
+  const { tools } = await asking.listTools()
+  return `There is no tool called ${name}. The tools here: ${tools.map((tool) => tool.name).join(', ')}.`
+}
+
 let client: Client
+/** What `get_catalogue` takes, as the list of the tools says it. */
+let catalogueTakes: string
 
 beforeAll(async () => {
   client = (await connected()).client
+  const { tools } = await client.listTools()
+  catalogueTakes = takes(tools.find((tool) => tool.name === 'get_catalogue') as Tool)
 })
+
+/** Every tool of a list refuses a key it does not have with its own arguments in the last line, and says the key once. */
+async function expectEveryToolSaysWhatItTakes(asking: Client): Promise<string[]> {
+  const { tools } = await asking.listTools()
+  const silent: string[] = []
+  for (const tool of tools) {
+    const text = await answer(asking, tool.name, { [HOSTILE]: true })
+    if (text === NO_SERVER) {
+      silent.push(tool.name)
+      continue
+    }
+    expect(text.split('\n').at(-1), tool.name).toBe(takes(tool))
+    expect(text.split(show(HOSTILE)), tool.name).toHaveLength(2)
+    expect(text.split('\n').length, tool.name).toBeLessThanOrEqual(7)
+  }
+  expect(silent).toEqual(['list_diagrams'])
+  return tools.map((tool) => tool.name)
+}
 
 afterAll(async () => {
   for (const one of made) {
@@ -66,6 +104,11 @@ afterAll(async () => {
     await one.server.close()
   }
 })
+
+/** The arguments of a batch of this many operations, each of a name that is no operation. */
+function unknownOperations(count: number): Record<string, unknown> {
+  return { id: 'checkout', ops: Array.from({ length: count }, () => ({ op: 'nope' })) }
+}
 
 describe('an argument that a tool does not have', () => {
   it('is said cut, on one line and in letters alone, by every tool', async () => {
@@ -86,12 +129,13 @@ describe('an argument that a tool does not have', () => {
 
   it('is said in sixty letters, however long it is', async () => {
     const text = await answer(client, 'get_catalogue', { ['k'.repeat(100_000)]: true })
-    expect(text).toBe(`${REFUSAL}Unrecognized key: "${'k'.repeat(60)}…"`)
+    expect(text).toBe(`${REFUSAL}Unrecognized key: "${'k'.repeat(60)}…"\n${catalogueTakes}`)
   })
 
   it('is one of five that are named: the rest are counted', async () => {
     const text = await answer(client, 'get_catalogue', Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`key${i}`, true])))
-    expect(text).toBe(`${REFUSAL}Unrecognized keys: "key0", "key1", "key2", "key3", "key4" and 995 more`)
+    expect(text).toBe(`${REFUSAL}Unrecognized keys: "key0", "key1", "key2", "key3", "key4" and 995 more\n${catalogueTakes}`)
+    expect(await answer(client, 'get_catalogue', { key0: true })).toBe(`${REFUSAL}Unrecognized key: "key0"\n${catalogueTakes}`)
   })
 
   it('is said so inside an argument that is an object too', async () => {
@@ -101,15 +145,84 @@ describe('an argument that a tool does not have', () => {
   })
 
   it('reads as the library says it where the keys are plain', async () => {
-    expect(await answer(client, 'get_catalogue', { abcdefghijklmnopqrst: true })).toBe(`${REFUSAL}Unrecognized key: "abcdefghijklmnopqrst"`)
-    expect(await answer(client, 'get_catalogue', { serach: 'x', grup: 'y' })).toBe(`${REFUSAL}Unrecognized keys: "serach", "grup"`)
+    expect(await answer(client, 'get_catalogue', { abcdefghijklmnopqrst: true })).toBe(`${REFUSAL}Unrecognized key: "abcdefghijklmnopqrst"\n${catalogueTakes}`)
+    expect(await answer(client, 'get_catalogue', { serach: 'x', grup: 'y' })).toBe(`${REFUSAL}Unrecognized keys: "serach", "grup"\nDid you mean "search"? ${catalogueTakes}`)
+  })
+
+  it('is answered with the arguments the tool takes, as the list of the tools names them, by every tool', async () => {
+    const names = await expectEveryToolSaysWhatItTakes(client)
+    expect(names.length).toBeGreaterThan(30)
+  })
+
+  it('is answered so by every tool of a chat', async () => {
+    const names = await expectEveryToolSaysWhatItTakes((await connected({ chat: CHAT_TOOLS, chatId: 'c1' })).client)
+    expect(names.length).toBeGreaterThan(10)
+    expect(names.length).toBeLessThan((await client.listTools()).tools.length)
+  })
+
+  it('is asked which argument was meant: the nearest first, three at the most, for the first such key alone', async () => {
+    expect(await answer(client, 'get_catalogue', { serach: 'SENT' })).toBe(`${REFUSAL}Unrecognized key: "serach"\nDid you mean "search"? ${catalogueTakes}`)
+    expect(await answer(client, 'get_catalogue', { operaton: true, serach: 'x' })).toBe(`${REFUSAL}Unrecognized keys: "operaton", "serach"\nDid you mean "operation" or "operations"? ${catalogueTakes}`)
+    // A name that every object has is a key like any other.
+    expect(await answer(client, 'get_catalogue', { constructor: 1 })).toBe(`${REFUSAL}Unrecognized key: "constructor"\n${catalogueTakes}`)
+  })
+
+  it('is asked for the arguments that its own parts name, in the order of the list, by every tool that takes them', async () => {
+    const { tools } = await client.listTools()
+    const takesBoth = tools.filter((tool) => ['id', 'diagram'].every((name) => Object.hasOwn(tool.inputSchema.properties ?? {}, name)))
+    for (const tool of takesBoth) {
+      for (const key of ['diagram_id', 'diagramId', 'diagram-id']) expect((await answer(client, tool.name, { [key]: 'x' })).split('\n').at(-1), `${tool.name} ${key}`).toBe(`Did you mean "id" or "diagram"? ${takes(tool)}`)
+    }
+    expect(takesBoth.length).toBeGreaterThan(5)
+    const one = tools.find((tool) => tool.name === 'get_diagram') as Tool
+    for (const key of ['diagram_id', 'diagramId']) expect((await answer(client, one.name, { [key]: 'x' })).split('\n').at(-1), key).toBe(`Did you mean "id"? ${takes(one)}`)
+  })
+
+  it('of five letters or fewer is asked for the arguments one edit away alone: a letter more, less or other, or two neighbours swapped', async () => {
+    const { tools } = await client.listTools()
+    const last = async (name: string, key: string): Promise<string> => (await answer(client, name, { [key]: 'x' })).split('\n').at(-1) as string
+    const picture = takes(tools.find((tool) => tool.name === 'screenshot_diagram') as Tool)
+    // "time" is two letters away: a guess would lead away from "width" and "height".
+    expect(await last('screenshot_diagram', 'size')).toBe(picture)
+    expect(await last('screenshot_diagram', 'tiem')).toBe(`Did you mean "time"? ${picture}`)
+    expect(await last('screenshot_diagram', 'wdth')).toBe(`Did you mean "width"? ${picture}`)
+    expect(await last('get_catalogue', 'grup')).toBe(`Did you mean "group"? ${catalogueTakes}`)
+    // "pack" is two edits away.
+    expect(await last('get_catalogue', 'paks')).toBe(`Did you mean "packs"? ${catalogueTakes}`)
+    // A longer key is asked as everywhere in the app.
+    expect(await last('get_diagram', 'fromat')).toBe(`Did you mean "format"? ${takes(tools.find((tool) => tool.name === 'get_diagram') as Tool)}`)
+    expect(await last('apply_ops', 'dry_run')).toBe(`Did you mean "dryRun"? ${takes(tools.find((tool) => tool.name === 'apply_ops') as Tool)}`)
+  })
+
+  it('gets the last of seven lines where the line that names it was cut', async () => {
+    const lines = (await answer(client, 'apply_ops', { ...unknownOperations(10_000), operations: [] })).split('\n')
+    expect(lines).toHaveLength(7)
+    expect(lines[5]).toBe('And 9996 more. Correct these and send again.')
+    const { tools } = await client.listTools()
+    expect(lines[6]).toBe(takes(tools.find((tool) => tool.name === 'apply_ops') as Tool))
+  })
+
+  it('changes no other answer: a key inside an argument, a wrong value, an argument that is missing, no argument at all', async () => {
+    vi.mocked(sayUnknownNamesShort).mockImplementationOnce(() => {})
+    const plain = (await connected()).client
+    const calls: Array<[string, Record<string, unknown>]> = [
+      ['create_diagram', { name: 'Made', fromDrawio: { nope: true } }],
+      ['run_scenario', { id: 'checkout', import: { nope: true } }],
+      ['show_scenario', { id: 'checkout', breakpoint: { nope: true } }],
+      ['layout_diagram', { id: 'checkout', spacing: { nope: true } }],
+      ['get_catalogue', { details: 'yes' }],
+      ['apply_ops', { id: 'checkout' }],
+      ['get_catalogue', {}],
+    ]
+    for (const [name, args] of calls) {
+      const here = await answer(client, name, args)
+      expect(here, name).toBe(await answer(plain, name, args))
+      expect(here, name).not.toContain(' takes: ')
+    }
+    // The library reads the arguments as a record and leaves this key out: the call is one with no argument.
+    expect(await answer(client, 'get_catalogue', JSON.parse('{"__proto__": 1}') as Record<string, unknown>)).toBe(await answer(plain, 'get_catalogue', {}))
   })
 })
-
-/** The arguments of a batch of this many operations, each of a name that is no operation. */
-function unknownOperations(count: number): Record<string, unknown> {
-  return { id: 'checkout', ops: Array.from({ length: count }, () => ({ op: 'nope' })) }
-}
 
 describe('arguments that are refused in many lines', () => {
   it('are said in the first five lines, and the rest are counted', async () => {
@@ -136,11 +249,36 @@ describe('arguments that are refused in many lines', () => {
 
 describe('a tool that is not on the list', () => {
   it('is refused in a sentence of the server, its name cut, on one line and in letters alone', async () => {
-    expect(await answer(client, HOSTILE, {})).toBe(`There is no tool called ${show(HOSTILE)}.`)
-    expect(await answer(client, 't'.repeat(100_000), {})).toBe(`There is no tool called "${'t'.repeat(60)}…".`)
-    expect(await answer(client, 'get_catalog', {})).toBe('There is no tool called "get_catalog".')
+    expect(await answer(client, HOSTILE, {})).toBe(await noSuchTool(client, show(HOSTILE)))
+    expect(await answer(client, 't'.repeat(100_000), {})).toBe(await noSuchTool(client, `"${'t'.repeat(60)}…"`))
+    expect(await answer(client, 'get_catalog', {})).toBe(await noSuchTool(client, '"get_catalog"'))
     // A name that every object has is no tool either.
-    expect(await answer(client, 'constructor', {})).toBe('There is no tool called "constructor".')
+    expect(await answer(client, 'constructor', {})).toBe(await noSuchTool(client, '"constructor"'))
+  })
+
+  it('is answered with the tools of the list, name for name, and with no guess', async () => {
+    const text = await answer(client, 'get_catalog', {})
+    const { tools } = await client.listTools()
+    expect(text.split('\n')).toHaveLength(1)
+    expect(text.startsWith('There is no tool called "get_catalog". The tools here: list_diagrams, ')).toBe(true)
+    expect(text.slice(text.indexOf('here: ') + 6, -1).split(', ')).toEqual(tools.map((tool) => tool.name))
+    expect(await answer(client, 'update_diagram', {})).not.toContain('Did you mean')
+  })
+
+  it('is answered to a chat with the tools of the chat alone, also where the chat is denied the tool', async () => {
+    const chat = (await connected({ chat: CHAT_TOOLS, chatId: 'c1' })).client
+    const listed = (await chat.listTools()).tools.map((tool) => tool.name)
+    const off = (await client.listTools()).tools.map((tool) => tool.name).filter((name) => !listed.includes(name))
+    expect(off).toEqual(expect.arrayContaining([...DENIED_TOOLS]))
+    expect(listed.filter((name) => DENIED_TOOLS.includes(name))).toEqual([])
+    expect(listed.length).toBeGreaterThan(10)
+    for (const name of ['get_catalog', ...off]) {
+      const text = await answer(chat, name, {})
+      expect(text, name).toBe(await noSuchTool(chat, `"${name}"`))
+      expect(text.slice(text.indexOf('here: ') + 6, -1).split(', '), name).toEqual(listed)
+    }
+    const none = (await connected({ chat: [] })).client
+    expect(await answer(none, 'get_catalogue', {})).toBe('There is no tool called "get_catalogue". The tools here: none.')
   })
 
   it('leaves every tool of the list to the library, which answers as it does without this', async () => {
@@ -162,7 +300,8 @@ describe('a tool that is not on the list', () => {
     expect(await answer(other, 'first_name', {})).toBe('Answered.')
     tool.update({ name: 'second_name' })
     expect(await answer(other, 'second_name', {})).toBe('Answered.')
-    expect(await answer(other, 'first_name', {})).toBe('MCP error -32602: Tool first_name not found')
+    expect(await answer(other, 'first_name', {})).toBe(await noSuchTool(other, '"first_name"'))
+    expect(await noSuchTool(other, '"first_name"')).toContain(', second_name.')
   })
 })
 

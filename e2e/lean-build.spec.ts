@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { saidName } from '../src/drop/words.ts'
-import { BASIC, CLASSIC_BARS_HERE, CONNECT, EXAMPLE_IN_FRONT, landsConnected, landsInTheMiddle, MORE_ROWS, NOTHING_TO_PLAY, nothingToPlayFrom, PLACE_SAYS, PLAY, scenarioIs, SHAPE, TEXT, TOOLS, typeItsName } from '../src/factory/words/leanLines.ts'
+import { BASIC, CLASSIC_BARS_HERE, CONNECT, EXAMPLE_IN_FRONT, landsConnected, landsInTheMiddle, MORE_ROWS, NOTHING_TO_PLAY, nothingToPlayFrom, PLACE_SAYS, PLAY, scenarioIs, SHAPE, TEXT, TOOLS, TYPE_ADDS_A_SHAPE, typeItsName } from '../src/factory/words/leanLines.ts'
 import { TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { shippedPacks } from '../src/testing/packFolders.ts'
 import { ALONE_KEY, byCategory, drag, edgeCount, ENTER_WORD, gridStep, lastNodeIds, nodeCount, nodePosition, onDrawing, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
@@ -147,7 +147,7 @@ const emptySays = (key: string) => ({
   },
   byToolLine: {
     card: `Press ${key} and type what you want: person, AI agent, queue. Or pick one from “${SHAPE}” under the drawing, or double-click the stage and type.`,
-    build: `Press “${SHAPE}” or ${key} to add a shape by its name, or double-click the stage and type.`,
+    build: `${TYPE_ADDS_A_SHAPE}, or double-click the stage and type.`,
     plainCard: new RegExp(`, to add a box and type its name, or pick a shape from “${SHAPE}” under the drawing$`),
     plain: `Double-click anywhere to add a box. Pick other shapes from “${SHAPE}”.`,
   },
@@ -819,7 +819,7 @@ test('at 130 and at 150 per cent in a window 1,024 px wide the three stand whole
   expect(errors).toEqual([])
 })
 
-test('an empty factory and an empty plain diagram: the card and the foot say “Shape…”, and “Add a shape” opens what “Shape…” opens, the list of shapes: “agent” typed and one Return put a shape on the drawing, and the card is gone; with the Hand in the hand the foot names the tool and Esc as its way back', async ({ page }) => {
+test('an empty factory and an empty plain diagram: the card says “Shape…” and the foot that typing adds a shape, and “Add a shape” opens what “Shape…” opens, the list of shapes: “agent” typed and one Return put a shape on the drawing, and the card is gone; with the Hand in the hand the foot names the tool and Esc as its way back', async ({ page }) => {
   const errors = await opened(page, `shell=lean&${FACTORY}`)
   await emptied(page)
   await expect(page.locator(CARD)).toBeVisible()
@@ -852,7 +852,7 @@ test('an empty factory and an empty plain diagram: the card and the foot say “
   expect(errors).toEqual([])
 })
 
-test('there and back (a guard): on an empty factory and on an empty plain diagram the classic UI’s card and its status bar say what they said, to the letter; after the switch to the simple UI both say “Shape…”; back in the classic UI they are the classic sentences again and “Add a shape” opens the list of commands', async ({ page }) => {
+test('there and back (a guard): on an empty factory and on an empty plain diagram the classic UI’s card and its status bar say what they said, to the letter; after the switch to the simple UI the card says “Shape…” and the foot that typing adds a shape; back in the classic UI they are the classic sentences again and “Add a shape” opens the list of commands', async ({ page }) => {
   const errors = await opened(page, FACTORY)
   await emptied(page)
   await expect(page.locator(CARD)).toBeVisible()

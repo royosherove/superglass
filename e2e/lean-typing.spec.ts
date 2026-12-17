@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { LETTERS_RUN_SHORTCUTS, lettersRunShortcuts, SHAPE, typeItsName } from '../src/factory/words/leanLines.ts'
+import { LETTERS_RUN_SHORTCUTS, lettersRunShortcuts, lettersStartNames, noShapeFound, SHAPE, SHAPE_SAYS, SHAPE_SAYS_TYPED, TYPE_ADDS_A_SHAPE, typeItsName, underFind } from '../src/factory/words/leanLines.ts'
 import { appIsUp, edgeCount, ENTER_WORD, lastNodeIds, nodeCount, openApp, settled, ui, viewAtRest } from './helpers.ts'
 import { PLAY_KEY } from './keys.ts'
 
@@ -540,4 +540,123 @@ test('with the advanced bars in use here a letter on the drawing still opens the
   await page.keyboard.press(LETTER)
   await nothingOpenedAndNothingRan(page, before, 'in the search of the Library')
   await expect(page.locator(LIBRARY_SEARCH)).toHaveValue(LETTER)
+})
+
+/** Build of AI factory in the simple UI as the page opens it, before the drawing is emptied. */
+const BUILD = 'shell=lean&app=factory&view=build&mode=2d'
+/** The tool line's first button, whose tip says how a shape is added; and the list's sentence where no shape is found. */
+const SHAPE_BUTTON = `${LINE} button:has(.k-btn__label:text-is("${SHAPE}"))`
+const NONE = `${LIST} .lean-shapes__none`
+/** A word that finds no shape. */
+const NO_SHAPE = 'zzqx'
+/** Under which key the browser keeps the size of the interface's text. */
+const TEXT_SIZE = 'superglass.textSize'
+
+const titleOf = (page: Page, id: string): Promise<string> => page.evaluate((command) => window.__app.allCommands().find((one: { id: string }) => one.id === command).title as string, id)
+/** The key of the list of commands as the foot's button “Find” prints it, its caps joined as a sentence joins them. */
+const findKey = async (page: Page): Promise<string> => (await page.locator('.lean-foot__find .k-kbd__key').allTextContents()).join(process.platform === 'darwin' ? '' : '+')
+/** Whether the foot's sentence stands whole: no box of it holds more words than it shows. */
+const footIsWhole = (page: Page): Promise<boolean> => page.evaluate((sentence) => [document.querySelector(sentence)!, ...document.querySelector(sentence)!.children].every((box) => box.scrollWidth <= box.clientWidth), SENTENCE)
+
+/** A new drawing with nothing on it. */
+async function emptied(page: Page): Promise<void> {
+  await page.keyboard.press('Alt+ControlOrMeta+n')
+  await expect.poll(() => nodeCount(page)).toBe(0)
+  await viewAtRest(page)
+}
+
+test('where a typed letter starts the name of a shape the foot of an empty drawing, the tip of “Shape…” and the list that finds no shape say so; after the command that gives the letters to the shortcuts each says what it said before; at 1280 by 720 at the usual text the foot’s sentence stands whole, and at the largest text in a window of 1,024 px a rest of the pointer says it whole', async ({ page }) => {
+  await openApp(page, BUILD)
+  await emptied(page)
+  const typed = `${TYPE_ADDS_A_SHAPE}, or double-click the stage and type.`
+  const none = noShapeFound(NO_SHAPE, await titleOf(page, 'insert.aws'))
+  const key = await findKey(page)
+  expect(key, 'the foot’s button prints a key').not.toBe('')
+  // The sentence of an empty drawing where a letter starts no name, around the key that the card over it prints for a new shape.
+  const byKey = `Press “${SHAPE}” or ${await page.locator('[data-testid="build-start"] .build-start__hint .k-kbd').textContent()} to add a shape by its name, or double-click the stage and type.`
+
+  await expect(page.locator(SENTENCE)).toHaveText(typed)
+  await expect.poll(() => footIsWhole(page), 'the sentence stands whole in its box').toBe(true)
+  await expect(page.locator(SHAPE_BUTTON)).toHaveAttribute('title', SHAPE_SAYS_TYPED)
+  await page.keyboard.type(NO_SHAPE)
+  await expect(page.locator(FIELD)).toHaveValue(NO_SHAPE)
+  await expect(page.locator(NONE)).toHaveText(`${none} ${underFind(key)}`)
+  await page.keyboard.press('Escape')
+  await expect(page.locator(LIST)).toHaveCount(0)
+
+  // The letters are the shortcuts': each says what it said before, with no reload.
+  expect(await page.evaluate((id) => window.__app.runCommand(id) as boolean, LETTERS)).toBe(true)
+  await expect(page.locator(SENTENCE)).toHaveText(byKey)
+  await expect(page.locator(SHAPE_BUTTON)).toHaveAttribute('title', SHAPE_SAYS)
+  await page.locator(SHAPE_BUTTON).click()
+  await expect(page.locator(FIELD)).toBeFocused()
+  await page.keyboard.type(NO_SHAPE)
+  await expect(page.locator(NONE)).toHaveText(none)
+  await page.keyboard.press('Escape')
+  await expect(page.locator(LIST)).toHaveCount(0)
+
+  // Given back to the names of shapes.
+  expect(await page.evaluate((id) => window.__app.runCommand(id) as boolean, LETTERS)).toBe(true)
+  await expect(page.locator(SENTENCE)).toHaveText(typed)
+  await expect(page.locator(SHAPE_BUTTON)).toHaveAttribute('title', SHAPE_SAYS_TYPED)
+
+  // The largest text in a narrow window: the foot's room may end the sentence early, and a rest of the pointer says it whole.
+  await page.setViewportSize({ width: 1024, height: 720 })
+  await page.evaluate((size) => window.localStorage.setItem(size, JSON.stringify({ step: '150' })), TEXT_SIZE)
+  await page.reload()
+  await appIsUp(page)
+  await emptied(page)
+  expect(await page.evaluate(() => document.documentElement.getAttribute('data-text-size'))).toBe('150')
+  await expect(page.locator(SENTENCE)).toHaveText(typed)
+  await page.locator(SENTENCE).hover()
+  await expect(page.getByRole('tooltip')).toHaveText(typed)
+})
+
+/** What the place line says at its right; and under which key the browser keeps that the sentence of the letters was said. */
+const SAID = '[data-testid="lean-said"]'
+const LETTERS_SAID = 'superglass.lean.lettersSaid'
+/** Every message that the page holds at this moment. */
+const messages = (page: Page): Promise<string[]> => page.evaluate(() => window.__app.useUI.getState().toasts.map((toast: { message: string }) => toast.message) as string[])
+
+test('one letter typed on the drawing and Escape: the line says once how typed letters run shortcuts again; a word of two letters, or a press beside the list, says nothing; after a reload it is not said again', async ({ page }) => {
+  await openApp(page, BUILD_WITH_SHAPES)
+  await viewAtRest(page)
+  const said = lettersStartNames(await findKey(page))
+
+  // A word of two letters, taken back.
+  await page.keyboard.type('va')
+  await expect(page.locator(FIELD)).toHaveValue('va')
+  await page.keyboard.press('Escape')
+  await expect(page.locator(LIST)).toHaveCount(0)
+  expect(await messages(page)).not.toContain(said)
+
+  // One letter, and a press beside the list.
+  await page.keyboard.press('v')
+  await expect(page.locator(FIELD)).toHaveValue('v')
+  const list = (await page.locator(LIST).boundingBox())!
+  await page.mouse.click(list.x + list.width + 60, list.y + 20)
+  await expect(page.locator(LIST)).toHaveCount(0)
+  expect(await messages(page)).not.toContain(said)
+
+  // One letter and Escape: said at the right of the place line, and the keyboard is the drawing's.
+  await page.keyboard.press('v')
+  await expect(page.locator(FIELD)).toHaveValue('v')
+  await page.keyboard.press('Escape')
+  await expect(page.locator(LIST)).toHaveCount(0)
+  await expect(page.locator(SAID)).toHaveText(said)
+  await page.keyboard.press(PLAY_KEY)
+  await expect.poll(() => plays(page)).toBe(true)
+  await page.keyboard.press(PLAY_KEY)
+  await expect.poll(() => plays(page)).toBe(false)
+
+  // Kept once the message has lived its life; after a reload it is not said again.
+  await expect.poll(() => page.evaluate((key) => window.localStorage.getItem(key), LETTERS_SAID), { timeout: 60_000 }).not.toBeNull()
+  await page.reload()
+  await appIsUp(page)
+  await viewAtRest(page)
+  await page.keyboard.press('v')
+  await expect(page.locator(FIELD)).toHaveValue('v')
+  await page.keyboard.press('Escape')
+  await expect(page.locator(LIST)).toHaveCount(0)
+  expect(await messages(page)).not.toContain(said)
 })

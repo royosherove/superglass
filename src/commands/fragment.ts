@@ -3,6 +3,7 @@ import { arrivingFile, carriedFiles, withCarried } from '../files/carry'
 import { readShapeFile, withRoom } from '../files/refs'
 import { readFiles } from '../files/table'
 import type { FileTable } from '../files/table'
+import { GLOW_BOUNDS } from '../look/glow'
 import { LOOKS_ASKED } from '../look/kept'
 import type { LookAsked } from '../look/palette'
 import { namesModel } from '../solid/body'
@@ -281,6 +282,7 @@ function nodeStyle(raw: unknown): Partial<NodeStyle> {
     opacity: finite(raw.opacity, 0, 1),
     font: oneOf(raw.font, SHAPE_FONTS),
     iconMode: oneOf(raw.iconMode, ICON_MODES),
+    glow: finite(raw.glow, GLOW_BOUNDS.least, GLOW_BOUNDS.most) || undefined,
     // What a drawing look kept of the shape goes with its copy, so that the two come back alike.
     fillDrawn: color(raw.fillDrawn),
     markColorDrawn: raw.markColorDrawn === NO_MARK_COLOUR ? NO_MARK_COLOUR : autoColor(raw.markColorDrawn),
@@ -445,6 +447,7 @@ function parseEdge(raw: unknown, nodeIds: ReadonlySet<ID>): EdgeItem | null {
       fontSize: finite(style.fontSize, TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most),
       textColor: color(style.textColor),
       textBackground: color(style.textBackground),
+      glow: finite(style.glow, GLOW_BOUNDS.least, GLOW_BOUNDS.most) || undefined,
       colorDrawn: autoColor(style.colorDrawn),
     }),
     flow: Object.keys(flow).length > 0 ? flow : undefined,

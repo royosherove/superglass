@@ -9,7 +9,7 @@ import { formatChord, getCommand, isFunctionKey, liveChord, onCommandRan, regist
 import { openScenario, useRun } from '../../factory'
 import { factoryDoc } from '../../factory/engine/testkit'
 import { takeRunOff } from '../../factory/runStore'
-import { CONNECT, MORE, NOTHING_TO_PLAY, nothingToPlayFrom, PLAY, PRESSED_WORDS_STOPPED, SHAPE, SHAPE_SAYS, SHAPES, TEXT, TOOL_LINE_STOPPED, TOOLS, WHAT_IT_DOES } from '../../factory/words/leanLines'
+import { CONNECT, MORE, NOTHING_TO_PLAY, nothingToPlayFrom, PLAY, PRESSED_WORDS_STOPPED, SHAPE, SHAPE_SAYS_TYPED, SHAPES, TEXT, TOOL_LINE_STOPPED, TOOLS, WHAT_IT_DOES } from '../../factory/words/leanLines'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { asSentence, kindName } from '../../model/shapeWords'
 import { LESS_MOTION_HOLDS_LOOPS } from '../../factory/words/nothingPlays'
@@ -143,7 +143,7 @@ describe('the tool line of the simple UI', () => {
     expect([line()?.getAttribute('role'), line()?.getAttribute('aria-label'), words()]).toEqual(['group', TOOLS, [SHAPE, CONNECT, TEXT]])
     const [shape, connect, text] = buttons()
     for (const button of [shape, connect, text]) expect(button.className).toMatch(/\bk-btn\b.*\bk-btn--default\b/)
-    expect([shape.querySelector('kbd'), shape.disabled, shape.title]).toEqual([null, false, SHAPE_SAYS])
+    expect([shape.querySelector('kbd'), shape.disabled, shape.title]).toEqual([null, false, SHAPE_SAYS_TYPED])
     expect([connect.querySelector('kbd'), text.querySelector('kbd'), connect.disabled, text.disabled]).toEqual([null, null, false, false])
     expect([lit(), runs()]).toEqual([[false, false, false], [null, CONNECT_TOOL, TEXT_IN_HAND]])
   })

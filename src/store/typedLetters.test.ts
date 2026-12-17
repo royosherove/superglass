@@ -16,6 +16,8 @@ import { chooseTypedLetters, resetTypedLetters, useTypedLetters } from './typedL
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const KEY = 'superglass.lean.letters'
+/** Under which key the browser keeps that the sentence of the letters was said. */
+const SAID = 'superglass.lean.lettersSaid'
 /** The key of the switch of single-key shortcuts, which is the list of commands' own. */
 const SINGLE_KEYS = 'superglass.singleKeys'
 
@@ -187,6 +189,46 @@ describe('what typed letters do in the simple UI, as this browser keeps the choi
     page.resetTypedLetters()
     expect([ofKey(read, SINGLE_KEYS), ofKey(write, SINGLE_KEYS), ofKey(remove, SINGLE_KEYS)]).toEqual([0, 0, 0])
     expect(localStorage.getItem(SINGLE_KEYS)).toBe('on')
+  })
+})
+
+describe('that the sentence of the letters was said, as this browser keeps it', () => {
+  it('keeps under a key of its own that the sentence of the letters was said, as `on`: nothing is read as the file loads, the browser is read when it is first asked, once, and what is kept holds in a new loading of the page; the key of the choice is neither read nor written by it', async () => {
+    const { read, write } = counted()
+    const page = await pageIn('lean')
+    expect(ofKey(read, SAID)).toBe(0)
+    expect([page.lettersWereSaid(), page.lettersWereSaid(), ofKey(read, SAID)]).toEqual([false, false, 1])
+    page.keepLettersSaid()
+    expect([page.lettersWereSaid(), localStorage.getItem(SAID), ofKey(write, SAID), ofKey(read), ofKey(write)]).toEqual([true, 'on', 1, 0, 0])
+    expect((await pageIn('lean')).lettersWereSaid()).toBe(true)
+  })
+
+  it('a second window follows what was said in the first: told by the browser that the key changed, or that all it kept was cleared, it is read anew when it is next asked', async () => {
+    const page = await pageIn('lean')
+    expect(page.lettersWereSaid()).toBe(false)
+    localStorage.setItem(SAID, 'on')
+    heard('superglass.lean.bars')
+    expect(page.lettersWereSaid()).toBe(false)
+    heard(SAID)
+    expect(page.lettersWereSaid()).toBe(true)
+    localStorage.clear()
+    heard(null)
+    expect(page.lettersWereSaid()).toBe(false)
+  })
+
+  it('where the browser blocks its storage the sentence counts as said until the page closes, and nothing throws', async () => {
+    blocked('localStorage')
+    const page = await pageIn('lean')
+    expect(page.lettersWereSaid()).toBe(false)
+    expect(() => page.keepLettersSaid()).not.toThrow()
+    expect(page.lettersWereSaid()).toBe(true)
+  })
+
+  it('in the classic UI the sentence is not owed: nothing is read and nothing is kept', async () => {
+    const { read, write } = counted()
+    const page = await pageIn('full')
+    page.keepLettersSaid()
+    expect([page.lettersWereSaid(), ofKey(read, SAID), ofKey(write, SAID), localStorage.getItem(SAID)]).toEqual([true, 0, 0, null])
   })
 })
 

@@ -418,7 +418,7 @@ describe('parseDocument reads the colour of the text of a connector and of the p
     const { doc, warnings, style } = read('#AbC', '#102030')
     expect([style.textColor, style.textBackground, warnings]).toEqual(['#AbC', '#102030', []])
     const file = serializeDocument(doc)
-    expect(file).toMatch(/"fontSize":\s*18,\s*"textColor":\s*"#AbC",\s*"textBackground":\s*"#102030",\s*"colorDrawn"/)
+    expect(file).toMatch(/"fontSize":\s*18,\s*"textColor":\s*"#AbC",\s*"textBackground":\s*"#102030",\s*"glow":\s*0\.7,\s*"colorDrawn"/)
     expect(serializeDocument(expectSound(JSON.parse(file)).doc)).toBe(file)
   })
 

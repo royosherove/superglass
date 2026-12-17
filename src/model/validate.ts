@@ -8,6 +8,7 @@ import type { ShapeParts } from '../solid/parts'
 import { baseOf, boxOfModel, solidOf } from '../solid/solid'
 import { readShapeFile } from '../files/refs'
 import { entryOf, readFiles, type FileTable } from '../files/table'
+import { GLOW_BOUNDS } from '../look/glow'
 import {
   ARROW_HEADS,
   COMPARISONS,
@@ -1482,6 +1483,9 @@ function buildNode(
   if (font !== undefined) node.style.font = font
   const iconMode = style?.optional('iconMode', choice(ICON_MODES))
   if (iconMode !== undefined) node.style.iconMode = iconMode
+  // A glow of 0 is no glow: the style then has no such property.
+  const glow = style?.optional('glow', number(GLOW_BOUNDS.least, GLOW_BOUNDS.most))
+  if (glow) node.style.glow = glow
   if (style) readDrawn(report, style, node.style, SHAPE_DRAWN)
   if (conceptId !== undefined) node.concept = conceptId
   const sim = buildNodeSim(r)
@@ -1848,6 +1852,8 @@ function buildEdge(
   // Optional too: a connector that says no colour for its text or for the plate under it has no such property.
   put(edge.style, 'textColor', style.optional('textColor', color))
   put(edge.style, 'textBackground', style.optional('textBackground', color))
+  // A glow of 0 is no glow: the connector then has no such property.
+  put(edge.style, 'glow', style.optional('glow', number(GLOW_BOUNDS.least, GLOW_BOUNDS.most)) || undefined)
   readDrawn(report, style, edge.style, CONNECTOR_DRAWN)
   const flow = buildEdgeFlow(r)
   if (flow) edge.flow = flow
@@ -4379,14 +4385,14 @@ const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoo
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
-const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn'])
+const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn'])
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'style', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until'])
 const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'wide', 'outBends', 'backBends', 'outLabel', 'backLabel', 'hidden'])
 const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'inside', 'insideAt'])
 const INSIDE_PLACE_KEYS = keysOf<InsidePlace>()(['side', 'offset'])
-const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity', 'fontSize', 'textColor', 'textBackground', 'colorDrawn'])
+const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity', 'fontSize', 'textColor', 'textBackground', 'glow', 'colorDrawn'])
 const EDGE_FLOW_KEYS = keysOf<EdgeFlow>()(['enabled', 'speed', 'weight', 'color', 'size'])
 
 // The AI factory parts: the run properties of a shape and of a connector, and the document's scenarios, kinds of

@@ -3,13 +3,14 @@ import type { KeyboardEvent, PointerEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { isOfficialArt, packArtwork } from '../../art'
 import { pointerOnStage } from '../../commands/context'
+import { FIND_A_COMMAND } from '../../commands/defs/help'
 import { layCfnTypeCommands } from '../../commands/defs/insertCfn'
 import { commandHint } from '../../commands/meta'
 import { nextCommandIndex } from '../../commands/palette/model'
 import type { PaletteItem } from '../../commands/palette/model'
-import { allCommands, keyWord, onCommandsChanged, runCommand } from '../../commands/registry'
+import { allCommands, keyWord, onCommandsChanged, runCommand, shortcutLabel } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
-import { FAMILIES, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_SAYS, shapeListKeys, SHAPES } from '../../factory/words/leanLines'
+import { FAMILIES, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_SAYS, SHAPE_SAYS_TYPED, shapeListKeys, SHAPES, underFind } from '../../factory/words/leanLines'
 import { onPointerCrossesStage } from '../../scene/pointerOver'
 import { useDoc } from '../../store/docStore'
 import { useActiveLayer } from '../../store/selectors'
@@ -31,6 +32,8 @@ import { ShapeIcon } from '../rail/ShapeIcon'
 import { useShapeTheme } from '../rail/themes'
 import { AwsHolder } from './AwsHolder'
 import { useCutEdges } from './cutEdges'
+import { useLetterStartsAName } from './letterStarts'
+import { oneLetterTakenBack } from './lettersSaid'
 import { useAreaGivesWay } from './namesRoom'
 import { awsCount, carryOffTheList, entryOf, familyOf, familyRows, joinedBy, kindRows, landKind, landsSays, lastUsedUnder, lightBegins, namesOf, stripOf, takeInHand, typedKinds, usedBefore } from './shapeRows'
 import type { Family } from './shapeRows'
@@ -214,6 +217,8 @@ function List({ close, first }: { close: () => void; first: string }) {
   const softEdges = (rolls: boolean) => (rolls ? { 'data-more-above': goesOn.above || undefined, 'data-more-below': goesOn.below || undefined, onScroll: goesOn.measure } : undefined)
   const layer = useActiveLayer()
   const door = useCommand(AWS_DOOR)
+  // Where a typed letter starts the name of a shape, a word that finds none may have been meant for the list of commands: the sentence of no shape then names the foot's button of that list, with its key.
+  const typing = useLetterStartsAName()
   // What the line says hangs on what is selected, on the shapes' names and on whether the pointer rests on the drawing: read again when one of them changes.
   useUI((s) => s.selection)
   useDoc((s) => s.doc.nodes)
@@ -267,8 +272,10 @@ function List({ close, first }: { close: () => void; first: string }) {
   // A first text is a word begun: the caret stands after it.
   useLayoutEffect(() => field.current?.setSelectionRange(first.length, first.length), [first])
 
-  /** A key of the open list. One typed in the field is the field's. A character typed while the keyboard is on one of the list's buttons is a word begun, as on the rail: it stands in the field after what stood there, the field has the keyboard with the caret after it, and the press is cancelled, so that no shortcut runs behind the list and the field does not take the character twice. Space presses the button that it is on. */
+  /** A key of the open list. Esc that takes back the one letter which opened the list is told (./lettersSaid.ts). One typed in the field is the field's. A character typed while the keyboard is on one of the list's buttons is a word begun, as on the rail: it stands in the field after what stood there, the field has the keyboard with the caret after it, and the press is cancelled, so that no shortcut runs behind the list and the field does not take the character twice. Space presses the button that it is on. */
   const onButtonKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+    // Esc closes the list in the panel around this box, which hears the key after it. Where one typed letter opened the list and stands alone in its field still, the hand may have meant a shortcut.
+    if (e.key === 'Escape' && !isImeKey(e.nativeEvent) && [...first].length === 1 && typed === first) oneLetterTakenBack()
     const input = field.current
     if (!input || e.target === input || isImeKey(e.nativeEvent) || e.key === ' ' || !typesText(e)) return
     e.preventDefault()
@@ -350,7 +357,7 @@ function List({ close, first }: { close: () => void; first: string }) {
             {kinds.map((row, index) => (
               <Row key={row.command.id} row={row} entry={entryOf(row, families)} family={searching ? familyOf(row) : undefined} id={rowId(index)} lit={index === at} says={stripId} onLight={() => setLit(index)} onPress={(e) => follow(e, row)} onLand={(keep) => land(row, { keep })} />
             ))}
-            {kinds.length === 0 && searching && <p className="lean-shapes__none">{noShapeFound(typed.trim(), door.title ?? '')}</p>}
+            {kinds.length === 0 && searching && <p className="lean-shapes__none">{[noShapeFound(typed.trim(), door.title ?? ''), ...(typing ? [underFind(shortcutLabel(FIND_A_COMMAND))] : [])].join(' ')}</p>}
           </div>
           <Strip id={stripId} row={kinds[at]} />
         </div>
@@ -369,6 +376,7 @@ export function ShapeList() {
   // Lit while a kind of shape that is no text is in the hand, by whatever road it came there.
   const kindInHand = useUI((state) => state.tool === 'place' && state.placing !== null)
   const textInHand = useCommand(TEXT_IN_HAND).checked === true
+  const typing = useLetterStartsAName()
   // The door of the cards: laid for as long as the button stands.
   useLayoutEffect(() => {
     // With a first text the list is drawn before the door answers: the field holds the text and has the keyboard, so the next key of a fast hand is the field's.
@@ -389,7 +397,7 @@ export function ShapeList() {
         label={SHAPES}
         className="lean-shapes"
         trigger={
-          <Button ref={button} className="lean-tools__button" title={SHAPE_SAYS} aria-pressed={kindInHand && !textInHand}>
+          <Button ref={button} className="lean-tools__button" title={typing ? SHAPE_SAYS_TYPED : SHAPE_SAYS} aria-pressed={kindInHand && !textInHand}>
             {SHAPE}
           </Button>
         }

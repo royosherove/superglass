@@ -187,9 +187,12 @@ describe('the words of the simple UI’s two lines', () => {
       lettersStartAName: expect.any(Function),
       lettersRunShortcuts: expect.any(Function),
       lettersDoNothing: expect.any(Function),
+      lettersStartNames: expect.any(Function),
       TOOLS: 'Tools',
       SHAPE: 'Shape…',
       SHAPE_SAYS: 'Add a shape: type what you want in the list that opens.',
+      SHAPE_SAYS_TYPED: 'Add a shape: type its name here, or type on the drawing.',
+      TYPE_ADDS_A_SHAPE: 'Type to add a shape by its name',
       TOOL_LINE_STOPPED: 'The tool line stopped working. The tools and shapes are back at the left; a reload brings the tool line again.',
       PRESSED_WORDS_STOPPED: 'The tool line no longer shows the tools of what is pressed. The bar over it has them.',
       WHAT_IT_DOES: 'What it does',
@@ -208,6 +211,7 @@ describe('the words of the simple UI’s two lines', () => {
       landsConnected: expect.any(Function),
       layerTakesNone: expect.any(Function),
       noShapeFound: expect.any(Function),
+      underFind: expect.any(Function),
       FAMILIES: 'Families',
       shapeListKeys: expect.any(Function),
       typeItsName: expect.any(Function),
@@ -343,6 +347,24 @@ describe('the words of the simple UI’s two lines', () => {
     expect([words.lettersDoNothing('Ctrl+K', 'Use single-key shortcuts'), words.lettersDoNothing(undefined, 'Use single-key shortcuts')]).toEqual([
       'Single-key shortcuts are off, so a typed letter does nothing. To turn them on, press Ctrl+K and choose “Use single-key shortcuts”.',
       'Single-key shortcuts are off, so a typed letter does nothing. To turn them on, choose “Use single-key shortcuts” in the list of commands.',
+    ])
+  })
+
+  it('says once what a letter starts and how the letters become shortcuts again, to the letter: the command by its own title after the key of the list of commands as it is handed, and with no key the list by its name; each in 120 letters at the most', () => {
+    const said = [words.lettersStartNames('Ctrl+K'), words.lettersStartNames('Cmd+K'), words.lettersStartNames(undefined)]
+    expect(said).toEqual([
+      'Letters start a shape’s name. For shortcuts instead: press Ctrl+K and choose “Typed letters run shortcuts”.',
+      'Letters start a shape’s name. For shortcuts instead: press Cmd+K and choose “Typed letters run shortcuts”.',
+      'Letters start a shape’s name. For shortcuts instead: choose “Typed letters run shortcuts” in the list of commands.',
+    ])
+    expect(said.every((sentence) => sentence.includes(`“${words.LETTERS_RUN_SHORTCUTS}”`) && sentence.length <= 120)).toBe(true)
+  })
+
+  it('says after the sentence of no shape where a command or a shape that is on the drawing is found, to the letter: under the foot’s button by its word, its key in brackets as it is handed, and no brackets where it has none', () => {
+    expect([words.underFind('Ctrl+K'), words.underFind('⌘K'), words.underFind(undefined)]).toEqual([
+      'A command, or a shape that is on the drawing, is under “Find” (Ctrl+K).',
+      'A command, or a shape that is on the drawing, is under “Find” (⌘K).',
+      'A command, or a shape that is on the drawing, is under “Find”.',
     ])
   })
 

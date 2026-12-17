@@ -11,7 +11,7 @@ import { FOOT_REWORDINGS, LET_THROUGH, PARTS, reworded, rewordedFoot, REWORDINGS
 
 const MENU = 'Menu'
 /** The words the table is handed, as the lines' folder hands them on a Mac where no tool line stands: neither the word of that line's first button nor the Hand's name, nor the word that opens the look of what is pressed. */
-const HANDED = { menu: MENU, name: 'the drawing’s name', recent: 'Recent', back: '⌥⌘Z brings it back.', chat: 'the chat', properties: 'Properties', more: 'More', shape: '', hand: '', enter: '', does: '', look: '' }
+const HANDED = { menu: MENU, name: 'the drawing’s name', recent: 'Recent', back: '⌥⌘Z brings it back.', chat: 'the chat', properties: 'Properties', more: 'More', shape: '', hand: '', enter: '', does: '', look: '', typing: '' }
 const says = (sentence: string): string => reworded(sentence, HANDED)
 /** The same where the tool line stands: both are handed in. */
 const BY_TOOL_LINE = { ...HANDED, shape: 'Shape…', hand: 'Hand tool' }
@@ -119,6 +119,19 @@ describe('the table of rewordings of the simple UI', () => {
     // Each row waits for its own word: handed the button's word and no name of the Hand, the Hand's sentence alone stays.
     const noHand = (sentence: string): string => reworded(sentence, { ...BY_TOOL_LINE, hand: '' })
     expect([noHand('Drag to pan. Scroll to zoom.'), noHand('Press / to add a shape by its name, or double-click the stage and type.')]).toEqual(['Drag to pan. Scroll to zoom.', 'Press “Shape…” or / to add a shape by its name, or double-click the stage and type.'])
+  })
+
+  it('says that typing adds a shape, to the letter, where the clause of a typed word is handed in: Build’s sentence on an empty drawing by any key of the list, and no key is said; handed no such clause it names “Shape…” before the key, and handed neither word it is the classic sentence; no other sentence is turned by the clause', () => {
+    const TYPED = { ...BY_TOOL_LINE, typing: 'Type to add a shape by its name' }
+    const typed = 'Type to add a shape by its name, or double-click the stage and type.'
+    for (const key of ['/', '⌘K', 'Ctrl+K']) {
+      const classic = `Press ${key} to add a shape by its name, or double-click the stage and type.`
+      expect([reworded(classic, TYPED), rewordedFoot(classic, TYPED), saysByToolLine(classic), says(classic)], key).toEqual([typed, typed, `Press “Shape…” or ${key} to add a shape by its name, or double-click the stage and type.`, classic])
+    }
+    // Said a second time it stays.
+    expect(reworded(typed, TYPED)).toBe(typed)
+    // Build's sentence where the list of commands has no key, the next shape joined to this one and the Hand's say what they said.
+    for (const stays of ['Double-click to drop a shape and type, or pick a part on the left.', '/ adds the next shape, joined to this one. Enter opens its options.', 'Drag to pan. Scroll to zoom.']) expect(reworded(stays, TYPED), stays).toBe(saysByToolLine(stays))
   })
 
   it('says that Return opens the name, to the letter, where that key is handed in: Build’s sentence leads with it; on a plain diagram a shape, a connector, a text, a file shape and a shape with a diagram inside say it, flat and in 3D; the rename’s chord, which would say the same deed, is not said; so the sheet’s row of a double press and the screen reader’s sentence; handed no key each is as it was, and said twice each is said once', () => {

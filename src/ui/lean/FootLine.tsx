@@ -27,6 +27,7 @@ import { usePartsShown } from '../modes/parts'
 import { useRunInHand } from '../runDebug/shown'
 import { useGestures } from '../settings/choices'
 import { LayerList } from './LayerList'
+import { useLetterStartsAName } from './letterStarts'
 import { FOOT_FORMS, useLineFit } from './lineFit'
 import { useRunOnStage } from './runOnStage'
 import { dragsInSimpleWords, footInSimpleWords } from './simpleWords'
@@ -67,6 +68,8 @@ function useSentence(): string {
   const enterPassed = useEnterPassedOver()
   const hint = useStatusHint()
   const gestures = useGestures()
+  // The sentence of an empty drawing says what a typed letter does: drawn again when that changes.
+  useLetterStartsAName()
   const holdsAShape = useDoc((s) => Object.keys(s.doc.nodes).length > 0)
   const buildRests = holdsAShape && hint === startsDrawing(paletteKeyLabel())
   return enterPassed ?? (buildRests ? dragsInSimpleWords(gestures, keyNames(IS_MAC).mod) : footInSimpleWords(hint))

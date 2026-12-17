@@ -93,6 +93,26 @@ describe('adding a connected shape', () => {
     expect(edge('bc').style).toHaveProperty('gloss', 0.4)
   })
 
+  it('gives the new shape the glow of its source', () => {
+    useDoc.getState().apply((draft) => {
+      draft.nodes.c.style.glow = 0.4
+    })
+    select(['c'])
+    const id = addConnectedShape('right')!
+    expect(node(id).style.glow).toBe(0.4)
+  })
+
+  it('gives the connector to the new shape the glow of the one that it continues', () => {
+    // In Basic the new connector takes all of the look of the one that it continues.
+    useUI.setState({ appMode: 'basic' })
+    useDoc.getState().apply((draft) => {
+      draft.edges.bc.style.glow = 0.4
+    })
+    select(['c'])
+    const id = addConnectedShape('right')!
+    expect(edgeInto(id).style.glow).toBe(0.4)
+  })
+
   it('connects the selected shape to the new one, on the sides that face each other', () => {
     select(['c'])
     const east = addConnectedShape('right')!

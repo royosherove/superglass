@@ -781,6 +781,38 @@ describe('style', () => {
       expect(edge('ab').style).toHaveProperty('fromSource', 'march')
     })
   })
+
+  describe('with a glow', () => {
+    const copyFromFirst = () => {
+      select(['a'], ['ab'])
+      press('Alt+Mod+C')
+      select(['b'], ['bc'])
+    }
+
+    it('the copied style holds the glow of its source, and a paste lays it', () => {
+      useDoc.getState().apply((draft) => {
+        draft.nodes.a.style.glow = 0.4
+        draft.edges.ab.style.glow = 1
+      })
+      copyFromFirst()
+      expect(heldShapeStyle()).toHaveProperty('glow', 0.4)
+      expect(heldConnectorLook()?.style).toHaveProperty('glow', 1)
+      press('Alt+Mod+V')
+      expect(node('b').style.glow).toBe(0.4)
+      expect(edge('bc').style.glow).toBe(1)
+    })
+
+    it('a pasted style that has no glow takes the glow off', () => {
+      useDoc.getState().apply((draft) => {
+        draft.nodes.b.style.glow = 0.4
+        draft.edges.bc.style.glow = 1
+      })
+      copyFromFirst()
+      press('Alt+Mod+V')
+      expect(node('b').style).not.toHaveProperty('glow')
+      expect(edge('bc').style).not.toHaveProperty('glow')
+    })
+  })
 })
 
 describe('layers', () => {

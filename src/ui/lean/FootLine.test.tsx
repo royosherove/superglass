@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp } from '../../commands/defs/testkit'
 import { enterOpenedTheName, passesOverEnter } from '../../commands/palette/enterPassed'
-import { allCommands, chordTokens, getCommand, IS_MAC, keyWord, registerCommands, shortcutLabel, unregisterCommands } from '../../commands/registry'
+import { allCommands, chordTokens, getCommand, IS_MAC, keyWord, registerCommands, setSingleKeysEnabled, shortcutLabel, unregisterCommands } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
 import { useRun } from '../../factory'
 import { lineToFinishDoc } from '../../factory/advice/testkit'
@@ -17,6 +17,7 @@ import { DRAG_A_DOT } from '../../pointer/words'
 import { NOTHING_TYPED, useNameTyped } from '../../scene/nodes/nameTyped'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
+import { chooseTypedLetters, resetTypedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { keeping } from '../chrome/keeping'
@@ -63,8 +64,9 @@ vi.mock('../chrome/useStatus', async (original) => {
 const CALM: Keeping = keeping({ dirty: false, browserCopy: 'kept', hasFile: false })
 /** Build's sentence of rest, as the classic UI says it. */
 const AT_REST = 'Press / to add a shape by its name, or double-click the stage and type.'
-/** The same as the foot says it where the tool line stands: its first button is named before the key. */
-const AT_REST_BY_TOOL_LINE = 'Press “Shape…” or / to add a shape by its name, or double-click the stage and type.'
+/** The same as the foot says it where the tool line stands and a typed letter starts the name of a shape; and where a letter starts none: the line's first button is named before the key. */
+const AT_REST_BY_TOOL_LINE = 'Type to add a shape by its name, or double-click the stage and type.'
+const AT_REST_BY_SHAPE = 'Press “Shape…” or / to add a shape by its name, or double-click the stage and type.'
 /** “Edit what it does in a run” as the Build view has it (../factory/build/commands.ts): Build's sentence names its key. */
 const EDIT_IN_A_RUN: Command = { id: 'build.edit', title: 'Edit what it does in a run', group: 'Factory', keys: ['Shift+Q'], run: () => {} }
 let page: { host: HTMLDivElement; root: Root }
@@ -122,6 +124,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks()
   takeOutOfPage(page)
+  resetTypedLetters()
+  setSingleKeysEnabled(true)
   startShell(null)
   asWhereNoFolderCame()
   leanGivesSidePanelBack()
@@ -175,6 +179,25 @@ describe('the foot line of the simple UI', () => {
     status.hint = AT_REST
     draw()
     expect(says()).toBe(AT_REST_BY_TOOL_LINE)
+  })
+
+  it('says on an empty drawing that typing adds a shape only where a typed letter starts the name of a shape, and turns at once, the line not drawn anew by the case: given the letters to the shortcuts, with single-key shortcuts off and in a place where a run is read it names “Shape…” before the key', () => {
+    act(() => void resetApp(createDocument()))
+    status.hint = AT_REST
+    draw()
+    expect(says(), 'a letter starts a name').toBe(AT_REST_BY_TOOL_LINE)
+    act(() => chooseTypedLetters('shortcuts'))
+    expect(says(), 'the letters run shortcuts').toBe(AT_REST_BY_SHAPE)
+    act(() => chooseTypedLetters('shape'))
+    expect(says(), 'given back to the names').toBe(AT_REST_BY_TOOL_LINE)
+    act(() => setSingleKeysEnabled(false))
+    expect(says(), 'single-key shortcuts off').toBe(AT_REST_BY_SHAPE)
+    act(() => setSingleKeysEnabled(true))
+    expect(says(), 'on again').toBe(AT_REST_BY_TOOL_LINE)
+    act(() => useUI.setState({ factoryView: 'simulate' }))
+    expect(says(), 'a run is read').toBe(AT_REST_BY_SHAPE)
+    act(() => useUI.setState({ factoryView: 'build' }))
+    expect(says(), 'back where a drawing is made').toBe(AT_REST_BY_TOOL_LINE)
   })
 
   it('says, once an Enter was passed over in the open name of a new shape, what the next Enter does, in the place of the state’s hint and once more in a region that a screen reader hears; the region is empty before, and both leave when the name is typed in', () => {

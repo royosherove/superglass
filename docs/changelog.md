@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- In the simple UI, if you press a single letter on the drawing and close the list of shapes that opens with
+  Esc, a line tells you once how to make typed letters run shortcuts again.
+- In the simple UI, the hint under an empty Build drawing and the tip of Shape now say that typing on the
+  drawing adds a shape by its name. When the list of shapes finds nothing for a word, it points to Find for
+  commands and for shapes that are already on the drawing.
+- When an agent calls a tool of the MCP server with an argument the tool does not have, the answer now names
+  the arguments the tool takes and the ones closest to what was sent. A call to a tool that is not there is
+  answered with the names of the tools. This holds for the agent in the Agent tab and for agents outside the
+  app.
 - In Story, a connector that a step lights (your agent names it under `lights`) now glows at that step, so you
   see at a glance which connector the step means. Pictures, slides, PDFs and films of the story show the glow
   too.

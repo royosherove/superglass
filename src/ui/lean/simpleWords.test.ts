@@ -2,13 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { splitDefs } from '../../commands/meta'
 import { aboutRow, paletteRows } from '../../commands/palette/model'
 import type { PaletteItem } from '../../commands/palette/model'
-import { registerCommands, shortcutLabel, unregisterCommands } from '../../commands/registry'
+import { registerCommands, setSingleKeysEnabled, shortcutLabel, unregisterCommands } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
 import { closedWithChanges, notOpenAgain } from '../../docTabs/words'
-import { bringsItBack, MENU, MORE, NAME_LIST, SHAPE, SHEET_NAMES, THE_CHAT, THE_NAME } from '../../factory/words/leanLines'
+import { bringsItBack, MENU, MORE, NAME_LIST, SHAPE, SHEET_NAMES, THE_CHAT, THE_NAME, TYPE_ADDS_A_SHAPE } from '../../factory/words/leanLines'
 import { ACTIONS, offered, read } from '../../pointer/gestures'
 import type { Gestures } from '../../pointer/gestures'
 import { startShell } from '../../store/shellChoice'
+import { chooseTypedLetters, resetTypedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
 import { forgetClassicBars, layRewording, saidInUse, setClassicBars } from '../chrome/leanPlace'
 import { asWhereNoFolderCame, pressedWordsFailed, toolLineFailed } from '../chrome/leanStands'
@@ -54,6 +55,8 @@ afterEach(() => {
   onLine.asked = []
   unregisterCommands([REOPEN, CHAT, CANVAS, HAND])
   layRewording(null)
+  resetTypedLetters()
+  setSingleKeysEnabled(true)
   startShell('full')
   useUI.setState({ showUI: true })
   asWhereNoFolderCame()
@@ -89,6 +92,8 @@ describe('a sentence of the classic UI in the simple UI’s words', () => {
     const byToolLine = [`Press “${SHAPE}” or / to add a shape by its name, or double-click the stage and type.`, 'Hand tool: drag to pan. Scroll to zoom. Esc goes back to selecting.']
     expect(both(), 'the classic UI').toEqual([AT_REST, HAND_SAYS])
     startShell('lean')
+    // Build's sentence names the button where a letter runs its shortcut.
+    chooseTypedLetters('shortcuts')
     expect(both(), 'the simple UI, its tool line standing').toEqual(byToolLine)
     expect(footInSimpleWords(AT_REST), 'the foot’s sentence').toBe(byToolLine[0])
     useUI.setState({ showUI: false })
@@ -97,6 +102,32 @@ describe('a sentence of the classic UI in the simple UI’s words', () => {
     expect(both(), 'shown again').toEqual(byToolLine)
     toolLineFailed()
     expect(both(), 'the tool line failed').toEqual([AT_REST, HAND_SAYS])
+  })
+
+  it('is handed the clause that typing adds a shape where a typed letter starts the name of a shape and the tool line stands: Build’s sentence on an empty drawing says it, at the foot too; given the letters to the shortcuts, with single-key shortcuts off and in a place where a run is read the sentence names “Shape…” before the key; with the interface hidden, where the tool line failed and in the classic UI it is the classic sentence', () => {
+    const typed = `${TYPE_ADDS_A_SHAPE}, or double-click the stage and type.`
+    const byShape = `Press “${SHAPE}” or / to add a shape by its name, or double-click the stage and type.`
+    const says = () => [inSimpleWords(AT_REST), footInSimpleWords(AT_REST)]
+    expect(typed).toBe('Type to add a shape by its name, or double-click the stage and type.')
+    expect(says(), 'the classic UI').toEqual([AT_REST, AT_REST])
+    startShell('lean')
+    useUI.setState({ appMode: 'factory', factoryView: 'build' })
+    expect(says(), 'a letter starts a name').toEqual([typed, typed])
+    chooseTypedLetters('shortcuts')
+    expect(says(), 'the letters run shortcuts').toEqual([byShape, byShape])
+    chooseTypedLetters('shape')
+    setSingleKeysEnabled(false)
+    expect(says(), 'single-key shortcuts off').toEqual([byShape, byShape])
+    setSingleKeysEnabled(true)
+    useUI.setState({ factoryView: 'simulate' })
+    expect(says(), 'a run is read').toEqual([byShape, byShape])
+    useUI.setState({ factoryView: 'build' })
+    expect(says(), 'back where a drawing is made').toEqual([typed, typed])
+    useUI.setState({ showUI: false })
+    expect(says(), 'the interface hidden').toEqual([AT_REST, AT_REST])
+    useUI.setState({ showUI: true })
+    toolLineFailed()
+    expect(says(), 'the tool line failed').toEqual([AT_REST, AT_REST])
   })
 
   it('is handed the Enter key by the word of this keyboard, the key that opens a name in place, where names lead: in the simple UI in Build and on a plain diagram, whatever is selected; in a place where a run is read, and in the classic UI, the sentence of Enter and the options is as it is written', () => {

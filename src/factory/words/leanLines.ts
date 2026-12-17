@@ -363,6 +363,9 @@ export const lettersRunShortcuts = (find: string | undefined): string => `A lett
 /** What it does while single-key shortcuts are off, and the way back; `single`: the title of the command that turns them on. */
 export const lettersDoNothing = (find: string | undefined, single: string): string =>
   `Single-key shortcuts are off, so a typed letter does nothing. To turn them on, ${find ? `press ${find} and choose “${single}”` : `choose “${single}” in the list of commands`}.`
+/** Said once in a browser to the hand that pressed one letter as for a shortcut and met the list of shapes: what a letter starts, and the command that gives the letters to the shortcuts; `find`: the key of the list of commands, and where it has none the road of the sentence above. */
+export const lettersStartNames = (find: string | undefined): string =>
+  `Letters start a shape’s name. For shortcuts instead: ${find ? `press ${find} and choose “${LETTERS_RUN_SHORTCUTS}”` : `choose “${LETTERS_RUN_SHORTCUTS}” in the list of commands`}.`
 
 /*
  * The words of the tool line, which stands above the foot line in the status bar's cell, and what is said when
@@ -374,6 +377,10 @@ export const TOOLS = 'Tools'
 /** The button that opens the list of commands and shapes; and what it says at a rest of the pointer. */
 export const SHAPE = 'Shape…'
 export const SHAPE_SAYS = 'Add a shape: type what you want in the list that opens.'
+/** What the button says instead where a typed letter starts the name of a shape: the name is typed in the list or on the drawing. */
+export const SHAPE_SAYS_TYPED = 'Add a shape: type its name here, or type on the drawing.'
+/** The clause that stands for the key of the list of commands in the sentence of an empty drawing, where a typed letter starts the name of a shape: the table of rewordings is handed it (./reworded.ts). */
+export const TYPE_ADDS_A_SHAPE = 'Type to add a shape by its name'
 /** Said once where the tool line failed and was taken out of the window: the rail, which the simple UI does without, is back at the left with the tools and shapes, and a reload brings the line back. */
 export const TOOL_LINE_STOPPED = 'The tool line stopped working. The tools and shapes are back at the left; a reload brings the tool line again.'
 /** Said once where the words of what is pressed failed and were taken out of the tool line: the bar over what is pressed, which stands on the drawing, has its tools. */
@@ -419,6 +426,8 @@ export const landsConnected = (name: string, chord: string, enter: string): stri
 export const layerTakesNone = (layer: string, why: 'hidden' | 'locked'): string => `${layer} is ${why}: nothing can land on it. ${why === 'hidden' ? SHOW : UNLOCK} it under “${LAYER} ${layer}”, at the foot.`
 /** Where no kind fits what was typed; `door`: the name of AWS's door, the list's last name, as the registry says it. */
 export const noShapeFound = (typed: string, door: string): string => `No shape is found by “${typed}”. Try “database”, “queue” or “agent”, or look in “${door}”.`
+/** Said after it where a typed letter starts the name of a shape, and the word may have been meant for the list of commands; `key`: the key of the foot's button of that list, left out with its brackets where it has none. */
+export const underFind = (key: string | undefined): string => `A command, or a shape that is on the drawing, is under “${FIND}”${key ? ` (${key})` : ''}.`
 /** How a screen reader names the families' names at the list's left. */
 export const FAMILIES = 'Families'
 /** The list's keys, which the foot line says while the keyboard is in the list, with the word of the Enter key as it is handed. */

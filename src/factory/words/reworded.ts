@@ -41,6 +41,8 @@ export interface HandedWords {
   does: string
   /** `$look`: the name of the part that holds the look of what is pressed, which the tool line's word wears and the page Properties shows; empty where the tool line holds no such word, and the classic sentence is the true one. */
   look: string
+  /** `$typing`: the clause that says a typed word adds a shape by its name, where a typed letter starts the name of a shape and the tool line stands; empty where a letter starts none or no tool line stands, and the sentence of the list's key is the true one. */
+  typing: string
 }
 
 /** One rewording: what a sentence of the classic UI holds, and what stands for it, with the marks of the words that are handed in. */
@@ -95,6 +97,8 @@ export const REWORDINGS: readonly Rewording[] = [
   // Of R13 too: what the Library's two words say that they group, where no left bar stands. Where no tool line stands the rail is back and the classic sentence is the true one, so the row waits for the word of that line's first button.
   { id: 'R13', holds: /, in the Library and on the left bar\./g, says: ' in the Library.', needs: 'shape' },
   // R14: a sentence that taught the list's key alone, or named no tool: the button is said before the key; and the Hand, which the tool line gives no button, is named with its way back, as the Connect tool's sentence ends.
+  // Where a typed letter starts the name of a shape, typing is the way and no key is said: the row stands before the one of the button and the key, which then finds nothing to turn.
+  { id: 'R14', holds: /\bPress \S+ to add a shape by its name\b/g, says: '$typing' },
   { id: 'R14', holds: /\bPress (\S+) to add a shape by its name\b/g, says: 'Press “$shape” or $1 to add a shape by its name' },
   { id: 'R14', holds: /^(\S+) adds the next shape, joined to this one\./, says: '“$shape” or $1 adds the next shape, joined to this one.' },
   { id: 'R14', holds: /^Drag to pan([.,] (?:\S+-drag to orbit, )?[^.]+ to zoom\.)$/, says: '$hand: drag to pan$1 Esc goes back to selecting.' },
@@ -116,7 +120,7 @@ export const REWORDINGS: readonly Rewording[] = [
 ]
 
 /** What a row says, with the words that were handed in at their marks. */
-function filled(says: string, { menu, name, recent, back, chat, properties, more, shape, hand, enter, look }: HandedWords): string {
+function filled(says: string, { menu, name, recent, back, chat, properties, more, shape, hand, enter, look, typing }: HandedWords): string {
   return says
     .replace('$menu', menu)
     .replace('$name', name)
@@ -129,12 +133,13 @@ function filled(says: string, { menu, name, recent, back, chat, properties, more
     .replace('$hand', hand)
     .replace('$enter', enter)
     .replace('$look', look)
+    .replace('$typing', typing)
 }
 
 /** The words that are handed in empty where the classic sentence is the true one: a row that says one of them waits for it. */
-const MAY_BE_EMPTY = ['shape', 'hand', 'enter', 'look'] as const satisfies readonly (keyof HandedWords)[]
+const MAY_BE_EMPTY = ['shape', 'hand', 'enter', 'look', 'typing'] as const satisfies readonly (keyof HandedWords)[]
 
-/** Whether a row waits for a word that was handed in empty: where no tool line stands, where Enter opens the options, or where the tool line holds no word of the look, the classic sentence is the true one, and the row is passed over. */
+/** Whether a row waits for a word that was handed in empty: where no tool line stands, where Enter opens the options, where the tool line holds no word of the look, or where a typed letter starts no name, the sentence is true without the row, and the row is passed over. */
 const waitsForItsWord = ({ says, needs }: Rewording, words: HandedWords): boolean => (needs !== undefined && words[needs] === '') || MAY_BE_EMPTY.some((word) => words[word] === '' && says.includes(`$${word}`))
 
 /**

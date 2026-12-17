@@ -158,8 +158,8 @@ describe('with --chat, the names of CHAT_TOOLS and the id of a chat', () => {
     const windows = opened.length
     for (const name of DENIED_TOOLS) {
       const answer = (await chat.callTool({ name, arguments: calls[name] })) as { isError?: boolean; content: Array<{ text?: string }> }
-      // The MCP kit's own answer for a name that is on no list.
-      expect([name, answer.isError, answer.content[0].text]).toEqual([name, true, `MCP error -32602: Tool ${name} not found`])
+      // The server's sentence for a name that is on no list: after it, the tools of the chat alone.
+      expect([name, answer.isError, answer.content[0].text]).toEqual([name, true, `There is no tool called "${name}". The tools here: ${offered.map((tool) => tool.name).join(', ')}.`])
     }
     expect([existsSync(file), opened.length - windows]).toEqual([false, 0])
     expect((await backend.call((client) => client.list())).map((diagram) => diagram.id)).toContain(id)

@@ -355,6 +355,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         opacity: 0.5,
         font: 'mono',
         iconMode: 'mono',
+        glow: 0.4,
       },
       concept: 'service',
       sim: { role: 'source', rate: 2, delay: 0, routing: 'roundRobin' },
@@ -392,6 +393,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         opacity: 1,
         font: 'mono',
         iconMode: 'mono',
+        glow: 1,
       },
       concept: 'database',
       sim: { role: 'sink', rate: 0, delay: 1.5, routing: 'all' },
@@ -430,6 +432,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         opacity: 0.7,
         font: 'mono',
         iconMode: 'mono',
+        glow: 0.05,
       },
       concept: 'always-on-agent',
       sim: { role: 'process', rate: 3, delay: 0.1, routing: 'random' },
@@ -457,7 +460,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       routing: 'curved',
       label: 'calls',
       labelAlong: 0.25,
-      style: { color: '#e5383b', width: 4, dash: 'dotted', arrowStart: 'dot', arrowEnd: 'none', opacity: 0.25, fontSize: 18, textColor: '#fff4d6', textBackground: '#3a2a08', colorDrawn: '#101060' },
+      style: { color: '#e5383b', width: 4, dash: 'dotted', arrowStart: 'dot', arrowEnd: 'none', opacity: 0.25, fontSize: 18, textColor: '#fff4d6', textBackground: '#3a2a08', glow: 0.7, colorDrawn: '#101060' },
       flow: { enabled: false, speed: 120, weight: 3, color: 'auto', size: 9 },
       factory: RUN_CONNECTOR,
       waypoints: [
@@ -545,6 +548,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             opacity: 0.75,
             font: 'mono',
             iconMode: 'mono',
+            glow: 0.6,
           },
           concept: 'queue',
           sim: { role: 'process', rate: 4, delay: 0.25, routing: 'random' },
@@ -583,6 +587,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             opacity: 0.9,
             font: 'mono',
             iconMode: 'mono',
+            glow: 0.25,
           },
           concept: 'cache',
           sim: { role: 'auto', rate: 1.5, delay: 2, routing: 'all' },
@@ -621,6 +626,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             opacity: 1,
             font: 'mono',
             iconMode: 'mono',
+            glow: 0.8,
           },
           concept: 'unit-tests',
           sim: { role: 'sink', rate: 0.5, delay: 4, routing: 'all' },
@@ -648,7 +654,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
           routing: 'straight',
           label: 'feeds',
           labelAlong: 0.8,
-          style: { color: 'auto', width: 1.5, dash: 'dashed', arrowStart: 'arrow', arrowEnd: 'dot', opacity: 0.6, fontSize: 9.5, textColor: '#102a43', textBackground: '#e6f0ff', colorDrawn: 'auto' },
+          style: { color: 'auto', width: 1.5, dash: 'dashed', arrowStart: 'arrow', arrowEnd: 'dot', opacity: 0.6, fontSize: 9.5, textColor: '#102a43', textBackground: '#e6f0ff', glow: 0.15, colorDrawn: 'auto' },
           flow: { enabled: true, speed: 60, weight: 0.5, color: '#2fc5a0', size: 3 },
           factory: RUN_CONNECTOR,
           waypoints: [{ x: 130, z: 12.5 }],
@@ -691,6 +697,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             opacity: 0.8,
             font: 'mono',
             iconMode: 'mono',
+            glow: 0.5,
           },
           concept: 'user',
           sim: { role: 'source', rate: 0.2, delay: 5, routing: 'roundRobin' },
@@ -1363,13 +1370,14 @@ export function problems(doc: ArchDocument): string[] {
           check(num(node.size.width, 1, 1e5) && num(node.size.depth, 1, 1e5) && num(node.size.height, 0, 1e5), `${w} size values`)
         }
         check(num(node.rotation, -1e6, 1e6), `${w} rotation`)
-        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['markColor', 'font', 'iconMode', ...Object.values(SHAPE_DRAWN)], true)) {
+        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['markColor', 'font', 'iconMode', 'glow', ...Object.values(SHAPE_DRAWN)], true)) {
           const s = node.style
           check(hex(s.fill), `${w} fill`)
           check(auto(s.stroke) && auto(s.textColor), `${w} stroke / text colour`)
           if ('markColor' in s) check(auto(s.markColor), `${w} mark colour`)
           if ('font' in s) check(s.font === 'mono', `${w} font`)
           if ('iconMode' in s) check(s.iconMode === 'mono' || s.iconMode === 'outline', `${w} icon mode`)
+          if ('glow' in s) check(num(s.glow, 0, 1) && s.glow !== 0, `${w} glow`)
           const kept = s as Record<string, unknown>
           // A shape that a shape theme draws holds no colour from before the look, and only a zone holds a wash.
           const colours = !('concept' in node) && node.kind !== 'art'
@@ -1449,7 +1457,7 @@ export function problems(doc: ArchDocument): string[] {
         if ('labelAlong' in edge) check(num(edge.labelAlong, 0, 1), `${w} label place`)
         // What a loop says of itself: one of two words, and only on a connector from a shape to itself.
         if ('logic' in edge) check(['while', 'recursive'].includes(edge.logic as string) && edge.source.nodeId === edge.target.nodeId, `${w} logic`)
-        if (plain(edge.style, `${w} style`, ['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'], ['fontSize', 'textColor', 'textBackground', ...Object.values(CONNECTOR_DRAWN)], true)) {
+        if (plain(edge.style, `${w} style`, ['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'], ['fontSize', 'textColor', 'textBackground', 'glow', ...Object.values(CONNECTOR_DRAWN)], true)) {
           const kept = (edge.style as Record<string, unknown>).colorDrawn
           if (kept !== undefined) check(inLook && auto(kept), `${w} colour kept from before the look`)
           const s = edge.style
@@ -1458,6 +1466,7 @@ export function problems(doc: ArchDocument): string[] {
           if ('fontSize' in s) check(num(s.fontSize, 1, 1000), `${w} text size`)
           if ('textColor' in s) check(hex(s.textColor), `${w} text colour`)
           if ('textBackground' in s) check(hex(s.textBackground), `${w} text background`)
+          if ('glow' in s) check(num(s.glow, 0, 1) && s.glow !== 0, `${w} glow`)
           check(['solid', 'dashed', 'dotted'].includes(s.dash), `${w} dash`)
           check(['none', 'arrow', 'dot', 'bar'].includes(s.arrowStart) && ['none', 'arrow', 'dot', 'bar'].includes(s.arrowEnd), `${w} arrows`)
         }

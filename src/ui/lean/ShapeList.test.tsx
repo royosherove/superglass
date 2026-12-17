@@ -7,14 +7,16 @@ import { registerAllCommands } from '../../commands/defs'
 import { connectorsFrom, doc, node, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
 import { commandHint } from '../../commands/meta'
 import { PICK_ON_ITS_OWN_CHORD } from '../../commands/palette/pickLands'
-import { allCommands, formatChord, getCommand, keyWord, registerCommands, runCommand } from '../../commands/registry'
-import { landsConnected, landsInTheMiddle, landsWhereThePointerIs, layerTakesNone, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_SAYS, shapeListKeys, SHAPES } from '../../factory/words/leanLines'
+import { FIND_A_COMMAND } from '../../commands/defs/help'
+import { allCommands, formatChord, getCommand, keyWord, registerCommands, runCommand, setSingleKeysEnabled, shortcutLabel } from '../../commands/registry'
+import { landsConnected, landsInTheMiddle, landsWhereThePointerIs, layerTakesNone, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_SAYS, SHAPE_SAYS_TYPED, shapeListKeys, SHAPES, underFind } from '../../factory/words/leanLines'
 import { SHIPPED_PACKS } from '../../model/defaults'
 import { standInStage } from '../../scene/overlay/testing/fakeStage'
 import { pointerIsOverStage } from '../../scene/pointerOver'
 import { useDoc } from '../../store/docStore'
 import { chooseShapeGrouping } from '../../store/shapeGrouping'
 import { startShell } from '../../store/shellChoice'
+import { chooseTypedLetters, resetTypedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
 import { PACKS_OFF_THE_BAR } from '../../testing/makerPacks'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
@@ -26,6 +28,7 @@ import { RECENT_SECTION } from '../rail/library'
 import { CLOUD_AREA, heardAsDoor, makerAlone, OPENS } from '../rail/packGroups'
 import { forgetRecentConcepts } from '../rail/recent'
 import { ShapeList } from './ShapeList'
+import { oneLetterTakenBack } from './lettersSaid'
 import { familiesOf, namesOf, stripOf, typedKinds } from './shapeRows'
 
 /*
@@ -35,6 +38,8 @@ import { familiesOf, namesOf, stripOf, typedKinds } from './shapeRows'
  * (e2e/lean-build.spec.ts).
  */
 
+// The sentence that is said once has rows of its own (./lettersSaid.test.ts): here the list is held to when it tells.
+vi.mock('./lettersSaid', () => ({ oneLetterTakenBack: vi.fn() }))
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
 vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
@@ -89,6 +94,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks()
   takeOutOfPage(page)
+  resetTypedLetters()
+  setSingleKeysEnabled(true)
   startShell(null)
   asWhereNoFolderCame()
 })
@@ -97,7 +104,7 @@ describe('“Shape…” and the list of shapes it opens', () => {
   it('is the kit’s framed button with its word and no key printed on it; at a rest it says what a press does; a press opens the kit’s panel under the list’s name with the keyboard in its field, which says what to type; the line under it says that a kind lands in the middle of what is in sight, and the list says its keys', () => {
     draw()
     expect(button().className).toMatch(/\bk-btn\b.*\bk-btn--default\b/)
-    expect([button().querySelector('.k-btn__label')?.textContent, button().querySelector('kbd'), button().title, list()]).toEqual([SHAPE, null, SHAPE_SAYS, null])
+    expect([button().querySelector('.k-btn__label')?.textContent, button().querySelector('kbd'), button().title, list()]).toEqual([SHAPE, null, SHAPE_SAYS_TYPED, null])
     press(button())
     expect([list()?.getAttribute('role'), list()?.getAttribute('aria-label'), button().getAttribute('aria-expanded')]).toEqual(['dialog', SHAPES, 'true'])
     expect([document.activeElement === field(), field().placeholder, field().getAttribute('aria-label')]).toEqual([true, SHAPE_FIELD, SHAPE_FIELD])
@@ -231,8 +238,64 @@ describe('“Shape…” and the list of shapes it opens', () => {
     draw()
     press(button())
     type('  zzqx ')
-    expect([rows(), list()!.querySelector('.lean-shapes__none')?.textContent]).toEqual([[], noShapeFound('zzqx', getCommand(AWS_DOOR)!.title)])
+    expect([rows(), list()!.querySelector('.lean-shapes__none')?.textContent]).toEqual([[], `${noShapeFound('zzqx', getCommand(AWS_DOOR)!.title)} ${underFind(shortcutLabel(FIND_A_COMMAND))}`])
     expect(noShapeFound('zzqx', 'AWS services')).toBe('No shape is found by “zzqx”. Try “database”, “queue” or “agent”, or look in “AWS services”.')
+  })
+
+  it('says in the tip of “Shape…” and after the sentence of no shape that a typed word is the name of a shape only where a typed letter starts one, with the key that the registry prints for the list of commands; given the letters to the shortcuts, with single-key shortcuts off and in a place where a run is read each says what it said before, and both turn at once while the list is open', () => {
+    draw()
+    press(button())
+    type('zzqx')
+    const before = noShapeFound('zzqx', getCommand(AWS_DOOR)!.title)
+    const typed = [SHAPE_SAYS_TYPED, `${before} ${underFind(shortcutLabel(FIND_A_COMMAND))}`]
+    const says = () => [button().title, list()!.querySelector('.lean-shapes__none')?.textContent]
+    expect(shortcutLabel(FIND_A_COMMAND), 'the list of commands has a key').toBeTruthy()
+    expect(says(), 'a letter starts a name').toEqual(typed)
+    act(() => chooseTypedLetters('shortcuts'))
+    expect(says(), 'the letters run shortcuts').toEqual([SHAPE_SAYS, before])
+    act(() => chooseTypedLetters('shape'))
+    expect(says(), 'given back to the names').toEqual(typed)
+    act(() => setSingleKeysEnabled(false))
+    expect(says(), 'single-key shortcuts off').toEqual([SHAPE_SAYS, before])
+    act(() => setSingleKeysEnabled(true))
+    expect(says(), 'on again').toEqual(typed)
+    act(() => useUI.setState({ factoryView: 'simulate' }))
+    expect(says(), 'a run is read').toEqual([SHAPE_SAYS, before])
+    act(() => useUI.setState({ factoryView: 'build' }))
+    expect(says(), 'back where a drawing is made').toEqual(typed)
+    // Where the registry prints no key for the list of commands (the command and its twin for a field have none), the button is named without brackets.
+    act(() => registerCommands(allCommands().filter((command) => command.id === FIND_A_COMMAND || command.id.startsWith(`${FIND_A_COMMAND}.`)).map((command) => ({ ...command, keys: [] }))))
+    expect(says()).toEqual([SHAPE_SAYS_TYPED, `${before} ${underFind(undefined)}`])
+  })
+
+  it('tells that one letter was taken back where Esc closes the list that one typed letter opened while its field holds that letter alone; it tells nothing for a first text of two letters, a field that was changed or emptied, a list that the button opened, or an Esc that an input method takes', () => {
+    draw()
+    const told = () => vi.mocked(oneLetterTakenBack).mock.calls.length
+    const opened = (text: string) => act(() => void openShapes(text))
+    opened('v')
+    expect(field().value).toBe('v')
+    key('Escape')
+    expect([told(), list()], 'one letter, taken back').toEqual([1, null])
+    opened('va')
+    key('Escape')
+    opened('v')
+    type('va')
+    key('Escape')
+    opened('v')
+    type('')
+    key('Escape')
+    press(button())
+    type('v')
+    key('Escape')
+    expect([told(), list()], 'two letters, a changed field, an emptied field, the button').toEqual([1, null])
+    opened('v')
+    act(() => void field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, cancelable: true })))
+    expect([told(), list() !== null], 'an input method’s Esc').toEqual([1, true])
+    // The field changed and then holding the one letter again: that letter is taken back.
+    type('va')
+    type('v')
+    key('Escape')
+    expect([told(), list()]).toEqual([2, null])
   })
 
   it('closes at Esc and lands nothing; opened by the keyboard, the keyboard is back on “Shape…”', () => {

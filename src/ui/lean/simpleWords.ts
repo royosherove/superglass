@@ -1,5 +1,5 @@
 import { getCommand, keyWord, shortcutLabel } from '../../commands/registry'
-import { bringsItBack, dragsAtRest, MENU, MORE, NAME_LIST, SHAPE, SHEET_NAMES, THE_CHAT, THE_NAME, WHAT_IT_DOES, WHAT_IT_IS } from '../../factory/words/leanLines'
+import { bringsItBack, dragsAtRest, MENU, MORE, NAME_LIST, SHAPE, SHEET_NAMES, THE_CHAT, THE_NAME, TYPE_ADDS_A_SHAPE, WHAT_IT_DOES, WHAT_IT_IS } from '../../factory/words/leanLines'
 import { reworded, rewordedFoot } from '../../factory/words/reworded'
 import type { HandedWords } from '../../factory/words/reworded'
 import type { Gestures } from '../../pointer/gestures'
@@ -8,6 +8,7 @@ import { useUI } from '../../store/uiStore'
 import { layRewording, nameLeadsHere, placeNow } from '../chrome/leanPlace'
 import { pressedOnLine, toolLineStands } from '../chrome/leanStands'
 import { PART_TITLE } from '../inspector/partNames'
+import { letterStartsAName } from './letterStarts'
 import { pressedWords } from './pressed'
 
 /*
@@ -48,6 +49,8 @@ function handed(): HandedWords {
     does: runWordOnLine(),
     // Where the line holds the tools of what is pressed, a sentence names its look by the title of that part, the word that stands on the line; where the line holds none, the classic sentence is the true one.
     look: pressedOnLine() ? PART_TITLE.colours : '',
+    // Where a typed letter starts the name of a shape and the tool line stands, whose list a letter opens, typing is taught and no key.
+    typing: byToolLine && letterStartsAName() ? TYPE_ADDS_A_SHAPE : '',
   }
 }
 

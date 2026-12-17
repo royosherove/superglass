@@ -520,7 +520,7 @@ describe('closing several tabs by one press', () => {
   })
 
   it('says its message in the simple UI by that interface’s own road to the recent drawings', () => {
-    const handed = { menu: 'Menu', name: 'the drawing’s name', recent: 'Recent', back: '', chat: '', properties: '', more: '', shape: '', hand: '', enter: '', does: '', look: '' }
+    const handed = { menu: 'Menu', name: 'the drawing’s name', recent: 'Recent', back: '', chat: '', properties: '', more: '', shape: '', hand: '', enter: '', does: '', look: '', typing: '' }
     expect(reworded(closedSeveral(5, 2), handed)).toBe('5 diagrams are closed. The changes of 2 are kept: the drawing’s name, Recent.')
   })
 })

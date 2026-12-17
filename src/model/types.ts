@@ -85,6 +85,8 @@ export interface NodeStyle {
   font?: ShapeFont
   /** How the shape's icon is drawn. Absent: as its picture was made. */
   iconMode?: IconMode
+  /** How strongly it glows, over 0 up to 1. Absent: no glow. Never stored as 0. */
+  glow?: number
   /** What the look of the drawing took of this shape, each as it was drawn (./drawn.ts). Absent: the look took nothing that its tables do not give back. */
   fillDrawn?: Color
   markColorDrawn?: AutoColor | 'none'
@@ -259,6 +261,8 @@ export interface EdgeStyle {
   textColor?: Color
   /** The colour of the plate under the connector's text. Absent: the colour of the page. */
   textBackground?: Color
+  /** How strongly it glows, over 0 up to 1. Absent: no glow. Never stored as 0. */
+  glow?: number
   /** The colour that the look of the drawing took, as it was drawn (./drawn.ts). */
   colorDrawn?: AutoColor
 }

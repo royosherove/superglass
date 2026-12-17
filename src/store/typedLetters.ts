@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { browserKey, declaredKey, removeItem, savedChoice, saveText } from './browserMemory'
+import { browserKey, declaredKey, removeItem, savedChoice, savedSwitch, saveSwitch, saveText } from './browserMemory'
 import { leanInUse } from './shellChoice'
 
 /**
@@ -11,14 +11,21 @@ import { leanInUse } from './shellChoice'
  * Nothing is read as this file loads: the browser is read when the choice is first asked while the simple UI is
  * in use, once. While the classic UI is in use the choice is the default, nothing is read and nothing written:
  * a page in the classic UI, and a lesson's, never meets the simple UI's keys.
+ *
+ * Beside the choice, under a key of its own: that the one sentence which tells how the letters become shortcuts
+ * again (src/ui/lean/lettersSaid.ts) was said in this browser. It is read when it is first asked in the simple UI.
  */
 
 const KEY = browserKey('lean.letters')
 const CHOICES = ['shape', 'shortcuts'] as const
 export type TypedLetters = (typeof CHOICES)[number]
 const DEFAULT: TypedLetters = 'shape'
+/** Under which key that sentence is kept as said. */
+const SAID_KEY = browserKey('lean.lettersSaid')
 
 let inUse: TypedLetters | null = null
+/** What the browser kept of the sentence, once it was asked. */
+let said: boolean | null = null
 /** Who goes by the choice: told whenever it changes. */
 const readers = new Set<() => void>()
 
@@ -49,8 +56,10 @@ function tell(): void {
 // key changed (none when all it kept was cleared), never the window that wrote. What is kept is read anew.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', ({ key }) => {
-    if (declaredKey(key) !== KEY && key !== null) return
+    const heard = declaredKey(key)
+    if (key !== null && heard !== KEY && heard !== SAID_KEY) return
     inUse = null
+    said = null
     tell()
   })
 }
@@ -67,4 +76,18 @@ export function chooseTypedLetters(letters: TypedLetters): void {
 /** Back to the default: nothing is kept in this browser any more. */
 export function resetTypedLetters(): void {
   chooseTypedLetters(DEFAULT)
+}
+
+/** Whether the sentence was said in this browser, to its end. In the classic UI nothing is read and it is not owed. */
+export function lettersWereSaid(): boolean {
+  if (!leanInUse()) return true
+  said ??= savedSwitch(SAID_KEY, false)
+  return said
+}
+
+/** The sentence is said for good: never again in this browser, and where the browser keeps nothing, until the page closes. */
+export function keepLettersSaid(): void {
+  if (!leanInUse()) return
+  said = true
+  saveSwitch(SAID_KEY, true)
 }
