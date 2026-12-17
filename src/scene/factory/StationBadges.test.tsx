@@ -18,11 +18,13 @@ vi.mock('../../factory', async () => {
 })
 
 import { createDocument, createNode } from '../../model/defaults'
-import type { ArchDocument } from '../../model/types'
+import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixture, phasesFixtureMoved } from '../../model/phasesFixture'
+import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { captionBlock } from '../nodes/labelLayout'
 import { setNameStep } from '../nodes/nameStep'
+import { hold, moved } from '../stage/testing/laterPlace'
 import { BADGE_UNDER } from './badgeRules'
 import { stageFrame } from './frame'
 import type { Box } from './plateLayout'
@@ -127,6 +129,7 @@ describe('the line of numbers under a shape', () => {
   })
 
   afterEach(() => {
+    hold(null)
     setNameStep('reviewers', 0)
     act(() => root.unmount())
     vi.restoreAllMocks()
@@ -155,5 +158,30 @@ describe('the line of numbers under a shape', () => {
     expect(draw()[0].y - rest.y).toBe(6)
     setNameStep('reviewers', 0)
     expect(draw()[0]).toEqual(rest)
+  })
+
+  describe('under a phase from which on a shape stands in another place', () => {
+    /** The lines of that drawing with that phase shown, as the stage lays them out. */
+    function linesOf(doc: ArchDocument, phase: ID | null): Box[] {
+      act(() => {
+        useDoc.getState().setDocument(doc)
+        hold(phase)
+      })
+      return draw()
+    }
+    const inFile = (): ArchDocument => moved(FIXTURE_MOVED.shape, FIXTURE_MOVED.later[0].position, null)
+
+    it('the line of that shape hangs where the shape is drawn, as under the drawing whose file has the shape there', () => {
+      const drawn = linesOf(phasesFixtureMoved(), FIXTURE_PHASES.pilot)
+      expect(drawn).toEqual(linesOf(inFile(), FIXTURE_PHASES.pilot))
+      expect(drawn).not.toEqual(linesOf(phasesFixture(), FIXTURE_PHASES.pilot))
+    })
+
+    it.each([
+      ['no phase', null],
+      ['the first phase', FIXTURE_PHASES.today],
+    ])('with %s shown it hangs where the file has the shape', (_, phase) => {
+      expect(linesOf(phasesFixtureMoved(), phase)).toEqual(linesOf(phasesFixture(), phase))
+    })
   })
 })

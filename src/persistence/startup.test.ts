@@ -99,6 +99,83 @@ describe('which diagram the app opens with', () => {
   })
 })
 
+describe('a page at a plain address in a browser whose own interface is the simple UI', () => {
+  /** What such a page knows of itself before its drawing is chosen. */
+  const own = () => ({ simpleIsOwn: true, address: new URLSearchParams(window.location.search) })
+
+  it('with no drawing to bring back, opens an empty diagram of the person’s own: nothing is kept, nothing is said, and no example is named', () => {
+    initPersistence(own())
+    expect(openDocument().name).toBe('Untitled diagram')
+    expect(openDocument().nodes).toEqual({})
+    expect(openDocument().layers).toHaveLength(1)
+    expect(useDoc.getState().dirty).toBe(false)
+    expect(useDoc.getState().past).toEqual([])
+    expect(toasts.all).toEqual([])
+    expect(localStorage.length).toBe(0)
+    expect(useKeeping.getState()).toMatchObject({ firstRunSample: null, nothingToBringBack: true, restored: false })
+  })
+
+  it('loaded again untouched, opens empty again; once it has a shape the browser keeps it and brings it back', () => {
+    initPersistence(own())
+    shutdownPersistence()
+    initPersistence(own())
+    expect(openDocument().nodes).toEqual({})
+    expect(localStorage.length).toBe(0)
+
+    edit('First shape')
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS)
+    shutdownPersistence()
+    initPersistence(own())
+    expect(labels()).toEqual(['First shape'])
+    expect(useKeeping.getState()).toMatchObject({ nothingToBringBack: false, restored: true })
+  })
+
+  it.each(['light', 'dark'] as const)('under the %s theme the empty diagram is on the paper that a new diagram gets', (theme) => {
+    const before = useUI.getState().theme
+    useUI.setState({ theme })
+    initPersistence(own())
+    const paper = openDocument().settings.background
+    startNewDocument()
+    expect(paper).toBe(openDocument().settings.background)
+    useUI.setState({ theme: before })
+  })
+
+  it('a kept drawing, an example from a link and a practice session come before it', () => {
+    leftBehind('My work')
+    initPersistence(own())
+    expect(openDocument().name).toBe('My work')
+    shutdownPersistence()
+
+    localStorage.clear()
+    visit('?sample=welcome')
+    initPersistence(own())
+    expect(openDocument().name).toBe('Welcome example')
+    expect(useKeeping.getState().nothingToBringBack).toBe(false)
+  })
+
+  it('a kept drawing that is damaged is set aside and said, over the empty diagram', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    localStorage.setItem(AUTOSAVE_KEY, '{ this is no drawing')
+    initPersistence(own())
+    expect(openDocument().name).toBe('Untitled diagram')
+    expect(openDocument().nodes).toEqual({})
+    expect(toasts.all.map((toast) => toast.tone)).toEqual(['error'])
+    expect(toasts.all[0].message).toMatch(/^The diagram kept in this browser is damaged and could not be opened, so it was set aside\./)
+    expect(hasSetAside()).toBe(true)
+  })
+
+  it('where the simple UI is not the browser’s own, or the address asks for more, the page opens the first-run example', () => {
+    initPersistence({ simpleIsOwn: false, address: new URLSearchParams() })
+    expect(openDocument().name).toBe('Welcome example')
+    shutdownPersistence()
+
+    visit('?theme=light')
+    initPersistence(own())
+    expect(openDocument().name).toBe('Welcome example')
+    expect(useKeeping.getState().firstRunSample).toBe('welcome')
+  })
+})
+
 describe('who asked to be told that a page has started', () => {
   afterEach(() => whenStarted(null))
 

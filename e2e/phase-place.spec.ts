@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
-import { chordOf, openApp, viewAtRest } from './helpers.ts'
+import { chordOf, drawnAt, nodePosition, onPage, openApp, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
 import { openUnder, shapeMenu } from './shape-menu.ts'
 
@@ -53,23 +53,9 @@ const saidSince = (page: Page) =>
     window.__app.useUI.setState({ toasts: [] } as never)
     return said
   })
-/** Where the file has a shape. */
-const inFile = (page: Page, id: string): Promise<Place> =>
-  page.evaluate((nodeId) => {
-    const { x, z } = (window.__app.useDoc.getState().doc.nodes[nodeId] as { position: Place }).position
-    return { x, z }
-  }, id)
-
 type Scene = {
   getObjectByName(name: string): { position: Place; traverse(visit: (child: { geometry?: { attributes?: { instanceStart?: { data: { array: Float32Array } } } } }) => void): void } | undefined
 }
-/** Where the stage draws the body of a shape, with the name on it and its frame. */
-const drawnAt = (page: Page, id: string): Promise<Place | null> =>
-  page.evaluate((nodeId) => {
-    const group = (window.__app.bridge.root!.scene as unknown as Scene).getObjectByName(`node:${nodeId}`)
-    return group ? { x: Math.round(group.position.x), z: Math.round(group.position.z) } : null
-  }, id)
-
 interface Reach {
   west: number
   east: number
@@ -117,17 +103,6 @@ function reachInSvg(svg: string, id: string): Reach {
   const south = numbers.filter((_, at) => at % 2 === 1)
   return { west: Math.min(...east), east: Math.max(...east), north: Math.min(...south), south: Math.max(...south) }
 }
-
-/** Where a place of the open diagram is on the page. */
-const onPage = (page: Page, at: Place) =>
-  page.evaluate(([east, south]) => {
-    const { bridge } = window.__app
-    const camera = bridge.root!.camera
-    camera.updateMatrixWorld()
-    const rect = bridge.root!.gl.domElement.getBoundingClientRect()
-    const v = camera.position.clone().set(east, 0, south).project(camera)
-    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height }
-  }, [at.x, at.z] as const)
 
 /** A press at one place of the diagram, dragged a little way to the south-east and let go. */
 async function drag(page: Page, from: Place): Promise<void> {
@@ -294,14 +269,14 @@ for (const [ui, shell] of INTERFACES) {
     await expect.poll(() => selected(page)).toEqual([review])
     await expect.poll(async () => (await drawnAt(page, review))!.z).toBeGreaterThan(south.z)
     expect(await saidSince(page)).toEqual([])
-    expect(await inFile(page, review)).toEqual(home)
+    expect(await nodePosition(page, review)).toEqual(home)
     expect(await stepsOfUndo(page)).toBe(1)
     // An arrow key moves it a step further there, and "Today" still draws it where the file has it.
     const dropped = (await drawnAt(page, review))!
     await page.keyboard.press('ArrowRight')
     await expect.poll(async () => (await drawnAt(page, review))!.x).toBeGreaterThan(dropped.x)
     expect(await saidSince(page)).toEqual([])
-    expect(await inFile(page, review)).toEqual(home)
+    expect(await nodePosition(page, review)).toEqual(home)
     await show(page, 'Today')
     await expect.poll(() => drawnAt(page, review)).toEqual(home)
     await show(page, 'Pilot')
@@ -325,7 +300,7 @@ for (const [ui, shell] of INTERFACES) {
     await page.keyboard.press('ControlOrMeta+d')
     await expect.poll(async () => (await selected(page))[0]).not.toBe(review)
     const [copy] = await selected(page)
-    const laid = await inFile(page, copy)
+    const laid = await nodePosition(page, copy)
     expect(Math.abs(laid.x - south.x) + Math.abs(laid.z - south.z)).toBeLessThan(200)
     await expect.poll(() => drawnAt(page, copy)).toEqual({ x: Math.round(laid.x), z: Math.round(laid.z) })
     await page.keyboard.press('ControlOrMeta+z')
@@ -337,7 +312,7 @@ for (const [ui, shell] of INTERFACES) {
     await saidSince(page)
     const steps = await stepsOfUndo(page)
     await drag(page, home)
-    await expect.poll(async () => (await inFile(page, review)).z).toBeGreaterThan(home.z)
+    await expect.poll(async () => (await nodePosition(page, review)).z).toBeGreaterThan(home.z)
     expect(await stepsOfUndo(page)).toBe(steps + 1)
     expect(await saidSince(page)).not.toContain(refused('move'))
     expect(errors).toEqual([])
@@ -611,7 +586,7 @@ for (const [ui, shell] of INTERFACES) {
     await y.fill(String(south.z + 40))
     await y.press('Tab')
     await expect.poll(() => drawnAt(page, review)).toEqual({ x: south.x, z: south.z + 40 })
-    expect(await inFile(page, review)).toEqual(home)
+    expect(await nodePosition(page, review)).toEqual(home)
     await expect(y).toHaveValue(String(south.z + 40))
     await close()
     await show(page, 'Today')
@@ -662,7 +637,7 @@ for (const [ui, shell] of INTERFACES) {
     await close()
     await viewAtRest(page)
     await expect.poll(() => drawnAt(page, review)).toEqual(home)
-    expect(await inFile(page, review)).toEqual(home)
+    expect(await nodePosition(page, review)).toEqual(home)
     await show(page, 'Today')
     await expect.poll(() => drawnAt(page, review)).toEqual(home)
     await show(page, 'Pilot')
@@ -739,7 +714,7 @@ for (const [ui, shell] of INTERFACES) {
     // "Today" draws it south too, its options say no line of a later phase, and neither row is left on it.
     await show(page, 'Today')
     await expect.poll(() => drawnAt(page, review)).toEqual(south)
-    expect(await inFile(page, review)).toEqual(south)
+    expect(await nodePosition(page, review)).toEqual(south)
     await openAbout(page, review, south)
     await expect(page.getByRole('dialog').locator('.ph-later__line')).toHaveCount(0)
     await page.keyboard.press('Escape')

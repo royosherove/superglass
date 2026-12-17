@@ -8,7 +8,6 @@ import { runHidden } from '../../factory/stage'
 import { footprintCorners, nodeBaseY, nodeStandingTopY } from '../../model/geometry'
 import { isLayerVisible } from '../../model/layers'
 import type { ArchDocument, Color, ID } from '../../model/types'
-import { useDoc } from '../../store/docStore'
 import { isEdgeShown, isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { invalidate } from '../bridge'
@@ -17,6 +16,7 @@ import { layerPacketFade } from '../flow/layerFade'
 import { drawnRoutes } from '../handles/carried'
 import { GHOST_THRESHOLD, layerPresence } from '../layerDive'
 import { nameOnStage } from '../nodes/labelLayout'
+import { diagramAsDrawn } from '../stage/drawn'
 import { pointUnderFloor } from '../stage/sheets/floorView'
 import { useGraphicsEpoch } from '../stageSurface'
 import { stageFrame } from './frame'
@@ -326,7 +326,7 @@ export function Callouts() {
     const root = group.current
     if (hand.laidOutFor === drawing || !root) return
     hand.laidOutFor = drawing
-    const { doc } = useDoc.getState()
+    const doc = diagramAsDrawn()
     const { width, height } = stageFrame
     const frame = { width, height }
     const pins: Array<{ entry: Shown; ask: CalloutAsk; seen: { x: number; y: number } }> = []
@@ -336,7 +336,7 @@ export function Callouts() {
       // The first five, in their order, whose pin this camera sees in its frame.
       const avoid = pins.length < PLATES_MOST ? pinOf(callout, doc, root, camera, width, height, entry.at) : null
       // (Nor one whose pin a layer's solid sheet hides from this camera: the plate goes with what it is pinned to.)
-      const seen = avoid && seenInFrame(avoid, frame) && !pointUnderFloor(camera, entry.at.x, entry.at.y, entry.at.z) ? seenAt(entry.at, root, camera, width, height) : null
+      const seen = avoid && seenInFrame(avoid, frame) && !pointUnderFloor(camera, entry.at.x, entry.at.y, entry.at.z, doc) ? seenAt(entry.at, root, camera, width, height) : null
       // Behind this camera, wholly outside its frame or past the five: it is in the list of things to draw by
       // now, so it is drawn as nothing.
       setPlate(entry.plate, { opacity: avoid && seen ? 1 : 0 })
@@ -429,7 +429,7 @@ export function Callouts() {
       setTextBoxes('plates', [])
       return
     }
-    const { doc } = useDoc.getState()
+    const doc = diagramAsDrawn()
     hand.background = doc.settings.background
     hand.resolution = Math.max(1, Math.min(4, Math.ceil(stageFrame.pixelRatio.value)))
     // In their order, those whose pin is on the stage: the first five of them that are seen in the frame are

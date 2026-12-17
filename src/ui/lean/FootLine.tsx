@@ -82,11 +82,30 @@ function useEnterPassedOver(): string | null {
 }
 
 /**
- * What the sentence keeps where the line is short of room: its first clause, to its semicolon, with the mark
- * of the cut. The line's forms give this claim its room before the layer's name and the figure after "Fit"
- * keep theirs (./lineFit.ts); a sentence of one clause claims nothing and gives down to nothing.
+ * Where a first clause or a first sentence may end: a semicolon, or a full stop that words follow after a
+ * space. The dot of a figure (1.5) or of a file's name has no space after it, and the line's last full stop
+ * has no words after it.
  */
-const claimOf = (says: string): string | undefined => (says.includes(';') ? `${says.slice(0, says.indexOf(';') + 1)}…` : undefined)
+const MAY_END = /;|\.(?= \S)/g
+
+/** Whether a place of the sentence is inside a name between its marks: a person typed that name, and a full stop in it ends no sentence. */
+function insideAName(says: string, at: number): boolean {
+  const before = says.slice(0, at)
+  return before.lastIndexOf('“') > before.lastIndexOf('”')
+}
+
+/**
+ * What the sentence keeps where the line is short of room: its first clause, to its semicolon, or its first
+ * sentence, to its full stop, whichever ends first, with the mark of the cut. The line's forms give this claim
+ * its room before the layer's name and the figure after "Fit" keep theirs (./lineFit.ts); one sentence of one
+ * clause claims nothing and gives down to nothing.
+ */
+function claimOf(says: string): string | undefined {
+  for (const end of says.matchAll(MAY_END)) {
+    if (end[0] === ';' || !insideAName(says, end.index)) return `${says.slice(0, end.index + 1)}…`
+  }
+  return undefined
+}
 
 /** Whether words end early: in the sentence's own box, or in the box of its words where the sheet lays them as a cell. */
 const endsEarly = (sentence: HTMLElement): boolean => [sentence, ...sentence.children].some((box) => box.scrollWidth > box.clientWidth)

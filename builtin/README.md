@@ -189,6 +189,9 @@ A saved diagram keeps a shape's id, and a script or an agent may ask for a shape
   (`Firewall` for "firewall"): change that word's row in the test that fails, in the same commit, and say so
   in the commit message. Its other words and its hint may not change which shape comes first for a word
   people type today.
+- In the Library a new shape takes a typed word from an older shape where its name begins with that word
+  (`Timer` takes "tim" from Schedule): the pack's rows name each word that moved, with the older shape, as
+  `MOVED_IN_THE_LIBRARY` of `src/commands/palette/programsLeads.test.ts` does.
 
 ## An icon set
 

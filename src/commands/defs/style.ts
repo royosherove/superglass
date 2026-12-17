@@ -224,7 +224,7 @@ function cycleArrows(): void {
   const edges = selectedEdges()
   if (edges.length === 0) return
   const [arrowStart, arrowEnd] = nextArrows(edges[0].style)
-  useDoc.getState().updateEdges(ids(edges), { style: { arrowStart, arrowEnd } })
+  useDoc.getState().sayEdgeHeads(ids(edges), { arrowStart, arrowEnd })
 }
 
 /** True for a connector that has an end pinned to a side, or to a spot along one. */

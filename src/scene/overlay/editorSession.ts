@@ -11,6 +11,7 @@ import { loopsStandArched } from '../homeLoops/arched'
 import { homeLoopTextSize } from '../homeLoops/labelPlace'
 import { homeLoopLabelSpot, homeLoopTextBlock, plateOfBlock } from '../homeLoops/labelsDrawn'
 import { useVisuals } from '../interaction/visuals'
+import { wordsStayWhole } from '../nodes/labelText'
 import { NOTHING_TYPED, useNameTyped } from '../nodes/nameTyped'
 import type { WheelLike } from '../stage/input'
 import { drawnAtRest } from '../stage/Rig'
@@ -341,6 +342,8 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
 
   /** Re-projects the label and moves the field onto it. */
   const place = () => {
+    // Whether a word wider than its line stays whole is the stage's rule, and needs no camera to be said.
+    write('--so-break', wordsStayWhole(input.value) ? 'normal' : 'anywhere')
     const frame = frameOf(target, input.value, box.hasAttribute('data-low-view'))
     const probe = frame && placeLabel(frame, project, NO_BOX)
     if (!frame || !probe) return hide()

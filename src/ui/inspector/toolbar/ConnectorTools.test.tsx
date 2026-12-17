@@ -423,8 +423,8 @@ describe('the ends', () => {
     expect(pastLength()).toBe(2)
     // The picture of the end in force is the one that is marked, at each end.
     expect(marked()).toEqual(['Bar', 'Bar'])
-    // Nothing but the two ends changed, and each step is taken back alone.
-    expect({ ...doc().edges.ab, style: { ...doc().edges.ab.style, arrowStart: before.style.arrowStart, arrowEnd: before.style.arrowEnd } }).toEqual(before)
+    // Nothing but the two ends changed, which the connector now says were picked, and each step is taken back alone.
+    expect({ ...doc().edges.ab, style: { ...doc().edges.ab.style, arrowStart: before.style.arrowStart, arrowEnd: before.style.arrowEnd } }).toEqual({ ...before, headsSaid: 'both' })
     undo()
     expect(doc().edges.ab.style).toMatchObject({ arrowStart: 'bar', arrowEnd: before.style.arrowEnd })
     undo()
@@ -467,8 +467,8 @@ describe('"Arrow at both ends"', () => {
     expect(heads('ab')).toEqual(['arrow', 'arrow'])
     expect(pastLength()).toBe(1)
     expect(pressed()).toBe('true')
-    // Nothing but the head at the start changed, and no other connector did.
-    expect({ ...doc().edges.ab, style: { ...doc().edges.ab.style, arrowStart: 'none' } }).toEqual(before.ab)
+    // Nothing but the head at the start changed, both heads are said by the button, and no other connector changed.
+    expect({ ...doc().edges.ab, style: { ...doc().edges.ab.style, arrowStart: 'none' } }).toEqual({ ...before.ab, headsSaid: 'both' })
     expect(doc().edges.bc).toBe(before.bc)
   })
 
@@ -477,7 +477,7 @@ describe('"Arrow at both ends"', () => {
     const before = doc().edges.ab
     press(both())
     press(both())
-    expect(doc().edges.ab).toEqual(before)
+    expect(doc().edges.ab).toEqual({ ...before, headsSaid: 'both' })
     expect(pastLength()).toBe(2)
     expect(pressed()).toBe('false')
   })

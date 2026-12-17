@@ -16,7 +16,7 @@ import { InsideButton } from '../../inside/InsideButton'
 import { ariaKeyShortcut, Button, ColorField, cx, Field, IconButton, MenuButton, NumberField, Popover, Segmented, ToolbarGroup, Tooltip } from '../../kit'
 import type { MenuItem, SegmentedOption, Side } from '../../kit'
 import { RingPicture } from '../../lineSigns/SignPicture'
-import { endGesture, patchEdges, setEdgeRouting } from '../edits'
+import { endGesture, patchEdges, pickHeads, setEdgeRouting } from '../edits'
 import { chordOf, colorProps, oneUndoStep } from '../bind'
 import { BothEndsGlyph, DashGlyph, HeadGlyph, RoutingGlyph, WidthGlyph } from '../glyphs'
 import { common, commonNumber, unmix } from '../mixed'
@@ -208,7 +208,7 @@ function HeadsPopover({ edges, ids, away }: ConnectorToolProps) {
           value={unmix(start, NO_CHOICE)}
           options={START_HEADS}
           onChange={(head) => {
-            if (head !== NO_CHOICE) patchEdges(ids, { style: { arrowStart: head } })
+            if (head !== NO_CHOICE) pickHeads(ids, { arrowStart: head })
           }}
         />
       </Field>
@@ -218,7 +218,7 @@ function HeadsPopover({ edges, ids, away }: ConnectorToolProps) {
           value={unmix(end, NO_CHOICE)}
           options={END_HEADS}
           onChange={(head) => {
-            if (head !== NO_CHOICE) patchEdges(ids, { style: { arrowEnd: head } })
+            if (head !== NO_CHOICE) pickHeads(ids, { arrowEnd: head })
           }}
         />
       </Field>
@@ -242,7 +242,7 @@ function BothEndsButton({ edges, ids, away }: ConnectorToolProps) {
       label={BOTH_ENDS}
       active={both}
       tooltipSide={away}
-      onClick={() => patchEdges(ids, { style: { arrowStart: both ? 'none' : 'arrow', arrowEnd: 'arrow' } })}
+      onClick={() => pickHeads(ids, { arrowStart: both ? 'none' : 'arrow', arrowEnd: 'arrow' })}
     />
   )
 }

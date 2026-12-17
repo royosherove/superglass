@@ -8,9 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRun } from '../../factory'
 import type { RestingItem, RunFrame, StationNow } from '../../factory/engine'
 import { createDocument, createNode } from '../../model/defaults'
-import type { RunSpan } from '../../model/types'
+import * as phases from '../../model/phases'
+import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixtureMoved } from '../../model/phasesFixture'
+import type { ID, RunSpan } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { hold } from '../stage/testing/laterPlace'
+import * as itemBuffers from './itemBuffers'
 import type { ItemHit } from './itemMeshes'
 import { RunItems } from './RunItems'
 
@@ -122,15 +126,15 @@ interface Inside {
   since: number
 }
 
-/** The picture of a moment at which these pieces are inside the shape, in the order the picture lists them, and the record of each one's stay. */
-function inside(pieces: readonly Inside[]): void {
+/** The picture of a moment at which these pieces are inside that shape, in the order the picture lists them, and the record of each one's stay. */
+function inside(pieces: readonly Inside[], shape: ID = DOOR): void {
   const station: StationNow = { waiting: 0, working: pieces.length, held: 0, inside: pieces.length, load: 0, state: 'busy', oldest: 0, finished: 0, last: null, stirred: null }
-  const resting: RestingItem[] = pieces.map(({ piece, since }, slot) => ({ item: piece * 10, case: piece, kind: 'task', nodeId: DOOR, doing: 'working', slot, since, call: false, count: 1, lap: 1, followed: false }))
-  const picture: RunFrame = { time: 100, moving: [], resting, stations: new Map([[DOOR, station]]), links: new Map(), counts: { started: pieces.length, done: 0, failed: 0, dropped: 0, inside: pieces.length, cost: 0, tokens: 0 } }
+  const resting: RestingItem[] = pieces.map(({ piece, since }, slot) => ({ item: piece * 10, case: piece, kind: 'task', nodeId: shape, doing: 'working', slot, since, call: false, count: 1, lap: 1, followed: false }))
+  const picture: RunFrame = { time: 100, moving: [], resting, stations: new Map([[shape, station]]), links: new Map(), counts: { started: pieces.length, done: 0, failed: 0, dropped: 0, inside: pieces.length, cost: 0, tokens: 0 } }
   stand.picture = picture
   stand.spans.clear()
   for (const { piece, wentIn } of pieces) {
-    const stay: RunSpan = { id: piece, item: piece * 10, case: piece, kind: 'work', at: DOOR, start: wentIn, end: 500 }
+    const stay: RunSpan = { id: piece, item: piece * 10, case: piece, kind: 'work', at: shape, start: wentIn, end: 500 }
     stand.spans.set(piece, [stay])
   }
 }
@@ -237,5 +241,25 @@ describe('the tile that stands for the work inside a shape', () => {
     // The card's words are read from the record again after a quarter of a second.
     for (let i = 0; i < 20; i++) frame()
     expect(stand.card).toEqual({ title: '2 pieces of work inside', text: 'They are in the diagram inside Chief of staff. Click to follow the one that went in first.' })
+  })
+
+  it('under a phase from which on a shape stands in another place the work is laid out by the shapes as drawn, and no shape is laid anew for a frame', () => {
+    const written = vi.spyOn(itemBuffers, 'writeItems')
+    const laidAnew = vi.spyOn(phases, 'withShapesAsOf')
+    act(() => {
+      useDoc.getState().setDocument(phasesFixtureMoved())
+      hold(FIXTURE_PHASES.pilot)
+    })
+    inside([{ piece: 3, wentIn: 40, since: 60 }], FIXTURE_MOVED.shape)
+    frame()
+    const drawn = written.mock.calls.at(-1)?.[1].doc
+    expect(drawn?.nodes[FIXTURE_MOVED.shape].position).toMatchObject(FIXTURE_MOVED.later[0].position)
+    written.mockClear()
+    laidAnew.mockClear()
+    for (let i = 0; i < 10; i++) frame()
+    expect(written.mock.calls.length).toBeGreaterThan(0)
+    expect(written.mock.calls.every(([, scene]) => scene.doc === drawn)).toBe(true)
+    expect(laidAnew).not.toHaveBeenCalled()
+    hold(null)
   })
 })

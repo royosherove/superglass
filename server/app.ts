@@ -57,6 +57,7 @@ import { linkedRoute } from './linked'
 import { passLiveMessage } from './live'
 import { fromOwnPage, pageThatLoads } from './ownPage'
 import { packInstallRoute } from './packInstall/planRoute'
+import { failureFromWorkspaceOn } from './pathFromWorkspace'
 import { makePacksFolder, packRoute } from './packs'
 import { Exporter, ExportError, followedOn, noStepThere, stagedRun, stepsOn } from './render'
 import type { ExportRequestOptions, StagedRun } from './render'
@@ -916,7 +917,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }
       if (error instanceof ExportError) return send(res, error.status, { error: error.message, ...(error.steps === undefined ? {} : { steps: error.steps, ...(error.following === undefined ? {} : { following: error.following }) }) })
       console.error(UNFORESEEN, error)
-      send(res, 500, { error: `Something went wrong on the server: ${error instanceof Error ? error.message : String(error)}` })
+      send(res, 500, { error: `Something went wrong on the server: ${failureFromWorkspaceOn(error, workspace.dir)}` })
     }
   }
 

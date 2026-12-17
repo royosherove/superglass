@@ -446,6 +446,14 @@ export const lastNodeIds = (page: Page, n: number) =>
 export const nodePosition = (page: Page, id: string) =>
   page.evaluate((nodeId) => window.__app.useDoc.getState().doc.nodes[nodeId].position as { x: number; z: number }, id)
 
+/** Where the stage draws the body of a shape, on whole units of the drawing: not where the file has it, under a phase from which on it stands elsewhere. Null where the stage draws none. */
+export const drawnAt = (page: Page, id: string): Promise<{ x: number; z: number } | null> =>
+  page.evaluate((nodeId) => {
+    const scene = window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): { position: { x: number; z: number } } | undefined }
+    const body = scene.getObjectByName(`node:${nodeId}`)
+    return body ? { x: Math.round(body.position.x), z: Math.round(body.position.z) } : null
+  }, id)
+
 /** One step of the drawing's grid, in the drawing's own units: a shape that lands is snapped to it. */
 export const gridStep = (page: Page): Promise<number> => page.evaluate(() => window.__app.useDoc.getState().doc.settings.gridSize as number)
 

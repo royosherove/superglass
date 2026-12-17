@@ -6,7 +6,7 @@ import { inkFor } from '../../model/colors'
 import { visibleNodes } from '../../model/layers'
 import type { Color, ID } from '../../model/types'
 import { useSim } from '../../sim/simStore'
-import { useDoc } from '../../store/docStore'
+import { useDocWithShapesOnStage, usePartOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { useGraphicsEpoch } from '../stageSurface'
 import { badgeFontReady, createBadgeTexture, loadBadgeFont, paintBadge } from './badgeTexture'
@@ -19,7 +19,7 @@ import { layerFlowFade } from './layerFade'
  * count, facing the camera. Shown only while the document's "show counters" setting is on.
  */
 export function FlowCounters() {
-  const show = useDoc((s) => s.doc.settings.sim.showCounters)
+  const show = usePartOnStage((drawn) => drawn.settings.sim.showCounters)
   return show ? <Badges /> : null
 }
 
@@ -32,7 +32,7 @@ const BADGE_ORDER = 40
 
 function Badges() {
   // Subscribed to the whole document only while counters are on: badges follow their shapes around.
-  const doc = useDoc((s) => s.doc)
+  const doc = useDocWithShapesOnStage()
   const counts = useSim((s) => s.stats.perNode)
   // "Show only" takes shapes off the stage: their counters go with them.
   const shown = useUI((s) => s.shownNodeIds)

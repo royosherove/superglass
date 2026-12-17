@@ -12,7 +12,6 @@ import { workKind } from '../../model/factory'
 import { isLayerVisible } from '../../model/layers'
 import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../model/types'
 import { workSays } from '../../runDebug/workWords'
-import { useDoc } from '../../store/docStore'
 import { isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { bridge, invalidate } from '../bridge'
@@ -20,6 +19,7 @@ import { createConnectorFades, createLayerWatch, layerPacketFade, watchLayers } 
 import { linearColor } from '../flow/packetBuffers'
 import { drawnRoutes } from '../handles/carried'
 import { interaction } from '../interaction'
+import { diagramAsDrawn } from '../stage/drawn'
 import { useGraphicsEpoch } from '../stageSurface'
 import { arrivalsOf, ITEM_SIZE, spritesFor, writeItems } from './itemBuffers'
 import type { ItemCounts, ItemScene, ItemView } from './itemBuffers'
@@ -61,7 +61,7 @@ function isHandOff(edgeId: ID): boolean {
 function doorwayCard(nodeId: ID): CardWords | null {
   const inside = stagePicture()?.stations.get(nodeId)?.inside ?? 0
   if (!(inside > 0)) return null
-  const name = (useDoc.getState().doc.nodes[nodeId]?.label ?? '').replace(/\s+/g, ' ').trim()
+  const name = (diagramAsDrawn().nodes[nodeId]?.label ?? '').replace(/\s+/g, ' ').trim()
   const where = name === '' ? 'this shape' : name
   const click = inside === 1 ? 'Click to follow it.' : 'Click to follow the one that went in first.'
   return {
@@ -124,7 +124,7 @@ function ownCardOf(hit: ItemHit): CardWords | null {
   } catch {
     return null
   }
-  const said = workSays(found, hit.item, playhead().time, graphOfRun().stations, useDoc.getState().doc, reader.totals().cost)
+  const said = workSays(found, hit.item, playhead().time, graphOfRun().stations, diagramAsDrawn(), reader.totals().cost)
   return said && { title: said.title, text: said.been === '' ? said.sums : `${said.been}. ${said.sums}` }
 }
 
@@ -138,7 +138,7 @@ function shapesOf(hit: ItemHit): readonly ID[] {
   for (const item of frame.resting) if (item.item === hit.item) return [item.nodeId]
   for (const item of frame.moving) {
     if (item.item !== hit.item) continue
-    const edge = useDoc.getState().doc.edges[item.edgeId]
+    const edge = diagramAsDrawn().edges[item.edgeId]
     return edge ? [edge.source.nodeId, edge.target.nodeId] : NO_SHAPES
   }
   return NO_SHAPES
@@ -261,7 +261,7 @@ export function RunItems() {
       pointed.hit = null
       return
     }
-    const { doc } = useDoc.getState()
+    const doc = diagramAsDrawn()
     const ui = useUI.getState()
     const routes = routesOf(doc)
     if (arrivals.current.doc !== doc) arrivals.current = { doc, of: arrivalsOf(doc, isHandOff) }
@@ -376,7 +376,7 @@ export function RunItems() {
       // the shape, as a click on the shape would, and takes in hand the piece that went in first, as a click on
       // its own tile would; the press starts no marquee and no pan, and a double-click drops no box.
       interaction.takePress(e, () => {
-        if (useDoc.getState().doc.nodes[doorway]) useUI.getState().select({ nodeIds: [doorway], edgeIds: [] })
+        if (diagramAsDrawn().nodes[doorway]) useUI.getState().select({ nodeIds: [doorway], edgeIds: [] })
         const piece = firstInside(doorway)
         if (piece !== null) useRun.getState().follow(piece)
       })

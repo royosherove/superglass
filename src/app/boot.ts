@@ -20,7 +20,7 @@ import { scenarioIdFromOutside, scenariosOf } from '../model/factory'
 import { useDoc } from '../store/docStore'
 import { openLeanInterface } from '../store/leanOpensIn'
 import { keepsNothingOfTheApp } from '../store/browserMemory'
-import { startShell } from '../store/shellChoice'
+import { shellAtStart, startShell } from '../store/shellChoice'
 import { startStoreSync } from '../store/sync'
 import { loadFactoryViews } from './factoryViews'
 import { fetchLeanInUse } from './leanFolder'
@@ -118,7 +118,11 @@ function onceViewIsOpen(then: () => void): void {
 export function boot(): void {
   // Asked before the start keeps anything of the app in this browser: one that keeps nothing is at its first run.
   const keptNothing = keepsNothingOfTheApp()
-  initPersistence()
+  const params = new URLSearchParams(window.location.search)
+  // What decides whether the page starts on an empty diagram of the person's own (src/persistence/startsEmpty.ts)
+  // is gathered here, before a drawing is chosen: the simple UI is this browser's own where the page would start
+  // in it with no word of the address.
+  initPersistence({ simpleIsOwn: shellAtStart(null, keptNothing) === 'lean', address: params })
   // Automation (ARCHITECTURE §4.11): when the page is served by the local Superglass server, ?doc=<id> opens that
   // workspace diagram and keeps it in step with its file. Does nothing on plain static hosting.
   startRemoteSync()
@@ -134,11 +138,10 @@ export function boot(): void {
   installHotkeys()
   installStaysOnPage()
 
-  const params = new URLSearchParams(window.location.search)
   const ui = useUI.getState()
   const mode = params.get('mode')
-  // A first run: this browser had nothing to bring back, so the page started on the first-run example, and an
-  // example says how it opens (docs/design/ai-factory-spec.md, 2.11: the reference in 3D, on its saved view of
+  // A first run on the example: this browser had nothing to bring back and the page did not start empty, so it
+  // started on the first-run example, and an example says how it opens (docs/design/ai-factory-spec.md, 2.11: the reference in 3D, on its saved view of
   // the whole). It is opened as the examples browser opens it: the view mode now, before the first picture, and
   // the saved view once the stage is up, which that function waits for. A view mode in the address wins, and a
   // browser that had a diagram of its own (or was sent to an example by a link) is not touched. Nor is a page

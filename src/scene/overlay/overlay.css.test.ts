@@ -19,6 +19,31 @@ describe('the style sheet of the field in which a text is typed', () => {
 })
 
 /**
+ * The box of the field is as wide as its text needs: the room of the name, or a word that stays whole where that
+ * word is wider, as the stage draws it. Whether the words of a text stay whole is the editor's to say, by the
+ * rule of the stage (`--so-break`).
+ */
+describe('the style sheet of the field in which a text is typed, where a word is wider than the room of the name', () => {
+  const overlay = sheet('scene/overlay/overlay.css')
+  const copy = declarations(overlay, '.so-editor::after')
+
+  it('makes the box never narrower than its least content: a word that stays whole, and 3.5em for an empty field, held by an empty thing in the cell so that the copy keeps the least width of its words', () => {
+    expect(declarations(overlay, '.so-editor').get('min-width')).toBe('min-content')
+    expect([...declarations(overlay, '.so-editor::before')]).toEqual([
+      ['content', "''"],
+      ['grid-area', '1 / 1'],
+      ['width', '3.5em'],
+    ])
+    expect(copy.has('min-width')).toBe(false)
+  })
+
+  it('breaks inside a word only where the editor says so, in the way that the least content of the box counts: a text that is cut never widens the box', () => {
+    expect(declarations(overlay, '.so-editor__input').get('overflow-wrap')).toBe('var(--so-break, anywhere)')
+    expect(copy.get('overflow-wrap')).toBe('var(--so-break, anywhere)')
+  })
+})
+
+/**
  * The bar of a file that is being converted stands where the hint of a held file stands, and its words are read
  * as that hint is: the sheet gives them the hint's size and colour, and leaves the rest of the bar to the kit.
  */

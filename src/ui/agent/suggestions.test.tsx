@@ -4,7 +4,9 @@ import type { Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { hostsOf } from '../../api/webStands'
+import { createDocument } from '../../model/defaults'
 import { useRemote } from '../../remote/status'
+import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { FactoryView } from '../../store/uiStore'
 import { registerFactoryView } from '../factory/slots'
@@ -14,7 +16,7 @@ import { Suggestions } from './States'
 import { MOST_SUGGESTIONS, putInMessageBox, viewSuggestions, withSuggestion } from './suggestions'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from './testing/panelDom'
 import { TutorialStart } from './TutorialChat'
-import { SUGGESTIONS } from './words'
+import { EMPTY_DIAGRAM_SUGGESTIONS, SUGGESTIONS } from './words'
 
 /**
  * What the Agent tab offers to ask (docs/design/ai-factory-spec.md, 12.4): the open view's suggestions under
@@ -68,9 +70,16 @@ function open(view: FactoryView, appMode: 'factory' | 'basic' = 'factory'): void
   act(() => useUI.setState({ appMode, factoryView: view }))
 }
 
+/** A diagram with nothing on it, and its first shape. */
+const emptyDiagram = (): void => useDoc.getState().setDocument(createDocument())
+const firstShape = (): void => void useDoc.getState().addNode({ layerId: useDoc.getState().doc.layers[0].id, label: 'A shape', x: 0, z: 0 })
+
 beforeEach(() => {
   vi.useFakeTimers()
   countWhatIsInThePageAsOnScreen()
+  // The diagram of every row has a shape: an empty one is offered a list of its own (the last rows of the file).
+  emptyDiagram()
+  firstShape()
   useRemote.setState({ documentId: 'checkout' })
   useUI.setState({ appMode: 'factory', factoryView: 'build', sidePanel: 'agent', showUI: true, selection: { nodeIds: [], edgeIds: [] } })
   agent.store.setState({ drafts: {}, suggested: {}, chats: {} })
@@ -318,5 +327,35 @@ describe('a view that registered no suggestions', () => {
       expect(box().value, appMode).toBe(SUGGESTIONS[0])
       expect([box().selectionStart, box().selectionEnd], appMode).toEqual([SUGGESTIONS[0].length, SUGGESTIONS[0].length])
     }
+  })
+})
+
+describe('an empty diagram', () => {
+  it('is offered five things that ask for a first drawing where the empty chat has its own list, and a press puts one in the box', () => {
+    act(emptyDiagram)
+    open('observe', 'basic')
+    show()
+    expect(ideas()).toEqual(EMPTY_DIAGRAM_SUGGESTIONS)
+    act(() => host.querySelector<HTMLButtonElement>('.agent__idea')?.click())
+    act(() => void vi.advanceTimersByTime(50))
+    expect(box().value).toBe(EMPTY_DIAGRAM_SUGGESTIONS[0])
+  })
+
+  it('is offered the diagram’s list from its first shape on, and its own again once the shape is undone', () => {
+    act(emptyDiagram)
+    open('observe', 'basic')
+    show()
+    act(firstShape)
+    expect(ideas()).toEqual(SUGGESTIONS)
+    act(() => useDoc.getState().undo())
+    expect(ideas()).toEqual(EMPTY_DIAGRAM_SUGGESTIONS)
+  })
+
+  it('in a view that offers its own under the box, keeps that row and no list of the empty chat', () => {
+    act(emptyDiagram)
+    takeBack.push(registerFactoryView('story', { suggestions: ['A?'] }))
+    open('story')
+    show()
+    expect(ideas()).toEqual([])
   })
 })

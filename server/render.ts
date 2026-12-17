@@ -23,6 +23,7 @@ import type { ArchDocument, CameraPose, FactoryRun, Phase, Projection, SavedView
 import { serializeDocument, writtenTooLong } from '../src/model/validate'
 import { withStoredPictures } from './files'
 import { withoutKeys } from './agent/harnesses'
+import { byLastName } from './pathFromWorkspace'
 import { cameraDrawsFile, isFlatView, isLabelsAsked, isProjection, layerNamesForPage, namesForPage, PROJECTION_NEEDS_A_CAMERA, projectionForPage, withLabelsAsked } from './pictureNames'
 import type { LabelsAsked } from './pictureNames'
 import { DOCUMENT_VISITS_AT_MOST, documentRefused, OUTGREW } from '../src/api/document/asks'
@@ -1242,7 +1243,7 @@ export class Exporter {
         chromium = (await import('playwright-core')).chromium
       } catch (error) {
         throw new ExportError(
-          `This export needs headless Chromium, and Playwright is not installed (${firstLine(error)}). ` +
+          `This export needs headless Chromium, and Playwright is not installed (${byLastName(firstLine(error))}). ` +
             // A release carries no package that starts Chromium and no npm to add one with: there the page says how pictures are had.
             (isRelease() ? `SVG, PowerPoint and JSON exports work without it. ${PICTURES_IN_A_RELEASE}` : 'Install it with "npm install playwright-core" and "npx playwright install chromium".'),
           503,
@@ -1253,7 +1254,7 @@ export class Exporter {
         return await chromium.launch({ headless: true, args: chromiumArgs(), env: withoutKeys(process.env) })
       } catch (error) {
         throw new ExportError(
-          `This export needs headless Chromium, which could not be started (${firstLine(error)}). ` +
+          `This export needs headless Chromium, which could not be started (${byLastName(firstLine(error))}). ` +
             `Install it with "${isRelease() ? addChromiumLine(true) : 'npx playwright install chromium'}". SVG, PowerPoint and JSON exports work without it.`,
           503,
         )

@@ -93,7 +93,8 @@ describe('commitLabel', () => {
   })
 })
 
-describe('a new shape and its first name (AI factory)', () => {
+describe.each(['factory', 'basic'] as const)('a new shape and its first name (the interface: %s)', (appMode) => {
+  beforeEach(() => useUI.setState({ appMode }))
   afterEach(() => useUI.setState({ appMode: 'factory' }))
 
   const name = (id: string, text: string) => commitLabel({ type: 'node', id }, text)
@@ -206,17 +207,6 @@ describe('a new shape and its first name (AI factory)', () => {
     expect(s().past.length).toBe(steps + 1)
     s().undo()
     expect(s().doc.nodes[text].label).toBe(given)
-  })
-
-  it('stay two steps in Basic: the name first, then the shape', () => {
-    useUI.setState({ appMode: 'basic' })
-    const id = s().addNode({ layerId: layer, concept: 'queue' })
-    const given = s().doc.nodes[id].label
-    const steps = s().past.length
-    name(id, 'Deploy')
-    expect(s().past.length).toBe(steps + 1)
-    s().undo()
-    expect(s().doc.nodes[id].label).toBe(given)
   })
 })
 

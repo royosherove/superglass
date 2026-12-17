@@ -307,6 +307,55 @@ test('six named, connected shapes with no tool chosen and no menu opened: for ea
   expect(errors).toEqual([])
 })
 
+for (const [where, query] of [
+  ['Basic', `shell=lean&${PLAIN}`],
+  ['Build', `shell=lean&${FACTORY}`],
+] as const) {
+  test(`in ${where}, a shape added by typing leaves at one Undo with the name first typed for it and the connector it came by, and one Redo brings them back together: the first shape of an empty drawing, a shape that landed connected, and a shape that landed on its own with Option held, its name ended by a click elsewhere`, async ({ page }) => {
+    const errors = await opened(page, query)
+    await emptied(page)
+    const drawn = async () => [await nodeCount(page), await edgeCount(page)]
+    const undo = () => page.keyboard.press('ControlOrMeta+z')
+    const redo = () => page.keyboard.press('ControlOrMeta+Shift+z')
+
+    const first = await addByTheList(page, 'agent', 'One')
+    await undo()
+    await expect.poll(drawn, { message: 'one Undo: the first shape is gone with its name' }).toEqual([0, 0])
+    await redo()
+    await expect.poll(async () => [await drawn(), await label(page, first.id)], { message: 'one Redo: the shape is back under the name typed for it' }).toEqual([[1, 0], 'One'])
+
+    const at = await shapeOnPage(page, first.id)
+    await page.mouse.click(at.x, at.y)
+    await expect.poll(async () => (await ui<{ nodeIds: string[] }>(page, 'selection')).nodeIds).toEqual([first.id])
+    const second = await addByTheList(page, 'queue', 'Two')
+    expect([second.said, await connectors(page, first.id, second.id)], 'the second shape landed connected from the first').toEqual([connectsFrom('One'), 1])
+    await undo()
+    await expect.poll(drawn, { message: 'one Undo: the shape, its name and its connector are gone together' }).toEqual([1, 0])
+    expect(await label(page, first.id)).toBe('One')
+    await redo()
+    await expect.poll(async () => [await drawn(), await label(page, second.id), await connectors(page, first.id, second.id)], { message: 'one Redo: all three are back' }).toEqual([[2, 1], 'Two', 1])
+
+    await press(page, page.locator(SHAPE_BUTTON))
+    await expect(page.locator(FIELD)).toBeFocused()
+    await page.keyboard.type('db')
+    await expect(page.locator(ROWS).first()).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Alt+Enter')
+    await expect.poll(() => nodeCount(page)).toBe(3)
+    await expect(page.locator(NAME)).toBeFocused()
+    const [third] = await lastNodeIds(page, 1)
+    await page.keyboard.type('Three')
+    const [x, y, width] = await box(page.locator(STAGE))
+    await page.mouse.click(x + width - 40, y + 20)
+    await expect(page.locator(NAME)).toHaveCount(0)
+    expect([await label(page, third), await drawn()], 'the click elsewhere kept the name; the shape stands on its own').toEqual(['Three', [3, 1]])
+    await undo()
+    await expect.poll(drawn, { message: 'one Undo: the shape that landed on its own is gone with its name' }).toEqual([2, 1])
+    await redo()
+    await expect.poll(async () => [await drawn(), await label(page, third)], { message: 'one Redo: it is back under its name' }).toEqual([[3, 1], 'Three'])
+    expect(errors).toEqual([])
+  })
+}
+
 test('in Build, with a shape selected, Return with Option held lands the lit kind on its own: the line under the field named that key before, on one line; the kind stands in sight with its name open, connected to nothing, alone selected, nothing in the hand, and the page did not go to the whole screen; Return alone then lands the next kind connected; with nothing selected the line names no key, and Return with Option held lands the kind by itself', async ({ page }) => {
   const errors = await opened(page, `shell=lean&${FACTORY}`)
   await emptied(page)

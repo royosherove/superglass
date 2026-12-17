@@ -1,0 +1,171 @@
+import { chmod, copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createDocument } from '../src/model/defaults'
+import { itByTheClock } from '../src/testing/time'
+import { type RunningServer, startServer } from './app'
+import { HISTORY_FOLDER } from './history'
+import { byLastName, failureFromWorkspaceOn, fromWorkspaceOn, SAID_MOST } from './pathFromWorkspace'
+import { Exporter } from './render'
+
+/*
+ * A message of the server about a file names it from the workspace folder on, never from the root of the disk.
+ * The workspace of these rows lies under a folder of a name that no message has a reason to say: where an
+ * answer holds that name, it said where the workspace is on the disk.
+ */
+
+const ODD = 'zq-folder-7f3a91c4e2b85d06-of-a-name-that-no-answer-says'
+const NOTHING_HELD_BACK = process.platform === 'win32' || process.getuid?.() === 0
+
+let root: string
+let dir: string
+let running: RunningServer
+
+const call = async (method: string, route: string, body?: unknown): Promise<{ status: number; text: string }> => {
+  const answer = await fetch(`${running.url}${route}`, {
+    method,
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  return { status: answer.status, text: await answer.text() }
+}
+
+const fileOf = (id: string): string => path.join(dir, `${id}.superglass.json`)
+
+/** A diagram file that the server has not looked at yet and that the system lets nobody read. */
+const shutToReaders = async (id: string): Promise<void> => {
+  expect((await call('POST', '/api/diagrams', { id: 'seed', name: 'Seed' })).status).toBe(201)
+  await copyFile(fileOf('seed'), fileOf(id))
+  await chmod(fileOf(id), 0)
+}
+
+beforeEach(async () => {
+  root = await mkdtemp(path.join(tmpdir(), 'path-said-'))
+  dir = path.join(root, ODD, 'workspace')
+  await mkdir(dir, { recursive: true })
+  running = await startServer({ dir, port: 0, appDir: path.join(root, 'no-app'), watch: false, agents: false })
+})
+
+afterEach(async () => {
+  await running.close()
+  await chmod(dir, 0o755).catch(() => undefined)
+  await chmod(path.join(dir, 'files'), 0o755).catch(() => undefined)
+  vi.unstubAllEnvs()
+  await rm(root, { recursive: true, force: true })
+})
+
+describe('a path in a message, from the workspace folder on', () => {
+  it('says a file of the workspace by its path inside the workspace', () => {
+    expect(fromWorkspaceOn(`EACCES: permission denied, open '${path.join(dir, 'a.superglass.json')}'`, dir)).toBe("EACCES: permission denied, open 'a.superglass.json'")
+    expect(fromWorkspaceOn(`ENOSPC: no space left on device, write '${path.join(dir, HISTORY_FOLDER, 'a', '3.json')}'`, dir)).toBe(`ENOSPC: no space left on device, write '${path.join(HISTORY_FOLDER, 'a', '3.json')}'`)
+  })
+
+  it('says the workspace folder itself as the workspace folder', () => {
+    expect(fromWorkspaceOn(`EACCES: permission denied, mkdir '${dir}'`, dir)).toBe("EACCES: permission denied, mkdir 'the workspace folder'")
+  })
+
+  it('leaves a folder alone that only begins as the workspace folder does', () => {
+    expect(fromWorkspaceOn(`open '${dir}-other${path.sep}a.json'`, dir)).toBe(`open '${dir}-other${path.sep}a.json'`)
+  })
+
+  it('says a file that the system names outside the workspace by its name alone', () => {
+    const elsewhere = path.join(root, 'elsewhere', 'scratch.tmp')
+    const failure = Object.assign(new Error(`EACCES: permission denied, rename '${elsewhere}' -> '${path.join(dir, 'a.superglass.json')}'`), { path: elsewhere, dest: path.join(dir, 'a.superglass.json') })
+    expect(failureFromWorkspaceOn(failure, dir)).toBe("EACCES: permission denied, rename 'scratch.tmp' -> 'a.superglass.json'")
+  })
+
+  it.skipIf(path.sep !== '/')('says a path that a failure names in words of its own: inside the workspace from the folder on, outside it by its last name', () => {
+    const failure = new Error(`Cannot find package 'p' imported from file://${path.join(dir, 'packs', 'a.mjs')}, looked in ${path.join(root, 'else where', 'lib')}`)
+    expect(failureFromWorkspaceOn(failure, dir)).toBe(`Cannot find package 'p' imported from ${path.join('packs', 'a.mjs')}, looked in lib`)
+  })
+
+  it('leaves a message without the workspace folder as it is', () => {
+    expect(fromWorkspaceOn('"name" must be a text.', dir)).toBe('"name" must be a text.')
+  })
+})
+
+describe.skipIf(path.sep !== '/')('a path in the text of a program that is not the system\'s', () => {
+  it('says each path from the root of the disk by its last name, folders with spaces too', () => {
+    expect(byLastName("Cannot find package 'playwright-core' imported from /opt/the app/server/render.js")).toBe("Cannot find package 'playwright-core' imported from render.js")
+    expect(byLastName("Executable doesn't exist at /opt/a person/Library/Caches/browsers/chrome")).toBe("Executable doesn't exist at chrome")
+  })
+
+  it('leaves an address of the web and a path that begins at no root as they are', () => {
+    const said = 'Timeout at https://example.test/app/index.html?id=a, see docs/api.md'
+    expect(byLastName(said)).toBe(said)
+  })
+})
+
+describe.skipIf(NOTHING_HELD_BACK)('an answer about a file that the system keeps shut', () => {
+  it('names a diagram file without read rights from the workspace folder on, asked by its id', async () => {
+    await shutToReaders('noread')
+    const { status, text } = await call('GET', '/api/diagrams/noread')
+    expect(status).toBe(422)
+    expect(text).not.toContain(ODD)
+    expect(JSON.parse(text).error).toBe("noread.superglass.json cannot be opened: EACCES: permission denied, open 'noread.superglass.json'")
+  })
+
+  it('names a diagram file without read rights from the workspace folder on in the list of diagrams', async () => {
+    await shutToReaders('noread')
+    const { status, text } = await call('GET', '/api/diagrams')
+    expect(status).toBe(200)
+    expect(text).not.toContain(ODD)
+    expect(text).toContain("noread.superglass.json cannot be opened: EACCES: permission denied, open 'noread.superglass.json'")
+  })
+
+  it('names the file of a write that the system refuses from the workspace folder on', async () => {
+    await chmod(dir, 0o555)
+    const { status, text } = await call('POST', '/api/diagrams', { id: 'nowrite', name: 'No write' })
+    expect(status).toBe(500)
+    expect(text).not.toContain(ODD)
+    expect(JSON.parse(text).error).toMatch(/^Something went wrong on the server: EACCES: permission denied, open '\.nowrite\.[0-9a-f]{12}\.tmp'$/)
+  })
+
+  it('names the file of a picture that the system does not let be kept from the workspace folder on', async () => {
+    await mkdir(path.join(dir, 'files'), { mode: 0o555 })
+    const answer = await fetch(`${running.url}/api/files?name=dot.bin`, { method: 'POST', body: new Uint8Array([1, 2, 3]) })
+    expect(answer.status).toBe(500)
+    expect(await answer.text()).not.toContain(ODD)
+  })
+})
+
+describe.skipIf(path.sep !== '/')('a text that is longer than a message says', () => {
+  /** Texts of 64,000 letters, each of a kind that a rule over paths walks at length. */
+  const LONG = ['/ ', '/(', '/ (', 'a/b c/', '/x'].map((piece) => piece.repeat(64_000 / piece.length))
+
+  it('is read and said up to its bound and cut there, whatever it is made of', () => {
+    for (const long of LONG) {
+      for (const said of [byLastName(long), failureFromWorkspaceOn(new Error(long), '/srv/ws'), failureFromWorkspaceOn(long, '/srv/ws')]) {
+        expect(said.length, long.slice(0, 6)).toBeLessThanOrEqual(SAID_MOST + 1)
+      }
+    }
+  })
+
+  itByTheClock('is said within two seconds, whatever it is made of', () => {
+    const began = performance.now()
+    for (const long of LONG) void [byLastName(long), failureFromWorkspaceOn(new Error(long), '/srv/ws'), failureFromWorkspaceOn(long, '/srv/ws')]
+    // Read whole, the first of these texts took seconds; the bound leaves some tens of milliseconds.
+    expect(performance.now() - began).toBeLessThan(2_000)
+  })
+
+  it('leaves a text within the bound whole, and ends a cut one with the mark of the cut and no half of a pair', () => {
+    const short = 'x'.repeat(SAID_MOST)
+    expect(byLastName(short)).toBe(short)
+    expect(byLastName(`${short}y`)).toBe(`${short}\u2026`)
+    const pair = String.fromCodePoint(0x1f600)
+    expect(byLastName(`${'x'.repeat(SAID_MOST - 1)}${pair}z`)).toBe(`${'x'.repeat(SAID_MOST - 1)}\u2026`)
+  })
+})
+
+describe('an export whose browser cannot be started', () => {
+  it('does not say where on the disk the browser was looked for', async () => {
+    vi.stubEnv('PLAYWRIGHT_BROWSERS_PATH', path.join(root, ODD, 'no-browsers'))
+    const exporter = new Exporter({ appUrl: () => running.url, files: dir })
+    const refused: unknown = await exporter.export(createDocument('Drawn'), 'png').catch((error: unknown) => error)
+    await exporter.close()
+    expect(refused).toBeInstanceOf(Error)
+    expect((refused as Error).message).toMatch(/^This export needs headless Chromium, which could not be started \(browserType\.launch: Executable doesn't exist at [\w.-]+\)\. Install it with /)
+    expect((refused as Error).message).not.toContain(ODD)
+  })
+})

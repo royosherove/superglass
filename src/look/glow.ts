@@ -67,3 +67,45 @@ export function haloBandWidth(line: number, band: HaloBand): number {
  * the shape's colour it shows at the outline at a glow of 1. It fades to nothing at its reach.
  */
 export const SHAPE_HALO = { reach: 22, strength: 0.6 } as const
+
+/**
+ * At the most this many standing halos are drawn at a time, shapes and connectors together. Measured on a
+ * graphics card with a drawing of 500 shapes: up to here the middle frame is within 2 ms of the same drawing
+ * with no glow, in both views. The soft glow of selected shapes goes by the same number (`GLOW_MAX_SELECTED`).
+ */
+export const HALOS_MOST = 50
+
+/** The two kinds of thing that wear a halo, in the order in which they take their turns. */
+const HALO_KINDS = ['shapes', 'connectors'] as const
+
+/** Ids of shapes and of connectors, each list for itself: a shape and a connector may share an id. */
+export interface HaloIds<Ids> {
+  shapes: Ids
+  connectors: Ids
+}
+
+/**
+ * Which of the glowing things of a drawing wear their halo, `most` at the most: those in hand first, then
+ * shapes and connectors by turns, each in the order of the drawing. The view has no say, so no halo comes or
+ * goes as the view turns; a drawing past the bound is told nothing.
+ */
+export function haloWearers(glowing: HaloIds<readonly string[]>, inHand: HaloIds<ReadonlySet<string>>, most: number = HALOS_MOST): HaloIds<ReadonlySet<string>> {
+  const worn = { shapes: new Set<string>(), connectors: new Set<string>() }
+  let left = most
+  const take = (kind: (typeof HALO_KINDS)[number], id: string) => {
+    if (left <= 0 || worn[kind].has(id)) return
+    worn[kind].add(id)
+    left--
+  }
+  for (const kind of HALO_KINDS) for (const id of glowing[kind]) if (inHand[kind].has(id)) take(kind, id)
+  const longest = Math.max(glowing.shapes.length, glowing.connectors.length)
+  for (let at = 0; left > 0 && at < longest; at++) for (const kind of HALO_KINDS) if (at < glowing[kind].length) take(kind, glowing[kind][at])
+  return worn
+}
+
+/**
+ * A colour has a hue of its own where its strongest channel lies at least this share of the whole range from its
+ * weakest. Taken from pictures of halos on the light canvases: under it (ink, slate, a navy) a halo reads as a
+ * shadow, over it (a strong blue, a dark red, every lively colour of the palette) as the colour of its thing.
+ */
+export const HALO_HUE_LEAST = 0.35

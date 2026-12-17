@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CONNECTOR_HALO, CONNECTOR_HALO_WIDTHS, GLOW_BOUNDS, glowOf, HALO_SHARE_WHILE_LIT, haloBandWidth, haloShown, SHAPE_HALO } from './glow'
+import { CONNECTOR_HALO, CONNECTOR_HALO_WIDTHS, GLOW_BOUNDS, glowOf, HALO_SHARE_WHILE_LIT, haloBandWidth, HALOS_MOST, haloShown, haloWearers, SHAPE_HALO } from './glow'
 
 describe('how strongly a style glows', () => {
   it('has the bounds 0 and 1', () => {
@@ -98,5 +98,48 @@ describe('the band of a glowing shape', () => {
     expect(SHAPE_HALO.reach).toBeLessThan(40)
     expect(SHAPE_HALO.strength).toBeGreaterThan(0)
     expect(SHAPE_HALO.strength).toBeLessThan(1)
+  })
+})
+
+describe('which glowing things wear their halo', () => {
+  const NONE = { shapes: new Set<string>(), connectors: new Set<string>() }
+  const worn = (found: ReturnType<typeof haloWearers>) => ({ shapes: [...found.shapes], connectors: [...found.connectors] })
+
+  it('is every one of them in a drawing within the bound', () => {
+    expect(worn(haloWearers({ shapes: ['a', 'b'], connectors: ['p'] }, NONE))).toEqual({ shapes: ['a', 'b'], connectors: ['p'] })
+  })
+
+  it('is fifty at the most, shapes and connectors together', () => {
+    expect(HALOS_MOST).toBe(50)
+    const many = Array.from({ length: 20000 }, (_, at) => `n${at}`)
+    const found = haloWearers({ shapes: many, connectors: many }, NONE)
+    expect(found.shapes.size + found.connectors.size).toBe(HALOS_MOST)
+  })
+
+  it('goes by turns past the bound, a shape and then a connector, each in the order of the drawing', () => {
+    expect(worn(haloWearers({ shapes: ['a', 'b', 'c', 'd'], connectors: ['p', 'q', 'r'] }, NONE, 5))).toEqual({ shapes: ['a', 'b', 'c'], connectors: ['p', 'q'] })
+  })
+
+  it('gives the turns of the shorter list to the longer one', () => {
+    expect(worn(haloWearers({ shapes: ['a', 'b', 'c', 'd'], connectors: ['p'] }, NONE, 4))).toEqual({ shapes: ['a', 'b', 'c'], connectors: ['p'] })
+  })
+
+  it('takes what is in hand first', () => {
+    const inHand = { shapes: new Set(['d']), connectors: new Set(['r']) }
+    expect(worn(haloWearers({ shapes: ['a', 'b', 'c', 'd'], connectors: ['p', 'q', 'r'] }, inHand, 4))).toEqual({ shapes: ['d', 'a'], connectors: ['r', 'p'] })
+  })
+
+  it('takes the first in the order of the drawing where more is in hand than the bound allows', () => {
+    const inHand = { shapes: new Set(['d', 'b', 'c']), connectors: new Set<string>() }
+    expect(worn(haloWearers({ shapes: ['a', 'b', 'c', 'd'], connectors: ['p'] }, inHand, 2))).toEqual({ shapes: ['b', 'c'], connectors: [] })
+  })
+
+  it('counts a shape and a connector of one id as two things, and a thing in hand that does not glow as none', () => {
+    const inHand = { shapes: new Set(['x', 'gone']), connectors: new Set<string>() }
+    expect(worn(haloWearers({ shapes: ['x'], connectors: ['x'] }, inHand, 2))).toEqual({ shapes: ['x'], connectors: ['x'] })
+  })
+
+  it('is nothing at a bound of nought', () => {
+    expect(worn(haloWearers({ shapes: ['a'], connectors: ['p'] }, NONE, 0))).toEqual({ shapes: [], connectors: [] })
   })
 })

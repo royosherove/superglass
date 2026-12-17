@@ -56,7 +56,7 @@ const hintStands = (page: Page) =>
     { hint: HINT, words: `${TITLE}, ${LINES}`, toolLine: LINE },
   )
 
-test('in the simple UI an empty plain diagram says its title and two lines, the keyboard’s way and the pointer’s, at 1,024 by 768 at the largest text: no key is printed, nothing is cut or lies on the tool line; a typed “a” opens the list of shapes, the first shape takes the title and the lines away, and Undo, of its name and then of the shape, brings them back', async ({ page }) => {
+test('in the simple UI an empty plain diagram says its title and two lines, the keyboard’s way and the pointer’s, at 1,024 by 768 at the largest text: no key is printed, nothing is cut or lies on the tool line; a typed “a” opens the list of shapes, the first shape takes the title and the lines away, and one Undo, of the shape with its name, brings them back', async ({ page }) => {
   await page.addInitScript((size) => window.localStorage.setItem(size, JSON.stringify({ step: '150' })), TEXT_SIZE)
   const errors = await openApp(page, SIMPLE)
   await emptied(page)
@@ -78,9 +78,7 @@ test('in the simple UI an empty plain diagram says its title and two lines, the 
   await expect.poll(() => names(page)).toEqual(['One'])
   await expect(page.locator(HINT)).toHaveCount(0)
 
-  // Undo takes the typed name back, then the shape.
-  await page.keyboard.press('ControlOrMeta+z')
-  await expect.poll(() => names(page)).not.toEqual(['One'])
+  // One Undo takes the shape with the name typed for it.
   await page.keyboard.press('ControlOrMeta+z')
   await expect.poll(() => nodeCount(page)).toBe(0)
   await expect(page.locator(TITLE)).toHaveText(TITLE_SAYS)

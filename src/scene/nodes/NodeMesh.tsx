@@ -26,6 +26,7 @@ import { interaction } from '../interaction'
 import { presenceOpacity } from '../layerDive'
 import { shapeHaloInk, wearsHalo } from '../look/haloOfShape'
 import { ShapeHalo } from '../look/ShapeHalo'
+import { HaloWithinBound } from '../look/WithinBound'
 import { nodeThroughSheets } from '../stage/sheets/floorView'
 import { nodeRise } from '../layerMotion/motion'
 import { easeOut, easeOutBack, nodeArrival } from '../liveChanges'
@@ -346,7 +347,11 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             top={standing}
           />
         )}
-        {wearsHalo(node) && <ShapeHalo style={style} kind={kind} size={outlined} color={shapeHaloInk(node, background)} footprint={footprint} relief={relief?.relief} top={standing} opacity={dim} />}
+        {wearsHalo(node) && (
+          <HaloWithinBound kind="shapes" id={id}>
+            <ShapeHalo style={style} kind={kind} size={outlined} color={shapeHaloInk(node, background)} footprint={footprint} relief={relief?.relief} top={standing} opacity={dim} />
+          </HaloWithinBound>
+        )}
         {highlight && <NodeHighlight kind={kind} size={outlined} color={highlight} selected={selected} footprint={footprint} relief={relief?.relief} top={standing} />}
         <NodeRing {...ringed} tint={ring} />
         {factory && <NodeRing {...ringed} lit tint={spot} />}

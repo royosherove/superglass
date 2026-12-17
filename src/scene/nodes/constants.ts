@@ -1,4 +1,5 @@
 import type { Object3D } from 'three'
+import { HALOS_MOST } from '../../look/glow'
 
 /** Numbers shared by the pieces a shape is drawn from. World units unless a name says otherwise. */
 
@@ -114,8 +115,11 @@ export const WORK_NAME_OUTLINE_PX = { small: 24, gap: ROOM_NAME_AIR_PX, foot: 2,
 /** The soft glow around a selected shape: how far it reaches and how strong it is next to the shape. */
 export const GLOW_WIDTH = 16
 export const GLOW_OPACITY = 0.5
-/** With more shapes than this selected at once, none of them glows: their outlines mark them. */
-export const GLOW_MAX_SELECTED = 50
+/**
+ * With more shapes than this selected at once, none of them glows: their outlines mark them. One number with the
+ * standing halos, which are as many soft bands at the most.
+ */
+export const GLOW_MAX_SELECTED = HALOS_MOST
 
 /** How wide a zone's pickable border is, inside and outside its outline. */
 export const ZONE_GRIP_INSIDE = 12

@@ -535,6 +535,21 @@ describe('Inspector', () => {
       expect(said).not.toMatch(/Routing|Elbow|Clear bends/)
     })
 
+    it('lays a head picked under "Start head" or "End head" and keeps that it was picked, on the selected connector alone', () => {
+      select({ edgeIds: ['ab'] })
+      const pick = (label: string, option: string) => {
+        act(() => field(label).querySelector<HTMLButtonElement>('.k-select')!.click())
+        const entry = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.trim() === option)!
+        act(() => entry.click())
+      }
+      const picked = () => [doc().edges.ab.style.arrowStart, doc().edges.ab.style.arrowEnd, doc().edges.ab.headsSaid]
+      pick('End head', 'Dot')
+      expect(picked()).toEqual(['none', 'dot', 'end'])
+      pick('Start head', 'Bar')
+      expect(picked()).toEqual(['bar', 'dot', 'both'])
+      expect('headsSaid' in doc().edges.bc).toBe(false)
+    })
+
     it('gives the chosen kind to every selected connector in one undo step, and marks none while they differ', () => {
       const before = doc()
       const past = useDoc.getState().past.length

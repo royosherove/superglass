@@ -5,6 +5,7 @@ import { transact } from '../../commands/context'
 import { getRoutes } from '../../geometry/routing'
 import { kindHasBody } from '../../geometry/shapes3d'
 import { KINDS } from '../../model/defaults'
+import type { SaidHeads } from '../../model/headsSaid'
 import { isNodeEditable } from '../../model/layers'
 import { reversedInPlace } from '../../model/reverse'
 import type {
@@ -233,6 +234,11 @@ export function setLocked(ids: readonly ID[], locked: boolean): void {
 
 export function patchEdges(ids: readonly ID[], patch: EdgePatch): void {
   if (ids.length > 0) useDoc.getState().updateEdges(ids, patch)
+}
+
+/** The arrowheads a person picks for these connectors: said, so they stay where the app lays a look anew. */
+export function pickHeads(ids: readonly ID[], heads: SaidHeads): void {
+  if (ids.length > 0) useDoc.getState().sayEdgeHeads(ids, heads)
 }
 
 /**

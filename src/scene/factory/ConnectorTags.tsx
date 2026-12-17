@@ -7,7 +7,7 @@ import type { Badge, ConnectorLook } from '../../factory'
 import type { KindSign, WhenSign } from '../../factory/words/lineSigns'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import type { ArchDocument, Color, EdgeItem, ID } from '../../model/types'
-import { useDoc } from '../../store/docStore'
+import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { invalidate } from '../bridge'
 import { createConnectorFade, FAINTEST } from '../flow/flowFade'
@@ -16,6 +16,7 @@ import { routeTable, sampleRoute } from '../flow/routeTable'
 import type { RouteTable } from '../flow/routeTable'
 import { drawnRoutes } from '../handles/carried'
 import { GHOST_THRESHOLD, layerPresence } from '../layerDive'
+import { diagramAsDrawn } from '../stage/drawn'
 import { pointUnderFloor } from '../stage/sheets/floorView'
 import { wallClock } from '../stage/sheets/wallClock'
 import { useGraphicsEpoch } from '../stageSurface'
@@ -276,7 +277,7 @@ export function ConnectorTags() {
 
   // With no run on the stage nothing moves: what a connector carries is set in the document, and a change of
   // it may change nothing else in the scene. So may pointing at a connector, which gives its tags the first place.
-  const drawnDoc = useDoc((s) => s.doc)
+  const drawnDoc = useDocWithShapesOnStage()
   const pointedAt = useUI((s) => s.hoveredEdgeId)
   useEffect(() => {
     invalidate()
@@ -371,7 +372,7 @@ export function ConnectorTags() {
       const share = shareAlong(own, place.along)
       sampleRoute(own.table, share, spot, 0)
       // A layer's sheet that is a floor hides the line there: its sign goes with it (it is drawn over everything).
-      if (pointUnderFloor(camera, spot[0], spot[1], spot[2])) return null
+      if (pointUnderFloor(camera, spot[0], spot[1], spot[2], doc)) return null
       const strength = strengthAlong(doc, entry.edge, own.table, share, entry)
       const opacity = strength * entry.emphasis
       if (strength <= FAINTEST || opacity <= 0.01 || !see(spot[0], spot[1], spot[2], width, height)) return null
@@ -450,7 +451,7 @@ export function ConnectorTags() {
    * line, off the shapes and the names (`shapes`), where they stand with no sign about: the signs come after
    * them and keep off them.
    */
-  const tagAsks = (tags: WornTags[], camera: Camera, plan: boolean, shapes: readonly Box[]): TagAsk[] => {
+  const tagAsks = (tags: WornTags[], camera: Camera, doc: ArchDocument, plan: boolean, shapes: readonly Box[]): TagAsk[] => {
     const { width, height } = stageFrame
     const asks: TagAsk[] = []
     for (const entry of tags) {
@@ -474,7 +475,7 @@ export function ConnectorTags() {
       entry.scale = lineScale(unitSeen(spot[0], spot[1], spot[2], width, height))
       if (TAG_HEIGHT * entry.scale < MARK_GONE_UNDER) continue
       // A layer's sheet that is a floor hides the line there: its tags go with it (they are drawn over everything).
-      if (pointUnderFloor(camera, spot[0], spot[1], spot[2])) continue
+      if (pointUnderFloor(camera, spot[0], spot[1], spot[2], doc)) continue
       entry.seen = true
       entry.seenX = at.x
       entry.seenY = at.y
@@ -558,7 +559,7 @@ export function ConnectorTags() {
     const root = group.current
     if (hand.laidOutFor === drawing || !root) return
     hand.laidOutFor = drawing
-    const { doc } = useDoc.getState()
+    const doc = diagramAsDrawn()
     camera.getWorldDirection(forward)
     // Seen from straight above a riser between two layers is a point: a third of the way is a third of the
     // line as it is drawn there, as for the work that rides it.
@@ -592,7 +593,7 @@ export function ConnectorTags() {
       discs.push(waits)
       if (waits.text) words.push(waits.text)
     }
-    const asks = tagAsks(hand.tags, camera, plan, seen.shapes)
+    const asks = tagAsks(hand.tags, camera, doc, plan, seen.shapes)
     const drawn = tagsToDraw(asks, words.length > 0 ? [...textBoxes(), ...words] : textBoxes())
     const kept = new Map<ID, TagAsk>()
     for (const ask of asks) if (drawn.has(ask.id)) kept.set(ask.id, ask)
@@ -622,7 +623,7 @@ export function ConnectorTags() {
     const ui = useUI.getState()
     // While a diagram opens or closes its connectors are on their way: no words on them.
     if (ui.diagramTransition !== null) return
-    const { doc } = useDoc.getState()
+    const doc = diagramAsDrawn()
     if (lastDoc.current !== doc) {
       lastDoc.current = doc
       // The tags and the signs of a connector that is gone go with it.

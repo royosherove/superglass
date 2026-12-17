@@ -1,11 +1,11 @@
 import { factoryGraph, graphOfRun, stageScope, useRun } from '../../factory'
 import type { MovingItem, RestingItem } from '../../factory/engine'
 import type { ArchDocument, Color, FactoryRun, MarkForm, Seconds, StationId, WorkMark } from '../../model/types'
-import { useDoc } from '../../store/docStore'
 import { carriedMarks } from '../../workMark/carried'
 import type { CarriedMarks } from '../../workMark/carried'
 import { countMarks, markedStations } from '../../workMark/marked'
 import { fromShape } from '../../workMark/words'
+import { diagramAsDrawn } from '../stage/drawn'
 import { UNKNOWN_MARK } from './marks'
 
 /**
@@ -31,7 +31,7 @@ let marked: Marked | null = null
 let carried: CarriedMarks | null = null
 
 function markedNow(): Marked {
-  const { doc } = useDoc.getState()
+  const doc = diagramAsDrawn()
   if (marked?.doc !== doc) {
     // The factory is read only where a shape is marked: a drawing with no mark asks nothing of it.
     const marks = countMarks(doc) === 0 ? NO_MARKS : markedStations(doc, factoryGraph().stations)

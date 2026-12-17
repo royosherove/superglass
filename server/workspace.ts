@@ -16,6 +16,7 @@ import type { KeptNamed, ParsedDocument } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { DIAGRAM_FILE_BYTES } from './diagramBytes'
 import { depth, forget, remember, saidOfAStep, stepBack, stepBackFromShut, withWayOut } from './history'
+import { failureFromWorkspaceOn } from './pathFromWorkspace'
 
 /**
  * The workspace: a folder of files, one diagram each: its id, then the ending of a drawing's file.
@@ -206,11 +207,11 @@ const cannotBeOpened = (id: string, file: string, why: string): WorkspaceError =
 
 /**
  * Why an error says that a file is not read: its first line, in letters alone, since it may quote a few letters of
- * the file. Where `file` is given the error is the system's, which names the file by its whole path: the name alone is said.
+ * the file. Where `dir` is given the error is the system's, which names the file by its whole path: it is said from the workspace folder on.
  */
-const whyOf = (error: unknown, file?: string): string => {
-  const said = error instanceof Error ? error.message : String(error)
-  return showLines((file === undefined ? said : said.replaceAll(file, () => path.basename(file))).split('\n')[0])
+const whyOf = (error: unknown, dir?: string): string => {
+  const said = dir === undefined ? (error instanceof Error ? error.message : String(error)) : failureFromWorkspaceOn(error, dir)
+  return showLines(said.split('\n')[0])
 }
 
 /**
@@ -369,7 +370,7 @@ export class Workspace {
       info = await stat(file)
     } catch (error) {
       // What stands under the name and cannot be looked at, as a link that points at itself, is one file that cannot be opened: nothing is kept of it.
-      if (!isMissing(error)) throw cannotBeOpened(id, file, whyOf(error, file))
+      if (!isMissing(error)) throw cannotBeOpened(id, file, whyOf(error, this.dir))
       this.refusals.delete(id)
       if (known) {
         this.entries.delete(id)
@@ -397,7 +398,7 @@ export class Workspace {
     } catch (error) {
       if (isMissing(error)) throw new WorkspaceError('not-found', `There is no diagram called ${showId(id)} in the workspace.`)
       // Where the system gave no bytes nothing is kept: the next ask tries the file again.
-      throw error instanceof PastBound ? await refuse(TOO_LARGE) : cannotBeOpened(id, file, whyOf(error))
+      throw error instanceof PastBound ? await refuse(TOO_LARGE) : cannotBeOpened(id, file, whyOf(error, this.dir))
     }
     let parsed
     try {

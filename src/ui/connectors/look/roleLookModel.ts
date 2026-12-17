@@ -45,6 +45,8 @@ export function takeLookOfRole(ids: readonly ID[]): void {
       const edge = draft.edges[id]
       if (!edge) continue
       edge.style = look.style
+      // The heads are the role's again: none of them counts as said any more.
+      delete edge.headsSaid
       if (look.flow !== undefined) edge.flow = look.flow
     }
   })

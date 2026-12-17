@@ -200,7 +200,8 @@ To change the product's name, the technical word (`TECH` in `src/name.mjs`), or 
 URL options: `?sample=<id>` (start from a built-in example), `?mode=2d|3d`, `?theme=dark|light`, `?ui=0` (stage only),
 `?kit=1` (UI kit gallery), `?shell=lean|full` (the simple UI, UI-v2, or the advanced one, for this load and never
 kept; with no such word the page starts in the interface that this browser chose last; a browser that keeps
-nothing of the app, a first run, starts in the simple UI and keeps that choice at once, and one that has used
+nothing of the app, a first run, starts in the simple UI and keeps that choice at once (at a plain address on an
+empty diagram of its own: `initPersistence`, below), and one that has used
 the app and chose neither stays in the classic one, `startShell` of `src/store/shellChoice.ts`; a tutorial's
 page is always in the classic one; a page that starts in the simple UI asks for its two lines as `boot()` learns the
 choice and is first drawn when they have come, `src/main.tsx`). The page opens in the interface that this browser
@@ -914,8 +915,11 @@ Exports in the AI factory interface (§4.20):
   a `DocumentError` when it is not a Superglass document: its `message` names the exact reason, for a terminal or
   a log, and its `kind` (`'empty'`, `'not-json'`, `'damaged'`, `'not-a-diagram'`, `'newer'`, `'outdated'`,
   `'too-large'`, `'unreadable'`) lets the app word its own toast) and `serializeDocument(doc): string`.
-- `persistence/index.ts`: `initPersistence()` (sync; picks `?sample=<id>`, else the diagram this tab had open
-  before a reload, else the autosave, else `loadSample(FIRST_RUN_SAMPLE)`), `saveToFile()`, `saveAs()`,
+- `persistence/index.ts`: `initPersistence(page?)` (sync; picks `?sample=<id>`, else the diagram this tab had open
+  before a reload, else the autosave, else a blank diagram where the page starts empty, else
+  `loadSample(FIRST_RUN_SAMPLE)`. A page starts empty where the simple UI is this browser's own interface, no
+  drawing came back and the address carries at most `shell=lean`, `mode` and `agent=native`: the rule is
+  `persistence/startsEmpty.ts`, and `app/boot.ts` hands the page's two facts), `saveToFile()`, `saveAs()`,
   `openFromFile(file?)`, `openFromText(json)`, `startNewDocument()` (on the Paper background when the
   interface theme is light), `recentDiagrams()` / `openRecent(id)` / `reopenPrevious()` (the diagram that is
   replaced is always kept; nothing asks "are you sure?"), `downloadSetAside()`, `downloadRepairs()`, and
@@ -930,7 +934,7 @@ Exports in the AI factory interface (§4.20):
   `SampleInfo.opens?: { mode: '2d' | '3d'; view?: string }` says how an example opens: the app's own start is
   the flat view, so an example that is meant to be seen in 3D says so, and may name the saved view whose pose
   the camera takes (the reference: 3D, "Overview"). `showOpeningView(id)` in `samples/browser/open.ts` honours
-  it in two places: `openSample` calls it, and at a first run `app/boot.ts` does, unless the address has
+  it in two places: `openSample` calls it, and at a first run on the example `app/boot.ts` does, unless the address has
   `?mode=` or names a workspace diagram (`?doc=`). An example opened by its link (`?sample=`) is not shown that
   way. An example that says how it opens changes the view mode: so `open.ts` says which view mode the
   diagram it replaced was left in (`rememberLeftIn` of `src/ui/canvas/takesTheStage.ts`, the one listener for
@@ -2748,6 +2752,12 @@ paper: a working note that is not published ([CONTRIBUTING.md](../CONTRIBUTING.m
     width on the screen (it is a count of widths of its line and shrinks with it, so from far it stays a line
     with a soft edge); and every halo is drawn lower while a run plays or a step is in hand
     (`otherLightOnStage`). Nothing is mounted for a drawing with no glow, and a halo asks for no frame at rest.
+    At the most `HALOS_MOST` halos are drawn at a time. One place chooses who wears one, once for each change
+    of the drawing or of the selection (`haloWearersNow`): the selected first, then shapes and connectors by
+    turns in the order of the drawing, never by the view, so no halo comes or goes as the view turns. A thing
+    past the bound mounts nothing (`HaloWithinBound`). On a light canvas a thing in dark ink with no hue of
+    its own (black, grey, the ink of the page) wears no halo (`haloReadsAsLight`, `HALO_HUE_LEAST`): it reads
+    as a shadow there, not as light. A dark colour with a hue, a strong blue for one, glows in its colour.
   - **factory-stage**: badges, callouts, the caption and the card of a piece of work are painted on 2D
     canvases and used as textures (`scene/factory/plate.ts`, `platePaint.ts`, `plateLayout.ts`), not set with
     the scene's text renderer, for the reason the flow's counters are: an export captures frame after frame

@@ -5,7 +5,8 @@ import { createDocument, createEdge, createNode } from '../../model/defaults'
 import type { ArchDocument, EdgeStyle } from '../../model/types'
 import { act } from 'react'
 import { useDoc } from '../../store/docStore'
-import { CONNECTOR_HALO } from '../../look/glow'
+import { useUI } from '../../store/uiStore'
+import { CONNECTOR_HALO, HALOS_MOST } from '../../look/glow'
 import { CONNECTOR_HALO_NAME } from '../look/names'
 import { bareStage } from '../look/haloTestkit'
 import type { BareStage } from '../look/haloTestkit'
@@ -71,6 +72,20 @@ describe('the standing halo of a whole connector', () => {
     mount({})
     expect(stage.named(CONNECTOR_HALO_NAME)).toHaveLength(0)
     expect(stage.lines()).toHaveLength(1)
+  })
+
+  it('is not there while as many selected shapes as the bound allows glow before it, and is back when they are let go', () => {
+    mount({ glow: 0.8 })
+    const others = Array.from({ length: HALOS_MOST }, (_, at) => createNode({ id: `other${at}`, x: 0, z: 400 * (at + 1), layerId: doc.layers[0].id, style: { glow: 0.8 } }))
+    act(() => useDoc.getState().setDocument({ ...doc, nodes: { ...doc.nodes, ...Object.fromEntries(others.map((node) => [node.id, node])) } }))
+    stage.frame()
+    expect(stage.named(CONNECTOR_HALO_NAME)).toHaveLength(CONNECTOR_HALO.bands.length)
+    act(() => useUI.setState({ selection: { nodeIds: others.map((node) => node.id), edgeIds: [] } }))
+    stage.frame()
+    expect(stage.named(CONNECTOR_HALO_NAME)).toHaveLength(0)
+    act(() => useUI.setState({ selection: { nodeIds: [], edgeIds: [] } }))
+    stage.frame()
+    expect(stage.named(CONNECTOR_HALO_NAME)).toHaveLength(CONNECTOR_HALO.bands.length)
   })
 
   it('is its bands and the one line for a style that says glow', () => {

@@ -18,6 +18,7 @@ import { explanationOf, sameWords } from '../model/explanation'
 import { notArrivedWhole } from '../model/explanationRead'
 import { markKey, marksRead, markWritten } from '../model/formatMarks'
 import { footprintUnion } from '../model/geometry'
+import { HEADS_SAID } from '../model/headsSaid'
 import type { Rect2 } from '../model/geometry'
 import { newId } from '../model/ids'
 import { layerById, layerIndex } from '../model/layers'
@@ -461,6 +462,9 @@ function parseEdge(raw: unknown, nodeIds: ReadonlySet<ID>): EdgeItem | null {
   if (explainedBy) edge.explainedBy = explainedBy
   // What a loop says of itself: a word of the one table, on a connector from a shape to itself and on no other.
   if (isLoopLogic(raw.logic) && isLoop(edge)) edge.logic = raw.logic
+  // Which of its heads somebody said: a copy keeps them as its original does.
+  const headsSaid = oneOf(raw.headsSaid, HEADS_SAID)
+  if (headsSaid) edge.headsSaid = headsSaid
   readCopiedMarks(raw, edge)
   return edge
 }

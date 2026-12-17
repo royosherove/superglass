@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { thereIn } from '../../model/phases'
 import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixture, phasesFixtureMoved } from '../../model/phasesFixture'
 import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
-import { useUI } from '../../store/uiStore'
 import * as bounds from './bounds'
 import { viewHoldsNodes } from './rig/framing'
 import { mount, stageForEachCase, text, TO_REST } from './testing/keptViewStage'
 import type { Kit } from './testing/keptViewStage'
+import { hold, moved } from './testing/laterPlace'
 
 /*
  * The camera under a phase from which on a shape stands in another place: it frames, follows and keeps that
@@ -21,26 +20,6 @@ stageForEachCase()
 const REVIEW = FIXTURE_MOVED.shape
 const AGENT = 'n_reviewer_agent'
 const FAR = { x: 2400, z: 1800 }
-
-/**
- * That drawing with a shape at another place: said of a phase on (`from`), or in the file itself, where the
- * connectors at that shape are without their bend points, as the stage draws them when an end stands elsewhere.
- */
-function moved(shape: ID, to: { x: number; z: number }, from: ID | null): ArchDocument {
-  const doc = phasesFixture()
-  if (from !== null) {
-    doc.nodes[shape].later = [{ from, position: { ...to } }]
-    return doc
-  }
-  doc.nodes[shape].position = { ...to }
-  for (const connector of Object.values(doc.edges)) if (connector.source.nodeId === shape || connector.target.nodeId === shape) delete connector.waypoints
-  return doc
-}
-
-const hold = (phase: ID | null): void => {
-  const { doc } = useDoc.getState()
-  useUI.getState().holdPhase(phase === null ? null : { phase, ...thereIn(doc, phase, null) })
-}
 
 /** A stage with that drawing on it and that phase shown, after `act` and at rest. */
 function staged(doc: ArchDocument, phase: ID | null, mode: '2d' | '3d', act: (made: Kit) => void): Kit {

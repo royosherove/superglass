@@ -693,6 +693,8 @@ describe('style', () => {
     expect(edge('bc').routing).toBe('orthogonal')
     runCommand('style.cycleArrows')
     expect(edge('bc').style).toMatchObject({ arrowStart: 'arrow', arrowEnd: 'arrow' })
+    // Heads that a person stepped to are said: they stay where the app lays a look anew.
+    expect(edge('bc').headsSaid).toBe('both')
   })
 
   it('Shift+E round to right-angled gives back a bend point that would make the line loop, as the picker does', () => {

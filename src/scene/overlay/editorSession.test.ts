@@ -17,6 +17,7 @@ import { startStoreSync } from '../../store/sync'
 import { useUI } from '../../store/uiStore'
 import type { EditingTarget } from '../../store/uiStore'
 import { useVisuals } from '../interaction/visuals'
+import { WHOLE_WORD_LETTERS } from '../nodes/labelText'
 import { NOTHING_TYPED, useNameTyped } from '../nodes/nameTyped'
 import { runEditorSession } from './editorSession'
 
@@ -701,5 +702,25 @@ describe('the words of a shape’s name while they are typed', () => {
     const billing = store().addNode({ layerId: layer, label: 'Billing' })
     type(edit({ type: 'edge', id: store().addEdge({ source: orders, target: billing, label: 'pays' })! }), 'pays twice')
     expect(useNameTyped.getState()).toEqual(NOTHING_TYPED)
+  })
+})
+
+describe('a word that is wider than the room of a name, while it is typed', () => {
+  /** How the field may break inside a word, as the session says it to the sheet. */
+  const breaks = (input: HTMLTextAreaElement) => input.parentElement!.style.getPropertyValue('--so-break')
+
+  it('is kept whole in the field where the stage keeps it whole, and cut where the stage cuts it: a word of more than 60 letters, a text in a writing without spaces', () => {
+    const input = edit({ type: 'node', id: store().addNode({ layerId: layer, kind: 'person', label: 'Orchestration' }) })
+    expect(breaks(input)).toBe('normal')
+    const letter = String.fromCodePoint(0x61)
+    type(input, letter.repeat(WHOLE_WORD_LETTERS))
+    expect(breaks(input)).toBe('normal')
+    type(input, letter.repeat(WHOLE_WORD_LETTERS + 1))
+    expect(breaks(input)).toBe('anywhere')
+    type(input, 'Orchestration service')
+    expect(breaks(input)).toBe('normal')
+    // One answer for a text: a letter of Japanese cuts the long word beside it too, as on the stage.
+    type(input, `Orchestration ${String.fromCodePoint(0x8a2d, 0x8a08)}`)
+    expect(breaks(input)).toBe('anywhere')
   })
 })

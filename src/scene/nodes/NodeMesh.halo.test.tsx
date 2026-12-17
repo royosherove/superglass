@@ -35,6 +35,7 @@ vi.mock('@react-three/drei', () => ({
   ),
 }))
 
+import { HALOS_MOST } from '../../look/glow'
 import { createDocument, createNode } from '../../model/defaults'
 import type { NodeStyle, ShapeKind } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -48,13 +49,17 @@ const NIGHT = '#0f2440'
 
 let stage: BareStage
 
-function mount(kind: ShapeKind, style: Partial<NodeStyle>): void {
+const PAPER = '#f3f5f9'
+
+/** The shape `one` on the stage, after `before` other glowing shapes of the drawing that are not mounted. */
+function mount(kind: ShapeKind, style: Partial<NodeStyle>, { before = 0, canvas = NIGHT }: { before?: number; canvas?: string } = {}): void {
   const doc = createDocument('Test')
-  doc.settings.background = NIGHT
+  doc.settings.background = canvas
+  for (let at = 0; at < before; at++) doc.nodes[`other${at}`] = createNode({ id: `other${at}`, kind: 'box', layerId: doc.layers[0].id, x: 400 * (at + 1), label: 'Other', style: { glow: 0.8 } })
   doc.nodes.one = createNode({ id: 'one', kind, layerId: doc.layers[0].id, x: 0, label: 'One', style })
   useUI.setState({ appMode: 'basic', viewMode: '3d', hoveredNodeId: null, selection: { nodeIds: [], edgeIds: [] }, focusLayerIds: [], exporting: false, editing: null })
   act(() => useDoc.getState().setDocument(doc))
-  stage = bareStage(NIGHT)
+  stage = bareStage(canvas)
   stage.render(<NodeMesh id="one" />)
 }
 
@@ -89,6 +94,52 @@ describe('the standing halo of a whole shape', () => {
   it('is not worn by a text shape', () => {
     mount('text', { glow: 0.8 })
     expect(stage.named(SHAPE_HALO_NAME)).toHaveLength(0)
+  })
+
+  it('is not there for a glowing shape past the bound, which has no frame callback more than a shape with no glow', () => {
+    mount('box', {}, { before: HALOS_MOST })
+    const without = stage.state().internal.subscribers.length
+    stage.end()
+    mount('box', { glow: 0.8 }, { before: HALOS_MOST })
+    expect(stage.named(SHAPE_HALO_NAME)).toHaveLength(0)
+    expect(stage.state().internal.subscribers.length).toBe(without)
+  })
+
+  it('is worn by the last shape that the bound has room for', () => {
+    mount('box', { glow: 0.8 }, { before: HALOS_MOST - 1 })
+    expect(stage.named(SHAPE_HALO_NAME)).toHaveLength(1)
+  })
+
+  it('comes to a glowing shape past the bound when the shape is selected, and goes when it is let go', () => {
+    mount('box', { glow: 0.8 }, { before: HALOS_MOST })
+    act(() => useUI.setState({ selection: { nodeIds: ['one'], edgeIds: [] } }))
+    stage.frame()
+    expect(stage.named(SHAPE_HALO_NAME)).toHaveLength(1)
+    act(() => useUI.setState({ selection: { nodeIds: [], edgeIds: [] } }))
+    stage.frame()
+    expect(stage.named(SHAPE_HALO_NAME)).toHaveLength(0)
+  })
+
+  it('comes to a glowing shape past the bound when a shape before it glows no more', () => {
+    mount('box', { glow: 0.8 }, { before: HALOS_MOST })
+    const { doc } = useDoc.getState()
+    const { glow: _was, ...style } = doc.nodes.other0.style
+    act(() => useDoc.getState().setDocument({ ...doc, nodes: { ...doc.nodes, other0: { ...doc.nodes.other0, style } } }))
+    stage.frame()
+    expect(stage.named(SHAPE_HALO_NAME)).toHaveLength(1)
+  })
+
+  it('is not worn on a light canvas by a shape in dark ink with no hue, and is worn there by a shape in a light colour', () => {
+    mount('box', { glow: 0.8, stroke: '#1d1f24' }, { canvas: PAPER })
+    expect(stage.named(SHAPE_HALO_NAME)).toHaveLength(0)
+    stage.end()
+    mount('box', { glow: 0.8, stroke: '#ffb627' }, { canvas: PAPER })
+    expect(stage.named(SHAPE_HALO_NAME)).toHaveLength(1)
+  })
+
+  it('is worn on a light canvas by a shape in a strong blue, which is dark and has a hue of its own', () => {
+    mount('box', { glow: 0.8, stroke: '#1f55e0' }, { canvas: PAPER })
+    expect(stage.named(SHAPE_HALO_NAME)).toHaveLength(1)
   })
 
   it('is taken away with the glow', () => {

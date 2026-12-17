@@ -493,6 +493,25 @@ describe('the foot line of the simple UI', () => {
     expect(await saysNow(AT_REST)).toBe('least')
   })
 
+  it('claims its first sentence as it claims its first clause, whichever ends first: to a full stop that words follow after a space, with the mark of the cut; the dot of a figure, of a file’s name and of a name between its marks ends no sentence, and neither does the line’s last full stop', () => {
+    const claimed = (hint: string): string | null => {
+      status.hint = hint
+      draw()
+      return foot().querySelector('.chrome-status__hint')!.getAttribute('data-claim')
+    }
+    const rows: [says: string, claim: string | null][] = [
+      // The sentence of an empty drawing: the pointer's way is its first sentence.
+      ['Double-click anywhere to add a box. Pick other shapes from the rail on the left.', 'Double-click anywhere to add a box.…'],
+      ['Drop it here. Hold it to wait; let go to place it.', 'Drop it here.…'],
+      ['Drag to move it; drop to place it. Then name it.', 'Drag to move it;…'],
+      ['Keeps “Dr. No” as it stands. Type to change it.', 'Keeps “Dr. No” as it stands.…'],
+      ['Grows 1.5 times as tall, then stops.', null],
+      ['Kept as plan.v2.json beside the others.', null],
+      ['Zoom 26%.', null],
+    ]
+    for (const [hint, claim] of rows) expect(claimed(hint), hint).toBe(claim)
+  })
+
   it('says the zoom at a rest of the pointer on “Fit”, in the one sentence that also names the button for speech: where the line is short of room the figure leaves, and the zoom is still a rest of the pointer away', () => {
     draw()
     const fit = buttons()[0]

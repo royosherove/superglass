@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { CONNECTOR_HALO } from '../src/look/glow.ts'
+import { CONNECTOR_HALO, HALOS_MOST } from '../src/look/glow.ts'
 import { callsAtRest, connectorBands, framesDrawnAtRest, layGlow, shapeBands } from './glowKit.ts'
 import { openApp, viewAtRest } from './helpers.ts'
 
 /**
  * Many halos at once, in the flat view: five hundred shapes in a grid on two layers, each joined to a neighbour,
- * every shape and every connector glowing. A halo costs a frame a known few draw calls and no more, and at rest
- * the stage draws no frame. Counts only: how long a frame takes is no row's to hold.
+ * every shape and every connector glowing. They wear no more halos between them than the bound allows, by turns
+ * in the order of the drawing; a halo costs a frame a known few draw calls and no more, and at rest the stage
+ * draws no frame. Counts only: how long a frame takes is no row's to hold.
  */
 
 const SHAPES = 500
@@ -44,27 +45,64 @@ const drawGrid = (page: Page): Promise<{ shapes: number; connectors: number }> =
     { shapes: SHAPES, columns: COLUMNS },
   )
 
-test('five hundred glowing shapes and their connectors cost a frame two draw calls a connector and one a shape, and none at rest', async ({ page }) => {
+/** Half of the halos that the bound allows are of shapes and half of connectors, where a drawing has more of each. */
+const EACH = HALOS_MOST / 2
+
+/** The groups of the things that wear a halo that is drawn, each once, in order. */
+const wearers = async (page: Page): Promise<string[]> => {
+  const bands = [...(await shapeBands(page)), ...(await connectorBands(page))]
+  return [...new Set(bands.filter((band) => band.visible).map((band) => band.of))].sort()
+}
+
+test('five hundred glowing shapes and their connectors wear no more halos than the bound, which cost a frame two draw calls a connector and one a shape, and none at rest', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors = await openApp(page, 'mode=2d&sample=tiny&shell=full')
   await viewAtRest(page)
   const { shapes, connectors } = await drawGrid(page)
   expect(connectors).toBe(SHAPES - 1)
+  expect(shapes).toBeGreaterThan(EACH)
   await viewAtRest(page)
   const without = await callsAtRest(page)
   expect(await connectorBands(page)).toEqual([])
   expect(await shapeBands(page)).toEqual([])
 
   await layGlow(page, 0.8)
-  await expect.poll(async () => (await shapeBands(page)).length).toBe(shapes)
-  await expect.poll(async () => (await connectorBands(page)).length).toBe(connectors * CONNECTOR_HALO.bands.length)
+  await expect.poll(async () => (await shapeBands(page)).length).toBe(EACH)
+  await expect.poll(async () => (await connectorBands(page)).length).toBe(EACH * CONNECTOR_HALO.bands.length)
   await viewAtRest(page)
-  expect(await callsAtRest(page)).toBeLessThanOrEqual(without + connectors * CONNECTOR_HALO.bands.length + shapes)
+  expect((await shapeBands(page)).length).toBe(EACH)
+  expect((await connectorBands(page)).length).toBe(EACH * CONNECTOR_HALO.bands.length)
+  expect(await callsAtRest(page)).toBeLessThanOrEqual(without + EACH * CONNECTOR_HALO.bands.length + EACH)
   await expect.poll(() => framesDrawnAtRest(page)).toBe(0)
 
   await layGlow(page, 0)
   await expect.poll(async () => (await connectorBands(page)).length + (await shapeBands(page)).length).toBe(0)
   await viewAtRest(page)
   expect(await callsAtRest(page)).toBe(without)
+  expect(errors).toEqual([])
+})
+
+test('the same things wear their halo as the view turns in 3D, and a selected thing past the bound takes a place', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'mode=3d&sample=tiny&shell=full')
+  await viewAtRest(page)
+  await drawGrid(page)
+  await layGlow(page, 0.8)
+  await expect.poll(async () => (await wearers(page)).length).toBe(HALOS_MOST)
+  await viewAtRest(page)
+  const first = await wearers(page)
+  expect(first).toHaveLength(HALOS_MOST)
+  expect(first).toContain('node:n_0')
+  expect(first).not.toContain(`node:n_${SHAPES - 1}`)
+
+  for (const way of ['left', 'left', 'up', 'right', 'right', 'right']) {
+    await page.evaluate((id) => window.__app.runCommand(id), `view.orbit.${way}`)
+    await viewAtRest(page)
+    expect(await wearers(page), `after a turn ${way}`).toEqual(first)
+  }
+
+  await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), `n_${SHAPES - 1}`)
+  await expect.poll(() => wearers(page)).toContain(`node:n_${SHAPES - 1}`)
+  expect(await wearers(page)).toHaveLength(HALOS_MOST)
   expect(errors).toEqual([])
 })

@@ -2,6 +2,7 @@ import { namesModel } from '../solid/body'
 import { conceptById, DEFAULT_EDGE_STYLE, runsLike, SHIPPED_PACKS } from './defaults'
 import type { ConceptGroup } from './defaults'
 import { pointInFootprint } from './geometry'
+import { headFieldsSaid } from './headsSaid'
 import { newId } from './ids'
 import { meaningOf } from './lineMeaning'
 import { refListsTurned, STEP_REF_LISTS } from './stepFields'
@@ -1635,8 +1636,13 @@ const LOOK_FIELDS = ['dash', 'width', 'arrowStart', 'arrowEnd'] as const
  * person changed, or the data flow of a hand-off or a call a person turned off, says no.
  */
 export function looksAsMade(edge: EdgeItem, role: LinkRole): boolean {
+  return looksAsMadeBy(edge, role, LOOK_FIELDS)
+}
+
+/** `looksAsMade`, held by those fields of the look alone. */
+function looksAsMadeBy(edge: EdgeItem, role: LinkRole, fields: readonly (typeof LOOK_FIELDS)[number][]): boolean {
   const look = LINK_ROLE_STYLE[role]
-  for (const field of LOOK_FIELDS) if (edge.style[field] !== (look[field] ?? DEFAULT_EDGE_STYLE[field])) return false
+  for (const field of fields) if (edge.style[field] !== (look[field] ?? DEFAULT_EDGE_STYLE[field])) return false
   return carriesNoData(role) || edge.flow?.enabled !== false
 }
 
@@ -1653,6 +1659,9 @@ export function looksAsMade(edge: EdgeItem, role: LinkRole): boolean {
  * changed keeps it, and so does one whose role is stored and stays what it was. A connector that is new in
  * `after` is not named: its maker asks `connectDefaults` for it. Stores no role.
  *
+ * An arrowhead that an operation or a person said (`EdgeItem.headsSaid`) is no part of the look that follows: the
+ * connector is held against its role by the rest of its look, and in the answer that head is as it was said.
+ *
  * The data flow goes one way only (the lead's addenda 31 c, 37 a and 39 f). A use or a relation that becomes a
  * hand-off or a call carries data in Basic again where it was off. It is never turned off here: a hand-off or a
  * call a person says is a use or a relation keeps its data flow as it is, because a connector whose data flow is
@@ -1666,9 +1675,11 @@ export function relookDefaults(before: DiagramContent, after: DiagramContent): R
     if (!was) continue
     const had = resolveEdgeFactory(before, was).role
     const is = resolveEdgeFactory(after, edge).role
-    if (had === is || !looksAsMade(edge, had)) continue
+    const said = headFieldsSaid(edge)
+    if (had === is || !looksAsMadeBy(edge, had, LOOK_FIELDS.filter((field) => !(said as readonly string[]).includes(field)))) continue
     const plain: EdgeItem = { ...edge, style: { ...edge.style, width: DEFAULT_EDGE_STYLE.width } }
     const { style } = madeAs(plain, is)
+    for (const field of said) style[field] = edge.style[field]
     // On again for a role that carries data; as it is for one that carries none.
     const flow = !carriesNoData(is) && edge.flow?.enabled === false ? { ...edge.flow, enabled: true } : edge.flow
     out[edge.id] = flow === undefined ? { style } : { style, flow }

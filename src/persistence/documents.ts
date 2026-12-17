@@ -74,7 +74,7 @@ export function blankDiagramBackground(theme: Theme): Color {
  * the start: from then on the background is a setting of the diagram like any other, saved with it, and
  * switching the theme leaves it alone.
  */
-function blankDocument(): ArchDocument {
+export function blankDocument(): ArchDocument {
   const doc = createDocument()
   doc.settings.background = blankDiagramBackground(useUI.getState().theme)
   return doc

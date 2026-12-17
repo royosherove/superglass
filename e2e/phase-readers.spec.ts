@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { drawnAt, nodePosition, onPage, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { pressOrRun } from './keys.ts'
 import { selected, stageBox, win } from './phasesWindow.ts'
 
@@ -31,27 +31,6 @@ type Place = { x: number; z: number }
 type Scene = { getObjectByName(name: string): { position: Place & { y: number }; scale: { x: number; y: number } } | undefined }
 
 const phase = (page: Page, name: string) => win(page).getByRole('radio', { name, exact: true })
-/** Where the file has a shape. */
-const inFile = (page: Page, id: string): Promise<Place> =>
-  page.evaluate((nodeId) => {
-    const { x, z } = (window.__app.useDoc.getState().doc.nodes[nodeId] as { position: Place }).position
-    return { x, z }
-  }, id)
-/** Where the stage draws the body of a shape. */
-const drawnAt = (page: Page, id: string): Promise<Place> =>
-  page.evaluate((nodeId) => {
-    const { x, z } = (window.__app.bridge.root!.scene as unknown as Scene).getObjectByName(`node:${nodeId}`)!.position
-    return { x, z }
-  }, id)
-/** Where a place of the open diagram is on the page. */
-const onPage = (page: Page, at: Place) =>
-  page.evaluate(([east, south]) => {
-    const root = window.__app.bridge.root!
-    root.camera.updateMatrixWorld()
-    const rect = root.gl.domElement.getBoundingClientRect()
-    const v = root.camera.position.clone().set(east, 0, south).project(root.camera)
-    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height }
-  }, [at.x, at.z] as const)
 /** How far south the sheet of the one layer reaches in the 3D view. */
 const sheetReachesSouthTo = (page: Page): Promise<number> =>
   page.evaluate(() => {
@@ -104,8 +83,8 @@ for (const [said, shell] of INTERFACES) {
     await page.mouse.move(grip.x, grip.y + SOUTH_PX, { steps: 4 })
     await page.mouse.up()
     await viewAtRest(page)
-    const first = await inFile(page, REVIEW)
-    const drawn = await drawnAt(page, REVIEW)
+    const first = await nodePosition(page, REVIEW)
+    const drawn = (await drawnAt(page, REVIEW))!
     expect(drawn.z - first.z, 'it stands well south of its first place').toBeGreaterThan(2 * AROUND)
 
     expect(await boxAround(page, drawn), 'a box over it where it stands').toEqual([REVIEW])

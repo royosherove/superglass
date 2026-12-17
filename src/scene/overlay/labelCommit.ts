@@ -1,4 +1,3 @@
-import { inFactory } from '../../commands/interface'
 import { KINDS } from '../../model/defaults'
 import { homeLoopLabel, homeLoopLabelPatch, homeLoopsOf, patchedHomeLoop, putHomeLoop } from '../../model/homeLoop'
 import { isNodeEditable } from '../../model/layers'
@@ -79,7 +78,7 @@ export function justMade(target: EditingTarget): boolean {
 let namedInTheirMaking: ReadonlySet<ID> = new Set()
 
 /**
- * True when a name written to this shape now goes into the step that made it (AI factory; so that a
+ * True when a name written to this shape now goes into the step that made it (in both interfaces; so that a
  * person can move really fast): that step is the latest and the shape has had no name written
  * into it yet. One Undo then takes the shape, the connector it came joined by and its name, and one Redo brings
  * all three. A second name is a step of its own, also at once and after Undo and Redo. A shape whose given name
@@ -87,7 +86,7 @@ let namedInTheirMaking: ReadonlySet<ID> = new Set()
  * Not a free text: it is nothing but its text, and has its own rule for going as it came (`justCreatedText`).
  */
 function goesWithItsMaking(id: ID): boolean {
-  if (!inFactory() || namedInTheirMaking.has(id)) return false
+  if (namedInTheirMaking.has(id)) return false
   return beforeItsMaking(id) !== null && useDoc.getState().doc.nodes[id].kind !== 'text'
 }
 

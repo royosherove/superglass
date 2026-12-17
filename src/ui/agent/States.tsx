@@ -5,6 +5,7 @@ import { IN_THE_FOLDER } from '../../files/words'
 import { NAME } from '../../name.mjs'
 import type { AgentHarness } from '../../remote/agent'
 import { useRemote } from '../../remote/status'
+import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { Button, EmptyState, IconButton, StatusLine } from '../kit'
 import { focusAgentChat, leaveAgentChat } from './actions'
@@ -16,7 +17,7 @@ import { useLiveChord } from '../chrome/useCommand'
 import { START_BLOCK } from './startBlock'
 import { canAnswer, harnessInUse } from './store'
 import { putInMessageBox, useViewSuggestions } from './suggestions'
-import { AGENT_DOCS, cannotAnswerLine, folderInBrief, folderNoteLine, folderNoteWords, NAME_A_FOLDER, NO_SERVER, SERVE_COMMAND, SUGGESTIONS, WAITING_FOR_SERVER, waitingHint } from './words'
+import { AGENT_DOCS, cannotAnswerLine, EMPTY_DIAGRAM_SUGGESTIONS, folderInBrief, folderNoteLine, folderNoteWords, NAME_A_FOLDER, NO_SERVER, SERVE_COMMAND, SUGGESTIONS, WAITING_FOR_SERVER, waitingHint } from './words'
 
 /* ------------------------------------------------------------ what hangs over the conversation */
 
@@ -595,8 +596,10 @@ export function Suggestions() {
   const selected = useUI((s) => s.selection.nodeIds.length + s.selection.edgeIds.length)
   const fromView = useViewSuggestions().length > 0
   const inUse = useAgent((s) => harnessInUse(s))
-  // With something selected, the first idea is about that: the agent is told what is selected.
-  const ideas = selected > 0 ? ['Explain what I have selected', ...SUGGESTIONS.slice(1)] : SUGGESTIONS
+  const empty = useDoc((s) => Object.keys(s.doc.nodes).length === 0)
+  // On an empty diagram the ideas ask for a first drawing. With something selected, the first idea is about
+  // that: the agent is told what is selected.
+  const ideas = empty ? EMPTY_DIAGRAM_SUGGESTIONS : selected > 0 ? ['Explain what I have selected', ...SUGGESTIONS.slice(1)] : SUGGESTIONS
   const takesFolders = useAgent((s) => s.takesFolders)
   const cannot = inUse && !canAnswer(inUse) ? cannotAnswerLine(inUse.name) : null
   return (

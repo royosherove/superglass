@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- A new install opens on an empty diagram of your own, in the flat view, in the simple UI. The example "Agent
+  platform 2027" is in "Browse examples", in the File menu under "Menu". A browser that keeps a drawing opens
+  on that drawing, and one that keeps the advanced UI and no drawing opens on the example in 3D.
+- A run that plays while a later phase is shown now draws its numbers, its signs and its waiting work at each
+  shape where that phase draws it, and so does the count that a shape wears in Basic's data flow. Before, they
+  stood where the shape stands in the first phase.
+- While you type the name of a shape, a long word stands where the drawing shows it once you finish: the box
+  grows as wide as the word, and the letters no longer jump sideways when you press Enter. A word of more than
+  60 letters is cut in the box where the drawing cuts it.
+- In the simple UI, the line under the drawing keeps its first sentence whole at the largest text size in a
+  window 1,024 px wide. The layer button shortens to "Layer" to make room.
+- A message about a diagram file names it from the workspace folder on, as `a.superglass.json`, where the
+  system names it by its whole path on the disk.
+- In a plain diagram, a new shape and the first name you type for it are one step, as in a factory: one Undo
+  takes the shape, its name and the connector it came with, and one Redo brings them back. Undo used to take the
+  name first and the shape at a second press.
 - A dry run of a change to a drawing given by its file, such as `superglass apply <file> - --dry-run`, is
   turned down with the same message and exit code as the change itself where the folder holds the drawing
   under both endings of its name.
@@ -17,9 +33,9 @@
 - A run that plays keeps playing when you go to another tab of the app. Play one there too: both go on. Back in
   a tab, its run has moved on by the time you were away, in Basic's data flow and in Simulate, Observe and
   Bottleneck. A story that plays step by step goes on from the step it was at.
-- An arrowhead that an operation says for a connector (`arrowStart` or `arrowEnd` in `style`) now stays for the
-  rest of its batch, also where a later connector changes what the first one is in a run and its line turns
-  dotted or dashed.
+- An arrowhead that you or your agent chose for a connector (`arrowStart` or `arrowEnd` in `style`, or the lists
+  and the bar of a connector) now stays, also where a later connector changes what the first one is in a run and
+  its line turns dotted or dashed. "Look of its role" gives it back.
 - Give your agent a picture of a diagram and ask it to draw it: the skill, the MCP server and the chat now tell
   the agent to keep every arrow as the picture shows it, the same direction and the same heads, whatever a rule
   or a check says.

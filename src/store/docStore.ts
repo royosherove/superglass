@@ -15,6 +15,8 @@ import { markNotMeantToRun } from '../model/notMeantToRun'
 import { settleGroups } from '../model/group'
 import { countedOnce, grewPastABound, holdsNoMore } from '../model/held'
 import { createHomeLoop, dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop, withoutLostHomeLoops } from '../model/homeLoop'
+import { noteHeadsSaid } from '../model/headsSaid'
+import type { SaidHeads } from '../model/headsSaid'
 import { newId } from '../model/ids'
 import { withoutLostInsides } from '../model/insideEnds'
 import { applyLayerMerge, layerIndex, planLayerMerge } from '../model/layers'
@@ -203,6 +205,8 @@ export interface DocState {
   addEdge: (input: NewEdgeInput) => ID | null
   updateEdge: (id: ID, patch: EdgePatch) => void
   updateEdges: (ids: readonly ID[], patch: EdgePatch) => void
+  /** Lays the arrowheads a person picked for these connectors and marks them as said: they stay where the app lays a look anew. */
+  sayEdgeHeads: (ids: readonly ID[], heads: SaidHeads) => void
   removeEdges: (ids: readonly ID[]) => void
 
   /* loops (model/homeLoop.ts has their rules): each of the four is one undo step, and one that is refused changes nothing */
@@ -1087,6 +1091,16 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
       for (const id of ids) {
         const edge = ownEntry(d.edges, id)
         if (edge) applyEdgePatch(edge, patch)
+      }
+    }),
+
+  sayEdgeHeads: (ids, heads) =>
+    get().apply((d) => {
+      for (const id of ids) {
+        const edge = ownEntry(d.edges, id)
+        if (!edge) continue
+        Object.assign(edge.style, heads)
+        noteHeadsSaid(edge, heads)
       }
     }),
 

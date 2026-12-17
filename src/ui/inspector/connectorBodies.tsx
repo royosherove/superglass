@@ -23,6 +23,7 @@ import {
   endGesture,
   hasPlacedEnds,
   patchEdges,
+  pickHeads,
   setEdgeLabel,
   setEdgeRouting,
   setEndPosition,
@@ -243,7 +244,7 @@ export function LineLook({ edges, ids, factory = false, essentials = false }: Gr
           value={unmix(arrowStart, null)}
           options={START_HEAD_OPTIONS}
           placeholder="Mixed"
-          onChange={(next) => patchEdges(ids, { style: { arrowStart: next } })}
+          onChange={(next) => pickHeads(ids, { arrowStart: next })}
         />
       </Field>
       <Field label="End head">
@@ -251,7 +252,7 @@ export function LineLook({ edges, ids, factory = false, essentials = false }: Gr
           value={unmix(arrowEnd, null)}
           options={END_HEAD_OPTIONS}
           placeholder="Mixed"
-          onChange={(next) => patchEdges(ids, { style: { arrowEnd: next } })}
+          onChange={(next) => pickHeads(ids, { arrowEnd: next })}
         />
       </Field>
       {/* In AI factory: whether dashes, width and ends still follow what the connector is in a run, and the way back. */}

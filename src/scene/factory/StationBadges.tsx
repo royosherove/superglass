@@ -9,8 +9,8 @@ import type { Tone } from '../../model/factory'
 import { nodeBaseY, nodeStandingTopY, rotateLocal } from '../../model/geometry'
 import { isLayerVisible, isNodeEditable } from '../../model/layers'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
-import { useDoc } from '../../store/docStore'
 import { isNodeShown } from '../../store/selectors'
+import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import type { FactoryLens } from '../../store/uiStore'
 import { invalidate } from '../bridge'
@@ -23,6 +23,7 @@ import { GHOST_THRESHOLD, layerPresence } from '../layerDive'
 import { lineOverShape, lineWaits, readableNameBox } from '../names'
 import { useLowView } from '../nodes/labelView'
 import { nameStep } from '../nodes/nameStep'
+import { diagramAsDrawn } from '../stage/drawn'
 import { nodeUnderFloor } from '../stage/sheets/floorView'
 import { useGraphicsEpoch } from '../stageSurface'
 import { isNumbersLine, LINE_RIM, paintBadge, paintMark } from './badgePaint'
@@ -259,7 +260,7 @@ export function StationBadges() {
   // nothing else moves: whatever the runtime's answer is made from asks for a frame when it changes. That is the
   // document, what advice has to say, the lens and the view, the selection and the shape under the pointer (the
   // quiet line of 6.3), Build's dock (the marks of what is worth fixing), and presenting (no marks then).
-  const drawnDoc = useDoc((s) => s.doc)
+  const drawnDoc = useDocWithShapesOnStage()
   const advice = useRun((s) => s.advice)
   const lens = useUI((s) => s.lens)
   const view = useUI((s) => s.factoryView)
@@ -323,7 +324,7 @@ export function StationBadges() {
     if (hand.laidOutFor === drawing || !root) return
     hand.laidOutFor = drawing
     const { width, height } = stageFrame
-    const { doc } = useDoc.getState()
+    const doc = diagramAsDrawn()
     const lines: Array<{ ask: BadgeAsk; plate: Plate; opacity: number; spot: { x: number; y: number } }> = []
     for (const entry of hand.worn) {
       if (entry.marked && entry.mark) {
@@ -413,7 +414,7 @@ export function StationBadges() {
       setTextBoxes('badges', NO_BOXES)
       return
     }
-    const { doc } = useDoc.getState()
+    const doc = diagramAsDrawn()
     if (lastDoc.current !== doc) {
       lastDoc.current = doc
       // What shapes that are gone wore goes with them.

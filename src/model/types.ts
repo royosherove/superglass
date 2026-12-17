@@ -18,6 +18,7 @@ import type { DocFile } from '../files/table'
 import type { Cover } from './cover'
 import type { FactoryFolder } from './factoryFolder'
 import type { DecisionTable } from './decisions'
+import type { HeadsSaid } from './headsSaid'
 import type { LineMeaning } from './lineMeaning'
 import type { LoopLogic } from './loopLogic'
 import type { Today } from './today'
@@ -295,6 +296,8 @@ export interface EdgeItem {
   /** What the connector says of its two shapes, in one word (./lineMeaning.ts). trusts: the shape at its start trusts the shape at its end. Absent: it says nothing. */
   means?: LineMeaning
   style: EdgeStyle
+  /** Which arrowheads of `style` an operation or a person said (./headsSaid.ts): those stay where the app lays a look anew. Absent: none. */
+  headsSaid?: HeadsSaid
   flow?: Partial<EdgeFlow>
   /** Optional manual bend points on the layer plane, visited in order between source and target. */
   waypoints?: Vec2[]

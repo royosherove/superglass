@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ArchDocument, ArrowHead } from '../model/types'
+import { parseDocument, serializeDocument } from '../model/validate'
 import { checkDiagram } from './check'
 import { applyOps, createFromOps } from './ops'
 import { describeDocument } from './outline'
@@ -30,7 +31,7 @@ const SAID: readonly Said[] = [
   { what: 'with its only head at its start', from: 'Orders DB', to: 'Cache', start: 'arrow', end: 'none' },
 ]
 
-const drawing: readonly unknown[] = [
+const SHAPES: readonly unknown[] = [
   { op: 'addLayer', name: 'People' },
   { op: 'addLayer', name: 'Services' },
   { op: 'addLayer', name: 'Data' },
@@ -43,8 +44,10 @@ const drawing: readonly unknown[] = [
   { op: 'addShape', concept: 'service', label: 'Billing', layer: 'Services' },
   { op: 'addShape', concept: 'database', label: 'Orders DB', layer: 'Data' },
   { op: 'addShape', concept: 'database', label: 'Cache', layer: 'Data' },
-  ...SAID.map(({ from, to, start, end, label }) => ({ op: 'connect', from, to, ...(label ? { label } : {}), style: { arrowStart: start, arrowEnd: end } })),
 ]
+const CONNECTORS: readonly unknown[] = SAID.map(({ from, to, start, end, label }) => ({ op: 'connect', from, to, ...(label ? { label } : {}), style: { arrowStart: start, arrowEnd: end } }))
+/** The drawing is made by two batches: the shapes with the first half of the connectors, then the other half. */
+const HALF = SAID.length / 2
 
 /** What may follow the drawing: each alone, on the drawing as the batch left it. */
 const LATER: readonly { what: string; ops: readonly unknown[] }[] = [
@@ -73,7 +76,8 @@ function stands(doc: ArchDocument): Pick<Said, 'from' | 'to' | 'start' | 'end'>[
 const HEADS_SAID: Partial<Record<string, string>> = { 'arrow/arrow': 'arrows both ways', 'none/none': 'no arrowheads', 'arrow/none': 'arrow at its start, none at its end' }
 
 describe.each(['factory', 'basic'] as const)('a drawing whose connectors point against every rule of the pages, in the interface %s', (face) => {
-  const drawn = createFromOps('From a picture', drawing, { interface: face }).doc
+  const begun = createFromOps('From a picture', [...SHAPES, ...CONNECTORS.slice(0, HALF)], { interface: face }).doc
+  const drawn = applyOps(begun, CONNECTORS.slice(HALF), { interface: face }).doc
 
   describe.each(LATER)('after $what', ({ ops }) => {
     const { doc } = applyOps(drawn, ops, { interface: face })
@@ -115,11 +119,30 @@ const TO_ORDERS = { op: 'connect', from: 'Hook', to: 'Orders' }
 const WOKEN_BY = { op: 'connect', from: 'Runs', to: 'Hook' }
 const TURN_THE_FIRST = { op: 'updateConnector', connector: 'e1', reverse: true }
 
-/** The heads and the dash of one connector of the batch, by the order in which they were made. */
-function looks(ops: readonly unknown[], at: number): Pick<ArchDocument['edges'][string]['style'], 'arrowStart' | 'arrowEnd' | 'dash'> {
-  const { arrowStart, arrowEnd, dash } = Object.values(createFromOps('Hooks', [...HOOK, ...ops]).doc.edges)[at].style
+type Looks = Pick<ArchDocument['edges'][string]['style'], 'arrowStart' | 'arrowEnd' | 'dash'>
+
+/**
+ * The heads and the dash of one connector, by the order in which they were made, after batches that each work on
+ * the drawing as the one before left it. `between` is what happens to the drawing from one batch to the next.
+ */
+function looksAfter(batches: readonly (readonly unknown[])[], at: number, between: (doc: ArchDocument) => ArchDocument = (doc) => doc): Looks {
+  const { arrowStart, arrowEnd, dash } = Object.values(drawnBy(batches, between).edges)[at].style
   return { arrowStart, arrowEnd, dash }
 }
+
+/** The drawing of the webhook after those batches. */
+function drawnBy(batches: readonly (readonly unknown[])[], between: (doc: ArchDocument) => ArchDocument = (doc) => doc): ArchDocument {
+  const [first, ...later] = batches
+  let { doc } = createFromOps('Hooks', [...HOOK, ...first])
+  for (const ops of later) doc = applyOps(between(doc), ops).doc
+  return doc
+}
+
+/** The heads and the dash of one connector of one batch. */
+const looks = (ops: readonly unknown[], at: number): Looks => looksAfter([ops], at)
+
+/** The drawing written to a file and read again. */
+const throughAFile = (doc: ArchDocument): ArchDocument => parseDocument(JSON.parse(serializeDocument(doc))).doc
 
 describe('an arrowhead that an operation of a batch said, where a later operation of the batch makes its connector read as another kind', () => {
   it('stays as connect said it: the connector is dotted as a relation is, and keeps its head', () => {
@@ -141,5 +164,77 @@ describe('an arrowhead that an operation of a batch said, where a later operatio
   it('follows what the connector is read as where no operation said a head', () => {
     expect(looks([TO_ORDERS, WAKES], 0)).toEqual({ arrowStart: 'none', arrowEnd: 'none', dash: 'dotted' })
     expect(looks([WOKEN_BY, TO_ORDERS, TURN_THE_FIRST], 1)).toEqual({ arrowStart: 'none', arrowEnd: 'none', dash: 'dotted' })
+  })
+})
+
+describe('an arrowhead that an operation said, where an operation of a later batch makes its connector read as another kind', () => {
+  const SAID_TO_ORDERS = { ...TO_ORDERS, style: { arrowStart: 'none', arrowEnd: 'arrow' } }
+  const KEPT: Looks = { arrowStart: 'none', arrowEnd: 'arrow', dash: 'dotted' }
+
+  it('stays as connect said it: the connector is dotted as a relation is, and keeps its head', () => {
+    expect(looksAfter([[SAID_TO_ORDERS], [WAKES]], 0)).toEqual(KEPT)
+  })
+
+  it('stays as updateConnector said it', () => {
+    expect(looksAfter([[TO_ORDERS, { op: 'updateConnector', connector: 'e1', style: { arrowEnd: 'arrow' } }], [WAKES]], 0)).toEqual(KEPT)
+    expect(looksAfter([[TO_ORDERS], [{ op: 'updateConnector', connector: 'e1', style: { arrowEnd: 'arrow' } }], [WAKES]], 0)).toEqual(KEPT)
+  })
+
+  it('stays as updateWhere said it', () => {
+    expect(looksAfter([[TO_ORDERS, { op: 'updateWhere', connectors: { to: 'Orders' }, set: { style: { arrowEnd: 'arrow' } } }], [WAKES]], 0)).toEqual(KEPT)
+  })
+
+  it('stays where a later batch turns another connector round', () => {
+    expect(looksAfter([[WOKEN_BY, SAID_TO_ORDERS], [TURN_THE_FIRST]], 1)).toEqual(KEPT)
+  })
+
+  it('stays where the drawing was written to a file and read again between the batches', () => {
+    expect(looksAfter([[SAID_TO_ORDERS], [WAKES]], 0, throughAFile)).toEqual(KEPT)
+  })
+
+  it('stays through every later batch', () => {
+    expect(looksAfter([[SAID_TO_ORDERS], [{ op: 'addShape', concept: 'service', label: 'Billing' }], [WAKES], [{ op: 'connect', from: 'Orders', to: 'Billing' }]], 0, throughAFile)).toEqual(KEPT)
+  })
+
+  it('follows what the connector is read as where no operation said a head', () => {
+    expect(looksAfter([[TO_ORDERS], [WAKES]], 0)).toEqual({ arrowStart: 'none', arrowEnd: 'none', dash: 'dotted' })
+    expect(looksAfter([[TO_ORDERS], [WAKES]], 0, throughAFile)).toEqual({ arrowStart: 'none', arrowEnd: 'none', dash: 'dotted' })
+  })
+
+  it('stays at the one end it was said for, and the other end follows', () => {
+    expect(looksAfter([[TO_ORDERS, { op: 'updateConnector', connector: 'e1', style: { arrowStart: 'arrow' } }], [WAKES]], 0)).toEqual({ arrowStart: 'arrow', arrowEnd: 'none', dash: 'dotted' })
+  })
+
+  it('leaves the rest of the look to follow where it differs from the head of what the connector was', () => {
+    expect(looksAfter([[{ ...TO_ORDERS, style: { arrowStart: 'arrow', arrowEnd: 'arrow' } }], [WAKES]], 0)).toEqual({ arrowStart: 'arrow', arrowEnd: 'arrow', dash: 'dotted' })
+    expect(looks([{ ...TO_ORDERS, style: { arrowStart: 'arrow', arrowEnd: 'arrow' } }, WAKES], 0)).toEqual({ arrowStart: 'arrow', arrowEnd: 'arrow', dash: 'dotted' })
+  })
+
+  it('stays where a later turn makes the connector a hand-off once more: it is drawn as a hand-off again', () => {
+    const TURN_THE_SECOND = { op: 'updateConnector', connector: 'e2', reverse: true }
+    expect(looksAfter([[SAID_TO_ORDERS], [WAKES], [TURN_THE_SECOND]], 0)).toEqual({ arrowStart: 'none', arrowEnd: 'arrow', dash: 'solid' })
+    expect(looksAfter([[{ ...TO_ORDERS, style: { arrowStart: 'arrow', arrowEnd: 'arrow' } }], [WAKES], [TURN_THE_SECOND]], 0)).toEqual({ arrowStart: 'arrow', arrowEnd: 'arrow', dash: 'solid' })
+    expect(looksAfter([[TO_ORDERS], [WAKES], [TURN_THE_SECOND]], 0)).toEqual({ arrowStart: 'none', arrowEnd: 'arrow', dash: 'solid' })
+  })
+})
+
+describe('what a connector keeps of the heads that were said', () => {
+  const said = (ops: readonly unknown[], face: 'factory' | 'basic' = 'factory') => Object.values(createFromOps('Hooks', [...HOOK, ...ops], { interface: face }).doc.edges).map((edge) => edge.headsSaid)
+
+  it.each(['factory', 'basic'] as const)('in the interface %s: the end, the start or both, as the operations said them, and nothing where none was said', (face) => {
+    expect(said([TO_ORDERS, { ...WAKES, style: { arrowEnd: 'arrow' } }, { op: 'connect', from: 'Orders', to: 'Runs', style: { arrowStart: 'dot' } }, { op: 'connect', from: 'Runs', to: 'Orders', style: { arrowStart: 'none', arrowEnd: 'none' } }], face)).toEqual([undefined, 'end', 'start', 'both'])
+    expect(said([TO_ORDERS, { op: 'updateConnector', connector: 'e1', style: { arrowStart: 'arrow' } }, { op: 'updateWhere', connectors: { to: 'Orders' }, set: { style: { arrowEnd: 'arrow' } } }], face)).toEqual(['both'])
+  })
+
+  it('a style that says no head marks nothing', () => {
+    expect(said([{ ...TO_ORDERS, style: { dash: 'dashed', width: 4 } }, { op: 'updateConnector', connector: 'e1', style: { color: '#ff0000' } }])).toEqual([undefined])
+    expect('headsSaid' in Object.values(createFromOps('Hooks', [...HOOK, TO_ORDERS]).doc.edges)[0]).toBe(false)
+  })
+
+  it('a turn of the connector leaves its heads in their fields, and what was said of them with them', () => {
+    const before = drawnBy([[{ ...TO_ORDERS, style: { arrowStart: 'dot' } }]]).edges.e1
+    const after = drawnBy([[{ ...TO_ORDERS, style: { arrowStart: 'dot' } }], [{ op: 'updateConnector', connector: 'e1', reverse: true }]]).edges.e1
+    expect([after.source.nodeId, after.target.nodeId]).toEqual([before.target.nodeId, before.source.nodeId])
+    expect([after.style.arrowStart, after.style.arrowEnd, after.headsSaid]).toEqual([before.style.arrowStart, before.style.arrowEnd, 'start'])
   })
 })

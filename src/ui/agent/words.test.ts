@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as words from './words'
-import { harnessDescription, SERVE_COMMAND, SUGGESTIONS } from './words'
+import { EMPTY_DIAGRAM_SUGGESTIONS, harnessDescription, SERVE_COMMAND, SUGGESTIONS } from './words'
 
 describe('the second line of a harness in the picker', () => {
   it('says installed or not, the version as a number, and which one is the default', () => {
@@ -27,6 +27,16 @@ describe('the words of the panel', () => {
   it('offers five things to ask, in sentence case, without a full stop', () => {
     expect(SUGGESTIONS).toHaveLength(5)
     for (const idea of SUGGESTIONS) expect(idea).toMatch(/^[A-Z][^.]*[a-z]$/)
+  })
+
+  it('offers five things to ask of an empty diagram, in the same form: each asks for a drawing, and none names a shape of an example', () => {
+    expect(EMPTY_DIAGRAM_SUGGESTIONS).toHaveLength(5)
+    for (const idea of EMPTY_DIAGRAM_SUGGESTIONS) {
+      expect(idea).toMatch(/^[A-Z][^.]*[a-z]$/)
+      expect(idea).toMatch(/\b[Dd]raw\b/)
+      expect(idea).not.toMatch(/this diagram|orchestrator|pipeline/)
+    }
+    expect(EMPTY_DIAGRAM_SUGGESTIONS.filter((idea) => SUGGESTIONS.includes(idea))).toEqual([])
   })
 })
 

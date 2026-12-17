@@ -3,10 +3,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { Mesh } from 'three'
 import { lensReading, playhead, useRun } from '../../factory'
 import { runHidden, stageWaits } from '../../factory/stage'
-import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { legendOf, legendWaits } from '../../ui/factory/legendContent'
 import { invalidate } from '../bridge'
+import { diagramAsDrawn } from '../stage/drawn'
 import { useGraphicsEpoch } from '../stageSurface'
 import { stageFrame } from './frame'
 import { createPlate, loadPlateFonts, setPlate } from './plate'
@@ -149,7 +149,7 @@ export function LegendPlate() {
       setTextBoxes('legend', [])
       return
     }
-    const content = legendOf(ui.lens[ui.factoryView], lensReading(), lensGroups, useDoc.getState().doc, onStage)
+    const content = legendOf(ui.lens[ui.factoryView], lensReading(), lensGroups, diagramAsDrawn(), onStage)
     // The plate has no line for the ring of a shape at work: a block that lists no sign is no block here.
     const waits = ui.waits ? legendWaits(onStage, true, waitsOnStage(), signsShown()) : null
     const size = paintLegend(plate, {

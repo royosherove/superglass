@@ -8,8 +8,9 @@ import type { ArchDocument, Color, ID } from '../../model/types'
 import { colourShown, shownOnStage, someShownAlone } from '../../sim/shownAlone'
 import type { ShownAlone } from '../../sim/shownAlone'
 import { flowEngine, reportPacketsNotShown, reportUnseenPackets } from '../../sim/simStore'
-import { useDoc } from '../../store/docStore'
+import { usePartOnStage } from '../../store/shapeOnStage'
 import { drawnRoutes } from '../handles/carried'
+import { diagramAsDrawn } from '../stage/drawn'
 import { createConnectorFades, createLayerWatch, unseenDwelling, watchLayers } from './layerFade'
 import { linearColor, packetCapacity, writePackets } from './packetBuffers'
 import type { PacketLook, PacketView } from './packetBuffers'
@@ -22,7 +23,7 @@ import { createPacketMeshes } from './packetMeshes'
  */
 export function PacketCloud() {
   // Room for the cap, and for whatever is still alive right after the cap has been lowered.
-  const capacity = useDoc((s) => packetCapacity(Math.max(s.doc.settings.sim.maxPackets, flowEngine.packets.length)))
+  const capacity = usePartOnStage((drawn) => packetCapacity(Math.max(drawn.settings.sim.maxPackets, flowEngine.packets.length)))
   // A higher cap needs bigger buffers: start over with new meshes rather than grow them in place.
   return <PacketMeshes key={capacity} capacity={capacity} />
 }
@@ -146,7 +147,7 @@ function PacketMeshes({ capacity }: { capacity: number }) {
 
   // Runs after the flow has been advanced (priority -2) and before the shapes read their pulses (0).
   useFrame(({ camera, size, invalidate }, delta) => {
-    const { doc } = useDoc.getState()
+    const doc = diagramAsDrawn()
     const packets = flowEngine.packets
     const routes = packets.length > 0 ? routesOf(doc) : NO_ROUTES
     const background = doc.settings.background

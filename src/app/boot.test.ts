@@ -94,10 +94,38 @@ afterEach(async () => {
 })
 
 describe('a browser that has never run the app (2.11)', () => {
-  it('opens the reference in 3D, in the simple UI, which is on a plain diagram until AI factory is asked for', async () => {
-    const page = await load('/')
-    expect(page.where()).toEqual({ name: 'Agent platform 2027', mode: '3d', app: 'basic', view: 'build' })
-    expect((await import('../store/shellChoice')).leanInUse()).toBe(true)
+  it('opens on an empty diagram of the person’s own, flat, in the simple UI, which is on a plain diagram until AI factory is asked for; loaded again untouched, the same', async () => {
+    const kept: string[][] = []
+    for (const visit of ['a new browser', 'loaded again']) {
+      stop?.()
+      const page = await load('/')
+      kept.push(Object.keys(localStorage).sort())
+      expect(page.where(), visit).toEqual({ name: 'Untitled diagram', mode: '2d', app: 'basic', view: 'build' })
+      expect(page.useDoc.getState().doc.nodes, visit).toEqual({})
+      expect(page.modes, visit).toEqual(['2d'])
+      expect(page.useKeeping.getState(), visit).toMatchObject({ firstRunSample: null, nothingToBringBack: true })
+      expect((await import('../store/shellChoice')).leanInUse(), visit).toBe(true)
+      // Nothing of a person's is in the tab: a tutorial started from it runs in this tab, as from the example.
+      expect((await import('../tutorials/address')).holdsNothingOfAPersons(), visit).toBe(true)
+    }
+    // The empty diagram is kept nowhere until it is changed: the start writes the keys that a first run on the
+    // example writes, no drawing among them.
+    expect(kept[1]).toEqual(kept[0])
+    expect(kept[0].filter((key) => /autosave|recent|backup|previous/i.test(key))).toEqual([])
+    stop?.()
+    localStorage.clear()
+    expect((await load('/?lens=none')).where().name).toBe('Agent platform 2027')
+    expect(Object.keys(localStorage).sort()).toEqual(kept[0])
+  })
+
+  it('a new browser whose address says 3D opens its empty diagram in 3D', async () => {
+    const page = await load('/?mode=3d&shell=lean&agent=native')
+    expect(page.where()).toMatchObject({ name: 'Untitled diagram', mode: '3d' })
+  })
+
+  it.each(['/?theme=light', '/?shell=full', '/?view=story', '/?present=1'])('a new browser whose address asks for more (%s) opens the reference, as before', async (address) => {
+    const page = await load(address)
+    expect(page.where()).toMatchObject({ name: 'Agent platform 2027', mode: '3d' })
   })
 
   it('where the browser keeps the classic UI and no drawing, opens the reference in AI factory, in Build, in 3D', async () => {
@@ -110,6 +138,7 @@ describe('a browser that has never run the app (2.11)', () => {
   })
 
   it('a view mode in the address wins', async () => {
+    keepsClassicUI()
     const page = await load('/?mode=2d')
     expect(page.where()).toMatchObject({ name: 'Agent platform 2027', mode: '2d' })
     expect(page.modes).toEqual(['2d'])

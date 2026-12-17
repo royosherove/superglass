@@ -5,13 +5,14 @@ import { stageTies } from '../../factory/stage'
 import type { StageTie } from '../../factory/stage'
 import { getRoutes } from '../../geometry/routing'
 import type { ArchDocument, Color, ID, Vec3 } from '../../model/types'
-import { useDoc } from '../../store/docStore'
+import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { invalidate } from '../bridge'
 import { TieLine } from '../edges/EdgeLine'
 import type { EdgeLineTie, SeeOnStage } from '../edges/EdgeLine'
 import { MIN_LINE_PX, TIE_PX, tieInk } from '../edges/look'
 import type { EdgeTie } from '../edges/run'
+import { diagramAsDrawn } from '../stage/drawn'
 import { nodeUnderFloor } from '../stage/sheets/floorView'
 import { STUB_PX, stubPlacePx, tiesToDraw, tieWays } from './plateLayout'
 import type { TieWay } from './plateLayout'
@@ -169,7 +170,7 @@ function StageTieLine({ way, ink }: { way: TieWay; ink: { ink: Color; never: Col
         // Only for as long as the stage hands it over: this frame's list, not the one the line was made from.
         const travel = travelNow(way.id)
         if (travel === null) return null
-        const { doc } = useDoc.getState()
+        const doc = diagramAsDrawn()
         // Drawn over everything, it asks what the depth buffer cannot: whether a floor hides its shape.
         for (const id of way.nodes) {
           const node = doc.nodes[id]
@@ -190,7 +191,7 @@ function StageTieLine({ way, ink }: { way: TieWay; ink: { ink: Color; never: Col
 }
 
 export function WaitTies() {
-  const doc = useDoc((s) => s.doc)
+  const doc = useDocWithShapesOnStage()
   const flat = useUI((s) => s.viewMode === '2d')
   const shownOnly = useUI((s) => s.shownNodeIds)
   const [ties, setTies] = useState<readonly StageTie[]>(NO_TIES)

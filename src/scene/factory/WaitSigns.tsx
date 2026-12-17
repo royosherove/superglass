@@ -11,8 +11,8 @@ import type { RoutedEdge } from '../../geometry/routeTypes'
 import { nodeBaseY, nodeStandingTopY, rotateLocal } from '../../model/geometry'
 import { isLayerVisible } from '../../model/layers'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
-import { useDoc } from '../../store/docStore'
 import { isNodeShown } from '../../store/selectors'
+import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { invalidate } from '../bridge'
 import { tieLegs } from '../edges/run'
@@ -25,6 +25,7 @@ import { isOnStage, stageOrigin } from '../interaction/stage'
 import { useVisuals } from '../interaction/visuals'
 import { GHOST_THRESHOLD, layerPresence } from '../layerDive'
 import { linesOfNothingChosen } from '../names'
+import { diagramAsDrawn } from '../stage/drawn'
 import { nodeUnderFloor } from '../stage/sheets/floorView'
 import { useGraphicsEpoch } from '../stageSurface'
 import { stageFrame } from './frame'
@@ -281,7 +282,7 @@ export function WaitSigns() {
   const tool = useUI((s) => s.tool)
   const exporting = useUI((s) => s.exporting)
   const viewMode = useUI((s) => s.viewMode)
-  const drawnDoc = useDoc((s) => s.doc)
+  const drawnDoc = useDocWithShapesOnStage()
   const pressed = useVisuals((s) => s.stagePressed)
   const onWork = useVisuals((s) => s.onWork)
   useEffect(() => {
@@ -323,7 +324,7 @@ export function WaitSigns() {
       // Taken as the press on a piece of work is: it is no press on what lies under the disc, it moves nothing
       // and starts no marquee; let go where it went down, it selects the shape the sign speaks for.
       interaction.takePress(event, () => {
-        if (useDoc.getState().doc.nodes[id]) useUI.getState().select({ nodeIds: [id], edgeIds: [] })
+        if (diagramAsDrawn().nodes[id]) useUI.getState().select({ nodeIds: [id], edgeIds: [] })
       })
     }
     window.addEventListener('pointermove', moved, { capture: true, passive: true })
@@ -418,7 +419,7 @@ export function WaitSigns() {
    * others. Asked only in a drawing that has a sign's words to place.
    */
   const shapesSeen = (root: Group, camera: Camera, width: number, height: number): Array<{ id: ID; box: Box }> => {
-    const { doc } = useDoc.getState()
+    const doc = diagramAsDrawn()
     const kept = pictured.current
     if (kept.doc !== doc) {
       kept.doc = doc
@@ -517,7 +518,7 @@ export function WaitSigns() {
     if (hand.fresh.size > 0 && !useUI.getState().exporting) {
       const named: ID[] = []
       const read = waitSource()
-      for (const id of Object.keys(useDoc.getState().doc.edges)) if (read.tied(id)) named.push(id)
+      for (const id of Object.keys(diagramAsDrawn().edges)) if (read.tied(id)) named.push(id)
       for (const tie of stageTies()) named.push(tie.id)
       if (tiesAwaited(named, said)) {
         awaited = hand.fresh
@@ -693,7 +694,7 @@ export function WaitSigns() {
     // The card stands nowhere until the drawing that shows it has laid it out.
     noteWaitCardBox(null)
     const state = pointed.current
-    const { doc } = useDoc.getState()
+    const doc = diagramAsDrawn()
     // What shapes that are gone wore goes with them.
     for (const [id, wearing] of worn) {
       if (doc.nodes[id]) continue

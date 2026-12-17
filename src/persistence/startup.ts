@@ -1,4 +1,3 @@
-import { createDocument } from '../model/defaults'
 import type { ArchDocument, ID } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import type { ParsedDocument } from '../model/validate'
@@ -6,6 +5,7 @@ import { FIRST_RUN_SAMPLE, loadSample } from '../samples'
 import { useDoc } from '../store/docStore'
 import { startAutosave } from './autosave'
 import type { StorageHolds } from './autosave'
+import { blankDocument } from './documents'
 import { forgetHadAgain } from './hadAgain'
 import { guardUnkeptWork } from './leaving'
 import { isNotADiagram, logRefusal, notify, reason, repairNote, reportRepairs, saveShortcut, SET_ASIDE_ROW } from './notify'
@@ -16,6 +16,8 @@ import { beginPractice, runPractice } from './practice'
 import { asOtherVersion, hasRecent, keepRecentText, listRecent, publishRecent, readRecent, recentLacksPictures, removeRecent, setRecentStorage, usesRecentStorage } from './recent'
 import { onBeforeReplace, sayNoRoom, watchReplacements } from './replace'
 import { flushSlot, noteSlotLeftStage, readAutosaveMeta, releaseSlot, slotHolds } from './slot'
+import { startsEmpty } from './startsEmpty'
+import type { StartFacts } from './startsEmpty'
 import { useKeeping } from './status'
 import {
   AUTOSAVE_KEY,
@@ -189,7 +191,10 @@ export function whenStarted(told: (() => void) | null): void {
   started = told
 }
 
-function chooseStart(): Start {
+/** What a page knows of itself before its drawing is chosen: the facts of `startsEmpty` that the start cannot see. */
+export type PageFacts = Omit<StartFacts, 'nothingCameBack'>
+
+function chooseStart(page: PageFacts | null): Start {
   // A practice session comes before everything else the address or the browser holds (`practice.ts`).
   const practice = beginPractice()
   if (practice) return { doc: practice, throwaway: true, unsaved: false, holds: 'nothing', practice: true }
@@ -197,11 +202,13 @@ function chooseStart(): Start {
   if (linked) return { doc: linked, throwaway: true, unsaved: false, holds: 'nothing' }
   const restored = restoreAutosave()
   if (restored) return { ...restored, restored: true }
-  // A browser with nothing of its own: the first-run example, and the start says which one it is, so that the
-  // app can open it the way the example asks to be opened. A blank diagram when the example cannot be had.
-  const first = example(FIRST_RUN_SAMPLE)
+  // A browser with nothing of its own. Where the page starts empty (`startsEmpty`) it opens a blank diagram of
+  // the person's own, as "New diagram" lays one. Everywhere else the first-run example, and the start says which
+  // one it is, so that the app can open it the way the example asks to be opened; the blank diagram when the
+  // example cannot be had. Neither is kept in this browser until it is changed.
+  const first = page !== null && startsEmpty({ ...page, nothingCameBack: true }) ? null : example(FIRST_RUN_SAMPLE)
   if (first) return { doc: first, throwaway: false, unsaved: false, holds: 'nothing', nothingToBringBack: true, firstRunSample: FIRST_RUN_SAMPLE }
-  return { doc: createDocument(), throwaway: false, unsaved: false, holds: 'nothing', nothingToBringBack: true }
+  return { doc: blankDocument(), throwaway: false, unsaved: false, holds: 'nothing', nothingToBringBack: true }
 }
 
 /**
@@ -326,9 +333,12 @@ export function resumePersistence(): boolean {
 
 /**
  * Synchronous startup, before the first render. Opens, in this order of preference: the example named by
- * `?sample=<id>`, the diagram this tab had open before a reload, the diagram autosaved in this browser, the
- * first-run example, a blank diagram. Then starts autosaving. Where the last two start the page it says that
- * this browser had nothing to bring back (`useKeeping.nothingToBringBack`). When it started on the first-run
+ * `?sample=<id>`, the diagram this tab had open before a reload, the diagram autosaved in this browser, and
+ * then a blank diagram where the page says of itself what makes it start empty (`startsEmpty`: the simple UI
+ * is this browser's own and the address asks for nothing), else the first-run example, else a blank diagram.
+ * A caller that hands no facts of a page starts on the example. Then starts autosaving. Where one of the last
+ * three starts the page it says that this browser had nothing to bring back
+ * (`useKeeping.nothingToBringBack`). When it started on the first-run
  * example it says which one (`useKeeping.firstRunSample`) and sets no view mode: how an example opens is the
  * app's to honour.
  *
@@ -342,11 +352,11 @@ export function resumePersistence(): boolean {
  * a blank diagram named "Practice drawing", keeps nothing, and neither reads nor changes what this browser
  * remembers while it lasts. It ends as the example's session ends, with the practice drawing on no list.
  */
-export function initPersistence(): void {
+export function initPersistence(page: PageFacts | null = null): void {
   shutdownPersistence()
   // A page load starts with the stored list of recent diagrams in view; a throwaway session switches it off below.
   setRecentStorage(true)
-  const start = chooseStart()
+  const start = chooseStart(page)
 
   useDoc.getState().setDocument(start.doc)
   // A reload must not make unsaved work look saved. The store marks every loaded document as saved, and has no

@@ -108,7 +108,9 @@ test('one click on Arrow at both ends gives the selected connector an arrowhead 
   const before = await connectors(page)
   const steps = await undoSteps(page)
   expect(before[id].style).toMatchObject({ arrowStart: 'none', arrowEnd: 'arrow' })
-  const twoHeaded = { ...before, [id]: { ...before[id], style: { ...before[id].style, arrowStart: 'arrow' } } }
+  // The button says both heads of the connector: it keeps that they were said, and Undo takes that back too.
+  const oneHeaded = { ...before, [id]: { ...before[id], headsSaid: 'both' } }
+  const twoHeaded = { ...oneHeaded, [id]: { ...oneHeaded[id], style: { ...before[id].style, arrowStart: 'arrow' } } }
   await drawsArrowheads(page, id, 1)
 
   // A click on its line selects it: the button stands on the bar right after "Arrowheads", not pressed, and says its name.
@@ -134,7 +136,7 @@ test('one click on Arrow at both ends gives the selected connector an arrowhead 
   await expect.poll(() => undoSteps(page)).toBe(steps + 1)
 
   await both.click()
-  await expect.poll(() => connectors(page)).toEqual(before)
+  await expect.poll(() => connectors(page)).toEqual(oneHeaded)
   await drawsArrowheads(page, id, 1)
   await expect(both).toHaveAttribute('aria-pressed', 'false')
   await expect.poll(() => undoSteps(page)).toBe(steps + 2)

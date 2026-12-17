@@ -11,6 +11,7 @@ import { useDoc } from '../../store/docStore'
 import { useEdgeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { ConnectorHalo } from '../look/ConnectorHalo'
+import { HaloWithinBound } from '../look/WithinBound'
 import { edgeThroughSheets } from '../stage/sheets/floorView'
 import { EdgeHead } from './EdgeHead'
 import { EdgeHit } from './EdgeHit'
@@ -379,7 +380,11 @@ function ShownEdge({
 
   return (
     <group ref={whole3d} name={departing ? `edge-leaving:${id}` : `edge:${id}`}>
-      {haloed && <ConnectorHalo style={edge.style} way={tieWay} color={own} width={drawnWidth} least={least} anchor={layout.labelAt} fade={lineFade} tint={haloTint} />}
+      {haloed && (
+        <HaloWithinBound kind="connectors" id={id}>
+          <ConnectorHalo style={edge.style} way={tieWay} color={own} width={drawnWidth} least={least} anchor={layout.labelAt} fade={lineFade} tint={haloTint} />
+        </HaloWithinBound>
+      )}
       {layout.segments.length >= 2 && (
         <EdgeLine
           segments={layout.segments}

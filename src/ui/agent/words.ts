@@ -19,14 +19,8 @@ export const SERVE_COMMAND = `${NAME.npx} start`
  */
 export { NO_SERVER, WAITING_FOR_SERVER, WAITING_SAYS, waitingHint } from '../../api/connect'
 
-/** Things to ask when the chat is empty. Choosing one puts it in the message box. */
-export const SUGGESTIONS = [
-  'Explain this diagram',
-  'Add a review agent between the pull request and the pipeline',
-  'Show only the people and what they talk to',
-  'Make every database a cylinder and colour the agents by how often they run',
-  'Draw what happens inside the orchestrator',
-]
+/** Things to ask when the chat is empty: one list for a diagram with shapes, one for an empty diagram. */
+export { EMPTY_DIAGRAM_SUGGESTIONS, SUGGESTIONS } from './thingsToAsk'
 
 /** "2.1.330" out of "2.1.330 (Claude Code)" or "kiro-cli 3.5.0"; the text as it is when it holds no number. */
 function versionNumber(version: string): string {

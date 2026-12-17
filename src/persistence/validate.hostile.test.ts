@@ -268,7 +268,7 @@ describe('parseDocument survives a wrong value in any place', () => {
         // So are the colour of its text and of the plate under it: a connector that says none has the colour of its line and of the page.
         // The place of an end on the shape inside is optional as a whole; the shape inside itself is not counted here: every
         // end of this document keeps a place on it, which names nothing once the shape is not said, and that is reported.
-        '|(diagrams\\.\\w+\\.)?edges\\.\\w+\\.(id|labelAlong|means|style\\.(fontSize|textColor|textBackground|glow|colorDrawn)|flow(\\.\\w+)?|waypoints|(source|target)\\.(offset|insideAt))' +
+        '|(diagrams\\.\\w+\\.)?edges\\.\\w+\\.(id|labelAlong|means|headsSaid|style\\.(fontSize|textColor|textBackground|glow|colorDrawn)|flow(\\.\\w+)?|waypoints|(source|target)\\.(offset|insideAt))' +
         // The main diagram's connector, which nothing points at. (The one inside the first shape is what the
         // scenario's step travels and one of its changes names: with it gone, they go, and that is said.)
         '|edges\\.\\w+' +

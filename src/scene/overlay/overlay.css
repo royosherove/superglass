@@ -26,8 +26,9 @@
   left: 0;
   top: 0;
   display: grid;
-  /* A field that is only as wide as its text stays wide enough to see and click into when it is empty. */
-  min-width: 3.5em;
+  /* A word that stays whole and is wider than the room of the name widens the box, as it widens the name on the
+     stage: the box is placed by its width, so the word stands where it will be drawn. */
+  min-width: min-content;
   /* Invisible until the first frame has put it on the label. */
   opacity: 0;
   pointer-events: none;
@@ -53,13 +54,23 @@
   letter-spacing: inherit;
   text-align: inherit;
   white-space: var(--so-wrap, pre-wrap);
-  overflow-wrap: break-word;
+  /* `normal` where the words of the text stay whole, as the editor says by the rule of the stage. Else a word is
+     cut where its line ends, and `anywhere` (not `break-word`) lets the least content of the box count that. */
+  overflow-wrap: var(--so-break, anywhere);
 }
 
 .so-editor::after {
   /* The trailing space gives a last, empty line its height. */
   content: attr(data-value) ' ';
   visibility: hidden;
+}
+
+/* A field that is only as wide as its text stays wide enough to see and click into when it is empty: an empty
+   third thing in the cell holds that width. (A least width on the copy would let the cell shrink under a word.) */
+.so-editor::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 3.5em;
 }
 
 .so-editor__input {
