@@ -48,6 +48,20 @@ export function oneLine(raw: string): string {
   return cleanText(withLineBreaks(raw), 'line').replace(DIRECTION_MARKS, '').trim()
 }
 
+/** A text cut at a whole letter so that it is `bytes` bytes at the most as UTF-8. */
+export function cutToBytes(text: string, bytes: number): string {
+  const encoder = new TextEncoder()
+  if (encoder.encode(text).length <= bytes) return text
+  let cut = ''
+  let used = 0
+  for (const letter of text) {
+    used += encoder.encode(letter).length
+    if (used > bytes) break
+    cut += letter
+  }
+  return cut
+}
+
 /** A text cut to `limit` characters in all, with no half of a pair of surrogates at its end. */
 export function cutTo(text: string, limit: number): string {
   if (text.length <= limit) return text

@@ -31,6 +31,8 @@ let place: string
 const asked: Array<Record<string, unknown>> = []
 /** Whether the stand-in is of a build that knows "phase". */
 let knows = true
+/** A header of the phase as no server of the build writes it: percent-encoding that is cut short. */
+const UNDECODABLE = '%E0%A4%A'
 /** A name of a phase as a server may say it: a line break and a terminal's escape in it, made from code points. */
 const HOSTILE = `Pilot${String.fromCodePoint(0x0a, 0x1b)}[2J`
 
@@ -45,7 +47,8 @@ beforeAll(async () => {
       const { options } = JSON.parse(Buffer.concat(sent).toString('utf8')) as { options: Record<string, unknown> }
       asked.push(options)
       // The server says the phase by its name, whatever word found it.
-      const mark = knows && options.phase !== undefined ? headersSaying({ phase: encodeURIComponent(options.phase === 'hostile' ? HOSTILE : 'Pilot') }) : {}
+      const named = options.phase === 'undecodable' ? UNDECODABLE : encodeURIComponent(options.phase === 'hostile' ? HOSTILE : 'Pilot')
+      const mark = knows && options.phase !== undefined ? headersSaying({ phase: named }) : {}
       res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Disposition': 'attachment; filename="plan.png"', ...mark }).end('a picture')
     })
   })
@@ -115,11 +118,22 @@ describe.each(['export', 'screenshot'] as const)('%s --phase', (command) => {
   })
 })
 
-describe.each(['export', 'screenshot'] as const)('%s --phase to a server of a build from before the option', (command) => {
-  /** The sentence of the command where the server does not say that it took the option. */
-  const older = (): string =>
-    `The ${NAME.display} server at ${address} runs an older build than this command and does not know --phase: stop it and start it again (${commandName()} stop --server ${address}, then ${commandName()} serve --background with the port and the folder it was started with).`
+/** The sentence of the command where the server does not say that it took the option. */
+const older = (): string =>
+  `The ${NAME.display} server at ${address} runs an older build than this command and does not know --phase: stop it and start it again (${commandName()} stop --server ${address}, then ${commandName()} serve --background with the port and the folder it was started with).`
 
+describe.each(['export', 'screenshot'] as const)('%s --phase to a server whose header of the phase does not decode', (command) => {
+  it('is refused in the sentence for a server that did not take the option, with exit 5, and no file is written', async () => {
+    const out = path.join(place, `undecoded-${command}.png`)
+    const ran = await commandLine(place, [command, 'plan', '--server', address, '--out', out, '--phase', 'undecodable'])
+    expect(ran.code).toBe(EXIT.unavailable)
+    expect(ran.err).toBe(`${NAME.command}: ${older()}`)
+    expect(ran.out).toBe('')
+    expect(existsSync(out)).toBe(false)
+  })
+})
+
+describe.each(['export', 'screenshot'] as const)('%s --phase to a server of a build from before the option', (command) => {
   it.each([['--phase', 'Pilot'], ['--option', 'phase=Pilot']])('%s %s is refused in one sentence that names the server and the flag, with exit 5, and no file is written', async (...flags) => {
     knows = false
     asked.length = 0

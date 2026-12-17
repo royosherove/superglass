@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FactoryRun, ScenarioStep, StepHop } from '../../model/types'
-import { quickestAndLast } from '../../testing/time'
+import { itByTheClock, quickestAndLast } from '../../testing/time'
 import { checkScenario } from './graph'
 import { SINGLE_LAPS, simulate, startSimulation } from './simulate'
 import { factory, recordFaults, scenario, spansOf, story } from './testkit'
@@ -52,15 +52,16 @@ describe('R17: the guard against calls and copies that start inside one another'
     expect([sim.done, sim.run.stopped, says(sim.run)]).toEqual([true, 'tooBig', [ENDED_AT_A, ENDED_AT_A, CIRCLE]])
   })
 
-  it('R17: work that goes round a loop that splits, in no time: the time grows with the limit and not faster', () => {
-    // Each round leaves a copy behind (one that ends at once, one that is still at work): what the work remembers
-    // of its splits must not grow with the rounds. Before, 160,000 spans of this took 36 seconds.
-    const ends = factory([src, { id: 'a', sends: 'all' }, { id: 'end' }], [flow('e1', 'src', 'a'), flow('aa', 'a', 'a'), flow('ae', 'a', 'end')])
-    const stays = factory([src, { id: 'a', sends: 'all' }, { id: 'slow', takes: 500 }], [flow('e1', 'src', 'a'), flow('aa', 'a', 'a'), flow('as', 'a', 'slow')])
-    for (const graph of [ends, stays]) {
-      const before = performance.now()
+  // Each round leaves a copy behind (one that ends at once, one that is still at work): what the work remembers
+  // of its splits must not grow with the rounds. Before, 160,000 spans of this took 36 seconds.
+  const roundsThatSplit = () => [
+    factory([src, { id: 'a', sends: 'all' }, { id: 'end' }], [flow('e1', 'src', 'a'), flow('aa', 'a', 'a'), flow('ae', 'a', 'end')]),
+    factory([src, { id: 'a', sends: 'all' }, { id: 'slow', takes: 500 }], [flow('e1', 'src', 'a'), flow('aa', 'a', 'a'), flow('as', 'a', 'slow')]),
+  ]
+
+  it('R17: work that goes round a loop that splits is stopped at the limit of spans, and with no limit of its own as a circle', () => {
+    for (const graph of roundsThatSplit()) {
       const run = simulate(graph, once, { limits: { spans: 150_000 } })
-      expect(performance.now() - before).toBeLessThan(10_000)
       expect([run.stopped, run.ended, run.spans.length]).toEqual(['tooBig', 0, 150_000])
       // With no limit of its own the run is stopped where the work has gone round fifty thousand times within the
       // moment (four spans a round, and the lead's fifteen), and says that it is a circle: not at a size limit.
@@ -68,6 +69,14 @@ describe('R17: the guard against calls and copies that start inside one another'
       expect([whole.stopped, whole.ended, whole.spans.length]).toEqual(['tooBig', 0, 200_016])
       expect(says(whole)[says(whole).length - 1]).toBe(ROUND)
       expect(recordFaults(whole, graph)).toEqual([])
+    }
+  })
+
+  itByTheClock('R17: work that goes round a loop that splits, in no time: the time grows with the limit and not faster', () => {
+    for (const graph of roundsThatSplit()) {
+      const before = performance.now()
+      simulate(graph, once, { limits: { spans: 150_000 } })
+      expect(performance.now() - before).toBeLessThan(10_000)
     }
   })
 })

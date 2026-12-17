@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { CONCEPTS } from '../../model/defaults'
-import { quickestOf } from '../../testing/time'
+import { itByTheClock, quickestOf } from '../../testing/time'
 import { filterSections, shortcutSections } from '../cheatsheet/model'
 import { paletteRows } from '../palette/model'
 import type { PaletteItem } from '../palette/model'
@@ -117,13 +117,13 @@ describe('the concept catalogue in the palette', () => {
 
 describe('speed with the whole catalogue', () => {
   // Budgets are many times what these take on a laptop: they are there to catch an accidental quadratic, not to time.
-  it('builds and registers every command quickly', () => {
+  itByTheClock('builds and registers every command quickly', () => {
     expect(allCommands().length).toBeGreaterThan(300)
     expect(quickestOf(5, () => commandDefs())).toBeLessThan(50)
     expect(quickestOf(5, () => registerAllCommands())).toBeLessThan(50)
   })
 
-  it('answers a palette query, and lists everything, quickly', () => {
+  itByTheClock('answers a palette query, and lists everything, quickly', () => {
     const commands = allCommands()
     // 120 ms for 866 commands (it was 60 for 528): AWS's services are commands of the
     // palette too, a query takes about twice as long, and on a server shared with a wave of engineers the old budget
@@ -140,7 +140,7 @@ describe('speed with the whole catalogue', () => {
     expect(quickestOf(5, () => paletteRows(commands, ''))).toBeLessThan(30)
   })
 
-  it('builds and filters the cheat sheet quickly, and keeps concepts off it', () => {
+  itByTheClock('builds and filters the cheat sheet quickly, and keeps concepts off it', () => {
     const commands = allCommands()
     expect(quickestOf(5, () => shortcutSections(commands))).toBeLessThan(30)
     const sections = shortcutSections(commands)

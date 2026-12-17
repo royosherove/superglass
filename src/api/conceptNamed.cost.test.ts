@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AWS_RESOURCE_CONCEPTS } from '../model/defaults'
-import { quickestOf } from '../testing/time'
+import { itByTheClock, quickestOf } from '../testing/time'
 import { applyOps, createFromOps } from './ops'
 
 /**
@@ -25,7 +25,7 @@ describe('a concept named by a name that is padded with blanks to the bound of a
     expect([made.nodes.a.concept, made.nodes.b.concept]).toEqual([icon.id, icon.id])
   })
 
-  it('is read once: fifty operations take under four times what fifty take that write the name plainly', () => {
+  itByTheClock('is read once: fifty operations take under four times what fifty take that write the name plainly', () => {
     const plain = quickestOf(9, fifty(icon.name))
     const blanks = quickestOf(9, fifty(padded))
     expect(blanks).toBeLessThan(plain * 4)

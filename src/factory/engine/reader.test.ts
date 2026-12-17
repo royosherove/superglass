@@ -3,7 +3,7 @@ import { loadavg } from 'node:os'
 import { DEFAULT_EDGE_FACTORY, DEFAULT_NODE_FACTORY, scenariosOf, WORK_KINDS } from '../../model/factory'
 import type { ArchDocument, FactoryRun, RunItem, RunSpan, Scenario, ScenarioStep } from '../../model/types'
 import { loadSample } from '../../samples'
-import { quickestOf } from '../../testing/time'
+import { itByTheClock, quickestOf } from '../../testing/time'
 import { readFactory } from './graph'
 import { caseTimes, emptyTimeSplit, finalItem, tallyRun } from './measures'
 import { readRun } from './reader'
@@ -946,21 +946,21 @@ describe('readRun: speed', () => {
   // The aim is "far under a millisecond" (the printed lines say what it is on this machine: about a hundredth
   // of a millisecond on the week). What is held to here is what does not depend on the machine: a frame costs
   // a small part of one plain pass over the spans, and the same cursor again a small part of a frame.
-  it('draws a frame of a working week (57,000 spans) in far under a millisecond', () => {
+  itByTheClock('draws a frame of a working week (57,000 spans) in far under a millisecond', () => {
     const { played, scrubbed, same, pass } = time('a working week', 4750)
     expect(played).toBeLessThan(pass / 10)
     expect(scrubbed).toBeLessThan(pass / 10)
     expect(same).toBeLessThan(played / 10)
   })
 
-  it('draws a frame of a record of a million spans in far under a millisecond', () => {
+  itByTheClock('draws a frame of a record of a million spans in far under a millisecond', () => {
     const { played, scrubbed, same, pass } = time('a million spans', 84_000)
     expect(played).toBeLessThan(pass / 10)
     expect(scrubbed).toBeLessThan(pass / 10)
     expect(same).toBeLessThan(played / 10)
   }, 120_000)
 
-  it('costs what is on the stage: a million spans with a line that grows to thirty thousand', () => {
+  itByTheClock('costs what is on the stage: a million spans with a line that grows to thirty thousand', () => {
     const { played, scrubbed, same, pass } = time('a million spans, the reviewers a year behind', 84_000, true)
     expect(played).toBeLessThan(pass / 2)
     expect(scrubbed).toBeLessThan(pass / 2)
@@ -1119,7 +1119,7 @@ describe('readRun: on runs the engine worked out', () => {
     expect(reader.nextStop(last, -1, 0)).toBeLessThan(last)
   })
 
-  it('draws a frame of the real week in far under a millisecond', () => {
+  itByTheClock('draws a frame of the real week in far under a millisecond', () => {
     const frames = 1000
     const glide = (run.ended / 45) * 0.6
     let drawn = 0
@@ -1140,7 +1140,7 @@ describe('readRun: on runs the engine worked out', () => {
     expect(each).toBeLessThan(pass / 10)
   })
 
-  it('tells the totals of the real week up to a new moment by search: as the pass tells them, at a small part of its cost', () => {
+  it('tells the totals of the real week up to a new moment by search, as the pass tells them', () => {
     const fresh = readRun(run, graph)
     const ids = Object.keys(run.stations)
     for (let i = 0; i <= 40; i++) {
@@ -1159,6 +1159,11 @@ describe('readRun: on runs the engine worked out', () => {
         else expect(here.busy).toBeCloseTo(want.busy, 9)
       }
     }
+  })
+
+  itByTheClock('tells the totals of the real week up to a new moment by search at a small part of the cost of a pass', () => {
+    const fresh = readRun(run, graph)
+    const ids = Object.keys(run.stations)
     // Every shape and the whole run at a moment never asked before, as the overlays ask every frame.
     const pass = quickestOf(3, () => {
       tallyRun(run, graph, run.ended * 0.61)

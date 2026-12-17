@@ -18,6 +18,7 @@ import { recordOf } from './looks'
 import { findRow, traceOf } from './trace'
 import { workOf } from './work'
 import type { WorkRow } from './work'
+import { itByTheClock } from '../../testing/time'
 
 /*
  * The view's own findings (findings.ts): the five rules that stay, on runs the engine makes. The five that gave
@@ -566,7 +567,7 @@ describe('costliest: the dearest piece of work cost three times the typical one 
     expect(dear.say).not.toMatch(/went round|\blaps?\b/)
   })
 
-  it('takes well under 50 ms on a week of several hundred pieces of work and tens of thousands of spans', () => {
+  itByTheClock('takes well under 50 ms on a week of several hundred pieces of work and tens of thousands of spans', () => {
     const { run, graph, reader, doc, work } = busyWeek()
     // A copy of the record: nothing remembered, as when a run has just been worked out.
     const fresh: FactoryRun = { ...run }

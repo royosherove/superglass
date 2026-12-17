@@ -14,7 +14,7 @@ import { BUILT_IN_SCENARIOS, connectDefaults, DEFAULT_FACTORY_DOC, defaultLinkRo
 import type { ArchDocument, DiagramContent, FactoryRun, Scenario, ScenarioCheck, ScenarioStep } from '../../model/types'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import { parseDocument, serializeDocument } from '../../model/validate'
-import { quickestAndLast, steadyMs } from '../../testing/time'
+import { itByTheClock, quickestAndLast, steadyMs } from '../../testing/time'
 import { FIRST_RUN_SAMPLE, loadSample, SAMPLES } from '../index'
 import { explodingProblems } from '../quality'
 import { DAY } from './kit'
@@ -942,7 +942,7 @@ describe('the tests of 4.8 that are about what the engine gives', () => {
   // guards against an engine whose time grows faster than its line does. Both weeks are worked out here, on the
   // processor's clock, after every other test of this file: it read about 11 to 19 times where it was measured, and an
   // engine that grew with the square of the spans would take about 64 times as long.
-  it('test 19, a third reading with a bound of its own: the same week with "Ten times the mail" takes under 40 times as long to work out as the week as it ships', () => {
+  itByTheClock('test 19, a third reading with a bound of its own: the same week with "Ten times the mail" takes under 40 times as long to work out as the week as it ships', () => {
     const { at, week } = weekOfMail('Ten times the mail')
     const { ms: took, last } = quickestAndLast(3, () => simulate(at.graph, week, { part: 'load' }), steadyMs)
     const asItShips = quickestAndLast(12, () => simulate(at.graph, weekOfMail().week, { part: 'load' }), steadyMs)

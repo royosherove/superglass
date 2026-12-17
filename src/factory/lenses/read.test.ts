@@ -16,6 +16,7 @@ import type { ConnectorSpec, ShapeSpec } from '../engine/testkit'
 import { askedAt, isRecord, isStore, leavesRecord, LENSES, readLens } from './index'
 import { asksInto } from './people'
 import type { LensGroup, LensReading } from './index'
+import { itByTheClock } from '../../testing/time'
 
 /**
  * What each of the five lenses that read a drawing reads (docs/design/ai-factory-spec.md, 2.7 and 6.1): on the
@@ -1539,7 +1540,7 @@ describe('a diagram with no person, no store and no record', () => {
 /* --------------------------------------------------- the budget, and the imports */
 
 describe('the row "What the lens reads" of 5.5', () => {
-  it('reads the reference in under 5 ms under each lens (the median of twenty)', () => {
+  itByTheClock('reads the reference in under 5 ms under each lens (the median of twenty)', () => {
     const doc = agentPlatform()
     const graph = readFactory(doc)
     for (const lens of READING) readLens(lens, doc, graph, null, '')

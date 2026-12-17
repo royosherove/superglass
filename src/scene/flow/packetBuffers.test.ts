@@ -6,6 +6,7 @@ import { straightRoute } from '../../sim/testkit'
 import { assembleTopology } from '../../sim/topology'
 import { createPacketBuffers, linearColor, MAX_TRAIL, packetCapacity, trailLength, writePackets } from './packetBuffers'
 import type { PacketLook } from './packetBuffers'
+import { itByTheClock } from '../../testing/time'
 
 const topology = assembleTopology(
   [{ id: 'a' }, { id: 'b' }],
@@ -412,7 +413,7 @@ describe('writePackets', () => {
     expect(writePackets([], routes, topology, dark, buffers)).toEqual({ spheres: 0, glows: 0, faint: 0, unseen: 0 })
   })
 
-  it('writes thousands of packets quickly', () => {
+  itByTheClock('writes thousands of packets quickly', () => {
     const buffers = createPacketBuffers(8192)
     const crowd = Array.from({ length: 5000 }, (_, i) => packet({ id: i, t: (i % 997) / 997 }))
     const started = performance.now()

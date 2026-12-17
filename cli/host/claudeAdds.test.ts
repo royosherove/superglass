@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isSessionMark, SESSION_MARKS } from '../../server/agent/sessionMarks'
+import { itByTheClock } from '../../src/testing/time'
 import { cliScript } from '../paths'
 import { ADD_WITHIN_MS, addToClaude, findClaude } from './claudeAdds'
 import type { AddAsked, ClaudeAdd, Looked } from './claudeAdds'
@@ -402,26 +403,32 @@ describe.skipIf(process.platform === 'win32')('starting the command of Claude Co
     it.each<[string, Way]>([
       ['hangs', 'hangs'],
       ['said Added and then hangs', 'addedThenHangs'],
-    ])('a program that %s is ended at the bound, long before it would end by itself: timed out', async (_what, way) => {
-      const { answer, bin, took } = await ends(way, { within: HANGS_MS / 10 })
+    ])('a program that %s is ended at the bound: timed out', async (_what, way) => {
+      const { answer, bin } = await ends(way, { within: HANGS_MS / 10 })
       expect(answer).toEqual({ is: 'timedOut' })
-      expect(took).toBeLessThan(HANGS_MS / 2)
       await gone((await got(bin)).pid)
     })
 
     it('a program that ignores the first signal is ended for good: timed out, and the process is no more', async () => {
-      const { answer, bin, took } = await ends('ignoresTheFirstSignal', { within: HANGS_MS / 10 })
+      const { answer, bin } = await ends('ignoresTheFirstSignal', { within: HANGS_MS / 10 })
       const { pid } = await got(bin)
       await gone(pid)
       expect(answer).toEqual({ is: 'timedOut' })
-      expect(took).toBeLessThan(HANGS_MS / 2)
     })
 
     it('what the program started and left behind is ended too, though the program itself ended well: nothing of it is there when the answer comes', async () => {
-      const { answer, bin, took } = await ends('leavesAChild')
+      const { answer, bin } = await ends('leavesAChild')
       expect(lives(Number(readFileSync(path.join(bin, 'child'), 'utf8')))).toBe(false)
       expect(answer).toEqual({ is: 'added' })
-      expect(took).toBeLessThan(HANGS_MS / 2)
+    })
+
+    itByTheClock.each<[Way, Partial<AddAsked>]>([
+      ['hangs', { within: HANGS_MS / 10 }],
+      ['addedThenHangs', { within: HANGS_MS / 10 }],
+      ['ignoresTheFirstSignal', { within: HANGS_MS / 10 }],
+      ['leavesAChild', {}],
+    ])('the stand-in %s is answered for long before a program that hangs would end by itself', async (way, over) => {
+      expect((await ends(way, over)).took).toBeLessThan(HANGS_MS / 2)
     })
   })
 

@@ -10,6 +10,7 @@ import { useUI } from '../store/uiStore'
 import { diagramIsMoving, standRunDown } from './capture'
 import { captionSample, directPlayback, holdPlayback, planPlayback, playbackOnStage, returnToDiagram, stepArrivals, storyTravels, tellStory, whenStoryArrives } from './video'
 import type { PlaybackPlan } from './video'
+import { itByTheClock } from '../testing/time'
 
 /**
  * What a clip does to the playback of the AI factory interface, and what it leaves behind (core, 4.2, 4.3 and
@@ -500,14 +501,23 @@ describe('a clip of a story that goes inside a shape', () => {
     expect(stageScope()).toBe(ciId)
     useDoc.getState().exitDiagram()
     expect(storyTravels()).toBe(true)
-    const began = performance.now()
     expect(await whenStoryArrives(null)).toBe(false)
-    // By the clock: the wait for the stage gives up on a real timer of its own.
-    expect(performance.now() - began).toBeLessThan(4000)
     // And a wait that is cancelled ends at once.
     const cancelled = new AbortController()
     cancelled.abort()
     await expect(whenStoryArrives(null, cancelled.signal)).rejects.toMatchObject({ name: 'AbortError' })
+  }, 20_000)
+
+  itByTheClock('gives up the wait for a stage that cannot get there in under four seconds', async () => {
+    storyThroughTheCiPipeline()
+    useRun.getState().seekBeat(INSIDE - 1)
+    useRun.getState().seekBeat(INSIDE)
+    await whenStoryArrives(null)
+    useDoc.getState().exitDiagram()
+    const began = performance.now()
+    await whenStoryArrives(null)
+    // By the clock: the wait for the stage gives up on a real timer of its own.
+    expect(performance.now() - began).toBeLessThan(4000)
   }, 20_000)
 })
 

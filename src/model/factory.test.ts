@@ -36,6 +36,7 @@ import {
 import OLD_DELIVERY from '../persistence/testing/old/dev-workflow.arch3d.json?raw'
 import { NAMED_AGENTS } from '../testing/namedAgents'
 import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, LinkRole, NodeFactory, NodeItem, Scenario, ShapeKind, WhatIf } from './types'
+import { itByTheClock } from '../testing/time'
 
 /*
  * The specification is docs/design/ai-factory-core.md, section 2.4, as docs/design/ai-factory-spec.md 3.2 revises
@@ -2232,22 +2233,22 @@ describe('the resolvers are cheap and touch nothing', () => {
     expect(warm).toBeLessThan(500)
   })
 
-  it('says what each of ten thousand shapes would be with nothing stored without working the connectors out for each', () => {
-    // A line of stores, each with something stored: every connector's role hangs on the one after it.
-    const { doc, shape, link } = sketch()
-    const count = 10_000
-    for (let i = 0; i < count; i++) shape(`n${i}`, { kind: 'cylinder' }, { workers: 2 })
-    for (let i = 0; i + 1 < count; i++) link(`e${i}`, `n${i}`, `n${i + 1}`)
+  /** A line of this many stores, each with this stored: every connector's role hangs on the one after it. */
+  const lineOfStores = (count: number, stored?: Partial<NodeFactory>) => {
+    const made = sketch()
+    for (let i = 0; i < count; i++) made.shape(`n${i}`, { kind: 'cylinder' }, stored)
+    for (let i = 0; i + 1 < count; i++) made.link(`e${i}`, `n${i}`, `n${i + 1}`)
+    return made.doc
+  }
+
+  it('says what each of ten thousand shapes would be with nothing stored, the same answer when it is asked again', () => {
+    const doc = lineOfStores(10_000, { workers: 2 })
     const nodes = Object.values(doc.nodes)
-    const started = performance.now()
     const resolved = nodes.map((node) => resolveNodeFactory(doc, node))
     const bare = nodes.map((node) => nodeFactoryDefaults(doc, node))
-    const took = performance.now() - started
     expect(resolved.every((factory) => factory.workers === 2)).toBe(true)
     expect(bare.every((factory) => factory.workers === 0 && factory.role === 'work')).toBe(true)
     expect(nodes.every((node, i) => nodeFactoryDefaults(doc, node) === bare[i])).toBe(true)
-    // It took seconds when each shape started from nothing (13 s for these ten thousand).
-    expect(took).toBeLessThan(1500)
     // A shape that stores what the connectors read is still worked out for itself: the one that takes no part would be a source.
     const { doc: other, shape: add, link: join } = sketch()
     add('a', {}, { role: 'none', workers: 3 })
@@ -2267,29 +2268,41 @@ describe('the resolvers are cheap and touch nothing', () => {
     expect(defaultLinkRole(other, other.edges.an)).toBe('link')
   })
 
-  it('ten thousand stores in a line, a doer stored on each: what each would be with nothing stored, without walking the line for each', () => {
-    // What is stored changes what a connector reads of the shape (an agent works it), so each shape is asked about
-    // as a stand-in. The line is walked once for the diagram: 27 s for these ten thousand when it was walked for each.
-    const { doc, shape, link } = sketch()
-    const count = 10_000
-    for (let i = 0; i < count; i++) shape(`n${i}`, { kind: 'cylinder' }, { by: 'agent' })
-    for (let i = 0; i + 1 < count; i++) link(`e${i}`, `n${i}`, `n${i + 1}`)
+  itByTheClock('says what each of ten thousand shapes would be with nothing stored without working the connectors out for each', () => {
+    const doc = lineOfStores(10_000, { workers: 2 })
     const nodes = Object.values(doc.nodes)
     const started = performance.now()
-    const bare = nodes.map((node) => nodeFactoryDefaults(doc, node))
-    const took = performance.now() - started
+    for (const node of nodes) resolveNodeFactory(doc, node)
+    for (const node of nodes) nodeFactoryDefaults(doc, node)
+    // It took seconds when each shape started from nothing (13 s for these ten thousand).
+    expect(performance.now() - started).toBeLessThan(1500)
+  })
+
+  it('ten thousand stores in a line, a doer stored on each: what each would be with nothing stored, and what a copy that an agent works is', () => {
+    // What is stored changes what a connector reads of the shape (an agent works it), so each shape is asked about
+    // as a stand-in.
+    const doc = lineOfStores(10_000, { by: 'agent' })
+    const bare = Object.values(doc.nodes).map((node) => nodeFactoryDefaults(doc, node))
     expect(bare.every((factory) => factory.by === 'system' && factory.role === 'work')).toBe(true)
-    expect(took).toBeLessThan(1500)
-    // The same line with nothing stored, and a copy of each shape that an agent works: 4 s for four thousand before.
-    const plain = sketch()
-    for (let i = 0; i < count; i++) plain.shape(`n${i}`, { kind: 'cylinder' })
-    for (let i = 0; i + 1 < count; i++) plain.link(`e${i}`, `n${i}`, `n${i + 1}`)
-    const again = performance.now()
-    const copies = Object.values(plain.doc.nodes).map((node) => resolveNodeFactory(plain.doc, { ...node, factory: { by: 'agent' } }))
-    expect(performance.now() - again).toBeLessThan(1500)
+    // The same line with nothing stored, and a copy of each shape that an agent works.
+    const plain = lineOfStores(10_000)
+    const copies = Object.values(plain.nodes).map((node) => resolveNodeFactory(plain, { ...node, factory: { by: 'agent' } }))
     // Every connector of that line is a call, whoever works the shape it leaves: no shape of it starts work.
     expect(copies.every((factory) => factory.by === 'agent' && factory.role === 'work')).toBe(true)
-    expect(defaultLinkRole(plain.doc, plain.doc.edges.e0)).toBe('call')
+    expect(defaultLinkRole(plain, plain.edges.e0)).toBe('call')
+  })
+
+  itByTheClock('ten thousand stores in a line, a doer stored on each: what each would be with nothing stored, without walking the line for each', () => {
+    // The line is walked once for the diagram: 27 s for these ten thousand when it was walked for each.
+    const doc = lineOfStores(10_000, { by: 'agent' })
+    const started = performance.now()
+    for (const node of Object.values(doc.nodes)) nodeFactoryDefaults(doc, node)
+    expect(performance.now() - started).toBeLessThan(1500)
+    // The same line with nothing stored, and a copy of each shape that an agent works: 4 s for four thousand before.
+    const plain = lineOfStores(10_000)
+    const again = performance.now()
+    for (const node of Object.values(plain.nodes)) resolveNodeFactory(plain, { ...node, factory: { by: 'agent' } })
+    expect(performance.now() - again).toBeLessThan(1500)
   })
 
   it('ten thousand stores round one loop, a doer stored on each: what each would be with nothing stored, without walking the loop for each', () => {
@@ -2420,27 +2433,38 @@ describe('the resolvers are cheap and touch nothing', () => {
     expect(asked).toBeGreaterThan(40_000)
   })
 
-  it('looks at a hub once, not once for every connector that arrives at it', () => {
-    const { doc, shape, link } = sketch()
-    const count = 12_000
-    shape('hub', { concept: 'llm-gateway' })
+  /** A hub with this many connectors in and as many out. */
+  const hubOf = (count: number): ArchDocument => {
+    const made = sketch()
+    made.shape('hub', { concept: 'llm-gateway' })
     for (let i = 0; i < count; i++) {
-      shape(`in${i}`, { concept: 'step' })
-      shape(`out${i}`, { concept: 'bedrock' })
-      link(`a${i}`, `in${i}`, 'hub')
-      link(`b${i}`, 'hub', `out${i}`)
+      made.shape(`in${i}`, { concept: 'step' })
+      made.shape(`out${i}`, { concept: 'bedrock' })
+      made.link(`a${i}`, `in${i}`, 'hub')
+      made.link(`b${i}`, 'hub', `out${i}`)
     }
-    const started = performance.now()
-    const roles = Object.values(doc.edges).map((edge) => resolveEdgeFactory(doc, edge).role)
-    const took = performance.now() - started
-    expect(roles.every((role) => role === 'call')).toBe(true)
-    // Two seconds when every connector in looked at every connector out.
-    expect(took).toBeLessThan(1000)
-    // The same hub with one hand-off out, the last drawn: every connector in is a hand-off.
-    const line: ArchDocument = { ...doc, nodes: { ...doc.nodes, pr: createNode({ id: 'pr', concept: 'pull-request', layerId: doc.layers[0].id }) }, edges: { ...doc.edges, on: createEdge({ id: 'on', source: 'hub', target: 'pr' }) } }
-    const again = performance.now()
+    return made.doc
+  }
+  /** The same hub with one hand-off out, the last drawn. */
+  const withAHandOff = (doc: ArchDocument): ArchDocument => ({ ...doc, nodes: { ...doc.nodes, pr: createNode({ id: 'pr', concept: 'pull-request', layerId: doc.layers[0].id }) }, edges: { ...doc.edges, on: createEdge({ id: 'on', source: 'hub', target: 'pr' }) } })
+
+  it('reads every connector at a hub as a call, and every connector in as a hand-off once the hub hands work on', () => {
+    const doc = hubOf(12_000)
+    expect(Object.values(doc.edges).every((edge) => resolveEdgeFactory(doc, edge).role === 'call')).toBe(true)
+    const line = withAHandOff(doc)
     const handed = Object.values(line.edges).filter((edge) => edge.target.nodeId === 'hub').map((edge) => defaultLinkRole(line, edge))
     expect(handed.every((role) => role === 'flow')).toBe(true)
+  })
+
+  itByTheClock('looks at a hub once, not once for every connector that arrives at it', () => {
+    const doc = hubOf(12_000)
+    const started = performance.now()
+    for (const edge of Object.values(doc.edges)) resolveEdgeFactory(doc, edge)
+    // Two seconds when every connector in looked at every connector out.
+    expect(performance.now() - started).toBeLessThan(1000)
+    const line = withAHandOff(doc)
+    const again = performance.now()
+    for (const edge of Object.values(line.edges)) if (edge.target.nodeId === 'hub') defaultLinkRole(line, edge)
     expect(performance.now() - again).toBeLessThan(1000)
   })
 

@@ -9,6 +9,7 @@ import { nodeFootprint, sideAnchor, standingOutline } from './outline'
 import type { CompassSide } from './outline'
 import type { RoutedEdge } from './routeTypes'
 import { getRoutes, ROUTE_METRICS, routeEdge } from './routing'
+import { itByTheClock } from '../testing/time'
 
 /**
  * Where a connector's ends sit: at any point of any side (`EdgeEnd.offset`, docs/ARCHITECTURE.md §4.14), and
@@ -288,7 +289,7 @@ describe('ends put at a point of a side', () => {
     expectAt(last(alone), to, 'alone, far end')
   })
 
-  it('are cheap enough to route on every frame of a drag', () => {
+  itByTheClock('are cheap enough to route on every frame of a drag', () => {
     const { doc } = route({ x: 0, z: 0, kind: 'cloud', rotation: 15 }, { x: 420, z: 260, artSvg: ROBOT })
     const started = performance.now()
     for (let i = 0; i < 400; i++) {

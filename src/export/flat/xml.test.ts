@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { quickestOf } from '../../testing/time'
+import { itByTheClock, quickestOf } from '../../testing/time'
 import { escapeAttribute, escapeText, writtenToTheLetter, xmlSafe } from './xml'
 
 /** The writer's rule as it stood before it was one scan, a letter at a time: what the scan is held against. */
@@ -97,7 +97,7 @@ describe('what the writer costs', () => {
   // oxlint-disable-next-line no-control-regex -- a class that a clean text holds none of
   const HOLDS_A_CONTROL = /[\0-\x08\x0b\x0c\x0e-\x1f]/
 
-  it('escapes a clean text of a million letters within ten scans of it: it is not built anew a letter at a time', () => {
+  itByTheClock('escapes a clean text of a million letters within ten scans of it: it is not built anew a letter at a time', () => {
     const clean = `data:image/png;base64,${'iVBORw0KGgoAAAANSUhEUgAA'.repeat(41_667)}`
     const scan = quickestOf(15, () => HOLDS_A_CONTROL.test(clean))
     const escaped = quickestOf(15, () => escapeAttribute(clean))

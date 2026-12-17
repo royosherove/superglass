@@ -3,7 +3,7 @@ import { HOME_LOOP_COLORS } from '../model/homeLoop'
 import type { HomeLoop } from '../model/types'
 import { LIMITS, parseDocument } from '../model/validate'
 import { NAME } from '../name.mjs'
-import { quickestOf } from '../testing/time'
+import { itByTheClock, quickestOf } from '../testing/time'
 import { expectSound, handwritten, random } from './testing/documents'
 import type { Random, Raw } from './testing/documents'
 
@@ -135,7 +135,7 @@ describe('many loops in a file', () => {
     expect(loops).toBeGreaterThan(2_000)
   })
 
-  it(`${LIMITS.loops.toLocaleString('en-US')} loops in one diagram are read in a moment: each loop is read once`, () => {
+  itByTheClock(`${LIMITS.loops.toLocaleString('en-US')} loops in one diagram are read in a moment: each loop is read once`, () => {
     const shapes = Array.from({ length: 60 }, (_, at) => `s${at}`)
     const file = handwritten({ nodes: shapesNamed(shapes), loops: loopsOfTheirOwn(shapes, LIMITS.loops) })
     expect(Object.keys(parseDocument(file).doc.loops ?? {})).toHaveLength(LIMITS.loops)

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { ArchDocument, EdgeRouting, NodeItem, Vec2, Vec3 } from '../model/types'
 import { nameRoom } from '../scene/nodes/labelLayout'
 import { kitchen, tiny } from '../samples/testing'
-import { quickestOf } from '../testing/time'
+import { itByTheClock, quickestOf } from '../testing/time'
 import { nodeFootprint, outlineExit, pointInOutline } from './outline'
 import { loopPlaces } from './loops'
 import type { RoutedEdge } from './routeTypes'
@@ -649,7 +649,7 @@ describe('a connector with one end in the air', () => {
     for (const [id, route] of before) expect(routes.get(id), id).toBe(route)
   })
 
-  it('is cheap enough to ask at every move of a drag', () => {
+  itByTheClock('is cheap enough to ask at every move of a drag', () => {
     const nodes: NodeSpec[] = [
       { id: 'a', x: 0, z: 0, kind: 'cloud', rotation: 15 },
       { id: 'b', x: 420, z: 260, artSvg: ROBOT },

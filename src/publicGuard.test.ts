@@ -5,7 +5,7 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi, type TestContext } from 'vitest'
 import { anchorsOf } from '../scripts/name-guard.mjs'
-import { quickestOf } from './testing/time'
+import { itByTheClock, quickestOf } from './testing/time'
 import {
   addedLines,
   ALLOWED_SENTENCES,
@@ -405,7 +405,7 @@ describe('the guard on what a page says', () => {
     ])
   })
 
-  it('holds a page of many sentences that no row excuses in the time of its length', (context) => {
+  itByTheClock('holds a page of many sentences that no row excuses in the time of its length', (context) => {
     const page = `${ofItsWriters}\n`.repeat(20_000)
     const allowed = [{ page: 'docs/api.md', kind: OF_ITS_WRITERS, letters: `${ofItsWriters.slice(0, -1)}, the server answers.` }]
     const withNoRow = quickestOf(3, () => walkOf(context, { 'docs/api.md': page }))
@@ -517,7 +517,7 @@ describe('the guard on the list of parts at the head of a page', () => {
     expect(quickestOf(3, () => refusedIn(context, page))).toBeLessThan(1000)
   })
 
-  it('holds a long list in one pass: sixty thousand rows take under four times what their page takes without them', (context) => {
+  itByTheClock('holds a long list in one pass: sixty thousand rows take under four times what their page takes without them', (context) => {
     const parts = Array.from({ length: 60_000 }, (_, nth) => `## Part ${nth}`)
     const rows = parts.map((_, nth) => `- [A part](#part-${nth})`)
     const unlisted = quickestOf(3, () => refusedIn(context, pageOf([], parts)))

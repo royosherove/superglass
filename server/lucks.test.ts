@@ -4,6 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { withLucks } from '../src/api'
+import { itByTheClock } from '../src/testing/time'
 import { runScenario } from '../src/testing/workedRun'
 import type { LucksCounted, RunReport, RunRequest } from '../src/api'
 import type { ArchDocument, RunSummary } from '../src/model/types'
@@ -178,31 +179,41 @@ describe('POST /api/diagrams/:id/runs with "lucks"', () => {
     expect(recorded.body.error).toBe('A recorded run is read as it happened: "lucks" reads a simulated run. With "import" send "trace" or nothing.')
   })
 
-  it('answers other requests while a count of 200 runs is worked out', async () => {
+  /** Ten requests for the list of scenarios, one after the other, each asked while a count of 200 runs is worked out. */
+  const tenWhileCounting = async () => {
     let counting = true
     const started = Date.now()
     const count = call('POST', '/api/diagrams/agent-platform-2027/runs', { scenario: MAIL, lucks: 200 }).then((answer) => {
       counting = false
       return { answer, took: Date.now() - started }
     })
-    // Ten requests for the list of scenarios, one after the other, each asked while the count is worked out.
+    const listed: Array<Awaited<ReturnType<typeof call>>> = []
     const waits: number[] = []
     const during: boolean[] = []
     for (let index = 0; index < 10; index += 1) {
       const asked = Date.now()
-      const listed = await call('GET', '/api/diagrams/ticket-to-pull-request/scenarios')
+      listed.push(await call('GET', '/api/diagrams/ticket-to-pull-request/scenarios'))
       waits.push(Date.now() - asked)
       during.push(counting)
-      expect(listed.status).toBe(200)
-      expect(listed.body.scenarios.length).toBeGreaterThan(0)
     }
-    const { answer, took } = await count
+    return { ...(await count), listed, waits, during }
+  }
+
+  it('answers other requests while a count of 200 runs is worked out', async () => {
+    const { answer, listed, during } = await tenWhileCounting()
+    for (const list of listed) {
+      expect(list.status).toBe(200)
+      expect(list.body.scenarios.length).toBeGreaterThan(0)
+    }
     expect(answer.status).toBe(200)
     expect((answer.body.lucks as LucksCounted).of).toBe(200)
     expect(answer.body.text).toContain('Over 200 runs (1 to 200):')
-    // Every one of the ten was answered before the count was, none of them later than half a second, and all ten
-    // together in less time than the count took: the count gave way.
+    // Every one of the ten was answered before the count was: the count gave way.
     expect(during).toEqual(Array.from({ length: 10 }, () => true))
+  })
+
+  itByTheClock('answers other requests while a count of 200 runs is worked out: none of them later than half a second, and all ten in less time than the count took', async () => {
+    const { took, waits } = await tenWhileCounting()
     // By the clock: real requests to a real server, and who waited for whom is what is held.
     expect(Math.max(...waits)).toBeLessThan(500)
     expect(waits.reduce((sum, wait) => sum + wait, 0)).toBeLessThan(took)
@@ -232,11 +243,15 @@ describe('POST /api/diagrams/:id/runs with "lucks"', () => {
     expect(b.body.text).toBe(ownB.text)
   })
 
-  it('calls a count off when its asker has gone: the count asked next does not wait behind it', async () => {
+  /**
+   * A small count asked right after three long counts whose askers have gone: what the small count takes alone,
+   * what the three were answered, and the small count's answer with how long it waited.
+   */
+  const smallCountAfterThreeGone = async () => {
     // A small count, and what it takes with nothing before it, on this machine, now.
     const smallCount = (): Promise<{ status: number; body: any }> => call('POST', '/api/diagrams/ticket-to-pull-request/runs', { scenario: TICKETS, lucks: 2 })
     const idle = Date.now()
-    expect((await smallCount()).status).toBe(200)
+    const first = await smallCount()
     const alone = Date.now() - idle
     // A count that takes some hundred times that: 200 runs with a what-if, and so the same 200 with none too
     // (four hundred runs where the small count works out two). It is never worked out whole here. Three times
@@ -248,23 +263,33 @@ describe('POST /api/diagrams/:id/runs with "lucks"', () => {
     )
     await new Promise((resolve) => setTimeout(resolve, 150))
     gone.abort()
-    expect(await Promise.all(left)).toEqual(['gone', 'gone', 'gone'])
-    // The small count asked right after: answered, right, and within thirty times what it takes alone. Called
-    // off, the three leave it the one run each of them is answered with before its count: 2 to 5 times the
-    // small count's own time, as measured. Not called off, the three are worked out whole before it: some
-    // hundreds of times its own time. So the bound stands six times or more from either, whatever else this
-    // machine is doing (no time here is held against a clock, only against the other).
+    const went = await Promise.all(left)
     const asked = Date.now()
     const small = await smallCount()
-    const waited = Date.now() - asked
+    return { first, alone, went, small, waited: Date.now() - asked }
+  }
+
+  it('calls a count off when its asker has gone: the count asked next is answered, and right', async () => {
+    const { first, went, small } = await smallCountAfterThreeGone()
+    expect(first.status).toBe(200)
+    expect(went).toEqual(['gone', 'gone', 'gone'])
     expect(small.status).toBe(200)
     const own = await here('ticket-to-pull-request', { scenario: TICKETS, lucks: 2 })
     expect(small.body.lucks).toEqual(JSON.parse(JSON.stringify(own.lucks)))
     expect(small.body.text).toBe(own.text)
-    expect(waited).toBeLessThan(30 * Math.max(alone, 50))
     // And a whole count asked after it is whole.
     const again = await call('POST', '/api/diagrams/agent-platform-2027/runs', { scenario: MAIL, lucks: 40 })
     expect((again.body.lucks as LucksCounted).verdict.map((row) => [row.group, row.count])).toEqual([['keepsUp', 37], ['fallsBehind', 3]])
+  })
+
+  itByTheClock('calls a count off when its asker has gone: the count asked next does not wait behind it', async () => {
+    const { alone, waited } = await smallCountAfterThreeGone()
+    // Within thirty times what the small count takes alone. Called off, the three leave it the one run each of
+    // them is answered with before its count: 2 to 5 times the small count's own time, as measured. Not called
+    // off, the three are worked out whole before it: some hundreds of times its own time. So the bound stands six
+    // times or more from either, whatever else this machine is doing (no time here is held against a clock, only
+    // against the other).
+    expect(waited).toBeLessThan(30 * Math.max(alone, 50))
   })
 
   it('writes a kept run before it counts, as a plain keep does; a change made meanwhile moves neither it nor the answer', async () => {

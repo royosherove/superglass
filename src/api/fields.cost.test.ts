@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { quickestOf, steadyMs } from '../testing/time'
+import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
 import { showLines, showWhole } from './fields'
 
 /**
@@ -21,7 +21,7 @@ describe('a run of marks that are not seen', () => {
     expect(showWhole(MARK.repeat(10_000))).toBe(`"${WRITTEN.repeat(10_000)}"`)
   })
 
-  it('is written out in one pass: ten thousand marks take under forty times what ten thousand letters take', () => {
+  itByTheClock('is written out in one pass: ten thousand marks take under forty times what ten thousand letters take', () => {
     const hundredTimes = (name: string) => () => {
       for (let time = 0; time < 100; time += 1) showWhole(name)
     }

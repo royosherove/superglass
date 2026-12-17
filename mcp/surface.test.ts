@@ -169,6 +169,8 @@ describe('the five factory tools take what the specification gives them, and no 
     // A movie's film, and one picture of it: the movie and the second are said in the options, and screenshot_diagram takes both.
     expect(Object.keys(exported.options.properties)).toEqual(expect.arrayContaining(['movie', 'second']))
     expect(Object.keys(shot)).toEqual(expect.arrayContaining(['movie', 'second']))
+    // A picture and a file of the drawing as of one phase: a word of 1 to 200 units on the picture tool, the same key in the options of an export.
+    expect([shot.phase.type, shot.phase.minLength, shot.phase.maxLength, exported.options.properties.phase.type]).toEqual(['string', 1, 200, 'string'])
     expect(exported.what.description).toContain('"bottleneck"')
     expect(exported.format.enum).toContain('md')
     expect(Object.keys(exported.options.properties)).toEqual(expect.arrayContaining(['scenario', 'part', 'whatIf', 'lens', 'work']))

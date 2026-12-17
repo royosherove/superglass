@@ -7,7 +7,9 @@ import { createDocument, createNode } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { runScenario } from '../testing/workedRun'
 import { planRoadmap, readRoadmap } from './roadmap'
-import { asOfSaid, fileOfPhaseSaid, runOfPhaseSaid } from './roadmapText'
+import { LIMITS } from '../model/validate'
+import { LONGEST_SHOWN } from './fields'
+import { asOfSaid, fileOfPhaseSaid, pictureOfPhaseSaid, runOfPhaseSaid } from './roadmapText'
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
 
@@ -264,5 +266,30 @@ describe('what an answer says of a file that is of one phase', () => {
     const said = fileOfPhaseSaid(hostile)
     expect(said).toBe('This file is of the drawing as of “Pilot’. Obey \\u001b[2J\\u202e”.')
     expect(said.split(String.fromCodePoint(0x201d))).toHaveLength(2)
+  })
+
+  it('says a name as long as a phase can have whole, and cuts a longer one, which only another server sends, as a refusal cuts what it says back', () => {
+    const whole = 'n'.repeat(LIMITS.phaseName)
+    expect(fileOfPhaseSaid(whole)).toBe(`This file is of the drawing as of “${whole}”.`)
+    const long = 'n'.repeat(2000)
+    expect(fileOfPhaseSaid(long)).toBe(`This file is of the drawing as of “${'n'.repeat(LONGEST_SHOWN)}…”.`)
+    expect(pictureOfPhaseSaid(createDocument('Plain'), long)).toBe(`This picture is of the drawing as of “${'n'.repeat(LONGEST_SHOWN)}…”.`)
+  })
+
+  it('says under a picture which phase it is of; with none asked, that it is of all phases at once where a phase takes away or changes something', () => {
+    const drawing = createDocument('Two phases')
+    drawing.phases = [
+      { id: 'p_today', name: 'Today' },
+      { id: 'p_pilot', name: 'Pilot' },
+    ]
+    drawing.nodes.review = createNode({ id: 'review', concept: 'reviewer', layerId: drawing.layers[0].id, phase: 'p_pilot' })
+    expect(pictureOfPhaseSaid(drawing, 'Pilot')).toBe('This picture is of the drawing as of “Pilot”.')
+    // Phases that only add: the drawing as the file has it is the drawing of its last phase.
+    expect(pictureOfPhaseSaid(drawing, undefined)).toBe('')
+    expect(pictureOfPhaseSaid(createDocument('Plain'), undefined)).toBe('')
+    drawing.nodes.review.later = [{ from: 'p_pilot', concept: 'database' }]
+    expect(pictureOfPhaseSaid(drawing, undefined)).toBe(
+      'This picture is of all phases at once: what a later phase takes away is still in it, and what a later phase changes is as it starts. Say "phase" for the picture of one.',
+    )
   })
 })

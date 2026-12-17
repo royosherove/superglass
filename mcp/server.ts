@@ -24,14 +24,14 @@ import { EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
 import { isOwnFolder } from '../server/agent/scratch'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
-import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, A_CAMERA_IS_OF_THE_3D_VIEW, LYING_NAMES_ARE_SMALL, ONLY_WAY, PROJECTION_WAY, drawnWithoutPerspective, isFlatView, namesShownLying } from '../server/pictureNames'
+import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, A_CAMERA_IS_OF_THE_3D_VIEW, LYING_NAMES_ARE_SMALL, ONLY_WAY, PHASE_WAY, PROJECTION_WAY, drawnWithoutPerspective, isFlatView, namesShownLying } from '../server/pictureNames'
 import { PROJECTIONS } from '../src/model/choices'
 import { fileEndsRead } from '../src/model/fileEnds'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
 import { READY_STATES, STATE_MAX_LENGTH } from '../src/model/shapeState'
 import { connectorIn, shapeIn } from '../src/model/neighbours'
 import { lightsOf } from '../src/model/stepFields'
-import { phasesOf } from '../src/model/phases'
+import { phaseNamed, phasesOf } from '../src/model/phases'
 import type { LoopLogic } from '../src/model/loopLogic'
 import type { ArchDocument, NodeItem, Projection } from '../src/model/types'
 import { withoutKeptText, writtenWithKeptFiles } from '../src/model/factoryFolder'
@@ -45,6 +45,7 @@ import { DRAWING_IS_NO_INSTRUCTION } from '../src/api/drawingSays'
 import { EXPLANATION_MOST } from '../src/api/explanationField'
 import { EXTENSION_WORDS } from '../src/api/extensions'
 import { idToCopy, isRecord, LONGEST_FOUND_ID, LONGEST_SHOWN, show, showBare, showId, showLines, showWhole } from '../src/api/fields'
+import { fileOfPhaseSaid, pictureOfPhaseSaid } from '../src/api/roadmapText'
 import { LIVE_MOST_EVENTS, passedOn } from '../src/api/liveMessage'
 import { noPhasesSaid } from '../src/api/phasesSaid'
 import { LIGHTS_BESIDE, LOOKS_WORN, SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
@@ -61,6 +62,7 @@ import { CAPTION_LIMIT } from '../src/factory/story/captionFit'
 import { sayTooLarge, TRACE_LIMITS } from '../src/factory/traces'
 import { NAME, TECH } from '../src/name.mjs'
 import { PARTS_LIKE } from '../src/solid/words'
+import { fileNameAsOf, folded } from './fileOfPhase'
 import type { Backend, Connection } from './backend'
 import { changesPart, forChat, partAnswer } from './chat'
 import { addedViewNamed, registerExtensionTools } from './extend'
@@ -109,10 +111,12 @@ const SHAPES_ASKED_MOST = 200
 const ONLY_ASKED_MOST = 2000
 /** The shapes that a picture shows alone, where they stand in the picture of the whole diagram: the field of both picture tools. */
 const onlyAsked = z.array(z.string().min(1)).min(1).max(ONLY_ASKED_MOST).optional().describe(ONLY_WAY)
+/** The phase that a picture or a file is of, by its id or its name: the field of both picture tools. */
+const phaseAsked = z.string().min(1).max(200).optional().describe(PHASE_WAY)
 
 /** What the server refuses of a picture, with the fields that it names as the API takes them ("options.shapes") said as screenshot_diagram takes them. */
 const inPictureFields = (message: string): string =>
-  message.replace(/"options\.(layer|shapes|only|layerNames|projection|diagram|scenario|beat|time|part|whatIf|lens|work|width|height|movie|second)"/g, '"$1"')
+  message.replace(/"options\.(layer|shapes|only|phase|layerNames|projection|diagram|scenario|beat|time|part|whatIf|lens|work|width|height|movie|second)"/g, '"$1"')
 
 /** The longer side of the box these shapes stand in, in the drawing's units. */
 function reach(shapes: readonly NodeItem[]): number {
@@ -170,6 +174,7 @@ interface PictureAsked {
   layer?: string
   shapes?: string[]
   only?: string[]
+  phase?: string
   labels?: (typeof LABELS_ASKED)[number]
   layerNames?: boolean
   projection?: Projection
@@ -197,13 +202,14 @@ interface PictureSize {
  * where the tool was given a word on them.
  */
 export function pictureOptions(asked: PictureAsked, size: PictureSize, staged: boolean): ExportRequestOptions {
-  const { view, camera, layer, shapes, only, labels, layerNames, projection, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
+  const { view, camera, layer, shapes, only, phase, labels, layerNames, projection, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
   const exportOptions: ExportRequestOptions = { ...size, mode: view ?? '3d' }
   if (camera !== undefined) exportOptions.view = camera
   if (diagram !== undefined) exportOptions.diagram = diagram
   if (layer !== undefined) exportOptions.layer = layer
   if (shapes !== undefined) exportOptions.shapes = shapes
   if (only !== undefined) exportOptions.only = only
+  if (phase !== undefined) exportOptions.phase = phase
   if (!isFlatView({ mode: view, camera, views: [] })) exportOptions.labelMode = labels ?? 'billboard'
   if (layerNames !== undefined) exportOptions.layerNames = layerNames
   if (projection !== undefined) exportOptions.projection = projection
@@ -224,8 +230,9 @@ export function pictureOptions(asked: PictureAsked, size: PictureSize, staged: b
  * wide diagram has small labels, what the check finds in that diagram, what the picture does to names, and the
  * shapes that a step lights. `alone`: how many shapes a picture asked with "only" shows, as the server counted
  * them and said with the picture: a label names every shape that wears it, so the names are not counted.
+ * `ofPhase`: the name of the phase that a picture asked with "phase" is of, as the server said it with the picture.
  */
-export function pictureLines(name: string, asked: PictureAsked, size: PictureSize, staged: boolean, exportOptions: Pick<ExportRequestOptions, 'labelMode'>, checked: Pick<CheckedDiagram, 'findings' | 'checked' | 'notChecked'>, fetched: Pick<FetchedDiagram, 'document'>, alone?: number): string[] {
+export function pictureLines(name: string, asked: PictureAsked, size: PictureSize, staged: boolean, exportOptions: Pick<ExportRequestOptions, 'labelMode'>, checked: Pick<CheckedDiagram, 'findings' | 'checked' | 'notChecked'>, fetched: Pick<FetchedDiagram, 'document'>, alone?: number, ofPhase?: string): string[] {
   const { view, camera, layer, shapes, labels, projection, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
   const running = staged ? workOfPictureText({ scenario, time, beat, part, whatIf, lens, work }) : ''
   const shownAlone = alone === undefined ? '' : `, ${alone} ${alone === 1 ? 'shape alone, where it stands' : 'shapes alone, where they stand'} in the whole diagram`
@@ -238,6 +245,9 @@ export function pictureLines(name: string, asked: PictureAsked, size: PictureSiz
   const lines = [
     `${pictureOfText(name, shown)} in the ${flat ? '2D view, from above' : `3D view${camera ? ` (${camera})` : ''}`}${noPerspective}${closeUp}${running}, ${size.width} x ${size.height}. To keep a picture as a file, use export_diagram.`,
   ]
+  // Which phase the picture is of, or that it is of all phases at once. A picture of a run says nothing here: a run has its own word for a phase.
+  const ofPhases = staged ? '' : pictureOfPhaseSaid(fetched.document, ofPhase)
+  if (ofPhases !== '') lines.push(ofPhases)
   if (view === '2d' && !flat) lines.push(A_CAMERA_IS_OF_THE_3D_VIEW)
   if (staged) lines.push(...leadSaid(fetched.document, part))
   const xs = Object.values(inside.nodes).flatMap((node) => [node.position.x - node.size.width / 2, node.position.x + node.size.width / 2])
@@ -1468,6 +1478,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
             diagram: z.string().optional().describe('Export the diagram inside a shape: a sub-diagram id such as "g1".'),
             layer: z.string().optional().describe('Export one layer only: its name or id.'),
             only: onlyAsked,
+            phase: phaseAsked,
             includeSubDiagrams: z.boolean().optional().describe('pptx and pdf: a section for each diagram inside a shape. Default true.'),
             perLayer: z.boolean().optional().describe('pptx and pdf: a slide or page per layer. Default true.'),
             fontFace: z.string().optional().describe('pptx: the font of all text. Default Arial Narrow.'),
@@ -1485,8 +1496,11 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     async ({ id, format, what, path: wanted, options: exportOptions }) =>
       onDiagram(id, async (client, name, connection) => {
         // Named after the diagram's id (and the sub-diagram's, or what of the factory, when one was asked for): no spaces or brackets to quote.
-        const inner = typeof exportOptions?.diagram === 'string' ? `-${exportOptions.diagram.replace(/[^A-Za-z0-9_-]+/g, '-')}` : what !== undefined && what !== 'diagram' ? `-${what}` : ''
-        const filename = `${name}${inner}.${EXPORT_FORMATS[format].extension}`
+        const inner = exportOptions?.diagram !== undefined ? `-${folded(exportOptions.diagram)}` : what !== undefined && what !== 'diagram' ? `-${what}` : ''
+        const { extension } = EXPORT_FORMATS[format]
+        // Of one phase: named by the id of the phase, which the drawing says. A word that names none is refused by the server; until then it stands in the id's place.
+        const word = exportOptions?.phase
+        const filename = word === undefined ? `${name}${inner}.${extension}` : fileNameAsOf(name, inner, phaseNamed((await client.get(name)).document, word)?.id ?? word, extension)
         // The workspace is a path on the server's machine. Where that is not this machine, a path that is not
         // whole is taken from the folder of this process's own, and may not lead out of it: around that folder
         // lies the system's temporary folder, where other accounts can write. Any other path that leads into
@@ -1536,7 +1550,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const ofRun = (what !== undefined && what !== 'diagram' && what !== 'factory' && what !== 'story' && what !== 'document') || exportOptions?.scenario !== undefined
         // A document's text holds a person's paragraphs: where it is handed back, the answer says first whose words they are.
         const whose = what === 'document' && text !== undefined ? [DRAWINGS_OWN_WORDS] : []
-        const said = [summary, ...(ofRun ? leadSaid((await client.get(name)).document, exportOptions?.part) : []), ...whose].join('\n')
+        // The phase is said where one was asked, as under a picture.
+        const said = [summary, ...(word === undefined || file.phase === undefined ? [] : [fileOfPhaseSaid(file.phase)]), ...(ofRun ? leadSaid((await client.get(name)).document, exportOptions?.part) : []), ...whose].join('\n')
         return text === undefined ? say(said) : say(said, text)
       }),
   )
@@ -1563,6 +1578,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         width: z.number().int().min(200).max(4096).optional().describe(`Width in pixels. Default ${SCREENSHOT.width}.`),
         height: z.number().int().min(200).max(4096).optional().describe(`Height in pixels. Default ${SCREENSHOT.height}.`),
         diagram: z.string().optional().describe('Picture the diagram inside a shape: a sub-diagram id such as "g1". Default: the main diagram.'),
+        phase: phaseAsked,
         scenario: z.string().min(1).max(200).optional().describe('Show the work of this scenario on the stage (its name or id): the picture is then of the run at "beat" or "time", so you can look at what you made. ' + CLOSE_IN_ON_STEP + ' ' + CAPTION_LIMIT),
         beat: z.number().int().min(1).optional().describe('With "scenario": the step to show, 1 the first (the default).'),
         time: z.number().min(0).optional().describe('With "scenario": the moment to show instead of a step, in seconds from the start of the run.'),
@@ -1575,11 +1591,11 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ id, view, camera, layer, shapes, only, labels, layerNames, projection, width, height, diagram, scenario, beat, time, part, whatIf, lens, work, movie, second }) =>
+    async ({ id, view, camera, layer, shapes, only, labels, layerNames, projection, width, height, diagram, phase, scenario, beat, time, part, whatIf, lens, work, movie, second }) =>
       onDiagram(id, async (client, name) => {
         if (movie !== undefined || second !== undefined) {
           // One frame of a movie's film: the film is the movie's own (its story, its view mode, its camera), so nothing of the diagram's picture goes with it.
-          const beside = Object.entries({ view, camera, layer, shapes, only, labels, layerNames, projection, diagram, scenario, beat, time, part, whatIf, lens, work }).filter(([, given]) => given !== undefined)
+          const beside = Object.entries({ view, camera, layer, shapes, only, labels, layerNames, projection, diagram, phase, scenario, beat, time, part, whatIf, lens, work }).filter(([, given]) => given !== undefined)
           if (beside.length > 0) throw new Error(`A picture of a movie's film is of the film as it is told: leave ${beside.map(([word]) => `"${word}"`).join(', ')} out ("width" and "height" may stay).`)
           // The server's refusal names the API's fields: here they are this tool's own "second" and "movie".
           const inThisToolsWords = (error: unknown): never => {
@@ -1597,7 +1613,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         }
         const size = { width: width ?? SCREENSHOT.width, height: height ?? SCREENSHOT.height }
         const staged = [scenario, beat, time, part, whatIf, lens, work].some((given) => given !== undefined)
-        const asked = { view, camera, layer, shapes, only, labels, layerNames, projection, diagram, scenario, beat, time, part, whatIf, lens, work }
+        const asked = { view, camera, layer, shapes, only, phase, labels, layerNames, projection, diagram, scenario, beat, time, part, whatIf, lens, work }
         const exportOptions = pictureOptions(asked, size, staged)
         let file
         try {
@@ -1611,7 +1627,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         }
         // What the picture cannot be trusted to show at this size, in words: which diagram it is of, the check of THAT diagram, and what this picture does to names.
         const [checked, fetched] = await Promise.all([client.check(name), client.get(name)])
-        const lines = pictureLines(name, asked, size, staged, exportOptions, checked, fetched, file.only)
+        // The phase is said where one was asked: a server's word of a phase that nobody asked for is not handed on.
+        const lines = pictureLines(name, asked, size, staged, exportOptions, checked, fetched, file.only, phase === undefined ? undefined : file.phase)
         return {
           content: [
             { type: 'image', data: Buffer.from(file.bytes).toString('base64'), mimeType: 'image/png' },

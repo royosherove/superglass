@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { quickestOf } from '../testing/time'
+import { itByTheClock, quickestOf } from '../testing/time'
 import { readYaml, YAML_LIMITS, yamlRefusedSaid } from './index'
 import type { YamlLimits, YamlRefused, YamlValue } from './index'
 
@@ -219,7 +219,7 @@ describe('the bounds of the reader of YAML', () => {
   /** A megabyte of each shape that could make a careless reader slow, or deep. Only the depth keeps its bound: the reader's own steps go as deep as the text. */
   const wide: YamlLimits = { letters: 2 ** 21, lines: 2 ** 21, depth: YAML_LIMITS.depth, values: 2 ** 22 }
   const megabyte = (piece: string): string => piece.repeat(Math.ceil(2 ** 20 / piece.length))
-  it.each([
+  const megabytes: Array<[string, string]> = [
     ['dashes on one line', megabyte('- ')],
     ['keys that go ever deeper', Array.from({ length: 1400 }, (_, deep) => `${' '.repeat(deep)}a:`).join('\n')],
     ['one list in brackets', `a: [${megabyte('"x", ')}]`],
@@ -234,7 +234,13 @@ describe('the bounds of the reader of YAML', () => {
     ['brackets that never close', megabyte('a: [')],
     ['comments', megabyte('# a comment\n')],
     ['quotation marks', megabyte('"')],
-  ])('ends in bounded time on a megabyte of %s', (_, text) => {
+  ]
+
+  it.each(megabytes)('reads a megabyte of %s to its end', (_, text) => {
+    expect(() => readYaml(text, wide)).not.toThrow()
+  })
+
+  itByTheClock.each(megabytes)('ends in bounded time on a megabyte of %s', (_, text) => {
     expect(quickestOf(2, () => readYaml(text, wide))).toBeLessThan(2_000)
   })
 })

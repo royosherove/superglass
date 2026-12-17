@@ -3,7 +3,7 @@ import { createDocument, createNode } from '../model/defaults'
 import { scaledFontSize, SHAPE_TEXT_SIZE } from '../model/textSize'
 import type { ArchDocument } from '../model/types'
 import { LIMITS, parseDocument, serializeDocument } from '../model/validate'
-import { quickestOf, steadyMs } from '../testing/time'
+import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
 import { useDoc } from './docStore'
 import type { SettingsPatch } from './docStore'
 
@@ -77,7 +77,7 @@ describe('the size of the text on the shapes of a drawing, in the store', () => 
     expect('shapeFontSize' in s().doc.settings).toBe(false)
   })
 
-  it('the most shapes a file may hold, a part of them in diagrams inside shapes: the action and its Undo take under forty times what a tenth of them take', () => {
+  itByTheClock('the most shapes a file may hold, a part of them in diagrams inside shapes: the action and its Undo take under forty times what a tenth of them take', () => {
     const many = (count: number): ArchDocument => {
       const doc = createDocument('Many')
       const layerId = doc.layers[0].id

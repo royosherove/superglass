@@ -32,7 +32,8 @@
   on a hidden layer, the connector steps back with the rest.
 - A picture or an export can show a drawing as of one of its phases:
   `superglass screenshot <diagram> --phase Pilot --out pilot.png`, the same flag on `superglass export`, or
-  `phase` in the options of an export. The file shows what is there in that phase.
+  `phase` in the options of an export. The file shows what is there in that phase. Agents have it as `phase` on
+  `screenshot_diagram` and `export_diagram`.
 - Two new commands for shapes that move or change shape in a later phase: "Take back what changes in this
   phase", and "Draw the selected shapes the same in every phase", which makes every phase draw them as they are
   shown now. Find them in the list of commands or, on such a shape, under "More" in the right-click menu.

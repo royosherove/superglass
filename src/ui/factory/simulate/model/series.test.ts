@@ -8,6 +8,7 @@ import { loadSample } from '../../../../samples'
 import { batchWithInbox, lineWithReviewer, runOf } from './fixtures'
 import { casesOf, charts, SLICES, timeAxis, waitsMostSoFar } from './series'
 import type { Chart, Line } from './series'
+import { itByTheClock } from '../../../../testing/time'
 
 /**
  * The charts of "Over time" (the view's own design, 3.6: kept, they work), the axis under them, the shape that
@@ -120,20 +121,22 @@ describe('charts: four charts on one time axis', () => {
     expect(batchWeek.run.stations.step.waited).toBeGreaterThan(batchWeek.run.stations.inbox.waited)
   })
 
-  it('"Waiting in line" draws four lines and names the rest in `more`', () => {
+  /** A working week of the software factory, worked out and read. */
+  const aWorkingWeek = () => {
     const sample = loadSample('ai-software-factory')
     if (!sample) throw new Error('the sample ai-software-factory is gone')
     const graph = readFactory(sample)
     const scenario: Scenario = { ...(BUILT_IN_SCENARIOS.find((one) => one.id === 'builtin:day') as Scenario), id: 'week', name: 'A working week', clock: { day: 0, hour: 9, lasts: 5 * DAY, seed: 1 } }
     const run = simulate(graph, scenario)
-    const reader = readRun(run, graph)
+    return { graph, run, reader: readRun(run, graph) }
+  }
+
+  it('"Waiting in line" draws four lines and names the rest in `more`', () => {
+    const { graph, run, reader } = aWorkingWeek()
     const waited = Object.entries(run.stations).filter(([, row]) => row.waited > 0)
     expect(waited.length).toBeGreaterThan(4)
 
-    const started = performance.now()
-    const drawn = charts(run, reader, graph)
-    const took = performance.now() - started
-    const waiting = chart(drawn, 'waiting')
+    const waiting = chart(charts(run, reader, graph), 'waiting')
     expect(waiting.lines).toHaveLength(4)
     expect(waiting.more).toBe(`and ${waited.length - 4} more`)
     const order = waiting.lines.map((one) => run.stations[one.id].waited)
@@ -141,10 +144,15 @@ describe('charts: four charts on one time axis', () => {
     expect(Math.min(...order)).toBeGreaterThanOrEqual(Math.max(...waited.filter(([id]) => !waiting.lines.some((one) => one.id === id)).map(([, row]) => row.waited)))
     // A shape inside another is named with the shape on the main diagram first.
     for (const one of waiting.lines) if (one.id.includes('/')) expect(one.name).toContain(', inside: ')
+  })
 
+  itByTheClock('the four charts of a working week are drawn in under a quarter of a second, and again', () => {
+    const { graph, run, reader } = aWorkingWeek()
     // Measured on the wave's machine: 8 ms for the four charts of a week (62,000 spans). The bound leaves room.
     expect(run.spans.length).toBeGreaterThan(20_000)
-    expect(took).toBeLessThan(250)
+    const started = performance.now()
+    charts(run, reader, graph)
+    expect(performance.now() - started).toBeLessThan(250)
     const again = performance.now()
     charts(run, reader, graph, { run, reader })
     expect(performance.now() - again).toBeLessThan(250)

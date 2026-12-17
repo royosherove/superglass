@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { quickestOf } from '../testing/time'
+import { itByTheClock, quickestOf } from '../testing/time'
 import { brokenBytes } from './imageText'
 import { PAINT_BOUNDS, PAINT_WEIGHTS, PHOTO_DRAWN_AGAIN, paintOf } from './paintCount'
 import type { PaintWork } from './paintCount'
@@ -215,7 +215,7 @@ describe('the work of reckoning a picture', () => {
     expect(reckoned(drawn(50_000)).steps - reckoned(svg(`<path e="${outline(50_000)}"/>`)).steps).toBe(Math.ceil(outline(50_000).length / 8))
   })
 
-  it('reads a megabyte of the numbers of an outline for what it sweeps in less than a second', () => {
+  itByTheClock('reads a megabyte of the numbers of an outline for what it sweeps in less than a second', () => {
     const megabyte = svg(`<path d="M0 0${'l1.5-2.5'.repeat(125_000)}"/>`)
     expect(megabyte.length).toBeGreaterThan(1_000_000)
     expect(quickestOf(3, () => void paintOf(megabyte, () => 0))).toBeLessThan(1000)

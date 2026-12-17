@@ -13,6 +13,7 @@ import { findingId, intendedFact } from './read'
 import { CODE_ORDER, LEVELS, TITLES } from './rules'
 import { gapsDoc } from './testkit'
 import type { Finding } from './types'
+import { itByTheClock } from '../../testing/time'
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -874,7 +875,7 @@ describe('sentences with names that have spaces, capitals and a line break', () 
 /* ----------------------------------------------------------------------- speed */
 
 describe('how long it takes', () => {
-  it('reads a hundred shapes in under 5 ms', () => {
+  itByTheClock('reads a hundred shapes in under 5 ms', () => {
     const shapes: Drawn[] = []
     const connectors: Array<{ from: ID; to: ID; run?: Partial<EdgeFactory> }> = []
     // Ten lines of ten: a trigger, an agent, tests, a reviewer, a memory, a deploy pipeline and production, with loops.

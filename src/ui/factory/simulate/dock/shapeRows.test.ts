@@ -11,6 +11,7 @@ import { loadSample } from '../../../../samples'
 import { batchWithInbox, lineWithReviewer, runOf } from '../model/fixtures'
 import { FIRST_COLUMN, knownColumn, rowsAbove, SHAPE_COLUMNS, shapeRows, sortedWords, unfoldedRows } from './shapeRows'
 import type { ShapeRow } from './shapeRows'
+import { itByTheClock } from '../../../../testing/time'
 
 /**
  * The rows of the Shapes table (docs/design/ai-factory-spec.md, 10.4), on runs the engine makes (15.3). No figure
@@ -395,7 +396,7 @@ describe('shapeRows', () => {
     expect(rows.find((row) => row.id === 'agent')?.arrived).toBeGreaterThan(0)
   })
 
-  it('is made in a few milliseconds for a week of the reviewer line, and reads nothing but the totals', () => {
+  itByTheClock('is made in a few milliseconds for a week of the reviewer line, and reads nothing but the totals', () => {
     const reader = readRun(run, graph)
     expect(reader.totals().started).toBe(run.totals.started)
     const started = performance.now()

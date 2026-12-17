@@ -4,6 +4,7 @@ import { group, groupWordByShape, groupsOf } from '../model/group'
 import type { ArchDocument, ID } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { applyOps } from './ops'
+import { itByTheClock } from '../testing/time'
 
 /**
  * The operations groupShapes and ungroupShapes: what they make, what they answer and what they refuse.
@@ -370,14 +371,14 @@ describe('one operation that names every shape of a large group', () => {
    */
   const FEW = 5
 
-  it('ungroupShapes of all 20,000 shapes of one group takes a few times what moveToLayer of the same list takes, not more', () => {
+  itByTheClock('ungroupShapes of all 20,000 shapes of one group takes a few times what moveToLayer of the same list takes, not more', () => {
     const { doc, ids } = large(20_000, 20_000)
     const ended = quicker(doc, { op: 'ungroupShapes', shapes: ids })
     expect(ended.ids).toEqual(ids)
     expect(ended.ms).toBeLessThan(FEW * quicker(doc, { op: 'moveToLayer', shapes: ids, layer: 'high' }).ms)
   })
 
-  it('groupShapes of a whole group of 19,999 shapes and one shape more takes a few times what moveToLayer of the same list takes, not more', () => {
+  itByTheClock('groupShapes of a whole group of 19,999 shapes and one shape more takes a few times what moveToLayer of the same list takes, not more', () => {
     const { doc, ids } = large(20_000, 19_999)
     const made = quicker(doc, { op: 'groupShapes', shapes: ids })
     expect(made.ids).toEqual(ids)

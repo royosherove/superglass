@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { factoryReport } from './factory'
 import { describeFactory, describeScenario } from './factoryText'
-import { quickestOf } from '../testing/time'
+import { itByTheClock, quickestOf } from '../testing/time'
 import { applyOps, createFromOps } from './ops'
 
 /**
@@ -72,7 +72,7 @@ describe('a long story of steps that cannot happen and wait behind no such conne
   const drawing = createFromOps('Rows', [...DRAWING, { op: 'addShape', id: 'far', concept: 'agent', label: 'Far desk' }, { op: 'connect', id: 'e3', from: 'far', to: 'desk' }]).doc
   const told = (steps: number) => () => applyOps(drawing, [{ op: 'setScenario', scenario: 'Again', steps: Array.from({ length: steps }, () => ({ hop: 'e3' })) }])
 
-  it('is not asked where the told work stands for each step: eight times the steps take under 32 times the time', () => {
+  itByTheClock('is not asked where the told work stands for each step: eight times the steps take under 32 times the time', () => {
     expect(told(400)().warnings).toHaveLength(200)
     expect(quickestOf(3, told(400))).toBeLessThan(quickestOf(3, told(50)) * 32)
   })

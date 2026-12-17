@@ -8,6 +8,7 @@ import { occupiedRect } from '../../samples/quality'
 import { PLACE_BESIDE, PLACE_GAP, PLACE_NORTH, PLACE_STEP, placeBeside, placeBetween, placeSizeOf, roomOf } from './place'
 import type { PlaceSize } from './place'
 import { gapsDoc } from './testkit'
+import { itByTheClock } from '../../testing/time'
 
 const SIZE: PlaceSize = { width: 160, depth: 80 }
 
@@ -365,7 +366,7 @@ describe('on a crowded layer', () => {
     }
   })
 
-  it('answers in well under a millisecond among a hundred shapes', () => {
+  itByTheClock('answers in well under a millisecond among a hundred shapes', () => {
     const doc = crowded()
     const ids = Object.keys(doc.nodes)
     const timed = (run: () => unknown): number => {

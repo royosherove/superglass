@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { homeLoopsOf, putHomeLoop } from '../model/homeLoop'
 import { withManyHomeLoops } from '../model/testing/homeLoops'
 import type { ArchDocument, HomeLoop } from '../model/types'
-import { quickestOf } from '../testing/time'
+import { itByTheClock, quickestOf } from '../testing/time'
 import { after, asRead, idOf, ticketLine, withRecords, withSteps } from './testing'
 import { whatChanged } from './whatChanged'
 import type { Changed } from './whatChanged'
@@ -208,7 +208,7 @@ describe('what others changed, item by item', () => {
     expect(whatChanged(base, watched)).toEqual([])
   })
 
-  it('compares 200 shapes and 300 connectors in under 5 ms', () => {
+  itByTheClock('compares 200 shapes and 300 connectors in under 5 ms', () => {
     const shapes = Array.from({ length: 200 }, (_, at) => ({ op: 'addShape', kind: 'box', label: `Shape ${at}`, position: { x: (at % 20) * 200, z: Math.floor(at / 20) * 200 } }))
     const lines = Array.from({ length: 300 }, (_, at) => ({ op: 'connect', from: `Shape ${at % 200}`, to: `Shape ${(at * 7 + 3) % 200}` }))
     const big = after(ticketLine(), [...shapes, ...lines])
@@ -275,7 +275,7 @@ describe('a loop that others added, changed or removed', () => {
     expect([changed.name, changed.ends]).toEqual([`Coding agent to ${idOf(base, 'CI')}`, ['Coding agent', '']])
   })
 
-  it('ten times the loops that differ take under forty times as long to tell', () => {
+  itByTheClock('ten times the loops that differ take under forty times as long to tell', () => {
     const differing = (count: number): [ArchDocument, ArchDocument] => {
       const was = withManyHomeLoops(ticketLine(), count)
       return [was, withLoops(was, (loop) => ({ ...loop, color: '#ff8fb1' }))]

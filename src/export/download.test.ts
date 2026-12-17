@@ -149,17 +149,39 @@ describe('exportFileName', () => {
   })
 })
 
+describe('exportFileName, of a name that is long in bytes', () => {
+  const bytes = (name: string): number => new TextEncoder().encode(name).length
+
+  it('is 255 bytes at the most with its extension: a name of 80 letters of four bytes each is cut at a whole letter', () => {
+    const face = String.fromCodePoint(0x1f600)
+    for (const ending of ['svg', 'superglass.json']) {
+      const name = exportFileName(face.repeat(200), ending)
+      expect(bytes(name)).toBeLessThanOrEqual(255)
+      expect(bytes(name)).toBeGreaterThan(250)
+      expect(name).toBe(`${face.repeat(Math.floor((255 - ending.length - 1) / 4))}.${ending}`)
+    }
+  })
+
+  it('leaves a name that fits as it is', () => {
+    const han = String.fromCodePoint(0x56fe).repeat(80)
+    expect(exportFileName(han, 'svg')).toBe(`${han}.svg`)
+  })
+})
+
 describe('nameAsOf', () => {
-  const file = (drawing: string, phase: string): string => exportFileName(nameAsOf(drawing, phase), 'png')
+  /** A phase of this name, with an id that no name here is. */
+  const named = (name: string): { id: string; name: string } => ({ id: 'p_2', name })
+  const file = (drawing: string, phase: string, ending = 'png'): string => exportFileName(nameAsOf(drawing, named(phase)), ending)
+  const bytes = (name: string): number => new TextEncoder().encode(name).length
 
   it('names a file of a drawing as of a phase after both', () => {
     expect(file('Ticket to pull request in three phases', 'Pilot')).toBe('Ticket to pull request in three phases, as of Pilot.png')
-    expect(nameAsOf('Shop', 'Pilot')).toBe('Shop, as of Pilot')
+    expect(nameAsOf('Shop', named('Pilot'))).toBe('Shop, as of Pilot')
   })
 
   it('a name that fits is the two names joined, as they are written: a file name is made of it afterwards', () => {
     const drawing = 'x'.repeat(67)
-    expect(nameAsOf(drawing, 'Pilot')).toBe(`${drawing}, as of Pilot`)
+    expect(nameAsOf(drawing, named('Pilot'))).toBe(`${drawing}, as of Pilot`)
     expect(file(drawing, 'Pilot')).toBe(`${drawing}, as of Pilot.png`)
   })
 
@@ -173,7 +195,8 @@ describe('nameAsOf', () => {
   it('cuts the name of the drawing at a whole letter', () => {
     const name = file(String.fromCodePoint(0x1f600).repeat(90), 'Pilot')
     expect(() => encodeURIComponent(name)).not.toThrow()
-    expect(Array.from(name)).toHaveLength(80 + '.png'.length)
+    expect(bytes(name)).toBeLessThanOrEqual(255)
+    expect(Array.from(name).length).toBeGreaterThan(50)
     expect(name.endsWith(', as of Pilot.png')).toBe(true)
   })
 
@@ -183,7 +206,27 @@ describe('nameAsOf', () => {
     expect(file('Shop', hostile)).toBe('Shop, as of Pi lot.png')
     expect(file('x'.repeat(200), hostile)).toBe(`${'x'.repeat(66)}, as of Pi lot.png`)
     const marksAlone = String.fromCodePoint(0x2f, 0x5c, 0x3a, 0x2a)
-    expect(file('Shop', marksAlone)).toBe('Shop, as of.png')
+    expect(file('Shop', marksAlone)).toBe('Shop, as of p_2.png')
+  })
+
+  it('a phase whose name leaves nothing in the name of a file is said there by its id: dots alone, the ending of a drawing’s file', () => {
+    for (const name of ['..', '.', ' . ', '.json', '.JSON', ...TECH.drawing.read]) expect(file('Plain', name), name).toBe('Plain, as of p_2.png')
+    expect(file('Plain', 'v2.json')).toBe('Plain, as of v2.png')
+    expect(file('Plain', '.hidden')).toBe('Plain, as of .hidden.png')
+  })
+
+  it('the whole name of the file is 255 bytes at the most: the name of the drawing gives way at a whole letter and the phase stays whole', () => {
+    const face = String.fromCodePoint(0x1f600)
+    const han = String.fromCodePoint(0x56fe)
+    for (const [drawing, phase] of [[face.repeat(200), face.repeat(20)], [face.repeat(52), han.repeat(40)], [han.repeat(120), 'Pilot'], ['x'.repeat(300), han.repeat(40)]]) {
+      for (const ending of ['svg', 'pptx', 'superglass.json']) {
+        const name = file(drawing, phase, ending)
+        expect(bytes(name), name).toBeLessThanOrEqual(255)
+        expect(name.endsWith(`, as of ${phase}.${ending}`), name).toBe(true)
+        expect(() => encodeURIComponent(name)).not.toThrow()
+        expect(Array.from(name)[0]).toBe(Array.from(drawing)[0])
+      }
+    }
   })
 })
 

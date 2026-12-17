@@ -1114,7 +1114,7 @@ export class Exporter {
     if (options.layerNames !== undefined && typeof options.layerNames !== 'boolean') throw new ExportError('"options.layerNames" must be true or false.')
     projectionChecked(options, what, format, doc.views)
     const { extension, mime } = EXPORT_FORMATS[format]
-    const filename = exportFileName(what === 'diagram' ? (phase ? nameAsOf(doc.name, phase.name) : doc.name) : filmed ? filmed.movie.name : entryName(what, doc, told), extension)
+    const filename = exportFileName(what === 'diagram' ? (phase ? nameAsOf(doc.name, phase) : doc.name) : filmed ? filmed.movie.name : entryName(what, doc, told), extension)
     const said = { ...inHand.told, ...(phase ? { phase: phase.name } : {}) }
 
     if (!Exporter.needsBrowser(format, options)) {

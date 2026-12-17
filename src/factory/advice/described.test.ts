@@ -12,6 +12,7 @@ import { diagramOf, intendedFact } from './read'
 import { putInForce, takeBackAll } from './rulebook.testkit'
 import { gapsDoc } from './testkit'
 import type { Finding } from './types'
+import { itByTheClock } from '../../testing/time'
 
 /*
  * A rule that is described (described.ts): what it flags, the way it lights, the sentence of a row, the bound of
@@ -322,7 +323,7 @@ describe('how long one look of a described rule takes', () => {
   // One search for each pair of a shape looked at and a shape to reach took a second here, and eight times as
   // long for each doubling of the drawing: a rule is asked at every change of a drawing (the specification's
   // 5.5: 5 ms for 100 shapes).
-  it('looks at two hundred shapes, each of them one to reach, in under 10 ms', () => {
+  itByTheClock('looks at two hundred shapes, each of them one to reach, in under 10 ms', () => {
     const wide: DescribedRule = { ...GATE, shapes: { connected: true }, reaches: { connected: true } }
     const doc = line(200)
     const graph = readFactory(doc)

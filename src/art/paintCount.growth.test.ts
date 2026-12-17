@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { quickestAndLast, quickestOf, steadyMs } from '../testing/time'
+import { itByTheClock, quickestAndLast, quickestOf, steadyMs } from '../testing/time'
 import { mayReadLabel, paintOf } from './paintCount'
 import {
   CARRIES_A_TEXT,
@@ -53,27 +53,27 @@ function timesDearer(write: (count: number) => string): number {
 }
 
 describe('the time that the count takes over a long text', () => {
-  it.each(Object.entries(CARRIES_A_TEXT))('grows with the round brackets in %s', (_place, carry) => {
+  itByTheClock.each(Object.entries(CARRIES_A_TEXT))('grows with the round brackets in %s', (_place, carry) => {
     expect(timesDearer((pairs) => carry('()'.repeat(pairs)))).toBeLessThan(DEAREST)
   })
 
-  it('grows with the outlines that a text names and does not write', () => {
+  itByTheClock('grows with the outlines that a text names and does not write', () => {
     expect(timesDearer((units) => outlinesNamed(units / 128))).toBeLessThan(DEAREST)
   })
 
-  it('grows with the dash patterns that an animation writes before blanks', () => {
+  itByTheClock('grows with the dash patterns that an animation writes before blanks', () => {
     expect(timesDearer((units) => dashPatternsBeforeBlanks(units / 16))).toBeLessThan(DEAREST)
   })
 
-  it('grows with the names that a DOCTYPE begins and does not end', () => {
+  itByTheClock('grows with the names that a DOCTYPE begins and does not end', () => {
     expect(timesDearer((units) => namesWithoutEnd(units / 128))).toBeLessThan(DEAREST)
   })
 
-  it('grows with the letters behind an outline that a text names once', () => {
+  itByTheClock('grows with the letters behind an outline that a text names once', () => {
     expect(timesDearer((units) => outlineNamedOnce(units * 4))).toBeLessThan(DEAREST)
   })
 
-  it.each([
+  itByTheClock.each([
     ['the lines of a path', (units: number) => linesOfAPath(units)],
     ['the lines of a path under a dash', (units: number) => linesOfAPath(units, DASHED)],
     ['the points of a line', pointsOfALine],
@@ -81,11 +81,11 @@ describe('the time that the count takes over a long text', () => {
     expect(timesDearer(write)).toBeLessThan(DEAREST)
   })
 
-  it('grows with the colons of a style that stand behind escapes', () => {
+  itByTheClock('grows with the colons of a style that stand behind escapes', () => {
     expect(timesDearer((units) => colonsBehindEscapes(units / 16))).toBeLessThan(DEAREST)
   })
 
-  it('grows with the escapes of a style that stand before one colon', () => {
+  itByTheClock('grows with the escapes of a style that stand before one colon', () => {
     expect(timesDearer((units) => escapesBeforeOneColon(units / 4))).toBeLessThan(DEAREST)
   })
 })

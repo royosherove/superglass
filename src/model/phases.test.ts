@@ -494,6 +494,12 @@ describe('a file with phases', () => {
     ])
   })
 
+  it('cuts a long name at a whole character: an emoji at the cut leaves no half of it behind', () => {
+    const file = written()
+    file.phases = [{ id: 'p_long', name: `${'n'.repeat(LIMITS.phaseName - 1)}${String.fromCodePoint(0x1f600)}` }]
+    expect(phasesOf(parseDocument(file).doc)[0].name).toBe('n'.repeat(LIMITS.phaseName - 1))
+  })
+
   it('keeps the first twelve of too many phases', () => {
     const file = written()
     file.phases = Array.from({ length: 14 }, (_, index) => ({ id: `p_${index}`, name: `Phase number ${index}` }))

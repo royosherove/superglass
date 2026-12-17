@@ -10,7 +10,7 @@ import { formatAverage, formatCount, formatMoney, formatRates, formatSpan, forma
 import { scenariosOf } from '../../../../model/factory'
 import type { FactoryRun, Scenario, ScenarioChange } from '../../../../model/types'
 import { loadSample } from '../../../../samples'
-import { quickestOf } from '../../../../testing/time'
+import { itByTheClock, quickestOf } from '../../../../testing/time'
 import { batchWithInbox, lineWithReviewer, runOf } from './fixtures'
 import { expandPreset } from './presets'
 import { keepLoadOffered, middleOf, notes, pushSentence, shapeToChange, thingsToTry, verdict, verdictText, waitsMost, whatChanged } from './verdict'
@@ -1741,7 +1741,7 @@ describe('what it may cost (5.5): the verdict of a run in 2 ms, of a week\'s run
     expect(quickest(day, sentences)).toBeLessThan(2)
   })
 
-  it('a week of the line, and a week of five times the work', () => {
+  itByTheClock('a week of the line, and a week of five times the work', () => {
     expect(quickest(week, sentences)).toBeLessThan(20)
     // Without a reader the notes read the pieces of work off the record: within the same budget.
     expect(quickest(week, (run, graph) => void notes(run, graph, false))).toBeLessThan(20)

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { LIMITS } from '../model/validate'
-import { quickestOf, steadyMs } from '../testing/time'
+import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
 import { applyOps, MAX_OPS } from './ops'
 
 /**
@@ -41,7 +41,7 @@ describe('what copies cost in a batch', () => {
     expect(JSON.stringify(full)).toBe(before)
   })
 
-  it('in a drawing of 19,000 shapes, 20 copyShapes of three shapes each take at most four times what 60 addShape at a place take', () => {
+  itByTheClock('in a drawing of 19,000 shapes, 20 copyShapes of three shapes each take at most four times what 60 addShape at a place take', () => {
     const runs = 2
     const large = crowded(19_000)
     const copies = copiesOfCopies(20)

@@ -205,6 +205,12 @@ describe('an export as of a phase', () => {
     expect((await exported({ phase: 'scale' }, 'png')).filename).toBe('Ticket to pull request in three phases, as of Scale.png')
     expect((await exported({})).filename).toBe('Ticket to pull request in three phases.svg')
   })
+
+  it('a phase whose name leaves nothing in the name of a file is named there by its id', async () => {
+    const doc = phasesFixture()
+    const dotted = { ...doc, phases: (doc.phases ?? []).map((phase) => (phase.id === PILOT ? { ...phase, name: '..' } : phase)) }
+    expect((await exported({ phase: PILOT }, 'svg', dotted)).filename).toBe(`Ticket to pull request in three phases, as of ${PILOT}.svg`)
+  })
 })
 
 describe('without "phase" nothing changes', () => {

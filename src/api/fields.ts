@@ -78,6 +78,12 @@ function writtenOut(marks: string): string {
   return out
 }
 
+/**
+ * A text with each half of a pair of surrogates that stands alone turned into U+FFFD, as `toWellFormed` of a newer
+ * JavaScript gives it: what `encodeURIComponent` takes, for a header or an address.
+ */
+export const wellFormed = (text: string): string => text.replace(/\p{Surrogate}/gu, '\ufffd')
+
 /** The most of a text that a message says back, in UTF-16 units. */
 export const LONGEST_SHOWN = 60
 

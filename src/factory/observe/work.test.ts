@@ -10,6 +10,7 @@ import type { ConnectorSpec, ShapeSpec } from '../engine/testkit'
 import { workName } from '../words'
 import { nameOfWork, workNumber, workOf } from './work'
 import type { WorkRow } from './work'
+import { itByTheClock } from '../../testing/time'
 
 /* The pieces of work of a run, on real runs of the engine's own cases (docs/design/ai-factory-observe.md, 6.4). */
 
@@ -548,7 +549,7 @@ describe('workOf on a run with no work, and on one that is still growing', () =>
 })
 
 describe('workOf is one pass', () => {
-  it('reads a working week of a busy line quickly', () => {
+  itByTheClock('reads a working week of a busy line quickly', () => {
     const spec = busyLine()
     const doc = factoryDoc(spec.shapes, spec.connectors)
     const graph = readFactory(doc)

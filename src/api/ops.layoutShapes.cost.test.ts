@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import { matchShapes } from '../model/shapeFilter'
 import type { ArchDocument, DiagramContent, ID, NodeItem } from '../model/types'
-import { quickestOf, steadyMs } from '../testing/time'
+import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
 import { OpError } from './fields'
 import { layoutDiagram } from './layout'
 import { placeShapes, ROOM_WORK_AT_MOST, tooLong } from './layoutShapes'
@@ -101,7 +101,7 @@ function cellsAsked<T>(run: () => T): { answer: T; cells: number } {
 // The times are read on the processor's clock, as the least of several runs, and held against each other
 // (src/testing/time.ts): no row waits on a clock for a bound.
 describe('what a layout of some shapes costs', () => {
-  it('in a drawing of 4,000 shapes, a list of 2,000 shapes, one id 10,000 times and one label 10,000 times each take at most four times a layout of every layer', () => {
+  itByTheClock('in a drawing of 4,000 shapes, a list of 2,000 shapes, one id 10,000 times and one label 10,000 times each take at most four times a layout of every layer', () => {
     const runs = 2
     const drawing = rows(4_000, 3)
     const half = Object.keys(drawing.nodes).slice(0, 2_000)
@@ -128,7 +128,7 @@ describe('what a layout of some shapes costs', () => {
     expect(byLabels).toEqual(byIds)
   })
 
-  it('in a drawing of 19,000 shapes, placing 9,000 of them beside the 10,000 that stay takes at most twelve times what arranging those 9,000 alone takes', () => {
+  itByTheClock('in a drawing of 19,000 shapes, placing 9,000 of them beside the 10,000 that stay takes at most twelve times what arranging those 9,000 alone takes', () => {
     const runs = 3
     const drawing = rows(19_000, 19_000)
     const asked = Object.keys(drawing.nodes).slice(0, 9_000)

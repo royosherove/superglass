@@ -4,6 +4,7 @@ import { factoryDoc, scenario } from '../factory/engine/testkit'
 import type { ConnectorSpec, ShapeSpec } from '../factory/engine/testkit'
 import type { ScenarioStep } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
+import { itByTheClock } from '../testing/time'
 import { applyOps } from './ops'
 
 /**
@@ -46,19 +47,27 @@ describe('a file whose story has 399 steps of 100 hops that say the work starts 
     ['splits from one shape', Array.from({ length: H }, (_, i) => `s${i}`)],
   ]
   for (const [name, edges] of cases) {
-    it(`${name}: the reader takes the field off every such step, and the check of the story and the next edit cost what they cost without it`, () => {
-      const text = file(edges, true)
-      const plain = file(edges, false)
+    /** The file with the field and the same file without it, each as it is written and as it is read. */
+    const files = () => {
+      const [text, plain] = [file(edges, true), file(edges, false)]
+      return { text, plain, read: parseDocument(text), without: parseDocument(plain).doc }
+    }
+
+    it(`${name}: the reader takes the field off every such step`, () => {
+      const { text, read, without } = files()
       expect(text.match(/"startsAgain": true/g)).toHaveLength(STEPS)
-      const read = parseDocument(text)
       const told = read.doc.factory!.scenarios[0]
       expect(told.steps).toHaveLength(STEPS + 1)
       expect(told.steps.filter((one) => one.startsAgain)).toEqual([])
       expect(told.steps.every((one, index) => one.hops.length === (index === 0 ? 1 : H))).toBe(true)
       expect(read.warnings[0]).toBe('Scenario "s1", step "k0": "startsAgain" was ignored: the step travels 100 connectors, and the work starts again on a step that travels one. Make it a step of its own.')
       // What is read is what the file without the field reads as, to the letter.
-      const without = parseDocument(plain).doc
       expect(serializeDocument(read.doc)).toBe(serializeDocument(without))
+    })
+
+    itByTheClock(`${name}: reading the file, the check of the story and the next edit cost what they cost without the field`, () => {
+      const { text, plain, read, without } = files()
+      const told = read.doc.factory!.scenarios[0]
       const bound = (ms: number): number => 3 * ms + 250
       expect(quickest(() => parseDocument(text))).toBeLessThan(bound(quickest(() => parseDocument(plain))))
       expect(quickest(() => checkScenario(readFactory(read.doc), told))).toBeLessThan(bound(quickest(() => checkScenario(readFactory(without), without.factory!.scenarios[0]))))

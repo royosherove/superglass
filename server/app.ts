@@ -31,6 +31,7 @@ import {
   workToFollow,
 } from '../src/api'
 import type { UiAction, UiFactoryView, UiFollow, ViewState } from '../src/api'
+import { wellFormed } from '../src/api/fields'
 import { UI_ACTION_TYPES, addedViewPlays, addedViewRefused, innerDiagram, isAddedViewId, personNowSees, readDid } from '../src/api/view'
 import type { UiView } from '../src/api/view'
 import { variableValue } from '../src/api/variables.mjs'
@@ -735,9 +736,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         'Content-Length': file.bytes.byteLength,
         'Content-Disposition': contentDisposition(file.filename),
         'Cache-Control': 'no-store',
-        // A file's name may hold letters a header cannot: the sentence travels percent-encoded.
+        // A file's name may hold letters a header cannot: the sentence travels percent-encoded, and so does the name of a phase, each made well formed first: half of a pair alone cannot be encoded.
         // A picture of some shapes alone says how many it shows: a caller reads by that header that "only" was taken.
-        ...headersSaying({ revision: String(stored.revision), renderer: file.renderer, ...(file.said === undefined ? {} : { said: encodeURIComponent(file.said) }), ...(file.phase === undefined ? {} : { phase: encodeURIComponent(file.phase) }), ...(file.only === undefined ? {} : { only: String(file.only) }) }),
+        ...headersSaying({ revision: String(stored.revision), renderer: file.renderer, ...(file.said === undefined ? {} : { said: encodeURIComponent(wellFormed(file.said)) }), ...(file.phase === undefined ? {} : { phase: encodeURIComponent(wellFormed(file.phase)) }), ...(file.only === undefined ? {} : { only: String(file.only) }) }),
       })
       res.end(file.bytes)
       return

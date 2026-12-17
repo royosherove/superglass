@@ -371,7 +371,8 @@ it can be used.
   connector comes in with one (`phase`) and may be gone from a later one (`until`). `setPhase` makes or changes
   one and `removePhase` removes one (`superglass apply`, `apply_ops`). To show them: `superglass view <diagram>
   scenario <name> --view phases` / `show_scenario {id, view: "phases"}`; on a drawing with no phases the answer
-  says how to add one.
+  says how to add one. A picture or a file of one phase: `superglass screenshot <diagram> --phase <name>` /
+  `screenshot_diagram` with `phase`.
 - **A scenario**: a named run of the factory: the path of one piece of work (its lead) and everything it sends (its
   load). `superglass scenario <diagram> <name> --from <file>` / `set_scenario` writes it; `superglass run` /
   `run_scenario` runs it.

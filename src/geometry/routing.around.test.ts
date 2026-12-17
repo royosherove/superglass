@@ -6,6 +6,7 @@ import type { ArchDocument, EdgeRouting, NodeItem, Vec3 } from '../model/types'
 import { captionBlock } from '../scene/nodes/labelLayout'
 import type { RoutedEdge } from './routeTypes'
 import { getRoutes, ROUTE_METRICS, routeEdge } from './routing'
+import { itByTheClock } from '../testing/time'
 
 /**
  * Routes and the shapes around them: a connector goes round a shape that stands in its way, and an automatic
@@ -422,16 +423,8 @@ describe('a layer of many shapes', () => {
     expect(getRoutes(freed).get('long')!.points).toEqual(long.points)
   })
 
-  it('is routed in a moment, and re-routed in less while one of its shapes is dragged', () => {
-    const doc = sheet(15, 10)
-    expect(Object.keys(doc.edges).length).toBeGreaterThan(200)
-    const started = performance.now()
-    const routes = getRoutes(doc)
-    const first = performance.now() - started
-    for (const r of routes.values()) expectFinite(r)
-    // A few hundredths of a second on a quiet machine. Looking at every shape for every connector took seconds.
-    expect(first).toBeLessThan(1500)
-
+  /** One shape of the sheet dragged over forty frames: the drawing it ends as, how many routes each frame kept, and the ms a frame took. */
+  const draggedOverFortyFrames = (doc: ArchDocument) => {
     let next = doc
     const id = 'n5_7'
     const dragStarted = performance.now()
@@ -443,14 +436,30 @@ describe('a layer of many shapes', () => {
       const after = getRoutes(next)
       for (const [edgeId, r] of after) if (before.get(edgeId) === r) kept++
     }
-    const perFrame = (performance.now() - dragStarted) / 40
-    // A millisecond or two; it was a second.
-    expect(perFrame).toBeLessThan(60)
+    return { next, kept, perFrame: (performance.now() - dragStarted) / 40 }
+  }
+
+  it('is re-routed while one of its shapes is dragged: nearly every connector is kept, as a fresh routing gives it', () => {
+    const doc = sheet(15, 10)
+    expect(Object.keys(doc.edges).length).toBeGreaterThan(200)
+    const routes = getRoutes(doc)
+    for (const r of routes.values()) expectFinite(r)
+    const { next, kept } = draggedOverFortyFrames(doc)
     // Nearly every connector is kept from one frame to the next,
     expect(kept / (40 * routes.size)).toBeGreaterThan(0.9)
     // and what is kept is what a fresh routing of the same drawing gives.
     const fresh = getRoutes(structuredClone(next))
     for (const [edgeId, r] of getRoutes(next)) expect(sameRoute(r, fresh.get(edgeId)!), edgeId).toBe(true)
+  })
+
+  itByTheClock('is routed in a moment, and re-routed in less while one of its shapes is dragged', () => {
+    const doc = sheet(15, 10)
+    const started = performance.now()
+    getRoutes(doc)
+    // A few hundredths of a second on a quiet machine. Looking at every shape for every connector took seconds.
+    expect(performance.now() - started).toBeLessThan(1500)
+    // A millisecond or two; it was a second.
+    expect(draggedOverFortyFrames(doc).perFrame).toBeLessThan(60)
   })
 
   it('keeps every route when a shape only changes its looks', () => {

@@ -4,7 +4,7 @@ import { isNoMoment } from '../model/phases'
 import type { PhaseNews, PhaseNewsList, PhaseReshaped } from '../model/phases'
 import { kindName } from '../model/shapeWords'
 import type { ArchDocument, ID, Phase } from '../model/types'
-import { insideCurlyMarks } from './fields'
+import { insideCurlyMarks, LONGEST_SHOWN } from './fields'
 import { nameInMarks, nameInMarksWhole, nameOnOneLine, saidBare } from './labelSaid'
 import type { PhaseRan, Roadmap, RoadmapPlan, RoadmapRow } from './roadmap'
 
@@ -55,12 +55,27 @@ export function runOfPhaseSaid(doc: ArchDocument, phase: Phase | undefined): str
   return isNoMoment(doc) ? 'This run is of all phases at once: what a later phase takes away is still in it, and what a later phase changes is as it starts. Say "phase" for the run of one.' : ''
 }
 
-/** "as of" a phase, where a sentence of an answer names it: the name whole, on one line, between curly marks that it cannot close, with each mark that is not seen written out. */
-export const asOfSaid = (name: string): string => `as of ${nameInMarksWhole(name)}`
+/**
+ * "as of" a phase, where a sentence of an answer names it: the name on one line, between curly marks that it
+ * cannot close, with each mark that is not seen written out. A name of a phase is said whole; a longer text, which
+ * only a server of another build can send in its place, is cut as a refusal cuts what it says back.
+ */
+export const asOfSaid = (name: string): string => `as of ${nameInMarks(name, LONGEST_SHOWN)}`
 
 /** What an answer says under a file that is of the drawing as of one phase: the phase by its name. A terminal and an agent read it. */
 export function fileOfPhaseSaid(name: string): string {
   return `This file is of the drawing ${asOfSaid(name)}.`
+}
+
+/**
+ * What an answer says of the phases under a picture of the drawing, in one sentence: which phase the picture is
+ * as of; with none asked, on a drawing whose phases take something away or change something (the model's
+ * `isNoMoment`), that it is of all phases at once. '' otherwise: a picture of a drawing with no phases, or whose
+ * phases only add, says nothing of them.
+ */
+export function pictureOfPhaseSaid(doc: ArchDocument, phase: string | undefined): string {
+  if (phase !== undefined) return `This picture is of the drawing ${asOfSaid(phase)}.`
+  return isNoMoment(doc) ? 'This picture is of all phases at once: what a later phase takes away is still in it, and what a later phase changes is as it starts. Say "phase" for the picture of one.' : ''
 }
 
 /** The one number beside the bar: which of the three it is. */

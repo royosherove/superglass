@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { quickestOf } from '../testing/time'
+import { itByTheClock, quickestOf } from '../testing/time'
 import { MOST_SUGGESTED, ownWords, standingIn, suggestedIn, timesIn } from './suggestedWords'
 
 describe('the words of a message that the app wrote', () => {
@@ -26,14 +26,14 @@ describe('the words of a message that the app wrote', () => {
     expect(ownWords('ababa b', ['aba'])).toBe('\n b')
   })
 
-  it('a long message with twenty long stretches that cross themselves everywhere is read in well under half a second', () => {
+  itByTheClock('a long message with twenty long stretches that cross themselves everywhere is read in well under half a second', () => {
     const message = 'a'.repeat(200_000)
     const stretches = Array.from({ length: MOST_SUGGESTED }, (_, at) => 'a'.repeat(100_000 - at))
     expect(quickestOf(3, () => ownWords(message, stretches))).toBeLessThan(500)
     expect(ownWords(message, stretches)).toBe('\n')
   })
 
-  it('twenty long stretches that stand nowhere in a long message are looked for in well under half a second', () => {
+  itByTheClock('twenty long stretches that stand nowhere in a long message are looked for in well under half a second', () => {
     const message = 'a'.repeat(200_000)
     const nowhere = `${'a'.repeat(1_000)}b${'a'.repeat(98_999)}`
     const stretches = Array.from({ length: MOST_SUGGESTED }, (_, at) => nowhere + 'a'.repeat(at))

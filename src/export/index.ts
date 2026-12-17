@@ -783,7 +783,7 @@ function produce(
 export function exportBaseName(doc: ArchDocument, format: ExportFormat): string {
   // A file of the drawing made while a phase holds the stage is of the drawing as of it, and its name says so; every phase at once keeps the name.
   const phase = format === 'json' ? undefined : phasesOf(doc).find((one) => one.id === useUI.getState().phaseHolds?.phase)
-  return phase ? nameAsOf(plainBaseName(doc, format), phase.name) : plainBaseName(doc, format)
+  return phase ? nameAsOf(plainBaseName(doc, format), phase) : plainBaseName(doc, format)
 }
 
 /**

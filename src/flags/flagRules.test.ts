@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { withManyHomeLoops } from '../model/testing/homeLoops'
-import { quickestOf } from '../testing/time'
+import { itByTheClock, quickestOf } from '../testing/time'
 import { afterUndo, flagKey, loopEnds, MOST_RUNS, noted, saying, standsOnStage, withoutFlags, withoutGone } from './flagRules'
 import type { Run } from './flagRules'
 import { after, idOf, ticketLine } from './testing'
@@ -183,7 +183,7 @@ describe('the rules of the flags, of a loop', () => {
     expect(afterUndo(runs, turned, looped)).toEqual([])
   })
 
-  it('asks the loops of a version of a diagram once, however many flagged loops ask where they stand', () => {
+  itByTheClock('asks the loops of a version of a diagram once, however many flagged loops ask where they stand', () => {
     const many = withManyHomeLoops(after(base, []), 2000)
     const flags = whatChanged(base, many).filter((changed) => changed.kind === 'loop')
     expect(flags).toHaveLength(2000)

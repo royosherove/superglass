@@ -4,7 +4,7 @@ import { docAsOf, phasesOf } from '../model/phases'
 import { FIXTURE_MOVED, FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureMoved, phasesFixtureTurned } from '../model/phasesFixture'
 import type { ArchDocument } from '../model/types'
 import { LIMITS } from '../model/validate'
-import { quickestOf } from '../testing/time'
+import { itByTheClock, quickestOf } from '../testing/time'
 import { runScenario } from './factory'
 import { applyOps, NULL_TAKES_OFF, OP_NAMES } from './ops'
 import type { OpResult } from './ops'
@@ -332,7 +332,7 @@ describe('the two operations among the others', () => {
     expect(refusal(createDocument(), [{ op, phases: [{ name: 'Pilot' }] }])).toContain(`unknown field "phases". ${PHASES_BY_SET_PHASE} Fields here: `)
   })
 
-  it('many setPhase and removePhase on a large drawing stay within a bound: a batch costs no more than the same count of updateShape, times fifty', () => {
+  itByTheClock('many setPhase and removePhase on a large drawing stay within a bound: a batch costs no more than the same count of updateShape, times fifty', () => {
     const shapes = Array.from({ length: 400 }, (_, at) => ({ op: 'addShape', label: `Shape ${at}` }))
     const large = applied(createDocument(), [{ op: 'setPhase', name: 'First' }, ...shapes]).doc
     const phased = Array.from({ length: 200 }, (_, at) => (at % 2 === 0 ? { op: 'setPhase', name: 'Tried' } : { op: 'removePhase', phase: 'Tried' }))

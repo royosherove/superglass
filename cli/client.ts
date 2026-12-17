@@ -42,6 +42,16 @@ export function fileNameSent(disposition: string): string | undefined {
   return name?.split(/[\\/]/).pop()
 }
 
+/** What a header that travels percent-encoded says; undefined where it was not sent or does not decode: such a header counts as not sent. */
+function decoded(sent: string | string[] | undefined): string | undefined {
+  if (typeof sent !== 'string') return undefined
+  try {
+    return decodeURIComponent(sent)
+  } catch {
+    return undefined
+  }
+}
+
 /** The address the server listens on unless told otherwise (`SUPERGLASS_PORT` moves the port). */
 export function defaultServerUrl(env: NodeJS.ProcessEnv = process.env): string {
   const port = Number(variableValue(env, 'PORT'))
@@ -561,18 +571,17 @@ export class ArchClient {
    * Renders the diagram to a file. Waits for as long as the server takes (it has its own time limit). A file
    * asked with `options.only` or `options.phase` is taken from a server that says that it took the option: how
    * many shapes the picture shows alone (the header `only` of the answer), the name of the phase that the file is
-   * of (the header `phase`). A build from before an option says nothing of it. `named` says such an option as
-   * the door that asks names it.
+   * of (the header `phase`). A build from before an option says nothing of it, and a header that does not decode
+   * counts as not sent. `named` says such an option as the door that asks names it.
    * @throws ServerOlder where one of the two was sent and the answer does not say that it was taken
    */
   async export(id: string, format: string, options: ExportRequestOptions = {}, named: (option: 'only' | 'phase') => string = (option) => `"options.${option}"`): Promise<ExportedFile> {
     const answer = await this.send('POST', `${ArchClient.at(id)}/export`, { body: { format, options }, headers: { Accept: '*/*' } })
     if (answer.status < 200 || answer.status >= 300) throw ArchClient.refusal(answer)
-    const said = sentHeader(answer.headers, 'said')
+    const said = decoded(sentHeader(answer.headers, 'said'))
     const alone = sentHeader(answer.headers, 'only')
     const shown = typeof alone === 'string' && /^[1-9]\d*$/.test(alone) ? Number(alone) : undefined
-    const of = sentHeader(answer.headers, 'phase')
-    const phase = typeof of === 'string' && of !== '' ? decodeURIComponent(of) : undefined
+    const phase = decoded(sentHeader(answer.headers, 'phase')) || undefined
     const taken = { only: shown, phase }
     const untaken = (['only', 'phase'] as const).find((option) => options[option] !== undefined && taken[option] === undefined)
     if (untaken) throw new ServerOlder(this.url, named(untaken))
@@ -581,7 +590,7 @@ export class ArchClient {
       mime: String(answer.headers['content-type'] ?? 'application/octet-stream').split(';')[0].trim(),
       filename: fileNameSent(String(answer.headers['content-disposition'] ?? '')) ?? `diagram.${isExportFormat(format) ? EXPORT_FORMATS[format].extension : format}`,
       renderer: sentHeader(answer.headers, 'renderer') === 'browser' ? 'browser' : 'node',
-      ...(typeof said === 'string' ? { said: decodeURIComponent(said) } : {}),
+      ...(said === undefined ? {} : { said }),
       ...(shown === undefined ? {} : { only: shown }),
       ...(phase === undefined ? {} : { phase }),
     }

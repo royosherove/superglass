@@ -4,7 +4,7 @@ import { CLASSIC_THEME } from '../../art'
 import { AWS_NAMED_BEFORE } from '../../model/aws'
 import { AWS_CATEGORIES, AWS_CONCEPTS, CONCEPT_GROUPS, CONCEPTS, conceptById } from '../../model/defaults'
 import { useUI } from '../../store/uiStore'
-import { quickestOf, steadyMs } from '../../testing/time'
+import { itByTheClock, quickestOf, steadyMs } from '../../testing/time'
 import {
   AWS_FIRST_CATEGORY,
   AWS_SECTION,
@@ -288,7 +288,7 @@ describe('who leads the library’s search with the set in', () => {
     expect(lost.map((entry) => entry.id)).toEqual([])
   })
 
-  it('takes no longer than the library’s own search by much', () => {
+  itByTheClock('takes no longer than the library’s own search by much', () => {
     const words = ['lambda', 'knowledge', 'a', 'agentcore runtime', 'queue']
     // Both searches are timed in this run on the processor's clock, where a busy machine slows neither: what is
     // held is how many times the library's own search this one costs. It looks through AWS's part as well, so it

@@ -84,6 +84,19 @@ describe('the answer to an export', () => {
     }
   })
 
+  it('a header of the phase or of the sentence that does not decode counts as not said: a phase asked is refused as of an older server, a file asked without it is handed on', async () => {
+    for (const said of ['%', '%E0%A4%A', '%ED%A0%80', '%C0%AF']) {
+      const address = await answering((_req, res) => res.writeHead(200, { 'Content-Type': 'image/png', ...headersSaying({ phase: said, said }) }).end('a picture'))
+      const refused = new ArchClient(address).export('plan', 'png', { phase: 'Pilot' }, (option) => `--${option}`)
+      await expect(refused, said).rejects.toMatchObject({ name: 'ServerOlder' })
+      await expect(refused).rejects.toThrow(`The Superglass server at ${address} runs an older build than this command and does not know --phase: stop it and start it again (`)
+      const whole = await new ArchClient(address).export('plan', 'png')
+      expect(whole).not.toHaveProperty('phase')
+      expect(whole).not.toHaveProperty('said')
+      expect(new TextDecoder().decode(whole.bytes)).toBe('a picture')
+    }
+  })
+
   it('refuses an older server by one check for "only" and "phase": the first that it did not take is named in the words of the door', async () => {
     const address = await answering((_req, res) => res.writeHead(200, { 'Content-Type': 'image/png', ...headersSaying({ phase: 'Pilot' }) }).end('a picture'))
     await expect(new ArchClient(address).export('plan', 'png', { only: ['Ann'], phase: 'Pilot' }, (option) => `--${option}`)).rejects.toThrow('does not know --only: stop it')
