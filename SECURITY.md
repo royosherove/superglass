@@ -557,14 +557,20 @@ never written.
   canvas for free text and a connector, is dropped too, and so is a text size that is too small to read or not
   written in plain digits: Superglass then draws the text in its own ink and size. A style that was cut or damaged keeps no
   colour and no text size. Of an icon only the name is read, to find Superglass's own shape of the same AWS,
-  Azure or Google Cloud service, or its general shape of that name. Pictures and links are not read. The message that follows says what was
+  Azure or Google Cloud service, or its general shape of that name. Pictures and links are not read. Of the other data of a shape or a connector, only the values that
+  its label names between percent signs are read, as words of that label or, for a layer, of its name: its own,
+  or those of a shape, a layer or the root cell of the page that it stands in and that the file writes
+  before it. The message that follows says what was
   left out and which pages were not opened.
 - **The bounds.** A file of more than 32 MB is not opened. A page that would bring the pages of a file together
   to more than 1,000 shapes or 1,000 connectors is not opened, and the other pages are. A page saved in draw.io's
   compressed form is unpacked a piece at a time, and it is not opened when, with the pages before it, the file
   unpacks to more than 32 MB. Elements lie at most 64 deep. A label is read up to 65,536 bytes and kept up to 10,000 characters, the
   labels of one file up to 1,000,000 characters in all, a style is read up to 8,192 bytes, an id up to 64
-  bytes, a number up to 32 characters. A shape stands within 1,000,000 units of the middle, with sides from 1
+  bytes, a number up to 32 characters. A shape holds up to 64 values for the labels that name them, the shapes
+  of a page up to 4 MB of names and values together, a value is looked up for the first 100,000 placeholders
+  of a file, and the labels of a file are filled with up to 4 MB of values in all: a placeholder after any of
+  these stays as written. A shape stands within 1,000,000 units of the middle, with sides from 1
   to 100,000, under at most 32 parents. Each diagram gets at most 200 layers: what lies on a later layer of the
   file stands on the last of them, and a later layer that is hidden is left out. The name of each diagram and
   the name of each layer are cut at 200 characters.

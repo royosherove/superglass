@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A draw.io file whose labels are written with placeholders, such as `%name%`, opens with the values in
+  its labels. The C4 shapes of draw.io are written this way.
 - `superglass start` asks about the skill and the tools (MCP) of your agents BEFORE it starts the app or
   opens a browser, in a small wizard: one question for each agent, in plain words, with what a yes sets up
   and where. Choose with the Up and Down arrows and Enter; the answer that sets everything up is highlighted

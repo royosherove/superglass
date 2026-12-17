@@ -10,7 +10,7 @@ import { DEFAULT_MAX_BODY, diagramFile, startServer } from '../server'
 import { createFromOps } from '../src/api/ops'
 import { readDrawio } from '../src/drawio'
 import { DRAWIO_LIMITS } from '../src/drawio/limits'
-import { arrow, box, cell, drawn, file as pages, geometry, packed, page } from '../src/drawio/testing/file'
+import { arrow, box, cell, drawn, file as pages, FILLED, geometry, packed, page } from '../src/drawio/testing/file'
 import { notMeantToRun } from '../src/model/notMeantToRun'
 import type { ArchDocument } from '../src/model/types'
 import { parseDocument, serializeDocument } from '../src/model/validate'
@@ -244,6 +244,14 @@ describe('superglass new --from-drawio: a diagram is made of a draw.io file', ()
       await front.close()
       await running.close()
     }
+  })
+
+  it('writes the values of the placeholders of a label, as the app shows them', async () => {
+    const file = await fileOf(drawn(FILLED.shape))
+    const answer = await reading(file, ['new', '--from-drawio', 'plan.drawio', '--file', 'out.json'])
+    expect(answer.exit, answer.err).toBe(EXIT.ok)
+    const made = drawingOf(await fromFile(path.join(path.dirname(file), 'out.json')))
+    expect(Object.values(made.nodes).map((node) => node.label)).toEqual([FILLED.label])
   })
 })
 

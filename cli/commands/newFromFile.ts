@@ -1,4 +1,5 @@
 import { stat } from 'node:fs/promises'
+import type { FileHandle } from 'node:fs/promises'
 import { TELL_BYTES } from '../../src/drop/tell'
 import { largestOf, notMadeSays, readByRow, readsSaid, roadOf, tooLargeSays } from '../../src/import/door'
 import type { ImportFormat } from '../../src/import/format'
@@ -19,12 +20,17 @@ const FROM: ReadsAFile = {
 /** What the help of `new` says of --from: each format that is read, with what its files end in. */
 export const FROM_READS = readsSaid()
 
-/** The first bytes of a plain file, by which it is told: one read that asks for no more. @throws as `openPlain` */
-export async function firstBytes(file: string, most: number): Promise<Uint8Array> {
+/** The first bytes of an open file, by which it is told: one read from its start that asks for no more. */
+export async function headOf(handle: FileHandle, most: number): Promise<Uint8Array> {
+  const { bytesRead, buffer } = await handle.read(Buffer.alloc(most), 0, most, 0)
+  return buffer.subarray(0, bytesRead)
+}
+
+/** The first bytes of a plain file at a path. @throws as `openPlain` */
+async function firstBytes(file: string, most: number): Promise<Uint8Array> {
   const handle = await openPlain(file)
   try {
-    const { bytesRead, buffer } = await handle.read(Buffer.alloc(most), 0, most, 0)
-    return buffer.subarray(0, bytesRead)
+    return await headOf(handle, most)
   } finally {
     await handle.close()
   }

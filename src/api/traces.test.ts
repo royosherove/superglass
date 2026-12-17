@@ -865,7 +865,15 @@ describe('what the command line, the server and the MCP server say and ask', () 
   it('the endings a path from a model may have', () => {
     expect([...IMPORT_ENDINGS]).toEqual(['.json', '.jsonl', '.ndjson'])
     for (const path of ['a.json', 'a.otlp.JSONL', 'dir/a.ndjson', ' a.json ']) expect(hasImportEnding(path)).toBe(true)
-    for (const path of ['notes.txt', 'id_rsa', '.json', 'a.json.bak', 'a.jsonx', '.env', 'a.pem']) expect(hasImportEnding(path)).toBe(false)
+    for (const path of ['notes.txt', 'id_rsa', '.json', 'a.json.bak', 'a.jsonx', '.env', 'a.pem', 'dir/.json', 'dir\\.ndjson']) expect(hasImportEnding(path), path).toBe(false)
+  })
+
+  it('a path is said back without the characters that nobody sees; a joiner and the selector behind a pictograph stay', () => {
+    const marks = (...points: number[]): string => String.fromCodePoint(...points)
+    const [gone, kept] = [`a${marks(0x200b)}b${marks(0xfe0f)} ${marks(0xad, 0x2060)} c${marks(0x200d)}d.json`, `${marks(0x645, 0x200c, 0x6cc)}/${marks(0x2764, 0xfe0f, 0x1f468, 0x200d, 0x1f469)}.json`]
+    expect(IMPORT_WORDS.noFile(gone)).toBe(`There is no file at ab c${marks(0x200d)}d.json.`)
+    expect(IMPORT_WORDS.folder(gone)).toBe(`ab c${marks(0x200d)}d.json is a folder, not a file.`)
+    expect(IMPORT_WORDS.unreadable(kept)).toBe(`${kept} cannot be read.`)
   })
 
   it('the sentences only this seat says, word for word', () => {

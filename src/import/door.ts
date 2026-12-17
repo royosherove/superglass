@@ -9,6 +9,7 @@ import { LISTS, tell, TELL_BYTES } from '../drop/tell'
 import type { Lists } from '../drop/tell'
 import type { ArchDocument } from '../model/types'
 import { NAME } from '../name.mjs'
+import { endsIn } from './endsIn'
 import type { ImportFormat } from './format'
 import type { NeverRead } from './neverRead'
 import { leftOutLine, leftOutSays, neverReadSays, notChangedSays, readSays, refusedSays } from './words'
@@ -40,17 +41,20 @@ export const isOwnEnding = (ending: string): boolean => ending.length > 1 && end
 /** The endings of a row that are its own. */
 const ownEndings = (row: { endings: readonly string[] }): readonly string[] => row.endings.filter(isOwnEnding)
 
+/** The lists as a door hands them to the teller: each format with its own endings alone, so that no name tells a row by an ending that any text has or by an empty one. */
+const withOwnEndings = (lists: Lists): Lists => ({
+  ...lists,
+  formats: lists.formats.map((row) => ({ ...row, endings: ownEndings(row), toldAlso: (row.toldAlso ?? []).filter(isOwnEnding) })),
+})
+
 /** What a path may end in that an agent names: the own endings of the formats, and of the files that are told and never read, so that their sentence is said. */
 const pathEndings = (lists: Lists): readonly string[] => [...lists.formats, ...lists.neverRead].flatMap(ownEndings)
 
 /** Those endings as a sentence lists them: ".drawio or .dio". */
 export const endsSaid = (lists: Lists = LISTS): string => listed(pathEndings(lists), 'or')
 
-/** Whether a path ends as a file of the lists may, in any case, with a name before the ending. */
-export function endsAsListed(wanted: string, lists: Lists = LISTS): boolean {
-  const lower = wanted.trim().toLowerCase()
-  return pathEndings(lists).some((ending) => lower.endsWith(ending) && lower.length > ending.length)
-}
+/** Whether a path ends as a file of the lists may (`endsIn`). */
+export const endsAsListed = (wanted: string, lists: Lists = LISTS): boolean => endsIn(wanted, pathEndings(lists))
 
 /** The row that reads the largest file. A larger file is refused before a byte of it is read, and a pipe, which has no size, is read no further. */
 export const largestOf = (lists: Lists = LISTS): ImportFormat => lists.formats.reduce((largest, row) => (row.fileBytes > largest.fileBytes ? row : largest))
@@ -75,8 +79,8 @@ export type Road = { to: 'reader'; format: ImportFormat } | { to: 'neverRead'; r
  */
 export function roadOf(head: Uint8Array, size: number, name: string, lists: Lists = LISTS): Road {
   const lower = name.toLowerCase()
-  // A name that ends as any text does, or in nothing, tells no format: the teller is handed the bytes alone.
-  const told = tell(head.subarray(0, TELL_BYTES), size, isOwnEnding(lower.slice(lower.lastIndexOf('.'))) ? name : '', lists)
+  // A name that ends as any text does, or in nothing, tells no format: the teller is handed the bytes alone, and of each row its own endings.
+  const told = tell(head.subarray(0, TELL_BYTES), size, isOwnEnding(lower.slice(lower.lastIndexOf('.'))) ? name : '', withOwnEndings(lists))
   const named = lists.formats.filter((one) => ownEndings(one).some((ending) => lower.endsWith(ending)))
   // Whoever hands a door a path names a diagram file: where the bytes tell nothing, the one row of that name reads it, and its reader says where it is none.
   const format = lists.formats.find((row) => row.word === told) ?? (told === 'unknown' && named.length === 1 ? named[0] : undefined)

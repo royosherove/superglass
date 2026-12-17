@@ -26,6 +26,12 @@ export const arrow = (id: string, source: string, target: string, style = '', la
 /** An element that wraps one cell which carries a link or details: `UserObject` or `object`, with the id and the label of the cell. */
 export const wrapped = (name: string, attributes: string, inside = ''): string => `<${name} ${attributes}>${inside}</${name}>`
 
+/** A shape whose label is written with two placeholders, and the label that a diagram keeps of it. */
+export const FILLED = {
+  shape: wrapped('object', 'label="%team% api&#10;[%tier%]" placeholders="1" team="Payments" tier="Gold" id="u"', cell('vertex="1" parent="1"', geometry(0, 0))),
+  label: 'Payments api\n[Gold]',
+}
+
 /** One page: the first cell, the first layer and the cells of a row. */
 export const page = (...cells: string[]): string => `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cells.join('')}</root></mxGraphModel>`
 

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, symlink, truncate, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, open, readFile, rm, symlink, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -25,7 +25,7 @@ import { bytesWithin, createMcpServer, FROM_DRAWIO, importSource, PAST_BOUND } f
 
 /** What the rows hold of the disk, by the whole path of a file. */
 const disk = vi.hoisted(() => ({
-  /** The size that the system is made to say of a file, whatever it holds. */
+  /** The size that the system is made to say of a file, at its path and of the open file alike, whatever it holds. */
   says: new Map<string, number>(),
   /** The bytes that came from a file through a handle of it. */
   came: new Map<string, number>(),
@@ -40,11 +40,12 @@ const disk = vi.hoisted(() => ({
 vi.mock('node:fs/promises', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs/promises')>()
   type Asked = (...all: unknown[]) => Promise<unknown>
-  const stat: Asked = async (where, ...rest) => {
-    const found = (await (real.stat as Asked)(where, ...rest)) as object
-    const size = disk.says.get(String(where))
-    return size === undefined ? found : Object.assign(Object.create(Object.getPrototypeOf(found) as object) as object, found, { size })
+  /** What the system found, with the size that the row makes it say: as a number or as a whole number of any length, as it was asked. */
+  const withSizeSaid = (found: { size: number | bigint }, where: string): object => {
+    const size = disk.says.get(where)
+    return size === undefined ? found : Object.assign(Object.create(Object.getPrototypeOf(found) as object) as object, found, { size: typeof found.size === 'bigint' ? BigInt(size) : size })
   }
+  const stat: Asked = async (where, ...rest) => withSizeSaid((await (real.stat as Asked)(where, ...rest)) as { size: number }, String(where))
   const readFile: Asked = async (where, ...rest) => {
     if (typeof where === 'string') {
       disk.whole.add(where)
@@ -53,8 +54,9 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     return (real.readFile as Asked)(where, ...rest)
   }
   const open: Asked = async (where, ...rest) => {
-    const handle = (await (real.open as Asked)(where, ...rest)) as { read: Asked; close: Asked }
-    const [file, read, close] = [String(where), handle.read.bind(handle), handle.close.bind(handle)]
+    const handle = (await (real.open as Asked)(where, ...rest)) as { read: Asked; close: Asked; stat: Asked }
+    const [file, read, close, asked] = [String(where), handle.read.bind(handle), handle.close.bind(handle), handle.stat.bind(handle)]
+    handle.stat = async (...all) => withSizeSaid((await asked(...all)) as { size: number | bigint }, file)
     const count = (held: Map<string, number>, more: number): void => void held.set(file, (held.get(file) ?? 0) + more)
     count(disk.handles, 1)
     handle.read = async (...all) => {
@@ -135,32 +137,41 @@ afterAll(async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
-describe('bytesWithin: the bytes of a file, read no further than a bound', () => {
-  it('a file of ten bytes more than the bound: it says that the file is past its bound, has read the bound and one byte, and has closed the file', async () => {
+describe('bytesWithin: the bytes of an open file, read no further than a bound', () => {
+  /** `bytesWithin` of the file at a path, which the row opens and closes as a door does. */
+  async function withinAt(file: string, most: number): Promise<Buffer | typeof PAST_BOUND> {
+    const handle = await open(file)
+    try {
+      return await bytesWithin(handle, most)
+    } finally {
+      await handle.close()
+    }
+  }
+
+  it('a file of ten bytes more than the bound: it says that the file is past its bound and has read the bound and one byte', async () => {
     for (const most of [0, 5, 64 * 1024, 200_000]) {
       const file = await written(`over/${most}.bin`, Buffer.alloc(most + 10, 0x61))
-      expect(await bytesWithin(file, most), String(most)).toBe(PAST_BOUND)
+      expect(await withinAt(file, most), String(most)).toBe(PAST_BOUND)
       expect(readOf(file), String(most)).toEqual({ came: most + 1, whole: false, open: 0 })
     }
   })
 
-  it('a file under its bound, one at its bound and an empty one: the bytes as they are, and the file is closed', async () => {
+  it('a file under its bound, one at its bound and an empty one: the bytes as they are, each read once', async () => {
     const holds = Buffer.from(Array.from({ length: 150_000 }, (_, at) => at % 251))
     const file = await written('within/bytes.bin', holds)
     for (const most of [holds.length, holds.length + 1, 10_000_000]) {
       forget(file)
-      const bytes = await bytesWithin(file, most)
+      const bytes = await withinAt(file, most)
       expect(bytes !== PAST_BOUND && bytes.equals(holds), String(most)).toBe(true)
       expect(readOf(file), String(most)).toEqual({ came: holds.length, whole: false, open: 0 })
     }
     const empty = await written('within/empty.bin', '')
-    for (const most of [0, 10]) expect(await bytesWithin(empty, most)).toEqual(Buffer.alloc(0))
+    for (const most of [0, 10]) expect(await withinAt(empty, most)).toEqual(Buffer.alloc(0))
     expect(readOf(empty)).toEqual({ came: 0, whole: false, open: 0 })
   })
 
-  it('a path where nothing is, and a folder: it fails, and no file stays open', async () => {
-    await expect(bytesWithin(path.join(dir, 'within', 'none.bin'), 10)).rejects.toThrow()
-    await expect(bytesWithin(path.join(dir, 'within'), 10)).rejects.toThrow()
+  it('a folder that was opened: it fails where the system refuses the read', async () => {
+    await expect(withinAt(path.join(dir, 'within'), 10)).rejects.toThrow()
     expect(readOf(path.join(dir, 'within')).open).toBe(0)
   })
 })
@@ -169,7 +180,7 @@ describe('create_diagram with "fromDrawio": the file is read within the bound of
   const most = DRAWIO_LIMITS.fileBytes
   const tooLarge = refusedSays('less.drawio', { kind: 'tooLarge' }, 'made')
 
-  it('a file that says more than the bound is refused unopened; one that says less than it holds is read to the bound and one byte, and refused in the same sentence; nothing is made', async () => {
+  it('a file that says more than the bound is refused unread; one that says less than it holds is read to the bound and one byte, and refused in the same sentence; nothing is made', async () => {
     const file = await written('says/less.drawio', TWO_BOXES)
     await truncate(file, most + 10)
     expect(await refusal('create_diagram', { name: 'Says more', fromDrawio: { path: 'says/less.drawio' } })).toBe(tooLarge)
@@ -196,7 +207,7 @@ describe('create_diagram with "fromDrawio": the file is read within the bound of
 describe('run_scenario with "import" by a path: the file is read within the bound of a trace', () => {
   const most = TRACE_LIMITS.text
 
-  it('a file that says more than the bound is refused unopened; one that says less than it holds is read to the bound and one byte, and refused in the same sentence', async () => {
+  it('a file that says more than the bound is refused unread; one that says less than it holds is read to the bound and one byte, and refused in the same sentence', async () => {
     const file = await written('says/less.json', await sample())
     await truncate(file, most + 10)
     expect(await refusal('run_scenario', { id: 'desk', import: { path: 'says/less.json' } })).toBe(sayTooLarge())

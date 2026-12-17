@@ -53,6 +53,29 @@ export const DRAWIO_LIMITS = {
    * diagram when it is opened, and ten times as many keep the page from answering for many seconds.
    */
   labelCharactersInAll: 1_000_000,
+  /**
+   * Values of a shape that are held, as bytes, for the labels that name them between percent signs: a value after
+   * them is not held, and a placeholder that names it stays as written.
+   */
+  valuesOfAShape: 64,
+  /**
+   * Bytes of the names and the values that are held of the shapes of one page together. Why four megabytes: a
+   * page of a thousand shapes with a kilobyte of data each has a quarter of it.
+   */
+  valueBytesOfAPage: 4 * 1024 * 1024,
+  /**
+   * Placeholders of all the labels of a file together that a value is looked up for: one after them stays as
+   * written, and so does every label after the one that holds it. Why a hundred thousand: a label may hold twenty thousand, each is looked up on every shape above
+   * its own, and a file made of such labels would otherwise take ten seconds where it takes a third of one.
+   */
+  placeholders: 100_000,
+  /**
+   * Bytes of the values that the labels of a file are filled with together: a placeholder whose value they leave
+   * no room for stays as written. A value is cleaned in every label that shows it: the bound holds that work to
+   * what a file may show, however often its labels name a value. Why four megabytes: the labels of a file keep a
+   * million characters in all, and a character has four bytes at the most.
+   */
+  valueBytesShown: 4 * 1024 * 1024,
   /** Bytes of a style that are read. */
   styleBytes: 8_192,
   /** Bytes of an id by which a cell is named. */

@@ -88,10 +88,34 @@ describe('what the files of a row end in, in the list, among the files that are 
   const waiting = Object.entries(LAID).map(([path, rows]) => rows[path.split('/')[1]])
   const notOwn = (row: { endings: readonly string[] }): string[] => row.endings.filter((ending) => !isOwnEnding(ending))
 
+  /**
+   * THE ENDINGS THAT OPEN A PATH, each written out. A row that brings a new ending adds its line here: written by
+   * a person who has seen that no other well-known kind of file ends so.
+   */
+  const OPEN_A_PATH = [
+    '.drawio', '.dio',
+    '.d2',
+    '.gv', '.dot',
+    '.excalidraw',
+    '.gliffy',
+    '.mmd', '.mermaid',
+    '.puml', '.plantuml',
+  ]
+  const notWritten = (rows: ReadonlyArray<{ endings: readonly string[] }>): string[] => rows.flatMap((row) => row.endings).filter((ending) => !OPEN_A_PATH.includes(ending))
+
   it('is the row\'s own: no ending is empty, without a dot before it, or one that any text of a machine has', () => {
     expect(waiting.length).toBeGreaterThanOrEqual(FORMATS.length)
     for (const row of [...FORMATS, ...NEVER_READ, ...waiting]) expect(notOwn(row), row.word).toEqual([])
     expect(notOwn({ endings: ['.chart', ...GENERAL_ENDINGS, '.TXT', '', '.', 'up'] })).toEqual([...GENERAL_ENDINGS, '.TXT', '', '.', 'up'])
     for (const general of ['.md', '.markdown', '.txt', '.text', '.json', '.xml', '.yaml', '.yml', '.csv', '.html', '.htm', '.log', '.ini', '.conf', '.env']) expect(GENERAL_ENDINGS, general).toContain(general)
+  })
+
+  it('is one of the endings that are written out here, and each of those is the ending of a row', () => {
+    const rows = [...FORMATS, ...NEVER_READ, ...waiting]
+    expect(notWritten(rows)).toEqual([])
+    expect(notWritten([{ endings: ['.drawio', '.sql', '.netrc'] }, { endings: ['.DOT', '.pub'] }])).toEqual(['.sql', '.netrc', '.DOT', '.pub'])
+    const laid = rows.flatMap((row) => row.endings)
+    expect(OPEN_A_PATH.filter((ending) => !laid.includes(ending))).toEqual([])
+    expect(new Set(OPEN_A_PATH).size).toBe(OPEN_A_PATH.length)
   })
 })

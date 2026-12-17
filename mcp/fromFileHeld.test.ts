@@ -160,8 +160,8 @@ describe('a draw.io file whose first element begins after the bytes by which a f
 })
 
 describe('a path that a door says back', () => {
-  it('is one line without its controls, its marks of direction and its tag letters', async () => {
-    const marks = [0x1b, 0x9b, 0x202e, 0x2066, 0x0, 0xe0041].map((point) => String.fromCodePoint(point))
+  it('is one line without its controls, its marks of direction, its tag letters and its characters of no width', async () => {
+    const marks = [0x1b, 0x9b, 0x202e, 0x2066, 0x0, 0xe0041, 0x200b, 0x2060].map((point) => String.fromCodePoint(point))
     const wanted = (ending: string): string => `no${marks.join('ne')}${ending}`
     const answers = [await said(fileSource(dir, wanted('.drawio'), dir)), await said(drawioSource(dir, wanted('.drawio'), dir)), await said(importSource(dir, { path: wanted('.json') }, dir))]
     for (const answer of answers) {

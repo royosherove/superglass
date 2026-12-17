@@ -28,6 +28,11 @@ describe('the endings that open a path at a door', () => {
     }
   })
 
+  it('open a path only where the name of the file is longer than the ending, in whichever folder the file stands', () => {
+    for (const refused of ['/srv/plans/.chart', 'plans\\.drawio', 'c:.cht', '/srv/plans/.DRAWIO ', 'plan.chart/', 'plan.chart/.']) expect(endsAsListed(refused, WIDE), refused).toBe(false)
+    for (const taken of ['/srv/.plans/a.chart', 'plans\\a.drawio', '.a.cht']) expect(endsAsListed(taken, WIDE), taken).toBe(true)
+  })
+
   it('are said without the others: the sentence of the ending names only what opens a path', () => {
     expect(endsSaid(WIDE)).toBe('.drawio, .dio, .chart or .cht')
   })
@@ -39,6 +44,13 @@ describe('the name of a file at a door', () => {
   it('tells no format where it ends as any text does: the head alone speaks', () => {
     expect(road('some words', 'notes.txt', byText)).toEqual({ to: 'nowhere', named: undefined })
     expect(road(chartOf('box A'), 'notes.txt', byText)).toEqual({ to: 'reader', format: byText.formats[1] })
+  })
+
+  it('tells no row by an ending that is not the row\'s own: a row with an empty ending is told by no name', () => {
+    const byAnyName: Lists = { formats: [drawio, { ...chart, endings: ['', '.chart'] }, { ...chart, word: 'second', endings: ['.second'], toldAlso: ['', '.txt'] }], neverRead: [] }
+    for (const name of ['notes', 'notes.txt', 'id_made_up', 'plan.', '']) expect(road('some words', name, byAnyName), name).toEqual({ to: 'nowhere', named: undefined })
+    expect(road('some words', 'plan.chart', byAnyName)).toEqual({ to: 'reader', format: byAnyName.formats[1] })
+    expect(road('some words', 'plan.second', byAnyName)).toEqual({ to: 'reader', format: byAnyName.formats[2] })
   })
 
   it('finds no row to name in a refusal by an ending that is not the row\'s own', () => {

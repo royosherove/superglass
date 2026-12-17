@@ -28,6 +28,11 @@ each page. Your draw.io file is not changed.
 - A shape opens as the Superglass shape of the same kind: a box, an ellipse, a diamond, a cylinder, a hexagon,
   a parallelogram, a note, a cloud, a person or free text. A swimlane opens as a zone, and so does any shape
   that holds other shapes.
+- Where draw.io fills a label from the data of a shape or a connector, with a placeholder such as `%name%`,
+  the label shows the value: the shape's own, or that of a group or a layer that it stands in and that the
+  file writes before it. A placeholder that finds no value stays as written. A name that draw.io fills in by
+  itself, such as the date or the page, is left out. A file whose labels show more than 4 MB of values in all
+  keeps the placeholders after them as written.
 - An icon of an AWS, Azure or Google Cloud service opens as Superglass's own shape of that service, when
   Superglass has one with the same name. A cloud icon with a general name, such as a database or a queue, opens
   as Superglass's general shape of that name. The frame of a cloud group opens as a zone.

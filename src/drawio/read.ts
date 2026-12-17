@@ -7,6 +7,7 @@ import type { Tally } from './kinds'
 import { labelOf } from './label'
 import { DRAWIO_LIMITS } from './limits'
 import { numberOf } from './number'
+import { holdsAPlaceholder, withValues } from './placeholders'
 import { NO_STYLE, styleOf } from './style'
 import type { Style } from './style'
 
@@ -93,8 +94,8 @@ function textOf({ bytes, length, whole }: Held, most = length): string | null {
   }
 }
 
-/** A label or a style as far as it is read. `whole`: all of it was read, and nothing of it was cut or lost. */
-interface Read {
+/** A label, a style or a value as far as it is read. `whole`: all of it was read, and nothing of it was cut or lost. */
+export interface Read {
   text: string
   whole: boolean
 }
@@ -106,6 +107,14 @@ function readOf(value: Held, most: number): Read {
   const text = textOf(value, most)
   return { text: text ?? '', whole: value.whole && value.length <= most && text !== null }
 }
+
+/** A value of a wrapper as it was handed, kept for the labels that name it. `shown`: the label of its own cell does. */
+interface Value extends Held {
+  shown: boolean
+}
+
+/** The values of one wrapper by their names. */
+type Values = Map<string, Value>
 
 /** A page in the compressed form that waits to be unpacked: its number, its name as written, where its words stand, and what was counted of it. */
 export interface Waiting {
@@ -120,7 +129,8 @@ export interface Waiting {
  * page is whole: whoever hears it takes what it needs of the page before the next begins. Of the pages of a file
  * together it keeps so many cells of each kind at the most, and counts the rest, so that what it holds is bounded
  * by those figures and not by the file; the pages after the most that are read are counted and looked at no
- * further. What it does not read is counted. The ids of a page live in `byId` and nowhere else.
+ * further. What it does not read is counted. The ids of a page live in `byId` and nowhere else. The values of
+ * the wrappers of a page are held as bytes, and read only where a label names one between percent signs.
  */
 export class Reading implements XmlListener {
   /** The cells of the page in hand that are kept, in the order of the file. */
@@ -172,6 +182,16 @@ export class Reading implements XmlListener {
   private readonly ended: () => void
   private detailed = false
   private countedBefore = 0
+  /** Of the wrapper in hand: it says that its label is written with placeholders, and the values that it holds. */
+  private replaces = false
+  private own: Values | null = null
+  /** The values of the cells of the page in hand that are kept, and the bytes that may still be held of the page. */
+  private values = new Map<Cell, Values>()
+  private valueRoom: number = DRAWIO_LIMITS.valueBytesOfAPage
+  /** The placeholders of the labels to come that a value may still be looked up for. */
+  private lookUps: number = DRAWIO_LIMITS.placeholders
+  /** The bytes of values that the labels to come may still be filled with. */
+  private shownRoom: number = DRAWIO_LIMITS.valueBytesShown
 
   /** @param ended said of each page of the file as it is whole, while it is in hand: of a page in the compressed form too, whose cells are not read yet. */
   constructor(ended: () => void) {
@@ -198,11 +218,11 @@ export class Reading implements XmlListener {
     return true
   }
 
-  /** A cell that ends is kept; the link and the details of its wrapper are counted once where it is. A wrapper that ends with no cell is counted, unless something of it was. */
+  /** A cell that ends is kept; the link and the details of its wrapper that its label does not show are counted once where it is. A wrapper that ends with no cell is counted, unless something of it was. */
   ends(): boolean {
     const place = this.places[--this.depth]
     if (place === CELL) {
-      if (this.keep(this.cell) && this.detailed) this.tally.links++
+      if (this.keep(this.cell) && (this.detailed || this.holdsMoreThanShown())) this.tally.links++
     } else if (place === WRAPPER && !this.celled && this.tally.notRead === this.countedBefore) this.tally.notRead++
     return true
   }
@@ -243,7 +263,11 @@ export class Reading implements XmlListener {
     this.tally = tally
   }
 
-  /** The page in hand is not taken: its cells do not count against what the pages of the file may hold together. */
+  /**
+   * The page in hand is not taken: its cells do not count against what the pages of the file may hold together.
+   * The placeholders that were looked up for it and the values that its labels were filled with still count: both
+   * bound the work of the reading, which a page that is not taken has had like any other.
+   */
   givesBack(): void {
     this.connectors = this.connectorsBefore
     this.others = this.othersBefore
@@ -253,6 +277,8 @@ export class Reading implements XmlListener {
   private begin(number: number): void {
     this.cells = []
     this.byId = new Map()
+    this.values = new Map()
+    this.valueRoom = DRAWIO_LIMITS.valueBytesOfAPage
     this.first = null
     this.number = number
     this.name = ''
@@ -302,6 +328,8 @@ export class Reading implements XmlListener {
         this.label = NOTHING_READ
         this.celled = false
         this.detailed = false
+        this.replaces = false
+        this.own = null
         this.countedBefore = this.tally.notRead
         return wrapper ? WRAPPER : CELL
       }
@@ -341,9 +369,58 @@ export class Reading implements XmlListener {
     return true
   }
 
-  /** An attribute of a wrapper: its id and its label are those of its cell. Any other is a link or a detail, told by its name alone: its value is never read. */
+  /** An attribute of a wrapper: its id and its label are those of its cell, and one says whether the label is written with placeholders. Any other is a link or a detail: its value is held, and never read unless a label names it. */
   private ofWrapper(name: Held, value: Held): void {
-    if (!this.says(name, value, 'label')) this.detailed = true
+    if (this.says(name, value, 'label')) return
+    if (is(name, 'placeholders')) this.replaces = is(value, '1')
+    else if (!this.holdsValue(name, value)) this.detailed = true
+  }
+
+  /** A value of the wrapper in hand is held under its name while a shape and the page have room for it. Whether it is. */
+  private holdsValue(name: Held, value: Held): boolean {
+    const key = name.whole ? textOf(name) : null
+    const bytes = name.length + value.length
+    const own: Values = this.own ?? new Map()
+    if (key === null || bytes > this.valueRoom || (own.size === DRAWIO_LIMITS.valuesOfAShape && !own.has(key))) return false
+    this.valueRoom -= bytes
+    own.set(key, { bytes: value.bytes.slice(0, value.length), length: value.length, whole: value.whole, shown: false })
+    this.own = own
+    return true
+  }
+
+  /** The wrapper in hand holds a value that the label of its cell does not show. */
+  private holdsMoreThanShown(): boolean {
+    if (this.own) for (const value of this.own.values()) if (!value.shown) return true
+    return false
+  }
+
+  /**
+   * The value that a placeholder of the label of a cell names, read: of its own wrapper, or else of the nearest cell
+   * above it; null where none holds one, for every placeholder after the most that a file is looked up for, and
+   * for a value of more bytes than the labels of the file may still be filled with.
+   */
+  private valueNamed(name: string, cell: Cell): Read | null {
+    if (this.lookUps === 0) return null
+    this.lookUps--
+    const own = this.own?.get(name)
+    const value = own ?? this.valueAbove(name, cell)
+    if (!value || value.length > this.shownRoom) return null
+    this.shownRoom -= value.length
+    if (own) own.shown = true
+    return readOf(value, DRAWIO_LIMITS.labelBytes)
+  }
+
+  /** The value of that name of the nearest cell above a cell that was read before it and holds one. */
+  private valueAbove(name: string, cell: Cell): Value | undefined {
+    let above = cell
+    for (let steps = 0; steps < DRAWIO_LIMITS.parents; steps++) {
+      const parent = above.parent ? this.byId.get(above.parent) : undefined
+      if (!parent) return undefined
+      const value = this.values.get(parent)?.get(name)
+      if (value) return value
+      above = parent
+    }
+    return undefined
   }
 
   /** An id or a value that the cell inside a wrapper writes of its own: not read, and counted where it is not empty. */
@@ -380,18 +457,32 @@ export class Reading implements XmlListener {
   }
 
   /**
-   * The label of a cell that has ended, as a diagram keeps it: its words where the style says that it is HTML,
-   * cleaned, as many characters as a label may have and as the labels of the file before it leave room for. One
-   * that was not whole as it was read, or is cut here, is counted once. The label that is cut to the room is the
+   * The label in hand as it is written once its values stand in it, where its wrapper says that it is written
+   * with placeholders. Once a file has no placeholder left to look up, such a label stays as it is, and is not
+   * whole where it holds one.
+   */
+  private written(cell: Cell): Read {
+    if (!this.replaces) return this.label
+    if (this.lookUps === 0) return { text: this.label.text, whole: this.label.whole && !holdsAPlaceholder(this.label.text) }
+    const filled = withValues(this.label.text, (name) => this.valueNamed(name, cell), DRAWIO_LIMITS.labelBytes)
+    return { text: filled.text, whole: filled.whole && this.label.whole }
+  }
+
+  /**
+   * The label of a cell that has ended, as a diagram keeps it: with its values where its wrapper says that it is
+   * written with placeholders, its words where the style says that it is HTML, cleaned, as many characters as a
+   * label may have and as the labels of the file before it leave room for. One that was not whole as it was read
+   * or with its values, or is cut here, is counted once. The label that is cut to the room is the
    * last that keeps a character: the labels after it are empty, also where the cut left room for a short one.
    */
   private labelled(cell: Cell): void {
-    const label = labelOf(this.label.text, cell.style.html)
+    const written = this.written(cell)
+    const label = labelOf(written.text, cell.style.html)
     const most = Math.min(DRAWIO_LIMITS.labelCharacters, this.room)
     cell.value = cutTo(label, most)
     const cut = cell.value.length < label.length
     this.room = cut && most === this.room ? 0 : this.room - cell.value.length
-    if (!this.label.whole || cut) this.tally.notRead++
+    if (!written.whole || cut) this.tally.notRead++
   }
 
   /** An id as a cell is named by it: nothing where it is not whole, longer than an id is kept, or no UTF-8. `own`: the cell's own id, which is then counted. */
@@ -423,6 +514,7 @@ export class Reading implements XmlListener {
       this.byId.set(cell.id, cell)
     }
     this.cells.push(cell)
+    if (this.own) this.values.set(cell, this.own)
     return true
   }
 

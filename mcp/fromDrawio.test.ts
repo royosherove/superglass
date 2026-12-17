@@ -10,7 +10,7 @@ import type { RunningServer } from '../server'
 import { DEFAULT_MAX_BODY } from '../server/app'
 import { IMPORT_WORDS } from '../src/api/traces'
 import { DRAWIO_LIMITS } from '../src/drawio/limits'
-import { arrow, box, cell, drawn, file, packed, page } from '../src/drawio/testing/file'
+import { arrow, box, cell, drawn, file, FILLED, packed, page } from '../src/drawio/testing/file'
 import { leftOutLine, notChangedSays, readSays, refusedSays } from '../src/drawio/words'
 import { Backend } from './backend'
 import { createMcpServer, drawioSource, FROM_DRAWIO, IMPORT_NEEDS_WHOLE_PATH } from './server'
@@ -274,6 +274,13 @@ describe('create_diagram with "fromDrawio": a diagram made from a file', () => {
     expect(lines[2]).toBe('')
     expect(answer.text).not.toMatch(/draw\.io|was not changed/)
   })
+
+  it('writes the values of the placeholders of a label, as the app shows them', async () => {
+    await written('values.drawio', drawn(FILLED.shape))
+    const answer = await call('create_diagram', { name: 'Values', fromDrawio: { path: 'values.drawio' } })
+    expect(answer.isError, answer.text).toBeFalsy()
+    expect((await call('get_diagram', { id: 'values', format: 'json' })).text).toContain(JSON.stringify(FILLED.label))
+  })
 })
 
 describe('create_diagram with "fromDrawio": what is refused, each in one fixed sentence, and nothing is made', () => {
@@ -297,7 +304,8 @@ describe('create_diagram with "fromDrawio": what is refused, each in one fixed s
     await written('plan.txt', TWO_BOXES)
     await written('plan.drawio.svg', TWO_BOXES)
     await written('.drawio', TWO_BOXES)
-    for (const other of ['plan.txt', 'plan.drawio.svg', '.drawio', 'nothing.txt', 'plan.json', '.xml', 'plan', 'plan.drawio.', 'plan.drawio/', '.dio', '.env', '/etc/passwd']) {
+    await written('kept/.drawio', TWO_BOXES)
+    for (const other of ['plan.txt', 'plan.drawio.svg', '.drawio', 'kept/.drawio', 'kept/.xml', 'nothing.txt', 'plan.json', '.xml', 'plan', 'plan.drawio.', 'plan.drawio/', '.dio', '.env', '/etc/passwd']) {
       expect(await refusal({ name: 'Other', fromDrawio: { path: other } }), other).toBe(FROM_DRAWIO.ending)
     }
     // Before the disk is asked: also where the workspace is no folder of this computer.

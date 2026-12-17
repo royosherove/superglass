@@ -25,11 +25,13 @@ import {
 } from '../factory/traces'
 import type { Placing, RecordedFacts, Refusal, TraceFile, TraceLimits, TraceReport } from '../factory/traces'
 import { formatCount, formatTokens } from '../factory/words'
+import { endsIn } from '../import/endsIn'
 import { flattenToRoot } from '../model/diagrams'
 import type { ArchDocument, FactoryRun, StationId } from '../model/types'
 import { FactoryRequestError, readRunRequest } from './factory'
 import type { RunReport, RunTrace } from './factory'
 import { flatName, workAsked } from './factoryText'
+import { withoutUnseen } from './unseen'
 import { isRecord, show } from './fields'
 import { saidBare } from './labelSaid'
 
@@ -85,9 +87,16 @@ export const STANDARD_INPUT = 'standard input'
 /** The endings a path that comes from a language model may have. */
 export const IMPORT_ENDINGS = ['.json', '.jsonl', '.ndjson'] as const
 
-/** A path as it was given, on one line and cleaned as a name out of a trace is (`flatName`): what a refusal of a path says, and never anything of the file there. */
+/**
+ * A path as it was given, on one line: cleaned as a name out of a trace is (`flatName`), and without the
+ * characters that nobody sees (`withoutUnseen`: the space of no width, the word joiner and the soft hyphen among
+ * them). As in a name on a disk, the two joiners stay, and a selector right behind a pictograph: words of Persian
+ * and Hindi and an emoji of several parts are written with them. What a refusal of a path says, and never
+ * anything of the file there.
+ */
 function asGiven(path: string): string {
-  const flat = flatName(path)
+  // A character that goes leaves no blank where it stood: the blanks on its two sides are made one after it went.
+  const flat = flatName(withoutUnseen(flatName(path)))
   return flat.length > 400 ? `${flat.slice(0, 400)}…` : flat
 }
 
@@ -123,11 +132,8 @@ export const IMPORT_WORDS = Object.freeze({
   report: 'A run read with "import" (run_scenario) is recorded, not simulated: it is what a real system did, read from a trace file. Report it as recorded, never as simulated.',
 })
 
-/** True for a path that ends as a trace file may (`IMPORT_ENDINGS`), in any case. */
-export function hasImportEnding(path: string): boolean {
-  const lower = path.trim().toLowerCase()
-  return IMPORT_ENDINGS.some((ending) => lower.endsWith(ending) && lower.length > ending.length)
-}
+/** True for a path that ends as a trace file may (`IMPORT_ENDINGS`, by `endsIn`). */
+export const hasImportEnding = (path: string): boolean => endsIn(path, IMPORT_ENDINGS)
 
 /**
  * The name a trace file is handed to the reader by: its base name, or "standard input" for "-". Never its path: a

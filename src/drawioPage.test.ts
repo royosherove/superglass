@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { COMMANDS } from '../cli/run'
 import { fileCommands } from './commands/defs/file'
 import { formatChord, keyWord } from './commands/registry'
+import { DRAWIO_LIMITS } from './drawio/limits'
 import { NAME } from './name.mjs'
 import { bulletsOf, deadLinksOf, isThere, onOneLine, read } from './testing/pages'
 
@@ -47,6 +48,10 @@ describe('the pages that say how a draw.io file opens', () => {
     expect(page).toContain(`\`${NAME.command} new ${optionOfNew('from-drawio')} plan.drawio\`. Add \`${optionOfNew('dry-run')}\``)
     expect(page).toMatch(/\]\([^)]+\)/)
     expect(deadLinksOf(PAGE)).toEqual([])
+  })
+
+  it('docs/draw-io.md says how many values the labels of a file show with the figure that the code holds', () => {
+    expect(onOneLine(read(PAGE))).toContain(`more than ${DRAWIO_LIMITS.valueBytesShown / DRAWIO_LIMITS.megabyte} MB of values in all`)
   })
 
   it('a release carries the page that the README links', () => {
