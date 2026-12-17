@@ -25,6 +25,9 @@
   the arguments the tool takes and the ones closest to what was sent. A call to a tool that is not there is
   answered with the names of the tools. This holds for the agent in the Agent tab and for agents outside the
   app.
+- When an agent calls a tool of the MCP server with arguments the tool does not have, `Did you mean` is now
+  asked for the first of them that is close to an argument of the tool, even when it is not the first one
+  sent. It no longer suggests an argument that the same call already gave.
 - In Story, a connector that a step lights (your agent names it under `lights`) now glows at that step, so you
   see at a glance which connector the step means. Pictures, slides, PDFs and films of the story show the glow
   too.

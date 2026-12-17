@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import { CHAT_TOOLS, DENIED_TOOLS } from '../server/agent/harnesses'
-import { show } from '../src/api/fields'
+import { didYouMean, show } from '../src/api/fields'
 import type { Backend } from './backend'
 import { createMcpServer } from './server'
 import { sayUnknownNamesShort } from './unknownNames'
@@ -18,6 +21,11 @@ import { sayUnknownNamesShort } from './unknownNames'
 vi.mock('./unknownNames', async (original) => {
   const real = await original<typeof import('./unknownNames')>()
   return { ...real, sayUnknownNamesShort: vi.fn(real.sayUnknownNamesShort) }
+})
+
+vi.mock('../src/api/fields', async (original) => {
+  const real = await original<typeof import('../src/api/fields')>()
+  return { ...real, didYouMean: vi.fn(real.didYouMean) }
 })
 
 const ESCAPE = String.fromCharCode(27)
@@ -127,6 +135,13 @@ describe('an argument that a tool does not have', () => {
     expect(silent).toEqual(['list_diagrams'])
   })
 
+  it('is refused by every tool but the ones that the page docs/mcp.md names', async () => {
+    const { tools } = await client.listTools()
+    const passedOver: string[] = []
+    for (const tool of tools) if (!(await answer(client, tool.name, { nope: true })).includes('Unrecognized key: "nope"')) passedOver.push(`\`${tool.name}\``)
+    expect(readFileSync(new URL('../docs/mcp.md', import.meta.url), 'utf8')).toContain(`**Every tool but ${passedOver.join(' and ')} refuses an argument it does not have**`)
+  })
+
   it('is said in sixty letters, however long it is', async () => {
     const text = await answer(client, 'get_catalogue', { ['k'.repeat(100_000)]: true })
     expect(text).toBe(`${REFUSAL}Unrecognized key: "${'k'.repeat(60)}…"\n${catalogueTakes}`)
@@ -160,11 +175,30 @@ describe('an argument that a tool does not have', () => {
     expect(names.length).toBeLessThan((await client.listTools()).tools.length)
   })
 
-  it('is asked which argument was meant: the nearest first, three at the most, for the first such key alone', async () => {
+  it('is asked which argument was meant: the nearest first, three at the most, for the first such key that has one', async () => {
     expect(await answer(client, 'get_catalogue', { serach: 'SENT' })).toBe(`${REFUSAL}Unrecognized key: "serach"\nDid you mean "search"? ${catalogueTakes}`)
     expect(await answer(client, 'get_catalogue', { operaton: true, serach: 'x' })).toBe(`${REFUSAL}Unrecognized keys: "operaton", "serach"\nDid you mean "operation" or "operations"? ${catalogueTakes}`)
     // A name that every object has is a key like any other.
     expect(await answer(client, 'get_catalogue', { constructor: 1 })).toBe(`${REFUSAL}Unrecognized key: "constructor"\n${catalogueTakes}`)
+    expect(await answer(client, 'get_catalogue', { zzzzzzzz: 1, serach: 'x' })).toBe(`${REFUSAL}Unrecognized keys: "zzzzzzzz", "serach"\nDid you mean "search"? ${catalogueTakes}`)
+    // A key of digits comes first, wherever it was written.
+    expect(await answer(client, 'get_catalogue', { serach: 'x', 7: 1 })).toBe(`${REFUSAL}Unrecognized keys: "7", "serach"\nDid you mean "search"? ${catalogueTakes}`)
+  })
+
+  it('is asked so among the five keys that the refusal names alone, however many were sent', async () => {
+    const lastWith = async (near: number): Promise<string> => {
+      const sent = Object.fromEntries(Array.from({ length: 100_000 }, (_, i) => [i === near ? 'serach' : `stranger${i}`, true]))
+      return (await answer(client, 'get_catalogue', sent)).split('\n').at(-1) as string
+    }
+    vi.mocked(didYouMean).mockClear()
+    expect(await lastWith(4)).toBe(`Did you mean "search"? ${catalogueTakes}`)
+    expect(didYouMean).toHaveBeenCalledTimes(5)
+    vi.mocked(didYouMean).mockClear()
+    expect(await lastWith(5)).toBe(catalogueTakes)
+    expect(didYouMean).toHaveBeenCalledTimes(5)
+    vi.mocked(didYouMean).mockClear()
+    expect(await lastWith(0)).toBe(`Did you mean "search"? ${catalogueTakes}`)
+    expect(didYouMean).toHaveBeenCalledTimes(1)
   })
 
   it('is asked for the arguments that its own parts name, in the order of the list, by every tool that takes them', async () => {
@@ -176,6 +210,18 @@ describe('an argument that a tool does not have', () => {
     expect(takesBoth.length).toBeGreaterThan(5)
     const one = tools.find((tool) => tool.name === 'get_diagram') as Tool
     for (const key of ['diagram_id', 'diagramId']) expect((await answer(client, one.name, { [key]: 'x' })).split('\n').at(-1), key).toBe(`Did you mean "id"? ${takes(one)}`)
+  })
+
+  it('is asked for no argument that the same call gave: for the others that are near, or not at all', async () => {
+    const { tools } = await client.listTools()
+    const last = async (name: string, sent: Record<string, unknown>): Promise<string> => (await answer(client, name, sent)).split('\n').at(-1) as string
+    expect(await last('get_catalogue', { search: 'x', serach: 'y' })).toBe(catalogueTakes)
+    expect(await last('get_catalogue', { operation: 'x', operaton: 'y' })).toBe(`Did you mean "operations"? ${catalogueTakes}`)
+    const one = takes(tools.find((tool) => tool.name === 'get_diagram') as Tool)
+    for (const key of ['diagram_id', 'diagramId']) expect(await last('get_diagram', { id: 'x', [key]: 'y' }), key).toBe(one)
+    const both = tools.find((tool) => ['id', 'diagram'].every((name) => Object.hasOwn(tool.inputSchema.properties ?? {}, name))) as Tool
+    expect(await last(both.name, { id: 'x', diagram_id: 'y' })).toBe(`Did you mean "diagram"? ${takes(both)}`)
+    expect(await last(both.name, { id: 'x', diagram: 'y', diagram_id: 'z' })).toBe(takes(both))
   })
 
   it('of five letters or fewer is asked for the arguments one edit away alone: a letter more, less or other, or two neighbours swapped', async () => {
@@ -302,6 +348,82 @@ describe('a tool that is not on the list', () => {
     expect(await answer(other, 'second_name', {})).toBe('Answered.')
     expect(await answer(other, 'first_name', {})).toBe(await noSuchTool(other, '"first_name"'))
     expect(await noSuchTool(other, '"first_name"')).toContain(', second_name.')
+  })
+})
+
+type Handler = (...handed: unknown[]) => unknown
+
+/** A server of the tools with a client of its own, and how many times its list of the tools was asked for. */
+async function connectedCounting(): Promise<Connected & { askings: () => number }> {
+  const real = await vi.importActual<typeof import('./unknownNames')>('./unknownNames')
+  let count = 0
+  vi.mocked(sayUnknownNamesShort).mockImplementationOnce((server) => {
+    real.sayUnknownNamesShort(server)
+    const set = server.server.setRequestHandler.bind(server.server) as (schema: unknown, handler: Handler) => void
+    const counted =
+      (handler: Handler): Handler =>
+      (...handed) => {
+        count += 1
+        return handler(...handed)
+      }
+    server.server.setRequestHandler = ((schema: unknown, handler: Handler) => {
+      set(schema, schema === ListToolsRequestSchema ? counted(handler) : handler)
+    }) as McpServer['server']['setRequestHandler']
+  })
+  return { ...(await connected()), askings: () => count }
+}
+
+describe('the list of the tools', () => {
+  it('is not asked for by a failed call that says nothing of it: a tool that fails, a wrong value, an argument that is missing', async () => {
+    const { client: asking, askings } = await connectedCounting()
+    expect(await answer(asking, 'get_diagram', { id: 'nope' })).toBe(NO_SERVER)
+    expect(await answer(asking, 'list_diagrams', {})).toBe(NO_SERVER)
+    expect(await answer(asking, 'get_catalogue', { details: 'yes' })).toContain(REFUSAL)
+    expect(await answer(asking, 'apply_ops', { id: 'checkout' })).toContain('Invalid arguments for tool apply_ops')
+    expect(await answer(asking, 'apply_ops', unknownOperations(10))).toContain('And 5 more.')
+    expect(askings()).toBe(0)
+  })
+
+  it('is asked for once by a thousand calls sent at once that name a key the tool does not have, and once more after a tool is registered, given another name or switched off', async () => {
+    const { server, client: asking, askings } = await connectedCounting()
+    const thousand = (): Promise<string[]> => Promise.all(Array.from({ length: 1000 }, () => answer(asking, 'get_catalogue', { serach: 'x' })))
+    expect(new Set(await thousand())).toEqual(new Set([`${REFUSAL}Unrecognized key: "serach"\nDid you mean "search"? ${catalogueTakes}`]))
+    expect(askings()).toBe(1)
+    expect(await answer(asking, 'get_catalog', {})).toBe(await noSuchTool(client, '"get_catalog"'))
+    expect(askings()).toBe(1)
+
+    const tool = server.registerTool('first_name', { description: 'A tool of this case.', inputSchema: z.strictObject({ only: z.string().optional() }) }, () => ({ content: [{ type: 'text', text: 'Answered.' }] }))
+    expect((await answer(asking, 'first_name', { onyl: 'x' })).split('\n').at(-1)).toBe('Did you mean "only"? first_name takes: "only".')
+    expect(askings()).toBe(2)
+
+    tool.update({ name: 'second_name' })
+    expect(await answer(asking, 'first_name', {})).toContain(', second_name.')
+    expect((await answer(asking, 'second_name', { onyl: 'x' })).split('\n').at(-1)).toBe('Did you mean "only"? second_name takes: "only".')
+    expect(askings()).toBe(3)
+
+    tool.disable()
+    expect(await answer(asking, 'second_name', {})).toBe(await noSuchTool(client, '"second_name"'))
+    expect(askings()).toBe(4)
+    await thousand()
+    expect(askings()).toBe(4)
+  })
+
+  it('leaves the answer of a tool of the list as it is, also where the tool itself fails in the words of the library for a tool that is not there', async () => {
+    const { server, client: asking } = await connected()
+    const said = 'MCP error -32602: Tool own_words not found'
+    server.registerTool('own_words', { description: 'A tool of this case.' }, () => ({ content: [{ type: 'text', text: said }], isError: true }))
+    expect(await answer(asking, 'own_words', {})).toBe(said)
+  })
+
+  it('is kept by each server for itself: a chat is told its own tools after another server kept its list, and the other way round', async () => {
+    const outside = (await connected()).client
+    const chat = (await connected({ chat: CHAT_TOOLS, chatId: 'c2' })).client
+    const [ofAll, ofChat] = [await noSuchTool(outside, '"get_catalog"'), await noSuchTool(chat, '"get_catalog"')]
+    expect(ofChat).not.toBe(ofAll)
+    for (let turn = 0; turn < 2; turn++) {
+      expect(await answer(outside, 'get_catalog', {})).toBe(ofAll)
+      expect(await answer(chat, 'get_catalog', {})).toBe(ofChat)
+    }
   })
 })
 

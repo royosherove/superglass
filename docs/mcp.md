@@ -234,9 +234,10 @@ the look turned and nobody changed since).
 
 Notes on a few of them:
 
-- **Every tool refuses an argument it does not have** (`Unrecognized key`), rather than dropping it. The last
-  line of the refusal names the arguments the tool takes and, when one is close to what was sent, asks
-  `Did you mean`. A call to a tool that is not there is answered with the names of the tools.
+- **Every tool but `list_diagrams` refuses an argument it does not have** (`Unrecognized key`), rather than
+  dropping it. The last line of the refusal names the arguments the tool takes and, when one is close to what
+  was sent, asks `Did you mean`. `list_diagrams` reads `linked` when it is true or false and ignores anything
+  else. A call to a tool that is not there is answered with the names of the tools.
 - **`export_diagram`** names the file after the diagram's id (`exports/checkout-flow.pptx`), not its display name.
 - **Explanations.** `add_shapes`, `connect_shapes` and `apply_ops` (`addShape`, `updateShape`, `connect`,
   `updateConnector`) take `explanation`: the words a shape's or a connector's card shows when the pointer rests

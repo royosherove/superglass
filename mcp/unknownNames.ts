@@ -3,7 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { CallToolRequestSchema, ErrorCode, GetPromptRequestSchema, ListToolsRequestSchema, McpError, ReadResourceRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
-import { didYouMean, distance, LONGEST_SHOWN, show, showSome } from '../src/api/fields'
+import { didYouMean, distance, LONGEST_SHOWN, MOST_SHOWN, show, showSome } from '../src/api/fields'
 import { TECH } from '../src/name.mjs'
 
 /**
@@ -14,9 +14,12 @@ import { TECH } from '../src/name.mjs'
  * be called, as the list of the tools names them at that moment.
  */
 
+/** How a line begins what it says of unknown arguments. */
+const UNKNOWN_KEYS = 'Unrecognized key'
+
 /** Unknown arguments, five at the most. Keys of plain letters read as the library says them. */
 const unknownKeysSaid: z.core.$ZodErrorMap = (issue) =>
-  issue.code === 'unrecognized_keys' ? `Unrecognized key${issue.keys.length > 1 ? 's' : ''}: ${showSome(issue.keys)}` : undefined
+  issue.code === 'unrecognized_keys' ? `${UNKNOWN_KEYS}${issue.keys.length > 1 ? 's' : ''}: ${showSome(issue.keys)}` : undefined
 
 /**
  * Has every refusal of unknown arguments say them so. The library keeps one such map for a process: it holds
@@ -56,8 +59,10 @@ function unknownTool(name: unknown, listed: readonly Listed[]): CallToolResult {
   return { content: [{ type: 'text', text }], isError: true }
 }
 
+/** How the library begins what it says of a call that it refuses. */
+const REFUSED = `MCP error ${ErrorCode.InvalidParams}: `
 /** How the library begins its refusal of a tool's arguments. */
-const ARGUMENTS_REFUSED = `MCP error ${ErrorCode.InvalidParams}: Input validation error: `
+const ARGUMENTS_REFUSED = `${REFUSED}Input validation error: `
 /** The most lines of such a refusal that are said: the library says one for every argument it refuses. */
 const REFUSAL_LINES = 5
 
@@ -67,10 +72,24 @@ interface Listed {
   inputSchema: { properties?: Record<string, unknown> }
 }
 
+/** The text that an answer begins with. Nothing where it begins with something else. */
+function textOf(answer: CallToolResult): string {
+  const said = answer.content[0]
+  return said?.type === 'text' ? said.text : ''
+}
+
+/** An answer that says these lines. */
+const saying = (answer: CallToolResult, lines: readonly string[]): CallToolResult => ({ ...answer, content: [{ type: 'text', text: lines.join('\n') }] })
+
 /** The lines of a refusal of a tool's arguments. No lines for any other answer. */
 function refusalLines(answer: CallToolResult): string[] {
-  const said = answer.content[0]
-  return said?.type === 'text' && said.text.startsWith(ARGUMENTS_REFUSED) ? said.text.split('\n') : []
+  const text = textOf(answer)
+  return text.startsWith(ARGUMENTS_REFUSED) ? text.split('\n') : []
+}
+
+/** Whether an answer reads as the library says that it has no tool of this name, or has it switched off: the list says whether it is so. */
+function saysOffTheList(answer: CallToolResult, name: string): boolean {
+  return [`${REFUSED}Tool ${name} not found`, `${REFUSED}Tool ${name} disabled`].includes(textOf(answer))
 }
 
 /** The first lines of a refusal, the rest counted. */
@@ -109,23 +128,36 @@ function meant(key: string, taken: readonly string[]): string {
   return didYouMean(key, key.length <= SHORT_KEY ? taken.filter((name) => oneEditApart(key, name)) : taken)
 }
 
+/** The question for the first of these keys that has one. Nothing where none has. */
+function firstMeant(keys: readonly string[], taken: readonly string[]): string {
+  for (const key of keys) {
+    const question = meant(key, taken)
+    if (question !== '') return question
+  }
+  return ''
+}
+
 /**
- * What a tool takes, for a call that named a key it does not have: the question for the first such key, then
- * every argument of the tool. Nothing for a call whose keys are all the tool's.
+ * What a tool takes, for a call that named a key it does not have: one question, for the first such key that
+ * has one among those that the refusal names (`MOST_SHOWN`), then every argument of the tool. The question names
+ * none of the arguments that the call gave: the key was not meant for one of those. Nothing for a call whose
+ * keys are all the tool's.
  */
 function whatIsTaken(tool: Listed, sent: Record<string, unknown>): string[] {
   const properties = tool.inputSchema.properties ?? {}
-  const stranger = Object.keys(sent).find((key) => !Object.hasOwn(properties, key))
-  if (stranger === undefined) return []
+  const strangers = Object.keys(sent).filter((key) => !Object.hasOwn(properties, key))
+  if (strangers.length === 0) return []
   const taken = Object.keys(properties)
-  return [`${meant(stranger, taken)} ${tool.name} takes: ${taken.map(quoted).join(', ')}.`.trimStart()]
+  const notGiven = taken.filter((name) => !Object.hasOwn(sent, name))
+  return [`${firstMeant(strangers.slice(0, MOST_SHOWN), notGiven)} ${tool.name} takes: ${taken.map(quoted).join(', ')}.`.trimStart()]
 }
 
 /**
  * A handler of tool calls that says what is there after a call that failed. A tool that is off the list (taken
  * off it, or given another name) is answered as one that is not there. A refusal of arguments comes in few
  * lines, the last of them what the tool takes where the call named a key it does not have. `listed` is asked
- * for a failed call alone. Any other answer as it is.
+ * where the answer says something of the list alone: for a tool that the library does not list and for a
+ * refusal that names an unknown key. Any other answer as it is.
  */
 const sayingWhatIsThere =
   (handler: Handler, listed: (extra: unknown) => Promise<Listed[]>): Handler =>
@@ -133,11 +165,13 @@ const sayingWhatIsThere =
     const answer = (await handler(request, extra)) as CallToolResult
     if (answer.isError !== true) return answer
     const { name, arguments: sent = {} } = (request as { params: { name: string; arguments?: Record<string, unknown> } }).params
+    const lines = refusalLines(answer)
+    const said = (more: readonly string[] = []): CallToolResult => (lines.length === 0 ? answer : saying(answer, [...inFewLines(lines), ...more]))
+    const ofTheList = lines.length === 0 ? saysOffTheList(answer, name) : lines.some((line) => line.includes(UNKNOWN_KEYS))
+    if (!ofTheList) return said()
     const tools = await listed(extra)
     const tool = tools.find((one) => one.name === name)
-    if (tool === undefined) return unknownTool(name, tools)
-    const lines = refusalLines(answer)
-    return lines.length === 0 ? answer : { ...answer, content: [{ type: 'text', text: [...inFewLines(lines), ...whatIsTaken(tool, sent)].join('\n') }] }
+    return tool === undefined ? unknownTool(name, tools) : said(whatIsTaken(tool, sent))
   }
 
 /** An address under another scheme of the declaration, as the address under the scheme that is written; anything else as it is. */
@@ -170,7 +204,9 @@ export function readEveryScheme(server: McpServer): void {
  * handler is asked by a name of ours alone, and answers as it always did, but for a call of a tool that failed
  * (`sayingWhatIsThere`). What a tool takes and which tools there are is read from the library's own handler of
  * the list of the tools, so a tool that is registered in any file, changed, taken off the list or given another
- * name later is said as the list says it. A tool, a prompt and a resource come by `registerTool`,
+ * name later is said as the list says it. That list is kept from one asking to the next, for this server alone,
+ * until the library tells that it changed: it does so (`sendToolListChanged`) after every registration and
+ * every `update` of a tool. A tool, a prompt and a resource come by `registerTool`,
  * `registerPrompt` and `registerResource` alone: one made the library's older way (`server.tool(...)`) is not
  * known here and is answered as unknown.
  */
@@ -220,8 +256,15 @@ export function sayUnknownNamesShort(server: McpServer): void {
   }
   /** The library's handler of the list of the tools: it sets it with its handler of calls, before any call. */
   let list: Handler = () => ({ tools: [] })
+  /** The tools as the list of the tools last handed them. Nothing once the library told of a change. */
+  let kept: Promise<Listed[]> | undefined
   /** The tools as the list of the tools hands them at this moment. */
-  const listed = async (extra: unknown): Promise<Listed[]> => ((await list({ method: 'tools/list' }, extra)) as { tools: Listed[] }).tools
+  const listed = (extra: unknown): Promise<Listed[]> => (kept ??= Promise.resolve(list({ method: 'tools/list' }, extra)).then((answer) => (answer as { tools: Listed[] }).tools))
+  const tellOfChange = server.sendToolListChanged.bind(server)
+  server.sendToolListChanged = () => {
+    kept = undefined
+    tellOfChange()
+  }
   const answered: ReadonlyArray<{ schema: unknown; ours: (request: unknown) => boolean; unknown: (request: unknown, extra: unknown) => unknown }> = [
     { schema: CallToolRequestSchema, ours: (request) => tools.has(asked(request, 'name') as string), unknown: async (request, extra) => unknownTool(asked(request, 'name'), await listed(extra)) },
     { schema: GetPromptRequestSchema, ours: (request) => prompts.has(asked(request, 'name') as string), unknown: (request) => refused(`There is no prompt called ${show(asked(request, 'name'))}.`) },
