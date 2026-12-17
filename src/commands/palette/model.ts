@@ -6,6 +6,7 @@ import { COMMAND_GROUPS, isEnabled, isHeldBack } from '../registry'
 import type { Command } from '../registry'
 import { aDebuggersWordLeads, aNameAfter, aShapeBegunLeads, foundHow, inOrder, known, solidOnly, steppedAside, takesAwayOnlyWhereAsked, theSetInUseLeads, theViewsOwnFirst, whatCanRunFirst, whatRowIs, withoutArticle, withoutQuestion } from './order'
 import type { Known } from './order'
+import { cutButFor, namedAtOnce, shapesNamed } from './named'
 import { isCopiedShapeId } from '../../packs/id'
 
 /**
@@ -215,9 +216,11 @@ function isConcept(command: Command): boolean {
  * words are the own words of; "a" or "an" before a name is left out; and in a list opened to add a shape a command gives the first row to the shape whose name
  * was begun, read after every other rule. A row says the word it was found by, as
  * the last rule left it, carries the name that was typed after its words, and says where only scattered letters found it.
+ * `MAX_RESULTS` of them are listed, and behind those every later one whose shape was typed by its whole name.
  * @param toAddAShape true where the list was opened by the key that adds a shape by its name (./openedFor.ts)
+ * @param isNamed true for a command whose shape what was typed names whole (./named.ts)
  */
-function searchRows(commands: readonly Command[], query: string, toAddAShape: boolean): PaletteRow[] {
+function searchRows(commands: readonly Command[], query: string, toAddAShape: boolean, isNamed: (command: Command) => boolean): PaletteItem[] {
   const all = commands.map((command) => known(command))
   const foundAs = (one: Known, typed: string) => {
     const how = foundHow(one, typed)
@@ -232,8 +235,7 @@ function searchRows(commands: readonly Command[], query: string, toAddAShape: bo
   // The opening words of a question are not part of what is sought (`withoutQuestion` of ./order.ts): read here, once, before every other rule.
   const sought = withoutQuestion(query)
   const listed = withoutArticle(sought, all, (typed) => aNameAfter(typed, search, find))
-  return (toAddAShape ? aShapeBegunLeads(listed, sought) : listed)
-    .slice(0, MAX_RESULTS)
+  return cutButFor(toAddAShape ? aShapeBegunLeads(listed, sought) : listed, MAX_RESULTS, (found) => isNamed(found.row.command))
     .map(({ row, match, also, name }) => ({ ...row, ...(match.loose ? { scattered: true } : {}), ...(also ? { also } : {}), ...(name ? { name } : {}) }))
 }
 
@@ -247,21 +249,42 @@ const COPIED_SHOWN = 8
 /** What a row of a copied pack's shape says of whose the shape is: the app's own words, where no word of a pack stands. */
 const FROM_A_COPIED_PACK = 'Copied pack'
 
+/** The row of a command, found by the letters at `positions` of its title; a copied pack's shape says that it comes from a copied pack. */
+function foundRow(command: Command, positions: number[]): PaletteItem {
+  return addsCopiedShape(command) ? { ...item(command, command.id, positions, false), whose: FROM_A_COPIED_PACK } : item(command, command.id, positions, true)
+}
+
 /**
  * The shapes of copied packs that what was typed finds by a real match, the best first, `COPIED_SHOWN` at the
- * most. They stand behind every row of the list's own, so no row of the list turns for a pack, whatever its
- * shapes are called; each says that it comes from a copied pack.
+ * most and behind those every later one that was typed by its whole name. They stand behind every row of the
+ * list's own, so the list's own rows keep their order for a pack, whatever its shapes are called; each says that
+ * it comes from a copied pack.
  */
-function copiedShapeRows(commands: readonly Command[], query: string): PaletteRow[] {
+function copiedShapeRows(commands: readonly Command[], query: string, isNamed: (command: Command) => boolean): PaletteItem[] {
   const typed = withoutQuestion(query)
-  return commands
+  const found = commands
     .flatMap((command) => {
       const how = foundHow(known(command), typed)
       return how && !how.match.loose ? [{ command, how }] : []
     })
     .sort((a, b) => b.how.match.score - a.how.match.score)
-    .slice(0, COPIED_SHOWN)
-    .map(({ command, how }) => ({ ...item(command, command.id, how.match.positions, false), whose: FROM_A_COPIED_PACK }))
+  return cutButFor(found, COPIED_SHOWN, ({ command }) => isNamed(command)).map(({ command, how }) => foundRow(command, how.match.positions))
+}
+
+/**
+ * The rows of a search: the list's own, then the shapes of copied packs. A shape that was typed by its whole name
+ * is among them though no word of the typing found it (a label with a sign in it), and stands among the rows the
+ * list shows at once (./named.ts).
+ */
+function foundRows(listed: readonly Command[], query: string, toAddAShape: boolean): PaletteItem[] {
+  const named = shapesNamed(listed, withoutQuestion(query))
+  const isNamed = (command: Command): boolean => named.has(command)
+  // The list's own rows are made without the shapes of copied packs, as if no pack were there: no rule of ./order.ts reads one.
+  const found = [...searchRows(listed.filter((c) => !addsCopiedShape(c)), query, toAddAShape, isNamed), ...copiedShapeRows(listed.filter(addsCopiedShape), query, isNamed)]
+  const listedNow = new Set(found.map((row) => row.command))
+  const unfound = [...named].filter((command) => !listedNow.has(command))
+  const ownFirst = [...unfound.filter((c) => !addsCopiedShape(c)), ...unfound.filter(addsCopiedShape)]
+  return namedAtOnce([...found, ...ownFirst.map((command) => foundRow(command, []))], (row) => isNamed(row.command))
 }
 
 /**
@@ -272,9 +295,8 @@ function copiedShapeRows(commands: readonly Command[], query: string): PaletteRo
  */
 export function paletteRows(commands: readonly Command[], query: string, recent: readonly string[] = [], toAddAShape = false): PaletteRow[] {
   const listed = commands.filter((c) => !c.hidden && !isOutOfReach(c))
-  // The list's own rows are made without the shapes of copied packs, as if no pack were there: no rule of ./order.ts reads one.
-  const own = listed.filter((c) => !addsCopiedShape(c))
-  return query.trim() === '' ? browseRows(own, recent) : [...searchRows(own, query, toAddAShape), ...copiedShapeRows(listed.filter(addsCopiedShape), query)]
+  // While nothing is typed the list opens as it does without a pack: a copied pack's shapes are no rows of it.
+  return query.trim() === '' ? browseRows(listed.filter((c) => !addsCopiedShape(c)), recent) : foundRows(listed, query, toAddAShape)
 }
 
 /**

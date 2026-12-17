@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DocumentError, parseDocument, serializeDocument } from '../model/validate'
 import { loadSample } from '../samples'
+import { roomFor } from '../testing/time'
 import { at, clone, expectSound, full, FULL, handwritten, negativeZeros, paths, random } from './testing/documents'
 import type { Random, Raw } from './testing/documents'
 
@@ -171,7 +172,7 @@ describe('parseDocument survives a wrong value in any place', () => {
 
   // Some twelve thousand documents, each read, checked, written and read again: given the time that takes on a
   // busy machine rather than the few seconds a single test is allowed by default.
-  it('whatever replaces a single value, the result is a sound document', { timeout: 180_000 }, () => {
+  it('whatever replaces a single value, the result is a sound document', { timeout: roomFor(79) }, () => {
     let parsed = 0
     for (const path of all) {
       for (const wrong of WRONG) {

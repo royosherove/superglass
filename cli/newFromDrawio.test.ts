@@ -10,7 +10,7 @@ import { DEFAULT_MAX_BODY, diagramFile, startServer } from '../server'
 import { createFromOps } from '../src/api/ops'
 import { readDrawio } from '../src/drawio'
 import { DRAWIO_LIMITS } from '../src/drawio/limits'
-import { arrow, box, cell, drawn, file as pages, geometry, page } from '../src/drawio/testing/file'
+import { arrow, box, cell, drawn, file as pages, geometry, packed, page } from '../src/drawio/testing/file'
 import { notMeantToRun } from '../src/model/notMeantToRun'
 import type { ArchDocument } from '../src/model/types'
 import { parseDocument, serializeDocument } from '../src/model/validate'
@@ -276,6 +276,14 @@ describe('superglass new --from-drawio: what the answer says', () => {
     expect((await reading(await fileOf(pages(one, other)), ['new', '--from-drawio', 'plan.drawio', '--dry-run'])).out.split('\n')[0]).toBe('Read page 1 of 2 of “plan.drawio”: 2 shapes, 1 connector. The other page was not read.')
   })
 
+  it('reads a file whose page is in the compressed form as it reads the same file in its plain form', async () => {
+    const boxes = page(box('a', 'Alpha', 0, 0), box('b', 'Beta', 300, 0), arrow('c', 'a', 'b'))
+    const looked = (text: string) => fileOf(text).then((file) => reading(file, ['new', '--from-drawio', 'plan.drawio', '--dry-run', '--server', 'http://127.0.0.1:1']))
+    const plain = await looked(pages(boxes))
+    expect(plain.out.split('\n')[0]).toBe('Read “plan.drawio”: 1 page, 2 shapes, 1 connector.')
+    expect(await looked(pages(await packed(boxes)))).toEqual(plain)
+  })
+
   it('with --dry-run says what the file holds and what would be left out, asks no server and writes nothing', async () => {
     const file = await fileOf(THREE_KINDS)
     const base = path.dirname(file)
@@ -416,14 +424,14 @@ describe('superglass new --from-drawio: a file of which nothing is made', () => 
     ])
   })
 
-  it('refuses the compressed form, a page with nothing drawn, a damaged file, a diagram of this app and a plain text, each in one sentence (exit 4)', async () => {
+  it('refuses a compressed page that is damaged, a page with nothing drawn, a damaged file, a diagram of this app and a plain text, each in one sentence (exit 4)', async () => {
     const why = async (text: string): Promise<string> => {
       const [exit, err] = await refused(await fileOf(text), ['new', '--from-drawio', 'plan.drawio'])
       expect(exit).toBe(EXIT.refused)
       return err
     }
     expect(await why('<mxfile><diagram id="p" name="Page-1">7VhNc5swEP01HN0BBMQ+Jk7aHtqZzOTQ9KjAGjQViJHl2M6vrwQSIMCJ7ThOO9OLvPu0+tp9vEV20Dzf</diagram></mxfile>')).toBe(
-      sentence("“plan.drawio” is saved in draw.io's compressed form, which Superglass does not open, so nothing was made."),
+      sentence('“plan.drawio” is a draw.io diagram, but the file is damaged or incomplete, so nothing was made.'),
     )
     expect(await why(pages(page()))).toBe(sentence('“plan.drawio” has nothing drawn on it that Superglass can open, so nothing was made.'))
     expect(await why(TWO.slice(0, -12))).toBe(sentence('“plan.drawio” is a draw.io diagram, but the file is damaged or incomplete, so nothing was made.'))

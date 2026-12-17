@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { ArchDocument, SubDiagram } from '../model/types'
 import { loadSample } from '../samples'
+import { roomFor } from '../testing/time'
 import { checkContent, checkWork, loopsLeft, ROUTE_WORK } from './check'
 import { tooLong } from './layoutShapes'
 import { applyOps, BATCH_LAYOUT_WORK_AT_MOST, TOO_MUCH_ARRANGING } from './ops'
@@ -59,7 +60,7 @@ describe('what the layouts of a batch ask of the check', () => {
     })
     expect(each).toBeGreaterThan(0)
     expect(asked).toEqual([begin * each, begin * each])
-  }, 60_000)
+  }, roomFor(53))
 
   it('layouts of a small drawing of many connectors are refused where the routes that their checks work out, with what their choosings of sides tell, have used the budget up, and one such layout is far under it', () => {
     const chain = createDocument('Chain')
@@ -148,7 +149,7 @@ describe('what a batch of layouts that somebody would send tells the budget', ()
       const drawing = withCopiesInside(loadSample(id)!, 8)
       expect(applyOps(drawing, Array.from({ length: 8 }, (_, at) => ({ op: 'layout', diagram: `big${at + 1}`, ...extra }))).results).toHaveLength(8)
     },
-    60_000,
+    roomFor(17),
   )
 
   it.each(['agent-platform-2027', 'ai-software-factory'])(

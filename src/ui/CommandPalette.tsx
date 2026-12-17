@@ -6,7 +6,7 @@ import { FIND_A_COMMAND } from '../commands/defs/help'
 import { layCfnTypeCommands } from '../commands/defs/insertCfn'
 import { refreshThemeCommands } from '../commands/defs/themes'
 import { withCfnTypes } from '../commands/palette/cfnTypeRows'
-import { layoutRows, rowAt, scrollToReveal, visibleRange } from '../commands/palette/layout'
+import { FIRST_VIEWPORT, layoutRows, rowAt, scrollToReveal, visibleRange } from '../commands/palette/layout'
 import { aboutRow, nextCommandIndex, paletteRows } from '../commands/palette/model'
 import { aboutDrawing, cannotBeGoneTo, enterDoes, listsThemHere, placeOf, withItems } from '../commands/palette/onDrawing'
 import type { DrawingRow } from '../commands/palette/onDrawing'
@@ -37,8 +37,6 @@ import '../commands/palette/palette.css'
 
 /** How many rows Page Up / Page Down move. */
 const PAGE = 10
-/** The height the list is assumed to have before it has been measured. */
-const FIRST_VIEWPORT = 408
 
 let listed: Command[] | null = null
 onCommandsChanged(() => {

@@ -14,6 +14,7 @@ import { summarize } from '../src/api'
 import { createDocument, createEdge, createNode } from '../src/model/defaults'
 import { KEPT_NAMED, keptNamed, parseDocument, serializeDocument } from '../src/model/validate'
 import { TECH } from '../src/name.mjs'
+import { roomFor } from '../src/testing/time'
 import { EXIT } from './errors'
 import { keptSaid } from './format'
 import type { Io } from './io'
@@ -416,7 +417,7 @@ describe('a drawing that keeps many properties', () => {
     const changed = await ran(['add-layer', place[0], 'Higher', ...place.slice(1), '--json'])
     expect(changed.out.length).toBeLessThan(2_000)
     expect((await ran(['add-layer', place[0], 'Highest', ...place.slice(1)])).err).toBe(manyLine(MANY))
-  }, 120_000)
+  }, roomFor(38))
 
   it('the server lists the first 50 and counts them all, in every answer that names them', async () => {
     const answer = async (method: string, at: string, body?: unknown): Promise<string> =>

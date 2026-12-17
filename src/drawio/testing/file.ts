@@ -35,6 +35,30 @@ export const drawn = (...cells: string[]): string => file(page(...cells))
 
 export const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text)
 
+/** Bytes as a raw deflate stream, made by the platform. */
+export async function deflated(bytes: Uint8Array): Promise<Uint8Array> {
+  const stream = new CompressionStream('deflate-raw')
+  const writer = stream.writable.getWriter()
+  void writer.write(new Uint8Array(bytes))
+  void writer.close()
+  const reader = stream.readable.getReader()
+  const pieces: Uint8Array[] = []
+  for (let next = await reader.read(); !next.done; next = await reader.read()) pieces.push(next.value)
+  const all = new Uint8Array(pieces.reduce((sum, piece) => sum + piece.length, 0))
+  pieces.reduce((at, piece) => (all.set(piece, at), at + piece.length), 0)
+  return all
+}
+
+/** Bytes in base64. */
+export function base64Of(bytes: Uint8Array): string {
+  let letters = ''
+  for (const byte of bytes) letters += String.fromCharCode(byte)
+  return btoa(letters)
+}
+
+/** The words of a page in the compressed form: its text in percent-encoding, as a raw deflate stream, in base64. */
+export const packed = async (text: string): Promise<string> => base64Of(await deflated(bytesOf(encodeURIComponent(text))))
+
 interface Seen {
   bytes: Uint8Array
   name: string

@@ -2184,9 +2184,13 @@ export async function importSource(workspace: string, given: { path?: string; te
   return { text: bytes.toString('utf8'), name: traceFileName(file) }
 }
 
-/** What the path of a draw.io file ends in that a tool reads: declared once for the tools. */
-const DRAWIO_ENDINGS = ['.drawio', '.dio'] as const
-const DRAWIO_ENDS_IN = DRAWIO_ENDINGS.join(' or ')
+/**
+ * What the path of a draw.io file ends in that a tool reads: declared once for the tools. draw.io also saves a
+ * diagram as .xml: of a file of that ending that is no draw.io diagram the reader says that it is none, and no
+ * character of it.
+ */
+const DRAWIO_ENDINGS = ['.drawio', '.dio', '.xml'] as const
+const DRAWIO_ENDS_IN = `${DRAWIO_ENDINGS.slice(0, -1).join(', ')} or ${DRAWIO_ENDINGS.at(-1)}`
 
 /** What `create_diagram` says of its key "fromDrawio", by which it reads a draw.io file. docs/mcp.md quotes the two refusals. */
 export const FROM_DRAWIO = Object.freeze({
@@ -2205,7 +2209,7 @@ export const FROM_DRAWIO = Object.freeze({
     `With "fromDrawio" the diagram is made from the file alone, and ${show(field)} does not go with it: send "name", and "id" where you want one, and change the diagram afterwards with apply_ops.`,
 })
 
-/** A draw.io file by its name: a path that ends in one of the two endings, in any case, with a name before it. */
+/** A draw.io file by its name: a path that ends in one of the endings, in any case, with a name before it. */
 const DRAWIO_AT_PATH: ReadAtPath = {
   ends: (wanted) => {
     const lower = wanted.trim().toLowerCase()

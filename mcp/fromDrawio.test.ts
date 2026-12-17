@@ -10,7 +10,7 @@ import type { RunningServer } from '../server'
 import { DEFAULT_MAX_BODY } from '../server/app'
 import { IMPORT_WORDS } from '../src/api/traces'
 import { DRAWIO_LIMITS } from '../src/drawio/limits'
-import { arrow, box, cell, drawn, file, page } from '../src/drawio/testing/file'
+import { arrow, box, cell, drawn, file, packed, page } from '../src/drawio/testing/file'
 import { leftOutLine, notChangedSays, readSays, refusedSays } from '../src/drawio/words'
 import { Backend } from './backend'
 import { createMcpServer, drawioSource, FROM_DRAWIO, IMPORT_NEEDS_WHOLE_PATH } from './server'
@@ -115,7 +115,8 @@ describe('create_diagram with "fromDrawio": what the tool says of the key', () =
     expect(takesTheKey).toHaveLength(1)
     const [{ name }] = takesTheKey
     expect(await said('README.md')).toContain(`an agent calls \`${name}\` over MCP`)
-    const endings = FROM_DRAWIO.endings.map((ending) => `\`${ending}\``).join(' or ')
+    const quoted = FROM_DRAWIO.endings.map((ending) => `\`${ending}\``)
+    const endings = `${quoted.slice(0, -1).join(', ')} or ${quoted.at(-1)}`
     expect(await said('docs/draw-io.md')).toContain(`the MCP tool \`${name}\` takes \`fromDrawio\` with the \`path\` of a ${endings} file`)
   })
 
@@ -242,15 +243,24 @@ describe('create_diagram with "fromDrawio": what is refused, each in one fixed s
     expect(FROM_DRAWIO.alone('layers')).toContain('"layers" does not go with it')
   })
 
-  it('a path with another ending, whether a file stands there or not', async () => {
+  it('a path that ends in .xml: a draw.io file is read, and another XML file is no draw.io diagram, in the one sentence of the reader', async () => {
     await written('plan.xml', TWO_BOXES)
+    const made = await call('create_diagram', { name: 'From XML', fromDrawio: { path: 'plan.xml' } })
+    expect(made.isError, made.text).toBeFalsy()
+    expect(made.text.split('\n').slice(2)).toEqual(['', readSays('plan.xml', { pages: 1, shapes: 2, connectors: 1 }), notChangedSays('plan.xml')])
+    await written('settings.xml', '<settings><server><id>central</id></server></settings>')
+    expect(await refusal({ name: 'Other', fromDrawio: { path: 'settings.xml' } })).toBe(refusedSays('settings.xml', { kind: 'notDrawio' }, 'made'))
+  })
+
+  it('a path with another ending, whether a file stands there or not', async () => {
+    await written('plan.txt', TWO_BOXES)
     await written('plan.drawio.svg', TWO_BOXES)
     await written('.drawio', TWO_BOXES)
-    for (const other of ['plan.xml', 'plan.drawio.svg', '.drawio', 'nothing.xml', 'plan.json', 'plan', 'plan.drawio.', 'plan.drawio/', '.dio', '.env', '/etc/passwd']) {
+    for (const other of ['plan.txt', 'plan.drawio.svg', '.drawio', 'nothing.txt', 'plan.json', '.xml', 'plan', 'plan.drawio.', 'plan.drawio/', '.dio', '.env', '/etc/passwd']) {
       expect(await refusal({ name: 'Other', fromDrawio: { path: other } }), other).toBe(FROM_DRAWIO.ending)
     }
     // Before the disk is asked: also where the workspace is no folder of this computer.
-    await expect(drawioSource('/no/such/workspace', 'plan.xml')).rejects.toThrow(FROM_DRAWIO.ending)
+    await expect(drawioSource('/no/such/workspace', 'plan.txt')).rejects.toThrow(FROM_DRAWIO.ending)
   })
 
   it('a relative path where the workspace is no folder on this computer; a whole path is read', async () => {
@@ -297,9 +307,16 @@ describe('create_diagram with "fromDrawio": what is refused, each in one fixed s
     expect(said).toMatch(/is not a draw\.io diagram, so nothing was made\.$/)
   })
 
-  it('what the reader refuses is said in its sentence, with the ending of a diagram that was not made: a page in the compressed form', async () => {
+  it('a file whose page is in the compressed form is read as its plain form: what was read and that the file was not changed', async () => {
+    await written('packed.drawio', file(await packed(page(box('a', 'Alpha', 0, 0), box('b', 'Beta', 300, 0), arrow('c', 'a', 'b')))))
+    const answer = await call('create_diagram', { name: 'Unpacked', fromDrawio: { path: 'packed.drawio' } })
+    expect(answer.isError, answer.text).toBeFalsy()
+    expect(answer.text.split('\n').slice(2)).toEqual(['', readSays('packed.drawio', { pages: 1, shapes: 2, connectors: 1 }), notChangedSays('packed.drawio')])
+  })
+
+  it('what the reader refuses is said in its sentence, with the ending of a diagram that was not made: a compressed page that is damaged', async () => {
     await written('packed.drawio', '<mxfile><diagram id="p" name="Page-1">7VhNc5swEP01HN0BBMQ+Jk7aHtqZzOTQ9KjAGjQViJHl2M6vrwQSIMCJ7ThOO9OLvPu0+tp9vEV20Dzf</diagram></mxfile>')
-    expect(await refusal({ name: 'Packed', fromDrawio: { path: 'packed.drawio' } })).toBe(refusedSays('packed.drawio', { kind: 'compressed' }, 'made'))
+    expect(await refusal({ name: 'Packed', fromDrawio: { path: 'packed.drawio' } })).toBe(refusedSays('packed.drawio', { kind: 'damaged' }, 'made'))
   })
 
   it('an id that is taken: the words of a diagram that exists, and nothing is made', async () => {
@@ -340,7 +357,7 @@ describe('create_diagram with "fromDrawio": no answer and no refusal says a word
 
   it('for every refusal of such a file: another ending, damaged, nothing drawn, the compressed form, no draw.io diagram, too large, a key beside it', async () => {
     const refused: Array<[string, string]> = [
-      ['hostile.xml', hostile],
+      ['hostile.txt', hostile],
       ['damaged.drawio', hostile.slice(0, hostile.indexOf('</root>'))],
       ['empty.drawio', `<mxfile><diagram name="${word('PAGE')}"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0" value="${word('LAYER')}"/></root></mxGraphModel></diagram></mxfile>`],
       ['packed.drawio', `<mxfile><diagram name="${word('PAGE')}">${word('PACKED')}</diagram></mxfile>`],

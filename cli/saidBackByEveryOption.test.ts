@@ -8,6 +8,7 @@ import { FILE_LIMITS } from '../src/files/limits'
 import { fileNameWritten } from '../src/model/fileEnds'
 import { LIMITS } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
+import { roomFor } from '../src/testing/time'
 import { LONGEST_ADDRESS } from './client'
 import { GLOBAL_OPTIONS } from './command'
 import type { Command } from './command'
@@ -106,8 +107,12 @@ const ARGUMENTS_TRIED = 4
 const MOST_REFUSED = 2000
 /** The most of a text that an answer says in all where the command did what was asked, in UTF-16 units. */
 const MOST_OF_THE_TEXT = 2000
-/** A command with many verbs and options is tried some thousand times: the time one case may take, in milliseconds. */
-const LONG_WALK = 120_000
+/**
+ * A command with many verbs and options is tried some thousand times: the time one case may take, in milliseconds.
+ * The cases of a walk run side by side, so each takes as long as all of them: `view` takes 15 s alone and 60 s
+ * where the whole folder runs on one processor.
+ */
+const LONG_WALK = roomFor(60)
 /** The diagram file that stands in every folder. */
 const DIAGRAM_FILE = './f.superglass.json'
 /** An honest word after a verb, where the verb reads its options only once it has found what the word names. */

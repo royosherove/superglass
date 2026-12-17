@@ -109,8 +109,8 @@ arguments are the server's own.
   `open_in_browser` and `send_live_events`. Two of the allowed read a file at a path that the agent names,
   anywhere on this computer that you can read. `run_scenario` reads only a file whose name ends in `.json`,
   `.jsonl` or `.ndjson`, and of one that is no trace it says that it is none, and no character of it.
-  `create_diagram` reads only a file whose name ends in `.drawio` or `.dio`, and of one that is no draw.io
-  diagram it says that it is none, and no character of it.
+  `create_diagram` reads only a file whose name ends in `.drawio`, `.dio` or `.xml`, and of one that is no
+  draw.io diagram it says that it is none, and no character of it.
 - Nobody is asked (`--permission-prompts none`), and what is not allowed by name is denied
   (`--permission-mode dontAsk`).
 - No slash commands. Your own login and user settings are used (`--setting-sources user`), and no project
@@ -535,7 +535,8 @@ never written.
   shapes with their place, size and label, and the connectors between two shapes. Colours, pictures, icons and
   links are not read. The message that follows says what was left out.
 - **The bounds.** A file of more than 32 MB, or with more than 1,000 shapes or 1,000 connectors, is not opened.
-  Elements lie at most 64 deep. A label is read up to 65,536 bytes and kept up to 10,000 characters, the
+  A page saved in draw.io's compressed form is unpacked a piece at a time, and the file is not opened when the
+  page unpacks to more than 32 MB. Elements lie at most 64 deep. A label is read up to 65,536 bytes and kept up to 10,000 characters, the
   labels of one file up to 1,000,000 characters in all, a style is read up to 8,192 bytes, an id up to 64
   bytes, a number up to 32 characters. A shape stands within 1,000,000 units of the middle, with sides from 1
   to 100,000, under at most 32 parents. The diagram gets at most 200 layers: what lies on a later layer of the
@@ -547,7 +548,7 @@ the same bounds. The diagram that is made is written into the workspace or into 
 sent to the Superglass server that the command talks to; the draw.io file itself is sent nowhere.
 
 The MCP server reads such a file too, at a path that an agent names (`create_diagram` with `fromDrawio`):
-in its own process, by the same bounds, and only where the path ends in `.drawio` or `.dio`.
+in its own process, by the same bounds, and only where the path ends in `.drawio`, `.dio` or `.xml`.
 
 ## What Superglass reads from a pack from somebody else
 

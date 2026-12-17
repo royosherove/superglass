@@ -64,6 +64,8 @@ export interface XmlListener {
    * text is then stepped over without a look.
    */
   holds?(words: Held): boolean
+  /** Text stands in these bytes of the file, counted from the first byte that the walk took: told as it is met, whichever element is open. */
+  stands?(from: number, to: number): void
 }
 
 const LESS = 0x3c
@@ -242,7 +244,9 @@ export class XmlWalk {
     while (at < bytes.length) {
       if (this.state === TEXT) {
         const tag = bytes.indexOf(LESS, at)
-        if (this.listener.holds) this.gather(bytes, at, tag < 0 ? bytes.length : tag)
+        const end = tag < 0 ? bytes.length : tag
+        if (this.listener.holds) this.gather(bytes, at, end)
+        if (end > at) this.listener.stands?.(this.taken + at, this.taken + end)
         if (tag < 0) break
         this.state = TAG
         at = tag + 1

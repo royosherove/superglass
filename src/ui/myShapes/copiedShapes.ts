@@ -243,6 +243,12 @@ function sayWhatIsNotLaid(): void {
   }
 }
 
+/** The name that a laid shape has in its own file, without its pack's, by the id of its concept; undefined for a shape that no laying read. */
+export function ownNameOfCopiedShape(id: string): string | undefined {
+  const pack = packOfCopiedShape(id)
+  return pack === null ? undefined : read.get(pack)?.shapes.find((shape) => shape.concept.id === id)?.own
+}
+
 let watching = false
 
 /** From the first laying on, a drawing that is opened is looked at for shapes of copied packs that are not laid. */

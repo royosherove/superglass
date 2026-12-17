@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { packArtIds, packArtwork } from '../../art/registry'
 import { buildRelief } from '../../art/relief'
 import type { Vec2 } from '../../model/types'
+import { roomFor } from '../../testing/time'
 import { artOutlines } from './artOutline'
 import { GLOW_OPACITY, GLOW_WIDTH } from './constants'
 import { glowGeometry, glowReach } from './glow'
@@ -150,7 +151,7 @@ describe('the glow round a picture', () => {
 
   // Every point of every outline of every picture of every shape theme: the one long test here, and longer with
   // each picture a theme gains. It is given the time that takes on a busy machine, not the usual five seconds.
-  it('goes round every part of every built-in picture, each point no nearer to other outline than to its own', { timeout: 60_000 }, () => {
+  it('goes round every part of every built-in picture, each point no nearer to other outline than to its own', { timeout: roomFor(54) }, () => {
     const ids = packArtIds()
     expect(ids.length).toBeGreaterThan(400)
     for (const id of ids) {

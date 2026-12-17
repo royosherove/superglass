@@ -25,7 +25,7 @@ const FIXTURES: ReadonlyArray<[what: string, text: string]> = [
   ['an arrow that ends on no shape', drawn(box('a', 'Alpha', 0, 0), arrow('c', 'a', 'nowhere'))],
   ['two pages', file('<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel>'.replace('</root>', `${box('a', 'Alpha', 0, 0)}</root>`), '<mxGraphModel><root><mxCell id="0"/></root></mxGraphModel>')],
   ['nothing drawn', drawn()],
-  ['the compressed form', '<mxfile><diagram>7VhNc5swEP01HN0BBMQ</diagram></mxfile>'],
+  ['a compressed page that is damaged', '<mxfile><diagram>7VhNc5swEP01HN0BBMQ</diagram></mxfile>'],
   ['a file that ends early', drawn(box('a', 'Alpha', 0, 0)).slice(0, -20)],
   ['a text that is no such file', '<notes><note>Call back</note></notes>'],
 ]

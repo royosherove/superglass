@@ -5,11 +5,13 @@ import type { ConceptSpec } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { FIRST_ROWS } from '../palette/firstRows'
+import { ROWS_AT_ONCE } from '../palette/layout'
 import type { PaletteItem } from '../palette/model'
+import { shapesNamed } from '../palette/named'
 import { runRow } from '../palette/pickLands'
 import { landAtPull } from '../palette/pullLands'
 import { enter, offered } from '../palette/tableStates'
-import { listed } from '../palette/testkit'
+import { listed, underTheFold } from '../palette/testkit'
 import { getCommand, installHotkeys, runCommand } from '../registry'
 import { registerEveryCommand } from './everyCommand'
 import { commandMeta } from '../meta'
@@ -80,6 +82,14 @@ describe('a copied pack\'s shapes in the list of commands', () => {
     }
   })
 
+  it('stand among the rows the list shows at once where their whole name is typed, in the last place, though more shapes of the app hold the word than the list shows: "table"', () => {
+    enter('B0')
+    lay([{ concept: concept('table', 'Table') }])
+    expect(listed(offered(), 'table', [], true).filter((row) => !isCopied(row)).length).toBeGreaterThan(ROWS_AT_ONCE)
+    expect(underTheFold(offered(), 'insert.concept.x-hello.table', ['table', 'Table'])).toEqual([])
+    expect(listed(offered(), 'table', [], true)[ROWS_AT_ONCE - 1].command.id).toBe('insert.concept.x-hello.table')
+  })
+
   it('are no row while nothing is typed: the list opens as it does without a pack', () => {
     enter('B0')
     const before = ids(listed(offered(), ''))
@@ -95,7 +105,7 @@ describe('a copied pack\'s shapes in the list of commands', () => {
     expect(copied[0].command.title).toBe('Part · Hello pack')
   })
 
-  it('turn no row of the table of first rows: with a pack that names "Queue" and "Agent" every typing lists what it listed, and the pack\'s shapes after it', () => {
+  it('turn no row of the table of first rows: with a pack that names "Queue" and "Agent" every typing leads with the row it led with and lists the rows it listed, the shapes typed by their whole name in their order and the others in theirs; the pack\'s shapes stand after them, but for one typed by its whole name', () => {
     // Every typing of the table that holds a word of the pack's names, and every seventh of the others: the list is long.
     const names = NAMESAKES.map((shape) => shape.concept.label.toLowerCase())
     const typings = [...new Map(FIRST_ROWS.map((row) => [`${row.state} ${row.typed} ${(row.usedLast ?? []).join(' ')}`, row])).values()].filter(
@@ -106,13 +116,20 @@ describe('a copied pack\'s shapes in the list of commands', () => {
     for (const state of new Set(typings.map((row) => row.state))) {
       const rows = typings.filter((row) => row.state === state)
       enter(state)
-      const before = rows.map((row) => ids(listed(offered(), row.typed, row.usedLast)))
+      const before = rows.map((row) => listed(offered(), row.typed, row.usedLast))
       lay(NAMESAKES)
       rows.forEach((row, at) => {
         const after = listed(offered(), row.typed, row.usedLast)
-        const copied = after.filter(isCopied)
-        const own = after.slice(0, after.length - copied.length)
-        if (copied.length > 8 || own.some(isCopied) || ids(own).join('\n') !== before[at].join('\n')) turned.push(`${state}: ${row.typed}`)
+        const named = shapesNamed(offered(), row.typed)
+        const isNamed = (one: PaletteItem): boolean => named.has(one.command)
+        const own = after.filter((one) => !isCopied(one))
+        // A shape typed by its whole name may pass a row to stand where the list shows it at once (../palette/named.ts): the named and the others each keep their order.
+        const inOrder = (which: (one: PaletteItem) => boolean): boolean => ids(own.filter(which)).join('\n') === ids(before[at].filter(which)).join('\n')
+        const behind = after.filter((one) => !(isCopied(one) && isNamed(one))).slice(own.length)
+        // The first row is the one it was; where the typing found no row of the list's own, it finds none now.
+        const leadsAsBefore = before[at].length === 0 ? own.length === 0 : after[0].command === before[at][0].command
+        const stands = after.filter(isCopied).length <= 8 && behind.every(isCopied) && leadsAsBefore && inOrder(isNamed) && inOrder((one) => !isNamed(one))
+        if (!stands) turned.push(`${state}: ${row.typed}`)
       })
       lay([])
     }

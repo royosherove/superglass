@@ -9,6 +9,10 @@ export const ROW_HEIGHT = 32
 export const HEADING_HEIGHT = 30
 /** Empty space above the first row and below the last one. */
 export const LIST_PADDING = 4
+/** The height the list has in a window that leaves it its whole room: what it is taken to have before it has been measured. */
+export const FIRST_VIEWPORT = 408
+/** How many command rows stand whole in that height: what a person sees of a search before they scroll. */
+export const ROWS_AT_ONCE = Math.floor((FIRST_VIEWPORT - LIST_PADDING) / ROW_HEIGHT)
 /** Rows this far (in pixels) above and below the visible part are drawn as well, so scrolling never shows a gap. */
 const OVERSCAN = 240
 

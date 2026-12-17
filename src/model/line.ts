@@ -45,12 +45,23 @@ const DIRECTION_MARKS = new RegExp(`[${mark(0x202a)}-${mark(0x202e)}${mark(0x206
 /** The two separators that end a line and a paragraph without a line feed (U+2028, U+2029). */
 const SEPARATORS = new RegExp(`[${mark(0x2028)}${mark(0x2029)}]`, 'g')
 
-/** What a cleaning does with a text: which units go, which are written as a line feed, and whether the tag block goes and a run of line breaks and tabs becomes one space. */
-interface Cleaning {
+/**
+ * What a cleaning does with a text: which units go, which are written as a line feed, and whether the tag block
+ * goes and a run of line breaks and tabs becomes one space. For words that are read as a sentence: which units
+ * are each a space, a run of them one space (`blanks`), and whether a run of them that holds a line feed is
+ * one line feed (`lineFeedsStay`: else a line feed is what `blanks` says of it). A unit that ends a line is a
+ * line end, whatever `blanks` says of it.
+ *
+ * Each expression is asked of one unit at a time, and of a whole text by its source alone: its flags are not
+ * read, so none may be written in a way that needs one (a class of a property, which needs `u`).
+ */
+export interface Cleaning {
   readonly dropped?: RegExp
   readonly lineEnds?: RegExp
   readonly tagBlock?: boolean
   readonly oneBlank?: boolean
+  readonly blanks?: RegExp
+  readonly lineFeedsStay?: boolean
 }
 
 const KEPT = 0
@@ -61,10 +72,13 @@ const TAG_FIRST = 4
 const TAG_SECOND = 5
 const FLAG_START = 6
 const BLANK = 7
+const FEED_IN_BLANKS = 8
 const TAG_FIRST_UNIT = 0xdb40
 const LINE_FEED = 0x0a
 const TAB = 0x09
 const SPACE = 0x20
+/** What a run of blanks has written so far: nothing (no run), a space or a line feed. */
+const NO_RUN = 0
 
 /** What a cleaning does with each unit there is, read once from its expressions so that every set of marks is written in one place. */
 function unitsOf(cleaning: Cleaning): Uint8Array {
@@ -72,7 +86,9 @@ function unitsOf(cleaning: Cleaning): Uint8Array {
   for (let unit = 0; unit < by.length; unit += 1) {
     const written = String.fromCharCode(unit)
     if (cleaning.oneBlank && (unit === LINE_FEED || unit === TAB)) by[unit] = BLANK
+    else if (cleaning.lineFeedsStay && unit === LINE_FEED) by[unit] = FEED_IN_BLANKS
     else if (cleaning.lineEnds && written.search(cleaning.lineEnds) === 0) by[unit] = cleaning.oneBlank ? BLANK : unit === 0x0d ? RETURN : LINE_END
+    else if (cleaning.blanks && written.search(cleaning.blanks) === 0) by[unit] = BLANK
     else if (cleaning.dropped && written.search(cleaning.dropped) === 0) by[unit] = DROPPED
   }
   if (cleaning.tagBlock) {
@@ -114,14 +130,15 @@ const partOf = (count: number): string => String.fromCharCode.apply(undefined, c
  *
  * The tag block as its rule says: a run of first halves is counted and not written until the unit after it is
  * read. A second half there takes the run and the second halves after it; any other unit lets the run stay.
- * A run of line breaks and tabs that becomes one space is a run of what is written: marks that go do not part it.
+ * A run of blanks that becomes one space or one line feed is a run of what is written: marks that go do not
+ * part it. A block is made a part only when the next unit needs its room, so the unit written last is in it.
  */
 function walked(text: string, by: Uint8Array): string {
   const parts: string[] = []
   let filled = 0
   let firsts = 0
   let secondsGo = false
-  let blank = false
+  let run = NO_RUN
   const length = text.length
   for (let at = 0; at < length; at += 1) {
     let unit = text.charCodeAt(at)
@@ -142,21 +159,30 @@ function walked(text: string, by: Uint8Array): string {
     secondsGo = false
     if (firsts > 0) {
       for (; firsts > 0; firsts -= 1) {
-        block[filled] = TAG_FIRST_UNIT
-        filled += 1
         if (filled === BLOCK) {
           parts.push(partOf(BLOCK))
           filled = 0
         }
+        block[filled] = TAG_FIRST_UNIT
+        filled += 1
       }
-      blank = false
+      run = NO_RUN
     }
     if (what === BLANK) {
-      if (blank) continue
-      blank = true
+      if (run !== NO_RUN) continue
+      run = SPACE
       unit = SPACE
+    } else if (what === FEED_IN_BLANKS) {
+      if (run === LINE_FEED) continue
+      const spaced = run === SPACE
+      run = LINE_FEED
+      if (spaced) {
+        // The space that the run began with is its line feed: it is the unit written last, and the block is emptied only before a unit is written.
+        block[filled - 1] = LINE_FEED
+        continue
+      }
     } else {
-      blank = false
+      run = NO_RUN
       if (what === LINE_END) unit = LINE_FEED
       else if (what === RETURN) {
         unit = LINE_FEED
@@ -166,39 +192,45 @@ function walked(text: string, by: Uint8Array): string {
         const last = flagEnd(text, at, by) - 1
         for (; at < last; at += 1) {
           if (by[text.charCodeAt(at)] === DROPPED) continue
-          block[filled] = text.charCodeAt(at)
-          filled += 1
           if (filled === BLOCK) {
             parts.push(partOf(BLOCK))
             filled = 0
           }
+          block[filled] = text.charCodeAt(at)
+          filled += 1
         }
         if (last >= 0) unit = text.charCodeAt(last)
       }
     }
+    if (filled === BLOCK) {
+      parts.push(partOf(BLOCK))
+      filled = 0
+    }
     block[filled] = unit
     filled += 1
-    if (filled === BLOCK) {
-      parts.push(partOf(BLOCK))
-      filled = 0
-    }
   }
   for (; firsts > 0; firsts -= 1) {
-    block[filled] = TAG_FIRST_UNIT
-    filled += 1
     if (filled === BLOCK) {
       parts.push(partOf(BLOCK))
       filled = 0
     }
+    block[filled] = TAG_FIRST_UNIT
+    filled += 1
   }
   parts.push(partOf(filled))
   return parts.length === 1 ? parts[0] : parts.join('')
 }
 
-/** A cleaning as a function of the text. A text that holds nothing that the cleaning touches is answered as it is, by one search. */
-function cleanerOf(cleaning: Cleaning): (text: string) => string {
+/**
+ * A cleaning as a function of the text. A text that holds nothing that the cleaning touches is answered as it is,
+ * by one search. Exported for a reader whose words have a rule of their own: its marks stay written where the
+ * rule is, and the walk, the block it writes into and the rule of the tag block are these.
+ */
+export function cleanerOf(cleaning: Cleaning): (text: string) => string {
   const touched = new RegExp(
-    [cleaning.dropped?.source, cleaning.lineEnds?.source, cleaning.tagBlock ? '\\udb40' : undefined, cleaning.oneBlank ? '[\\n\\t]' : undefined].filter((source) => source !== undefined).join('|'),
+    [cleaning.dropped?.source, cleaning.lineEnds?.source, cleaning.blanks?.source, cleaning.tagBlock ? '\\udb40' : undefined, cleaning.oneBlank ? '[\\n\\t]' : undefined, cleaning.lineFeedsStay ? '\\n' : undefined]
+      .filter((source) => source !== undefined)
+      .join('|'),
   )
   let by: Uint8Array | undefined
   return (text) => (text.search(touched) < 0 ? text : walked(text, (by ??= unitsOf(cleaning))))
@@ -225,6 +257,9 @@ export function cleanText(value: string, mode: 'label' | 'name' | 'line'): strin
 
 /** A text of a file with each separator of lines or of paragraphs written as the line break that it is. */
 export const withLineBreaks = cleanerOf({ lineEnds: SEPARATORS })
+
+/** A text with every run of white space written as one space. */
+export const withSingleSpaces = cleanerOf({ blanks: /\s/ })
 
 const AS_ONE_LINE = cleanerOf({ lineEnds: new RegExp(`${LINE_ENDS.source}|${SEPARATORS.source}`), dropped: UNSAFE_TEXT, tagBlock: true, oneBlank: true })
 const WITHOUT_DIRECTION = cleanerOf({ dropped: DIRECTION_MARKS, tagBlock: true })

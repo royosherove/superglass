@@ -1,3 +1,4 @@
+import { withSingleSpaces } from './line'
 import type { ID, Seconds } from './types'
 
 /**
@@ -79,7 +80,7 @@ function keptNumber(field: TodayNumber, value: unknown): number | undefined {
 
 /** The name as it is kept: one line, trimmed, cut at its limit. */
 function keptName(words: string): string {
-  return words.replace(/\s+/g, ' ').trim().slice(0, TODAY_LIMITS.from).trim()
+  return withSingleSpaces(words).trim().slice(0, TODAY_LIMITS.from).trim()
 }
 
 /** Today as it is kept: each number within its limit, an empty field left out; undefined where nothing is left. */

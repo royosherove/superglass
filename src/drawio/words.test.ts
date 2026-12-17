@@ -64,7 +64,8 @@ describe('the sentences of a draw.io file that is opened', () => {
   it('says in one sentence why a file was not opened', () => {
     const says = (name: string, refused: Parameters<typeof refusedSays>[1]): string => refusedSays(name, refused, 'opened')
     expect(says('big.drawio', { kind: 'tooLarge' })).toBe('“big.drawio” is too large to open as a diagram (over 32 MB), so nothing was opened.')
-    expect(says('plan.drawio', { kind: 'compressed' })).toBe("“plan.drawio” is saved in draw.io's compressed form, which Superglass does not open, so nothing was opened.")
+    expect(says('plan.drawio', { kind: 'unpacksTooLarge' })).toBe("“plan.drawio” is saved in draw.io's compressed form and unpacks to over 32 MB, too large to open as a diagram, so nothing was opened.")
+    expect(says('plan.drawio', { kind: 'noUnpacking' })).toBe("“plan.drawio” is saved in draw.io's compressed form, which this browser cannot unpack, so nothing was opened.")
     expect(says('plan.drawio', { kind: 'nothingDrawn' })).toBe('“plan.drawio” has nothing drawn on it that Superglass can open, so nothing was opened.')
     expect(says('plan.drawio', { kind: 'damaged' })).toBe('“plan.drawio” is a draw.io diagram, but the file is damaged or incomplete, so nothing was opened.')
   })

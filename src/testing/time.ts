@@ -40,6 +40,16 @@ export function inTheHostsCheck(ci = process.env.CI): boolean {
  */
 export const itByTheClock = it.skipIf(inTheHostsCheck())
 
+/**
+ * The bound in ms of a row that is heavy by what it works out: four times the slowest run of it that was
+ * measured, in seconds, on any machine. Such a bound is there for a row that hangs; a runner that is slow is no
+ * finding. The row says its measure where it sets its bound, so the next measure has a figure to hold against.
+ */
+export function roomFor(slowestSeconds: number): number {
+  if (!(slowestSeconds > 0) || !Number.isFinite(slowestSeconds)) throw new Error(`A bound is four times a measure of some seconds, not of ${slowestSeconds}.`)
+  return Math.ceil(slowestSeconds) * 4000
+}
+
 /** The time on the wall in ms: it goes on while the work waits for a processor. */
 const wallMs = (): number => performance.now()
 

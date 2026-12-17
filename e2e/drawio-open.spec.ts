@@ -34,7 +34,8 @@ const PLAN = drawn(
   arrow('e', 'source="b" target="c"'),
   arrow('f', 'source="a"'),
 )
-const COMPRESSED = '<mxfile><diagram name="Page-1">7VhNc5swEP01HN0BBMQ+Jk7aHtqZzOTQ9KjAGjQViJHl2M6vrwQSIMCJ7ThOO9OLvPu0+tp9vEV20Dzf</diagram></mxfile>'
+/** A page in the compressed form that was cut: a damaged file. */
+const CUT = '<mxfile><diagram name="Page-1">7VhNc5swEP01HN0BBMQ+Jk7aHtqZzOTQ9KjAGjQViJHl2M6vrwQSIMCJ7ThOO9OLvPu0+tp9vEV20Dzf</diagram></mxfile>'
 
 const OPENED = `Opened “plan.drawio” as a new diagram, in Superglass's own colours. Left out: 1 picture, now a plain box; 1 connector that ends on no shape. The draw.io file stays as it is.`
 
@@ -97,8 +98,8 @@ for (const [ui, shell] of [
     await expect.poll(async () => (await onStage(page)).unsaved).toBe(false)
 
     const stood = await onStage(page)
-    await openByKeys(page, 'old.drawio', COMPRESSED)
-    await expect(page.locator(SAID[shell]).filter({ hasText: 'old.drawio' }).first()).toContainText("“old.drawio” is saved in draw.io's compressed form, which Superglass does not open, so nothing was opened.", { timeout: 60_000 })
+    await openByKeys(page, 'old.drawio', CUT)
+    await expect(page.locator(SAID[shell]).filter({ hasText: 'old.drawio' }).first()).toContainText('“old.drawio” is a draw.io diagram, but the file is damaged or incomplete, so nothing was opened.', { timeout: 60_000 })
     expect(await tabs(page)).toEqual([first, 'plan*'])
     expect(await onStage(page)).toEqual(stood)
 

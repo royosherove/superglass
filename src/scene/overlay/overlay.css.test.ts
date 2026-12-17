@@ -41,6 +41,14 @@ describe('the style sheet of the field in which a text is typed, where a word is
     expect(declarations(overlay, '.so-editor__input').get('overflow-wrap')).toBe('var(--so-break, anywhere)')
     expect(copy.get('overflow-wrap')).toBe('var(--so-break, anywhere)')
   })
+
+  // Such a field is set from the left and placed by its middle: a box wider than its words stands them beside the
+  // words of the stage. A box narrower than a line that is not broken does the same, so the least content stays.
+  it('gives a field of the monospace font no empty thing in its cell, so that the box is as wide as its words, and leaves the least width of the box as the one rule says it', () => {
+    const mono = sheet('assets/fonts/dejavu-sans-mono/mono.css')
+    expect([...declarations(mono, ".so-editor[data-font='mono']::before")]).toEqual([['content', 'none']])
+    expect(rules(mono).filter((rule) => declared(rule.body).some(([property]) => property === 'min-width'))).toEqual([])
+  })
 })
 
 /**

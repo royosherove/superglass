@@ -2,6 +2,7 @@ import { linesOf, neighbours } from './explanation'
 import type { SharedMark } from './explanation'
 import { ADD_PICTURE, linkOf, readExplanation } from './explanationRead'
 import type { ReadExplanation } from './explanationRead'
+import { cleanerOf } from './line'
 import type { ExplanationBlock, ExplanationRun } from './types'
 
 /**
@@ -187,6 +188,9 @@ export const pictureMark = (alt: string, n: number): string => `![${alt.replace(
 /** The pictures of these blocks as a dialog takes them in its hand: the n-th is "picture n" of `marksOfBlocks`. */
 export const picturesOfBlocks = (blocks: readonly ExplanationBlock[]): Array<string | undefined> => blocks.flatMap((block) => (block.block === 'picture' ? [block.src] : []))
 
+/** What is typed with each carriage return, with its line feed or alone, written as the line feed that it is. */
+const withLineFeeds = cleanerOf({ lineEnds: /\r\n?/g })
+
 /**
  * What a person typed in the field as an explanation, through the one reader: its blocks, and a sentence for
  * whatever the reader left out or read another way than it was written. Lines that follow each other are the
@@ -226,7 +230,7 @@ export function blocksOfMarks(text: string, pictures: PicturesInHand = []): Read
     const src = pictures[n - 1]
     blocks.push(src === undefined ? { block: 'picture', alt } : { block: 'picture', src, alt })
   }
-  for (const typed of text.replace(/\r\n?/g, '\n').split('\n')) {
+  for (const typed of withLineFeeds(text).split('\n')) {
     const row = typed.trim()
     const mark = begun(row)
     const picture = PICTURE.exec(row)

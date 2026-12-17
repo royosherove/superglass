@@ -6,7 +6,7 @@ import type { LeftOut, LeftOutKind } from './kinds'
 import { DRAWIO_LIMITS } from './limits'
 
 /** Why a file is not read into a diagram. Of one that holds too many, `shapes` counts every cell that is no connector, the first layer aside. */
-export type Refused = { kind: 'tooLarge' | 'compressed' | 'nothingDrawn' | 'damaged' | 'notDrawio' } | { kind: 'tooMany'; shapes: number; connectors: number }
+export type Refused = { kind: 'tooLarge' | 'unpacksTooLarge' | 'noUnpacking' | 'nothingDrawn' | 'damaged' | 'notDrawio' } | { kind: 'tooMany'; shapes: number; connectors: number }
 
 const count = (n: number): string => n.toLocaleString('en-US')
 
@@ -64,14 +64,19 @@ function tooMany(others: number, connectors: number): string {
   return `holds ${held}, and ${count(most)}${both ? ' of either' : ''} is the most that is opened`
 }
 
+/** So many bytes as a sentence says a bound. */
+const megabytes = (bytes: number): string => `${count(bytes / DRAWIO_LIMITS.megabyte)} MB`
+
 function why(refused: Refused): string {
   switch (refused.kind) {
     case 'tooLarge':
-      return `is too large to open as a diagram (over ${count(DRAWIO_LIMITS.fileBytes / DRAWIO_LIMITS.megabyte)} MB)`
+      return `is too large to open as a diagram (over ${megabytes(DRAWIO_LIMITS.fileBytes)})`
     case 'tooMany':
       return tooMany(refused.shapes, refused.connectors)
-    case 'compressed':
-      return `is saved in ${FORMAT}'s compressed form, which ${NAME.display} does not open`
+    case 'unpacksTooLarge':
+      return `is saved in ${FORMAT}'s compressed form and unpacks to over ${megabytes(DRAWIO_LIMITS.unpackedBytes)}, too large to open as a diagram`
+    case 'noUnpacking':
+      return `is saved in ${FORMAT}'s compressed form, which this browser cannot unpack`
     case 'nothingDrawn':
       return `has nothing drawn on it that ${NAME.display} can open`
     case 'damaged':

@@ -79,13 +79,15 @@ async function call(method: string, pathname: string, body?: unknown): Promise<{
 /** What the view route of a drawing answers a list from the agent of a chat, as its tool sends it: the list and the chat's id. */
 const asAgent = (chat: string | undefined, action: Record<string, unknown>, drawing = 'flow') => call('POST', `/api/diagrams/${drawing}/ui`, { actions: [{ type: 'factory', ...action }], ...(chat === undefined ? {} : { chat }) })
 
-/** Starts a turn of the stand-in agent that stays at work for more than a second. */
+/** Starts a turn of the stand-in agent that stays at work until the test lets it go: no pause of the stand-in is the time a test has. */
 async function turnBegins(chat: string, message: string, suggested?: string[]): Promise<void> {
   const started = await call('POST', `/api/agent/chats/${chat}/turns`, { diagram: 'flow', message, harness: 'fake', ...(suggested ? { suggested } : {}) })
   expect(started.status, JSON.stringify(started.body)).toBe(202)
 }
 
+/** Lets the turn go and waits until the chat says that none runs. */
 async function turnEnds(chat: string): Promise<void> {
+  expect((await call('DELETE', `/api/agent/chats/${chat}/turn`)).body.stopped, chat).toBe(true)
   for (let i = 0; i < 400; i++) {
     const said = await call('GET', `/api/agent/chats/${chat}`)
     if (said.status === 200 && said.body.running === null) return
@@ -96,7 +98,7 @@ async function turnEnds(chat: string): Promise<void> {
 
 describe('the view route, asked by the agent of a chat', () => {
   it('starts a presentation in a turn that the person typed, and refuses it once that turn is over', async () => {
-    await turnBegins('typed', 'Walk me through it. fake:slow')
+    await turnBegins('typed', 'Walk me through it. fake:hang')
     const during = await asAgent('typed', { present: true })
     expect(during.status, JSON.stringify(during.body)).toBe(200)
     expect(during.body.actions).toEqual([{ type: 'factory', present: true }])
@@ -106,7 +108,7 @@ describe('the view route, asked by the agent of a chat', () => {
   })
 
   it('refuses it in a turn whose whole message the app wrote, and for a chat that nobody knows', async () => {
-    const pressed = 'Present this drawing. fake:slow'
+    const pressed = 'Present this drawing. fake:hang'
     await turnBegins('pressed', pressed, [pressed])
     const during = await asAgent('pressed', { present: true, slide: 2 })
     expect([during.status, during.body.error]).toEqual([403, NOT_STARTED])
@@ -116,7 +118,7 @@ describe('the view route, asked by the agent of a chat', () => {
   })
 
   it('starts one only in the drawing that its chat is about: another drawing is refused in a sentence of its own, and a slide and an end stay free there', async () => {
-    await turnBegins('elsewhere', 'Walk me through it. fake:slow')
+    await turnBegins('elsewhere', 'Walk me through it. fake:hang')
     const other = await asAgent('elsewhere', { present: true }, 'other')
     const own = await asAgent('elsewhere', { present: true })
     expect([other.status, other.body.error]).toEqual([403, NOT_IN_THIS_DRAWING])
@@ -126,7 +128,7 @@ describe('the view route, asked by the agent of a chat', () => {
   })
 
   it('a chat about a tutorial starts no presentation and changes no style guide: both are held to a chat about a drawing', async () => {
-    const started = await call('POST', '/api/agent/chats/lesson/turns', { tutorial: { lines: ['The tutorial "First steps".'] }, message: 'Change the style guide, then walk me through it. fake:slow', harness: 'fake' })
+    const started = await call('POST', '/api/agent/chats/lesson/turns', { tutorial: { lines: ['The tutorial "First steps".'] }, message: 'Change the style guide, then walk me through it. fake:hang', harness: 'fake' })
     expect(started.status, JSON.stringify(started.body)).toBe(202)
     const present = await asAgent('lesson', { present: true })
     expect([present.status, present.body.error]).toEqual([403, NOT_STARTED])

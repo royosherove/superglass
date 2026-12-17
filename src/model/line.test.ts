@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
-import { cleanText, cutTo, cutToBytes, oneLine, withLineBreaks, withoutTagMarks } from './line'
+import { cleanerOf, cleanText, cutTo, cutToBytes, oneLine, withLineBreaks, withoutTagMarks } from './line'
 import { regionFlag as flagOf, tagLetters as tags } from './testing/tagBlock'
 
 const marks = (from: number, to = from): string => Array.from({ length: to - from + 1 }, (_, at) => String.fromCodePoint(from + at)).join('')
@@ -235,6 +235,32 @@ describe('the cleaning in one walk, held against one replace after another', () 
         oneLine(text) === asOneLine(text) &&
         withLineBreaks(text) === breaksWritten(text) &&
         withoutTagMarks(text) === tagsGone(text)
+      if (!same && otherwise.length < 3) otherwise.push(Array.from({ length: Math.min(text.length, 80) }, (_, at) => text.charCodeAt(at).toString(16)).join(' '))
+    }
+    expect(otherwise).toEqual([])
+  }, 120_000)
+
+  it('answers 300,000 texts by chance as the replaces do where each blank is a space and a run of them is one space, or one line feed where it holds one', () => {
+    // The rule of a reader of words: a space, a tab, a carriage return, a separator of lines and a mark of direction are blanks.
+    const BLANKS = `[ \\t\\r${marks(0x2028)}${marks(0x202e)}]`
+    const spaced = (text: string, blanks: string): string => tagsGone(text.replace(new RegExp(blanks, 'g'), ' ')).replace(/ {2,}/g, ' ')
+    const asWords = (text: string): string => spaced(text, `${BLANKS}|\\n`)
+    const asLines = (text: string): string =>
+      text
+        .split('\n')
+        .map((line) => spaced(line, BLANKS))
+        .join('\n')
+        .replace(/ *\n[ \n]*/g, '\n')
+    const words = cleanerOf({ blanks: new RegExp(`${BLANKS}|\\n`), tagBlock: true })
+    const lines = cleanerOf({ blanks: new RegExp(BLANKS), tagBlock: true, lineFeedsStay: true })
+    const next = seeded(20261218)
+    const otherwise: string[] = []
+    for (let made = 0; made < 300_000; made += 1) {
+      // One text in a thousand is longer than the block that the walk writes into.
+      const text = Array.from({ length: next(25) }, () => PARTS[next(PARTS.length)])
+        .join('')
+        .repeat(made % 1_000 === 0 ? 1_500 : 1)
+      const same = words(text) === asWords(text) && lines(text) === asLines(text)
       if (!same && otherwise.length < 3) otherwise.push(Array.from({ length: Math.min(text.length, 80) }, (_, at) => text.charCodeAt(at).toString(16)).join(' '))
     }
     expect(otherwise).toEqual([])

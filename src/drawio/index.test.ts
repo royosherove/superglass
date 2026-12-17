@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { KINDS } from '../model/defaults'
 import { notMeantToRun } from '../model/notMeantToRun'
 import { arrow, box, cell, drawn, file, geometry, holdsOfEveryFixture, opened, page, refused } from './testing/file'
-import { openedSays, refusedSays } from './words'
+import { openedSays } from './words'
 
 const ROUNDED = 'rounded=1;whiteSpace=wrap;html=1;'
 
@@ -188,10 +188,7 @@ describe('a draw.io file read into a diagram', () => {
     expect(counts.pages).toBe(1)
   })
 
-  it('refuses a file whose first page is in the compressed form, and one whose first page has no shape', async () => {
-    const compressed = await refused('<mxfile><diagram id="p" name="Page-1">7VhNc5swEP01HN0BBMQ+Jk7aHtqZzOTQ9KjAGjQViJHl2M6vrwQSIMCJ7ThOO9OLvPu0+tp9vEV20Dzf</diagram></mxfile>')
-    expect(compressed).toEqual({ kind: 'compressed' })
-    expect(refusedSays('plan.drawio', compressed, 'opened')).toBe("“plan.drawio” is saved in draw.io's compressed form, which Superglass does not open, so nothing was opened.")
+  it('refuses a file whose first page has no shape', async () => {
     expect(await refused(file(page(), page(box('a', 'Alpha', 0, 0))))).toEqual({ kind: 'nothingDrawn' })
     expect(await refused('<mxfile><diagram/></mxfile>')).toEqual({ kind: 'nothingDrawn' })
   })

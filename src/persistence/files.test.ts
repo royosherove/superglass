@@ -658,7 +658,7 @@ describe('opening a file', () => {
     })
 
     it.each<[what: string, text: string, message: string]>([
-      ['in the compressed form', '<mxfile><diagram>7VhNc5swEP01HN0BBMQ+Jk7aHtqZzOTQ9KjAGjQViJHl2M6vrwQSIMCJ</diagram></mxfile>', "“plan.drawio” is saved in draw.io's compressed form, which Superglass does not open, so nothing was opened."],
+      ['whose compressed page is damaged', '<mxfile><diagram>7VhNc5swEP01HN0BBMQ+Jk7aHtqZzOTQ9KjAGjQViJHl2M6vrwQSIMCJ</diagram></mxfile>', '“plan.drawio” is a draw.io diagram, but the file is damaged or incomplete, so nothing was opened.'],
       ['with nothing drawn on its first page', drawn(), '“plan.drawio” has nothing drawn on it that Superglass can open, so nothing was opened.'],
       ['that ends early', PLAN.slice(0, -20), '“plan.drawio” is a draw.io diagram, but the file is damaged or incomplete, so nothing was opened.'],
     ])('refuses one %s in one sentence, and leaves the open diagram untouched', async (_what, text, message) => {

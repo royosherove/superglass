@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FactoryRun } from '../../model/types'
+import { roomFor } from '../../testing/time'
 import { ENGINE_LIMITS, simulate, SINGLE_LAPS, startSimulation } from './simulate'
 import { casesOf, DAY, factory, factoryDoc, HOUR, recordFaults, scenario, spansOf, story } from './testkit'
 import type { ConnectorSpec, ShapeSpec } from './testkit'
@@ -780,7 +781,7 @@ describe('R17 stopping', () => {
     // The lighter record of the same year gets further (the store tries this next).
     const light = simulate(graph, scenario({ load: 'stream', clock: { lasts: 365 * DAY } }), { detail: 'light' })
     expect(light.stopped === 'tooBig' ? light.ended : Infinity).toBeGreaterThan(run.ended)
-  }, 60_000)
+  }, roomFor(63))
 
   it('R17: in a stream, a loop that takes no time at all stops as tooBig instead of going round for ever', () => {
     const graph = factory([{ ...src, every: 3600 }, { id: 'a' }, { id: 'b' }], [flow('e1', 'src', 'a'), flow('e2', 'a', 'b'), flow('e3', 'b', 'a')])

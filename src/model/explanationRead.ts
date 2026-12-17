@@ -1,4 +1,4 @@
-import { cutTo, withoutTagMarks } from './line'
+import { cleanerOf, cutTo } from './line'
 import type { Explanation, ExplanationBlock, ExplanationRun, ID } from './types'
 import { isEmbeddedImage } from './validate'
 
@@ -38,25 +38,31 @@ export const EXPLAIN_LIMITS = {
 // What is not seen in a line of words and changes how it reads: controls, the separators that break a line, a
 // zero-width space, the word joiner and the unseen signs of mathematics (U+2060 to U+2064), the withdrawn format
 // marks (U+206A to U+206F), a byte-order mark and every mark that turns the direction of text. The two joiners
-// (U+200C, U+200D) stay: words of Persian and Hindi and many emoji are written with them. Asked through `replace` and
-// `search` alone, which begin at the start whatever was asked before.
+// (U+200C, U+200D) stay: words of Persian and Hindi and many emoji are written with them. Asked through `search`
+// alone, which begins at the start whatever was asked before.
 // oxlint-disable-next-line no-control-regex -- control characters are exactly what a run of words must not hold
 const UNSEEN = /[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u2069\u206a-\u206f\ufeff\ufffe\uffff]/g
 
-/** What is not seen is a space, the marks of the tag block go (two halves cannot meet: a space stands where a mark stood), and several spaces are one. */
-const spaced = (value: string): string => withoutTagMarks(value.replace(UNSEEN, ' ')).replace(/ {2,}/g, ' ')
+/** What is not seen, but for the line break that a paragraph keeps. */
+const UNSEEN_IN_LINES = new RegExp(`(?!\\n)${UNSEEN.source}`)
 
-/** A line break of a paragraph with the spaces and the breaks beside it: however many, one break between two lines. */
-const BREAKS = / *\n[ \n]*/g
+/** What is not seen is a space, as a space is: the marks of the tag block go (two halves cannot meet: a space stands where a mark stood), and several spaces are one. */
+const BLANKS = new RegExp(`${UNSEEN.source}| `)
+const spaced = cleanerOf({ blanks: BLANKS, tagBlock: true })
+
+/** The same for the words of a paragraph: a line break with the spaces and the breaks beside it, however many, is one break between two lines. */
+const spacedLines = cleanerOf({ blanks: BLANKS, tagBlock: true, lineFeedsStay: true })
 
 /**
- * Words as a run keeps them: what is not seen is a space, several spaces are one, and no more than `max`
- * characters. The words of a paragraph (`lines`) keep their line breaks: a line a person began with Enter is a
- * line wherever the explanation is shown.
+ * Words as a run keeps them, before they are cut: what is not seen is a space and several spaces are one. The
+ * words of a paragraph (`lines`) keep their line breaks: a line a person began with Enter is a line wherever
+ * the explanation is shown.
  */
-function cleanWords(value: string, max: number, lines = false): string {
-  const out = lines ? value.split('\n').map(spaced).join('\n').replace(BREAKS, '\n') : spaced(value)
-  const cut = cutTo(out, max)
+const wordsOf = (value: string, lines = false): string => (lines ? spacedLines(value) : spaced(value))
+
+/** Words cut to `max` characters. */
+function cutWords(words: string, max: number): string {
+  const cut = cutTo(words, max)
   // Never half of a pair at the end: it would be drawn as a broken character.
   const last = cut.charCodeAt(cut.length - 1)
   return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut
@@ -258,9 +264,10 @@ function read(raw: unknown): ReadExplanation {
       return null
     }
     // A paragraph keeps its line breaks: there, only what else is not seen was read as a space.
-    if ((lines ? said.replace(/\n/g, '') : said).search(UNSEEN) !== -1) noteOnce(UNSEEN_READ)
-    const words = cleanWords(said, left, lines)
-    if (words.length < cleanWords(said, said.length, lines).length) noteOnce(TOO_LONG)
+    if (said.search(lines ? UNSEEN_IN_LINES : UNSEEN) !== -1) noteOnce(UNSEEN_READ)
+    const whole = wordsOf(said, lines)
+    const words = cutWords(whole, left)
+    if (words.length < cutWords(whole, said.length).length) noteOnce(TOO_LONG)
     if (words === '') return null
     left -= words.length
     const run: ExplanationRun = { text: words }
@@ -306,7 +313,7 @@ function read(raw: unknown): ReadExplanation {
       return ''
     }
     if (said.search(UNSEEN) !== -1) noteOnce(UNSEEN_READ)
-    return cleanWords(said, EXPLAIN_LIMITS.alt).trim()
+    return cutWords(wordsOf(said), EXPLAIN_LIMITS.alt).trim()
   }
 
   /**

@@ -333,6 +333,7 @@ describe('what SECURITY.md says of the requests that a program can have the serv
 const DRAWIO_BOUNDS = [
   `more than ${DRAWIO_LIMITS.fileBytes / DRAWIO_LIMITS.megabyte} MB`,
   `more than ${counted(DRAWIO_LIMITS.ofEach)} shapes or ${counted(DRAWIO_LIMITS.ofEach)} connectors`,
+  `unpacks to more than ${DRAWIO_LIMITS.unpackedBytes / DRAWIO_LIMITS.megabyte} MB`,
   `at most ${DRAWIO_LIMITS.openElements} deep`,
   `A label is read up to ${counted(DRAWIO_LIMITS.labelBytes)} bytes`,
   `kept up to ${counted(DRAWIO_LIMITS.labelCharacters)} characters`,

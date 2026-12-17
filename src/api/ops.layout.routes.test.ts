@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createEdge, createLayer, createNode } from '../model/defaults'
 import type { ArchDocument, SubDiagram } from '../model/types'
 import { loadSample } from '../samples'
+import { roomFor } from '../testing/time'
 import { SIDE_STEP_WORK } from './check'
 import { applyOps, BATCH_LAYOUT_WORK_AT_MOST, TOO_MUCH_ARRANGING } from './ops'
 import { opened } from './pictureNames'
@@ -109,7 +110,7 @@ describe('what the layouts of a batch tell of the choosing of sides', () => {
     expect(seen.checked).toBeLessThan(BATCH_LAYOUT_WORK_AT_MOST / 2)
     // The layout refused told nothing and tried no route.
     expect({ told: seen.checked + seen.told, routes: seen.routes }).toEqual(seen.ends[began - 1])
-  }, 120_000)
+  }, roomFor(75))
 })
 
 describe('layouts of one diagram of an example, many in one batch', () => {
@@ -120,7 +121,7 @@ describe('layouts of one diagram of an example, many in one batch', () => {
       const example = loadSample(id)!
       expect(applyOps(example, Array.from({ length: 40 }, (_, at) => turn(at))).results).toHaveLength(40)
     },
-    120_000,
+    roomFor(56),
   )
 })
 

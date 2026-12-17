@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createNode } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
+import { roomFor } from '../testing/time'
 import { applyOps, BATCH_LAYOUT_WORK_AT_MOST, TOO_MUCH_ARRANGING, TOO_MUCH_LINING_UP } from './ops'
 
 /** A zone "Za" over so many zones or shapes that stand inside it, and a locked shape "P" outside it: lined up with P, the zone moves with what it holds. */
@@ -29,7 +30,7 @@ describe('the work that alignShapes tells the batch, in the count that layout ha
     expect(results[begin - 1]).toMatchObject({ say: 'Moved 1 of the 2 shapes into line, and the 2,908 shapes inside the zone moved with it.' })
     expect(results[begin - 1].ids).toHaveLength(2_909)
     expect(() => applyOps(drawing, inTurn(begin + 1))).toThrow(`ops[${begin}] (alignShapes): ${TOO_MUCH_ARRANGING}`)
-  }, 120_000)
+  }, roomFor(108))
 
   it('an operation whose work passes what the batch has left is refused with nothing moved: 454 that each move a zone of 19,998 shapes pass, and the 455th would pass the count', () => {
     const drawing = zoneOver(19_998, 'roundedBox')
@@ -38,7 +39,7 @@ describe('the work that alignShapes tells the batch, in the count that layout ha
     expect(begin).toBe(454)
     expect(BATCH_LAYOUT_WORK_AT_MOST - begin * each).toBeGreaterThan(0)
     expect(() => applyOps(drawing, inTurn(begin + 1))).toThrow(`ops[${begin}] (alignShapes): ${TOO_MUCH_ARRANGING}`)
-  }, 120_000)
+  }, roomFor(71))
 
   it('one operation that alone would tell more than the count is refused in a sentence of its own, before a zone inside is asked: a zone of 19,998 zones would ask 400 million', () => {
     const drawing = zoneOver(19_998, 'zone')
@@ -59,5 +60,5 @@ describe('the work that alignShapes tells the batch, in the count that layout ha
     expect(() => applyOps(drawing, [{ op: 'alignShapes', shapes: inner, how: 'left' }])).toThrow(`ops[0] (alignShapes): ${TOO_MUCH_LINING_UP}`)
     const { results } = applyOps(drawing, [{ op: 'alignShapes', shapes: inner.slice(0, 4_000), how: 'left' }])
     expect(results[0]).toMatchObject({ say: 'Moved 3,973 of the 4,000 shapes into line.' })
-  }, 120_000)
+  }, roomFor(78))
 })

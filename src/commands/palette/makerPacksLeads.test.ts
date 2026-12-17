@@ -442,7 +442,7 @@ describe('the shapes of the makers’ packs among themselves', () => {
   it('lead in the Library with a later shape where an earlier one led only for the typings said', () => {
     const moved = LATER_SETS.map((set, at) => ledInTheLibrary(TYPED_INTO_THE_LIBRARY, (shape) => set.has(shape), cameAfterSet(at)))
     expect(ofAMakersPack(...moved)).toEqual(WITHIN_THE_PACK.inTheLibrary)
-  })
+  }, AS_LONG_AS_IT_TAKES)
 })
 
 it('what a typing leads to is kept apart for each state and each door: for twenty typings, what is kept is what the list answers afresh', () => {

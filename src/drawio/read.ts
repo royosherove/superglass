@@ -32,6 +32,12 @@ export interface Cell {
   bends: boolean
 }
 
+/** A stretch of the bytes of a file: from one byte up to another, which is not of it. */
+export interface Span {
+  from: number
+  to: number
+}
+
 const newCell = (): Cell => ({
   id: '',
   parent: null,
@@ -119,8 +125,11 @@ export class Reading implements XmlListener {
   others = 0
   /** The first element is one that a draw.io file begins with. */
   began = false
-  /** The first page holds words and no cells: it is in the compressed form. */
-  compressed = false
+  /**
+   * The first page holds words and no cells: it is in the compressed form, and its words stand in these bytes of
+   * the file. `'parted'`: something stands between its words, and they are not read.
+   */
+  packed: Span | 'parted' | null = null
 
   private readonly places = new Uint8Array(XML_LIMITS.depth)
   private depth = 0
@@ -130,6 +139,11 @@ export class Reading implements XmlListener {
   /** The characters that the labels of the cells to come may still keep: none once a label was cut to them. */
   private room: number = DRAWIO_LIMITS.labelCharactersInAll
   private paged = false
+  /** Where the text of the first page stands in the file, while the page has no cells, and whether something parts it. */
+  private text: Span | null = null
+  private parted = false
+  /** What the first page unpacks to is being read. */
+  private unpacking = false
   private layered = false
   /** Of the wrapper in hand: its cell has begun, it has an attribute beside its id and its label, and what was counted as not read when it began. */
   private celled = false
@@ -167,18 +181,34 @@ export class Reading implements XmlListener {
   /** Words stand in an element that ends: in the first page where no cells came, they are the page in its compressed form; in a cell they are not read, and counted. */
   holds(): boolean {
     const place = this.places[this.depth - 1]
-    this.compressed = place === PAGE && !this.paged
+    if (place === PAGE && !this.paged) this.packed = this.parted ? 'parted' : this.text
     if (place === CELL) this.tally.notRead++
-    return !this.compressed
+    return true
+  }
+
+  /** Text of the first page, while it has no cells: where it stands is kept as one stretch of the file. */
+  stands(from: number, to: number): void {
+    if (this.depth === 0 || this.places[this.depth - 1] !== PAGE || this.paged) return
+    if (this.text === null) this.text = { from, to }
+    else if (this.text.to === from) this.text.to = to
+    else this.parted = true
+  }
+
+  /** What the first page unpacks to is read next, by a walk of its own: it is that page, and never a file with pages of its own. */
+  unpacks(): void {
+    this.unpacking = true
   }
 
   /** What an element that begins is read as, by where it lies; OUTSIDE where the file is no draw.io file. */
   private placeOf(name: Held, inside: number): number {
     switch (inside) {
-      case OUTSIDE:
-        this.began = is(name, FIRST_ELEMENT.file) || is(name, FIRST_ELEMENT.page)
-        if (!this.began) return OUTSIDE
-        return is(name, FIRST_ELEMENT.file) ? FILE : this.page()
+      case OUTSIDE: {
+        const file = !this.unpacking && is(name, FIRST_ELEMENT.file)
+        const began = file || is(name, FIRST_ELEMENT.page)
+        if (!this.unpacking) this.began = began
+        if (!began) return OUTSIDE
+        return file ? FILE : this.page()
+      }
       case FILE:
         if (!is(name, 'diagram')) return this.notRead()
         // The first page is read; the others are counted as pages and looked at no further.

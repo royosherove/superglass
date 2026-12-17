@@ -34,11 +34,12 @@
  * Such words are set from the left in a field that is placed by its middle: the field must be exactly as wide as
  * the words, or they stand to the left of where the scene draws them. So its unseen copy of the words, which
  * sizes it, ends in a space of no width (the usual one, which gives a last, empty line its height, is a whole
- * character wide here), and the field has no least width of its own: while it is empty the copy is four
- * characters wide, enough to see and click into.
+ * character wide here), and its cell holds no empty thing of a least width (scene/overlay/overlay.css): while
+ * the field is empty the copy is four characters wide, enough to see and click into. The box keeps its own least
+ * width, its least content: a line wider than the room of the field widens it, as it is wide in the scene.
  */
-.so-editor[data-font='mono'] {
-  min-width: 0;
+.so-editor[data-font='mono']::before {
+  content: none;
 }
 
 .so-editor[data-font='mono']::after {

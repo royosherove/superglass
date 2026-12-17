@@ -132,6 +132,20 @@ describe('what stands in an element is told to a listener that asks for it', () 
   it('a listener that does not ask is told nothing of it', () => {
     expect(walked('<x>1.5</x>').told).toEqual(['<x', '>', '/'])
   })
+
+  it('a listener that asks where text stands is told each stretch by its bytes of the file, however the file is cut into pieces: a tag, a comment and a CDATA section part it', () => {
+    const xml = '<x> ab<y/>cd<!-- e -->fg<![CDATA[h]]>ij</x>\n'
+    const stretches = (piece: number): string[] => {
+      const stood: Array<[from: number, to: number]> = []
+      const walk = new XmlWalk({ ...writer([]), stands: (from, to) => void stood.push([from, to]) })
+      for (let at = 0; at < xml.length; at += piece) walk.take(textBytes(xml.slice(at, at + piece)))
+      // Stretches that meet are one: a piece of the file ends where it ends.
+      const joined = stood.reduce<Array<[number, number]>>((all, [from, to]) => (all.at(-1)?.[1] === from ? [...all.slice(0, -1), [all.at(-1)![0], to]] : [...all, [from, to]]), [])
+      return joined.map(([from, to]) => xml.slice(from, to))
+    }
+    expect(stretches(xml.length)).toEqual([' ab', 'cd', 'fg', 'ij', '\n'])
+    for (const piece of [1, 2, 3, 7]) expect(stretches(piece)).toEqual(stretches(xml.length))
+  })
 })
 
 describe('XML that declares anything is refused', () => {

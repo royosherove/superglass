@@ -1,3 +1,4 @@
+import { deflateRawSync } from 'node:zlib'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { openApp, viewAtRest } from './helpers.ts'
@@ -18,8 +19,14 @@ const cell = (attributes: string, geometry: string): string => `<mxCell ${attrib
 const box = (id: string, label: string, x: number): string => cell(`id="${id}" value="${label}" style="rounded=0;html=1;" vertex="1" parent="1"`, `x="${x}" y="40" width="120" height="60"`)
 const arrow = (id: string, source: string, target: string): string => cell(`id="${id}" style="html=1;" edge="1" parent="1" source="${source}" target="${target}"`, 'relative="1"')
 
+const model = (...cells: string[]): string => `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cells.join('')}</root></mxGraphModel>`
+const filed = (...pages: string[]): string => `<mxfile>${pages.map((one, at) => `<diagram name="Page-${at + 1}">${one}</diagram>`).join('')}</mxfile>`
+/** A page as draw.io saves it in its compressed form: its text in percent-encoding, as a raw deflate stream, in base64. */
+const packed = (page: string): string => deflateRawSync(Buffer.from(encodeURIComponent(page))).toString('base64')
+
 /** Three boxes and two arrows. */
-const PLAN = `<mxfile><diagram name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>${box('a', 'Orders', 40)}${box('b', 'Billing', 300)}${box('c', 'Ledger', 560)}${arrow('d', 'a', 'b')}${arrow('e', 'b', 'c')}</root></mxGraphModel></diagram></mxfile>`
+const PLAN_PAGE = model(box('a', 'Orders', 40), box('b', 'Billing', 300), box('c', 'Ledger', 560), arrow('d', 'a', 'b'), arrow('e', 'b', 'c'))
+const PLAN = filed(PLAN_PAGE)
 
 const opened = (file: string): string => `Opened “${file}” as a new diagram, in Superglass's own colours. The draw.io file stays as it is.`
 
@@ -121,6 +128,30 @@ for (const [ui, shell] of [
     expect(errors).toEqual([])
   })
 }
+
+test('a draw.io file saved in the compressed form that is let go on the drawing opens as the same file saved plain does, with one page and with four', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
+  await viewAtRest(page)
+  const stands = async (file: string, name: string, message: string) => {
+    await expect(said(page, 'full', file)).toContainText(message, { timeout: 60_000 })
+    await expect.poll(async () => (await onStage(page)).name).toBe(name)
+    return onStage(page)
+  }
+
+  await letGo(page, [{ name: 'plain.drawio', text: PLAN }])
+  const plain = await stands('plain.drawio', 'plain', opened('plain.drawio'))
+  expect(plain.labels).toEqual(['Orders', 'Billing', 'Ledger'])
+
+  await letGo(page, [{ name: 'packed.drawio', text: filed(packed(PLAN_PAGE)) }])
+  expect(await stands('packed.drawio', 'packed', opened('packed.drawio'))).toEqual({ ...plain, name: 'packed' })
+
+  const other = packed(model(box('z', 'Zebra', 40)))
+  await letGo(page, [{ name: 'four.drawio', text: filed(packed(PLAN_PAGE), other, other, other) }])
+  const four = "Opened page 1 of 4 of “four.drawio” as a new diagram, in Superglass's own colours. The other 3 pages were not opened. The draw.io file stays as it is."
+  expect(await stands('four.drawio', 'four', four)).toEqual({ ...plain, name: 'four' })
+  expect((await tabs(page)).slice(1)).toEqual(['plain', 'packed', 'four*'])
+  expect(errors).toEqual([])
+})
 
 /** A thousand boxes in rows of forty, each joined to the next and the last to the first: as many of each as a file may hold. */
 const BIG_OF_EACH = 1000

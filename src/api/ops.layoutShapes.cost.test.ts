@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import { matchShapes } from '../model/shapeFilter'
 import type { ArchDocument, DiagramContent, ID, NodeItem } from '../model/types'
-import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
+import { itByTheClock, quickestOf, roomFor, steadyMs } from '../testing/time'
 import { OpError } from './fields'
 import { layoutDiagram } from './layout'
 import { placeShapes, ROOM_WORK_AT_MOST, tooLong } from './layoutShapes'
@@ -205,7 +205,7 @@ describe('the search for room ends at its bound of work', () => {
     // A shape held against a zone reads its place twice; making the nets reads it a few times a zone.
     expect(few).toBeLessThanOrEqual(2 * ROOM_WORK_AT_MOST + 10 * 900)
     expect(many / few, `their places are read ${few} times with 900 and ${many} times with 1,800`).toBeLessThan(1.1)
-  }, 60_000)
+  }, roomFor(66))
 
   it('900 wide shapes that move over 900 small ones that stay: nothing is placed, at most one cell of the net is asked for each unit of the bound, and no more with 1,800 of each', () => {
     const [few, many] = [900, 1_800].map((count) => {
@@ -258,7 +258,7 @@ describe('the layouts of one batch share one budget of work', () => {
     const second = applyOps(first.doc, all.slice(begin, 2 * begin))
     expect(second.results).toMatchObject(times(begin, left))
     expect(applyOps(second.doc, all.slice(2 * begin)).results).toMatchObject([left])
-  }, 60_000)
+  }, roomFor(27))
 
   it('a refused batch asks at most one cell of a net for each unit of the budget and of one search more, and a batch of twice the layouts asks no more', () => {
     const [few, many] = [begin + 1, 2 * (begin + 1)].map((count) => cellsAsked(() => refusal(layouts(count))).cells)

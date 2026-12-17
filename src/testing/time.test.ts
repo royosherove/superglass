@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { inTheHostsCheck, processorMs, quickestAndLast, quickestOf, steadyMs } from './time'
+import { inTheHostsCheck, processorMs, quickestAndLast, quickestOf, roomFor, steadyMs } from './time'
 
 /** The clock as a list of readings: each run reads it twice, as it begins and as it ends. */
 function clockReads(...readings: number[]): void {
@@ -128,5 +128,15 @@ describe('itByTheClock: a row whose bound only a clock can hold', () => {
     const files = readdirSync(workflows).filter((file) => file.endsWith('.yml'))
     expect(files).toContain('check.yml')
     expect(files.filter((file) => /^\s*CI\s*:/m.test(readFileSync(join(workflows, file), 'utf8')))).toEqual([])
+  })
+})
+
+describe('roomFor: the bound of a row that is heavy by what it works out', () => {
+  it('is four times the slowest measure in ms, the measure counted in whole seconds upwards', () => {
+    expect([1, 63, 65.3, 0.2].map((seconds) => roomFor(seconds))).toEqual([4_000, 252_000, 264_000, 4_000])
+  })
+
+  it('refuses a measure that is no time: nothing, less than nothing, no number and no end', () => {
+    for (const seconds of [0, -3, Number.NaN, Infinity]) expect(() => roomFor(seconds)).toThrow('A bound is four times a measure of some seconds')
   })
 })

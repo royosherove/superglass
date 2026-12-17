@@ -6,6 +6,17 @@ import { XML_LIMITS, XML_MOST_VALUE_BYTES } from '../solid/model/xml'
 export const DRAWIO_LIMITS = {
   /** Bytes of a file: a larger one is refused before it is read. */
   fileBytes: FILE_LIMITS.file,
+  /**
+   * Bytes that the first page of a file unpacks to at the most, where it is saved in the compressed form: a page
+   * that unpacks to more is refused. As many as a file may have, so that a file opens in the compressed form
+   * whenever it would open in the plain one.
+   */
+  unpackedBytes: FILE_LIMITS.file,
+  /**
+   * Bytes of a compressed page that are handed to the unpacking at a time. Deflate makes about a thousand bytes
+   * of one at the most, so a browser may hold about 4 MB ready and unread: what one piece unpacks to.
+   */
+  packedPiece: 4096,
   /** The bytes that the bound of a file is said in. */
   megabyte: 1024 * 1024,
   /** Bytes handed to the walk at a time. */

@@ -365,10 +365,10 @@ Notes on a few of them:
 - **`create_diagram` with `layers`** names the stack from the top down. The last one is the ground layer, where
   shapes go when they name no layer.
 - **`create_diagram` with `fromDrawio`** makes the diagram from a draw.io file on the MCP server's own
-  computer: give its path, ending in `.drawio` or `.dio` (a relative path is taken from the workspace folder),
-  with `name` and no `layers` or `ops`. The answer says how many shapes and connectors were made and what was
-  left out, and names the file; it holds no word from inside the file. The draw.io file is not changed. A path
-  with another ending is refused ("The draw.io file must end in .drawio or .dio."), and so is `layers` or
+  computer: give its path, ending in `.drawio`, `.dio` or `.xml` (a relative path is taken from the workspace
+  folder), with `name` and no `layers` or `ops`. The answer says how many shapes and connectors were made and
+  what was left out, and names the file; it holds no word from inside the file. The draw.io file is not changed.
+  A path with another ending is refused ("The draw.io file must end in .drawio, .dio or .xml."), and so is `layers` or
   `ops` beside it ("With "fromDrawio" the diagram is made from the file alone, and "layers" does not go with
   it: send "name", and "id" where you want one, and change the diagram afterwards with apply_ops.").
 - **`diagram`** on the drawing tools means a sub-diagram (`g1`): the diagram a shape explodes into.

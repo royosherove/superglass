@@ -11,14 +11,14 @@ between them and their labels, in Superglass's own colours. Your draw.io file is
   the file and how far the conversion is.
 - **Command line**: `superglass new --from-drawio plan.drawio`. Add `--dry-run` to look first: nothing is
   made. [cli.md](cli.md) has the options.
-- **AI agent**: the MCP tool `create_diagram` takes `fromDrawio` with the `path` of a `.drawio` or `.dio` file.
-  [mcp.md](mcp.md) has the call.
+- **AI agent**: the MCP tool `create_diagram` takes `fromDrawio` with the `path` of a `.drawio`, `.dio` or
+  `.xml` file. [mcp.md](mcp.md) has the call.
 
 ## What you get
 
 - In the app, the diagram opens in a tab of its own. When you save it, Superglass writes a new file.
 - The command line and the agent save the new diagram with your other diagrams.
-- Superglass reads the first page of the file.
+- Superglass reads the first page of the file, whether draw.io saved it plain or compressed.
 - Each way says what was left out, such as icons and pictures: the app in a message, the command line and the
   agent in their answer.
 

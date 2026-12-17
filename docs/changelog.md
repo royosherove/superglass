@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Type the whole name of a shape after "/" and it is on the first screen of the list, also a shape of a pack you
+  copied in whose name many shapes of the app hold: "Table" of the Entity relationship pack no longer stands
+  under every shape that ends with "table".
+- The MCP tool `create_diagram` also reads a draw.io file whose name ends in `.xml`, as draw.io saves some of
+  its files.
+- A draw.io file saved in draw.io's compressed form now opens like a plain one: from the File menu, by a drop on
+  the drawing, with `superglass new --from-drawio` and through the MCP tool `create_diagram`. The examples on
+  draw.io's own site are saved this way.
+- A text or a note in the monospace font stays in place while you type in it. A text of one or two letters
+  jumped to the left when you opened it for typing, and a line wider than the window jumped to the right.
 - Saving a drawing to the workspace now checks it in the page first, as Save to a file does. A drawing that a
   file cannot hold, such as one of more than 200 layers, is not sent to the server, and the app says why.
 - An arrowhead that you or your agent chose for a connector from a shape to itself stays as chosen when the

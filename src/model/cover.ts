@@ -1,3 +1,4 @@
+import { cleanerOf, withSingleSpaces } from './line'
 import type { ArchDocument } from './types'
 
 /**
@@ -30,9 +31,12 @@ export function coverOf(doc: Covered): Cover {
   return doc.cover ?? {}
 }
 
+/** The words of an introduction: a carriage return, with its line feed or alone, is a line feed, and every run of other white space is one space. */
+const withLinesKept = cleanerOf({ lineEnds: /\r\n?/, blanks: /[^\S\n]/ })
+
 /** One field as it is kept: one line (the introduction keeps its line breaks), trimmed, cut at its limit. */
 function kept(field: CoverField, words: string): string {
-  const tidy = field === 'intro' ? words.replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ') : words.replace(/\s+/g, ' ')
+  const tidy = field === 'intro' ? withLinesKept(words) : withSingleSpaces(words)
   return tidy.trim().slice(0, COVER_LIMITS[field]).trim()
 }
 

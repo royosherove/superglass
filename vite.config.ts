@@ -122,10 +122,11 @@ export default defineConfig({
     // No test asks npm's registry for a newer version.
     env: { [variableWritten('NO_UPDATE_CHECK')]: '1' },
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
-    // A test has thirty seconds, not five: a run takes a worker for every core, and the tests that work a whole
-    // example out on the engine after every step of its story took over five seconds each beside seventeen
-    // thousand others on a machine of 48 cores (23 November: six of them timed out, and each passed alone).
-    testTimeout: 30_000,
+    // A test has two minutes, not five seconds: the bound is there for a test that hangs, and a slow machine is
+    // no finding. The heaviest test that sets no bound of its own takes 9 s on a usual runner of the host's
+    // check and took 30 s on a slow one (17 December; a heavier one timed out there and has a bound of its own
+    // since); two minutes are four times that.
+    testTimeout: 120_000,
     hookTimeout: 30_000,
     ...sharedMachine(),
   },
