@@ -141,13 +141,66 @@ describe('the filter as read', () => {
     ['a word past the bound', { state: 'x'.repeat(25) }, '"shapes.state" is too long (25 characters; the limit is 24).'],
     ['a word past the bound in a list, by its place', { state: ['open', 'x'.repeat(100_000)] }, '"shapes.state[1]" is too long (100000 characters; the limit is 24).'],
     ['201 words', { state: Array.from({ length: 201 }, (_, at) => `s${at}`) }, '"shapes.state" holds 201 texts; a filter takes 200 at most.'],
-    ['an empty list', { state: [] }, '"shapes.state" must be a text or a list of texts (any of them matches), not'],
-    ['an empty word', { state: '' }, '"shapes.state" must be a text or a list of texts (any of them matches), not'],
+    ['an empty list', { state: [] }, '"shapes.state" must be a text or a list of texts (any of them matches), not an empty list.'],
+    ['an empty word', { state: '' }, '"shapes.state" must be a text or a list of texts (any of them matches), not "".'],
+    ['a word of blanks', { state: '  ' }, '"shapes.state" must be a text or a list of texts (any of them matches), not "  ".'],
     ['a number', { state: 3 }, '"shapes.state" must be a text or a list of texts (any of them matches), not 3.'],
-    ['a list inside a list', { state: [['planned']] }, '"shapes.state" must be a text or a list of texts (any of them matches), not'],
+    ['an object', { state: { word: 'planned' } }, '"shapes.state" must be a text or a list of texts (any of them matches), not an object.'],
+    ['a list inside a list', { state: [['planned']] }, '"shapes.state" must be a text or a list of texts (any of them matches), not a list that holds a list.'],
+    ['a number in a list, after a word', { state: ['planned', 5] }, '"shapes.state" must be a text or a list of texts (any of them matches), not a list that holds 5.'],
+    ['an empty word in a list', { state: ['planned', ''] }, '"shapes.state" must be a text or a list of texts (any of them matches), not a list that holds "".'],
+    ['a list that holds two wrong things, by the first', { state: [true, 5, []] }, '"shapes.state" must be a text or a list of texts (any of them matches), not a list that holds true.'],
+    ['nothing in a list', { state: [null] }, '"shapes.state" must be a text or a list of texts (any of them matches), not a list that holds null.'],
     ['a word past the bound inside "not"', { not: { state: 'x'.repeat(25) } }, '"shapes.not.state" is too long (25 characters; the limit is 24).'],
   ])('refuses the state of a rule: %s', (_what, written, sentence) => {
     expect(() => readShapes(written)).toThrow(sentence)
+  })
+
+  it.each<[string, object, string]>([
+    ['the layers', { layer: [] }, '"shapes.layer" must be a text or a list of texts (any of them matches), not an empty list.'],
+    ['the kinds', { kind: [['box']] }, '"shapes.kind" must be a text or a list of texts (any of them matches), not a list that holds a list.'],
+    ['the concepts', { concept: ['database', 7] }, '"shapes.concept" must be a text or a list of texts (any of them matches), not a list that holds 7.'],
+    ['the shapes to pick among', { among: [{}] }, '"shapes.among" must be a text or a list of texts (any of them matches), not a list that holds an object.'],
+  ])('says the same of every list of a shape rule: %s', (_what, written, sentence) => {
+    expect(() => readShapes(written)).toThrow(sentence)
+  })
+
+  it('says the same of a list of a connector rule', () => {
+    expect(() => readConnectors({ dash: [] })).toThrow('"connectors.dash" must be a text or a list of texts (any of them matches), not an empty list.')
+    expect(() => readConnectors({ routing: ['curved', 2] })).toThrow('"connectors.routing" must be a text or a list of texts (any of them matches), not a list that holds 2.')
+  })
+
+  it.each<[string, object, string]>([
+    ['the state', { state: null }, '"shapes.state" must not be null: leave it out, or match the shapes without "state" through "not", which matches what its rule does not: { "not": { "state": … } }.'],
+    ['the lock', { locked: null }, '"shapes.locked" must not be null: leave it out, or match the shapes without "locked" through "not"'],
+    ['the kind', { kind: null }, '"shapes.kind" must not be null: leave it out, or match the shapes without "kind" through "not"'],
+    ['the label', { label: null }, '"shapes.label" must not be null: leave it out, or match the shapes without "label" through "not"'],
+    ['the shapes to pick among', { among: null }, '"shapes.among" must not be null: leave it out, or match the shapes without "among" through "not"'],
+    ['a field beside one that holds', { kind: 'box', state: null }, '"shapes.state" must not be null: '],
+    ['a field inside "not", by its path', { not: { state: null } }, '"shapes.not.state" must not be null: leave it out, or match the shapes without "state" through "not"'],
+    ['"not" itself', { not: null }, '"shapes.not" must not be null: give it a rule, or leave it out.'],
+  ])('refuses a field of a shape rule that is null, and says how the shapes without it are matched: %s', (_what, written, sentence) => {
+    expect(() => readShapes(written)).toThrow(sentence)
+  })
+
+  it.each<[string, object, string]>([
+    ['the dash', { dash: null }, '"connectors.dash" must not be null: leave it out, or match the connectors without "dash" through "not", which matches what its rule does not: { "not": { "dash": … } }.'],
+    ['an end', { from: null }, '"connectors.from" must not be null: leave it out, or match the connectors without "from" through "not"'],
+    ['between two layers or not', { crossLayer: null }, '"connectors.crossLayer" must not be null: leave it out, or match the connectors without "crossLayer" through "not"'],
+    ['a field of the shape rule at an end, by its path', { to: { state: null } }, '"connectors.to.state" must not be null: leave it out, or match the shapes without "state" through "not"'],
+    ['"not" itself', { not: null }, '"connectors.not" must not be null: give it a rule, or leave it out.'],
+  ])('refuses a field of a connector rule that is null the same way: %s', (_what, written, sentence) => {
+    expect(() => readConnectors(written)).toThrow(sentence)
+  })
+
+  it('leaves "not" out of the sentence where the door that reads the rule takes none', () => {
+    const read = (written: object): ShapeFilter => readShapeFilter(new Fields(written as Record<string, unknown>, fail, 'where.'), fail, 'where.', 0, { takesNot: false })
+    expect(() => read({ family: null })).toThrow('"where.family" must not be null: leave it out.')
+    expect(read({ family: 'agents' })).toEqual({ family: ['Agents'] })
+  })
+
+  it('says of a field that a rule does not have that it is unknown, written null or not', () => {
+    expect(() => readShapes({ stat: null })).toThrow('unknown field "shapes.stat". Did you mean "state"?')
   })
 
   it('refuses a filter nested thousands deep by a count, and reads nothing of what stands too deep', () => {

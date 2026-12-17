@@ -33,6 +33,30 @@ export function withLoopedDiagrams<T extends ArchDocument>(doc: T, count: number
 }
 
 /**
+ * The document with a counter at the loops of each of its diagrams, for a test that holds what a piece of code
+ * costs by a count and not by the clock: `asked` is told each time a diagram is asked for its loops, which
+ * whoever walks or copies them does first. A diagram keeps its counter when its loops are written anew. The
+ * document itself is changed. The same figure on every machine.
+ */
+export function withLoopsAsked<T extends ArchDocument>(doc: T, asked: () => void): T {
+  for (const diagram of [doc, ...Object.values(doc.diagrams ?? {})]) {
+    let loops = diagram.loops
+    Object.defineProperty(diagram, 'loops', {
+      enumerable: true,
+      configurable: true,
+      get() {
+        asked()
+        return loops
+      },
+      set(next: typeof loops) {
+        loops = next
+      },
+    })
+  }
+  return doc
+}
+
+/**
  * A document whose loop `h1` runs from `a` to `b` and passes these shapes on its trip out and on its trip back.
  * On its first layer stand `a`, `b`, the shapes `p1` to `p8` and the zone `z`; on a second layer stands `u`.
  */

@@ -1,19 +1,24 @@
-import { browserKey, savedFields, saveJson } from '../../store/browserMemory'
+import { browserKey, savedFields, writeItem } from '../../store/browserMemory'
+import { snapToStep } from '../../ui/kit/numeric'
 import type { CaptureFraming } from '../capture'
 import { EXPORT_WHAT, exportsAs, isExportFormat, isExportWhat } from '../index'
 import type { ExportWhat } from '../index'
 import {
   CAMERA_TURNS,
   DEFAULT_SETTINGS,
+  DURATION_STEP,
   GIF_RATES,
   GIF_SIZES,
   MAX_CUSTOM_SIDE,
   MAX_DURATION,
+  MAX_QUALITY,
   MIN_CUSTOM_SIDE,
   MIN_DURATION,
+  MIN_QUALITY,
   PAGE_SIZES,
   PICTURE_SCALES,
   PICTURE_SHAPES,
+  QUALITY_STEP,
   RECORD_SPEEDS,
   VIDEO_RATES,
   VIDEO_SIZES,
@@ -21,9 +26,9 @@ import {
 import type { BackgroundChoice, ExportSettings, RecordChoice, RunSettings } from './settings'
 
 /**
- * The choices of the export dialog as this browser keeps them: one object under one key. They are taken once in
- * the life of a page, when the dialog first opens in it, and written whenever one of them changes after that.
- * They are the person's own: no drawing, no file and no address carries them.
+ * The choices of the export dialog as this browser keeps them: one object under one key. They are read whenever
+ * the dialog opens, so a choice made in another tab since is there, and written when a choice differs from what
+ * the browser holds. They are the person's own: no drawing, no file and no address carries them.
  *
  * What the browser kept may be anyone's text (another page at the same address, another copy of the app, a hand
  * in the browser's tools), so each field is taken only where the dialog itself could have laid it, and is its
@@ -42,22 +47,22 @@ export type KeptChoices = Pick<ExportSettings, (typeof KEPT_FIELDS)[number]>
 /** Whether a kept value is one the dialog could have laid in a field. */
 type Takes<T> = (value: unknown) => value is T
 
-// The choices that settings.ts says as types alone, and the bounds of the quality's slider.
+// The choices that settings.ts says as types alone.
 const BACKGROUNDS: readonly BackgroundChoice[] = ['shown', 'transparent', 'white', 'custom']
 const FRAMINGS: readonly CaptureFraming[] = ['view', 'fit']
 const RECORDS: readonly RecordChoice[] = ['auto', 'steps', 'time', 'still']
 const STRETCHES: ReadonlyArray<RunSettings['stretch']> = ['whole', 'playhead']
-const QUALITY = { least: 0.5, most: 1 }
 
 const oneOf =
   <T>(list: readonly T[]): Takes<T> =>
   (value): value is T =>
     list.includes(value as T)
 
+/** A number that a slider or a number field of these bounds and this step lays: the kit snaps it to itself. */
 const within =
-  (least: number, most: number, whole = false): Takes<number> =>
+  (least: number, most: number, step: number): Takes<number> =>
   (value): value is number =>
-    typeof value === 'number' && value >= least && value <= most && (!whole || Number.isInteger(value))
+    typeof value === 'number' && snapToStep(value, least, most, step) === value
 
 const isSwitch = oneOf([true, false])
 const isSwitchOrUnset = oneOf([true, false, null])
@@ -96,10 +101,10 @@ function lastFormats(kept: unknown): KeptChoices['lastFormat'] {
 }
 
 /** The choices that were kept, read field by field: the ONE reader of what the browser kept. Nothing kept: the defaults. */
-export function keptChoices(kept: Record<string, unknown> | null): KeptChoices {
+export function keptChoices(kept: object | null): KeptChoices {
   const { what, format, background, backgroundColor, picture, drawing, pages, video, model, run } = DEFAULT_SETTINGS
   const fields = fieldsOf(kept)
-  const side = within(MIN_CUSTOM_SIDE, MAX_CUSTOM_SIDE, true)
+  const side = within(MIN_CUSTOM_SIDE, MAX_CUSTOM_SIDE, 1)
   return {
     ...group({ what, format, background, backgroundColor }, fields, { what: isExportWhat, format: isExportFormat, background: oneOf(BACKGROUNDS), backgroundColor: isColour }),
     lastFormat: lastFormats(own(fields, 'lastFormat')),
@@ -108,7 +113,7 @@ export function keptChoices(kept: Record<string, unknown> | null): KeptChoices {
       scale: oneOf<number>(PICTURE_SCALES),
       width: side,
       height: side,
-      quality: within(QUALITY.least, QUALITY.most),
+      quality: within(MIN_QUALITY, MAX_QUALITY, QUALITY_STEP),
       framing: oneOf(FRAMINGS),
     }),
     drawing: group(drawing, own(fields, 'drawing'), { embedFont: isSwitch }),
@@ -116,7 +121,7 @@ export function keptChoices(kept: Record<string, unknown> | null): KeptChoices {
     video: group(video, own(fields, 'video'), {
       size: oneOf(VIDEO_SIZES.map((size) => size.id)),
       gifSize: oneOf(GIF_SIZES.map((size) => size.id)),
-      duration: within(MIN_DURATION, MAX_DURATION),
+      duration: within(MIN_DURATION, MAX_DURATION, DURATION_STEP),
       fps: oneOf<number>(VIDEO_RATES),
       gifFps: oneOf<number>(GIF_RATES),
       turn: oneOf<number | null>([null, ...CAMERA_TURNS.map((turn) => turn.degrees)]),
@@ -129,18 +134,33 @@ export function keptChoices(kept: Record<string, unknown> | null): KeptChoices {
   }
 }
 
-let taken = false
+/** The kept choices of some settings as text: what is written, and what tells one state of them from another. */
+const textOf = (settings: ExportSettings): string => JSON.stringify(keptChoices(settings))
 
-/** What this browser kept, the first time a page asks: null where it kept nothing, and at every later asking. */
-export function keptAtFirstOpening(): KeptChoices | null {
-  if (taken) return null
-  taken = true
-  const kept = savedFields(KEY)
-  return kept && keptChoices(kept)
+/**
+ * The kept choices as the dialog last opened with them in this page, or as the browser last took them from it;
+ * null until the dialog first opens. While the choices of the page are this text, the page has chosen nothing
+ * that the browser does not hold.
+ */
+let held: string | null = null
+
+/**
+ * What the dialog opens with: what `open` lays, over what the browser holds at this moment. Where this page chose
+ * something that the browser did not take, its own choices stand and the browser is not read. What an opening
+ * itself lays is no choice: it is written with the next one.
+ */
+export function atOpening(settings: ExportSettings, open: (from: ExportSettings) => Partial<ExportSettings>): Partial<ExportSettings> {
+  if (held !== null && textOf(settings) !== held) return open(settings)
+  const fields = savedFields(KEY)
+  const kept = fields && keptChoices(fields)
+  const opened = { ...kept, ...open({ ...settings, ...kept }) }
+  held = textOf({ ...settings, ...opened })
+  return opened
 }
 
-/** Keeps the choices when one of them has changed. Until the dialog first opened nothing is written: what the browser keeps is still to be taken. */
-export function keepChoices(now: ExportSettings, before: ExportSettings): void {
-  if (!taken || KEPT_FIELDS.every((field) => now[field] === before[field])) return
-  saveJson(KEY, Object.fromEntries(KEPT_FIELDS.map((field) => [field, now[field]])))
+/** Keeps the choices where they differ from what the browser holds. Until the dialog first opened nothing is written: what the browser keeps is still to be read. */
+export function keepChoices(now: ExportSettings): void {
+  if (held === null) return
+  const text = textOf(now)
+  if (text !== held && writeItem(KEY, text) === 'ok') held = text
 }

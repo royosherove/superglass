@@ -28,6 +28,7 @@ vi.mock('../factory/stage', async (original) => {
 
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
+import { itByTheClock } from '../testing/time'
 import { connectLiveFeed, disconnectLiveFeed, emitFlowEvent, emitFlowEvents, normalizeFeedUrl, passOverFeedMessage, receiveFeedMessage, resetLiveFeed, stopLiveEvents, useLiveFeed } from './liveFeed'
 import type { FeedSocket, FlowEvent } from './liveFeed'
 import { flowIsAnimating } from './pulse'
@@ -595,7 +596,7 @@ describe('in AI factory', () => {
     expect(told.factory).toBe(told.basic)
   })
 
-  it('spends no more time on an event than Basic does', () => {
+  itByTheClock('spends no more time on an event than Basic does', () => {
     // Timed by the wall clock, so with the real one. Each interface gets several goes, and its best is what
     // counts: the machine may be busy with something else during any one of them.
     vi.useRealTimers()

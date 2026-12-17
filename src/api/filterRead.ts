@@ -39,6 +39,19 @@ const LONGEST_NAMED = 200
 /** The longest text of a list of shapes, each by its id or its label: a label may be as long. */
 const LONGEST_LABEL = 10_000
 
+/** True for what a list of a filter holds: a text that says something. */
+function isWord(item: unknown): item is string {
+  return typeof item === 'string' && item.trim() !== ''
+}
+
+/** What stands where a text or a list of texts belongs, named for a refusal: a list by what is wrong with it. */
+function unfit(value: unknown): string {
+  if (!Array.isArray(value)) return show(value)
+  if (value.length === 0) return 'an empty list'
+  const wrong: unknown = value.find((item) => !isWord(item))
+  return `a list that holds ${show(wrong)}`
+}
+
 /**
  * One text or a list of them ("any of these"), as a list. Its count and the length of each text are bound before
  * anything else is asked of them: whoever writes a filter may send megabytes.
@@ -51,9 +64,7 @@ function readList(f: Fields, fail: Fail, key: string, path: string, longest = LO
   list.forEach((item, at) => {
     if (typeof item === 'string' && item.length > longest) fail(`"${path}${key}${Array.isArray(value) ? `[${at}]` : ''}" is too long (${item.length} characters; the limit is ${longest}).`)
   })
-  if (list.length === 0 || !list.every((item) => typeof item === 'string' && item.trim() !== '')) {
-    return fail(`"${path}${key}" must be a text or a list of texts (any of them matches), not ${show(value)}.`)
-  }
+  if (list.length === 0 || !list.every(isWord)) return fail(`"${path}${key}" must be a text or a list of texts (any of them matches), not ${unfit(value)}.`)
   return list as string[]
 }
 
@@ -107,8 +118,30 @@ function nested(fail: Fail, field: string, depth: number): number {
   return depth + 1
 }
 
-/** A shape filter as it was written, read: the filter that `shapeTest` of the model takes. `depth` is how deep it stands in another. */
-export function readShapeFilter(f: Fields, fail: Fail, path: string, depth = 0): ShapeFilter {
+/** What a door says of the rules that it reads: whether such a rule may hold a "not". */
+export interface RuleDoor {
+  takesNot: boolean
+}
+
+const TAKES_NOT: RuleDoor = { takesNot: true }
+
+/**
+ * A field of a rule that was written null is refused: it would ask nothing, and the rule would match what its
+ * writer meant to leave out. Asked once the fields are read, so that a field the rule does not have is refused
+ * as that first. `things` are what the rule matches; the way to the ones without the field is said where the
+ * door takes a "not".
+ */
+function refuseNull(f: Fields, fail: Fail, path: string, things: 'shapes' | 'connectors', door: RuleDoor = TAKES_NOT): void {
+  const written = f.source()
+  const key = Object.keys(written).find((one) => written[one] === null)
+  if (key === undefined) return
+  if (key === 'not') fail(`"${path}not" must not be null: give it a rule, or leave it out.`)
+  if (!door.takesNot) fail(`"${path}${key}" must not be null: leave it out.`)
+  fail(`"${path}${key}" must not be null: leave it out, or match the ${things} without "${key}" through "not", which matches what its rule does not: { "not": { "${key}": … } }.`)
+}
+
+/** A shape filter as it was written, read: the filter that `shapeTest` of the model takes. `depth` is how deep it stands in another; `door` is what reads it. */
+export function readShapeFilter(f: Fields, fail: Fail, path: string, depth = 0, door: RuleDoor = TAKES_NOT): ShapeFilter {
   const filter: ShapeFilter = { ...readPatterns(f, fail, path) }
   const concepts = readList(f, fail, 'concept', path)
   if (concepts) filter.concept = once(concepts.map((written) => findConcept(fail, written).id))
@@ -125,8 +158,9 @@ export function readShapeFilter(f: Fields, fail: Fail, path: string, depth = 0):
   if (states) filter.state = once(states)
   put(filter, 'among', readList(f, fail, 'among', path, LONGEST_LABEL))
   const not = f.object('not')
-  if (not) filter.not = readShapeFilter(not, fail, `${path}not.`, nested(fail, `${path}not`, depth))
+  if (not) filter.not = readShapeFilter(not, fail, `${path}not.`, nested(fail, `${path}not`, depth), door)
   f.finish()
+  refuseNull(f, fail, path, 'shapes', door)
   return filter
 }
 
@@ -152,5 +186,6 @@ export function readConnectorFilter(f: Fields, fail: Fail, path: string, depth =
   const not = f.object('not')
   if (not) filter.not = readConnectorFilter(not, fail, `${path}not.`, nested(fail, `${path}not`, depth))
   f.finish()
+  refuseNull(f, fail, path, 'connectors')
   return filter
 }

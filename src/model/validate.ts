@@ -72,7 +72,7 @@ import { canBeLater, cleanPhases, readItemPhases, readPhases } from './phases'
 import type { FieldReader } from './phases'
 import { emptyName, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, LOOK_LETS_IN, lookWritten, readDiffers, unknownInPlace } from './shapeDiffers'
 import type { DifferFields } from './shapeDiffers'
-import { isState, STATE_MAX_LENGTH } from './shapeState'
+import { isState, STATE_MAX_LENGTH, stateOf } from './shapeState'
 import { isCopiedShapeId } from '../packs/id'
 import { keepFirstStartView, startViewOf } from './startView'
 import { STEP_REF_LISTS, type StepRefList } from './stepFields'
@@ -534,6 +534,19 @@ function text(maxLength: number, mode: 'label' | 'name' | 'line'): Coerce<string
     if (mode === 'name' && out.trim() === '') return { ok: false, note: 'was empty' }
     return { ok: true, value: out, note }
   }
+}
+
+/**
+ * The state of a shape: text on one line. The space around it is taken off before it is measured, and a state
+ * that says nothing is left out as an empty one.
+ */
+const stateText: Coerce<string> = (value) => {
+  const read = text(Number.MAX_SAFE_INTEGER, 'line')(value)
+  if (!read.ok) return read
+  const whole = stateOf(read.value)
+  const kept = whole === undefined ? undefined : stateOf(clip(whole, STATE_MAX_LENGTH))
+  if (kept === undefined) return { ok: false, note: 'was empty' }
+  return { ok: true, value: kept, note: kept === whole ? read.note : `was too long, shortened to ${count(kept.length)} characters` }
 }
 
 function choice<T extends string>(allowed: readonly T[]): Coerce<T> {
@@ -1476,7 +1489,7 @@ function buildNode(
   if (look.parts !== undefined) node.parts = look.parts
   const locked = r.optional('locked', boolean)
   if (locked !== undefined) node.locked = locked
-  const state = r.optional('state', text(STATE_MAX_LENGTH, 'name'))?.trim()
+  const state = r.optional('state', stateText)
   if (isState(state)) node.state = state
   const groupId = r.optional('groupId', anId)
   if (groupId !== undefined) node.groupId = groupId

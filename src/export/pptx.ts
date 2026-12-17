@@ -23,7 +23,8 @@ import type { FlatLayer } from './flat/types'
  * The diagram as an editable PowerPoint deck.
  *
  * Slides (16:9): a title slide (with the picture of the view when the caller supplies one), a slide with the
- * whole diagram, then one slide per layer, top layer first. Everything on the diagram slides is a native
+ * whole diagram, then one slide per layer, top layer first. With `slideTitles: false` there is no title slide
+ * and no slide has a title: a slide holds the drawing alone. Everything on the diagram slides is a native
  * PowerPoint object that can be restyled and rearranged like any other: shapes carry their own text, connectors
  * are lines with real arrowheads, connector labels are small text boxes. A shape made of artwork is a picture
  * of the artwork with its name in a text box.
@@ -53,6 +54,12 @@ export interface PptxOptions {
    * links from those shapes to it and back. Default true.
    */
   includeSubDiagrams?: boolean
+  /**
+   * A title slide first, and on every slide its title (on the slide of a layer with the square in the colour of
+   * the layer). Default true. `false` leaves them out and moves nothing: every object of the drawing stands where
+   * it stands in the deck with titles, and no picture of the view is drawn.
+   */
+  slideTitles?: boolean
   /** Slide colour. Default `'document'`. `'transparent'` means white, as a slide always has a colour. */
   background?: PageBackground
   /** Deck title. Default: the name of the diagram that is open (the document's, or the open sub-diagram's). */
@@ -111,6 +118,8 @@ interface Deck {
   ink: Color
   muted: Color
   fontFace: string
+  /** Whether the deck has its title slide and a title on every slide (`PptxOptions.slideTitles`). */
+  titled: boolean
   /**
    * Pictures on the slides as data URLs PowerPoint can show: image shapes by the data URL the document has,
    * artwork shapes by `artPictureKey`.
@@ -172,7 +181,7 @@ function drawLayer(slide: Slide, layer: FlatLayer, m: Mapping, deck: Deck): void
 function addDiagramSlide(deck: Deck, plan: PagePlan): Slide {
   const { flat } = plan
   const slide = newSlide(deck)
-  addSlideTitle(slide, deck, plan.title, plan.chip)
+  if (deck.titled) addSlideTitle(slide, deck, plan.title, plan.chip)
   const place = fitInside(flat.bounds.width, flat.bounds.height, CONTENT, plan.scale)
   const m: Mapping = {
     scale: place.scale,
@@ -327,6 +336,7 @@ export async function buildPptx(doc: ArchDocument, opts: PptxOptions = {}): Prom
   const title = (typeof opts.title === 'string' && opts.title.trim()) || shownDiagramName(doc) || 'Diagram'
   const fontFace = deckFont(opts.fontFace)
   const perLayer = opts.perLayerSlides ?? opts.perLayer ?? true
+  const titled = opts.slideTitles !== false
   const hero = opts.heroImage && isImageDataUrl(opts.heroImage.dataUrl) && opts.heroImage.width > 0 && opts.heroImage.height > 0 ? opts.heroImage : null
 
   // The open diagram, then the diagrams inside its shapes. The caller's choice of layers is about the open one.
@@ -339,8 +349,8 @@ export async function buildPptx(doc: ArchDocument, opts: PptxOptions = {}): Prom
   const [main] = sections
   const counts = countDiagram(doc, main.flat.layers.map((l) => l.id), shown)
   const plans = new Map(sections.map((section) => [section, planSection(section, perLayer, CONTENT, POINTS_PER_INCH, section.flat, opts.whileWorking)]))
-  // Slide 1 is the title slide; links are made before the slides they lead to.
-  const starts = sectionStarts(sections, (section) => (plans.get(section) as PagePlan[]).length, 1)
+  // Where the deck has a title slide it is slide 1; links are made before the slides they lead to.
+  const starts = sectionStarts(sections, (section) => (plans.get(section) as PagePlan[]).length, titled ? 1 : 0)
   opts.beforeDrawing?.(drawnOnPages([...plans.values()].flatMap((pages) => pages.map((page) => page.flat))))
 
   const pptx = new PptxGen()
@@ -358,12 +368,13 @@ export async function buildPptx(doc: ArchDocument, opts: PptxOptions = {}): Prom
     ink,
     muted: mix(ink, background, 0.38),
     fontFace,
+    titled,
     pictures: await collectPictures(sections.map((section) => section.flat), opts.whilePainting),
     starts,
     links: linkTargets(starts),
   }
 
-  addTitleSlide(deck, title, `${summaryLine(counts, sections.length - 1)}.`, hero)
+  if (titled) addTitleSlide(deck, title, `${summaryLine(counts, sections.length - 1)}.`, hero)
   for (const section of sections) addSection(deck, section, plans.get(section) as PagePlan[], backPage(section, plans, starts), section === main ? shown : null)
 
   // pptxgenjs returns a Blob only when given no output type, and then cannot be told anything else; bytes

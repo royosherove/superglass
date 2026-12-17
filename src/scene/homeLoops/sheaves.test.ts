@@ -9,7 +9,7 @@ import { mix } from '../../model/colors'
 import { createLayer, createNode } from '../../model/defaults'
 import type { ArchDocument, Vec3 } from '../../model/types'
 import { LIMITS } from '../../model/validate'
-import { quickestOf } from '../../testing/time'
+import { itByTheClock, quickestOf } from '../../testing/time'
 import { leastLengthSeen, orientation } from '../edges/EdgeHead'
 import { headThickness } from '../edges/look'
 import { worldPerPixel } from '../edges/screen'
@@ -509,17 +509,24 @@ describe('loops packed into the arrays of their sheaves', () => {
     expect([...drawn.sheaves.values()].reduce((sum, sheaf) => sum + sheaf.ids.length, 0)).toBe(LIMITS.loops)
   })
 
-  it('the home of 2,000 loops is moved: its loops are laid out and written anew in under 250 ms', () => {
+  // Each run a move of its own: the layout keeps what it laid, so the same place twice would cost nothing.
+  const homeMoved = (doc: ArchDocument, run: number): ArchDocument => movedTo(doc, 'home', 3 * (run + 1), 2 * (run + 1))
+
+  it('the home of 2,000 loops is moved: its loops are laid out and written anew, each once', () => {
     const doc = homeOf(LIMITS.loops)
     const drawn = createHomeLoopSheaves()
     take(drawn, doc)
-    // Each run a move of its own: the layout keeps what it laid, so the same place twice would cost nothing.
-    const ms = quickestOf(12, (run) => {
-      take(drawn, movedTo(doc, 'home', 3 * (run + 1), 2 * (run + 1)))
-      return drawn.writes.points
-    })
-    expect(drawn.writes.points).toBe(13 * LIMITS.loops)
-    expect(ms).toBeLessThan(250)
+    for (let run = 0; run < 12; run++) {
+      take(drawn, homeMoved(doc, run))
+      expect(drawn.writes.points).toBe((run + 2) * LIMITS.loops)
+    }
+  })
+
+  itByTheClock('the home of 2,000 loops is moved: its loops are laid out and written anew in under 250 ms', () => {
+    const doc = homeOf(LIMITS.loops)
+    const drawn = createHomeLoopSheaves()
+    take(drawn, doc)
+    expect(quickestOf(12, (run) => take(drawn, homeMoved(doc, run)))).toBeLessThan(250)
   })
 })
 

@@ -15,7 +15,7 @@ import { planPlayback, playbackRate } from '../video'
 import type { PlaybackFacts, PlaybackKind, PlaybackPlan, VideoFormat, VideoMotion } from '../video'
 import { DEFAULT_FORMAT, entriesListed, firstFormat, formatEntry, formatList } from './formats'
 import type { FormatKind } from './formats'
-import { keepChoices, keptAtFirstOpening } from './kept'
+import { atOpening, keepChoices } from './kept'
 import { documentHasMovie } from './movieChosen'
 import type { MovieOnDialog } from './movieChosen'
 
@@ -290,6 +290,12 @@ export const RECORD_SPEEDS = [0.5, 1, 2, 4] as const
 
 export const MIN_DURATION = 2
 export const MAX_DURATION = 30
+/** The length of a clip is chosen in whole seconds. */
+export const DURATION_STEP = 1
+/** The quality of a JPEG is chosen in hundredths. */
+export const MIN_QUALITY = 0.5
+export const MAX_QUALITY = 1
+export const QUALITY_STEP = 0.01
 export const MIN_CUSTOM_SIDE = 16
 export const MAX_CUSTOM_SIDE = 8192
 
@@ -1095,7 +1101,7 @@ export function entryListed(what: ExportWhat): boolean {
 export interface ExportSettingsState extends ExportSettings {
   /** Chooses an entry of the switch: its format is the one last chosen there, else its first. The ticks of the entry that is left are kept for it. */
   setWhat: (what: ExportWhat) => void
-  /** The dialog opens: on that entry, with the format last chosen there. A range of steps and the ticks kept for the entries that were left are not carried over. The first opening of a page begins from the choices this browser kept. */
+  /** The dialog opens: on that entry, with the format last chosen there. A range of steps and the ticks kept for the entries that were left are not carried over. It begins from the choices this browser keeps at that moment. */
   openOn: (what: ExportWhat) => void
   setSteps: (steps: [number, number] | null) => void
   /** Takes a format in hand: its options show. No box is turned. */
@@ -1117,11 +1123,7 @@ export interface ExportSettingsState extends ExportSettings {
 export const useExportSettings = create<ExportSettingsState>()((set) => ({
   ...DEFAULT_SETTINGS,
   setWhat: (what) => set((s) => (s.what === what ? s : entryComeTo({ ...s, lastTicked: { ...s.lastTicked, [s.what]: s.ticked } }, what))),
-  openOn: (what) =>
-    set((s) => {
-      const kept = keptAtFirstOpening()
-      return { ...kept, ...entryComeTo({ ...s, ...kept, lastTicked: {} }, what) }
-    }),
+  openOn: (what) => set((s) => atOpening(s, (from) => entryComeTo({ ...from, lastTicked: {} }, what))),
   setSteps: (steps) => set({ steps }),
   setFormat: (format) => set((s) => ({ format, lastFormat: { ...s.lastFormat, [s.what]: format } })),
   pickFormat: (format) => set((s) => ({ format, lastFormat: { ...s.lastFormat, [s.what]: format }, ticked: ticksAfterPick(s.ticked, format) })),
@@ -1137,4 +1139,4 @@ export const useExportSettings = create<ExportSettingsState>()((set) => ({
 }))
 
 // From its first opening on, the browser keeps what is chosen here.
-useExportSettings.subscribe((now, before) => keepChoices(now, before))
+useExportSettings.subscribe(keepChoices)

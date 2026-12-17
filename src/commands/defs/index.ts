@@ -25,6 +25,7 @@ import { layerRaiseCommands } from './layerRaise'
 import { layerCommands } from './layers'
 import { loopCommands } from './loop'
 import { modeCommands } from './modes'
+import { readArrowCommands } from './readArrows'
 import { withReasons } from './reasons'
 import { roomLightCommands } from './roomLight'
 import { selectCommands } from './select'
@@ -101,6 +102,8 @@ export function commandDefs(): CommandDef[] {
     ...connectorKeyCommands(),
     // And so with the point of a loop in hand: Delete removes it and the arrow keys move it, and not the selection.
     ...homeLoopPointKeyCommands(),
+    // Where a run is watched in the simple UI the arrow keys move the view, also while a shape is selected.
+    ...readArrowCommands(),
     ...editCommands(),
     ...shapeOptionsCommands(),
     ...selectCommands(),

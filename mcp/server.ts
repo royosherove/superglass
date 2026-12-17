@@ -1471,6 +1471,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
             includeSubDiagrams: z.boolean().optional().describe('pptx and pdf: a section for each diagram inside a shape. Default true.'),
             perLayer: z.boolean().optional().describe('pptx and pdf: a slide or page per layer. Default true.'),
             fontFace: z.string().optional().describe('pptx: the font of all text. Default Arial Narrow.'),
+            slideTitles: z.boolean().optional().describe('pptx: false leaves out the title slide and the title on each slide, so a slide holds the drawing alone. Default true.'),
             layerNames: z.boolean().optional().describe(LAYER_NAMES_WAY),
             projection: z.enum(PROJECTIONS_ASKED).optional().describe(PROJECTION_WAY),
             duration: z.number().positive().optional().describe('Video: seconds.'),

@@ -1,5 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { processorMs, quickestAndLast, quickestOf, steadyMs } from './time'
+import { inTheHostsCheck, processorMs, quickestAndLast, quickestOf, steadyMs } from './time'
 
 /** The clock as a list of readings: each run reads it twice, as it begins and as it ends. */
 function clockReads(...readings: number[]): void {
@@ -110,5 +113,20 @@ describe('steadyMs: the clock for two times that are held against each other', (
     clockReads()
     expect(steadyMs('linux')).toBeGreaterThan(0)
     expect(steadyMs('darwin')).toBeGreaterThan(0)
+  })
+})
+
+describe('itByTheClock: a row whose bound only a clock can hold', () => {
+  it('is skipped where the variable CI is set to anything, and runs where it is not set or empty', () => {
+    expect(['true', '1'].map((ci) => inTheHostsCheck(ci))).toEqual([true, true])
+    expect(inTheHostsCheck('')).toBe(false)
+  })
+
+  // The host's runner sets CI by itself for every step; a workflow that named the variable could take it away.
+  it('is skipped in every check of the host: no workflow names the variable CI', () => {
+    const workflows = fileURLToPath(new URL('../../.github/workflows', import.meta.url))
+    const files = readdirSync(workflows).filter((file) => file.endsWith('.yml'))
+    expect(files).toContain('check.yml')
+    expect(files.filter((file) => /^\s*CI\s*:/m.test(readFileSync(join(workflows, file), 'utf8')))).toEqual([])
   })
 })

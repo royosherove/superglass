@@ -170,7 +170,7 @@ Kinds (16): `roundedBox` `box` `diamond` `ellipse` `hexagon` `parallelogram` `cl
 | Format | What you get | Needs |
 | --- | --- | --- |
 | `svg` | the flat diagram as vector artwork with real text | nothing |
-| `pptx` | an editable deck: a title slide, the whole diagram, a slide per layer, a section per sub-diagram; the diagram alone: `--no-per-layer --no-include-inside`; its objects carry the labels of the shapes: `reference.md`, "Export options" | nothing |
+| `pptx` | an editable deck: a title slide, the whole diagram, a slide per layer, a section per sub-diagram; the diagram alone: `--no-per-layer --no-include-inside`, and `--option slideTitles=false` for no title slide and no slide titles; its objects carry the labels of the shapes: `reference.md`, "Export options" | nothing |
 | `json` | the `.superglass.json` document | nothing |
 | `png` `jpeg` `webp` | a picture of the 3D view, or of the flat view with `--view 2d` | built app + Chromium |
 | `pdf` | pages: the 3D picture, the whole diagram, a page per layer | built app + Chromium |

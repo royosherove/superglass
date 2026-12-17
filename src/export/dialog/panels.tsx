@@ -14,13 +14,16 @@ import {
   DIVE_MOVE,
   diveHint,
   divesLayers,
+  DURATION_STEP,
   GIF_RATES,
   GIF_SIZES,
   includesView,
   MAX_CUSTOM_SIDE,
   MAX_DURATION,
+  MAX_QUALITY,
   MIN_CUSTOM_SIDE,
   MIN_DURATION,
+  MIN_QUALITY,
   nameChoice,
   namesFile,
   outOfSightNote,
@@ -28,6 +31,7 @@ import {
   PICTURE_SCALES,
   PICTURE_SHAPES,
   pictureSize,
+  QUALITY_STEP,
   rangeWords,
   rateNote,
   RECORD_SPEEDS,
@@ -221,9 +225,9 @@ export function PictureOptions({ format, context, run = true }: PanelProps & { r
         <Field label="Quality">
           <Slider
             value={picture.quality}
-            min={0.5}
-            max={1}
-            step={0.01}
+            min={MIN_QUALITY}
+            max={MAX_QUALITY}
+            step={QUALITY_STEP}
             format={(value) => `${Math.round(value * 100)}%`}
             onChange={(quality) => patch({ quality })}
           />
@@ -346,7 +350,7 @@ export function VideoOptions({ format, context }: PanelProps) {
             value={video.duration}
             min={MIN_DURATION}
             max={MAX_DURATION}
-            step={1}
+            step={DURATION_STEP}
             format={(value) => `${value} s`}
             onChange={(duration) => patch({ duration })}
           />

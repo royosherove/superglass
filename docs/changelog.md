@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- A PowerPoint export can leave out the title slide and the titles on the slides: add
+  `--option slideTitles=false` to `superglass export`, or `"slideTitles": false` to the options of
+  `export_diagram`. With `--no-per-layer --no-include-inside` as well, the file holds the drawing and nothing
+  else, ready to copy into your own deck.
+- In the simple UI, where you watch a run (Observe, Story, Simulate, Bottleneck and Movie), the arrow keys move
+  the view even while a shape is selected, and the shape stays where it is. To move a shape there, drag it or
+  choose Menu, Arrange, Nudge. In Build, Basic and Phases the arrow keys move the selected shape.
+- A rule of `updateWhere` with a field set to `null` is refused. Your agent reads which field it was and how to
+  match the shapes without it: through `not`.
+- A state that holds only white space or marks that nobody sees is no state: an operation refuses it, and a
+  drawing file is read without it. A long state in a drawing file is measured without the blanks around it.
+- Where your agent sends a state with a line break, a tab or a control character in it, the answer now carries a
+  warning that says the state that is kept.
 - Some examples read better at first sight. In the two "Threats to a rider's app" examples the street docks and
   the bike share's services each stand in a zone of their own colour. In the 3D view, the saved view Overview,
   Alt+1 (Option+1 on a Mac), of "AgentCore agent with a gateway (AWS)", "Review becomes the bottleneck" and

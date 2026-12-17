@@ -509,6 +509,97 @@ describe('buildPptx options', () => {
   })
 })
 
+describe('a deck without its titles (slideTitles: false)', () => {
+  /** The objects of a deck that are no part of a drawing and no way back: what the option leaves out. */
+  const TITLES = ['Title', 'Summary', 'Accent', 'Layer colour']
+  const bare = (doc: ArchDocument, opts: PptxOptions = {}) => deckOf(doc, { ...opts, slideTitles: false })
+  /** What a slide draws but for its titles: each object by its name, its frame and its text. */
+  const drawn = (slide: string) => objects(slide).filter((o) => !TITLES.includes(o.name)).map((o) => ({ name: o.name, frame: frame(o.xml), texts: texts(o.xml) }))
+  /** The slide that each linked object of a slide leads to, counted from `first`. */
+  const leads = (deck: Deck, slide: number, first: number) =>
+    objects(deck.slides[slide]).flatMap((o) => {
+      const link = /<a:hlinkClick r:id="(rId\d+)"/.exec(o.xml)?.[1]
+      return link ? [[o.name, (deck.jumps[slide].get(link) as number) - first]] : []
+    })
+  /** A drawing with diagrams inside whose main diagram is too large for one slide: it is shown whole and then in two parts. */
+  const inParts = (): ArchDocument => {
+    const doc = nestedDocument()
+    doc.nodes.billing.position.x = 5200
+    return doc
+  }
+
+  it('is one slide of a small diagram, which holds the objects of the drawing alone, each by the label of its shape', async () => {
+    const { slides } = await bare(sample('tiny'))
+    expect(slides).toHaveLength(1)
+    expect(objects(slides[0]).map((o) => o.name)).toEqual(['Client to Route', 'Route to Database', 'Client', 'Route', 'Database'])
+    expect(texts(slides[0])).toEqual(['Client', 'Route', 'Database'])
+  })
+
+  it('has no title, summary, accent or layer colour on any slide, with layers and with diagrams inside', async () => {
+    for (const doc of [sample('kitchen'), nestedDocument()]) {
+      const { slides } = await bare(doc)
+      expect(slides.length).toBeGreaterThan(2)
+      for (const slide of slides) expect(objects(slide).filter((o) => TITLES.includes(o.name))).toEqual([])
+    }
+  })
+
+  it.each([
+    ['layers', () => sample('kitchen')],
+    ['diagrams inside', nestedDocument],
+    ['a diagram shown in parts', inParts],
+  ])('moves nothing of a drawing with %s: each slide is the next slide of the deck with titles, object for object', async (_what, doc) => {
+    const [without, titled] = [await bare(doc()), await deckOf(doc())]
+    expect(without.slides).toHaveLength(titled.slides.length - 1)
+    without.slides.forEach((slide, k) => expect(drawn(slide), `slide ${k + 1}`).toEqual(drawn(titled.slides[k + 1])))
+  })
+
+  it.each([
+    ['diagrams inside', nestedDocument],
+    ['a diagram shown in parts', inParts],
+  ])('leads every link of a drawing with %s where it led: into a diagram inside, and back to the slide that shows its shape', async (_what, doc) => {
+    const [without, titled] = [await bare(doc()), await deckOf(doc())]
+    const led = without.slides.map((_slide, k) => leads(without, k, 1))
+    expect(led.flat().length).toBeGreaterThan(6)
+    expect(led).toEqual(without.slides.map((_slide, k) => leads(titled, k + 1, 2)))
+    expect(led.flat().map(([name]) => name)).toEqual(expect.arrayContaining(['Orders', 'Back', 'Back (arrow)']))
+    for (const [, slide] of led.flat()) expect(slide).toBeGreaterThanOrEqual(0)
+  })
+
+  it('keeps the speaker notes of each diagram and the title in the properties of the file', async () => {
+    const [without, titled] = [await bare(nestedDocument()), await deckOf(nestedDocument())]
+    /** The words of the notes of a slide, without the number of the slide. */
+    const said = (note: string) => texts(note).filter((words) => !/^\d*$/.test(words))
+    expect(without.notes.map(said)).toEqual(titled.notes.slice(1).map(said))
+    expect(texts(without.notes[0]).join('\n')).toContain('Shop: 2 layers, 3 shapes, 2 connectors')
+    const properties = (deck: Deck) => deck.zip.file('docProps/core.xml')!.async('string')
+    expect(await properties(without)).toContain('<dc:title>Shop</dc:title>')
+    expect(await properties(await bare(nestedDocument(), { title: 'Q3 review' }))).toContain('<dc:title>Q3 review</dc:title>')
+  })
+
+  it('with the slides of the layers and the diagrams inside left out as well, is the slide of the whole diagram, followed by its parts only where it is too large for one', async () => {
+    const alone = { perLayer: false, includeSubDiagrams: false }
+    expect((await bare(nestedDocument(), alone)).slides).toHaveLength(1)
+    expect((await bare(inParts(), alone)).slides).toHaveLength(3)
+    expect((await bare(sample('kitchen'), { perLayer: false })).slides).toHaveLength(1)
+  })
+
+  it('draws no picture of the view, where it is handed one', async () => {
+    const { zip, slides } = await bare(sample('tiny'), { heroImage: { dataUrl: PNG, width: 1600, height: 900 } })
+    expect(slides).toHaveLength(1)
+    expect(objects(slides[0]).some((o) => o.xml.startsWith('<p:pic>'))).toBe(false)
+    expect(Object.keys(zip.files).filter((file) => file.startsWith('ppt/media/') && file.endsWith('.png'))).toEqual([])
+  })
+
+  it('is the deck of no options where the option is true: the same slides and notes, text for text', async () => {
+    for (const doc of [() => sample('kitchen'), nestedDocument]) {
+      const [asked, usual] = [await deckOf(doc(), { slideTitles: true }), await deckOf(doc())]
+      expect(asked.slides).toEqual(usual.slides)
+      expect(asked.notes).toEqual(usual.notes)
+    }
+    expect(texts((await deckOf(sample('tiny'), { slideTitles: true })).slides[0])).toEqual(['Tiny example', '1 layer, 3 shapes, 2 connectors.'])
+  })
+})
+
 describe('awkward documents', () => {
   it('survives an empty document', async () => {
     const { slides } = await deckOf(createDocument('Empty'))

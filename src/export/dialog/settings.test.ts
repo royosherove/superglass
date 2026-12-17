@@ -1497,7 +1497,7 @@ describe('the choices kept in the browser: the store', () => {
     }
   })
 
-  it('neither reads what was kept nor writes anything as the page loads, and reads it once: at the first opening', async () => {
+  it('neither reads what was kept nor writes anything as the page loads, and reads it at every opening', async () => {
     memory.items.set(KEY, JSON.stringify({ background: 'white' }))
     const reads = vi.spyOn(memory, 'getItem')
     const writes = vi.spyOn(memory, 'setItem')
@@ -1509,7 +1509,38 @@ describe('the choices kept in the browser: the store', () => {
     expect([asked(), page.getState().background]).toEqual([1, 'white'])
     page.getState().setBackground('transparent')
     page.getState().openOn('story')
-    expect([asked(), page.getState().background]).toEqual([1, 'transparent'])
+    expect([asked(), page.getState().background]).toEqual([2, 'transparent'])
+  })
+
+  it.each([
+    ['holds nothing', null],
+    ['holds the choices of an earlier visit', JSON.stringify({ background: 'white', lastFormat: { story: 'gif' } })],
+  ])('an opening with nothing chosen writes nothing where the browser %s: the first, the next, and one on another entry', async (_, kept) => {
+    if (kept !== null) memory.items.set(KEY, kept)
+    const writes = vi.spyOn(memory, 'setItem')
+    const page = await loaded()
+    for (const what of ['diagram', 'diagram', 'story', 'diagram'] as const) page.getState().openOn(what)
+    expect(writes).not.toHaveBeenCalled()
+    expect(memory.items.get(KEY) ?? null).toBe(kept)
+  })
+
+  it('a choice made in a second tab is still there after the first tab opened its window, which opens with it', async () => {
+    const first = await loaded()
+    first.getState().openOn('diagram')
+    first.getState().setBackground('transparent')
+    const second = await loaded()
+    second.getState().openOn('diagram')
+    expect(second.getState().background).toBe('transparent')
+    second.getState().setBackground('white')
+    const keptBySecond = memory.items.get(KEY)
+
+    first.getState().openOn('story')
+    expect(memory.items.get(KEY)).toBe(keptBySecond)
+    expect(first.getState().background).toBe('white')
+
+    first.getState().patchPicture({ scale: 3 })
+    const kept = JSON.parse(memory.items.get(KEY) ?? 'null') as ExportSettings
+    expect([kept.background, kept.picture.scale]).toEqual(['white', 3])
   })
 
   it('keeps no key until the window first opens, and from then on the eleven choices whenever one changes', async () => {

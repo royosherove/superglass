@@ -3,12 +3,12 @@ import { memoryStorage } from '../../store/testkit'
 import { EXPORT_WHAT } from '../index'
 import { KEPT_FIELDS, keptChoices } from './kept'
 import type { KeptChoices } from './kept'
-import { DEFAULT_SETTINGS, MAX_CUSTOM_SIDE, MAX_DURATION, MIN_CUSTOM_SIDE, MIN_DURATION } from './settings'
+import { DEFAULT_SETTINGS, MAX_CUSTOM_SIDE, MAX_DURATION, MAX_QUALITY, MIN_CUSTOM_SIDE, MIN_DURATION, MIN_QUALITY } from './settings'
 import type { ExportSettings } from './settings'
 
 /**
- * The choices of the export dialog as the browser keeps them: which settings are kept, and the one reader of
- * what was kept, which takes each field only where the dialog could have laid it.
+ * The choices of the export dialog as the browser keeps them: which settings are kept, the one reader of what
+ * was kept, which takes each field only where the dialog could have laid it, and when they are read and written.
  */
 
 const KEY = 'superglass.export'
@@ -97,6 +97,20 @@ describe('a kept field that the dialog could not have laid is its default, and t
     expect(withField('picture', 'quality', quality).picture).toEqual({ ...CHANGED.picture, quality: DEFAULT_SETTINGS.picture.quality })
   })
 
+  it.each([2.5000001, 12.5, 29.999])('the length of a clip kept between two steps of its slider, as %s', (duration) => {
+    expect(withField('video', 'duration', duration).video).toEqual({ ...CHANGED.video, duration: DEFAULT_SETTINGS.video.duration })
+  })
+
+  it.each([0.7777777, 0.6000001, 0.505])('the quality of a JPEG kept between two steps of its slider, as %s', (quality) => {
+    expect(withField('picture', 'quality', quality).picture).toEqual({ ...CHANGED.picture, quality: DEFAULT_SETTINGS.picture.quality })
+  })
+
+  it('every whole second of the length and every hundredth of the quality between their bounds is taken', () => {
+    for (let seconds = MIN_DURATION; seconds <= MAX_DURATION; seconds++) expect(withField('video', 'duration', seconds).video.duration).toBe(seconds)
+    for (let percent = MIN_QUALITY * 100; percent <= MAX_QUALITY * 100; percent++) expect(withField('picture', 'quality', percent / 100).picture.quality).toBe(percent / 100)
+    expect([MIN_QUALITY, MAX_QUALITY]).toEqual([0.5, 1])
+  })
+
   it.each([
     ['picture', 'shape', 'round'],
     ['picture', 'scale', 5],
@@ -153,7 +167,7 @@ describe('a kept field that the dialog could not have laid is its default, and t
   })
 })
 
-describe('when the choices are taken and written', () => {
+describe('when the choices are read and written', () => {
   /** The file as a page that loads with `kept` in the browser's memory has it. */
   async function pageWith(kept: string | null): Promise<typeof import('./kept')> {
     if (kept !== null) localStorage.setItem(KEY, kept)
@@ -161,34 +175,78 @@ describe('when the choices are taken and written', () => {
     return import('./kept')
   }
   const settings = (patch: Partial<ExportSettings> = {}): ExportSettings => ({ ...DEFAULT_SETTINGS, ...patch })
+  /** An opening that lays nothing of its own. */
+  const asItIs = (): Partial<ExportSettings> => ({})
+  /** What another tab of the browser keeps. */
+  const otherTabKeeps = (kept: Partial<KeptChoices>) => localStorage.setItem(KEY, JSON.stringify(kept))
+  const written = () => keptChoices(JSON.parse(localStorage.getItem(KEY) ?? 'null') as Record<string, unknown> | null)
 
-  beforeEach(() => vi.stubGlobal('localStorage', memoryStorage()))
+  let memory: ReturnType<typeof memoryStorage>
+  beforeEach(() => {
+    memory = memoryStorage()
+    vi.stubGlobal('localStorage', memory)
+  })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('takes what was kept once, at the first asking of a page: nothing where nothing was kept, and nothing at a later asking', async () => {
-    expect((await pageWith(null)).keptAtFirstOpening()).toBeNull()
+  it('opens with what the browser holds at that moment, at every opening, while the page chose nothing since', async () => {
     const page = await pageWith(JSON.stringify({ background: 'white' }))
-    expect(page.keptAtFirstOpening()).toEqual({ ...usual(), background: 'white' })
-    expect(page.keptAtFirstOpening()).toBeNull()
+    const first = page.atOpening(settings(), asItIs)
+    expect(first).toEqual({ ...usual(), background: 'white' })
+
+    otherTabKeeps({ background: 'transparent' })
+    expect(page.atOpening(settings(first), asItIs)).toEqual({ ...usual(), background: 'transparent' })
   })
 
-  it('takes the defaults where what was kept is no object of fields', async () => {
-    expect((await pageWith('[1,2]')).keptAtFirstOpening()).toEqual(usual())
-    expect((await pageWith('{not json')).keptAtFirstOpening()).toBeNull()
-    expect((await pageWith('7')).keptAtFirstOpening()).toBeNull()
+  it('opens with nothing of the browser where it holds nothing, and with the defaults where what it holds is no object of fields', async () => {
+    expect((await pageWith(null)).atOpening(settings(), asItIs)).toEqual({})
+    expect((await pageWith('{not json')).atOpening(settings(), asItIs)).toEqual({})
+    expect((await pageWith('7')).atOpening(settings(), asItIs)).toEqual({})
+    expect((await pageWith('[1,2]')).atOpening(settings(), asItIs)).toEqual(usual())
   })
 
-  it('writes nothing until the choices were taken, and then the eleven settings and no other when one of them changed', async () => {
+  it('hands the opening the settings with what the browser holds, and lays what the opening answers over it', async () => {
+    const page = await pageWith(JSON.stringify({ background: 'white' }))
+    const open = vi.fn((): Partial<ExportSettings> => ({ what: 'story', ticked: ['gif'] }))
+    expect(page.atOpening(settings({ steps: [1, 2] }), open)).toEqual({ ...usual(), background: 'white', what: 'story', ticked: ['gif'] })
+    expect(open).toHaveBeenCalledWith(settings({ background: 'white', steps: [1, 2] }))
+  })
+
+  it('writes nothing before the dialog first opened, and nothing for what an opening itself lays', async () => {
     const page = await pageWith(null)
-    page.keepChoices(settings({ background: 'white' }), settings())
-    expect(localStorage.getItem(KEY)).toBeNull()
+    const writes = vi.spyOn(memory, 'setItem')
+    page.keepChoices(settings({ background: 'white' }))
 
-    page.keptAtFirstOpening()
-    page.keepChoices(settings({ ticked: ['png', 'svg'], steps: [1, 2] }), settings())
-    expect(localStorage.getItem(KEY)).toBeNull()
-    page.keepChoices(settings({ background: 'white', ticked: ['png', 'svg'], lastTicked: { story: ['gif'] }, steps: [1, 2] }), settings())
-    const written = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Record<string, unknown>
-    expect(Object.keys(written).sort()).toEqual([...KEPT_FIELDS].sort())
-    expect(keptChoices(written)).toEqual({ ...usual(), background: 'white' })
+    const opened = settings(page.atOpening(settings(), () => ({ what: 'story', format: 'mp4', lastFormat: { diagram: 'png' } })))
+    page.keepChoices(opened)
+    page.keepChoices({ ...opened, lastFormat: { ...opened.lastFormat }, ticked: ['png', 'svg'], steps: [1, 2] })
+    expect(writes).not.toHaveBeenCalled()
+  })
+
+  it('writes the eleven settings and no other when a choice differs from what the browser holds, once', async () => {
+    const page = await pageWith(null)
+    const writes = vi.spyOn(memory, 'setItem')
+    page.atOpening(settings(), asItIs)
+    const chosen = settings({ background: 'white', ticked: ['png', 'svg'], lastTicked: { story: ['gif'] }, steps: [1, 2] })
+    page.keepChoices(chosen)
+    page.keepChoices({ ...chosen, picture: { ...chosen.picture }, ticked: ['png'] })
+
+    expect(writes).toHaveBeenCalledTimes(1)
+    expect(Object.keys(JSON.parse(localStorage.getItem(KEY) ?? 'null') as object).sort()).toEqual([...KEPT_FIELDS].sort())
+    expect(written()).toEqual({ ...usual(), background: 'white' })
+  })
+
+  it('a choice that the browser refused stands at the next opening of the page, and is tried again', async () => {
+    const page = await pageWith(JSON.stringify({ background: 'transparent' }))
+    const opened = settings(page.atOpening(settings(), asItIs))
+    const refused = vi.spyOn(memory, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+    const chosen = { ...opened, background: 'white' as const }
+    page.keepChoices(chosen)
+    expect(page.atOpening(chosen, asItIs)).toEqual({})
+
+    refused.mockRestore()
+    page.keepChoices(chosen)
+    expect(written().background).toBe('white')
   })
 })

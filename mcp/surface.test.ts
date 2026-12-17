@@ -173,6 +173,7 @@ describe('the five factory tools take what the specification gives them, and no 
     expect(exported.format.enum).toContain('md')
     expect(Object.keys(exported.options.properties)).toEqual(expect.arrayContaining(['scenario', 'part', 'whatIf', 'lens', 'work']))
     expect(exported.options.properties.fontFace.description).toContain('font')
+    expect(exported.options.properties.slideTitles).toMatchObject({ type: 'boolean', description: expect.stringContaining('title slide') })
     const scenario = properties('set_scenario')
     expect(Object.keys(scenario)).toEqual(expect.arrayContaining(['starts', 'steps', 'changes', 'whatIfs', 'addWhatIf', 'expects']))
     expect(scenario.addWhatIf.type).toBe('object')

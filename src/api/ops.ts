@@ -70,7 +70,7 @@ import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
 import { markStartView, startViewOf } from '../model/startView'
 import { emptyName, lookWritten } from '../model/shapeDiffers'
-import { isState, READY_STATES, STATE_MAX_LENGTH } from '../model/shapeState'
+import { READY_STATES, STATE_MAX_LENGTH, stateOf } from '../model/shapeState'
 import { namesShape, type StepRefList } from '../model/stepFields'
 import { readingOrder } from '../commands/navigate'
 import { changeMark } from '../workMark/marked'
@@ -2677,10 +2677,20 @@ export const NULL_TAKES_OFF: Readonly<Record<'updateShape' | 'updateConnector', 
 /** The fields that change the look or the place of any number of shapes at once (updateShape, updateWhere). */
 const SHAPE_CHANGE_FIELDS = 'kind, concept, size, style, lift, rotation, flow, factory, mark, locked, state, layer, phase, until'
 
-/** The state of a shape as it was sent, kept as a drawing's file keeps it: one line, with no space around it. `orElse` ends the refusal of an empty one. */
+/**
+ * The state of a shape as it was sent, kept as a drawing's file keeps it: one line, with no space around it.
+ * Where that is another text than the one sent, the space around it apart, the operation says so, once for all
+ * the diagrams that it works on. `orElse` ends the refusal of an empty one.
+ */
 function readState(c: Context, f: Fields, orElse: string): string | undefined {
-  const state = f.text('state', { max: STATE_MAX_LENGTH, asWritten: true, kept: 'name' })?.trim()
-  if (state !== undefined && !isState(state)) c.fail(`"${f.path('state')}" must not be empty: give a short word such as "${READY_STATES[0]}", or ${orElse}.`)
+  const sent = f.text('state', { max: STATE_MAX_LENGTH, asWritten: true })
+  if (sent === undefined) return undefined
+  const state = stateOf(sent)
+  if (state === undefined) return c.fail(`"${f.path('state')}" must not be empty: give a short word such as "${READY_STATES[0]}", or ${orElse}.`)
+  if (state !== sent.trim()) {
+    const said = `"${f.path('state')}" is kept as ${show(state)}: a state is one line of text, so a line break or a tab in it becomes a blank and a control character is taken out.`
+    if (!c.warnings.some((line) => line.startsWith(`ops[${c.index}] `) && line.endsWith(said))) c.warn(said)
+  }
   return state
 }
 

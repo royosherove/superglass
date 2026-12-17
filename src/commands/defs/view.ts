@@ -6,6 +6,7 @@ import { useDoc } from '../../store/docStore'
 import { hiddenByPerson, useUI } from '../../store/uiStore'
 import type { ViewPreset } from '../../store/uiStore'
 import { shownSideTab } from '../../ui/agent/sideTabs'
+import { arrowsMoveViewHere } from '../../ui/chrome/leanPlace'
 import { staysHiddenSays } from '../../ui/chrome/statusText'
 import { phaseOnStage, phaseShowsAll } from '../../ui/phases/hold'
 import { everythingOf, NAME_ROOM_ALONE, shortName } from '../../ui/phases/words'
@@ -73,24 +74,30 @@ function presetCommand(preset: ViewPreset, title: string, key: string, keywords:
 }
 
 type Way = 'left' | 'right' | 'up' | 'down'
-const WAYS: Array<{ id: Way; key: string; x: number; y: number }> = [
+export const WAYS: Array<{ id: Way; key: string; x: number; y: number }> = [
   { id: 'left', key: 'ArrowLeft', x: -1, y: 0 },
   { id: 'right', key: 'ArrowRight', x: 1, y: 0 },
   { id: 'up', key: 'ArrowUp', x: 0, y: -1 },
   { id: 'down', key: 'ArrowDown', x: 0, y: 1 },
 ]
 
+/** Moves the view one step of an arrow key the way `way` points; nothing where no camera is on the stage. */
+export function panOneStep(way: (typeof WAYS)[number]): void {
+  bridge.camera?.panBy(way.x * PAN_STEP, way.y * PAN_STEP)
+}
+
 function panCommand(way: (typeof WAYS)[number]): CommandDef {
   return {
     id: `view.pan.${way.id}`,
     title: `Pan ${way.id}`,
     group: 'View',
-    // The same keys nudge the selected shapes; these answer when there is no shape for them to nudge.
+    // The same keys nudge the selected shapes; these answer when there is no shape for them to nudge, and where
+    // a run is watched in the simple UI, where the arrows move the view whatever is selected (./readArrows.ts).
     keys: [way.key],
     keywords: 'scroll move view camera slide arrow',
     repeat: true,
-    run: () => bridge.camera?.panBy(way.x * PAN_STEP, way.y * PAN_STEP),
-    enabled: () => hasCamera() && noShapeSelected(),
+    run: () => panOneStep(way),
+    enabled: () => hasCamera() && (noShapeSelected() || arrowsMoveViewHere()),
     meta: { family: { id: 'view.pan', title: 'Pan the view (with no shape selected)' } },
   }
 }

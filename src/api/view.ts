@@ -724,7 +724,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
       if (!isRecord(rule)) return fail(`"where" must be a rule such as ${RULE_LIKE}, not ${show(rule)}.`)
       const other = Object.keys(rule).find((key) => !(SHAPE_IS_FIELDS as readonly string[]).includes(key))
       if (other !== undefined) return fail(`${show(`where.${other}`)} is not a field of this rule. It takes ${SHAPE_IS_SAID}; name any other shape in "shapes".`)
-      const filter = readShapeFilter(new Fields(rule, fail, 'where.'), fail, 'where.')
+      const filter = readShapeFilter(new Fields(rule, fail, 'where.'), fail, 'where.', 0, { takesNot: false })
       if (Object.keys(filter).length === 0) return fail(`"where" is empty: give at least one of ${SHAPE_IS_SAID}. A rule with no field would show everything: that is { "type": "showAll" }.`)
       const ids = Object.values(content.nodes).filter(shapeTest(content, filter)).map((node) => node.id)
       if (ids.length === 0) return fail(`the rule matched no shape in ${where}, so the view was left as it is. Read the outline for the concepts and kinds that are there.`)

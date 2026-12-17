@@ -4,16 +4,15 @@ import { applyOps } from '../api/ops'
 import { inReadingOrder } from '../factory/engine/readingOrder'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
-import { quickestAndLast, quickestOf, steadyMs } from '../testing/time'
+import { countingItems } from '../testing/countingItems'
 import { MADE_UP_MAP } from './testing'
 import { writeDefinition } from './write'
 
 /**
- * The writer's time grows with the connectors of a drawing, not with their square: a connector is read once,
- * whatever the number of slots and of other connectors. A bound here is of how the time GROWS between two
- * drawings, never of milliseconds alone: a busy machine makes both slower. The two times are read on the
- * processor's clock, and this file holds nothing else, so that its process does no other work meanwhile
- * (../testing/time.ts).
+ * The writer's work grows with the connectors of a drawing, not with their square: a connector is read once,
+ * whatever the number of slots and of other connectors. What it costs is held by a count and not by the clock:
+ * how often the writer reads a field of a shape or of a connector of the drawing, the larger drawing against
+ * the smaller. The same figures on every machine.
  */
 
 const HANDED = { say: quoted, inReadingOrder }
@@ -78,30 +77,23 @@ const DRAWINGS: ReadonlyArray<readonly [what: string, drawing: (slots: number) =
 const FEW = 120
 const MANY = FEW * 32
 /**
- * Thirty-two times the drawing costs thirty-two times the time by its size and 1,024 times by its square. The
- * bound stands between the two, over five times away from each: a busy machine can make the runs of one
- * drawing more than twice as slow as the other's, on the processor's clock too.
+ * Thirty-two times the drawing costs thirty-two times the reads by its size and 1,024 times by its square. The
+ * bound stands between the two, over five times away from each.
  */
 const DEAREST = 180
-/**
- * The large drawing is written three times in a round, and for no further round once a run is quick enough:
- * code that has just been loaded is slower in its first runs than it can be, the more so with work on every
- * core, and the quickest run is what the code can do.
- */
-const ROUNDS = 5
 
-describe('the time that the writer takes over a large drawing', () => {
-  it.each(DRAWINGS)('grows with the drawing, not with its square: %s', { timeout: 180_000 }, (_what, drawing, holds) => {
-    // Two small drawings first: the first runs of all are the slowest.
-    for (const small of [8, 32]) writeDefinition(drawing(small), MADE_UP_MAP, HANDED)
-    const [few, many] = [drawing(FEW), drawing(MANY)]
-    const least = quickestOf(60, () => writeDefinition(few, MADE_UP_MAP, HANDED), steadyMs)
-    let ms = Infinity
-    for (let round = 0; round < ROUNDS && ms >= least * DEAREST; round++) {
-      const large = quickestAndLast(3, () => writeDefinition(many, MADE_UP_MAP, HANDED), steadyMs)
-      expect(large.last).toMatchObject(holds(MANY))
-      ms = Math.min(ms, large.ms)
-    }
-    expect(ms / least).toBeLessThan(DEAREST)
+/** What the writer answers for a drawing, and how often it read a field of one of its shapes and connectors. The writer itself counts nothing. */
+function written(drawing: ArchDocument): { reads: number; answer: ReturnType<typeof writeDefinition> } {
+  let reads = 0
+  const read = (): void => void (reads += 1)
+  const answer = writeDefinition({ ...drawing, nodes: countingItems(drawing.nodes, read), edges: countingItems(drawing.edges, read) }, MADE_UP_MAP, HANDED)
+  return { reads, answer }
+}
+
+describe('how often the writer reads the items of a large drawing', () => {
+  it.each(DRAWINGS)('grows with the drawing, not with its square: %s', (_what, drawing, holds) => {
+    const [few, many] = [written(drawing(FEW)), written(drawing(MANY))]
+    expect(many.answer).toMatchObject(holds(MANY))
+    expect(many.reads / few.reads, `${many.reads} reads against ${few.reads}`).toBeLessThan(DEAREST)
   })
 })

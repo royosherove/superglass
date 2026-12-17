@@ -78,6 +78,39 @@ describe('the state of a shape, in a file', () => {
     expect(read(`${made(0x1b)}[31mbuilt${made(0x07)}`)).toEqual({ state: '[31mbuilt', said: [expect.stringContaining(removed)] })
   })
 
+  it('the space around a state is taken off before it is measured: a state of 24 characters with blanks around it is kept whole, and nothing is said', () => {
+    const word = 'x'.repeat(STATE_MAX_LENGTH)
+    expect(read(`   ${word}   `)).toEqual({ state: word, said: [] })
+  })
+
+  it('a longer state with blanks around it keeps its first 24 characters, and the sentence says how many were kept', () => {
+    const { state, said } = read(`  ${'y'.repeat(30)} `)
+    expect(state).toBe('y'.repeat(24))
+    expect(said).toEqual([expect.stringContaining('was too long, shortened to 24 characters')])
+    const cutAtABlank = read(`${'a'.repeat(23)} ${'b'.repeat(5)}`)
+    expect(cutAtABlank.state).toBe('a'.repeat(23))
+    expect(cutAtABlank.said).toEqual([expect.stringContaining('was too long, shortened to 23 characters')])
+  })
+
+  it.each([
+    ['a no-width space', [0x200b]],
+    ['a byte-order mark', [0xfeff]],
+    ['a no-break space', [0x00a0]],
+    ['a wide space', [0x3000]],
+    ['a word joiner and a joiner between blanks', [0x20, 0x2060, 0x200d, 0x20]],
+    ['a selector of a variant', [0xfe0f]],
+  ])('%s alone says nothing: the state is left out, and said', (_what, codes) => {
+    const { state, said } = read(made(...codes))
+    expect(state).toBeUndefined()
+    expect(said).toEqual([expect.stringContaining('was empty')])
+    expect('state' in written(made(...codes))).toBe(false)
+  })
+
+  it('a mark of no width inside a word stays, as it does in a label', () => {
+    const word = `re${made(0x200b)}view`
+    expect(read(word)).toEqual({ state: word, said: [] })
+  })
+
   it('spaces around the word are not kept', () => {
     expect(read('  planned ').state).toBe('planned')
     expect(written('  planned ').state).toBe('planned')

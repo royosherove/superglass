@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { unrotateLocal } from '../model/geometry'
 import type { ArchDocument, NodeItem, ShapeKind, Vec2 } from '../model/types'
 import { LIMITS } from '../model/validate'
-import { quickestOf, steadyMs } from '../testing/time'
+import { quickestOf } from '../testing/time'
 import { HOME_LOOP_RULES as RULES, layoutHomeLoops } from './homeLoopLayout'
 import { nodeFootprint, outlineExit, pointInOutline } from './outline'
 import { drawingOf, movedTo, sameNumbers } from './testing/homeLoops'
@@ -187,17 +187,48 @@ describe('the widths of loops', () => {
   })
 })
 
-/** The same drawing with every shape a new object: nothing that was kept of it answers. */
-const afresh = (doc: ArchDocument): ArchDocument => ({ ...doc, nodes: Object.fromEntries(Object.entries(doc.nodes).map(([id, node]) => [id, { ...node }])) })
+/** How long the layout takes: the quickest of these runs in ms on the wall's clock, each on a drawing of its own that was made before the clock began. */
+const quickest = (drawings: ArchDocument[]): number => quickestOf(drawings.length, (run) => void layoutHomeLoops(drawings[run]))
 
-/** How long the layout takes: the quickest of these runs in ms, each on a drawing of its own that was made before the clock began; on the wall's clock where none is named. */
-const quickest = (drawings: ArchDocument[], clock?: () => number): number => quickestOf(drawings.length, (run) => void layoutHomeLoops(drawings[run]), clock)
-
-/** How long the layout takes after one shape moved: the drawing laid once, then the quickest of this many moves, each to a place of its own. */
-function quickestMove(doc: ArchDocument, shape: string, moves = 5, clock?: () => number): number {
+/** How long the layout takes after one shape moved: the drawing laid once, then the quickest of five moves, each to a place of its own. */
+function quickestMove(doc: ArchDocument, shape: string): number {
   layoutHomeLoops(doc)
   const { x, z } = doc.nodes[shape].position
-  return quickest(Array.from({ length: moves }, (_, run) => movedTo(doc, shape, x + 7 * (run + 1), z - 5 * (run + 1))), clock)
+  return quickest(Array.from({ length: 5 }, (_, run) => movedTo(doc, shape, x + 7 * (run + 1), z - 5 * (run + 1))))
+}
+
+/** A place behind a counter: `read` is told once for each read of its x or of its z. */
+function placeAsked({ x, z }: Vec2, read: () => void): Vec2 {
+  return {
+    get x() {
+      read()
+      return x
+    },
+    get z() {
+      read()
+      return z
+    },
+  }
+}
+
+/**
+ * What laying the loops of a drawing costs, by a count and not by the clock: how often the layout reads where a
+ * shape stands, which it does for each loop that it frames, for each two loops that it holds against each other
+ * and for each point of a loop that it asks a shape about. Every shape is a new object with a counter behind its
+ * place, so nothing that was kept answers; the layout itself counts nothing. `moved`: the drawing is laid first
+ * and the reads are those of laying it again with that shape at another place. The same figures on every machine.
+ */
+function placesRead(doc: ArchDocument, moved?: string): number {
+  let reads = 0
+  const read = (): void => void (reads += 1)
+  const asked = (node: NodeItem, { x, z }: Vec2 = node.position): NodeItem => ({ ...node, position: placeAsked({ x, z }, read) })
+  const watched: ArchDocument = { ...doc, nodes: Object.fromEntries(Object.entries(doc.nodes).map(([id, node]) => [id, asked(node)])) }
+  layoutHomeLoops(watched)
+  if (moved === undefined) return reads
+  const { x, z } = doc.nodes[moved].position
+  reads = 0
+  layoutHomeLoops({ ...watched, nodes: { ...watched.nodes, [moved]: asked(doc.nodes[moved], { x: x + 7, z: z - 5 }) } })
+  return reads
 }
 
 /** One home with this many ends round it, a loop to each. */
@@ -249,18 +280,17 @@ describe('what laying loops costs', () => {
     expect(quickestMove(doc, 's500')).toBeLessThan(16)
   })
 
-  // Held: how the time grows with the number of loops, the worst that a file can bring against a tenth of it, both
-  // on the processor's clock. Where it was measured the worst took about 200 ms to lay and 20 ms after a move.
-  it('ten times the loops take under 25 times as long to lay, and to lay again after the busiest shape moved', () => {
-    const copies = (doc: ArchDocument, runs: number): ArchDocument[] => Array.from({ length: runs }, () => afresh(doc))
+  // Held: how the work grows with the number of loops, the worst that a file can bring against a tenth of it, by
+  // a count. Where it was measured on a clock the worst took about 200 ms to lay and 20 ms after a move.
+  it('ten times the loops take under 25 times as many reads of where a shape stands to lay, and to lay again after the busiest shape moved', () => {
     const busiest: [(loops: number) => ArchDocument, string][] = [[fan, 'h'], [row, 'h'], [hubs, 'h0']]
     for (const [drawing, shape] of busiest) {
       const [many, few] = [drawing(LIMITS.loops), drawing(LIMITS.loops / 10)]
       expect(Object.keys(many.loops ?? {})).toHaveLength(LIMITS.loops)
-      const laid = [quickest(copies(many, 5), steadyMs), quickest(copies(few, 12), steadyMs)]
-      const moved = [quickestMove(many, shape, 12, steadyMs), quickestMove(few, shape, 12, steadyMs)]
+      const laid = [placesRead(many), placesRead(few)]
+      const moved = [placesRead(many, shape), placesRead(few, shape)]
       for (const [what, [ofMany, ofFew]] of [['laid', laid], ['after a move', moved]] as const) {
-        expect(ofMany / ofFew, `${drawing.name}, ${what}: ${ofMany.toFixed(1)} ms against ${ofFew.toFixed(2)} ms`).toBeLessThan(25)
+        expect(ofMany / ofFew, `${drawing.name}, ${what}: ${ofMany} reads against ${ofFew}`).toBeLessThan(25)
       }
     }
   })

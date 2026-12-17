@@ -4561,7 +4561,11 @@ when the active layer goes with them, work carries on with its neighbour that st
 **View** `view.fit` 1 · `view.2d` 2 · `view.3d` 3 · `view.toggleMode` \` · `view.top` 4 · `view.front` 5 ·
 `view.side` 6 · `view.iso` 7 · `view.fitSelection` F · `view.zoomIn` =, Shift+=, Mod+=, Shift+Mod+= ·
 `view.zoomOut` -, Mod+-, Shift+Mod+- · `view.zoomReset` Mod+0, 0, Shift+Mod+0 (zoom to 100%) ·
-`view.pan.left|right|up|down` arrows when no shape is selected · `view.orbit.left|right|up|down` Alt+Shift+arrows ·
+`view.pan.left|right|up|down` arrows when no shape is selected, or where a run is watched in the simple UI ·
+`view.panPressed.left|right|up|down` arrows · `view.panPressed.shift` Shift+arrows (in the simple UI where a run
+is watched, with a shape selected: the view moves one step and the shape stays, with Shift nothing moves; hidden,
+and heard before `edit.nudge.*` and `edit.nudgeBig.*`, whose keys rest there) ·
+`view.orbit.left|right|up|down` Alt+Shift+arrows ·
 `view.projection` Shift+O · `view.grid` G · `view.snap` Shift+G · `view.sheets` Alt+U (the layer sheets on and
 off; in the flat view, which draws no sheet, it says the new state in one sentence) · `view.shadows` Shift+W (off by
 default) · `view.labels` Shift+B (labels face the camera, or lie flat) · `view.names` Alt+N (readable names:

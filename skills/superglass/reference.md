@@ -598,7 +598,9 @@ emoji counts as two). A short word is not an id: `"concept":
 A deck with the diagram alone: `--no-per-layer` (`perLayer: false`) leaves out the slides per layer and
 `--no-include-inside` (`includeSubDiagrams: false`) the sections of the diagrams inside shapes; with both, the file
 is the title slide and the slide of the whole diagram (a diagram too large to read on one slide is followed by its
-parts). Where the whole diagram is on one slide, the slide of each layer shows its shapes at the same place and
+parts). Add `--option slideTitles=false` (`slideTitles: false`) and the deck has no title slide and no title on a
+slide: with all three, the first slide holds the objects of the whole diagram and nothing else, each where it
+stands in the deck with titles. Where the whole diagram is on one slide, the slide of each layer shows its shapes at the same place and
 size as on that slide, so objects copied from the layer slides onto one slide line up as the steps of a build; the
 slides of the layers leave out the connectors between two layers. A connector between two shapes that stand one
 over the other on two layers has no line seen from above: the slide of the whole diagram, the PDF and the SVG draw

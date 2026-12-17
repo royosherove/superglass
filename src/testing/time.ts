@@ -22,7 +22,23 @@
  * where one run met no other program. Short runs fall between another program's turns on the same processor; a
  * run four times as long seldom does, and then seems dearer than it is. The processor's clock counts the whole
  * process, so it is right where a test file runs in a process of its own.
+ *
+ * A BOUND THAT ONLY A CLOCK CAN HOLD (so many ms, with no second time to hold it against) is a row of
+ * `itByTheClock`: what the code does more is held by counts, in rows that run everywhere.
  */
+
+import { it } from 'vitest'
+
+/** Whether a run is the check of the host, by the variable CI: the host's runner sets it for every run of a check. */
+export function inTheHostsCheck(ci = process.env.CI): boolean {
+  return Boolean(ci)
+}
+
+/**
+ * `it` for a row whose bound only a clock can hold: it runs on a person's machine and is skipped in the check of
+ * the host. A time by the clock of a shared machine is no finding.
+ */
+export const itByTheClock = it.skipIf(inTheHostsCheck())
 
 /** The time on the wall in ms: it goes on while the work waits for a processor. */
 const wallMs = (): number => performance.now()

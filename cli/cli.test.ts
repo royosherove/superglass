@@ -13,6 +13,7 @@ import { packFacts, setFacts } from '../src/model/packFacts'
 import type { PackFacts, SetFacts } from '../src/model/packFacts'
 import { parseDocument } from '../src/model/validate'
 import { fontsOfDeck } from '../src/testing/deckFonts'
+import { namesOnSlides } from '../src/testing/deckSlides'
 import { NAME, TECH } from '../src/name.mjs'
 import { resolveGroup, selectCatalogue } from './commands/catalogue'
 import { nameFromFile } from './commands/diagrams'
@@ -272,6 +273,19 @@ describe('on a file, with no server', () => {
     expect((await arch3d(['export', '--help'], { cwd: dir })).out).toContain('--option fontFace=Calibri')
   })
 
+  it('leaves the title slide and the titles out of a deck with --option slideTitles=false, and the help of export shows the option', async () => {
+    const deck = await arch3d(['export', file, '--out', 'out/alone.pptx', '--no-per-layer', '--no-include-inside', '--option', 'slideTitles=false'], { cwd: dir })
+    expect(deck.code).toBe(EXIT.ok)
+    const [drawing, ...parts] = await namesOnSlides(await readFile(path.join(dir, 'out/alone.pptx')))
+    expect(parts).toEqual([])
+    expect(drawing.length).toBeGreaterThan(0)
+    expect(drawing).not.toContain('Title')
+    const refused = await arch3d(['export', file, '--out', 'out/maybe.pptx', '--option', 'slideTitles=maybe'], { cwd: dir })
+    expect(refused.code).toBe(EXIT.refused)
+    expect(refused.err).toContain('superglass: --option slideTitles must be true or false.')
+    expect((await arch3d(['export', '--help'], { cwd: dir })).out).toContain('--option slideTitles=false (pptx: no title slide and no titles on the slides)')
+  })
+
   it('shows --option layerNames=false in the help of export, and every option that the row of --option names is one that the page of the API has for an export', async () => {
     const help = (await arch3d(['export', '--help'], { cwd: dir })).out
     const from = help.indexOf('  --option <key=value>')
@@ -282,7 +296,7 @@ describe('on a file, with no server', () => {
     const part = (heading: string): string => api.slice(api.indexOf(`\n## ${heading}\n`)).split('\n## ')[1]
     const page = part('Exports') + part('Looking at part of a diagram')
     const shown = [...row.matchAll(/--option (\w+)[=.]/g)].map((found) => found[1])
-    expect(shown).toHaveLength(7)
+    expect(shown).toHaveLength(8)
     for (const key of [...shown, ...OPTIONS_BY_KEY_ALONE]) {
       expect(row).toContain(key)
       expect(page).toContain(`\`${key}\``)

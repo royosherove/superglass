@@ -99,13 +99,14 @@ export function exportOptions(args: Parsed, command: string): ExportRequestOptio
 }
 
 /**
- * The options that put a run in a picture or a file, and those that say which layer or which shapes a picture
- * shows, as a refusal names them, by the flags they are typed as in `command`. The shapes to close in on have a
- * flag in `screenshot`; `export` takes them by their key.
+ * The options that put a run in a picture or a file, those that say which layer or which shapes a picture
+ * shows, and the two of a deck that do not go together, as a refusal names them, by the flags they are typed as
+ * in `command`. The shapes to close in on have a flag in `screenshot`; `export` takes them by their key, as it
+ * takes the titles of a deck.
  */
 export function optionsInFlags(message: string, command: string): string {
-  return message.replace(/"options\.(scenario|part|whatIf|lens|work|beat|time|what|movie|second|layer|shapes|only)"/g, (_all, field: string) =>
-    field === 'whatIf' ? '--what-if' : field === 'shapes' && command !== 'screenshot' ? '--option shapes' : `--${field}`,
+  return message.replace(/"options\.(scenario|part|whatIf|lens|work|beat|time|what|movie|second|layer|shapes|only|slideTitles|includeView)"/g, (_all, field: string) =>
+    field === 'whatIf' ? '--what-if' : field === 'includeView' ? '--include-view' : field === 'slideTitles' || (field === 'shapes' && command !== 'screenshot') ? `--option ${field}` : `--${field}`,
   )
 }
 
@@ -310,6 +311,7 @@ ${ONLY_ROW}
   --option <key=value>   any other export option of docs/api.md, repeatable: --option quality=0.9
                          --option pageSize=a4 --option embedFont=false --option viewport.width=1200
                          --option fontFace=Calibri (pptx: the font of all text)
+                         --option slideTitles=false (pptx: no title slide and no titles on the slides)
                          --option projection=orthographic (a 3D picture without perspective)
                          --option layerNames=false (a 3D picture with the sheets hidden: no layer names)
                          others by key: ${MORE_OPTIONS.join(', ')}

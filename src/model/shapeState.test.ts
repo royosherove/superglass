@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isState, READY_STATES, STATE_MAX_LENGTH } from './shapeState'
+import { isState, READY_STATES, STATE_MAX_LENGTH, stateOf } from './shapeState'
 
 const made = (...codes: number[]): string => String.fromCodePoint(...codes)
 
@@ -13,6 +13,33 @@ describe('the state of a shape', () => {
     for (const word of ['Planned', 'in review', 'v2', 'blocked', 'x'.repeat(STATE_MAX_LENGTH)]) expect(isState(word)).toBe(true)
   })
 
+  it('reads a text as the state a drawing keeps: on one line, with no space around it, however long', () => {
+    expect(stateOf('  planned ')).toBe('planned')
+    expect(stateOf(`in${made(0x0d, 0x0a)}review`)).toBe('in review')
+    expect(stateOf(`${made(0x1b)}[31mbuilt`)).toBe('[31mbuilt')
+    expect(stateOf('x'.repeat(40))).toBe('x'.repeat(40))
+    expect(stateOf(`re${made(0x200b)}view`)).toBe(`re${made(0x200b)}view`)
+  })
+
+  it.each([
+    ['an empty text', []],
+    ['blanks', [0x20, 0x20]],
+    ['a line break and a tab', [0x0a, 0x09]],
+    ['a no-width space', [0x200b]],
+    ['a byte-order mark', [0xfeff]],
+    ['a no-break space', [0x00a0]],
+    ['a wide space', [0x3000]],
+    ['a soft hyphen', [0x00ad]],
+    ['a filler', [0x3164]],
+    ['a mark of direction', [0x202e]],
+    ['a selector of a variant', [0xfe0f]],
+    ['a tag', [0xe0061]],
+    ['several of them with blanks between', [0x200b, 0x20, 0x2060, 0x00a0, 0x200d]],
+  ])('a text that holds nothing but white space and marks of no width is no state: %s', (_what, codes) => {
+    expect(stateOf(made(...codes))).toBeUndefined()
+    expect(isState(made(...codes))).toBe(false)
+  })
+
   it('holds a state to 24 characters', () => {
     expect(STATE_MAX_LENGTH).toBe(24)
     expect(isState('x'.repeat(STATE_MAX_LENGTH + 1))).toBe(false)
@@ -22,6 +49,11 @@ describe('the state of a shape', () => {
     ['an empty text', ''],
     ['a text of blanks', '   '],
     ['a space at an end', 'planned '],
+    ['a no-width space alone', made(0x200b)],
+    ['a byte-order mark alone', made(0xfeff)],
+    ['a no-break space alone', made(0x00a0)],
+    ['a wide space alone', made(0x3000)],
+    ['a word joiner and a joiner', made(0x2060, 0x200d)],
     ['a line break', `in${made(0x0a)}review`],
     ['a tab', `in${made(0x09)}review`],
     ['a control character of a terminal', `${made(0x1b)}[31mbuilt`],

@@ -524,6 +524,11 @@ const KEYS: Record<string, string[]> = {
   'view.pan.right': ['ArrowRight'],
   'view.pan.up': ['ArrowUp'],
   'view.pan.down': ['ArrowDown'],
+  'view.panPressed.left': ['ArrowLeft'],
+  'view.panPressed.right': ['ArrowRight'],
+  'view.panPressed.up': ['ArrowUp'],
+  'view.panPressed.down': ['ArrowDown'],
+  'view.panPressed.shift': ['Shift+ArrowLeft', 'Shift+ArrowRight', 'Shift+ArrowUp', 'Shift+ArrowDown'],
   'view.orbit.left': ['Alt+Shift+ArrowLeft'],
   'view.orbit.right': ['Alt+Shift+ArrowRight'],
   'view.orbit.up': ['Alt+Shift+ArrowUp'],
@@ -800,15 +805,16 @@ describe('default keys', () => {
       // Arrows move the selection; with nothing selected they move the view instead. While presenting with
       // nothing selected they are a clicker's keys first, and so are Enter and Backspace (2.8): the hidden
       // commands that stand at the head of the list. With a point of a picked loop in hand they move that point
-      // (hidden commands that can run only then), and with Shift five steps.
-      ArrowLeft: ['run.stepBack.present', 'edit.homeLoop.point.nudge.left', 'edit.nudge.left', 'view.pan.left'],
-      ArrowRight: ['run.stepForward.present', 'edit.homeLoop.point.nudge.right', 'edit.nudge.right', 'view.pan.right'],
-      ArrowUp: ['run.stepBack.present', 'edit.homeLoop.point.nudge.up', 'edit.nudge.up', 'view.pan.up'],
-      ArrowDown: ['run.stepForward.present', 'edit.homeLoop.point.nudge.down', 'edit.nudge.down', 'view.pan.down'],
-      'Shift+ArrowLeft': ['edit.homeLoop.point.nudgeBig.left', 'edit.nudgeBig.left'],
-      'Shift+ArrowRight': ['edit.homeLoop.point.nudgeBig.right', 'edit.nudgeBig.right'],
-      'Shift+ArrowUp': ['edit.homeLoop.point.nudgeBig.up', 'edit.nudgeBig.up'],
-      'Shift+ArrowDown': ['edit.homeLoop.point.nudgeBig.down', 'edit.nudgeBig.down'],
+      // (hidden commands that can run only then), and with Shift five steps. Where a run is watched in the simple UI
+      // they move the view also with a shape selected, and with Shift nothing (hidden commands that can run only there).
+      ArrowLeft: ['run.stepBack.present', 'edit.homeLoop.point.nudge.left', 'view.panPressed.left', 'edit.nudge.left', 'view.pan.left'],
+      ArrowRight: ['run.stepForward.present', 'edit.homeLoop.point.nudge.right', 'view.panPressed.right', 'edit.nudge.right', 'view.pan.right'],
+      ArrowUp: ['run.stepBack.present', 'edit.homeLoop.point.nudge.up', 'view.panPressed.up', 'edit.nudge.up', 'view.pan.up'],
+      ArrowDown: ['run.stepForward.present', 'edit.homeLoop.point.nudge.down', 'view.panPressed.down', 'edit.nudge.down', 'view.pan.down'],
+      'Shift+ArrowLeft': ['edit.homeLoop.point.nudgeBig.left', 'view.panPressed.shift', 'edit.nudgeBig.left'],
+      'Shift+ArrowRight': ['edit.homeLoop.point.nudgeBig.right', 'view.panPressed.shift', 'edit.nudgeBig.right'],
+      'Shift+ArrowUp': ['edit.homeLoop.point.nudgeBig.up', 'view.panPressed.shift', 'edit.nudgeBig.up'],
+      'Shift+ArrowDown': ['edit.homeLoop.point.nudgeBig.down', 'view.panPressed.shift', 'edit.nudgeBig.down'],
       // Enter drops the shape in the hand (a hidden command of its own); else, in the simple UI where a drawing is made, it
       // opens the name of the one selected thing in place (another); else it opens the options of what is selected.
       Enter: ['run.stepForward.present', 'edit.drop', 'edit.name', 'edit.options', 'edit.options.several'],
@@ -871,7 +877,7 @@ describe('default keys', () => {
   })
 
   it('put the more specific command first where a chord is shared', () => {
-    expect(commandsForChord('ArrowLeft').map((c) => c.id)).toEqual(['run.stepBack.present', 'edit.homeLoop.point.nudge.left', 'edit.nudge.left', 'view.pan.left'])
+    expect(commandsForChord('ArrowLeft').map((c) => c.id)).toEqual(['run.stepBack.present', 'edit.homeLoop.point.nudge.left', 'view.panPressed.left', 'edit.nudge.left', 'view.pan.left'])
     expect(commandsForChord('Mod+K')[0].id).toBe('help.palette')
   })
 
@@ -928,6 +934,7 @@ describe('default keys', () => {
         'run.stepForward',
         'view.orbit',
         'view.pan',
+        'view.panPressed',
         'view.zoomIn',
         'view.zoomOut',
       ].sort(),
@@ -937,7 +944,8 @@ describe('default keys', () => {
     }
     // A command that does not repeat and stands before one that does on its chord takes a held key whole while
     // it can run (the keyboard passes over it while it cannot). Only the clicker's keys of presenting are meant
-    // to: any other would stop a held arrow from nudging or panning whenever it happened to be enabled.
+    // to, and the command that keeps a selected shape still on Shift and an arrow where a run is watched: any
+    // other would stop a held arrow from nudging or panning whenever it happened to be enabled.
     const oneShotFirst = new Set<string>()
     for (const command of allCommands().filter((c) => c.repeat)) {
       for (const key of command.keys ?? []) {
@@ -946,7 +954,7 @@ describe('default keys', () => {
         for (const first of before.filter((c) => !c.repeat)) oneShotFirst.add(first.id)
       }
     }
-    expect([...oneShotFirst].sort()).toEqual(['run.stepBack.present', 'run.stepForward.present'])
+    expect([...oneShotFirst].sort()).toEqual(['run.stepBack.present', 'run.stepForward.present', 'view.panPressed.shift'])
   })
 
   it('never fire a key that types while typing: only chords with Mod, and function keys, may be allowed in text fields', () => {

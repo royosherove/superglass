@@ -32,11 +32,12 @@ describe('what the skill tells an agent to type', () => {
   })
 
   it('names for a deck only flags that export takes, each beside the option it becomes', () => {
-    const flags = lineThatBegins(page('SKILL.md'), '| `pptx`').match(/--[a-z-]+/g) ?? []
-    expect(flags.length).toBeGreaterThan(0)
+    // A flag, with the key and the value that are typed after --option.
+    const flags = lineThatBegins(page('SKILL.md'), '| `pptx`').match(/--[a-z-]+(?: \w+=\w+)?/g) ?? []
+    expect(flags).toContain('--option slideTitles=false')
 
     const { options } = outputCommands.find((command) => command.name === 'export')!
-    const { values } = parseArgs({ args: flags, options, allowNegative: true, strict: true })
+    const { values } = parseArgs({ args: flags.flatMap((flag) => flag.split(' ')), options, allowNegative: true, strict: true })
     const made = Object.entries(exportOptions({ values, positionals: [] }, 'export'))
     expect(made).toHaveLength(flags.length)
 

@@ -106,10 +106,58 @@ describe('the state of a shape, set by an operation', () => {
     ['an empty text', ''],
     ['a text of blanks', '   '],
     ['a text that is only a line break', made(0x0a)],
+    ['a no-width space alone', made(0x200b)],
+    ['a byte-order mark alone', made(0xfeff)],
+    ['a no-break space alone', made(0x00a0)],
+    ['a wide space alone', made(0x3000)],
+    ['a word joiner and a joiner between blanks', made(0x20, 0x2060, 0x200d, 0x20)],
   ])('%s is refused in a sentence that says how to go on', (_what, value) => {
     expect(refusal(start(), [{ op: 'addShape', label: 'Scan', state: value }])).toBe('ops[0] (addShape): "state" must not be empty: give a short word such as "planned", or leave "state" out.')
     expect(refusal(start(), [{ op: 'updateShape', shape: 'a', state: value }])).toBe('ops[0] (updateShape): "state" must not be empty: give a short word such as "planned", or null to take the state off.')
     expect(refusal(start(), [{ op: 'updateWhere', shapes: {}, set: { state: value } }])).toBe('ops[0] (updateWhere): "set.state" must not be empty: give a short word such as "planned", or null to take the state off.')
+  })
+
+  it('an operation that keeps another state than the one sent says so, in one warning that names the field and the state kept', () => {
+    const why = 'a state is one line of text, so a line break or a tab in it becomes a blank and a control character is taken out.'
+    const broken = `in${made(0x0a)}review`
+    const coloured = `${made(0x1b)}[31mred`
+    const added = applyOps(start(), [{ op: 'addShape', id: 'n', label: 'Scan', state: broken }])
+    expect(states(added.doc).n).toBe('in review')
+    expect(added.warnings).toEqual([`ops[0] (addShape): "state" is kept as "in review": ${why}`])
+    const updated = applyOps(start(), [{ op: 'updateShape', shapes: ['a', 'b'], state: coloured }])
+    expect(states(updated.doc)).toMatchObject({ a: '[31mred', b: '[31mred' })
+    expect(updated.warnings).toEqual([`ops[0] (updateShape): "state" is kept as "[31mred": ${why}`])
+    const set = applyOps(start(), [{ op: 'updateWhere', shapes: {}, set: { state: `in${made(0x09)}review` } }])
+    expect(set.warnings).toEqual([`ops[0] (updateWhere): "set.state" is kept as "in review": ${why}`])
+  })
+
+  it('says it once for an operation that works on every diagram of the document, and again for the next operation', () => {
+    const outer = applyOps(start(), [{ op: 'createSubDiagram', shape: 'a', name: 'Inside' }]).doc
+    const inner = applyOps(outer, [{ op: 'addShape', diagram: Object.keys(outer.diagrams ?? {})[0], label: 'Step' }]).doc
+    const sent = `in${made(0x0a)}review`
+    const said = applyOps(inner, [
+      { op: 'updateWhere', shapes: {}, set: { state: sent }, everywhere: true },
+      { op: 'updateWhere', shapes: {}, set: { state: sent }, everywhere: true },
+    ]).warnings.filter((line) => line.includes('is kept as'))
+    expect(said.map((line) => line.slice(0, 6))).toEqual(['ops[0]', 'ops[1]'])
+    expect(Object.values(Object.values(inner.diagrams ?? {})[0].nodes)).toHaveLength(1)
+  })
+
+  it('a state that is kept as it was sent, or with the space around it taken off, brings no warning', () => {
+    for (const sent of ['planned', 'In review', '  planned ', `planned${made(0x0a)}`, `${made(0x09)}planned`]) {
+      const { doc, warnings } = applyOps(start(), [{ op: 'updateShape', shape: 'a', state: sent }])
+      expect(states(doc).a).toBe(sent.trim())
+      expect(warnings).toEqual([])
+    }
+  })
+
+  it('a rule whose state is null is refused whole: no shape is matched and no state is laid', () => {
+    const doc = applyOps(start(), [{ op: 'updateShape', shape: 'a', state: 'built' }]).doc
+    const said = refusal(doc, [{ op: 'updateWhere', shapes: { state: null }, set: { state: 'planned' } }])
+    expect(said).toBe('ops[0] (updateWhere): "shapes.state" must not be null: leave it out, or match the shapes without "state" through "not", which matches what its rule does not: { "not": { "state": … } }.')
+    expect(states(doc)).toMatchObject({ a: 'built', b: undefined })
+    const others = applyOps(doc, [{ op: 'updateWhere', shapes: { not: { state: 'built' } }, set: { state: 'planned' } }]).doc
+    expect(states(others)).toMatchObject({ a: 'built', b: 'planned', d: 'planned' })
   })
 
   it('a refusal repeats nothing of a hostile text', () => {

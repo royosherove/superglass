@@ -12,7 +12,23 @@ export const STATE_MAX_LENGTH = 24
 /** The states that are offered ready, in their order. */
 export const READY_STATES = ['planned', 'built', 'tested', 'open', 'closed'] as const
 
-/** Text a drawing keeps as a state: 1 to 24 characters on one line, as a name is cleaned, with no space around it. */
+/**
+ * A text that says nothing: it holds only white space and marks of no width (a no-width space, a joiner, a
+ * byte-order mark, a soft hyphen, a filler, a mark of direction, a selector of a variant, a tag), by the
+ * property with which Unicode names what is drawn as nothing.
+ */
+const SAYS_NOTHING = /^[\s\p{Default_Ignorable_Code_Point}]*$/u
+
+/**
+ * A text as a drawing keeps it as a state: on one line, as a name is cleaned, with no space around it. A text
+ * that says nothing is no state. It is not cut: how long a state may be is held by whoever takes it.
+ */
+export function stateOf(written: string): string | undefined {
+  const state = cleanText(written, 'name').trim()
+  return SAYS_NOTHING.test(state) ? undefined : state
+}
+
+/** Text a drawing keeps as a state: 1 to 24 characters as `stateOf` keeps them. */
 export function isState(value: unknown): value is string {
-  return typeof value === 'string' && value !== '' && value.length <= STATE_MAX_LENGTH && cleanText(value, 'name').trim() === value
+  return typeof value === 'string' && value.length <= STATE_MAX_LENGTH && stateOf(value) === value
 }

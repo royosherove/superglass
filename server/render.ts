@@ -194,6 +194,8 @@ export interface ExportRequestOptions {
   second?: number
   /** A deck (pptx): the font of all its text, by its name (`fontName`, src/model/deckFont.ts). Default Arial Narrow. */
   fontFace?: string
+  /** A deck (pptx) of a diagram: `false` leaves out the title slide and the title on each slide, so a slide holds the drawing alone; not together with `includeView`. Default true. */
+  slideTitles?: boolean
   [option: string]: unknown
 }
 
@@ -1061,6 +1063,11 @@ export class Exporter {
     if (format === 'pptx' && options.fontFace !== undefined && fontName(options.fontFace) === null) {
       throw new ExportError(`"options.fontFace" must be the name of a font, such as "Calibri" or "Segoe UI": ${FONT_NAME_HOLDS}; got ${show(options.fontFace)}.`)
     }
+    if (options.slideTitles !== undefined && typeof options.slideTitles !== 'boolean') throw new ExportError('"options.slideTitles" must be true or false.')
+    // The picture of the view stands on the title slide: a deck of a diagram without one is never asked of the app.
+    if (format === 'pptx' && what === 'diagram' && options.slideTitles === false && options.includeView === true) {
+      throw new ExportError('A deck without its title slide has no place for the picture of the view: leave "options.includeView" out, or "options.slideTitles".')
+    }
     const { run, told } = runAsked(doc, what, format, options, given, filmed)
     if (options.labelMode !== undefined) {
       if (!isLabelsAsked(options.labelMode)) throw new ExportError('"options.labelMode" must be "flat", "billboard" or "document".')
@@ -1141,6 +1148,7 @@ export class Exporter {
       background: text(options.background),
       title: text(options.title),
       fontFace: text(options.fontFace),
+      slideTitles: options.slideTitles,
       beforeDrawing: (drawn) => drawnWithinBound('pptx', drawn, 'draws'),
       whileWorking: whileWorking('pptx'),
       whilePainting: whilePainting('pptx'),

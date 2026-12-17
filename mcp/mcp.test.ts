@@ -20,6 +20,7 @@ import { keepFolder } from '../src/model/factoryFolder'
 import { packFacts, setFacts } from '../src/model/packFacts'
 import { serializeDocument } from '../src/model/validate'
 import { fontsOfDeck } from '../src/testing/deckFonts'
+import { namesOnSlides } from '../src/testing/deckSlides'
 import { TECH } from '../src/name.mjs'
 import { Backend, workspaceFolder } from './backend'
 import { createMcpServer, EXPORT_NOT_AS_INSTRUCTIONS, EXPORT_NOT_THROUGH_A_LINK, EXPORT_NOT_THROUGH_A_LINK_AT_EXPORTS, EXPORT_NOT_THROUGH_A_LINK_AT_ITS_FILE, EXPORT_NOT_UNDER_A_DOT, EXPORT_ONLY_TO_A_PLAIN_FILE, exportPath, INSTRUCTIONS, layerOps, refuseAgentInstructions } from './server'
@@ -647,6 +648,15 @@ describe('reading, exporting and opening', () => {
     expect(fonts.theme).toEqual(['Calibri', 'Calibri'])
     expect(fonts.runs).toContain('Calibri')
     expect(fonts.whole).not.toContain('Arial Narrow')
+  })
+
+  it('export_diagram leaves the title slide and the titles out of a deck where its options say slideTitles false', async () => {
+    await call('export_diagram', { id: 'agent-flow', format: 'pptx', path: 'decks/titled', options: { perLayer: false, includeSubDiagrams: false } })
+    await call('export_diagram', { id: 'agent-flow', format: 'pptx', path: 'decks/alone', options: { perLayer: false, includeSubDiagrams: false, slideTitles: false } })
+    const [, ...titled] = await namesOnSlides(await readFile(path.join(dir, 'decks', 'titled.pptx')))
+    const alone = await namesOnSlides(await readFile(path.join(dir, 'decks', 'alone.pptx')))
+    expect(titled[0][0]).toBe('Title')
+    expect(alone).toEqual(titled.map((names) => names.filter((name) => name !== 'Title')))
   })
 
   it('export_diagram answers such a path with one sentence, writes nothing, and docs/mcp.md quotes each such sentence', async () => {

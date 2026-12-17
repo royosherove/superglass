@@ -88,7 +88,7 @@ describe('showOnly with a rule', () => {
     expect(refused({ family: 'Agents', not: { kind: 'cylinder' } })).toMatch(/^actions\[0\] \(showOnly\): "where\.not" is not a field of this rule\./)
     const empty = 'actions[0] (showOnly): "where" is empty: give at least one of "concept", "kind", "family" and "does". A rule with no field would show everything: that is { "type": "showAll" }.'
     expect(refused({})).toBe(empty)
-    expect(refused({ family: null })).toBe(empty)
+    expect(refused({ family: null })).toBe('actions[0] (showOnly): "where.family" must not be null: leave it out.')
   })
 
   it('refuses what the catalogue does not have, in the sentences of a rule of updateWhere', () => {

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import type { Download } from '@playwright/test'
+import type { Download, Page } from '@playwright/test'
 import { EXPORT, MAKE_MOVIE } from '../src/ui/factory/movie/buttons.ts'
 import { appIsUp, openApp, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
@@ -196,6 +196,55 @@ test('the choices of the Export window are still there after the page is loaded 
 
   expect(downloads).toBe(0)
   expect(errors).toEqual([])
+})
+
+test('a choice of the Export window made in a second tab is still there after the first tab opens its window again, which shows it; a window that is only opened keeps nothing', async ({ page }) => {
+  const address = 'sample=ai-software-factory&view=build&mode=2d'
+  const errors = await openApp(page, address)
+  const kept = (tab: Page) => tab.evaluate(() => window.localStorage.getItem('superglass.export'))
+  const dialog = (tab: Page) => tab.getByRole('dialog', { name: 'Export' })
+  const background = (tab: Page) => dialog(tab).getByRole('combobox', { name: 'Background' })
+  const open = async (tab: Page) => {
+    await pressChord(tab, 'Mod+E', 'windows')
+    await expect(dialog(tab)).toBeVisible()
+  }
+  const close = async (tab: Page) => {
+    await tab.keyboard.press('Escape')
+    await expect(dialog(tab)).toBeHidden()
+  }
+  const choose = async (tab: Page, name: string) => {
+    await background(tab).click()
+    await tab.getByRole('option', { name, exact: true }).click()
+    await expect(background(tab)).toHaveText(name)
+  }
+
+  // The window opened, closed and opened again with nothing chosen: the browser keeps nothing.
+  await open(page)
+  await close(page)
+  await open(page)
+  expect(await kept(page)).toBeNull()
+
+  // The first tab chooses a transparent background and closes its window.
+  await choose(page, 'Transparent')
+  await close(page)
+
+  // A second tab of the same browser opens with it, and chooses white.
+  const second = await page.context().newPage()
+  const secondErrors = await openApp(second, address)
+  await open(second)
+  await expect(background(second)).toHaveText('Transparent')
+  await choose(second, 'White')
+  const keptBySecond = await kept(second)
+  await close(second)
+
+  // The first tab opens its window again: white, and what the browser keeps is as the second tab left it.
+  await page.bringToFront()
+  await open(page)
+  await expect(background(page)).toHaveText('White')
+  expect(await kept(page)).toBe(keptBySecond)
+
+  expect(errors).toEqual([])
+  expect(secondErrors).toEqual([])
 })
 
 test('on The movie a ticked format that the movie is too long for rests Export and is named with its reason, whichever format is in hand; unticked, Export is live again', async ({ page }) => {

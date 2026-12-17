@@ -766,7 +766,8 @@ unless it left a marked shape before, whose mark it keeps: `color`, which a mark
 its kind's; `form`, `dot | diamond | triangle`, in place of the usual tile. In Basic the dot takes the
 colour; where data starts at two or more shapes, a starting shape with no `mark` colours its dots by itself and the
 file says nothing of it), `locked`, `state` (a short word of your own on where the shape stands, 24 characters
-at the most: `planned`, `built`, `tested`, `open`, `closed` or any other), `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`,
+at the most: `planned`, `built`, `tested`, `open`, `closed` or any other; one line: where a line break, a tab or a
+control character was sent, a warning says the state that is kept), `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`,
 `phase`, `until` (below), `id`.
 
 `phase` and `until` say the [phases](phases.md) of the shape: the phase it comes in with and the phase it is gone
@@ -945,6 +946,10 @@ A rule for **connectors**: `label`, `labelMatches` (`""` as a label matches conn
 `{ "concept": "queue" }`), `routing`, `dash`, `color`, `crossLayer` (`true`: between two layers), `not`.
 
 A rule holds rules (a `not`, the shape rule at a connector's end) three deep and no deeper.
+
+No field of a rule is `null`: such a rule is refused, and the refusal names the field. The shapes without a field
+are the ones that `not` matches: `{ "not": { "state": ["planned", "built"] } }` matches every shape whose state
+is neither word, the shapes with no state among them.
 
 `set` takes, for shapes: `style`, `size`, `concept`, `kind`, `layer`, `lift`, `rotation`, `flow`, `mark`, `locked`, `state`, `phase`, `until` (what
 [`updateShape`](#updateshape) takes for several shapes; `concept` and `kind` leave each shape consistent). For
@@ -3027,7 +3032,9 @@ draws such words as a sharp picture, so they cannot be selected or searched ther
 New, as text that can be edited. A 3D model still draws them in the usual font.
 
 **PowerPoint and PDF**: `perLayer` (default true: a slide or page per layer), `includeSubDiagrams` (default
-true: a section for each diagram inside a shape), `title` (PowerPoint), `fontFace` (PowerPoint: the font of all
+true: a section for each diagram inside a shape), `title` (PowerPoint), `slideTitles` (PowerPoint: default
+true; `false` leaves out the title slide and the title on each slide, and does not go with `includeView`),
+`fontFace` (PowerPoint: the font of all
 text, default `Arial Narrow`; a name such as `Calibri` or `Segoe UI`, of up to 64 letters, digits, blanks,
 hyphens, underscores and full stops), `pageSize` (PDF: `slide` default, `a4`, `letter`), `includeView` (open
 with a picture of the 3D view: PowerPoint default false, and true makes it render in the app; PDF default

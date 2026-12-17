@@ -8,7 +8,7 @@ import { giveBackBesideMoved, movedShapeSays } from '../../scene/handles/bendRem
 import { movedSettled, moveStartsIn, movesFromPhaseOn, placeRefused } from '../../scene/handles/laterShape'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { nameLeads } from '../../ui/chrome/leanPlace'
+import { arrowsMoveViewHere, nameLeads } from '../../ui/chrome/leanPlace'
 import { lineSpeaks } from '../../ui/chrome/leanStands'
 import { leftEmptyBy } from '../../ui/layers/leftEmpty'
 import { shownAlone } from '../../ui/layers/tickedOps'
@@ -95,6 +95,8 @@ function nudgeCommand(direction: ScreenDirection, key: string, big: boolean): Co
       family: big
         ? { id: 'edit.nudgeBig', title: 'Nudge the selection five steps' }
         : { id: 'edit.nudge', title: 'Nudge the selection one step' },
+      // Where a run is watched in the simple UI the arrows are the view's (./readArrows.ts): the nudge still runs, and no key of it is printed.
+      keyRests: arrowsMoveViewHere,
     },
   }
 }

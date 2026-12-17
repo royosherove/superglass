@@ -370,6 +370,11 @@ describe('superglass export --what', () => {
     expect(optionsInFlags('Give either "options.beat" (a step) or "options.time" (a moment), not both.', 'export')).toBe('Give either --beat (a step) or --time (a moment), not both.')
   })
 
+  it('says what a deck without titles is refused for with the flags that were typed', () => {
+    const refused = 'A deck without its title slide has no place for the picture of the view: leave "options.includeView" out, or "options.slideTitles".'
+    expect(optionsInFlags(refused, 'export')).toBe('A deck without its title slide has no place for the picture of the view: leave --include-view out, or --option slideTitles.')
+  })
+
   it('writes the design document as text with no browser and no server: to a file named as the app names it, or to standard output; an option of a run is refused by its flag', async () => {
     const named = await arch3d(['export', 'ticket-line', '--what', 'document', '--format', 'md', '--dir', dir, '--json'])
     expect(named.code).toBe(EXIT.ok)
