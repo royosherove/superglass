@@ -28,8 +28,8 @@ const drawn = (...cells: string[]): string => `<mxfile><diagram name="Page-1"><m
 /** Three boxes, one of them inside a container, two arrows and one arrow that ends on no shape. A style and a label name an address, which nothing asks. */
 const PLAN = drawn(
   box('a', 'Orders', 40, 40),
-  box('b', 'Billing &lt;img src=&quot;https://labels.example/mark.png&quot;&gt;', 300, 40, '1', 'swimlane;html=1;fillColor=#dae8fc;image=https://pictures.example/mark.png;'),
-  box('c', 'Ledger', 20, 40, 'b'),
+  box('b', 'Billing &lt;img src=&quot;https://labels.example/mark.png&quot;&gt;', 300, 40, '1', 'swimlane;html=1;fillColor=#dae8fc;'),
+  box('c', 'Ledger', 20, 40, 'b', 'rounded=0;html=1;image=https://pictures.example/mark.png;'),
   arrow('d', 'source="a" target="b"'),
   arrow('e', 'source="b" target="c"'),
   arrow('f', 'source="a"'),
@@ -37,7 +37,7 @@ const PLAN = drawn(
 /** A page in the compressed form that was cut: a damaged file. */
 const CUT = '<mxfile><diagram name="Page-1">7VhNc5swEP01HN0BBMQ+Jk7aHtqZzOTQ9KjAGjQViJHl2M6vrwQSIMCJ7ThOO9OLvPu0+tp9vEV20Dzf</diagram></mxfile>'
 
-const OPENED = `Opened “plan.drawio” as a new diagram, in Superglass's own colours. Left out: 1 picture, now a plain box; 1 connector that ends on no shape. The draw.io file stays as it is.`
+const OPENED = `Opened “plan.drawio” as a new diagram. Left out: 1 picture, now a plain box; 1 connector that ends on no shape. The draw.io file stays as it is.`
 
 /** File, Open diagram by its keys, answered with a file of that name. */
 async function openByKeys(page: Page, file: string, text: string): Promise<void> {

@@ -5,7 +5,7 @@ import { openApp, settled, viewAtRest } from './helpers.ts'
 
 /** What this case reads and turns of a drawing. */
 interface Drawing {
-  nodes: Record<string, { id: string; label: string; style: { fontSize: number } }>
+  nodes: Record<string, { id: string; label: string; style: { fontSize: number; font?: string } }>
   settings: { labelMode: string }
 }
 
@@ -167,7 +167,7 @@ const nameTyped = (page: Page): Promise<OnPage | null> =>
     const styles = getComputedStyle(field)
     const place = field.getBoundingClientRect()
     const copy = document.createElement('div')
-    for (const property of ['font', 'letter-spacing', 'text-align', 'white-space', 'overflow-wrap', 'line-height', 'padding']) copy.style.setProperty(property, styles.getPropertyValue(property))
+    for (const property of ['font', 'letter-spacing', 'text-align', 'white-space', 'overflow-wrap', 'line-height', 'padding', 'text-rendering']) copy.style.setProperty(property, styles.getPropertyValue(property))
     Object.assign(copy.style, { position: 'fixed', left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, boxSizing: 'border-box', margin: '0', visibility: 'hidden' })
     copy.textContent = field.value
     document.body.append(copy)
@@ -297,4 +297,16 @@ test('a long word stands, while a name is typed, where the stage draws it after 
   const facing = drawing(await firstDrawing(page), 36, true)
   await shown(page, facing)
   await standsWhereTyped(page, facing.nodes.box, tenth, 'on a tag, 36')
+})
+
+test('the short words beside a word that is wider than the room of a name break, while the name is typed, where the stage breaks them after Return, in a name set from the left: the title of a zone and a monospace name under a shape, whose letters stand as high in the field as on the stage', async ({ page }) => {
+  expect(await openApp(page, 'sample=tiny&mode=2d')).toEqual([])
+  const doc = drawing(await firstDrawing(page), 36, false)
+  // The long word widens the box of the field: the words after it still stand a line each where the room ends.
+  doc.nodes.zone.label = 'Internationalization of the pages'
+  doc.nodes.orchestration.label = 'Orchestration service for teams'
+  doc.nodes.orchestration.style.font = 'mono'
+  await shown(page, doc)
+  await standsWhereTyped(page, doc.nodes.zone, (size) => size / 10, 'the title of a zone')
+  await standsWhereTyped(page, doc.nodes.orchestration, () => 2, 'a monospace name under a shape')
 })

@@ -42,7 +42,12 @@ describe('the style sheet of the field in which a text is typed, where a word is
     expect(copy.get('overflow-wrap')).toBe('var(--so-break, anywhere)')
   })
 
-  // Such a field is set from the left and placed by its middle: a box wider than its words stands them beside the
+  it('breaks the lines at the room that the editor says, where a whole word has made the box wider: the field and its copy pad the end of their lines by what the box is wider than that room', () => {
+    const atTheEnd = 'max(var(--so-pad-x, 0px), calc(100% - var(--so-room, 100%) + var(--so-pad-x, 0px)))'
+    expect(declarations(overlay, '.so-editor__input').get('padding-inline-end')).toBe(atTheEnd)
+    expect(copy.get('padding-inline-end')).toBe(atTheEnd)
+  })
+
   // words of the stage. A box narrower than a line that is not broken does the same, so the least content stays.
   it('gives a field of the monospace font no empty thing in its cell, so that the box is as wide as its words, and leaves the least width of the box as the one rule says it', () => {
     const mono = sheet('assets/fonts/dejavu-sans-mono/mono.css')

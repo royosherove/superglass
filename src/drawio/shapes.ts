@@ -1,4 +1,4 @@
-import { KINDS } from '../model/defaults'
+import { conceptById, KINDS } from '../model/defaults'
 import { cutTo, oneLine } from '../model/line'
 import type { ShapeKind } from '../model/types'
 import type { Tally } from './kinds'
@@ -10,6 +10,8 @@ export interface Shape {
   cell: Cell
   row: number
   kind: ShapeKind
+  /** The id of the shape of the catalogue that it is, where the file drew the icon of a service that we have a shape of. */
+  concept?: string
   x: number
   z: number
   width: number
@@ -33,6 +35,8 @@ export interface Placed {
   shapes: Shape[]
   made: Map<Cell, Shape>
   leftOut: Set<Cell>
+  /** The label that a connector with none of its own has of the first cell that stands on it as its label. */
+  labels: Map<Cell, string>
   layers: FileLayer[]
   /** The place among the layers of the one that a cell lies on: the first where the file does not say. */
   layerOf: (cell: Cell | undefined) => number
@@ -61,24 +65,56 @@ export function nameOf(words: string, part = (line: string): string => line): { 
 
 const within = (value: number, bound: number): number => Math.max(-bound, Math.min(bound, value))
 
-/** The kind that a shape of this style is drawn as, and what is counted where that is a plain box in place of something else. */
-function kindOf(cell: Cell, tally: Tally): ShapeKind {
-  switch (cell.style.outline) {
-    case 'ellipse':
-      return 'ellipse'
-    case 'diamond':
-      return 'diamond'
+/**
+ * What a shape of this style is drawn as: its kind, the shape of the catalogue where its icon names a service that
+ * we have a shape of, and what is counted where it is a plain box in place of something else. `holds`: other
+ * shapes stand on it, so it is a zone, which shows them, whatever its outline.
+ */
+function drawnAs({ style }: Cell, holds: boolean, tally: Tally): Pick<Shape, 'kind' | 'concept'> {
+  const ours = conceptById(style.ours || undefined)
+  if (ours && (!holds || ours.kind === 'zone')) return { kind: ours.kind, concept: ours.id }
+  if (holds) return { kind: 'zone' }
+  switch (style.outline) {
     case 'plain':
-      return cell.style.rounded ? 'roundedBox' : 'box'
+      return { kind: style.bare ? 'text' : style.rounded ? 'roundedBox' : 'box' }
     case 'picture':
       tally.pictures++
-      return 'box'
+      return { kind: 'box' }
     case 'icon':
       tally.icons++
-      return 'box'
-    default:
+      return { kind: 'box' }
+    case 'group':
+    case 'other':
       tally.otherShapes++
-      return 'box'
+      return { kind: 'box' }
+    default:
+      return { kind: style.outline }
+  }
+}
+
+/** The cells that a shape which shows stands on. */
+function holders(reading: Reading): Set<Cell> {
+  const holding = new Set<Cell>()
+  for (const cell of reading.cells) {
+    const parent = cell.vertex && !cell.hidden && cell.parent ? reading.byId.get(cell.parent) : undefined
+    if (parent?.vertex) holding.add(parent)
+  }
+  return holding
+}
+
+/** One shape lies wholly on another, which is the larger. */
+const liesOn = (one: Shape, other: Shape): boolean =>
+  Math.abs(one.x - other.x) <= (other.width - one.width) / 2 && Math.abs(one.z - other.z) <= (other.depth - one.depth) / 2 && one.width * one.depth < other.width * other.depth
+
+/**
+ * A plain box that another shape of its layer lies wholly on is drawn as a zone: a box stands up and would hide
+ * what was drawn on it. Each plain box is held against every shape: a file has a thousand shapes at the most.
+ */
+function boxesUnderShapes({ shapes, layerOf }: Placed): void {
+  for (const under of shapes) {
+    if (under.kind !== 'box' && under.kind !== 'roundedBox') continue
+    if (under.cell.style.outline !== 'plain') continue
+    if (shapes.some((one) => one !== under && layerOf(one.cell) === layerOf(under.cell) && liesOn(one, under))) under.kind = 'zone'
   }
 }
 
@@ -92,8 +128,9 @@ export function shapesOf(reading: Reading): Placed {
   const { tally, first } = reading
   /** Where each cell stands; null while its parents are placed, which a ring of parents meets. */
   const stands = new Map<Cell, Stand | null>()
-  const placed: Placed = { shapes: [], made: new Map(), leftOut: new Set(), layers: [], layerOf: (cell) => (cell && stands.get(cell)?.layer) || 0 }
+  const placed: Placed = { shapes: [], made: new Map(), leftOut: new Set(), labels: new Map(), layers: [], layerOf: (cell) => (cell && stands.get(cell)?.layer) || 0 }
   const parentOf = (cell: Cell): Cell | undefined => (cell.parent ? reading.byId.get(cell.parent) : undefined)
+  const holding = holders(reading)
 
   const onTheLayer = (): Stand => {
     tally.merged++
@@ -125,8 +162,8 @@ export function shapesOf(reading: Reading): Placed {
 
   /** A shape at the place and of the sides that its numbers say; where one of them is no number, of the usual size of its kind at the top left of its parent. */
   const shape = (cell: Cell, base: Stand): Shape => {
-    const kind = kindOf(cell, tally)
-    const usual = KINDS[kind].size
+    const drawn = drawnAs(cell, holding.has(cell), tally)
+    const usual = KINDS[drawn.kind].size
     let asWritten = [cell.x, cell.y, cell.width, cell.height].every(Number.isFinite)
     const numbers = asWritten ? cell : { x: 0, y: 0, width: usual.width, height: usual.depth }
     const side = (value: number, usually: number): number => {
@@ -145,16 +182,18 @@ export function shapesOf(reading: Reading): Placed {
     const x = middle(base.x, numbers.x, width)
     const z = middle(base.z, numbers.y, depth)
     if (!asWritten) tally.notRead++
-    if (cell.style.looksNotCarried) tally.styles++
-    return { cell, row: 0, kind, x, z, width, depth }
+    if (cell.style.looksNotCarried || cell.style.dashed) tally.styles++
+    return { cell, row: 0, ...drawn, x, z, width, depth }
   }
 
   const stand = (cell: Cell): Stand => {
     if (cell === first) return GROUND
     const parent = parentOf(cell)
     if (parent?.edge) {
-      // A label of a connector that is a cell of its own, and what stands under it.
-      tally.notRead++
+      // A label of a connector that is a cell of its own: the connector's label where it has none and no cell
+      // before this one gave it one. Any other such cell, and what stands under one, is not read.
+      if (cell.vertex && !cell.hidden && cell.value && !parent.value && !placed.labels.has(parent)) placed.labels.set(parent, cell.value)
+      else tally.notRead++
       return { ...GROUND, leftOut: true }
     }
     const base = under(parent)
@@ -193,5 +232,6 @@ export function shapesOf(reading: Reading): Placed {
     if (made) made.row = placed.shapes.push(made)
     else if (stands.get(cell)?.leftOut) placed.leftOut.add(cell)
   }
+  boxesUnderShapes(placed)
   return placed
 }

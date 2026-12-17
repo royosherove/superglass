@@ -2,10 +2,12 @@ import { expect, it } from 'vitest'
 import { saidAlone } from '../../drop/words'
 import { parseDocument } from '../../model/validate'
 import { readDrawio } from '../index'
+import { leftOutInAll } from '../index'
 import type { DrawioRead } from '../index'
 import { LEFT_OUT_KINDS } from '../kinds'
 import type { LeftOutKind } from '../kinds'
 import { openedSays, refusedSays } from '../words'
+import type { PagesOpened } from '../words'
 
 /** A cell with the elements inside it. */
 export const cell = (attributes: string, inside = ''): string => `<mxCell ${attributes}>${inside}</mxCell>`
@@ -59,6 +61,9 @@ export function base64Of(bytes: Uint8Array): string {
 /** The words of a page in the compressed form: its text in percent-encoding, as a raw deflate stream, in base64. */
 export const packed = async (text: string): Promise<string> => base64Of(await deflated(bytesOf(encodeURIComponent(text))))
 
+/** A file of one page, opened. */
+export const ONE_PAGE: PagesOpened = { inFile: 1, opened: 1, notOpened: [] }
+
 interface Seen {
   bytes: Uint8Array
   name: string
@@ -76,14 +81,15 @@ export async function read(fixture: string | Uint8Array, name = 'plan.drawio'): 
   return answer
 }
 
-/** A fixture that is read into a diagram. */
+/** A fixture that is read into diagrams: the first page that is one, with how many pages the file has, and every page. */
 export async function opened(fixture: string | Uint8Array, name?: string) {
   const answer = await read(fixture, name)
   if ('refused' in answer) throw new Error(`refused: ${answer.refused.kind}`)
-  const nodes = Object.values(answer.doc.nodes)
-  const edges = Object.values(answer.doc.edges)
-  const count = (kind: LeftOutKind): number => answer.leftOut.find((one) => one.kind === kind)?.count ?? 0
-  return { ...answer, nodes, edges, labels: nodes.map((node) => node.label), count }
+  const [first] = answer.pages
+  const nodes = Object.values(first.doc.nodes)
+  const edges = Object.values(first.doc.edges)
+  const count = (kind: LeftOutKind): number => first.leftOut.find((one) => one.kind === kind)?.count ?? 0
+  return { ...answer, ...first, counts: { ...first.counts, pages: answer.inFile }, nodes, edges, labels: nodes.map((node) => node.label), count }
 }
 
 /** Why a fixture is refused. */
@@ -93,7 +99,11 @@ export async function refused(fixture: string | Uint8Array, name?: string) {
   return answer.refused
 }
 
-const said = ({ name, read: answer }: Seen): string => ('refused' in answer ? refusedSays(name, answer.refused, 'opened') : openedSays(name, answer.counts.pages, answer.leftOut))
+const said = ({ name, read: answer }: Seen): string =>
+  'refused' in answer ? refusedSays(name, answer.refused, 'opened') : openedSays(name, { inFile: answer.inFile, opened: answer.pages.length, notOpened: answer.notOpened }, leftOutInAll(answer.pages))
+
+/** An answer with the ids of its diagrams taken out: every reading gives a diagram an id of its own. */
+export const withoutIds = (answer: DrawioRead): unknown => ('refused' in answer ? answer : { ...answer, pages: answer.pages.map((page) => ({ ...page, doc: { ...page.doc, id: '' } })) })
 
 /** The words that a fixture writes as a label, an id, a link or a tooltip, three letters or more. */
 function wordsOf(bytes: Uint8Array): string[] {
@@ -107,24 +117,24 @@ export function holdsOfEveryFixture(): void {
     expect(seen.length).toBeGreaterThan(0)
     for (const { read: answer } of seen) {
       if ('refused' in answer) continue
-      const back = parseDocument(JSON.parse(JSON.stringify(answer.doc)))
-      expect({ repairs: back.repairs, warnings: back.warnings, kept: back.kept }).toEqual({ repairs: 0, warnings: [], kept: [] })
-      expect(back.doc).toEqual(JSON.parse(JSON.stringify(answer.doc)))
+      for (const { doc } of answer.pages) {
+        const back = parseDocument(JSON.parse(JSON.stringify(doc)))
+        expect({ repairs: back.repairs, warnings: back.warnings, kept: back.kept }).toEqual({ repairs: 0, warnings: [], kept: [] })
+        expect(back.doc).toEqual(JSON.parse(JSON.stringify(doc)))
+      }
     }
   })
 
   it('makes the same diagram of the same bytes twice, its own id aside', { timeout: 120_000 }, async () => {
     for (const { bytes, name, read: answer } of seen) {
-      const again = await readDrawio(bytes, name)
-      if ('refused' in answer || 'refused' in again) expect(again).toEqual(answer)
-      else expect({ ...again, doc: { ...again.doc, id: answer.doc.id } }).toEqual(answer)
+      expect(withoutIds(await readDrawio(bytes, name))).toEqual(withoutIds(answer))
     }
   })
 
   it('counts what is left out of every fixture under the eight kinds alone', () => {
     for (const { read: answer } of seen) {
       if ('refused' in answer) continue
-      for (const { kind, count } of answer.leftOut) {
+      for (const { kind, count } of leftOutInAll(answer.pages)) {
         expect(LEFT_OUT_KINDS).toContain(kind)
         expect(count).toBeGreaterThan(0)
       }

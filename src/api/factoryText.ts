@@ -21,7 +21,7 @@ import { chipWords, doerWords, formatClock, formatCount, formatMeasure, formatMo
 import { CONCEPT_GROUPS } from '../model/defaults'
 import { flattenToRoot } from '../model/diagrams'
 import { BUILT_IN_SCENARIOS, DEFAULT_FACTORY_DOC, factoryOf, isTour, kindsOf, loadWords, nodeFactoryDefaults, resolveEdgeFactory, WORK_KINDS } from '../model/factory'
-import { withoutTagMarks } from '../model/line'
+import { cleanerOf } from '../model/line'
 import { lookWritten } from '../model/shapeDiffers'
 import type {
   ArchDocument,
@@ -412,24 +412,35 @@ function saidFacts(facts: Record<string, string>): Record<string, string> {
 const TRACE_NAMES: typeof import('../factory/traces').TRACE_NAMES_FACT = 'Trace names'
 
 /**
- * The control characters, and every mark that turns the direction of the text around it: the three single marks
- * (left to right, right to left, Arabic letter), the embeddings and overrides, and the isolates. A name that came
- * out of a trace is said without them: a kept one here (`traceNames`), one of a recorded run by `quotedName` of
- * traces.ts, which reads this one pattern. Each takes the marks of the tag block out after it (`withoutTagMarks`).
+ * The control characters (U+0000 to U+001F, U+007F to U+009F), and every mark that turns the direction of the
+ * text around it: the three single marks (left to right, right to left, Arabic letter), the embeddings and
+ * overrides, and the isolates. A name that came out of a trace is said without them (`flatName`). Written by its
+ * ranges and with no flag but `g`: a cleaning in one walk reads it one unit at a time.
  */
-export const UNSEEN = /[\p{Cc}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu
+// oxlint-disable-next-line no-control-regex -- the control characters are what a name out of a trace must not hold
+export const UNSEEN = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g
+
+const spacedName = cleanerOf({ blanks: new RegExp(`${UNSEEN.source}|\\s`), tagBlock: true })
+
+/**
+ * A name that came out of a trace as one line of data: each unseen mark is a space, the marks of the tag block
+ * go, a run of white space is one space, and no blank stands at its ends. One walk over the name, which may be
+ * as long as the file it came in: a kept one here (`traceNames`), one of a recorded run by `quotedName` of
+ * traces.ts.
+ */
+export const flatName = (name: string): string => spacedName(name).trim()
 
 /**
  * The names a shape keeps for a trace, as the placing reads the fact (a comma between two): they come out of a
  * trace, so each is data: one line, 200 characters at the most, in quotes, and no character in it that is not
- * seen (`UNSEEN`: each is a space, as in a name of a recorded run).
+ * seen (`flatName`, as in a name of a recorded run).
  */
 function traceNames(facts: Record<string, string>): string[] {
   const kept = facts[TRACE_NAMES]
   if (typeof kept !== 'string') return []
   return kept
     .split(',')
-    .map((name) => withoutTagMarks(name.replace(UNSEEN, ' ')).replace(/\s+/g, ' ').trim())
+    .map(flatName)
     .filter((name) => name !== '')
     .map((name) => quoted(name.length > 200 ? `${name.slice(0, 199)}…` : name))
 }

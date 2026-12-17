@@ -354,6 +354,7 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
     write('width', metrics.width === null ? 'max-content' : px(metrics.width))
     write('max-width', metrics.maxWidth === null ? 'none' : px(metrics.maxWidth))
     write('--so-wrap', frame.wrapWidth === null ? 'pre' : 'pre-wrap')
+    write('--so-room', metrics.lineRoom === null ? '100%' : px(metrics.lineRoom))
     write('--so-pad-x', px(metrics.padX))
     write('--so-pad-y', px(metrics.padY))
     write('border-radius', px(metrics.radius))

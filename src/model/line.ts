@@ -52,8 +52,9 @@ const SEPARATORS = new RegExp(`[${mark(0x2028)}${mark(0x2029)}]`, 'g')
  * one line feed (`lineFeedsStay`: else a line feed is what `blanks` says of it). A unit that ends a line is a
  * line end, whatever `blanks` says of it.
  *
- * Each expression is asked of one unit at a time, and of a whole text by its source alone: its flags are not
- * read, so none may be written in a way that needs one (a class of a property, which needs `u`).
+ * Each expression is asked of one unit at a time, and of a whole text by its source alone. So each is single
+ * units with `|` between them (a class in brackets, an escape, a letter that means itself) and has no flag but
+ * `g`; `lineEnds` alone may say a carriage return with its line feed (`\r\n?`). `cleanerOf` refuses any other.
  */
 export interface Cleaning {
   readonly dropped?: RegExp
@@ -221,17 +222,68 @@ function walked(text: string, by: Uint8Array): string {
   return parts.length === 1 ? parts[0] : parts.join('')
 }
 
+/** One unit as an expression says it: a class in brackets, an escape of one unit, or a letter that means itself. */
+const ONE_UNIT = String.raw`\[(?:[^\]\\]|\\[^])*\]|\\(?:u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|[sSdDwWtnrfv0]|\W)|[^\\^$.*+?()[\]{}|]`
+/** A carriage return with its line feed or alone, as a line end says it: the walk reads the two as one line end. */
+const RETURN_AND_FEED = String.raw`\\r\\n\?`
+const unitsWithBars = (unit: string): RegExp => new RegExp(`^(?:${unit})(?:\\|(?:${unit}))*$`)
+const SINGLE_UNITS = unitsWithBars(ONE_UNIT)
+const LINE_END_UNITS = unitsWithBars(`${RETURN_AND_FEED}|${ONE_UNIT}`)
+const OF_A_PROPERTY = /\\p\{/i
+
 /**
- * A cleaning as a function of the text. A text that holds nothing that the cleaning touches is answered as it is,
- * by one search. Exported for a reader whose words have a rule of their own: its marks stay written where the
- * rule is, and the walk, the block it writes into and the rule of the tag block are these.
+ * Throws where the walk cannot read an expression of a cleaning truly: it reads one unit at a time and the
+ * source without its flags, so a flag that changes what is matched, two units in a row, an anchor or a look
+ * around would be read as something else, and the marks that the rule means to take would stay.
  */
-export function cleanerOf(cleaning: Cleaning): (text: string) => string {
-  const touched = new RegExp(
-    [cleaning.dropped?.source, cleaning.lineEnds?.source, cleaning.blanks?.source, cleaning.tagBlock ? '\\udb40' : undefined, cleaning.oneBlank ? '[\\n\\t]' : undefined, cleaning.lineFeedsStay ? '\\n' : undefined]
+function readOneUnitAtATime(cleaning: Cleaning): void {
+  for (const field of ['dropped', 'lineEnds', 'blanks'] as const) {
+    const expression = cleaning[field]
+    if (expression === undefined) continue
+    const refused = (why: string): TypeError => new TypeError(`A cleaning reads one unit at a time: ${String(expression)} (${field}) ${why}.`)
+    if (expression.flags.replace('g', '') !== '') throw refused('has a flag other than g')
+    if (OF_A_PROPERTY.test(expression.source)) throw refused('names a property of characters, which needs the flag u')
+    if (!(field === 'lineEnds' ? LINE_END_UNITS : SINGLE_UNITS).test(expression.source)) throw refused('is not single units with "|" between them')
+    const withFeed = new RegExp(`(?:^|\\|)${RETURN_AND_FEED}(?:$|\\|)`).test(expression.source)
+    if (field === 'lineEnds' && !withFeed && '\r'.search(expression) === 0) throw refused('ends a line at a carriage return without its line feed')
+  }
+}
+
+/**
+ * What a text holds where a cleaning changes it, as one expression: a unit that goes, a line end, the first half
+ * of a tag mark, a line break or a tab of a single line, a blank that is not written as it stands, and two units
+ * that are written as one. A plain space among words is a blank that stays, so words with one space between them
+ * hold nothing: two that are written as one are a space before a blank and, where line feeds stay, a space
+ * before a line feed and a line feed before a blank or a line feed.
+ */
+function touchedBy(cleaning: Cleaning): RegExp {
+  const blanks = cleaning.blanks?.source
+  const feed = cleaning.lineFeedsStay ? '\\n' : undefined
+  const second = [blanks, feed].filter((source) => source !== undefined).join('|')
+  return new RegExp(
+    [
+      cleaning.dropped?.source,
+      cleaning.lineEnds?.source,
+      cleaning.tagBlock ? '\\udb40' : undefined,
+      cleaning.oneBlank ? '[\\n\\t]' : undefined,
+      blanks === undefined ? undefined : `(?![ ${feed ?? ''}])(?:${blanks})`,
+      blanks === undefined ? undefined : ` (?:${second})`,
+      feed === undefined ? undefined : `\\n(?:${second})`,
+    ]
       .filter((source) => source !== undefined)
       .join('|'),
   )
+}
+
+/**
+ * A cleaning as a function of the text. A text that holds nothing that the cleaning changes is answered as it
+ * is, by one search. Exported for a reader whose words have a rule of their own: its marks stay written where the
+ * rule is, and the walk, the block it writes into and the rule of the tag block are these. A rule that the walk
+ * cannot read truly is refused here, where the cleaner is made.
+ */
+export function cleanerOf(cleaning: Cleaning): (text: string) => string {
+  readOneUnitAtATime(cleaning)
+  const touched = touchedBy(cleaning)
   let by: Uint8Array | undefined
   return (text) => (text.search(touched) < 0 ? text : walked(text, (by ??= unitsOf(cleaning))))
 }

@@ -1,6 +1,7 @@
 import { showsNothing, withoutUnseen } from '../api/unseen.ts'
 import { lastOf } from '../drop/words.ts'
 import { fileEndsRead, fileEndWritten } from '../model/fileEnds.ts'
+import { cleanerOf } from '../model/line.ts'
 
 /** The ending that a newly saved diagram's file gets. Compound, so the file still opens as JSON everywhere. */
 export const FILE_EXTENSION = fileEndWritten('drawing')
@@ -51,6 +52,9 @@ const MAX_BASE_LENGTH = 80
 // oxlint-disable-next-line no-control-regex -- control characters are part of what a file name must not contain
 const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f]/g
 
+/** A character that no file name holds is a space, and a run of them and of white space is one space: one walk over a name that may be as long as the file it came in. */
+const withSpaces = cleanerOf({ blanks: new RegExp(`${FORBIDDEN.source}|\\s`) })
+
 /** Names Windows keeps for devices, with or without an extension. */
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
 
@@ -61,14 +65,11 @@ const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
  * already end with.
  */
 function baseName(name: string, fallback: string, extension: RegExp): string {
-  let base = withoutUnseen(name)
-    .normalize('NFC')
-    // Something named after the file it was opened from must not grow a second extension.
-    .replace(extension, '')
-    .replace(FORBIDDEN, ' ')
-    .replace(/\s+/g, ' ')
-  // By code point, so a character outside the basic plane is never cut in half.
-  base = Array.from(base).slice(0, MAX_BASE_LENGTH).join('')
+  // Something named after the file it was opened from must not grow a second extension.
+  let base = withSpaces(withoutUnseen(name).normalize('NFC').replace(extension, ''))
+  // By code point, so a character outside the basic plane is never cut in half. The characters that are kept take
+  // two units each at the most: the rest is cut off first, so that no list is made of every letter of a long name.
+  base = Array.from(base.slice(0, 2 * MAX_BASE_LENGTH)).slice(0, MAX_BASE_LENGTH).join('')
   // Windows drops trailing dots and spaces; a leading dot hides the file on macOS and Linux.
   base = base.replace(/^[. ]+|[. ]+$/g, '')
   if (showsNothing(base)) base = fallback

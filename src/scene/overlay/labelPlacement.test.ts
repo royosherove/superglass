@@ -142,6 +142,17 @@ describe('editor size', () => {
     expect(m.maxWidth).toBeCloseTo(frame.wrapWidth! * 2 + m.padX * 2)
   })
 
+  it('says the width at which the lines of a text set from the left break, the title of a zone and a monospace name, apart from the width of the box; a centred name and a text of one line have none', () => {
+    const title = editorMetrics(frameOf('zone'), 2)
+    expect(title.lineRoom).toBeGreaterThan(0)
+    expect(title.lineRoom).toBe(title.maxWidth)
+    const mono = editorMetrics(frameOf('person', { style: { ...createNode({ kind: 'person', layerId: 'one' }).style, font: 'mono' } }), 2)
+    expect(mono.lineRoom).toBeGreaterThan(0)
+    expect(mono.lineRoom).toBe(mono.maxWidth)
+    expect(editorMetrics(frameOf('person'), 2).lineRoom).toBeNull()
+    expect(editorMetrics({ ...frameOf('zone'), wrapWidth: null }, 2).lineRoom).toBeNull()
+  })
+
   it('lets a connector label be as wide as its text', () => {
     const m = editorMetrics({ ...frameOf('roundedBox'), wrapWidth: null, hug: true }, 1)
     expect([m.width, m.maxWidth]).toEqual([null, null])

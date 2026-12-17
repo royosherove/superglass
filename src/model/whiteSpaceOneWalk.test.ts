@@ -4,23 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { COVER_LIMITS, readCover } from './cover'
 import type { CoverField } from './cover'
 import { withSingleSpaces } from './line'
+import { everyText, inNumbers } from './testing/everyText'
 import { readToday, TODAY_LIMITS } from './today'
 
 const units = (...codes: number[]): string => String.fromCharCode(...codes)
-const inNumbers = (text: string): string => Array.from({ length: Math.min(text.length, 60) }, (_, at) => text.charCodeAt(at).toString(16)).join(' ')
-
-/** Every text of up to `most` letters of an alphabet, one in a thousand also many times over: longer than a field keeps, and than the block that the walk writes into. */
-function everyText(alphabet: readonly string[], most: number, hold: (text: string) => void): number {
-  let texts = 0
-  const grow = (text: string, letters: number): void => {
-    texts += 1
-    hold(text)
-    if (texts % 1_000 === 0) hold(text.repeat(3_000))
-    if (letters < most) for (const letter of alphabet) grow(text + letter, letters + 1)
-  }
-  grow('', 0)
-  return texts
-}
 
 describe('white space written as one space in one walk, held against the replace', () => {
   // A space, a line feed, a carriage return, a tab, the space that does not break, a separator of lines, the byte order mark and a letter.

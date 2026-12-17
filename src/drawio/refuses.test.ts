@@ -52,7 +52,9 @@ describe('a draw.io file in a form that is not read as it is written', () => {
       ['e1', 'n1', 'n2'],
       ['e2', 'n3', 'n4'],
     ])
-    expect(leftOut).toEqual([{ kind: 'otherShapes', count: 4 }])
+    // Each of the first three holds the next and is a zone; the last is another outline.
+    expect(nodes.map((node) => node.kind)).toEqual(['zone', 'zone', 'zone', 'box'])
+    expect(leftOut).toEqual([{ kind: 'otherShapes', count: 1 }])
     expect(JSON.stringify(doc)).not.toMatch(/__proto__|constructor|toString|hasOwnProperty|valueOf/)
   })
 

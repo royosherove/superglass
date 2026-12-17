@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest'
+import type { ImportFormat } from './format'
+import { FORMATS, byEnding, formatOf, isImport, type ImportWord } from './formats'
+
+const ROWS: readonly ImportFormat[] = FORMATS
+
+/** The endings that name a format: those that Open offers for it, and those that tell it besides. */
+const namedBy = (row: ImportFormat): readonly string[] => [...row.endings, ...(row.toldAlso ?? [])]
+
+/** What is wrong with a row of the list, one word a fault: nothing of a sound row. */
+function faultsOf(row: ImportFormat): string[] {
+  const faults: string[] = []
+  if (!Number.isSafeInteger(row.fileBytes) || row.fileBytes <= 0) faults.push('fileBytes')
+  if (row.endings.length === 0) faults.push('endings')
+  for (const ending of [...namedBy(row), ...(row.alsoOffered ?? [])]) {
+    if (ending.length < 2 || !ending.startsWith('.') || ending !== ending.toLowerCase()) faults.push(`ending ${ending}`)
+  }
+  return faults
+}
+
+describe('the list of the formats of other diagram tools', () => {
+  it('names its rows by words that stay literals: a word that is no row is no ImportWord', () => {
+    const row: ImportWord = 'drawio'
+    // @ts-expect-error 'unknown' is the word of a file that nothing tells: never a row of the list.
+    const none: ImportWord = 'unknown'
+    expect(ROWS.map((one) => one.word)).toContain(row)
+    expect(ROWS.map((one) => one.word)).not.toContain(none)
+  })
+
+  it('holds no row with a fault: a bound in whole bytes above nought, endings in lower case that begin with a dot', () => {
+    expect(ROWS.length).toBeGreaterThan(0)
+    for (const row of ROWS) expect(faultsOf(row), row.word).toEqual([])
+  })
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53])('finds the fault of a row whose bound of bytes is %s', (fileBytes) => {
+    expect(faultsOf({ ...ROWS[0], fileBytes })).toEqual(['fileBytes'])
+  })
+
+  it.each(['drawio', '.Drawio', '.'])('finds the fault of a row with the ending "%s"', (ending) => {
+    expect(faultsOf({ ...ROWS[0], endings: [ending] })).toEqual([`ending ${ending}`])
+    expect(faultsOf({ ...ROWS[0], toldAlso: [ending] })).toEqual([`ending ${ending}`])
+  })
+
+  it('gives every word to one row, and every ending that names a format to one row, once', () => {
+    const words = ROWS.map((row) => row.word)
+    expect(new Set(words).size).toBe(words.length)
+    const endings = ROWS.flatMap(namedBy)
+    expect(new Set(endings).size).toBe(endings.length)
+    // No ending is the tail of another: a name ends in one of them at the most.
+    for (const ending of endings) expect(endings.filter((other) => other.endsWith(ending))).toEqual([ending])
+  })
+
+  it('says of a word whether it is a format of the list', () => {
+    expect(isImport('drawio')).toBe(true)
+    for (const told of ['unknown', 'diagram', 'stl', '', 'Drawio', '__proto__', 'constructor', 'toString']) expect(isImport(told), told).toBe(false)
+  })
+
+  it('finds the row of a word, and the row that a name in lower case ends in', () => {
+    for (const row of ROWS) {
+      expect(formatOf(row.word as ImportWord)).toBe(row)
+      for (const ending of namedBy(row)) expect(byEnding(`plan${ending}`), ending).toBe(row)
+    }
+    for (const name of ['', 'plan', 'drawio', 'plan.drawio.png', 'plan.json', 'plan.DRAWIO']) expect(byEnding(name), name).toBeUndefined()
+  })
+
+  it('finds no row by an ending that Open offers and that tells nothing', () => {
+    for (const row of ROWS) for (const ending of row.alsoOffered ?? []) expect(byEnding(`plan${ending}`), ending).toBeUndefined()
+  })
+
+  it('has a row for draw.io that names no reader and no head: such a file is told and read as before', () => {
+    const drawio: ImportFormat = formatOf('drawio')
+    expect(drawio).toMatchObject({ name: 'draw.io', endings: ['.drawio', '.dio'], alsoOffered: ['.xml'], nameTells: false, plainText: false })
+    expect(drawio.load).toBeUndefined()
+    expect(drawio.head).toBeUndefined()
+    expect(drawio.zip).toBeUndefined()
+  })
+})

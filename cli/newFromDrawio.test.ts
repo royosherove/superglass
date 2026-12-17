@@ -266,14 +266,87 @@ describe('superglass new --from-drawio: what the answer says', () => {
     })
   })
 
-  it('says which page was read of a file of several pages, and how many were not', async () => {
+  describe('of a file of several pages', () => {
     const one = page(box('a', 'Alpha', 0, 0), box('b', 'Beta', 200, 0), arrow('c', 'a', 'b'))
     const other = page(box('z', 'Omega', 0, 0))
-    const three = await reading(await fileOf(pages(one, other, other)), ['new', '--from-drawio', 'plan.drawio', '--file', 'out.json'])
-    expect(three.out.split('\n')).toEqual(['Read page 1 of 3 of “plan.drawio”: 2 shapes, 1 connector. The other 2 pages were not read.', `Created out.json ${HOLDS_TWO}`, addToItWith('out.json'), NOT_CHANGED])
-    const two = await reading(await fileOf(pages(one, other)), ['new', '--from-drawio', 'plan.drawio', '--dry-run', '--json'])
-    expect(JSON.parse(two.out)).toEqual({ from: expect.stringMatching(/plan\.drawio$/) as string, pages: [{ shapes: 2, connectors: 1 }], pagesNotRead: 1, leftOut: [], made: false })
-    expect((await reading(await fileOf(pages(one, other)), ['new', '--from-drawio', 'plan.drawio', '--dry-run'])).out.split('\n')[0]).toBe('Read page 1 of 2 of “plan.drawio”: 2 shapes, 1 connector. The other page was not read.')
+    /** Four pages: two of one name, one that draw.io named by its place, and one with nothing drawn. */
+    const FOUR = `<mxfile><diagram name="Billing">${one}</diagram><diagram name="Page-2">${other}</diagram><diagram name="Empty">${page()}</diagram><diagram name="Billing">${other}</diagram></mxfile>`
+    const HOLDS_ONE = '(1 layer, 1 shape, 0 connectors)'
+    const FOUR_PAGES = 'Read “plan.drawio”: 4 pages.'
+    const EACH = ['Page 1: 2 shapes, 1 connector.', 'Page 2: 1 shape, 0 connectors.', 'Page 4: 1 shape, 0 connectors.']
+    const NOT_READ = 'Page 3 was not read: it has nothing drawn.'
+
+    it('makes a diagram of each page that is one, named as its page, under ids that are free, and says each page in lines of its own', async () => {
+      const file = await fileOf(FOUR)
+      const workspace = path.join(path.dirname(file), 'workspace')
+      const answer = await reading(file, ['new', '--from-drawio', 'plan.drawio', '--dir', workspace])
+      const created = (id: string, holds: string): string[] => [`Created "${id}" in ${workspace} ${holds}`, NO_SERVER]
+      expect(answer.out.split('\n')).toEqual([FOUR_PAGES, EACH[0], ...created('billing', HOLDS_TWO), EACH[1], ...created('plan-2', HOLDS_ONE), EACH[2], ...created('billing-2', HOLDS_ONE), NOT_READ, NOT_CHANGED])
+      const names = await Promise.all(['billing', 'plan-2', 'billing-2'].map(async (id) => parseDocument(await fromFile(diagramFile(workspace, id))).doc.name))
+      expect(names).toEqual(['Billing', 'plan 2', 'Billing'])
+    })
+
+    it('answers --json with each page, the keys of the first diagram where those of the one diagram stood, and every diagram under "diagrams"', async () => {
+      const file = await fileOf(FOUR)
+      const workspace = path.join(path.dirname(file), 'workspace')
+      const answer = JSON.parse((await reading(file, ['new', '--from-drawio', 'plan.drawio', '--dir', workspace, '--json'])).out) as { diagrams: Array<{ id: string }> } & Record<string, unknown>
+      expect(answer).toMatchObject({
+        pages: [
+          { number: 1, shapes: 2, connectors: 1, leftOut: [] },
+          { number: 2, shapes: 1, connectors: 0, leftOut: [] },
+          { number: 4, shapes: 1, connectors: 0, leftOut: [] },
+        ],
+        pagesNotRead: 1,
+        leftOut: [],
+        made: true,
+        id: 'billing',
+        name: 'Billing',
+      })
+      expect(answer.diagrams.map((made) => made.id)).toEqual(['billing', 'plan-2', 'billing-2'])
+    })
+
+    it('with --page makes the one page that its number or its name says, and says which page was read and how many were not', async () => {
+      const file = await fileOf(FOUR)
+      const workspace = path.join(path.dirname(file), 'workspace')
+      const lines = async (...args: string[]): Promise<string[]> => (await reading(file, ['new', '--from-drawio', 'plan.drawio', '--dir', workspace, ...args])).out.split('\n')
+      expect(await lines('--page', '2')).toEqual(['Read page 2 of 4 of “plan.drawio”: 1 shape, 0 connectors. The other 3 pages were not read.', `Created "plan-2" in ${workspace} ${HOLDS_ONE}`, NO_SERVER, NOT_CHANGED])
+      expect(await lines('--page', 'Billing')).toEqual(['Read page 1 of 4 of “plan.drawio”: 2 shapes, 1 connector. The other 3 pages were not read.', `Created "billing" in ${workspace} ${HOLDS_TWO}`, NO_SERVER, NOT_CHANGED])
+      expect((await lines('Ledger', '--page', '4', '--id', 'led'))[1]).toBe(`Created "led" in ${workspace} ${HOLDS_ONE}`)
+      expect(parseDocument(await fromFile(diagramFile(workspace, 'led'))).doc.name).toBe('Ledger')
+      const looked = JSON.parse((await reading(file, ['new', '--from-drawio', 'plan.drawio', '--page', '2', '--dry-run', '--json'])).out) as unknown
+      expect(looked).toEqual({ from: file, pages: [{ number: 2, shapes: 1, connectors: 0 }], pagesNotRead: 3, leftOut: [], made: false })
+    })
+
+    it('with --dry-run says each page and makes nothing', async () => {
+      const file = await fileOf(FOUR)
+      expect((await reading(file, ['new', '--from-drawio', 'plan.drawio', '--dry-run'])).out.split('\n')).toEqual([FOUR_PAGES, ...EACH, NOT_READ, NOTHING_WAS_MADE])
+      expect(await everyFile(path.dirname(file))).toEqual(['plan.drawio'])
+    })
+
+    it('says how many pages stand after the twelve that are read, and refuses one of them by its number', async () => {
+      const file = await fileOf(pages(...Array.from({ length: 14 }, () => other)))
+      const looked = (await reading(file, ['new', '--from-drawio', 'plan.drawio', '--dry-run'])).out.split('\n')
+      expect([looked[0], looked.length, looked.at(-2)]).toEqual(['Read “plan.drawio”: 14 pages.', 15, '2 pages after the first 12 were not read.'])
+      expect(await refused(file, ['new', '--from-drawio', 'plan.drawio', '--page', '13'])).toEqual([EXIT.refused, sentence('Page 13 of “plan.drawio” stands after the first 12 pages, which are all that is read, so nothing was made.')])
+    })
+
+    it('refuses a --page that is no diagram or no page of the file, each in one sentence (exit 4)', async () => {
+      const file = await fileOf(FOUR)
+      const page = (wanted: string): Promise<[number, string]> => refused(file, ['new', '--from-drawio', 'plan.drawio', '--page', wanted])
+      expect(await page('3')).toEqual([EXIT.refused, sentence('Page 3 of “plan.drawio” has nothing drawn, so nothing was made.')])
+      expect(await page('9')).toEqual([EXIT.refused, sentence('“plan.drawio” has no page “9”: give --page a number from 1 to 4, or the name of a page. Nothing was made.')])
+      expect(await page('Ledger')).toEqual([EXIT.refused, sentence('“plan.drawio” has no page “Ledger”: give --page a number from 1 to 4, or the name of a page. Nothing was made.')])
+      expect(await refused(await fileOf(TWO), ['new', '--from-drawio', 'plan.drawio', '--page', '2'])).toEqual([EXIT.refused, sentence('“plan.drawio” has 1 page, so --page can only be 1, so nothing was made.')])
+    })
+
+    it('refuses what names one diagram where a diagram is made of each page, and --page without the file (exit 2)', async () => {
+      const file = await fileOf(FOUR)
+      const several = (what: string): string => usage(`${what} names one diagram, and a diagram is made of each of the 3 pages of this draw.io file: add --page <number or name> to make one page, or leave it out.`)
+      expect(await refused(file, ['new', 'Plan', '--from-drawio', 'plan.drawio'])).toEqual([EXIT.usage, several("A diagram's name")])
+      expect(await refused(file, ['new', '--from-drawio', 'plan.drawio', '--id', 'plan'])).toEqual([EXIT.usage, several('--id')])
+      expect(await refused(file, ['new', '--from-drawio', 'plan.drawio', '--file', 'out.json'])).toEqual([EXIT.usage, several('--file')])
+      expect(await refused(file, ['new', 'Plan', '--page', '1'])).toEqual([EXIT.usage, usage('--page names a page of a draw.io file: it goes with --from-drawio <file>.')])
+    })
   })
 
   it('reads a file whose page is in the compressed form as it reads the same file in its plain form', async () => {
@@ -372,9 +445,10 @@ describe('superglass new --from-drawio: what the answer says', () => {
     const cells: string[] = []
     for (let at = 0; at < most; at++) cells.push(box(`s${at}`, `Shape ${at}`, (at % 40) * 200, Math.floor(at / 40) * 120), arrow(`c${at}`, `s${at}`, `s${(at + 1) % most}`, '', `Line ${at}`))
     const read = await readDrawio(new TextEncoder().encode(drawn(...cells)), 'plan.drawio')
-    if (!('doc' in read)) throw new Error('the largest file was not read')
-    expect(read.counts).toEqual({ pages: 1, shapes: most, connectors: most })
-    const sent = JSON.stringify({ name: read.doc.name, document: JSON.parse(serializeDocument(read.doc, { compact: true })) as unknown })
+    if ('refused' in read) throw new Error('the largest file was not read')
+    const [{ doc, counts }] = read.pages
+    expect([read.inFile, counts]).toEqual([1, { shapes: most, connectors: most }])
+    const sent = JSON.stringify({ name: doc.name, document: JSON.parse(serializeDocument(doc, { compact: true })) as unknown })
     expect(Buffer.byteLength(sent)).toBeLessThan(DEFAULT_MAX_BODY / 8)
   })
 })
@@ -510,14 +584,17 @@ describe('superglass new --help: the draw.io file among what a diagram is made f
     expect(help.split('\n').slice(0, 3)).toEqual([
       expect.stringContaining(' new <name> [--from-ops <file|->]') as string,
       expect.stringContaining(' new [<name>] --from-open-factory <folder> [--dry-run]') as string,
-      `       ${NAME.command} new [<name>] --from-drawio <file> [--dry-run] [options]`,
+      `       ${NAME.command} new [<name>] --from-drawio <file> [--page <number|name>] [--dry-run] [options]`,
     ])
     expect(help).toContain(
       [
         '  --from-drawio <file>   convert a draw.io file into a new diagram: its shapes, the connectors',
         '                         between them and their labels. The answer says what was left out.',
-        '                         The draw.io file is not changed. The diagram is named after the file',
-        '                         unless you give a name',
+        '                         The draw.io file is not changed. A file with one page makes one',
+        '                         diagram, named after the file unless you give a name. A file with',
+        '                         several pages makes a diagram for each page, named after the page',
+        '  --page <number|name>   with --from-drawio: make a diagram of this page alone, named after',
+        '                         the page unless you give a name',
       ].join('\n'),
     )
     expect(help).toContain('With --from-drawio: make nothing, and say what the file\n                         holds and what would be left out')

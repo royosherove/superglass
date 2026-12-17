@@ -26,11 +26,10 @@ import {
 import type { Placing, RecordedFacts, Refusal, TraceFile, TraceLimits, TraceReport } from '../factory/traces'
 import { formatCount, formatTokens } from '../factory/words'
 import { flattenToRoot } from '../model/diagrams'
-import { withoutTagMarks } from '../model/line'
 import type { ArchDocument, FactoryRun, StationId } from '../model/types'
 import { FactoryRequestError, readRunRequest } from './factory'
 import type { RunReport, RunTrace } from './factory'
-import { UNSEEN, workAsked } from './factoryText'
+import { flatName, workAsked } from './factoryText'
 import { isRecord, show } from './fields'
 import { saidBare } from './labelSaid'
 
@@ -146,12 +145,12 @@ const NAME = 200
 /**
  * A name of a trace as a text for a model has it: data. One line, 200 characters at the most, in the quotes the
  * texts already use for what comes out of a diagram (`quoted` of factoryText.ts and of the agent's context), and
- * no control character, mark that turns the text or mark of the tag block in it (`UNSEEN` of factoryText.ts, which says a name kept
- * with the diagram by the same pattern: each is a space). A name that looks like an instruction is still a name
+ * no control character, mark that turns the text or mark of the tag block in it (`flatName` of factoryText.ts, which says a name kept
+ * with the diagram by the same rule: each is a space). A name that looks like an instruction is still a name
  * in quotes.
  */
 export function quotedName(text: string): string {
-  const flat = withoutTagMarks(text.replace(UNSEEN, ' ')).replace(/\s+/g, ' ').trim()
+  const flat = flatName(text)
   if (flat.length <= NAME) return JSON.stringify(flat)
   let head = flat.slice(0, NAME - 1)
   const last = head.charCodeAt(head.length - 1)

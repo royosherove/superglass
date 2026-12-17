@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- A draw.io file now opens looking like its drawing. Shapes keep their kind (ellipse, diamond, cylinder,
+  hexagon, parallelogram, note, cloud, person, free text) and their colours. A swimlane, or a shape that holds
+  other shapes, opens as a zone. Connectors keep their colour, arrowheads and dashes. An AWS, Azure or Google
+  Cloud icon opens as Superglass's own shape of that service, if it has one of the same name.
+- A draw.io file with several pages now opens its pages (the first 12), each in a tab of its own named after
+  the page, with the first page in front. One message says how many pages opened and what was left out.
+  `superglass new --from-drawio` makes a diagram for each page, or for the one that `--page` names, and the
+  MCP tool `create_diagram` does the same with `page`.
+- The letters of a text in the monospace font stand at the same height while you type as when you are done.
+  They stood a little lower in the box you type in, by a tenth of their size.
+- While you type the title of a zone, or a text in the monospace font, that holds one very long word and
+  shorter ones, the shorter words stay on the lines where they stand when you are done. They stood together
+  on fewer lines while you typed and moved at Return.
 - Type the whole name of a shape after "/" and it is on the first screen of the list, also a shape of a pack you
   copied in whose name many shapes of the app hold: "Table" of the Entity relationship pack no longer stands
   under every shape that ends with "table".

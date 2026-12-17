@@ -1,0 +1,159 @@
+import { layoutDiagram, pastAFile, ZonesTooDeep } from '../../api/layout'
+import type { LayoutOptions } from '../../api/layout'
+import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
+import { DEFAULT_FACTORY_DOC } from '../../model/factory'
+import { markNotMeantToRun } from '../../model/notMeantToRun'
+import { footprintBounds } from '../../model/geometry'
+import type { ArchDocument, EdgeStyle, ID, NodeItem } from '../../model/types'
+import { IMPORT_LIMITS } from '../limits'
+import type { LeftOut, Refused } from '../result'
+import type { Drawn, End } from './drawn'
+import { LAID_LIMITS } from './limits'
+import { seated } from './seat'
+import { laidSize } from './sizes'
+
+export type { Drawn, End }
+
+/** What of the look of a line a drawing may say: nothing else of a style is carried. */
+const LINE_LOOKS = ['arrowStart', 'arrowEnd', 'dash', 'width'] as const satisfies ReadonlyArray<keyof EdgeStyle>
+
+/** Text of so many characters at the most, never cut through the middle of one sign. */
+function cutTo(text: string, most: number): string {
+  if (text.length <= most) return text
+  const last = text.charCodeAt(most - 1)
+  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? most - 1 : most)
+}
+
+/** The name of a diagram of a file: the file's own name without its folders and its ending, on one line, as long as a name may be. Nothing: the app's name for a new diagram. */
+function nameOf(fileName: string): string | undefined {
+  // No name of a real file is this long: what is walked is bounded whatever is handed in.
+  const path = fileName.slice(-4 * IMPORT_LIMITS.name)
+  const file = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
+  const ending = file.lastIndexOf('.')
+  let line = ''
+  for (const sign of ending < 0 ? file : file.slice(0, ending)) {
+    const code = sign.codePointAt(0) as number
+    line += code < 32 || code === 127 ? ' ' : sign
+  }
+  return cutTo(line.replace(/\s+/g, ' ').trim(), IMPORT_LIMITS.name).trim() || undefined
+}
+
+const placeIn = (value: unknown, below: number): boolean => Number.isInteger(value) && (value as number) >= 0 && (value as number) < below
+
+/**
+ * Why a drawing is not laid out, asked before anything is made of it: more shapes and zones together, or more
+ * connectors, than are laid out; a zone that names itself, a later zone or none of the list, a shape that names
+ * no zone of the list or is a zone by its kind, and an end of a connector that names nothing (never followed);
+ * zones deeper in one another than a diagram keeps (a reader merges the deeper ones before it asks).
+ */
+function refusal(drawn: Drawn): Refused | null {
+  const most = IMPORT_LIMITS.laidOfEach
+  const shapes = drawn.shapes.length + drawn.zones.length
+  if (shapes > most || drawn.connectors.length > most) return { kind: 'tooMany', shapes, connectors: drawn.connectors.length, most }
+  // Every zone names an earlier one, so one walk from the first says how deep each stands.
+  const deep: number[] = []
+  for (const [at, zone] of drawn.zones.entries()) {
+    if (zone.zone !== undefined && !placeIn(zone.zone, at)) return { kind: 'damaged' }
+    deep.push(zone.zone === undefined ? 1 : deep[zone.zone] + 1)
+  }
+  const named = (end: End): boolean => ('shape' in end ? placeIn(end.shape, drawn.shapes.length) : placeIn(end.zone, drawn.zones.length))
+  if (drawn.shapes.some((shape) => shape.kind === 'zone' || (shape.zone !== undefined && !placeIn(shape.zone, drawn.zones.length)))) return { kind: 'damaged' }
+  if (drawn.connectors.some(({ from, to }) => !named(from) || !named(to))) return { kind: 'damaged' }
+  if (deep.some((zones) => zones > IMPORT_LIMITS.zonesDeep)) return { kind: 'tooDeep' }
+  return null
+}
+
+/** Where every shape and zone of a document stands, and how large each is. */
+type Standing = ReadonlyMap<ID, Pick<NodeItem, 'position' | 'size'>>
+
+const standingOf = (doc: ArchDocument): Standing => new Map(Object.values(doc.nodes).map((node) => [node.id, { position: { ...node.position }, size: { ...node.size } }]))
+
+function stand(doc: ArchDocument, at: Standing): void {
+  for (const node of Object.values(doc.nodes)) {
+    const { position, size } = at.get(node.id) as Pick<NodeItem, 'position' | 'size'>
+    node.position = { ...position }
+    node.size = { ...size }
+  }
+}
+
+/** True where every shape stands where a file can hold it and every zone is no larger than a side may be. */
+function fitsAFile(doc: ArchDocument): boolean {
+  const { shapes, zones } = pastAFile(Object.values(doc.nodes))
+  return shapes + zones === 0
+}
+
+/** The longer side of the outline round everything of a document. */
+function longerSide(doc: ArchDocument): number {
+  let [minX, maxX, minZ, maxZ] = [0, 0, 0, 0]
+  for (const [nth, node] of Object.values(doc.nodes).entries()) {
+    const own = footprintBounds(node)
+    minX = nth === 0 ? own.minX : Math.min(minX, own.minX)
+    maxX = nth === 0 ? own.maxX : Math.max(maxX, own.maxX)
+    minZ = nth === 0 ? own.minZ : Math.min(minZ, own.minZ)
+    maxZ = nth === 0 ? own.maxZ : Math.max(maxZ, own.maxZ)
+  }
+  return Math.max(maxX - minX, maxZ - minZ)
+}
+
+/**
+ * The diagram of a drawing whose file says no places (Mermaid, DOT, PlantUML, D2): named as the file without its
+ * ending, on one layer, in the app's own colours, marked as a picture that is not meant to run, with ids of its
+ * own in the order given (`n1`, `z1`, `e1`). Every shape gets its size here (`laidSize`), is seated in its zone
+ * (`seated`), and the whole drawing is laid out once by the layout of the app, along `direction`. Where that flow
+ * does not fit a file (one zone longer than a side may be) or is longer than `LAID_LIMITS.longestFlow`, the
+ * drawing is laid out in equal cells too, from the same first places: of two that fit a file the shorter by its
+ * longer side is kept, and a drawing that fits neither way is refused as too wide. A label longer than a diagram
+ * keeps is cut.
+ *
+ * `leftOut`: what the app does not take of the drawing. Today it takes all of it: a connector may end on a zone.
+ */
+export function laidOut(fileName: string, drawn: Drawn): { doc: ArchDocument; leftOut: LeftOut[] } | { refused: Refused } {
+  const refused = refusal(drawn)
+  if (refused) return { refused }
+
+  const doc = createDocument(nameOf(fileName))
+  const layer = createLayer('Layer 1', 0, 'l1')
+  doc.layers = [layer]
+  doc.groundLayerId = layer.id
+  doc.factory = { scenarios: [], kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }
+  markNotMeantToRun(doc.factory, true)
+
+  const labelOf = (text: string): string => cutTo(text, IMPORT_LIMITS.labelCharacters)
+  const shapes = drawn.shapes.map(({ kind, label }) => ({ kind, label: labelOf(label) }))
+  const sizes = shapes.map(({ kind, label }) => laidSize(kind, label))
+  const seats = seated(drawn, sizes, doc.settings.gridSize)
+  shapes.forEach(({ kind, label }, nth) => {
+    const id = `n${nth + 1}`
+    doc.nodes[id] = createNode({ id, layerId: layer.id, kind, label, ...seats.shapes[nth], size: sizes[nth] })
+  })
+  drawn.zones.forEach(({ label }, nth) => {
+    const id = `z${nth + 1}`
+    doc.nodes[id] = createNode({ id, layerId: layer.id, kind: 'zone', label: labelOf(label), ...seats.zones[nth].at, size: seats.zones[nth].size })
+  })
+  const idOf = (end: End): string => ('shape' in end ? `n${end.shape + 1}` : `z${end.zone + 1}`)
+  drawn.connectors.forEach(({ from, to, label = '', style = {} }, nth) => {
+    const id = `e${nth + 1}`
+    const looks = Object.fromEntries(LINE_LOOKS.filter((look) => style[look] !== undefined).map((look) => [look, style[look]]))
+    doc.edges[id] = createEdge({ id, source: idOf(from), target: idOf(to), label: labelOf(label), style: looks })
+  })
+
+  const seatedAt = standingOf(doc)
+  const arranged = (strategy?: LayoutOptions['strategy']): { at: Standing; fits: boolean; longest: number } => {
+    stand(doc, seatedAt)
+    layoutDiagram(doc, { layerIds: [layer.id], grid: doc.settings.gridSize, direction: drawn.direction, ...(strategy && { strategy }) })
+    return { at: standingOf(doc), fits: fitsAFile(doc), longest: longerSide(doc) }
+  }
+  try {
+    const flow = arranged()
+    if (!flow.fits || flow.longest > LAID_LIMITS.longestFlow) {
+      const cells = arranged('grid')
+      if (!flow.fits && !cells.fits) return { refused: { kind: 'tooWide' } }
+      // The document stands in cells now: the flow comes back where it fits and the cells do not, or are no shorter.
+      if (flow.fits && (!cells.fits || flow.longest <= cells.longest)) stand(doc, flow.at)
+    }
+  } catch (error) {
+    if (error instanceof ZonesTooDeep) return { refused: { kind: 'tooDeep' } }
+    throw error
+  }
+  return { doc, leftOut: [] }
+}

@@ -28,7 +28,7 @@ const packed = (page: string): string => deflateRawSync(Buffer.from(encodeURICom
 const PLAN_PAGE = model(box('a', 'Orders', 40), box('b', 'Billing', 300), box('c', 'Ledger', 560), arrow('d', 'a', 'b'), arrow('e', 'b', 'c'))
 const PLAN = filed(PLAN_PAGE)
 
-const opened = (file: string): string => `Opened “${file}” as a new diagram, in Superglass's own colours. The draw.io file stays as it is.`
+const opened = (file: string): string => `Opened “${file}” as a new diagram. The draw.io file stays as it is.`
 
 interface Carried {
   name: string
@@ -129,7 +129,7 @@ for (const [ui, shell] of [
   })
 }
 
-test('a draw.io file saved in the compressed form that is let go on the drawing opens as the same file saved plain does, with one page and with four', async ({ page }) => {
+test('a draw.io file saved in the compressed form that is let go on the drawing opens as the same file saved plain does, and a file of four pages opens each page that is a diagram in a tab of its own', async ({ page }) => {
   const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
   await viewAtRest(page)
   const stands = async (file: string, name: string, message: string) => {
@@ -145,11 +145,16 @@ test('a draw.io file saved in the compressed form that is let go on the drawing 
   await letGo(page, [{ name: 'packed.drawio', text: filed(packed(PLAN_PAGE)) }])
   expect(await stands('packed.drawio', 'packed', opened('packed.drawio'))).toEqual({ ...plain, name: 'packed' })
 
-  const other = packed(model(box('z', 'Zebra', 40)))
-  await letGo(page, [{ name: 'four.drawio', text: filed(packed(PLAN_PAGE), other, other, other) }])
-  const four = "Opened page 1 of 4 of “four.drawio” as a new diagram, in Superglass's own colours. The other 3 pages were not opened. The draw.io file stays as it is."
-  expect(await stands('four.drawio', 'four', four)).toEqual({ ...plain, name: 'four' })
-  expect((await tabs(page)).slice(1)).toEqual(['plain', 'packed', 'four*'])
+  // Four pages, packed and plain, one with nothing drawn: each page that is a diagram gets a tab under its name, the first in front.
+  const other = model(box('z', 'Zebra', 40))
+  const pages = [`<diagram name="Overview">${packed(PLAN_PAGE)}</diagram>`, `<diagram name="Page-2">${other}</diagram>`, `<diagram name="Empty">${model()}</diagram>`, `<diagram name="Ledger">${packed(other)}</diagram>`]
+  await letGo(page, [{ name: 'four.drawio', text: `<mxfile>${pages.join('')}</mxfile>` }])
+  const four = "Opened 3 of the 4 pages of “four.drawio” as tabs. Not opened: page 3, which has nothing drawn. The draw.io file stays as it is."
+  expect(await stands('four.drawio', 'Overview', four)).toEqual({ ...plain, name: 'Overview' })
+  await expect.poll(async () => (await tabs(page)).slice(1), { timeout: 60_000 }).toEqual(['plain', 'packed', 'Overview*', 'four 2', 'Ledger'])
+  await page.locator(TAB).filter({ hasText: 'Ledger' }).click()
+  await expect.poll(async () => (await onStage(page)).labels, { timeout: 60_000 }).toEqual(['Zebra'])
+  expect((await tabs(page)).slice(1)).toEqual(['plain', 'packed', 'Overview', 'four 2', 'Ledger*'])
   expect(errors).toEqual([])
 })
 

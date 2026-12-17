@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { DrawioProgress, DrawioRead } from './index'
 import { readDrawio } from './index'
 import { DRAWIO_LIMITS } from './limits'
-import { arrow, box, bytesOf, drawn, file } from './testing/file'
+import { arrow, box, bytesOf, drawn, file, withoutIds } from './testing/file'
 
 /** What a listener was told of a file, report by report, and what the file was read into. */
 async function told(text: string): Promise<{ reports: DrawioProgress[]; answer: DrawioRead }> {
@@ -88,8 +88,7 @@ describe('a listener of how far the reading of a draw.io file is', () => {
     const answer = await readDrawio(bytesOf(text), 'plan.drawio', { progress: () => (calls++, fails()) })
     const plain = await readDrawio(bytesOf(text), 'plan.drawio')
     expect(calls).toBe(1)
-    if ('refused' in answer || 'refused' in plain) throw new Error('refused')
-    expect({ ...answer, doc: { ...answer.doc, id: plain.doc.id } }).toEqual(plain)
+    expect(withoutIds(answer)).toEqual(withoutIds(plain))
   })
 })
 
@@ -97,8 +96,7 @@ describe('a draw.io file read with a listener and with none', () => {
   it.each(FIXTURES)('%s: the same diagram, its own id aside, the same counts, the same refusal', async (_what, text) => {
     const plain = await readDrawio(bytesOf(text), 'plan.drawio')
     const { answer } = await told(text)
-    if ('refused' in plain || 'refused' in answer) expect(answer).toEqual(plain)
-    else expect({ ...answer, doc: { ...answer.doc, id: plain.doc.id } }).toEqual(plain)
+    expect(withoutIds(answer)).toEqual(withoutIds(plain))
   })
 
   it('with none the reading never waits: its answer stands at once', async () => {

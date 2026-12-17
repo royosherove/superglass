@@ -2,7 +2,11 @@ import { createDocument, createEdge, createLayer, createNode } from '../model/de
 import { DEFAULT_FACTORY_DOC } from '../model/factory'
 import { markNotMeantToRun } from '../model/notMeantToRun'
 import type { ArchDocument } from '../model/types'
+import { cutTo } from '../model/line'
 import type { Connector } from './connectors'
+import { labelOf } from './label'
+import { DRAWIO_LIMITS } from './limits'
+import { connectorLook, shapeLook } from './looks'
 import { nameOf } from './shapes'
 import type { Placed, Shape } from './shapes'
 
@@ -12,11 +16,27 @@ function withoutEnding(line: string): string {
   return ending < 0 ? line : line.slice(0, ending)
 }
 
+/** A name that draw.io itself gives a page by its place: "Page-1". */
+const NAMED_BY_ITS_PLACE = /^page-\d+$/i
+
+/**
+ * The name of the diagram of one page of a file of several: the page's own, kept as the name of a layer is; where
+ * the page has none, or only the one that draw.io gave it by its place, the name of the file with the page's number.
+ */
+export function pageNameOf(written: string, fileName: string, number: number): string {
+  const { name } = nameOf(labelOf(written, false))
+  if (name !== '' && !NAMED_BY_ITS_PLACE.test(name)) return name
+  const numbered = ` ${number}`
+  const file = nameOf(fileName, withoutEnding).name || 'Page'
+  return `${cutTo(file, DRAWIO_LIMITS.name - numbered.length).trim()}${numbered}`
+}
+
 /**
  * The diagram of the layers, shapes and connectors that were made of a file: named as the file without its ending,
  * each layer under its name, hidden or locked as the file says, the first at the bottom, and every shape on the
- * layer that it lay on. A layer with no name is named by its place, as the app names one. The colours are the
- * app's own, and the diagram is marked as a picture that is not meant to run. Its ids are its own, in the order of
+ * layer that it lay on. A layer with no name is named by its place, as the app names one. A shape and a connector
+ * have the colours of the file where `looks.ts` keeps them, else the app's own, and the diagram is marked as a
+ * picture that is not meant to run. Its ids are its own, in the order of
  * the file: no id of the file is kept.
  */
 export function documentOf(fileName: string, { layers, shapes, layerOf }: Placed, connectors: readonly Connector[]): ArchDocument {
@@ -25,11 +45,13 @@ export function documentOf(fileName: string, { layers, shapes, layerOf }: Placed
   doc.groundLayerId = doc.layers[0].id
   const idOf = (shape: Shape): string => `n${shape.row}`
   for (const shape of shapes) {
-    doc.nodes[idOf(shape)] = createNode({ id: idOf(shape), layerId: doc.layers[layerOf(shape.cell)].id, kind: shape.kind, label: shape.cell.value, x: shape.x, z: shape.z, size: { width: shape.width, depth: shape.depth } })
+    // A shape of the catalogue is made as the catalogue draws it, which a kind that is named would undo.
+    const what = shape.concept ? { concept: shape.concept } : { kind: shape.kind }
+    doc.nodes[idOf(shape)] = createNode({ id: idOf(shape), layerId: doc.layers[layerOf(shape.cell)].id, ...what, label: shape.cell.value, x: shape.x, z: shape.z, size: { width: shape.width, depth: shape.depth }, style: shapeLook(shape) })
   }
-  connectors.forEach(({ cell, source, target }, at) => {
+  connectors.forEach(({ cell, source, target, label }, at) => {
     const id = `e${at + 1}`
-    doc.edges[id] = createEdge({ id, source: idOf(source), target: idOf(target), label: cell.value, style: cell.style.noArrow ? { arrowEnd: 'none' } : {} })
+    doc.edges[id] = createEdge({ id, source: idOf(source), target: idOf(target), label, style: connectorLook(cell.style) })
   })
   doc.factory = { scenarios: [], kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }
   markNotMeantToRun(doc.factory, true)

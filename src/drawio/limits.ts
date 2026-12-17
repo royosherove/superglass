@@ -7,9 +7,15 @@ export const DRAWIO_LIMITS = {
   /** Bytes of a file: a larger one is refused before it is read. */
   fileBytes: FILE_LIMITS.file,
   /**
-   * Bytes that the first page of a file unpacks to at the most, where it is saved in the compressed form: a page
-   * that unpacks to more is refused. As many as a file may have, so that a file opens in the compressed form
-   * whenever it would open in the plain one.
+   * Pages of a file that are read, each into a diagram of its own: the pages after them are counted. Why twelve:
+   * more diagrams than the app shows side by side, and few enough that a file of many small pages is read in the
+   * time of one large page.
+   */
+  pages: 12,
+  /**
+   * Bytes that the pages of a file unpack to together at the most, where they are saved in the compressed form:
+   * the page that passes them, and every page after it, is not read. As many as a file may have, so that a file
+   * opens in the compressed form whenever it would open in the plain one.
    */
   unpackedBytes: FILE_LIMITS.file,
   /**
@@ -24,10 +30,13 @@ export const DRAWIO_LIMITS = {
   /** The parts of a file's bytes after each of which a listener is told how far the reading is. */
   parts: 20,
   /**
-   * Cells of each kind that are kept: the connectors, and the cells that are none and have a parent. A file with more of either is refused whole.
+   * Cells of each kind that are kept of the pages of a file together: the connectors, and the cells that are none
+   * and have a parent. A page that would pass either is not read, and the cells of such a page do not count.
    * Why a thousand: the stage draws every shape and every connector of a diagram at once when it is opened, whichever
    * file it came from, and a diagram of more than about a thousand of each keeps the page from answering for many
-   * seconds. The reader itself takes a file of any size within the bound of bytes in about a second.
+   * seconds. Why of all pages together: each page becomes a diagram that is kept beside the others, so a file of
+   * many pages costs no more than the one diagram that a file could be before. The reader itself takes a file
+   * of any size within the bound of bytes in about a second.
    */
   ofEach: 1_000,
   /** Parents of a cell, one in another, whose corners are added to its place. */
@@ -62,4 +71,4 @@ export const DRAWIO_LIMITS = {
 } as const
 
 /** The looks that are not carried and that a person would miss: a shape or a connector whose style sets one of them is counted. */
-export const LOOKS_NOT_CARRIED = ['rotation', 'dashed', 'gradientColor', 'shadow', 'sketch', 'flipH', 'flipV', 'startArrow'] as const
+export const LOOKS_NOT_CARRIED = ['rotation', 'gradientColor', 'shadow', 'sketch', 'flipH', 'flipV'] as const

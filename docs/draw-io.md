@@ -1,7 +1,8 @@
 # Open a draw.io file
 
-Superglass opens a draw.io file as a new diagram: its shapes become boxes where they stood, with the connectors
-between them and their labels, in Superglass's own colours. Your draw.io file is not changed.
+Superglass opens a draw.io file as a new diagram: its shapes stand where they stood, in their own shape and
+colours, with the connectors between them and their labels. A file with several pages opens as one diagram for
+each page. Your draw.io file is not changed.
 
 ## Four ways to open one
 
@@ -17,9 +18,24 @@ between them and their labels, in Superglass's own colours. Your draw.io file is
 ## What you get
 
 - In the app, the diagram opens in a tab of its own. When you save it, Superglass writes a new file.
-- The command line and the agent save the new diagram with your other diagrams.
-- Superglass reads the first page of the file, whether draw.io saved it plain or compressed.
-- Each way says what was left out, such as icons and pictures: the app in a message, the command line and the
-  agent in their answer.
+- A file with several pages opens each page in a tab of its own, named like the page, with the first page in
+  front. A page without a name of its own is named like the file, with its number. Superglass reads the first
+  12 pages and opens them while there is room for another tab (8 tabs at most). A message says how many pages
+  opened and which did not.
+- The command line makes a diagram for each page and saves them with your other diagrams. Add
+  `--page 2`, or the name of a page, to make that page alone. The agent's tool does the same, with `page`.
+- Superglass reads a page whether draw.io saved it plain or compressed.
+- A shape opens as the Superglass shape of the same kind: a box, an ellipse, a diamond, a cylinder, a hexagon,
+  a parallelogram, a note, a cloud, a person or free text. A swimlane opens as a zone, and so does any shape
+  that holds other shapes.
+- An icon of an AWS, Azure or Google Cloud service opens as Superglass's own shape of that service, when
+  Superglass has one with the same name.
+- Shapes keep their fill, line and text colours, bold and italic text and the size of the text. Connectors keep
+  their label, their colour and their arrowheads, and stay dashed if they were dashed. A connector that is not
+  tied to a shape at both ends is left out.
+- Two exceptions for colours: a colour that Superglass cannot read is replaced by its own, and a black, white
+  or grey connector or free text gets Superglass's own colour, so that you can read it on a dark background.
+- Each way says what was left out, such as other icons and pictures: the app in a message, the command line
+  and the agent in their answer.
 
 [SECURITY.md](../SECURITY.md#what-superglass-reads-from-a-drawio-file) lists what is read and every limit.

@@ -39,6 +39,9 @@ interface Cut {
   advanceOf: (glyph: number) => number
   /** How far apart the font's own lines stand: its ascender and its descender. */
   lineDistance: number
+  /** The typographic ascent and descent of the file, on which the scene stands a line. */
+  typoAscent: number
+  typoDescent: number
   /** How tall a glyph's outline is; 0 for a glyph that draws nothing. */
   heightOf: (glyph: number) => number
 }
@@ -66,6 +69,8 @@ function cutOf(name: string): Cut {
     // A glyph past the measured ones is as wide as the last of them.
     advanceOf: (glyph) => file.getUint16(table('hmtx') + 4 * Math.min(glyph, measured - 1)) / unitsPerEm,
     lineDistance: (file.getInt16(table('hhea') + 4) - file.getInt16(table('hhea') + 6)) / unitsPerEm,
+    typoAscent: file.getInt16(table('OS/2') + 68) / unitsPerEm,
+    typoDescent: -file.getInt16(table('OS/2') + 70) / unitsPerEm,
     heightOf: (glyph) => {
       const at = outlineAt(glyph)
       if (outlineAt(glyph + 1) === at) return 0
@@ -111,6 +116,18 @@ describe('a label in the monospace font', () => {
   it.each(CUTS)('is one advance wide for every character it covers, as the widths in %s say', (name) => {
     const { glyphOf, advanceOf } = cutOf(name)
     expect([...new Set(COVERED.map((code) => advanceOf(glyphOf.get(code) as number)))]).toEqual([MONO_ADVANCE])
+  })
+})
+
+describe('the faces of the monospace font that the page declares for the field in which a text is typed', () => {
+  const faces = readFileSync(new URL('../assets/fonts/dejavu-sans-mono/mono.css', import.meta.url), 'utf8').split('@font-face').slice(1)
+  const share = (ofTheSize: number) => `${Math.round(ofTheSize * 100_000) / 1000}%`
+
+  it.each(CUTS)('stand a line on the typographic ascent and descent of %s, as the scene does: on the taller pair that a page reads by itself the letters stand lower in the field than the scene draws them', (name) => {
+    const { typoAscent, typoDescent } = cutOf(name)
+    const face = faces.find((one) => one.includes(`'./${name}'`))
+    expect(face).toContain(`ascent-override: ${share(typoAscent)};`)
+    expect(face).toContain(`descent-override: ${share(typoDescent)};`)
   })
 })
 

@@ -317,8 +317,9 @@ function refusedWhileReading(): boolean {
 }
 
 /**
- * Opens a draw.io file as a new diagram with unsaved changes. Nothing of the file is remembered, so the diagram
- * lives in no file and the first Save asks where. The reader is loaded when the first such file is opened: where
+ * Opens a draw.io file as a new diagram with unsaved changes, and each further page of it as a diagram in a tab
+ * of its own, the first in front. Nothing of the file is remembered, so such a diagram lives in no file and the
+ * first Save asks where. The reader is loaded when the first such file is opened: where
  * it cannot be loaded, or has not come in time, one sentence says so, and nothing more of the file is read. From
  * here to the end of the reading no other file is opened, and a bar says so from the same moment: the file, then
  * how far the reading is.
@@ -339,7 +340,7 @@ async function showDrawio(file: File): Promise<boolean | null> {
       notify(readerNotLoaded(file.name), 'error')
       return false
     }
-    const { convertingSays, openedSays, readDrawio, refusedSays, tooLargeFor } = reader
+    const { convertingSays, leftOutInAll, openedSays, readDrawio, refusedSays, tooLargeFor } = reader
     // Asked before the file is read: of a larger one no byte more is read, and the bar goes with no report.
     const tooLarge = tooLargeFor(file.size)
     if (tooLarge) {
@@ -350,8 +351,14 @@ async function showDrawio(file: File): Promise<boolean | null> {
     const progress: DrawioListener = ({ read, of, ...counts }) => bar.tell(read < of ? { label: convertingSays(file.name, counts), value: read / of } : { label: convertingSays(file.name, 'drawing'), value: null })
     const read = await readDrawio(new Uint8Array(await file.arrayBuffer()), file.name, { progress })
     if (!('refused' in read)) {
-      const whole = read.leftOut.length === 0 && read.counts.pages === 1
-      showMade(parseDocument(read.doc).doc, openedSays(file.name, read.counts.pages, read.leftOut), whole ? 'success' : 'info')
+      const { pages, inFile, notOpened } = read
+      showMade(
+        pages.map((page) => parseDocument(page.doc).doc),
+        (opened) => {
+          const leftOut = leftOutInAll(pages.slice(0, opened))
+          return { message: openedSays(file.name, { inFile, opened, notOpened }, leftOut), tone: leftOut.length === 0 && opened === inFile ? 'success' : 'info' }
+        },
+      )
       opened = true
       return true
     }

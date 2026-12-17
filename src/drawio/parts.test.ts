@@ -22,7 +22,8 @@ describe('the words of an HTML label', () => {
 describe('the style of a cell', () => {
   it('takes the outline from the key shape, or else from the first word', () => {
     expect(styleOf('whiteSpace=wrap;html=1;', true)).toMatchObject({ outline: 'plain', rounded: false, html: true })
-    expect(styleOf('text;ellipse;', true).outline).toBe('other')
+    expect(styleOf('text;ellipse;', true).outline).toBe('text')
+    expect(styleOf('trapezoid;ellipse;', true).outline).toBe('other')
     expect(styleOf('rhombus;shape=ellipse;', true).outline).toBe('ellipse')
     expect(styleOf('shape=mxgraph.flowchart.start', true).outline).toBe('icon')
     expect(styleOf('group', true).outline).toBe('group')

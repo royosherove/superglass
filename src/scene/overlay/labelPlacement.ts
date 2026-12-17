@@ -41,6 +41,12 @@ export interface EditorMetrics {
   width: number | null
   /** For a box as wide as its text: the outer width at which the text wraps, or null when it never does. */
   maxWidth: number | null
+  /**
+   * For a text set from the left: the outer width at which its lines break, also where a word that stays whole
+   * makes the box wider, as the stage breaks them; null where the lines are as wide as the box. (A centred line
+   * wider than such a room would stand beside its word of the stage: the browser sets it from the left.)
+   */
+  lineRoom: number | null
   padX: number
   padY: number
   /** Corner radius in pixels. */
@@ -68,6 +74,7 @@ export function editorMetrics(frame: LabelFrame, scale: number): EditorMetrics {
     fontSize: cramped ? MIN_FONT_PX : frame.fontSize * scale,
     width: hug ? null : outer,
     maxWidth: hug ? outer : null,
+    lineRoom: frame.textAlign === 'left' ? outer : null,
     padX,
     padY,
     radius: cramped ? CRAMPED.radius : frame.radius * scale,

@@ -1,11 +1,12 @@
 import { findsEveryTabTaken, landingOf, landsBeside, wordForOwnDiagram } from '../../docTabs/landing'
 import type { Word } from '../../docTabs/landing'
-import { afterClosing, hasOtherTabs, tabOf, withDrawingInFront, withFront, withNewTab, withoutTab } from '../../docTabs/tabs'
+import { afterClosing, hasOtherTabs, isFull, tabOf, withDrawingInFront, withFront, withNewTab, withoutTab } from '../../docTabs/tabs'
 import { closedSeveral, closedWithChanges, EVERY_TAB_TAKEN } from '../../docTabs/words'
 import type { ArchDocument, ID } from '../../model/types'
+import { opensInTabs } from '../../persistence/documents'
 import { inPractice } from '../../persistence/practice'
 import { takesNoPlace } from '../../persistence/recent'
-import { keptNote, sayTogether, staysOpenBeside } from '../../persistence/replace'
+import { keptNote, replaceDocument, sayTogether, staysOpenBeside } from '../../persistence/replace'
 import { whenStarted } from '../../persistence/startup'
 import { sayNothingOf, tellOfSaved } from '../../remote/sync'
 import { useDoc } from '../../store/docStore'
@@ -105,6 +106,29 @@ export async function inNewTab(open: () => Promise<void> | void): Promise<void> 
     if (underWay === 0) landNext(null)
   }
 }
+
+/**
+ * SEVERAL DIAGRAMS THAT CAME AS ONE (the further pages of a file): each opens as any diagram of the person's own
+ * does, with changes that are not saved, in a tab of its own right of the one before it, for as long as the strip
+ * has a free place; then the tab that was in front comes back there. A practice drawing has no tabs: none opens.
+ *
+ * @returns how many were opened
+ */
+function openInTabs(docs: readonly ArchDocument[]): number {
+  if (inPractice()) return 0
+  const front = useDocTabs.getState().strip.front
+  let opened = 0
+  for (const doc of docs) {
+    if (isFull(useDocTabs.getState().strip)) break
+    landNext('tab')
+    replaceDocument(doc, { unsaved: true })
+    opened += 1
+  }
+  if (opened > 0) void bringToFront(front)
+  return opened
+}
+
+opensInTabs(openInTabs)
 
 /** How a door ends its sentence of where a replaced diagram is kept, whatever the sentence's subject. */
 const KEPT_AND_WHERE = keptNote('stored', '')

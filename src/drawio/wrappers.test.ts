@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { LeftOut } from './kinds'
 import { DRAWIO_LIMITS } from './limits'
-import { arrow, box, cell, drawn, geometry, holdsOfEveryFixture, opened, read, refused, wrapped } from './testing/file'
+import { arrow, box, cell, drawn, geometry, holdsOfEveryFixture, ONE_PAGE, opened, read, refused, wrapped } from './testing/file'
 import { openedSays } from './words'
 
 /** The cell inside a wrapper as the editor writes it, with no id and no value of its own: a shape at a place. */
@@ -66,8 +66,8 @@ describe('a draw.io file whose shapes carry a link or details', () => {
     const flow = wrapped('object', 'label="settles" link="https://quorum.example/flow" id="f"', line('u', 'o'))
     const { labels, edges, leftOut } = await opened(drawn(many, wrapped('object', 'label="Ledger" id="o"', shape(0, 100)), flow))
     expect([labels, edges.length, leftOut]).toEqual([['Billing', 'Ledger'], 1, [{ kind: 'links', count: 2 }]])
-    expect(openedSays('plan.drawio', 1, leftOut)).toContain(' Left out: links and details of 2 shapes.')
-    expect(openedSays('plan.drawio', 1, (await opened(drawn(many))).leftOut)).toContain(' Left out: links and details of 1 shape.')
+    expect(openedSays('plan.drawio', ONE_PAGE, leftOut)).toContain(' Left out: links and details of 2 shapes.')
+    expect(openedSays('plan.drawio', ONE_PAGE, (await opened(drawn(many))).leftOut)).toContain(' Left out: links and details of 1 shape.')
     // A shape that is not drawn because it is hidden is counted as any hidden shape is, and its details beside it.
     const hidden = 'vertex="1" parent="1" visible="0"'
     const wrappedHidden = await opened(drawn(box('a', 'Orders', 0, 0), wrapped('object', `label="Hush" ${DETAILS} id="h"`, cell(hidden, geometry(0, 100)))))
@@ -79,14 +79,14 @@ describe('a draw.io file whose shapes carry a link or details', () => {
     const details = `${DETAILS} tags="zephyr" placeholders="1" squad="Payments" runbook="data:text/plain,Mallow"`
     const answer = await opened(drawn(wrapped('UserObject', `label="Billing" ${details} id="u"`, shape(0, 0)), wrapped('object', `label="settles" ${details} id="f"`, line('u', 'u'))))
     expect([answer.labels, answer.edges.map((edge) => edge.label)]).toEqual([['Billing'], ['settles']])
-    const out = JSON.stringify(answer.doc) + openedSays('plan.drawio', answer.counts.pages, answer.leftOut)
+    const out = JSON.stringify(answer.doc) + openedSays('plan.drawio', ONE_PAGE, answer.leftOut)
     expect(out).not.toMatch(/quorum|example|vault|https|finance|desk|zephyr|payments|mallow|tooltip|"tags|placeholders|squad|runbook|data:/i)
   })
 
   it('keeps a label that names a detail between per cent signs as it is written', async () => {
     const answer = await opened(drawn(wrapped('object', 'label="%team% api" placeholders="1" team="Payments" id="u"', shape(0, 0))))
     expect([answer.labels, answer.leftOut]).toEqual([['%team% api'], [{ kind: 'links', count: 1 }]])
-    expect(JSON.stringify(answer.doc) + openedSays('plan.drawio', 1, answer.leftOut)).not.toContain('Payments')
+    expect(JSON.stringify(answer.doc) + openedSays('plan.drawio', ONE_PAGE, answer.leftOut)).not.toContain('Payments')
   })
 
   it('counts a wrapper with no cell once, with words in it or without, and a connector to its id ends on no shape', async () => {

@@ -531,21 +531,26 @@ A draw.io file that you open with File, Open diagram or drop on the drawing may 
 read in your browser and sent nowhere. Nothing in it is run, no address that it names is asked, and the file is
 never written.
 
-- **What is read.** Of the first page: the layers with their names and whether each is hidden or locked, the
-  shapes with their place, size and label, and the connectors between two shapes. Colours, pictures, icons and
-  links are not read. The message that follows says what was left out.
-- **The bounds.** A file of more than 32 MB, or with more than 1,000 shapes or 1,000 connectors, is not opened.
-  A page saved in draw.io's compressed form is unpacked a piece at a time, and the file is not opened when the
-  page unpacks to more than 32 MB. Elements lie at most 64 deep. A label is read up to 65,536 bytes and kept up to 10,000 characters, the
+- **What is read.** Only the first 12 pages are read. Of each page: its name; its layers, with their names and
+  whether each is hidden or locked; its shapes, with their place, size, label, kind, colours, bold, italic and
+  text size; and its connectors, with their label, colour, arrowheads and dashes. A connector that is not tied
+  to a shape at both ends is left out. A colour is kept only when it is written as `#` and three or six hex
+  digits; any other is dropped. Of an icon only the name is read, to find Superglass's own shape of the same
+  AWS, Azure or Google Cloud service. Pictures and links are not read. The message that follows says what was
+  left out and which pages were not opened.
+- **The bounds.** A file of more than 32 MB is not opened. A page that would bring the pages of a file together
+  to more than 1,000 shapes or 1,000 connectors is not opened, and the other pages are. A page saved in draw.io's
+  compressed form is unpacked a piece at a time, and it is not opened when, with the pages before it, the file
+  unpacks to more than 32 MB. Elements lie at most 64 deep. A label is read up to 65,536 bytes and kept up to 10,000 characters, the
   labels of one file up to 1,000,000 characters in all, a style is read up to 8,192 bytes, an id up to 64
   bytes, a number up to 32 characters. A shape stands within 1,000,000 units of the middle, with sides from 1
-  to 100,000, under at most 32 parents. The diagram gets at most 200 layers: what lies on a later layer of the
-  file stands on the last of them, and a later layer that is hidden is left out. The name of the diagram and
+  to 100,000, under at most 32 parents. Each diagram gets at most 200 layers: what lies on a later layer of the
+  file stands on the last of them, and a later layer that is hidden is left out. The name of each diagram and
   the name of each layer are cut at 200 characters.
 
 From a terminal, `superglass new --from-drawio` reads the file on this computer with the same reader, within
-the same bounds. The diagram that is made is written into the workspace or into the file that you named, or
-sent to the Superglass server that the command talks to; the draw.io file itself is sent nowhere.
+the same bounds. Each diagram that is made is saved in the workspace or in the file that you named, or sent to
+the Superglass server that the command talks to. The draw.io file itself is sent nowhere.
 
 The MCP server reads such a file too, at a path that an agent names (`create_diagram` with `fromDrawio`):
 in its own process, by the same bounds, and only where the path ends in `.drawio`, `.dio` or `.xml`.

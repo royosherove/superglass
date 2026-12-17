@@ -2,6 +2,10 @@
  * DejaVu Sans Mono for HTML that must line up with words the scene sets in the monospace font (the inline
  * label editor). The scene itself reads the same two files (src/scene/fonts.ts); the licence lies beside them.
  * A browser fetches a face only when words use it.
+ *
+ * Each face says the ascent and the descent of its file's typographic measures (1556 and 492 of 2048 units), on
+ * which the scene stands a line. A page would read the taller pair of the same file (1901 and 483) and stand
+ * the letters of the field lower in their line than the scene draws them.
  */
 @font-face {
   font-family: 'DejaVu Sans Mono';
@@ -9,6 +13,8 @@
   font-weight: 400;
   font-display: block;
   src: url('./DejaVuSansMono.ttf') format('truetype');
+  ascent-override: 75.977%;
+  descent-override: 24.023%;
 }
 
 @font-face {
@@ -17,6 +23,8 @@
   font-weight: 700;
   font-display: block;
   src: url('./DejaVuSansMono-Bold.ttf') format('truetype');
+  ascent-override: 75.977%;
+  descent-override: 24.023%;
 }
 
 /*

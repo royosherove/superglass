@@ -115,8 +115,8 @@ describe('a draw.io file read into a diagram', () => {
     const wrapped = `<UserObject label="Wrapped" link="https://wrapped.example/" id="u">${box('', '', 0, 500)}</UserObject><object label="Also" id="o">${box('', '', 0, 600)}</object>`
     const picture = box('p', 'Photo', 0, 100, 'shape=image;image=https://pictures.example/cat.png;')
     const worded = box('q', 'Snap', 200, 100, 'image;image=data:image/png,AAAA;')
-    const icon = box('i', 'Bucket', 0, 200, 'shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;')
-    const other = box('t', 'Tube', 0, 300, 'shape=cylinder3;')
+    const icon = box('i', 'Bucket', 0, 200, 'shape=mxgraph.floorplan.table;')
+    const other = box('t', 'Tube', 0, 300, 'shape=trapezoid;')
     const hidden = cell('id="h" value="Hush" vertex="1" parent="1" visible="0"', geometry(0, 400))
     const under = box('k', 'Kept under', 5, 5, '', 'h')
     const secondLayer = '<mxCell id="2" value="Second" parent="0"/>'
@@ -145,8 +145,8 @@ describe('a draw.io file read into a diagram', () => {
       ['Beta', 'l2'],
       ['Muted', 'l3'],
     ])
-    expect(answer.edges).toHaveLength(1)
-    expect(Object.fromEntries(answer.leftOut.map((one) => [one.kind, one.count]))).toEqual({ notRead: 4, pictures: 2, icons: 1, otherShapes: 1, links: 1 })
+    expect(answer.edges.map((edge) => edge.label)).toEqual(['said'])
+    expect(Object.fromEntries(answer.leftOut.map((one) => [one.kind, one.count]))).toEqual({ notRead: 3, pictures: 2, icons: 1, otherShapes: 1, links: 1 })
     expect(answer.leftOut.map((one) => one.kind)).toEqual(['notRead', 'pictures', 'icons', 'otherShapes', 'links'])
     expect(JSON.stringify(answer.doc)).not.toMatch(/example|png|https|data:/)
   })
@@ -165,7 +165,8 @@ describe('a draw.io file read into a diagram', () => {
     expect(plain.leftOut).toEqual([])
     const looks = ['rotation=90;', 'dashed=1;', 'gradientColor=#ffffff;', 'shadow=1;', 'sketch=1;', 'flipH=1;', 'flipV=1;']
     const missed = await opened(drawn(...looks.map((style, at) => box(`s${at}`, 'Alpha', 0, 100 * at, style)), arrow('c', 's0', 's1', 'startArrow=oval;'), arrow('d', 's0', 's1', 'endArrow=block;'), arrow('e', 's0', 's1', 'endArrow=none;')))
-    expect(missed.leftOut).toEqual([{ kind: 'styles', count: 9 }])
+    // The seven looks of the shapes: the heads of the two connectors are kept.
+    expect(missed.leftOut).toEqual([{ kind: 'styles', count: 7 }])
   })
 
   it('counts the points that a connector bends at, which it does not read', async () => {
@@ -175,11 +176,14 @@ describe('a draw.io file read into a diagram', () => {
     expect(leftOut).toEqual([{ kind: 'notRead', count: 1 }])
   })
 
-  it('reads the first of several pages and counts the others', async () => {
-    const { nodes, counts, leftOut } = await opened(file(page(box('a', 'Alpha', 0, 0)), page(box('b', 'Beta', 0, 0), box('c', 'Gamma', 0, 0)), page()))
-    expect(nodes.map((node) => node.label)).toEqual(['Alpha'])
-    expect(counts).toEqual({ pages: 3, shapes: 1, connectors: 0 })
-    expect(openedSays('plan.drawio', counts.pages, leftOut)).toBe("Opened page 1 of 3 of “plan.drawio” as a new diagram, in Superglass's own colours. The other 2 pages were not opened. The draw.io file stays as it is.")
+  it('reads each of several pages into a diagram of its own and says the one that has nothing drawn', async () => {
+    const { pages, inFile, notOpened } = await opened(file(page(box('a', 'Alpha', 0, 0)), page(box('b', 'Beta', 0, 0), box('c', 'Gamma', 0, 0)), page()))
+    expect(pages.map(({ number, doc, counts }) => [number, Object.values(doc.nodes).map((node) => node.label), counts])).toEqual([
+      [1, ['Alpha'], { shapes: 1, connectors: 0 }],
+      [2, ['Beta', 'Gamma'], { shapes: 2, connectors: 0 }],
+    ])
+    expect([inFile, notOpened]).toEqual([3, [{ number: 3, refused: { kind: 'nothingDrawn' } }]])
+    expect(openedSays('plan.drawio', { inFile, opened: 2, notOpened }, [])).toBe("Opened 2 of the 3 pages of “plan.drawio” as tabs. Not opened: page 3, which has nothing drawn. The draw.io file stays as it is.")
   })
 
   it('reads a page that is the whole file', async () => {
@@ -188,8 +192,10 @@ describe('a draw.io file read into a diagram', () => {
     expect(counts.pages).toBe(1)
   })
 
-  it('refuses a file whose first page has no shape', async () => {
-    expect(await refused(file(page(), page(box('a', 'Alpha', 0, 0))))).toEqual({ kind: 'nothingDrawn' })
+  it('opens the second page of a file whose first page has no shape, and refuses a file of which no page has one', async () => {
+    const { pages, notOpened } = await opened(file(page(), page(box('a', 'Alpha', 0, 0))))
+    expect([pages.map((one) => one.number), notOpened]).toEqual([[2], [{ number: 1, refused: { kind: 'nothingDrawn' } }]])
+    expect(await refused(file(page(), page()))).toEqual({ kind: 'nothingDrawn' })
     expect(await refused('<mxfile><diagram/></mxfile>')).toEqual({ kind: 'nothingDrawn' })
   })
 

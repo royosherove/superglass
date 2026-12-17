@@ -37,7 +37,7 @@ const PLAN = `<mxfile><diagram name="Page-1"><mxGraphModel><root><mxCell id="0"/
   arrow('h', 'a', 'b', '2'),
 ].join('')}</root></mxGraphModel></diagram></mxfile>`
 
-const OPENED = `Opened “plan.drawio” as a new diagram, in Superglass's own colours. Left out: 1 other thing that was not read. The draw.io file stays as it is.`
+const OPENED = `Opened “plan.drawio” as a new diagram. Left out: 1 other thing that was not read. The draw.io file stays as it is.`
 
 /** The key of Open diagram, and the file that a person then chooses. */
 async function openByKeys(page: Page, file: string, text: string): Promise<void> {

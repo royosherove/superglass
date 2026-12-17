@@ -27,6 +27,7 @@ import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
 import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, A_CAMERA_IS_OF_THE_3D_VIEW, LYING_NAMES_ARE_SMALL, ONLY_WAY, PHASE_WAY, PROJECTION_WAY, drawnWithoutPerspective, isFlatView, namesShownLying } from '../server/pictureNames'
 import { PROJECTIONS } from '../src/model/choices'
 import { fileEndsRead } from '../src/model/fileEnds'
+import { cutTo } from '../src/model/line'
 import { LINE_MEANINGS, meaningReads } from '../src/model/lineMeaning'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
 import { READY_STATES, STATE_MAX_LENGTH } from '../src/model/shapeState'
@@ -55,8 +56,10 @@ import { BREAKPOINT_VERBS, droppedSaid, FLOW_VERBS, innerDiagram, isAddedViewId,
 import type { ShapeIsField } from '../src/api/view'
 import { hasImportEnding, IMPORT_WORDS, importRun, readImportRequest, STANDARD_INPUT, traceFileName } from '../src/api/traces'
 import { readDrawio, tooLargeFor } from '../src/drawio'
+import type { DrawioPage } from '../src/drawio'
+import { answerOf, pageWanted } from '../src/drawio/answer'
 import { DRAWIO_LIMITS } from '../src/drawio/limits'
-import { leftOutLine, notChangedSays, readSays, refusedSays } from '../src/drawio/words'
+import { notChangedSays, refusedSays } from '../src/drawio/words'
 import { cutName } from '../src/drop/words'
 import { partWhileMarked } from '../src/factory/picture'
 import { CAPTION_LIMIT } from '../src/factory/story/captionFit'
@@ -565,7 +568,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .optional()
           .describe('Choose the id instead of having it made from the name: lower-case letters, digits, "-" and "_".'),
         fromDrawio: z
-          .strictObject({ path: z.string().min(1).max(4000) })
+          .strictObject({ path: z.string().min(1).max(4000), page: z.union([z.number().int().min(1).max(999_999), z.string().min(1).max(200)]).optional() })
           .optional()
           .describe(FROM_DRAWIO.key),
       }),
@@ -573,17 +576,28 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     },
     async ({ name, layers, ops, id, fromDrawio }) =>
       backend.call(async (client, connection) => {
-        const drawn = fromDrawio === undefined ? undefined : await fromDrawioFile(connection.workspace, fromDrawio.path, { layers, ops })
+        const drawn = fromDrawio === undefined ? undefined : await fromDrawioFile(connection.workspace, fromDrawio, { layers, ops })
+        /** The two lines of a diagram that was made: what it is, and how the user reaches it. */
+        const madeLines = (created: Awaited<ReturnType<typeof client.create>>): string[] => {
+          // Nothing opens a new diagram. The chat inside the app has no tool that opens one: it is told the address alone.
+          // An app that is open adds the diagram as a tab: then no tool that opens a browser is named.
+          const outside = toldATab(created) ? `${ADDED_AS_TAB}: tell the user to click its tab, or give them this address: ${created.url}` : `Not opened yet: open_in_browser opens it for the user, or give them this address: ${created.url}`
+          return [`Created "${created.id}" (${show(created.name)}): ${counts(created.summary)}.`, options.chat ? `The user can watch it at ${created.url}` : outside]
+        }
+        if (drawn) {
+          // One after the other, in the order of the file: the first diagram takes the name and the id that were given, each other the name with the number of its page.
+          const lines: string[] = []
+          for (const [at, page] of drawn.pages.entries()) {
+            const named = at === 0 ? name : nameOfPage(name, page.number)
+            lines.push(...madeLines(await client.create({ name: named, id: at === 0 ? id : undefined, document: { ...page.doc, name: named } })))
+          }
+          // Of diagrams made from a file the answer says what was read of the file, and nothing after it.
+          return say([...lines, '', ...drawn.lines].join('\n'))
+        }
         const layering = layerOps(layers ?? [])
         const batch = [...layering, ...(ops ?? [])]
-        const created = await client.create(drawn ? { name, id, document: { ...drawn.doc, name } } : { name, id, ops: batch.length > 0 ? batch : undefined })
-        // Nothing opens a new diagram. The chat inside the app has no tool that opens one: it is told the address alone.
-        // An app that is open adds the diagram as a tab: then no tool that opens a browser is named.
-        const outside = toldATab(created) ? `${ADDED_AS_TAB}: tell the user to click its tab, or give them this address: ${created.url}` : `Not opened yet: open_in_browser opens it for the user, or give them this address: ${created.url}`
-        const reach = options.chat ? `The user can watch it at ${created.url}` : outside
-        const lines = [`Created "${created.id}" (${show(created.name)}): ${counts(created.summary)}.`, reach]
-        // Of a diagram made from a file the answer says what was read of the file, and nothing after it.
-        if (drawn) return say([...lines, '', ...drawn.lines].join('\n'))
+        const created = await client.create({ name, id, ops: batch.length > 0 ? batch : undefined })
+        const lines = madeLines(created)
         // The layer operations are this tool's own; what the caller sent starts after them.
         const own = (created.results ?? []).slice(layering.length)
         if (own.length > 0) lines.push('', appliedText({ ...created, results: own }))
@@ -2198,7 +2212,9 @@ export const FROM_DRAWIO = Object.freeze({
   /** What the key says of itself. */
   key:
     `A draw.io file on this machine to make the diagram from: { "path" }. The path must end in ${DRAWIO_ENDS_IN}; a relative path is taken from the workspace folder. ` +
-    'Send it with "name" (and "id") and nothing else. The file is read here and is not changed; the diagram made from it is saved like any other. ' +
+    'Send it with "name" (and "id") and nothing else. A file with several pages makes a diagram for each page: the first takes "name" and "id", ' +
+    'and each other is named "name" with the number of its page. { "path", "page" } makes one page alone, by its number from 1 or by its name. ' +
+    'The file is read here and is not changed; what is made from it is saved like any other diagram. ' +
     'The answer says how many shapes and connectors were made and what was left out, and holds no word from inside the file.',
   /** The line that the description of the tool ends with. */
   tool: '"fromDrawio" makes the diagram from a draw.io file instead: send no "layers" and no "ops" with it.',
@@ -2219,8 +2235,9 @@ const DRAWIO_AT_PATH: ReadAtPath = {
 }
 
 /**
- * The diagram that a draw.io file at a path becomes, and what the answer says of the file: what was read, each
- * kind that was left out, and that the file was not changed. The file is read in this process, once, after its
+ * The pages of a draw.io file at a path of which a diagram is made, each page that is one or the one that `page`
+ * names, and what the answer says of the file: what was read, each kind that was left out, and that the file was
+ * not changed. The file is read in this process, once, after its
  * size was asked and no further than the reader's limit (`bytesWithin`), and is handed to the reader with its
  * base name, never its path. No sentence holds a word from inside the file: counts, the app's own words and the
  * name of the file.
@@ -2228,7 +2245,7 @@ const DRAWIO_AT_PATH: ReadAtPath = {
  * @throws Error as `fileToRead`, for a file over the reader's limit, one that cannot be read and one that the
  * reader refuses, each in one fixed sentence
  */
-export async function drawioSource(workspace: string, wanted: string, home: string = homedir()): Promise<{ doc: ArchDocument; lines: string[] }> {
+export async function drawioSource(workspace: string, wanted: string, home: string = homedir(), page?: string | number): Promise<{ pages: DrawioPage[]; lines: string[] }> {
   const { file, size } = await fileToRead(workspace, wanted, DRAWIO_AT_PATH, home)
   const name = path.basename(file)
   const said = cutName(name, LONGEST_SHOWN)
@@ -2239,14 +2256,23 @@ export async function drawioSource(workspace: string, wanted: string, home: stri
   if (bytes === PAST_BOUND) throw new Error(refusedSays(said, { kind: 'tooLarge' }, 'made'))
   const read = await readDrawio(bytes, name)
   if ('refused' in read) throw new Error(refusedSays(said, read.refused, 'made'))
-  return { doc: read.doc, lines: [readSays(said, read.counts), ...read.leftOut.map(leftOutLine), notChangedSays(said)] }
+  const chosen = page === undefined ? undefined : pageWanted(read, page, said, '"page"')
+  if (chosen !== undefined && 'refused' in chosen) throw new Error(chosen.refused)
+  const { pages, before, after } = answerOf(read, said, chosen)
+  return { pages: pages.map((one) => one.page), lines: [...before, ...pages.flatMap((one) => one.lines), ...after, notChangedSays(said)] }
+}
+
+/** The name of the diagram of a later page of a file: the name that was given with the number of the page, within what a name may hold. No word of the file. */
+function nameOfPage(name: string, number: number): string {
+  const numbered = ` ${number}`
+  return `${cutTo(name, DRAWIO_LIMITS.name - numbered.length).trim()}${numbered}`
 }
 
 /**
  * What `create_diagram` makes of "fromDrawio". The file alone makes the diagram: a field beside it that builds
  * one is refused by its name before a file is looked at.
  */
-async function fromDrawioFile(workspace: string, wanted: string, beside: { layers?: unknown; ops?: unknown }): Promise<{ doc: ArchDocument; lines: string[] }> {
+async function fromDrawioFile(workspace: string, { path: wanted, page }: { path: string; page?: string | number }, beside: { layers?: unknown; ops?: unknown }): Promise<{ pages: DrawioPage[]; lines: string[] }> {
   for (const field of ['layers', 'ops'] as const) if (beside[field] !== undefined) throw new Error(FROM_DRAWIO.alone(field))
-  return drawioSource(workspace, wanted)
+  return drawioSource(workspace, wanted, homedir(), page)
 }

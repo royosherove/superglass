@@ -8,6 +8,12 @@ import { DRAWIO_LIMITS } from './limits'
 /** Why a file is not read into a diagram. Of one that holds too many, `shapes` counts every cell that is no connector, the first layer aside. */
 export type Refused = { kind: 'tooLarge' | 'unpacksTooLarge' | 'noUnpacking' | 'nothingDrawn' | 'damaged' | 'notDrawio' } | { kind: 'tooMany'; shapes: number; connectors: number }
 
+/** A page of a file that was read and is no diagram, by its number from 1, and why. */
+export interface PageNotOpened {
+  number: number
+  refused: Refused
+}
+
 const count = (n: number): string => n.toLocaleString('en-US')
 
 /** What a message says of each kind that was left out: of one thing, and of several. */
@@ -25,13 +31,51 @@ const LEFT_OUT: Record<LeftOutKind, { one: string; several: (n: string) => strin
 /** One kind that was left out, as a message counts it. */
 export const leftOutSays = ({ kind, count: n }: LeftOut): string => (n === 1 ? LEFT_OUT[kind].one : LEFT_OUT[kind].several(count(n)))
 
-/** THE ONE SENTENCE of a file that was opened as a new diagram: which page of how many, what was left out, and that the file stays. */
-export function openedSays(fileName: string, pages: number, leftOut: readonly LeftOut[]): string {
+/** The pages of a file as a door opened them: how many the file has, how many were opened, and the pages that were read and are no diagram. */
+export interface PagesOpened {
+  inFile: number
+  opened: number
+  notOpened: readonly PageNotOpened[]
+}
+
+/** Why a page that was read is not opened, after "page 3, which". */
+function whyNoPage(refused: Refused): string {
+  switch (refused.kind) {
+    case 'nothingDrawn':
+      return 'has nothing drawn'
+    case 'tooMany':
+      return `would take the file past ${count(DRAWIO_LIMITS.ofEach)} shapes or connectors`
+    case 'unpacksTooLarge':
+      return `would take the file past ${megabytes(DRAWIO_LIMITS.unpackedBytes)} unpacked`
+    case 'noUnpacking':
+      return 'is in the compressed form, which this browser cannot unpack'
+    default:
+      return 'is damaged'
+  }
+}
+
+/** The pages of a file that were not opened, each kind once: those that are no diagram by their numbers, those that found no free tab, and those after the most that are read. */
+function notOpenedSays({ inFile, opened, notOpened }: PagesOpened): string {
+  const read = Math.min(inFile, DRAWIO_LIMITS.pages)
+  const noTab = read - notOpened.length - opened
+  const said = [
+    ...notOpened.map(({ number, refused }) => `page ${count(number)}, which ${whyNoPage(refused)}`),
+    ...(noTab > 0 ? [`${some(noTab, 'page')} that no tab was free for`] : []),
+    ...(inFile > read ? [`${some(inFile - read, 'page')} after the first ${count(read)}`] : []),
+  ]
+  return said.length > 0 ? ` Not opened: ${said.join('; ')}.` : ''
+}
+
+/**
+ * THE ONE SENTENCE of a file that was opened: as a new diagram where it has one page, and else how many of its
+ * pages were opened as tabs and which were not; what was left out of all that were opened; and that the file stays.
+ */
+export function openedSays(fileName: string, pages: PagesOpened, leftOut: readonly LeftOut[]): string {
   const file = saidAlone(fileName, `a ${FORMAT} file`)
-  const opened = pages > 1 ? `Opened page 1 of ${count(pages)} of ${file}` : `Opened ${file}`
-  const others = pages > 2 ? ` The other ${count(pages - 1)} pages were not opened.` : pages === 2 ? ' The other page was not opened.' : ''
-  const left = leftOut.length > 0 ? ` Left out: ${leftOut.map(leftOutSays).join('; ')}.` : ''
-  return `${opened} as a new diagram, in ${NAME.possessive} own colours.${others}${left} The ${FORMAT} file stays as it is.`
+  const { inFile, opened } = pages
+  const as = inFile === 1 ? `${file} as a new diagram` : `${opened < inFile ? `${count(opened)} of the` : 'the'} ${count(inFile)} pages of ${file} as ${opened === 1 ? 'a tab' : 'tabs'}`
+  const left = leftOut.length > 0 ? ` Left out${opened > 1 ? ' in all' : ''}: ${leftOut.map(leftOutSays).join('; ')}.` : ''
+  return `Opened ${as}.${notOpenedSays(pages)}${left} The ${FORMAT} file stays as it is.`
 }
 
 /** One kind as the bar counts it: nothing where there is none of it. */
@@ -92,16 +136,55 @@ export const refusedSays = (fileName: string, refused: Refused, nothing: keyof t
 /** So many of one thing, as a line counts them: "1 shape", "41 shapes". */
 const some = (n: number, one: string): string => `${count(n)} ${one}${n === 1 ? '' : 's'}`
 
+/** How many shapes and connectors were made of a page, as a line counts them. */
+const madeOf = ({ shapes, connectors }: { shapes: number; connectors: number }): string => `${some(shapes, 'shape')}, ${some(connectors, 'connector')}`
+
 /**
- * THE FIRST LINE of a command's answer about a file: how many shapes and connectors were made of it. Of a file of
- * several pages the first is read, and the line says how many were not.
+ * THE FIRST LINE of a command's answer about a file of which one page is read: how many shapes and connectors
+ * were made of it. Of a file of several pages the line says which page was read, the first unless another is
+ * named, and how many were not.
  */
-export function readSays(fileName: string, { pages, shapes, connectors }: { pages: number; shapes: number; connectors: number }): string {
+export function readSays(fileName: string, { page = 1, pages, ...made }: { page?: number; pages: number; shapes: number; connectors: number }): string {
   const file = saidAlone(fileName, `a ${FORMAT} file`)
-  const made = `${some(shapes, 'shape')}, ${some(connectors, 'connector')}`
-  if (pages <= 1) return `Read ${file}: 1 page, ${made}.`
-  return `Read page 1 of ${count(pages)} of ${file}: ${made}. The other ${pages > 2 ? `${count(pages - 1)} pages were` : 'page was'} not read.`
+  if (pages <= 1) return `Read ${file}: 1 page, ${madeOf(made)}.`
+  return `Read page ${count(page)} of ${count(pages)} of ${file}: ${madeOf(made)}. The other ${pages > 2 ? `${count(pages - 1)} pages were` : 'page was'} not read.`
 }
+
+/** THE FIRST LINE of a command's answer about a file of several pages of which each becomes a diagram. */
+export const pagesReadSays = (fileName: string, pages: number): string => `Read ${saidAlone(fileName, `a ${FORMAT} file`)}: ${count(pages)} pages.`
+
+/** The line of one page among several: how many shapes and connectors were made of it. */
+export const pageReadSays = (number: number, made: { shapes: number; connectors: number }): string => `Page ${count(number)}: ${madeOf(made)}.`
+
+/** The line of a page among several that was read and is no diagram. */
+export const pageNotReadSays = ({ number, refused }: PageNotOpened): string => `Page ${count(number)} was not read: it ${whyNoPage(refused)}.`
+
+/** The line of the pages after the most that are read; nothing where the file has none. */
+export function pagesPastSays(inFile: number): string[] {
+  const past = inFile - DRAWIO_LIMITS.pages
+  return past > 0 ? [`${some(past, 'page')} after the first ${count(DRAWIO_LIMITS.pages)} ${past === 1 ? 'was' : 'were'} not read.`] : []
+}
+
+/** THE ONE SENTENCE of a page that a caller names by its number and that is no diagram. */
+export const pageRefusedSays = (fileName: string, { number, refused }: PageNotOpened): string => `Page ${count(number)} of ${saidAlone(fileName, 'this file')} ${whyNoPage(refused)}, ${NOTHING.made}.`
+
+/** THE ONE SENTENCE of a page that a caller names by its number and that stands after the most that are read. */
+export const pagePastSays = (fileName: string, number: number): string =>
+  `Page ${count(number)} of ${saidAlone(fileName, 'this file')} stands after the first ${count(DRAWIO_LIMITS.pages)} pages, which are all that is read, ${NOTHING.made}.`
+
+/** THE ONE SENTENCE of a caller that names no page of the file: `typed` is what it gave, as far as it is said back, and `by` what it named the page with. */
+export function noPageSays(fileName: string, typed: string, inFile: number, by: string): string {
+  const file = saidAlone(fileName, 'This file')
+  if (inFile === 1) return `${file} has 1 page, so ${by} can only be 1, ${NOTHING.made}.`
+  return `${file} has no page ${saidAlone(typed, 'of that name')}: give ${by} a number from 1 to ${count(inFile)}, or the name of a page. Nothing was made.`
+}
+
+/** Said where an option that names one diagram comes with a file of which several are made. */
+export const namesOneOfSeveral = (what: string, pages: number): string =>
+  `${what} names one diagram, and a diagram is made of each of the ${count(pages)} pages of this ${FORMAT} file: add --page <number or name> to make one page, or leave it out.`
+
+/** Said where --page comes without the file whose page it names. */
+export const PAGE_NEEDS_THE_FILE = `--page names a page of a ${FORMAT} file: it goes with --from-drawio <file>.`
 
 /** One kind that was left out, in a line of its own of a command's answer. */
 export const leftOutLine = (one: LeftOut): string => `Left out: ${leftOutSays(one)}.`

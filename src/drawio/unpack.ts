@@ -143,13 +143,21 @@ async function fed(writer: WritableStreamDefaultWriter<BufferSource>, words: Uin
   }
 }
 
+/** The bytes that pages may still unpack to: the pages of one file share one. */
+export interface UnpackingRoom {
+  bytes: number
+}
+
+/** The room of a file of which nothing is unpacked yet. */
+export const unpackingRoom = (): UnpackingRoom => ({ bytes: DRAWIO_LIMITS.unpackedBytes })
+
 /**
  * Unpacks the words of a page in the compressed form and hands what they unpack to, out of its percent-encoding,
  * to `hand`, a slice at a time, until `hand` answers false. It never throws, and answers how the unpacking ended.
- * Given up once the stream has made more bytes than a page may unpack to: what was read of it by then is that
- * bound and one read more.
+ * Given up once the stream has made more bytes than `room` has: what was read of it by then is that room and one
+ * read more. What it made is taken from `room`.
  */
-export async function unpack(words: Uint8Array, hand: (slice: Uint8Array) => boolean): Promise<Unpacked> {
+export async function unpack(words: Uint8Array, hand: (slice: Uint8Array) => boolean, room: UnpackingRoom): Promise<Unpacked> {
   const stream = unpacking()
   if (!stream) return 'noUnpacking'
   const writer = stream.writable.getWriter()
@@ -157,11 +165,10 @@ export async function unpack(words: Uint8Array, hand: (slice: Uint8Array) => boo
   const text = new PercentText(hand)
   const feeding = fed(writer, words)
   let ended: Unpacked = 'whole'
-  let made = 0
   try {
     for (let next = await reader.read(); !next.done; next = await reader.read()) {
-      made += next.value.length
-      if (made > DRAWIO_LIMITS.unpackedBytes) ended = 'unpacksTooLarge'
+      room.bytes -= next.value.length
+      if (room.bytes < 0) ended = 'unpacksTooLarge'
       else if (!text.take(next.value)) ended = 'damaged'
       if (ended !== 'whole') break
     }

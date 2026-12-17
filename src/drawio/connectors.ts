@@ -1,11 +1,12 @@
 import type { Cell, Reading } from './read'
 import type { Placed, Shape } from './shapes'
 
-/** A connector that is made of a cell: the two shapes that it joins. */
+/** A connector that is made of a cell: the two shapes that it joins, and its label, its own or else that of the cell that stands on it as its label. */
 export interface Connector {
   cell: Cell
   source: Shape
   target: Shape
+  label: string
 }
 
 /**
@@ -34,7 +35,7 @@ export function connectorsOf(reading: Reading, placed: Placed): Connector[] {
       if (cell.style.looksNotCarried) tally.styles++
       // The points that a connector bends at are not read.
       if (cell.bends) tally.notRead++
-      connectors.push({ cell, source, target })
+      connectors.push({ cell, source, target, label: cell.value || (placed.labels.get(cell) ?? '') })
     }
   }
   return connectors

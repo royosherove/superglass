@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { arrow, box, drawn } from '../../drawio/testing/file'
+import { arrow, box, drawn, ONE_PAGE } from '../../drawio/testing/file'
 import { openedSays } from '../../drawio/words'
 import { isNoDiagram } from '../../drop/noDiagram'
 import { createDocument } from '../../model/defaults'
@@ -49,7 +49,7 @@ describe('a draw.io file that is let go on the drawing', () => {
     expect([doc.id === open, doc.name]).toEqual([false, 'plan'])
     expect(labels()).toEqual(['Orders', 'Billing', 'Ledger'])
     expect(Object.keys(doc.edges)).toHaveLength(2)
-    expect(said()).toEqual([openedSays('plan.drawio', 1, [])])
+    expect(said()).toEqual([openedSays('plan.drawio', ONE_PAGE, [])])
     expect(vi.mocked(isNoDiagram)).toHaveBeenCalledTimes(0)
     expect(vi.mocked(takeDropped)).toHaveBeenCalledTimes(0)
   })
@@ -57,7 +57,7 @@ describe('a draw.io file that is let go on the drawing', () => {
   it('opens under a name that ends in .xml, and beside a picture says which file was left out', async () => {
     await takeChosenFiles([plan('plan.xml', 'text/xml'), new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], 'photo.png', { type: 'image/png' })])
     expect(useDoc.getState().doc.name).toBe('plan')
-    expect(said()).toEqual([openedSays('plan.xml', 1, []), expect.stringContaining('Only the diagram was opened.')])
+    expect(said()).toEqual([openedSays('plan.xml', ONE_PAGE, []), expect.stringContaining('Only the diagram was opened.')])
   })
 
   it('an XML text that is no draw.io file is kept as a file, as before', async () => {

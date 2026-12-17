@@ -49,6 +49,10 @@
   grid-area: 1 / 1;
   margin: 0;
   padding: var(--so-pad-y, 0) var(--so-pad-x, 0);
+  /* The lines break at the room of the text (--so-room, its outer width), also where a whole word has widened
+     the box past it: what the box is wider than the room is padding at the end of the lines, and the word runs
+     on over it to the edge of the box. (A share of the cell counts as nothing while the cell is sized.) */
+  padding-inline-end: max(var(--so-pad-x, 0px), calc(100% - var(--so-room, 100%) + var(--so-pad-x, 0px)));
   border: 0;
   font: inherit;
   letter-spacing: inherit;

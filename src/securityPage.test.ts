@@ -331,6 +331,7 @@ describe('what SECURITY.md says of the requests that a program can have the serv
 
 /** Each bound of the reading of a draw.io file as the page says it, in the page's order, with the figure read from the constant that holds it. */
 const DRAWIO_BOUNDS = [
+  `Only the first ${DRAWIO_LIMITS.pages} pages are read`,
   `more than ${DRAWIO_LIMITS.fileBytes / DRAWIO_LIMITS.megabyte} MB`,
   `more than ${counted(DRAWIO_LIMITS.ofEach)} shapes or ${counted(DRAWIO_LIMITS.ofEach)} connectors`,
   `unpacks to more than ${DRAWIO_LIMITS.unpackedBytes / DRAWIO_LIMITS.megabyte} MB`,

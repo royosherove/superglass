@@ -22,13 +22,23 @@ import type { RecentDiagram } from './status'
 /** Where the diagram that left the stage is kept, for the message of the one that took its place. The reassurance is only worth the extra sentence when there was something to lose. */
 const keptSaid = (outgoing: Outgoing): string => (outgoing.unsaved ? keptNote(outgoing.kept, 'The diagram you were working on') : '')
 
+/** Who opens diagrams in tabs of their own beside the one on the stage, and answers how many it opened: none until the keeper of the tabs says that it does. */
+let inTabs: (docs: readonly ArchDocument[]) => number = () => 0
+
+/** The keeper of the tabs says how it opens diagrams beside the one on the stage. */
+export function opensInTabs(opener: typeof inTabs): void {
+  inTabs = opener
+}
+
 /**
- * Puts a diagram that was made of a file of another kind on the stage, and says so in the words that it is handed.
- * Such a diagram lives in no file, so it starts out with unsaved changes.
+ * Puts the diagrams that were made of a file of another kind before the person: the first on the stage, and each
+ * other in a tab of its own beside it for as long as a tab is free. `said` makes the words and their tone of how
+ * many were opened. Such a diagram lives in no file, so it starts out with unsaved changes.
  */
-export function showMade(doc: ArchDocument, said: string, tone: 'success' | 'info'): void {
-  const kept = keptSaid(replaceDocument(doc, { unsaved: true }))
-  notify(`${said}${kept && ` ${kept}`}`, tone)
+export function showMade(docs: readonly ArchDocument[], said: (opened: number) => { message: string; tone: 'success' | 'info' }): void {
+  const kept = keptSaid(replaceDocument(docs[0], { unsaved: true }))
+  const { message, tone } = said(1 + inTabs(docs.slice(1)))
+  notify(`${message}${kept && ` ${kept}`}`, tone)
 }
 
 /**

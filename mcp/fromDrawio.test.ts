@@ -85,17 +85,20 @@ afterAll(async () => {
 })
 
 describe('create_diagram with "fromDrawio": what the tool says of the key', () => {
-  it('lists the key as an optional object with "path" alone, described by its constant, and "name" is still the one required key', async () => {
+  it('lists the key as an optional object with "path" and, for one page, "page", described by its constant, and "name" is still the one required key', async () => {
     const { tools } = await client.listTools()
     const tool = tools.find((one) => one.name === 'create_diagram')
-    const schema = tool?.inputSchema as { required: string[]; properties: Record<string, { type: string; description: string; required: string[]; additionalProperties: boolean; properties: Record<string, { type: string; minLength: number; maxLength: number }> }> }
+    const schema = tool?.inputSchema as { required: string[]; properties: Record<string, { type: string; description: string; required: string[]; additionalProperties: boolean; properties: Record<string, unknown> }> }
     expect(schema.required).toEqual(['name'])
     const key = schema.properties.fromDrawio
     expect(key.type).toBe('object')
     expect(key.description).toBe(FROM_DRAWIO.key)
     expect(key.required).toEqual(['path'])
     expect(key.additionalProperties).toBe(false)
-    expect(key.properties).toEqual({ path: { type: 'string', minLength: 1, maxLength: 4000 } })
+    expect(key.properties).toEqual({
+      path: { type: 'string', minLength: 1, maxLength: 4000 },
+      page: { anyOf: [{ type: 'integer', minimum: 1, maximum: 999_999 }, { type: 'string', minLength: 1, maxLength: 200 }] },
+    })
     expect(tool?.description?.split('\n').at(-1)).toBe(FROM_DRAWIO.tool)
     for (const ending of FROM_DRAWIO.endings) expect(FROM_DRAWIO.ending).toContain(ending)
   })
@@ -151,7 +154,7 @@ describe('create_diagram with "fromDrawio": a diagram made from a file', () => {
     const whole = await call('create_diagram', { name: 'Whole', fromDrawio: { path: where } })
     expect(afterTheTwo(whole.text)).toEqual(['', readSays('plan.dio', { pages: 1, shapes: 2, connectors: 1 }), notChangedSays('plan.dio')])
     const fromHome = await drawioSource('/no/such/workspace', '~/kept/plan.dio', path.join(dir, 'home'))
-    expect(Object.keys(fromHome.doc.nodes)).toHaveLength(2)
+    expect(fromHome.pages.map((one) => Object.keys(one.doc.nodes).length)).toEqual([2])
     expect(fromHome.lines).toEqual(afterTheTwo(whole.text).slice(1))
     await written('LOUD.DRAWIO', TWO_BOXES)
     const loud = await call('create_diagram', { name: 'Loud', fromDrawio: { path: '  LOUD.DRAWIO ' } })
@@ -178,10 +181,48 @@ describe('create_diagram with "fromDrawio": a diagram made from a file', () => {
     expect(answer.text).not.toMatch(/pictures\.example|cat\.png/)
   })
 
-  it('a file of three pages: the first is read, and the first line says how many were not', async () => {
-    await written('pages.drawio', file(page(box('a', 'Alpha', 0, 0)), page(box('b', 'Beta', 0, 0)), page()))
-    const answer = await call('create_diagram', { name: 'Pages', fromDrawio: { path: 'pages.drawio' } })
-    expect(afterTheTwo(answer.text)).toEqual(['', readSays('pages.drawio', { pages: 3, shapes: 1, connectors: 0 }), notChangedSays('pages.drawio')])
+  /** Four pages, each named with a word that no answer may hold: two that are diagrams, one with nothing drawn, and one more that is a diagram. */
+  const FOUR = `<mxfile>${[page(box('a', 'Alpha', 0, 0)), page(box('b', 'Beta', 0, 0)), page(), page(box('c', 'Gamma', 0, 0), box('d', 'Delta', 200, 0))].map((one, at) => `<diagram name="Zephyr ${at + 1}">${one}</diagram>`).join('')}</mxfile>`
+  const reach = (id: string): string => `Not opened yet: open_in_browser opens it for the user, or give them this address: ${running.url}/?doc=${id}`
+
+  it('a file of four pages: a diagram is made of each page that is one, the first under the name and the id that were given where the one diagram stood, each other under the name with the number of its page, and no line holds a word of the file', async () => {
+    await written('pages.drawio', FOUR)
+    const answer = await call('create_diagram', { name: 'Pages', id: 'first', fromDrawio: { path: 'pages.drawio' } })
+    expect(answer.isError, answer.text).toBeFalsy()
+    expect(answer.text.split('\n')).toEqual([
+      'Created "first" ("Pages"): 1 layer, 1 shape, 0 connectors.',
+      reach('first'),
+      'Created "pages-2" ("Pages 2"): 1 layer, 1 shape, 0 connectors.',
+      reach('pages-2'),
+      'Created "pages-4" ("Pages 4"): 1 layer, 2 shapes, 0 connectors.',
+      reach('pages-4'),
+      '',
+      'Read “pages.drawio”: 4 pages.',
+      'Page 1: 1 shape, 0 connectors.',
+      'Page 2: 1 shape, 0 connectors.',
+      'Page 4: 2 shapes, 0 connectors.',
+      'Page 3 was not read: it has nothing drawn.',
+      notChangedSays('pages.drawio'),
+    ])
+    expect(answer.text).not.toMatch(/zephyr|alpha|beta|gamma|delta/i)
+  })
+
+  it('with "page" makes the one page that its number or its name says, under the name that was given', async () => {
+    await written('pages.drawio', FOUR)
+    const byNumber = await call('create_diagram', { name: 'Second', fromDrawio: { path: 'pages.drawio', page: 2 } })
+    expect(byNumber.text.split('\n')).toEqual(['Created "second" ("Second"): 1 layer, 1 shape, 0 connectors.', reach('second'), '', readSays('pages.drawio', { page: 2, pages: 4, shapes: 1, connectors: 0 }), notChangedSays('pages.drawio')])
+    const byName = await call('create_diagram', { name: 'Fourth', fromDrawio: { path: 'pages.drawio', page: 'Zephyr 4' } })
+    expect(afterTheTwo(byName.text)).toEqual(['', readSays('pages.drawio', { page: 4, pages: 4, shapes: 2, connectors: 0 }), notChangedSays('pages.drawio')])
+  })
+
+  it('refuses a "page" that is no diagram, no page of the file, or a second page of a file of one, each in one sentence, and makes nothing', async () => {
+    await written('pages.drawio', FOUR)
+    await written('one.drawio', TWO_BOXES)
+    expect(await refusal({ name: 'Third', fromDrawio: { path: 'pages.drawio', page: 3 } })).toBe('Page 3 of “pages.drawio” has nothing drawn, so nothing was made.')
+    expect(await refusal({ name: 'Ninth', fromDrawio: { path: 'pages.drawio', page: 9 } })).toBe('“pages.drawio” has no page “9”: give "page" a number from 1 to 4, or the name of a page. Nothing was made.')
+    expect(await refusal({ name: 'Named', fromDrawio: { path: 'pages.drawio', page: 'Ledger' } })).toBe('“pages.drawio” has no page “Ledger”: give "page" a number from 1 to 4, or the name of a page. Nothing was made.')
+    expect(await refusal({ name: 'Second', fromDrawio: { path: 'one.drawio', page: 2 } })).toBe('“one.drawio” has 1 page, so "page" can only be 1, so nothing was made.')
+    expect(await refusal({ name: 'None', fromDrawio: { path: 'one.drawio', page: 0 } })).toContain('page')
   })
 
   it('the largest file that is taken, 1,000 shapes and 1,000 connectors, is made by one request far under the most that the server takes', async () => {

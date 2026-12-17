@@ -45,11 +45,11 @@ describe('a draw.io file whose page is in the compressed form', () => {
     expect(drawing(plainFirst)).toEqual(drawing(packedFirst))
   })
 
-  it('unpacks one page of a file of 1,000 packed pages', async () => {
+  it('unpacks of a file of 1,000 packed pages the twelve that are read', async () => {
     const unpackings = vi.spyOn(globalThis, 'DecompressionStream')
     const words = await packed(PAGE)
     const answer = await opened(file(...Array.from({ length: 1000 }, () => words)))
-    expect([answer.counts.pages, answer.labels.length, unpackings.mock.calls.length]).toEqual([1000, 2, 1])
+    expect([answer.counts.pages, answer.pages.length, answer.labels.length, unpackings.mock.calls.length]).toEqual([1000, DRAWIO_LIMITS.pages, 2, DRAWIO_LIMITS.pages])
   })
 
   it.each<[what: string, made: () => Promise<string>]>([

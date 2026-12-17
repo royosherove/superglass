@@ -366,8 +366,11 @@ Notes on a few of them:
   shapes go when they name no layer.
 - **`create_diagram` with `fromDrawio`** makes the diagram from a draw.io file on the MCP server's own
   computer: give its path, ending in `.drawio`, `.dio` or `.xml` (a relative path is taken from the workspace
-  folder), with `name` and no `layers` or `ops`. The answer says how many shapes and connectors were made and
-  what was left out, and names the file; it holds no word from inside the file. The draw.io file is not changed.
+  folder), with `name` and no `layers` or `ops`. A file with several pages makes a diagram for each page: the
+  first takes `name` and `id`, and each other is named `name` with the number of its page. Add `page`, a number
+  from 1 or the name of a page, to make that page alone. The answer says how many shapes and connectors were
+  made and what was left out, and names the file; it holds no word from inside the file. The draw.io file is
+  not changed.
   A path with another ending is refused ("The draw.io file must end in .drawio, .dio or .xml."), and so is `layers` or
   `ops` beside it ("With "fromDrawio" the diagram is made from the file alone, and "layers" does not go with
   it: send "name", and "id" where you want one, and change the diagram afterwards with apply_ops.").

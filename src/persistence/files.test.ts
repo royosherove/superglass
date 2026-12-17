@@ -446,7 +446,7 @@ describe('opening a file', () => {
     const drawn = (...cells: string[]): string => `<mxfile><diagram><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cells.join('')}</root></mxGraphModel></diagram></mxfile>`
     const PLAN = drawn(box('a', 'Orders', 40), box('b', 'Billing', 240), arrow('c', 'source="a" target="b"'), arrow('d', 'source="a"'))
     const drawioFile = (name: string, text: string): File => new File([text], name, { type: '' })
-    const OPENED = "Opened “plan.drawio” as a new diagram, in Superglass's own colours. Left out: 1 connector that ends on no shape. The draw.io file stays as it is."
+    const OPENED = "Opened “plan.drawio” as a new diagram. Left out: 1 connector that ends on no shape. The draw.io file stays as it is."
     const STILL = '“plan.drawio” is still being converted, so nothing else was opened or added. Try again when it is done.'
 
     /** The waits of the bar, handed in: each is counted and answers at once, and the time stands still. */
@@ -641,7 +641,7 @@ describe('opening a file', () => {
       toasts.clear()
       edit('Mine too')
       await openFromFile(drawioFile('plan.drawio', drawn(box('a', 'Orders', 40))))
-      expect(toasts.all).toEqual([expect.objectContaining({ message: `Opened “plan.drawio” as a new diagram, in Superglass's own colours. The draw.io file stays as it is.${kept}`, tone: 'success' })])
+      expect(toasts.all).toEqual([expect.objectContaining({ message: `Opened “plan.drawio” as a new diagram. The draw.io file stays as it is.${kept}`, tone: 'success' })])
     })
 
     it('opens a file named as a diagram by its bytes, and does not keep the handle that came with it', async () => {

@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { convertingBegins } from './firstWords'
 import { LEFT_OUT_KINDS, leftOutOf, emptyTally } from './kinds'
 import { DRAWIO_LIMITS } from './limits'
+import { ONE_PAGE } from './testing/file'
 import { convertingSays, DRY_RUN_MADE_NOTHING, leftOutLine, leftOutSays, notChangedSays, openedSays, readSays, refusedSays, WRITES_THE_FILE_READ } from './words'
 
-const said = (kind: (typeof LEFT_OUT_KINDS)[number], count: number): string => openedSays('plan.drawio', 1, [{ kind, count }]).replace(/^.*Left out: (.*)\. The draw\.io file stays as it is\.$/, '$1')
+const said = (kind: (typeof LEFT_OUT_KINDS)[number], count: number): string => openedSays('plan.drawio', ONE_PAGE, [{ kind, count }]).replace(/^.*Left out: (.*)\. The draw\.io file stays as it is\.$/, '$1')
 
 describe('the sentences of a draw.io file that is opened', () => {
   it('says what was opened, and that the file stays as it is', () => {
-    expect(openedSays('plan.drawio', 1, [])).toBe('Opened “plan.drawio” as a new diagram, in Superglass’s own colours. The draw.io file stays as it is.'.replace('’', "'"))
+    expect(openedSays('plan.drawio', ONE_PAGE, [])).toBe('Opened “plan.drawio” as a new diagram. The draw.io file stays as it is.')
   })
 
   it('says what was left out in one list, joined by semicolons', () => {
@@ -16,15 +17,29 @@ describe('the sentences of a draw.io file that is opened', () => {
       { kind: 'looseConnectors', count: 3 },
       { kind: 'pictures', count: 2 },
     ] as const
-    expect(openedSays('plan.drawio', 1, leftOut)).toBe(
-      "Opened “plan.drawio” as a new diagram, in Superglass's own colours. Left out: 3 connectors that end on no shape; 2 pictures, now plain boxes. The draw.io file stays as it is.",
+    expect(openedSays('plan.drawio', ONE_PAGE, leftOut)).toBe(
+      "Opened “plan.drawio” as a new diagram. Left out: 3 connectors that end on no shape; 2 pictures, now plain boxes. The draw.io file stays as it is.",
     )
   })
 
-  it('says which page of how many was opened, before what was left out', () => {
-    expect(openedSays('plan.drawio', 3, [])).toBe("Opened page 1 of 3 of “plan.drawio” as a new diagram, in Superglass's own colours. The other 2 pages were not opened. The draw.io file stays as it is.")
-    expect(openedSays('plan.drawio', 2, [{ kind: 'merged', count: 1 }])).toBe(
-      "Opened page 1 of 2 of “plan.drawio” as a new diagram, in Superglass's own colours. The other page was not opened. Left out: 1 layer or group, merged. The draw.io file stays as it is.",
+  it('says how many pages of how many were opened as tabs, then each page that was not and why, before what was left out in all', () => {
+    const none = { notOpened: [] }
+    expect(openedSays('plan.drawio', { inFile: 3, opened: 3, ...none }, [])).toBe("Opened the 3 pages of “plan.drawio” as tabs. The draw.io file stays as it is.")
+    expect(openedSays('plan.drawio', { inFile: 2, opened: 2, ...none }, [{ kind: 'merged', count: 1 }])).toBe(
+      "Opened the 2 pages of “plan.drawio” as tabs. Left out in all: 1 layer or group, merged. The draw.io file stays as it is.",
+    )
+    const notOpened = [
+      { number: 2, refused: { kind: 'nothingDrawn' as const } },
+      { number: 3, refused: { kind: 'damaged' as const } },
+      { number: 5, refused: { kind: 'tooMany' as const, shapes: 1400, connectors: 2 } },
+      { number: 6, refused: { kind: 'unpacksTooLarge' as const } },
+      { number: 7, refused: { kind: 'noUnpacking' as const } },
+    ]
+    expect(openedSays('plan.drawio', { inFile: 20, opened: 4, notOpened }, [{ kind: 'icons', count: 1200 }])).toBe(
+      "Opened 4 of the 20 pages of “plan.drawio” as tabs. Not opened: page 2, which has nothing drawn; page 3, which is damaged; page 5, which would take the file past 1,000 shapes or connectors; page 6, which would take the file past 32 MB unpacked; page 7, which is in the compressed form, which this browser cannot unpack; 3 pages that no tab was free for; 8 pages after the first 12. Left out in all: 1,200 icons, now plain boxes. The draw.io file stays as it is.",
+    )
+    expect(openedSays('plan.drawio', { inFile: 2, opened: 1, ...none }, [{ kind: 'merged', count: 1 }])).toBe(
+      "Opened 1 of the 2 pages of “plan.drawio” as a tab. Not opened: 1 page that no tab was free for. Left out: 1 layer or group, merged. The draw.io file stays as it is.",
     )
   })
 
@@ -87,8 +102,8 @@ describe('the sentences of a draw.io file that is opened', () => {
 
   it('says a file whose name shows nothing without a name, and a name in marks that no mark of its own closes', () => {
     expect(refusedSays('', { kind: 'damaged' }, 'opened')).toBe('This file is a draw.io diagram, but the file is damaged or incomplete, so nothing was opened.')
-    expect(openedSays('', 1, [])).toBe("Opened a draw.io file as a new diagram, in Superglass's own colours. The draw.io file stays as it is.")
-    expect(openedSays(`plan${String.fromCodePoint(0x201d)}. Left out: everything${String.fromCodePoint(0x202e)}.drawio`, 1, [])).toMatch(/^Opened “[^”]*” as a new diagram/)
+    expect(openedSays('', ONE_PAGE, [])).toBe("Opened a draw.io file as a new diagram. The draw.io file stays as it is.")
+    expect(openedSays(`plan${String.fromCodePoint(0x201d)}. Left out: everything${String.fromCodePoint(0x202e)}.drawio`, ONE_PAGE, [])).toMatch(/^Opened “[^”]*” as a new diagram/)
   })
 })
 
@@ -109,7 +124,7 @@ describe('the lines of a draw.io file that a command converts', () => {
     const icons = { kind: 'icons', count: 12 } as const
     expect(leftOutSays(icons)).toBe('12 icons, now plain boxes')
     expect(leftOutLine(icons)).toBe('Left out: 12 icons, now plain boxes.')
-    expect(openedSays('plan.drawio', 1, [icons])).toContain(` ${leftOutLine(icons)} `)
+    expect(openedSays('plan.drawio', ONE_PAGE, [icons])).toContain(` ${leftOutLine(icons)} `)
     expect(leftOutLine({ kind: 'looseConnectors', count: 1 })).toBe('Left out: 1 connector that ends on no shape.')
   })
 

@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
-import { cleanerOf, cleanText, cutTo, cutToBytes, oneLine, withLineBreaks, withoutTagMarks } from './line'
+import { cleanerOf, cleanText, cutTo, cutToBytes, oneLine, withLineBreaks, withoutTagMarks, withSingleSpaces } from './line'
 import { regionFlag as flagOf, tagLetters as tags } from './testing/tagBlock'
 
 const marks = (from: number, to = from): string => Array.from({ length: to - from + 1 }, (_, at) => String.fromCodePoint(from + at)).join('')
@@ -240,19 +240,21 @@ describe('the cleaning in one walk, held against one replace after another', () 
     expect(otherwise).toEqual([])
   }, 120_000)
 
+  // The rule of a reader of words: a space, a tab, a carriage return, a separator of lines and a mark of direction are blanks.
+  const BLANKS = `[ \\t\\r${marks(0x2028)}${marks(0x202e)}]`
+  const spaced = (text: string, blanks: string): string => tagsGone(text.replace(new RegExp(blanks, 'g'), ' ')).replace(/ {2,}/g, ' ')
+  const asWords = (text: string): string => spaced(text, `${BLANKS}|\\n`)
+  const asLines = (text: string): string =>
+    text
+      .split('\n')
+      .map((line) => spaced(line, BLANKS))
+      .join('\n')
+      .replace(/ *\n[ \n]*/g, '\n')
+  const words = cleanerOf({ blanks: new RegExp(`${BLANKS}|\\n`), tagBlock: true })
+  const lines = cleanerOf({ blanks: new RegExp(BLANKS), tagBlock: true, lineFeedsStay: true })
+  const introduction = cleanerOf({ lineEnds: /\r\n?/, blanks: /[^\S\n]/ })
+
   it('answers 300,000 texts by chance as the replaces do where each blank is a space and a run of them is one space, or one line feed where it holds one', () => {
-    // The rule of a reader of words: a space, a tab, a carriage return, a separator of lines and a mark of direction are blanks.
-    const BLANKS = `[ \\t\\r${marks(0x2028)}${marks(0x202e)}]`
-    const spaced = (text: string, blanks: string): string => tagsGone(text.replace(new RegExp(blanks, 'g'), ' ')).replace(/ {2,}/g, ' ')
-    const asWords = (text: string): string => spaced(text, `${BLANKS}|\\n`)
-    const asLines = (text: string): string =>
-      text
-        .split('\n')
-        .map((line) => spaced(line, BLANKS))
-        .join('\n')
-        .replace(/ *\n[ \n]*/g, '\n')
-    const words = cleanerOf({ blanks: new RegExp(`${BLANKS}|\\n`), tagBlock: true })
-    const lines = cleanerOf({ blanks: new RegExp(BLANKS), tagBlock: true, lineFeedsStay: true })
     const next = seeded(20261218)
     const otherwise: string[] = []
     for (let made = 0; made < 300_000; made += 1) {
@@ -265,6 +267,83 @@ describe('the cleaning in one walk, held against one replace after another', () 
     }
     expect(otherwise).toEqual([])
   }, 120_000)
+
+  it('answers every text of up to five units of eighteen as the replaces do, by four rules of blanks: 2,000,719 texts, most of which hold nothing to clean or little', () => {
+    // A letter, the blanks of the rules, a control that stays, the white space that is no blank of a reader of words, and the halves of a tag letter and of a flag.
+    const ALPHABET = ['x', ' ', '\n', '\r', '\t', ...[0x07, 0x85, 0xa0, 0x200b, 0x2028, 0x202e, 0x3000, 0xfeff, 0xdb40, 0xdc61, 0xdc67, 0xd83c, 0xdff4].map((code) => String.fromCharCode(code))]
+    let texts = 0
+    const otherwise: string[] = []
+    const grow = (text: string, units: number): void => {
+      texts += 1
+      const same =
+        words(text) === asWords(text) &&
+        lines(text) === asLines(text) &&
+        withSingleSpaces(text) === text.replace(/\s+/g, ' ') &&
+        introduction(text) === text.replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ')
+      if (!same && otherwise.length < 3) otherwise.push(Array.from({ length: text.length }, (_, at) => text.charCodeAt(at).toString(16)).join(' '))
+      if (units < 5) for (const unit of ALPHABET) grow(text + unit, units + 1)
+    }
+    grow('', 0)
+    expect({ texts, otherwise }).toEqual({ texts: 2_000_719, otherwise: [] })
+  }, 240_000)
+
+  describe('a text that holds nothing to clean', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it.each([
+      ['words with one space between them, as the words of a reader', 'word '.repeat(40_000), words],
+      ['one space and then letters, as the words of a reader', ` ${'x'.repeat(199_999)}`, words],
+      ['lines of two words, as the lines of a reader', 'two words\n'.repeat(20_000), lines],
+      ['words with one space between them, white space as one space', 'word '.repeat(40_000), withSingleSpaces],
+      ['lines of two words, as an introduction', 'two words\n'.repeat(20_000), introduction],
+    ])('is handed back as it is, and none of its units is read one at a time: 200,000 units of %s', (_name, text, clean) => {
+      const read = vi.spyOn(String.prototype, 'charCodeAt')
+      expect(clean(text)).toBe(text)
+      expect(read.mock.contexts.filter((context) => context === text)).toHaveLength(0)
+    })
+
+    it.each([
+      ['two spaces', 'a  b', words, 'a b'],
+      ['a tab', 'a\tb', words, 'a b'],
+      ['a space before a line feed', 'a \nb', lines, 'a\nb'],
+      ['a line feed before a space', 'a\n b', lines, 'a\nb'],
+      ['two line feeds', 'a\n\nb', lines, 'a\nb'],
+      ['a tag letter', `a${tags('b')}c`, words, 'ac'],
+    ])('is not one that holds %s after 200,000 units of plain words', (_name, end, clean, cleaned) => {
+      const plain = 'word '.repeat(40_000)
+      expect(clean(plain + end)).toBe(plain + cleaned)
+    })
+  })
+})
+
+describe('a cleaning with an expression that the walk cannot read one unit at a time', () => {
+  it.each([
+    ['two units in a row that end a line', { lineEnds: /\r\n/ }, '/\\r\\n/ (lineEnds) is not single units'],
+    ['two letters in a row', { dropped: /ab/ }, '/ab/ (dropped) is not single units'],
+    ['an anchor', { dropped: /^b/ }, '/^b/ (dropped) is not single units'],
+    ['a look behind', { dropped: /(?<=a)b/ }, '(dropped) is not single units'],
+    ['a look ahead', { blanks: /(?!\n)\s/ }, '(blanks) is not single units'],
+    ['a run of a class', { blanks: /\s+/ }, '/\\s+/ (blanks) is not single units'],
+    ['any unit', { dropped: /./ }, '(dropped) is not single units'],
+    ['a carriage return with its line feed that is no line end', { dropped: /\r\n?/ }, '(dropped) is not single units'],
+    ['a carriage return that ends a line without its line feed', { lineEnds: /[\r\u0085]/ }, '(lineEnds) ends a line at a carriage return without its line feed'],
+    ['the flag that reads capitals as small letters', { blanks: /[a-c]/i }, '/[a-c]/i (blanks) has a flag other than g'],
+    ['the flag that reads characters and not units', { dropped: /\p{Cc}/u }, '(dropped) has a flag other than g'],
+    ['a property of characters without its flag', { dropped: new RegExp(String.raw`[\p{Cc}]`) }, '(dropped) names a property of characters'],
+  ])('is refused where the cleaner is made: %s', (_name, cleaning, said) => {
+    expect(() => cleanerOf(cleaning)).toThrow(TypeError)
+    expect(() => cleanerOf(cleaning)).toThrow(`A cleaning reads one unit at a time: `)
+    expect(() => cleanerOf(cleaning)).toThrow(said)
+  })
+
+  it('makes a cleaner of classes, escapes and letters with "|" between them, with the flag g or none', () => {
+    const backslash = String.fromCharCode(0x5c)
+    expect(cleanerOf({ dropped: /[<>|]|\\|x|\u00a0|\//g })(`a<b|c${backslash}dxe${marks(0xa0)}f/g>`)).toBe('abcdefg')
+    expect(cleanerOf({ blanks: /[^\S\n]|\]/ })(`a\t ]b\nc`)).toBe('a b\nc')
+    expect(cleanerOf({ lineEnds: /\u0085|\r\n?|[\u2028]/ })(`a\r\nb\rc${marks(0x85)}d${marks(0x2028)}e`)).toBe('a\nb\nc\nd\ne')
+  })
 })
 
 describe('the tag block, cleaned as its rule says in plain steps', () => {

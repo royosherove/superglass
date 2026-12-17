@@ -1,70 +1,114 @@
 /**
- * WHAT A draw.io FILE BECOMES: a diagram of its first page's boxes and arrows, whether the page is saved plain or
- * in the compressed form, with what was left out counted by its kind, or the reason why it is not read. Pure: the same answer in a browser and in Node. The file is read and
- * never written or kept; of its words the diagram keeps the labels, the names of the layers and the file's name
- * without its ending.
+ * WHAT A draw.io FILE BECOMES: a diagram of the boxes and arrows of each of its pages, whether a page is saved plain
+ * or in the compressed form, each with what was left out counted by its kind, or the reason why the file is not
+ * read. Pure: the same answer in a browser and in Node. The file is read and never written or kept; of its words a
+ * diagram keeps the labels, the names of the layers, the name of its page and the file's name without its ending.
  */
 import type { ArchDocument } from '../model/types'
 import { XmlWalk } from '../solid/model/xml'
 import { connectorsOf } from './connectors'
-import { documentOf } from './draw'
-import { leftOutOf } from './kinds'
+import { documentOf, pageNameOf } from './draw'
+import { emptyTally, leftOutOf } from './kinds'
 import type { LeftOut } from './kinds'
 import { DRAWIO_LIMITS } from './limits'
 import { soFar, stepOf, teller } from './progress'
 import type { DrawioListener } from './progress'
 import { Reading } from './read'
-import type { Span } from './read'
+import type { Waiting } from './read'
 import { shapesOf } from './shapes'
-import { unpack } from './unpack'
-import type { Refused } from './words'
+import { unpack, unpackingRoom } from './unpack'
+import type { UnpackingRoom } from './unpack'
+import type { PageNotOpened, Refused } from './words'
 
 export type { LeftOut } from './kinds'
 export type { DrawioListener, DrawioProgress } from './progress'
 export { convertingSays, openedSays, refusedSays } from './words'
+export type { PageNotOpened } from './words'
 export type { Refused } from './words'
 
-/** What was read of a file: the diagram, how many pages the file has and how many shapes and connectors were made, and what was left out; or why it is not read. */
-export type DrawioRead = { refused: Refused } | { doc: ArchDocument; counts: { pages: number; shapes: number; connectors: number }; leftOut: LeftOut[] }
+/** A page of a file as a diagram: its number in the file, from 1, the diagram under the name of its page, how many shapes and connectors were made, and what was left out. */
+export interface DrawioPage {
+  number: number
+  doc: ArchDocument
+  counts: { shapes: number; connectors: number }
+  leftOut: LeftOut[]
+}
 
-/** Why what the walk met is no diagram, or nothing. `whole`: the bytes are XML from their first to their last. */
-function refusedBy(reading: Reading, whole: boolean): Refused | null {
-  if (!reading.began) return { kind: 'notDrawio' }
-  if (!whole) return { kind: 'damaged' }
-  if (Math.max(reading.others, reading.connectors) > DRAWIO_LIMITS.ofEach) return { kind: 'tooMany', shapes: reading.others, connectors: reading.connectors }
-  return null
+/**
+ * What was read of a file: a diagram for each page that is one, in the order of the file; how many pages the
+ * file has, of which the first `DRAWIO_LIMITS.pages` are read; and the pages among those that are no diagram,
+ * each with its reason. Or why the file is not read: also where none of its pages is a diagram, by its first page.
+ */
+export type DrawioRead = { refused: Refused } | { pages: DrawioPage[]; inFile: number; notOpened: PageNotOpened[] }
+
+/** What was left out of several pages together, as `leftOutOf` orders the kinds. */
+export function leftOutInAll(pages: readonly DrawioPage[]): LeftOut[] {
+  const tally = emptyTally()
+  for (const page of pages) for (const { kind, count } of page.leftOut) tally[kind] += count
+  return leftOutOf(tally)
 }
 
 /** What a walk of a draw.io file is asked: as many bytes of a value as a label or a style is read of, and numbered references. */
 const ASKS = { valueBytes: Math.max(DRAWIO_LIMITS.labelBytes, DRAWIO_LIMITS.styleBytes), numbered: true }
 
+/** A page as it was made, with the name that the file writes of it: how the diagram is named waits for the number of pages. */
+interface Made extends DrawioPage {
+  written: string
+}
+
+/** The diagram of the page in hand, named as the file; or why the page is none. */
+function pageOf(reading: Reading, fileName: string): Made | Refused {
+  if (Math.max(reading.others, reading.connectors) > DRAWIO_LIMITS.ofEach) return { kind: 'tooMany', shapes: reading.others, connectors: reading.connectors }
+  const placed = shapesOf(reading)
+  if (placed.shapes.length === 0) return { kind: 'nothingDrawn' }
+  const connectors = connectorsOf(reading, placed)
+  const counts = { shapes: placed.shapes.length, connectors: connectors.length }
+  return { number: reading.number, written: reading.name, doc: documentOf(fileName, placed, connectors), counts, leftOut: leftOutOf(reading.tally) }
+}
+
 /**
- * Reads the first page of a file where it is in the compressed form: what its words unpack to goes, a slice at a
- * time, to a walk of its own that the same reading listens to, so that it is read as a plain page is and within
- * the same bounds. The refusal of a page that is not read so; else nothing.
+ * Reads a page that waited in the compressed form: what its words unpack to goes, a slice at a time, to a walk of
+ * its own that the same reading listens to, so that it is read as a plain page is and within the same bounds.
+ * The refusal of a page that is not read so; else nothing, and the page is in hand.
  */
-async function unpackedPage(reading: Reading, packed: Span | 'parted', bytes: Uint8Array): Promise<Refused | null> {
-  if (packed === 'parted') return { kind: 'damaged' }
-  reading.unpacks()
+async function unpacked(reading: Reading, waiting: Waiting, bytes: Uint8Array, room: UnpackingRoom): Promise<Refused | null> {
+  reading.unpacks(waiting)
+  if (waiting.packed === 'parted') return { kind: 'damaged' }
   const walk = new XmlWalk(reading, ASKS)
-  const unpacked = await unpack(bytes.subarray(packed.from, packed.to), (slice) => walk.take(slice))
-  return unpacked === 'whole' ? refusedBy(reading, walk.whole()) : { kind: unpacked }
+  const how = await unpack(bytes.subarray(waiting.packed.from, waiting.packed.to), (slice) => walk.take(slice), room)
+  if (how !== 'whole') return { kind: how }
+  return walk.whole() ? null : { kind: 'damaged' }
 }
 
 /** The refusal of a file of so many bytes, where they are more than a file may have; else nothing. A door asks it before it reads a file. */
 export const tooLargeFor = (bytes: number): Refused | null => (bytes > DRAWIO_LIMITS.fileBytes ? { kind: 'tooLarge' } : null)
 
+const byNumber = (a: { number: number }, b: { number: number }): number => a.number - b.number
+
 /**
- * Reads the bytes of a draw.io file into a diagram named as the file. It answers for any bytes: a file that it does
- * not read is refused with its reason, and no text of the whole file is ever made.
+ * Reads the bytes of a draw.io file into a diagram for each of its pages. A file of one page makes a diagram named
+ * as the file; of several, each is named as its page (`pageNameOf`). It answers for any bytes: a file that it
+ * does not read is refused with its reason, and no text of the whole file is ever made. A plain page is made as
+ * the walk of the file meets it and a page in the compressed form after that walk, so where a file mixes both
+ * the plain pages come first to what the pages may hold together.
  *
  * `progress`: told how far the reading is and waited for (`teller` of progress.ts says when). With none the
- * reading never waits.
+ * reading waits only for the pages in the compressed form.
  */
 export async function readDrawio(bytes: Uint8Array, fileName: string, { progress }: { progress?: DrawioListener } = {}): Promise<DrawioRead> {
   const tooLarge = tooLargeFor(bytes.length)
   if (tooLarge) return { refused: tooLarge }
-  const reading = new Reading()
+  const made: Made[] = []
+  const notOpened: PageNotOpened[] = []
+  const waiting: Waiting[] = []
+  /** The page in hand is a diagram from here on, or is said with its reason and counts for nothing. */
+  const take = (refused: Refused | null = null): void => {
+    const page = refused ?? pageOf(reading, fileName)
+    if ('doc' in page) return void made.push(page)
+    reading.givesBack()
+    notOpened.push({ number: reading.number, refused: page })
+  }
+  const reading: Reading = new Reading(() => (reading.packed === null ? take() : void waiting.push(reading.waits(reading.packed))))
   const walk = new XmlWalk(reading, ASKS)
   const tell = progress ? teller(progress, bytes.length) : null
   const step = tell ? stepOf(bytes.length) : DRAWIO_LIMITS.slice
@@ -74,15 +118,18 @@ export async function readDrawio(bytes: Uint8Array, fileName: string, { progress
     taken = walk.take(bytes.subarray(at, at + step))
     if (tell && taken && at + step < bytes.length) await tell(at + step, soFar(reading.others, reading.connectors))
   }
-  let refused = refusedBy(reading, taken && walk.whole())
-  // A plain page is read by now: only a page in the compressed form is waited for.
-  if (!refused && reading.packed !== null) refused = await unpackedPage(reading, reading.packed, bytes)
-  if (refused) return { refused }
-  const placed = shapesOf(reading)
-  if (placed.shapes.length === 0) return { refused: { kind: 'nothingDrawn' } }
-  const connectors = connectorsOf(reading, placed)
-  const counts = { pages: reading.pages, shapes: placed.shapes.length, connectors: connectors.length }
-  const read = { doc: documentOf(fileName, placed, connectors), counts, leftOut: leftOutOf(reading.tally) }
-  if (tell) await tell(bytes.length, soFar(counts.shapes, counts.connectors), true)
-  return read
+  if (!reading.began) return { refused: { kind: 'notDrawio' } }
+  if (!(taken && walk.whole())) return { refused: { kind: 'damaged' } }
+  reading.fileEnds()
+  const room = unpackingRoom()
+  for (const page of waiting) take(await unpacked(reading, page, bytes, room))
+  notOpened.sort(byNumber)
+  if (made.length === 0) return { refused: notOpened[0]?.refused ?? { kind: 'nothingDrawn' } }
+  const alone = reading.pages === 1
+  const pages = made.sort(byNumber).map(({ written, ...page }) => (alone ? page : { ...page, doc: { ...page.doc, name: pageNameOf(written, fileName, page.number) } }))
+  if (tell) await tell(bytes.length, soFar(sum(pages, 'shapes'), sum(pages, 'connectors')), true)
+  return { pages, inFile: reading.pages, notOpened }
 }
+
+/** How many shapes, or connectors, the pages hold together. */
+const sum = (pages: readonly DrawioPage[], of: keyof DrawioPage['counts']): number => pages.reduce((all, page) => all + page.counts[of], 0)

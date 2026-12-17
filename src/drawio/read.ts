@@ -3,6 +3,7 @@ import type { Held, XmlListener } from '../solid/model/xml'
 import { FIRST_ELEMENT } from './firstElement'
 import { cutTo } from '../model/line'
 import { emptyTally } from './kinds'
+import type { Tally } from './kinds'
 import { labelOf } from './label'
 import { DRAWIO_LIMITS } from './limits'
 import { numberOf } from './number'
@@ -106,28 +107,44 @@ function readOf(value: Held, most: number): Read {
   return { text: text ?? '', whole: value.whole && value.length <= most && text !== null }
 }
 
+/** A page in the compressed form that waits to be unpacked: its number, its name as written, where its words stand, and what was counted of it. */
+export interface Waiting {
+  number: number
+  name: string
+  packed: Span | 'parted'
+  tally: Tally
+}
+
 /**
- * WHO LISTENS TO THE WALK OF A draw.io FILE. Of the file's first page it keeps the cells, so many of each kind
- * at the most, and counts the rest, so that what it holds is bounded by those figures and not by the file. What it
- * does not read is counted. The ids of the file live in `byId` and nowhere else.
+ * WHO LISTENS TO THE WALK OF A draw.io FILE. It keeps the cells of ONE page at a time, and says `ended` when that
+ * page is whole: whoever hears it takes what it needs of the page before the next begins. Of the pages of a file
+ * together it keeps so many cells of each kind at the most, and counts the rest, so that what it holds is bounded
+ * by those figures and not by the file; the pages after the most that are read are counted and looked at no
+ * further. What it does not read is counted. The ids of a page live in `byId` and nowhere else.
  */
 export class Reading implements XmlListener {
-  /** The cells that are kept, in the order of the file. */
-  readonly cells: Cell[] = []
-  readonly byId = new Map<string, Cell>()
-  readonly tally = emptyTally()
+  /** The cells of the page in hand that are kept, in the order of the file. */
+  cells: Cell[] = []
+  byId = new Map<string, Cell>()
+  tally = emptyTally()
   /** The cell that has no parent, which the layers lie under. */
   first: Cell | null = null
   /** The pages of the file. */
   pages = 0
-  /** The cells that are connectors, and the cells that are none and have a parent, the first layer aside: all of them, kept or not. */
+  /** The number of the page in hand, from 1, and its name as the file writes it. */
+  number = 0
+  name = ''
+  /**
+   * The cells that are connectors, and the cells that are none and have a parent, the first layer of each page
+   * aside: all of them, kept or not, of the page in hand and of every page before it that was taken.
+   */
   connectors = 0
   others = 0
   /** The first element is one that a draw.io file begins with. */
   began = false
   /**
-   * The first page holds words and no cells: it is in the compressed form, and its words stand in these bytes of
-   * the file. `'parted'`: something stands between its words, and they are not read.
+   * The page in hand holds words and no cells: it is in the compressed form, and its words stand in these bytes
+   * of the file. `'parted'`: something stands between its words, and they are not read.
    */
   packed: Span | 'parted' | null = null
 
@@ -139,16 +156,27 @@ export class Reading implements XmlListener {
   /** The characters that the labels of the cells to come may still keep: none once a label was cut to them. */
   private room: number = DRAWIO_LIMITS.labelCharactersInAll
   private paged = false
-  /** Where the text of the first page stands in the file, while the page has no cells, and whether something parts it. */
+  /** Where the text of the page in hand stands in the file, while the page has no cells, and whether something parts it. */
   private text: Span | null = null
   private parted = false
-  /** What the first page unpacks to is being read. */
+  /** What a page unpacks to is being read. */
   private unpacking = false
   private layered = false
+  /** A page is in hand that `ended` was not said of. */
+  private inHand = false
+  /** What was counted of each kind of cell when the page in hand began. */
+  private connectorsBefore = 0
+  private othersBefore = 0
   /** Of the wrapper in hand: its cell has begun, it has an attribute beside its id and its label, and what was counted as not read when it began. */
   private celled = false
+  private readonly ended: () => void
   private detailed = false
   private countedBefore = 0
+
+  /** @param ended said of each page of the file as it is whole, while it is in hand: of a page in the compressed form too, whose cells are not read yet. */
+  constructor(ended: () => void) {
+    this.ended = ended
+  }
 
   begins(name: Held): boolean {
     const place = this.placeOf(name, this.depth === 0 ? OUTSIDE : this.places[this.depth - 1])
@@ -162,6 +190,7 @@ export class Reading implements XmlListener {
     if (place === CELL) this.ofCell(name, value)
     else if (place === WRAPPER) this.ofWrapper(name, value)
     else if (place === GEOMETRY) this.ofGeometry(name, value)
+    else if (place === PAGE && is(name, 'name')) this.name = readOf(value, DRAWIO_LIMITS.labelBytes).text
     return true
   }
 
@@ -178,7 +207,7 @@ export class Reading implements XmlListener {
     return true
   }
 
-  /** Words stand in an element that ends: in the first page where no cells came, they are the page in its compressed form; in a cell they are not read, and counted. */
+  /** Words stand in an element that ends: in a page where no cells came, they are the page in its compressed form; in a cell they are not read, and counted. */
   holds(): boolean {
     const place = this.places[this.depth - 1]
     if (place === PAGE && !this.paged) this.packed = this.parted ? 'parted' : this.text
@@ -186,7 +215,7 @@ export class Reading implements XmlListener {
     return true
   }
 
-  /** Text of the first page, while it has no cells: where it stands is kept as one stretch of the file. */
+  /** Text of the page in hand, while it has no cells: where it stands is kept as one stretch of the file. */
   stands(from: number, to: number): void {
     if (this.depth === 0 || this.places[this.depth - 1] !== PAGE || this.paged) return
     if (this.text === null) this.text = { from, to }
@@ -194,9 +223,55 @@ export class Reading implements XmlListener {
     else this.parted = true
   }
 
-  /** What the first page unpacks to is read next, by a walk of its own: it is that page, and never a file with pages of its own. */
-  unpacks(): void {
+  /** The file has ended: its last page is whole. */
+  fileEnds(): void {
+    this.pageEnds()
+  }
+
+  /** The page in hand as one that waits to be unpacked. */
+  waits(packed: Span | 'parted'): Waiting {
+    return { number: this.number, name: this.name, packed, tally: this.tally }
+  }
+
+  /** What a page that waited unpacks to is read next, by a walk of its own: it is that page, in hand again, and never a file with pages of its own. */
+  unpacks({ number, name, tally }: Waiting): void {
     this.unpacking = true
+    // The walk of a page that ended in its middle left its elements open: this page begins outside them all.
+    this.depth = 0
+    this.begin(number)
+    this.name = name
+    this.tally = tally
+  }
+
+  /** The page in hand is not taken: its cells do not count against what the pages of the file may hold together. */
+  givesBack(): void {
+    this.connectors = this.connectorsBefore
+    this.others = this.othersBefore
+  }
+
+  /** A page begins: nothing is in hand of the one before it. */
+  private begin(number: number): void {
+    this.cells = []
+    this.byId = new Map()
+    this.first = null
+    this.number = number
+    this.name = ''
+    this.packed = null
+    this.paged = false
+    this.text = null
+    this.parted = false
+    this.layered = false
+    this.inHand = true
+    this.connectorsBefore = this.connectors
+    this.othersBefore = this.others
+  }
+
+  /** The page in hand, where there is one, is whole: said once, and what was counted of it is no longer in hand. */
+  private pageEnds(): void {
+    if (!this.inHand) return
+    this.inHand = false
+    this.ended()
+    this.tally = emptyTally()
   }
 
   /** What an element that begins is read as, by where it lies; OUTSIDE where the file is no draw.io file. */
@@ -211,8 +286,11 @@ export class Reading implements XmlListener {
       }
       case FILE:
         if (!is(name, 'diagram')) return this.notRead()
-        // The first page is read; the others are counted as pages and looked at no further.
-        return ++this.pages === 1 ? PAGE : NOT_READ
+        this.pageEnds()
+        // The pages after the most that are read are counted as pages and looked at no further.
+        if (++this.pages > DRAWIO_LIMITS.pages) return NOT_READ
+        this.begin(this.pages)
+        return PAGE
       case PAGE:
         return is(name, FIRST_ELEMENT.page) && !this.paged ? this.page() : this.notRead()
       case MODEL:
@@ -242,10 +320,10 @@ export class Reading implements XmlListener {
     }
   }
 
-  /** The cells of the one page that is read begin. A page that is the whole file is the file's one page. */
+  /** The cells of the page in hand begin. A page that is the whole file is the file's one page. */
   private page(): number {
+    if (this.pages === 0) this.begin(++this.pages)
     this.paged = true
-    this.pages ||= 1
     return MODEL
   }
 
