@@ -8,6 +8,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { EXPORT_FORMATS, EXPORT_WHATS } from '../server'
 import type { ExportFormat } from '../server'
+import { exportReady, EXPORT_READY_MS } from '../server/testing/exportReady'
 import { show } from '../src/api/fields'
 import { documentFileName, exportFileName } from '../src/export/download'
 import { NAME, TECH } from '../src/name.mjs'
@@ -56,6 +57,8 @@ async function serverNaming(disposition: string): Promise<string> {
   open.push(server)
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 }
+
+beforeAll(exportReady, EXPORT_READY_MS)
 
 beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'export-keeps-'))

@@ -176,7 +176,8 @@ async function folderRequests(page: Page, refuse: () => boolean): Promise<string
     }
     // A built copy names its files by what they hold: one of them is the folder's by its words or by its rules.
     if (!/\/assets\//.test(url)) return route.continue()
-    const response = await route.fetch()
+    // A connection that the server closed under the request is asked for again.
+    const response = await route.fetch({ maxRetries: 2 })
     const body = await response.text()
     if (!body.includes(PLACE_SAYS.observe) && !body.includes('.lean-top')) return route.fulfill({ response })
     seen.push(url)

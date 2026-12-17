@@ -11,7 +11,7 @@ import type { ExportRequestOptions } from './render'
  * were asked for. (The stage's own picture, a PNG or the one that opens a PDF, is drawn from the copy as it is.)
  * Held here without Chromium: the browser is a stand-in that keeps the job it was handed.
  */
-const page = vi.hoisted(() => ({ jobs: [] as Array<{ options: { layerIds?: string[] } }> }))
+const page = vi.hoisted(() => ({ jobs: [] as Array<{ doc: ArchDocument; focus: string[] | null; options: { layerIds?: string[] } }> }))
 
 vi.mock('playwright-core', () => {
   const standIn = {
@@ -19,7 +19,7 @@ vi.mock('playwright-core', () => {
     goto: async () => undefined,
     waitForFunction: async () => undefined,
     // A page is asked twice: for its fonts, and then, with the job, for the file.
-    evaluate: async (_inPage: unknown, job?: { options: { layerIds?: string[] } }) => {
+    evaluate: async (_inPage: unknown, job?: (typeof page.jobs)[number]) => {
       if (job !== undefined) page.jobs.push(job)
       return { base64: '', filename: 'picture' }
     },
@@ -60,5 +60,18 @@ describe('a PDF the page makes', () => {
 
   it('of the whole drawing: nothing is said of layers, and a layer hidden on the drawing keeps its ghost lines', async () => {
     expect(await layersHanded({})).toBeUndefined()
+  })
+})
+
+describe('a picture of one layer that names shapes too', () => {
+  it('closes in on the shapes that were named alone, in a copy of the drawing that hides the other layers', async () => {
+    const doc = tiers()
+    doc.nodes.n_c = createNode({ id: 'n_c', layerId: 'upper' })
+    const exporter = new Exporter({ appUrl: () => 'http://app.test' })
+    await exporter.export(doc, 'png', { layer: 'Upper', shapes: ['n_c'], settle: 0 }).finally(() => exporter.close())
+    expect(page.jobs).toHaveLength(1)
+    expect(page.jobs[0].focus).toEqual(['n_c'])
+    expect(page.jobs[0].doc.layers.map((layer) => [layer.id, layer.visible])).toEqual([[doc.layers[0].id, false], ['upper', true]])
+    expect(doc.layers.every((layer) => layer.visible)).toBe(true)
   })
 })

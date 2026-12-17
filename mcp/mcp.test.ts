@@ -10,6 +10,7 @@ import { ArchClient } from '../cli/client'
 import { ALREADY_OPEN, IN_A_TAB_BEHIND } from '../cli/openOnce'
 import { OPS } from '../cli/vocabulary'
 import { startServer } from '../server'
+import { exportReady, EXPORT_READY_MS } from '../server/testing/exportReady'
 import { follow } from '../server/testing/follow'
 import { SLOW_RUNNER } from '../server/testing/slowRunner'
 import { catalogue, OP_NAMES } from '../src/api'
@@ -72,6 +73,8 @@ async function toolNamed(name: string): Promise<{ description: string; inputSche
   if (!tool) throw new Error(`The server lists no tool called ${name}.`)
   return { description: tool.description ?? '', inputSchema: { properties: tool.inputSchema.properties ?? {} } }
 }
+
+beforeAll(exportReady, EXPORT_READY_MS)
 
 beforeAll(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'arch3d-mcp-'))

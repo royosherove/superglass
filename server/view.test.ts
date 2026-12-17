@@ -168,6 +168,25 @@ describe('the view of a diagram: /api/diagrams/:id/ui', () => {
     await expect.poll(async () => (await call('GET', '/api/diagrams/factory/ui')).body.view).toBeNull()
   })
 
+  it('refuses a diagram that was named and that no shape opens, by its name and by its id, and tells no tab', async () => {
+    // The same drawing without its one way into the diagram inside: stored whole, it keeps that diagram.
+    const { document } = (await call('GET', '/api/diagrams/factory')).body
+    delete document.nodes.n1.explodesTo
+    expect((await call('PUT', '/api/diagrams/no-way-in', { document })).status).toBe(201)
+    const tab = await listen('/api/diagrams/no-way-in/events?client=browser-noway1')
+    expect((await tab.next()).event).toBe('hello')
+    for (const named of ['Inside planner', 'g1']) {
+      const refused = await call('POST', '/api/diagrams/no-way-in/ui', { diagram: named, actions: [{ type: 'select', shapes: ['Router'] }] })
+      expect(refused.status).toBe(400)
+      expect(refused.body.error).toBe(`"diagram" ${JSON.stringify(named)} cannot be shown: no shape opens that sub-diagram.`)
+    }
+    // The first list that the tab hears of is the next one that is taken.
+    const taken = await call('POST', '/api/diagrams/no-way-in/ui', { actions: [{ type: 'select', shapes: ['Coder'] }] })
+    expect(taken.status).toBe(200)
+    expect((await tab.next()).data.actions).toEqual(taken.body.actions)
+    tab.close()
+  })
+
   it('shows only the shapes that a rule matches: the action is sent on with their ids, in the diagram on the stage', async () => {
     const tab = await listen('/api/diagrams/factory/events?client=browser-rule01')
     await tab.next()

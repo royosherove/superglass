@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createNode } from '../src/model/defaults'
 import { contentOf, flattenToRoot, subDiagramsOf } from '../src/model/diagrams'
 import { docAsOf, thereIn } from '../src/model/phases'
@@ -12,6 +12,7 @@ import { startServer } from './app'
 import { PHASE_WAY } from './pictureNames'
 import { Exporter } from './render'
 import type { ExportedFile, ExportRequestOptions } from './render'
+import { exportReady, EXPORT_READY_MS } from './testing/exportReady'
 
 /**
  * An export asked with "phase" is of the drawing as of that phase: what is there in it, each shape as it is and
@@ -94,6 +95,8 @@ function there(doc: ArchDocument, phase: string, diagram: string | null = null):
 
 /** The shape of a drawing that an SVG draws, by its id: the group that carries its kind and its place. */
 const shapeDrawn = (svg: string, id: string): string => new RegExp(`<g[^>]* data-id="${id}"[^>]*>`).exec(svg)?.[0] ?? ''
+
+beforeAll(exportReady, EXPORT_READY_MS)
 
 beforeEach(() => {
   page.jobs.length = 0

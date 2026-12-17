@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
+import { exportReady, EXPORT_READY_MS } from '../server/testing/exportReady'
 import { follow } from '../server/testing/follow'
 import { asText, packPage, setPage } from '../src/api/packPage'
 import { variableNames } from '../src/api/variables.mjs'
@@ -32,6 +33,8 @@ import { COMMANDS, commandHelp, run, topHelp } from './run'
  */
 
 let root: string
+
+beforeAll(exportReady, EXPORT_READY_MS)
 
 beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'arch3d-cli-'))

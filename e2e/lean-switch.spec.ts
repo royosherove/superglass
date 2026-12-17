@@ -280,13 +280,13 @@ async function toNextStop(page: Page, key: string): Promise<void> {
   )
 }
 
-/** With Observe open: a breakpoint set by its key on “Review agent”, and the run played to its second pause there (pull request 10). */
+/** With Observe open: a breakpoint set by its key on “Review agent”, the run played to its first pause there and taken by the key of the next stop to the second (pull request 10). */
 async function playToTheStop(page: Page): Promise<void> {
   await runIsReady(page)
   await selectByName(page, 'Review agent')
   await page.keyboard.press('Alt+p')
   await toNextStop(page, PLAY_KEY)
-  await toNextStop(page, PLAY_KEY)
+  await toNextStop(page, 'Alt+j')
   await expect(page.getByText(/^Paused at Review agent: pull request 10\./).first()).toBeVisible()
   await expect.poll(async () => (await seven(page)).stopped).toBe(true)
   await viewAtRest(page)

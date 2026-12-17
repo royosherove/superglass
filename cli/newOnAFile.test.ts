@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -90,6 +90,20 @@ describe('the name of a diagram made on a file', () => {
     const folder = await folderOfItsOwn()
     expect(await nameMade(['new', typed, '--file', path.join(folder, 'named.superglass.json')], folder)).toBe(kept)
     expect(await nameMade(['new', typed], folder)).toBe(kept)
+  })
+})
+
+describe('a diagram whose name is empty', () => {
+  it.each([
+    ['spaces alone as the argument', ['new', '  ']],
+    ['nothing after --name', ['new', 'x', '--name', '']],
+  ])('is not made, and the command says why: %s', async (_way, args) => {
+    const folder = await folderOfItsOwn()
+    const answer = await said(args, folder)
+    expect(answer.exit).toBe(EXIT.usage)
+    expect(answer.err.split('\n')[0]).toBe('superglass: The name is empty.')
+    expect(answer.out).toBe('')
+    expect(await readdir(folder)).toEqual([])
   })
 })
 
