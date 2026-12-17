@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { backTo, CONNECT, landsConnected, MENU, MORE_ROWS, PLACE_SAYS, SHAPE, TEXT } from '../src/factory/words/leanLines.ts'
 import { ALONE_KEY, edgeCount, ENTER_WORD, lastNodeIds, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { pressOrRun } from './keys.ts'
 
 /*
  * WHAT THE RAIL OF TOOLS AND SHAPES GAVE, BY THE SIMPLE UI's OWN ROADS (UI-v2). The classic UI's rail at the
@@ -302,13 +303,13 @@ async function folderAsked(page: Page): Promise<string[]> {
 }
 
 for (const { where, query, rowsBy } of WALKS) {
-  test(`what the rail gave, in ${where}, the tools: Esc goes back to Select and the place line says so, and so do a second press on lit “Connect” and V; H takes the Hand, which the foot names with Esc as its way back, and so does “Find”; “Connect” by a press and by C; “Text” by a press and by T, and a press on the drawing lands the text there with its name open`, async ({ page }) => {
+  test(`what the rail gave, in ${where}, the tools: Esc goes back to Select and the place line says so, and so do a second press on lit “Connect” and the command of Select; the command of the Hand takes it, which the foot names with Esc as its way back, and so does “Find”; “Connect” by a press and by its command; “Text” by a press and by its command, and a press on the drawing lands the text there with its name open`, async ({ page }) => {
     const errors = await opened(page, query)
     const [select, hand] = [await titleOf(page, 'tool.select'), await titleOf(page, 'tool.hand')]
     const [connect, text] = [tool(page, CONNECT), tool(page, TEXT)]
 
-    // Connect by its key: the button is lit. Esc goes back to Select, and the place line says so.
-    await page.keyboard.press('c')
+    // Connect by its command (a letter typed on the drawing here starts the name of a shape): the button is lit. Esc goes back to Select, and the place line says so.
+    await pressOrRun(page, 'tool.connect')
     await expect(connect).toHaveAttribute('aria-pressed', 'true')
     expect(await inHand(page)).toBe('connect')
     await page.keyboard.press('Escape')
@@ -323,11 +324,11 @@ for (const { where, query, rowsBy } of WALKS) {
     await expect(connect).toHaveAttribute('aria-pressed', 'false')
     expect(await inHand(page)).toBe('select')
 
-    // The Hand has no button: H takes it, the foot names it by its command's own title with Esc as its way back, and V is Select.
-    await page.keyboard.press('h')
+    // The Hand has no button: its command takes it, the foot names it by that command's own title with Esc as its way back, and the command of Select goes back.
+    await pressOrRun(page, 'tool.hand')
     await expect(page.locator(SENTENCE)).toHaveText(new RegExp(`^${escaped(hand)}: .+\\bEsc\\b`))
     expect(await inHand(page)).toBe('hand')
-    await page.keyboard.press('v')
+    await pressOrRun(page, 'tool.select')
     await expect.poll(() => inHand(page)).toBe('select')
 
     // The Hand by “Find”: its title typed, Return. Esc puts it down.
@@ -360,8 +361,8 @@ for (const { where, query, rowsBy } of WALKS) {
     await page.keyboard.press('Enter')
     await expect.poll(() => ui<unknown>(page, 'editing'), { message: 'the name is closed' }).toBeNull()
 
-    // Text by its key; Esc puts it down and adds nothing.
-    await page.keyboard.press('t')
+    // Text by its command; Esc puts it down and adds nothing.
+    await pressOrRun(page, 'insert.text')
     await expect(text).toHaveAttribute('aria-pressed', 'true')
     expect(await placing(page)).toEqual({ kind: 'text' })
     await page.keyboard.press('Escape')
@@ -370,7 +371,7 @@ for (const { where, query, rowsBy } of WALKS) {
     expect(errors).toEqual([])
   })
 
-  test(`what the rail gave, in ${where}, the shapes: “Shape…”, a family’s name and a row land a kind with its name open, and the list then opens on the kinds used last, that kind first; a basic shape by its family’s row and by its key, “Shape…” lit while it is in the hand; typed words find a kind of the catalogue, a service of AWS, a resource type after the other rows, and a copied pack’s shape, which a press lands`, async ({ page }) => {
+  test(`what the rail gave, in ${where}, the shapes: “Shape…”, a family’s name and a row land a kind with its name open, and the list then opens on the kinds used last, that kind first; a basic shape by its family’s row and by its command, “Shape…” lit while it is in the hand; typed words find a kind of the catalogue, a service of AWS, a resource type after the other rows, and a copied pack’s shape, which a press lands`, async ({ page }) => {
     await aCopiedPack(page)
     const errors = await opened(page, query)
     await page.waitForFunction((id) => (window.__app.allCommands() as Array<{ id: string }>).some((one) => one.id === id), COPIED)
@@ -401,8 +402,8 @@ for (const { where, query, rowsBy } of WALKS) {
     await page.keyboard.press('Enter')
     await page.keyboard.press('Escape')
 
-    // Its key puts the outline in the hand, “Shape…” lit for as long; a press on the drawing lands it.
-    await page.keyboard.press((await keyOf(page, OUTLINE.command)).toLowerCase())
+    // Its command puts the outline in the hand, “Shape…” lit for as long; a press on the drawing lands it.
+    await pressOrRun(page, OUTLINE.command)
     await expect(page.locator(SHAPE_BUTTON)).toHaveAttribute('aria-pressed', 'true')
     expect(await placing(page)).toEqual({ kind: OUTLINE.kind })
     await pressAt(page, await freeSpot(page))

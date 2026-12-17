@@ -579,7 +579,7 @@ test('the first frame of a load in the simple UI holds both lines with their she
     expect(seen.stage, `by ${load}: the stage’s box in every frame`).toHaveLength(1)
     await expect(page.locator('.chrome-toast'), `by ${load}: nothing is said`).toHaveCount(0)
     // The classic UI's commands, and the simple UI's own beyond them, by name.
-    expect(await commandIds(page), `by ${load}: the ids in the list`).toEqual([...ids, 'view.shell.bars', 'view.shell.keepSide', 'view.shell.keepUnder', 'view.shell.more'].sort())
+    expect(await commandIds(page), `by ${load}: the ids in the list`).toEqual([...ids, 'view.shell.bars', 'view.shell.keepSide', 'view.shell.keepUnder', 'view.shell.letters', 'view.shell.more'].sort())
   }
   expect(errors).toEqual([])
 })

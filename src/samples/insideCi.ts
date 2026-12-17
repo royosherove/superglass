@@ -6,8 +6,9 @@ import { fill, layerTint, lineColor } from './palette'
  * "Inside CI": what a CI shape explodes into.
  *
  * A pull request event starts three jobs side by side (lint, build and test, security scan); when they are
- * done the change is either ready for review or a failed build. One flat layer: a sub-diagram can be as
- * simple as a whiteboard sketch.
+ * done the change is either ready for review or a failed build. One flat layer: the event, the jobs, the
+ * verdict and the two ends are one pass of one pull request, read west to east, and a second layer would split
+ * what is one thing.
  *
  * The rows are far enough apart for a name under each shape, and no connector touches the south side of a
  * shape, where that name hangs when the shape theme draws the shape as a picture (see softwareFactory.ts).

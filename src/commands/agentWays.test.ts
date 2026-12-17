@@ -39,6 +39,7 @@ const LAID_BY_THE_PAGE: Readonly<Record<string, string>> = {
   'view.shell.bars': 'src/ui/lean/leanCommands.ts',
   'view.shell.keepSide': 'src/ui/lean/leanCommands.ts',
   'view.shell.keepUnder': 'src/ui/lean/leanCommands.ts',
+  'view.shell.letters': 'src/ui/lean/leanCommands.ts',
 }
 
 const noWay = (id: string): string =>

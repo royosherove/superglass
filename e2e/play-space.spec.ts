@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { drag, nodePosition, openApp, settled, shapeOnPage, ui } from './helpers.ts'
+import { drag, inSimpleInterface, nodePosition, openApp, settled, shapeOnPage, ui } from './helpers.ts'
 import { PLAY_KEY, pressOrRun } from './keys.ts'
 
 /*
@@ -44,7 +44,7 @@ const view = (page: Page): Promise<string> => page.evaluate(() => JSON.stringify
 
 for (const [name, query] of Object.entries(INTERFACES)) {
   test.describe(`in the ${name} interface`, () => {
-    test('Space plays and pauses in Basic and in AI factory, P does nothing, and a held Space turns Play once', async ({ page }) => {
+    test('Space plays and pauses in Basic and in AI factory, P plays nothing, and a held Space turns Play once', async ({ page }) => {
       for (const app of ['basic', 'factory'] as const) {
         await open(page, query, app)
         await page.keyboard.press(PLAY_KEY)
@@ -56,6 +56,8 @@ for (const [name, query] of Object.entries(INTERFACES)) {
         await page.keyboard.press('p')
         await settled(page)
         expect([await plays(page, app), await turns()], `${app}: P turns nothing`).toEqual([false, 0])
+        // In the simple UI a letter typed on the drawing starts the name of a shape: Escape gives the keyboard back to the drawing.
+        if (await inSimpleInterface(page)) await page.keyboard.press('Escape')
 
         // Held down: the keyboard sends the key again and again until it comes up.
         await page.keyboard.down(PLAY_KEY)

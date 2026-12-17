@@ -701,7 +701,7 @@ test('at a page’s first switch from the classic UI the tool line’s place sta
   expect(errors).toEqual([])
 })
 
-test('“Connect” is lit while in the hand and a second press puts it down: by the pointer in Build, in the distraction-free build and on a plain diagram, and by the key C with Esc; lit, the button wears another colour, and the keyboard is not left on it; with the interface hidden none of the three is in the page', async ({ page }) => {
+test('“Connect” is lit while in the hand and a second press puts it down: by the pointer in Build, in the distraction-free build and on a plain diagram, and by its command with Esc; lit, the button wears another colour, and the keyboard is not left on it; with the interface hidden none of the three is in the page', async ({ page }) => {
   const errors = await opened(page, LEAN)
   await expect(page.locator(WORDS)).toHaveText([SHAPE, CONNECT, TEXT])
   const connect = tool(page, CONNECT)
@@ -723,8 +723,9 @@ test('“Connect” is lit while in the hand and a second press puts it down: by
     await expect.poll(colour, { message: `${where}: put down, it wears its own colour` }).toBe(unlit)
   }
   await litAndPutDown('Build')
-  await page.keyboard.press('c')
-  await expect.poll(() => lit(page), { message: 'by the key C' }).toEqual([false, true, false])
+  // By its command: a letter typed on the drawing here starts the name of a shape.
+  await pressOrRun(page, 'tool.connect')
+  await expect.poll(() => lit(page), { message: 'by its command' }).toEqual([false, true, false])
   await page.keyboard.press('Escape')
   await expect.poll(() => lit(page), { message: 'Esc puts it down' }).toEqual([false, false, false])
 
@@ -1474,8 +1475,11 @@ test('the slash, ai agent and one Return put an AI agent on the drawing with its
 const WORDS_TYPED = 'Hello there'
 /** How tall the words of a text that was just dropped stand on the page at the least, in px (`NEW_TEXT_PX` of src/scene/interaction/newText.ts). */
 const NEW_TEXT_PX = 16
-/** The two ways a text comes into the hand where the tool line stands. */
-const BOTH_ROADS = ['“Text”', 'the key T'] as const
+/** How a text comes into the hand where the tool line stands: by the button alone: there a letter typed on the drawing starts the name of a shape. */
+const BY_THE_BUTTON = ['“Text”'] as const
+/** One row keeps the key too: there the case first gives the typed letters back to the shortcuts, by the simple UI's own command. */
+const BY_THE_KEY_TOO = ['“Text”', 'the key T'] as const
+const LETTERS_RUN_SHORTCUTS = 'view.shell.letters'
 /** The field of a shape's words on the drawing, around what is typed in it. */
 const WORDS_FIELD = '[data-testid="label-editor"]'
 const selected = (page: Page) => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds as string[])
@@ -1502,10 +1506,10 @@ test.describe('a text on a drawing that is seen whole', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   for (const [drawing, query, empty, roads] of [
-    ['the example as it opens, in 3D', 'shell=lean', false, BOTH_ROADS],
-    ['the example, flat', 'shell=lean&mode=2d', false, BOTH_ROADS],
-    ['an empty drawing, flat', 'shell=lean&mode=2d', true, BOTH_ROADS],
-    ['an empty drawing in 3D', 'shell=lean&mode=3d', true, BOTH_ROADS],
+    ['the example as it opens, in 3D', 'shell=lean', false, BY_THE_BUTTON],
+    ['the example, flat', 'shell=lean&mode=2d', false, BY_THE_KEY_TOO],
+    ['an empty drawing, flat', 'shell=lean&mode=2d', true, BY_THE_BUTTON],
+    ['an empty drawing in 3D', 'shell=lean&mode=3d', true, BY_THE_BUTTON],
     // The classic UI has no tool line: there the key alone, on the example as it opens.
     ['the example in the classic UI', 'shell=full', false, ['the key T']],
   ] as const)
@@ -1516,8 +1520,11 @@ test.describe('a text on a drawing that is seen whole', () => {
         const shapes = await nodeCount(page)
         const spot = await spotOf(page, 0.22, 0.3)
         await page.mouse.move(spot.x - 60, spot.y - 40, { steps: 3 })
-        if (road === 'the key T') await page.keyboard.press('t')
-        else await press(page, tool(page, TEXT))
+        if (road === 'the key T') {
+          // In the simple UI T is the key of Text once the typed letters run their shortcuts again.
+          if (query.startsWith('shell=lean')) expect(await page.evaluate((id) => window.__app.runCommand(id) as boolean, LETTERS_RUN_SHORTCUTS)).toBe(true)
+          await page.keyboard.press('t')
+        } else await press(page, tool(page, TEXT))
         await expect.poll(() => ui<{ kind?: string } | null>(page, 'placing'), { message: 'a text is in the hand' }).toEqual({ kind: 'text' })
 
         await page.mouse.move(spot.x, spot.y, { steps: 5 })

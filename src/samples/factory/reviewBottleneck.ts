@@ -191,7 +191,7 @@ export function reviewBottleneck(theme?: string): ArchDocument {
 
   /* -------------------------------------------------------------- views */
 
-  d.view('overview', 'Overview', orbitPose([0, 120, 0], 24, 36, 3500))
+  d.view('overview', 'Overview', orbitPose([320, 0, 500], 24, 36, 3500))
   d.view('lanes', 'The reviewer agents', orbitPose([600, 40, 260], -30, 28, 2000))
 
   // Which thing to try of the playbook each of the example's own what-ifs is (ai-factory-toc.md, T5.3): one more

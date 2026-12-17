@@ -1,5 +1,5 @@
 import { nameInMarks, nameInMarksWhole, nameOnOneLine, textSaid } from '../../api/labelSaid'
-import { phaseBrings, thingsSaid } from '../../api/roadmapText'
+import { changedTo, phaseBrings, thingsSaid } from '../../api/roadmapText'
 import { lettersOf } from '../../model/letters'
 import type { PhaseNews, PhaseNewsList, PhaseRemoval } from '../../model/phases'
 import type { Phase } from '../../model/types'
@@ -280,7 +280,7 @@ export function sameAgainSays(one: boolean): string {
  * it stands elsewhere, or both.
  */
 export function changesFromSays(phase: string, to: string | undefined, moved: boolean): string {
-  const what = [...(to === undefined ? [] : [`changed to ${nameOnOneLine(to)}`]), ...(moved ? ['moved'] : [])].join(' and ')
+  const what = [...(to === undefined ? [] : [changedTo(to)]), ...(moved ? ['moved'] : [])].join(' and ')
   return `From ${nameInRoom(phase, NAME_ROOM_ALONE)} on: ${what}.`
 }
 

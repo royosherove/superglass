@@ -1,6 +1,7 @@
 import { browserKey, readItem, writeItem } from '../store/browserMemory'
 import { useUI } from '../store/uiStore'
-import { typesText } from '../ui/kit/chord'
+import { letterDoesHere } from '../ui/chrome/leanPlace'
+import { isImeKey, typesText } from '../ui/kit/chord'
 import { keysRest } from './meta'
 import { heardWhilePresenting } from './presentKeys'
 import { installTextSelection, textIsSelected } from './textSelection'
@@ -751,6 +752,50 @@ function runsByKey(cmd: Command): boolean {
 }
 
 /**
+ * The letter that a press types on its own, or null: one letter of any alphabet as it was typed, with Shift not
+ * held (Caps Lock is no Shift), with no ⌘, Ctrl or Option, not with AltGr off a Mac, and no key of a word that an
+ * input method is putting together. A dead key is named and types nothing yet: it is no letter.
+ */
+function letterTyped(e: KeyboardEvent): string | null {
+  if (e.shiftKey || !typesText(e) || typedWithAltGr(e) || isImeKey(e)) return null
+  return /^\p{L}$/u.test(e.key) ? e.key : null
+}
+
+/**
+ * Whether a letter typed on the drawing now starts the name of a shape and is no shortcut: where the simple UI
+ * gives the letters to the names (`letterDoesHere`), unless a dialog is open, the stage is presented or input
+ * is held: there the key is kept by the rules of every chord.
+ */
+function letterStartsName(): boolean {
+  const ui = useUI.getState()
+  return ui.dialog === null && !ui.presenting && !inputHeld() && letterDoesHere(singleKeys) === 'name'
+}
+
+/** A panel, a menu, a select or a dialog of the kit that is open in the page: each wears its layer (src/ui/kit/layer.ts). */
+const OPEN_KIT_LAYER = '[data-k-layer]'
+
+/** What opens the list of shapes with a first text in its field, and answers whether it did; none until the simple UI lays it. */
+let shapesDoor: ((text: string) => boolean) | null = null
+
+/**
+ * The simple UI lays the door of its list of shapes as it starts (src/ui/lean/leanCommands.ts), so that this
+ * file imports nothing of the simple UI's lines; null takes it away.
+ */
+export function layShapesDoor(door: ((text: string) => boolean) | null): void {
+  shapesDoor = door
+}
+
+/**
+ * Opens the list of shapes with a typed letter as the first text of its field, and answers whether it did.
+ * Nothing opens at a held key that repeats, while a press of the pointer is down on the stage, while a panel of
+ * the kit is open, and where the list has no door: the interface is hidden.
+ */
+function letterOpensShapes(e: KeyboardEvent, letter: string, page: Document): boolean {
+  if (e.repeat || useUI.getState().gesture !== null || page.querySelector(OPEN_KIT_LAYER) !== null) return false
+  return shapesDoor?.(letter) ?? false
+}
+
+/**
  * Installs the global keydown handler that maps key chords to commands.
  * Returns an uninstall function.
  *
@@ -763,6 +808,10 @@ function runsByKey(cmd: Command): boolean {
  *   chrome normally. Space, which plays everywhere else, belongs to it only where the keyboard reached the
  *   control and the control does not hand the key on (`keepsKey`): this is the one rule of who has Space.
  * - While single-character shortcuts are off (`setSingleKeysEnabled`) a character on its own is no shortcut.
+ * - Where the simple UI gives the letters to the names of shapes (Build and Basic, by a person's choice), a letter
+ *   typed on the drawing with nothing held is no shortcut: it opens the list of shapes with itself in the field
+ *   (`letterOpensShapes`), and where that list cannot open it does nothing. In a field, in a dialog, in front of
+ *   a room and during a swap of diagrams the letter is kept by the rules below, as any key.
  * - While the stage is being presented a key runs only what ./presentKeys.ts lists (`silentBeforeARoom`). Every
  *   other chord of the app is swallowed and does nothing, the chord of a `passthrough` command too: a paste does
  *   not land on the drawing in front of a room. Tab, which then selects nothing, moves keyboard focus.
@@ -840,6 +889,16 @@ export function installHotkeys(target: Window = window): () => void {
     const midWord = typing && !inInput && (swapping || e.timeStamp - droppedAt < TYPING_PAUSE_MS)
     if (midWord) droppedAt = e.timeStamp
     else if (!BARE_MODIFIERS.includes(e.key)) endTyping()
+
+    const letter = letterTyped(e)
+    if (letter !== null && !inInput && !midWord && letterStartsName()) {
+      // Cancelled where the list opened: its field has the keyboard by now and would get the letter a second time.
+      if (letterOpensShapes(e, letter, target.document)) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+      return
+    }
 
     // A key can be read two ways (the digit row: by its place and by its character). The reading that has a
     // command that can run now wins; else the first that is bound at all. So a German Shift+7, which types "/",

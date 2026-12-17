@@ -474,6 +474,7 @@ const WAYS: AgentWayTable['ways'] = {
   'view.shell.bars': { person: 'hand' },
   'view.shell.keepSide': { person: 'hand' },
   'view.shell.keepUnder': { person: 'hand' },
+  'view.shell.letters': { person: 'hand' },
   'view.gizmo': { person: 'hand' },
   'view.fullScreen': { person: 'browser' },
   // The what-ifs of a scenario are written in the drawing: one operation tries, changes, joins and keeps them, and another writes one into the drawing.

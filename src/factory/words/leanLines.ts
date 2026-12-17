@@ -354,6 +354,15 @@ export const staysOpen = (what: string, place: string): string => `${leading(wha
 export const noLongerKept = (what: string, place: string): string => `${leading(what)} ${what === OF_SEVERAL ? 'are' : 'is'} no longer kept open in ${place}.`
 /** The place's classic bars were put on, and how they go again: by the same row, named as the list names it; or they were put off. */
 export const classicBarsAre = (on: boolean, place: string): string => (on ? `${leading(FULL)} bars are on in ${place}. “${CLASSIC_BARS_HERE}” in ${MORE} takes them off.` : `${leading(FULL)} bars are off in ${place}.`)
+/** The command that gives the typed letters to the shortcuts, ticked while they are theirs; again gives them back to the names of shapes. */
+export const LETTERS_RUN_SHORTCUTS = 'Typed letters run shortcuts'
+/** What a typed letter does while it starts the name of a shape; `build`, `basic`: the two places where a drawing is made, as their tabs name them. */
+export const lettersStartAName = (build: string, basic: string): string => `In ${build} and ${basic}, type on the drawing and the list of shapes opens with what you typed. Shift with a letter is still a shortcut.`
+/** What it does while it runs its shortcut; `find`: the key of the list of commands, left out where it has none. */
+export const lettersRunShortcuts = (find: string | undefined): string => `A letter runs its shortcut, as in the ${FULL_UI}.${find ? ` ${find} adds a shape by its name.` : ''}`
+/** What it does while single-key shortcuts are off, and the way back; `single`: the title of the command that turns them on. */
+export const lettersDoNothing = (find: string | undefined, single: string): string =>
+  `Single-key shortcuts are off, so a typed letter does nothing. To turn them on, ${find ? `press ${find} and choose “${single}”` : `choose “${single}” in the list of commands`}.`
 
 /*
  * The words of the tool line, which stands above the foot line in the status bar's cell, and what is said when

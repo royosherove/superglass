@@ -5,10 +5,11 @@ import { resetApp } from '../../commands/defs/testkit'
 import { commandHint, commandMeta, commandUnavailable } from '../../commands/meta'
 import { oldTitlesOf } from '../../commands/oldTitles'
 import { paletteRows } from '../../commands/palette/model'
-import { allCommands, getCommand, isEnabled, runCommand, shortcutLabel, unregisterCommands } from '../../commands/registry'
-import { CLASSIC_BARS_SAYS, KEEPING_SAYS } from '../../factory/words/leanLines'
+import { allCommands, getCommand, isEnabled, runCommand, setSingleKeysEnabled, shortcutLabel, unregisterCommands } from '../../commands/registry'
+import { CLASSIC_BARS_SAYS, KEEPING_SAYS, LETTERS_RUN_SHORTCUTS } from '../../factory/words/leanLines'
 import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
 import { startShell } from '../../store/shellChoice'
+import { resetTypedLetters, typedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
 import { classicBarsHere } from '../chrome/leanPlace'
 import { asWhereNoFolderCame, folderHasCome } from '../chrome/leanStands'
@@ -30,8 +31,9 @@ vi.mock('../../scene/interaction', async () => (await import('../../commands/def
 
 const MORE = 'view.shell.more'
 const [BARS, KEEP_SIDE, KEEP_UNDER] = ['view.shell.bars', 'view.shell.keepSide', 'view.shell.keepUnder']
-/** The simple UI's own four, in the order of their letters. */
-const OWN = [BARS, KEEP_SIDE, KEEP_UNDER, MORE]
+const LETTERS = 'view.shell.letters'
+/** The simple UI's own five, in the order of their letters. */
+const OWN = [BARS, KEEP_SIDE, KEEP_UNDER, LETTERS, MORE]
 /** The title of the command that keeps a panel: it names the panel by the app's one word for it. */
 const KEEPS_THE_PANEL = `Keep the ${PANEL_UNDER_DRAWING} open here`
 const ui = () => useUI.getState()
@@ -190,6 +192,25 @@ describe('the commands of the simple UI', () => {
     runCommand(BARS)
     runCommand(BARS)
     expect([getCommand(BARS)!.title, commandHint(BARS) ?? '', ...said()].filter((words) => /classic/i.test(words))).toEqual([])
+  })
+
+  it('holds “Typed letters run shortcuts”, in the group View, with no key and no second line: it gives the typed letters to the shortcuts, is ticked while they are theirs and says what a letter does now; run again it gives them back to the names of shapes; with single-key shortcuts off it turns the choice and says that a letter does nothing, with the way to turn them on', () => {
+    startShell('lean')
+    const find = shortcutLabel('help.palette')
+    const ticked = () => getCommand(LETTERS)?.checked?.()
+    expect([getCommand(LETTERS)?.title, getCommand(LETTERS)?.group, shortcutLabel(LETTERS), commandHint(LETTERS)]).toEqual([LETTERS_RUN_SHORTCUTS, 'View', undefined, undefined])
+    expect([typedLetters(), ticked()]).toEqual(['shape', false])
+
+    runCommand(LETTERS)
+    expect([typedLetters(), ticked(), said()]).toEqual(['shortcuts', true, [`A letter runs its shortcut, as in the advanced UI. ${find} adds a shape by its name.`]])
+    runCommand(LETTERS)
+    expect([typedLetters(), ticked(), said()]).toEqual(['shape', false, ['In Build and Basic, type on the drawing and the list of shapes opens with what you typed. Shift with a letter is still a shortcut.']])
+
+    setSingleKeysEnabled(false)
+    runCommand(LETTERS)
+    expect([typedLetters(), said()]).toEqual(['shortcuts', [`Single-key shortcuts are off, so a typed letter does nothing. To turn them on, press ${shortcutLabel('help.palette')} and choose “${getCommand('help.singleKeys')?.title}”.`]])
+    setSingleKeysEnabled(true)
+    resetTypedLetters()
   })
 
   it('leaves the registry without any of them while the classic UI is in use (a guard)', () => {

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { nodeCount, openApp, viewAtRest } from './helpers.ts'
+import { pressOrRun } from './keys.ts'
 
 /**
  * A shape that is another shape from a later phase on: while that phase is shown the stage draws it so, as an
@@ -244,6 +245,64 @@ for (const [ui, shell] of INTERFACES) {
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(drawnZ).toBe(start.z)
     expect(await stepsOfUndo(page)).toBe(0)
+    expect(errors).toEqual([])
+  })
+
+  test(`in ${ui} a phase in which a shape is another shape counts it as changed in the line of the window, and the roadmap lists it under Changed`, async ({ page }) => {
+    const { errors } = await openTheFile(page, `${EXAMPLE}&mode=2d${shell}`)
+    const news = page.getByTestId('phase-bar').getByTestId('phase-news')
+    /** The line of the window: its words, how far it scrolls and whether its last letters end past its box. */
+    const newsRead = () =>
+      news.evaluate((line) => {
+        const words = document.createRange()
+        words.selectNodeContents(line)
+        return { says: line.textContent, scrolls: line.scrollWidth - line.clientWidth, cut: words.getBoundingClientRect().right > line.getBoundingClientRect().right }
+      })
+    const under = page.getByTestId('phases-dock')
+    /** The list "Changed" of a phase under the table of the roadmap. */
+    const changed = (name: string) => under.locator(`[data-roadmap="lists"][aria-label="${name}"] .roadmap__list`).filter({ has: page.getByRole('heading', { name: 'Changed', exact: true }) })
+    /** The cell "Changed" of a phase's row of the table. */
+    const cell = (name: string) => under.locator('[data-roadmap="row"]').filter({ has: page.getByRole('rowheader', { name, exact: true }) }).locator('td').nth(1)
+
+    await show(page, 'Today')
+    await expect(news).toHaveText('Today: 5 shapes and 4 connectors')
+
+    await show(page, 'Pilot')
+    await expect.poll(newsRead).toEqual({ says: expect.stringMatching(/^Pilot: \d+ new, 1 taken away, 1 changed$/), scrolls: 0, cut: false })
+    // The simple interface keeps the panel under the drawing closed until a person asks for it.
+    if (shell) await pressOrRun(page, 'factory.dock')
+    await expect(under).toBeVisible()
+    // The rows of the roadmap are worked out a moment after the drawing changes: the list and the cell are waited for.
+    await expect(changed('Pilot').locator('li')).toHaveText(['Review: changed to Database'])
+    await expect(cell('Pilot')).toHaveText('1 change')
+
+    // "Scale" changes a number of its own and counts that alone: the database of "Pilot" is not counted again.
+    await show(page, 'Scale')
+    await expect(news).toHaveText(/, 1 changed$/)
+    await expect(changed('Scale').locator('li')).toHaveCount(1)
+    await expect(changed('Scale')).not.toContainText('changed to')
+    await expect(cell('Scale')).toHaveText('1 change')
+
+    // At the largest text the row of the line ends inside the window, and the line of the list lies inside its part.
+    for (const size of ['115', '130', '150']) {
+      await page.locator('.chrome-status__text-size button', { hasText: 'A+' }).click()
+      await expect(page.locator('html')).toHaveAttribute('data-text-size', size)
+    }
+    await show(page, 'Pilot')
+    await expect(news).toHaveText(/, 1 changed$/)
+    const pastWindow = await page.getByTestId('phase-bar').evaluate((bar) => {
+      const row = bar.querySelector('[data-testid="phase-news"]')!.parentElement!
+      return Math.round(Math.max(...[...row.children].map((part) => part.getBoundingClientRect().right)) - bar.getBoundingClientRect().right)
+    })
+    expect(pastWindow).toBeLessThanOrEqual(0)
+    await expect(changed('Pilot').locator('li')).toHaveText(['Review: changed to Database'])
+    const fits = await changed('Pilot').evaluate((part) => {
+      const words = document.createRange()
+      words.selectNodeContents(part.querySelector('li')!)
+      const [line, room] = [words.getBoundingClientRect(), part.getBoundingClientRect()]
+      return { inside: line.left >= room.left - 1 && line.right <= room.right + 1, scrolls: part.scrollWidth - part.clientWidth }
+    })
+    expect(fits).toEqual({ inside: true, scrolls: 0 })
     expect(errors).toEqual([])
   })
 }

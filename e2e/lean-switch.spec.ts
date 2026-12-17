@@ -465,7 +465,7 @@ test('nothing of the list of commands is lost in the simple UI: the same command
 
   await switchByList(page, 'simple')
   // Nothing is lost: the simple UI's list holds every command of the classic UI's, and beyond them its own, by name.
-  expect(await commands()).toEqual([...inClassic, 'view.shell.bars', 'view.shell.keepSide', 'view.shell.keepUnder', 'view.shell.more'].sort())
+  expect(await commands()).toEqual([...inClassic, 'view.shell.bars', 'view.shell.keepSide', 'view.shell.keepUnder', 'view.shell.letters', 'view.shell.more'].sort())
   for (const [at, title] of TITLES.entries()) {
     await typed(page, title)
     await expect(rowsOfList(page).first(), title).toHaveAttribute('data-command', leads[at])

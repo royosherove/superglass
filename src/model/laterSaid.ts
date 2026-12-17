@@ -1,4 +1,4 @@
-import { phasesOf, ranksOf, shapeAsOf } from './phases'
+import { anotherSort, phasesOf, ranksOf, shapeAsOf } from './phases'
 import { differing, laterWritten } from './shapeDiffers'
 import type { ShapeDiffers } from './shapeDiffers'
 import { shapesSettled } from './shapesSettled'
@@ -28,7 +28,7 @@ export function changesFrom(doc: ArchDocument, shapeId: ID): ChangeFrom[] {
   let before = shape
   for (const phase of phasesOf(doc)) {
     const drawn = shapeAsOf(doc, shape, phase.id)
-    const another = drawn.kind !== before.kind || drawn.concept !== before.concept
+    const another = anotherSort(drawn, before)
     // Of everything that the two differ in, an entry as a file holds it keeps what a later phase may say.
     const { from: _from, ...differs } = laterWritten({ from: phase.id, ...differing(before, drawn).differs }) ?? { from: phase.id }
     if (another || Object.keys(differs).length > 0) changes.push({ phase, ...(another && { sort: drawn }), differs })

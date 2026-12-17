@@ -23,7 +23,7 @@ agentcore-on-aws/slides 5 27827 6285323577c4bbed
 agentcore-on-aws/check 0 2 4f53cda18c2baa0c
 agentcore-on-aws/texts 0 2 4f53cda18c2baa0c
 ticket-in-three-phases/drawing 13834 a7eed2225eb314a0
-ticket-in-three-phases/inside/g_reviewer_agent 5989 468a74f1adbae06d
+ticket-in-three-phases/inside/g_reviewer_agent 6007 d82bac8e164912f1
 ticket-in-three-phases/slides 3 32312 7104d763d6662071
 ticket-in-three-phases/check 0 2 4f53cda18c2baa0c
 ticket-in-three-phases/texts 0 2 4f53cda18c2baa0c
@@ -103,12 +103,12 @@ release-in-steps/drawing 30967 0d325c077fe5b00c
 release-in-steps/slides 2 47633 f8702baf65c9f175
 release-in-steps/check 0 2 4f53cda18c2baa0c
 release-in-steps/texts 0 2 4f53cda18c2baa0c
-threats-and-fixes/drawing 25493 fedb8738df3f064b
-threats-and-fixes/slides 2 45346 8b6da219143df9af
+threats-and-fixes/drawing 25493 f4405f5c32eb0a8a
+threats-and-fixes/slides 2 45346 e027be8b2966fe8e
 threats-and-fixes/check 0 2 4f53cda18c2baa0c
 threats-and-fixes/texts 0 2 4f53cda18c2baa0c
-threats-in-layers/drawing 25655 05ceffba7b8fd812
-threats-in-layers/slides 4 80935 ce657a1b5de9af06
+threats-in-layers/drawing 25655 89088ad6e21ebfbf
+threats-in-layers/slides 4 80935 8406499ed7ed8c2b
 threats-in-layers/check 0 2 4f53cda18c2baa0c
 threats-in-layers/texts 0 2 4f53cda18c2baa0c
 c4-three-levels/drawing 12098 695403b8616c4912

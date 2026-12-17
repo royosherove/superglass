@@ -263,8 +263,12 @@ type Door = (typeof DOORS)[number]
  * drawing is one page under a head with its name, and no row of tabs. The other doors are held in both interfaces.
  */
 const doorsOf = (shell: Shell): Door[] => DOORS.filter((door) => shell === 'classic' || door !== 'the tab "Agent"')
-const withoutTheTab = <T extends [door: string, ...rest: unknown[]]>(shell: Shell, doors: T[]): T[] =>
-  doors.filter(([door]) => shell === 'classic' || door !== 'a press on the tab "Agent"')
+/** The plain J from the page is one more: in the simple UI a letter typed on the drawing starts the name of a shape, and the chat's key is Cmd+J (Ctrl+J). */
+const THE_TAB = 'a press on the tab "Agent"'
+const PLAIN_J = 'the plain J from the page'
+const CLASSIC_ALONE = [THE_TAB, PLAIN_J]
+const doorsThere = <T extends [door: string, ...rest: unknown[]]>(shell: Shell, doors: T[], classicAlone: readonly string[] = CLASSIC_ALONE): T[] =>
+  doors.filter(([door]) => shell === 'classic' || !classicAlone.includes(door))
 
 /** Holds the answers from the moment the function it resolves to is called. Laid after the stand-in, so that it is asked first. */
 async function heldAnswers(page: Page, held: Held): Promise<() => void> {
@@ -496,12 +500,14 @@ for (const shell of SHELLS) {
     })
   }
 
-  for (const [door, take, holds] of withoutTheTab(shell, AT_THE_CARD)) {
+  // Here the simple UI keeps the plain J: its case first gives the typed letters back to the shortcuts, by the simple UI's own command.
+  for (const [door, take, holds] of doorsThere(shell, AT_THE_CARD, [THE_TAB])) {
     test(`${shell} UI, at the card that stands in the box's place: ${door} saves the new drawing and brings the box, and what is typed next is in it`, async ({ page }) => {
       await standInServer(page, { list: { folders: true } })
       const saves = savesOf(page)
       const errors = await open(page, shell, 'sample=ticket-to-pull-request&mode=2d&theme=dark')
       await newDrawingWhileWriting(page, shell, "the chat's key")
+      if (shell === 'simple' && door === PLAIN_J) expect(await page.evaluate(() => window.__app.runCommand('view.shell.letters') as boolean)).toBe(true)
       const before = await drawing(page)
 
       await take(page)
@@ -574,7 +580,7 @@ const keysOf = (words: string): string[] => [...words].map((letter) => (letter =
 
 for (const shell of SHELLS) {
   for (const [how, held] of [HELD[1], HELD[2]]) {
-    for (const [door, take, holds] of withoutTheTab(shell, DOORS_AT_THE_CARD)) {
+    for (const [door, take, holds] of doorsThere(shell, DOORS_AT_THE_CARD)) {
       test(`${shell} UI, ${how}, at the card that stands in the box's place: "hi there" typed at a person's speed after ${door} is whole in the message box, and no key works the new drawing`, async ({ page }) => {
         await standInServer(page, { list: { folders: true } })
         const fromNowOn = await heldAnswers(page, held)

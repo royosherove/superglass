@@ -5,17 +5,19 @@ import { adviseFactory, intendedFact } from '../../factory/advice'
 import { readFactory, simulate } from '../../factory/engine'
 import { DEFAULT_EDGE_STYLE, resolveEdgeFlow } from '../../model/defaults'
 import { BUILT_IN_SCENARIOS, connectDefaults, defaultLinkRole, LINK_ROLE_STYLE, resolveEdgeFactory, resolveNodeFactory, scenariosOf } from '../../model/factory'
-import { footprintBounds, nodeBaseY, nodeStandingHeight, rotateLocal, sheetRect } from '../../model/geometry'
+import { footprintBounds, nodeBaseY, rotateLocal, sheetRect } from '../../model/geometry'
 import { layerElevation } from '../../model/layers'
-import type { ArchDocument, CameraPose, EdgeFactory, EdgeItem, EdgeStyle, LinkRole, NodeFactory, NodeItem } from '../../model/types'
+import type { ArchDocument, EdgeFactory, EdgeItem, EdgeStyle, LinkRole, NodeFactory, NodeItem } from '../../model/types'
 import { badgeBox, badgeClears, badgeSpot, pinUnder } from '../../scene/factory/badgeRules'
-import { BAR_ROOM, FOV_DEG, FULL_TAN } from '../../scene/stage/constants'
+import { BAR_ROOM, FULL_TAN } from '../../scene/stage/constants'
 import { namePlate, plateCorners } from '../../scene/stage/sheets/namePlate'
 import { insetFrame, roughTabWidth, spanInside, TAB, tabLabel, tabSlide } from '../../scene/stage/sheets/tabSlide'
 import type { ClipPoint } from '../../scene/stage/sheets/tabSlide'
 import { loadSample } from '../index'
 import { lineColor } from '../palette'
 import { occupiedRect } from '../quality'
+import { boxOf, cameraOf, seenOn, STAGE, stageOf } from './stageTestkit'
+import type { Point, Stage } from './stageTestkit'
 
 /**
  * "Agent platform 2027", the drawing, held to the specification row by row (docs/design/ai-factory-spec.md,
@@ -226,19 +228,6 @@ const lookOf = (style: EdgeStyle): Look => ({ dash: style.dash, width: style.wid
 /** The look `connectDefaults` gives a connector of that role as it is made: the role's, over the look every new connector has. */
 const lookAsMade = (role: LinkRole): Look => lookOf({ ...DEFAULT_EDGE_STYLE, ...LINK_ROLE_STYLE[role] })
 
-interface Stage {
-  width: number
-  height: number
-}
-interface Point {
-  x: number
-  y: number
-}
-
-/** The stage of a window: what the rail and the side panel (348 px across) and the bars above and below (106 px) leave of it, as measured in the app. */
-const stageOf = (width: number, height: number): Stage => ({ width: width - 348, height: height - 106 })
-/** The stage of a 1280 × 720 window, where every check of the specification's section 16 is done: 932 × 614. */
-const STAGE = stageOf(1280, 720)
 /** That window and two shorter ones a person may well have: a maximised browser on a 1366 × 768 screen, and 1280 × 600. */
 const WINDOWS = [STAGE, stageOf(1366, 650), stageOf(1280, 600)] as const
 /** The lines under the two sources as the stage paints them, in pixels of the stage: words 11 px high on their wash (6.4), measured in the app. */
@@ -254,24 +243,6 @@ const NAME_CLEAR = 12
  * and what a capital has above the small letters is 2 px more. Past that a name cannot be read.
  */
 const NAME_RIM = 7
-
-/** The camera of a saved view over a stage: the lens of the 3D view, where the pose says. */
-function cameraOf(pose: CameraPose, stage: Stage = STAGE): PerspectiveCamera {
-  const camera = new PerspectiveCamera(FOV_DEG, stage.width / stage.height, 1, 100_000)
-  const [x, y, z] = pose.position
-  const [tx, ty, tz] = pose.target
-  camera.position.set(x, y, z)
-  camera.lookAt(new Vector3(tx, ty, tz))
-  camera.updateMatrixWorld()
-  camera.updateProjectionMatrix()
-  return camera
-}
-
-/** Where a point of the drawing is seen on a stage, in pixels from its top left corner. */
-function seenOn(camera: PerspectiveCamera, x: number, y: number, z: number, stage: Stage = STAGE): Point {
-  const seen = new Vector3(x, y, z).project(camera)
-  return { x: (seen.x * 0.5 + 0.5) * stage.width, y: (0.5 - seen.y * 0.5) * stage.height }
-}
 
 /** The box the line under a shape takes on a stage: the scene's own sums (StationBadges.tsx, over badgeRules.ts), with no scene. */
 function lineUnder(drawn: ArchDocument, key: string, camera: PerspectiveCamera, width: number, stage: Stage = STAGE): { x: number; y: number; width: number; height: number } {
@@ -318,21 +289,6 @@ function nameTab(drawn: ArchDocument, layerId: string, camera: PerspectiveCamera
   const slide = tabSlide({ edge, outer, length: left, run: (width * growth - back) * Math.max(0, right.x * along.x + right.z * along.z), frame })
   const [from, to, headFrom, headTo] = plateCorners({ ...plate, head: { x: head.x + along.x * slide, z: head.z + along.z * slide } }, y, width)
   return [from, to, headTo, headFrom].map((corner) => seenOn(camera, corner.x, corner.y, corner.z, stage))
-}
-
-/** The box a shape takes on a stage: round its footprint on its layer and at its top. */
-function boxOf(drawn: ArchDocument, node: NodeItem, camera: PerspectiveCamera, stage: Stage): Point[] {
-  const { minX, maxX, minZ, maxZ } = footprintBounds(node)
-  const base = nodeBaseY(drawn, node)
-  const seen = [base, base + nodeStandingHeight(node)].flatMap((y) => [seenOn(camera, minX, y, minZ, stage), seenOn(camera, maxX, y, minZ, stage), seenOn(camera, maxX, y, maxZ, stage), seenOn(camera, minX, y, maxZ, stage)])
-  const xs = seen.map((point) => point.x)
-  const ys = seen.map((point) => point.y)
-  return [
-    { x: Math.min(...xs), y: Math.min(...ys) },
-    { x: Math.max(...xs), y: Math.min(...ys) },
-    { x: Math.max(...xs), y: Math.max(...ys) },
-    { x: Math.min(...xs), y: Math.max(...ys) },
-  ]
 }
 
 /**

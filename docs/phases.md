@@ -34,7 +34,8 @@ phases has one window at the top of the drawing, named "Phases". The phase in ha
   once, except an example with phases that you open from "Browse examples": it opens on its first phase.
 - **The phase in hand** is not in the file and not undone: the browser tab keeps it through a reload.
 - **What the phase brings**, in one line under the names: "Pilot: 6 new, 1 taken away". The first phase says what
-  the drawing starts with: "Today: 5 shapes and 4 connectors".
+  the drawing starts with: "Today: 5 shapes and 4 connectors". A shape that changes shape in a phase counts as
+  changed there: "Pilot: 6 new, 1 taken away, 1 changed". A shape that only moves is not counted.
 - **The story in hand**, in AI factory. A story belongs to no phase, and a step of it may cross a connector that
   a phase leaves out: the window then says so and names a story that fits, if one does. "Switch to that story"
   takes it, and pressing a phase takes it by itself where no other can be meant.
@@ -133,6 +134,9 @@ The roadmap is the drawing read phase by phase. Each phase has a row: what it ad
 ("Changed"), what it takes away ("Taken away"), and four measures of one simulated run of the drawing as of that
 phase: "Done" by the [working day](business-case.md#what-each-row-is), "Lead time", "Cost each" and "Waits most",
 the shape where work waits longest. Each number is held against the phase before: "better", "worse" or "the same".
+
+Under "Changed" a phase lists the numbers it changes and every shape that changes shape in it: "Review: changed
+to Database".
 
 - In the view "Phases" the table stands in the panel under the drawing: the key Y hides and shows it, and
   "Roadmap" in the window opens it. Press a row to see its phase. Every phase is run with the scenario chosen in

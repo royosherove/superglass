@@ -313,6 +313,15 @@ describe('sample registry', () => {
   it.each(EXAMPLES)('names the %s document like its entry in the list', (id) => {
     expect(load(id).name).toBe(SAMPLES.find((s) => s.id === id)?.name)
   })
+
+  it('names every layer of every example, and of every diagram inside one, for what it holds: none keeps the name that a new layer starts with, the word Layer and a number', () => {
+    const asNew = diagramsOf(EXAMPLES).flatMap(({ title, sample, diagramId }) =>
+      loadDiagram(sample, diagramId)
+        .layers.filter((layer) => /^Layer \d+$/.test(layer.name))
+        .map((layer) => `${title}: ${layer.name}`),
+    )
+    expect(asNew).toEqual([])
+  })
 })
 
 describe.each(ALL)('sample %s', (id) => {

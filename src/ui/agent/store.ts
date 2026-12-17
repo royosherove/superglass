@@ -207,8 +207,12 @@ export interface Agent {
   putPictureTroubleAway: () => void
   /** The key of the chat on the stage: a workspace diagram's id, the tutorial's key, or null where there is none. */
   chatKey: () => string | null
-  /** Lays files above the message box of `chat`, each once and as many as a message takes, and says `said` there (null: nothing). */
-  layFiles: (chat: string, paths: readonly string[], said: string | null) => void
+  /**
+   * Lays files above the message box of `chat`, each once and as many as a message takes, and says `said` there (null: nothing).
+   * A number is how many files the asking left unasked: the line says it in one number with those that find no room here.
+   * Answers what the step says by now, for the files of the same step that wait (`layWaiting`).
+   */
+  layFiles: (chat: string, paths: readonly string[], said: FilesSaid | null) => FilesSaid
   /**
    * The server begins to look for the files chosen for `chat`. What comes back ends that search: it says true and
    * the chat waits for one search fewer, or it says false and touches nothing where the searches of the chat were
@@ -219,8 +223,11 @@ export interface Agent {
   giveUpFiles: () => void
   /** Takes a waiting file of the chat on the stage off, by its path. */
   removeFile: (path: string) => void
-  /** The files that wait for the folder of `chat` are these: the same file once, as it was said last, and no more than the message has room for. */
-  layWaiting: (chat: string, files: readonly WaitingFile[]) => void
+  /**
+   * The files that wait for the folder of `chat` are these: the same file once, as it was said last, and no more than the message has room for.
+   * Where some find no room the line above the box says how many, with those that the step left out before them (`said`, of `layFiles`).
+   */
+  layWaiting: (chat: string, files: readonly WaitingFile[], said?: FilesSaid) => void
   /** Takes a file that waits for its folder off the chat on the stage. */
   removeWaiting: (file: FileToFind) => void
   /** Puts the sentence about files away. */
@@ -1284,11 +1291,11 @@ export function createAgent(deps: AgentDeps): Agent {
         // The files that wait for their folder count as well, and give way after those that have their place.
         const waits = s.waitingFiles[key] ?? []
         const room = FILES_A_MESSAGE - kept.length
-        const notAdded = left + Math.max(0, waits.length - room)
+        const line = leftOut(null, left + Math.max(0, waits.length - room)).line
         return {
           files: { ...s.files, [key]: kept },
           ...(waits.length > room ? { waitingFiles: room > 0 ? { ...s.waitingFiles, [key]: waits.slice(0, room) } : without(s.waitingFiles, key) } : {}),
-          ...(notAdded > 0 ? { fileTrouble: { ...s.fileTrouble, [key]: tooManyFiles(notAdded) } } : {}),
+          ...(line !== null ? { fileTrouble: { ...s.fileTrouble, [key]: line } } : {}),
         }
       }
       const backAbove = (): void => set((s) => ({ ...picturesBack(s), ...filesBack(s) }))
@@ -1359,10 +1366,11 @@ export function createAgent(deps: AgentDeps): Agent {
       const before = get().files[chat] ?? []
       const all = [...new Set([...before, ...paths])]
       const files = all.slice(0, FILES_A_MESSAGE)
-      // What finds no room above the box by now (a message that the server did not take came back there while these were looked for) is said, where nothing else is.
-      const why = said ?? (all.length > files.length ? tooManyFiles(all.length - files.length) : null)
-      set((s) => ({ files: files.length > 0 ? { ...s.files, [chat]: files } : s.files, fileTrouble: why === null ? without(s.fileTrouble, chat) : { ...s.fileTrouble, [chat]: why } }))
+      // What finds no room above the box is said in one number with what the asking left unasked, where nothing else is said. The answer goes on to the files of the same step that wait.
+      const now = leftOut(said, all.length - files.length)
+      set((s) => ({ files: files.length > 0 ? { ...s.files, [chat]: files } : s.files, fileTrouble: now.line === null ? without(s.fileTrouble, chat) : { ...s.fileTrouble, [chat]: now.line } }))
       if (files.length > before.length) announce(filesAdded(files.length - before.length))
+      return now.said
     },
 
     lookForFiles(chat) {
@@ -1392,10 +1400,13 @@ export function createAgent(deps: AgentDeps): Agent {
       announce(fileRemoved(fileNameOfPath(path)))
     },
 
-    layWaiting(chat, files) {
+    layWaiting(chat, files, said = 0) {
       const room = FILES_A_MESSAGE - (get().files[chat]?.length ?? 0)
-      const waiting = [...new Map(files.map((file) => [sameFile(file), file])).values()].slice(0, Math.max(0, room))
-      set((s) => ({ waitingFiles: waiting.length > 0 ? { ...s.waitingFiles, [chat]: waiting } : without(s.waitingFiles, chat) }))
+      const all = [...new Map(files.map((file) => [sameFile(file), file])).values()]
+      const waiting = all.slice(0, Math.max(0, room))
+      // The files that wait and find no room are counted with what the step left out before them (`said`); a step that cuts none leaves the line as it is.
+      const line = all.length > waiting.length ? leftOut(said, all.length - waiting.length).line : null
+      set((s) => ({ waitingFiles: waiting.length > 0 ? { ...s.waitingFiles, [chat]: waiting } : without(s.waitingFiles, chat), ...(line !== null ? { fileTrouble: { ...s.fileTrouble, [chat]: line } } : {}) }))
     },
 
     removeWaiting(file) {
@@ -1687,6 +1698,9 @@ export function effortInUse(state: AnsweringState): AgentOption | null {
   return (harness && optionsOf(harness, 'effort').find((option) => option.id === chosenFor(state.effortChoices, harness.id))) || null
 }
 
+/** What a step that lays files says above the box of its chat: words of its own, or how many files it has left out for want of room so far. */
+export type FilesSaid = string | number
+
 /** A file that has no place yet: what the search asks of it, and how the folder of the chat was last looked through for it (whole, in part, or not yet: null). */
 export interface WaitingFile extends FileToFind {
   whole: boolean | null
@@ -1732,6 +1746,16 @@ function toldOf(said: ReadonlyMap<string, SaidOfFile> | undefined, named: readon
 }
 
 /** `first` in front of `since`, as many as `most`: what is kept, and how many of the last found no room. */
+/**
+ * The ONE counting of the files that a step leaves out of a message for want of room, and its one line above the
+ * box. What the step says so far (`said`: words of its own, which stand; or how many files it has left out) with
+ * `cut` more left out: what it says now, and the line (none where no file is left out).
+ */
+function leftOut(said: FilesSaid | null, cut: number): { said: FilesSaid; line: string | null } {
+  const now = typeof said === 'string' ? said : (said ?? 0) + cut
+  return { said: now, line: typeof now === 'string' ? now : now > 0 ? tooManyFiles(now) : null }
+}
+
 function inFront<T>(first: readonly T[], since: readonly T[], most: number): { kept: T[]; left: number } {
   const all = [...first, ...since]
   return { kept: all.slice(0, most), left: Math.max(0, all.length - most) }

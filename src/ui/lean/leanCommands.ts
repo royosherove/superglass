@@ -1,16 +1,28 @@
 import { toast } from '../../commands/context'
 import { stripHidden } from '../../commands/defs/factory'
+import { FIND_A_COMMAND } from '../../commands/defs/help'
 import { forgetCommandMeta, splitDefs } from '../../commands/meta'
 import type { CommandDef } from '../../commands/meta'
-import { getCommand, registerCommands, unregisterCommands } from '../../commands/registry'
-import { CLASSIC_BARS_SAYS, classicBarsAre, KEEPING_SAYS, noLongerKept, staysOpen } from '../../factory/words/leanLines'
+import { getCommand, layShapesDoor, registerCommands, shortcutLabel, singleKeysEnabled, unregisterCommands } from '../../commands/registry'
+import {
+  CLASSIC_BARS_SAYS,
+  classicBarsAre,
+  KEEPING_SAYS,
+  LETTERS_RUN_SHORTCUTS,
+  lettersDoNothing,
+  lettersRunShortcuts,
+  lettersStartAName,
+  noLongerKept,
+  staysOpen,
+} from '../../factory/words/leanLines'
 import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
 import { FULL } from '../../factory/words/uiNames'
 import { dockOnScreen } from '../../scene/stageRoom/fixedOnPage'
 import { leanInUse, onShellChange } from '../../store/shellChoice'
+import { chooseTypedLetters, typedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
-import { classicBarsHere, placeNow, setClassicBars } from '../chrome/leanPlace'
-import { placeLineStands } from '../chrome/leanStands'
+import { BASIC_PLACE, classicBarsHere, placeNow, setClassicBars } from '../chrome/leanPlace'
+import { openShapes, placeLineStands } from '../chrome/leanStands'
 import { sheetPage, sidePanelOnScreen } from '../sidePanel/away'
 import { pageName, panelName, placeName } from './moreRows'
 import { keepSide, keepUnder, keptOpen } from './placesKeep'
@@ -41,6 +53,14 @@ function pageToKeep(): PlacePage | null {
 function sayKept(keeps: boolean, what: string): void {
   const place = placeName(placeNow())
   toast(keeps ? staysOpen(what, place) : noLongerKept(what, place))
+}
+
+/** What a typed letter does from now on where a drawing is made: nothing while single-key shortcuts are off, else what the choice gives it. */
+function lettersSay(): string {
+  const find = shortcutLabel(FIND_A_COMMAND)
+  const single = getCommand('help.singleKeys')
+  if (single && !singleKeysEnabled()) return lettersDoNothing(find, single.title)
+  return typedLetters() === 'shape' ? lettersStartAName(placeName('build'), placeName(BASIC_PLACE)) : lettersRunShortcuts(find)
 }
 
 function defs(): CommandDef[] {
@@ -107,6 +127,17 @@ function defs(): CommandDef[] {
       checked: () => keptOpen().under === true,
       meta: { hint: KEEPING_SAYS, unavailable: `Open the ${PANEL_UNDER_DRAWING} first` },
     },
+    {
+      id: 'view.shell.letters',
+      title: LETTERS_RUN_SHORTCUTS,
+      group: 'View',
+      keywords: 'keys typing',
+      run: () => {
+        chooseTypedLetters(typedLetters() === 'shape' ? 'shortcuts' : 'shape')
+        toast(lettersSay())
+      },
+      checked: () => typedLetters() === 'shortcuts',
+    },
   ]
 }
 
@@ -122,8 +153,9 @@ function follow(): void {
   }
 }
 
-/** Started once, as the folder's file loads: the commands follow the choice of interface from then on. */
+/** Started once, as the folder's file loads: the commands follow the choice of interface from then on, and a letter typed on the drawing has the door of the list of shapes. */
 export function startLeanCommands(): void {
+  layShapesDoor(openShapes)
   follow()
   onShellChange(follow)
 }

@@ -116,8 +116,8 @@ function buildThreats(layered: boolean, theme: string | undefined): ArchDocument
   const north = layered ? Z.things : Z.marks
   const named = (what: string): string => `Trust boundary:${layered ? '\n' : ' '}${what}`
 
-  d.shape('bike_share', 'street', { ...boundary(X.dock, X.dock, north), label: named('the street docks') })
-  d.shape('bike_share', 'services', { ...boundary(X.gateway, X.database, north), label: named("the bike share's services") })
+  d.shape('bike_share', 'street', { ...boundary(X.dock, X.dock, north), label: named('the street docks'), style: { fill: fill('orange') } })
+  d.shape('bike_share', 'services', { ...boundary(X.gateway, X.database, north), label: named("the bike share's services"), style: { fill: fill('sky') } })
 
   d.shape('bike_share', 'rider', { concept: 'user', label: 'Rider', at: [X.rider, Z.marks] })
   d.shape('bike_share', 'app', { concept: 'client', label: "Rider's app", at: [X.app, Z.marks] })

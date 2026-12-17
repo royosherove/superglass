@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Some examples read better at first sight. In the two "Threats to a rider's app" examples the street docks and
+  the bike share's services each stand in a zone of their own colour. In the 3D view, the saved view Overview,
+  Alt+1 (Option+1 on a Mac), of "AgentCore agent with a gateway (AWS)", "Review becomes the bottleneck" and
+  "Every email, filtered, answered" shows every layer whole. In "Ticket to pull request in three phases" the
+  layer inside Reviewer agent is named "Reading a change".
+- In the Agent tab a message takes 8 files. When you add more, the line above the message box now says how
+  many were not added, however you added them.
+- In the simple UI, type on the drawing in Build or Basic and the list of shapes opens with what you typed:
+  type "agent", press Enter (Return on a Mac), type its name and press Enter again. A small letter no longer
+  runs a single-key shortcut there; Shift with a letter, the digits and Space still do. To have the letters
+  run their shortcuts again, as in the advanced UI, find "Typed letters run shortcuts" in the list of
+  commands. This browser remembers the choice.
+- In a drawing with phases, a shape that changes shape in a phase now counts in the line under the phase names,
+  for example "Pilot: 6 new, 1 taken away, 1 changed", and the roadmap lists it under Changed: "Review: changed
+  to Database".
 - A picture can show some shapes of a diagram alone, each where it stands in the picture of the whole diagram:
   `superglass export <diagram> --out step-1.png --only "Ann,Bob"`, or `only` in the options of an export.
   Pictures taken this way line up shape for shape, so you can build a diagram up slide by slide, and the

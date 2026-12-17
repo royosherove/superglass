@@ -4128,7 +4128,10 @@ shape as the door of a file would (`shapesSettled`), in one undo step.
 
 `newsOf(doc, phaseId)` is what a phase brings: what comes (there as of this phase and not as of the one before),
 what leaves (the other way round; the first phase takes nothing away) and the phase's own changes, each by the
-name a person reads.
+name a person reads. Its list `reshaped` holds every shape that is there as of the phase and as of the one
+before and is another sort of shape in the two (`anotherSort`, the one question that `changesFrom` asks too):
+`phaseBrings` counts it under "changed" and `newsSaid` lists it under "Changed", and a shape that only stands in
+another place is not in it.
 
 **The whole drawing is the factory of no phase** as soon as one thing is gone from a phase, a phase changes a
 number or a shape is another shape or stands in another place from a later phase on: the file then holds the old
@@ -4566,7 +4569,7 @@ a name smaller than 11 pixels is drawn once more at 11; this browser's switch, o
 `view.ui` Mod+\ ("Hide or show the panels and bars") · `view.shell.lean` ("Change to simple UI") ·
 `view.shell.full` ("Change to advanced UI": the two switch between the advanced UI and the simple one and have no
 key; each runs only while the other is in use, neither in a tutorial; the choice is this browser's, kept as
-`superglass.shell`; the switch never waits for the simple UI's two lines, which `src/App.tsx` asks of their door) · `view.shell.more` ("More of this place": the simple UI's own, registered only while that interface is in use and forgotten at the switch back, by `src/ui/lean/leanCommands.ts`; no key; it opens the list "More" at the end of the place line with its first row lit, and cannot run while that line is away) · `view.shell.bars` ("Use the advanced bars here": the simple UI's own, as the next two; the open place's advanced bars on and off; ticked while on) · `view.shell.keepSide` ("Keep the side panel open here": the open place keeps the page that stands at its right, any but the chat, and lets it go; ticked while that page is kept) · `view.shell.keepUnder` ("Keep the panel under the drawing open here": the same for the open place's panel, while it is on the screen) · `view.panel.side` Alt+\ ("Show side panel": hides the
+`superglass.shell`; the switch never waits for the simple UI's two lines, which `src/App.tsx` asks of their door) · `view.shell.more` ("More of this place": the simple UI's own, registered only while that interface is in use and forgotten at the switch back, by `src/ui/lean/leanCommands.ts`; no key; it opens the list "More" at the end of the place line with its first row lit, and cannot run while that line is away) · `view.shell.bars` ("Use the advanced bars here": the simple UI's own, as the next two; the open place's advanced bars on and off; ticked while on) · `view.shell.keepSide` ("Keep the side panel open here": the open place keeps the page that stands at its right, any but the chat, and lets it go; ticked while that page is kept) · `view.shell.keepUnder` ("Keep the panel under the drawing open here": the same for the open place's panel, while it is on the screen) · `view.shell.letters` ("Typed letters run shortcuts": in the simple UI a letter typed on the drawing in Build or Basic opens the list of shapes with that letter in its field, by one branch of the registry's own key listener; this command gives the letters back to their shortcuts, and run again to the list; ticked while the shortcuts have them, and kept in this browser) · `view.panel.side` Alt+\ ("Show side panel": hides the
 side panel while a person sees it and brings it back as it was otherwise, §4.16; not while presenting) ·
 `view.panel.side.fromField` Alt+Mod+\ (hidden: the same from inside a text field) · `view.panel.layers` Alt+X ·
 `view.panel.inspector` Alt+C (each shows its panel and, pressed again, hides it; in the simple UI one page

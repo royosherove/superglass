@@ -2153,7 +2153,8 @@ that are not served from this machine. On top of that:
   beside the sentence and choose the folder the file is in, or a folder above it. **"… was not found in what the
   server could search of the folder…"**: the search reads at most 20,000
   names and goes 8 folders deep; choose a folder nearer the file. **"A message takes 8 files…"**:
-  send these, then add the others to your next message. **"This server cannot look for files: it is older than this
+  send these, then add the others to your next message; where files above the box still wait for their folder,
+  first choose the folder or take those files off. **"This server cannot look for files: it is older than this
   page…"**: stop the server and start it again. **"These files need a folder…"** at Enter: the field Folder was
   emptied while files waited; choose the folder again, or take the files off. **"… is not in the folder of this
   chat. Choose the folder it is in, or take the file off the message."** at Enter: the folder of the chat was

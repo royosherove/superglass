@@ -90,6 +90,7 @@ const REGISTERED_ELSEWHERE: Record<string, { where: string; source: string }> = 
   'view.shell.bars': { where: 'src/ui/lean/leanCommands.ts', source: leanCommands },
   'view.shell.keepSide': { where: 'src/ui/lean/leanCommands.ts', source: leanCommands },
   'view.shell.keepUnder': { where: 'src/ui/lean/leanCommands.ts', source: leanCommands },
+  'view.shell.letters': { where: 'src/ui/lean/leanCommands.ts', source: leanCommands },
 }
 
 /** The kinds a shape can be turned into. Artwork is not one: a shape is given artwork, not changed into it. */

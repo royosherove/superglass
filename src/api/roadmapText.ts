@@ -1,10 +1,11 @@
 import { formatMoney, formatSpan } from '../factory/words/format'
 import { aDay } from '../factory/words/perDay'
 import { isNoMoment } from '../model/phases'
-import type { PhaseNews, PhaseNewsList } from '../model/phases'
+import type { PhaseNews, PhaseNewsList, PhaseReshaped } from '../model/phases'
+import { kindName } from '../model/shapeWords'
 import type { ArchDocument, ID, Phase } from '../model/types'
 import { insideCurlyMarks } from './fields'
-import { nameInMarks, nameInMarksWhole, saidBare } from './labelSaid'
+import { nameInMarks, nameInMarksWhole, nameOnOneLine, saidBare } from './labelSaid'
 import type { PhaseRan, Roadmap, RoadmapPlan, RoadmapRow } from './roadmap'
 
 /**
@@ -81,6 +82,16 @@ function thingsCounted(list: PhaseNewsList): string {
   return thingsSaid(list.shapes.length, list.connectors.length) || 'Nothing'
 }
 
+/** The half sentence of a shape that changes shape, with the one word that the model has for its new sort: "changed to Database". */
+export function changedTo(sort: string): string {
+  return `changed to ${nameOnOneLine(sort)}`
+}
+
+/** A shape that changes shape in a phase, as a line under "Changed": "Review: changed to Database". */
+function reshapedSaid(shape: PhaseReshaped): string {
+  return `${shape.name}: ${changedTo(kindName(shape.drawn))}`
+}
+
 /** What a phase brings under its three heads: how many, in words, and every name. */
 export interface NewsSaid {
   head: string
@@ -88,18 +99,20 @@ export interface NewsSaid {
   names: string[]
 }
 
+/** Under "Changed": the numbers that the phase changes, then every shape that changes shape in it, a line each. */
 export function newsSaid(row: RoadmapRow): NewsSaid[] {
+  const changed = [...row.changed, ...row.news.reshaped.map(reshapedSaid)]
   return [
     { head: ROADMAP_HEADS.comes, count: thingsCounted(row.news.comes), names: namesOf(row.news.comes) },
-    { head: ROADMAP_HEADS.changes, count: row.changed.length > 0 ? plural(row.changed.length, 'change') : 'Nothing', names: row.changed },
+    { head: ROADMAP_HEADS.changes, count: changed.length > 0 ? plural(changed.length, 'change') : 'Nothing', names: changed },
     { head: ROADMAP_HEADS.leaves, count: thingsCounted(row.news.leaves), names: namesOf(row.news.leaves) },
   ]
 }
 
 /**
  * WHAT A PHASE BRINGS, IN SHORT: the one reader, for the phases' bar, the table before a room and the design
- * document. "6 new, 1 taken away, 1 changed" (shapes and connectors counted together, in every diagram);
- * "nothing new". The FIRST phase is where the drawing starts, so nothing of it is new: it says what the drawing
+ * document. "6 new, 1 taken away, 1 changed" (shapes and connectors counted together, in every diagram; changed:
+ * the numbers that the phase changes and the shapes that change shape in it); "nothing new". The FIRST phase is where the drawing starts, so nothing of it is new: it says what the drawing
  * holds then, "5 shapes and 4 connectors"; "nothing yet".
  */
 export function phaseBrings(news: PhaseNews, first: boolean): string {
@@ -108,7 +121,7 @@ export function phaseBrings(news: PhaseNews, first: boolean): string {
   const parts = [
     [count(news.comes), 'new'],
     [count(news.leaves), 'taken away'],
-    [news.changes.length, 'changed'],
+    [news.changes.length + news.reshaped.length, 'changed'],
   ] as const
   return (
     parts

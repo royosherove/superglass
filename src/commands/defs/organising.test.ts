@@ -1100,7 +1100,8 @@ describe('layers', () => {
   function bringALayerInHandTwoWays(): void {
     press(']')
     expect(ui().activeLayerId).toBe('mid')
-    press('L')
+    // By its command: in the simple UI a letter typed on the drawing starts the name of a shape.
+    runCommand('layer.addAbove')
     expect([layerIds().length, ui().activeLayerId]).toEqual([4, layerIds()[2]])
   }
 
@@ -1163,7 +1164,8 @@ describe('layers', () => {
       useUI.setState(stage)
       const shapes = Object.keys(doc().nodes).length
       useDoc.getState().updateLayer('base', { visible: false })
-      press('R')
+      // A box into the hand by its command: here a typed letter starts the name of a shape.
+      runCommand('insert.roundedBox')
       press('Enter')
       useDoc.getState().updateLayer('base', { visible: true, locked: true })
       press('Enter')

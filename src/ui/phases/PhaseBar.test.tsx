@@ -6,15 +6,19 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { registerAllCommands } from '../../commands/defs'
 import { getCommand, runCommand } from '../../commands/registry'
 import { doc, resetApp, select, ui } from '../../commands/defs/testkit'
+import { pressPhase } from '../../commands/phaseShownTestkit'
 import { useRun } from '../../factory/runStore'
 import type { RunState } from '../../factory/runStore'
 import { createDocument } from '../../model/defaults'
+import { takenBackFrom } from '../../model/laterSaid'
 import { phasesOf } from '../../model/phases'
 import { FIXTURE_INSIDE, FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { UNSEEN_NAME, UNSEEN_NAME_SAID } from '../../testing/namesSaid'
 import { USUAL } from '../settings/textSizeChoice'
+import { changeShapeTo } from '../turnInto/change'
+import { entryOf, offered } from '../wrap/chooser'
 import { phaseFactChanged, registerBarPart, registerPhaseFact, registerWindowSeat } from './barParts'
 import { PhaseRows } from './marks'
 import { PhaseBar } from './PhaseBar'
@@ -200,6 +204,32 @@ describe('what the bar does', () => {
     expect(find('phase-news')?.textContent).toMatch(/^Pilot: \d+ new, 1 taken away$/)
     act(() => find('phase-all')!.click())
     expect(ui().phaseAt).toBeNull()
+  })
+
+  it('counts a shape as changed the moment it is made another shape with the phase shown, and no longer after Undo or once that is taken back', () => {
+    const REVIEW = 'n_review'
+    const line = () => find('phase-news')?.textContent
+    /** "Review" made a database by its row of "Change shape…", and let go: the line stands where nothing is selected. */
+    const change = () =>
+      act(() => {
+        select([REVIEW])
+        const theme = doc().settings.shapeTheme
+        const row = entryOf(offered(theme, false, []), { concept: 'database' }, theme)
+        if (row) changeShapeTo(row)
+        select([])
+      })
+    act(() => pressPhase(PILOT))
+    const before = line()
+    expect(before).toMatch(/^Pilot: \d+ new, 1 taken away$/)
+    change()
+    expect(line()).toBe(`${before}, 1 changed`)
+    act(() => useDoc.getState().undo())
+    expect(line()).toBe(before)
+    change()
+    expect(line()).toBe(`${before}, 1 changed`)
+    act(() => useDoc.getState().apply(takenBackFrom([REVIEW], PILOT)))
+    expect(line()).toBe(before)
+    act(() => pressPhase(null))
   })
 
   it('has a “+” straight after the names, named by the command that adds a phase: one press adds a phase after the last, takes it in hand and asks for its name where the names stood', () => {

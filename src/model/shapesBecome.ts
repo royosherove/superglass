@@ -1,5 +1,5 @@
 import { become, isAlready } from './become'
-import { phaseOfNew, phasesOf, shapeAsOf } from './phases'
+import { anotherSort, phaseOfNew, phasesOf, shapeAsOf } from './phases'
 import { shapeThemeOf } from './themes'
 import type { ArchDocument, ID, KindChoice, NodeItem } from './types'
 
@@ -10,7 +10,7 @@ function phaseBefore(file: ArchDocument, inHand: ID | null): ID | undefined {
   return later === undefined ? undefined : phases[phases.findIndex((phase) => phase.id === later) - 1]?.id
 }
 
-const sameSort = (a: NodeItem, b: NodeItem): boolean => a.kind === b.kind && a.concept === b.concept
+const sameSort = (a: NodeItem, b: NodeItem): boolean => !anotherSort(a, b)
 
 /**
  * The recipe of "Change shape": these shapes become that sort by the rule every door has (`become`). `file` is

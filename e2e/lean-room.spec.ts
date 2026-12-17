@@ -374,7 +374,7 @@ test('asked for, the side panel comes as one page, named in a head of its own, a
   expect((await stageBox(page)).width).toBe(1280)
 
   // The chat by its key: alone, with no part of Design under it; its own key puts it away. Nothing is typed, nothing is sent.
-  await page.keyboard.press('j')
+  await page.keyboard.press('ControlOrMeta+j')
   await pageNamed(page, SHEET_NAMES.agent)
   await sideInSight(page)
   expect((await room(page)).panels).toEqual(CLOSED)
@@ -393,7 +393,7 @@ test('asked for, the side panel comes as one page, named in a head of its own, a
   expect(await inSight(page), 'the controls in sight after “Agent” twice').toBe(before)
 
   // The chat, then "Show layers panel": the layers take the chat's place, one page; the panel's key puts it away.
-  await page.keyboard.press('j')
+  await page.keyboard.press('ControlOrMeta+j')
   await pageNamed(page, SHEET_NAMES.agent)
   await page.evaluate(() => window.__app.runCommand('view.panel.layers'))
   await pageNamed(page, SHEET_NAMES.layers)
@@ -468,7 +468,7 @@ test('there and back, the side panel exactly: the classic UI’s tab in front, i
   await pageNamed(page, await viewName(page))
   await page.keyboard.press('Alt+Backslash')
   await sideAway(page)
-  await page.keyboard.press('j')
+  await page.keyboard.press('ControlOrMeta+j')
   await pageNamed(page, SHEET_NAMES.agent)
   await keyboardInChat(page)
   await page.keyboard.press('ControlOrMeta+j')
@@ -609,8 +609,8 @@ test('the two deeds that ask for a shape’s properties bring them in the simple
     expect(await selected()).toBe(1)
   }
 
-  // The record by its key, and the menu of a row that is a shape's.
-  await page.keyboard.press('y')
+  // The record, and the menu of a row that is a shape's.
+  await pressOrRun(page, 'factory.dock')
   const rows = page.locator('.app__dock .observe-dock__rows [data-row]')
   await expect(rows.first()).toBeVisible()
   const deed = new RegExp((await titleOf(page, 'observe.properties')).replace('’', '[’\']'))
@@ -696,7 +696,7 @@ test('round the seven views, twice, in a page that started in the simple UI: not
   expect(errors).toEqual([])
 })
 
-test('asked for, a panel under the drawing comes, takes its room as in the classic UI, and its own key puts it away: Observe’s record by Y, the roadmap by its command, “To fix” by Y and by the Factory menu; nothing of it is kept; and a panel a person left open is its view’s own', async ({ page }) => {
+test('asked for, a panel under the drawing comes, takes its room as in the classic UI, and its own key puts it away: Observe’s record by Y, the roadmap by its command, “To fix” by its command and by the Factory menu; nothing of it is kept; and a panel a person left open is its view’s own', async ({ page }) => {
   const errors = await opened(page, `shell=lean&${OBSERVE}`)
   await runReady(page)
   const keptWas = await keptDocks(page)
@@ -739,10 +739,10 @@ test('asked for, a panel under the drawing comes, takes its room as in the class
   await page.keyboard.press('y')
   await nothingUnder(page)
 
-  // Build's own panel by the key, and by the row of the Factory menu, each there and away.
+  // Build's own panel by its command (a letter typed there starts the name of a shape), and by the row of the Factory menu, each there and away.
   await page.keyboard.press('Shift+1')
   await inView(page, 'build')
-  for (const toggle of [() => page.keyboard.press('y'), async () => (await menuRow(page, 'Factory', 'factory.dock')).click()]) {
+  for (const toggle of [() => pressOrRun(page, 'factory.dock'), async () => (await menuRow(page, 'Factory', 'factory.dock')).click()]) {
     await toggle()
     await expect(page.locator(DOCK)).toBeVisible()
     expect(await openDocks(page)).toEqual(['build'])
@@ -778,7 +778,7 @@ test('a reload keeps the room over a panel the browser kept open: nothing is und
   expect(await keptDocks(page)).toBe(keptWas)
 
   // A record opened inside the simple UI is the page's own: a reload closes it again.
-  await page.keyboard.press('y')
+  await pressOrRun(page, 'factory.dock')
   await expect(page.locator(DOCK)).toBeVisible()
   await loaded(page, () => page.reload())
   await viewsHaveSaid(page)
@@ -823,9 +823,9 @@ test('there and back, exactly, round the views: the classic UI’s side panel, e
   await inView(page, 'story')
   await page.keyboard.press('Shift+4')
   await inView(page, 'observe')
-  await page.keyboard.press('y')
+  await pressOrRun(page, 'factory.dock')
   await expect(page.locator(DOCK)).toBeVisible()
-  await page.keyboard.press('y')
+  await pressOrRun(page, 'factory.dock')
   await nothingUnder(page)
   await page.keyboard.press('Alt+Backslash')
   await sideInSight(page)
@@ -960,7 +960,7 @@ test('“Put the window back as it opens” in the simple UI lays the simple UI�
   const was = await room(page)
   await switchByList(page, 'simple')
   // In the simple UI: the record and the side panel brought, each by its own way.
-  await page.keyboard.press('y')
+  await pressOrRun(page, 'factory.dock')
   await expect(page.locator(DOCK)).toBeVisible()
   await page.keyboard.press('Alt+Backslash')
   await sideInSight(page)

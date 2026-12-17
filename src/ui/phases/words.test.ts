@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest'
+import { readRoadmap } from '../../api/roadmap'
+import { newsSaid } from '../../api/roadmapText'
 import { newsOf, noSuchPhase, planRemovePhase } from '../../model/phases'
 import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureTurned } from '../../model/phasesFixture'
 import type { PhaseNewsList } from '../../model/phases'
+import { kindName } from '../../model/shapeWords'
 import { expectNameSaidSafely, UNSEEN_NAME, UNSEEN_NAME_SAID } from '../../testing/namesSaid'
 import { changedToast } from '../turnInto/words'
 import { changesFromSays, TAKE_IT_BACK, takenBackSays } from './words'
 import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromPhaseOnSays, fromTheFirstSays, goneFrom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedFromPhaseOnSays, ownColoursSays, sameAgainSays, stillFromSays, movedInEveryPhaseSays, placesGo, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, saidAsOfPhase, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW } from './words'
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
-const NO_NEWS = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [] }
+const NO_NEWS = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [] }
 /** A removal that changes nothing: a case names the counts it is about. */
 const NOTHING_DELETED: PhaseNewsList = { shapes: [], connectors: [] }
 const NO_COUNTS = { comeLater: 0, comeSooner: 0, leaveLater: 0, leaveSooner: 0, noLongerLeave: 0, changesGone: 0, shapeChangesGone: { changes: 0, shapes: [] }, placesGone: { places: 0, shapes: [] }, deleted: NOTHING_DELETED }
@@ -99,6 +102,7 @@ describe('the words of the phases’ bar', () => {
     expect(newsLine('Pilot', newsOf(doc, PILOT), false, false)).toMatch(/^Pilot: \d+ new, 1 taken away$/)
     expect(newsLine('Scale', newsOf(doc, SCALE), false, false)).toMatch(/^Scale: \d+ new, \d+ taken away, 1 changed$/)
     expect(newsLine('Today', newsOf(doc, TODAY), true, true)).toBe('Nothing is there yet in “Today”.')
+    expect(newsLine('Pilot', newsOf(phasesFixtureTurned(), PILOT), false, false)).toBe('Pilot: 6 new, 1 taken away, 1 changed')
   })
 
   it('says the first card with the two phases’ names', () => {
@@ -475,6 +479,10 @@ describe('the lines of the options of a shape that changes from a later phase on
     expect(changesFromSays('Pilot', undefined, true)).toBe('From “Pilot” on: moved.')
     expect(changesFromSays('Pilot', 'Database', false)).toBe('From “Pilot” on: changed to Database.')
     expect(changesFromSays('Pilot', 'Database', true)).toBe('From “Pilot” on: changed to Database and moved.')
+    const turned = phasesFixtureTurned()
+    const [changed] = newsSaid(readRoadmap(turned).rows[1])[1].names
+    expect(changed).toBe('Review: changed to Database')
+    expect(changesFromSays('Pilot', kindName(newsOf(turned, PILOT).reshaped[0].drawn), false)).toBe(`From “Pilot” on: ${changed.slice('Review: '.length)}.`)
     expect(TAKE_IT_BACK).toBe('Take it back')
   })
 

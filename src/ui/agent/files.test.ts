@@ -556,6 +556,43 @@ describe('a file that waits for its folder', () => {
       world.stop()
     })
 
+    /** Eight files for each of two goes, named by their go; what the server answers a go: every file found, or none. */
+    const twoGoes = (): File[][] => [0, 1].map((go) => Array.from({ length: FILES_A_MESSAGE }, (_, n) => chosen(`${go}-${n}.md`)))
+    const FOUND = (go: File[]): FilePlacesAnswer => DONE(...go.map((file) => at(file.name)))
+    const MISSED = (go: File[]): FilePlacesAnswer => DONE(...go.map(() => NOT_THERE))
+    const above = (world: World) => [(world.state().files.checkout ?? []).map((path) => path.slice(FOLDER.length + 1)), waits(world), world.state().fileTrouble.checkout]
+    const names = (go: File[]): string[] => go.map((file) => file.name)
+
+    it.each([
+      ['both are found: the first eight stand with their place', FOUND, FOUND, (goes: File[][]) => [names(goes[0]), []]],
+      ['neither is found: the first eight wait for their folder', MISSED, MISSED, (goes: File[][]) => [[], names(goes[0])]],
+      ['the first is found and the second is not: the first eight stand with their place and none waits', FOUND, MISSED, (goes: File[][]) => [names(goes[0]), []]],
+      ['the first is not found and the second is: the second eight stand with their place and none waits', MISSED, FOUND, (goes: File[][]) => [names(goes[1]), []]],
+    ])('sixteen files let go in two goes, the second before the first is answered, %s; the line says that 8 more were not added', async (_, first, second, stands) => {
+      const world = await held()
+      const goes = twoGoes()
+      const adding = goes.map((go) => world.letGo(...go))
+      await world.asked(2)
+      world.answers[0](first(goes[0]))
+      world.answers[1](second(goes[1]))
+      await Promise.all(adding)
+      expect(above(world)).toEqual([...stands(goes), tooManyFiles(FILES_A_MESSAGE)])
+      expect(world.seen.searches.map(([, asked]) => asked.length)).toEqual([FILES_A_MESSAGE, FILES_A_MESSAGE])
+      world.stop()
+    })
+
+    it('a second go of which the server finds four and misses four, on top of eight files that stand: none of the eight is added, and the line says so in one number', async () => {
+      const world = await held()
+      const goes = twoGoes()
+      const adding = goes.map((go) => world.letGo(...go))
+      await world.asked(2)
+      world.answers[0](FOUND(goes[0]))
+      world.answers[1](DONE(...goes[1].map((file, n) => (n < 4 ? at(file.name) : NOT_THERE))))
+      await Promise.all(adding)
+      expect(above(world)).toEqual([names(goes[0]), [], tooManyFiles(FILES_A_MESSAGE)])
+      world.stop()
+    })
+
     it('a search that is given up lays nothing and keeps nothing, whatever folder the chat has by then', async () => {
       const world = await held()
       const adding = world.letGo(chosen('a.md'))

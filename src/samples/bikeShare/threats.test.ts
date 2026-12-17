@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { checkDocument } from '../../api/check'
 import { CLASSIC_THEME } from '../../art/registry'
-import { conceptById, LINE_COLORS, resolveEdgeFlow } from '../../model/defaults'
+import { conceptById, LINE_COLORS, PALETTE, resolveEdgeFlow } from '../../model/defaults'
 import { footprintBounds } from '../../model/geometry'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import { phasesOf, thereIn } from '../../model/phases'
@@ -169,10 +169,10 @@ function said(drawing: ArchDocument): string[] {
   ]
 }
 
-/** The flat drawing as it was before it had a twin. */
+/** The flat drawing as it was before it had a twin, but for the colours of its two boundaries: both drawings took those later. */
 const FLAT_AS_IT_WAS = [
-  'n_street: boundary "Trust boundary: the street docks" at -1020, 0, 520 by 480, #8a94a6, from the start until the end',
-  "n_services: boundary \"Trust boundary: the bike share's services\" at 560, 0, 1440 by 480, #8a94a6, from the start until the end",
+  'n_street: boundary "Trust boundary: the street docks" at -1020, 0, 520 by 480, #ff9a3d, from the start until the end',
+  "n_services: boundary \"Trust boundary: the bike share's services\" at 560, 0, 1440 by 480, #45b6ff, from the start until the end",
   'n_rider: user "Rider" at -620, -120, 56 by 56, #ff9a3d, from the start until the end',
   "n_app: client \"Rider's app\" at -340, -120, 160 by 80, #45b6ff, from the start until the end",
   'n_dock: computer "Dock" at -1020, 80, 150 by 90, #9aa6c0, from the start until the end',
@@ -284,6 +284,21 @@ describe("threats to a rider's app, in layers", () => {
       const there = thereIn(drawing, phase.id, null).connectors
       expect(between.filter((edge) => there.includes(edge.id)), phase.name).toHaveLength(4)
       expect(there, phase.name).toHaveLength(9)
+    }
+  })
+
+  it('draws the two trust boundaries in two colours of the palette, so that they read as two places: neither is the red of a warning or the green of a fix, and the flat drawing and the one in layers take the same two, in every theme', () => {
+    const swatches = PALETTE.map((swatch) => swatch.color)
+    for (const theme of THEMES) {
+      const flat = doc(theme)
+      const [street, services] = [STREET, SERVICES].map((name) => named(flat, name).style.fill)
+      expect(street, theme).not.toBe(services)
+      const marks = marksOf(flat).map((id) => flat.nodes[id].style.fill)
+      for (const colour of [street, services]) {
+        expect(swatches, theme).toContain(colour)
+        expect(marks, theme).not.toContain(colour)
+      }
+      expect([STREET, SERVICES].map((name) => named(twin(theme), name).style.fill), theme).toEqual([street, services])
     }
   })
 

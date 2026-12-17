@@ -832,6 +832,19 @@ describe('files that wait for their folder', () => {
     expect(state().waitingFiles.checkout).toBeUndefined()
   })
 
+  it('that find no room are counted in the line above the box, in one number with the files of the same step that found none; a line of the step that says something else stays', async () => {
+    const { agent, state } = await taking()
+    const many = (count: number) => Array.from({ length: count }, (_, n) => waits(`${n}.md`))
+    agent.layWaiting('checkout', many(FILES_A_MESSAGE + 2))
+    expect([state().waitingFiles.checkout.length, state().fileTrouble.checkout]).toEqual([FILES_A_MESSAGE, tooManyFiles(2)])
+    agent.layWaiting('checkout', many(FILES_A_MESSAGE), agent.layFiles('checkout', [PAGE], 3))
+    expect([state().waitingFiles.checkout.length, state().fileTrouble.checkout]).toEqual([FILES_A_MESSAGE - 1, tooManyFiles(4)])
+    agent.layWaiting('checkout', many(FILES_A_MESSAGE), agent.layFiles('checkout', [], FILES_NOT_HELD))
+    expect([state().waitingFiles.checkout.length, state().fileTrouble.checkout]).toEqual([FILES_A_MESSAGE - 1, FILES_NOT_HELD])
+    agent.layWaiting('checkout', many(2), agent.layFiles('checkout', [], null))
+    expect([state().waitingFiles.checkout.length, state().fileTrouble.checkout]).toEqual([2, undefined])
+  })
+
   it('hold a message back: nothing is sent while one waits, and once its x took it off the message goes with no file', async () => {
     const { agent, fake, state } = await taking()
     agent.layWaiting('checkout', [waits('a.md')])

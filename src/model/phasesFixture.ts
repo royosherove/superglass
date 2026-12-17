@@ -49,7 +49,7 @@ function insideReviewerAgent(): SubDiagram {
   // The ids of a diagram inside begin with its own name, as the examples' builder writes them.
   const scope = 'reviewer_agent_'
   const layerId = `l_${scope}steps`
-  const inside: SubDiagram = { id: FIXTURE_INSIDE, name: 'Inside Reviewer agent', layers: [createLayer('Layer 1', 0, layerId)], groundLayerId: layerId, nodes: {}, edges: {}, views: [] }
+  const inside: SubDiagram = { id: FIXTURE_INSIDE, name: 'Inside Reviewer agent', layers: [createLayer('Reading a change', 0, layerId)], groundLayerId: layerId, nodes: {}, edges: {}, views: [] }
   shape(inside, layerId, `n_${scope}read`, 'agent-step', 'Read the change', [-0.5, 0])
   shape(inside, layerId, `n_${scope}checklist`, 'file-context', 'Checklist', [0.5, -0.5], { phase: PILOT, until: SCALE })
   shape(inside, layerId, `n_${scope}rules`, 'long-term-memory', 'Learned rules', [0.5, 0.5], { phase: SCALE })

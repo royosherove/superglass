@@ -3,7 +3,7 @@ import { act, createRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FOLDER as FOLDER_NOT_DROPPED, WHILE_PRESENTING } from '../../drop/words'
+import { FOLDER as FOLDER_NOT_DROPPED, WHILE_EXPORTING, WHILE_PRESENTING } from '../../drop/words'
 import { createDocument } from '../../model/defaults'
 import { agentApi } from '../../remote/agent'
 import type { FilePlacesAnswer } from '../../remote/agent'
@@ -296,6 +296,49 @@ describe('files let go on the Agent tab', () => {
     const events = [tell('dragenter', words, box()), tell('dragover', words, box()), tell('drop', words, box())]
     expect([frame(), events.map((event) => event.defaultPrevented), search.mock.calls]).toEqual([null, [false, false, false], []])
     expect(tell('dragover', held(1), box()).defaultPrevented).toBe(true)
+  })
+})
+
+describe('what the Agent tab takes as files', () => {
+  it('while an export runs the tab takes files as its menu does: the frame shows, the file is looked for once and stands as a chip; the drawing beside it takes none and says why', async () => {
+    chatTakingFiles()
+    search.mockResolvedValue(answer('notes.md'))
+    act(() => useUI.setState({ exporting: true }))
+    const before = shapes()
+    hover(1)
+    expect(frame()).toBe(dropToAdd(1))
+    await letGo([file('notes.md')])
+    expect([search.mock.calls.length, chips(), said(), shapes()]).toEqual([1, ['notes.md'], [], before])
+    tell('drop', letGoOf([file('diagram.json')]), stage)
+    await arrived()
+    expect([said(), shapes(), chips()]).toEqual([[WHILE_EXPORTING], before, ['notes.md']])
+  })
+
+  it('a picture dragged from a web page, which the browser hands over as a link, a page and a file, is a file of the drop: with no folder in the field it goes as the picture, with one it is looked for first', async () => {
+    const photo = { ...file('photo.png'), type: 'image/png' } as File
+    const fromPage = () => ({ ...letGoOf([photo]), types: ['text/uri-list', 'text/html', 'Files'], items: [{ kind: 'string', type: 'text/uri-list' }, { kind: 'string', type: 'text/html' }, ...letGoOf([photo]).items] })
+    const pictures = vi.spyOn(agent, 'addPictures').mockResolvedValue(undefined)
+    chatTakingFiles(null)
+    tell('dragenter', fromPage(), box())
+    expect(frame()).toBe(dropToAdd(1))
+    tell('drop', fromPage(), box())
+    await arrived()
+    expect([frame(), pictures.mock.calls, search.mock.calls, waitingChips(), said()]).toEqual([null, [[[photo]]], [], [], []])
+    chatTakingFiles()
+    search.mockResolvedValue(answer(null))
+    tell('drop', fromPage(), box())
+    await arrived()
+    expect([search.mock.calls.map(([, asked]) => asked.map((one) => one.name)), pictures.mock.calls.length, waitingChips(), chips()]).toEqual([[['photo.png']], 2, [], []])
+    pictures.mockRestore()
+  })
+
+  it('in a browser that does not say which dropped thing is a folder every dropped thing is taken as a file', async () => {
+    chatTakingFiles()
+    search.mockResolvedValue(answer('src', 'notes.md'))
+    const files = [file('src'), file('notes.md')]
+    const drop = tell('drop', { types: ['Files'], items: files.map(() => ({ kind: 'file', type: '' })), files, dropEffect: 'none' }, box())
+    await arrived()
+    expect([drop.defaultPrevented, chips(), said()]).toEqual([true, ['src', 'notes.md'], []])
   })
 })
 

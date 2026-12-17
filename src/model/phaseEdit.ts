@@ -1,4 +1,4 @@
-import { canBeLater, drawnBefore, phaseOfNew, phasesOf, ranksOf, shapeAsOf, sortLater, thatChange, withShapesAsOf } from './phases'
+import { anotherSort, canBeLater, drawnBefore, phaseOfNew, phasesOf, ranksOf, shapeAsOf, sortLater, thatChange, withShapesAsOf } from './phases'
 import { differing, LATER_LETS_IN, laterWritten, placesMoved, readDiffers, withDiffers } from './shapeDiffers'
 import type { DifferFields, DifferThing } from './shapeDiffers'
 import type { ArchDocument, EdgeItem, ID, KindChoice, LaterShape, NodeItem } from './types'
@@ -108,7 +108,7 @@ function saidFrom(phase: ID, was: NodeItem, now: NodeItem, sort?: KindChoice): L
   return laterWritten({ from: phase, ...sort, ...differing(was, now).differs })
 }
 
-const sameSort = (a: NodeItem, b: NodeItem): boolean => a.kind === b.kind && a.concept === b.concept
+const sameSort = (a: NodeItem, b: NodeItem): boolean => !anotherSort(a, b)
 
 /**
  * The sort that an edit gave a shape, as an entry says it: a ready-made shape, or an outline where the shape is

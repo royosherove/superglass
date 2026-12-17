@@ -3,12 +3,12 @@ import { simulate } from '../factory/engine'
 import { donePerDay } from '../factory/words/perDay'
 import { createDocument } from '../model/defaults'
 import { markNotMeantToRun } from '../model/notMeantToRun'
-import { FIXTURE_PHASES, phasesFixture } from '../model/phasesFixture'
+import { FIXTURE_PHASES, phasesFixture, phasesFixtureMoved, phasesFixtureTurned } from '../model/phasesFixture'
 import { scenariosOf } from '../model/factory'
 import { newsOf } from '../model/phases'
 import { expectNameSaidSafely } from '../testing/namesSaid'
 import { planRoadmap, readRoadmap } from './roadmap'
-import { newsCounted, newsSaid, noNumbersSaid, numberSaid, phaseBrings, phaseFactSaid, problemsSaid, ROADMAP_NUMBERS, roadmapHead, roadmapHtml, roadmapMarkdown, thingsSaid, workingOutSaid } from './roadmapText'
+import { changedTo, newsCounted, newsSaid, noNumbersSaid, numberSaid, phaseBrings, phaseFactSaid, problemsSaid, ROADMAP_NUMBERS, roadmapHead, roadmapHtml, roadmapMarkdown, thingsSaid, workingOutSaid } from './roadmapText'
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
 const roadmap = readRoadmap(phasesFixture())
@@ -23,6 +23,25 @@ describe('what a phase brings, said', () => {
     ])
     expect(newsSaid(scale)[1]).toEqual({ head: 'Changed', count: '1 change', names: ['Review: 6 at once (drawn: 1)'] })
   })
+
+  it('lists a shape that changes shape in the phase under "Changed", after the numbers of the phase, and counts both in the cell', () => {
+    expect(newsSaid(readRoadmap(phasesFixtureTurned()).rows[1])[1]).toEqual({ head: 'Changed', count: '1 change', names: ['Review: changed to Database'] })
+    const three = phasesFixture()
+    three.nodes.n_ticket.later = [{ from: SCALE, concept: 'human-step' }]
+    three.nodes.n_build.later = [{ from: SCALE, concept: 'database' }]
+    expect(newsSaid(readRoadmap(three).rows[2])[1]).toEqual({ head: 'Changed', count: '3 changes', names: ['Review: 6 at once (drawn: 1)', 'Ticket: changed to Human step', 'Build: changed to Database'] })
+  })
+
+  it('lists no shape that only stands elsewhere, and none again in a later phase in which a shape stays the shape it became', () => {
+    expect(readRoadmap(phasesFixtureMoved()).rows.map((row) => newsSaid(row)[1])).toEqual(roadmap.rows.map((row) => newsSaid(row)[1]))
+    expect(newsSaid(readRoadmap(phasesFixtureTurned()).rows[2])[1].names.filter((name) => name.includes(changedTo('')))).toEqual([])
+  })
+
+  it('says the sort that a shape changes to in one half sentence, a mark that is not seen never as it came', () => {
+    expect(changedTo('Database')).toBe('changed to Database')
+    const turns = String.fromCodePoint(0x202e)
+    expect(changedTo(`Data${turns}base`)).not.toContain(turns)
+  })
 })
 
 describe('what a phase brings, in short: the one reader of the bar, the table before a room and the design document', () => {
@@ -31,10 +50,25 @@ describe('what a phase brings, in short: the one reader of the bar, the table be
   })
 
   it('says "nothing yet" of a first phase that holds nothing and "nothing new" of a later one that brings nothing', () => {
-    const none = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [] }
+    const none = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [] }
     expect(phaseBrings(none, true)).toBe('nothing yet')
     expect(phaseBrings(none, false)).toBe('nothing new')
     expect(phaseBrings(newsOf(phasesFixture(), PILOT), false)).toBe('6 new, 1 taken away')
+  })
+
+  it('counts a shape that changes shape in the phase under "changed", together with the numbers of the phase', () => {
+    expect(readRoadmap(phasesFixtureTurned()).rows.map(newsCounted)).toEqual(['5 shapes and 4 connectors', '6 new, 1 taken away, 1 changed', '5 new, 5 taken away, 1 changed'])
+    const atScale = phasesFixture()
+    atScale.nodes.n_build.later = [{ from: SCALE, concept: 'database' }]
+    expect(phaseBrings(newsOf(atScale, SCALE), false)).toBe('5 new, 5 taken away, 2 changed')
+    const alone = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: newsOf(phasesFixtureTurned(), PILOT).reshaped }
+    expect(phaseBrings(alone, false)).toBe('1 changed')
+  })
+
+  it('counts no shape that only stands elsewhere', () => {
+    expect(readRoadmap(phasesFixtureMoved()).rows.map(newsCounted)).toEqual(roadmap.rows.map(newsCounted))
+    const moved = newsOf(phasesFixtureMoved(), PILOT)
+    expect(phaseBrings({ ...moved, comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] } }, false)).toBe('nothing new')
   })
 })
 
@@ -230,6 +264,22 @@ describe('the roadmap as it leaves the app', () => {
     const odd = readRoadmap(named)
     expect(roadmapHtml(odd)).toContain('<h1>A &lt;b&gt; &amp; co: roadmap</h1>')
     expect(roadmapMarkdown(odd)).toContain('| To\\|day |')
+  })
+
+  it('carries a shape that changes shape under "Changed" in the Markdown and in the table for a mail, its name escaped as a name under "New" is', () => {
+    const turned = readRoadmap(phasesFixtureTurned())
+    expect(roadmapMarkdown(turned)).toContain('\n- Changed: Review: changed to Database\n')
+    expect(roadmapMarkdown(turned)).toContain('| Pilot | 3 shapes and 3 connectors | 1 change |')
+    expect(roadmapHtml(turned)).toContain('<li>Changed: Review: changed to Database</li>')
+    expect(roadmapHtml(turned)).toContain('<td>Pilot</td><td>3 shapes and 3 connectors</td><td>1 change</td>')
+    const named = phasesFixtureTurned()
+    const turns = String.fromCodePoint(0x202e)
+    named.nodes.n_review.label = `${String.fromCodePoint(0x3c, 0x62, 0x3e, 0x26)}${turns}R`
+    const said = `&lt;b&gt;&amp;${turns}R`
+    const odd = roadmapHtml(readRoadmap(named))
+    expect(odd).toContain(`<li>New: Ticket, Build, ${said}, `)
+    expect(odd).toContain(`<li>Changed: ${said}: changed to Database</li>`)
+    expect(odd).not.toContain(String.fromCodePoint(0x3c, 0x62, 0x3e))
   })
 
   it('says that a drawing with no phases has none', () => {

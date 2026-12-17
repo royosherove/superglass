@@ -598,7 +598,7 @@ test('each row of “More” opens its thing: “Layers, all of them” and “P
     await expect(page.locator(UNDER), place).toHaveCount(0)
     await byMore(page, words)
     await expect(page.locator(UNDER), place).toBeVisible()
-    await page.keyboard.press('y')
+    await pressOrRun(page, 'factory.dock')
     await expect(page.locator(UNDER), place).toHaveCount(0)
   }
   // A switch turns its tick: Movie's spotlight, and Basic's packet counters.
@@ -779,7 +779,7 @@ test('the two lists of commands: the simple UI’s holds every command of the cl
 
   await press(page, page.locator(SWITCH))
   await expect(page.locator(PLACE)).toBeVisible()
-  expect(await commandIds(page)).toEqual([...inClassic, 'view.shell.bars', 'view.shell.keepSide', 'view.shell.keepUnder', 'view.shell.more'].sort())
+  expect(await commandIds(page)).toEqual([...inClassic, 'view.shell.bars', 'view.shell.keepSide', 'view.shell.keepUnder', 'view.shell.letters', 'view.shell.more'].sort())
   expect(await leads()).toEqual(classicLeads)
 
   await press(page, page.locator(SWITCH))
@@ -1220,7 +1220,7 @@ test('Escape, rung by rung: in Observe with a shape pressed, the record and Prop
   await expect(page.locator(SAID)).toHaveText(closedPanel(SHEET_NAMES.properties, await keyOf(page, 'view.panel.inspector')))
 
   // A tool other than Select. The Connector tool is put down by the stage itself, which keeps the key and tells Escape's door: one press goes back to Select, and says so by that tool's own title.
-  await page.keyboard.press('c')
+  await pressOrRun(page, 'tool.connect')
   await toolIs(page, 'connect')
   await page.keyboard.press('Escape')
   await toolIs(page, 'select')
@@ -1270,7 +1270,7 @@ test('Escape, rung by rung: in Observe with a shape pressed, the record and Prop
   await settled(page)
   await expect(page.locator(SAID)).toHaveText(closedPanel(SHEET_NAMES.properties, await keyOf(page, 'view.panel.inspector')))
   // The Hand tool is the command's to put down: one press goes back to Select, and says so by that tool's own title.
-  await page.keyboard.press('h')
+  await pressOrRun(page, 'tool.hand')
   await toolIs(page, 'hand')
   await page.keyboard.press('Escape')
   await toolIs(page, 'select')
@@ -1557,7 +1557,7 @@ test('the fits: at 1280 x 720 at the four sizes of the text and at 1024 x 640 at
     const rows = (await listSeen(page)).rows.map((one) => one.words)
     expect([rows[rows.indexOf(THE_RECORD) + 1], rows.at(-1)], `${where}: the row under “The record”, and the list’s last row`).toEqual([keepHere(PANEL_NAMES.observe), CLASSIC_BARS_HERE])
     await closeList(page)
-    await page.keyboard.press('y')
+    await pressOrRun(page, 'factory.dock')
     await expect(page.locator(UNDER)).toHaveCount(0)
   }
   expect(errors).toEqual([])

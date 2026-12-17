@@ -149,7 +149,7 @@ export function emailsFiltered(theme?: string): ArchDocument {
 
   /* -------------------------------------------------------------- views */
 
-  d.view('overview', 'Overview', orbitPose([0, 120, 0], 24, 34, 2900))
+  d.view('overview', 'Overview', orbitPose([380, 0, 280], 24, 34, 2900))
   d.view('intake', 'Along the intake', orbitPose([-120, 60, 0], -50, 22, 2200))
 
   // "Let go while it waits" is that thing to try of the playbook, in both scenarios (ai-factory-toc.md, T5.3).

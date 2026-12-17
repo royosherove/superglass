@@ -5,6 +5,7 @@ import { checkScenario, readFactory } from '../factory/engine/graph'
 import { whatChanged } from '../flags/whatChanged'
 import { createDocument, createEdge, createNode } from './defaults'
 import { contentOf, flattenToRoot } from './diagrams'
+import { changesFrom } from './laterSaid'
 import {
   copyMarks,
   docAsOf,
@@ -23,11 +24,13 @@ import {
   planSetPhaseOf,
   planSetPhases,
   ranksOf,
+  shapeAsOf,
   thereAsOf,
   thereIn,
 } from './phases'
-import type { MergeInto, PhasePlan, RemovalPlanned } from './phases'
-import { FIXTURE_INSIDE, FIXTURE_PHASES, phasesFixture } from './phasesFixture'
+import type { MergeInto, Phased, PhasePlan, RemovalPlanned } from './phases'
+import { FIXTURE_INSIDE, FIXTURE_MOVED, FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureMoved, phasesFixtureTurned } from './phasesFixture'
+import { phasesFixtureScaleSays, SCALE_SAYS } from './testing/phaseEdits'
 import type { ArchDocument, ID } from './types'
 import { LIMITS, parseDocument, serializeDocument } from './validate'
 
@@ -277,7 +280,105 @@ describe('what a phase brings', () => {
 
   it('reads the same with the diagram inside open, and nothing for a word that is no phase', () => {
     expect(newsOf(insideOpen(phasesFixture()), PILOT).comes.shapes).toHaveLength(3)
-    expect(newsOf(phasesFixture(), 'p_none')).toEqual({ comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [] })
+    expect(newsOf(phasesFixture(), 'p_none')).toEqual({ comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [] })
+  })
+
+  describe('the shapes that change shape in it', () => {
+    const REVIEW = FIXTURE_TURNED.shape
+    const DATABASE = { concept: 'database' }
+    const ELSEWHERE = FIXTURE_MOVED.later[0].position
+    const DIAGRAMS = [null, FIXTURE_INSIDE] as const
+    const nodesOf = (doc: ArchDocument, diagram: ID | null): ArchDocument['nodes'] => (diagram === null ? doc.nodes : doc.diagrams![diagram].nodes)
+
+    /** The drawing in three phases in which one shape, of the main diagram or of the one inside, says these entries, whatever they are. */
+    function saying(later: unknown, id: ID = REVIEW, diagram: ID | null = null, marks: Phased = {}): ArchDocument {
+      const doc = phasesFixture()
+      Object.assign(nodesOf(doc, diagram)[id], marks, { later })
+      return doc
+    }
+
+    const DRAWINGS: ReadonlyArray<[name: string, drawing: () => ArchDocument]> = [
+      ['no shape says anything of later phases', phasesFixture],
+      ['Review is a database from Pilot on', phasesFixtureTurned],
+      ['Review stands elsewhere from Pilot on', phasesFixtureMoved],
+      ['Review says a place from Scale on alone', phasesFixtureScaleSays],
+      ['Review is a database from Pilot on and moves from Scale on', () => saying([{ from: PILOT, ...DATABASE }, { from: SCALE, position: { ...SCALE_SAYS } }])],
+      ['Review is a database from Pilot on and Scale makes it what the file has again', () => saying([{ from: PILOT, ...DATABASE }, { from: SCALE, concept: 'reviewer' }])],
+      ['a shape comes in with Pilot and says a change of shape from Pilot on', () => saying([{ from: PILOT, ...DATABASE }], 'n_reviewer_agent')],
+      ['a shape is gone from Pilot and says a change of shape from Pilot on', () => saying([{ from: PILOT, ...DATABASE }], 'n_manual_deploy', null, { until: PILOT })],
+      ['a shape of the diagram inside is a database from Scale on', () => saying([{ from: SCALE, ...DATABASE }], 'n_reviewer_agent_read', FIXTURE_INSIDE)],
+    ]
+
+    /** What memory may hold under what a shape says of later phases, beside what a file can. */
+    const HELD: ReadonlyArray<[name: string, later: unknown]> = [
+      ['text', 'from Pilot on'],
+      ['a list of lists', [[{ from: PILOT, ...DATABASE }]]],
+      ['two entries of one phase', [{ from: PILOT, position: ELSEWHERE }, { from: PILOT, ...DATABASE }]],
+      ['an entry of a phase that is not there', [{ from: 'p_none', ...DATABASE }]],
+      ['a sort that no shape can be from a later phase on', [{ from: PILOT, kind: 'zone' }, { from: SCALE, concept: 'no-such-shape' }]],
+    ]
+
+    /** THE LAW, worked out from who is there and from the shape as of two neighbouring phases. */
+    function byTheLaw(doc: ArchDocument, at: number): unknown[] {
+      if (at === 0) return []
+      const [before, now] = [phasesOf(doc)[at - 1].id, phasesOf(doc)[at].id]
+      return DIAGRAMS.flatMap((diagram) => {
+        const stood = thereIn(doc, before, diagram).shapes
+        return thereIn(doc, now, diagram)
+          .shapes.filter((id) => stood.includes(id))
+          .flatMap((id) => {
+            const shape = nodesOf(doc, diagram)[id]
+            const [was, is] = [shapeAsOf(doc, shape, before), shapeAsOf(doc, shape, now)]
+            return was.kind !== is.kind || was.concept !== is.concept ? [{ id, diagram, name: shape.label, drawn: is }] : []
+          })
+      })
+    }
+
+    it.each([...DRAWINGS, ...HELD.map(([name, later]): [string, () => ArchDocument] => [`Review holds ${name}`, () => saying(later)])])(
+      'lists, for every phase, each shape that is there as of it and as of the phase before and is another sort of shape in the two, and agrees with what the shape says it changes: %s',
+      (_name, drawing) => {
+        const doc = drawing()
+        phasesOf(doc).forEach((phase, at) => {
+          const { reshaped } = newsOf(doc, phase.id)
+          expect(reshaped).toEqual(byTheLaw(doc, at))
+          const stood = at === 0 ? [] : thereIn(doc, phasesOf(doc)[at - 1].id, null).shapes
+          for (const id of thereIn(doc, phase.id, null).shapes.filter((one) => stood.includes(one))) {
+            const said = changesFrom(doc, id).find((change) => change.phase.id === phase.id)?.sort
+            expect(reshaped.find((one) => one.diagram === null && one.id === id)?.drawn).toBe(said)
+          }
+        })
+      },
+    )
+
+    const listed = (doc: ArchDocument): unknown[] => EACH.map((phase) => newsOf(doc, phase).reshaped.map(({ drawn, ...item }) => ({ ...item, concept: drawn.concept })))
+    const review = (concept: string): unknown => ({ id: REVIEW, diagram: null, name: 'Review', concept })
+
+    it('lists a shape for the phase from which on it is another shape, and not again for a later phase in which it stays that shape', () => {
+      expect(listed(phasesFixtureTurned())).toEqual([[], [review('database')], []])
+      expect(listed(DRAWINGS[4][1]())).toEqual([[], [review('database')], []])
+    })
+
+    it('lists a shape again for the phase that makes it what the file has again', () => {
+      expect(listed(DRAWINGS[5][1]())).toEqual([[], [review('database')], [review('reviewer')]])
+    })
+
+    it('lists none for a shape that only stands elsewhere, for one that comes in with the phase and for one that is gone from it', () => {
+      for (const drawing of [phasesFixtureMoved, phasesFixtureScaleSays, DRAWINGS[6][1], DRAWINGS[7][1]]) expect(listed(drawing())).toEqual([[], [], []])
+    })
+
+    it('lists a shape of the diagram inside a shape by its diagram, whichever diagram is open', () => {
+      const inside = [[], [], [{ id: 'n_reviewer_agent_read', diagram: FIXTURE_INSIDE, name: 'Read the change', concept: 'database' }]]
+      expect(listed(DRAWINGS[8][1]())).toEqual(inside)
+      expect(listed(insideOpen(DRAWINGS[8][1]()))).toEqual(inside)
+    })
+
+    it('lists none for a word that is no phase, on a drawing with no phases and for a zone', () => {
+      expect(newsOf(phasesFixtureTurned(), 'p_none').reshaped).toEqual([])
+      expect(newsOf({ ...phasesFixtureTurned(), phases: [] }, PILOT).reshaped).toEqual([])
+      const zone = phasesFixtureTurned()
+      Object.assign(zone.nodes[REVIEW], { kind: 'zone', concept: undefined })
+      expect(listed(zone)).toEqual([[], [], []])
+    })
   })
 })
 

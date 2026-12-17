@@ -11,7 +11,7 @@ alarm-at-night/slides 5 70920 e52e76b674bc2c1c
 agentcore-on-aws/drawing 12356 b8c0972d86e9c4d8
 agentcore-on-aws/slides 5 27827 6285323577c4bbed
 ticket-in-three-phases/drawing 13834 a7eed2225eb314a0
-ticket-in-three-phases/inside/g_reviewer_agent 5989 468a74f1adbae06d
+ticket-in-three-phases/inside/g_reviewer_agent 6007 d82bac8e164912f1
 ticket-in-three-phases/slides 3 32312 7104d763d6662071
 built-the-old-way/drawing 32243 6139d3c7974bfa9b
 built-the-old-way/inside/g_seat_pipeline 20334 f22e0980a7854ad0
@@ -59,10 +59,10 @@ when-an-event-fails/drawing 25413 4bb7dd26ef9525d4
 when-an-event-fails/slides 4 77008 d41530fbee22de86
 release-in-steps/drawing 30967 0d325c077fe5b00c
 release-in-steps/slides 2 47633 f8702baf65c9f175
-threats-and-fixes/drawing 25493 fedb8738df3f064b
-threats-and-fixes/slides 2 45346 8b6da219143df9af
-threats-in-layers/drawing 25655 05ceffba7b8fd812
-threats-in-layers/slides 4 80935 ce657a1b5de9af06
+threats-and-fixes/drawing 25493 f4405f5c32eb0a8a
+threats-and-fixes/slides 2 45346 e027be8b2966fe8e
+threats-in-layers/drawing 25655 89088ad6e21ebfbf
+threats-in-layers/slides 4 80935 8406499ed7ed8c2b
 c4-three-levels/drawing 12098 695403b8616c4912
 c4-three-levels/inside/g_containers 23461 6db5c541032263c4
 c4-three-levels/inside/g_components 6340 0376530f05c91efc

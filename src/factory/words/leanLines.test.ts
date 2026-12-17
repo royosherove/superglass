@@ -183,6 +183,10 @@ describe('the words of the simple UI’s two lines', () => {
       staysOpen: expect.any(Function),
       noLongerKept: expect.any(Function),
       classicBarsAre: expect.any(Function),
+      LETTERS_RUN_SHORTCUTS: 'Typed letters run shortcuts',
+      lettersStartAName: expect.any(Function),
+      lettersRunShortcuts: expect.any(Function),
+      lettersDoNothing: expect.any(Function),
       TOOLS: 'Tools',
       SHAPE: 'Shape…',
       SHAPE_SAYS: 'Add a shape: type what you want in the list that opens.',
@@ -331,6 +335,15 @@ describe('the words of the simple UI’s two lines', () => {
     expect([words.staysOpen(words.PANEL_NAMES.simulate, 'Simulate'), words.noLongerKept(words.PANEL_NAMES.simulate, 'Simulate')]).toEqual(['The charts and the table stay open in Simulate, after a reload too.', 'The charts and the table are no longer kept open in Simulate.'])
     // Put on, the sentence says how they go again: by the same row, named as the list names it.
     expect([words.classicBarsAre(true, 'Build'), words.classicBarsAre(false, 'Build')]).toEqual(['Advanced bars are on in Build. “Advanced bars here” in More takes them off.', 'Advanced bars are off in Build.'])
+  })
+
+  it('says what a typed letter does where a drawing is made, in each of its three states, the key of the list of commands left out where it has none', () => {
+    expect(words.lettersStartAName('Build', 'Basic')).toBe('In Build and Basic, type on the drawing and the list of shapes opens with what you typed. Shift with a letter is still a shortcut.')
+    expect([words.lettersRunShortcuts('Ctrl+K'), words.lettersRunShortcuts(undefined)]).toEqual(['A letter runs its shortcut, as in the advanced UI. Ctrl+K adds a shape by its name.', 'A letter runs its shortcut, as in the advanced UI.'])
+    expect([words.lettersDoNothing('Ctrl+K', 'Use single-key shortcuts'), words.lettersDoNothing(undefined, 'Use single-key shortcuts')]).toEqual([
+      'Single-key shortcuts are off, so a typed letter does nothing. To turn them on, press Ctrl+K and choose “Use single-key shortcuts”.',
+      'Single-key shortcuts are off, so a typed letter does nothing. To turn them on, choose “Use single-key shortcuts” in the list of commands.',
+    ])
   })
 
   it('names the button “Menu” by the button’s own word in what is said at the switch to the simple UI', () => {

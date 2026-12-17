@@ -65,7 +65,7 @@ export function agentcoreOnAws(theme?: string): ArchDocument {
     ],
   })
 
-  d.view('overview', 'Overview', orbitPose([0, 60, 0], 24, 34, 1900))
+  d.view('overview', 'Overview', orbitPose([240, 60, 280], 24, 34, 2300))
 
   return d.build()
 }

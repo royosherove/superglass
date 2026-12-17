@@ -332,16 +332,18 @@ function phasesUpTo(doc: ArchDocument, phaseId: ID | null): readonly Phase[] {
   return phases.slice(0, phases.findIndex((phase) => phase.id === phaseId) + 1)
 }
 
+/** THE ONE QUESTION of the sort of a shape: true where two shapes have another outline or are another ready-made shape. */
+export function anotherSort(a: Pick<NodeItem, 'kind' | 'concept'>, b: Pick<NodeItem, 'kind' | 'concept'>): boolean {
+  return a.kind !== b.kind || a.concept !== b.concept
+}
+
 /**
  * The phase from which on, up to the one named, a shape is another sort than the file's: the first, in their
  * order, as of which it has another outline or is another ready-made shape. Undefined where it is the file's sort.
  */
 export function anotherSortFrom(doc: ArchDocument, shape: NodeItem, phaseId: ID | null): Phase | undefined {
   if (shape.later === undefined) return undefined
-  return phasesUpTo(doc, phaseId).find((phase) => {
-    const { kind, concept } = shapeAsOf(doc, shape, phase.id)
-    return kind !== shape.kind || concept !== shape.concept
-  })
+  return phasesUpTo(doc, phaseId).find((phase) => anotherSort(shapeAsOf(doc, shape, phase.id), shape))
 }
 
 /**
@@ -437,12 +439,20 @@ export interface PhaseNewsList {
   connectors: PhaseNewsItem[]
 }
 
+/** A shape that changes shape in a phase. */
+export interface PhaseReshaped extends PhaseNewsItem {
+  /** The shape as the phase draws it. */
+  drawn: NodeItem
+}
+
 /** What a phase brings: "added, changed, taken away". */
 export interface PhaseNews {
   comes: PhaseNewsList
   leaves: PhaseNewsList
   /** The phase's own changes, each with the name of what it changes. */
   changes: Array<{ change: ScenarioChange; name: string }>
+  /** The shapes that change shape in the phase, in the order in which shapes are listed. */
+  reshaped: PhaseReshaped[]
 }
 
 function shapeName(node: NodeItem): string {
@@ -476,13 +486,18 @@ function newIn(content: Content, diagram: ID | null, now: ThereIn, before: There
  * is there as of this phase and was not as of the one before (of the first phase: what is there from the first),
  * `leaves` what was there as of the one before and is not as of this one (the first phase has none), in every
  * diagram. So a connector whose end comes or goes is listed with it, and so is what is inside a shape that comes.
+ * `reshaped` is every shape that is there as of this phase and as of the one before and is another sort of shape
+ * in the two (`anotherSort`, as `changesFrom` asks it): what comes is new and not changed, and a shape that only
+ * stands elsewhere is not listed. A shape that says nothing of later phases costs one look.
  * An id that is no phase's: nothing.
  */
 export function newsOf(doc: ArchDocument, phaseId: ID): PhaseNews {
-  const news: PhaseNews = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [] }
+  const news: PhaseNews = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [] }
   const phases = phasesOf(doc)
-  const at = ranksOf(phases).get(phaseId)
+  const ranks = ranksOf(phases)
+  const at = ranks.get(phaseId)
   if (at === undefined) return news
+  const theme = shapeThemeOf(doc)
   const diagrams = diagramsById(doc)
   const now = readAsOf(doc, at)
   const before = at > 0 ? readAsOf(doc, at - 1) : undefined
@@ -496,6 +511,12 @@ export function newsOf(doc: ArchDocument, phaseId: ID): PhaseNews {
     const leaves = newIn(content, diagram, was, there)
     news.leaves.shapes.push(...leaves.shapes)
     news.leaves.connectors.push(...leaves.connectors)
+    for (const id of there.shapes) {
+      const shape = content.nodes[id]
+      if (shape.later === undefined || !was.shapes.includes(id)) continue
+      const drawn = laterAsOf(theme, shape, at, ranks)
+      if (anotherSort(drawn, laterAsOf(theme, shape, at - 1, ranks))) news.reshaped.push({ id, diagram, name: shapeName(shape), drawn })
+    }
   }
   news.changes = (phases[at].changes ?? []).map((change) => ({ change, name: targetName(diagrams, change.target) }))
   return news

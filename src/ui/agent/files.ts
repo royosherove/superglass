@@ -10,8 +10,8 @@ import { agent } from './agent'
 import { folderFromDialog, sayDialogIsOpen } from './folderDialog'
 import type { DialogAsking } from './folderDialog'
 import { folderInUse, harnessInUse, sameFile, TUTORIAL_CHAT } from './store'
-import type { Agent, AgentState, WaitingFile } from './store'
-import { chooseFolderOf, FILES_NOT_LOOKED_FOR, FOLDER_FIRST, NO_CHAT_FOR_FILES, NO_FILE_SEARCH, NO_FILES_HERE, NO_FILES_IN_TUTORIAL, noFolderForAgent, notInFolder, notInSearched, secretByName, serverSaid, tooManyFiles } from './words'
+import type { Agent, AgentState, FilesSaid, WaitingFile } from './store'
+import { chooseFolderOf, FILES_NOT_LOOKED_FOR, FOLDER_FIRST, NO_CHAT_FOR_FILES, NO_FILE_SEARCH, NO_FILES_HERE, NO_FILES_IN_TUTORIAL, noFolderForAgent, notInFolder, notInSearched, secretByName, serverSaid } from './words'
 
 /**
  * "Add files to the message" (the chat's menu and the command; docs/agent.md, "The folder the agent works in"):
@@ -124,13 +124,13 @@ export function lineOfWaiting(waiting: readonly WaitingFile[], folder: string | 
  * The files of one asking that have no place (`without`, of `asked`). A picture among the files in hand goes as
  * the picture: it is handed to the chat as a pasted one is, with every check, bound and sentence of that road,
  * where its chat is still on the stage. Every other file waits for its folder, in place of what waited of it
- * before.
+ * before; those that find no room are counted with what the step left out before them (`said`).
  */
-function keepWithoutPlace(key: string, asked: readonly FileToFind[], without: readonly WaitingFile[], inHand: readonly File[], { state, chat }: FilesAsking): void {
+function keepWithoutPlace(key: string, asked: readonly FileToFind[], without: readonly WaitingFile[], inHand: readonly File[], { state, chat }: FilesAsking, said: FilesSaid): void {
   const [looked, placeless] = [new Set(asked.map(sameFile)), new Set(without.map(sameFile))]
   const pictures = chat.chatKey() === key ? inHand.filter((file) => saysPicture(file) && placeless.has(sameFile(toFind(file)))) : []
   const shown = new Set(pictures.map((file) => sameFile(toFind(file))))
-  chat.layWaiting(key, [...(state().waitingFiles[key] ?? []).filter((file) => !looked.has(sameFile(file))), ...without.filter((file) => !shown.has(sameFile(file)))])
+  chat.layWaiting(key, [...(state().waitingFiles[key] ?? []).filter((file) => !looked.has(sameFile(file))), ...without.filter((file) => !shown.has(sameFile(file)))], said)
   if (pictures.length > 0) void chat.addPictures(pictures)
 }
 
@@ -145,10 +145,10 @@ function keepWithoutPlace(key: string, asked: readonly FileToFind[], without: re
  * (with none in the field they wait, and `first` is said). A file that waited before stays as it waits: whoever
  * hears the folder change has asked for it.
  */
-async function lookIn(key: string, folder: string, asked: readonly FileToFind[], first: string | null, inHand: readonly File[], asking: FilesAsking): Promise<boolean> {
+async function lookIn(key: string, folder: string, asked: readonly FileToFind[], first: FilesSaid | null, inHand: readonly File[], asking: FilesAsking): Promise<boolean> {
   const { find, state, chat } = asking
   const ended = chat.lookForFiles(key)
-  let outcome: { paths: string[]; waits: WaitingFile[] | null; said: string | null }
+  let outcome: { paths: string[]; waits: WaitingFile[] | null; said: FilesSaid | null }
   try {
     const answer = await find(folder, asked, harnessInUse(state())?.id)
     outcome = answer.search === 'none' ? { paths: [], waits: null, said: NO_FILE_SEARCH } : { ...found(folder, asked, answer.files), said: first }
@@ -159,8 +159,8 @@ async function lookIn(key: string, folder: string, asked: readonly FileToFind[],
   if (!ended()) return false
   const stands = folderInUse(state(), key)
   if (stands === folder) {
-    chat.layFiles(key, outcome.paths, outcome.said)
-    if (outcome.waits !== null) keepWithoutPlace(key, asked, outcome.waits, inHand, asking)
+    const said = chat.layFiles(key, outcome.paths, outcome.said)
+    if (outcome.waits !== null) keepWithoutPlace(key, asked, outcome.waits, inHand, asking, said)
     return true
   }
   const waiting = state().waitingFiles[key] ?? []
@@ -196,12 +196,11 @@ export async function addFilesToMessage(asking: FilesAsking = own(), letGo?: Fil
   const taken = chosen.slice(0, room)
   const asked = taken.map(toFind)
   const over = chosen.length - asked.length
-  // One sentence: a refused name is said before what found no room.
-  const first = secret ?? (over > 0 ? tooManyFiles(over) : null)
+  // One sentence: a refused name is said before what found no room, which the store counts with what it cuts.
+  const first = secret ?? (over > 0 ? over : null)
   const folder = folderInUse(state(), key)
   if (asked.length === 0 || folder === null) {
-    chat.layFiles(key, [], first)
-    keepWithoutPlace(key, asked, asked.map((file) => ({ ...file, whole: null })), taken, asking)
+    keepWithoutPlace(key, asked, asked.map((file) => ({ ...file, whole: null })), taken, asking, chat.layFiles(key, [], first))
     return toBox()
   }
   // A search that was given up meanwhile moves nothing: the keyboard is where the person has it.

@@ -326,7 +326,8 @@ describe('Enter in the simple UI', () => {
     useUI.setState(DRAWN_IN[0])
     const shapes = Object.keys(doc().nodes)
     select(['b'])
-    press('D')
+    // A diamond into the hand by its command: here a typed letter starts the name of a shape.
+    runCommand('insert.diamond')
     press('Enter')
     const dropped = Object.keys(doc().nodes).filter((id) => !shapes.includes(id))
     expect([dropped.length, opened()], 'a shape in the hand').toEqual([1, { name: { type: 'node', id: dropped[0] }, dialog: null }])

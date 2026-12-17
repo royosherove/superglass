@@ -454,6 +454,39 @@ test('nine files: eight chips and a sentence, and the same file again is no nint
   expect(errors).toEqual([])
 })
 
+test('sixteen files dropped in two goes while the server still looks for the first eight, none of them in the folder: eight wait above the message box and one sentence says that 8 more were not added; Put away takes the sentence off and the line of the files that wait is back', async ({ page }) => {
+  const { server, errors } = await openChat(page)
+  const goes = [1, 2].map((go) => Array.from({ length: FILES_A_MESSAGE }, (_, n) => `go-${go}-file-${n + 1}.md`))
+  const sideways = await scrollingSideways(page)
+  let answer: () => void = () => undefined
+  server.held = new Promise<void>((resolve) => (answer = resolve))
+  for (const go of goes) expect(await tellOfFiles(page, go, await overTheBox(page), ['dragenter', 'dragover', 'drop'])).toEqual([true, true, true])
+  await expect.poll(() => server.searches).toEqual(goes)
+  answer()
+
+  // Read once what stands above the box stands still: two readings in a row that agree.
+  const above = async () => JSON.stringify([await page.locator(WAITS).count(), await page.locator(CHIP).count(), await page.locator(SAID_ABOVE).allTextContents()])
+  let last = ''
+  await expect
+    .poll(async () => {
+      const [now, before] = [await above(), last]
+      last = now
+      return now === before && (await page.locator(LOOKING).count()) === 0
+    })
+    .toBe(true)
+  expect(JSON.parse(last)).toEqual([FILES_A_MESSAGE, 0, [`A message takes ${FILES_A_MESSAGE} files: ${FILES_A_MESSAGE} more were not added.`]])
+  await expect(page.locator(`${WAITS} .agent__file-name`)).toHaveText(goes[0])
+  expect([server.searches, server.posted]).toEqual([goes, []])
+  expect(await scrollingSideways(page)).toEqual(sideways)
+
+  await page.locator('.agent__files-said').getByRole('button', { name: 'Put away' }).click()
+  await expect(page.locator(SAID_ABOVE)).toHaveCount(0)
+  await expect(page.locator(ASK)).toBeVisible()
+  await expect(page.locator(ASK).getByRole('button')).toBeVisible()
+  await expect(page.locator(WAITS)).toHaveCount(FILES_A_MESSAGE)
+  expect(errors).toEqual([])
+})
+
 for (const { step } of [TEXT_STEPS[0], TEXT_STEPS.at(-1)!]) {
   test(`a name of 200 letters at a text size of ${step}%, the side panel at its narrowest: the chip is cut inside the panel, nothing scrolls sideways, and the box and Send stand where they stood`, async ({ page }) => {
     const { server, errors } = await openChat(page)

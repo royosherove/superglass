@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startShell } from '../store/shellChoice'
+import { chooseTypedLetters, resetTypedLetters } from '../store/typedLetters'
 import { useUI } from '../store/uiStore'
 import { altGrPress } from './altGrTestkit'
 import { END_PRESENTING_COMMAND } from './presentIds'
@@ -22,6 +24,7 @@ import {
   isHeldBack,
   isSingleKey,
   keyWord,
+  layShapesDoor,
   onCommandsChanged,
   PLATFORM,
   registerCommands,
@@ -1099,5 +1102,149 @@ describe('Option in a text field on a Mac', () => {
     expect(registry.typedWithAltGr(event)).toBe(false)
     expect(ran).toEqual(['next'])
     expect(event.defaultPrevented).toBe(true)
+  })
+})
+
+describe('a letter typed on the drawing where letters start the name of a shape: the simple UI, in Build and Basic', () => {
+  let ran: string[] = []
+  /** What the door of the list of shapes was handed, press by press. */
+  let opened: Array<string | undefined> = []
+  let uninstall = () => {}
+  const defs: Command[] = [
+    { id: 't.box', title: 'Box', group: 'Tools', keys: ['R'], run: () => void ran.push('box') },
+    { id: 't.all', title: 'All layers', group: 'Layers', keys: ['Shift+R'], run: () => void ran.push('all layers') },
+    { id: 't.reload', title: 'Reload', group: 'File', keys: ['Mod+R'], run: () => void ran.push('reload') },
+    { id: 't.rotate', title: 'Rotate', group: 'Edit', keys: ['Alt+R'], run: () => void ran.push('rotate') },
+    { id: 't.three', title: 'Three dimensions', group: 'View', keys: ['3'], run: () => void ran.push('3d') },
+    { id: 't.slash', title: 'Palette', group: 'Help', keys: ['/'], run: () => void ran.push('palette') },
+    { id: 't.play', title: 'Play', group: 'View', keys: ['Space'], run: () => void ran.push('play') },
+  ]
+
+  function press(init: KeyboardEventInit, on: Element = document.body): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+    on.dispatchEvent(event)
+    return event
+  }
+  const r = (init: KeyboardEventInit = {}): KeyboardEvent => press({ key: 'r', code: 'KeyR', ...init })
+
+  beforeEach(() => {
+    typeLatinLetter()
+    ran = []
+    opened = []
+    startShell('lean')
+    useUI.setState({ appMode: 'factory', factoryView: 'build', diagramTransition: null, dialog: null, presenting: false, gesture: null })
+    layShapesDoor((text) => opened.push(text) > 0)
+    registerCommands(defs)
+    uninstall = installHotkeys(window)
+  })
+
+  afterEach(() => {
+    uninstall()
+    unregisterCommands(defs.map((def) => def.id))
+    layShapesDoor(null)
+    resetTypedLetters()
+    setSingleKeysEnabled(true)
+    startShell('full')
+    useUI.setState({ appMode: 'factory', factoryView: 'build', diagramTransition: null, dialog: null, presenting: false, gesture: null })
+    document.body.replaceChildren()
+  })
+
+  it('opens the list of shapes with the letter as the first text of its field, cancels the press so that the field never gets the letter twice, and runs no shortcut; in Basic too', () => {
+    const inBuild = r()
+    useUI.setState({ appMode: 'basic' })
+    const inBasic = r()
+    expect(opened).toEqual(['r', 'r'])
+    expect(ran).toEqual([])
+    expect([inBuild.defaultPrevented, inBasic.defaultPrevented]).toEqual([true, true])
+  })
+
+  it('takes one letter of any alphabet as it was typed, a capital that Caps Lock types among them: Shift is not held', () => {
+    press({ key: 'я', code: 'KeyZ' })
+    press({ key: 'ö', code: 'Semicolon' })
+    press({ key: 'R', code: 'KeyR' })
+    expect(opened).toEqual(['я', 'ö', 'R'])
+    expect(ran).toEqual([])
+  })
+
+  it.each([
+    ['Shift', { shiftKey: true, key: 'R' }, 'all layers'],
+    [IS_MAC ? 'Cmd' : 'Ctrl', IS_MAC ? { metaKey: true } : { ctrlKey: true }, 'reload'],
+    ['Option', { altKey: true }, 'rotate'],
+  ] as const)('leaves a letter pressed with %s to its chord, as today', (_held, init, command) => {
+    r(init)
+    expect(opened).toEqual([])
+    expect(ran).toEqual([command])
+  })
+
+  it('leaves a digit, a sign and Space to their shortcuts, as today', () => {
+    press({ key: '3', code: 'Digit3' })
+    press({ key: '/', code: 'Slash' })
+    press({ key: ' ', code: 'Space' })
+    expect(opened).toEqual([])
+    expect(ran).toEqual(['3d', 'palette', 'play'])
+  })
+
+  it.each([
+    ['a letter typed with AltGr off a Mac', { key: 'ń', code: 'KeyN', modifierAltGraph: true }],
+    ['a dead key', { key: 'Dead', code: 'BracketLeft' }],
+    ['a key of a word that an input method is putting together', { key: 'r', code: 'KeyR', isComposing: true }],
+    ['the key by which an input method ends its word', { key: 'r', code: 'KeyR', keyCode: 229 }],
+  ] as const)('opens nothing at %s', (_what, init) => {
+    press(init)
+    expect(opened).toEqual([])
+  })
+
+  it('leaves a letter typed in a field to the field: nothing opens, nothing runs and the press is not cancelled', () => {
+    const field = document.body.appendChild(document.createElement('input'))
+    expect(r().target).toBe(document.body)
+    opened = []
+    const typed = press({ key: 'r', code: 'KeyR' }, field)
+    expect([opened, ran, typed.defaultPrevented]).toEqual([[], [], false])
+  })
+
+  it('opens nothing while a dialog is open, in front of a room, and while one diagram is swapped for another: the key is kept as every chord is kept there', () => {
+    useUI.setState({ dialog: 'palette' })
+    r()
+    useUI.setState({ dialog: null, presenting: true })
+    r()
+    useUI.setState({ presenting: false, diagramTransition: {} as never })
+    const duringSwap = r()
+    expect([opened, ran]).toEqual([[], []])
+    // A word typed across a swap is dropped whole: its next letter opens nothing either.
+    useUI.setState({ diagramTransition: null })
+    r({ timeStamp: duringSwap.timeStamp + 1 } as KeyboardEventInit)
+    expect([opened, ran]).toEqual([[], []])
+  })
+
+  /** What stands in the way of the list, each laid before the one press. */
+  const IN_THE_WAY: ReadonlyArray<readonly [string, KeyboardEventInit, () => void]> = [
+    ['at a held key that repeats', { repeat: true }, () => {}],
+    ['while a press of the pointer is down on the stage', {}, () => useUI.setState({ gesture: 'move' })],
+    ['while another panel of the kit is open', {}, () => document.body.appendChild(document.createElement('div')).setAttribute('data-k-layer', '1')],
+    ['where the list has no door: the interface is hidden', {}, () => layShapesDoor(null)],
+  ]
+
+  it.each(IN_THE_WAY)('opens nothing and runs no shortcut %s', (_when, init, lay) => {
+    lay()
+    r(init)
+    expect([opened, ran]).toEqual([[], []])
+  })
+
+  it('runs the shortcut of today where a run is read, where a person gave the letters back to the shortcuts, and in the advanced UI', () => {
+    useUI.setState({ factoryView: 'observe' })
+    r()
+    useUI.setState({ factoryView: 'build' })
+    chooseTypedLetters('shortcuts')
+    r()
+    startShell('full')
+    r()
+    expect(opened).toEqual([])
+    expect(ran).toEqual(['box', 'box', 'box'])
+  })
+
+  it('does nothing with single-key shortcuts off, as today', () => {
+    setSingleKeysEnabled(false)
+    r()
+    expect([opened, ran]).toEqual([[], []])
   })
 })
