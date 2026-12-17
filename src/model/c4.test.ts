@@ -200,6 +200,7 @@ describe('finding the C4 shapes', () => {
     ['boundary', 'boundary'],
     ['machine', 'computer'],
     ['docker', 'package'],
+    ['environment', 'dev-environment'],
   ])('"%s" still leads to the shape it led to before the C4 shapes came', (typed, id) => {
     expect(leads(typed)).toBe(id)
   })

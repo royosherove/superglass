@@ -154,7 +154,7 @@ describe('the list of commands with the pack “Files and programs”', () => {
 /*
  * THE LIBRARY has no table of who steps aside: a name that is begun leads before a shape that an everyday word or a hint finds (`searchLibrary`), and a
  * general shape before a shape that names a product. So the beginnings of the ten names lead with their shapes. Each typing for which an older shape led
- * is named here, with that shape.
+ * is named here, with that shape. A word that the name of an older shape says whole stays with that shape: “log”, “environment”.
  */
 const MOVED_IN_THE_LIBRARY: Record<string, readonly string[]> = {
   'short-term-memory': ['scr'],
@@ -162,14 +162,13 @@ const MOVED_IN_THE_LIBRARY: Record<string, readonly string[]> = {
   'c4-software-system': ['system se', 'system ser', 'system serv', 'system servi', 'system servic', 'system service'],
   'open-factory-configuration': ['conf', 'confi', 'config'],
   'c4-database': ['data f', 'data fi', 'data fil', 'data file'],
-  'audit-log': ['log'],
   'identity': ['log f'],
   'terminal-agent': ['terminal s', 'cli t'],
   'mcp-server': ['cli to', 'cli too', 'cli tool'],
   'step': ['proc', 'proce', 'proces', 'process'],
   'new-ticket': ['ti'],
   'schedule': ['tim', 'time', 'timer'],
-  'dev-environment': ['env', 'envi', 'envir', 'enviro', 'environ', 'environm', 'environme', 'environmen', 'environment'],
+  'dev-environment': ['env', 'envi', 'envir', 'enviro', 'environ', 'environm', 'environme', 'environmen'],
   'computer': ['environment v'],
   'cloudflare-dns': ['records'],
   'cloudflare-kv': ['val', 'valu', 'value'],

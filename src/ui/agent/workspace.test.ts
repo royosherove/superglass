@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createDocument, createLayer } from '../../model/defaults'
+import { LIMITS } from '../../model/validate'
+import { useDoc } from '../../store/docStore'
 import { memoryStorage } from '../../store/testkit'
 import { FOLDER_KEY } from './folderMemory'
 import { saveToWorkspace } from './workspace'
@@ -70,5 +73,46 @@ describe('a diagram saved to the workspace', () => {
     await expect(saveToWorkspace()).rejects.toThrow('The local Superglass server is not answering, so the diagram was not saved.')
     expect(opened.ids).toEqual([])
     expect(storage.items.get(FOLDER_KEY)).toBe(KEPT)
+  })
+})
+
+describe('a drawing that its file would not give back', () => {
+  /** A drawing of so many layers on the stage, and how often the server was asked from then on. */
+  const withLayers = (count: number): { asked: () => number } => {
+    const doc = createDocument('Many layers')
+    useDoc.setState({ doc: { ...doc, layers: Array.from({ length: count }, (_, index) => createLayer(`Layer ${index + 1}`, index)) } })
+    let asked = 0
+    answer = () => {
+      asked += 1
+      return Response.json({ id: 'checkout' }, { status: 201 })
+    }
+    return { asked: () => asked }
+  }
+  const realText = LIMITS.text
+
+  afterEach(() => {
+    ;(LIMITS as { text: number }).text = realText
+    useDoc.setState({ doc: createDocument() })
+  })
+
+  it('is not sent where it holds more layers than a file may: the save says what Save to a file says, and the server is asked nothing', async () => {
+    const server = withLayers(LIMITS.layers + 1)
+    await expect(saveToWorkspace()).rejects.toThrow(new Error('This diagram has 201 layers, more than the 200 Superglass can open. Nothing was saved.'))
+    expect(server.asked()).toBe(0)
+    expect(opened.ids).toEqual([])
+    expect(storage.items.get(FOLDER_KEY)).toBe(KEPT)
+  })
+
+  it('is not sent where its file would be longer than a drawing file may be, and says so in the words of Save to a file', async () => {
+    const server = withLayers(3)
+    ;(LIMITS as { text: number }).text = 200
+    await expect(saveToWorkspace()).rejects.toThrow(/^This drawing is too long to be saved as one file: its file would be (more than )?[\d,]+ characters long, and a drawing file holds 200 at the most, so nothing was saved\./)
+    expect(server.asked()).toBe(0)
+  })
+
+  it('is sent as before where it holds as many layers as a file may', async () => {
+    const server = withLayers(LIMITS.layers)
+    expect(await saveToWorkspace()).toBe('checkout')
+    expect(server.asked()).toBe(1)
   })
 })

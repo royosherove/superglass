@@ -205,3 +205,66 @@ test('a browser that keeps the simple UI and no drawing opens on the empty diagr
     await server.close()
   }
 })
+
+/**
+ * Holds back what the workspace hands out for the diagram `id` until the test lets it come, as a server that
+ * is slow with one diagram does, and says whether the page ended that ask itself.
+ */
+async function heldBack(page: Page, id: string): Promise<{ comes: () => void; ended: () => boolean }> {
+  let comes = (): void => undefined
+  const until = new Promise<void>((resolve) => {
+    comes = resolve
+  })
+  let ended = false
+  page.on('requestfailed', (asked) => {
+    if (new URL(asked.url()).pathname === `/api/diagrams/${id}`) ended = true
+  })
+  await page.route(`**/api/diagrams/${id}`, async (route) => {
+    await until
+    // An ask that the page ended meanwhile has nothing to go on with.
+    await route.continue().catch(() => undefined)
+  })
+  return { comes, ended: () => ended }
+}
+
+const link = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const { documentId, state } = window.__app.remote.useRemote.getState()
+    return `${documentId} ${state}`
+  })
+
+test('a new browser that was drawn before its workspace handed the newest diagram out opens that diagram when it comes, while nothing was done to the empty page', async ({ page, baseURL }, info) => {
+  const server = await behindServer(page, baseURL!, info.outputPath('workspace'), { alpha: 2, beta: 9 })
+  try {
+    const late = await heldBack(page, 'beta')
+    const errors = await up(page, server.address)
+    expect([await stageName(page), named(page), await link(page)]).toEqual([NEW_NAME, null, 'beta loading'])
+    late.comes()
+    await expect(page.locator(NAME)).toHaveText('Diagram beta')
+    expect([await stageName(page), await nodeCount(page), named(page), await link(page)]).toEqual(['Diagram beta', 1, 'beta', 'beta saved'])
+    expect(errors).toEqual([])
+  } finally {
+    await server.close()
+  }
+})
+
+test('a new browser leaves its empty page to a shape that was drawn on it before its workspace handed the newest diagram out: that ask is ended, and nothing is opened when the workspace answers', async ({ page, baseURL }, info) => {
+  const server = await behindServer(page, baseURL!, info.outputPath('workspace'), { alpha: 2, beta: 9 })
+  try {
+    const late = await heldBack(page, 'beta')
+    const errors = await up(page, server.address)
+    expect([await stageName(page), await link(page)]).toEqual([NEW_NAME, 'beta loading'])
+    await page.evaluate(() => {
+      const { doc, addNode } = window.__app.useDoc.getState()
+      addNode({ layerId: doc.layers[0].id, label: 'Drawn meanwhile', x: 40, z: 40 })
+    })
+    await expect.poll(late.ended).toBe(true)
+    expect([await link(page), named(page)]).toEqual(['null idle', null])
+    late.comes()
+    await viewAtRest(page)
+    expect([await stageName(page), await nodeCount(page), named(page), await link(page)]).toEqual([NEW_NAME, 1, null, 'null idle'])
+    expect(errors).toEqual([])
+  } finally {
+    await server.close()
+  }
+})

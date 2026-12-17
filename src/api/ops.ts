@@ -54,7 +54,7 @@ import { adoptChanges, BUILT_IN_SCENARIOS, connectDefaults, createWhatIf, DEFAUL
 import { footprintBounds, footprintUnion, pointInFootprint } from '../model/geometry'
 import { PatternWork } from '../model/labelPattern'
 import { layerHeights } from '../model/layerRoom'
-import { forgetHeadsSaid, HEAD_FIELDS, noteHeadsSaid } from '../model/headsSaid'
+import { forgetHeadsSaid, HEAD_FIELDS, headFieldsSaid, noteHeadsSaid, saidHeads } from '../model/headsSaid'
 import type { HeadField } from '../model/headsSaid'
 import { LINE_MEANINGS } from '../model/lineMeaning'
 import type { LineMeaning } from '../model/lineMeaning'
@@ -1489,6 +1489,8 @@ interface Context {
   hand: BatchHand
   /** The first shape of each label, a diagram at a time, while one addShape follows another: any other operation may change a label or take a shape. Only addShape reads it. */
   labelled: Map<DiagramContent, Map<string, NodeItem>>
+  /** The copy of each diagram that the arrowheads given back are read in, while one restyle of a connector follows another (`restylesAConnector`); absent in any other operation, which reads a copy of its own. Only `giveHeadsBack` reads it. */
+  headsRead?: Map<DiagramContent, DiagramContent>
   /** The loops of the working copy counted once, while one addLoop follows another; absent, a loop is counted as it comes. Only addLoop reads it. */
   loopCounts?: HomeLoopCounts
   /** The interface the batch draws for: what `connect` gives a new connector, and what `reverse` lays and says of a run (12.1). */
@@ -3047,16 +3049,21 @@ const updateWhere: Handler = (c, f, scope) => {
     const marks = readPhaseMarks(set, phaseDoor(c))
     set.finish()
     if (!change && !marks) return c.fail(`"set" changes nothing. For connectors it takes: ${CONNECTOR_CHANGE_FIELDS}.`)
+    // For each connector that gives heads back: how many of them somebody had chosen.
+    const chose: number[] = []
     for (const each of scopes) {
       const matches = Object.values(each.content.edges).filter(connectorTest(each.content, rule, everywhere ? undefined : strictIn(c, each, 'connectors.'), patterns))
       for (const edge of matches) {
         change?.lay(edge, each.content)
         ids.push(edge.id)
       }
-      if (change) giveHeadsBack(c, each.content, matches, change.headsBack)
+      if (change && change.headsBack.length > 0) {
+        for (const edge of matches) chose.push(chosenAmong(edge, change.headsBack).length)
+        giveHeadsBack(c, each.content, matches, change.headsBack)
+      }
       if (marks) layPhaseMarks(phaseDoor(c), marks, { nodes: [], edges: matches.map((edge) => edge.id) }, each.diagramId)
     }
-    if (change && change.headsBack.length > 0 && ids.length > 0) return { op: 'updateWhere', ids, matched: ids.length, say: headsBackOfEachSays(change.headsBack) }
+    if (change && change.headsBack.length > 0 && ids.length > 0) return { op: 'updateWhere', ids, matched: ids.length, say: headsBackOfEachSays(change.headsBack, chose) }
   }
   if (ids.length === 0) {
     c.warn(`the rule matched nothing${everywhere ? ' in any diagram of the document' : ` in ${scope.where}`}, so nothing was changed. Read the outline for the concepts, kinds, layers and labels that are there.`)
@@ -3129,14 +3136,30 @@ interface ConnectorChange {
   headsBack: readonly HeadField[]
 }
 
+/** The fields of an updateConnector that says no more than a look: the connector, its diagram and a style. */
+const RESTYLE_FIELDS: readonly string[] = ['op', 'connector', 'diagram', 'style']
+
+/** True for an operation that writes nothing but the style of one connector: no connector is read as another kind for it. */
+function restylesAConnector(name: string, raw: Readonly<Record<string, unknown>>): boolean {
+  return name === 'updateConnector' && Object.keys(raw).every((key) => RESTYLE_FIELDS.includes(key))
+}
+
 /**
  * Gives those arrowheads of the connectors back to the app: nobody says them any longer, and each is the head of
- * what its connector is read as now. The diagram is read once for all of them: a head changes nothing of what a
- * connector is read as.
+ * what its connector is read as now. The diagram is copied once for all of them, and only where one of them is
+ * read by the drawing (`headsAsMade`): a head changes nothing of what a connector is read as. While one restyle
+ * of a connector follows another the copy is the batch's (`Context.headsRead`), so the model reads it once.
  */
 function giveHeadsBack(c: Context, content: DiagramContent, edges: readonly EdgeItem[], fields: readonly HeadField[]): void {
   if (fields.length === 0) return
-  const read = asItStands(content)
+  let copy = c.headsRead?.get(content)
+  const read = (): DiagramContent => {
+    if (!copy) {
+      copy = asItStands(content)
+      c.headsRead?.set(content, copy)
+    }
+    return copy
+  }
   for (const edge of edges) {
     forgetHeadsSaid(edge, fields)
     const made = headsAsMade(read, edge, c.interface)
@@ -3146,19 +3169,51 @@ function giveHeadsBack(c: Context, content: DiagramContent, edges: readonly Edge
 
 const END_OF: Record<HeadField, string> = { arrowStart: 'start', arrowEnd: 'end' }
 
-/** What the answer says of the arrowheads that one connector gave back to the app. */
-function headsBackSays(edge: EdgeItem, fields: readonly HeadField[]): string {
-  const now = fields.map((field) => `"${edge.style[field]}"`).join(' and ')
-  return fields.length > 1
-    ? `The arrowheads at its start and its end are no longer chosen ones: they are ${now} now, as the app draws this connector.`
-    : `The arrowhead at its ${END_OF[fields[0]]} is no longer a chosen one: it is ${now} now, as the app draws this connector.`
+/** The heads among those that somebody had chosen for the connector. */
+const chosenAmong = (edge: EdgeItem, fields: readonly HeadField[]): readonly HeadField[] => headFieldsSaid(edge).filter((field) => fields.includes(field))
+
+/** The heads at those ends of a connector as they stand, each in quotes. */
+const headsNow = (edge: EdgeItem, fields: readonly HeadField[]): string => fields.map((field) => `"${edge.style[field]}"`).join(' and ')
+
+/**
+ * What the answer says of the arrowheads that one connector gave back to the app: of those that somebody had
+ * chosen (`chosen`) that they are chosen no longer, and of the others that nobody had chosen them.
+ */
+function headsBackSays(edge: EdgeItem, fields: readonly HeadField[], chosen: readonly HeadField[]): string {
+  const others = fields.filter((field) => !chosen.includes(field))
+  return [wereChosenSays(edge, chosen), nobodyChoseSays(edge, others)].filter((sentence) => sentence !== '').join(' ')
 }
 
-/** The same of every connector that a rule matched. */
-function headsBackOfEachSays(fields: readonly HeadField[]): string {
+function wereChosenSays(edge: EdgeItem, fields: readonly HeadField[]): string {
+  if (fields.length === 0) return ''
   return fields.length > 1
-    ? 'The arrowheads at the start and the end of each are no longer chosen ones: each is as the app draws its connector.'
-    : `The arrowhead at the ${END_OF[fields[0]]} of each is no longer a chosen one: each is as the app draws its connector.`
+    ? `The arrowheads at its start and its end are no longer chosen ones: they are ${headsNow(edge, fields)} now, as the app draws this connector.`
+    : `The arrowhead at its ${END_OF[fields[0]]} is no longer a chosen one: it is ${headsNow(edge, fields)} now, as the app draws this connector.`
+}
+
+function nobodyChoseSays(edge: EdgeItem, fields: readonly HeadField[]): string {
+  if (fields.length === 0) return ''
+  return fields.length > 1
+    ? `Nobody had chosen the arrowheads at its start and its end: they are ${headsNow(edge, fields)}, as the app draws this connector.`
+    : `Nobody had chosen the arrowhead at its ${END_OF[fields[0]]}: it is ${headsNow(edge, fields)}, as the app draws this connector.`
+}
+
+/**
+ * The same of the connectors that a rule matched: `chose` holds, for each of them, how many of those heads
+ * somebody had chosen. Where not every one of them had all of those chosen, the answer counts the ones that had.
+ */
+function headsBackOfEachSays(fields: readonly HeadField[], chose: readonly number[]): string {
+  const both = fields.length > 1
+  if (chose.every((count) => count === fields.length)) {
+    return both
+      ? 'The arrowheads at the start and the end of each are no longer chosen ones: each is as the app draws its connector.'
+      : `The arrowhead at the ${END_OF[fields[0]]} of each is no longer a chosen one: each is as the app draws its connector.`
+  }
+  const where = both ? 'the start or the end' : `the ${END_OF[fields[0]]}`
+  const held = chose.filter((count) => count > 0).length
+  if (held === 0) return `Nobody had chosen ${both ? 'an' : 'the'} arrowhead at ${where} of any of them: each is as the app draws its connector.`
+  if (chose.length === 1) return `It had a chosen arrowhead at ${where}, which is no longer chosen: it is as the app draws its connector.`
+  return `${held} of the ${chose.length} had a chosen arrowhead at ${where}, which is no longer chosen: each of the ${chose.length} is as the app draws its connector.`
 }
 
 function readConnectorChange(c: Context, f: Fields): ConnectorChange | null {
@@ -3430,6 +3485,7 @@ function bothShapes(scope: Scope, edge: EdgeItem): string {
 /**
  * Lays one change that the app's own choice of a loop's logic lays, on the working copy, as the app's store
  * lays it: such a change holds a text, a look, a data flow and what the connector or its shape is in a run.
+ * An arrowhead that an operation or a person said is no part of the look (`saidHeads`): it stands as it was said.
  */
 function layStep(content: DiagramContent, step: LoopStep): void {
   if ('node' in step) {
@@ -3443,7 +3499,7 @@ function layStep(content: DiagramContent, step: LoopStep): void {
     // An emptied text forgets where a person put it along the line, as in the app.
     if (label === '') delete edge.labelAlong
   }
-  if (style) Object.assign(edge.style, style)
+  if (style) Object.assign(edge.style, style, saidHeads(edge))
   if (flow) edge.flow = { ...edge.flow, ...flow } as EdgeItem['flow']
   if (factory) mergeFactory(edge, factory)
 }
@@ -3601,6 +3657,7 @@ const updateConnector: Handler = (c, f, scope) => {
   }
   if (reattached && waypoints === undefined) delete edge.waypoints
   change?.lay(edge, scope.content)
+  const chosen = change ? chosenAmong(edge, change.headsBack) : []
   if (change) giveHeadsBack(c, scope.content, [edge], change.headsBack)
   // What the loop says is laid after the operation's other fields, as a person chooses it on a loop that stands.
   const round = isLoop(edge) && logic !== undefined ? layLogic(c, scope, edge, logic, said) : ''
@@ -3623,7 +3680,7 @@ const updateConnector: Handler = (c, f, scope) => {
   const ofTheLoop = told === undefined || called === undefined ? told : round === '' ? loopSays(c, scope, edge, told) : `${told} ${round}`
   const ofTheRest = ofTheLoop === undefined ? undefined : `${ofTheLoop}${ofARun === '' ? '' : ` ${ofARun}`}`
   // The heads are read last: a turn of this operation may lay the look of the connector anew.
-  const say = change && change.headsBack.length > 0 ? `${ofTheRest ?? `${updatedHead(scope, edge, called)}.`} ${headsBackSays(edge, change.headsBack)}` : ofTheRest
+  const say = change && change.headsBack.length > 0 ? `${ofTheRest ?? `${updatedHead(scope, edge, called)}.`} ${headsBackSays(edge, change.headsBack, chosen)}` : ofTheRest
   // A turn says what the connector is now itself: nothing is noted where it did.
   if (c.interface === 'factory' && ofARun === '' && readBy(edge) !== readBefore) c.connectorsNoted.push({ index: c.index, content: scope.content, edge, head: say ?? `${updatedHead(scope, edge, called)}.` })
   return { op: 'updateConnector', id: edge.id, ...alongWritten(edge, along !== undefined || reverse === true), ...(say === undefined ? {} : { say }) }
@@ -6451,6 +6508,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const hand = batchHand(start)
   let loopCounts: HomeLoopCounts | undefined
   const labelled: Context['labelled'] = new Map()
+  const headsRead: NonNullable<Context['headsRead']> = new Map()
 
   ops.forEach((raw, index) => {
     const name = opName(raw)
@@ -6470,7 +6528,12 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     // any other operation may bend a connector.
     if (name !== 'layout') loopsFound.clear()
     if (name !== 'addShape') labelled.clear()
-    const c: Context = { doc: work, ids, placedForYou, scenariosSet, connectorsNoted, unexplained, written, arranging, loopsFound, laidOnOriginals, hand, loopCounts, labelled, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+    // The copy that the heads given back are read in is true only while one restyle of a connector follows another:
+    // a style changes nothing of what a connector is read as, and any other operation may (a shape, an end, a role,
+    // a meaning, a data flow, a turn, a logic, a way through, a rule over many, a layout).
+    const restyle = restylesAConnector(name, raw as Record<string, unknown>)
+    if (!restyle) headsRead.clear()
+    const c: Context = { doc: work, ids, placedForYou, scenariosSet, connectorsNoted, unexplained, written, arranging, loopsFound, laidOnOriginals, hand, loopCounts, labelled, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
     const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : name === 'updateWhere' ? UPDATE_WHERE_ROADS : ROADS)
     f.peek('op')
     const stood = takesNothingOffALayer(name, f.source()) ? undefined : thingsStanding(work)

@@ -93,6 +93,19 @@ export const LONGEST_ID = 80
 /** The longest id that finds a diagram, in UTF-16 units: a file laid into a workspace's folder is found by its own name. */
 export const LONGEST_FOUND_ID = 120
 
+// oxlint-disable-next-line no-control-regex -- control characters are exactly what a file name must not hold
+const NEVER_IN_FOUND_ID = /[\\/\u0000-\u001f\p{Surrogate}]/u
+
+/**
+ * True for a text that can be the id of a diagram of a workspace, which is the name of its file without the
+ * ending: not empty, no longer than an id that finds a diagram, no dot first, and no mark that parts the
+ * folders of a path, is a control character, or is a half of a pair of surrogates that stands alone (no name
+ * of a file holds one, and no address can be written with one).
+ */
+export function isFoundId(id: string): boolean {
+  return id.length > 0 && id.length <= LONGEST_FOUND_ID && !id.startsWith('.') && !NEVER_IN_FOUND_ID.test(id)
+}
+
 /** A diagram's id as the app makes one: of a plain, inert alphabet, a small letter or a digit first. */
 const PLAIN_ID = new RegExp(`^[a-z0-9][a-z0-9_-]{0,${LONGEST_ID - 1}}$`)
 

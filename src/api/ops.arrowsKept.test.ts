@@ -13,6 +13,8 @@ interface Said {
   start: ArrowHead
   end: ArrowHead
   label?: string
+  /** For a connector from a shape to itself: what it says of its logic. */
+  logic?: 'while'
 }
 
 /** A drawing whose connectors point against every rule of the pages, each with both its heads said. */
@@ -29,6 +31,8 @@ const SAID: readonly Said[] = [
   { what: 'with two heads', from: 'Coding agent', to: 'Laptop', start: 'arrow', end: 'arrow' },
   { what: 'with no head', from: 'Cache', to: 'Billing', start: 'none', end: 'none' },
   { what: 'with its only head at its start', from: 'Orders DB', to: 'Cache', start: 'arrow', end: 'none' },
+  { what: 'from a shape to itself, going round while, with no head', from: 'Coding agent', to: 'Coding agent', start: 'none', end: 'none', logic: 'while' },
+  { what: 'from a shape to itself, going round while, with two heads', from: 'Billing', to: 'Billing', start: 'arrow', end: 'arrow', logic: 'while' },
 ]
 
 const SHAPES: readonly unknown[] = [
@@ -45,7 +49,7 @@ const SHAPES: readonly unknown[] = [
   { op: 'addShape', concept: 'database', label: 'Orders DB', layer: 'Data' },
   { op: 'addShape', concept: 'database', label: 'Cache', layer: 'Data' },
 ]
-const CONNECTORS: readonly unknown[] = SAID.map(({ from, to, start, end, label }) => ({ op: 'connect', from, to, ...(label ? { label } : {}), style: { arrowStart: start, arrowEnd: end } }))
+const CONNECTORS: readonly unknown[] = SAID.map(({ from, to, start, end, label, logic }) => ({ op: 'connect', from, to, ...(label ? { label } : {}), ...(logic ? { logic } : {}), style: { arrowStart: start, arrowEnd: end } }))
 /** The drawing is made by two batches: the shapes with the first half of the connectors, then the other half. */
 const HALF = SAID.length / 2
 
@@ -98,7 +102,7 @@ describe.each(['factory', 'basic'] as const)('a drawing whose connectors point a
       for (const { what, from, to, start, end } of SAID) {
         const at = lines.findIndex((line) => line.trimStart().startsWith(`${idOf(doc, from)} "${from}"`))
         const next = lines.findIndex((line, index) => index > at && !line.trimStart().startsWith('->'))
-        const own = lines.slice(at + 1, next === -1 ? undefined : next).filter((line) => line.includes(`-> ${idOf(doc, to)} "${to}"`))
+        const own = lines.slice(at + 1, next === -1 ? undefined : next).filter((line) => line.includes(to === from ? '-> itself' : `-> ${idOf(doc, to)} "${to}"`))
         const heads = HEADS_SAID[`${start}/${end}`]
         const told = own.some((line) => (heads ? line.includes(heads) : !/arrow|no arrowheads| at its | at both ends/.test(line.replace(/"[^"]*"/g, ''))))
         expect(told, `${what}: ${own.join(' | ')}`).toBe(true)
@@ -309,6 +313,26 @@ describe('an arrowhead that null gives back to the app', () => {
     expect(said({ dash: 'dashed' })?.say).toBeUndefined()
   })
 
+  it('of a head that nobody had chosen the answer says so, and which head the app draws', () => {
+    const said = (first: object, style: object) => createFromOps('Hooks', [...HOOK, first, back(style)]).results.at(-1)?.say
+    expect(said(TO_ORDERS, { arrowEnd: null })).toBe('Updated e1 ("Hook" to "Orders"). Nobody had chosen the arrowhead at its end: it is "arrow", as the app draws this connector.')
+    expect(said(TO_ORDERS, { arrowStart: null, arrowEnd: null })).toBe('Updated e1 ("Hook" to "Orders"). Nobody had chosen the arrowheads at its start and its end: they are "none" and "arrow", as the app draws this connector.')
+    expect(said({ ...TO_ORDERS, style: { arrowStart: 'dot' } }, { arrowStart: null, arrowEnd: null })).toBe(
+      'Updated e1 ("Hook" to "Orders"). The arrowhead at its start is no longer a chosen one: it is "none" now, as the app draws this connector. Nobody had chosen the arrowhead at its end: it is "arrow", as the app draws this connector.',
+    )
+  })
+
+  it('a rule says how many of its connectors had a chosen head, where not all of them had', () => {
+    const END_CHOSEN = { ...WAKES, style: { arrowEnd: 'dot' } }
+    const said = (connectors: readonly unknown[], style: object) => createFromOps('Hooks', [...HOOK, ...connectors, { op: 'updateWhere', connectors: {}, set: { style } }]).results.at(-1)?.say
+    expect(said([CHOSEN, END_CHOSEN], { arrowEnd: null })).toBe('The arrowhead at the end of each is no longer a chosen one: each is as the app draws its connector.')
+    expect(said([TO_ORDERS, WAKES], { arrowEnd: null })).toBe('Nobody had chosen the arrowhead at the end of any of them: each is as the app draws its connector.')
+    expect(said([TO_ORDERS, WAKES], { arrowStart: null, arrowEnd: null })).toBe('Nobody had chosen an arrowhead at the start or the end of any of them: each is as the app draws its connector.')
+    expect(said([CHOSEN, WAKES, WOKEN_BY], { arrowStart: null })).toBe('1 of the 3 had a chosen arrowhead at the start, which is no longer chosen: each of the 3 is as the app draws its connector.')
+    expect(said([CHOSEN, END_CHOSEN, WOKEN_BY], { arrowStart: null, arrowEnd: null })).toBe('2 of the 3 had a chosen arrowhead at the start or the end, which is no longer chosen: each of the 3 is as the app draws its connector.')
+    expect(said([END_CHOSEN], { arrowStart: null, arrowEnd: null })).toBe('It had a chosen arrowhead at the start or the end, which is no longer chosen: it is as the app draws its connector.')
+  })
+
   it('on connect null says nothing: the connector is made as with no head said', () => {
     const made = (style?: object) => first(createFromOps('Hooks', [...HOOK, { ...TO_ORDERS, ...(style ? { style } : {}) }]).doc)
     expect(made({ arrowStart: null, arrowEnd: null })).toEqual(made())
@@ -323,5 +347,58 @@ describe('an arrowhead that null gives back to the app', () => {
 
   it.each([5, '', 'ARROW', true, ['arrow']])('what is neither a head nor null is refused as before: %j', (value) => {
     expect(() => applyOps(drawnBy([[CHOSEN]]), [back({ arrowEnd: value })])).toThrow(/"style.arrowEnd" must be one of/)
+  })
+})
+
+describe('an arrowhead that an operation said of a connector from a shape to itself', () => {
+  /** A plain box and seven shapes of the kinds a factory is drawn with. */
+  const CONCEPTS = [undefined, 'agent', 'user', 'open-factory-webhook', 'open-factory-automation', 'service', 'database', 'schedule']
+  const desk = (concept?: string) => ({ op: 'addShape', label: 'Desk', ...(concept ? { concept } : {}) })
+  const loop = (fields: object = {}) => ({ op: 'connect', from: 'Desk', to: 'Desk', ...fields })
+  const NO_END = { style: { arrowEnd: 'none' } }
+  const WHILE = { op: 'updateConnector', connector: 'e1', logic: 'while' }
+  const heads = (doc: ArchDocument) => {
+    const [{ style, headsSaid }] = Object.values(doc.edges)
+    return [style.arrowStart, style.arrowEnd, headsSaid]
+  }
+  const drawn = (ops: readonly unknown[], face: 'factory' | 'basic' = 'factory') => heads(createFromOps('Loops', ops, { interface: face }).doc)
+  const cases = CONCEPTS.flatMap((concept) => [undefined, 'link'].map((role) => ({ shape: concept ?? 'no concept', role: role ?? 'no role', ops: [desk(concept), loop({ ...NO_END, logic: 'while', ...(role ? { factory: { role } } : {}) })] })))
+
+  it.each(cases)('stays where connect says that the loop goes round while: a shape of $shape, $role said', ({ ops }) => {
+    expect(drawn(ops)).toEqual(['none', 'none', 'end'])
+  })
+
+  it('stays at both ends where connect said both', () => {
+    expect(drawn([desk('agent'), loop({ style: { arrowStart: 'dot', arrowEnd: 'bar' }, logic: 'while' })])).toEqual(['dot', 'bar', 'both'])
+    expect(drawn([desk('agent'), loop({ style: { arrowStart: 'arrow' }, logic: 'while' })])).toEqual(['arrow', 'arrow', 'start'])
+  })
+
+  it('stays where updateConnector says "while" of a loop whose head was said, in the same batch and in a later one', () => {
+    expect(drawn([desk('agent'), loop(NO_END), WHILE])).toEqual(['none', 'none', 'end'])
+    expect(heads(applyOps(createFromOps('Loops', [desk('agent'), loop(NO_END)]).doc, [WHILE]).doc)).toEqual(['none', 'none', 'end'])
+  })
+
+  it('stays where "while" is taken off the loop again', () => {
+    expect(drawn([desk('agent'), loop({ ...NO_END, logic: 'while' }), { ...WHILE, logic: null }])).toEqual(['none', 'none', 'end'])
+    expect(drawn([desk('agent'), loop({ ...NO_END, logic: 'while' }), { ...WHILE, logic: 'recursive' }])).toEqual(['none', 'none', 'end'])
+  })
+
+  it.each([
+    { by: 'updateConnector', says: { op: 'updateConnector', connector: 'e1', style: { arrowEnd: 'none' } } },
+    { by: 'the set of updateWhere', says: { op: 'updateWhere', connectors: { from: 'Desk' }, set: { style: { arrowEnd: 'none' } } } },
+  ])('said by $by of a loop that goes round while: stays through "while" said again and one more connector at its shape', ({ says }) => {
+    const more = [{ op: 'addShape', concept: 'service', label: 'Orders' }, { op: 'connect', from: 'Desk', to: 'Orders' }]
+    expect(drawn([desk('agent'), loop({ logic: 'while' }), says])).toEqual(['none', 'none', 'end'])
+    expect(drawn([desk('agent'), loop({ logic: 'while' }), says, WHILE, ...more])).toEqual(['none', 'none', 'end'])
+    expect(drawn([desk('agent'), loop(), says, WHILE, ...more])).toEqual(['none', 'none', 'end'])
+  })
+
+  it('a head that no operation said is the arrow of a hand-off once the loop goes round while', () => {
+    expect(drawn([desk('agent'), loop({ logic: 'while' })])).toEqual(['none', 'arrow', undefined])
+    expect(drawn([desk('agent'), loop(), WHILE])).toEqual(['none', 'arrow', undefined])
+  })
+
+  it('in Basic "while" lays no look: the head stands as said', () => {
+    expect(drawn([desk('agent'), loop({ ...NO_END, logic: 'while' })], 'basic')).toEqual(['none', 'none', 'end'])
   })
 })

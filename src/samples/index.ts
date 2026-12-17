@@ -15,6 +15,7 @@ import { stationsOnTheNetwork } from './bikeShare/network'
 import { bikeShareAtNight } from './bikeShare/night'
 import { releaseInSteps } from './bikeShare/release'
 import { threatsAndFixes, threatsInLayers } from './bikeShare/threats'
+import { RECORDINGS_TO_TABLES_CARD_NAME, recordingsToTables } from './dataPlatforms/recordingsToTables'
 import { eventPipeline, whenAnEventFails } from './eventPipeline'
 import { agentPlatform } from './factory/agentPlatform'
 import { alarmAtNight } from './factory/alarmAtNight'
@@ -297,6 +298,14 @@ const REGISTRY: Sample[] = [
     // What fails drops to the sheet below: that is seen where the sheets stand apart, so it opens in 3D.
     opens: { mode: '3d', view: 'Overview' },
     build: whenAnEventFails,
+  },
+  {
+    id: 'recordings-to-tables',
+    name: RECORDINGS_TO_TABLES_CARD_NAME,
+    description: 'Two roads from measurement recordings to tables, drawn with the shapes of Data platforms: Parquet files in a data lake are read in place, or loaded each night.',
+    category: 'data',
+    // Kept as a diagram file, so it has no shapes of the builder to re-skin.
+    build: inTheme(recordingsToTables),
   },
   {
     id: 'release-in-steps',

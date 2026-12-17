@@ -1,4 +1,5 @@
 import { CLASSIC_THEME } from '../../art'
+import { arrivalOf, leadsOnlyTypedWhole } from '../../model/arrivals'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, conceptLook, KINDS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import { aProductGivesWay, aWholeLabelLeads } from '../../model/productShapes'
@@ -218,6 +219,46 @@ function closer(a: Fit, b: Fit): boolean {
   return a.score !== b.score ? a.score < b.score : a.place < b.place
 }
 
+/** A match at its place in the list: how it fits, and how its shape stands to the shapes that came before its pack. */
+interface Match {
+  at: number
+  fit: Fit
+  /** When its shape came (`arrivalOf`): 0 for the first catalogue, and for a shape that no pack of the app brings. */
+  since: number
+  /** Its pack takes no half-typed word (`leadsOnlyTypedWhole`), and a typed word is none of its own words (`ownWords`) whole. */
+  halfTyped: boolean
+  /** Each typed word is a whole word of its name, which says more than them: an older shape named so keeps the lead. */
+  inItsName: boolean
+}
+
+/** Whether `a` came before `b`, or with it and is the closer match. */
+function elder(a: Match, b: Match): boolean {
+  return a.since !== b.since ? a.since < b.since : closer(a.fit, b.fit)
+}
+
+/** The first of the matches by an order, among those that may be first. */
+function first(found: readonly Match[], before: (a: Match, b: Match) => boolean, may: (match: Match) => boolean): Match | undefined {
+  let led: Match | undefined
+  for (const match of found) if (may(match) && (led === undefined || before(match, led))) led = match
+  return led
+}
+
+/**
+ * The match that Enter picks, −1 where nothing matches: the closest, but for a half-typed shape where a shape that came before it matches too. Where
+ * each typed word is a whole word of its name, the eldest match that is named so.
+ */
+function lit(found: readonly Match[]): number {
+  const earliest = found.reduce((least, match) => Math.min(least, match.since), Number.POSITIVE_INFINITY)
+  const closest = first(found, (a, b) => closer(a.fit, b.fit), (match) => !match.halfTyped || match.since === earliest)
+  return (closest?.inItsName ? first(found, elder, (match) => match.inItsName) : closest)?.at ?? -1
+}
+
+/** Whether each typed word is one of these words, whole. */
+const saysWhole = (said: readonly string[], terms: readonly string[]): boolean => terms.every((term) => said.includes(term))
+
+/** The words that are a shape's own: those of its name and of its label, and its everyday words. The name of its kind is none: many shapes share it. */
+const ownWords = (entry: LibraryEntry): string[] => words([entry.name, conceptById(entry.id)?.label ?? '', everydayWords(entry.id)].join(' '))
+
 /** True where what was typed is the whole label that the entry's shape starts with, for a shape that comes with the app: a copied pack's zone gives way as ever. */
 const isItsLabel = (entry: LibraryEntry, typed: string): boolean => !isCopiedShapeId(entry.id) && conceptById(entry.id)?.label.toLowerCase() === typed
 
@@ -243,6 +284,11 @@ export interface LibrarySearch {
  * So does its whole label of several words where one of them is another product's own (`aWholeLabelLeads`): "cloud cdn" lights Google Cloud CDN,
  * though "cdn" is Cloudflare CDN's own word.
  *
+ * A shape of a pack that takes no half-typed word (`leadsOnlyTypedWhole`) leads only for a word typed whole: its whole name or label, or words that are
+ * each a whole word of its name or of its label or one of its everyday words. A word that is only begun, a word of its hint and the name of its kind
+ * stay with the shape that led before the pack came: "cat" is Context graph, "catalog" is Data catalog. And where the name of a shape that came before
+ * says every typed word whole too, that shape leads: "log" is Audit log though Log file begins so. Shapes that came together keep their order.
+ *
  * In a list by pack a row found only by its pack's name stands behind every row found without it, and rows
  * that fit alike go by their place by category: so the closest match is the row that the list by category
  * lights, wherever that list finds one.
@@ -253,8 +299,7 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
   const typed = query.trim().toLowerCase()
   const itsLabelLeads = aWholeLabelLeads(query, (shape) => conceptById(shape)?.label)
   const matches: LibraryEntry[] = []
-  let best = -1
-  let closest: Fit | null = null
+  const found: Match[] = []
   for (const entry of entries) {
     let score = 0
     let named = true
@@ -267,17 +312,17 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
       score += fit
     }
     if (score === NO_MATCH) continue
+    const typedOut = entry.name.toLowerCase() === typed || isItsLabel(entry, typed)
     // The name typed out in full beats every other match, wherever it stands in the list.
     if (entry.name.toLowerCase() === typed) score = -1
     else if (named && entry.kind === 'zone' && !isItsLabel(entry, typed)) score += REGION_GIVES_WAY
-    const fit: Fit = { byTitle, score, place: entry.rank ?? matches.length }
-    if (closest === null || closer(fit, closest)) {
-      closest = fit
-      best = matches.length
-    }
+    const since = arrivalOf(entry.id) ?? 0
+    const inItsName = !typedOut && named && saysWhole(words(entry.name), terms)
+    const halfTyped = !typedOut && leadsOnlyTypedWhole(since) && !saysWhole(ownWords(entry), terms)
+    found.push({ at: matches.length, fit: { byTitle, score, place: entry.rank ?? matches.length }, since, halfTyped, inItsName })
     matches.push(entry)
   }
-  return { entries: matches, best }
+  return { entries: matches, best: lit(found) }
 }
 
 /** Heading of the section that repeats what was picked lately. (No group of the catalogue has this name.) */

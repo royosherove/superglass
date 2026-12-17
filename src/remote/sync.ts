@@ -1,4 +1,5 @@
 import { freeze } from 'immer'
+import { showId } from '../api/fields'
 import { didSomething, HELD_PRESENTING } from '../api/view'
 import type { ViewAnswer } from '../api/view'
 import { headersSaying, pageIsMarked } from '../api/wire.mjs'
@@ -147,6 +148,12 @@ interface Asked {
   /** The drawing on the stage as the open was asked, as it stood then. */
   drawing: ArchDocument
   /**
+   * How many changes the document's store had counted as the open was asked, where no person asked for it (the
+   * page's start, for a diagram that its address does not name): such an open is for a drawing that nothing was
+   * done to, and the first change or step of history lets it go.
+   */
+  untouched?: number
+  /**
    * The sentences of the workspace's reader on that drawing as its save sent it: one for each thing that the
    * reader left out of it or put right in it. Where there is one, the file does not hold the drawing as it was sent.
    */
@@ -191,23 +198,30 @@ function failed(asked: Asked): false {
   return false
 }
 
-/** Whether the stage holds another drawing than the one that the open was asked on: the person went on. */
+/**
+ * Whether the person went on: the stage holds another drawing than the one that the open was asked on, or, for
+ * an open that nobody asked for (`untouched`), something was done to that drawing since.
+ */
 function wentOn(asked: Asked): boolean {
-  return useDoc.getState().doc.id !== asked.drawing.id
+  const { doc, revision } = useDoc.getState()
+  return doc.id !== asked.drawing.id || (asked.untouched !== undefined && revision !== asked.untouched)
 }
 
 /**
- * The answer, or null from the moment the person goes on to another drawing: nothing of theirs waits for the
- * workspace from then on, and what comes after it is dropped unread, an answer as a failure.
+ * The answer to `ask`, or null from the moment the person goes on (`wentOn`): nothing of theirs waits for the
+ * workspace from then on. The ask is told to end then (`dropped`), and what comes of it after that is left
+ * unread, an answer as a failure.
  */
-function unlessWentOn<T>(asked: Asked, answer: Promise<T>): Promise<T | null> {
+function unlessWentOn<T>(asked: Asked, ask: (dropped: AbortSignal) => Promise<T>): Promise<T | null> {
+  const dropped = new AbortController()
   return new Promise((resolve, reject) => {
     const stop = useDoc.subscribe(() => {
       if (!wentOn(asked)) return
       stop()
+      dropped.abort()
       resolve(null)
     })
-    answer.then(resolve, reject).finally(stop)
+    ask(dropped.signal).then(resolve, reject).finally(stop)
   })
 }
 
@@ -1363,13 +1377,16 @@ function whereSavedSays(): string {
   return place === null ? '' : ` This drawing is saved in the workspace as “${place}”: its row “workspace” of File, Recent diagrams opens it from there.`
 }
 
-/** What the workspace hands out for the diagram `id`. Throws an `Error` whose message says why it could not be had. */
-async function diagramOf(id: string): Promise<{ doc: ArchDocument; revision: number }> {
-  const response = await fetch(address(id), { cache: 'no-store' })
+/**
+ * What the workspace hands out for the diagram `id`, unless `dropped` ends the ask first. Throws an `Error`
+ * whose message says why it could not be had.
+ */
+async function diagramOf(id: string, dropped: AbortSignal): Promise<{ doc: ArchDocument; revision: number }> {
+  const response = await fetch(address(id), { cache: 'no-store', signal: dropped })
   if (response.status === 404) {
     // Gone from the workspace: its row leaves File, Recent diagrams.
     forgetWorkspaceDiagram(id)
-    throw new Error(`There is no diagram called "${id.slice(0, 60)}" in the workspace.`)
+    throw new Error(`There is no diagram called ${showId(id)} in the workspace.`)
   }
   if (!response.ok) throw new Error(await errorOf(response))
   const { document: received, revision } = (await response.json()) as ServerDiagram
@@ -1399,7 +1416,7 @@ async function open(id: string, asked: Asked, keep = false, leaving?: () => void
   useRemote.setState({ documentId: id, state: 'loading', refused: null })
   let loaded: { doc: ArchDocument; revision: number } | null
   try {
-    loaded = await unlessWentOn(asked, diagramOf(id))
+    loaded = await unlessWentOn(asked, (dropped) => diagramOf(id, dropped))
   } catch (error) {
     // A tab that is linked to a diagram stays linked to it when the other one cannot be opened.
     if (hasTheWord(asked)) standsAsBefore()
@@ -1470,7 +1487,8 @@ export async function connectToWorkspace(unnamed?: () => Promise<string | null>)
   const named = new URLSearchParams(window.location.search).get('doc')
   if (!mayHaveServer(named)) return
   // Asked as the page begins, on the drawing that its start put on the stage: the look for the server takes time too.
-  const asked = askedNow()
+  // A diagram that the address does not name is nobody's ask: it comes only to a drawing that nothing was done to.
+  const asked: Asked = { ...askedNow(), ...(named === null && { untouched: useDoc.getState().revision }) }
   if (!(await serverIsThere())) return
   useRemote.setState({ connected: true })
   const id = named ?? (await unnamed?.()) ?? null

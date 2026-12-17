@@ -1,6 +1,7 @@
+import { fileTooLong, notWritten, readerRefuses } from '../../api/tooLongSaid'
 import { headersSaying } from '../../api/wire.mjs'
 import { flattenToRoot } from '../../model/diagrams'
-import { serializeDocument } from '../../model/validate'
+import { serializeDocument, writtenTooLong } from '../../model/validate'
 import { NAME } from '../../name.mjs'
 import { isExample } from '../../persistence/builtInExample'
 import { askedNow, openWorkspaceDiagram } from '../../remote'
@@ -35,19 +36,26 @@ export function exampleOnStage(): boolean {
 /**
  * Creates a workspace diagram from the document on the stage and attaches this tab to it, unless the person has
  * gone on to another drawing by the time the workspace has answered: the stage is theirs then, and the diagram
- * is saved all the same. Resolves with the new diagram's id. Throws an `Error` whose message says what went wrong.
+ * is saved all the same. Resolves with the new diagram's id. Throws an `Error` whose message says what went wrong:
+ * of a drawing that its file would not give back, what Save to a file says, before anything is sent.
  */
 export async function saveToWorkspace(): Promise<string> {
   // The link is asked for now, on this drawing: the server takes its time over the save too, and the person may go on.
   const asked = askedNow()
-  const doc = useDoc.getState().doc
+  // The whole document, inner diagrams included, whichever of them is open right now.
+  const doc = flattenToRoot(useDoc.getState().doc)
+  // Asked here as Save to a file asks it, so that a drawing the workspace would refuse does not leave the page.
+  const tooLong = writtenTooLong(doc)
+  if (tooLong) throw new Error(fileTooLong(tooLong, 'saved'))
+  const text = serializeDocument(doc, { compact: true })
+  const refused = readerRefuses(text)
+  if (refused) throw new Error(notWritten(refused, 'saved'))
   let response: Response
   try {
     response = await fetch('/api/diagrams', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headersSaying({ client: 'browser' }) },
-      // The whole document, inner diagrams included, whichever of them is open right now.
-      body: serializeDocument(flattenToRoot(doc), { compact: true }),
+      body: text,
     })
   } catch {
     throw new Error(`The local ${NAME.display} server is not answering, so the diagram was not saved.`)

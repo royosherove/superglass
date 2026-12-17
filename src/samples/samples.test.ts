@@ -223,6 +223,7 @@ describe('sample registry', () => {
       'bike-share-at-night',
       'event-pipeline',
       'when-an-event-fails',
+      'recordings-to-tables',
       'release-in-steps',
       'threats-and-fixes',
       'threats-in-layers',

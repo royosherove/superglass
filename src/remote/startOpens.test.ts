@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { initPersistence, shutdownPersistence, startNewDocument } from '../persistence'
 import { noteWorkspaceLeft } from '../persistence/opened'
 import { diagram, edit, labels, openDocument, recordToasts, visit } from '../persistence/testing/app'
+import { useDoc } from '../store/docStore'
 import { startRemoteSync, workspaceAwaited } from './index'
 import { START_WAIT_MS } from './newest'
 import { disconnectFromWorkspace } from './sync'
@@ -27,11 +28,31 @@ type Listed = { changed: Record<string, string> } | { answer: unknown } | 'never
 /**
  * The stand-in workspace with the list of its diagrams beside it, which the kit's own does not answer. A list
  * whose wait has ended is never sent, as the browser sends none.
+ *
+ * @param handsOutAt the moment, in milliseconds of the test's time from here, at which the workspace hands a
+ *   diagram out: an ask that the page ends before then fails as a request that the page ended fails
  */
-function serverWith(diagrams: Record<string, ReturnType<typeof diagram>>, listed: Listed) {
+function serverWith(diagrams: Record<string, ReturnType<typeof diagram>>, listed: Listed, handsOutAt?: number) {
   const server = workspace(diagrams)
   const others = globalThis.fetch
+  const due = handsOutAt === undefined ? null : new Promise<void>((resolve) => setTimeout(resolve, handsOutAt))
+  let waiting = 0
+  /** Until the workspace hands diagrams out, or the page ends its ask. */
+  const untilDue = (init: RequestInit | undefined): Promise<void> =>
+    new Promise((resolve, reject) => {
+      let waits = true
+      const over = (settle: () => void) => (): void => {
+        if (!waits) return
+        waits = false
+        waiting -= 1
+        settle()
+      }
+      waiting += 1
+      void due?.then(over(resolve))
+      init?.signal?.addEventListener('abort', over(() => reject(init.signal?.reason)))
+    })
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (due !== null && String(input).startsWith('/api/diagrams/')) await untilDue(init)
     if (String(input) !== '/api/diagrams' || (init?.method ?? 'GET') !== 'GET') return others(input, init)
     if (init?.signal?.aborted) throw init.signal.reason
     server.asked.push(LIST)
@@ -39,7 +60,8 @@ function serverWith(diagrams: Record<string, ReturnType<typeof diagram>>, listed
     const body = 'answer' in listed ? listed.answer : { diagrams: Object.keys(diagrams).map((id) => ({ id, name: diagrams[id].name, modified: listed.changed[id] })) }
     return new Response(JSON.stringify(body))
   })
-  return server
+  /** How many asks for a diagram wait for the workspace at this moment. */
+  return Object.assign(server, { waiting: (): number => waiting })
 }
 
 /** The page of a browser that keeps nothing: its start lays the empty diagram, and says so to the link. */
@@ -172,6 +194,57 @@ describe('a page that began on an empty diagram in a browser that keeps nothing 
     expect([link(), doc()]).toEqual(['null idle', null])
   })
 
+  it('has that diagram at its first drawing where the workspace hands it out a moment before the end of the wait', async () => {
+    serverWith(twoDiagrams(), betaIsNewer, START_WAIT_MS - 1)
+    newBrowser()
+    const over = drawn()
+    await vi.advanceTimersByTimeAsync(START_WAIT_MS - 2)
+    expect([over(), openDocument().name]).toEqual([false, EMPTY])
+    await vi.advanceTimersByTimeAsync(1)
+    expect([over(), openDocument().name]).toEqual([true, 'beta line'])
+  })
+
+  it('opens that diagram a moment after its first drawing too, where nothing was done to the empty diagram meanwhile', async () => {
+    const server = serverWith(twoDiagrams(), betaIsNewer, START_WAIT_MS + 1)
+    newBrowser()
+    const over = drawn()
+    await vi.advanceTimersByTimeAsync(START_WAIT_MS)
+    expect([over(), openDocument().name, server.waiting()]).toEqual([true, EMPTY, 1])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(openDocument().name).toBe('beta line')
+    expect([link(), doc(), server.waiting()]).toEqual(['beta saved', 'beta', 0])
+    expect(toasts.messages()).toEqual([])
+  })
+
+  it('leaves the stage to a shape that was drawn on the empty diagram before the workspace handed its own out: the ask is ended at once, nothing is opened and nothing is said', async () => {
+    const server = serverWith(twoDiagrams(), betaIsNewer, 2600)
+    newBrowser()
+    await vi.advanceTimersByTimeAsync(1800)
+    expect([link(), server.waiting()]).toEqual(['beta loading', 1])
+    edit('Drawn meanwhile')
+    await vi.advanceTimersByTimeAsync(0)
+    expect([link(), doc(), server.waiting()]).toEqual(['null idle', null, 0])
+    await thingsSettle()
+    expect(labels()).toEqual(['Drawn meanwhile'])
+    expect(openDocument().name).toBe(EMPTY)
+    expect([link(), doc(), server.waiting()]).toEqual(['null idle', null, 0])
+    expect(server.asked).toEqual([HEALTH, LIST])
+    expect(toasts.messages()).toEqual([])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('leaves the stage to an empty diagram that a shape was drawn on and taken back from: a step of its history is a deed too', async () => {
+    serverWith(twoDiagrams(), betaIsNewer, 2600)
+    newBrowser()
+    await vi.advanceTimersByTimeAsync(1800)
+    edit('Drawn and taken back')
+    useDoc.getState().undo()
+    await thingsSettle()
+    expect([openDocument().name, labels()]).toEqual([EMPTY, []])
+    expect([link(), doc()]).toEqual(['null idle', null])
+    expect(toasts.messages()).toEqual([])
+  })
+
   it('does not take the stage from a diagram that was started after the wait, before the workspace handed its own out: the address names none', async () => {
     const server = serverWith(twoDiagrams(), betaIsNewer)
     server.heldBack(diagramAt('beta'))
@@ -198,6 +271,26 @@ describe('every other page behind a server', () => {
     await thingsSettle()
     expect(server.asked).toEqual([HEALTH])
     expect(openDocument().name).toBe('Agent platform 2027')
+  })
+
+  it('says of a diagram that its address names and the workspace does not hold, what was named with every mark written out, and sixty letters of a long name', async () => {
+    const turned = `a${String.fromCodePoint(0x202e)}b${String.fromCodePoint(10)}c${String.fromCodePoint(0x1b)}`
+    const said: Array<[string, string]> = [
+      [turned, '"a\\u202eb\\nc\\u001b"'],
+      ['n'.repeat(200), `"${'n'.repeat(60)}…"`],
+      ['gone', '"gone"'],
+    ]
+    for (const [named, shown] of said) {
+      disconnectFromWorkspace()
+      serverWith({}, { changed: {} })
+      unmark ??= markedByServer()
+      visit(`?doc=${encodeURIComponent(named)}`)
+      initPersistence()
+      toasts = recordToasts()
+      startRemoteSync()
+      await thingsSettle()
+      expect(toasts.messages()).toEqual([`There is no diagram called ${shown} in the workspace.`])
+    }
   })
 
   it('opens the diagram that its address names, whatever the list says, and the first drawing does not wait for it', async () => {

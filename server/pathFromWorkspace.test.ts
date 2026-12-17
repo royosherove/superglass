@@ -250,3 +250,19 @@ describe('the log of the server, on its own terminal', () => {
     })
   })
 })
+
+describe.skipIf(NOTHING_HELD_BACK)('the log of the server, asked for the same shut file again and again', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  // By the clock of the process: the asks follow one another within the span. The rows of ./logSpan.test.ts hold the span by a count.
+  itByTheClock('writes one line, whatever the number of asks, and answers each of them as the first', async () => {
+    await shutToReaders('noread')
+    const lines = logKept()
+    const answers: number[] = []
+    for (let ask = 0; ask < 5; ask++) answers.push((await call('GET', '/api/diagrams/noread')).status)
+    expect(answers).toEqual([422, 422, 422, 422, 422])
+    expect(lines).toEqual([`Diagram file: cannot be opened: ${JSON.stringify(`EACCES: permission denied, open '${fileOf('noread')}'`)}`])
+  })
+})

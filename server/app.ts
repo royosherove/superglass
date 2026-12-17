@@ -57,6 +57,7 @@ import { linkedRoute } from './linked'
 import { passLiveMessage } from './live'
 import { fromOwnPage, pageThatLoads } from './ownPage'
 import { packInstallRoute } from './packInstall/planRoute'
+import { logWithinSpan } from './logSpan'
 import { failureFromWorkspaceOn, wholeForLog } from './pathFromWorkspace'
 import { makePacksFolder, packRoute } from './packs'
 import { Exporter, ExportError, followedOn, noStepThere, stagedRun, stepsOn } from './render'
@@ -163,9 +164,13 @@ const UNFORESEEN = `${NAME.display} server: a request failed unexpectedly`
 /**
  * Says in the server's own log the failure of the system behind a diagram file that cannot be opened, whole: the
  * answer names the file from the workspace folder on, and the person at the server reads here where it lies.
+ * Once a span for a file and its failure, however often the file is asked for.
  */
-function logCause(refusal: WorkspaceError): void {
-  if (refusal.cause !== undefined) console.error(`Diagram file: cannot be opened: ${wholeForLog(refusal.cause)}`)
+function causeLogger(): (refusal: WorkspaceError) => void {
+  const log = logWithinSpan()
+  return (refusal) => {
+    if (refusal.cause !== undefined) log(`Diagram file: cannot be opened: ${wholeForLog(refusal.cause)}`)
+  }
 }
 
 /**
@@ -437,6 +442,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     return only === undefined ? tabsOn(id) : told.length
   }
   const viewAnswers = createViewAnswers()
+  const logCause = causeLogger()
   /**
    * Refuses the last action of a list, which names a diagram that the workspace cannot give, under the head of
    * that action. One that it does not have is refused as an action that names anything that is not there, with

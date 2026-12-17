@@ -95,7 +95,7 @@ describe('ExamplesDialog', () => {
     expect(night.querySelector('.ex-card__desc')?.textContent).toBe('The jobs a bike share runs at night, in the drawing look Dark, with icons in one colour and a title in the monospace font.')
     expect(night.querySelector('.ex-card__meta')?.textContent).toBe('1 layer, 11 shapes')
     show('Data')
-    expect(shown()).toEqual(['event-pipeline', 'when-an-event-fails'])
+    expect(shown()).toEqual(['event-pipeline', 'when-an-event-fails', 'recordings-to-tables'])
   })
 
   it('shows the release rolled out in steps under “Operations”, its four phases said first of its facts', () => {

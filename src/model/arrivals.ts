@@ -1,0 +1,27 @@
+import { SHIPPED_PACKS } from './defaults'
+
+/**
+ * The packs that came to the app after its first catalogue, by their folders, in the order they came. A pack that is new is named last. The shapes of
+ * the first catalogue came together: none of them is older than another.
+ */
+export const CAME_LATER: readonly string[] = ['c4', 'abstract', 'open-factory', 'cloud', 'cloudflare', 'azure', 'gcp', 'network', 'programs', 'data-platforms']
+
+/**
+ * The first pack that takes no half-typed word from an older shape in the Library. The packs before it keep the beginnings that they took: the rows of
+ * each name them.
+ */
+const WHOLE_WORDS_SINCE = 'data-platforms'
+
+/**
+ * When a shape that a pack of the app brings came: 0 with the first catalogue, else the place of its pack among those that came later, from 1.
+ * Nothing for any other shape: a service of AWS, a shape of a copied pack.
+ */
+export function arrivalOf(shape: string): number | undefined {
+  const pack = SHIPPED_PACKS.find((taken) => taken.shapes.some((said) => said.id === shape))
+  return pack && CAME_LATER.indexOf(pack.id) + 1
+}
+
+/** Whether the shapes that came at this place (`arrivalOf`) lead in the Library only for a word typed whole: those of `WHOLE_WORDS_SINCE` and of the packs after it. */
+export function leadsOnlyTypedWhole(arrival: number): boolean {
+  return arrival > CAME_LATER.indexOf(WHOLE_WORDS_SINCE)
+}

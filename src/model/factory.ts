@@ -2,7 +2,7 @@ import { namesModel } from '../solid/body'
 import { conceptById, DEFAULT_EDGE_STYLE, runsLike, SHIPPED_PACKS } from './defaults'
 import type { ConceptGroup } from './defaults'
 import { pointInFootprint } from './geometry'
-import { headFieldsSaid } from './headsSaid'
+import { headFieldsSaid, saidHeads } from './headsSaid'
 import type { SaidHeads } from './headsSaid'
 import { newId } from './ids'
 import { meaningOf } from './lineMeaning'
@@ -1628,13 +1628,14 @@ function madeAs(edge: EdgeItem, role: LinkRole): Pick<EdgeItem, 'style' | 'flow'
 
 /**
  * The arrowheads a connector has where nobody chose them: for a person who works in AI factory the ones
- * `connectDefaults` lays for what it is read as in `content`; in Basic the ones of the role it stores, or of
- * every new connector.
+ * `connectDefaults` lays for what it is read as in its diagram; in Basic the ones of the role it stores, or of
+ * every new connector. `read` gives the diagram and is asked only where the drawing says what the connector is:
+ * in AI factory, of a connector that stores no role.
  */
-export function headsAsMade(content: DiagramContent, edge: EdgeItem, face: 'factory' | 'basic'): Required<SaidHeads> {
+export function headsAsMade(read: () => DiagramContent, edge: EdgeItem, face: 'factory' | 'basic'): Required<SaidHeads> {
   const plain: EdgeItem = { ...edge, style: { ...edge.style, arrowStart: DEFAULT_EDGE_STYLE.arrowStart, arrowEnd: DEFAULT_EDGE_STYLE.arrowEnd } }
   const stored = storedLinkRole(edge)
-  const { arrowStart, arrowEnd } = face === 'factory' ? madeAs(plain, stored ?? defaultLinkRole(content, edge)).style : { ...plain.style, ...(stored === undefined ? {} : LINK_ROLE_STYLE[stored]) }
+  const { arrowStart, arrowEnd } = face === 'factory' ? madeAs(plain, stored ?? defaultLinkRole(read(), edge)).style : { ...plain.style, ...(stored === undefined ? {} : LINK_ROLE_STYLE[stored]) }
   return { arrowStart, arrowEnd }
 }
 
@@ -1698,11 +1699,10 @@ export function relookDefaults(before: DiagramContent, after: DiagramContent): R
     if (!was) continue
     const had = resolveEdgeFactory(before, was).role
     const is = resolveEdgeFactory(after, edge).role
-    const said = headFieldsSaid(edge)
     if (had === is || !looksAsMadeButSaidHeads(edge, had)) continue
     const plain: EdgeItem = { ...edge, style: { ...edge.style, width: DEFAULT_EDGE_STYLE.width } }
     const { style } = madeAs(plain, is)
-    for (const field of said) style[field] = edge.style[field]
+    Object.assign(style, saidHeads(edge))
     // On again for a role that carries data; as it is for one that carries none.
     const flow = !carriesNoData(is) && edge.flow?.enabled === false ? { ...edge.flow, enabled: true } : edge.flow
     out[edge.id] = flow === undefined ? { style } : { style, flow }

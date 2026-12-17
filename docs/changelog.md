@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Saving a drawing to the workspace now checks it in the page first, as Save to a file does. A drawing that a
+  file cannot hold, such as one of more than 200 layers, is not sent to the server, and the app says why.
+- An arrowhead that you or your agent chose for a connector from a shape to itself stays as chosen when the
+  loop is made to go round with `"logic": "while"`. The rest of its look becomes a hand-off's.
+- File, Browse examples has a new example under Data: "From recordings to tables". It shows the shapes of Data
+  platforms working together: recordings become Parquet files in a data lake, and from there are read in place
+  or loaded each night into tables that a dashboard and a notebook read.
+- Behind `superglass start`, a new browser that is drawn before the newest diagram of your workspace has come
+  opens that diagram only while its empty page is untouched. Once you draw on the page, your drawing stays.
+- In the Library, a half-typed word finds the shape it found before the pack Data platforms came: cat finds
+  Context graph and dash finds Monitoring. Type a whole word, such as catalog, dashboard or topic, for the new
+  shapes. Typing log finds Audit log and environment finds Dev environment: type log file or environment
+  variable for Log file and Environment variable.
 - Data platforms has eight more shapes, general ones that name no product: Data lake (a frame that other shapes
   go in), Data catalog, Ingestion job, Topic, Query engine, Data warehouse, Dashboard and Notebook. Type "/" and a
   name, or a word such as trino, snowflake, dbt or jupyter. Typing lake, ingestion, topic, dashboard or notebook

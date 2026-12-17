@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createEdge } from './defaults'
-import { forgetHeadsSaid, headFieldsSaid, HEADS_SAID, noteHeadsSaid } from './headsSaid'
+import { forgetHeadsSaid, headFieldsSaid, HEADS_SAID, noteHeadsSaid, saidHeads } from './headsSaid'
 import type { HeadField, HeadsSaid, SaidHeads } from './headsSaid'
 
 const connector = (headsSaid?: HeadsSaid) => ({ ...createEdge({ source: 'a', target: 'b' }), ...(headsSaid ? { headsSaid } : {}) })
@@ -57,5 +57,23 @@ describe('which arrowheads of a connector were said', () => {
       expect(edge.headsSaid, `${before} without ${given.join(' and ')}`).toBe(after)
       expect('headsSaid' in edge).toBe(after !== undefined)
     }
+  })
+})
+
+describe('the heads of a connector that somebody said, as they stand', () => {
+  const styled = (headsSaid?: HeadsSaid) => {
+    const edge = connector(headsSaid)
+    return { ...edge, style: { ...edge.style, arrowStart: 'dot', arrowEnd: 'bar' } as typeof edge.style }
+  }
+
+  it('are the head at each end that the mark names, and no other field of the style', () => {
+    expect(saidHeads(styled())).toEqual({})
+    expect(saidHeads(styled('start'))).toEqual({ arrowStart: 'dot' })
+    expect(saidHeads(styled('end'))).toEqual({ arrowEnd: 'bar' })
+    expect(saidHeads(styled('both'))).toEqual({ arrowStart: 'dot', arrowEnd: 'bar' })
+  })
+
+  it('a mark that is none of the three names no head', () => {
+    expect(saidHeads({ ...styled(), headsSaid: 'toString' as HeadsSaid })).toEqual({})
   })
 })

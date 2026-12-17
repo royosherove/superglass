@@ -714,6 +714,29 @@ for (const shell of SHELLS) {
   })
 }
 
+/** What Save to a file says of a drawing of one layer more than a file holds. */
+const ONE_LAYER_TOO_MANY = 'This diagram has 201 layers, more than the 200 Superglass can open. Nothing was saved.'
+
+test('a drawing of one layer more than a file holds is not sent to the workspace: the chat\'s key asks the server for no save, and the card says what Save to a file says', async ({ page }) => {
+  await standInServer(page, { list: { folders: true } })
+  const saves = savesOf(page)
+  const errors = await open(page, 'classic', 'sample=ticket-to-pull-request&mode=2d&theme=dark')
+  await page.evaluate(() => {
+    const { useDoc } = window.__app
+    const { doc } = useDoc.getState()
+    const more = Array.from({ length: 201 - doc.layers.length }, (_, index) => ({ ...doc.layers[0], id: `more-${index}`, name: `More ${index + 1}` }))
+    useDoc.setState({ doc: { ...doc, layers: [...doc.layers, ...more] } })
+  })
+  expect(await layerCount(page)).toBe(201)
+
+  await page.keyboard.press('ControlOrMeta+j')
+  await expect(page.locator(`${PANEL} .agent__state`)).toContainText(ONE_LAYER_TOO_MANY)
+  await expect(page.getByRole('button', { name: SAVE })).toBeFocused()
+  await expect(page.locator(HEARD)).toHaveText(`The chat could not start on this diagram. ${ONE_LAYER_TOO_MANY}`)
+  expect(saves).toEqual([])
+  expect(errors).toEqual([])
+})
+
 test('File\'s "Reopen previous diagram" after another drawing was saved brings the first one back and saves it no second time by itself: the card stands, and a door saves it once', async ({ page }) => {
   await standInServer(page, { list: { folders: true } })
   const saves = savesOf(page)
@@ -759,7 +782,8 @@ async function heldOpen(page: Page): Promise<() => void> {
     (url) => /^\/api\/diagrams\/[^/]+$/.test(url.pathname),
     async (route) => {
       if (route.request().method() === 'GET') await released
-      await route.fallback()
+      // An ask that the page ended meanwhile has nothing to go on with.
+      await route.fallback().catch(() => undefined)
     },
   )
   return comes
@@ -789,16 +813,17 @@ test('every answer 150 ms away: a new diagram that is started while the workspac
   await expect(page.locator(BOX)).toBeFocused()
 
   // The saved drawing is asked of the workspace and its answer is on its way: Escape, and File's "New diagram" by its key.
+  // The page ends that ask when the new diagram takes the stage.
+  const ended = page.waitForEvent('requestfailed', (asked) => asked.method() === 'GET' && /^\/api\/diagrams\/[^/]+$/.test(new URL(asked.url()).pathname))
   await page.keyboard.press('Escape')
   await page.keyboard.press('Alt+ControlOrMeta+n')
   await expect.poll(() => nodeCount(page)).toBe(0)
   // The answer is still held: the page shows what it shows for the drawing on the stage from this moment.
   await expectTheNewDrawingOfTheBrowser(page)
 
-  const answered = page.waitForResponse((response) => response.request().method() === 'GET' && /^\/api\/diagrams\/[^/]+$/.test(new URL(response.url()).pathname))
+  await ended
   theSavedDrawingComes()
-  await answered
-  // Two frames on: the page has read the answer, and nothing of it reached the stage.
+  // Two frames on: the workspace was let answer, and nothing of the saved drawing reached the stage.
   await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
   await expectTheNewDrawingOfTheBrowser(page)
   expect(saves).toHaveLength(1)

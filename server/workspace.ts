@@ -6,7 +6,7 @@ import path from 'node:path'
 import { PastBound, textUpTo } from '../cli/io'
 import { applyOps, checkReport, createFromOps, summarize, withKeptRun, withKeptRunsOf } from '../src/api'
 import type { CheckAsked, CheckReport, OpResult } from '../src/api'
-import { isPlainId, LONGEST_FOUND_ID, LONGEST_ID, show, showId, showLines } from '../src/api/fields'
+import { isFoundId, isPlainId, LONGEST_ID, show, showId, showLines } from '../src/api/fields'
 import { drawingTooLong, notWritten } from '../src/api/tooLongSaid'
 import { flattenToRoot } from '../src/model/diagrams'
 import { fileNameParts, fileNameWritten, fileNamesRead } from '../src/model/fileEnds'
@@ -153,8 +153,7 @@ export function slugify(name: string): string {
 
 /** True for a name that is safe to use as a file name inside the workspace folder. */
 export function isSafeName(id: string): boolean {
-  // oxlint-disable-next-line no-control-regex -- control characters are exactly what a file name must not hold
-  return id.length > 0 && id.length <= LONGEST_FOUND_ID && !id.startsWith('.') && !/[\\/\u0000-\u001f]/.test(id) && path.basename(id) === id
+  return isFoundId(id) && path.basename(id) === id
 }
 
 function isMissing(error: unknown): boolean {

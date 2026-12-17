@@ -228,41 +228,19 @@ describe('the list of commands with the pack “Data platforms”', () => {
 })
 
 /*
- * THE LIBRARY has no table of who steps aside: a name that is begun leads before a shape that an everyday word or a hint finds (`searchLibrary`), and a
- * general shape before a shape that names a product. So the beginnings of the twenty-four names and the words inside them lead with their shapes. Each
- * typing for which an older shape led is named here, with that shape.
+ * THE LIBRARY has no table of who steps aside. A shape of this pack leads there only for a word typed whole: its name, a word of its name or one of its
+ * everyday words (`searchLibrary`). A word that is only begun and a word of a hint stay with the shape that led before the pack came. Each whole typing
+ * for which an older shape led is named here, with that shape.
  */
 const MOVED_IN_THE_LIBRARY: Record<string, readonly string[]> = {
-  'cloudflare-hyperdrive': ['data ca'],
-  'gateway': ['ing'],
-  'queue': ['top', 'topi', 'topic'],
-  'azure-sql-database': ['quer', 'azure da', 'azure dat', 'azure data'],
-  'c4-container': ['data w'],
-  'cloudflare-wan': ['data wa'],
-  'gcp-bigquery': ['data war', 'data ware', 'data wareh', 'data wareho', 'data warehou', 'data warehous', 'data warehouse', 'data la', 'lar', 'larg', 'large', 'tables', 'very'],
-  'security-scan': ['das'],
-  'monitoring': ['dash', 'dashb', 'dashbo', 'dashboa', 'dashboar', 'dashboard'],
-  'c4-infrastructure-node': ['no'],
-  'inbox': ['not'],
-  'file-context': ['note', 'md'],
-  'event-stream': ['data l'],
-  'handoff': ['del'],
-  'artifact': ['par'],
-  'approval-gate': ['si', 'sig', 'sign'],
-  'listener': ['signa', 'signal', 'signal c', 'signal ca'],
-  'kiro-acp': ['ed'],
-  'meta-muse': ['meta'],
+  'queue': ['topic'],
+  'gcp-bigquery': ['data warehouse'],
+  'monitoring': ['dashboard'],
+  'azure-sql-database': ['azure data'],
+  'listener': ['signal'],
   'ephemeral-agent': ['job'],
-  'cloudflare-workflows': ['orde', 'order'],
   'shared-filesystem': ['files'],
-  'cloudflare-waf': ['they'],
-  'context-graph': ['cat', 'cata', 'catal', 'catalo', 'catalog'],
-  'chief-of-staff': ['mana', 'manag', 'manage'],
-  'azure-front-door': ['gl', 'entry'],
-  'cloudflare-workers-ai': ['calle', 'called'],
-  'strands-labs': ['exp'],
-  'system-step': ['rec', 'reco', 'recor', 'record'],
-  'cloudflare-api-shield': ['fit'],
+  'context-graph': ['catalog'],
 }
 
 describe('the Library with the pack “Data platforms”', () => {
@@ -282,6 +260,6 @@ describe('the Library with the pack “Data platforms”', () => {
 
   it('still leads where it led for “table”, “data”, “database”, “storage”, “store”, “workspace”, “platform”, “log”, “can” and “map”', () => {
     const typed = ['table', 'data', 'database', 'storage', 'store', 'workspace', 'platform', 'log', 'can', 'map']
-    expect(typed.map(leads)).toEqual(['table', 'database', 'database', 'storage', 'database', 'sandbox', 'claude-platform', 'programs-log-file', 'abstract-station-release', 'context-graph'])
+    expect(typed.map(leads)).toEqual(['table', 'database', 'database', 'storage', 'database', 'sandbox', 'claude-platform', 'audit-log', 'abstract-station-release', 'context-graph'])
   })
 })

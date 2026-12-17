@@ -113,7 +113,7 @@ describe('the tabs of the examples, as they are today', () => {
       ['C4', ['c4-three-levels', 'c4-deployment', 'c4-in-layers']],
       ['Cloud', ['one-server-to-two-regions']],
       ['Network', ['stations-on-the-network']],
-      ['Data', ['event-pipeline', 'when-an-event-fails']],
+      ['Data', ['event-pipeline', 'when-an-event-fails', 'recordings-to-tables']],
       ['Security', ['threats-and-fixes', 'threats-in-layers']],
       ['Process', ['workflow-3d', 'dev-workflow', 'whiteboard-workflow']],
       ['Operations', ['release-in-steps']],

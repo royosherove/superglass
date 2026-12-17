@@ -192,9 +192,11 @@ A saved diagram keeps a shape's id, and a script or an agent may ask for a shape
   (`Firewall` for "firewall"): change that word's row in the test that fails, in the same commit, and say so
   in the commit message. Its other words and its hint may not change which shape comes first for a word
   people type today.
-- In the Library a new shape takes a typed word from an older shape where its name begins with that word
-  (`Timer` takes "tim" from Schedule): the pack's rows name each word that moved, with the older shape, as
-  `MOVED_IN_THE_LIBRARY` of `src/commands/palette/programsLeads.test.ts` does.
+- In the Library a shape of a new pack comes first only for a word typed whole: its name, a word of its name
+  or of its label, or one of its `words`. A word that is only begun stays with the shape that came first
+  before (`cat` stays with Context graph, `catalog` finds Data catalog). Add the folder of a new pack at the
+  end of `CAME_LATER` in `src/model/arrivals.ts`. The pack's rows name each whole word that moved, with the
+  older shape, as `MOVED_IN_THE_LIBRARY` of `src/commands/palette/dataPlatformsLeads.test.ts` does.
 
 ## An icon set
 

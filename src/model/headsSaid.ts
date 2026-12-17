@@ -21,6 +21,11 @@ export function headFieldsSaid(edge: Pick<EdgeItem, 'headsSaid'>): readonly Head
   return edge.headsSaid !== undefined && Object.hasOwn(FIELDS_OF, edge.headsSaid) ? FIELDS_OF[edge.headsSaid] : []
 }
 
+/** The heads of a connector that somebody said, as they stand: whoever lays a look on the connector lays these over it. */
+export function saidHeads(edge: Pick<EdgeItem, 'headsSaid' | 'style'>): SaidHeads {
+  return Object.fromEntries(headFieldsSaid(edge).map((field) => [field, edge.style[field]]))
+}
+
 /** Marks the heads that a written style says as said, beside those that were said before. A style that says no head marks nothing. */
 export function noteHeadsSaid(edge: EdgeItem, written: Partial<EdgeStyle> | undefined): void {
   const said = new Set([...headFieldsSaid(edge), ...HEAD_FIELDS.filter((field) => written?.[field] !== undefined)])

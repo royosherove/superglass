@@ -1009,6 +1009,65 @@ describe('the parts of an AI factory (the core, section 6)', () => {
   })
 })
 
+describe('a shape of a pack that came later, in the real catalogue', () => {
+  const best = (typed: string) => {
+    const found = searchLibrary(libraryEntries(), typed)
+    return found.entries[found.best]?.id
+  }
+
+  it.each([
+    ['log', 'audit-log'],
+    ['environment', 'dev-environment'],
+  ])('does not take "%s" from the older shape whose name says the word whole too', (typed, older) => {
+    expect(best(typed)).toBe(older)
+  })
+
+  it.each([
+    ['log file', 'programs-log-file'],
+    ['environment variable', 'programs-environment-variable'],
+    ['container', 'c4-container'],
+  ])('leads for "%s", its whole name or its whole label', (typed, later) => {
+    expect(best(typed)).toBe(later)
+  })
+
+  it('leaves the order of the shapes that came together: "agent" is Agent loop, though Ephemeral agent says the word too', () => {
+    expect(best('agent')).toBe('agent-loop')
+  })
+
+  it.each([
+    ['cat', 'context-graph'],
+    ['catalo', 'context-graph'],
+    ['warehous', 'gcp-bigquery'],
+    ['dash', 'monitoring'],
+    ['topi', 'queue'],
+  ])('of the pack “Data platforms” does not take the half-typed "%s" from the shape that led before the pack came', (typed, older) => {
+    expect(best(typed)).toBe(older)
+  })
+
+  it.each([
+    ['catalog', 'data-catalog'],
+    ['warehouse', 'data-warehouse'],
+    ['job', 'ingestion-job'],
+    ['topic', 'topic'],
+    ['hive', 'data-catalog'],
+    ['unity', 'data-catalog'],
+  ])('of the pack “Data platforms” leads for "%s", a whole word of its name or one of its search words', (typed, later) => {
+    expect(best(typed)).toBe(later)
+  })
+
+  it('of the pack “Data platforms” does not take a whole word of its hint from an older shape: "tables" is BigQuery', () => {
+    expect(best('tables')).toBe('gcp-bigquery')
+  })
+
+  it('of the pack “Data platforms” leads for a half-typed word that finds no older shape: "parq" is Parquet files', () => {
+    expect(best('parq')).toBe('parquet-files')
+  })
+
+  it('of a pack that came before “Data platforms” keeps the half-typed words that it took: "conf" is Config file', () => {
+    expect(best('conf')).toBe('programs-config-file')
+  })
+})
+
 describe('the library by pack', () => {
   const byCategory = libraryEntries()
   const byPack = groupedEntries(packGroups())

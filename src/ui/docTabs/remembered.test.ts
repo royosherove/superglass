@@ -263,8 +263,10 @@ function workspaceOf(...names: string[]): Workspace {
     if (path === '/api/health') return answer({ name: 'arch3d' })
     const id = /^\/api\/diagrams\/([^/]+)$/.exec(path)?.[1]
     if (id === undefined || (init?.method ?? 'GET') !== 'GET') return answer({ revision: 2 })
-    // The tabs' own question gives up after a while, so it comes with a signal; the link's has none.
-    if (holdsBack) await new Promise<void>((through) => waiting.set(`${init?.signal ? 'tabs' : 'link'}:${id}`, through))
+    // Both questions come with a signal, so the two are told by who asks: the tabs' own question is asked by
+    // `readDiagram` of src/remote/sync.ts, which stands in the stack of this call; the link's is not.
+    const who = (new Error().stack ?? '').includes('readDiagram') ? 'tabs' : 'link'
+    if (holdsBack) await new Promise<void>((through) => waiting.set(`${who}:${id}`, through))
     const held = holds.get(id)
     return held ? answer({ document: JSON.parse(serializeDocument(held)) as unknown, revision: 1 }) : answer({ error: 'Not here.' }, 404)
   })
