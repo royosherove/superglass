@@ -3,6 +3,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { splitDefs } from '../meta'
 import { registerCommands, runCommand } from '../registry'
 import { SHOWN } from '../../scene/overlay/keepKeyboard'
+import { startShell } from '../../store/shellChoice'
+import { useUI } from '../../store/uiStore'
+import type { AppMode, FactoryView } from '../../store/uiStore'
 import { KEYBOARD_ENTRY } from '../../ui/kit/keyboardEntry'
 import { focusCommands } from './focus'
 import { resetApp, toasts, ui } from './testkit'
@@ -265,5 +268,101 @@ describe('the round and the words of what is pressed, in the simple UI', () => {
     // The words rest, under a dialog or while a diagram is on its way: a resting word takes no keyboard.
     pressedShell(`<div class="lean-pressed" role="group" inert>${WORDS}</div>`)
     expect([f6(), f6()]).toEqual(['menu', 'shape'])
+  })
+})
+
+/*
+ * The simple UI where a run is watched: among the bars the round lands on the control that plays the run, found by
+ * the mark of its command, whatever stands before it in the page; a floating window keeps a stop of its own after
+ * it. Where a drawing is made, in Phases and in the classic UI the bars are entered as before.
+ */
+describe('the round and the control that plays the run, in the simple UI where a run is watched', () => {
+  const RUN_BAR = '<div id="runBar"><button id="back">Back to the start</button><button id="play" data-command="run.toggle">Play</button><button id="next">Next step</button></div>'
+  const OVER_SHAPE = '<div><button id="rename">Rename</button></div>'
+  const WINDOW = `<div class="k-window"><button id="x">Hide the window</button><div ${KEYBOARD_ENTRY.slice(1, -1)}><button id="first">Today</button></div></div>`
+  /** The three states, as the page lays them: the bar over a selected shape and a window stand before the run bar. */
+  const NOTHING_SELECTED = RUN_BAR
+  const SHAPE_SELECTED = OVER_SHAPE + RUN_BAR
+  const WINDOW_OPEN = WINDOW + OVER_SHAPE + RUN_BAR
+
+  /** The window in an interface and a place, with `bars` on the drawing. */
+  function open(shellInUse: 'lean' | 'full', appMode: AppMode, factoryView: FactoryView, bars: string): void {
+    startShell(shellInUse)
+    useUI.setState({ appMode, factoryView })
+    shell(DOCK)
+    document.querySelector('.app__overlay')!.innerHTML = bars
+  }
+  /** Where the round lands among the bars: one press from the tools. */
+  function lands(): string {
+    document.getElementById('tool')!.focus()
+    return f6()
+  }
+
+  afterEach(() => startShell('full'))
+
+  it.each(['story', 'simulate', 'observe', 'bottleneck', 'movie'] as const)('in %s it lands on Play with nothing selected, with the bar over a selected shape before the run bar, and with a window open', (view) => {
+    const landings = [NOTHING_SELECTED, SHAPE_SELECTED, WINDOW_OPEN].map((bars) => {
+      open('lean', 'factory', view, bars)
+      return lands()
+    })
+    expect(landings).toEqual(['play', 'play', 'play'])
+  })
+
+  it.each([
+    ['in Build of the simple UI', 'lean', 'factory', 'build'],
+    ['in Phases of the simple UI', 'lean', 'factory', 'phases'],
+    ['on a plain diagram in the simple UI', 'lean', 'basic', 'observe'],
+    ['in Observe of the classic UI', 'full', 'factory', 'observe'],
+    ['on a plain diagram in the classic UI', 'full', 'basic', 'build'],
+  ] as const)('%s it lands as before: on the first control of the first bar, and in the body of a window that is open', (_where, shellInUse, appMode, view) => {
+    const landings = [NOTHING_SELECTED, SHAPE_SELECTED, WINDOW_OPEN].map((bars) => {
+      open(shellInUse, appMode, view, bars)
+      return lands()
+    })
+    expect(landings).toEqual(['back', 'rename', 'first'])
+  })
+
+  it('with a window open the bars have two stops: from Play one more press goes to the body of the window and the next to the part after the bars; backwards the window comes first, then Play', () => {
+    open('lean', 'factory', 'observe', WINDOW_OPEN)
+    expect(lands()).toBe('play')
+    expect([f6(), f6()]).toEqual(['first', 'row'])
+    expect([f6(-1), f6(-1), f6(-1)]).toEqual(['first', 'play', 'tool'])
+    // With no window Play is the one stop: the next press leaves the bars, both ways.
+    open('lean', 'factory', 'observe', SHAPE_SELECTED)
+    expect([lands(), f6()]).toEqual(['play', 'row'])
+    expect([f6(-1), f6(-1)]).toEqual(['play', 'tool'])
+  })
+
+  it('counts the bars as one part still: from another control of the run bar, or from the x of the window, the next stop is the part after the bars', () => {
+    open('lean', 'factory', 'observe', WINDOW_OPEN)
+    for (const id of ['next', 'rename', 'x']) {
+      document.getElementById(id)!.focus()
+      expect(f6(), `from ${id}`).toBe('row')
+    }
+    document.getElementById('next')!.focus()
+    expect(f6(-1)).toBe('tool')
+  })
+
+  it('where no control plays the run on the screen, or the one that does is switched off, it lands as before', () => {
+    open('lean', 'factory', 'observe', OVER_SHAPE)
+    expect(lands()).toBe('rename')
+    open('lean', 'factory', 'observe', WINDOW + OVER_SHAPE)
+    expect(lands()).toBe('first')
+    open('lean', 'factory', 'observe', SHAPE_SELECTED)
+    ;(document.getElementById('play') as HTMLButtonElement).disabled = true
+    expect(lands()).toBe('rename')
+  })
+
+  it('keeps the keyboard on Play where its toolbar hands a keyboard that comes into it to the control it had last, and asks that it be seen', () => {
+    open('lean', 'factory', 'observe', NOTHING_SELECTED)
+    const bar = document.getElementById('runBar')!
+    const comesIn = (e: FocusEvent): void => {
+      if (!(e.relatedTarget instanceof Node && bar.contains(e.relatedTarget))) document.getElementById('next')!.focus()
+    }
+    bar.addEventListener('focusin', comesIn)
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    expect(lands()).toBe('play')
+    expect(focus).toHaveBeenLastCalledWith(SHOWN)
+    focus.mockRestore()
   })
 })

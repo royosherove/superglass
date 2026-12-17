@@ -1,5 +1,6 @@
 import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
 import { keepingKeyboard, SHOWN } from '../../scene/overlay/keepKeyboard'
+import { roundLandsOnPlayHere } from '../../ui/chrome/leanPlace'
 import { tabbables } from '../../ui/kit/focus'
 import { KEYBOARD_ENTRY } from '../../ui/kit/keyboardEntry'
 import { useUI } from '../../store/uiStore'
@@ -26,7 +27,15 @@ interface Region {
    * something to focus. With none that has, the part's first control.
    */
   enterAt?: string
+  /**
+   * A control that the keyboard lands on before `enterAt`, where `asked` says yes: the first on the screen that
+   * carries `mark`. Where both stand the part has two stops: this control, and then where `enterAt` says.
+   */
+  enterOn?: { mark: string; asked: () => boolean }
 }
+
+/** The control that plays the run, by the mark of its command. */
+const PLAYS_THE_RUN = '[data-command="run.toggle"]'
 
 /** The parts of the window after the stage, in the order F6 visits them. */
 const REGIONS: Region[] = [
@@ -36,8 +45,10 @@ const REGIONS: Region[] = [
   { id: 'placeLine', name: 'the line under the top', selector: '.lean-place', enterAt: '.lean-said' },
   { id: 'tools', name: 'the tools and shapes', selector: '.app__rail' },
   // Among the bars the keyboard lands where a floating window says a person begins (its body, not its x; what
-  // stays of a window that is put away), and on the first bar where none says so.
-  { id: 'bars', name: 'the bars on the stage', selector: '.app__overlay', enterAt: KEYBOARD_ENTRY },
+  // stays of a window that is put away), and on the first bar where none says so. In the simple UI where a run
+  // is watched it lands on the control that plays the run, whatever bar stands before it, and a floating window
+  // is the stop after it.
+  { id: 'bars', name: 'the bars on the stage', selector: '.app__overlay', enterAt: KEYBOARD_ENTRY, enterOn: { mark: PLAYS_THE_RUN, asked: roundLandsOnPlayHere } },
   // The dock under the stage, while the open AI factory view has one and it is open. The keyboard lands on what
   // the view put there, not on the edge that makes the dock taller (Shift+Tab from there reaches it).
   { id: 'dock', name: `the ${PANEL_UNDER_DRAWING}`, selector: '.app__dock', enterAt: '.factory-dock__body' },
@@ -61,11 +72,36 @@ function firstControl(roots: Iterable<HTMLElement>): HTMLElement | null {
   return null
 }
 
-/** Where the keyboard lands in a part, or null when the part is not on the screen or has nothing to focus. */
-function entryOf(region: Region): HTMLElement | null {
+/** Whether a control that is found by its mark can take the keyboard: it is on the screen and not switched off. */
+function takesKeyboard(control: HTMLElement): boolean {
+  return control.getClientRects().length > 0 && !(control as HTMLButtonElement).disabled
+}
+
+/**
+ * The controls of a part that the round stops on, in order: the control that `enterOn` names where it is asked,
+ * then where `enterAt` says; with neither, the part's first control. None when the part is not on the screen or
+ * has nothing to focus.
+ */
+function stopsOf(region: Region): HTMLElement[] {
   const roots = [...document.querySelectorAll<HTMLElement>(region.selector)]
-  const inside = region.enterAt ? roots.flatMap((root) => [...root.querySelectorAll<HTMLElement>(region.enterAt!)]) : []
-  return firstControl(inside) ?? firstControl(roots)
+  const marked = (mark: string): HTMLElement[] => roots.flatMap((root) => [...root.querySelectorAll<HTMLElement>(mark)])
+  const on = region.enterOn?.asked() ? marked(region.enterOn.mark).find(takesKeyboard) : undefined
+  const at = region.enterAt ? firstControl(marked(region.enterAt)) : null
+  const named = [on, at].filter((stop) => stop != null)
+  if (named.length > 0) return named
+  const first = firstControl(roots)
+  return first ? [first] : []
+}
+
+/**
+ * Puts the keyboard on a stop of a part, seen: after a pointer's press a browser draws no ring by itself on a
+ * focus that a chord with Ctrl or Cmd gives (it counts no such chord as the keyboard's). A toolbar hands a
+ * keyboard that comes into it to the control it had last: the control that `enterOn` names is asked once more,
+ * from inside the toolbar, and keeps the keyboard.
+ */
+function land(region: Region, stop: HTMLElement): void {
+  stop.focus(SHOWN)
+  if (document.activeElement !== stop && region.enterOn && stop.matches(region.enterOn.mark)) stop.focus(SHOWN)
 }
 
 /** The index of the part that has the keyboard, or -1 for the stage (nothing focused, or the canvas). */
@@ -90,6 +126,16 @@ function showInterface(): void {
 function moveOn(step: 1 | -1): void {
   const count = REGIONS.length
   let at = currentRegion()
+  if (at >= 0) {
+    // From one stop of a part that has two, the round goes to the other before it leaves the part.
+    const stops = stopsOf(REGIONS[at])
+    const here = stops.indexOf(document.activeElement as HTMLElement)
+    const beside = here < 0 ? undefined : stops[here + step]
+    if (beside) {
+      land(REGIONS[at], beside)
+      return
+    }
+  }
   for (let tries = 0; tries < count; tries++) {
     at += step
     if (at < -1) at = count - 1
@@ -98,11 +144,10 @@ function moveOn(step: 1 | -1): void {
       toast('The keyboard is back on the stage.')
       return
     }
-    const entry = entryOf(REGIONS[at])
+    // Forwards a part is entered at its first stop, backwards at its last.
+    const entry = stopsOf(REGIONS[at]).at(step === 1 ? 0 : -1)
     if (entry) {
-      // Seen where it lands: after a pointer's press a browser draws no ring by itself on a focus that a
-      // chord with Ctrl or Cmd gives (it counts no such chord as the keyboard's).
-      entry.focus(SHOWN)
+      land(REGIONS[at], entry)
       return
     }
   }
@@ -149,9 +194,10 @@ function goTo(id: string, prepare?: () => void): void {
   prepare?.()
   window.setTimeout(() => {
     const region = REGIONS.find((r) => r.id === id)
-    const entry = region ? entryOf(region) : null
-    if (entry) entry.focus(SHOWN)
-    else if (region) toast(`There is nothing to use in ${region.name} right now.`)
+    if (!region) return
+    const [entry] = stopsOf(region)
+    if (entry) land(region, entry)
+    else toast(`There is nothing to use in ${region.name} right now.`)
   }, 0)
 }
 

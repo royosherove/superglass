@@ -34,12 +34,17 @@ export interface PlaceFacts {
   readonly namesLead: boolean
   /** A run is watched here, so the arrow keys move the view, also while a shape is selected. */
   readonly arrowsMoveView: boolean
+  /** A run is watched here, so the key that goes round the parts of the window lands, among the bars, on the control that plays the run. */
+  readonly roundLandsOnPlay: boolean
 }
 
-const DRAWING_MADE: PlaceFacts = { namesLead: true, arrowsMoveView: false }
-const RUN_WATCHED: PlaceFacts = { namesLead: false, arrowsMoveView: true }
+const DRAWING_MADE: PlaceFacts = { namesLead: true, arrowsMoveView: false, roundLandsOnPlay: false }
+const RUN_WATCHED: PlaceFacts = { namesLead: false, arrowsMoveView: true, roundLandsOnPlay: true }
 
-/** One row a place. In Phases a move of a shape counts from the phase shown on, so the arrow keys stay the shape's. */
+/**
+ * One row a place. In Phases a move of a shape counts from the phase shown on, so the arrow keys stay the shape's,
+ * and the phases have a play of their own, which the round of the parts does not look for.
+ */
 const PLACE_FACTS: Readonly<Record<FactoryView | typeof BASIC_PLACE, PlaceFacts>> = {
   build: DRAWING_MADE,
   story: RUN_WATCHED,
@@ -47,7 +52,7 @@ const PLACE_FACTS: Readonly<Record<FactoryView | typeof BASIC_PLACE, PlaceFacts>
   observe: RUN_WATCHED,
   bottleneck: RUN_WATCHED,
   movie: RUN_WATCHED,
-  phases: { namesLead: false, arrowsMoveView: false },
+  phases: { namesLead: false, arrowsMoveView: false, roundLandsOnPlay: false },
   [BASIC_PLACE]: DRAWING_MADE,
 }
 
@@ -72,6 +77,15 @@ export function nameLeadsHere(): boolean {
  */
 export function arrowsMoveViewHere(): boolean {
   return leanInUse() && placeFacts(placeNow()).arrowsMoveView
+}
+
+/**
+ * Whether the key that goes round the parts of the window lands on the control that plays the run in the open
+ * place: the simple UI is in use and a run is watched here. As `arrowsMoveViewHere`, it asks the interface and
+ * the place and not the selection, and in the classic UI it is no before the store is read.
+ */
+export function roundLandsOnPlayHere(): boolean {
+  return leanInUse() && placeFacts(placeNow()).roundLandsOnPlay
 }
 
 /**

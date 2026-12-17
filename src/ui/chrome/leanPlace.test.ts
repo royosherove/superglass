@@ -4,7 +4,7 @@ import { startShell } from '../../store/shellChoice'
 import { chooseTypedLetters, resetTypedLetters } from '../../store/typedLetters'
 import { FACTORY_VIEWS, useUI } from '../../store/uiStore'
 import { doc } from '../../commands/defs/testkit'
-import { arrowsMoveViewHere, BASIC_PLACE, classicBarsHere, escCloses, escLetGo, forgetClassicBars, layEscDoor, layRewording, letterDoesHere, nameLeads, nameLeadsHere, placeFacts, placeNow, placeOf, saidInUse, setClassicBars } from './leanPlace'
+import { arrowsMoveViewHere, BASIC_PLACE, classicBarsHere, escCloses, escLetGo, forgetClassicBars, layEscDoor, layRewording, letterDoesHere, nameLeads, nameLeadsHere, placeFacts, placeNow, placeOf, roundLandsOnPlayHere, saidInUse, setClassicBars } from './leanPlace'
 import type { LetGo, LetterDoes, Place } from './leanPlace'
 
 /* Where a person is in the simple UI (UI-v2): asked of the interface's store at the instant it is asked. */
@@ -199,15 +199,16 @@ describe('what a place is for the keys', () => {
   const ADDED = 'x-costs'
   /** Every view: those of the app's own list and the added one. */
   const VIEWS: ReadonlyArray<Exclude<Place, typeof BASIC_PLACE>> = [...FACTORY_VIEWS, ADDED]
-  /** The places where the arrow keys move the view now, asked of each view of the app's own list, of an added view and of the plain interface. */
-  function arrowsMoveViewIn(): string[] {
+  /** The places where `asked` says yes now, asked in each view of the app's own list, in an added view and in the plain interface. */
+  function placesWhere(asked: () => boolean): string[] {
     const places: string[] = VIEWS.filter((factoryView) => {
       useUI.setState({ appMode: 'factory', factoryView })
-      return arrowsMoveViewHere()
+      return asked()
     })
     useUI.setState({ appMode: 'basic' })
-    return arrowsMoveViewHere() ? [...places, BASIC_PLACE] : places
+    return asked() ? [...places, BASIC_PLACE] : places
   }
+  const arrowsMoveViewIn = (): string[] => placesWhere(arrowsMoveViewHere)
 
   afterEach(() => {
     startShell('full')
@@ -246,6 +247,21 @@ describe('what a place is for the keys', () => {
     selects(['a'])
     const read = vi.spyOn(useUI, 'getState')
     expect([arrowsMoveViewHere(), read.mock.calls.length]).toEqual([false, 0])
+  })
+
+  it('the key that goes round the parts of the window lands on the control that plays the run in the simple UI in the same five places and in an added view, whatever is selected; not in Build, on a plain diagram or in Phases, and nowhere in the classic UI, where the store is not read', () => {
+    const places: Place[] = [...FACTORY_VIEWS, BASIC_PLACE, ADDED]
+    expect(places.filter((place) => placeFacts(place).roundLandsOnPlay), 'the column of the table').toEqual(['story', 'simulate', 'observe', 'bottleneck', 'movie', ADDED])
+    const WATCHED = ['story', 'simulate', 'observe', 'bottleneck', 'movie', ADDED]
+    startShell('lean')
+    expect(placesWhere(roundLandsOnPlayHere), 'nothing selected').toEqual(WATCHED)
+    selects(['a'])
+    expect(placesWhere(roundLandsOnPlayHere), 'a shape selected').toEqual(WATCHED)
+    startShell('full')
+    expect(placesWhere(roundLandsOnPlayHere), 'the classic UI').toEqual([])
+    useUI.setState({ appMode: 'factory', factoryView: 'observe' })
+    const read = vi.spyOn(useUI, 'getState')
+    expect([roundLandsOnPlayHere(), read.mock.calls.length]).toEqual([false, 0])
   })
 })
 

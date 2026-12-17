@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In the simple UI, while you watch a run, Ctrl+Alt+. (Option+Cmd+. on a Mac), the key that goes round the parts
+  of the window, lands on Play in the run bar, whatever is selected. Left and Right reach the other buttons and
+  Tab the time line. With the watch window open, one more press goes into the window.
 - A PowerPoint export can leave out the title slide and the titles on the slides: add
   `--option slideTitles=false` to `superglass export`, or `"slideTitles": false` to the options of
   `export_diagram`. With `--no-per-layer --no-include-inside` as well, the file holds the drawing and nothing

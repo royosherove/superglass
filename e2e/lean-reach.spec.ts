@@ -6,12 +6,13 @@ import { PLAY_KEY, pressChord } from './keys.ts'
 /*
  * THE RUN BAR BY THE KEYBOARD ALONE, in Observe of the simple interface on the factory example at 1280 x 720.
  * A person presses the key that goes round the parts of the window until the keyboard is among the bars on the
- * drawing, and Tab from there until it is in the run bar. Inside the bar Left and Right go from button to button,
- * Tab goes on to the time line and then to the controls after it, and Esc gives the keyboard back to the drawing,
- * where Space plays and pauses again. The road is walked with nothing selected, with a shape selected, with the
- * watch window open at a breakpoint and in 3D. Every key is read from the list of commands or is Tab, Esc, Space
- * or an arrow. Which control the round reaches first, what Space does on the time line and what the status
- * region is told while a run plays are written down beside each case, and are not held.
+ * drawing: it lands on Play of the run bar, with the ring drawn. Inside the bar Left and Right go from button to
+ * button, Tab goes on to the time line and then to the controls after it, and Esc gives the keyboard back to the
+ * drawing, where Space plays and pauses again. The road is walked with nothing selected, with a shape selected
+ * (the bar over the shape is reached from Play by Tab), with the watch window open at a breakpoint (one more
+ * press of the round goes into the window) and in 3D. Every key is read from the list of commands or is Tab, Esc,
+ * Space or an arrow. What Space does on the time line and what the status region is told while a run plays are
+ * written down beside each case, and are not held.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -24,10 +25,13 @@ const BARS = '.app__overlay'
 const RUN_BAR = '[data-testid="playback-bar"]'
 const TIME_LINE = `${RUN_BAR} [role="slider"]`
 const WATCH_WINDOW = '.watch-window'
+/** The bar over a selected shape. */
+const SHAPE_BAR = '[data-testid="selection-toolbar"]'
 const STOP_CHIP = `${PLACE} [data-testid="lean-chip-stop"]`
 const REGION = '[data-testid="stage-status"]'
-/** The commands, by their ids: the round of the parts of the window, Play, a faster run, a breakpoint, the watch window. */
+/** The commands, by their ids: the round of the parts of the window and the same round backwards, Play, a faster run, a breakpoint, the watch window. */
 const ROUND = 'focus.next'
+const ROUND_BACK = 'focus.previous'
 const PLAY = 'run.toggle'
 const FASTER = 'run.faster'
 const BREAKPOINT = 'debug.breakpoint'
@@ -163,9 +167,19 @@ interface Tabbed {
   presses: number
   key: 'Tab' | 'Shift+Tab'
 }
+/** Whether the keyboard is on a control inside a place of the page. */
+const keyboardIsIn = (page: Page, where: string): Promise<boolean> => page.evaluate((place) => document.querySelector(place)?.contains(document.activeElement) === true, where)
+
+/** One press of the key of a command that goes round the parts of the window, and where the keyboard is after it. */
+async function round(page: Page, command: string): Promise<Stop> {
+  await pressChord(page, await chordOf(page, command), 'windows')
+  await settled(page)
+  return keyboardIsOn(page)
+}
+
 /** Tab, or Shift+Tab where the place stands earlier in the page, pressed until the keyboard is inside the place, and counted. */
 async function byTab(page: Page, into: string, what: string): Promise<Tabbed> {
-  const inside = () => page.evaluate((place) => document.querySelector(place)?.contains(document.activeElement) === true, into)
+  const inside = () => keyboardIsIn(page, into)
   const key = await page.evaluate((place) => (document.querySelector(place)!.compareDocumentPosition(document.activeElement!) & Node.DOCUMENT_POSITION_FOLLOWING ? 'Shift+Tab' : 'Tab'), into)
   let presses = 0
   for (; presses < MOST_TABS && !(await inside()); presses++) {
@@ -176,10 +190,11 @@ async function byTab(page: Page, into: string, what: string): Promise<Tabbed> {
   return { presses, key }
 }
 
-/** The road of every state: the round until the keyboard is among the bars, then Tab into the run bar. What it met is written down. */
+/** The road of every state: the round until the keyboard is among the bars, where it lands on Play of the run bar with the ring drawn. What it met is written down. */
 async function toTheRunBar(page: Page, state: string): Promise<Landing> {
   const landing = await land(page)
   const { at } = landing
+  expect([at.command, at.runBar, at.ring], `${state}: the key that goes round the parts of the window lands on Play of the run bar, with the ring drawn; it went by ${landing.road.join(', ')}`).toEqual([PLAY, true, true])
   const tabbed = await byTab(page, RUN_BAR, 'in the run bar')
   const yes = (fact: boolean) => (fact ? 'yes' : 'no')
   note(
@@ -238,6 +253,12 @@ test('in Observe of the simple interface the keyboard reaches the run bar withou
   const paused = await runNow(page)
   expect(paused.time < paused.ended, `with the keyboard back on the drawing one press of ${PLAY_KEY} pauses the run before its end`).toBe(true)
   expect(await selected(page)).toEqual([])
+
+  // The toolbar of Play hands a keyboard that comes into it to the button that was used last: after a press of the pointer on the button after Play the round lands on Play all the same.
+  await page.locator(`${PLAY_TOOLBAR} [data-command="${order[play + 1]}"]`).click()
+  await settled(page)
+  if (!(await keyboardIsOn(page)).drawing) await key(page, 'Escape')
+  await toTheRunBar(page, 'After a press of the pointer on the button after Play')
   expect(errors).toEqual([])
 })
 
@@ -256,6 +277,10 @@ test('the run bar is reached by the keyboard with a shape selected, with the wat
   await expect.poll(() => selected(page), `a press of the pointer on ${SHAPE} selects it`).toEqual([shape])
   await played(page)
   await toTheRunBar(page, 'A shape selected')
+  // The bar over the shape stands before the run bar in the page: Tab reaches it from Play, and comes back.
+  const toTheShapeBar = await byTab(page, SHAPE_BAR, 'in the bar over the shape')
+  const backToTheRunBar = await byTab(page, RUN_BAR, 'in the run bar')
+  note(`A shape selected: from Play the bar over the shape is ${pressesOf(toTheShapeBar.presses, toTheShapeBar.key)} away, and the run bar ${pressesOf(backToTheRunBar.presses, backToTheRunBar.key)} from there.`)
   await givenBack(page, 'A shape selected')
   expect(await selected(page), 'the shape is still selected after Esc').toEqual([shape])
 
@@ -280,6 +305,11 @@ test('the run bar is reached by the keyboard with a shape selected, with the wat
   await expect(page.locator(WATCH_WINDOW), 'the watch window is open').toBeVisible()
   await settled(page)
   await toTheRunBar(page, 'The watch window open at a breakpoint')
+  // The window is the stop after Play: one more press of the round goes into it, and the round backwards comes back to Play.
+  const inTheWindow = await round(page, ROUND)
+  expect([await keyboardIsIn(page, WATCH_WINDOW), inTheWindow.ring], `from Play one more press of the round puts the keyboard in the watch window, with the ring drawn: it is on ${inTheWindow.name}`).toEqual([true, true])
+  const backOnPlay = await round(page, ROUND_BACK)
+  expect([backOnPlay.command, backOnPlay.runBar], 'from the watch window the round backwards goes to Play of the run bar').toEqual([PLAY, true])
   await givenBack(page, 'The watch window open at a breakpoint')
   await expect(page.locator(WATCH_WINDOW), 'the watch window still stands after Esc').toBeVisible()
 

@@ -548,7 +548,8 @@ Its user says how wide it is (a class), what stays when it is closed and how it 
 low stage: hand six tenths of the stage's height less the head). The window is a named group (`role="group"`,
 named by `title`); it is no toolbar and carries no `data-stage-bar`. The key that moves
 the keyboard to the next part of the window lands in its body, on the first control there, never on the x: the
-body carries the kit's `keyboardEntry` (`src/ui/kit/keyboardEntry.ts`). What stays of a window that is put away
+body carries the kit's `keyboardEntry` (`src/ui/kit/keyboardEntry.ts`). Where a run is watched in the simple UI
+that key lands on Play first, and its next press goes into the window's body. What stays of a window that is put away
 carries it too (spread `keyboardEntry` on it), so the key that reached the x reaches the way back.
 
 | Prop | Type | Default | |
