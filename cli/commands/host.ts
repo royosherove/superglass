@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
-import { MCP_FILES } from '../../src/api/connect'
+import { MCP_FILES, SKILL_AGENTS } from '../../src/api/connect'
+import type { SkillAgent } from '../../src/api/connect'
 import { variableWritten } from '../../src/api/variables.mjs'
 import { NAME, TECH } from '../../src/name.mjs'
 import { flag, text } from '../args'
@@ -11,15 +12,17 @@ import { EXIT, UsageError } from '../errors'
 import { sameFolder } from '../files'
 import type { Io } from '../io'
 import { noteStarted, serverLookedAt, startedApp } from '../host/found'
+import type { AgentList } from '../host/checks'
 import { doctorReport, diagramsIn, reportWithAgents } from '../host/look'
 import { missingText } from '../host/missing'
 import { offer, offerLooked } from '../host/offer'
+import type { Offered, SetUpAsked } from '../host/offer'
 import { homeWorkspace, otherHomes, ownFolder, startWorkspace } from '../host/place'
 import { reportText } from '../host/report'
 import { doctorWords, portAgain, startAgain, startWords, stopLine, withDiagrams } from '../host/words'
 import { packageRoot } from '../paths'
 import { localNotes } from '../skillFiles'
-import { addressAsked, answering, mcpConfig, runningCommands } from './running'
+import { addressAsked, agentConfigAsked, agentsBeforeAServer, answering, mcpConfig, runningCommands } from './running'
 import { sayVersion } from './version'
 
 /** The two commands of running the app on one's own machine: `start` (the sure road) and `doctor` (does it work). */
@@ -59,39 +62,85 @@ function connectAsked(args: Parsed): boolean | undefined {
   return forms.includes(false) ? false : forms.includes(true) ? true : undefined
 }
 
+const PARTS = ['skill', 'tools'] as const
+
+/**
+ * What `--set-up` names: `all`, `none`, or agents apart by commas, each by its id (`claude`, `codex`, `kiro`)
+ * and, for one of its two things alone, with `:skill` or `:tools` behind it. Undefined where the option is not given.
+ * @throws UsageError where a word of it is none of these, and where it stands beside `--connect`
+ */
+function setUpAsked(args: Parsed): SetUpAsked | 'none' | undefined {
+  const typed = text(args, 'set-up')
+  if (typed === undefined) return undefined
+  if (connectAsked(args) === true) throw new UsageError(startWords.setUpOrConnect, 'start')
+  const words = typed.split(',').map((word) => word.trim().toLowerCase())
+  if (words.length === 1 && (words[0] === 'all' || words[0] === 'none')) return words[0]
+  return words.map((word) => {
+    const [agent, part, more] = word.split(':')
+    const known = (SKILL_AGENTS as readonly string[]).includes(agent) && (part === undefined || (PARTS as readonly string[]).includes(part)) && more === undefined
+    if (!known) throw new UsageError(startWords.setUpWord(word), 'start')
+    return { agent: agent as SkillAgent, ...(part === undefined ? {} : { part: part as (typeof PARTS)[number] }) }
+  })
+}
+
+/**
+ * The offer of the skill and the tools (host/offer.ts), made BEFORE an app is started or opened: at a terminal
+ * its wizard asks, and no line of the app is on the screen until the last answer. `agents`: the agents found,
+ * as a server that runs listed them or as this command found them before it starts one. `address`: where the
+ * app runs or was asked to run, for the line that starts it again. Nothing where the app that shows is not the
+ * one that was asked for (`refused`). With `--json` nobody is asked and no line is said: only `--connect` and
+ * `--set-up` do anything there.
+ */
+async function offered(ctx: Context, args: Parsed, agents: AgentList | null, address: string | null, refused = false): Promise<Offered> {
+  const { io } = ctx
+  const named = setUpAsked(args)
+  const asked = connectAsked(args)
+  // `--no-connect` wins over every option that sets something up; `--set-up none` says the same.
+  const none = refused || asked === false || named === 'none'
+  const setUp = none ? undefined : named
+  const connect = none || (ctx.json && asked !== true) ? false : asked
+  // The entry as an agent's own configuration takes it: it starts this installation's MCP server, at no one address.
+  const entry = mcpConfig(packageRoot())
+  const again = `${startAgain(ctx.globals.dir)}${address === null ? '' : portAgain(address, io.env)}`
+  return offer({ io, agents, connect: setUp === undefined ? connect : undefined, ...(setUp === undefined ? {} : { setUp }), ask: args.values.ask === true, again, entry, local: localNotes(packageRoot(), entry) })
+}
+
+/** How `start` ends where the person left the wizard: what was said, and nothing started or opened. */
+const leftOutcome = (made: Offered, json: object): Outcome => ({ json: { ...json, started: false, opened: false, left: true }, text: made.lines.join('\n'), exit: EXIT.failed })
+
 /**
  * What `start` says once an app is there to show: the lines so far with how many diagrams that app's workspace
  * holds, the browser, then what `doctor`'s report of that app says is missing. `--json` carries the whole report.
  * Under those lines, never with `--json`: that an agent drives the app, and, where this app is the one that
- * was asked for (`refused` is not set), the offer: at a terminal the list of the agents found, whose head
- * says that line in its place. The list is shown only once the lines above are on the screen; no answer and
- * no write changes how `start` ends. With `--json` alone the object says what the offer found and what a yes would write.
+ * was asked for (`refused` is not set), what the offer did. The offer is made before the browser is opened:
+ * `before` is the one that was made before this command started the app; for an app that already ran it is
+ * made here, with the agents that its server lists. Where the person left its wizard, no browser is opened.
+ * No answer and no write changes how `start` ends otherwise. With `--json` alone the object says what the
+ * offer found and what a yes would write.
  */
-async function shown(url: string, lines: readonly string[], json: object, ctx: Context, args: Parsed, refused?: typeof EXIT.refused): Promise<Outcome> {
+async function shown(url: string, lines: readonly string[], json: object, ctx: Context, args: Parsed, refused?: typeof EXIT.refused, before?: Offered): Promise<Outcome> {
   const { io } = ctx
-  const { opened, says } = openApp(url, io, args)
   const client = new ArchClient(url)
   const { report, agents } = await reportWithAgents(client, io.env)
+  const made = before ?? (await offered(ctx, args, agents, url, refused !== undefined))
+  if (made.left) return leftOutcome(made, json)
+  const { opened, says } = openApp(url, io, args)
   const health = await client.health()
   const own = [...lines, says].join('\n')
   const first = [health ? withDiagrams(own, health.diagrams) : own, '', missingText(report)].join('\n')
-  const today = ctx.json ? first : [first, '', startWords.agentNative].join('\n')
-  // With `--json` nobody is asked and no line is said: only `--connect` does anything there.
+  // The wizard said that an agent drives the app, in its box: the line is not said a second time.
+  const today = ctx.json || made.asked ? first : [first, '', startWords.agentNative].join('\n')
   const asked = connectAsked(args)
-  const connect = refused || (ctx.json && asked !== true) ? false : asked
-  // The entry as an agent's own configuration takes it: it starts this installation's MCP server, at no one address.
-  const entry = mcpConfig(packageRoot())
-  const offered = await offer({ io, agents, connect, ask: args.values.ask === true, again: `${startAgain(ctx.globals.dir)}${portAgain(url, io.env)}`, entry, local: localNotes(packageRoot(), entry), sayFirst: () => io.out(first), ...(opened ? {} : { address: url }) })
-  const looked = ctx.json && !refused && asked === undefined ? await offerLooked({ io, agents, entry }) : undefined
-  const under = offered.asked ? offered.lines : offered.lines.length === 0 ? [today] : [today, '', ...offered.lines]
-  return { json: { ...json, opened, report, ...(looked ? { offer: looked } : {}), ...(offered.connected ? { connect: offered.connected } : {}) }, text: under.join('\n'), exit: refused ?? report.exit }
+  const looked = ctx.json && !refused && asked === undefined && made.setUp === undefined ? await offerLooked({ io, agents, entry: mcpConfig(packageRoot()) }) : undefined
+  const under = made.lines.length === 0 ? [today] : [today, '', ...made.lines]
+  return { json: { ...json, opened, report, ...(looked ? { offer: looked } : {}), ...(made.connected ? { connect: made.connected } : {}), ...(made.setUp ? { setUp: made.setUp } : {}) }, text: under.join('\n'), exit: refused ?? report.exit }
 }
 
 const startCommand: Command = {
   name: 'start',
   group: 'Running',
   summary: 'start the app and open it: one workspace in your home, then say what is missing',
-  usage: `${NAME.command} start [--dir <folder>] [--port <n>] [--no-open] [--ask] [--connect | --no-connect] [options]`,
+  usage: `${NAME.command} start [--dir <folder>] [--port <n>] [--no-open] [--ask] [--set-up <what> | --connect | --no-connect] [options]`,
   help: `Starts ${NAME.display} on this computer, opens it in your browser and says what is missing. It is "${NAME.command} serve" with the
 sure choices: the server runs in the background, and your diagrams are kept in ONE folder, whichever folder
 you run this from: --dir, else ${variableWritten('DIR')}, else ${TECH.homeFolder.written} in your home, or the folder
@@ -119,31 +168,37 @@ After its own lines "start" prints only what is missing or not known: a line tha
 the app needs or for an error in the agents' settings, a line that begins "?" for a thing that is not known,
 and the first agent's line while no agent is installed and signed in. The last of these lines says who can
 reach the app. Under them one line says that an agent drives ${NAME.display} by the command line, the MCP server
-or the skill, with the command that connects one; where the list of agents is shown, its first lines say
-it instead. "${NAME.command} doctor" prints the whole report. "start" exits
+or the skill, with the command that connects one; after the questions below, their box has said it
+instead. "${NAME.command} doctor" prints the whole report. "start" exits
 with 0 when the app is there and whole, and with 1 when a part the app needs is missing.
 
-Where Claude Code, Codex CLI or Kiro CLI is on this computer, "start" then lists them at a terminal. Under
-each agent stand the ${NAME.display} skill and the ${NAME.display} tools (MCP), each with "ok" if it is there, a
-number if "start" can set it up, or "--" and the reason if it cannot. A line with a number says what a
-yes writes or runs, and where: the files of the skill, one entry in that agent's own file of MCP servers
+Where Claude Code, Codex CLI or Kiro CLI is on this computer and lacks the ${NAME.display} skill or the
+${NAME.display} tools (MCP), "start" asks about them at a terminal BEFORE it starts the app or opens a browser:
+one question for each agent, "Connect Claude Code to ${NAME.display}?". Under the question stands what a yes
+does and where: the files of the skill, one entry in that agent's own file of MCP servers
 (~/${MCP_FILES.kiro.file.join('/')}, ~/${MCP_FILES.codex.file.join('/')}), or the command of Claude Code that adds
-its tools. Type y and Enter to set up everything with a
-number, or type the numbers you want and Enter. Enter alone or n sets up nothing; any other line sets
-up nothing and keeps nothing. For Claude Code the list has that number where "start" finds the
-program on your PATH, and a yes runs the command once; else the list shows the command for you to copy.
-What you leave out is kept in your home (the file ~/${TECH.homeSettings.written}) and is not
-offered again; where nobody answers, nothing is kept. The list comes only while something has a number.
-With no terminal and no --connect it asks nothing and writes nothing: one line names the
-command that installs the skill. With --connect it installs the skill without a question, at a terminal
-and without one. It adds those entries too. No answer changes how "start" exits.
+its tools, which a yes runs once. Move the highlight with the Up and Down arrows and press Enter; the
+answer that sets everything up is highlighted first. Nothing is written before the last answer, and a
+box then shows what you chose. Ctrl-C leaves: nothing is written, nothing is remembered and the app is
+not started (exit 1). What you skip is kept in your home (the file ~/${TECH.homeSettings.written}) and is
+not asked about again, unless you give --ask. The questions come only while something can be set up.
+
+Nobody is asked where nobody can answer: through a pipe (standard input, output or error is no
+terminal), in a CI run (the variable CI is set), with --json, and with --set-up, --connect or
+--no-connect. Without one of those options nothing is written then: one line names the command that
+installs the skill. --set-up names what is set up without a question: "all", "none", or agents apart by
+commas (claude, codex, kiro), each alone or with :skill or :tools behind it. --connect installs the
+skill for the first agent found that lacks it, and adds the entries of Kiro CLI and Codex CLI. No
+answer changes how "start" exits, but Ctrl-C.
 
 Options
   -d, --dir <folder>     the workspace folder (default: ${variableWritten('DIR')}, else ~/${TECH.homeFolder.written},
                          or the folder of an earlier name where you have one)
   -p, --port <n>         port to listen on (default: ${variableWritten('PORT')}, else 4317; 0 picks a free one)
   --no-open              do not open the browser (--open, the default, opens it)
-  --ask                  at a terminal, list everything that can be set up again, also what you said no to
+  --ask                  at a terminal, ask again about everything that can be set up, also what you skipped
+  --set-up <what>        set up without a question: all, none, or agents apart by commas (claude, codex,
+                         kiro), each alone or with :skill or :tools (--set-up claude,kiro:tools)
   --connect              install or update the skill for the first agent found that lacks it, without a
                          question, at a terminal and without one; add the tools for Kiro CLI and Codex CLI
   --no-connect           do not offer the skill or the tools at this run; it wins over --connect
@@ -157,7 +212,8 @@ Options
   --background           always on: "start" returns as soon as the app answers ("${NAME.command} stop" stops it)
   --json                 print { url, workspace, app, started, opened, report } as JSON, with pid and log
                          where a server was started, connect ({ agent, name, skill, dir, files, tools, mcp };
-                         { agent: null } where none is found) with --connect, else offer (for each agent
+                         { agent: null } where none is found) with --connect, setUp (for each thing
+                         named: { agent, part, did, said }) with --set-up, else offer (for each agent
                          found: the skill and the tools, and what a yes would write), ownDiagrams (how many)
                          where the folder has diagrams in ./diagrams, otherHome ({ folder, diagrams })
                          where the folder of an earlier name in your home holds diagrams beside the
@@ -168,9 +224,11 @@ Options
 Examples
   ${NAME.command} start
   ${NAME.command} start --dir ./diagrams
-  ${NAME.command} start --port 5000 --no-open`,
+  ${NAME.command} start --port 5000 --no-open
+  ${NAME.command} start --set-up all
+  ${NAME.command} start --set-up claude,kiro:tools --no-open`,
   // Both forms may stand on one line: each is kept, so that `--no-connect` wins wherever it stands.
-  options: { ...serve.options, ask: { type: 'boolean' }, connect: { type: 'boolean', multiple: true } },
+  options: { ...serve.options, ask: { type: 'boolean' }, connect: { type: 'boolean', multiple: true }, 'set-up': { type: 'string' } },
   positionals: [0, 0],
   run: async (ctx, args) => {
     const { io } = ctx
@@ -218,6 +276,12 @@ Examples
 
     const made = !existsSync(workspace)
 
+    // Where no app answers yet, the questions come first, with the agents that this command finds as the
+    // server will: only after the last answer is anything started or opened. An app that answers is asked for
+    // its agents, and the questions come before its page is opened (`shown`).
+    const before = there ? undefined : await offered(ctx, args, await agentsBeforeAServer({ env: io.env, home: io.home, workspace, named: agentConfigAsked(ctx, args) }), asked)
+    if (before?.left) return leftOutcome(before, { workspace, ...counted })
+
     let served: Outcome | null
     try {
       served = await serve.run({ ...ctx, json: false, globals: { ...ctx.globals, dir: workspace } }, { values: { ...args.values, background: true, open: false }, positionals: [] })
@@ -227,15 +291,15 @@ Examples
       if (!meanwhile || !(await sameFolder(meanwhile.health.workspace, workspace))) throw failure
       const { client, health } = meanwhile
       const lines = [startWords.startedMeanwhile(client.url, health.workspace), startWords.stopIt(stop(client.url)), ...notShown(client.url)]
-      return shown(client.url, lines, { url: client.url, workspace: health.workspace, app: health.app, started: false, ...counted }, ctx, args)
+      return shown(client.url, lines, { url: client.url, workspace: health.workspace, app: health.app, started: false, ...counted }, ctx, args, undefined, before)
     }
     // `serve` prints for itself only when it stays in the foreground, which it is never asked to do here.
     if (served === null) return null
     const json = served.json as { url: string; started?: boolean }
     // `serve` says how to stop a server it started; of one that was already running, `start` says it.
-    if (json.started === false) return shown(json.url, [served.text, startWords.stopIt(stop(json.url)), ...notShown(json.url)], { ...json, ...counted }, ctx, args)
+    if (json.started === false) return shown(json.url, [served.text, startWords.stopIt(stop(json.url)), ...notShown(json.url)], { ...json, ...counted }, ctx, args, undefined, before)
     noteStarted(workspace, json.url)
-    return shown(json.url, [served.text, ...(made ? [startWords.madeWorkspace] : []), ...notShown(json.url)], { ...json, ...counted }, ctx, args)
+    return shown(json.url, [served.text, ...(made ? [startWords.madeWorkspace] : []), ...notShown(json.url)], { ...json, ...counted }, ctx, args, undefined, before)
   },
 }
 

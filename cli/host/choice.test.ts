@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { importsOf } from '../../src/testing/imports'
 import { TYPED_MOST, choiceOf } from './choice'
 import type { Choice } from './choice'
-import { listOf } from './list'
 import type { Thing } from './list'
 
 /** Five numbered things, as the list of three agents numbers them. */
@@ -20,7 +19,7 @@ const NO: Choice = { is: 'no' }
 const NOTHING: Choice = { is: 'nothing' }
 /** A character by its number: none that is no plain letter is typed into this file. */
 const mark = (number: number): string => String.fromCodePoint(number)
-const QUESTION = listOf([{ id: 'claude', name: 'Claude Code', skill: { is: 'current' }, tools: { is: 'unknown', program: '/usr/bin/claude' } }], '/opt/app/cli/bin.js').question.join(' ')
+const QUESTION = 'Set it up? Type y and Enter. Enter alone or n: no.'
 
 const CHOICES: [string, string, Choice][] = [
   ['y', 'y', ALL],

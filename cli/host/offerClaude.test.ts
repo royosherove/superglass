@@ -12,10 +12,10 @@ import { TECH } from '../../src/name.mjs'
 import { EXIT } from '../errors'
 import { cliScript, skillDir } from '../paths'
 import { installedSaid, listFiles, SKILL_TARGETS } from '../skill'
-import { answerTyped, typedBefore } from './answer'
+import { wizardChoice } from './wizard'
 import { ADD_WITHIN_MS, addToClaude, findClaude } from './claudeAdds'
 import { changeNoes, settingsFile } from './saidNo'
-import { arch3d, homeOf, testServer } from './testing'
+import { arch3d, homeOf, testServer, wizardOf } from './testing'
 import { offerWords as say, startAgain } from './words'
 
 /**
@@ -24,8 +24,7 @@ import { offerWords as say, startAgain } from './words'
  * row is a stand-in that the row writes into a folder of its own, and the PATH of the row names that folder alone.
  */
 
-vi.mock('../ask', () => ({ typedLine: vi.fn(async () => '') }))
-vi.mock('./answer', () => ({ answerTyped: vi.fn(async () => ''), typedBefore: vi.fn(async () => false) }))
+vi.mock('./wizard', async (original) => ({ ...(await original<typeof import('./wizard')>()), wizardChoice: vi.fn(async () => ({ is: 'no' })) }))
 
 /** How long the program gets in a row that names a bound: the real start is called with it. */
 const bound = vi.hoisted((): { within?: number } => ({}))
@@ -141,8 +140,9 @@ function start(own: string, app: App, pathOf: string | undefined, more: string[]
   return arch3d(own, ['start', '--dir', app.dir, ...more], { env: { SUPERGLASS_PORT: String(app.server.port), ...(pathOf === undefined ? {} : { PATH: pathOf }), ...env }, terminal })
 }
 
-const answers = (line: string): void => void vi.mocked(answerTyped).mockResolvedValueOnce(line)
-const noAnswer = (): void => void vi.mocked(answerTyped).mockResolvedValueOnce(null)
+/** The answers of the wizard by a line: `y` every thing, numbers those in the order of the questions, an empty line or `n` none. */
+const answers = (line: string): void => void vi.mocked(wizardChoice).mockImplementationOnce(wizardOf(line))
+const noAnswer = (): void => void vi.mocked(wizardChoice).mockImplementationOnce(wizardOf(null))
 const skillOf = (own: string, agent: keyof typeof SKILL_TARGETS = 'claude'): string => path.join(homeOf(own), SKILL_TARGETS[agent].folder, SKILL)
 const fileOf = (own: string, agent: McpFileAgent): string => path.join(homeOf(own), ...MCP_FILES[agent].file)
 /** What the home keeps in the small file of the app; nothing where no such file stands. */
@@ -152,14 +152,14 @@ async function textsOf(folder: string): Promise<string[]> {
   return Promise.all((await listFiles(folder)).map((file) => readFile(path.join(folder, file), 'utf8')))
 }
 
-/** The line of the tools of Claude Code in what a start showed, with the line under it. */
+/** What the question of Claude Code says of its tools in what a start showed: the line of what a yes does, and the command under it. Nothing where the question does not offer them. */
 const toolsLines = (ran: { err: string }): string[] => {
   const lines = ran.err.split('\n')
-  const at = lines.findIndex((line) => line.includes('tools (MCP):'))
+  const at = lines.findIndex((line) => line.includes('Tools (MCP):'))
   return at < 0 ? [] : lines.slice(at, at + 2)
 }
-/** The line with its number, and the command under it with the whole path of the program at its head. */
-const numbered = (number: string, program: string): string[] => [`    ${number}   tools (MCP): not known. A yes runs this command:`, `        ${program} mcp add --scope user superglass -- node ${JSON.stringify(cliScript())} mcp`]
+/** That line, and the command under it with the whole path of the program at its head. */
+const numbered = (_number: string, program: string): string[] => ['  - Tools (MCP): run its own command once, so that Claude Code can open and change your diagrams:', `      ${program} mcp add --scope user superglass -- node ${JSON.stringify(cliScript())} mcp`]
 
 let claude: App
 let three: App
@@ -174,8 +174,7 @@ beforeAll(async () => {
 })
 
 beforeEach(() => {
-  vi.mocked(answerTyped).mockReset().mockResolvedValue('')
-  vi.mocked(typedBefore).mockReset().mockResolvedValue(false)
+  vi.mocked(wizardChoice).mockReset().mockImplementation(wizardOf(''))
   vi.mocked(findClaude).mockClear()
   vi.mocked(addToClaude).mockClear()
   vi.mocked(changeNoes).mockClear()
@@ -189,58 +188,17 @@ afterAll(async () => {
 
 describe.skipIf(process.platform === 'win32')('the tools (MCP) of Claude Code at the list of start (passed over on Windows: a script with a first line is no program there)', () => {
   describe('where its program stands in a folder of the PATH of the terminal', () => {
-    it('the line of its tools has a number and says that a yes runs the command, with the whole path of the program at its head; the question counts it and says which number starts Claude Code', async () => {
-      const own = await person()
-      const { bin, program } = await claudeOn(own, 'added')
-      noAnswer()
-      const ran = await start(own, claude, bin)
-      expect(ran.err.split('\n').slice(-13)).toEqual([
-        '  Claude Code',
-        `    1   skill: missing. A yes copies ${files} files to`,
-        `        ${skillOf(own)}`,
-        ...numbered('2', program),
-        '',
-        `The app is at http://127.0.0.1:${claude.server.port}`,
-        'Set up both? Type y and Enter.',
-        'Only some: type their numbers and Enter.',
-        '2 starts Claude Code.',
-        'Enter alone or n: none, and start does not ask again.',
-        'It also does not ask again about numbers you leave out.',
-        'Any other line: nothing is set up, nothing is remembered.',
-      ])
-      // One look a start; nobody answered, so nothing was started and nothing kept.
-      expect(findClaude).toHaveBeenCalledTimes(1)
-      expect(vi.mocked(findClaude).mock.calls[0][0]).toEqual({ path: bin, usual: [], start: own, home: homeOf(own), windows: false })
-      expect([starts(bin), await kept(own)]).toEqual([[], undefined])
-    })
-
-    it('with that one thing to set up the question says "It starts Claude Code."', async () => {
-      const own = await withSkill()
-      const { bin, program } = await claudeOn(own, 'added')
-      noAnswer()
-      const ran = await start(own, claude, bin)
-      expect(ran.err.split('\n').slice(-9)).toEqual([
-        '    ok  skill: this version',
-        ...numbered('1', program),
-        '',
-        `The app is at http://127.0.0.1:${claude.server.port}`,
-        'Set it up? Type y and Enter.',
-        'It starts Claude Code.',
-        'Enter alone or n: no, and start does not ask again.',
-        'Any other line: nothing is set up, nothing is remembered.',
-      ])
-    })
 
     it('where the PATH does not hold the program the line is the command to copy, with no number, and nothing is started', async () => {
       const own = await withSkill()
       const elsewhere = await claudeOn(own, 'added', 'not-on-the-path')
       const ran = await start(own, claude, path.join(own, 'empty'))
-      expect(ran.all).not.toContain('Type y and Enter')
-      expect(answerTyped).not.toHaveBeenCalled()
+      expect(ran.all).not.toContain('Connect Claude Code')
+      expect(wizardChoice).not.toHaveBeenCalled()
       // With something else to set up the list comes, and the line of the tools is the one to copy.
       const other = await person()
       noAnswer()
-      expect(toolsLines(await start(other, claude, path.join(own, 'empty')))).toEqual(['    --  tools (MCP): by its own command:', `        claude mcp add --scope user superglass -- node ${JSON.stringify(cliScript())} mcp`])
+      expect(toolsLines(await start(other, claude, path.join(own, 'empty')))).toEqual([])
       expect(starts(elsewhere.bin)).toEqual([])
     })
   })
@@ -274,7 +232,7 @@ describe.skipIf(process.platform === 'win32')('the tools (MCP) of Claude Code at
       expect(existsSync(config)).toBe(false)
       // The next start has nothing with a number: no list, no look for more than the record, and no start.
       const next = await start(own, claude, bin)
-      expect(next.all).not.toContain('Type y and Enter')
+      expect(next.all).not.toContain('Connect Claude Code')
       expect(starts(bin)).toHaveLength(1)
     })
   })
@@ -284,10 +242,10 @@ describe.skipIf(process.platform === 'win32')('the tools (MCP) of Claude Code at
     const { bin } = await claudeOn(own, 'added')
     answers('2')
     const ran = await start(own, claude, bin)
-    expect(ran.out.split('\n').slice(-3)).toEqual([ADDED, 'A new session of Claude Code picks it up.', say.leftOut([{ number: '1' }], true, startAgain(claude.dir))])
+    expect(ran.out.split('\n').slice(-3)).toEqual([ADDED, 'A new session of Claude Code picks it up.', say.leftOut([{ said: 'Claude Code skill' }], true, startAgain(claude.dir))])
     expect(await kept(own)).toEqual({ declined: { 'skill-claude': true }, claudeTools: 'added' })
     noAnswer()
-    expect(toolsLines(await start(own, claude, bin, ['--ask']))[0]).toBe('    ok  tools (MCP): added')
+    expect(toolsLines(await start(own, claude, bin, ['--ask']))[0]).toBeUndefined()
     expect(starts(bin)).toHaveLength(1)
   })
 
@@ -296,15 +254,15 @@ describe.skipIf(process.platform === 'win32')('the tools (MCP) of Claude Code at
     const { bin } = await claudeOn(own, 'already')
     answers('2')
     const ran = await start(own, claude, bin)
-    expect(ran.out.split('\n').slice(-2)).toEqual(['Claude Code already has a server named superglass. Start does not know what it runs, and changed nothing.', say.leftOut([{ number: '1' }], true, startAgain(claude.dir))])
+    expect(ran.out.split('\n').slice(-2)).toEqual(['Claude Code already has a server named superglass. Start does not know what it runs, and changed nothing.', say.leftOut([{ said: 'Claude Code skill' }], true, startAgain(claude.dir))])
     expect(ran.all).not.toContain(SAID)
     expect(ran.all).not.toContain('A new session')
     expect(await kept(own)).toEqual({ declined: { 'skill-claude': true }, claudeTools: 'alreadyThere' })
     noAnswer()
     const next = await start(own, claude, bin, ['--ask'])
-    expect(toolsLines(next)[0]).toBe('    --  tools (MCP): has its own server named superglass')
+    expect(toolsLines(next)[0]).toBeUndefined()
     expect(next.err.split('\n').filter((shown) => shown.includes('added'))).toEqual([])
-    expect(next.err).toContain('Set it up? Type y and Enter.')
+    expect(next.err).toContain('Connect Claude Code')
     expect(next.err).not.toContain('starts Claude Code')
     expect(starts(bin)).toHaveLength(1)
   })
@@ -366,13 +324,13 @@ describe.skipIf(process.platform === 'win32')('the tools (MCP) of Claude Code at
       const front = path.join(own, 'front')
       await mkdir(front)
       const both = [front, bin].join(path.delimiter)
-      vi.mocked(answerTyped).mockImplementationOnce(async () => {
+      vi.mocked(wizardChoice).mockImplementationOnce(async (list) => {
         await claudeOn(own, 'added', 'front')
-        return 'y'
+        return wizardOf('y')(list)
       })
       const ran = await start(own, claude, both)
       expect(toolsLines(ran)).toEqual(numbered('1', program))
-      expect(ran.out.split('\n').at(-1)).toBe(`Claude Code is no longer where the list showed it, so nothing was started. ${BY_HAND}`)
+      expect(ran.out.split('\n').at(-1)).toBe(`Claude Code is no longer where it was found, so nothing was started. ${BY_HAND}`)
       expect([starts(bin), starts(front)]).toEqual([[], []])
       await comesAgain(own, both, path.join(front, 'claude'))
     })
@@ -380,20 +338,20 @@ describe.skipIf(process.platform === 'win32')('the tools (MCP) of Claude Code at
     it('a program that was taken away between the list and the typed line: the same line, and the next list has the command to copy', async () => {
       const own = await person()
       const { bin, program } = await claudeOn(own, 'added')
-      vi.mocked(answerTyped).mockImplementationOnce(async () => {
+      vi.mocked(wizardChoice).mockImplementationOnce(async (list) => {
         await rm(program)
-        return '2'
+        return wizardOf('2')(list)
       })
       const ran = await start(own, claude, bin)
-      expect(ran.out.split('\n').slice(-2)).toEqual([`Claude Code is no longer where the list showed it, so nothing was started. ${BY_HAND}`, say.leftOut([{ number: '1' }], true, startAgain(claude.dir))])
+      expect(ran.out.split('\n').slice(-2)).toEqual([`Claude Code is no longer where it was found, so nothing was started. ${BY_HAND}`, say.leftOut([{ said: 'Claude Code skill' }], true, startAgain(claude.dir))])
       expect(await kept(own)).toEqual({ declined: { 'skill-claude': true } })
     })
   })
 
   describe('a no is kept as for every thing', () => {
     it.each([
-      ['Enter alone', '', (app: App) => say.nothingSetUp([{ number: '1' }, { number: '2' }], true, startAgain(app.dir)), { 'skill-claude': true, 'tools-claude': true }],
-      ['n', 'n', (app: App) => say.nothingSetUp([{ number: '1' }, { number: '2' }], true, startAgain(app.dir)), { 'skill-claude': true, 'tools-claude': true }],
+      ['Enter alone', '', (app: App) => say.nothingSetUp([{ said: '1' }, { said: '2' }], true, startAgain(app.dir)), { 'skill-claude': true, 'tools-claude': true }],
+      ['n', 'n', (app: App) => say.nothingSetUp([{ said: '1' }, { said: '2' }], true, startAgain(app.dir)), { 'skill-claude': true, 'tools-claude': true }],
     ])('%s keeps it in the one write of the other noes and starts nothing; the next list shows "--" and "you said no before"; --ask gives it its number again, and --connect passes over the no and says the command to copy', async (_what, line, said, declined) => {
       const own = await person()
       const { bin, program } = await claudeOn(own, 'added')
@@ -404,7 +362,7 @@ describe.skipIf(process.platform === 'win32')('the tools (MCP) of Claude Code at
       expect(await kept(own)).toEqual({ declined })
       expect(ran.err).not.toContain(WAIT)
       const next = await start(own, claude, bin)
-      expect(next.all).not.toContain('Type y and Enter')
+      expect(next.all).not.toContain('Connect Claude Code')
       noAnswer()
       expect(toolsLines(await start(own, claude, bin, ['--ask']))).toEqual(numbered('2', program))
       const connected = await start(own, claude, bin, ['--connect'])
@@ -419,41 +377,25 @@ describe.skipIf(process.platform === 'win32')('the tools (MCP) of Claude Code at
       const { bin } = await claudeOn(own, 'added')
       answers('1')
       const ran = await start(own, three, bin)
-      expect(ran.out.split('\n').at(-1)).toBe(say.leftOut(['2', '3', '4', '5'].map((number) => ({ number })), true, startAgain(three.dir)))
+      expect(ran.out.split('\n').at(-1)).toBe(say.leftOut(['Claude Code tools (MCP)', 'Codex CLI skill', 'Codex CLI tools (MCP)', 'Kiro CLI skill'].map((said) => ({ said })), true, startAgain(three.dir)))
       expect(changeNoes).toHaveBeenCalledTimes(1)
       expect(await kept(own)).toEqual({ declined: { 'tools-claude': true, 'skill-codex': true, 'tools-codex': true, 'skill-kiro': true } })
       await rm(skillOf(own), { recursive: true })
       noAnswer()
-      expect(toolsLines(await start(own, three, bin))[0]).toBe('    --  tools (MCP): not known; you said no before')
+      expect(toolsLines(await start(own, three, bin))[0]).toBeUndefined()
       expect(starts(bin)).toEqual([])
     })
-  })
-
-  it('a line that is no answer, a line typed before the list and no answer at all start nothing and keep nothing', async () => {
-    const own = await withSkill()
-    const { bin } = await claudeOn(own, 'added')
-    answers('maybe')
-    expect((await start(own, claude, bin)).out.split('\n').at(-1)).toBe('Not y or a number of the list: nothing was written.')
-    vi.mocked(typedBefore).mockResolvedValueOnce(true)
-    noAnswer()
-    const ahead = await start(own, claude, bin)
-    expect(ahead.err).toContain(say.typedBefore)
-    expect(ahead.out.split('\n').at(-1)).toBe(say.nobody)
-    noAnswer()
-    expect((await start(own, claude, bin)).out.split('\n').at(-1)).toBe(say.nobody)
-    expect(addToClaude).not.toHaveBeenCalled()
-    expect([starts(bin), await kept(own)]).toEqual([[], undefined])
   })
 
   it('a thing before it and a thing after it that are refused do not stop it, and it stops none: with y each thing has its line, in the order of the numbers', async () => {
     const own = await person()
     for (const folder of ['.codex', '.kiro']) await mkdir(path.join(homeOf(own), folder))
     const { bin } = await claudeOn(own, 'added')
-    vi.mocked(answerTyped).mockImplementationOnce(async () => {
+    vi.mocked(wizardChoice).mockImplementationOnce(async (list) => {
       await mkdir(skillOf(own), { recursive: true })
       await writeFile(path.join(skillOf(own), 'README.md'), 'came while the list stood')
       await writeFile(fileOf(own, 'codex'), '# came while the list stood\n')
-      return 'y'
+      return wizardOf('y')(list)
     })
     const ran = await start(own, three, bin)
     const installed = (agent: 'codex' | 'kiro', name: string): string => installedSaid({ dir: skillOf(own, agent), files: Array.from({ length: files }, () => ''), replaced: false }, agent, name)
@@ -482,7 +424,7 @@ describe.skipIf(process.platform === 'win32')('the tools (MCP) of Claude Code at
     await chmod(file, 0o444)
     answers('y')
     const ran = await start(own, claude, bin)
-    const notKept = `Start could not keep this in ${file}, so the list gives the number again at the next start.`
+    const notKept = `Start could not keep this in ${file}, so start asks about it again at the next start.`
     expect(ran.out.split('\n').slice(-2 - after.length)).toEqual([ended, notKept, ...after])
     expect(say.claudeNotKept(file)).toBe(notKept)
     expect(await kept(own)).toEqual({})
@@ -503,9 +445,9 @@ describe.skipIf(process.platform === 'win32')('the tools (MCP) of Claude Code at
   it('docs/cli.md says that the number does not come again after either end, which line of the small file brings it back, and that one line says where that file cannot be written; with that line taken out, as the first line of the file and as the last, the list gives the number again and a no beside it still stands', async () => {
     const page = (await readFile(fileURLToPath(new URL('../../docs/cli.md', import.meta.url)), 'utf8')).replace(/\s+/g, ' ')
     expect(page).toContain(
-      'After Claude Code added the tools, or said that it already has a server under their name, the list gives no number for them again, not with `--ask` either: to get the number back, take the line `"claudeTools"` out of `~/.superglass/settings.json`, and the comma before it if it is the last line.',
+      'After Claude Code added the tools, or said that it already has a server under their name, `start` does not ask about them again, not with `--ask` either: to be asked again, take the line `"claudeTools"` out of `~/.superglass/settings.json`, and the comma before it if it is the last line.',
     )
-    expect(page).toContain('Where `start` cannot write that file, one line says so, and the list gives the number again at the next start.')
+    expect(page).toContain('Where `start` cannot write that file, one line says so, and `start` asks about them again at the next start.')
     // It is the first line where it is kept before the no; the last where the no stood before it.
     for (const lines of [['2'], ['n', '2']]) {
       const own = await person()
@@ -518,7 +460,7 @@ describe.skipIf(process.platform === 'win32')('the tools (MCP) of Claude Code at
       const text = await readFile(file, 'utf8')
       expect(Object.keys(JSON.parse(text) as object)).toEqual(lines.length === 1 ? ['claudeTools', 'declined'] : ['declined', 'claudeTools'])
       noAnswer()
-      expect(toolsLines(await start(own, claude, bin, ['--ask']))[0]).toBe('    ok  tools (MCP): added')
+      expect(toolsLines(await start(own, claude, bin, ['--ask']))[0]).toBeUndefined()
       await writeFile(file, withoutTheLine(text))
       expect(await kept(own)).toEqual({ declined: { 'skill-claude': true } })
       noAnswer()
@@ -544,7 +486,7 @@ describe.skipIf(process.platform === 'win32')('the tools (MCP) of Claude Code at
       expect(ran.code).toBe(base.code)
       expect(findClaude).not.toHaveBeenCalled()
       expect(addToClaude).not.toHaveBeenCalled()
-      expect(answerTyped).not.toHaveBeenCalled()
+      expect(wizardChoice).not.toHaveBeenCalled()
       expect(starts(bin)).toEqual([])
       expect(await listFiles(homeOf(own))).toEqual(await listFiles(homeOf(plain)))
     })
@@ -556,7 +498,7 @@ describe.skipIf(process.platform === 'win32')('the tools (MCP) of Claude Code at
       for (const more of [[], ['--connect']]) {
         const ran = await arch3d(named, ['start', '--dir', claude.dir, ...more], { cwd: own, env: { SUPERGLASS_PORT: String(claude.server.port), PATH: bin }, terminal: true })
         expect(ran.out.split('\n').at(-1)).toBe(say.noHome)
-        expect(ran.all).not.toContain('Type y and Enter')
+        expect(ran.all).not.toContain('Connect Claude Code')
       }
       expect(findClaude).not.toHaveBeenCalled()
       expect(addToClaude).not.toHaveBeenCalled()

@@ -10,32 +10,36 @@ import { cliScript, skillDir } from '../paths'
 import { earlierPlaceSaid, earlierSaid, installedSaid, installSkill, NEW_SESSION, skillDestination } from '../skill'
 import { listFiles, LOCAL_FILE, skillThere } from '../skillFiles'
 import type { SkillThere } from '../skillFiles'
-import { answerTyped, typedBefore } from './answer'
 import type { AgentList } from './checks'
-import { choiceOf } from './choice'
 import { ADD_WITHIN_MS, addToClaude, findClaude } from './claudeAdds'
 import type { Looked as Where } from './claudeAdds'
-import { listOf, NOT_CHOSEN, numberSaid } from './list'
-import type { Listed, ListedAgent, SkillListed, Thing, ToolsListed } from './list'
+import { listOf, thingSaid } from './list'
+import type { Listed, ListedAgent, Part, SkillListed, Thing, ToolsListed } from './list'
 import { changeNoes, keepOfClaude, keptOfClaude, saidNo, settingsFile } from './saidNo'
 import type { OfClaude, Question } from './saidNo'
+import { wizardChoice } from './wizard'
 import { commandOf, offerWords as say } from './words'
 
 /**
- * What `start` offers after its own lines, for the agents that the server found on this computer and that keep
- * skills. At a terminal: one list of them, each with its skill and its tools (MCP), what stands of each and
- * what a yes writes and where; then ONE typed line sets up every numbered thing, or those whose numbers it
- * names. What a line leaves out is kept as a no, and a no that was kept for a thing that the line picks is
- * taken away; where nobody answered, nothing is written and nothing kept. A thing with a kept no has no number,
- * unless `--ask` is given. The list comes only while a thing has a number. With `--connect`, without a question: the skill for one
- * agent and the entry of the tools for each agent that keeps its MCP servers in a file of the home
- * (`MCP_FILES`: Kiro CLI, Codex CLI). Through a pipe: one line. It looks at the folders where those agents
- * keep the skill and at that one file. Of Claude Code's configuration it reads and writes nothing: Claude
- * Code's own command adds its tools. Only for the list is the program of Claude Code looked for, on the PATH of
- * the terminal, and only a line typed at the list that picks its number starts it, once (`addToClaude`); else
- * the command is said, to copy. With `--connect`, through a pipe and with `--json` no program is looked for
- * and none is started.
+ * What `start` offers BEFORE it starts or shows the app, for the agents found on this computer that keep
+ * skills. At a terminal: a wizard (wizard.ts) with one question for each agent that something can be set up
+ * for, which says what a yes writes and where for its skill and its tools (MCP), answered with the arrow keys
+ * and Enter. Nothing is written before the last answer. What the answers leave out is kept as a no, and a no
+ * that was kept for a thing that an answer picks is taken away; where the person left (Ctrl-C), nothing is
+ * written and nothing kept, and `start` starts nothing. A thing with a kept no is not asked about, unless
+ * `--ask` is given. The wizard comes only while something can be set up, and never where nobody can answer
+ * it: through a pipe, in a CI run, or with an option that chooses. With `--set-up`, without a question: the
+ * things that it names. With `--connect`, without a question: the skill for one agent and the entry of the
+ * tools for each agent that keeps its MCP servers in a file of the home (`MCP_FILES`: Kiro CLI, Codex CLI).
+ * With nobody to ask and no option: one line. It looks at the folders where those agents keep the skill and at
+ * that one file. Of Claude Code's configuration it reads and writes nothing: Claude Code's own command adds its
+ * tools. Only for the wizard and for `--set-up` is the program of Claude Code looked for, on the PATH of the
+ * terminal, and only an answer or an option that picks its tools starts it, once (`addToClaude`). With
+ * `--connect`, with nobody to ask and with `--json` alone no program is looked for and none is started.
  */
+
+/** What `--set-up` names: every thing that can be set up, or the things of these agents (`part`: one of the two alone). */
+export type SetUpAsked = 'all' | readonly { agent: SkillAgent; part?: Part }[]
 
 export interface OfferAsked {
   io: Io
@@ -43,7 +47,9 @@ export interface OfferAsked {
   agents: AgentList | null
   /** `--connect` (true: a yes without the question), `--no-connect` (false: nothing at this run), or neither. */
   connect: boolean | undefined
-  /** `--ask`: at a terminal this start reads no kept no, so the list numbers every thing that can be set up. */
+  /** `--set-up`: these things are set up without a question, at a terminal and without one. */
+  setUp?: SetUpAsked
+  /** `--ask`: at a terminal this start reads no kept no, so the wizard asks about every thing that can be set up. */
   ask: boolean
   /** `start` as the person typed it, with their folder and the port of the app: the line after a no names it with `--ask`. */
   again: string
@@ -51,10 +57,6 @@ export interface OfferAsked {
   local: string
   /** The entry of this installation's MCP server, as an agent's own configuration takes it. */
   entry: McpEntry
-  /** Prints the lines of `start` itself: called before the first word of the list. */
-  sayFirst: () => void
-  /** The address of the app, where no browser was opened: named again above the question of the list. */
-  address?: string
 }
 
 /** What `--connect` did for the tools of one agent: the entry was added to its file, the file was left as it is (also where an entry under the app's key runs another command), or the write was refused; with the line that says why nothing was added. */
@@ -68,12 +70,24 @@ export interface ToolsDone {
 /** What `--connect` did, for `--json`: no agent (with the line that says why, where no home folder is known), or the agent, what was done for the skill, the command that says how its tools are added, and (`mcp`) what was done for the tools of each agent that was written to or left. */
 export type Connected = { agent: null; said?: string } | { agent: SkillAgent; name: string; skill: 'installed' | 'updated' | 'there' | 'refused'; dir: string; files?: number; said?: string; tools: string; mcp?: ToolsDone[] }
 
+/** What `--set-up` did for one thing that it named: set up, refused by the write or the program, or not offered (with the line that says why). */
+export interface SetUpDone {
+  agent: string
+  part: Part
+  did: 'setUp' | 'refused' | 'notOffered'
+  said?: string
+}
+
 export interface Offered {
-  /** The list was shown, so the lines of `start` itself are on the screen already. */
+  /** The wizard was shown. */
   asked: boolean
-  /** The lines to say under them. */
+  /** The person left the wizard (Ctrl-C), or its input ended: nothing was written, and `start` starts and opens nothing. */
+  left?: true
+  /** The lines to say under the lines of `start` itself. */
   lines: string[]
   connected?: Connected
+  /** With `--set-up`: what was done for each thing that it named. */
+  setUp?: SetUpDone[]
 }
 
 const NOTHING: Offered = { asked: false, lines: [] }
@@ -169,13 +183,19 @@ interface Tools {
   there: EntryMissing | EntryLeft | EntryOther
 }
 
+/** A run of a CI system, by the variable that such systems set: nobody sits at its terminal. */
+const inCi = (env: NodeJS.ProcessEnv): boolean => !['', '0', 'false'].includes((env.CI ?? '').toLowerCase())
+
+/** Whether a person can be asked by the wizard: they type at a terminal and read both streams at one, and this is no CI run. */
+export const canAsk = (io: Io): boolean => atTerminal(io) && io.terminal === true && !inCi(io.env)
+
 /**
  * The found agents of whose tools something is said: those that keep their MCP servers in a file of the home,
- * where the look says missing, left or other, and only with `--connect` or at a terminal with no kept no that
- * holds for that agent. At a terminal they are said where the list does not come.
+ * where the look says missing, left or other, and only with `--connect` or where a person can be asked, with no
+ * kept no that holds for that agent. There they are said where the wizard does not come.
  */
 async function toolsToSay(all: readonly Found[], { io, connect, ask }: OfferAsked): Promise<Tools[]> {
-  const read = atTerminal(io)
+  const read = canAsk(io)
   const said: Tools[] = []
   for (const { id, name } of all) {
     if (!hasMcpFile(id) || !(connect || (read && !noHolds(io.home, ask, { tools: id })))) continue
@@ -291,21 +311,21 @@ function listed(agent: Seen, io: Io, files: number, ask: boolean): ListedAgent {
   return { id, name, skill, tools: toolsListed(agent, io, ask) }
 }
 
-/** A thing of the list that has a number: the skill of a found agent, the tools of one whose file lacks the entry, or the tools of one whose own program adds them, each with the very look that its line was made from. */
-type Numbered = { number: string } & ({ part: 'skill'; agent: Found } | { part: 'tools'; agent: Tools & { there: EntryMissing } } | { part: 'tools'; agent: Found; starts: Starts })
+/** A thing that a question offers, as a sentence names it (`said`): the skill of a found agent, the tools of one whose file lacks the entry, or the tools of one whose own program adds them, each with the very look that its line was made from. */
+type Numbered = { said: string } & ({ part: 'skill'; agent: Found } | { part: 'tools'; agent: Tools & { there: EntryMissing } } | { part: 'tools'; agent: Found; starts: Starts })
 
 /** Each numbered thing of a list by the thing that the list handed out. */
 function numberedOf(list: Listed, seen: readonly Seen[]): Map<Thing, Numbered> {
   const numbered = new Map<Thing, Numbered>()
-  list.numbered.forEach((thing, place) => {
-    const number = numberSaid(place)
+  for (const thing of list.numbered) {
     for (const agent of seen) {
       if (agent.id !== thing.agent) continue
-      if (thing.part === 'skill') numbered.set(thing, { number, part: thing.part, agent })
-      else if (hasMcpFile(agent.id) && agent.tools?.is === 'missing') numbered.set(thing, { number, part: thing.part, agent: { id: agent.id, name: agent.name, there: agent.tools } })
-      else if (agent.starts !== undefined) numbered.set(thing, { number, part: thing.part, agent, starts: agent.starts })
+      const said = thingSaid(agent.name, thing.part)
+      if (thing.part === 'skill') numbered.set(thing, { said, part: thing.part, agent })
+      else if (hasMcpFile(agent.id) && agent.tools?.is === 'missing') numbered.set(thing, { said, part: thing.part, agent: { id: agent.id, name: agent.name, there: agent.tools } })
+      else if (agent.starts !== undefined) numbered.set(thing, { said, part: thing.part, agent, starts: agent.starts })
     }
-  })
+  }
   return numbered
 }
 
@@ -343,48 +363,110 @@ async function setUp(thing: Numbered, asked: OfferAsked): Promise<{ lines: strin
   return { lines, wrote: did !== 'refused' }
 }
 
-/**
- * The list at a terminal, and what the one typed line under it does. Nothing where no thing has a number: the
- * list is not shown then. The agents stand in one fixed order (`SKILL_AGENTS`). The things and the question go
- * to standard error, as a question does; what the line did is said on standard output. What was typed before
- * the list stood, and a line that came sooner than a person answers, are not read: one line says so. A line
- * that is no answer, and no line at all, write nothing, start nothing and keep nothing. Each chosen thing is
- * set up by itself, in the order of the numbers: one that is refused stops no other and keeps no no. After them one
- * write keeps the noes of what the line left out and takes away the no that was kept for a thing that it picked.
- */
-async function fromList(asked: OfferAsked, all: readonly Found[]): Promise<Offered | undefined> {
-  const { io, sayFirst, address, again } = asked
+/** The found agents as a list takes them, with the things that its questions offer by the thing that the list handed out. `ask`: no kept no is read. */
+async function listedOf({ io }: OfferAsked, all: readonly Found[], ask: boolean): Promise<{ list: Listed; numbered: Map<Thing, Numbered> }> {
   const seen: Seen[] = []
   for (const agent of SKILL_AGENTS.flatMap((id) => all.filter((one) => one.id === id))) seen.push(hasMcpFile(agent.id) ? { ...agent, tools: await mcpEntryThere(agent.id, io.home, io.env) } : { ...agent, ...(await ofClaude(io)) })
   const files = (await listFiles(skillDir())).length + [LOCAL_FILE].length
-  const list = listOf(seen.map((agent) => listed(agent, io, files, asked.ask)), cliScript())
-  const numbered = numberedOf(list, seen)
-  if (numbered.size === 0) return undefined
-  const things = (of: readonly Thing[]): Numbered[] => of.flatMap((thing) => numbered.get(thing) ?? [])
-  // The lines of start come first: a start that is not in the foreground of its terminal stops at the next line,
-  // and has then said its address. What was typed before the list is read away before the list is shown, so that
-  // a line above the question can say so.
-  sayFirst()
-  const notRead = (await typedBefore()) ? [say.typedBefore] : []
-  io.err(['', ...list.things, '', ...(address === undefined ? [] : [say.address(address)]), ...notRead, ...list.question].join('\n'))
-  const answer = await answerTyped(undefined, () => io.err(say.tooSoon))
-  if (answer === null) return { asked: true, lines: [say.nobody] }
-  const choice = choiceOf(answer, list.numbered)
-  if (choice.is === 'nothing') return { asked: true, lines: [NOT_CHOSEN] }
-  if (choice.is === 'no') return { asked: true, lines: [say.nothingSetUp(things(list.numbered), keepNoes(io.home, things(list.numbered)), again)] }
+  const list = listOf(seen.map((agent) => listed(agent, io, files, ask)), cliScript())
+  return { list, numbered: numberedOf(list, seen) }
+}
+
+/**
+ * Sets the chosen things up, each by itself and in the order of the questions: one that is refused stops no
+ * other. Ctrl-C while they are written is heard and held until the thing in hand is whole, and then stops the
+ * rest: nothing is left half written. The lines to say, the things that were set up, and whether it was stopped.
+ */
+async function setUpAll(chosen: readonly Numbered[], asked: OfferAsked): Promise<{ lines: string[]; written: Numbered[]; refused: Numbered[]; stopped: boolean }> {
   const lines: string[] = []
   const written: Numbered[] = []
-  for (const thing of things(choice.chosen)) {
-    const done = await setUp(thing, asked)
-    lines.push(...done.lines)
-    if (done.wrote) written.push(thing)
+  const refused: Numbered[] = []
+  let stopped = false
+  const stop = (): void => {
+    stopped = true
+  }
+  process.on('SIGINT', stop)
+  try {
+    for (const thing of chosen) {
+      if (stopped) break
+      const done = await setUp(thing, asked)
+      lines.push(...done.lines)
+      ;(done.wrote ? written : refused).push(thing)
+    }
+  } finally {
+    process.off('SIGINT', stop)
   }
   if (written.length > 0) lines.push(say.newSession([...new Set(written.map(({ agent }) => agent.name))], written.length))
+  return { lines, written, refused, stopped }
+}
+
+/**
+ * The wizard at a terminal, and what its answers do. Nothing where no thing can be set up: no wizard is shown
+ * then. The agents stand in one fixed order (`SKILL_AGENTS`). The questions go to standard error, as a question
+ * does; what the answers did is said on standard output. Where the person left, nothing is written, started
+ * or kept. Each chosen thing is set up by itself: one that is refused stops no other and keeps no no. After
+ * them one write keeps the noes of what the answers left out and takes away the no that was kept for a thing
+ * that they picked.
+ */
+async function fromList(asked: OfferAsked, all: readonly Found[]): Promise<Offered | undefined> {
+  const { io, again } = asked
+  const { list, numbered } = await listedOf(asked, all, asked.ask)
+  if (numbered.size === 0) return undefined
+  const things = (of: readonly Thing[]): Numbered[] => of.flatMap((thing) => numbered.get(thing) ?? [])
+  const choice = await wizardChoice(list)
+  if (choice === null) return { asked: true, left: true, lines: [say.left] }
+  if (choice.is !== 'setUp') return { asked: true, lines: [say.nothingSetUp(things(list.numbered), keepNoes(io.home, things(list.numbered)), again)] }
+  const { lines, stopped } = await setUpAll(things(choice.chosen), asked)
+  if (stopped) return { asked: true, left: true, lines: [...lines, say.stopped] }
   const left = things(choice.leftOut)
   const kept = keepNoes(io.home, left, things(choice.chosen))
   if (left.length > 0) lines.push(say.leftOut(left, kept, again))
   return { asked: true, lines }
 }
+
+/**
+ * What `--set-up` does, with nobody asked: the things that it names are set up as an answer of the wizard sets
+ * them up, whatever no was kept for them, and that no is taken away. A thing that it names and that cannot be
+ * set up gets one line that says why, and so does an agent that was not found. Nothing is kept for what it
+ * leaves out: nobody said no to it.
+ */
+async function fromNamed(asked: OfferAsked, all: readonly Found[], wanted: SetUpAsked): Promise<Offered> {
+  const { list, numbered } = await listedOf(asked, all, true)
+  const offered = [...numbered.entries()]
+  const lines: string[] = []
+  const done: SetUpDone[] = []
+  const chosen: Numbered[] = []
+  if (wanted === 'all') chosen.push(...numbered.values())
+  else {
+    for (const { agent, part } of wanted) {
+      if (!all.some(({ id }) => id === agent)) {
+        const said = say.notFound(named(agent))
+        lines.push(said)
+        done.push(...(part === undefined ? PARTS : [part]).map((one) => ({ agent, part: one, did: 'notOffered' as const, said })))
+        continue
+      }
+      for (const one of part === undefined ? PARTS : [part]) {
+        const thing = offered.find(([{ agent: id, part: its }]) => id === agent && its === one)?.[1]
+        if (thing !== undefined) {
+          if (!chosen.includes(thing)) chosen.push(thing)
+          continue
+        }
+        const not = list.notOffered.find(({ thing: { agent: id, part: its } }) => id === agent && its === one)
+        const said = say.notOffered(thingSaid(not?.name ?? named(agent), one), not?.why ?? 'it cannot be set up')
+        lines.push(said)
+        done.push({ agent, part: one, did: 'notOffered', said })
+      }
+    }
+  }
+  if (wanted === 'all' && chosen.length === 0) lines.push(say.nothingToSetUp)
+  const set = await setUpAll(chosen, asked)
+  keepNoes(asked.io.home, [], set.written)
+  const partOf = (thing: Numbered): { agent: string; part: Part } => ({ agent: thing.agent.id, part: thing.part })
+  done.push(...set.written.map((thing) => ({ ...partOf(thing), did: 'setUp' as const })), ...set.refused.map((thing) => ({ ...partOf(thing), did: 'refused' as const })))
+  return { asked: false, lines: [...lines, ...set.lines], setUp: done }
+}
+
+const PARTS: readonly Part[] = ['skill', 'tools']
 
 /**
  * In the place of the offer where no home folder is known: one line, where `--connect` asks for a write or an
@@ -396,17 +478,18 @@ function withoutHome({ agents, connect }: OfferAsked): Offered {
   return takers.length === 0 ? NOTHING : { asked: false, lines: [say.noHome] }
 }
 
-/** The offer of `start`: the list at a terminal; else, and where the list has nothing to set up, the skill, then the tools. Nothing with `--no-connect`. */
+/** The offer of `start`: the wizard where a person can be asked; with `--set-up` the things that it names; else, and where the wizard has nothing to set up, the skill, then the tools. Nothing with `--no-connect`. */
 export async function offer(asked: OfferAsked): Promise<Offered> {
   const { io, agents, connect } = asked
   if (connect === false) return NOTHING
   if (!isHome(io.home)) return withoutHome(asked)
   const all = agents === null ? [] : await found(agents, skillDir(), io)
-  const read = !connect && atTerminal(io)
+  if (asked.setUp !== undefined) return fromNamed(asked, all, asked.setUp)
+  const read = !connect && canAsk(io)
   const fromIt = read ? await fromList(asked, all) : undefined
   if (fromIt !== undefined) return fromIt
   const tools = await toolsToSay(all, asked)
-  // At a terminal with no list nothing is said of a skill: only the line of a file of tools that is left.
+  // Where a person can be asked and no wizard comes, nothing is said of a skill: only the line of a file of tools that is left.
   return offerTools(asked, read ? NOTHING : await offerSkill(asked, all, new Set(tools.map(({ id }) => id))), tools)
 }
 

@@ -4,9 +4,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { runMcpServer } from '../../mcp/run'
 import { startServer } from '../../server'
+import { CONFIG_FILE, findProgram, loadConfig, NAMED_AT_START } from '../../server/agent/harnesses'
+import { whereFrom } from '../../server/agent/place'
 import type { ServerOptions, UpdateCheck } from '../../server'
 import { addressSaid, runningAt } from '../../src/api/runningAt.mjs'
-import { setTwiceSaid, variableValue, variableWritten } from '../../src/api/variables.mjs'
+import { setTwiceSaid, variableSet, variableValue, variableWritten } from '../../src/api/variables.mjs'
 import { NAME, TECH } from '../../src/name.mjs'
 import { asTyped, flag, number, text } from '../args'
 import type { Parsed } from '../args'
@@ -21,6 +23,7 @@ import { CliError, EXIT, UsageError } from '../errors'
 import { sameFolder } from '../files'
 import { jsonSaid } from '../format'
 import { serverLookedAt } from '../host/found'
+import type { AgentList } from '../host/checks'
 import type { Found } from '../host/found'
 import { commandName, installedAs, webAppWords } from '../host/installed'
 import type { Installed } from '../host/installed'
@@ -32,7 +35,7 @@ import { toCopy } from '../toCopy'
 import { askerOf, hostOf } from '../update/check'
 import { asksByItself } from '../update/daily'
 import { expandHome } from '../where'
-import { earlierEntrySaid, mcpEntry } from '../../src/api/connect'
+import { earlierEntrySaid, mcpEntry, SKILL_AGENTS } from '../../src/api/connect'
 import type { McpEntry } from '../../src/api/connect'
 
 /** The commands that run or set something up rather than work on a diagram: serve, mcp, skill. */
@@ -148,6 +151,32 @@ async function serveInBackground(ctx: Context, args: Parsed): Promise<Outcome> {
   throw new CliError(`The server did not start${said ? `: ${said.split('\n').slice(-3).join(' ').replace(new RegExp(`^${NAME.pattern.command}: `), '')}` : `. Its output is in ${log}.`}`, exited === null ? EXIT.failed : EXIT.unavailable)
 }
 
+/** The file of agents that `--agent-config` names, as a whole path. An empty value (`--agent-config=$UNSET`) names nothing, exactly as an empty SUPERGLASS_AGENT_CONFIG does. */
+export function agentConfigAsked(ctx: Pick<Context, 'io'>, args: Parsed): string | undefined {
+  return text(args, 'agent-config') ? path.resolve(ctx.io.cwd, expandHome(text(args, 'agent-config') as string, ctx.io.home)) : undefined
+}
+
+/**
+ * The agents that keep skills, as the server that `start` is about to start will list them: read from the
+ * same file of agents by the same rule (the file that was `named` with the option, else the one that the
+ * variable names, else the workspace's own), and each program looked for where the server looks. No program
+ * is started and nothing is written. Null where that server will say that it is hosted: it then offers nothing
+ * for an agent of this computer.
+ * shortcut: the server also runs each program for its version and for who is signed in, and this does not;
+ * the offer reads neither, so upgrade this when it does.
+ */
+export async function agentsBeforeAServer({ env, home, workspace, named }: { env: NodeJS.ProcessEnv; home: string; workspace: string; named: string | undefined }): Promise<AgentList | null> {
+  if (whereFrom(env).place === 'hosted') return null
+  const variable = variableSet(env, 'AGENT_CONFIG')
+  const fromVariable = variable?.value ? expandHome(variable.value, home) : undefined
+  const config = await loadConfig(path.resolve(named ?? fromVariable ?? path.join(workspace, CONFIG_FILE)), named !== undefined ? NAMED_AT_START.option : fromVariable !== undefined ? variable?.setAs : undefined)
+  const agents: AgentList['agents'] = []
+  for (const { id, name, program } of config.harnesses) {
+    if ((SKILL_AGENTS as readonly string[]).includes(id)) agents.push({ id, name, installed: (await findProgram(program, env)) !== null })
+  }
+  return { first: config.default, agents }
+}
+
 /** The address `serve` would take, where it is one a server may already answer at: `serve` and `start` both look for a running server there, and nowhere else. */
 export function addressAsked(io: Pick<Io, 'env'>, args: Parsed): string | null {
   const port = number(text(args, 'port'), '--port', { min: 0, max: 65535, integer: true })
@@ -257,8 +286,7 @@ Examples
       appDir: appFolder === undefined ? appDir() : path.resolve(ctx.io.cwd, expandHome(appFolder, ctx.io.home)),
       maxBody: megabytes === undefined ? undefined : megabytes * 1024 * 1024,
       maxFiles: storeMegabytes === undefined ? undefined : storeMegabytes * 1024 * 1024,
-      // An empty value (`--agent-config=$UNSET`) names nothing, exactly as an empty SUPERGLASS_AGENT_CONFIG does.
-      agentConfig: text(args, 'agent-config') ? path.resolve(ctx.io.cwd, expandHome(text(args, 'agent-config') as string, ctx.io.home)) : undefined,
+      agentConfig: agentConfigAsked(ctx, args),
     }
     const running = await startServer({ ...served, updateCheck: serverCheck(ctx.io, { noCheck: noUpdateCheck(args), served }) })
     const health = await new ArchClient(running.url).health()
