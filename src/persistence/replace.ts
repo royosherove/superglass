@@ -162,7 +162,7 @@ export function sayApart(apart: readonly RecentDiagram[], name: string): void {
 
 /**
  * What was published about the diagram that was on the stage goes with it: that it came from the browser's
- * copy or was the first-run example, that this tab's view of it was put back, the list of what was repaired
+ * copy, that the page started with nothing to bring back and on which example, that this tab's view of it was put back, the list of what was repaired
  * in it, and the copy as it was found that goes with that list (once another diagram is on the stage only a
  * copy that could not be opened still waits).
  */
@@ -170,6 +170,7 @@ function forgetRepairs(): void {
   const keeping = useKeeping.getState()
   if (keeping.restored) useKeeping.setState({ restored: false })
   if (keeping.firstRunSample !== null) useKeeping.setState({ firstRunSample: null })
+  if (keeping.nothingToBringBack) useKeeping.setState({ nothingToBringBack: false })
   if (keeping.viewRestored) useKeeping.setState({ viewRestored: false })
   if (!keeping.repairs) return
   useKeeping.setState({ repairs: null, setAside: readItem(BACKUP_KEY) !== null && readItem(BACKUP_UNREAD_KEY) !== null })

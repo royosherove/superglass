@@ -41,15 +41,15 @@ function recordedRunInHand(): boolean {
 }
 
 /**
- * Whether this tab holds nothing of a person's: the page started on the first-run example or on an example from
- * a link, and nothing was changed (no undo, no redo, no unsaved change, no workspace diagram, no recorded run in
+ * Whether this tab holds nothing of a person's: the page started with nothing to bring back or on an example
+ * from a link, and nothing was changed (no undo, no redo, no unsaved change, no workspace diagram, no recorded run in
  * hand). Where that cannot be told the tab is a person's.
  */
 export function holdsNothingOfAPersons(): boolean {
   try {
     const keeping = useKeeping.getState()
-    const example = keeping.firstRunSample !== null || keeping.browserCopy === 'example'
-    if (!example || keeping.restored || keeping.fileName !== null) return false
+    const nobodys = keeping.nothingToBringBack || keeping.browserCopy === 'example'
+    if (!nobodys || keeping.restored || keeping.fileName !== null) return false
     const { past, future, dirty } = useDoc.getState()
     if (past.length > 0 || future.length > 0 || dirty) return false
     if (new URLSearchParams(window.location.search).has('doc')) return false

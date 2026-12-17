@@ -108,10 +108,9 @@ describe('the table of rewordings of the simple UI', () => {
       ['Drag to pan. Pinch or Cmd-scroll to zoom.', 'Hand tool: drag to pan. Pinch or Cmd-scroll to zoom. Esc goes back to selecting.'],
       ['Drag to pan, Option-drag to orbit, mouse wheel or pinch to zoom.', 'Hand tool: drag to pan, Option-drag to orbit, mouse wheel or pinch to zoom. Esc goes back to selecting.'],
       ['Drag to pan, Alt-drag to orbit, scroll to zoom.', 'Hand tool: drag to pan, Alt-drag to orbit, scroll to zoom. Esc goes back to selecting.'],
-      // The two cards of an empty drawing: Build's clause after the list's key and without one, and the plain diagram's.
+      // Build's card of an empty drawing: its clause after the list's key and without one.
       ['Or pick a part on the left, or double-click the stage and type.', 'Or pick one from “Shape…” under the drawing, or double-click the stage and type.'],
       ['Pick a part on the left, or double-click the stage and type.', 'Pick one from “Shape…” under the drawing, or double-click the stage and type.'],
-      ['or drag a shape in from the left', 'or pick a shape from “Shape…” under the drawing'],
     ]
     for (const [classic, simple] of table) expect([says(classic), saysByToolLine(classic), saysByToolLine(saysByToolLine(classic))], classic).toEqual([classic, simple, simple])
     // What the Hand says while Space is held or a drag is under way names no tool to go back from, and a hand-over document's "from the left." names no rail: no row meets them.

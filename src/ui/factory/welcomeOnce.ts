@@ -186,13 +186,13 @@ function remember(): void {
 
 /** How this page load started, as persistence tells it. */
 function startOfThisLoad(): WelcomeStart {
-  const { restored, firstRunSample, browserCopy } = useKeeping.getState()
+  const { restored, nothingToBringBack, browserCopy } = useKeeping.getState()
   if (restored) return 'restored'
-  // Persistence names the first-run sample it started on. Where that sample could not be had the app starts on
-  // a blank diagram, which is a first run too: nothing was restored and no link asked for an example.
-  if (firstRunSample !== null) return 'firstRun'
+  if (nothingToBringBack) return 'firstRun'
   // A practice session (a tutorial's) is an example to the card: not shown, and not remembered as shown.
   if (browserCopy === 'practice') return 'example'
+  // Asked for the first time once another diagram took the stage: no diagram of this browser's came back for
+  // the card to speak of, so it counts as shown, as at a first run.
   return browserCopy === 'example' ? 'example' : 'firstRun'
 }
 

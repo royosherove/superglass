@@ -63,7 +63,7 @@ describe('what copies cost in a batch', () => {
     const room = 30
     const full = crowded(LIMITS.nodes - 3 - room)
     const before = JSON.stringify(full)
-    expect(() => applyOps(full, copiesOfCopies(MAX_OPS))).toThrow(`ops[${room / 3}] (copyShapes): that would make ${LIMITS.nodes + 3} shapes in the document, and a document keeps ${LIMITS.nodes} at the most.`)
+    expect(() => applyOps(full, copiesOfCopies(MAX_OPS))).toThrow(`ops[${room / 3}] (copyShapes): that would make ${(LIMITS.nodes + 3).toLocaleString('en-US')} shapes in the document, and a document keeps ${LIMITS.nodes.toLocaleString('en-US')} at the most.`)
     expect(JSON.stringify(full)).toBe(before)
   })
 

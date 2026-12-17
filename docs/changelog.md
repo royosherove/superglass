@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+- In the simple UI, an empty plain diagram shows its title and two lines: type to add a shape, or double-click
+  to add a box. The buttons and the line under the drawing say the rest. The advanced UI shows six lines.
+- A first visit that opens on a blank diagram, because the example could not be loaded, now shows the card
+  "Superglass is agent native" too.
+- An undo that meets an earlier state too large to open leaves the drawing as it is and moves that state aside,
+  under `.history` beside the drawing: the message names the file. Undo again for the state before it.
+- A dry run of a batch (`superglass apply --dry-run`, or `dryRun` in the API) is turned down with the same
+  message as the batch itself where the drawing it would leave is too large to open.
+- A drawing on the page now stops at what its file can hold: 20,000 shapes, 40,000 connectors and 1,000 diagrams
+  inside shapes. A shape, a paste or a copy that would pass that is not added, and a message says why. Save, and
+  Export as a diagram file, now check that the file will open again. When it would not, nothing is saved and the
+  message says why. You can still remove things from such a drawing and save it then.
+- A drawing file that holds more than Superglass can open, as an older version could write one, can be stepped
+  back: `superglass undo <diagram>` puts the drawing back as it was before its last change and moves the file that
+  was too large aside, under `.history` beside the drawing. Where such a drawing is turned down, the message now
+  says that an undo steps back.
+- A diagram of the workspace keeps its Undo and Redo steps when you look at another tab and come back to it.
+  If somebody else changed the diagram in the workspace meanwhile, it comes back as the workspace has it and a
+  message says that Undo starts again.
+- A drawing holds 20,000 shapes and 40,000 connectors at the most. A batch of operations that would leave more is
+  turned down with a sentence that says so (`400`), in a dry run too, and the drawing stays as it was.
+- Your agent in the Agent tab can open another diagram of the workspace for you: ask it for one by name. It comes
+  to the front in the tab it has, or opens in a new tab beside the one you are on. Nothing you have open is closed.
+
 ## 0.6.0
 
 - In the simple UI, an empty plain diagram tells you to type: start typing the name of a shape and pick it

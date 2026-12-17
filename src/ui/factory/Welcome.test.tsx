@@ -41,6 +41,7 @@ function load(start: 'restored' | 'firstRun' | 'example'): void {
   useKeeping.setState({
     restored: start === 'restored',
     firstRunSample: start === 'firstRun' ? FIRST_RUN_SAMPLE : null,
+    nothingToBringBack: start === 'firstRun',
     browserCopy: start === 'example' ? 'example' : 'kept',
   })
   forgetWelcomeDecision()
@@ -93,7 +94,7 @@ afterEach(() => {
   act(() => root.unmount())
   host.remove()
   forgetWelcomeDecision()
-  useKeeping.setState({ restored: false, firstRunSample: null, browserCopy: 'kept' })
+  useKeeping.setState({ restored: false, firstRunSample: null, nothingToBringBack: false, browserCopy: 'kept' })
 })
 
 describe('when the card is there', () => {
@@ -115,7 +116,7 @@ describe('when the card is there', () => {
 
   it('counts a blank diagram at a first run, where the sample could not be had, as a first run too', () => {
     unmount()
-    useKeeping.setState({ restored: false, firstRunSample: null, browserCopy: 'kept' })
+    useKeeping.setState({ restored: false, firstRunSample: null, nothingToBringBack: true, browserCopy: 'kept' })
     forgetWelcomeDecision()
     mount()
     expect(card()).toBeNull()

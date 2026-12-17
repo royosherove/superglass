@@ -7,7 +7,8 @@ import { withManyHomeLoops } from '../../model/testing/homeLoops'
 import { LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { addConnectedCopy, addConnectedPick, addCopyWithLoop, copyADropAdds, previewNode } from './create'
+import { shapesNamed } from '../../api/testing/large'
+import { addBoxAt, addConnectedCopy, addConnectedPick, addCopyWithLoop, copyADropAdds, placeShape, previewNode } from './create'
 
 const { today: TODAY, pilot: PILOT } = FIXTURE_PHASES
 const store = () => useDoc.getState()
@@ -204,5 +205,28 @@ describe('the copy that a loop pulled out of a shape’s dot is dropped for', ()
     useUI.setState({ toasts: [] })
     expect(addConnectedCopy('n_ticket', 's', drop())).toBeNull()
     expect(said()).toEqual(whyTheLoop)
+  })
+})
+
+describe('a shape laid by the pointer on a drawing that holds as many shapes as its file may', () => {
+  beforeEach(() => {
+    resetApp(shapesNamed(LIMITS.nodes, 'a'))
+    useUI.getState().setActiveLayer(store().doc.layers[0].id)
+  })
+
+  it('is not laid by a click with a tool: nothing is selected and no name is open', () => {
+    expect(placeShape({ kind: 'box' }, { x: 0, z: 0 }, false)).toBeNull()
+
+    expect(Object.keys(store().doc.nodes)).toHaveLength(LIMITS.nodes)
+    expect(useUI.getState().selection.nodeIds).toEqual([])
+    expect(useUI.getState().editing).toBeNull()
+  })
+
+  it('is not laid by a double click on an empty place: nothing is selected and no name is open', () => {
+    expect(addBoxAt({ x: 0, z: 0 })).toBeNull()
+
+    expect(Object.keys(store().doc.nodes)).toHaveLength(LIMITS.nodes)
+    expect(useUI.getState().selection.nodeIds).toEqual([])
+    expect(useUI.getState().editing).toBeNull()
   })
 })

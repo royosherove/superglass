@@ -50,11 +50,14 @@ function offerNow(): FirstCard | null {
 /** Whether the address says a word: `?tutorial=offer`, `?agent=native`. */
 const addressSays = (params: URLSearchParams, word: { name: string; value: string }): boolean => params.get(word.name)?.trim() === word.value
 
-/** How the page started: on a person's own drawing, on the first-run example, or otherwise. */
+/** How the page started: on a person's own drawing, with nothing to bring back (a first run), or otherwise. */
 function startOfThisLoad(): 'own' | 'firstRun' | 'other' {
   const keeping = useKeeping.getState()
-  return keeping.restored ? 'own' : keeping.firstRunSample !== null ? 'firstRun' : 'other'
+  return keeping.restored ? 'own' : keeping.nothingToBringBack ? 'firstRun' : 'other'
 }
+
+/** The first-run example is on the stage: the card that stands over it leaves room for it (`FirstRunCard`). */
+const onFirstRunExample = (): boolean => useKeeping.getState().firstRunSample !== null
 
 function onOfferChanged(listener: () => void): () => void {
   offerListeners.add(listener)
@@ -178,7 +181,7 @@ export function TutorialLayer() {
   return (
     <Suspense fallback={null}>
       {offered === 'agentNative' ? (
-        <AgentNative firstRun={startOfThisLoad() === 'firstRun'} onAppear={offerAppeared} onGone={dismissOffer} />
+        <AgentNative firstRun={onFirstRunExample()} onAppear={offerAppeared} onGone={dismissOffer} />
       ) : (
         <Offer kind={offered} onAppear={offerAppeared} onGone={dismissOffer} />
       )}

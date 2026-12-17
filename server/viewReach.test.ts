@@ -245,11 +245,11 @@ describe('POST /api/diagrams/:id/ui with "report": true', () => {
     page.close()
   })
 
-  it('refuses a zoom out of range with the range, lists the fields of the two actions, and has twelve action types', async () => {
+  it('refuses a zoom out of range with the range, lists the fields of the two actions, and has thirteen action types', async () => {
     expect((await post({ actions: [{ type: 'view', zoom: 9000 }] })).body.error).toMatch(/"zoom" must be "in" or "out" .* or a percent from 5 to 800 .*, not 9000/)
     expect((await post({ actions: [{ type: 'view', tilt: 3 }] })).body.error).toContain('Fields here: "mode", "preset", "fit", "layers", "keepZoom", "saved", "zoom", "pan", "orbit", "projection", "evenPresenting".')
     expect((await post({ actions: [{ type: 'focusLayers', dim: [] }] })).body.error).toContain('Fields here: "layers", "hide", "show", "evenPresenting".')
-    expect(UI_ACTION_TYPES).toHaveLength(12)
+    expect(UI_ACTION_TYPES).toHaveLength(13)
   })
 
   it('refuses a list with a fifth step round before the page hears any of it', async () => {

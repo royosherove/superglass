@@ -1,7 +1,7 @@
 import { rm } from 'node:fs/promises'
 import path from 'node:path'
 import { diagramFile, refuseLyingTwice, slugify, Workspace } from '../server'
-import { remember, saidOfAStep, stepBack } from '../server/history'
+import { remember, saidOfAStep, stepBack, stepBackFromShut, withWayOut } from '../server/history'
 import type { ExportedFile, ExportRequestOptions } from '../server'
 import { applyOps, checkReport, factoryReport, isPictureAnswer, runScenario, scenarioList, summarize, withKeptRun, withKeptRunsOf, withLucks } from '../src/api'
 import type { CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, OpResult, RunAnswer, RunRequest, ScenarioInfo } from '../src/api'
@@ -15,7 +15,7 @@ import type { ArchDocument } from '../src/model/types'
 import { ArchClient, defaultServerUrl } from './client'
 import type { Health } from './client'
 import { CliError, EXIT, toCliError, UsageError } from './errors'
-import { readDiagramFile, sameFolder, writeDiagramFile } from './files'
+import { diagramFileText, readDiagramFile, sameFolder, TooLargeToOpen, writeDiagramFile, writeDiagramText } from './files'
 import { keptAnswered } from './format'
 import { startedInHand } from './host/found'
 import { commandName } from './host/installed'
@@ -346,6 +346,27 @@ function refuseTwin(file: string): void {
   refuseLyingTwice(path.dirname(file), historyName(file))
 }
 
+/** A file as `readDiagramFile` reads it: one that is too large to open is refused with the way out where an earlier state of it is kept. */
+const readFile = (file: string): ReturnType<typeof readDiagramFile> =>
+  readDiagramFile(file).catch(async (error: unknown) => {
+    throw error instanceof TooLargeToOpen ? new TooLargeToOpen(await withWayOut(error.message, path.dirname(file), historyName(file)), error.exit) : error
+  })
+
+/**
+ * The undo of a file that is too large to open: the file gets a name aside among its earlier states and the newest
+ * of them is written in its place, read first as every file that the command writes; `note` says so and names
+ * that file. Where no earlier state is kept the refusal of the file stands, and nothing is moved.
+ */
+async function undoneFromShut(file: string, refusal: TooLargeToOpen): Promise<{ summary: DocumentSummary; revision: null; remaining: number; note: string }> {
+  refuseTwin(file)
+  const stepped = await stepBackFromShut(path.dirname(file), historyName(file), file, async (earlier) => {
+    await writeDiagramFile(file, earlier)
+    return earlier
+  })
+  if (stepped === null) throw refusal
+  return { summary: summarize(stepped.written), revision: null, remaining: 0, note: stepped.note }
+}
+
 function fileHandle(file: string, cwd: string): DiagramHandle {
   return {
     kind: 'file',
@@ -354,29 +375,33 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
     server: () => null,
     workspace: () => path.dirname(file),
     describe: () => shown(file, cwd),
-    read: async () => ({ ...(await readDiagramFile(file)), revision: null }),
+    read: async () => ({ ...(await readFile(file)), revision: null }),
     apply: async (ops, options = {}) => {
       noRevisions(options.ifRevision)
-      const { document, warnings, kept } = await readDiagramFile(file)
+      const { document, warnings, kept } = await readFile(file)
       const applied = applyOps(document, ops)
       // Operations that changed nothing (a layout that left a tidy diagram alone) are not written, and not a step to undo.
       const changed = serializeDocument(applied.doc) !== serializeDocument(document)
+      // A dry run is refused where the reader of the file would refuse the call in earnest, and writes nothing.
+      if (changed && options.dryRun) diagramFileText(applied.doc)
       if (changed && !options.dryRun) {
         refuseTwin(file)
+        // Read as its file will be before the earlier state is kept: a drawing that is refused leaves no step to undo.
+        const text = diagramFileText(applied.doc)
         // What the file held is kept next to it (.history), so the change can be undone.
         await remember(path.dirname(file), historyName(file), serializeDocument(document))
-        await writeDiagramFile(file, applied.doc)
+        await writeDiagramText(file, text)
       }
       return { results: applied.results, warnings: [...warnings, ...applied.warnings], kept, revision: null, summary: summarize(applied.doc) }
     },
     check: async (asked) => {
-      const { document, kept } = await readDiagramFile(file)
+      const { document, kept } = await readFile(file)
       return { ...checkReport(document, asked), kept }
     },
-    factory: async (asked = {}) => factoryReport((await readDiagramFile(file)).document, asked),
-    scenarios: async () => scenarioList((await readDiagramFile(file)).document),
+    factory: async (asked = {}) => factoryReport((await readFile(file)).document, asked),
+    scenarios: async () => scenarioList((await readFile(file)).document),
     run: async (request) => {
-      const { document } = await readDiagramFile(file)
+      const { document } = await readFile(file)
       const report = runScenario(document, request)
       if (isPictureAnswer(report)) return report
       // A kept run is a record of what was seen, not design: it is written, and it is not a step to undo.
@@ -386,7 +411,12 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
     },
     undo: async () => {
       // Reading it first makes sure the file is a diagram before anything is written over it.
-      const { document } = await readDiagramFile(file)
+      const read = await readFile(file).catch((error: unknown) => {
+        if (error instanceof TooLargeToOpen) return error
+        throw error
+      })
+      if (read instanceof TooLargeToOpen) return undoneFromShut(file, read)
+      const { document } = read
       refuseTwin(file)
       // The earlier state is forgotten only once the file is written: an undo that is refused can be asked again.
       const stepped = await stepBack(path.dirname(file), historyName(file), async (earlier) => {
@@ -402,11 +432,11 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
       if (nothingToUndo !== undefined) throw new CliError(`There is nothing to undo for ${shown(file, cwd)}: ${nothingToUndo}`, EXIT.refused)
       return { summary: summarize(stepped.written ?? document), revision: null, remaining: 0, ...said }
     },
-    export: async (format, options) => exportLocally((await readDiagramFile(file)).document, format, options),
+    export: async (format, options) => exportLocally((await readFile(file)).document, format, options),
     remove: async (ifRevision) => {
       noRevisions(ifRevision)
       // Reading it first makes sure the file is a diagram: this command must not delete anything else.
-      await readDiagramFile(file)
+      await readFile(file)
       await rm(file)
     },
     url: () => null,

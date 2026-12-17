@@ -87,11 +87,10 @@ export const REWORDINGS: readonly Rewording[] = [
   { id: 'R12', holds: /\bIn the ([A-Z][a-z]+) tab\b/g, says: 'On the page “$1”' },
   { id: 'R12', holds: /\bin the ([A-Z][a-z]+) tab\b/g, says: 'on the page “$1”' },
   { id: 'R12', holds: /\bthe ([A-Z][a-z]+) tab\b/g, says: 'the page “$1”' },
-  // R13: the shapes named by the rail at the left: where the tool line stands its first button leads to them, in the status bar's two hints and in the clauses of the two cards of an empty drawing, which stand over the tool line.
+  // R13: the shapes named by the rail at the left: where the tool line stands its first button leads to them, in the status bar's two hints and in the clause of Build's card of an empty drawing, which stands over the tool line.
   { id: 'R13', holds: /\bPick other shapes from the rail on the left\./g, says: 'Pick other shapes from “$shape”.' },
   { id: 'R13', holds: /\bor pick a part on the left\./g, says: 'or pick one from “$shape”.' },
   { id: 'R13', holds: /\b([Pp])ick a part on the left, or\b/g, says: '$1ick one from “$shape” under the drawing, or' },
-  { id: 'R13', holds: /\bor drag a shape in from the left\b/g, says: 'or pick a shape from “$shape” under the drawing' },
   // Of R13 too: what the distraction-free build leaves, as its command's second line says it: the simple UI has no rail at the left and no status bar, and two lines under the stage. The row waits for no word of the tool line: the list of commands says it while the interface is hidden too, when that line is not drawn.
   { id: 'R13', holds: /, the shapes on the left and the status bar stay\b/g, says: ' and the two lines under it stay' },
   // Of R13 too: what the Library's two words say that they group, where no left bar stands. Where no tool line stands the rail is back and the classic sentence is the true one, so the row waits for the word of that line's first button.
@@ -212,6 +211,7 @@ export const LET_THROUGH: readonly { holds: RegExp; why: string }[] = [
   { holds: /^export const NOW_CLASSIC = /, why: 'said in the classic UI alone, as it comes into use' },
   { holds: /title: 'Open the menu bar'/, why: 'a command’s title: no name of today’s is changed, and the list of commands is the classic UI’s, whole' },
   { holds: /The library, the last button of the rail, searches/, why: 'said in a panel of the rail alone: it is read only where the rail stands' },
+  { holds: /^const FROM_THE_LEFT = /, why: 'the last clause of the six lines of an empty plain diagram: they are said only where the rail stands, in the classic UI and where a line of the simple UI failed' },
   { holds: /“\{title:help\.palette\}” on the left, then type/, why: 'a lesson’s step: a lesson runs in the classic UI, where that button stands on the left' },
   { holds: /'Or pick' : 'Pick'\} a part on the left, or/, why: 'the start card’s clause as the code puts it together: the sentence it makes passes through the table where it is said' },
   { holds: /^export const SHIFT_SAYS = /, why: 'said at the foot of the chooser that the chip on the bar opens: it is read only where the bar stands' },

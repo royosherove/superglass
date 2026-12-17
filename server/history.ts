@@ -20,6 +20,12 @@ import { DIAGRAM_FILE_BYTES } from './diagramBytes'
  * any other file under such a name. A newest state that cannot be opened stops the undo, which says so and
  * changes nothing, until the file can be read or is taken out of the folder.
  *
+ * A drawing whose own file is too large to open is stepped back from all the same (`stepBackFromShut`): its file
+ * gets a name of its own in the same folder, made here too, before the earlier state is written in its place.
+ * A newest earlier state that is too large to open is moved aside under such a name too, whether the drawing
+ * itself is read or not, and the undo after it reaches the state before. At the most `KEEP_ASIDE` such names stand for a diagram, and none of those
+ * files is ever removed here.
+ *
  * The states are kept, read and removed only in a real folder: where `.history` or the folder of a diagram in
  * it is a link, or no folder, nothing is kept and what stands there is left as it is. In that folder an earlier
  * state is a plain file (`isEarlierState`): anything else under a name there is not counted, read or removed.
@@ -38,11 +44,20 @@ const ASIDE = ['too-long-to-undo-', '.json.aside'] as const
 /** The name of a state that was moved aside: fixed letters and a number, never a part of the name of a state or of a diagram. */
 const asideName = (number: number): string => `${ASIDE[0]}${number}${ASIDE[1]}`
 
-/** The number in a name that `asideName` makes (nine digits at the most), or null for any other name. */
-function asideNumber(name: string): number | null {
-  const digits = name.startsWith(ASIDE[0]) && name.endsWith(ASIDE[1]) ? name.slice(ASIDE[0].length, -ASIDE[1].length) : ''
+/** What the name of a drawing that was moved aside begins and ends with: like `ASIDE`, it does not end .json. */
+const SHUT_ASIDE = ['too-large-to-open-', '.json.aside'] as const
+
+/** The name of a drawing's file that was moved aside: fixed letters and a number, as `asideName`. */
+const shutAsideName = (number: number): string => `${SHUT_ASIDE[0]}${number}${SHUT_ASIDE[1]}`
+
+/** The number between those two ends of a name (nine digits at the most), or null for any other name. */
+function numberBetween(name: string, [begins, ends]: readonly [string, string]): number | null {
+  const digits = name.startsWith(begins) && name.endsWith(ends) ? name.slice(begins.length, -ends.length) : ''
   return /^[1-9]\d{0,8}$/.test(digits) ? Number(digits) : null
 }
+
+/** The number in a name that `asideName` makes, or null for any other name. */
+const asideNumber = (name: string): number | null => numberBetween(name, ASIDE)
 
 /** The first number, from 1 up, that is none of those. */
 function firstFree(numbers: number[]): number {
@@ -175,6 +190,49 @@ export const earlierStateNotRemoved = (why: string): string =>
 export const earlierStateNotOpened = (why: string): string =>
   `The newest earlier state of this drawing could not be opened${inBrackets(why)}, so nothing was changed. An undo goes no further back until that file can be read or is taken out of the earlier states of this drawing, under ${HISTORY_FOLDER} beside the drawing.`
 
+const TOO_LARGE_TO_OPEN = 'This drawing is too large to open'
+
+/** Said by an undo that stepped back from a drawing that was too large to open. `name` is what `shutAsideName` made: the only name in the sentence. */
+export const shutDrawingMovedAside = (name: string): string =>
+  `This drawing was too large to open, so it was put back as it was before its last change, and the file that was too large was moved aside as ${name} ${AMONG_THE_STATES}.`
+
+/** Said by an undo of a drawing that is too large to open whose file stays where it is. `why`: the short name that the system gives, or an empty text. */
+export const shutDrawingNotMoved = (why: string): string => `${TOO_LARGE_TO_OPEN} and its file could not be moved aside${inBrackets(why)}, so nothing was changed.`
+
+/** Said by an undo of a drawing that is too large to open where `KEEP_ASIDE` such files lie aside already: none of them is removed here. */
+export const SHUT_DRAWING_NOT_KEPT_ASIDE = `${TOO_LARGE_TO_OPEN} and was not put back as it was before: ${KEEP_ASIDE} such files already lie aside ${AMONG_THE_STATES}, so nothing was changed. Take one of them out of that folder, then undo again.`
+
+/** Said by an undo of a drawing that is too large to open whose newest earlier state is too large as well, once that state is moved aside. `name`: as for `shutDrawingMovedAside`. */
+export const earlierStateTooLargeMovedAside = (name: string): string =>
+  `The newest earlier state of this drawing was too large to open as well and was moved aside as ${name} ${AMONG_THE_STATES}, and the drawing was not changed: undo again to go back to the state before it.`
+
+const STATE_TOO_LARGE = 'The newest earlier state of this drawing is too large to open'
+
+/** Said by an undo of a drawing that is read whose newest earlier state is too large to open, once that state is moved aside. `name`: as for `shutDrawingMovedAside`. */
+const tooLargeStateMovedAside = (name: string): string =>
+  `The drawing was not changed: its newest earlier state was too large to open and was moved aside as ${name} ${AMONG_THE_STATES}; undo again to go back to the state before it, where one is kept.`
+
+/** Said by an undo of a drawing that is read whose newest earlier state is too large to open and stays where it is. `why`: the short name that the system gives, or an empty text. */
+const tooLargeStateNotMoved = (why: string): string =>
+  `${STATE_TOO_LARGE} and could not be moved aside${inBrackets(why)}, so nothing was changed. An undo goes no further back until it can be moved.`
+
+/** Said by an undo of a drawing that is read whose newest earlier state is too large to open where `KEEP_ASIDE` files lie aside already: none of them is removed here, and neither is the state. */
+const TOO_LARGE_STATE_NOT_KEPT_ASIDE = `${STATE_TOO_LARGE} and was not moved aside: ${KEEP_ASIDE} such files already lie aside ${AMONG_THE_STATES}, so nothing was changed. Take one of them out of that folder, then undo again.`
+
+/** What an undo says of a file that is too large to open and gets no name aside: `why` as for `shutDrawingNotMoved`. */
+interface NotAside {
+  notMoved: (why: string) => string
+  notKept: string
+}
+
+const SHUT_DRAWING: NotAside = { notMoved: shutDrawingNotMoved, notKept: SHUT_DRAWING_NOT_KEPT_ASIDE }
+
+/** What an undo says of a newest earlier state that is too large to open: of a drawing that is read, and of one that is shut as well, which is not put back. */
+const TOO_LARGE_STATE = {
+  read: { moved: tooLargeStateMovedAside, notMoved: tooLargeStateNotMoved, notKept: TOO_LARGE_STATE_NOT_KEPT_ASIDE },
+  shut: { moved: earlierStateTooLargeMovedAside, ...SHUT_DRAWING },
+} as const
+
 /** What a step back came to. */
 export interface SteppedBack<Written> {
   /** What `write` handed back; null where it wrote nothing, as the diagram already was as that state. */
@@ -289,15 +347,28 @@ async function setAside(file: string): Promise<string> {
  * `write` answers null where the diagram already is as that state and it wrote nothing: the state is forgotten
  * all the same. A state that cannot be removed then is no failure of the step: it is told in `stays`.
  * Null when there is nothing to go back to.
+ * A state that the reader refuses as too large, by its count of shapes or the like, is a drawing of a person: it
+ * is refused and moved aside (`tooLargeStateAside`), never removed. `drawing` chooses the sentence: of a drawing
+ * that is `read`, or of one that is `shut` as well, as `stepBackFromShut` asks.
  */
-export async function stepBack<Written>(dir: string, id: string, write: (earlier: ArchDocument) => Promise<Written | null>): Promise<SteppedBack<Written> | null> {
-  const stepped = await step(dir, id, write)
+export async function stepBack<Written>(
+  dir: string,
+  id: string,
+  write: (earlier: ArchDocument) => Promise<Written | null>,
+  drawing: keyof typeof TOO_LARGE_STATE = 'read',
+): Promise<SteppedBack<Written> | null> {
+  const stepped = await step(dir, id, write, drawing)
   // One more look where the newest state was taken or was no earlier state any more at that moment; after it, nothing is said to be kept.
-  const again = stepped === TAKEN ? await step(dir, id, write) : stepped
+  const again = stepped === TAKEN ? await step(dir, id, write, drawing) : stepped
   return again === TAKEN ? null : again
 }
 
-async function step<Written>(dir: string, id: string, write: (earlier: ArchDocument) => Promise<Written | null>): Promise<SteppedBack<Written> | typeof TAKEN | null> {
+async function step<Written>(
+  dir: string,
+  id: string,
+  write: (earlier: ArchDocument) => Promise<Written | null>,
+  drawing: keyof typeof TOO_LARGE_STATE,
+): Promise<SteppedBack<Written> | typeof TAKEN | null> {
   const state = await newestState(dir, id)
   if (state === null || state === TAKEN) return state
   if (state.text.length > LIMITS.text) {
@@ -310,12 +381,78 @@ async function step<Written>(dir: string, id: string, write: (earlier: ArchDocum
   try {
     earlier = parseDocument(state.text).doc
   } catch (error) {
+    if (error instanceof DocumentError && error.kind === 'too-large') throw new DocumentError(await tooLargeStateAside(dir, id, state.file, TOO_LARGE_STATE[drawing]), 'too-large')
     await forget()
     throw error instanceof DocumentError ? new DocumentError(EARLIER_STATE_NOT_READ, error.kind) : error
   }
   const written = await write(earlier)
   const stays = await forget().then(() => null, nameOf)
   return { written, stays }
+}
+
+/**
+ * Gives the file of a drawing that is too large to open a second name among its earlier states, so that what is
+ * written over its first name leaves its bytes there. The name takes the first number, from 1 up, that no such
+ * name in the folder has; the system gives no second name where anything stands under it, so nothing is written
+ * over. `takenBack` ends the second name for as long as both still stand for one file. An earlier state that is
+ * too large to open gets its name aside here as well (`tooLargeStateAside`), counted with those of the drawing.
+ * @throws DocumentError `too-large`, in the words of `said`, where the file is no plain file, `KEEP_ASIDE` such
+ *   names stand already or the system gives no second name: nothing was changed
+ */
+async function shutDrawingAside(dir: string, id: string, file: string, said: NotAside): Promise<{ name: string; takenBack: () => Promise<void> }> {
+  const refusal = (sentence: string): DocumentError => new DocumentError(sentence, 'too-large')
+  const folder = await folderOf(dir, id)
+  if (folder === null) throw refusal(said.notMoved(''))
+  try {
+    if (!(await lstat(file)).isFile()) throw refusal(said.notMoved(''))
+    const numbers = (await readdir(folder)).map((name) => numberBetween(name, SHUT_ASIDE)).filter((number) => number !== null)
+    if (numbers.length >= KEEP_ASIDE) throw refusal(said.notKept)
+    const name = shutAsideName(firstFree(numbers))
+    const aside = path.join(folder, name)
+    await link(file, aside)
+    return { name, takenBack: async () => void ((await areOneFile(file, aside)) && (await rm(aside, { force: true }).catch(() => undefined))) }
+  } catch (error) {
+    throw error instanceof DocumentError ? error : refusal(said.notMoved(nameOf(error)))
+  }
+}
+
+/**
+ * Moves an earlier state that is too large to open aside, under a name as the file of such a drawing gets and
+ * counted with those: what the undo that met it says, in the words of `said`. The state is a drawing of a person,
+ * so it is never removed.
+ * @throws DocumentError `too-large` as `shutDrawingAside`, and where the first name of the state does not end: it stays a step
+ */
+async function tooLargeStateAside(dir: string, id: string, file: string, said: NotAside & { moved: (name: string) => string }): Promise<string> {
+  const aside = await shutDrawingAside(dir, id, file, said)
+  await rm(file, { force: true }).catch(async (error: unknown) => {
+    await aside.takenBack()
+    throw new DocumentError(said.notMoved(nameOf(error)), 'too-large')
+  })
+  return said.moved(aside.name)
+}
+
+/**
+ * One step back from a drawing whose file the reader refuses as too large, which no `stepBack` can read first:
+ * the newest earlier state is read as every step reads it, the file of the drawing is given a name aside
+ * (`shutDrawingAside`), and `write` then lays that state where the drawing lay. Where `write` refuses, the name
+ * aside is taken back and the state stays kept: nothing was changed. `note` says what was done and under which
+ * name the file lies, and what `saidOfAStep` says of a state that could not be removed. A newest state that is too
+ * large to open as well is moved aside and refused (`tooLargeStateAside`): the drawing keeps its bytes.
+ * Null when there is nothing to go back to.
+ */
+export async function stepBackFromShut<Written>(dir: string, id: string, file: string, write: (earlier: ArchDocument) => Promise<Written>): Promise<{ written: Written; note: string } | null> {
+  let name = ''
+  const stepped = await stepBack(dir, id, async (earlier) => {
+    const aside = await shutDrawingAside(dir, id, file, SHUT_DRAWING)
+    name = aside.name
+    return write(earlier).catch(async (error: unknown) => {
+      await aside.takenBack()
+      throw error
+    })
+  }, 'shut')
+  if (stepped === null || stepped.written === null) return null
+  const stays = saidOfAStep(stepped).note
+  return { written: stepped.written, note: stays === undefined ? shutDrawingMovedAside(name) : `${shutDrawingMovedAside(name)} ${stays}` }
 }
 
 /**
@@ -337,6 +474,14 @@ export function saidOfAStep(stepped: SteppedBack<unknown>): { note?: string; unc
 /** How many steps back are kept. */
 export async function depth(dir: string, id: string): Promise<number> {
   return (await entries(await folderOf(dir, id))).length
+}
+
+/**
+ * The refusal of a drawing whose file the reader refuses as too large, as every door says it: the sentence as it
+ * is, and after it the way out where an earlier state of the drawing is kept (`stepBackFromShut`).
+ */
+export async function withWayOut(refusal: string, dir: string, id: string): Promise<string> {
+  return (await depth(dir, id)) > 0 ? `${refusal} An undo steps back to the drawing as it was before.` : refusal
 }
 
 /** Forgets everything kept for a diagram (when the diagram itself is deleted). */

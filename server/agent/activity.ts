@@ -618,7 +618,9 @@ export function describeToolCall(name: string, input: unknown): Activity {
       return { line: did.length === 0 ? 'Brought every layer back into focus' : sentenceOf(did), kind: 'view' }
     }
     case 'set_view':
-      return { line: viewLine(args), kind: 'view' }
+      // Another diagram of the workspace: the id as it was given, each mark of it that no person sees written out by its number.
+      // The page says what became of it after the call, so the line says what was asked.
+      return { line: said(args.drawing) ? `Asked for the diagram ${showWhole(brief(args.drawing, 40))}` : viewLine(args), kind: 'view' }
     case 'open_inner_diagram':
       return { line: `Opened the diagram inside ${brief(args.shape ?? args.diagram ?? 'a shape', 40)}`, kind: 'view' }
     case 'close_inner_diagram':

@@ -4,12 +4,12 @@ import { MAX_TABS } from '../../docTabs/tabs'
 import { WHY_NOT } from '../../docTabs/words'
 import { LINK_SAYS, placeOfLink } from '../../model/linkedDiagram'
 import { TECH } from '../../name.mjs'
-import { shutdownPersistence } from '../../persistence'
+import { shutdownPersistence, startNewDocument } from '../../persistence'
 import { diagram, recordToasts } from '../../persistence/testing/app'
 import { openDiagramOfWorkspace } from '../../remote/openDiagram'
 import { useDoc } from '../../store/docStore'
 import { readWorkspaceNames } from '../linkedDiagram/workspaceNames'
-import { openLinkOf } from './linked'
+import { openLinkOf, showInTab } from './linked'
 import { landNext } from './openTabs'
 import { useDocTabs } from './store'
 import { bringToFront } from './swap'
@@ -126,5 +126,76 @@ describe('following the link of a Diagram shape', () => {
     await openLinkOf(PAYMENTS)
     expect(toasts.messages()).toEqual([LINK_SAYS.noWorkspace('payments.superglass.json')])
     expect(vi.mocked(openDiagramOfWorkspace)).not.toHaveBeenCalled()
+  })
+})
+
+describe('bringing a diagram of the workspace to the stage by its id, as a link does and as a program asks', () => {
+  /** Says that the tab named `name` shows the workspace's diagram `id`. */
+  const inWorkspace = (name: string, id: string): string => {
+    const key = keyOf(name)
+    useDocTabs.setState((tabs) => ({ kept: { ...tabs.kept, [key]: { ...tabs.kept[key], workspace: id } } }))
+    return key
+  }
+
+  it('opens it in a new tab, in front, beside the tab that was in front, and says nothing over the stage', async () => {
+    const cameFrom = useDoc.getState().doc.name
+    expect(await showInTab('payments')).toBe('opened')
+    await settled()
+    expect(vi.mocked(openDiagramOfWorkspace).mock.calls).toEqual([['payments']])
+    expect(tabNames()).toEqual([cameFrom, 'Payments*'])
+    expect(toasts.messages()).toEqual([])
+  })
+
+  it('gives it the tab of a blank diagram in front, and leaves no empty tab', async () => {
+    startNewDocument()
+    expect(await showInTab('payments')).toBe('opened')
+    await settled()
+    expect(tabNames()).toEqual(['Payments*'])
+  })
+
+  it('brings the tab that it has to the front, opens no second one, and says nothing', async () => {
+    openBeside('Payments')
+    openBeside('Other')
+    await settled()
+    const key = inWorkspace('Payments', 'payments')
+    expect(await showInTab('payments')).toBe('front')
+    expect(vi.mocked(bringToFront).mock.calls).toEqual([[key]])
+    expect(vi.mocked(openDiagramOfWorkspace)).not.toHaveBeenCalled()
+    expect(toasts.messages()).toEqual([])
+  })
+
+  it('answers that it is in front already, moves nothing and says nothing: the sentence of a link is the link’s own', async () => {
+    openBeside('Payments')
+    await settled()
+    inWorkspace('Payments', 'payments')
+    const before = tabNames()
+    expect(await showInTab('payments')).toBe('here')
+    expect(vi.mocked(bringToFront)).not.toHaveBeenCalled()
+    expect(vi.mocked(openDiagramOfWorkspace)).not.toHaveBeenCalled()
+    expect(tabNames()).toEqual(before)
+    expect(toasts.messages()).toEqual([])
+  })
+
+  it(`opens nothing where ${MAX_TABS} tabs are open, answers what "New tab" says then, and says nothing over the stage`, async () => {
+    for (let n = 2; n <= MAX_TABS; n++) openBeside(`Diagram ${n}`)
+    await settled()
+    const before = tabNames()
+    expect(await showInTab('payments')).toEqual({ why: `${WHY_NOT.full}.` })
+    expect(vi.mocked(openDiagramOfWorkspace)).not.toHaveBeenCalled()
+    expect(tabNames()).toEqual(before)
+    expect(toasts.messages()).toEqual([])
+  })
+
+  it('answers that it could not where the tab did not come to the front, or the workspace did not give the diagram', async () => {
+    vi.mocked(openDiagramOfWorkspace).mockReset().mockResolvedValue(false)
+    const before = tabNames()
+    expect(await showInTab('payments')).toBe('not')
+    expect(tabNames()).toEqual(before)
+    openBeside('Payments')
+    openBeside('Other')
+    await settled()
+    inWorkspace('Payments', 'payments')
+    vi.mocked(bringToFront).mockResolvedValueOnce(false)
+    expect(await showInTab('payments')).toBe('not')
   })
 })

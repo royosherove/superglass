@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { AGENT_LABEL } from '../src/api/agentLabel.mjs'
 import { listingOf, tryExtension } from '../src/api/extensions'
-import { isRecord, showBare } from '../src/api/fields'
+import { isRecord, showBare, showLines } from '../src/api/fields'
 import { registerBuiltInKinds } from '../src/extend/builtInKinds'
 import { takeIconSetsHere } from '../src/extend/icons/here'
 import { isExtensionId, parseExtension, serializeExtension, tooLongToRead } from '../src/extend/format'
@@ -449,9 +449,10 @@ function stateAsked(body: unknown): { on?: boolean; accepted?: boolean } | null 
 export function extensionRoutes(routes: ExtensionRoutes): (req: IncomingMessage, res: ServerResponse, parts: string[], query: URLSearchParams, label: string) => Promise<void> {
   const { shelf, send, fail } = routes
 
+  // An answer may quote a file or what was sent: its notes, its sentence and its faults go through `showLines`, as a tool says them.
   const answered = (res: ServerResponse, answer: ShelfAnswer | Extract<Awaited<ReturnType<typeof tryExtension>>, { ok: true }>): void => {
-    if (answer.ok) send(res, 200, answer)
-    else send(res, answer.status, { error: answer.error, ...(answer.problems ? { problems: answer.problems } : {}) })
+    if (answer.ok) send(res, 200, { ...answer, notes: answer.notes.map(showLines) })
+    else send(res, answer.status, { error: showLines(answer.error), ...(answer.problems ? { problems: answer.problems.map(showLines) } : {}) })
   }
 
   return async (req, res, parts, query, label) => {

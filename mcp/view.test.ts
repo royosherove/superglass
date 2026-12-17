@@ -1,12 +1,13 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { answeringPage } from '../server/testing/answeringPage'
 import { Backend } from './backend'
-import { SHAPE_IS_FIELDS } from '../src/api/view'
+import { DID, HELD_FOR_TALK_SAID, HELD_PRESENTING, SHAPE_IS_FIELDS } from '../src/api/view'
 import { createMcpServer } from './server'
 
 /**
@@ -252,5 +253,91 @@ describe('shape themes for a model', () => {
     await call('apply_ops', { id: 'factory', ops: [{ op: 'setSettings', shapeTheme: 'classic' }] })
     expect((await call('get_catalogue', { search: 'orchestrator', id: 'Factory' })).text).not.toMatch(/- orchestrator \(picture, /)
     expect((await call('get_diagram', { id: 'factory' })).text).toMatch(/^Settings: shape theme classic, /m)
+  })
+})
+
+describe('set_view with "drawing": another diagram of the workspace', () => {
+  const ALONE = '"drawing" goes alone: it brings another diagram of the workspace to the stage, and every other argument is about the diagram that is there. Send them in a call of their own.'
+
+  it('sends the one action that names the diagram, and answers with what the page did, in its words', async () => {
+    await call('create_diagram', { name: 'Checkout', ops: [{ op: 'addShape', concept: 'service', label: 'Till' }] })
+    const page = await answeringPage(base, 'factory', { client: 'browser-open01' })
+    const asking = call('set_view', { id: 'factory', drawing: 'checkout' })
+    const taken = await page.takes(() => ['done; the tab of that diagram came to the front.'])
+    const answer = await asking
+    expect(taken.actions).toEqual([{ type: 'openDrawing', drawing: 'checkout' }])
+    expect(answer.isError, answer.text).toBeFalsy()
+    expect(answer.text.split('\n').slice(0, 4)).toEqual([
+      'Asked for the diagram checkout.',
+      'Done in the tab that has the diagram open.',
+      'What became of it: done; the tab of that diagram came to the front.',
+      expect.stringMatching(/^The page now shows the diagram checkout\. /),
+    ])
+    page.close()
+  })
+
+  it('says where the page stayed and why: the sentence of the page is the error', async () => {
+    const page = await answeringPage(base, 'factory', { client: 'browser-open02' })
+    const asking = call('set_view', { id: 'factory', drawing: 'checkout' })
+    await page.takes(() => ['refused: Up to 8 diagrams are open: close one first.'])
+    const answer = await asking
+    expect([answer.isError, answer.text.includes('Up to 8 diagrams are open: close one first.'), answer.text.includes('Asked for')]).toEqual([true, true, false])
+    page.close()
+  })
+
+  it.each([
+    ['factory', 'nothing to do; that diagram is on the stage already.', 'What became of it: nothing to do; that diagram is on the stage already.', 'browser-open04'],
+    ['checkout', 'held back', 'What became of it: held back.', 'browser-open05'],
+  ])('does not say that it was done where the page said of %j "%s": what was asked, then what became of it', async (drawing, word, became, client) => {
+    const page = await answeringPage(base, 'factory', { client })
+    const asking = call('set_view', { id: 'factory', drawing })
+    await page.takes(() => [word])
+    const answer = await asking
+    expect(answer.isError, answer.text).toBeFalsy()
+    expect(answer.text.split('\n').slice(0, 3)).toEqual([`Asked for the diagram ${drawing}.`, became, expect.stringMatching(/^The person now sees: /)])
+    expect(answer.text).not.toContain('Done in the')
+    page.close()
+  })
+
+  it.each([
+    [HELD_PRESENTING, HELD_FOR_TALK_SAID, 'browser-open06'],
+    [`${DID.busy}. The person was dragging a shape.`, 'The person was dragging a shape.', 'browser-open07'],
+  ])('answers with the sentence of the page alone where the page said "%s"', async (word, sentence, client) => {
+    const page = await answeringPage(base, 'factory', { client })
+    const asking = call('set_view', { id: 'factory', drawing: 'checkout' })
+    await page.takes(() => [word])
+    expect((await asking).text).toBe(sentence)
+    page.close()
+  })
+
+  it.each([{ mode: '3d' }, { viewpoint: 'top' }, { frame: 'all' }, { layers: ['Data'] }, { keepZoom: true }, { saved: 'Overview' }, { zoom: 'in' }, { pan: 'left' }, { flow: 'play' }, { flowOnly: [] }, { diagram: 'root' }])(
+    'is refused by the tool with %j beside it, in one sentence, and no page is told',
+    async (other) => {
+      const page = await tab('factory')
+      const answer = await call('set_view', { id: 'factory', drawing: 'checkout', ...other })
+      expect([answer.isError, answer.text]).toEqual([true, ALONE])
+      await call('say', { id: 'factory', message: 'next' })
+      expect((await page.next('ui')).actions).toEqual([{ type: 'toast', message: 'next' }])
+      page.close()
+    },
+  )
+
+  it('passes on what the server says of an id that the workspace does not have, and of no page that has said its view', async () => {
+    const page = await answeringPage(base, 'factory', { client: 'browser-open03' })
+    const gone = await call('set_view', { id: 'factory', drawing: 'gone' })
+    expect([gone.isError, gone.text]).toEqual([true, 'actions[0] (openDrawing): There is no diagram called "gone" in the workspace. list_diagrams and GET /api/diagrams name the diagrams that it has.'])
+    page.close()
+    const nobody = await call('set_view', { id: 'checkout', drawing: 'factory' })
+    expect([nobody.isError, nobody.text.startsWith('No page has said what it shows of this diagram, or that page has closed.')]).toEqual([true, true])
+  })
+
+  it('passes on what the server says of a diagram whose file cannot be read: the sentence of the workspace under the head of the action, as an error', async () => {
+    await writeFile(path.join(dir, 'torn.superglass.json'), 'no diagram')
+    const asIs = ((await (await fetch(`${base}/api/diagrams/torn`)).json()) as { error: string }).error
+    const page = await answeringPage(base, 'factory', { client: 'browser-open08' })
+    const torn = await call('set_view', { id: 'factory', drawing: 'torn' })
+    expect([torn.isError, torn.text]).toEqual([true, `actions[0] (openDrawing): ${asIs}`])
+    expect(asIs).toContain('torn.superglass.json')
+    page.close()
   })
 })

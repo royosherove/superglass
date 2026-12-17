@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { saidName } from '../drop/words'
 import { MAX_TABS } from './tabs'
-import { closedSeveral, closedWithChanges, closeLabel, copyNotSaved, DUPLICATE_HINT, EVERY_TAB_TAKEN, goToTitle, KEPT, KEYWORDS, LANDING_IN_PRACTICE, landingRule, moreMade, notOpenAgain, shownAsKept, PINNED, RENAME_BY_DOUBLE_CLICK, STRIP_KEYS, STRIP_NAME, TAB_MENU, TITLE, WHY_NOT } from './words'
+import { closedSeveral, closedWithChanges, closeLabel, copyNotSaved, DUPLICATE_HINT, EVERY_TAB_TAKEN, goToTitle, KEPT, KEYWORDS, LANDING_IN_PRACTICE, landingRule, moreMade, notOpenAgain, shownAsKept, PINNED, RENAME_BY_DOUBLE_CLICK, STRIP_KEYS, STRIP_NAME, TAB_MENU, TITLE, undoStartsAgain, WHY_NOT } from './words'
 
-const said = [STRIP_NAME, ...Object.values(TITLE), goToTitle(2), landingRule('Ctrl'), landingRule('Cmd'), LANDING_IN_PRACTICE, WHY_NOT.oneTab, WHY_NOT.full, WHY_NOT.practice, WHY_NOT.noSuchTab(3), WHY_NOT.noneToRight, WHY_NOT.othersPinned, WHY_NOT.pinned, WHY_NOT.notPinned, PINNED, ...Object.values(TAB_MENU), EVERY_TAB_TAKEN, closedWithChanges('Plan'), closedSeveral(5, 2), shownAsKept('Plan'), notOpenAgain(['browser']), notOpenAgain(['workspace', 'unanswered', 'unanswered']), ...Object.values(KEPT), STRIP_KEYS, RENAME_BY_DOUBLE_CLICK, moreMade(1), moreMade(46)]
+const said = [STRIP_NAME, ...Object.values(TITLE), goToTitle(2), landingRule('Ctrl'), landingRule('Cmd'), LANDING_IN_PRACTICE, WHY_NOT.oneTab, WHY_NOT.full, WHY_NOT.practice, WHY_NOT.noSuchTab(3), WHY_NOT.noneToRight, WHY_NOT.othersPinned, WHY_NOT.pinned, WHY_NOT.notPinned, PINNED, ...Object.values(TAB_MENU), EVERY_TAB_TAKEN, closedWithChanges('Plan'), closedSeveral(5, 2), shownAsKept('Plan'), undoStartsAgain('Plan'), notOpenAgain(['browser']), notOpenAgain(['workspace', 'unanswered', 'unanswered']), ...Object.values(KEPT), STRIP_KEYS, RENAME_BY_DOUBLE_CLICK, moreMade(1), moreMade(46)]
 
 describe('the words of the diagrams’ tabs', () => {
   it('say where an opening lands, with the key as each platform names it', () => {
@@ -136,6 +136,12 @@ describe('the words of the diagrams’ tabs', () => {
 
   it('say when a workspace diagram is shown as the browser kept it', () => {
     expect(shownAsKept('Plan')).toBe('“Plan” is shown as this browser kept it: the workspace did not answer.')
+  })
+
+  it('say of a workspace diagram that comes back without its steps of Undo why, and where Undo stands, in 120 letters at the most', () => {
+    expect(undoStartsAgain('Plan')).toBe('“Plan” changed in the workspace while you were on another tab. Undo starts again.')
+    expect(undoStartsAgain(' ')).toBe('This diagram changed in the workspace while you were on another tab. Undo starts again.')
+    expect(undoStartsAgain('Delivery workflow in layers, as it stood before the second reviewer came').length).toBeLessThanOrEqual(120)
   })
 
   it('say “not saved” of changes and never “in no file”, and never “browser tab” for a tab of the app', () => {

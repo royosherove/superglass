@@ -44,10 +44,33 @@ export async function openLinkOf(node: Pick<NodeItem, 'linkedDiagram'>): Promise
     say(to.says, node.linkedDiagram === undefined ? 'info' : 'error')
     return
   }
-  const open = tabOfWorkspace(to.id)
-  if (open === useDocTabs.getState().strip.front) say(LINK_SAYS.here)
-  else if (open !== undefined) await bringToFront(open)
-  else await openInNewTab(to.id)
+  const landing = await showInTab(to.id)
+  if (landing === 'here') say(LINK_SAYS.here)
+  else if (typeof landing === 'object') say(landing.why)
+}
+
+/**
+ * Where a diagram of the workspace that was asked for by its id came to: it is in front already (`here`), the
+ * tab it has came to the front (`front`), it opened in a tab of its own (`opened`), no tab can be made (`why`,
+ * the sentence "New tab" says then), or this page could not bring it (`not`).
+ */
+export type TabLanding = 'here' | 'front' | 'opened' | 'not' | { readonly why: string }
+
+/**
+ * Brings the workspace's diagram `id` to the stage: the one road of a link and of a program that names a
+ * diagram. Nothing is said to the person here, and no drawing is put away: whoever asks says what they have to.
+ */
+export async function showInTab(id: string): Promise<TabLanding> {
+  const open = tabOfWorkspace(id)
+  if (open === useDocTabs.getState().strip.front) return 'here'
+  if (open !== undefined) return (await bringToFront(open)) ? 'front' : 'not'
+  const why = whyNoTab()
+  if (why !== undefined) return { why }
+  let came: boolean | null = false
+  await inNewTab(async () => {
+    came = await openDiagramOfWorkspace(id)
+  })
+  return came ? 'opened' : 'not'
 }
 
 /** Why no tab can be made now, in the sentence "New tab" says then; undefined where one can. */
@@ -61,11 +84,4 @@ export function tabCanBeMade(): boolean {
   const why = whyNoTab()
   if (why !== undefined) useUI.getState().toast(why)
   return why === undefined
-}
-
-async function openInNewTab(id: string): Promise<void> {
-  if (!tabCanBeMade()) return
-  await inNewTab(async () => {
-    await openDiagramOfWorkspace(id)
-  })
 }

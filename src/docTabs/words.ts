@@ -145,6 +145,13 @@ export const shownAsKept = (name: string): string =>
   `${saidName(name, 'This diagram')} is shown as this browser kept it: the workspace did not answer.`
 
 /**
+ * Said where a workspace diagram comes back to the front without the Undo and Redo steps that its tab kept: its
+ * file holds another drawing by now, and the steps would undo into one that is no longer there.
+ */
+export const undoStartsAgain = (name: string): string =>
+  `${saidName(name, 'This diagram')} changed in the workspace while you were on another tab. Undo starts again.`
+
+/**
  * Said where a door brought a diagram as the workspace has it and its tab held changes of its own that are not
  * laid over that version: where those are.
  */

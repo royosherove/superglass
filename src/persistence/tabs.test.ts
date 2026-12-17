@@ -574,7 +574,7 @@ describe('a diagram that fills most of the storage', () => {
 describe('what is published about the browser copy', () => {
   it('says kept, then full or unavailable for as long as that lasts, then kept again', () => {
     initPersistence()
-    expect(useKeeping.getState()).toEqual({ browserCopy: 'kept', fileName: null, recent: [], repairs: null, setAside: false, restored: false, firstRunSample: 'welcome', viewRestored: false })
+    expect(useKeeping.getState()).toEqual({ browserCopy: 'kept', fileName: null, recent: [], repairs: null, setAside: false, restored: false, firstRunSample: 'welcome', nothingToBringBack: true, viewRestored: false })
     // Nothing at all can be written: the browser is not keeping anything for this site.
     const nothing = fillStorage(() => true)
     edit('No room')

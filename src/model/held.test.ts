@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest'
+import { shapesNamed } from '../api/testing/large'
+import { createEdge } from './defaults'
+import { newSubDiagram } from './diagrams'
+import { countedOnce, grewPastABound, grewPastInAll, heldInAll, holdsNoMore } from './held'
+import type { ArchDocument, ID } from './types'
+import { LIMITS } from './validate'
+
+/** A drawing of so many shapes and so many connectors between its first two, made in memory. */
+function drawing(shapes: number, connectors = 0): ArchDocument {
+  const doc = shapesNamed(shapes, 'a')
+  const [source, target] = Object.keys(doc.nodes)
+  for (let at = 0; at < connectors; at++) doc.edges[`c${at}`] = createEdge({ id: `c${at}`, source, target })
+  return doc
+}
+
+/** The drawing with a diagram of so many shapes inside its first shape. */
+function withInside(doc: ArchDocument, shapes: number, id: ID = 'g1'): ArchDocument {
+  const inner = shapesNamed(shapes, 'a')
+  const first = Object.keys(doc.nodes)[0]
+  return { ...doc, nodes: { ...doc.nodes, [first]: { ...doc.nodes[first], explodesTo: id } }, diagrams: { ...doc.diagrams, [id]: { ...newSubDiagram('Inside', id), nodes: inner.nodes } } }
+}
+
+/** The drawing with one more shape in its main diagram. */
+const oneMore = (doc: ArchDocument): ArchDocument => ({ ...doc, nodes: { ...doc.nodes, more: { ...Object.values(doc.nodes)[0], id: 'more' } } })
+
+describe('what a whole drawing holds', () => {
+  it('counts the shapes and connectors of the main diagram and of every diagram inside a shape', () => {
+    expect(heldInAll(withInside(drawing(3, 2), 4))).toEqual({ shapes: 7, connectors: 2 })
+  })
+})
+
+describe('a change that grew a drawing past what a file holds', () => {
+  it('is none while the drawing holds as many shapes as a file may', () => {
+    expect(grewPastABound(drawing(LIMITS.nodes - 1), drawing(LIMITS.nodes))).toBeUndefined()
+  })
+
+  it('names the shapes at one more, wherever the others stand', () => {
+    const full = withInside(drawing(LIMITS.nodes - 5), 5)
+    expect(grewPastABound(full, oneMore(full))).toEqual({ of: 'shapes', limit: 20_000 })
+  })
+
+  it('names the connectors at one more', () => {
+    expect(grewPastABound(drawing(2, LIMITS.edges), drawing(2, LIMITS.edges + 1))).toEqual({ of: 'connectors', limit: 40_000 })
+  })
+
+  it('names the connectors where the shapes lay past their bound before it', () => {
+    expect(grewPastInAll(drawing(LIMITS.nodes + 1, LIMITS.edges), drawing(LIMITS.nodes + 1, LIMITS.edges + 1))).toEqual({ of: 'connectors', found: 40_001, limit: 40_000 })
+  })
+
+  it('lists the tables of what stood before only for a drawing that is past a bound after the change', () => {
+    let listed = 0
+    const counted = (doc: ArchDocument): ArchDocument => ({ ...doc, nodes: new Proxy(doc.nodes, { ownKeys: (table) => (listed++, Reflect.ownKeys(table)) }) })
+    const under = drawing(3)
+
+    expect(grewPastABound(counted(under), oneMore(under))).toBeUndefined()
+    expect(listed).toBe(0)
+
+    const full = drawing(LIMITS.nodes)
+    expect(grewPastABound(counted(full), oneMore(full))).toEqual({ of: 'shapes', limit: 20_000 })
+    expect(listed).toBe(1)
+  })
+
+  it('lists a table once for as long as it stands, for a caller whose tables never change', () => {
+    let listed = 0
+    const doc = drawing(3, 2)
+    const before = { ...doc, edges: new Proxy(doc.edges, { ownKeys: (table) => (listed++, Reflect.ownKeys(table)) }) }
+    const sizeOf = countedOnce()
+
+    expect(grewPastABound(before, oneMore(before), sizeOf)).toBeUndefined()
+    expect(grewPastABound(oneMore(before), before, sizeOf)).toBeUndefined()
+
+    expect(listed).toBe(1)
+    expect(heldInAll(oneMore(before), sizeOf)).toEqual({ shapes: 4, connectors: 2 })
+  })
+
+  it('is none where a drawing that lay past a bound is left smaller or as large', () => {
+    const past = drawing(LIMITS.nodes + 2)
+    expect(grewPastABound(past, drawing(LIMITS.nodes + 1))).toBeUndefined()
+    expect(grewPastABound(past, { ...past, nodes: { ...past.nodes } })).toBeUndefined()
+  })
+
+  it('names the diagrams inside shapes at one more than a file holds', () => {
+    const diagrams = Object.fromEntries(Array.from({ length: LIMITS.diagrams }, (_, at) => [`g${at}`, newSubDiagram('Inside', `g${at}`)]))
+    const full = { ...drawing(1), diagrams }
+    expect(grewPastABound(drawing(1), full)).toBeUndefined()
+    expect(grewPastABound(full, { ...full, diagrams: { ...diagrams, more: newSubDiagram('Inside', 'more') } })).toEqual({ of: 'diagrams inside shapes', limit: 1_000 })
+  })
+
+  it('says each in one sentence that names the bound and what to do', () => {
+    expect(holdsNoMore({ of: 'shapes', limit: LIMITS.nodes })).toBe('This drawing holds 20,000 shapes at the most, so nothing was changed. Remove some first, or put part of it into another drawing.')
+    expect(holdsNoMore({ of: 'connectors', limit: LIMITS.edges })).toBe('This drawing holds 40,000 connectors at the most, so nothing was changed. Remove some first, or put part of it into another drawing.')
+    expect(holdsNoMore({ of: 'diagrams inside shapes', limit: LIMITS.diagrams })).toBe('This drawing holds 1,000 diagrams inside shapes at the most, so nothing was changed. Remove some first.')
+  })
+})

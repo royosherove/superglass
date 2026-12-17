@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react'
-import { canonicalChord, getCommand, liveChord, onCommandsChanged } from '../../commands/registry'
+import { canonicalChord, getCommand, liveChord, onCommandsChanged, singleKeysEnabled } from '../../commands/registry'
 import { isDark } from '../../model/colors'
 import type { NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { listKeyAdds } from '../../ui/chrome/hints'
-import { saidInUse } from '../../ui/chrome/leanPlace'
+import { letterDoesHere, saidInUse } from '../../ui/chrome/leanPlace'
+import type { LetterDoes } from '../../ui/chrome/leanPlace'
 import { useFootLineStands, useToolLineStands } from '../../ui/chrome/leanStands'
 import { Kbd } from '../../ui/kit'
 import { diagramPlace, quoteName } from './diagramPlace'
@@ -21,6 +22,11 @@ import { diagramPlace, quoteName } from './diagramPlace'
  * How to start drawing is said in the Basic interface only. In AI factory the card on the stage is the
  * invitation ("Start a factory", docs/design/ai-factory-spec.md, 8.7), and two invitations in two sets of
  * words would stand on one empty stage. Where this is, inside a shape, is said in both: no card says that.
+ *
+ * Where the simple UI's tool line and foot stand, how to start is the title, the keyboard's way and the
+ * pointer's. The rest is said a hand lower on the same screen, by the buttons of the tool line and by the foot,
+ * and is not said twice. The pointer's way stays here though the foot says it too: at the largest text in a
+ * narrow window the foot's sentence ends before its first full stop.
  */
 
 function isEmpty(nodes: Record<string, NodeItem>): boolean {
@@ -47,8 +53,11 @@ function backKey(): string {
   return escapes ? 'Escape' : (liveChord('diagram.close') ?? 'Escape')
 }
 
-/** The last clause of the first line: where the simple UI's tool line stands, the interface in use names that line's first button in its place. */
+/** The last clause of the first line of six: they stand where the rail of shapes stands at the left. */
 const FROM_THE_LEFT = 'or drag a shape in from the left'
+
+/** The pointer's way to a first box. */
+const DOUBLE_CLICK_ADDS = 'Double-click anywhere to add a box and start typing'
 
 /**
  * The head of the first line where typing adds a shape, or null where the two keys are taught. The interface in
@@ -65,6 +74,24 @@ function typingAdds(): string | null {
 /** The same for the hint, read again whenever the registry tells of what the keys do: a choice of what a typed letter does, the switch of single-key shortcuts. */
 const useTypingAdds = (): string | null => useSyncExternalStore(onCommandsChanged, typingAdds, () => null)
 
+const letterDoesNow = (): LetterDoes => letterDoesHere(singleKeysEnabled())
+
+/** What a typed letter does on the drawing, read again as `useTypingAdds` is. */
+const useLetterDoes = (): LetterDoes => useSyncExternalStore(onCommandsChanged, letterDoesNow, () => 'shortcut')
+
+/**
+ * The keyboard's way to a first box where a letter is a shortcut. R only arms the box (a click drops it where
+ * the pointer is); from the keyboard it is Enter that drops it, mid-stage, ready to be named. Both keys are
+ * named because the hint is gone once R is pressed.
+ */
+function TwoKeys() {
+  return (
+    <>
+      Press <Kbd chord={keyOf('insert.roundedBox', 'R')} />, then <Kbd chord={keyOf('edit.drop', 'Enter')} />, to add a box and type its name
+    </>
+  )
+}
+
 export function FirstRunHints({ hidden = false }: { hidden?: boolean }) {
   const empty = useDoc((s) => isEmpty(s.doc.nodes))
   const background = useDoc((s) => s.doc.settings.background)
@@ -76,10 +103,11 @@ export function FirstRunHints({ hidden = false }: { hidden?: boolean }) {
   const flat = useUI((s) => s.viewMode === '2d')
   // An armed shape means the first hint has been taken up; get out of the way of where it will be dropped.
   const placing = useUI((s) => s.placing !== null)
-  // Drawn again as the simple UI's lines come and go: the first line's last clause is theirs to turn.
-  useFootLineStands()
-  useToolLineStands()
+  // The simple UI's two lines under the drawing: where both stand they say all but the keyboard's way.
+  const footLine = useFootLineStands()
+  const toolLine = useToolLineStands()
   const typed = useTypingAdds()
+  const letterDoes = useLetterDoes()
 
   if (!empty || !showUI || placing || hidden) return null
 
@@ -103,22 +131,30 @@ export function FirstRunHints({ hidden = false }: { hidden?: boolean }) {
 
   if (factory) return null
 
+  const title = <p className="so-hints__title">This diagram is empty</p>
+
+  if (footLine && toolLine) {
+    // A way is said only where it works: with single-key shortcuts off a letter does nothing, and no key is taught.
+    const keyboardsWay = typed ?? (letterDoes === 'shortcut' ? <TwoKeys /> : null)
+    return (
+      <div className="so-hints" data-theme={theme} data-testid="first-run-hints">
+        {title}
+        <ul className="so-hints__list">
+          {keyboardsWay !== null && <li>{keyboardsWay}</li>}
+          <li>{DOUBLE_CLICK_ADDS}</li>
+        </ul>
+      </div>
+    )
+  }
+
   return (
     <div className="so-hints" data-theme={theme} data-testid="first-run-hints">
-      <p className="so-hints__title">This diagram is empty</p>
+      {title}
       <ul className="so-hints__list">
-        {/* R only arms the box (a click drops it where the pointer is); from the keyboard it is Enter that drops it,
-            mid-stage, ready to be named. Both keys are named here because this hint is gone once R is pressed. */}
         <li>
-          {typed ?? (
-            <>
-              Press <Kbd chord={keyOf('insert.roundedBox', 'R')} />, then <Kbd chord={keyOf('edit.drop', 'Enter')} />, to add a box and type
-              its name
-            </>
-          )}
-          , {saidInUse(FROM_THE_LEFT)}
+          <TwoKeys />, {FROM_THE_LEFT}
         </li>
-        <li>Double-click anywhere to add a box and start typing</li>
+        <li>{DOUBLE_CLICK_ADDS}</li>
         <li>Drag from a dot on a shape to connect it to another</li>
         <li>Drop an SVG picture here to make a shape of it</li>
         {flat ? (

@@ -7,8 +7,8 @@ import type { Extension } from '../extend/format'
 import { kinds, registerKind, workOf } from '../extend/kinds'
 import { setKnown } from '../extend/known'
 import type { Known } from '../extend/known'
-import { MemoryShelf, noSuchExtension, ONLY_THE_PERSON } from '../extend/shelf'
-import type { ShelfAnswer } from '../extend/shelf'
+import { MemoryShelf, noSuchExtension, ONLY_THE_PERSON, Shelf } from '../extend/shelf'
+import type { ShelfAnswer, ShelfKeeper } from '../extend/shelf'
 import { note, noteRow, noteWork, registerNoteKind } from '../extend/testKind'
 import blueprintGrammar from '../extend/icons/examples/blueprint-grammar.superglass-ext.json'
 import costs from '../extend/view/examples/costs.superglass-ext.json'
@@ -46,7 +46,7 @@ const kindIds = (): string[] => kinds().map((kind) => kind.id)
 const marks = (...units: number[]): string => String.fromCharCode(...units)
 
 /** A shelf in memory behind the port, asked as a person or as an agent: the sentences are tried on the shelf's own answers. */
-function portOn(shelf: MemoryShelf, by: 'agent' | 'person' = 'agent'): ExtensionsPort {
+function portOn(shelf: Shelf, by: 'agent' | 'person' = 'agent'): ExtensionsPort {
   const refused = (id: string): Refused => ({ ok: false, status: 404, error: noSuchExtension(id, shelf.list().map((entry) => entry.id)) })
   return {
     list: async () => listingOf(shelf.list(), shelf.takenOut()),
@@ -447,6 +447,48 @@ describe('what there is, as text', () => {
     expect(refused.text.split('\n')).toContain(`- ${fault}`)
     expect((refused.json as { problems: string[] }).problems).toContain(fault)
     expect([...refused.text].filter((letter) => letter.charCodeAt(0) > 126)).toEqual([])
+  })
+
+  /** A shelf whose one place is held by a file that the door does not read, with the fault it is listed with. */
+  const shelfWithAFileNotRead = (fault: string): Shelf => {
+    const keeper: ShelfKeeper = { entries: () => [{ id: 'x-costs', extension: null, fault }], read: () => undefined, write: () => null, remove: () => null, remember: () => {}, recall: () => undefined, newest: () => undefined, remembered: () => [], forget: () => {} }
+    return new Shelf(keeper, 'workspace')
+  }
+  const notReadSaid = (fault: string): string => `"x-costs" is kept here as a file that this app does not read: ${fault} Mend that file or remove it, then send this again.`
+
+  it.each([
+    ['the marks of a kind', () => faultOf(UNSEEN_KIND), `"kind" must be a kind this app reads (view, icons, rule); it is ${UNSEEN_WRITTEN}.`],
+    ['a mark of direction', () => `It holds ${marks(0x202e)}.`, 'It holds \\u202e.'],
+  ])('says the sentence of a refusal that names a file not read with its marks that are not seen written out, as text and as JSON: %s', async (_what, fault, written) => {
+    const refused = await setExtension(portOn(shelfWithAFileNotRead(fault())), { extension: costs }, 'tool')
+    expect(refused).toEqual({ ok: false, status: 409, text: notReadSaid(written), json: { error: notReadSaid(written) } })
+  })
+
+  it('says the sentence of a refusal that names a file not read to the letter where its fault holds no such mark', async () => {
+    const persian = String.fromCodePoint(0x645, 0x6cc, 0x200c, 0x62e, 0x648, 0x627, 0x647, 0x645)
+    const flag = String.fromCodePoint(0x1f3f3, 0xfe0f, 0x200d, 0x1f308)
+    for (const fault of [faultOf('x-rule'), faultOf(persian), faultOf(flag), 'This is not an extension: the text is not JSON.']) {
+      const refused = await setExtension(portOn(shelfWithAFileNotRead(fault)), { extension: costs }, 'tool')
+      expect(refused).toEqual({ ok: false, status: 409, text: notReadSaid(fault), json: { error: notReadSaid(fault) } })
+    }
+  })
+
+  it('says the notes of an extension that is taken and of one that is tried with their marks that are not seen written out, as text and as JSON', async () => {
+    const noted = { ...costs, [UNSEEN_KIND]: 1 }
+    const note = `Ignored the unknown property ${UNSEEN_WRITTEN}.`
+    for (const answer of [await setExtension(portOn(new MemoryShelf()), { extension: noted }, 'tool'), await tryOutExtension(portOn(new MemoryShelf()), noted)]) {
+      expect(answer.ok).toBe(true)
+      expect(answer.text.split('\n')[1]).toBe(note)
+      expect((answer.json as { notes: string[] }).notes).toEqual([note])
+    }
+  })
+
+  it('says a note that holds no such mark to the letter: a plain name and a Persian word with its joiner', async () => {
+    const persian = String.fromCodePoint(0x645, 0x6cc, 0x200c, 0x62e, 0x648, 0x627, 0x647, 0x645)
+    for (const name of ['colour', persian]) {
+      const tried = await tryOutExtension(portOn(new MemoryShelf()), { ...costs, [name]: 1 })
+      expect((tried.json as { notes: string[] }).notes).toEqual([`Ignored the unknown property "${name}".`])
+    }
   })
 
   it('says "an" before a kind whose name begins with a vowel: an icon set that is offered, and one that was taken out', async () => {

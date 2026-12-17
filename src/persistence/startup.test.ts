@@ -6,7 +6,7 @@ import { useUI } from '../store/uiStore'
 import { AUTOSAVE_DELAY_MS } from './autosave'
 import { hasSetAside, initPersistence, recentDiagrams, shutdownPersistence, startNewDocument, useKeeping } from './index'
 import { whenStarted } from './startup'
-import { AUTOSAVE_KEY, AUTOSAVE_META_KEY, BACKUP_KEY, PREVIOUS_KEY, recentKey } from './storage'
+import { AUTOSAVE_KEY, AUTOSAVE_META_KEY, BACKUP_KEY, BACKUP_UNREAD_KEY, PREVIOUS_KEY, recentKey } from './storage'
 import {
   autosaved,
   blockStorage,
@@ -211,6 +211,64 @@ describe('which sample a first run started on (the specification, 2.11)', () => 
     // What the examples browser does.
     useDoc.getState().setDocument(diagram('Another example'))
     expect(useKeeping.getState().firstRunSample).toBeNull()
+  })
+})
+
+describe('whether a page started with nothing to bring back', () => {
+  const nothingBack = (): boolean => useKeeping.getState().nothingToBringBack
+
+  it('yes on the first-run example', () => {
+    initPersistence()
+    expect(openDocument().name).toBe('Welcome example')
+    expect(nothingBack()).toBe(true)
+  })
+
+  it('yes on the blank diagram that stands where the example cannot be had, which names no example', () => {
+    fakeSamples.state = 'missing'
+    initPersistence()
+    expect(openDocument().name).toBe('Untitled diagram')
+    expect(useKeeping.getState()).toMatchObject({ nothingToBringBack: true, firstRunSample: null })
+  })
+
+  it('no in a practice session', () => {
+    visit('?tutorial=first-steps')
+    initPersistence()
+    expect(useKeeping.getState()).toMatchObject({ nothingToBringBack: false, browserCopy: 'practice' })
+  })
+
+  it('no on an example from a link, also when the link names the first-run sample itself', () => {
+    visit('?sample=welcome')
+    initPersistence()
+    expect(useKeeping.getState()).toMatchObject({ nothingToBringBack: false, browserCopy: 'example' })
+  })
+
+  it('no on a diagram that this browser kept', () => {
+    leftBehind('My work')
+    initPersistence()
+    expect(useKeeping.getState()).toMatchObject({ nothingToBringBack: false, restored: true })
+  })
+
+  it('no on a copy that was set aside and opens now', () => {
+    localStorage.setItem(BACKUP_KEY, serializeDocument(diagram('Set aside'), { compact: true }))
+    localStorage.setItem(BACKUP_UNREAD_KEY, '1')
+    initPersistence()
+    expect(openDocument().name).toBe('Set aside')
+    expect(useKeeping.getState()).toMatchObject({ nothingToBringBack: false, restored: true })
+  })
+
+  it('no longer once another diagram takes the stage, with the example or without it', () => {
+    initPersistence()
+    startNewDocument()
+    expect(nothingBack()).toBe(false)
+    shutdownPersistence()
+
+    localStorage.clear()
+    sessionStorage.clear()
+    fakeSamples.state = 'missing'
+    initPersistence()
+    expect(nothingBack()).toBe(true)
+    useDoc.getState().setDocument(diagram('Another example'))
+    expect(nothingBack()).toBe(false)
   })
 })
 

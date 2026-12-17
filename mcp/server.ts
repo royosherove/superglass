@@ -50,7 +50,7 @@ import { LIVE_MOST_EVENTS, passedOn } from '../src/api/liveMessage'
 import { noPhasesSaid } from '../src/api/phasesSaid'
 import { LIGHTS_BESIDE, LOOKS_WORN, SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
 import { NAMES_SAID } from '../src/api/pictureNames'
-import { BREAKPOINT_VERBS, droppedSaid, FLOW_VERBS, innerDiagram, isAddedViewId, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, presentsAlone, refusedSaid, slideAsked, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, FLOW_VERBS, innerDiagram, isAddedViewId, leftUnopened, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, presentsAlone, refusedSaid, slideAsked, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../src/api/view'
 import type { ShapeIsField } from '../src/api/view'
 import { hasImportEnding, IMPORT_WORDS, importRun, readImportRequest, STANDARD_INPUT, traceFileName } from '../src/api/traces'
 import { readDrawio, tooLargeFor } from '../src/drawio'
@@ -808,12 +808,14 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
   /**
    * Sends view actions to the tabs showing a diagram, asks what the page did with them, and says what happened and what the person now sees.
    * `done` is the first sentence of the answer, or makes it from the actions as the server sent them on, with shapes by id.
+   * Where a page left another diagram of the workspace unopened, the line that says where the list was done is not said.
    */
   const sendView = (id: string, actions: UiAction[] | Array<Record<string, unknown>>, diagram: string | undefined, done: string | ((sent: readonly UiAction[]) => string)): Promise<CallToolResult> =>
     onDiagram(id, async (client, name) => {
       const sent = await client.sendUi(name, actions, diagram, true)
       const page = afterPage(sent)
-      return say('only' in page ? page.only : `${typeof done === 'string' ? done : done(sent.actions)}\n${seenBy(sent, client.urlOf(name))}${page.ends}`)
+      const where = leftUnopened(sent) ? '' : `\n${seenBy(sent, client.urlOf(name))}`
+      return say('only' in page ? page.only : `${typeof done === 'string' ? done : done(sent.actions)}${where}${page.ends}`)
     })
 
   /**
@@ -948,7 +950,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Change how the diagram is looked at',
       description:
-        'Change the user\'s view of the diagram: the flat 2D view or the 3D view, a viewpoint in 3D (iso, top, front, side), and what fills the view (everything, the selection, or the shapes you name). For "show it in 3D", "look from the top", "zoom to the payment services", "fit everything", "zoom in", "go to the Data layer", "move a bit to the left", "turn it a little to the left", "show it without perspective". A zone is a shape: name it in "frame" to go to it and what stands in it. Give any of them: the view and the viewpoint come first, then what is framed, then "zoom", "pan", "orbit" and "projection". The answer ends with what the person now sees; while they drag, type or turn the view themselves, the command waits for their hand, and while they present their view is left alone and the answer says so (show_scenario drives a talk). This moves their camera, not the diagram; to keep a camera position in the diagram use the operation saveView. In the Basic interface it also drives the data flow: "flow" plays, pauses or stops it, and "flowOnly" shows only the data that the shapes you name send, like a click on their rows in the colour legend above the play bar.',
+        'Change the user\'s view of the diagram: the flat 2D view or the 3D view, a viewpoint in 3D (iso, top, front, side), and what fills the view (everything, the selection, or the shapes you name). For "show it in 3D", "look from the top", "zoom to the payment services", "fit everything", "zoom in", "go to the Data layer", "move a bit to the left", "turn it a little to the left", "show it without perspective". A zone is a shape: name it in "frame" to go to it and what stands in it. Give any of them: the view and the viewpoint come first, then what is framed, then "zoom", "pan", "orbit" and "projection". The answer ends with what the person now sees; while they drag, type or turn the view themselves, the command waits for their hand, and while they present their view is left alone and the answer says so (show_scenario drives a talk). This moves their camera, not the diagram; to keep a camera position in the diagram use the operation saveView. In the Basic interface it also drives the data flow: "flow" plays, pauses or stops it, and "flowOnly" shows only the data that the shapes you name send, like a click on their rows in the colour legend above the play bar. For "open the checkout diagram", "drawing" alone brings another diagram of the workspace to the front.',
       inputSchema: z.strictObject({
         id: diagramId,
         mode: z.enum(['2d', '3d']).optional().describe('"2d": flat, from above, like a classic diagram. "3d": the layers stacked in space.'),
@@ -972,10 +974,19 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .optional()
           .describe('Show only the data that these shapes send. Name each by its label in the colour legend above the play bar ("Rider [Person]") or by its id. An empty list shows every colour again. If the flow is stopped, also pass "flow": "play". A name that matches no legend row changes nothing: the error lists the rows that exist.'),
         diagram: viewDiagram,
+        // Any text is taken here: the server refuses what is no id of a diagram, with the sentence the other doors give.
+        drawing: z.string().optional().describe('Another diagram of the workspace, by its id (list_diagrams shows them): it comes to the front in the tab it has, or opens in a new tab beside the one the person is on. Alone: give no other argument with it.'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ id, mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, orbit, projection, flow, flowOnly, diagram }) => {
+    async ({ id, mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, orbit, projection, flow, flowOnly, diagram, drawing }) => {
+      if (drawing !== undefined) {
+        if ([mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, orbit, projection, flow, flowOnly, diagram].some((other) => other !== undefined)) {
+          throw new Error('"drawing" goes alone: it brings another diagram of the workspace to the stage, and every other argument is about the diagram that is there. Send them in a call of their own.')
+        }
+        // What became of it is the page's to say: the tab that came to the front, a new tab, or why none.
+        return sendView(id, [{ type: 'openDrawing', drawing }], undefined, `Asked for the diagram ${showBare(drawing)}.`)
+      }
       const action: Record<string, unknown> = { type: 'view' }
       if (mode !== undefined) action.mode = mode
       if (viewpoint !== undefined) action.preset = viewpoint

@@ -47,6 +47,8 @@ interface Start {
   restored?: boolean
   /** The first-run example this start fell back to, by its id (see `KeepingStatus.firstRunSample`). */
   firstRunSample?: string
+  /** This browser had nothing to bring back (see `KeepingStatus.nothingToBringBack`). */
+  nothingToBringBack?: boolean
   /** A practice session (`practice.ts`): the address asked for one, and the diagram is its blank practice drawing. */
   practice?: boolean
 }
@@ -198,8 +200,8 @@ function chooseStart(): Start {
   // A browser with nothing of its own: the first-run example, and the start says which one it is, so that the
   // app can open it the way the example asks to be opened. A blank diagram when the example cannot be had.
   const first = example(FIRST_RUN_SAMPLE)
-  if (first) return { doc: first, throwaway: false, unsaved: false, holds: 'nothing', firstRunSample: FIRST_RUN_SAMPLE }
-  return { doc: createDocument(), throwaway: false, unsaved: false, holds: 'nothing' }
+  if (first) return { doc: first, throwaway: false, unsaved: false, holds: 'nothing', nothingToBringBack: true, firstRunSample: FIRST_RUN_SAMPLE }
+  return { doc: createDocument(), throwaway: false, unsaved: false, holds: 'nothing', nothingToBringBack: true }
 }
 
 /**
@@ -325,8 +327,10 @@ export function resumePersistence(): boolean {
 /**
  * Synchronous startup, before the first render. Opens, in this order of preference: the example named by
  * `?sample=<id>`, the diagram this tab had open before a reload, the diagram autosaved in this browser, the
- * first-run example, a blank diagram. Then starts autosaving. When it started on the first-run example it says
- * which one (`useKeeping.firstRunSample`) and sets no view mode: how an example opens is the app's to honour.
+ * first-run example, a blank diagram. Then starts autosaving. Where the last two start the page it says that
+ * this browser had nothing to bring back (`useKeeping.nothingToBringBack`). When it started on the first-run
+ * example it says which one (`useKeeping.firstRunSample`) and sets no view mode: how an example opens is the
+ * app's to honour.
  *
  * A page opened with `?sample=` shows the example whatever is stored, and keeps nothing in the browser while
  * that example is on the stage: looking at an example (or scripting one) leaves the stored work alone. The
@@ -359,6 +363,7 @@ export function initPersistence(): void {
     setAside: readItem(BACKUP_KEY) !== null && readItem(BACKUP_UNREAD_KEY) !== null,
     restored: start.restored === true,
     firstRunSample: start.firstRunSample ?? null,
+    nothingToBringBack: start.nothingToBringBack === true,
   })
   if (start.repaired) {
     reportRepairs(start.repaired.parsed, start.repaired.label)

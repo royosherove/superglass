@@ -289,13 +289,20 @@ describe('welcomeDue in a practice session: not shown, and not remembered as sho
     const was = useKeeping.getState()
     try {
       // A first run on a blank diagram, for contrast: not shown, and that counts as shown.
-      useKeeping.setState({ restored: false, firstRunSample: null, browserCopy: 'kept' })
+      useKeeping.setState({ restored: false, firstRunSample: null, nothingToBringBack: true, browserCopy: 'kept' })
+      forgetWelcomeDecision()
+      expect(welcomeDue()).toBe(false)
+      expect(kept.get(WELCOME_KEY)).toBe('shown')
+
+      // Asked for the first time once another diagram took the stage: the same.
+      kept.clear()
+      useKeeping.setState({ restored: false, firstRunSample: null, nothingToBringBack: false, browserCopy: 'kept' })
       forgetWelcomeDecision()
       expect(welcomeDue()).toBe(false)
       expect(kept.get(WELCOME_KEY)).toBe('shown')
 
       kept.clear()
-      useKeeping.setState({ restored: false, firstRunSample: null, browserCopy: 'practice' })
+      useKeeping.setState({ restored: false, firstRunSample: null, nothingToBringBack: false, browserCopy: 'practice' })
       forgetWelcomeDecision()
       expect(welcomeDue()).toBe(false)
       expect(kept.has(WELCOME_KEY)).toBe(false)

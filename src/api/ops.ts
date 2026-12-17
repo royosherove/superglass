@@ -66,6 +66,7 @@ import { layCopies, shiftOnto, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
 import { blocksOf, group, groupsOf, groupWordByShape, groupWordsOf, settleGroups, ungroup, whyNoGroup } from '../model/group'
+import { grewPastInAll, heldInAll } from '../model/held'
 import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopsOf, isHomeLoopWide, patchedHomeLoop, putHomeLoop, whyNoHomeLoop, whyNoMember, withMember, withoutLostHomeLoops, withoutMember } from '../model/homeLoop'
 import type { HomeLoopCounts, HomeLoopTrip, LeftMember } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
@@ -81,6 +82,7 @@ import { asTextSizeField, boundMetBy, SHAPE_TEXT_SIZE, TEXT_SIZE_BOUNDS, TEXT_SI
 import type { TextSizeBound } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import { cleanText, FACTORY_LIMITS, isFactName, isOutcomeName, isUsableId as fileKeepsId, LIMITS, writtenTooLong } from '../model/validate'
+import type { TooManyInAll } from '../model/validate'
 import { connectorTest, matchShapes, nameKey as normal, SHAPE_KINDS, shapeTest } from '../model/shapeFilter'
 import type { ColorInput, ConnectorFilter, LayerRef, ShapeFilter, ShapeRef, StrictLookups } from '../model/shapeFilter'
 import type { Rect2 } from '../model/geometry'
@@ -1301,7 +1303,7 @@ const EXTENT = 100_000
 const CAMERA = 10_000_000
 const NAME_MAX = 200
 const LABEL_MAX = 10_000
-const MAX_LAYERS = 200
+const MAX_LAYERS = LIMITS.layers
 const MAX_WAYPOINTS = 200
 /** Most ops one batch may hold. */
 export const MAX_OPS = 10_000
@@ -3873,6 +3875,12 @@ const rename: Handler = (c, f, scope) => {
   return scope.diagramId === null ? { op: 'rename' } : { op: 'rename', id: scope.diagramId }
 }
 
+/** Refuses the operation that would make one more diagram inside a shape than the file of a drawing may hold; `maker` is what makes it. */
+function roomForADiagram(c: Context, maker: string): void {
+  const held = Object.keys(c.doc.diagrams ?? {}).length
+  if (held >= LIMITS.diagrams) c.fail(`the document holds ${held} diagrams inside shapes, as many as a file may (${LIMITS.diagrams}): ${maker} makes one more.`)
+}
+
 const createSubDiagram: Handler = (c, f, scope) => {
   const node = resolveShape(c, scope, f.peek('shape'), 'shape')
   const name = f.text('name', { max: NAME_MAX, empty: false, kept: 'name' })
@@ -3882,6 +3890,7 @@ const createSubDiagram: Handler = (c, f, scope) => {
     if (name !== undefined) c.warn(`${nameShape(node)} already explodes into ${show(existing.name)} (${existing.id}); the name was left as it is. Use { "op": "rename", "diagram": "${existing.id}", … } to change it.`)
     return { op: 'createSubDiagram', id: existing.id, created: false }
   }
+  roomForADiagram(c, 'createSubDiagram')
   const sub = newSubDiagram(name ?? subDiagramNameFor(node), c.ids.make('g'))
   // The factory gives the first layer a random id; ops promise predictable ones.
   const layerId = c.ids.make('l')
@@ -3939,8 +3948,7 @@ const wrapShapes: Handler = (c, f, scope) => {
   if (layer && !theirs.includes(layer)) {
     c.fail(`"layer" ${show(layerReference)} is ${nameLayer(layer)}, which none of these shapes stands on: the new shape stands on one of their layers (${listed(theirs.map(nameLayer))}). Name one of those, or leave "layer" out and it stands on the one that holds most of them.`)
   }
-  const held = Object.keys(c.doc.diagrams ?? {}).length
-  if (held >= LIMITS.diagrams) c.fail(`the document holds ${held} diagrams inside shapes, as many as a file may (${LIMITS.diagrams}): a wrap makes one more.`)
+  roomForADiagram(c, 'a wrap')
   const shape = joinsLook(wrapShape(c.doc, { concept: concept?.id, kind, label: label ?? '' }, id), c.doc.settings)
   const plan = planWrap(scope.content, picked.map((node) => node.id), shape, { layerId: layer?.id, grid: c.doc.settings.snapToGrid ? c.doc.settings.gridSize : undefined })
   if (!plan) return c.fail(`these shapes cannot be wrapped: fewer than two of them are shapes of ${scope.where}.`)
@@ -4077,16 +4085,6 @@ const unwrapShape: Handler = (c, f, scope) => {
 
 const COPY_EXAMPLE = '{ "op": "copyShapes", "shapes": ["Lint", "Unit tests"] }'
 
-/** How many shapes and connectors the whole document holds, the diagrams inside its shapes with it: what its file counts. */
-function heldInAll(doc: ArchDocument): { shapes: number; connectors: number } {
-  const held = { shapes: 0, connectors: 0 }
-  for (const { content } of allScopes(doc)) {
-    held.shapes += Object.keys(content.nodes).length
-    held.connectors += Object.keys(content.edges).length
-  }
-  return held
-}
-
 /**
  * Refuses where a layer that would take copies is hidden or locked, as a person's Paste is refused on such a
  * layer: the sentence names the layer and the operation that shows or unlocks it.
@@ -4189,7 +4187,7 @@ const copyShapes: Handler = (c, f, scope) => {
   const between = Object.values(scope.content.edges).filter((edge) => among.has(edge.source.nodeId) && among.has(edge.target.nodeId))
   const held = heldInAll(c.doc)
   const kept = (count: number, things: string, most: number): void => {
-    if (count > most) c.fail(`that would make ${count} ${things} in the document, and a document keeps ${most} at the most.`)
+    if (count > most) c.fail(`that would make ${counted(count)} ${things} in the document, and a document keeps ${counted(most)} at the most.`)
   }
   kept(held.shapes + originals.length, 'shapes', LIMITS.nodes)
   kept(held.connectors + between.length, 'connectors', LIMITS.edges)
@@ -4378,7 +4376,7 @@ const saveView: Handler = (c, f, scope) => {
   // "start" with nothing of the camera is about the mark alone: a view that is there keeps the camera it has.
   const markAlone = start !== undefined && [look, position, target, projection, zoom].every((field) => field === undefined)
   if (!view) {
-    if (views.length >= 200) c.fail('a diagram keeps 200 saved views at most.')
+    if (views.length >= LIMITS.views) c.fail(`a diagram keeps ${LIMITS.views} saved views at most.`)
     view = { id: c.ids.make('v'), name, pose }
     views.push(view)
   } else if (!markAlone) view.pose = pose
@@ -6260,6 +6258,10 @@ function loopsStanding(doc: ArchDocument): Map<ID | null, number> {
 
 const inAll = (standing: Map<ID | null, number>): number => [...standing.values()].reduce((sum, held) => sum + held, 0)
 
+/** Said to a batch that would leave a drawing with more shapes or connectors in all than the file of a drawing may hold. */
+const batchHoldsTooMany = ({ of, found, limit }: TooManyInAll): string =>
+  `this batch would leave the drawing with ${counted(found)} ${of}, and a drawing holds ${counted(limit)} at the most, so nothing was changed. Remove some first, or put part of it into another drawing.`
+
 /**
  * Whether a batch left more loops than a file keeps, in one diagram or in all of them together, and more than
  * stood there before it: the next reading of the file would leave the rest out. What stood before is counted
@@ -6428,6 +6430,9 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   }
   // Nor does a file keep more loops than so many: a batch may not leave more than stood before it.
   if (leftTooManyLoops(start, left)) throw new OpError(0, 'batch', NO_MORE_LOOPS_FIT)
+  // Nor is a file read that holds more shapes or connectors in all than so many: a batch may not grow a drawing past that.
+  const tooMany = grewPastInAll(doc, left)
+  if (tooMany) throw new OpError(0, 'batch', batchHoldsTooMany(tooMany))
   // And a decision keeps the name that each thing it is about has now, as it does after every edit on the page.
   const after = followDecisions(start, left)
   // Nor is a file read that is longer than so many characters: a batch may not leave a drawing that is written longer.

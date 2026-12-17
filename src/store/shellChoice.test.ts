@@ -2,7 +2,7 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { chooseShell, leanInUse, startShell, useLeanInUse } from './shellChoice'
+import { chooseShell, leanInUse, shellAtStart, startShell, useLeanInUse } from './shellChoice'
 
 /*
  * Which of the window's two interfaces is in use, the classic UI or the simple one (UI-v2): the person's own
@@ -81,6 +81,71 @@ describe('the interface a first run starts in', () => {
     })
     startShell(null, true)
     expect([leanInUse(), kept()]).toEqual([true, null])
+  })
+})
+
+describe('the interface the page will start in, asked before the start', () => {
+  /** What this browser keeps as its choice (null: no choice), what the address asks for, and whether this is a first run. */
+  const PAGES = [
+    [null, null, true],
+    [null, 'lean', true],
+    [null, 'full', true],
+    [null, null, false],
+    [null, 'lean', false],
+    ['lean', null, false],
+    ['lean', 'full', false],
+    ['lean', 'other', false],
+    ['full', null, false],
+    ['full', 'lean', false],
+    ['on', null, false],
+  ] as const
+
+  const keeps = (choice: string | null): void => {
+    localStorage.clear()
+    if (choice !== null) localStorage.setItem(KEY, choice)
+  }
+
+  it('is the simple UI at a first run, what this browser keeps after it, the classic UI where it keeps no choice, and what the address asks for over all three', () => {
+    const said = PAGES.map(([choice, asked, firstRun]) => {
+      keeps(choice)
+      return shellAtStart(asked, firstRun)
+    })
+    expect(said).toEqual(['lean', 'lean', 'full', 'full', 'lean', 'lean', 'full', 'lean', 'full', 'lean', 'full'])
+  })
+
+  it('says which interface is this browser\'s own where it is asked with no word of the address', () => {
+    expect(shellAtStart(null, true)).toBe('lean')
+    expect(shellAtStart(null)).toBe('full')
+    keeps('lean')
+    expect(shellAtStart(null)).toBe('lean')
+    keeps('full')
+    expect(shellAtStart(null)).toBe('full')
+  })
+
+  it('lays nothing and writes nothing, at a first run too', () => {
+    const writes = vi.spyOn(Storage.prototype, 'setItem')
+    expect(shellAtStart('lean', true)).toBe('lean')
+    expect(shellAtStart(null, true)).toBe('lean')
+    expect([leanInUse(), kept()]).toEqual([false, null])
+    expect(writes).not.toHaveBeenCalled()
+  })
+
+  it('is the interface that the start then puts in use, for every page', () => {
+    for (const [choice, asked, firstRun] of PAGES) {
+      keeps(choice)
+      const said = shellAtStart(asked, firstRun)
+      startShell(asked, firstRun)
+      expect(leanInUse(), `${choice}, ${asked}, ${firstRun}`).toBe(said === 'lean')
+    }
+  })
+
+  it('is the same where the browser refuses the write of a first run', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('refused')
+    })
+    const said = shellAtStart(null, true)
+    startShell(null, true)
+    expect([said, leanInUse()]).toEqual(['lean', true])
   })
 })
 

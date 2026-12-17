@@ -84,6 +84,13 @@ export interface KeepingStatus {
    */
   firstRunSample: string | null
   /**
+   * This page load started with nothing to bring back: no practice session, no example from a link, nothing that
+   * this browser kept. The stage then holds the first-run example (`firstRunSample` names it) or, where that
+   * could not be had, a blank diagram. False again once another diagram takes the stage, as `firstRunSample`
+   * turns null. Who asks whether this load is a first run reads this; who needs the example reads its id.
+   */
+  nothingToBringBack: boolean
+  /**
    * This tab's own view of the diagram on the stage is on its way back (`restoreView`): the page was reloaded,
    * and the diagram is shown as it was left. False for every other start, and false again once another diagram
    * takes the stage. Whoever shows a diagram the way it says it opens (its start view) leaves this one alone.
@@ -99,5 +106,6 @@ export const useKeeping = create<KeepingStatus>()(() => ({
   setAside: false,
   restored: false,
   firstRunSample: null,
+  nothingToBringBack: false,
   viewRestored: false,
 }))

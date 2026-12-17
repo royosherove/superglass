@@ -5,7 +5,7 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { setSingleKeysEnabled } from '../../commands/registry'
-import { SHAPE, TYPE_ADDS_A_SHAPE } from '../../factory/words/leanLines'
+import { TYPE_ADDS_A_SHAPE } from '../../factory/words/leanLines'
 import { createDocument } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
@@ -17,22 +17,43 @@ import { startSimpleWords } from '../../ui/lean/simpleWords'
 import { FirstRunHints } from './FirstRunHints'
 
 /*
- * The words on an empty plain diagram, in the classic UI and where the simple UI's (UI-v2's) tool line stands:
- * the last clause of the first line names the shapes on the left, or the tool line's first button. On the real
- * stores, with the simple UI's table of rewordings as its folder lays it. Where the words stand and when they
- * go is ./SceneOverlay.test.tsx's.
+ * The words on an empty plain diagram. In the classic UI, while the simple UI's (UI-v2's) folder is on its way
+ * and where its tool line failed: six lines, the first with the shapes on the left. Where the simple UI's tool
+ * line and foot stand, which say the rest a hand lower: the title, the keyboard's way by what a typed letter
+ * does, and the pointer's way. On the real stores, with the simple UI's table of rewordings as its folder lays it. Where the
+ * words stand and when they go is ./SceneOverlay.test.tsx's.
  */
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 let host: HTMLDivElement
 let root: Root
+const HINT = '[data-testid="first-run-hints"]'
+const title = () => host.querySelector(`${HINT} .so-hints__title`)?.textContent
+/** Every line under the title. */
+const lines = () => [...host.querySelectorAll(`${HINT} li`)].map((line) => line.textContent)
 /** The first line of the list, and the two keys that it prints. */
-const first = () => host.querySelector('[data-testid="first-run-hints"] li')
+const first = () => host.querySelector(`${HINT} li`)
 const keys = () => [...(first()?.querySelectorAll(':scope > kbd') ?? [])].map((key) => key.textContent)
-/** The line with its last clause `clause`, around the keys as the page prints them. */
-const lineWith = (clause: string): string => `Press ${keys()[0]}, then ${keys()[1]}, to add a box and type its name, ${clause}`
+/** The line of the two keys, around the keys as the page prints them; and the same with its last clause. */
+const twoKeys = (): string => `Press ${keys()[0]}, then ${keys()[1]}, to add a box and type its name`
 const CLASSIC = 'or drag a shape in from the left'
+/** The pointer's way, which the simple UI keeps under the keyboard's. */
+const BY_POINTER = 'Double-click anywhere to add a box and start typing'
+const classicLine = (): string => `${twoKeys()}, ${CLASSIC}`
+/** The six lines of the classic UI on a flat drawing, each key as the page prints it. */
+const SIX = [
+  /^Press \S+, then \S+, to add a box and type its name, or drag a shape in from the left$/,
+  /^Double-click anywhere to add a box and start typing$/,
+  /^Drag from a dot on a shape to connect it to another$/,
+  /^Drop an SVG picture here to make a shape of it$/,
+  /^Press \S+ to walk around it in 3D$/,
+  /^Press \S+ to find every command$/,
+]
+function saysTheSixLines(where: string): void {
+  expect(lines(), where).toHaveLength(SIX.length)
+  for (const [n, line] of lines().entries()) expect(line, `${where}: line ${n + 1}`).toMatch(SIX[n])
+}
 
 beforeEach(() => {
   useDoc.getState().setDocument(createDocument('Untitled diagram'))
@@ -53,29 +74,13 @@ afterEach(() => {
 describe('the first line on an empty plain diagram', () => {
   it('names two keys and, last, the shapes on the left, in the classic UI; and the same while the simple UI’s folder is on its way (a guard)', () => {
     expect(keys()).toHaveLength(2)
-    expect(first()?.textContent).toBe(lineWith(CLASSIC))
+    expect(first()?.textContent).toBe(classicLine())
     act(() => startShell('lean'))
-    expect(first()?.textContent).toBe(lineWith(CLASSIC))
-  })
-
-  it('names “Shape…” under the drawing in the place of the shapes on the left where the simple UI’s tool line stands; where the tool line failed, and back in the classic UI, it is the classic clause again', () => {
-    startSimpleWords()
-    act(() => {
-      startShell('lean')
-      folderHasCome()
-    })
-    expect(first()?.textContent).toBe(lineWith(`or pick a shape from “${SHAPE}” under the drawing`))
-    act(() => toolLineFailed())
-    expect(first()?.textContent).toBe(lineWith(CLASSIC))
-    act(() => startShell('full'))
-    expect(first()?.textContent).toBe(lineWith(CLASSIC))
+    expect(first()?.textContent).toBe(classicLine())
   })
 })
 
-describe('the first line where the simple UI teaches typing', () => {
-  const BY_TOOL_LINE = `or pick a shape from “${SHAPE}” under the drawing`
-  const TYPED = `${TYPE_ADDS_A_SHAPE}, ${BY_TOOL_LINE}`
-
+describe('under the title where the simple UI’s tool line and foot stand', () => {
   beforeAll(() => registerAllCommands())
   beforeEach(() => {
     startSimpleWords()
@@ -89,31 +94,35 @@ describe('the first line where the simple UI teaches typing', () => {
     setSingleKeysEnabled(true)
   })
 
-  it('says that typing adds a shape, and prints no key, where a typed letter starts the name of a shape and the tool line stands', () => {
-    expect(first()?.textContent).toBe(TYPED)
-    expect(keys()).toHaveLength(0)
+  it('stand two lines: that typing adds a shape, with no key and no clause after it, where a typed letter starts the name of a shape, and the pointer’s way; flat and in 3D', () => {
+    expect([title(), lines(), keys()]).toEqual(['This diagram is empty', [TYPE_ADDS_A_SHAPE, BY_POINTER], []])
+    act(() => useUI.setState({ viewMode: '3d' }))
+    expect(lines()).toEqual([TYPE_ADDS_A_SHAPE, BY_POINTER])
   })
 
-  it('teaches the two keys again, with no reload, once typed letters run shortcuts, and typing again when they start a name', () => {
+  it('stand two lines: the two keys, with no clause after them, once typed letters run shortcuts, and the pointer’s way; and typing again, with no reload, when they start a name', () => {
     act(() => chooseTypedLetters('shortcuts'))
     expect(keys()).toHaveLength(2)
-    expect(first()?.textContent).toBe(lineWith(BY_TOOL_LINE))
+    expect(lines()).toEqual([twoKeys(), BY_POINTER])
     act(() => chooseTypedLetters('shape'))
-    expect(first()?.textContent).toBe(TYPED)
+    expect(lines()).toEqual([TYPE_ADDS_A_SHAPE, BY_POINTER])
   })
 
-  it('says what it said while single-key shortcuts are off, and typing again when they are on', () => {
+  it('stands the pointer’s way alone under the title while single-key shortcuts are off: a letter does nothing there and no dead key is taught; and typing again when they are on', () => {
     act(() => setSingleKeysEnabled(false))
-    expect(first()?.textContent).toBe(lineWith(BY_TOOL_LINE))
+    expect([title(), lines()]).toEqual(['This diagram is empty', [BY_POINTER]])
+    act(() => chooseTypedLetters('shortcuts'))
+    expect(lines()).toEqual([BY_POINTER])
+    act(() => chooseTypedLetters('shape'))
     act(() => setSingleKeysEnabled(true))
-    expect(first()?.textContent).toBe(TYPED)
+    expect(lines()).toEqual([TYPE_ADDS_A_SHAPE, BY_POINTER])
   })
 
-  it('says the classic line where the tool line failed, and in the classic UI', () => {
+  it('stand the six lines of the classic UI, to the letter, where the tool line failed, and in the classic UI', () => {
     act(() => toolLineFailed())
-    expect(first()?.textContent).toBe(lineWith(CLASSIC))
+    saysTheSixLines('the tool line failed')
     act(() => startShell('full'))
-    expect(keys()).toHaveLength(2)
-    expect(first()?.textContent).toBe(lineWith(CLASSIC))
+    saysTheSixLines('the classic UI')
+    expect(first()?.textContent).toBe(classicLine())
   })
 })

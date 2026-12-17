@@ -10,7 +10,7 @@ import { playStartsNoRun } from '../factory/picture'
 import { nameNow } from '../factory/words'
 import { initPersistence, inPractice, useKeeping } from '../persistence'
 import { startRemoteSync } from '../remote'
-import { nameAddedViewsBy, readTheShelfBy } from '../remote/uiActions'
+import { nameAddedViewsBy, openDrawingsBy, readTheShelfBy } from '../remote/uiActions'
 import { showOpeningView } from '../samples/browser/open'
 import { bridge } from '../scene/bridge'
 import { startLiveChanges } from '../scene/liveChanges'
@@ -27,6 +27,7 @@ import { fetchLeanInUse } from './leanFolder'
 import { FACTORY_LENSES, isAddedView, isBuiltInView, useUI, withView } from '../store/uiStore'
 import type { FactoryLens } from '../store/uiStore'
 import { honourStartViews } from '../ui/canvas/startView'
+import { showInTab } from '../ui/docTabs/linked'
 import { layCopiedPacksAtStart } from '../ui/myShapes/start'
 import { chooseLayerNames } from '../ui/settings/layerNameChoices'
 import { playStartsNoRunHere } from '../ui/factory/picture/actions'
@@ -124,6 +125,7 @@ export function boot(): void {
   // What the agent opened is said with the word on the view's tab, also for a view that was added.
   nameAddedViewsBy(viewName)
   readTheShelfBy(readTheWorkspace)
+  openDrawingsBy(showInTab)
   layCopiedPacksAtStart()
   startExtensions()
   startStoreSync()

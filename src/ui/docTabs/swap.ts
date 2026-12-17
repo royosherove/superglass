@@ -1,5 +1,5 @@
 import { withFront } from '../../docTabs/tabs'
-import { shownAsKept, shownAsWorkspaceHas } from '../../docTabs/words'
+import { shownAsKept, shownAsWorkspaceHas, undoStartsAgain } from '../../docTabs/words'
 import type { ArchDocument } from '../../model/types'
 import { notify } from '../../persistence/notify'
 import { linkedDocumentId } from '../../persistence/opened'
@@ -22,9 +22,10 @@ import { giveBack, hasChangesToLose, takeOf } from './taken'
  * noting the same of the one that leaves. A switch says nothing and asks nothing.
  *
  * Three roads, each named once here: the plain one (`plainRoad`); a diagram of the workspace, which comes back
- * as the workspace has it now and linked again (`workspaceRoad`); and a tab whose diagram some door has put on
- * the stage already (`arriveAt`), where nothing is put away a second time. On the last two, what others changed
- * in the workspace's diagram while its tab was behind comes back flagged (`flagChangedBehind`).
+ * as the workspace has it now and linked again (`workspaceRoad`), with its Undo steps where that is the diagram
+ * as its tab left it (`stepsComeBack`); and a tab whose diagram some door has put on the stage already
+ * (`arriveAt`), where nothing is put away a second time. On the last two, what others changed in the
+ * workspace's diagram while its tab was behind comes back flagged (`flagChangedBehind`).
  */
 
 /** True while a switch has the stage: another diagram that arrives meanwhile is the switch's own and no opening. */
@@ -79,8 +80,21 @@ function plainRoad(coming: Kept): void {
 }
 
 /**
- * The diagram as the workspace has it now, linked again, without its Undo steps. Where the workspace does not
- * answer, the kept copy comes by the plain road and the app says so.
+ * The Undo and Redo steps that the tab kept, for the workspace's diagram as the link has just laid it on the
+ * stage. They come back where that is, to the letter, the diagram as the tab left it: a person who only looked
+ * at another tab has not given up their Undo. Where the file holds another drawing by now they do not, for they
+ * would undo into a drawing that is no longer there, and that is said once. A tab that kept no step lost none.
+ */
+function stepsComeBack(coming: Kept): void {
+  if (coming.past.length + coming.future.length === 0) return
+  const { doc } = useDoc.getState()
+  if (heldInFile([coming.doc], doc) !== undefined) useDoc.setState({ past: coming.past, future: coming.future })
+  else useUI.getState().toast(undoStartsAgain(doc.name))
+}
+
+/**
+ * The diagram as the workspace has it now, linked again, with the Undo steps that are still its own
+ * (`stepsComeBack`). Where the workspace does not answer, the kept copy comes by the plain road and the app says so.
  *
  * @returns whether the diagram has the stage: false where the person put another drawing there before the
  *   workspace answered, which leaves the stage theirs and the tab where it was, and says nothing
@@ -92,7 +106,10 @@ async function workspaceRoad(coming: Kept, place: string): Promise<boolean> {
     putAwayStage()
   })
   if (linked === null) return false
-  if (linked) return true
+  if (linked) {
+    stepsComeBack(coming)
+    return true
+  }
   plainRoad(coming)
   useUI.getState().toast(shownAsKept(coming.doc.name))
   return true

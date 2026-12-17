@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'openDrawing' | 'page' | 'phaseStage' | 'fromPhase' | 'newFrom' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'page' | 'phaseStage' | 'fromPhase' | 'newFrom' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -411,6 +411,19 @@ const WAYS: AgentWayTable['ways'] = {
   // The clipboard.
   'file.copyImage': { person: 'browser' },
   'file.copyImage.selection': { person: 'browser' },
+  // An agent names the diagram of the workspace that it opens and walks no list of the browser. A diagram that this browser alone keeps, and a file on the disk of the person, have no id in the workspace: those the person opens.
+  'file.reopenPrevious': { view: 'openDrawing' },
+  'file.recent.1': { view: 'openDrawing' },
+  'file.recent.2': { view: 'openDrawing' },
+  'file.recent.3': { view: 'openDrawing' },
+  'file.recent.4': { view: 'openDrawing' },
+  'file.recent.5': { view: 'openDrawing' },
+  'file.recent.6': { view: 'openDrawing' },
+  'file.recent.7': { view: 'openDrawing' },
+  'file.recent.8': { view: 'openDrawing' },
+  'file.recent.9': { view: 'openDrawing' },
+  // Opens the window of all recent diagrams for the person; an agent reads the diagrams of the workspace from a tool.
+  'file.recent.all': { tool: 'list_diagrams', chat: true },
   // Forgets what this browser opened lately, with no way back.
   'file.recent.clear': { person: 'destroys' },
   // An agent exports by a tool, which the chat of the app does not have.
@@ -825,18 +838,6 @@ const OWED: AgentWayTable['owed'] = {
   // The signs for waiting work and the spotlight are kept by the page alone: no action sets them.
   'factory.waits': 'unplanned',
   'factory.present.spotlight': 'unplanned',
-  // No action puts another drawing on the stage of the person.
-  'file.reopenPrevious': 'openDrawing',
-  'file.recent.1': 'openDrawing',
-  'file.recent.2': 'openDrawing',
-  'file.recent.3': 'openDrawing',
-  'file.recent.4': 'openDrawing',
-  'file.recent.5': 'openDrawing',
-  'file.recent.6': 'openDrawing',
-  'file.recent.7': 'openDrawing',
-  'file.recent.8': 'openDrawing',
-  'file.recent.9': 'openDrawing',
-  'file.recent.all': 'openDrawing',
   // No action opens a window of the app on the page of the person: the Export window, the examples, Settings.
   'file.export': 'open',
   'file.examples': 'open',

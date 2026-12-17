@@ -14,7 +14,7 @@ import { NAME } from '../name.mjs'
 import { stopCount } from '../runDebug/words'
 import { shapeTest } from '../model/shapeFilter'
 import { isUsableId } from '../model/validate'
-import { closest, Fields, isRecord, show } from './fields'
+import { closest, Fields, isRecord, LONGEST_FOUND_ID, show } from './fields'
 import { readShapeFilter } from './filterRead'
 import { quoted, textSaid } from './labelSaid'
 
@@ -154,6 +154,12 @@ export type UiAction =
   | ({ type: 'openDiagram'; shape: ID } & EvenPresenting)
   /** Closes the open inner diagram and goes back to the one it belongs to. */
   | ({ type: 'closeDiagram' } & EvenPresenting)
+  /**
+   * Brings another diagram of the workspace to the stage (`drawing`: the id the workspace knows it by), as a
+   * press on a Diagram shape that links to it does: its tab comes to the front, or it opens in a new tab beside
+   * the one in front. Nothing a person has open is closed. The last action of its list; it goes to one page.
+   */
+  | { type: 'openDrawing'; drawing: string }
   /** Shows a short message. */
   | { type: 'toast'; message: string; tone?: 'info' | 'success' | 'error' }
   /**
@@ -186,7 +192,7 @@ export type UiAction =
    */
   | { type: 'flow'; do?: UiFlowVerb; only?: string[] }
 
-export const UI_ACTION_TYPES = ['select', 'showOnly', 'showAll', 'focusLayers', 'view', 'openDiagram', 'closeDiagram', 'toast', 'factory', 'playback', 'breakpoint', 'flow'] as const
+export const UI_ACTION_TYPES = ['select', 'showOnly', 'showAll', 'focusLayers', 'view', 'openDiagram', 'closeDiagram', 'openDrawing', 'toast', 'factory', 'playback', 'breakpoint', 'flow'] as const
 
 /** The words that turn the slide of a presentation: to the next one, to the one before, and to the start. */
 export const SLIDE_WORDS = ['next', 'back', 'first'] as const
@@ -312,8 +318,10 @@ export function refusedBecause(sentence: string): string {
   return `${DID.refused}: ${sentence}`
 }
 
-/** The actions that are held back while a page presents, unless they carry `evenPresenting: true`: the ones that change the person's view, and a breakpoint, which is no part of a talk and takes no `evenPresenting`. A scenario, the playback and a message are how an agent drives a talk, and are obeyed. */
-export const HELD_WHILE_PRESENTING: ReadonlyArray<UiAction['type']> = ['view', 'select', 'showOnly', 'focusLayers', 'openDiagram', 'closeDiagram', 'breakpoint']
+/** The actions that are held back while a page presents, unless they carry `evenPresenting: true`: the ones that change the person's view, and those of `TO_ONE_PAGE`, which are no part of a talk and take no `evenPresenting`. A scenario, the playback and a message are how an agent drives a talk, and are obeyed. */
+export const HELD_WHILE_PRESENTING: ReadonlyArray<UiAction['type']> = ['view', 'select', 'showOnly', 'focusLayers', 'openDiagram', 'closeDiagram', 'openDrawing', 'breakpoint']
+/** The actions that go to one page alone, the one whose view the server holds: a breakpoint, which that page keeps, and another diagram of the workspace, which opens among the tabs of one page. */
+export const TO_ONE_PAGE: ReadonlyArray<UiAction['type']> = ['breakpoint', 'openDrawing']
 /** What an agent is told of an action that was held back because the person presents. */
 export const HELD_FOR_TALK_SAID = 'The person is presenting: their view was left alone. Use show_scenario to drive the talk.'
 /** `did` of an action held back while the person presents. */
@@ -873,6 +881,13 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         if (current === null) return fail('no inner diagram is open: the main diagram is on the stage.')
         current = parentOf(current)
         return { type: 'closeDiagram', ...even() }
+      case 'openDrawing': {
+        known(['drawing'])
+        if (typeof raw.drawing !== 'string' || raw.drawing.trim() === '') return fail(`"drawing" must be the id of a diagram of the workspace (list_diagrams and GET /api/diagrams name them), not ${show(raw.drawing)}.`)
+        if (raw.drawing.length > LONGEST_FOUND_ID) return fail(`"drawing" is ${raw.drawing.length} letters long: the id of a diagram is ${LONGEST_FOUND_ID} at the most.`)
+        if (index < list.length - 1) return fail('another diagram comes to the stage, and an action after it would be about that one: send "openDrawing" last in its list.')
+        return { type: 'openDrawing', drawing: raw.drawing }
+      }
       case 'factory': {
         // `overlay` is the lens by the name it had before (12.3): what was written against the tools as built still reads.
         known(['mode', 'view', 'scenario', 'part', 'whatIf', 'lens', 'overlay', 'present', 'slide'])
@@ -1319,6 +1334,14 @@ export function toldBack(report: ViewReport): string {
   if (report.sees) lines.push(report.sees)
   if (report.note) lines.push(report.note)
   return lines.join('\n')
+}
+
+/**
+ * Whether a list asked for another diagram of the workspace and a page said of it anything but that it opened
+ * it. A door then does not say that the list was done: what became of it is the page's word, which `toldBack` gives.
+ */
+export function leftUnopened(sent: { actions: readonly UiAction[] } & ViewReport): boolean {
+  return sent.actions.at(-1)?.type === 'openDrawing' && Array.isArray(sent.did) && !didSomething(sent.did.at(-1) ?? '')
 }
 
 /** The lines of what a page says of its camera, its window, the layers set aside and the person's hand; none from a tab that says none of it. */

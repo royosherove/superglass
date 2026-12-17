@@ -50,8 +50,17 @@ export function chooseShell(shell: Shell): void {
 }
 
 /**
- * The interface the page starts in: what the address asks for, for this load alone; else what this browser
- * keeps; else the classic UI. The address is never kept.
+ * The interface the page will start in, asked without laying it: what the address asks for, for this load
+ * alone; else what this browser keeps; else the simple UI at a first run and the classic UI otherwise. Asked
+ * with no word of the address it says which interface is this browser's own. Nothing is written and nothing is
+ * put in use: the start does both by this answer (`startShell`), so the two cannot differ.
+ */
+export function shellAtStart(asked: string | null, firstRun = false): Shell {
+  return SHELLS.find((shell) => shell === asked) ?? savedChoice(KEY, SHELLS, firstRun ? 'lean' : 'full')
+}
+
+/**
+ * Puts the interface the page starts in (`shellAtStart`) in use. The address is never kept.
  *
  * A first run is in the simple UI and keeps that choice at once, the one write of the start. As a person works
  * the app keeps other things in this browser, so without that write the second load would find keys of the app
@@ -59,8 +68,6 @@ export function chooseShell(shell: Shell): void {
  * a first run is in the simple UI all the same.
  */
 export function startShell(asked: string | null, firstRun = false): void {
-  const unchosen: Shell = firstRun ? 'lean' : 'full'
-  if (firstRun) saveText(KEY, unchosen)
-  const named = SHELLS.find((shell) => shell === asked)
-  putInUse(named ?? savedChoice(KEY, SHELLS, unchosen))
+  if (firstRun) saveText(KEY, 'lean')
+  putInUse(shellAtStart(asked, firstRun))
 }

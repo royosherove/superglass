@@ -13,7 +13,7 @@ export interface UpdateCardFacts {
   firstCard: boolean
   /** The welcome card is this page load's. */
   welcome: boolean
-  /** The page started on the first-run example. */
+  /** The page started with nothing to bring back: on the first-run example, or blank where it could not be had. */
   firstRun: boolean
   /** The tab is a practice session. */
   practice: boolean

@@ -7,10 +7,10 @@ import { setTimeout as later } from 'node:timers/promises'
 import { isatty } from 'node:tty'
 import { DEFAULT_MAX_BODY } from '../server'
 import { DIAGRAM_FILE_BYTES } from '../server/workspace'
-import { drawingTooLong } from '../src/api/tooLongSaid'
+import { drawingTooLong, notWritten } from '../src/api/tooLongSaid'
 import { flattenToRoot } from '../src/model/diagrams'
 import type { ArchDocument } from '../src/model/types'
-import { keptNamed, parseDocument, serializeDocument, writtenTooLong } from '../src/model/validate'
+import { DocumentError, keptNamed, parseDocument, serializeDocument, writtenTooLong } from '../src/model/validate'
 import type { KeptNamed } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { parserSaid } from './args'
@@ -157,7 +157,10 @@ export function bytesOf(file: string, taken: Taken): Promise<Buffer> {
   return readOf(file, taken, bytesUpTo)
 }
 
-/** @throws CliError (exit 3) when there is no such file, (exit 4) when it is too large or not a Superglass diagram */
+/** The refusal of a file that the reader of a drawing refuses as too large: an undo steps back from it all the same. */
+export class TooLargeToOpen extends CliError {}
+
+/** @throws CliError (exit 3) when there is no such file, (exit 4) when it is too large (`TooLargeToOpen` where the reader of a drawing says so) or not a Superglass diagram */
 export async function readDiagramFile(file: string): Promise<{ document: ArchDocument; warnings: string[]; kept: KeptNamed; written: () => unknown }> {
   const text = await textOf(file, DIAGRAM_FILE)
   try {
@@ -165,27 +168,45 @@ export async function readDiagramFile(file: string): Promise<{ document: ArchDoc
     // The text was read as JSON a moment ago, without the byte-order mark that an editor may lead it with.
     return { document: parsed.doc, warnings: parsed.warnings, kept: keptNamed(parsed.kept), written: () => JSON.parse(text.replace(/^\uFEFF/, '')) }
   } catch (error) {
-    throw new CliError(`${pathSaid(file)} cannot be opened: ${parserSaid(error)}`, EXIT.refused)
+    const said = `${pathSaid(file)} cannot be opened: ${parserSaid(error)}`
+    throw error instanceof DocumentError && error.kind === 'too-large' ? new TooLargeToOpen(said, EXIT.refused) : new CliError(said, EXIT.refused)
   }
 }
 
 /**
- * Writes the document in its file form (root diagram open), creating the folder when needed. A drawing whose file
- * would be longer than a drawing file may be is refused before a folder or a file is made: it would not be read again.
+ * The text of a drawing's file (root diagram open), read by the reader of a file before it is handed on. A drawing
+ * whose file would be longer than a drawing file may be, or that the reader refuses, has no text: it would not be
+ * read again.
  */
-export async function writeDiagramFile(file: string, document: ArchDocument): Promise<void> {
+export function diagramFileText(document: ArchDocument): string {
   const tooLong = writtenTooLong(document)
   if (tooLong) throw new CliError(drawingTooLong(tooLong), EXIT.refused)
+  const text = serializeDocument(flattenToRoot(document))
+  try {
+    parseDocument(text)
+  } catch (error) {
+    throw error instanceof DocumentError ? new CliError(notWritten(parserSaid(error)), EXIT.refused) : error
+  }
+  return text
+}
+
+/** Writes the text of a drawing's file (`diagramFileText`), creating the folder when needed. */
+export async function writeDiagramText(file: string, text: string): Promise<void> {
   const dir = path.dirname(file)
   await mkdir(dir, { recursive: true })
   const temporary = path.join(dir, `.${path.basename(file)}.${randomBytes(6).toString('hex')}.tmp`)
   try {
-    await writeFile(temporary, serializeDocument(flattenToRoot(document)), 'utf8')
+    await writeFile(temporary, text, 'utf8')
     await rename(temporary, file)
   } catch (error) {
     await rm(temporary, { force: true }).catch(() => undefined)
     throw error
   }
+}
+
+/** Writes the document in its file form. A drawing that has no text to write is refused before a folder or a file is made. */
+export async function writeDiagramFile(file: string, document: ArchDocument): Promise<void> {
+  await writeDiagramText(file, diagramFileText(document))
 }
 
 /** Opens a file to replace what it holds, or makes it, and follows no link at its name; a system without that flag (Windows) reads it as nothing. */

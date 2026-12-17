@@ -32,7 +32,7 @@ import {
 } from '../src/api'
 import type { UiAction, UiFactoryView, UiFollow, ViewState } from '../src/api'
 import { wellFormed } from '../src/api/fields'
-import { UI_ACTION_TYPES, addedViewPlays, addedViewRefused, innerDiagram, isAddedViewId, personNowSees, readDid } from '../src/api/view'
+import { TO_ONE_PAGE, UI_ACTION_TYPES, addedViewPlays, addedViewRefused, didSomething, innerDiagram, isAddedViewId, personNowSees, readDid } from '../src/api/view'
 import { show, showBare } from '../src/api/fields'
 import type { UiView } from '../src/api/view'
 import { variableValue } from '../src/api/variables.mjs'
@@ -48,7 +48,7 @@ import { noAgents } from './agent/none'
 import { newerRelease } from './updateCheck'
 import type { UpdateCheck } from './updateCheck'
 import { createVoiceService } from './voice'
-import { NO_PAGE_FOR_BREAKPOINT, NO_PAGE_SAID, createViewAnswers, keptOfSaid, keptReportStays, onePageSaid, pagesSaid } from './viewReach'
+import { NO_PAGE_FOR_BREAKPOINT, NO_PAGE_FOR_DRAWING, NO_PAGE_SAID, OPENS_ON_ONE_PAGE, createViewAnswers, keptOfSaid, keptReportStays, nowShowsSaid, onePageSaid, pagesSaid } from './viewReach'
 import { connectRoutes } from './connect'
 import { extensionRoutes, openExtensionShelf } from './extensions'
 import type { ExtensionShelf } from './extensions'
@@ -428,6 +428,18 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     return only === undefined ? tabsOn(id) : told.length
   }
   const viewAnswers = createViewAnswers()
+  /**
+   * Refuses the last action of a list, which names a diagram that the workspace cannot give, under the head of
+   * that action. One that it does not have is refused as an action that names anything that is not there, with
+   * where the diagrams are listed; one whose file cannot be read keeps the status and the sentence that the
+   * workspace gives of it. Any other failure is passed on as it is.
+   */
+  const noSuchDrawing = (actions: readonly UiAction[]) => (error: unknown): never => {
+    if (!(error instanceof WorkspaceError) || (error.code !== 'not-found' && error.code !== 'unreadable')) throw error
+    const head = `actions[${actions.length - 1}] (openDrawing): `
+    if (error.code === 'unreadable') throw new HttpError(error.status, `${head}${error.message}`)
+    throw new HttpError(400, `${head}${error.message} list_diagrams and GET /api/diagrams name the diagrams that it has.`)
+  }
   const fail = (status: number, message: string): never => {
     throw new HttpError(status, message)
   }
@@ -804,21 +816,35 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if (chat !== undefined && typeof chat !== 'string') throw new HttpError(400, '"chat" must be the id of the chat whose agent asks.')
       const held = chat !== undefined && actions.some((action) => action.type === 'factory' && action.present === true) ? agent.presentRefused(chat, id) : null
       if (held !== null) throw new HttpError(403, held)
-      // A breakpoint is kept by the page: a list that holds such an action goes to the one page whose view is held here, the one that the caller was shown.
-      const onePage = actions.some((action) => action.type === 'breakpoint') ? (views.get(id)?.by ?? null) : undefined
-      if (onePage !== undefined && (onePage === null || ![...(followers.get(id) ?? [])].some((follower) => follower.client === onePage))) throw new HttpError(409, NO_PAGE_FOR_BREAKPOINT)
+      // Another diagram of the workspace, which the last action of a list may name: the workspace is asked for it by its id before any page is told.
+      const last = actions.at(-1)
+      const coming = last?.type === 'openDrawing' ? await workspace.get(last.drawing).catch(noSuchDrawing(actions)) : undefined
+      // A breakpoint is kept by the page, and a diagram opens among the tabs of one: a list that holds such an action goes to the one page whose view is held here, the one that the caller was shown.
+      const onePage = actions.some((action) => TO_ONE_PAGE.includes(action.type)) ? (views.get(id)?.by ?? null) : undefined
+      if (onePage !== undefined && (onePage === null || ![...(followers.get(id) ?? [])].some((follower) => follower.client === onePage))) throw new HttpError(409, coming === undefined ? NO_PAGE_FOR_BREAKPOINT : NO_PAGE_FOR_DRAWING)
       const following = followedAfter(stored.document, actions, views.get(id)?.view)
       // `"report": true`: the request is numbered, and answered when a page has said what it did (docs/api.md, "The view").
       // Only where a page that answers has reported: a page of a build before it never says what it did, and nobody waits for it.
       const request = isRecord(body) && body.report === true && views.get(id)?.view.hand !== undefined ? viewAnswers.number() : undefined
+      const before = views.get(id)
       const tabs = relay(id, actions, clientOf(req), stored.revision, named === undefined ? undefined : diagram, request, onePage ?? undefined)
       const page = request === undefined ? undefined : await viewAnswers.answer(request, tabs)
+      // A page that went to the diagram it was asked for says the view of that one: it is read against that diagram, and is kept no longer as the view of this one.
+      // While another page still shows this one, the view from before the opening stands again: a view is forgotten with the last page that shows the diagram.
+      const went = coming !== undefined && page != null && didSomething(page.did.at(-1) ?? '') ? coming : undefined
+      if (went !== undefined && views.get(id)?.by === onePage) {
+        const shownElsewhere = [...(followers.get(id) ?? [])].some((follower) => follower.tab && follower.client !== onePage)
+        if (before !== undefined && shownElsewhere) views.set(id, before)
+        else views.delete(id)
+      }
+      const shown = (went ?? stored).document
+      const onePageEnds = went !== undefined ? '' : onePageSaid(tabsOn(id), coming === undefined ? undefined : OPENS_ON_ONE_PAGE)
       const toldBack =
         page === undefined || tabs === 0
           ? {}
           : page === null
             ? { did: null, note: NO_PAGE_SAID }
-            : { did: page.did, view: page.view, text: describeView(page.view, stored.document), sees: `${personNowSees(page.view, stored.document)}${onePage === undefined ? pagesSaid(tabs) : onePageSaid(tabsOn(id))}` }
+            : { did: page.did, view: page.view, text: describeView(page.view, shown), sees: `${went === undefined ? '' : nowShowsSaid(went.id)}${personNowSees(page.view, shown)}${onePage === undefined ? pagesSaid(tabs) : onePageEnds}`, ...(went === undefined ? {} : { shows: went.id }) }
       // `moved`: the tab that reported last was showing another diagram and has been taken to the one named.
       const moved = named !== undefined && tabs > 0 && diagram !== open
       // `following`: the piece of work the tab follows after a `follow`, as the run says it (null: none); `note`: when that is not the one asked for.

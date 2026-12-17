@@ -1,4 +1,4 @@
-import { LIMITS } from '../model/validate'
+import { DocumentError, LIMITS, parseDocument } from '../model/validate'
 import type { WrittenTooLong } from '../model/validate'
 
 /**
@@ -40,3 +40,20 @@ export const fileTooLong = (found: WrittenTooLong, done: 'saved' | 'exported' | 
  * where a save would be refused: what the refusal would say.
  */
 export const alsoTooLongToSave = (found: WrittenTooLong): string => `It is also too long to be saved as one file: ${itsFile(found)}${holds()}. ${WHAT_TO_DO}`
+
+/**
+ * Said where a drawing was about to be written and the reader of a file would not open it again: what that reader
+ * says (`why`), and that the drawing on the disk is what it was: not written by a door, not saved or exported by a person.
+ */
+export const notWritten = (why: string, done: 'written' | 'saved' | 'exported' = 'written'): string => `${why} Nothing was ${done}.`
+
+/** What the reader of a file says of a text that it would not open again; nothing of a text that it opens. */
+export function readerRefuses(text: string): string | undefined {
+  try {
+    parseDocument(text)
+    return undefined
+  } catch (error) {
+    if (error instanceof DocumentError) return error.message
+    throw error
+  }
+}

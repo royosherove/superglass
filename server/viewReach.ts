@@ -1,3 +1,4 @@
+import { idToCopy } from '../src/api/fields'
 import { didSomething, REPORT_WAIT_MS, SEEN_HOLDS_MS } from '../src/api/view'
 import type { ViewState } from '../src/api/view'
 
@@ -93,9 +94,20 @@ export function pagesSaid(pages: number): string {
  */
 export const NO_PAGE_FOR_BREAKPOINT = 'No page has said what it shows of this diagram, or that page has closed. A breakpoint is kept by one page: read the view first, then send the action again.'
 
-/** How the answer to a numbered request ends where its list went to one page of several: a list that holds a breakpoint action. */
-export function onePageSaid(pages: number): string {
-  return pages > 1 ? ` ${pages} pages have it open; a breakpoint is kept by each page, so this list went to this one alone.` : ''
+/** What a list that opens another diagram of the workspace is refused with there: the diagram opens among the tabs of one page. */
+export const NO_PAGE_FOR_DRAWING = 'No page has said what it shows of this diagram, or that page has closed. Another diagram is opened on one page: read the view first, then send the action again.'
+
+/** Why a list that opens another diagram goes to one page, for `onePageSaid`. */
+export const OPENS_ON_ONE_PAGE = 'another diagram is opened on one page'
+
+/** How a page that went to the diagram it was asked for is said, before what its person sees there. */
+export function nowShowsSaid(id: string): string {
+  return `The page now shows the diagram ${idToCopy(id)}. `
+}
+
+/** How the answer to a numbered request ends where its list went to one page of several, and `why` it did: a list that holds a breakpoint action, or one that opens another diagram. */
+export function onePageSaid(pages: number, why = 'a breakpoint is kept by each page'): string {
+  return pages > 1 ? ` ${pages} pages have it open; ${why}, so this list went to this one alone.` : ''
 }
 
 /** The last line of what `GET …/ui` says of a diagram that more than one page has open: whose view the text is. Nothing for one page or none. */

@@ -363,6 +363,6 @@ describe('what copyShapes refuses, with nothing changed', () => {
     const full = start()
     for (let at = Object.keys(full.nodes).length; at < LIMITS.nodes - 1; at++) full.nodes[`f${at}`] = { ...full.nodes.d, id: `f${at}`, position: { x: 1000 + at * 200, z: 4000 } }
     expect(refusal(full, [{ op: 'copyShapes', shapes: ['a'] }])).toBe('applied')
-    expect(refusal(full, [{ op: 'copyShapes', shapes: ['a', 'b'] }])).toBe(`ops[0] (copyShapes): that would make ${LIMITS.nodes + 1} shapes in the document, and a document keeps ${LIMITS.nodes} at the most.`)
+    expect(refusal(full, [{ op: 'copyShapes', shapes: ['a', 'b'] }])).toBe('ops[0] (copyShapes): that would make 20,001 shapes in the document, and a document keeps 20,000 at the most.')
   })
 })

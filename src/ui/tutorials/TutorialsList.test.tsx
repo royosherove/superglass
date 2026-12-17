@@ -38,7 +38,7 @@ beforeEach(() => {
   window.localStorage.clear()
   window.history.replaceState(null, '', '/')
   // A person's own drawing, as this browser kept it.
-  useKeeping.setState({ restored: true, firstRunSample: null, browserCopy: 'kept', fileName: null })
+  useKeeping.setState({ restored: true, firstRunSample: null, nothingToBringBack: false, browserCopy: 'kept', fileName: null })
   useDoc.setState({ past: [], future: [], dirty: false })
   useUI.setState({ dialog: null })
   host = document.createElement('div')
@@ -103,7 +103,7 @@ describe('the list of tutorials', () => {
   })
 
   it('opens in this tab where the tab holds nothing of a person\'s', () => {
-    useKeeping.setState({ restored: false, firstRunSample: 'agent-platform-2027' })
+    useKeeping.setState({ restored: false, firstRunSample: 'agent-platform-2027', nothingToBringBack: true })
     open()
     for (const row of rows()) expect(row.hasAttribute('target')).toBe(false)
   })

@@ -63,8 +63,10 @@ Run `npm link` once in the Superglass folder, and `superglass start` works in an
 
 ## Draw
 
-- To look around, open "Browse examples" in the File menu. To learn the app, open "Tutorials" in the Help menu.
-- Press `/` to add a shape by name, or Ctrl+K (Cmd+K on a Mac) to find any command.
+- To look around, open "Browse examples" in the File menu. To learn the app, open "Tutorials" in the Help
+  menu. In the simple UI both menus are under "Menu".
+- Type a shape's name on the drawing to add it. In the advanced UI, press `/` first. Ctrl+K (Cmd+K on a Mac)
+  finds any command.
 - The app saves your drawing in your browser as you work. "Save diagram" in the File menu writes it to a file.
 - Superglass has two interfaces. A new install opens in the simple UI, which the animation above shows and
   which is still being built. "Change to advanced UI" in the status bar switches to the advanced UI, and

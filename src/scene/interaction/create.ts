@@ -133,6 +133,8 @@ export function placeShape(spec: PlacingSpec, at: Vec2, keepArmed: boolean): ID 
   const layerId = ui.activeLayerId
   if (refuse(layerId)) return null
   const id = useDoc.getState().addNode({ ...inputFor(spec), ...newTextLook(spec, layerId, at), layerId, x: at.x, z: at.z })
+  // A drawing that holds no more shapes took none, and said so: nothing is there to select.
+  if (!getDoc().nodes[id]) return null
   ui.select({ nodeIds: [id] })
   if (!keepArmed) ui.setTool('select')
   const kind = getDoc().nodes[id]?.kind
@@ -147,6 +149,7 @@ export function addBoxAt(at: Vec2): ID | null {
   const layerId = ui.activeLayerId
   if (refuse(layerId)) return null
   const id = useDoc.getState().addNode({ kind: 'roundedBox', layerId, x: at.x, z: at.z })
+  if (!getDoc().nodes[id]) return null
   ui.select({ nodeIds: [id] })
   ui.setEditing({ type: 'node', id })
   return id

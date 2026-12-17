@@ -31,7 +31,7 @@ const WRITTEN = TECH.browserPrefix.written
 const OTHER = TECH.browserPrefix.read.find((prefix) => prefix !== WRITTEN) ?? WRITTEN
 
 const firstRun = (): void => {
-  useKeeping.setState({ firstRunSample: 'agent-platform-2027', browserCopy: 'kept', restored: false, fileName: null })
+  useKeeping.setState({ firstRunSample: 'agent-platform-2027', nothingToBringBack: true, browserCopy: 'kept', restored: false, fileName: null })
   useDoc.setState({ past: [], future: [], dirty: false })
 }
 
@@ -54,16 +54,21 @@ afterEach(() => {
 describe('whether a tab holds nothing of a person\'s', () => {
   it('holds nothing on the first-run example and on an example from a link, with nothing changed', () => {
     expect(holdsNothingOfAPersons()).toBe(true)
-    useKeeping.setState({ firstRunSample: null, browserCopy: 'example' })
+    useKeeping.setState({ firstRunSample: null, nothingToBringBack: false, browserCopy: 'example' })
     expect(holdsNothingOfAPersons()).toBe(true)
     expect(runsWhere()).toBe('thisTab')
+  })
+
+  it('holds nothing on the blank diagram of a first run where the example could not be had', () => {
+    useKeeping.setState({ firstRunSample: null })
+    expect(holdsNothingOfAPersons()).toBe(true)
   })
 
   it('is a person\'s with a diagram of their own, a change, an undo or a redo step, a file, a workspace diagram or a recorded run in hand', () => {
     const { doc } = useDoc.getState()
     const cases: Array<[string, () => void]> = [
-      ['a diagram this browser kept', () => useKeeping.setState({ firstRunSample: null, browserCopy: 'kept', restored: true })],
-      ['a diagram opened since', () => useKeeping.setState({ firstRunSample: null, browserCopy: 'kept' })],
+      ['a diagram this browser kept', () => useKeeping.setState({ firstRunSample: null, nothingToBringBack: false, browserCopy: 'kept', restored: true })],
+      ['a diagram opened since', () => useKeeping.setState({ firstRunSample: null, nothingToBringBack: false, browserCopy: 'kept' })],
       ['an undo step', () => useDoc.setState({ past: [doc] })],
       ['a redo step', () => useDoc.setState({ future: [doc] })],
       ['an unsaved change', () => useDoc.setState({ dirty: true })],
@@ -83,7 +88,7 @@ describe('whether a tab holds nothing of a person\'s', () => {
 
   it('runs here in a practice session, whatever else is so', () => {
     session.practice = true
-    useKeeping.setState({ firstRunSample: null, browserCopy: 'kept', restored: true })
+    useKeeping.setState({ firstRunSample: null, nothingToBringBack: false, browserCopy: 'kept', restored: true })
     expect(runsWhere()).toBe('here')
   })
 })
@@ -110,7 +115,7 @@ describe('going to a tutorial', () => {
   })
 
   it('opens no tab where nobody pressed anything, and says so to its caller: a person\'s tab is left as it is', () => {
-    useKeeping.setState({ firstRunSample: null, browserCopy: 'kept', restored: true })
+    useKeeping.setState({ firstRunSample: null, nothingToBringBack: false, browserCopy: 'kept', restored: true })
     const before = useDoc.getState()
     expect(goToTutorial('firstSteps')).toBeNull()
     expect(useDoc.getState()).toBe(before)

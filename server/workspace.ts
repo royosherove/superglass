@@ -7,15 +7,15 @@ import { PastBound, textUpTo } from '../cli/io'
 import { applyOps, checkReport, createFromOps, summarize, withKeptRun, withKeptRunsOf } from '../src/api'
 import type { CheckAsked, CheckReport, OpResult } from '../src/api'
 import { isPlainId, LONGEST_FOUND_ID, LONGEST_ID, show, showId, showLines } from '../src/api/fields'
-import { drawingTooLong } from '../src/api/tooLongSaid'
+import { drawingTooLong, notWritten } from '../src/api/tooLongSaid'
 import { flattenToRoot } from '../src/model/diagrams'
 import { fileNameParts, fileNameWritten, fileNamesRead } from '../src/model/fileEnds'
 import type { ArchDocument, RunSummary } from '../src/model/types'
-import { keptNamed, LIMITS, parseDocument, serializeDocument } from '../src/model/validate'
-import type { KeptNamed } from '../src/model/validate'
+import { DocumentError, keptNamed, LIMITS, parseDocument, serializeDocument } from '../src/model/validate'
+import type { KeptNamed, ParsedDocument } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { DIAGRAM_FILE_BYTES } from './diagramBytes'
-import { depth, forget, remember, saidOfAStep, stepBack } from './history'
+import { depth, forget, remember, saidOfAStep, stepBack, stepBackFromShut, withWayOut } from './history'
 
 /**
  * The workspace: a folder of files, one diagram each: its id, then the ending of a drawing's file.
@@ -53,6 +53,13 @@ export class WorkspaceError extends Error {
     this.status = { 'not-found': 404, conflict: 409, exists: 409, invalid: 400, unreadable: 422 }[code]
     this.revision = details.revision
     this.opIndex = details.opIndex
+  }
+}
+
+/** The refusal of a diagram whose file the reader refuses as too large, with the way out where one stands (`withWayOut`): `undo` steps back from it all the same. */
+class TooLargeToOpen extends WorkspaceError {
+  constructor(message: string) {
+    super('unreadable', message)
   }
 }
 
@@ -262,7 +269,7 @@ export class Workspace {
   readonly dir: string
   private readonly entries = new Map<string, Entry>()
   /** By id, what was said of a file whose bytes came and were refused, with the file as it lay at the look before the read: its name, time, size, number on the disk and the time at which its entry last changed. */
-  private readonly refusals = new Map<string, { file: string; mtimeMs: number; size: number; ino: number; ctimeMs: number; said: string }>()
+  private readonly refusals = new Map<string, { file: string; mtimeMs: number; size: number; ino: number; ctimeMs: number; said: string; tooLarge: boolean }>()
   private readonly queues = new Map<string, Promise<unknown>>()
   private readonly listeners = new Set<(event: ChangeEvent) => void>()
   private watcher: FSWatcher | null = null
@@ -374,14 +381,14 @@ export class Workspace {
     const refused = notOpened(info)
     if (refused !== undefined) throw cannotBeOpened(id, file, refused)
     const refusal = this.refusals.get(id)
-    if (refusal && refusal.file === file && asItWas(refusal, info)) throw new WorkspaceError('unreadable', refusal.said)
+    if (refusal && refusal.file === file && asItWas(refusal, info)) throw refusal.tooLarge ? await this.tooLargeToOpen(id, refusal.said) : new WorkspaceError('unreadable', refusal.said)
     if (known && asItWas(known, info)) return known
 
     // What is said of bytes that came and were refused is kept with the file as the look found it.
-    const refuse = (why: string): WorkspaceError => {
-      const error = cannotBeOpened(id, file, why)
-      this.refusals.set(id, { file, mtimeMs: info.mtimeMs, size: info.size, ino: info.ino, ctimeMs: info.ctimeMs, said: error.message })
-      return error
+    const refuse = (why: string, tooLarge = false): Promise<WorkspaceError> | WorkspaceError => {
+      const { message } = cannotBeOpened(id, file, why)
+      this.refusals.set(id, { file, mtimeMs: info.mtimeMs, size: info.size, ino: info.ino, ctimeMs: info.ctimeMs, said: message, tooLarge })
+      return tooLarge ? this.tooLargeToOpen(id, message) : new WorkspaceError('unreadable', message)
     }
     let text: string
     try {
@@ -390,13 +397,13 @@ export class Workspace {
     } catch (error) {
       if (isMissing(error)) throw new WorkspaceError('not-found', `There is no diagram called ${showId(id)} in the workspace.`)
       // Where the system gave no bytes nothing is kept: the next ask tries the file again.
-      throw error instanceof PastBound ? refuse(TOO_LARGE) : cannotBeOpened(id, file, whyOf(error))
+      throw error instanceof PastBound ? await refuse(TOO_LARGE) : cannotBeOpened(id, file, whyOf(error))
     }
     let parsed
     try {
       parsed = parseDocument(text)
     } catch (error) {
-      throw refuse(whyOf(error))
+      throw await refuse(whyOf(error), error instanceof DocumentError && error.kind === 'too-large')
     }
     this.refusals.delete(id)
     const entry: Entry = {
@@ -412,6 +419,11 @@ export class Workspace {
     return entry
   }
 
+  /** The refusal of a diagram whose file the reader refuses as too large: what was said of the file, and the way out where an earlier state is kept. */
+  private async tooLargeToOpen(id: string, said: string): Promise<TooLargeToOpen> {
+    return new TooLargeToOpen(await withWayOut(said, this.dir, id))
+  }
+
   /**
    * Writes the document and returns what the file now holds. Call inside the diagram's queue.
    * `replacing` is the document the file held until now: it is kept, so the change can be undone.
@@ -421,8 +433,8 @@ export class Workspace {
     // Asked before anything is kept: an id that lies twice is refused with its earlier states as they were.
     const file = this.fileOf(id)
     const text = serializeDocument(flattenToRoot(doc))
-    // Asked before anything is kept or written: a file longer than this is not read again.
-    if (text.length > LIMITS.text) throw new WorkspaceError('invalid', drawingTooLong({ characters: text.length, moreThan: false }))
+    // Read before anything is kept or written: what the reader of a file refuses is not laid where only that reader could open it.
+    const reread = Workspace.readAsWritten(text)
     if (replacing) await remember(this.dir, id, serializeDocument(flattenToRoot(replacing)))
     const temporary = path.join(this.dir, `.${id}.${randomBytes(6).toString('hex')}.tmp`)
     try {
@@ -434,11 +446,24 @@ export class Workspace {
     }
     const info = await stat(file)
     // What is kept is what a fresh read of the file would give: memory and disk never disagree.
-    const reread = parseDocument(text)
     const entry: Entry = { doc: reread.doc, revision, mtimeMs: info.mtimeMs, size: info.size, warnings: [...warnings, ...reread.warnings], kept: reread.kept }
     this.entries.set(id, entry)
     this.refusals.delete(id)
     return entry
+  }
+
+  /**
+   * What the reader of a file makes of the text that is about to be written, or that a dry run would write. A text
+   * longer than a file may be, which is not read again, or one that the reader refuses is the caller's to mend,
+   * and nothing was written.
+   */
+  private static readAsWritten(text: string): ParsedDocument {
+    if (text.length > LIMITS.text) throw new WorkspaceError('invalid', drawingTooLong({ characters: text.length, moreThan: false }))
+    try {
+      return parseDocument(text)
+    } catch (error) {
+      throw error instanceof DocumentError ? new WorkspaceError('invalid', notWritten(error.message)) : error
+    }
   }
 
   private static stored(id: string, entry: Entry): StoredDiagram {
@@ -618,11 +643,16 @@ export class Workspace {
       if (applied.results.length === 0) return { ...Workspace.stored(id, current), warnings: applied.warnings, results: [], ...tried }
       // Operations that changed nothing (a layout that left a tidy diagram alone) are not a new revision, and
       // not a step to undo.
-      if (serializeDocument(flattenToRoot(applied.doc)) === serializeDocument(flattenToRoot(current.doc))) {
+      const text = serializeDocument(flattenToRoot(applied.doc))
+      if (text === serializeDocument(flattenToRoot(current.doc))) {
         return { ...Workspace.stored(id, current), warnings: applied.warnings, results: applied.results, ...tried }
       }
-      // A dry run answers with the document as it would be, and leaves the file and the revision alone.
-      if (options.dryRun) return { ...Workspace.stored(id, current), document: applied.doc, warnings: applied.warnings, results: applied.results, ...tried }
+      // A dry run answers with the document as it would be, and leaves the file and the revision alone. It is
+      // refused where the call in earnest would be: the reader of a file is asked of the text here too.
+      if (options.dryRun) {
+        Workspace.readAsWritten(text)
+        return { ...Workspace.stored(id, current), document: applied.doc, warnings: applied.warnings, results: applied.results, ...tried }
+      }
       const entry = await this.store(id, applied.doc, current.revision + 1, applied.warnings, current.doc)
       this.emit({ id, kind: 'updated', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
       return { ...Workspace.stored(id, entry), results: applied.results }
@@ -639,12 +669,18 @@ export class Workspace {
    * The undo after it finds the diagram already as its newest earlier state and stores nothing: where it can
    * remove that state now, it answers the diagram as it is with `unchanged` and a `note`; where it cannot, it
    * is refused.
+   *
+   * A diagram whose file the reader refuses as too large is stepped back from all the same (`undoneFromShut`).
    * @throws WorkspaceError `not-found`, `conflict`, or `invalid` when there is nothing to undo or the newest earlier
    *   state cannot be read as a drawing
    */
   undo(id: string, options: WriteOptions = {}): Promise<StoredDiagram & { remaining: number; note?: string; unchanged?: true }> {
     return this.queue(id, async () => {
-      const current = await this.load(id)
+      const current = await this.load(id).catch((error: unknown) => {
+        if (error instanceof TooLargeToOpen) return error
+        throw error
+      })
+      if (current instanceof TooLargeToOpen) return this.undoneFromShut(id, options, current)
       Workspace.check(id, current, options)
       // The earlier state is forgotten only once the diagram is stored: an undo that is refused can be asked again.
       const stepped = await stepBack(this.dir, id, async (earlier) => {
@@ -665,6 +701,25 @@ export class Workspace {
       if (stepped.written !== null) this.emit({ id, kind: 'updated', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
       return { ...Workspace.stored(id, entry), remaining: await depth(this.dir, id), ...said }
     })
+  }
+
+  /**
+   * The undo of a diagram whose file is too large to open: the file gets a name aside among the earlier states and
+   * the newest of them is stored in its place; `note` says so and names that file. The runs kept in the file that
+   * was too large stay in it. Where no earlier state is kept, or the caller names a revision, which a diagram
+   * that cannot be read has none of, the refusal of the diagram stands and nothing is moved.
+   * Call inside the diagram's queue.
+   */
+  private async undoneFromShut(id: string, options: WriteOptions, refusal: TooLargeToOpen): Promise<StoredDiagram & { remaining: number; note: string }> {
+    if (options.ifRevision !== undefined) throw refusal
+    const known = this.entries.get(id)
+    const stepped = await stepBackFromShut(this.dir, id, this.fileOf(id), (earlier) => this.store(id, earlier, (known?.revision ?? 0) + 1, [])).catch((error: unknown) => {
+      throw Workspace.refused(error)
+    })
+    if (stepped === null) throw refusal
+    const entry = stepped.written
+    this.emit({ id, kind: known ? 'updated' : 'created', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
+    return { ...Workspace.stored(id, entry), remaining: await depth(this.dir, id), note: stepped.note }
   }
 
   /**

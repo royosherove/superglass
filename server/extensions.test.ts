@@ -244,6 +244,44 @@ describe('PUT /api/extensions/:id', () => {
     expect(await names(folder)).toEqual([])
   })
 
+  /** A kind that holds half of a pair, a soft hyphen, a word joiner and a tag letter, made from their numbers, and its fault as it is said. */
+  const UNSEEN_KIND = `x-a${String.fromCharCode(0xd800, 0xad, 0x2060)}${String.fromCodePoint(0xe0041)}`
+  const UNSEEN_FAULT = '"kind" must be a kind this app reads (view, icons, rule); it is "x-a\\ud800\\u00ad\\u2060\\udb40\\udc41".'
+
+  it('refuses what does not pass with the marks of its fault that are not seen written out, asked to keep and asked to try', async () => {
+    const faulty = { ...view(), kind: UNSEEN_KIND }
+    const refusal = { status: 422, body: { error: 'This extension was not taken: it has 1 fault.', problems: [UNSEEN_FAULT] } }
+    expect(await call('PUT', '/api/extensions/x-costs', faulty, 'mcp')).toEqual(refusal)
+    expect(await call('PUT', '/api/extensions/x-costs?try=1', faulty, 'mcp')).toEqual(refusal)
+    expect(await names(folder)).toEqual([])
+  })
+
+  it('refuses a change to an id whose place a file not read holds with the marks of that file\'s fault written out', async () => {
+    await mkdir(folder, { recursive: true })
+    await writeFile(fileOf('x-costs'), JSON.stringify({ ...view(), kind: UNSEEN_KIND }))
+    expect(await call('PUT', '/api/extensions/x-costs', view(), 'mcp')).toEqual({
+      status: 409,
+      body: { error: `"x-costs" is kept here as a file that this app does not read: ${UNSEEN_FAULT} Mend that file or remove it, then send this again.` },
+    })
+  })
+
+  it('says the note of an unknown property with the marks of its name that are not seen written out, kept and tried', async () => {
+    const noted = { ...view(), [UNSEEN_KIND]: 1 }
+    const notes = ['Ignored the unknown property "x-a\\ud800\\u00ad\\u2060\\udb40\\udc41".']
+    expect((await call('PUT', '/api/extensions/x-costs?try=1', noted, 'mcp')).body.notes).toEqual(notes)
+    expect((await call('PUT', '/api/extensions/x-costs', noted, 'mcp')).body.notes).toEqual(notes)
+    expect((await call('PUT', '/api/extensions/x-costs?try=1', { ...view(), colour: 1 }, 'mcp')).body.notes).toEqual(['Ignored the unknown property "colour".'])
+  })
+
+  it('refuses a kind in Persian letters with their joiner, and one that is a sign of several parts, to the letter', async () => {
+    const persian = String.fromCodePoint(0x645, 0x6cc, 0x200c, 0x62e, 0x648, 0x627, 0x647, 0x645)
+    const flag = String.fromCodePoint(0x1f3f3, 0xfe0f, 0x200d, 0x1f308)
+    for (const kind of [persian, flag]) {
+      const refused = await call('PUT', '/api/extensions/x-costs?try=1', { ...view(), kind }, 'mcp')
+      expect(refused.body.problems).toEqual([`"kind" must be a kind this app reads (view, icons, rule); it is "${kind}".`])
+    }
+  })
+
   it('holds forty and refuses the forty-first with its sentence', async () => {
     for (let i = 0; i < 40; i += 1) expect((await call('PUT', `/api/extensions/x-n${i}`, view(`x-n${i}`, `N${i}`), 'mcp')).status).toBe(200)
     expect(await call('PUT', '/api/extensions/x-one-more', view('x-one-more', 'More'), 'mcp')).toEqual({ status: 409, body: { error: shelfFull('workspace') } })

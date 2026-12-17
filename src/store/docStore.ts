@@ -13,6 +13,7 @@ import { changeExplanation, explainItems, withoutUnshown } from '../model/explan
 import { adoptChanges, BUILT_IN_SCENARIOS, createScenario, DEFAULT_FACTORY_DOC, withoutRefs } from '../model/factory'
 import { markNotMeantToRun } from '../model/notMeantToRun'
 import { settleGroups } from '../model/group'
+import { countedOnce, grewPastABound, holdsNoMore } from '../model/held'
 import { createHomeLoop, dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop, withoutLostHomeLoops } from '../model/homeLoop'
 import { newId } from '../model/ids'
 import { withoutLostInsides } from '../model/insideEnds'
@@ -67,6 +68,7 @@ import type {
   WorkKind,
   WorkKindId,
 } from '../model/types'
+import { useUI } from './uiStore'
 
 /**
  * The document store: the single source of truth for the diagram, with undo/redo.
@@ -734,6 +736,9 @@ function keepingRoom(make: StateCreator<DocState, [], [], Omit<DocState, RoomMet
   }
 }
 
+/** A table that stood in the store is never changed, so a change lists only the tables that it made anew. */
+const sizeOfTable = countedOnce()
+
 export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
   doc: createDocument(),
   past: [],
@@ -746,6 +751,9 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     const made = opts?.fromPhaseOn ? freeze(editFromPhase(prev, get().phaseForNew, (drawn) => produce(drawn, recipe)).doc, true) : produce(prev, recipe)
     const next = followDecisions(prev, handWins(prev, withoutUnshown(settleGroups(prev, withoutLostHomeLoops(prev, withoutLostInsides(prev, withoutStrayChanges(withoutRemoved(prev, made)))))), opts?.laysLook ? [{ before: prev, after: made }] : undefined))
     if (next === prev) return
+    // A drawing with more of a thing than its file may hold could not be opened again: such a change is not done.
+    const past = grewPastABound(prev, next, sizeOfTable)
+    if (past) return useUI.getState().toast(holdsNoMore(past), 'error')
     if (gestureBase || opts?.history === false) {
       set((s) => ({ doc: next, revision: s.revision + 1, dirty: true }))
     } else {
@@ -1069,7 +1077,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     get().apply((d) => {
       d.edges[edge.id] = edge
     })
-    return edge.id
+    return ownEntry(get().doc.edges, edge.id) ? edge.id : null
   },
 
   updateEdge: (id, patch) => get().updateEdges([id], patch),
@@ -1129,10 +1137,11 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   insertFragment: (fragment, opts) => {
     let created: { nodeIds: ID[]; edgeIds: ID[] } = { nodeIds: [], edgeIds: [] }
+    const before = get().doc
     get().apply((d) => {
       created = layCopies(d as ArchDocument, d, fragment, { ...opts, inHand: get().phaseForNew, id: newId })
     })
-    return created
+    return get().doc === before ? { nodeIds: [], edgeIds: [] } : created
   },
 
   /* ------------------------------------------------------- saved views */
@@ -1344,6 +1353,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
       d.diagrams = { ...d.diagrams, [sub.id]: sub }
       d.nodes[nodeId].explodesTo = sub.id
     })
+    if (!diagramIn(subDiagramsOf(get().doc), sub.id)) return null
     created = { diagramId: sub.id, nodeId, base: doc, dirty, future }
     return sub.id
   },
@@ -1370,7 +1380,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
       // The shape that holds them comes in with the earliest of them, so that none of them leaves a phase it was in.
       if (comesIn) d.nodes[wrap.plan.shape.id].phase = comesIn
     })
-    return wrap.plan.shape.id
+    return ownEntry(get().doc.nodes, wrap.plan.shape.id) ? wrap.plan.shape.id : null
   },
 
   insertBlock: (block, at, hints = {}) => {
@@ -1379,7 +1389,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     const plan = planInsert(doc, doc, block, at, phase ? { ...hints, phase } : hints)
     if (isRefusal(plan)) return null
     get().apply((d) => applyInsert(d as ArchDocument, d as ArchDocument, d.openDiagramId ?? null, plan))
-    return landedBy(plan)
+    return get().doc === doc ? null : landedBy(plan)
   },
 
   /* ------------------------------------------------------------ phases */

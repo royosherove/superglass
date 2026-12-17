@@ -28,7 +28,7 @@ const load = (): LoadFacts => ({
   firstCard: hadFirstCard(),
   // The welcome card is AI factory's: Basic has none to wait for.
   welcome: useUI.getState().appMode === 'factory' && welcomeDue(),
-  firstRun: useKeeping.getState().firstRunSample !== null,
+  firstRun: useKeeping.getState().nothingToBringBack,
   practice: inPractice(),
 })
 

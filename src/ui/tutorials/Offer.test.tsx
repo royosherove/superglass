@@ -50,7 +50,8 @@ let root: Root | null = null
 
 interface Page {
   address?: string
-  start?: 'firstRun' | 'own' | 'example'
+  /** `blank`: a first run where the example could not be had. */
+  start?: 'firstRun' | 'blank' | 'own' | 'example'
   app?: 'factory' | 'basic'
   /** The open view has not said what it puts in its places yet: the app's start is not over. */
   viewStillToSay?: boolean
@@ -68,7 +69,7 @@ async function load({ address = '/', start = 'firstRun', app = 'factory', viewSt
   const { useUI } = await import('../../store/uiStore')
   const registry = await import('../../commands/registry')
   const { registerFactoryView } = await import('../factory/slots')
-  useKeeping.setState({ restored: start === 'own', firstRunSample: start === 'firstRun' ? REFERENCE : null, browserCopy: start === 'example' ? 'example' : 'kept' })
+  useKeeping.setState({ restored: start === 'own', firstRunSample: start === 'firstRun' ? REFERENCE : null, nothingToBringBack: start === 'firstRun' || start === 'blank', browserCopy: start === 'example' ? 'example' : 'kept' })
   useUI.setState({ appMode: app, dialog: null })
   if (start === 'firstRun') {
     // The first-run example's drawing holds the saved view the example says it opens on.
@@ -296,6 +297,12 @@ describe('the card that says the app is agent native', () => {
     const other = await load({ agentCardNew: true })
     act(() => other.useDoc.setState({ doc: { ...other.useDoc.getState().doc, id: 'another' } }))
     expect(other.agentCard()).toBeNull()
+  })
+
+  it('comes at a first run that started blank, where the example could not be had', async () => {
+    const page = await load({ agentCardNew: true, start: 'blank' })
+    expect(page.agentCard()).not.toBeNull()
+    expect(page.offer()).toBeNull()
   })
 
   it('shows in Basic as in AI factory, and on a person’s own drawing once neither the welcome card nor the offer of tutorials is due', async () => {

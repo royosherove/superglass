@@ -168,6 +168,14 @@ describe('exportDiagram', () => {
     logged.mockRestore()
   })
 
+  it('does not export as JSON a drawing that the reader of a file would not open again: it says what the reader would say', async () => {
+    useDoc.getState().setDocument(shapesNamed(LIMITS.nodes + 1, 'a'))
+    await expect(exportDiagram('json')).rejects.toThrow('This diagram has 20,001 shapes, more than the 20,000 Superglass can open. Nothing was exported.')
+
+    useDoc.getState().removeNodes(Object.keys(useDoc.getState().doc.nodes).slice(0, 1))
+    expect(Object.keys(parseDocument((await exportJson()).text).doc.nodes)).toHaveLength(LIMITS.nodes)
+  })
+
   it('exports as JSON a drawing of letters of three bytes that fills the bound of characters: a file of more bytes than characters, which is read again', async () => {
     const bound = (most: number): void => {
       ;(LIMITS as { text: number }).text = most

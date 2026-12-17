@@ -989,23 +989,37 @@ function sizeOf(value: unknown): number {
   return isRecord(value) ? Object.keys(value).length : 0
 }
 
+/** Shapes or connectors of which a document holds more, in its main diagram and the diagrams inside its shapes together, than a file may. */
+export interface TooManyInAll {
+  of: 'shapes' | 'connectors'
+  found: number
+  /** The most of them that the reader of a file takes. */
+  limit: number
+}
+
+/**
+ * Whether so many shapes and connectors in all are more than a document may hold: the first of the two that is;
+ * nothing where both fit. The one place of that bound: the reader of a file asks it of what was written, and a
+ * door that changes a drawing asks it of what it would leave, before anything is written.
+ */
+export function tooManyInAll(shapes: number, connectors: number): TooManyInAll | undefined {
+  if (shapes > NODES.limit) return { of: 'shapes', found: shapes, limit: NODES.limit }
+  if (connectors > EDGES.limit) return { of: 'connectors', found: connectors, limit: EDGES.limit }
+  return undefined
+}
+
 /**
  * Refuses a document that holds too much in all. Shapes and connectors are counted across the main diagram and
  * every diagram inside a shape, before any of them is read: an absurd file must cost nothing to turn down, however
  * it spreads its contents over its diagrams.
  */
 function checkTotals(main: Raw, inside: Collected['items']): void {
-  for (const spec of [NODES, EDGES]) {
-    const inMain = sizeOf(own(main, spec.key))
-    let total = inMain
-    for (const item of inside) total += sizeOf(own(item.raw, spec.key))
-    if (total <= spec.limit) continue
-    const counting = total > inMain ? ', counting the diagrams inside its shapes' : ''
-    throw new DocumentError(
-      `This diagram has ${count(total)} ${spec.many}${counting}, more than the ${count(spec.limit)} ${NAME.display} can open.`,
-      'too-large',
-    )
-  }
+  const inAll = (spec: CollectionSpec): number => inside.reduce((total, item) => total + sizeOf(own(item.raw, spec.key)), sizeOf(own(main, spec.key)))
+  const past = tooManyInAll(inAll(NODES), inAll(EDGES))
+  if (!past) return
+  const inMain = sizeOf(own(main, (past.of === 'shapes' ? NODES : EDGES).key))
+  const counting = past.found > inMain ? ', counting the diagrams inside its shapes' : ''
+  throw new DocumentError(`This diagram has ${count(past.found)} ${past.of}${counting}, more than the ${count(past.limit)} ${NAME.display} can open.`, 'too-large')
 }
 
 /**

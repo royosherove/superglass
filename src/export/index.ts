@@ -1,5 +1,5 @@
 import { describeFactory } from '../api/factoryText'
-import { fileTooLong } from '../api/tooLongSaid'
+import { fileTooLong, notWritten, readerRefuses } from '../api/tooLongSaid'
 import { officialArtReady } from '../art'
 import { hearingWhatIsLeftOut } from '../art/drawn'
 import type { Hears } from '../art/drawn'
@@ -419,7 +419,11 @@ async function produceDiagram(
       const tooLong = writtenTooLong(doc)
       if (tooLong) throw new Error(fileTooLong(tooLong, 'exported'))
       // The whole document in the form files are written in: the root diagram open, every sub-diagram stored.
-      return new Blob([serializeDocument(flattenToRoot(doc))], { type: mime })
+      const text = serializeDocument(flattenToRoot(doc))
+      // And read as its file will be: a file that the reader refuses is not opened again.
+      const refused = readerRefuses(text)
+      if (refused) throw new Error(notWritten(refused, 'exported'))
+      return new Blob([text], { type: mime })
     }
     case 'md':
       // Refused before it gets here; said again so that no path writes a diagram as text.

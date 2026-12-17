@@ -1,4 +1,4 @@
-import { fileTooLong } from '../api/tooLongSaid'
+import { fileTooLong, notWritten, readerRefuses } from '../api/tooLongSaid'
 import type { DrawioListener } from '../drawio'
 import { FORMAT } from '../drawio/firstElement'
 import { convertingBegins } from '../drawio/firstWords'
@@ -194,6 +194,12 @@ export async function saveDocumentToFile(options: { as?: boolean } = {}): Promis
     return 'cancelled'
   }
   const text = serializeDocument(doc)
+  // And read as its file will be, before anything is asked of the browser: a file that the reader refuses is not opened again.
+  const refused = readerRefuses(text)
+  if (refused) {
+    notify(notWritten(refused, 'saved'), 'error')
+    return 'cancelled'
+  }
   const fileName = fileNameFor(doc.name, options.as ? null : (useKeeping.getState().fileName ?? fileNoted(doc.id) ?? fileNotedByOtherWords(doc.id)))
 
   let handle = options.as ? null : fileOf(doc.id)

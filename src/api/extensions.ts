@@ -270,17 +270,21 @@ export const EXTENSION_WORDS = {
   nameADiagram: 'Name a diagram to read what it would show on that diagram\'s run.',
 } as const
 
+/** A refusal as a tool and the command say it. Its sentence may quote a file as its faults do: both go through `showLines`. */
 function refused(refusal: Refused): Said {
+  const error = showLines(refusal.error)
   const problems = (refusal.problems ?? []).map(showLines)
-  return { ok: false, status: refusal.status, text: [refusal.error, ...problems.map((problem) => `- ${problem}`)].join('\n'), json: { error: refusal.error, ...(problems.length > 0 ? { problems } : {}) } }
+  return { ok: false, status: refusal.status, text: [error, ...problems.map((problem) => `- ${problem}`)].join('\n'), json: { error, ...(problems.length > 0 ? { problems } : {}) } }
 }
 
 function refusedWith(error: string): Said {
   return refused({ ok: false, status: 422, error })
 }
 
+/** What was kept as a tool and the command say it. A note may quote a name that was sent: each goes through `showLines`. */
 function said(answer: Kept, sentence: string): Said {
-  const { id, what, extension, notes } = answer
+  const { id, what, extension } = answer
+  const notes = answer.notes.map(showLines)
   return { ok: true, text: [sentence, ...notes].join('\n'), json: { id, what, extension, notes } }
 }
 
@@ -364,7 +368,8 @@ export async function tryOutExtension(port: ExtensionsPort, extension: unknown, 
   const tried = await port.tryOut(extension, diagram)
   if (!tried.ok) return refused(tried)
   const shown = tried.shows ?? (diagram === undefined ? [EXTENSION_WORDS.nameADiagram] : [])
-  return { ok: true, text: [EXTENSION_WORDS.passes, ...tried.notes, `The card that asks the person will say: ${tried.says}`, ...shown].join('\n'), json: tried }
+  const notes = tried.notes.map(showLines)
+  return { ok: true, text: [EXTENSION_WORDS.passes, ...notes, `The card that asks the person will say: ${tried.says}`, ...shown].join('\n'), json: { ...tried, notes } }
 }
 
 export interface SetExtension {

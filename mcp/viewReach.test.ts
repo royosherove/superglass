@@ -480,12 +480,12 @@ describe('the data flow for agents is said in the same words everywhere', () => 
 })
 
 describe('the surface stays what it was', () => {
-  it('thirty-four tools, twelve action types, and the new words are arguments of the tools that were there', async () => {
+  it('thirty-four tools, thirteen action types, and the new words are arguments of the tools that were there', async () => {
     const { tools } = await client.listTools()
     expect(tools).toHaveLength(34)
-    expect(UI_ACTION_TYPES).toHaveLength(12)
+    expect(UI_ACTION_TYPES).toHaveLength(13)
     const args = (name: string): string[] => Object.keys(tools.find((tool) => tool.name === name)?.inputSchema.properties ?? {})
-    expect(args('set_view')).toEqual(['id', 'mode', 'viewpoint', 'frame', 'layers', 'keepZoom', 'saved', 'zoom', 'pan', 'orbit', 'projection', 'flow', 'flowOnly', 'diagram'])
+    expect(args('set_view')).toEqual(['id', 'mode', 'viewpoint', 'frame', 'layers', 'keepZoom', 'saved', 'zoom', 'pan', 'orbit', 'projection', 'flow', 'flowOnly', 'diagram', 'drawing'])
     expect(args('focus_layers')).toEqual(['id', 'layers', 'hide', 'show', 'diagram'])
     expect(args('show_all')).toEqual(['id', 'layers', 'frame'])
   })
