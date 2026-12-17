@@ -383,6 +383,11 @@ function count(n: number): string {
   return n.toLocaleString('en-US')
 }
 
+/** So many characters, in words: `1 character`, `24 characters`. */
+function characters(n: number): string {
+  return `${count(n)} ${n === 1 ? 'character' : 'characters'}`
+}
+
 /** `"a"`, `"a" and "b"`, `"a", "b" and "c"`; long lists end in "and 4 more". */
 function listOf(names: readonly string[]): string {
   const shown = names.slice(0, 6).map((n) => `"${n}"`)
@@ -529,7 +534,7 @@ function text(maxLength: number, mode: 'label' | 'name' | 'line'): Coerce<string
     if (out !== raw) note = 'contained control characters, which were removed'
     if (out.length > maxLength) {
       out = clip(out, maxLength)
-      note = `was too long, shortened to ${count(maxLength)} characters`
+      note = `was too long, shortened to ${characters(maxLength)}`
     }
     if (mode === 'name' && out.trim() === '') return { ok: false, note: 'was empty' }
     return { ok: true, value: out, note }
@@ -538,15 +543,18 @@ function text(maxLength: number, mode: 'label' | 'name' | 'line'): Coerce<string
 
 /**
  * The state of a shape: text on one line. The space around it is taken off before it is measured, and a state
- * that says nothing is left out as an empty one.
+ * that says nothing is left out as an empty one. Only a state that is over its bound is cut, as a label is.
  */
 const stateText: Coerce<string> = (value) => {
   const read = text(Number.MAX_SAFE_INTEGER, 'line')(value)
   if (!read.ok) return read
   const whole = stateOf(read.value)
-  const kept = whole === undefined ? undefined : stateOf(clip(whole, STATE_MAX_LENGTH))
-  if (kept === undefined) return { ok: false, note: 'was empty' }
-  return { ok: true, value: kept, note: kept === whole ? read.note : `was too long, shortened to ${count(kept.length)} characters` }
+  if (whole === undefined) return { ok: false, note: 'was empty' }
+  if (whole.length <= STATE_MAX_LENGTH) return { ok: true, value: whole, note: read.note }
+  const first = clip(whole, STATE_MAX_LENGTH)
+  const kept = stateOf(first)
+  if (kept === undefined) return { ok: false, note: `was too long, and its first ${characters(first.length)} show nothing` }
+  return { ok: true, value: kept, note: `was too long, shortened to ${characters(kept.length)}` }
 }
 
 function choice<T extends string>(allowed: readonly T[]): Coerce<T> {

@@ -1601,7 +1601,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const exportOptions = pictureOptions(asked, size, staged)
         let file
         try {
-          file = await client.export(name, 'png', exportOptions, '"only"')
+          file = await client.export(name, 'png', exportOptions, (option) => `"${option}"`)
         } catch (error) {
           // What the server refuses it says in the API's fields ("options.only"): here they are this tool's own.
           if (error instanceof ServerError && error.status === 400 && (beat === undefined || error.steps === undefined)) throw new Error(inPictureFields(error.message), { cause: error })

@@ -19,6 +19,15 @@ const MAX_BASE_LENGTH = 80
 const MAX_NAME_BYTES = 255
 /** What follows the drawing's name in the name of its design document. */
 const DOCUMENT_ENDING = ' - design document'
+/** What stands between a drawing's name and a phase's in the name of a file of the drawing as of that phase. */
+const AS_OF = ', as of '
+
+/** A name with nothing in it that a file's name cannot hold, at whatever length: what is not seen is left out, and a mark that no file name takes is a blank. */
+function readable(name: string): string {
+  const whole = withoutUnseen(name).normalize('NFC')
+  // A diagram named after the file it was opened from must not carry that file's extension into another one.
+  return (fileNameParts('drawing', whole, 'in any capitals')?.stem ?? whole.replace(/\.json$/i, '')).replace(FORBIDDEN, ' ').replace(/\s+/g, ' ')
+}
 
 /**
  * A diagram's name made safe to use as a file name on any system, keeping it readable: spaces, capitals and
@@ -27,13 +36,8 @@ const DOCUMENT_ENDING = ' - design document'
  * The rules are the ones the app saves diagrams under, so "Save" and "Export" give a diagram the same name.
  */
 export function safeFileName(name: string, fallback = 'Untitled diagram'): string {
-  const whole = withoutUnseen(name).normalize('NFC')
-  // A diagram named after the file it was opened from must not carry that file's extension into another one.
-  let base = (fileNameParts('drawing', whole, 'in any capitals')?.stem ?? whole.replace(/\.json$/i, ''))
-    .replace(FORBIDDEN, ' ')
-    .replace(/\s+/g, ' ')
   // By code point, so a character outside the basic plane is never cut in half.
-  base = Array.from(base).slice(0, MAX_BASE_LENGTH).join('')
+  let base = Array.from(readable(name)).slice(0, MAX_BASE_LENGTH).join('')
   // Windows drops trailing dots and spaces; a leading dot hides the file on macOS and Linux.
   base = base.replace(/^[. ]+|[. ]+$/g, '')
   if (showsNothing(base)) return fallback
@@ -46,6 +50,20 @@ export function safeFileName(name: string, fallback = 'Untitled diagram'): strin
 /** `<safe diagram name>.<extension>`; the extension may be compound, e.g. `superglass.json`. */
 export function exportFileName(name: string, extension: string): string {
   return `${safeFileName(name)}.${extension.replace(/^\.+/, '')}`
+}
+
+/**
+ * `<drawing>, as of <phase>`: what a file of the drawing as of one of its phases is named after, before
+ * `exportFileName` makes it the name of a file. One place for the page that saves the file and for the doors
+ * that hand it out. Where the two are longer together than that name holds, the drawing's name gives way and the
+ * phase stays whole.
+ */
+export function nameAsOf(drawing: string, phase: string): string {
+  const whole = `${drawing}${AS_OF}${phase}`
+  const ending = Array.from(readable(`${AS_OF}${phase}`).replace(/[. ]+$/, ''))
+  const room = MAX_BASE_LENGTH - ending.length
+  if (room < 1 || Array.from(readable(whole)).length <= MAX_BASE_LENGTH) return whole
+  return `${Array.from(readable(drawing)).slice(0, room).join('').replace(/[. ]+$/, '')}${ending.join('')}`
 }
 
 /**

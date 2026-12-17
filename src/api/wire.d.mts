@@ -1,5 +1,5 @@
 /** The headers that follow the technical word, each by the name behind its head: see ./wire.mjs. */
-export type WireHeader = 'client' | 'renderer' | 'said' | 'revision' | 'only'
+export type WireHeader = 'client' | 'renderer' | 'said' | 'revision' | 'only' | 'phase'
 
 /** The marks that the server lays in the page it hands out, each by the name behind its head. */
 export type PageMark = 'server' | 'extensions' | 'packs'

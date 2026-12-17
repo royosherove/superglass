@@ -134,6 +134,11 @@ export const ONLY_WAY =
   'Show these shapes alone (ids or labels), with the connectors between them, each where it stands in the picture of the whole diagram. ' +
   'Pictures taken this way with the same size and camera line up shape for shape, so a diagram can be built up step by step. Nothing of the diagram changes.'
 
+/** What "phase" does to a picture or an export: said by both doors. */
+export const PHASE_WAY =
+  'The drawing as of one of its phases, by the name or the id of the phase: the file shows what is there in that phase. ' +
+  'Without it a drawing with phases is drawn with all phases at once. Not with json, a run or a movie.'
+
 /** What "projection" does to a picture: said by both doors. */
 export const PROJECTION_WAY = '3D pictures: "orthographic" draws the view without perspective, "perspective" with it, whatever the camera or the saved view says. Default: a preset camera has perspective, a saved view its own.'
 

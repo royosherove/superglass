@@ -2677,6 +2677,19 @@ export const NULL_TAKES_OFF: Readonly<Record<'updateShape' | 'updateConnector', 
 /** The fields that change the look or the place of any number of shapes at once (updateShape, updateWhere). */
 const SHAPE_CHANGE_FIELDS = 'kind, concept, size, style, lift, rotation, flow, factory, mark, locked, state, layer, phase, until'
 
+/** What the operations of a batch said of a state that they keep as another text, each with its operation's index: a batch has one list of warnings. */
+const SAID_OF_STATES = new WeakMap<string[], Set<string>>()
+
+/** True the first time an operation says these words of a state, and never again in its batch. */
+function firstSaidOfState(c: Context, said: string): boolean {
+  const before = SAID_OF_STATES.get(c.warnings) ?? new Set<string>()
+  SAID_OF_STATES.set(c.warnings, before)
+  const mine = `${c.index} ${said}`
+  if (before.has(mine)) return false
+  before.add(mine)
+  return true
+}
+
 /**
  * The state of a shape as it was sent, kept as a drawing's file keeps it: one line, with no space around it.
  * Where that is another text than the one sent, the space around it apart, the operation says so, once for all
@@ -2689,7 +2702,7 @@ function readState(c: Context, f: Fields, orElse: string): string | undefined {
   if (state === undefined) return c.fail(`"${f.path('state')}" must not be empty: give a short word such as "${READY_STATES[0]}", or ${orElse}.`)
   if (state !== sent.trim()) {
     const said = `"${f.path('state')}" is kept as ${show(state)}: a state is one line of text, so a line break or a tab in it becomes a blank and a control character is taken out.`
-    if (!c.warnings.some((line) => line.startsWith(`ops[${c.index}] `) && line.endsWith(said))) c.warn(said)
+    if (firstSaidOfState(c, said)) c.warn(said)
   }
   return state
 }

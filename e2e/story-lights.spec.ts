@@ -164,4 +164,87 @@ for (const [ui, query] of [
     expect(await sameRun(page)).toBe(true)
     expect(errors).toEqual([])
   })
+
+  test(`in Story a connector that a step lights beside the work glows at that step and at no other, the connector of the hop does not, and a lit connector whose far end is on a hidden layer is not lit (the ${ui} UI)`, async ({ page }) => {
+    const errors = await openApp(page, `sample=ticket-to-pull-request&view=story&mode=2d${query}`)
+    await page.waitForFunction(() => !!window.__app.factory?.useRun)
+    // The lights, by one edit of the drawing: the connector far from the hop, and the one that leaves the line for the layer of the people.
+    const { step, far, layer } = await page.evaluate(
+      ({ story, stepId, first }) => {
+        const app = window.__app
+        app.useUI.getState().setScenario(story)
+        const { doc } = app.useDoc.getState()
+        const ends = (edge: { source: unknown; target: unknown }) => JSON.stringify([edge.source, edge.target])
+        const far = (Object.values(doc.edges) as Array<{ id: string; source: unknown; target: unknown }>).find((edge) => ends(edge).includes('"n_reviewer_agent"') && ends(edge).includes('"n_reviewer"'))!.id
+        app.useDoc.getState().apply((draft: { factory: { scenarios: Array<{ id: string; steps: Array<{ id: string; lights?: unknown }> }> } }) => {
+          for (const one of draft.factory.scenarios.find((scenario) => scenario.id === story)!.steps) if (one.id === stepId) one.lights = [{ edge: first }, { edge: far }]
+        })
+        const told = doc.factory.scenarios.find((scenario: { id: string }) => scenario.id === story) as { steps: Array<{ id: string; say: string; hops: unknown[] }> }
+        const stops = told.steps.filter((one) => !(one.hops.length > 0 && one.say.trim() === '')).map((one) => one.id)
+        return { step: stops.indexOf(stepId), far, layer: doc.nodes.n_reviewer.layerId as string }
+      },
+      { story: STORY, stepId: STEP, first: LIT.connector },
+    )
+    await expect.poll(() => page.evaluate(() => window.__app.factory.openScenario().id)).toBe(STORY)
+    /** What the stage says of the two lit connectors (marked, at full strength, with no sign of work that travels) and whether the connector of the hop is marked. */
+    const lights = () =>
+      page.evaluate(
+        ({ first, second, hop }) => {
+          const stage = window.__app.factory.stage as { connectorLook(id: string): { emphasis: number; lit?: number; glow: number; now: { carrying: number } | null } }
+          const of = (id: string) => {
+            const look = stage.connectorLook(id)
+            return { mark: look.lit ?? 0, full: look.emphasis === 1, still: look.glow === 0 && (look.now?.carrying ?? 0) === 0 }
+          }
+          return { first: of(first), far: of(second), hop: stage.connectorLook(hop).lit ?? 0 }
+        },
+        { first: LIT.connector, second: far, hop: HOP.connector },
+      )
+    const camera = () => page.evaluate(() => JSON.stringify(window.__app.bridge.camera?.getPose()))
+    const showLayer = (visible: boolean) =>
+      page.evaluate(
+        ({ id, visible }) =>
+          window.__app.useDoc.getState().apply((draft: { layers: Array<{ id: string; visible: boolean }> }) => {
+            for (const one of draft.layers) if (one.id === id) one.visible = visible
+          }),
+        { id: layer, visible },
+      )
+    const GLOWS = { mark: 1, full: true, still: true }
+    const NO_MARK = { first: { mark: 0 }, far: { mark: 0 }, hop: 0 }
+
+    // The step before marks neither; the step marks both and not the connector of the hop; the step after it marks nothing.
+    await page.locator('[data-testid="stage"]').click({ position: { x: 8, y: 300 } })
+    for (let index = 0; index < step; index++) {
+      await page.keyboard.press("'")
+      await at(page, index)
+    }
+    await expect.poll(lights).toMatchObject(NO_MARK)
+    await page.keyboard.press("'")
+    await at(page, step)
+    await arrived(page)
+    await expect.poll(lights).toEqual({ first: GLOWS, far: GLOWS, hop: 0 })
+    await page.keyboard.press("'")
+    await at(page, step + 1)
+    await expect.poll(lights).toMatchObject(NO_MARK)
+    await page.keyboard.press(';')
+    await at(page, step)
+    await arrived(page)
+    await expect.poll(lights).toEqual({ first: GLOWS, far: GLOWS, hop: 0 })
+
+    // With "Dim what the step does not touch" off nothing is lit and nothing glows; on again, the glow is back.
+    await page.evaluate(() => window.__app.runCommand('story.dim'))
+    await expect.poll(lights).toMatchObject(NO_MARK)
+    await page.evaluate(() => window.__app.runCommand('story.dim'))
+    await expect.poll(lights).toEqual({ first: GLOWS, far: GLOWS, hop: 0 })
+
+    // The layer of the far end hidden while the step stands: that connector steps back with no mark, the other keeps both, and the camera stands.
+    await viewAtRest(page)
+    const stood = await camera()
+    await showLayer(false)
+    await expect.poll(lights).toEqual({ first: GLOWS, far: { mark: 0, full: false, still: true }, hop: 0 })
+    await viewAtRest(page)
+    expect(await camera()).toBe(stood)
+    await showLayer(true)
+    await expect.poll(lights).toEqual({ first: GLOWS, far: GLOWS, hop: 0 })
+    expect(errors).toEqual([])
+  })
 }

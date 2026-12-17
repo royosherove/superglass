@@ -41,7 +41,8 @@ export function edgeGlow(id: ID): number {
 
 /**
  * How far the connector is lit while someone presents ("Spotlight", docs/design/ai-factory-spec.md 2.8), this
- * frame: 1 for a connector of the step in hand, 0 for every other one and everywhere else. It glows for as long
+ * frame: 1 for a connector of the step in hand, 0 for every other one and everywhere else, but for a connector
+ * that the step of a story in hand lights beside the work: 1 with or without a room. It glows for as long
  * (glow.ts: `glowShown`) and its line is in the colour of the ring round a lit shape (tint.ts: `spotColours`).
  */
 export function edgeSpot(id: ID): number {

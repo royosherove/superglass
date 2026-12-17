@@ -1,5 +1,6 @@
 import type { Color, ID, Scenario } from '../model/types'
 import { useDoc } from '../store/docStore'
+import { shapesShownIn } from '../store/selectors'
 import { wearOnStage } from '../store/shapeOnStage'
 import { useUI } from '../store/uiStore'
 import { clampToBreak, stopsAtBeat, tookBreak } from './breakStop'
@@ -7,6 +8,7 @@ import { DIM_FLOOR, DIM_MOST, dimLevel } from './dim'
 import type { Beat } from './engine'
 import type { LensReading } from './lenses/types'
 import { BEAT_SECONDS, beatRest, lensReading, openScenario, runInternals, runReader, stageScope, useRun } from './runStore'
+import { lightsDrawn, workOf } from './story/beatLights'
 import { looksAt, NOTHING_WORN } from './story/looksAt'
 
 /**
@@ -17,7 +19,8 @@ import { looksAt, NOTHING_WORN } from './story/looksAt'
  *
  * Two more things are decided here, for every view (docs/design/ai-factory-spec.md): what is lit, from a view's
  * spotlight, the lens and the beat in hand (2.7), and in which light: in front of a room what is lit is marked
- * and the rest steps back a little (2.8); and which parts are on the stage while a story builds the factory up
+ * and the rest steps back a little (2.8), and a connector that a step of a story lights beside the work is
+ * marked wherever that step lights it; and which parts are on the stage while a story builds the factory up
  * step by step (6.6).
  */
 
@@ -91,6 +94,8 @@ function fade(struck: number | undefined, seconds: number): number {
 interface Lit {
   nodes: ReadonlySet<ID>
   edges: ReadonlySet<ID>
+  /** Of `edges`, those that the step in hand lights beside the work: they carry no work, so their mark is what tells them from the rest. */
+  glows: ReadonlySet<ID>
 }
 
 /**
@@ -102,7 +107,7 @@ interface Light {
   others: number
 }
 
-/** Everywhere but in front of a room: nothing is marked, and the rest steps back to the floor (Basic's quarter). */
+/** Everywhere but in front of a room: nothing is marked but a connector that the step in hand lights beside the work (`markIn`), and the rest steps back to the floor (Basic's quarter). */
 const USUAL: Light = Object.freeze({ mark: 0, others: DIMMED })
 /** In front of a room with the spotlight on: what is lit is marked, and the rest steps back a little. */
 const ROOM_ON: Light = Object.freeze({ mark: 1, others: ROOM_DIMMED })
@@ -139,8 +144,15 @@ function isLit(lit: Lit, id: ID, edge: boolean): boolean {
 /** How strongly it is drawn: 1 as usual, the others' share while something else is lit. */
 const emphasisIn: Reading = ({ lit, light }, id, edge) => (lit === null || isLit(lit, id, edge) ? 1 : light.others)
 
-/** How strongly it is marked as lit: the light's mark for what is of the lit set; 0 for the rest, and with nothing lit. */
-const markIn: Reading = ({ lit, light }, id, edge) => (lit !== null && isLit(lit, id, edge) ? light.mark : 0)
+/**
+ * How strongly it is marked as lit: the light's mark for what is of the lit set; 0 for the rest, and with nothing
+ * lit. A connector that the step in hand lights beside the work is marked without a room too: only in front
+ * of a room with the spotlight off, where nothing is marked, is it not.
+ */
+const markIn: Reading = ({ lit, light }, id, edge) => {
+  if (lit === null || !isLit(lit, id, edge)) return 0
+  return edge && lit.glows.has(id) && isUsual(light) ? 1 : light.mark
+}
 
 /** What a reading said of a shape or a connector before the change under way began. */
 type Before = (read: Reading, id: ID, edge: boolean) => number
@@ -150,6 +162,14 @@ const AS_USUAL: Before = (read, id, edge) => read(NOTHING_LIT, id, edge)
 
 /** The spotlight or the beat the lit set was made from: compared by identity, so a frame costs one look. */
 let litSource: object | null = null
+/** What the lights of steps change of the lit set: the connectors that are left out of it, and those of it that glow. */
+interface Beside {
+  stubs: readonly ID[]
+  glows: readonly ID[]
+}
+const NOTHING_BESIDE: Beside = Object.freeze({ stubs: [], glows: [] })
+/** What the lights of steps changed of it (`besideWanted`), by identity too. */
+let litBeside = NOTHING_BESIDE
 /** What is lit and in which light, now or once the change under way has come. */
 let lighting: Lighting = NOTHING_LIT
 let litFrom: Before = AS_USUAL
@@ -159,6 +179,8 @@ let litProgress = 1
 let litDepth = 0
 /** What `litWanted()` last answered was the chain of a wait's card (its first term). */
 let wantedForCard = false
+/** What `litWanted()` last answered is the light of the step in hand: the beat itself, or what Story lays for its steps. */
+let wantedForStep = false
 /** What is lit now, or on its way to being lit, is the chain of a wait's card. */
 let litForCard = false
 /** The change of what is lit that is under way began at the chain of a wait's card, or goes to one. */
@@ -298,6 +320,7 @@ function lensOnStage(): LensOnStage {
 function litWanted(): { nodes: readonly ID[]; edges: readonly ID[] } | null {
   const ui = useUI.getState()
   wantedForCard = false
+  wantedForStep = false
   if (ui.waitCard !== null && !ui.exporting) {
     const chain = chainOfCard()
     if (chain) {
@@ -307,7 +330,11 @@ function litWanted(): { nodes: readonly ID[]; edges: readonly ID[] } | null {
   }
   const state = useRun.getState()
   // A view's spotlight needs no run: Build lights the shapes of a finding before anything has been played.
-  if (state.spotlight) return state.spotlight
+  if (state.spotlight) {
+    // Story lays the light of its steps as its spotlight (the route so far, a tour, a caption with nothing moving).
+    wantedForStep = ui.factoryView === 'story'
+    return state.spotlight
+  }
   // Neither does a lens: it reads the drawing.
   const lens = lensOnStage().lit
   if (lens) return lens
@@ -317,7 +344,54 @@ function litWanted(): { nodes: readonly ID[]; edges: readonly ID[] } | null {
   if (!state.lightBeats && lightWanted() !== ROOM_ON) return null
   const beat = runInternals.beats()[head.beat]
   // A beat names shapes of its own diagram: it lights nothing while another diagram is on the stage.
-  return beat && beat.scope === runInternals.pictureScope(stageScope()) ? beat : null
+  if (!beat || beat.scope !== runInternals.pictureScope(stageScope())) return null
+  wantedForStep = true
+  return beat
+}
+
+let beside = NOTHING_BESIDE
+/** What `beside` was read for, compared by identity: the beats, the step in hand, and what the stage draws. */
+let besideOf: { beats: unknown; beat: number; scope: unknown; nodes: unknown; layers: unknown; shown: unknown } | null = null
+
+/**
+ * What the lights of steps change of the light of a step, in the diagram on the stage.
+ *
+ * `stubs`: the connectors that steps light beside the work and that the stage draws as a stub: one end stands
+ * where it is not drawn (a hidden layer, a part that has not come yet). They are left out of the lit set: a
+ * connector that steps light is lit only where it is drawn whole (`lightsDrawn`, which the camera of a step
+ * shares through `shapesHeld`). Of the steps up to the one in hand; a connector that the work of one of them
+ * travels is of the work, and is lit as the work is.
+ *
+ * `glows`: the connectors that the step in hand lights beside the work, of those drawn whole: they are marked
+ * (`markIn`). Of that step alone: a connector of an earlier step that the route so far keeps lit is not marked.
+ *
+ * The same object for as long as it holds the same connectors, so nothing eases anew for an edit that changes
+ * none of them.
+ */
+function besideWanted(): Beside {
+  const state = useRun.getState()
+  if (!wantedForStep || !state.run || state.motion !== 'beats') return NOTHING_BESIDE
+  const beats = runInternals.beats()
+  const scope = runInternals.pictureScope(stageScope())
+  const { doc } = useDoc.getState()
+  const shown = useUI.getState().shownNodeIds
+  if (besideOf && besideOf.beats === beats && besideOf.beat === head.beat && besideOf.scope === scope && besideOf.nodes === doc.nodes && besideOf.layers === doc.layers && besideOf.shown === shown) return beside
+  besideOf = { beats, beat: head.beat, scope, nodes: doc.nodes, layers: doc.layers, shown }
+  const told = beats.slice(0, head.beat + 1).filter((beat) => beat.scope === scope)
+  let drawn: ReadonlySet<ID> | undefined
+  const isDrawn = (id: ID): boolean => (drawn ??= shapesShownIn(doc, shown)).has(id)
+  const cut = new Set<ID>()
+  for (const beat of told) {
+    if (!beat.lights) continue
+    const whole = new Set(lightsDrawn(beat, isDrawn))
+    for (const id of beat.lights.edges) if (!whole.has(id)) cut.add(id)
+  }
+  if (cut.size > 0) for (const beat of told) for (const id of workOf(beat).edges) cut.delete(id)
+  const inHand = beats[head.beat]
+  const stubs = [...cut]
+  const glows = inHand && inHand.scope === scope ? lightsDrawn(inHand, isDrawn) : []
+  if (!sameIds(stubs, beside.stubs) || !sameIds(glows, beside.glows)) beside = stubs.length + glows.length === 0 ? NOTHING_BESIDE : { stubs, glows }
+  return beside
 }
 
 /**
@@ -339,20 +413,26 @@ export function storyHoldsStage(): boolean {
 /** How many documents have come onto the stage, as last seen. */
 let dropsSeen = 0
 
-function litOf(wanted: { nodes: readonly ID[]; edges: readonly ID[] } | null): Lit | null {
-  return wanted ? { nodes: new Set(wanted.nodes), edges: new Set(wanted.edges) } : null
+/** The lit set of what should be lit, without the stubs of what steps light, and with the connectors of it that glow. */
+function litOf(wanted: { nodes: readonly ID[]; edges: readonly ID[] } | null, { stubs, glows }: Beside): Lit | null {
+  if (!wanted) return null
+  const edges = new Set(wanted.edges)
+  for (const id of stubs) edges.delete(id)
+  return { nodes: new Set(wanted.nodes), edges, glows: new Set(glows) }
 }
 
 /** Starts easing towards what should be lit now, in the light of now, from wherever the last change had come to. */
 function syncLit(): void {
   const wanted = litWanted()
+  const besideNow = besideWanted()
   const light = lightWanted()
   const drops = runInternals.drops()
   if (drops !== dropsSeen) {
     // Another document: what was lit belonged to the one before, so nothing eases from it.
     dropsSeen = drops
     litSource = wanted
-    lighting = { lit: litOf(wanted), light }
+    litBeside = besideNow
+    lighting = { lit: litOf(wanted, besideNow), light }
     litFrom = AS_USUAL
     litProgress = 1
     litDepth = 0
@@ -364,7 +444,7 @@ function syncLit(): void {
   // With nothing lit, before and after, a level of the step back says nothing: another one is taken with no ease
   // (a drawing that comes onto the stage, a background that is changed: the stage rests as it did).
   if (wanted === litSource && lighting.lit === null && litProgress >= 1 && isUsual(light) && isUsual(lighting.light)) lighting = { lit: null, light }
-  if (wanted !== litSource || light !== lighting.light) {
+  if (wanted !== litSource || besideNow !== litBeside || light !== lighting.light) {
     const before = lighting
     const from = litFrom
     const progress = litProgress
@@ -379,8 +459,9 @@ function syncLit(): void {
       litDepth++
     }
     // The same set in another light keeps its set: nothing is made again for a switch that is turned.
-    lighting = { lit: wanted === litSource ? before.lit : litOf(wanted), light }
+    lighting = { lit: wanted === litSource && besideNow === litBeside ? before.lit : litOf(wanted, besideNow), light }
     litSource = wanted
+    litBeside = besideNow
     litProgress = 0
     easeOfCard = litForCard || wantedForCard
     litForCard = wantedForCard
@@ -616,13 +697,14 @@ export const playbackInternals = {
     return readNow(emphasisIn, id, edge)
   },
   /**
-   * 0 = not marked, which is everywhere but in front of a room; 1 = of the lit set while someone presents a run
-   * that goes in steps with the spotlight on: the scene marks it (a ring round a shape, a connector that glows in
-   * the ring's colour); in between while it eases, so the mark comes as the rest goes.
+   * 0 = not marked; 1 = of the lit set while someone presents a run that goes in steps with the spotlight on,
+   * and, with or without a room, a connector that the step in hand lights beside the work: the scene marks it
+   * (a ring round a shape, a connector that glows in the ring's colour); in between while it eases, so the mark
+   * comes as the rest goes. A capture, whose frames may stand still, shows the mark whole from its first frame.
    */
   lit: (id: ID, edge: boolean): number => {
     syncLit()
-    return readNow(markIn, id, edge)
+    return useUI.getState().exporting ? markIn(lighting, id, edge) : readNow(markIn, id, edge)
   },
   /** What the lens of the open view puts on the stage: its reading, and the colour of each shape's and connector's group. */
   lens: lensOnStage,

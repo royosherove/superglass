@@ -130,7 +130,7 @@ describe('a filter of shapes that an extension wrote', () => {
   it('is refused a field that is null, in the sentence of a rule that takes "not", and inside "not" by its path', () => {
     const sentence = (path: string, field: string): string => `"${path}" must not be null: leave it out, or match the shapes without "${field}" through "not", which matches what its rule does not: { "not": { "${field}": … } }.`
     expect(checked({ does: null })).toEqual({ filter: null, problems: [sentence('content.shapes.does', 'does')] })
-    expect(checked({ does: 'agent', not: { kind: null } })).toEqual({ filter: null, problems: [sentence('content.shapes.not.kind', 'kind')] })
+    expect(checked({ does: 'agent', not: { kind: null } })).toEqual({ filter: null, problems: ['"content.shapes.not.kind" must not be null: leave it out.'] })
   })
 
   it('answers no filter where there is a fault', () => {

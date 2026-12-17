@@ -168,7 +168,7 @@ export interface ConnectorLook {
   tie?: { toward: 'from' | 'to'; travel: number; end: 'bar' | 'dot' | null; never: boolean }
   /** The signs it wears, at rest and in every view (`lineSigns`): the icon of the outcome a hand-off asks for, and of each kind of work the connector names. Absent: none. */
   signs?: LineSigns
-  /** 0 to 1: how strongly the connector is marked as lit in front of a room (see `StationLook.lit`): it glows in the ring's colour. Absent: not marked. */
+  /** 0 to 1: how strongly the connector is marked as lit in front of a room (see `StationLook.lit`), or at the step of a story that lights it beside the work: it glows in the ring's colour. Absent: not marked. */
   lit?: number
 }
 

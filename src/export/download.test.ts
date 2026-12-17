@@ -4,7 +4,7 @@ import { subDiagramsOf } from '../model/diagrams'
 import { scenariosOf } from '../model/factory'
 import { TECH } from '../name.mjs'
 import { loadSample, SAMPLES } from '../samples'
-import { documentFileName, exportFileName, safeFileName } from './download'
+import { documentFileName, exportFileName, nameAsOf, safeFileName } from './download'
 
 /** A text made of code points: no file holds a character that nobody sees. */
 const unseen = (...points: number[]): string => String.fromCodePoint(...points)
@@ -146,6 +146,44 @@ describe('exportFileName', () => {
   it('does not double the extension of a diagram named after its file', () => {
     expect(exportFileName('Orders.superglass.json', 'superglass.json')).toBe('Orders.superglass.json')
     expect(exportFileName('Orders.superglass.json', 'png')).toBe('Orders.png')
+  })
+})
+
+describe('nameAsOf', () => {
+  const file = (drawing: string, phase: string): string => exportFileName(nameAsOf(drawing, phase), 'png')
+
+  it('names a file of a drawing as of a phase after both', () => {
+    expect(file('Ticket to pull request in three phases', 'Pilot')).toBe('Ticket to pull request in three phases, as of Pilot.png')
+    expect(nameAsOf('Shop', 'Pilot')).toBe('Shop, as of Pilot')
+  })
+
+  it('a name that fits is the two names joined, as they are written: a file name is made of it afterwards', () => {
+    const drawing = 'x'.repeat(67)
+    expect(nameAsOf(drawing, 'Pilot')).toBe(`${drawing}, as of Pilot`)
+    expect(file(drawing, 'Pilot')).toBe(`${drawing}, as of Pilot.png`)
+  })
+
+  it('where the two are longer than a name may be, the name of the drawing gives way and the phase stays whole', () => {
+    expect(file('x'.repeat(68), 'Pilot')).toBe(`${'x'.repeat(67)}, as of Pilot.png`)
+    const phase = 'p'.repeat(40)
+    expect(file('x'.repeat(300), phase)).toBe(`${'x'.repeat(32)}, as of ${phase}.png`)
+    expect(file(`${'x'.repeat(30)} . ${'y'.repeat(60)}`, phase)).toBe(`${'x'.repeat(30)}, as of ${phase}.png`)
+  })
+
+  it('cuts the name of the drawing at a whole letter', () => {
+    const name = file(String.fromCodePoint(0x1f600).repeat(90), 'Pilot')
+    expect(() => encodeURIComponent(name)).not.toThrow()
+    expect(Array.from(name)).toHaveLength(80 + '.png'.length)
+    expect(name.endsWith(', as of Pilot.png')).toBe(true)
+  })
+
+  it('a phase named in marks that a file name cannot hold is said in the letters that are left, whole', () => {
+    // A slash, a colon, a direction override, a line break, an angle bracket and a question mark around the letters.
+    const hostile = `${String.fromCodePoint(0x2f, 0x3a)}Pi${String.fromCodePoint(0x202e, 0x0a)}lot${String.fromCodePoint(0x3c, 0x3f)}`
+    expect(file('Shop', hostile)).toBe('Shop, as of Pi lot.png')
+    expect(file('x'.repeat(200), hostile)).toBe(`${'x'.repeat(66)}, as of Pi lot.png`)
+    const marksAlone = String.fromCodePoint(0x2f, 0x5c, 0x3a, 0x2a)
+    expect(file('Shop', marksAlone)).toBe('Shop, as of.png')
   })
 })
 

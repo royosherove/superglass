@@ -558,19 +558,24 @@ export class ArchClient {
   }
 
   /**
-   * Renders the diagram to a file. Waits for as long as the server takes (it has its own time limit). A picture
-   * asked with `options.only` is taken from a server that says how many shapes it shows alone (the header `only`
-   * of the answer): a build from before the option says nothing of it. `only` is that option as the door that
-   * asks names it.
-   * @throws ServerOlder where `options.only` was sent and the answer does not say that it was taken
+   * Renders the diagram to a file. Waits for as long as the server takes (it has its own time limit). A file
+   * asked with `options.only` or `options.phase` is taken from a server that says that it took the option: how
+   * many shapes the picture shows alone (the header `only` of the answer), the name of the phase that the file is
+   * of (the header `phase`). A build from before an option says nothing of it. `named` says such an option as
+   * the door that asks names it.
+   * @throws ServerOlder where one of the two was sent and the answer does not say that it was taken
    */
-  async export(id: string, format: string, options: ExportRequestOptions = {}, only = '"options.only"'): Promise<ExportedFile> {
+  async export(id: string, format: string, options: ExportRequestOptions = {}, named: (option: 'only' | 'phase') => string = (option) => `"options.${option}"`): Promise<ExportedFile> {
     const answer = await this.send('POST', `${ArchClient.at(id)}/export`, { body: { format, options }, headers: { Accept: '*/*' } })
     if (answer.status < 200 || answer.status >= 300) throw ArchClient.refusal(answer)
     const said = sentHeader(answer.headers, 'said')
     const alone = sentHeader(answer.headers, 'only')
     const shown = typeof alone === 'string' && /^[1-9]\d*$/.test(alone) ? Number(alone) : undefined
-    if (options.only !== undefined && shown === undefined) throw new ServerOlder(this.url, only)
+    const of = sentHeader(answer.headers, 'phase')
+    const phase = typeof of === 'string' && of !== '' ? decodeURIComponent(of) : undefined
+    const taken = { only: shown, phase }
+    const untaken = (['only', 'phase'] as const).find((option) => options[option] !== undefined && taken[option] === undefined)
+    if (untaken) throw new ServerOlder(this.url, named(untaken))
     return {
       bytes: new Uint8Array(answer.body),
       mime: String(answer.headers['content-type'] ?? 'application/octet-stream').split(';')[0].trim(),
@@ -578,6 +583,7 @@ export class ArchClient {
       renderer: sentHeader(answer.headers, 'renderer') === 'browser' ? 'browser' : 'node',
       ...(typeof said === 'string' ? { said: decodeURIComponent(said) } : {}),
       ...(shown === undefined ? {} : { only: shown }),
+      ...(phase === undefined ? {} : { phase }),
     }
   }
 

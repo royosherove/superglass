@@ -2,9 +2,10 @@ import { realpathSync } from 'node:fs'
 import path from 'node:path'
 import { EXPORT_FORMATS, EXPORT_WHATS, isExportFormat, notExportedAs, refuseSecondFile } from '../../server'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../../server'
-import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, ONLY_WAY, isFlatView } from '../../server/pictureNames'
+import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, ONLY_WAY, PHASE_WAY, isFlatView } from '../../server/pictureNames'
 import { FACTORY_LENS_IDS, PICTURE_SIZE } from '../../src/api'
 import { show } from '../../src/api/fields'
+import { fileOfPhaseSaid } from '../../src/api/roadmapText'
 import { withoutUnseen } from '../../src/api/unseen'
 import { CAPTION_LIMIT } from '../../src/factory/story/captionFit'
 import { leftOutOfFolder } from '../../src/model/factoryFolder'
@@ -84,6 +85,7 @@ export function exportOptions(args: Parsed, command: string): ExportRequestOptio
       background: text(args, 'background'),
       theme: oneOf(text(args, 'theme'), '--theme', ['dark', 'light'] as const),
       diagram: text(args, 'in'),
+      phase: text(args, 'phase'),
       layer: text(args, 'layer'),
       only: names(args, 'only'),
       includeSubDiagrams: flag(args, 'include-inside'),
@@ -99,13 +101,13 @@ export function exportOptions(args: Parsed, command: string): ExportRequestOptio
 }
 
 /**
- * The options that put a run in a picture or a file, those that say which layer or which shapes a picture
- * shows, and the two of a deck that do not go together, as a refusal names them, by the flags they are typed as
+ * The options that put a run in a picture or a file, those that say which layer, which shapes or which phase a
+ * picture shows, and the two of a deck that do not go together, as a refusal names them, by the flags they are typed as
  * in `command`. The shapes to close in on have a flag in `screenshot`; `export` takes them by their key, as it
  * takes the titles of a deck.
  */
 export function optionsInFlags(message: string, command: string): string {
-  return message.replace(/"options\.(scenario|part|whatIf|lens|work|beat|time|what|movie|second|layer|shapes|only|slideTitles|includeView)"/g, (_all, field: string) =>
+  return message.replace(/"options\.(scenario|part|whatIf|lens|work|beat|time|what|movie|second|layer|shapes|only|phase|slideTitles|includeView)"/g, (_all, field: string) =>
     field === 'whatIf' ? '--what-if' : field === 'includeView' ? '--include-view' : field === 'slideTitles' || (field === 'shapes' && command !== 'screenshot') ? `--option ${field}` : `--${field}`,
   )
 }
@@ -160,10 +162,12 @@ async function exportTo(ctx: Context, args: Parsed, format: ExportFormat, out: s
     throw new CliError(noSuchStep('--beat', beat, steps, scenario ? show(scenario) : 'the first scenario', ' Leave --beat out for a picture of the stage.', followed), EXIT.refused, { steps, ...(followed === undefined ? {} : { following: followed }) })
   }
   const how = `${size(file.bytes.byteLength)}, rendered ${file.renderer === 'browser' ? 'by the app in headless Chromium' : 'in Node'}`
+  // Said under "Wrote ...", each on a line of its own: which phase the file is of, then what it leaves out.
+  const under = [...(file.phase === undefined ? [] : [fileOfPhaseSaid(file.phase)]), ...(file.said === undefined ? [] : [file.said])]
   if (toStdout) {
     ctx.io.outBytes(file.bytes)
     ctx.io.err(`Wrote ${file.filename} to standard output (${how})`)
-    if (file.said !== undefined) ctx.io.err(file.said)
+    for (const line of under) ctx.io.err(line)
     return null
   }
   const where = out === undefined ? inFolder(ctx.io.cwd, file.filename, format) : path.resolve(ctx.io.cwd, expandHome(out, ctx.io.home))
@@ -173,8 +177,8 @@ async function exportTo(ctx: Context, args: Parsed, format: ExportFormat, out: s
   // Only --out is a name that the person typed: an export's own name never replaces a file.
   const target = await writeOutput(where, file.bytes, { replace: out !== undefined })
   return {
-    json: { ...identity(handle), format, out: target, bytes: file.bytes.byteLength, mime: file.mime, renderer: file.renderer, ...(file.said === undefined ? {} : { said: file.said }) },
-    text: `Wrote ${pathSaid(target)} (${how})${file.said === undefined ? '' : `\n${file.said}`}`,
+    json: { ...identity(handle), format, out: target, bytes: file.bytes.byteLength, mime: file.mime, renderer: file.renderer, ...(file.phase === undefined ? {} : { phase: file.phase }), ...(file.said === undefined ? {} : { said: file.said }) },
+    text: [`Wrote ${pathSaid(target)} (${how})`, ...under].join('\n'),
   }
 }
 
@@ -233,6 +237,7 @@ const SHARED_OPTIONS = {
   background: { type: 'string' },
   theme: { type: 'string' },
   in: { type: 'string' },
+  phase: { type: 'string' },
   layer: { type: 'string' },
   only: { type: 'string' },
   option: { type: 'string', multiple: true },
@@ -240,6 +245,9 @@ const SHARED_OPTIONS = {
 
 /** The row of --only in the help of both commands. */
 const ONLY_ROW = optionRow('--only <a,b,…>', ONLY_WAY)
+
+/** The row of --phase in the help of both commands. */
+const PHASE_ROW = optionRow('--phase <name>', PHASE_WAY)
 
 const exportCommand: Command = {
   name: 'export',
@@ -306,6 +314,7 @@ ${CAMERA_IS_OF_THE_3D_VIEW}
   --duration <seconds>   video: length of the clip
   --fps <n>              video: frames per second
   --in <sub-diagram>     export the diagram inside a shape: its id (g1)
+${PHASE_ROW}
   --layer <layer>        export one layer alone, by name or id
 ${ONLY_ROW}
   --option <key=value>   any other export option of docs/api.md, repeatable: --option quality=0.9
@@ -469,6 +478,7 @@ ${CAMERA_IS_OF_THE_3D_VIEW}
   --background <colour>  document (default), transparent, or #rrggbb
   --theme <dark|light>   the app theme, which shows in label inks on a transparent background
   --in <sub-diagram>     picture the diagram inside a shape: its id (g1)
+${PHASE_ROW}
   --layer <layer>        show this layer alone, filling the picture (a name or id)
 ${optionRow('--shapes <a,b,…>', `close in on these shapes (ids or labels, separated by commas). ${inFlags(CLOSE_IN_ON_STEP)}`)}
 ${ONLY_ROW}

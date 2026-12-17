@@ -92,6 +92,29 @@ describe('the state of a shape, in a file', () => {
     expect(cutAtABlank.said).toEqual([expect.stringContaining('was too long, shortened to 23 characters')])
   })
 
+  it('a state is cut only where it is over 24 characters, counted as a label is: a pair is two, and a cut leaves no half of one', () => {
+    const pairs = made(0x1f600).repeat(STATE_MAX_LENGTH / 2)
+    expect(read(pairs)).toEqual({ state: pairs, said: [] })
+    const endsInAHalf = `${'x'.repeat(STATE_MAX_LENGTH - 1)}${made(0xd83d)}`
+    expect(read(endsInAHalf)).toEqual({ state: endsInAHalf, said: [] })
+    expect(written(endsInAHalf).state).toBe(endsInAHalf)
+    const cutInAPair = read(`${'x'.repeat(STATE_MAX_LENGTH - 1)}${made(0x1f600)}`)
+    expect(cutInAPair.state).toBe('x'.repeat(STATE_MAX_LENGTH - 1))
+    expect(cutInAPair.said).toEqual([expect.stringContaining('was too long, shortened to 23 characters')])
+  })
+
+  it('a long state whose first characters show nothing is left out, and the sentence says that it was too long, not that it was empty', () => {
+    const { state, said } = read(`${made(0x200b).repeat(STATE_MAX_LENGTH)}x`)
+    expect(state).toBeUndefined()
+    expect(said).toEqual([`Shape "${SHAPE}": "state" was too long, and its first 24 characters show nothing; ignored.`])
+  })
+
+  it('a long state of which one character is kept says so of one character', () => {
+    const { state, said } = read(`x${' '.repeat(STATE_MAX_LENGTH)}y`)
+    expect(state).toBe('x')
+    expect(said).toEqual([expect.stringContaining('was too long, shortened to 1 character.')])
+  })
+
   it.each([
     ['a no-width space', [0x200b]],
     ['a byte-order mark', [0xfeff]],

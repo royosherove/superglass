@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Beat } from '../engine/types'
-import { shapesHeld, workOf } from './beatLights'
+import { lightsDrawn, shapesHeld, workOf } from './beatLights'
 
 const beat = (over: Partial<Beat>): Beat => ({ index: 0, steps: ['s1'], title: '', say: '', start: 0, end: 1, scope: '', nodes: [], edges: [], moves: [], ...over })
 
@@ -32,5 +32,16 @@ describe('a beat whose steps light shapes and connectors beside the work', () =>
     // The shapes of the work are never asked.
     expect(shapesHeld(lit, without('a', 'b'))).toEqual(['a', 'b', 'far', 'c', 'd'])
     expect(shapesHeld(plain, () => false)).toBe(plain.nodes)
+  })
+
+  it('lightsDrawn: the connectors its steps light beside the work, of those drawn whole: one with an end that is not drawn is left out; none without lights', () => {
+    const without = (...gone: string[]) => (id: string): boolean => !gone.includes(id)
+    const two = beat({ edges: ['ab', 'cd', 'ef'], lights: { nodes: [], edges: ['cd', 'ef'], ends: [['c', 'd'], ['e', 'f']] } })
+    expect(lightsDrawn(two, () => true)).toEqual(['cd', 'ef'])
+    expect(lightsDrawn(two, without('d'))).toEqual(['ef'])
+    expect(lightsDrawn(two, without('c', 'f'))).toEqual([])
+    // The shapes that are lit and the ends of the work are never asked.
+    expect(lightsDrawn(lit, without('a', 'b', 'far'))).toEqual(['cd'])
+    expect(lightsDrawn(plain, () => true)).toEqual([])
   })
 })

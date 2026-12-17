@@ -554,4 +554,198 @@ describe('a step of a story lights shapes and connectors beside the work (9.5)',
     expect(litShapes()).toEqual(['tickets', 'agent', 'model'])
     expect(litConnectors()).toEqual(['toAgent', 'askModel'])
   })
+
+  /** The shapes named stand on a second layer, whose eye `layer` opens and closes. */
+  const onSecondLayer = (...shapes: ID[]) => (doc: ArchDocument): void => {
+    doc.layers.push({ ...doc.layers[0], id: 'second', name: 'Second' })
+    for (const id of shapes) doc.nodes[id].layerId = 'second'
+  }
+  const layer = (visible: boolean): void => {
+    useDoc.getState().updateLayer('second', { visible })
+    watch(2)
+  }
+
+  it('a connector that a step lights is lit only while both its ends are drawn: with one end on a hidden layer it steps back with the rest, in that same step, and is lit again when the layer is shown', () => {
+    show(lineWithReviewer(), onSecondLayer('merged'), [told([{ edge: 'toMerged' }, { edge: 'toReviewer' }])])
+    open('story')
+    step(0)
+    expect(litConnectors()).toEqual(['toAgent', 'askModel', 'toReviewer', 'toMerged'])
+    const record = run().run
+    layer(false)
+    expect([run().run === record, run().beat]).toEqual([true, 0])
+    expect(connectorLook('toMerged').emphasis).toBe(STEPPED_BACK)
+    // The lit connector whose two ends are drawn, and what the work touches, stay lit.
+    expect(litConnectors()).toEqual(['toAgent', 'askModel', 'toReviewer'])
+    layer(true)
+    expect(litConnectors()).toEqual(['toAgent', 'askModel', 'toReviewer', 'toMerged'])
+  })
+
+  it('the connector that the work travels is lit whatever layer its ends stand on: toward a hidden shape and out of one', () => {
+    show(lineWithReviewer(), onSecondLayer('agent'), [told(FAR)])
+    open('story')
+    layer(false)
+    step(0)
+    expect(connectorLook('toAgent').emphasis).toBe(1)
+    step(1)
+    expect(connectorLook('toReviewer').emphasis).toBe(1)
+  })
+
+  it('a lit connector with an end on a hidden layer is not lit in front of a room, nor where Story lays the light of its steps (the route so far, a tour); the light of another view keeps what it names', () => {
+    show(lineWithReviewer(), onSecondLayer('merged'), [told([{ edge: 'toMerged' }])])
+    open('story')
+    layer(false)
+    step(0)
+    useUI.setState({ presenting: true, roomLight: true })
+    watch(2)
+    expect(connectorLook('toAgent')).toMatchObject({ emphasis: 1, lit: 1 })
+    expect(connectorLook('toMerged').emphasis).toBeLessThan(1)
+    expect(connectorLook('toMerged').lit).toBeUndefined()
+    useUI.setState({ presenting: false })
+    // What Story lays at a later step with the route so far: the connectors of both steps.
+    step(1)
+    run().setSpotlight({ nodes: ['tickets', 'agent', 'model', 'reviewer'], edges: ['toAgent', 'askModel', 'toMerged', 'toReviewer'] })
+    watch(2)
+    expect(litConnectors()).toEqual(['toAgent', 'askModel', 'toReviewer'])
+    layer(true)
+    expect(litConnectors()).toEqual(['toAgent', 'askModel', 'toReviewer', 'toMerged'])
+    layer(false)
+    // The same set laid by another view is that view's: it names the connector, and the connector is lit.
+    open('build')
+    expect(litConnectors()).toEqual(['toAgent', 'askModel', 'toReviewer', 'toMerged'])
+    run().setSpotlight(null)
+  })
+
+  /** The connectors that are marked as lit, which the stage makes glow in the colour of the ring, and the shapes. */
+  const glowing = (): ID[] => edgeIds().filter((edge) => connectorLook(edge).lit !== undefined)
+  const ringed = (): ID[] => ids().filter((node) => stationLook(node).lit !== undefined)
+  /** The line with connectors that no work travels (the reviewer never rejects): `count` of them, from the reviewer to the end. */
+  const withSpare = (count: number): CaseSpec => {
+    const line = lineWithReviewer()
+    return { ...line, connectors: [...line.connectors, ...Array.from({ length: count }, (_, index) => ({ id: `spare${index}`, from: 'reviewer', to: 'merged', on: 'rejected' }))] }
+  }
+
+  it('at its step a connector that the step lights beside the work is marked, which makes it glow; the connector that the work travels, a lit shape and the two ends of the lit connector are not, and at the step after it nothing is', () => {
+    show(lineWithReviewer(), undefined, [told(FAR)])
+    open('story')
+    step(0)
+    // The glow of work that travels is not its sign: nothing travelled it and nothing is on it.
+    expect(connectorLook('toMerged')).toMatchObject({ emphasis: 1, lit: 1, glow: 0, now: { carrying: 0, passed: 0, stirred: null } })
+    expect(glowing()).toEqual(['toMerged'])
+    expect(ringed()).toEqual([])
+    step(1)
+    expect(glowing()).toEqual([])
+  })
+
+  it('a connector that the work of the step travels and that its lights name too is of the work: lit, and not marked', () => {
+    show(lineWithReviewer(), undefined, [told([{ edge: 'toAgent' }, { node: 'merged' }])])
+    open('story')
+    step(0)
+    expect(litConnectors()).toEqual(['toAgent', 'askModel'])
+    expect(glowing()).toEqual([])
+  })
+
+  it('a beat that tells several steps marks the connectors that each of them lights, and a step that lights 200 connectors marks every one', () => {
+    const both = scenario({
+      id: 's_one',
+      name: 'One',
+      steps: [
+        { id: 'st1', hops: [{ edge: 'toAgent' }], say: 'A ticket reaches the agent.', lights: [{ edge: 'spare0' }] },
+        { id: 'st2', hops: [{ edge: 'toReviewer' }], say: '', lights: [{ edge: 'spare1' }] },
+      ],
+    })
+    show(withSpare(2), undefined, [both])
+    open('story')
+    step(0)
+    expect(run().beats).toBe(1)
+    expect(glowing()).toEqual(['spare0', 'spare1'])
+    show(withSpare(200), undefined, [told(Array.from({ length: 200 }, (_, index) => ({ edge: `spare${index}` })))])
+    step(0)
+    expect(glowing()).toHaveLength(200)
+    step(1)
+    expect(glowing()).toEqual([])
+  })
+
+  it('only the light of the step marks it: with the steps not lit, in a run that goes in time, under a lens that lights its groups and under the light of another view the lit connector wears no mark', () => {
+    show(lineWithReviewer(), undefined, [told(FAR)])
+    open('story')
+    step(0)
+    expect(glowing()).toEqual(['toMerged'])
+    // "Dim what the step does not touch" off: nothing is lit, so nothing glows.
+    useRun.setState({ lightBeats: false })
+    watch(2)
+    expect(glowing()).toEqual([])
+    useRun.setState({ lightBeats: true })
+    watch(2)
+    expect(glowing()).toEqual(['toMerged'])
+    // A lens that lights its groups holds the light, not the step.
+    lens('people')
+    expect(glowing()).toEqual([])
+    lens('none')
+    expect(glowing()).toEqual(['toMerged'])
+    // The light of another view (a finding of Build) that names the connector lights it without a mark.
+    open('build')
+    run().setSpotlight({ nodes: ['merged'], edges: ['toMerged'] })
+    watch(2)
+    expect(connectorLook('toMerged').emphasis).toBe(1)
+    expect(glowing()).toEqual([])
+    run().setSpotlight(null)
+    open('story')
+    expect(glowing()).toEqual(['toMerged'])
+    useRun.setState({ motion: 'time' })
+    watch(2)
+    expect(glowing()).toEqual([])
+  })
+
+  it('where Story lays the light of its steps, the connectors of the step in hand glow and those of the steps before it are lit without a glow', () => {
+    show(lineWithReviewer(), undefined, [told(FAR)])
+    open('story')
+    // A caption with nothing moving, a tour: the light of the step is laid by Story.
+    step(0)
+    run().setSpotlight({ nodes: ['agent', 'merged'], edges: ['toMerged'] })
+    watch(2)
+    expect(glowing()).toEqual(['toMerged'])
+    // The route so far at the step after it: lit, and no glow.
+    step(1)
+    run().setSpotlight({ nodes: ['tickets', 'agent', 'model', 'merged', 'reviewer'], edges: ['toAgent', 'askModel', 'toMerged', 'toReviewer'] })
+    watch(2)
+    expect(connectorLook('toMerged').emphasis).toBe(1)
+    expect(glowing()).toEqual([])
+    run().setSpotlight(null)
+  })
+
+  it('in front of a room nothing changes: with the spotlight on the lit set is marked whole, the connector of the hop and a lit shape with it; with it off nothing is marked and nothing steps back', () => {
+    show(lineWithReviewer(), undefined, [told(FAR)])
+    open('story')
+    step(0)
+    useUI.setState({ presenting: true, roomLight: true })
+    watch(2)
+    expect(glowing()).toEqual(['toAgent', 'askModel', 'toMerged'])
+    expect(ringed()).toEqual(['tickets', 'agent', 'model', 'merged'])
+    useUI.setState({ roomLight: false })
+    watch(2)
+    expect(glowing()).toEqual([])
+    expect(ringed()).toEqual([])
+    expect(litConnectors()).toEqual(edgeIds())
+    useUI.setState({ presenting: false, roomLight: true })
+  })
+
+  it('a capture shows the mark from the first frame of its step and none from the first frame of the step after it, never a share of it', () => {
+    show(lineWithReviewer(), undefined, [told(FAR)])
+    open('story')
+    step(1)
+    useUI.setState({ exporting: true })
+    const seen: Array<number | undefined> = []
+    run().seekBeat(0)
+    for (let frame = 0; frame < 6; frame++) {
+      seen.push(connectorLook('toMerged').lit)
+      advancePlayback(FRAME, true)
+    }
+    run().seekBeat(1)
+    for (let frame = 0; frame < 6; frame++) {
+      seen.push(connectorLook('toMerged').lit)
+      advancePlayback(FRAME, true)
+    }
+    expect(seen).toEqual([1, 1, 1, 1, 1, 1, undefined, undefined, undefined, undefined, undefined, undefined])
+    useUI.setState({ exporting: false })
+  })
 })

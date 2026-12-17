@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DASHES, ROUTINGS } from '../model/choices'
-import { swatch } from '../model/defaults'
+import { createDocument, swatch } from '../model/defaults'
 import { SHAPE_KINDS } from '../model/shapeFilter'
 import type { ConnectorFilter, ShapeFilter } from '../model/shapeFilter'
 import { Fields } from './fields'
@@ -172,12 +172,16 @@ describe('the filter as read', () => {
 
   it.each<[string, object, string]>([
     ['the state', { state: null }, '"shapes.state" must not be null: leave it out, or match the shapes without "state" through "not", which matches what its rule does not: { "not": { "state": … } }.'],
-    ['the lock', { locked: null }, '"shapes.locked" must not be null: leave it out, or match the shapes without "locked" through "not"'],
+    ['the lock, a field of yes and no', { locked: null }, '"shapes.locked" must not be null: leave it out, or send false to match the shapes without "locked": { "locked": false }.'],
+    ['connected or not', { connected: null }, '"shapes.connected" must not be null: leave it out, or send false to match the shapes without "connected": { "connected": false }.'],
+    ['with a diagram inside or not, in "not"', { not: { hasSubDiagram: null } }, '"shapes.not.hasSubDiagram" must not be null: leave it out.'],
     ['the kind', { kind: null }, '"shapes.kind" must not be null: leave it out, or match the shapes without "kind" through "not"'],
-    ['the label', { label: null }, '"shapes.label" must not be null: leave it out, or match the shapes without "label" through "not"'],
+    ['the label, a text that may be empty', { label: null }, '"shapes.label" must not be null: leave it out, or send the empty text to match the shapes without "label": { "label": "" }.'],
+    ['the pattern of a label, which may not be empty', { labelMatches: null }, '"shapes.labelMatches" must not be null: leave it out, or match the shapes without "labelMatches" through "not"'],
+    ['the zone, which may not be empty', { in: null }, '"shapes.in" must not be null: leave it out, or match the shapes without "in" through "not"'],
     ['the shapes to pick among', { among: null }, '"shapes.among" must not be null: leave it out, or match the shapes without "among" through "not"'],
     ['a field beside one that holds', { kind: 'box', state: null }, '"shapes.state" must not be null: '],
-    ['a field inside "not", by its path', { not: { state: null } }, '"shapes.not.state" must not be null: leave it out, or match the shapes without "state" through "not"'],
+    ['a field inside "not", by its path', { not: { state: null } }, '"shapes.not.state" must not be null: leave it out.'],
     ['"not" itself', { not: null }, '"shapes.not" must not be null: give it a rule, or leave it out.'],
   ])('refuses a field of a shape rule that is null, and says how the shapes without it are matched: %s', (_what, written, sentence) => {
     expect(() => readShapes(written)).toThrow(sentence)
@@ -186,11 +190,30 @@ describe('the filter as read', () => {
   it.each<[string, object, string]>([
     ['the dash', { dash: null }, '"connectors.dash" must not be null: leave it out, or match the connectors without "dash" through "not", which matches what its rule does not: { "not": { "dash": … } }.'],
     ['an end', { from: null }, '"connectors.from" must not be null: leave it out, or match the connectors without "from" through "not"'],
-    ['between two layers or not', { crossLayer: null }, '"connectors.crossLayer" must not be null: leave it out, or match the connectors without "crossLayer" through "not"'],
+    ['between two layers or not, a field of yes and no', { crossLayer: null }, '"connectors.crossLayer" must not be null: leave it out, or send false to match the connectors without "crossLayer": { "crossLayer": false }.'],
+    ['the label, a text that may be empty', { label: null }, '"connectors.label" must not be null: leave it out, or send the empty text to match the connectors without "label": { "label": "" }.'],
+    ['a field of yes and no of the shape rule at an end', { from: { locked: null } }, '"connectors.from.locked" must not be null: leave it out, or send false to match the shapes without "locked": { "locked": false }.'],
     ['a field of the shape rule at an end, by its path', { to: { state: null } }, '"connectors.to.state" must not be null: leave it out, or match the shapes without "state" through "not"'],
     ['"not" itself', { not: null }, '"connectors.not" must not be null: give it a rule, or leave it out.'],
   ])('refuses a field of a connector rule that is null the same way: %s', (_what, written, sentence) => {
     expect(() => readConnectors(written)).toThrow(sentence)
+  })
+
+  it('what the refusal says to send matches the ones without: false the shapes that are not locked, the empty text the ones with no label', () => {
+    const { doc } = api.applyOps(createDocument('Test'), [
+      { op: 'addShape', id: 'a', label: 'Lint', locked: true },
+      { op: 'addShape', id: 'b', label: 'Deploy', position: { x: 300, z: 0 } },
+      { op: 'addShape', id: 'c', label: '', position: { x: 600, z: 0 } },
+      { op: 'connect', id: 'ab', from: 'a', to: 'b', label: 'then' },
+      { op: 'connect', id: 'bc', from: 'b', to: 'c' },
+    ])
+    const marked = (ops: unknown[]): string[] => {
+      const after = api.applyOps(doc, ops).doc
+      return [...Object.values(after.nodes).filter((node) => node.state === 'hit').map((node) => node.id), ...Object.values(after.edges).filter((edge) => edge.routing === 'curved').map((edge) => edge.id)]
+    }
+    expect(marked([{ op: 'updateWhere', shapes: { locked: false }, set: { state: 'hit' } }])).toEqual(['b', 'c'])
+    expect(marked([{ op: 'updateWhere', shapes: { label: '' }, set: { state: 'hit' } }])).toEqual(['c'])
+    expect(marked([{ op: 'updateWhere', connectors: { label: '' }, set: { routing: 'curved' } }])).toEqual(['bc'])
   })
 
   it('leaves "not" out of the sentence where the door that reads the rule takes none', () => {

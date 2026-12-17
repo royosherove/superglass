@@ -70,7 +70,8 @@ export function edgeColours(look: Pick<EdgeLook, 'line' | 'label'>, own: Color, 
 
 /**
  * The colours of a connector that is lit while someone presents ("Spotlight", docs/design/ai-factory-spec.md
- * 2.8). `rest` is the connector with no lens, `light` the colour of the ring round a lit shape and `by` how far
+ * 2.8), or that a step of a story lights beside the work. `rest` is the connector with no lens, `light` the
+ * colour of the ring round a lit shape and `by` how far
  * the connector is lit, 0 … 1 (it eases in and out). The line and both arrowheads go from their own colour to
  * `light`, and the halo of the glow is in `light`. Unlike a lens's colour, `light` is NOT deepened on a light
  * diagram: it answers for the canvas already (`selectionColor`), so the ring and the line are one colour. The

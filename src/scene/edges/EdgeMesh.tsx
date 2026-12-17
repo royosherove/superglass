@@ -264,7 +264,8 @@ function ShownEdge({
     travelled.current = settled
     // A glow that is still settling when the run has stopped asking for frames asks for its own.
     if (settled > asked) invalidate()
-    // Lit in front of a room, the connector glows for as long as it is lit; one on its way out is lit no more.
+    // Lit in front of a room or by a step of a story, the connector glows for as long as it is lit; one on its
+    // way out is lit no more.
     const light = departing ? 0 : edgeSpot(id)
     const lit = glowShown(settled, light)
     shownGlow.current = lit

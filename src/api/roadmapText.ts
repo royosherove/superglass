@@ -55,6 +55,14 @@ export function runOfPhaseSaid(doc: ArchDocument, phase: Phase | undefined): str
   return isNoMoment(doc) ? 'This run is of all phases at once: what a later phase takes away is still in it, and what a later phase changes is as it starts. Say "phase" for the run of one.' : ''
 }
 
+/** "as of" a phase, where a sentence of an answer names it: the name whole, on one line, between curly marks that it cannot close, with each mark that is not seen written out. */
+export const asOfSaid = (name: string): string => `as of ${nameInMarksWhole(name)}`
+
+/** What an answer says under a file that is of the drawing as of one phase: the phase by its name. A terminal and an agent read it. */
+export function fileOfPhaseSaid(name: string): string {
+  return `This file is of the drawing ${asOfSaid(name)}.`
+}
+
 /** The one number beside the bar: which of the three it is. */
 export type RoadmapNumber = 'leadTime' | 'done' | 'costEach'
 

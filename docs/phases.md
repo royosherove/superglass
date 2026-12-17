@@ -173,7 +173,10 @@ the roadmap's table (the sentence beside the phase's name, the changes under "Ch
 [Phases](ARCHITECTURE.md#430-phases) in ARCHITECTURE.md.
 
 The [outline](api.md#the-outline) names a drawing's phases, and a run takes one: `--phase` on the
-[command line](cli.md#factories-and-scenarios), `phase` on the [MCP server](mcp.md#tools). The operations
+[command line](cli.md#factories-and-scenarios), `phase` on the [MCP server](mcp.md#tools). A picture and an
+export take a phase too: `superglass screenshot <diagram> --phase Pilot --out pilot.png`, the same flag on
+`superglass export`, and `phase` in the options of an export. The file shows the drawing as of that phase, like
+an export made in the app with that phase in hand. The operations
 [`setPhase`](api.md#setphase) and [`removePhase`](api.md#removephase) make, rename, reorder and remove phases, and
 `phase` and `until` on a shape or a connector say which phase it comes in with and which it is gone from: through
 the API, `superglass apply` and the MCP tool `apply_ops` alike. What an operation draws with neither is there

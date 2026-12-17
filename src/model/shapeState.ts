@@ -6,7 +6,10 @@ import { cleanText } from './line'
  * where `sameName` (./shapeFilter.ts) says so: their case and their white space are ignored.
  */
 
-/** How long a state may be, in characters. */
+/**
+ * How long a state may be, in characters as the `length` of a text counts them, which is how a label is
+ * measured: a letter that is a pair of surrogates is two. Whoever takes a state measures it so.
+ */
 export const STATE_MAX_LENGTH = 24
 
 /** The states that are offered ready, in their order. */

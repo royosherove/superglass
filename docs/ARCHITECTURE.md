@@ -2683,7 +2683,8 @@ paper: a working note that is not published ([CONTRIBUTING.md](../CONTRIBUTING.m
   again when the drawing or the scenario changes, and moves the playhead (`advancePlayback`, called from one
   frame callback). The scene reads `stagePicture()`, `stationLook(id)` and `connectorLook(id)` each frame and
   does not know which view is open: shapes and connectors multiply their opacity by `emphasis` (what is lit),
-  connectors glow where work has just travelled, and `src/scene/factory` draws the work, what the shapes show
+  connectors glow where work has just travelled and where a step of a story lights them, and
+  `src/scene/factory` draws the work, what the shapes show
   (`useUI.lens`), the callouts and the caption, in the scene, so that every export has them. While the camera
   is held (`useRun.cameraHeld`), `keepInView` in `src/factory/stage.ts` keeps what is being watched in view,
   one driver for every view: in steps the shapes a beat touches and those its steps light beside the work
@@ -2725,7 +2726,8 @@ paper: a working note that is not published ([CONTRIBUTING.md](../CONTRIBUTING.m
     where it draws and draw nothing where another has, where the canvas has a stencil buffer; where it has
     none the picture is what it is without this.
   - **The glow** (`scene/edges/glow.ts`): a connector that work has just travelled has a halo, a second, wider
-    line under the first, solid whatever the dashes, in the connector's own colour, see-through by 0.45 times
+    line under the first, solid whatever the dashes, in the connector's own colour (in the colour of the ring
+    where a step of a story lights the connector), see-through by 0.45 times
     the glow and as faint as the connector. It reaches 0.8 of the line's width beyond each side and never less
     than 3 px on the screen. The line itself keeps its colour and is drawn up to 160% of its width; the label
     keeps its colour. The halo is made when a connector first glows (for every connector while a run is being

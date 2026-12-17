@@ -2920,6 +2920,10 @@ that lists the shapes inside names them the same way.
 | `glb` | `model/gltf-binary` | in the app | the 3D model |
 | `md` | `text/markdown` | in Node | text, with `what`: a story, the results of a run, a trace, the factory, the bottleneck or the design document. Never of the diagram itself |
 
+`phase` (the id or the name of a phase): the export is of the drawing as of that phase, in every format of the
+diagram but `json`. It does not go with `what`, a scenario or a movie. The answer says the name of the phase in
+the header `X-Superglass-Phase`; an answer without that header did not take `phase`.
+
 **"In the app"** means the server opens the built web app in headless Chromium, hands it the document and calls
 the app's own exporter, so the file is what the export dialog would give. One browser is started on the first
 such export, reused, and closed with the server. It needs `npm run build` to have been run and Chromium to be

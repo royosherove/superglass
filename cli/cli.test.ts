@@ -779,7 +779,7 @@ describe('the pure parts of the commands', () => {
   })
 
   it('exportOptions: flags become the options of docs/api.md, and --option wins', () => {
-    const values = { view: '2D', camera: 'Overview', width: '1920', height: '1080', 'include-inside': false, 'per-layer': true, in: 'g1', option: ['quality=0.9', 'width=800', 'viewport.width=1200'] }
+    const values = { view: '2D', camera: 'Overview', width: '1920', height: '1080', 'include-inside': false, 'per-layer': true, in: 'g1', phase: 'Pilot', option: ['quality=0.9', 'width=800', 'viewport.width=1200'] }
     expect(exportOptions({ values, positionals: [] }, 'export')).toEqual({
       mode: '2d',
       view: 'Overview',
@@ -788,6 +788,7 @@ describe('the pure parts of the commands', () => {
       includeSubDiagrams: false,
       perLayer: true,
       diagram: 'g1',
+      phase: 'Pilot',
       quality: 0.9,
       viewport: { width: 1200 },
     })

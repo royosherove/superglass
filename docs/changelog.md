@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- In Story, a connector that a step lights (your agent names it under `lights`) now glows at that step, so you
+  see at a glance which connector the step means. Pictures, slides, PDFs and films of the story show the glow
+  too.
+- In Story, a step lights a connector only while both its ends are on the stage: when the shape at one end is
+  on a hidden layer, the connector steps back with the rest.
+- A picture or an export can show a drawing as of one of its phases:
+  `superglass screenshot <diagram> --phase Pilot --out pilot.png`, the same flag on `superglass export`, or
+  `phase` in the options of an export. The file shows what is there in that phase.
 - Two new commands for shapes that move or change shape in a later phase: "Take back what changes in this
   phase", and "Draw the selected shapes the same in every phase", which makes every phase draw them as they are
   shown now. Find them in the list of commands or, on such a shape, under "More" in the right-click menu.
@@ -16,7 +24,8 @@
   the view even while a shape is selected, and the shape stays where it is. To move a shape there, drag it or
   choose Menu, Arrange, Nudge. In Build, Basic and Phases the arrow keys move the selected shape.
 - A rule of `updateWhere` with a field set to `null` is refused. Your agent reads which field it was and how to
-  match the shapes without it: through `not`.
+  match the shapes without it: `false` for a field of yes and no such as `locked` or `connected`, the empty
+  text `""` for a label, and `not` for the others.
 - A state that holds only white space or marks that nobody sees is no state: an operation refuses it, and a
   drawing file is read without it. A long state in a drawing file is measured without the blanks around it.
 - Where your agent sends a state with a line break, a tab or a control character in it, the answer now carries a

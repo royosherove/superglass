@@ -32,7 +32,7 @@ import { count } from '../ui/wrap/words'
 import { framingAsked, whenDiagramIsSteady, withCaptureLock } from './capture'
 import type { CaptureBackground, CaptureFraming } from './capture'
 import { useExportRun } from './dialog/run'
-import { downloadBlob, exportFileName, safeFileName } from './download'
+import { downloadBlob, exportFileName, nameAsOf, safeFileName } from './download'
 import { captureImage, DEFAULT_IMAGE_SCALE } from './image'
 import type { CapturedImage, ImageFormat } from './image'
 import { stageHoldsModels } from './modelsInHand'
@@ -783,7 +783,7 @@ function produce(
 export function exportBaseName(doc: ArchDocument, format: ExportFormat): string {
   // A file of the drawing made while a phase holds the stage is of the drawing as of it, and its name says so; every phase at once keeps the name.
   const phase = format === 'json' ? undefined : phasesOf(doc).find((one) => one.id === useUI.getState().phaseHolds?.phase)
-  return phase ? `${plainBaseName(doc, format)}, as of ${phase.name}` : plainBaseName(doc, format)
+  return phase ? nameAsOf(plainBaseName(doc, format), phase.name) : plainBaseName(doc, format)
 }
 
 /**

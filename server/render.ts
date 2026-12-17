@@ -5,7 +5,7 @@ import { fileTooLong } from '../src/api/tooLongSaid'
 import { variableValue } from '../src/api/variables.mjs'
 import { partWhileMarked } from '../src/factory/picture'
 import { loadOfficialArt } from '../src/art'
-import { documentFileName, exportFileName } from '../src/export/download'
+import { documentFileName, exportFileName, nameAsOf } from '../src/export/download'
 import { bottleneckDocument, inLineAt } from '../src/factory/bottleneck'
 import { readFactory, readRun, simulate } from '../src/factory/engine'
 import type { CaseSummary, FactoryGraph, RunReader, SimulateOptions } from '../src/factory/engine'
@@ -18,7 +18,8 @@ import { FONT_NAME_HOLDS, fontName } from '../src/model/deckFont'
 import { diagramAsDocument, flattenToRoot } from '../src/model/diagrams'
 import { fileEndWritten } from '../src/model/fileEnds'
 import { hasLoad, isTour } from '../src/model/factory'
-import type { ArchDocument, CameraPose, FactoryRun, Projection, SavedView, Scenario, WhatIf } from '../src/model/types'
+import { docAsOf, thereIn } from '../src/model/phases'
+import type { ArchDocument, CameraPose, FactoryRun, Phase, Projection, SavedView, Scenario, WhatIf } from '../src/model/types'
 import { serializeDocument, writtenTooLong } from '../src/model/validate'
 import { withStoredPictures } from './files'
 import { withoutKeys } from './agent/harnesses'
@@ -31,6 +32,8 @@ import { DocumentOutgrown } from '../src/api/document/runs'
 import { show, showSome } from '../src/api/fields'
 import { textSaid } from '../src/api/labelSaid'
 import { MAKE_A_MOVIE } from '../src/api/movieTold'
+import { phaseMeant } from '../src/api/phases'
+import { asOfSaid } from '../src/api/roadmapText'
 import { innerDiagram } from '../src/api/view'
 import { filmOf, filmRefusal, filmTimesOf } from '../src/export/movie'
 import type { Film } from '../src/export/movie'
@@ -196,6 +199,12 @@ export interface ExportRequestOptions {
   fontFace?: string
   /** A deck (pptx) of a diagram: `false` leaves out the title slide and the title on each slide, so a slide holds the drawing alone; not together with `includeView`. Default true. */
   slideTitles?: boolean
+  /**
+   * Every format of the diagram but json: the drawing as of one of its phases, by the id or the name of the
+   * phase: what is there in that phase, each shape as it is and where it stands then. Nothing of the diagram
+   * changes. Default: all phases at once.
+   */
+  phase?: string
   [option: string]: unknown
 }
 
@@ -209,6 +218,8 @@ export interface ExportedFile {
   said?: string
   /** A picture that was asked with `options.only`: how many shapes it shows alone. Whoever asked reads by it that the option was taken. */
   only?: number
+  /** A file that was asked with `options.phase`: the name of the phase that it is of. Whoever asked reads by it that the option was taken. */
+  phase?: string
 }
 
 /** Thrown when an export cannot be done. `status` is the HTTP status it maps to. */
@@ -730,9 +741,9 @@ const asNamed = (label: string): string => label.replace(/\s+/g, ' ').trim().toL
  * The ids of the shapes that a field of a request names, each once, in the order in which the names find them: an
  * id before a label, and a label that several shapes wear names them all. Each shape is looked at once, however
  * many names there are, and the ids are never more than the shapes of the diagram. `field` is the option that is
- * said back where a name finds no shape.
+ * said back where a name finds no shape, and `asOf` the phase that the diagram is drawn as of, where it is of one.
  */
-export function shapesNamed(doc: ArchDocument, written: readonly unknown[], field: 'shapes' | 'only'): string[] {
+export function shapesNamed(doc: ArchDocument, written: readonly unknown[], field: 'shapes' | 'only', asOf: Phase | null = null): string[] {
   const ids = new Set<string>()
   const byLabel = new Map<string, string[]>()
   for (const node of Object.values(doc.nodes)) {
@@ -750,7 +761,7 @@ export function shapesNamed(doc: ArchDocument, written: readonly unknown[], fiel
     }
     const text = typeof name === 'string' ? asNamed(name) : ''
     const hits = text === '' ? undefined : byLabel.get(text)
-    if (!hits) throw new ExportError(`"options.${field}" ${show(name)} is not the id or the label of a shape in this diagram.`)
+    if (!hits) throw new ExportError(`"options.${field}" ${show(name)} is not the id or the label of a shape in this diagram${asOf ? ` ${asOfSaid(asOf.name)}` : ''}.`)
     for (const id of hits) named.add(id)
     // A label brings its wearers once: named again, it has none left to bring.
     byLabel.set(text, [])
@@ -767,7 +778,7 @@ const PICTURES: readonly ExportFormat[] = ['png', 'jpeg', 'webp']
  * names, what closes in (the frame is that of the whole diagram), what is no picture of the diagram as it is
  * drawn, and a set of which nothing would be in the picture.
  */
-function onlyAsked(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, what: ExportWhat, ofARun: (typeof RUN_OPTIONS)[number] | undefined): { ids: string[]; shown: number } | null {
+function onlyAsked(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, what: ExportWhat, ofARun: (typeof RUN_OPTIONS)[number] | undefined, asOf: Phase | null): { ids: string[]; shown: number } | null {
   const { only } = options
   if (only === undefined) return null
   const written: readonly unknown[] = Array.isArray(only) ? only : [only]
@@ -783,11 +794,31 @@ function onlyAsked(doc: ArchDocument, format: ExportFormat, options: ExportReque
   if (written.length > shapes) {
     throw new ExportError(`"options.only" names ${written.length.toLocaleString('en-US')} shapes and this diagram has ${shapes.toLocaleString('en-US')}.`)
   }
-  const named = shapesNamed(doc, written, 'only')
+  const named = shapesNamed(doc, written, 'only', asOf)
   const shownLayers = new Set(doc.layers.filter((layer) => layer.visible).map((layer) => layer.id))
   const shown = named.filter((id) => shownLayers.has(doc.nodes[id].layerId)).length
   if (shown === 0) throw new ExportError('No shape of "options.only" is on a layer that is shown, so the picture would be empty.')
   return { ids: named, shown }
+}
+
+/**
+ * The phase that `options.phase` names: the export is of the drawing as of it. Null where none was asked, and
+ * where the request keeps a sentence of its own: the design document refuses every option, and a `what` that is
+ * none or that has not the format is refused where it is read. Refuses, before anything is made, what is no word,
+ * the JSON file, a run, a movie and every `what` but the diagram, and a word that names no phase as an operation
+ * refuses it.
+ */
+function phaseAsked(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions): Phase | null {
+  const { phase } = options
+  const what = options.what ?? 'diagram'
+  if (phase === undefined || what === 'document' || !isExportWhat(what) || !EXPORT_WHATS[what].formats.includes(format)) return null
+  if (typeof phase !== 'string' || phase.trim() === '') throw new ExportError('"options.phase" must be the id or the name of a phase.')
+  if (format === 'json') throw new ExportError('The JSON file is the drawing itself, with every phase: leave "options.phase" out.')
+  const notAsDrawn = RUN_OPTIONS.find((key) => options[key] !== undefined) ?? (options.movie !== undefined ? 'movie' : options.second !== undefined ? 'second' : what !== 'diagram' ? 'what' : undefined)
+  if (notAsDrawn) throw new ExportError(`"options.phase" is for the diagram as it is drawn in one phase: leave "options.${notAsDrawn}" out.`)
+  return phaseMeant(doc, phase, (why) => {
+    throw new ExportError(`"options.phase": ${why}`)
+  })
 }
 
 function firstLine(error: unknown): string {
@@ -1013,9 +1044,16 @@ export class Exporter {
     }
     if (typeof options !== 'object' || options === null || Array.isArray(options)) throw new ExportError('"options" must be an object.')
     // An exporter reads a picture where it builds, without waiting: a stored picture is put in its hand here.
-    const inHand = await withStoredPictures(flattenToRoot(source), this.files, format)
-    let doc = inHand.doc
+    const root = flattenToRoot(source)
+    const phase = phaseAsked(root, format, options)
+    const inHand = await withStoredPictures(root, this.files, format)
+    // The drawing as of a phase is made once, here: the diagram inside, the layers and the shapes are read in it.
+    let doc = phase ? docAsOf(inHand.doc, phase.id) : inHand.doc
     if (options.diagram !== undefined) {
+      // The shape that leads to it comes in later or has left, or nothing of it has come in yet: no empty picture is handed.
+      if (phase && typeof options.diagram === 'string' && innerDiagram(root, options.diagram) && thereIn(root, phase.id, options.diagram).shapes.length === 0) {
+        throw new ExportError(`"options.diagram" ${show(options.diagram)} has nothing in it ${asOfSaid(phase.name)}.`)
+      }
       const inner = typeof options.diagram === 'string' && innerDiagram(doc, options.diagram) ? diagramAsDocument(doc, options.diagram) : null
       if (!inner) {
         const known = Object.keys(doc.diagrams ?? {})
@@ -1038,7 +1076,7 @@ export class Exporter {
       for (const node of Object.values(doc.nodes)) if (wanted.includes(node.layerId)) focus.add(node.id)
     }
     if (options.shapes !== undefined) {
-      const named = shapesNamed(doc, Array.isArray(options.shapes) ? options.shapes : [options.shapes], 'shapes')
+      const named = shapesNamed(doc, Array.isArray(options.shapes) ? options.shapes : [options.shapes], 'shapes', phase)
       focus.clear()
       for (const id of named) focus.add(id)
     }
@@ -1047,7 +1085,7 @@ export class Exporter {
     if (!isExportWhat(what)) throw new ExportError(`"options.what" must be one of ${Object.keys(EXPORT_WHATS).join(', ')}; got ${show(what)}.`)
     if (!EXPORT_WHATS[what].formats.includes(format)) throw new ExportError(notExportedAs(what, format))
     const given = RUN_OPTIONS.find((key) => options[key] !== undefined)
-    const only = onlyAsked(doc, format, options, what, given)
+    const only = onlyAsked(doc, format, options, what, given, phase)
     const filmed = what === 'movie' ? filmAsked(doc, format, options) : null
     // Every text of the table is written here, with no browser.
     const asText = (words: string, filename: string): ExportedFile => ({ bytes: new TextEncoder().encode(words), mime: EXPORT_FORMATS.md.mime, filename, renderer: 'node' })
@@ -1076,14 +1114,15 @@ export class Exporter {
     if (options.layerNames !== undefined && typeof options.layerNames !== 'boolean') throw new ExportError('"options.layerNames" must be true or false.')
     projectionChecked(options, what, format, doc.views)
     const { extension, mime } = EXPORT_FORMATS[format]
-    const filename = exportFileName(what === 'diagram' ? doc.name : filmed ? filmed.movie.name : entryName(what, doc, told), extension)
+    const filename = exportFileName(what === 'diagram' ? (phase ? nameAsOf(doc.name, phase.name) : doc.name) : filmed ? filmed.movie.name : entryName(what, doc, told), extension)
+    const said = { ...inHand.told, ...(phase ? { phase: phase.name } : {}) }
 
     if (!Exporter.needsBrowser(format, options)) {
       const bytes = await this.inNode(doc, format, options)
-      return { bytes, mime, filename, renderer: 'node', ...inHand.told }
+      return { bytes, mime, filename, renderer: 'node', ...said }
     }
     const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run, only?.ids ?? null, gone)
-    return { bytes: rendered, mime, filename, renderer: 'browser', ...inHand.told, ...(only ? { only: only.shown } : {}) }
+    return { bytes: rendered, mime, filename, renderer: 'browser', ...said, ...(only ? { only: only.shown } : {}) }
   }
 
   private async inNode(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions): Promise<Uint8Array> {
@@ -1198,7 +1237,7 @@ export class Exporter {
     if (!appUrl) {
       throw new ExportError(`A ${format} export is rendered by the web app, which has not been built yet. Run "npm run build" and try again.`, 503)
     }
-    const { diagram: _diagram, layer: _layer, shapes: _shapes, only: _only, labelMode: _labelMode, layerNames: _layerNames, projection: _projection, scenario: _scenario, beat: _beat, time: _time, part: _part, whatIf: _whatIf, lens: _lens, work: _work, mode, view, viewport, theme, settle, timeout, ...passed } = options
+    const { diagram: _diagram, layer: _layer, shapes: _shapes, only: _only, phase: _phase, labelMode: _labelMode, layerNames: _layerNames, projection: _projection, scenario: _scenario, beat: _beat, time: _time, part: _part, whatIf: _whatIf, lens: _lens, work: _work, mode, view, viewport, theme, settle, timeout, ...passed } = options
     if (mode !== undefined && mode !== '2d' && mode !== '3d') throw new ExportError('"options.mode" must be "2d" or "3d".')
     if (view !== undefined) {
       const wanted = typeof view === 'string' ? view.trim().toLowerCase() : ''

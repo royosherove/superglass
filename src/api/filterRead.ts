@@ -89,8 +89,30 @@ function patternRefusal(field: string, written: string, refused: PatternRefused)
   return `${said} holds ${refused.message}, which a pattern here does not take. ${PATTERN_HOLDS} ${USE_LABEL}`
 }
 
-function readPatterns(f: Fields, fail: Fail, path: string): Pick<ShapeFilter, 'label' | 'labelMatches'> {
-  const label = f.text('label', { max: 400 })
+/**
+ * How a rule asks for the things without a field by a value of that field: what to send, in words and as it is
+ * written. Noted for a field where it is read, by what the field holds; every other field asks through "not".
+ */
+interface OwnWay {
+  send: string
+  written: string
+}
+type OwnWays = Map<string, OwnWay>
+
+/** A field of yes and no: false asks for the things without it. */
+function yesOrNo(f: Fields, key: string, ways: OwnWays): boolean | undefined {
+  ways.set(key, { send: 'false', written: 'false' })
+  return f.boolean(key)
+}
+
+/** A text that may be empty: the empty text asks for the things without it. */
+function textOrEmpty(f: Fields, key: string, max: number, ways: OwnWays): string | undefined {
+  ways.set(key, { send: 'the empty text', written: '""' })
+  return f.text(key, { max })
+}
+
+function readPatterns(f: Fields, fail: Fail, path: string, ways: OwnWays): Pick<ShapeFilter, 'label' | 'labelMatches'> {
+  const label = textOrEmpty(f, 'label', 400, ways)
   const expression = f.text('labelMatches', { max: LABEL_PATTERN_LIMITS.written, empty: false })
   if (expression !== undefined) {
     try {
@@ -128,21 +150,26 @@ const TAKES_NOT: RuleDoor = { takesNot: true }
 /**
  * A field of a rule that was written null is refused: it would ask nothing, and the rule would match what its
  * writer meant to leave out. Asked once the fields are read, so that a field the rule does not have is refused
- * as that first. `things` are what the rule matches; the way to the ones without the field is said where the
- * door takes a "not".
+ * as that first. `things` are what the rule matches; the way to the ones without the field is the field's own
+ * (`ways`) or, where the door takes one, a "not". A field inside a "not" is told to leave it out and no more.
  */
-function refuseNull(f: Fields, fail: Fail, path: string, things: 'shapes' | 'connectors', door: RuleDoor = TAKES_NOT): void {
+function refuseNull(f: Fields, fail: Fail, path: string, things: 'shapes' | 'connectors', ways: OwnWays, door: RuleDoor = TAKES_NOT): void {
   const written = f.source()
   const key = Object.keys(written).find((one) => written[one] === null)
   if (key === undefined) return
   if (key === 'not') fail(`"${path}not" must not be null: give it a rule, or leave it out.`)
+  // Inside a "not" every way but leaving the field out would ask for the opposite of what its sentence says.
+  if (path.split('.').includes('not')) fail(`"${path}${key}" must not be null: leave it out.`)
+  const own = ways.get(key)
+  if (own) fail(`"${path}${key}" must not be null: leave it out, or send ${own.send} to match the ${things} without "${key}": { "${key}": ${own.written} }.`)
   if (!door.takesNot) fail(`"${path}${key}" must not be null: leave it out.`)
   fail(`"${path}${key}" must not be null: leave it out, or match the ${things} without "${key}" through "not", which matches what its rule does not: { "not": { "${key}": … } }.`)
 }
 
 /** A shape filter as it was written, read: the filter that `shapeTest` of the model takes. `depth` is how deep it stands in another; `door` is what reads it. */
 export function readShapeFilter(f: Fields, fail: Fail, path: string, depth = 0, door: RuleDoor = TAKES_NOT): ShapeFilter {
-  const filter: ShapeFilter = { ...readPatterns(f, fail, path) }
+  const ways: OwnWays = new Map()
+  const filter: ShapeFilter = { ...readPatterns(f, fail, path, ways) }
   const concepts = readList(f, fail, 'concept', path)
   if (concepts) filter.concept = once(concepts.map((written) => findConcept(fail, written).id))
   put(filter, 'kind', oneOfEach(fail, readList(f, fail, 'kind', path), SHAPE_KINDS, `${path}kind`))
@@ -151,16 +178,16 @@ export function readShapeFilter(f: Fields, fail: Fail, path: string, depth = 0, 
   put(filter, 'layer', readList(f, fail, 'layer', path))
   put(filter, 'fill', f.color('fill', { names: PALETTE }))
   put(filter, 'in', f.text('in', { empty: false }))
-  put(filter, 'connected', f.boolean('connected'))
-  put(filter, 'hasSubDiagram', f.boolean('hasSubDiagram'))
-  put(filter, 'locked', f.boolean('locked'))
+  put(filter, 'connected', yesOrNo(f, 'connected', ways))
+  put(filter, 'hasSubDiagram', yesOrNo(f, 'hasSubDiagram', ways))
+  put(filter, 'locked', yesOrNo(f, 'locked', ways))
   const states = readList(f, fail, 'state', path, STATE_MAX_LENGTH)
   if (states) filter.state = once(states)
   put(filter, 'among', readList(f, fail, 'among', path, LONGEST_LABEL))
   const not = f.object('not')
   if (not) filter.not = readShapeFilter(not, fail, `${path}not.`, nested(fail, `${path}not`, depth), door)
   f.finish()
-  refuseNull(f, fail, path, 'shapes', door)
+  refuseNull(f, fail, path, 'shapes', ways, door)
   return filter
 }
 
@@ -175,17 +202,18 @@ function readEndRule(f: Fields, fail: Fail, key: string, path: string, depth: nu
 
 /** A connector filter as it was written, read: the filter that `connectorTest` of the model takes. `depth` is how deep it stands in another. */
 export function readConnectorFilter(f: Fields, fail: Fail, path: string, depth = 0): ConnectorFilter {
-  const filter: ConnectorFilter = { ...readPatterns(f, fail, path) }
+  const ways: OwnWays = new Map()
+  const filter: ConnectorFilter = { ...readPatterns(f, fail, path, ways) }
   put(filter, 'from', readEndRule(f, fail, 'from', path, depth))
   put(filter, 'to', readEndRule(f, fail, 'to', path, depth))
   put(filter, 'touches', readEndRule(f, fail, 'touches', path, depth))
   put(filter, 'routing', oneOfEach(fail, readList(f, fail, 'routing', path), ROUTINGS, `${path}routing`))
   put(filter, 'dash', oneOfEach(fail, readList(f, fail, 'dash', path), DASHES, `${path}dash`))
   put(filter, 'color', f.color('color', { names: LINE_COLORS, auto: true }))
-  put(filter, 'crossLayer', f.boolean('crossLayer'))
+  put(filter, 'crossLayer', yesOrNo(f, 'crossLayer', ways))
   const not = f.object('not')
   if (not) filter.not = readConnectorFilter(not, fail, `${path}not.`, nested(fail, `${path}not`, depth))
   f.finish()
-  refuseNull(f, fail, path, 'connectors')
+  refuseNull(f, fail, path, 'connectors', ways)
   return filter
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createDocument } from '../model/defaults'
 import { READY_STATES, STATE_MAX_LENGTH } from '../model/shapeState'
 import type { ArchDocument } from '../model/types'
@@ -143,12 +143,41 @@ describe('the state of a shape, set by an operation', () => {
     expect(Object.values(Object.values(inner.diagrams ?? {})[0].nodes)).toHaveLength(1)
   })
 
+  it('what an operation that warns of a state asks does not grow with the warnings said before it', () => {
+    const batch = (many: number): unknown[] => Array.from({ length: many }, () => ({ op: 'updateShape', shape: 'a', state: `in${made(0x09)}review` }))
+    const doc = start()
+    const asked = (many: number): number => {
+      const starts = vi.spyOn(String.prototype, 'startsWith')
+      try {
+        applyOps(doc, batch(many))
+        return starts.mock.calls.length
+      } finally {
+        starts.mockRestore()
+      }
+    }
+    expect(applyOps(doc, batch(3)).warnings).toHaveLength(3)
+    expect(asked(400)).toBeLessThanOrEqual(2 * asked(200))
+  })
+
   it('a state that is kept as it was sent, or with the space around it taken off, brings no warning', () => {
     for (const sent of ['planned', 'In review', '  planned ', `planned${made(0x0a)}`, `${made(0x09)}planned`]) {
       const { doc, warnings } = applyOps(start(), [{ op: 'updateShape', shape: 'a', state: sent }])
       expect(states(doc).a).toBe(sent.trim())
       expect(warnings).toEqual([])
     }
+  })
+
+  it('a state of 24 characters that ends in the first half of a pair is the same word at every door, and a file that is read again says nothing', () => {
+    const sent = `${'x'.repeat(STATE_MAX_LENGTH - 1)}${made(0xd83d)}`
+    const added = applyOps(start(), [{ op: 'addShape', id: 'n', label: 'Scan', state: sent }])
+    const updated = applyOps(start(), [{ op: 'updateShape', shape: 'a', state: sent }])
+    const set = applyOps(start(), [{ op: 'updateWhere', shapes: { label: 'Lint' }, set: { state: sent } }])
+    const file = parseDocument(JSON.parse(serializeDocument(updated.doc)))
+    expect([states(added.doc).n, states(updated.doc).a, states(set.doc).a, states(file.doc).a]).toEqual([sent, sent, sent, sent])
+    expect([added.warnings, updated.warnings, set.warnings, file.warnings]).toEqual([[], [], [], []])
+    expect(parseDocument(JSON.parse(serializeDocument(file.doc))).warnings).toEqual([])
+    const picked = applyOps(file.doc, [{ op: 'updateWhere', shapes: { state: sent }, set: { locked: true } }]).doc
+    expect(Object.values(picked.nodes).filter((node) => node.locked).map((node) => node.id)).toEqual(['a'])
   })
 
   it('a rule whose state is null is refused whole: no shape is matched and no state is laid', () => {

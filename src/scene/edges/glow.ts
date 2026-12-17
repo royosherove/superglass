@@ -59,7 +59,8 @@ export function settleGlow(drawn: number, glow: number, delta: number): number {
 
 /**
  * The glow a connector is drawn with this frame: what work that travelled it has left of its glow (`travelled`,
- * as `settleGlow` gives it), or how far the connector is lit in front of a room (`lit`, run.ts: `edgeSpot`),
+ * as `settleGlow` gives it), or how far the connector is lit in front of a room or by a step of a story
+ * (`lit`, run.ts: `edgeSpot`),
  * whichever is more. The room's share is NOT settled: it eases by itself, and a capture, which draws with no
  * time going by and so holds a settling glow, must show none of it from its first frame.
  */

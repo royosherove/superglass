@@ -62,6 +62,32 @@ describe('the answer to an export', () => {
       expect(await new ArchClient(address).export('plan', 'png')).not.toHaveProperty('only')
     }
   })
+
+  it('reads the name of the phase that a file is of from a header of either name, and takes an answer to "phase" from a server that says it', async () => {
+    // A name that a header carries percent-encoded: a letter outside Latin-1 in it.
+    const named = `Pil${String.fromCodePoint(0x6708)}t`
+    for (const head of TECH.header.read) {
+      const address = await answering((_req, res) => res.writeHead(200, { 'Content-Type': 'image/png', [`${head}phase`]: encodeURIComponent(named) }).end('a picture'))
+      expect((await new ArchClient(address).export('plan', 'png', { phase: 'p_pilot' })).phase).toBe(named)
+      // A server that says a phase to a caller who asked none is handed on as it answers.
+      expect((await new ArchClient(address).export('plan', 'png')).phase).toBe(named)
+    }
+    for (const said of [undefined, '']) {
+      const address = await answering((_req, res) => res.writeHead(200, { 'Content-Type': 'image/png', ...(said === undefined ? {} : headersSaying({ phase: said })) }).end('a picture'))
+      const words: Array<[((option: string) => string) | undefined, string]> = [[undefined, '"options.phase"'], [(option) => `--${option}`, '--phase'], [(option) => `"${option}"`, '"phase"']]
+      for (const [door, word] of words) {
+        const refused = new ArchClient(address).export('plan', 'png', { phase: 'Pilot' }, door)
+        await expect(refused, String(said)).rejects.toMatchObject({ name: 'ServerOlder' })
+        await expect(refused).rejects.toThrow(`The Superglass server at ${address} runs an older build than this command and does not know ${word}: stop it and start it again (`)
+      }
+      expect(await new ArchClient(address).export('plan', 'png')).not.toHaveProperty('phase')
+    }
+  })
+
+  it('refuses an older server by one check for "only" and "phase": the first that it did not take is named in the words of the door', async () => {
+    const address = await answering((_req, res) => res.writeHead(200, { 'Content-Type': 'image/png', ...headersSaying({ phase: 'Pilot' }) }).end('a picture'))
+    await expect(new ArchClient(address).export('plan', 'png', { only: ['Ann'], phase: 'Pilot' }, (option) => `--${option}`)).rejects.toThrow('does not know --only: stop it')
+  })
 })
 
 describe('the name of the file in an answer to an export', () => {
