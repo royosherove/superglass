@@ -1,18 +1,18 @@
 # Data platforms
 
-Shapes for data-lake and analytics drawings: recordings, Parquet files, open table formats and four data platforms.
+Shapes for data lakes and analytics: recordings, Parquet files, table formats, four platforms and eight general shapes.
 
 **When to use it.** When a drawing shows how data gets from recordings or files into tables, or any other data lake or log analytics. It goes with AWS S3, AWS
 Glue and AWS Athena.
 
-**How the shapes go together.** A Signal catalog decodes MDF recordings into Parquet files. Edelbyte, ClickHouse, Databricks managed and Azure Data Explorer
-tables load them. An Iceberg table reads them in place: Edelbyte lake table, Databricks foreign catalog, AWS Glue.
+**How the shapes go together.** A Signal catalog decodes MDF recordings into Parquet files in a Data lake. An Ingestion job loads them into a platform's tables;
+a Query engine reads them in place, using a Data catalog. A Dashboard or a Notebook reads the tables.
 
-- Pack `data-platforms`: 16 shapes, all in the category Architecture (`superglass catalogue --group Architecture`).
+- Pack `data-platforms`: 24 shapes, all in the category Architecture (`superglass catalogue --group Architecture`).
 - In the app: the Library, under Data platforms.
 - From a terminal: `superglass catalogue --pack data-platforms` prints this page.
-- By id: `superglass add-shape <diagram> --concept clickhouse`, or [the operation](../../docs/api.md#operations)
-  `{ "op": "addShape", "concept": "clickhouse" }`.
+- By id: `superglass add-shape <diagram> --concept data-catalog`, or [the operation](../../docs/api.md#operations)
+  `{ "op": "addShape", "concept": "data-catalog" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
@@ -24,6 +24,22 @@ tables load them. An Iceberg table reads them in place: Edelbyte lake table, Dat
 
 ## Shapes
 
+- **Data catalog** (`data-catalog`): Says where each table is and what its columns are: a metastore.
+  - Outline: rounded box. Also found in the app by: hive unity.
+- **Ingestion job** (`ingestion-job`): A job that loads or transforms data on a schedule.
+  - Outline: rounded box. Also found in the app by: airflow dbt etl.
+- **Topic** (`topic`): A named stream that producers append to and consumers read in order.
+  - Outline: pipe. Also found in the app by: kafka.
+- **Query engine** (`query-engine`): Runs SQL over files where they lie, without loading them.
+  - Outline: rounded box. Also found in the app by: trino duckdb.
+- **Data warehouse** (`data-warehouse`): A database built for analytics over large tables.
+  - Outline: cylinder. Also found in the app by: snowflake.
+- **Dashboard** (`dashboard`): Charts and figures on one screen, where the analytics reach a person.
+  - Outline: rounded box.
+- **Notebook** (`notebook`): Where an analyst works on data: text, code and results in cells.
+  - Outline: sticky note. Also found in the app by: jupyter.
+- **Data lake** (`data-lake`): A frame round the files and tables that one lake holds.
+  - Outline: zone, which holds other shapes.
 - **ClickHouse** (`clickhouse`): A column-store database built for analytics over very many rows.
   - Outline: cylinder. Also found in the app by: olap column store.
 - **ClickHouse table** (`clickhouse-table`): A table in ClickHouse (MergeTree): one shape for each table.

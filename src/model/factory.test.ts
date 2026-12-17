@@ -120,7 +120,7 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['ci-fixer-agent', { takes: min(5), tokens: 30_000, cost: 0.45, laps: 3 }],
   ['verifier-agent', { takes: min(5), tokens: 40_000, cost: 0.6, outcomes: { passed: 0.85, failed: 0.15 }, flaws: 0, catches: 0.6 }],
   ['watchdog', { takes: 30, tokens: 2_000, cost: 0.03, flaws: 0 }],
-  ['agent-runtime app-container durable-workflow shared-filesystem warm-pool sandbox e2b docker-sandboxes factory-stage boundary tenant identity kill-switch c4-boundary c4-deployment-node cloud-account cloud-region cloud-availability-zone cloud-virtual-network cloud-public-subnet cloud-private-subnet cloud-security-group net-site net-rack net-vlan open-factory-configuration open-factory-scorer open-factory-benchmark gauge metric counter rate threshold programs-config-file programs-data-file programs-log-file programs-environment-variable', { role: 'none' }],
+  ['agent-runtime app-container durable-workflow shared-filesystem warm-pool sandbox e2b docker-sandboxes factory-stage boundary tenant identity kill-switch c4-boundary c4-deployment-node cloud-account cloud-region cloud-availability-zone cloud-virtual-network cloud-public-subnet cloud-private-subnet cloud-security-group net-site net-rack net-vlan open-factory-configuration open-factory-scorer open-factory-benchmark gauge metric counter rate threshold programs-config-file programs-data-file programs-log-file programs-environment-variable data-lake', { role: 'none' }],
   ['spawn-sub-agents', { sends: 'all' }],
   ['agent-session', { by: 'system', tokens: 0, cost: 0, takes: 0 }],
   ['tool-call', { by: 'system', tokens: 0, cost: 0, takes: 2 }],
@@ -183,7 +183,7 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['system-step external c4-external-system', { by: 'system', takes: 1 }],
   ['automation', { workers: 4, takes: min(5) }],
   ['client', { role: 'source', by: 'system', every: min(10), makes: 'request' }],
-  ['database table cache storage c4-database clickhouse clickhouse-table databricks databricks-managed-table databricks-foreign-catalog azure-data-explorer azure-data-explorer-table iceberg-table delta-table parquet-files mdf-recording signal-catalog dataset edelbyte edelbyte-table edelbyte-lake-table', { by: 'system', takes: 0.02 }],
+  ['database table cache storage c4-database clickhouse clickhouse-table databricks databricks-managed-table databricks-foreign-catalog azure-data-explorer azure-data-explorer-table iceberg-table delta-table parquet-files mdf-recording signal-catalog dataset edelbyte edelbyte-table edelbyte-lake-table data-catalog ingestion-job topic query-engine data-warehouse dashboard notebook', { by: 'system', takes: 0.02 }],
   // The pack "Open Factory Spec" (builtin/open-factory): listed in Architecture, each runs as the older shape it is most like.
   ['open-factory-foreman', { takes: min(1), tokens: 8_000, cost: 0.12, flaws: 0 }, { as: 'Agents' }],
   ['open-factory-gate', {}, { as: 'People' }],

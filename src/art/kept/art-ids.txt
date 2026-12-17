@@ -1217,6 +1217,9 @@ tiles/credential-vault
 tiles/cursor
 tiles/custom-agent
 tiles/customer-need
+tiles/dashboard
+tiles/data-catalog
+tiles/data-warehouse
 tiles/database
 tiles/databricks
 tiles/databricks-foreign-catalog
@@ -1269,6 +1272,7 @@ tiles/identity
 tiles/inbox
 tiles/incoming-email
 tiles/inference-endpoint
+tiles/ingestion-job
 tiles/integration-tests
 tiles/jenkins
 tiles/join
@@ -1307,6 +1311,7 @@ tiles/net-router
 tiles/net-server
 tiles/net-switch
 tiles/new-ticket
+tiles/notebook
 tiles/on-call
 tiles/open-factory-automation
 tiles/open-factory-benchmark
@@ -1346,6 +1351,7 @@ tiles/programs-system-service
 tiles/programs-terminal-session
 tiles/programs-timer
 tiles/pull-request
+tiles/query-engine
 tiles/queue
 tiles/rag-db
 tiles/rate
@@ -1400,6 +1406,7 @@ tiles/terminal-agent
 tiles/threshold
 tiles/tool-call
 tiles/tool-gateway
+tiles/topic
 tiles/traces
 tiles/triage-agent
 tiles/trigger

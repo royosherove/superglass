@@ -3,8 +3,8 @@ import type { Page } from '@playwright/test'
 import { lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
 
 /**
- * The sixteen shapes of the pack "Data platforms" are found after "/" by their names and in the Library, in both
- * interfaces, and two of them by a short name: "kusto" and "mf4". A ClickHouse lands as a tile of its own in Icon
+ * The twenty-four shapes of the pack "Data platforms" are found after "/" by their names and in the Library, in both
+ * interfaces, and three of them by a short name or an everyday word: "kusto", "mf4" and "jupyter". A ClickHouse lands as a tile of its own in Icon
  * tiles and its table as a plain rounded box. The Library by pack has a section for the pack, and the pack has no
  * icon on the left bar until a person ticks it.
  */
@@ -13,8 +13,16 @@ const SHELLS = [
   { name: 'the simple UI', shell: 'lean' },
   { name: 'the classic UI', shell: 'full' },
 ]
-/** The sixteen in the catalogue's order, each with the title of its row. */
+/** The twenty-four in the catalogue's order, each with the title of its row: the eight general shapes, then the sixteen of products and formats. */
 const SHAPES = [
+  { concept: 'data-catalog', title: 'Data catalog' },
+  { concept: 'ingestion-job', title: 'Ingestion job' },
+  { concept: 'topic', title: 'Topic' },
+  { concept: 'query-engine', title: 'Query engine' },
+  { concept: 'data-warehouse', title: 'Data warehouse' },
+  { concept: 'dashboard', title: 'Dashboard' },
+  { concept: 'notebook', title: 'Notebook' },
+  { concept: 'data-lake', title: 'Data lake' },
   { concept: 'clickhouse', title: 'ClickHouse' },
   { concept: 'clickhouse-table', title: 'ClickHouse table' },
   { concept: 'databricks', title: 'Databricks' },
@@ -37,6 +45,7 @@ const IDS = SHAPES.map((one) => one.concept)
 const SHORT_NAMES = [
   { typed: 'kusto', concept: 'azure-data-explorer', title: 'Azure Data Explorer' },
   { typed: 'mf4', concept: 'mdf-recording', title: 'MDF recording' },
+  { typed: 'jupyter', concept: 'notebook', title: 'Notebook' },
 ]
 const CLICKHOUSE = { concept: 'clickhouse', label: 'ClickHouse', kind: 'art', art: 'tiles/clickhouse', fill: '#faff69' }
 const ITS_TABLE = { concept: 'clickhouse-table', label: 'ClickHouse table', kind: 'roundedBox', art: undefined, fill: '#faff69' }
@@ -90,8 +99,8 @@ async function landed(page: Page, right: number) {
 }
 
 for (const { name, shell } of SHELLS) {
-  test(`AI factory, ${name}: each of the sixteen shapes of the pack Data platforms is taken by its name typed after "/", kusto finds Azure Data Explorer and mf4 finds MDF recording, and a ClickHouse lands as its own tile in Icon tiles, its table as a plain rounded box`, async ({ page }) => {
-    // Sixteen names, each typed letter by letter into a list that is made anew for every letter.
+  test(`AI factory, ${name}: each of the twenty-four shapes of the pack Data platforms is taken by its name typed after "/", kusto finds Azure Data Explorer, mf4 finds MDF recording and jupyter finds Notebook, and a ClickHouse lands as its own tile in Icon tiles, its table as a plain rounded box`, async ({ page }) => {
+    // Twenty-four names, each typed letter by letter into a list that is made anew for every letter.
     test.slow()
     const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
     await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
@@ -112,7 +121,7 @@ for (const { name, shell } of SHELLS) {
   })
 }
 
-test('the Library by pack has a section Data platforms with sixteen tiles, leads with Azure Data Explorer for "kusto", and the left bar has no icon for the pack', async ({ page }) => {
+test('the Library by pack has a section Data platforms with twenty-four tiles, leads with Azure Data Explorer for "kusto", and the left bar has no icon for the pack', async ({ page }) => {
   const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
   // The bar stands still first: its count is read twice a moment apart.
   await expect.poll(async () => [await barIcons(page).count(), await barIcons(page).count()]).toEqual([22, 22])

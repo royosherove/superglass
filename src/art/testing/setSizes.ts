@@ -29,16 +29,16 @@ export const MORE_IN_ICON_TILES: readonly string[] = [
   'abstract-definition', 'abstract-gate-binding-change', 'abstract-gate-deploy', 'abstract-gate-merge',
   'abstract-gate-production-action', 'abstract-gate-spec', 'abstract-slot', 'abstract-station-accept',
   'abstract-station-build', 'abstract-station-intake', 'abstract-station-learn', 'abstract-station-release',
-  'abstract-station-specify', 'abstract-station-verify', 'azure-data-explorer', 'clickhouse', 'counter',
-  'databricks', 'databricks-foreign-catalog', 'dataset', 'delta-table', 'edelbyte', 'gauge', 'iceberg-table', 'kiro-acp', 'kiro-crew', 'kiro-headless', 'kiro-mobile',
+  'abstract-station-specify', 'abstract-station-verify', 'azure-data-explorer', 'clickhouse', 'counter', 'dashboard', 'data-catalog', 'data-warehouse',
+  'databricks', 'databricks-foreign-catalog', 'dataset', 'delta-table', 'edelbyte', 'gauge', 'iceberg-table', 'ingestion-job', 'kiro-acp', 'kiro-crew', 'kiro-headless', 'kiro-mobile',
   'kiro-vscode', 'mdf-recording', 'metric', 'net-access-point', 'net-firewall', 'net-internet', 'net-load-balancer',
-  'net-modem', 'net-router', 'net-server', 'net-switch', 'open-factory-automation', 'open-factory-benchmark', 'open-factory-configuration',
+  'net-modem', 'net-router', 'net-server', 'net-switch', 'notebook', 'open-factory-automation', 'open-factory-benchmark', 'open-factory-configuration',
   'open-factory-end', 'open-factory-foreman', 'open-factory-gate', 'open-factory-runner', 'open-factory-scorer',
   'open-factory-stage', 'open-factory-start', 'open-factory-webhook', 'open-factory-worker', 'parquet-files',
   'programs-cli-tool', 'programs-config-file', 'programs-data-file', 'programs-environment-variable',
-  'programs-log-file', 'programs-process', 'programs-script', 'programs-system-service', 'programs-terminal-session', 'programs-timer', 'rate', 'signal-catalog', 'strands-decider',
+  'programs-log-file', 'programs-process', 'programs-script', 'programs-system-service', 'programs-terminal-session', 'programs-timer', 'query-engine', 'rate', 'signal-catalog', 'strands-decider',
   'strands-evals', 'strands-factory', 'strands-harness', 'strands-harness-sdk', 'strands-labs', 'strands-shell',
-  'strands-stash', 'threshold',
+  'strands-stash', 'threshold', 'topic',
 ]
 
 /** How many files the folder of a set holds: one for each concept of `builtInFolderConcepts()`, and in Icon tiles those it holds more. */

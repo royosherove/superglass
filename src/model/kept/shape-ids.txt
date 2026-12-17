@@ -366,6 +366,14 @@ programs-cli-tool
 programs-process
 programs-timer
 programs-environment-variable
+data-catalog
+ingestion-job
+topic
+query-engine
+data-warehouse
+dashboard
+notebook
+data-lake
 clickhouse
 clickhouse-table
 databricks

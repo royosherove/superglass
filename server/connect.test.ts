@@ -19,6 +19,7 @@ import { TECH } from '../src/name.mjs'
 import { foundByItself, startServer } from './app'
 import type { RunningServer } from './app'
 import { connectRoutes } from './connect'
+import { follow } from './testing/follow'
 import { Workspace } from './workspace'
 
 /**
@@ -206,18 +207,13 @@ describe('GET /api/connect', () => {
   it('lists a diagram while a tab has it open, by its name, and no diagram that only a program follows', async () => {
     const created = await fetch(`${base}/api/diagrams`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Orders of the day' }) })
     const { id } = (await created.json()) as { id: string }
-    const follow = async (client: string): Promise<AbortController> => {
-      const stop = new AbortController()
-      const stream = await fetch(`${base}/api/diagrams/${id}/events?client=${client}`, { signal: stop.signal })
-      await (stream.body as ReadableStream<Uint8Array>).getReader().read()
-      return stop
-    }
-    const program = await follow('mcp')
+    // The row holds both followers until it ends: a stream that nothing holds may be collected, and its tab is then counted no more.
+    const program = await follow(base, id, 'mcp')
     expect((await facts()).open).toEqual([])
-    const tab = await follow('browser-abc123')
+    const tab = await follow(base, id, 'browser-abc123')
     expect((await facts()).open).toEqual([{ id, name: 'Orders of the day', tabs: 1 }])
-    program.abort()
-    tab.abort()
+    program.close()
+    tab.close()
   })
 
   it('holds no secret: neither the key of the agent configuration nor its path, nor the process, in the answer or in what is made of it', async () => {

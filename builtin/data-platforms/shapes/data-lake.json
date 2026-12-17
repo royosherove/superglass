@@ -1,0 +1,9 @@
+{
+  "name": "Data lake",
+  "hint": "A frame round the files and tables that one lake holds",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": { "fill": "#5cc49a" },
+  "run": { "role": "none" },
+  "order": 4448
+}

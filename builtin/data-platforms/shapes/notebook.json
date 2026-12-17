@@ -1,0 +1,10 @@
+{
+  "name": "Notebook",
+  "hint": "Where an analyst works on data: text, code and results in cells",
+  "group": "Architecture",
+  "kind": "note",
+  "style": { "fill": "#e9d8a6" },
+  "words": "jupyter",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4447
+}

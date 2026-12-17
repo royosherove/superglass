@@ -1,0 +1,10 @@
+{
+  "name": "Query engine",
+  "hint": "Runs SQL over files where they lie, without loading them",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#9db2e3" },
+  "words": "trino duckdb",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4444
+}

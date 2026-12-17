@@ -16,6 +16,8 @@ import type { RunningServer } from '../server'
 import { agentReach, commandLine, connectSteps, entryForms, LIKE_THE_CHAT, mcpEntry, NETWORK_WARNING, NOT_TRIED, notBuilt, readConnectFacts } from '../src/api/connect'
 import type { ConnectFacts, OpenDiagram } from '../src/api/connect'
 import { connectPrompt, idAsWord, liveWords, openHere } from '../src/api/connectPrompt'
+import { follow } from '../server/testing/follow'
+import type { Follower } from '../server/testing/follow'
 import { TECH } from '../src/name.mjs'
 import { DIALOG_TITLE, SET_UP_ONCE, THE_PROMPT } from '../src/ui/connect/words'
 import { stepLines } from './commands/connectAgent'
@@ -428,7 +430,8 @@ async function toolsOfTheServer(server: string): Promise<string[]> {
 describe("superglass connect-agent, asked of the app's own server", () => {
   let root: string
   let running: RunningServer
-  const tab = new AbortController()
+  /** The tabs that the rows opened, held until the last row has ended: a stream that nothing holds may be collected, and its tab is then counted no more. */
+  const tabs: Follower[] = []
 
   beforeAll(async () => {
     root = await mkdtemp(path.join(tmpdir(), 'arch3d-connect-agent-'))
@@ -436,7 +439,7 @@ describe("superglass connect-agent, asked of the app's own server", () => {
   })
 
   afterAll(async () => {
-    tab.abort()
+    for (const tab of tabs) tab.close()
     await running.close()
     await rm(root, { recursive: true, force: true })
   })
@@ -469,8 +472,7 @@ describe("superglass connect-agent, asked of the app's own server", () => {
     expect((await arch3d(['connect-agent', ...there])).lines).toContain('No diagram of the workspace is open in the app.')
 
     // A tab of the app follows its diagram's stream under a label that begins "browser".
-    const stream = await fetch(`${running.url}/api/diagrams/orders-of-the-day/events?client=browser-abc123`, { signal: tab.signal })
-    await (stream.body as ReadableStream<Uint8Array>).getReader().read()
+    tabs.push(await follow(running.url, 'orders-of-the-day', 'browser-abc123'))
     const given: unknown = await (await fetch(`${running.url}/api/connect`)).json()
     const facts = readConnectFacts(given)
     const open: OpenDiagram = { id: 'orders-of-the-day', name: 'Orders of the day', tabs: 1 }
@@ -497,8 +499,7 @@ describe("superglass connect-agent, asked of the app's own server", () => {
     beforeAll(async () => {
       there = ['--server', running.url]
       await arch3d(['new', 'Two shapes', ...there])
-      const stream = await fetch(`${running.url}/api/diagrams/${ID}/events?client=browser-def456`, { signal: tab.signal })
-      await (stream.body as ReadableStream<Uint8Array>).getReader().read()
+      tabs.push(await follow(running.url, ID, 'browser-def456'))
       facts = readConnectFacts(await (await fetch(`${running.url}/api/connect`)).json()) as ConnectFacts
       prompt = (await arch3d(['connect-agent', ID, '--prompt', ...there])).out
       event = /An event is (\{[^}]*\})/.exec(prompt)?.[1] ?? ''
@@ -527,8 +528,7 @@ describe("superglass connect-agent, asked of the app's own server", () => {
       const file = (await readdir(folder)).find((name) => name.startsWith(`${ID}.`)) ?? ''
       await copyFile(path.join(folder, file), path.join(folder, `${id}${file.slice(ID.length)}`))
       const at = `${running.url}/api/diagrams/${encodeURIComponent(id)}`
-      const stream = await fetch(`${at}/events?client=browser-ghi789`, { signal: tab.signal })
-      await (stream.body as ReadableStream<Uint8Array>).getReader().read()
+      tabs.push(await follow(running.url, encodeURIComponent(id), 'browser-ghi789'))
       /** How often the diagram of that id holds the label of the example's shape. */
       const drawn = async (): Promise<number> => (await (await fetch(at)).text()).split('Drawn from outside').length
 

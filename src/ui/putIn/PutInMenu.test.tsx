@@ -90,11 +90,11 @@ describe('the menu of "Put in…"', () => {
     expect(head()).toBe('Put 3 shapes in…')
   })
 
-  it('opens the other nineteen kinds behind "More kinds of zone", the plain "Zone" last', () => {
+  it('opens the other twenty kinds behind "More kinds of zone", the plain "Zone" last', () => {
     openFor('agent')
     key('ArrowUp')
     key('ArrowRight')
-    expect(texts().slice(5).map((text) => text.split(/(?<=[a-z]|[A-Z]{2})(?=[A-Z][a-z ])/)[0])).toEqual(['App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Strands Box', 'Tenant', 'System boundary', 'Deployment node', 'Cloud account', 'Region', 'Virtual network', 'Availability zone', 'Public subnet', 'Private subnet', 'Security group', 'Site', 'Rack', 'VLAN', 'Zone'])
+    expect(texts().slice(5).map((text) => text.split(/(?<=[a-z]|[A-Z]{2})(?=[A-Z][a-z ])/)[0])).toEqual(['App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Strands Box', 'Tenant', 'System boundary', 'Deployment node', 'Cloud account', 'Region', 'Virtual network', 'Availability zone', 'Public subnet', 'Private subnet', 'Security group', 'Site', 'Rack', 'VLAN', 'Data lake', 'Zone'])
   })
 
   it('has its first row lit when it opens: Down and Enter take the second kind, in one step', () => {

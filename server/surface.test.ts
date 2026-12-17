@@ -18,6 +18,7 @@ import type { ArchDocument, WhatIf } from '../src/model/types'
 import { startServer } from './app'
 import type { RunningServer } from './app'
 import { EXPORT_WHATS, notExportedAs } from './render'
+import { follow } from './testing/follow'
 
 /**
  * What the specification adds to the server (docs/design/ai-factory-spec.md, 12.3 and 13), over HTTP as a
@@ -50,13 +51,8 @@ async function call(method: string, pathname: string, body?: unknown, headers: R
 
 const document = async (id = 'ticket-line'): Promise<ArchDocument> => (await call('GET', `/api/diagrams/${id}`)).body.document as ArchDocument
 
-/** A tab of the app on a diagram: its event stream, held open until `close`. */
-async function tab(id: string, client: string): Promise<{ close: () => void }> {
-  const stop = new AbortController()
-  const response = await fetch(`${base}/api/diagrams/${id}/events?client=${client}`, { signal: stop.signal })
-  await (response.body as ReadableStream<Uint8Array>).getReader().read()
-  return { close: () => stop.abort() }
-}
+/** A tab of the app on a diagram: its event stream, which the row holds open by what this returns until it says `close`. */
+const tab = (id: string, client: string): Promise<{ close: () => void }> => follow(base, id, client)
 
 /** What a tab reports of its view, in the interface given. */
 const viewIn = (appMode: 'factory' | 'basic'): Record<string, unknown> => ({

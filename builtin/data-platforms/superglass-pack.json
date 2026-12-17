@@ -2,9 +2,9 @@
   "format": "superglass-pack",
   "version": 1,
   "name": "Data platforms",
-  "about": "Shapes for data-lake and analytics drawings: recordings, Parquet files, open table formats and four data platforms.",
+  "about": "Shapes for data lakes and analytics: recordings, Parquet files, table formats, four platforms and eight general shapes.",
   "use": "When a drawing shows how data gets from recordings or files into tables, or any other data lake or log analytics. It goes with AWS S3, AWS Glue and AWS Athena.",
-  "together": "A Signal catalog decodes MDF recordings into Parquet files. Edelbyte, ClickHouse, Databricks managed and Azure Data Explorer tables load them. An Iceberg table reads them in place: Edelbyte lake table, Databricks foreign catalog, AWS Glue.",
+  "together": "A Signal catalog decodes MDF recordings into Parquet files in a Data lake. An Ingestion job loads them into a platform's tables; a Query engine reads them in place, using a Data catalog. A Dashboard or a Notebook reads the tables.",
   "bar": false,
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }

@@ -1,0 +1,9 @@
+{
+  "name": "Dashboard",
+  "hint": "Charts and figures on one screen, where the analytics reach a person",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#45b8ac" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4446
+}

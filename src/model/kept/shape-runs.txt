@@ -367,6 +367,14 @@ programs-cli-tool {"takes":0.2,"varies":0.3}
 programs-process {"takes":0.2,"varies":0.3}
 programs-timer {"takes":0.2,"varies":0.3}
 programs-environment-variable {"role":"none","takes":0.2,"varies":0.3}
+data-catalog {"by":"system","takes":0.02,"varies":0.3}
+ingestion-job {"by":"system","takes":0.02,"varies":0.3}
+topic {"by":"system","takes":0.02,"varies":0.3}
+query-engine {"by":"system","takes":0.02,"varies":0.3}
+data-warehouse {"by":"system","takes":0.02,"varies":0.3}
+dashboard {"by":"system","takes":0.02,"varies":0.3}
+notebook {"by":"system","takes":0.02,"varies":0.3}
+data-lake {"role":"none","takes":0.2,"varies":0.3}
 clickhouse {"by":"system","takes":0.02,"varies":0.3}
 clickhouse-table {"by":"system","takes":0.02,"varies":0.3}
 databricks {"by":"system","takes":0.02,"varies":0.3}

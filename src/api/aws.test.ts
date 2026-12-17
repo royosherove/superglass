@@ -496,7 +496,7 @@ describe('an operation takes an AWS concept', () => {
     ['iam/role', 'aws-res-identity-access-management-role', 'aws-identity-and-access-management'],
     ['an iam role', 'aws-res-identity-access-management-role', 'aws-identity-and-access-management'],
     ['sqs queue', 'aws-res-simple-queue-service-queue', 'aws-simple-queue-service'],
-    ['SNS topic', 'aws-res-simple-notification-service-topic', 'aws-simple-notification-service'],
+    // "SNS topic" has a row of its own below: its part is also the name of a general shape.
     // A plural for a part that AWS names in the singular, and a singular for one that it names in the plural.
     ['DynamoDB tables', 'aws-res-dynamodb-table', 'aws-dynamodb'],
     ['VPC endpoint', 'aws-res-vpc-endpoints', 'aws-virtual-private-cloud'],
@@ -510,6 +510,10 @@ describe('an operation takes an AWS concept', () => {
     ['storage gateway volume', 'aws-res-storage-gateway-volume-gateway', 'aws-storage-gateway'],
   ])('answers a part of a service of AWS, "%s", with the icon that AWS drew for that very part and then the service', (written, icon, service) => {
     expect(suggested(written)).toEqual([icon, service])
+  })
+
+  it('answers "SNS topic" with the icon that AWS drew for that part, then the general shape Topic, which the part alone names, and then the service', () => {
+    expect(suggested('SNS topic')).toEqual(['aws-res-simple-notification-service-topic', 'topic', 'aws-simple-notification-service'])
   })
 
   it.each([

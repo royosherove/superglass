@@ -1,0 +1,10 @@
+{
+  "name": "Data catalog",
+  "hint": "Says where each table is and what its columns are: a metastore",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#b5c45a" },
+  "words": "hive unity",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4441
+}

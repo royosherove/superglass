@@ -1,0 +1,10 @@
+{
+  "name": "Ingestion job",
+  "hint": "A job that loads or transforms data on a schedule",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#e889ad" },
+  "words": "airflow dbt etl",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4442
+}

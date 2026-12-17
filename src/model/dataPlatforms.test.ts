@@ -25,6 +25,9 @@ import { parseDocument, serializeDocument } from './validate'
  * outline's own box because their names are long; Icon tiles draws each of the
  * eleven others with a tile of its own, told apart by its sign, and the six other sets show the picture of the built-in shape it is most like.
  * No picture is a maker's: every sign says what the thing does.
+ *
+ * Eight general shapes stand in front of them in the catalogue, for what a drawing of data has whoever made it: Data lake, a zone to put files and tables in, and Data catalog,
+ * Ingestion job, Topic, Query engine, Data warehouse, Dashboard and Notebook, each in a colour that is no brand's, with a sign of its own.
  */
 const CLICKHOUSE = '#faff69'
 const DATABRICKS = '#ff3621'
@@ -46,7 +49,17 @@ type Drawn = Required<Omit<Shape, 'width'>>
 const drawn = (id: string, name: string, kind: string, fill: string, sign: string, wears: string): Drawn => ({ id, name, kind, fill, sign, wears })
 /** A table of a platform: a plain rounded box in the colour of its platform, which no set draws a picture of. */
 const plainTable = (id: string, name: string, fill: string, width?: number): Shape => ({ id, name, kind: 'roundedBox', fill, width })
+/** A frame that other shapes are put in, as a zone of the pack Cloud: no set draws a picture of it. */
+const zone = (id: string, name: string, fill: string): Shape => ({ id, name, kind: 'zone', fill })
 const SHAPES: readonly Shape[] = [
+  drawn('data-catalog', 'Data catalog', 'roundedBox', '#b5c45a', 'library', 'table'),
+  drawn('ingestion-job', 'Ingestion job', 'roundedBox', '#e889ad', 'refresh-cw', 'step'),
+  drawn('topic', 'Topic', 'pipe', '#e0ad82', 'chevrons-right', 'queue'),
+  drawn('query-engine', 'Query engine', 'roundedBox', '#9db2e3', 'file-search', 'service'),
+  drawn('data-warehouse', 'Data warehouse', 'cylinder', '#8c6444', 'landmark', 'database'),
+  drawn('dashboard', 'Dashboard', 'roundedBox', '#45b8ac', 'monitor', 'service'),
+  drawn('notebook', 'Notebook', 'note', '#e9d8a6', 'flask-conical', 'file-context'),
+  zone('data-lake', 'Data lake', '#5cc49a'),
   drawn('clickhouse', 'ClickHouse', 'cylinder', CLICKHOUSE, 'funnel', 'database'),
   plainTable('clickhouse-table', 'ClickHouse table', CLICKHOUSE),
   drawn('databricks', 'Databricks', 'cylinder', DATABRICKS, 'warehouse', 'database'),
@@ -66,8 +79,10 @@ const SHAPES: readonly Shape[] = [
 ]
 const isDrawn = (one: Shape): one is Drawn => one.sign !== undefined
 const DRAWN = SHAPES.filter(isDrawn)
-const PLAIN = SHAPES.filter((one) => !isDrawn(one))
-const PLATFORMS = SHAPES.filter((one) => one.kind === 'cylinder')
+const ZONES = SHAPES.filter((one) => one.kind === 'zone')
+const PLAIN = SHAPES.filter((one) => !isDrawn(one) && one.kind !== 'zone')
+/** The four platforms that have tables of their own in the pack. The general Data warehouse is a cylinder too and has none. */
+const PLATFORMS = SHAPES.filter((one) => ['clickhouse', 'databricks', 'azure-data-explorer', 'edelbyte'].includes(one.id))
 const IDS: readonly string[] = SHAPES.map((one) => one.id)
 const concept = (id: string): ConceptSpec => conceptById(id)!
 const pack = () => SHIPPED_PACKS.find((taken) => taken.id === 'data-platforms')
@@ -93,16 +108,16 @@ function nameStandsInside(node: NodeItem, zoom: number): boolean {
 }
 
 describe('the shapes of the pack "Data platforms"', () => {
-  it('are the files of the pack, in its order: ClickHouse and its table, Databricks with its managed table and its foreign catalog, Azure Data Explorer and its table, Iceberg table, Delta table, Parquet files, MDF recording, Signal catalog, Dataset, Edelbyte and its two tables', () => {
+  it('are the files of the pack, in its order: the eight general shapes, Data catalog, Ingestion job, Topic, Query engine, Data warehouse, Dashboard, Notebook and the zone Data lake, and then ClickHouse and its table, Databricks with its managed table and its foreign catalog, Azure Data Explorer and its table, Iceberg table, Delta table, Parquet files, MDF recording, Signal catalog, Dataset, Edelbyte and its two tables', () => {
     expect(pack()?.name).toBe('Data platforms')
     expect(filesOf('data-platforms').map((file) => file.id).sort()).toEqual([...IDS].sort())
     expect(CONCEPTS.filter((spec) => IDS.includes(spec.id)).map((spec) => spec.id)).toEqual(IDS)
   })
 
   it('come with a pack that says what it is, when to use it and how its shapes go together, and names AWS S3, AWS Glue and AWS Athena', () => {
-    expect(pack()?.about).toBe('Shapes for data-lake and analytics drawings: recordings, Parquet files, open table formats and four data platforms.')
+    expect(pack()?.about).toBe('Shapes for data lakes and analytics: recordings, Parquet files, table formats, four platforms and eight general shapes.')
     expect(pack()?.use).toBe('When a drawing shows how data gets from recordings or files into tables, or any other data lake or log analytics. It goes with AWS S3, AWS Glue and AWS Athena.')
-    expect(pack()?.together).toBe('A Signal catalog decodes MDF recordings into Parquet files. Edelbyte, ClickHouse, Databricks managed and Azure Data Explorer tables load them. An Iceberg table reads them in place: Edelbyte lake table, Databricks foreign catalog, AWS Glue.')
+    expect(pack()?.together).toBe('A Signal catalog decodes MDF recordings into Parquet files in a Data lake. An Ingestion job loads them into a platform\'s tables; a Query engine reads them in place, using a Data catalog. A Dashboard or a Notebook reads the tables.')
     for (const service of ['aws-simple-storage-service', 'aws-glue', 'aws-athena']) expect(pack()?.use, service).toContain(concept(service).label)
   })
 
@@ -117,12 +132,13 @@ describe('the shapes of the pack "Data platforms"', () => {
     expect(architecture.slice(architecture.indexOf('programs-environment-variable') + 1).slice(0, IDS.length)).toEqual(IDS)
   })
 
-  it('say in their files that they run as the file of Database says it; the five tables of a platform say that they stay plain, three of them say a width, and none says a sign, what it is like or a label', () => {
+  it('say in their files that they run as the file of Database says it, and the zone Data lake as the file of Region says it; the five tables of a platform say that they stay plain, three of them say a width, and none says a sign, what it is like or a label', () => {
     const asDatabase = said(filesOf('architecture').find((file) => file.id === 'database')!).run
-    expect(asDatabase).toBeDefined()
+    const asRegion = said(filesOf('cloud').find((file) => file.id === 'cloud-region')!).run
+    expect([asDatabase, asRegion].every((run) => run !== undefined)).toBe(true)
     const asTheOutline = createNode({ concept: 'clickhouse-table', layerId: createDocument().layers[0].id }).size
     for (const file of filesOf('data-platforms')) {
-      expect(said(file).run, file.id).toEqual(asDatabase)
+      expect(said(file).run, file.id).toEqual(ZONES.some((one) => one.id === file.id) ? asRegion : asDatabase)
       expect(said(file).plain, file.id).toBe(PLAIN.some((one) => one.id === file.id) ? true : undefined)
       const width = SHAPES.find((one) => one.id === file.id)?.width
       expect(said(file).size, file.id).toEqual(width === undefined ? undefined : { width, depth: asTheOutline.depth })
@@ -131,10 +147,11 @@ describe('the shapes of the pack "Data platforms"', () => {
     expect(PLAIN).toHaveLength(5)
   })
 
-  it('run as a Database runs: a drawing of a data lake that is run passes through each of them', () => {
+  it('run as a Database runs, and the zone Data lake as a Region: a drawing of a data lake that is run passes through each of them', () => {
     const drawing = createDocument()
     const runOf = (id: string) => resolveNodeFactory(drawing, createNode({ concept: id, layerId: drawing.layers[0].id }))
-    for (const id of IDS) expect(runOf(id), id).toEqual(runOf('database'))
+    for (const id of IDS) expect(runOf(id), id).toEqual(runOf(ZONES.some((one) => one.id === id) ? 'cloud-region' : 'database'))
+    expect(ZONES.map((one) => one.id)).toEqual(['data-lake'])
   })
 
   it('hold the name of a plain table inside its box at half zoom, and a table that says a width is no wider than its name needs: twenty less and the name stands under the box', () => {
@@ -152,10 +169,14 @@ describe('the shapes of the pack "Data platforms"', () => {
     for (const platform of PLATFORMS) for (const one of belongsTo(platform)) expect(concept(one.id).style?.fill, one.id).toBe(concept(platform.id).style?.fill)
   })
 
-  it('are found by an agent that asks the catalogue, each among the first three by its whole name, and by “kusto”, “adx”, “parquet”, “iceberg”, “mf4” and “dbc”', () => {
+  it('are found by an agent that asks the catalogue, each among the first three by its whole name, and by “kusto”, “adx”, “parquet”, “iceberg”, “mf4”, “dbc” and “metastore”; and first of all by what people type for it: “olap”, “spark”, “kafka”, “hive”, “unity”, “airflow”, “dbt”, “etl”, “trino”, “duckdb”, “snowflake”, “jupyter”', () => {
     for (const { id, name } of SHAPES) expect(findConcepts(name).slice(0, 3).map((one) => one.id), name).toContain(id)
-    const byAShortWord: readonly [word: string, shape: string][] = [['kusto', 'azure-data-explorer'], ['adx', 'azure-data-explorer'], ['parquet', 'parquet-files'], ['iceberg', 'iceberg-table'], ['mf4', 'mdf-recording'], ['dbc', 'signal-catalog']]
+    const byAShortWord: readonly [word: string, shape: string][] = [['kusto', 'azure-data-explorer'], ['adx', 'azure-data-explorer'], ['parquet', 'parquet-files'], ['iceberg', 'iceberg-table'], ['mf4', 'mdf-recording'], ['dbc', 'signal-catalog'], ['metastore', 'data-catalog']]
     for (const [word, shape] of byAShortWord) expect(findConcepts(word).slice(0, 3).map((one) => one.id), word).toContain(shape)
+    const typedForIt: readonly [word: string, shape: string][] = [['olap', 'clickhouse'], ['spark', 'databricks'], ['kafka', 'topic'], ['hive', 'data-catalog'], ['unity', 'data-catalog'], ['airflow', 'ingestion-job'], ['dbt', 'ingestion-job'], ['etl', 'ingestion-job'], ['trino', 'query-engine'], ['duckdb', 'query-engine'], ['snowflake', 'data-warehouse'], ['jupyter', 'notebook']]
+    for (const [word, shape] of typedForIt) expect(findConcepts(word)[0]?.id, word).toBe(shape)
+    expect(findConcepts('hive metastore')[0]?.id).toBe('data-catalog')
+    expect(findConcepts('unity catalog')[0]?.id).toBe('data-catalog')
   })
 
   it('are saved in a drawing and opened again as the same drawing, with nothing mended', () => {
@@ -173,12 +194,12 @@ describe('how a shape of the pack "Data platforms" is drawn', () => {
   const others = shapeThemes().map((set) => set.id).filter((set) => set !== 'classic' && set !== 'tiles')
   const everySet = shapeThemes().map((set) => set.id)
 
-  it('is a tile of its own in Icon tiles where it has a sign, in its colour, and no two of the eleven are alike', () => {
+  it('is a tile of its own in Icon tiles where it has a sign, in its colour, and no two of the eighteen are alike', () => {
     for (const { id, fill } of DRAWN) {
       expect(conceptLook(concept(id), 'tiles'), id).toMatchObject({ kind: 'art', art: `tiles/${id}` })
       expect(packArtwork(`tiles/${id}`)?.bodyFill, id).toBe(fill)
     }
-    expect(DRAWN).toHaveLength(11)
+    expect(DRAWN).toHaveLength(18)
     expect(new Set(DRAWN.map(({ id }) => JSON.stringify(packArtwork(`tiles/${id}`)))).size).toBe(DRAWN.length)
   })
 
@@ -208,6 +229,16 @@ describe('how a shape of the pack "Data platforms" is drawn', () => {
       for (const set of everySet) {
         const look = conceptLook(concept(id), set)
         expect({ kind: look.kind, art: look.art, fill: look.style.fill }, `${id} in ${set}`).toEqual({ kind: 'roundedBox', art: undefined, fill })
+      }
+    }
+  })
+
+  it('is a frame in its colour in every set where it is the zone Data lake: it has no sign, no tile and wears no picture', () => {
+    for (const { id, fill } of ZONES) {
+      expect([SIGNS[id], wearsPictureOf(id)], id).toEqual([undefined, undefined])
+      for (const set of everySet) {
+        const look = conceptLook(concept(id), set)
+        expect({ kind: look.kind, art: look.art, fill: look.style.fill }, `${id} in ${set}`).toEqual({ kind: 'zone', art: undefined, fill })
       }
     }
   })

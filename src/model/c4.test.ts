@@ -196,7 +196,6 @@ describe('finding the C4 shapes', () => {
     ['dependency', 'security-scan'],
     ['database', 'database'],
     ['queue', 'queue'],
-    ['topic', 'queue'],
     ['messages', 'conversation'],
     ['boundary', 'boundary'],
     ['machine', 'computer'],

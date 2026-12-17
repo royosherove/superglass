@@ -1,0 +1,10 @@
+{
+  "name": "Topic",
+  "hint": "A named stream that producers append to and consumers read in order",
+  "group": "Architecture",
+  "kind": "pipe",
+  "style": { "fill": "#e0ad82" },
+  "words": "kafka",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4443
+}

@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
 import { answeringPage } from '../server/testing/answeringPage'
+import { follow } from '../server/testing/follow'
+import type { Follower } from '../server/testing/follow'
 import { sentSaid, viewActions } from './commands/view'
 import { EXIT, UsageError } from './errors'
 import type { Io } from './io'
@@ -305,13 +307,11 @@ describe('superglass view', () => {
   })
 
   it('says in how many tabs it was done where two tabs have the diagram open', async () => {
-    const stop = new AbortController()
-    for (const client of ['browser-cli0t1', 'browser-cli0t2']) {
-      const stream = await fetch(`${running.url}/api/diagrams/checkout/events?client=${client}`, { signal: stop.signal })
-      await (stream.body as ReadableStream<Uint8Array>).getReader().read()
-    }
+    // The row holds both tabs until it closes them: a stream that nothing holds may be collected, and its tab is then counted no more.
+    const tabs: Follower[] = []
+    for (const client of ['browser-cli0t1', 'browser-cli0t2']) tabs.push(await follow(running.url, 'checkout', client))
     expect((await arch3d(['view', 'checkout', 'show-all', ...server])).out).toBe('Done in the 2 tabs that have "checkout" open.')
-    stop.abort()
+    for (const tab of tabs) tab.close()
     await expect.poll(async () => (await arch3d(['view', 'checkout', ...server, '--json'])).json().tabs).toBe(0)
   })
 

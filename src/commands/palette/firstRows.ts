@@ -2786,13 +2786,18 @@ const PROGRAMS_UNDER_A_COMMAND: readonly FirstRows[] = [
 ]
 
 /**
- * Three shapes of the pack "Data platforms": letters that begin a name or a word of a hint of theirs, and for which an older shape led. The older shape
- * keeps its row, in Basic too, and the new shape stands right under it.
+ * Shapes of the pack "Data platforms": letters that begin a name or a word of a hint of theirs, and for which an older shape led. The older shape
+ * keeps its row, in Basic too, and the new shape stands right under it. And two whole names and one whole word for which the shape leads, with the
+ * service or the table that such a typing also finds right under it.
  */
 const DATA_PLATFORM_STEPS_ASIDE = 'steps aside for the older shape that led for these letters before the shape came, and stands right under it'
+const DATA_PLATFORM_LEADS_WHOLE = 'leads for its whole name, and the service that led for those two words before it came stands right under it'
 const DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE: readonly FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'azure data', [c('azure-sql-database'), c('azure-data-explorer')], DATA_PLATFORM_STEPS_ASIDE),
-  ...inStates(['B0', 'BASIC'], 'ingestion', [c('aws-res-redshift-streaming-ingestion'), c('edelbyte-table')], DATA_PLATFORM_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'ingestio', [c('aws-res-redshift-streaming-ingestion'), c('ingestion-job')], DATA_PLATFORM_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'ingestion', [c('ingestion-job'), c('edelbyte-table')], 'leads for the word that names it, typed whole, and the table that such jobs fill stands right under it'),
+  ...inStates(['B0', 'BASIC'], 'data catalog', [c('data-catalog'), c('aws-datazone')], DATA_PLATFORM_LEADS_WHOLE),
+  ...inStates(['B0', 'BASIC'], 'data warehouse', [c('data-warehouse'), c('aws-redshift')], DATA_PLATFORM_LEADS_WHOLE),
   ...inStates(['B0', 'BASIC'], 'datase', [c('aws-res-file-cache-s3-linked-datasets'), c('dataset')], DATA_PLATFORM_STEPS_ASIDE),
 ]
 

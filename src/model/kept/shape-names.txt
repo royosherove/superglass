@@ -726,3 +726,11 @@ Dataset	dataset
 Edelbyte	edelbyte
 Edelbyte table	edelbyte-table
 Edelbyte lake table	edelbyte-lake-table
+Data lake	data-lake
+Data catalog	data-catalog
+Ingestion job	ingestion-job
+Topic	topic
+Query engine	query-engine
+Data warehouse	data-warehouse
+Dashboard	dashboard
+Notebook	notebook

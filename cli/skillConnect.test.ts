@@ -11,6 +11,7 @@ import { startServer } from '../server'
 import type { RunningServer } from '../server'
 import { DENIED_TOOLS } from '../server/agent/harnesses'
 import { LIVE_NOT_FROM_HERE, LIVE_TOO_MANY } from '../server/live'
+import { follow } from '../server/testing/follow'
 import { AGENT_KINDS, mcpEntry, readConnectFacts } from '../src/api/connect'
 import { connectPrompt, openHere } from '../src/api/connectPrompt'
 import { LIVE_MOST_EVENTS, LIVE_MOST_LENGTH, LIVE_NOT_JSON, LIVE_POSTS_A_SECOND, LIVE_TOO_LARGE, passedOn } from '../src/api/liveMessage'
@@ -264,14 +265,12 @@ describe('the skill, for an agent that works with a running app', () => {
     const [, field, keys] = /\(`(\w+)`: `\[\{ ([^}]+) \}\]`\)/.exec(text) ?? []
     const id = await newDiagram('Shown in a tab')
     // A tab of the app follows its diagram's stream under a label that begins "browser".
-    const tab = new AbortController()
+    const tab = await follow(running.url, id, 'browser-abc123')
     try {
-      const stream = await fetch(`${running.url}/api/diagrams/${id}/events?client=browser-abc123`, { signal: tab.signal })
-      await (stream.body as ReadableStream<Uint8Array>).getReader().read()
       const answered = (await (await fetch(onTheServer('<address>/api/connect'))).json()) as Record<string, Array<Record<string, unknown>>>
       expect(Object.keys(answered[field]?.[0] ?? {}).sort()).toEqual(keys.split(', ').sort())
     } finally {
-      tab.abort()
+      tab.close()
     }
   })
 

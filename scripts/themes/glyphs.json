@@ -369,5 +369,12 @@
   "mdf-recording": { "glyph": "activity", "why": "signals as they were measured" },
   "signal-catalog": { "glyph": "book-open", "why": "says what each signal means" },
   "dataset": { "glyph": "folder", "why": "files that belong together" },
-  "edelbyte": { "glyph": "gem", "why": "a precious stone, as its name" }
+  "edelbyte": { "glyph": "gem", "why": "a precious stone, as its name" },
+  "data-catalog": { "glyph": "library", "why": "the shelf that says where each table stands" },
+  "ingestion-job": { "glyph": "refresh-cw", "why": "runs again at every load" },
+  "topic": { "glyph": "chevrons-right", "why": "events move on in order" },
+  "query-engine": { "glyph": "file-search", "why": "looks into files where they lie" },
+  "data-warehouse": { "glyph": "landmark", "why": "a great hall of columns" },
+  "dashboard": { "glyph": "monitor", "why": "the screen that people look at" },
+  "notebook": { "glyph": "flask-conical", "why": "where an analyst tries things out" }
 }

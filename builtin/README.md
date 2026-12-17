@@ -52,8 +52,8 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   before an origin and networks.
 - [Context](context/README.md) (`context`, 11 shapes): What an agent knows and remembers: memory, a knowledge base, specs and notes in files, and the files that
   agents share.
-- [Data platforms](data-platforms/README.md) (`data-platforms`, 16 shapes): Shapes for data-lake and analytics drawings: recordings, Parquet files, open table
-  formats and four data platforms.
+- [Data platforms](data-platforms/README.md) (`data-platforms`, 24 shapes): Shapes for data lakes and analytics: recordings, Parquet files, table formats, four
+  platforms and eight general shapes.
 - [Decisions](decisions/README.md) (`decisions`, 6 shapes): Where work is judged and sent one way or another: by a model, a rule, an evaluator, a guardrail or
   an approval.
 - [Environments](environments/README.md) (`environments`, 8 shapes): Where software and agents run: the environments from dev to production, and the computers

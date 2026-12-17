@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Data platforms has eight more shapes, general ones that name no product: Data lake (a frame that other shapes
+  go in), Data catalog, Ingestion job, Topic, Query engine, Data warehouse, Dashboard and Notebook. Type "/" and a
+  name, or a word such as trino, snowflake, dbt or jupyter. Typing lake, ingestion, topic, dashboard or notebook
+  now leads to the new shape; what led before is still in the list under it.
 - An agent can give a chosen arrowhead back to the app: `null` for `arrowStart` or `arrowEnd` in the `style` of
   `updateConnector` or of the `set` of `updateWhere`. The head is then drawn as the app draws that connector and
   follows what the connector is from then on, and the answer says which head it has now.

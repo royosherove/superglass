@@ -123,14 +123,15 @@ const SHARE = 'share: file.export' // Shared filesystem
 const HAND = 'hand: tool.hand' // Handoff, Handoff from an agent
 const HOLD = 'hold: run.follow' // Holdout scenarios
 const OPEN = 'open: file.open' // OpenCode, OpenRouter, OpenAI in AWS Bedrock, Open 3D Engine
+const TOP = 'top: view.top' // Topic
 const WHAT = 'what: whatIs.open' // WhatsApp
 
 /** Which of them each list holds, in the order of the letters. */
 const STAYS_A_COMMAND: Record<string, readonly string[]> = {
-  'full B0': [CHAT, FACTORY, HAND, HOLD, LEARN, NEW, OPEN, PACK, SHARE, TRACE, WHAT],
-  'full BASIC': [AGENT, FACTORY, HAND, LEARN, OPEN, PACK, TRACE, WHAT],
-  'lean B0': [CHAT, FACTORY, HAND, HOLD, LEARN, NEW, OPEN, PACK, SHARE, TRACE, WHAT],
-  'lean BASIC': [CHAT, FACTORY, HAND, LEARN, NEW, OPEN, PACK, SHARE, TRACE, WHAT],
+  'full B0': [CHAT, FACTORY, HAND, HOLD, LEARN, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
+  'full BASIC': [AGENT, FACTORY, HAND, LEARN, OPEN, PACK, TOP, TRACE, WHAT],
+  'lean B0': [CHAT, FACTORY, HAND, HOLD, LEARN, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
+  'lean BASIC': [CHAT, FACTORY, HAND, LEARN, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
 }
 
 describe('the list as “/” opens it, the key that adds a shape by its name', () => {

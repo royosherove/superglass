@@ -866,7 +866,7 @@ describe('the parts of an AI factory (the core, section 6)', () => {
     expect(best('sandbox')).toBe('sandbox')
     // Words the older concepts are known by are not taken over by a new concept that stands earlier in the list.
     const led: Record<string, string> = {
-      dashboard: 'monitoring',
+      dashboard: 'dashboard',
       store: 'database',
       history: 'long-term-memory',
       hitl: 'human-in-the-loop',
@@ -887,6 +887,7 @@ describe('the parts of an AI factory (the core, section 6)', () => {
     for (const [word, id] of Object.entries(led)) expect(best(word), word).toBe(id)
     // The new ones are still found by the same words, further down the list.
     expect(found('timer')).toContain('wait')
+    expect(found('dashboard')).toContain('monitoring')
     expect(found('timer')).toContain('schedule')
     expect(found('vm')).toContain('computer')
     expect(found('backlog')).toContain('task-board')
@@ -898,7 +899,9 @@ describe('the parts of an AI factory (the core, section 6)', () => {
     // The shapes of the packs of abstract bindings and of the Open Factory Spec, the zones of the pack "Cloud" and the shapes that name a product came after these: they are new here too, and their everyday words take no lead either.
     const cloud = packGroups().find((pack) => pack.pack === 'cloud')?.concepts.map((zone) => zone.id) ?? []
     const products = [...NAMED_SERVICES, ...MAKER_SHAPES, ...NAMED_AGENTS].map((shape) => shape.id)
-    const added = new Set([...Object.values(NEW).flat(), ...cloud, ...products, ...CONCEPTS.filter((c) => c.id.startsWith('abstract-') || c.id.startsWith('open-factory-')).map((c) => c.id)])
+    // And the shapes of the pack "Data platforms", the last that came.
+    const dataPlatforms = packGroups().find((pack) => pack.pack === 'data-platforms')?.concepts.map((shape) => shape.id) ?? []
+    const added = new Set([...Object.values(NEW).flat(), ...cloud, ...products, ...dataPlatforms, ...CONCEPTS.filter((c) => c.id.startsWith('abstract-') || c.id.startsWith('open-factory-')).map((c) => c.id)])
     const conceptOf = (id: string) => {
       const concept = CONCEPTS.find((c) => c.id === id)
       if (!concept) throw new Error(`no concept ${id}`)

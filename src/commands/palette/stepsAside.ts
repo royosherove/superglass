@@ -1158,12 +1158,12 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: '"azure data" begins the name of the shape Azure Data Explorer and is found in the name of Azure SQL Database, which led for those letters before the shape came, in Basic too. The older shape keeps its row while the name is being typed and the new one stands right under it; from "azure data ex" on, Azure Data Explorer leads.',
   },
   {
-    aside: 'insert.concept.edelbyte-table',
+    aside: 'insert.concept.ingestion-job',
     for: 'insert.concept.aws-res-redshift-streaming-ingestion',
     when: 'whether or not the other can run',
-    upTo: ['ingestion'],
+    upTo: ['ingestio'],
     inBasicToo: true,
-    why: '"ingestion" is a word of the hint of the shape Edelbyte table and of the name of a resource type of AWS Redshift, which led for it before the shape came, in Basic too. The resource type keeps its row and the shape stands right under it.',
+    why: '"ingestio" begins the name of the shape Ingestion job and a word of the name of a resource type of AWS Redshift, which led for those letters before the shape came, in Basic too. The resource type keeps its row while the word is being typed and the shape stands right under it; with "ingestion" typed whole, Ingestion job leads, and Edelbyte table, whose hint holds the word, stands right under it.',
   },
   {
     aside: 'insert.concept.dataset',
@@ -1172,6 +1172,24 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     upTo: ['datase'],
     inBasicToo: true,
     why: '"datase" begins the name of the shape Dataset and a word of the name of a resource type of AWS File Cache, which led for those letters before the shape came, in Basic too. The resource type keeps its row while the name is being typed and the shape stands right under it; with "dataset" typed whole, Dataset leads.',
+  },
+  {
+    aside: 'insert.concept.aws-datazone',
+    for: 'insert.concept.data-catalog',
+    when: 'whether or not the other can run',
+    from: 'data catalog',
+    upTo: ['data catalog'],
+    inBasicToo: true,
+    why: '"data catalog" is the whole name of the shape Data catalog, and "catalog" alone leads with what it led with, so the shape stands behind while either word is typed alone. With the name typed whole, AWS DataZone, which led for those two words before the shape came, steps aside for it and stands right under it, in Basic too.',
+  },
+  {
+    aside: 'insert.concept.aws-redshift',
+    for: 'insert.concept.data-warehouse',
+    when: 'whether or not the other can run',
+    from: 'data warehouse',
+    upTo: ['data warehouse'],
+    inBasicToo: true,
+    why: '"data warehouse" is the whole name of the shape Data warehouse, and "warehouse" alone leads with what it led with, so the shape stands behind while either word is typed alone. With the name typed whole, AWS Redshift, which led for those two words before the shape came, steps aside for it and stands right under it, in Basic too.',
   },
 ]
 
@@ -1277,8 +1295,21 @@ const PROGRAMS: ReadonlyArray<readonly [shape: string, ownWords: readonly string
  * and the everyday words and short names that found nothing before the shapes came ("olap", "kusto", "mf4", "dbc"). "spark" is Databricks' own, and
  * "dataset" is the name of Dataset and a word of Parquet files, which stands right under it. Delta table and the table of Azure Data Explorer have
  * none but "adx": "delta", "data", "table" and "explorer" lead with what they led with. IN THE PACK'S OWN ORDER, as the shapes of the pack "Network".
+ *
+ * The eight general shapes, which stand in front of them in the pack, have the words that name them and nothing older: "lake", "metastore", "ingestion", "topic",
+ * "dashboard" and "notebook", and what people type for such a thing: "kafka", "trino", "duckdb", "snowflake", "airflow", "dbt", "etl", "jupyter",
+ * "hive", "unity". Data catalog, Query engine and Data warehouse have no word of their name: "catalog", "query" and "warehouse" lead with what
+ * they led with. Data catalog and Data warehouse lead for their whole names by a pair above; "query engine" finds no other row.
  */
 const DATA_PLATFORMS: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
+  ['data-catalog', ['metastore', 'hive', 'unity']],
+  ['ingestion-job', ['ingestion', 'airflow', 'dbt', 'etl']],
+  ['topic', ['topic', 'kafka']],
+  ['query-engine', ['trino', 'duckdb']],
+  ['data-warehouse', ['snowflake']],
+  ['dashboard', ['dashboard']],
+  ['notebook', ['notebook', 'jupyter']],
+  ['data-lake', ['lake']],
   ['clickhouse', ['clickhouse', 'olap']],
   ['clickhouse-table', ['clickhouse']],
   ['databricks', ['databricks', 'lakehouse', 'spark']],
@@ -1575,7 +1606,7 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     ([shape, words]): StandsBehind => ({
       commands: [`insert.concept.${shape}`],
       words,
-      why: 'The names and the hints of the sixteen shapes of the pack "Data platforms" begin with letters and hold words that led with other rows before the pack came: "data" with Database, "delta" with AWS Elemental Delta, "table" with Table, "lake", "catalog" and "explorer" with services of AWS, "signal" and "files" with older shapes, "format" and "column" with commands. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once the name of its product or format, or an everyday word of its own, is typed whole.',
+      why: 'The names and the hints of the shapes of the pack "Data platforms" begin with letters and hold words that led with other rows before the pack came: "data" with Database, "delta" with AWS Elemental Delta, "table" with Table, "lake", "catalog" and "explorer" with services of AWS, "signal" and "files" with older shapes, "format" and "column" with commands. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once the name of its product or format, or an everyday word of its own, is typed whole.',
     }),
   ),
 ]

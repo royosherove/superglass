@@ -307,7 +307,7 @@ const ALSO: Record<string, readonly string[]> = {
   sql: ['database'],
   postgres: ['database'],
   redis: ['cache'],
-  kafka: ['queue'],
+  kafka: ['topic'],
   sqs: ['queue'],
   topic: ['queue'],
   bucket: ['storage'],
@@ -363,6 +363,18 @@ const ALSO: Record<string, readonly string[]> = {
   review: ['code-review', 'reviewer'],
   approve: ['approval-gate'],
   git: ['github', 'repo'],
+  // What people type for a shape of data and analytics: the everyday words of the pack "Data platforms".
+  olap: ['clickhouse'],
+  spark: ['databricks'],
+  hive: ['data-catalog'],
+  unity: ['data-catalog'],
+  airflow: ['ingestion-job'],
+  dbt: ['ingestion-job'],
+  etl: ['ingestion-job'],
+  trino: ['query-engine'],
+  duckdb: ['query-engine'],
+  snowflake: ['data-warehouse'],
+  jupyter: ['notebook'],
 }
 
 /** One number for how each word of a query was found: the concepts that have every word first, then the ones with most. */
