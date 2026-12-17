@@ -58,6 +58,7 @@ export const CARD_STAY_PART: SettingsPart = {
   // Set once and then left: the two rows stand behind the heading, and the tab shows whole without them.
   folds: true,
   Body: CardStayPart,
+  preview: 'picture',
   atDefaults: () => cardStay() === USUAL_STAY && cardAppears() === USUAL_APPEARS,
   reset: () => {
     resetCardStay()

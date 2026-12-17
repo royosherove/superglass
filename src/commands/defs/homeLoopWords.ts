@@ -133,6 +133,15 @@ export const POINT_REMOVE_TITLE = 'Remove the point in hand'
 export const pointMoveTitle = (direction: string, big: boolean): string => `Move the point in hand ${direction}${big ? ', big step' : ''}`
 export const POINT_IN_HAND_HINT = 'The point of a loop that you last clicked, dragged or added'
 export const CLICK_POINT_FIRST = 'Click a point of a loop first'
+/** The hidden commands of Tab and Shift+Tab while the picked loop wears a point, and why they rest on a loop that shows none. */
+export const POINT_NEXT_TITLE = 'Go to the next point of the loop'
+export const POINT_PREVIOUS_TITLE = 'Go to the previous point of the loop'
+export const NO_POINT_TO_GO_TO = 'This loop shows no point to go to'
+/**
+ * What a screen reader is told when another point of the picked loop comes in hand: which it is along the line and
+ * of how many. With none in hand: that the point was let go, while the loop stays picked.
+ */
+export const loopPointHeard = (inHand: number | null, of: number): string => (inHand === null ? 'No point in hand' : `Point ${inHand} of ${of} of the loop, in hand`)
 
 /**
  * Turning a picked loop round, so that it runs from its other shape: the command in the list of commands and the

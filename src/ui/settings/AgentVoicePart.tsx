@@ -240,6 +240,7 @@ export const AGENT_VOICE_PART: SettingsPart = {
   Beside: AgentVoiceBeside,
   folds: true,
   Body: AgentVoicePart,
+  preview: 'sound',
   atDefaults: () => true,
   reset: () => undefined,
   onChange: () => () => undefined,

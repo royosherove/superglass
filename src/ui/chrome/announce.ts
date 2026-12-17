@@ -7,9 +7,11 @@
  * Pure: two snapshots in, a sentence (or nothing) out, so every sentence can be tested.
  */
 
+import { loopPointHeard } from '../../commands/defs/homeLoopWords'
 import { isBuiltInView } from '../../store/uiStore'
 import { SIGNS_FOR_WAITING } from '../../factory/words/shellNames'
 import { setOn } from '../../runDebug/words'
+import type { LoopPointsCount } from '../../scene/handles/loopPoints'
 import { FACTORY_VIEW_INFO, viewName as nameOfView } from '../factory/views'
 import { cutSentence } from '../layers/layerMath'
 import type { CutWords } from '../layers/layerMath'
@@ -39,6 +41,11 @@ export interface StageFacts {
    * or pinned. Null or absent while there is none.
    */
   cut?: CutWords | null
+  /**
+   * The points of the picked loop as the stage draws them, and which is in hand (scene/handles/loopPoints.ts): the
+   * larger dot of the point in hand is a picture. Null or absent while no loop is picked.
+   */
+  loopPoints?: LoopPointsCount | null
   /** The data flow is running. */
   playing: boolean
   /**
@@ -171,6 +178,13 @@ export function announcement(previous: StageFacts, next: StageFacts): string | n
 
   // A breakpoint was set on what is selected: nothing but its mark on the stage says so. One that is cleared has its own message on the page.
   if ((next.breakpoints ?? 0) > (previous.breakpoints ?? 0)) return selectionSentence(next)
+
+  // Another point of the picked loop came in hand, or the point was let go and the loop stays picked.
+  const point = next.loopPoints
+  const pointBefore = previous.loopPoints
+  if (point && (point.inHand !== (pointBefore?.inHand ?? null) || (point.inHand !== null && point.of !== pointBefore?.of))) {
+    return loopPointHeard(point.inHand, point.of)
+  }
 
   // The switch of the signs (Alt+W): said in AI factory, where it shows; Basic draws no run.
   if (next.appMode === 'factory' && next.waits !== undefined && previous.waits !== undefined && next.waits !== previous.waits) {

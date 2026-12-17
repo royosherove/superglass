@@ -13,6 +13,8 @@ import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../a
 import { enter, undoSteps } from '../factory/build/panel/testkit'
 import { LINE_TEXT_SIZE_PART_ID, LINE_TEXT_SIZE_TITLE } from './LineTextSizePart'
 import { resetAll } from './parts'
+import { standInBrowser } from './pictureTestkit'
+import { SAMPLE_WORD } from './sampleSketch'
 import { SettingsDialog } from './SettingsDialog'
 import { TEXT_SIZE_PART_ID } from './TextSizePart'
 import { DEFAULTS_ARE_BACK, DRAWINGS_OWN_LOOK, RESET } from './words'
@@ -79,13 +81,24 @@ describe('the part "Text size on lines in this drawing" of Settings', () => {
     expect(look().lastElementChild?.textContent).toBe(DRAWINGS_OWN_LOOK)
   })
 
-  it('is one line and nothing under it: the heading, and beside it one number field that the heading names, which shows the usual size where the drawing says none', () => {
-    expect(part().children).toHaveLength(1)
-    const line = part().firstElementChild!
+  it('is one line and one small picture under it: the heading, and beside it one number field that the heading names, which shows the usual size where the drawing says none; the one word under the line is the sample word of the picture', () => {
+    expect(part().children).toHaveLength(2)
+    const [line, picture] = [...part().children]
+    expect([picture.tagName, picture.getAttribute('class'), part().textContent]).toEqual(['svg', 'settings__sample', LINE_TEXT_SIZE_TITLE + SAMPLE_WORD])
     expect([line.className, line.firstElementChild?.tagName, line.firstElementChild?.textContent]).toEqual(['settings__part-line', 'H3', LINE_TEXT_SIZE_TITLE])
     expect(part().querySelectorAll('input, button, [role="switch"], [role="radio"]')).toHaveLength(1)
     expect([field().getAttribute('aria-label'), Number(field().value)]).toEqual([LINE_TEXT_SIZE_TITLE, USUAL])
     expect(part().querySelector('p')).toBeNull()
+  })
+
+  it('the small picture under the line draws one word on a line at the size of the field and follows the drawing at once: it asks for no frame, says nothing to a screen reader and is no stop of Tab', () => {
+    const browser = standInBrowser('settings__sample')
+    const picture = () => part().querySelector<SVGElement>('svg.settings__sample')!
+    expect([picture().parentElement, picture().getAttribute('data-sample'), picture().getAttribute('aria-hidden')]).toEqual([part(), String(USUAL), 'true'])
+    enter(field(), '20')
+    expect([picture().getAttribute('data-sample'), browser.framesAsked()]).toEqual(['20', 0])
+    expect(picture().querySelectorAll('a, button, input, title, [tabindex], [role]')).toHaveLength(0)
+    expect(picture().hasAttribute('tabindex')).toBe(false)
   })
 
   it('has its field in a box of its own at the end of the heading\'s line, which the style sheet keeps short', () => {

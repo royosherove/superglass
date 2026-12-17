@@ -12,6 +12,13 @@ describe('the tabs of Settings', () => {
     expect(SETTINGS_TABS.flatMap((tab) => tab.parts).sort()).toEqual(SETTINGS_PARTS.map((part) => part.id).sort())
   })
 
+  it('every part says how a person sees or hears what it does while they choose, but the typed letters, the connections and the style guide of the agent, which change nothing to see or hear; of the choices of "Look" that change the drawing, the drawing look shows on the stage beside the window and the other five in a picture in their rows', () => {
+    const says = Object.fromEntries(SETTINGS_PARTS.map((part) => [part.id, part.preview]))
+    expect(SETTINGS_PARTS.filter((part) => !part.preview).map((part) => part.id).sort()).toEqual(['agentStyle', 'connections', 'typedLetters'])
+    expect([says.agentVoice, says.textSize, says.drawingLook]).toEqual(['sound', 'stage', 'stage'])
+    expect(['lineTextSize', 'shapeTextSize', 'layerNames', 'sheetFit', 'loopArch'].map((id) => says[id])).toEqual(Array(5).fill('picture'))
+  })
+
   it('are "Mouse" with the mouse, the typed letters and the card of a shape; "Look" with the text size first, then the heading "Text sizes in this drawing" with the text size on lines and on shapes behind it, the drawing look, the marker, the zone walls, the flags, and the heading "In the 3D view" with the names of the layers, what a layer sheet fits and the arch of a loop behind it; "Agent" with the connections, the agent’s voice and the style guide; "Icon packs" with no part of the list', () => {
     expect(SETTINGS_TABS.map((tab) => [tab.title, ...tab.lines.map(said)])).toEqual([
       ['Mouse', 'Mouse and track pad', 'Typed letters', 'Card of a shape'],

@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { idsOf, idWritten } from '../../api/document/testkit'
 import { scorecard } from '../simulate'
 import { readRun, summarize } from '../engine'
+import { coverOf } from '../../model/cover'
 import { factoryOf } from '../../model/factory'
+import { marksLeftIn, withMarksThatGo } from '../../model/testing/unseenMarks'
+import { parseDocument, serializeDocument } from '../../model/validate'
 import { MARKED_LINE } from '../picture'
 import type { ArchDocument, DiagramContent } from '../../model/types'
 import { after } from './after'
@@ -313,5 +316,21 @@ describe('the page as plain lines (text.ts, rule 8)', () => {
       const text = caseText(pageOf(doc)).join('\n')
       expect(idsOf(doc).filter((one) => idWritten(text, one))).toEqual([])
     }
+  })
+})
+
+describe('who gave the numbers of today and who the page is for, brought by a file with marks that nobody sees', () => {
+  /** Every text of a value, however deep. */
+  const textsOf = (value: unknown): string[] => (typeof value === 'string' ? [value] : typeof value === 'object' && value !== null ? Object.values(value).flatMap(textsOf) : [])
+
+  it('are said on the page and in its text with none of the marks', () => {
+    const file = JSON.parse(serializeDocument(example(SOFTWARE, { ...NORTHWIND, from: withMarksThatGo('the delivery lead of North', 'wind') }))) as Record<string, unknown>
+    file.cover = { for: withMarksThatGo('North', 'wind') }
+    const { doc } = parseDocument(JSON.stringify(file))
+    const page = pageOf(doc, undefined, coverOf(doc).for)
+    const said = [...textsOf(page), ...caseText(page)].join('\n')
+    expect(page.lines[0]).toBe("Today's numbers: given by the delivery lead of Northwind.")
+    expect(said).toContain('Northwind, 27 November 2026')
+    expect(marksLeftIn(said)).toEqual([])
   })
 })

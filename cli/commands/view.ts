@@ -1,8 +1,8 @@
 import { FACTORY_LENS_IDS, FACTORY_VIEW_IDS } from '../../src/api'
 import { LONGEST_FOUND_ID, show, showId, showSome } from '../../src/api/fields'
 import { noPhasesSaid } from '../../src/api/phasesSaid'
-import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, presentsAlone, readSlide, refusedSaid, SEND_3D_WITH_IT, SHAPE_IS_FIELDS, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
-import type { ShapeIsField, UiBreakpointVerb, UiSlide, ViewReport } from '../../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, presentsAlone, readSlide, refusedSaid, SEND_3D_WITH_IT, SHOW_ONLY_FIELDS, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
+import type { ShowOnlyField, UiBreakpointVerb, UiSlide, ViewReport } from '../../src/api/view'
 import { jsonOf } from '../../src/model/line'
 import { NAME } from '../../src/name.mjs'
 import { ServerError } from '../client'
@@ -32,10 +32,10 @@ const PARTS = ['lead', 'load']
 export const WORK_WORDS = ['lead', 'slowest', 'costliest', 'failed'] as const
 
 /** A rule for show-only as its options hold it: the values of each option that was given. */
-type ShapeRule = Partial<Record<ShapeIsField, string[]>>
+type ShapeRule = Partial<Record<ShowOnlyField, string[]>>
 
-/** The options of a rule, as a sentence names them: "--concept, --kind, --family or --does". */
-const RULE_OPTIONS = SHAPE_IS_FIELDS.map((field) => `--${field}`).join(', ').replace(/, (?=[^,]*$)/, ' or ')
+/** The options of a rule, as a sentence names them: "--concept, --kind, --family, --does or --state". */
+const RULE_OPTIONS = SHOW_ONLY_FIELDS.map((field) => `--${field}`).join(', ').replace(/, (?=[^,]*$)/, ' or ')
 
 /** The line that says how a diagram is opened in the app, for a person to copy: it names the diagram only where a shell hands its id on as it is. */
 export const openItWith = (id: string): string => `Open it with: ${commandName()} open ${toCopy(id, '<the diagram>', LONGEST_FOUND_ID)}`
@@ -450,7 +450,8 @@ Options
                          such as Agents or Models
   --does <who>           with show-only and no shape: the shapes where agent, code, person or system
                          does the work in a run
-                         (repeat one of the four for any of its values; where several of them are
+  --state <word>         with show-only and no shape: the shapes whose state is this word, such as planned
+                         (repeat one of the five for any of its values; where several of them are
                          given, a shape must match each)
   --layer <layer>        with frame: go to this layer, by name or id: its shapes are framed (repeat for more)
   --keep-zoom            with frame and shapes or --layer: the least move that brings them into the
@@ -495,6 +496,7 @@ Examples
   ${NAME.command} view checkout
   ${NAME.command} view checkout show-only "API gateway" Orders "Orders DB"
   ${NAME.command} view checkout show-only --family Agents
+  ${NAME.command} view checkout show-only --state planned
   ${NAME.command} view checkout 3d --viewpoint iso --frame all
   ${NAME.command} view checkout focus Data
   ${NAME.command} view checkout frame --layer Data
@@ -516,7 +518,7 @@ Examples
     viewpoint: { type: 'string' },
     frame: { type: 'string' },
     'keep-view': { type: 'boolean' },
-    ...Object.fromEntries(SHAPE_IS_FIELDS.map((field) => [field, { type: 'string' as const, multiple: true }])),
+    ...Object.fromEntries(SHOW_ONLY_FIELDS.map((field) => [field, { type: 'string' as const, multiple: true }])),
     layer: { type: 'string', multiple: true },
     'keep-zoom': { type: 'boolean' },
     saved: { type: 'string' },
@@ -543,7 +545,7 @@ Examples
   verbs: { at: 1, names: VERBS },
   run: async (ctx, args) => {
     const [diagram, verb, ...rest] = args.positionals
-    const rule: ShapeRule = Object.fromEntries(SHAPE_IS_FIELDS.map((field) => [field, list(args, field)]).filter(([, values]) => values.length > 0))
+    const rule: ShapeRule = Object.fromEntries(SHOW_ONLY_FIELDS.map((field) => [field, list(args, field)]).filter(([, values]) => values.length > 0))
     const [misplaced] = verb === 'show-only' ? [] : Object.keys(rule)
     if (misplaced !== undefined) throw new UsageError(`--${misplaced} goes with show-only and no shape after it: ${commandName()} view <diagram> show-only --family Agents`, 'view')
     if (verb !== 'flow' && (list(args, 'only').length > 0 || flag(args, 'all') === true)) throw new UsageError(`--only and --all go with flow: ${commandName()} view <diagram> flow play --only <shape>`, 'view')

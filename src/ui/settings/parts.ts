@@ -27,14 +27,15 @@ import { ZONE_WALLS_PART, ZONE_WALLS_TITLE, ZoneWallPart, ZoneWallsShown } from 
 
 /**
  * The parts of the dialog "Settings", in the order they stand in it. A new part is one file, its rows, and one
- * row here: its heading, how the dialog's foot asks it and resets it, and the one interface it stands in where
- * it does not stand in both.
+ * row here: its heading, how the dialog's foot asks it and resets it, how a person sees or hears what it does
+ * while they choose (`preview`), and the one interface it stands in where it does not stand in both.
  */
 export const SETTINGS_PARTS: readonly SettingsPart[] = [
   {
     id: 'pointer',
     title: 'Mouse and track pad',
     Body: PointerPart,
+  preview: 'picture',
     atDefaults: () => areDefaults(gesturesInUse()) && scrollInUse() === DEFAULT_SCROLL,
     reset: () => {
       resetGestures()
@@ -52,6 +53,7 @@ export const SETTINGS_PARTS: readonly SettingsPart[] = [
     Beside: ZoneWallsShown,
     folds: true,
     Body: ZoneWallPart,
+  preview: 'picture',
     atDefaults: () => isDefaultWalls(zoneWalls()),
     reset: resetZoneWalls,
     onChange: onZoneWallsChange,
@@ -62,6 +64,7 @@ export const SETTINGS_PARTS: readonly SettingsPart[] = [
     Beside: StartEndShown,
     folds: true,
     Body: StartEndPart,
+  preview: 'picture',
     atDefaults: () => isDefaultChoice(flagChoice()),
     reset: resetFlagChoice,
     onChange: onFlagChoiceChange,

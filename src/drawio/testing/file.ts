@@ -131,7 +131,7 @@ export function holdsOfEveryFixture(): void {
     }
   })
 
-  it('counts what is left out of every fixture under the eight kinds alone', () => {
+  it('counts what is left out of every fixture under the kinds of the list alone', () => {
     for (const { read: answer } of seen) {
       if ('refused' in answer) continue
       for (const { kind, count } of leftOutInAll(answer.pages)) {

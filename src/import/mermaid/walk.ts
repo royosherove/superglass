@@ -1,0 +1,237 @@
+import type { Drawn, End } from '../laid'
+import { leaveOut } from '../leftOut'
+import type { Tally } from '../leftOut'
+import { IMPORT_LIMITS } from '../limits'
+import type { Refused } from '../result'
+import { headerOf } from './header'
+import type { Direction } from './header'
+import { linkAt } from './links'
+import type { Link } from './links'
+import { idLength, nodesAt } from './nodes'
+import type { Mention } from './nodes'
+import { blanks, endsLine, isBlank, lineEndFrom, pastBlanks, pastSpace, quoted, stopFrom, wordsUpTo } from './signs'
+import type { Place } from './signs'
+import { labelOfWords } from './words'
+
+/** What a Mermaid flowchart draws, with the count of each kind of thing that a diagram does not carry; or why it is not opened. */
+export type Walked = { drawn: Drawn; tally: Tally } | { refused: Refused }
+
+type Shape = { -readonly [Key in keyof Drawn['shapes'][number]]: Drawn['shapes'][number][Key] }
+
+/** How the drawing runs for each direction of the header, and whether the layout cannot run that way and runs the other way round. */
+const RUNS: Readonly<Record<Direction | '', { direction: Drawn['direction']; turned?: true }>> = {
+  '': { direction: 'down' },
+  TB: { direction: 'down' },
+  TD: { direction: 'down' },
+  BT: { direction: 'down', turned: true },
+  LR: { direction: 'right' },
+  RL: { direction: 'right', turned: true },
+}
+
+/** The statements that begin with a word of their own and draw nothing: the kind that each is counted as; null: none. */
+const NOT_DRAWN: ReadonlyMap<string, string | null> = new Map([
+  ['style', 'styles'],
+  ['classDef', 'styles'],
+  ['class', 'styles'],
+  ['linkStyle', 'styles'],
+  ['click', 'links'],
+  ['direction', 'layoutHints'],
+])
+/** The statements that describe the chart in words: read past to the end of their line, or of their braces. */
+const DESCRIBES: ReadonlySet<string> = new Set(['accTitle', 'accDescr'])
+
+const isLetter = (sign: string | undefined): boolean => sign !== undefined && ((sign >= 'a' && sign <= 'z') || (sign >= 'A' && sign <= 'Z'))
+
+/** The word of letters at the place where a blank or the end of the statement follows it (for a describing word a colon or a brace too); else ''. */
+function firstWord(place: Place): string {
+  let at = place.at
+  while (at < place.stop && isLetter(place.text[at])) at++
+  const word = place.text.slice(place.at, at)
+  const next = place.text[at]
+  return at >= place.stop || isBlank(next) || (DESCRIBES.has(word) && (next === ':' || next === '{')) ? word : ''
+}
+
+/** The place after the lines of a block in braces, whose opening line ends here: after the first line that holds a closing brace alone, or the end of the text. */
+function afterBraces(text: string, from: number): number {
+  let at = lineEndFrom(text, from)
+  while (at < text.length) {
+    const begins = pastSpace(text, at)
+    at = lineEndFrom(text, begins)
+    if (text[begins] === '}' && pastBlanks(text, begins + 1) === at) break
+  }
+  return at
+}
+
+/**
+ * Reads the text of a Mermaid file into what it draws: one walk from the left, a statement at a time, that never
+ * starts again. A statement that is not read is counted and nothing of it is kept. Nothing that the text asks to
+ * fetch, to follow or to run is kept or done.
+ */
+export function walk(text: string): Walked {
+  const header = headerOf(text, true)
+  if (!header) return { refused: { kind: 'notThis' } }
+  if (header.kind === 'other') return { refused: { kind: 'own', key: header.key } }
+
+  const most = IMPORT_LIMITS.laidOfEach
+  const tally: Tally = new Map()
+  const shapes: Shape[] = []
+  const zones: Array<{ label: string; zone?: number }> = []
+  const connectors: Array<Drawn['connectors'][number]> = []
+  /** Ids are a stranger's words: keys of a `Map`, never of an object. */
+  const shapeOf = new Map<string, number>()
+  const zoneOf = new Map<string, number>()
+  /** The zones that are open, the outermost first; and how many subgraphs past the depth are open in the last of them. */
+  const open: number[] = []
+  let merged = 0
+  let counted = 0
+  const place: Place = { text, at: header.body, stop: header.body }
+
+  /** The end of a connector that a node of a statement is: its shape, made where the id is new; or the zone of a subgraph that is written already and that no shape is named as. */
+  function endOf({ id, kind, label }: Mention): End {
+    const zone = kind === undefined && label === undefined && !shapeOf.has(id) ? zoneOf.get(id) : undefined
+    if (zone !== undefined) return { zone }
+    const at = shapeOf.get(id) ?? shapes.push({ kind: 'box', label: id }) - 1
+    shapeOf.set(id, at)
+    const shape = shapes[at]
+    if (kind) shape.kind = kind
+    if (label) shape.label = label
+    if (shape.zone === undefined && open.length > 0) shape.zone = open.at(-1)
+    return { shape: at }
+  }
+
+  /** Makes the connectors of one link: from every node before it to every node after it. Their number is counted before one is made, and past the bound none is. */
+  function connect(from: readonly End[], to: readonly End[], link: Link): void {
+    if (!link.drawn) return
+    counted += from.length * to.length
+    if (counted > most) return
+    for (const one of from)
+      for (const other of to) {
+        if ('zone' in one && 'zone' in other && one.zone === other.zone) {
+          counted--
+          leaveOut(tally, 'looseConnectors')
+        } else connectors.push({ from: one, to: other, ...(link.label !== undefined && { label: link.label }), style: link.style })
+      }
+  }
+
+  /** Nodes and the links between them: `A --> B & C --> D`. Nothing of it is drawn before the whole statement is read. */
+  function drawing(): boolean {
+    const said: Tally = new Map()
+    const groups: Mention[][] = []
+    const links: Link[] = []
+    for (;;) {
+      const nodes = nodesAt(place, said)
+      if (!nodes) return false
+      groups.push(nodes)
+      if (place.at >= place.stop) break
+      const link = linkAt(place, said)
+      if (!link) return false
+      links.push(link)
+      blanks(place)
+    }
+    for (const [kind, count] of said) leaveOut(tally, kind, count)
+    const [[alone]] = groups
+    if (links.length === 0 && groups[0].length === 1 && alone.aside && !shapeOf.has(alone.id)) return true
+    const ends = groups.map((nodes) => nodes.map(endOf))
+    links.forEach((link, at) => connect(ends[at], ends[at + 1], link))
+    return true
+  }
+
+  /** `subgraph id [Title]`, `subgraph Title` or `subgraph "Title"`: a zone, in the zone that is open. Past the depth it joins the last zone, and its id names that one. */
+  function subgraph(): boolean {
+    blanks(place)
+    let id: string
+    let title: string
+    if (text[place.at] === '"') id = title = quoted(place)
+    else {
+      const from = place.at
+      while (place.at < place.stop && !isBlank(text[place.at]) && text[place.at] !== '[') place.at++
+      id = title = text.slice(from, place.at)
+      blanks(place)
+      if (text[place.at] === '[') {
+        place.at++
+        const read = wordsUpTo(place, [']'])
+        if (!read) return false
+        title = read.words
+      } else {
+        id = title = text.slice(from, place.stop).trim()
+        place.at = place.stop
+      }
+    }
+    blanks(place)
+    if (place.at < place.stop) return false
+    if (open.length >= IMPORT_LIMITS.zonesDeep) {
+      merged++
+      leaveOut(tally, 'merged')
+    } else {
+      const around = open.at(-1)
+      open.push(zones.push({ label: labelOfWords(title, tally), ...(around !== undefined && { zone: around }) }) - 1)
+    }
+    if (!zoneOf.has(id)) zoneOf.set(id, open[open.length - 1])
+    return true
+  }
+
+  /** `end`, alone: closes the subgraph that is open. */
+  function end(): boolean {
+    blanks(place)
+    if (place.at < place.stop || open.length === 0) return false
+    if (merged > 0) merged--
+    else open.pop()
+    return true
+  }
+
+  /** `mermaid id {` to its closing brace: a diagram inside the diagram. One plain box under its id; none of its lines is read. */
+  function inside(): boolean {
+    blanks(place)
+    const length = idLength(place)
+    const brace = pastBlanks(text, place.at + length)
+    if (length === 0 || text[brace] !== '{' || pastBlanks(text, brace + 1) < place.stop) return false
+    endOf({ id: text.slice(place.at, place.at + length), kind: 'box' })
+    leaveOut(tally, 'inside')
+    place.at = place.stop = afterBraces(text, brace)
+    return true
+  }
+
+  /** Reads the statement at the place; false where it is not read. */
+  function statement(): boolean {
+    const from = place.at
+    const word = firstWord(place)
+    place.at += word.length
+    if (word === 'subgraph') return subgraph()
+    if (word === 'end') return end()
+    if (word === 'mermaid' && inside()) return true
+    if (DESCRIBES.has(word)) {
+      const brace = pastBlanks(text, place.at)
+      place.at = place.stop = text[brace] === '{' ? afterBraces(text, brace) : lineEndFrom(text, place.at)
+      return true
+    }
+    const kind = NOT_DRAWN.get(word)
+    if (kind !== undefined) {
+      if (kind !== null) leaveOut(tally, kind)
+      place.at = place.stop
+      return true
+    }
+    place.at = from
+    return drawing()
+  }
+
+  while (place.at < text.length) {
+    const sign = text[place.at]
+    if (isBlank(sign) || endsLine(sign) || sign === ';') place.at++
+    else if (text.startsWith('%%{', place.at)) {
+      const close = text.indexOf('}%%', place.at)
+      place.at = close < 0 ? text.length : close + 3
+    } else if (text.startsWith('%%', place.at)) place.at = lineEndFrom(text, place.at)
+    else {
+      place.stop = stopFrom(text, place.at)
+      if (!statement()) leaveOut(tally, 'notRead')
+      place.at = place.stop
+    }
+  }
+
+  const run = RUNS[header.direction]
+  if (run.turned) leaveOut(tally, 'layoutHints')
+  const all = shapes.length + zones.length
+  if (all > most || counted > most) return { refused: { kind: 'tooMany', shapes: all, connectors: counted, most } }
+  if (all === 0) return { refused: { kind: 'nothingDrawn' } }
+  return { drawn: { shapes, zones, connectors, direction: run.direction }, tally }
+}

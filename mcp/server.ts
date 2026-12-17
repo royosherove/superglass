@@ -53,7 +53,7 @@ import { noPhasesSaid } from '../src/api/phasesSaid'
 import { LIGHTS_BESIDE, LOOKS_WORN, SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
 import { NAMES_SAID } from '../src/api/pictureNames'
 import { BREAKPOINT_VERBS, droppedSaid, FLOW_VERBS, innerDiagram, isAddedViewId, leftUnopened, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, presentsAlone, refusedSaid, slideAsked, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../src/api/view'
-import type { ShapeIsField } from '../src/api/view'
+import type { ShapeIsField, ShowOnlyField } from '../src/api/view'
 import { hasImportEnding, IMPORT_WORDS, importRun, readImportRequest, STANDARD_INPUT, traceFileName } from '../src/api/traces'
 import { readDrawio, tooLargeFor } from '../src/drawio'
 import type { DrawioPage } from '../src/drawio'
@@ -760,6 +760,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     family: oneOrAnyOf.describe('Sections of the catalogue: "Agents", "Harnesses", "Models", "Architecture"… Matches every shape whose concept is in that section.'),
     does: oneOrAnyOf.describe('Who does the work at the shape in a run: "agent", "code", "person" or "system", one or a list. Matches no shape that takes no part in a run.'),
   } satisfies Record<ShapeIsField, z.ZodType>
+  /** The state of a shape in a rule, described once for the two tools that take it. */
+  const shapeState = oneOrAnyOf.describe('Shapes whose state is this word, or one of a list (case ignored): "planned", ["open", "closed"].')
 
   server.registerTool(
     'update_where',
@@ -781,7 +783,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
             connected: z.boolean().optional().describe('true: shapes with at least one connector. false: shapes with none.'),
             hasSubDiagram: z.boolean().optional().describe('true: shapes that open a diagram of their own.'),
             locked: z.boolean().optional(),
-            state: z.union([z.string(), z.array(z.string())]).optional().describe('Shapes whose state is this word, or one of a list (case ignored): "planned", ["open", "closed"].'),
+            state: shapeState,
             among: z.array(z.string()).optional().describe('Only among these shapes (ids or labels), for example the user\'s selection from get_view.'),
             not: z.looseObject({}).optional().describe('A rule of the same form: leaves out the shapes it matches.'),
           })
@@ -894,11 +896,11 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Show only some shapes',
       description:
-        'Show only some shapes, and the connectors between them, in the user\'s app; everything else is hidden from view until show_all. Give "where" when the request says what the shapes are: "only show me the agents" is { "family": "Agents" }, and the answer says which shapes matched. Give "shapes" for anything else ("hide everything except the data path", "just the things that talk to the queue"): read the diagram, pick the shapes, name them. Nothing is deleted or changed, and the user can bring everything back themselves. The view is framed on what is shown unless "frame" is false.',
+        'Show only some shapes, and the connectors between them, in the user\'s app; everything else is hidden from view until show_all. Give "where" when the request says what the shapes are: "only show me the agents" is { "family": "Agents" }, "show only the planned ones" is { "state": "planned" }, and the answer says which shapes matched. Give "shapes" for anything else ("hide everything except the data path", "just the things that talk to the queue"): read the diagram, pick the shapes, name them. Nothing is deleted or changed, and the user can bring everything back themselves. The view is framed on what is shown unless "frame" is false.',
       inputSchema: z.strictObject({
         id: diagramId,
         shapes: shapeRefs('The shapes to keep on screen').min(1).optional(),
-        where: z.looseObject(shapeIs).optional().describe('In the place of "shapes": a rule, and every shape of the diagram that matches it is kept on screen. Every field given must hold; a list means any of its values. { "family": "Agents" } keeps the agents.'),
+        where: z.looseObject({ ...shapeIs, state: shapeState } satisfies Record<ShowOnlyField, z.ZodType>).optional().describe('In the place of "shapes": a rule, and every shape of the diagram that matches it is kept on screen. Every field given must hold; a list means any of its values. { "family": "Agents" } keeps the agents.'),
         frame: z.boolean().optional().describe('false: leave the view where it is. Default true: frame what is shown.'),
         diagram: viewDiagram,
       }),

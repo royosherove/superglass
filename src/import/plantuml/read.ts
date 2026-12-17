@@ -1,0 +1,394 @@
+import type { ShapeKind } from '../../model/types'
+import { leaveOut, type Tally } from '../leftOut'
+import { IMPORT_LIMITS } from '../limits'
+import type { Refused } from '../result'
+import type { Drawn, End } from '../laid'
+import { GROUP_WORDS, INCLUDES, KIND_WORDS, own, RUNS_TO, SHAPE_WORDS } from './kinds'
+import { firstSigns, labelWords } from './label'
+import { PLANTUML_LIMITS } from './limits'
+import { closesComment, isComment, opensComment } from './lines'
+import { afterBlanks, arrowAt, termAt, wordAt, type Form, type Term } from './link'
+
+type Connector = Drawn['connectors'][number]
+
+/** Lines that are passed over until one ends them. */
+interface Skipping {
+  /** Whether this line is the last of them. */
+  ends: (line: string) => boolean
+  /** The kind that each of the lines is counted as, where they are counted. */
+  each?: string
+  /** What the last line brings about. */
+  then?: () => void
+}
+
+/** The kind of shape that a name becomes where nothing declared it, by how it is written. */
+const KIND_OF_FORM: Readonly<Record<Form, ShapeKind>> = { bare: 'box', quoted: 'box', component: 'box', usecase: 'ellipse', actor: 'person', interface: 'ellipse' }
+
+const DIRECTION_LINES: ReadonlyMap<string, Drawn['direction']> = new Map([
+  ['left to right direction', 'right'],
+  ['top to bottom direction', 'down'],
+])
+
+/** The letters `a` to `z` and `_` that a line begins with, from `at`: the word of a line. */
+function wordFrom(line: string, at: number): string {
+  let end = at
+  while ((line.charCodeAt(end) >= 97 && line.charCodeAt(end) <= 122) || line[end] === '_') end++
+  return line.slice(at, end)
+}
+
+/** Where a colour that begins at `at` ends: at a blank, at `{` or at the end of the line. */
+function afterColour(line: string, at: number): number {
+  let end = at
+  while (end < line.length && line[end] !== ' ' && line[end] !== '\t' && line[end] !== '{') end++
+  return end
+}
+
+/** `<>` at the head of a line is the word `diamond`. */
+const withDiamondWord = (line: string): string => (line.startsWith('<> ') ? `diamond${line.slice(2)}` : line)
+
+/** Whether a line begins with a name that `(` follows at once: a macro of an included file or of the preprocessor. */
+function callsAMacro(line: string): boolean {
+  let end = 0
+  while (/[\w$]/.test(line.charAt(end))) end++
+  return end > 0 && line[end] === '('
+}
+
+/** The word of a line of the preprocessor: `!include` is `include`, `!unquoted procedure` is `procedure`. */
+function preprocessorWord(line: string): string {
+  const word = wordFrom(line, afterBlanks(line, 1))
+  return word === 'unquoted' ? wordFrom(line, afterBlanks(line, afterBlanks(line, 1) + word.length)) : word
+}
+
+/** Whether a line of the preprocessor begins lines that run to an end word. A function with its `!return` on the line is whole. */
+const runsOn = (line: string, word: string): boolean => RUNS_TO.has(word) && !(word === 'function' && line.includes('!return'))
+
+/** The reader of one block of lines: each line once, from the first to the last. */
+export interface BlockReader {
+  /** Reads one line. It answers a refusal where the line says that the block is a diagram of a kind that is not opened. */
+  take(line: string): Refused | undefined
+  /** How many shapes and zones together, and how many connectors, the lines so far draw. */
+  drawn(): { shapes: number; connectors: number }
+  /** What the block draws, once its last line is read. `whole`: the block is a file with no line that begins a block. */
+  end(whole: boolean): Drawn | Refused
+}
+
+/** Reads the lines of a component, deployment or use case diagram. What a diagram does not carry is counted into `tally`. */
+export function blockReader(tally: Tally): BlockReader {
+  const most = IMPORT_LIMITS.laidOfEach
+  const shapes: Array<{ kind: ShapeKind; label: string; zone?: number }> = []
+  const zones: Array<{ label: string; zone?: number }> = []
+  const zoneDepth: number[] = []
+  const connectors: Connector[] = []
+  /** Every shape, zone and connector that the lines draw: the lists above stop at the bound, the counts go on. */
+  const count = { shapes: 0, zones: 0, connectors: 0 }
+  const names = new Map<string, End>()
+  const notes = new Set<string>()
+  /** The groups that are open, the outermost first: the zone of each, or -1 where it stands in none. */
+  const open: number[] = []
+  let direction: Drawn['direction'] = 'down'
+  let skipping: Skipping | null = null
+  let labelCharacters = 0
+  /** A line that reads another file, or a macro: what a block that draws nothing may have drawn with. */
+  let drawsElsewhere = false
+  /** Whether anything but a plain arrow between two bare names drew: a block of those alone is a sequence diagram. */
+  let onlyMessages = true
+
+  const notRead = (): void => leaveOut(tally, 'notRead')
+  const around = (): number => open.at(-1) ?? -1
+  const inZone = (): { zone?: number } => (around() < 0 ? {} : { zone: around() })
+  const withinBound = (): boolean => count.shapes + count.zones <= most
+
+  /** The label that the diagram keeps of what is written: cut to the most of one label, empty past the most of all labels. */
+  function kept(written: string): string {
+    const label = labelWords(firstSigns(written, IMPORT_LIMITS.labelCharacters), tally)
+    if (labelCharacters + label.length > IMPORT_LIMITS.labelCharactersInAll) {
+      notRead()
+      return ''
+    }
+    labelCharacters += label.length
+    return label
+  }
+
+  function name(key: string, end: End): void {
+    if (key.length <= PLANTUML_LIMITS.name && !names.has(key)) names.set(key, end)
+  }
+
+  function newShape(kind: ShapeKind, label: string): End {
+    const end = { shape: count.shapes++ }
+    if (withinBound()) shapes.push({ kind, label: kept(label), ...inZone() })
+    return end
+  }
+
+  /** A declared shape: a new one, or the one that a link made of its name before. */
+  function declare(kind: ShapeKind, label: string, keys: readonly string[]): void {
+    const known = keys.map((key) => names.get(key)).find((end) => end !== undefined && 'shape' in end)
+    const made = known !== undefined && 'shape' in known ? shapes[known.shape] : undefined
+    if (made) Object.assign(made, { kind, label: kept(label) })
+    const end = known ?? newShape(kind, label)
+    for (const key of keys) name(key, end)
+  }
+
+  /** Opens a group: a zone, the one of that name where it was opened before, or the zone around it past the most that stand in one another. */
+  function openGroup(label: string, keys: readonly string[]): void {
+    const known = keys.map((key) => names.get(key)).find((end) => end !== undefined && 'zone' in end)
+    if (known !== undefined && 'zone' in known) open.push(known.zone)
+    else if (around() >= 0 && zoneDepth[around()] >= IMPORT_LIMITS.zonesDeep) {
+      leaveOut(tally, 'merged')
+      open.push(around())
+    } else {
+      const zone = count.zones++
+      zoneDepth.push(around() < 0 ? 1 : zoneDepth[around()] + 1)
+      if (withinBound()) zones.push({ label: kept(label), ...inZone() })
+      open.push(zone)
+    }
+    for (const key of keys) name(key, { zone: open[open.length - 1] })
+  }
+
+  /** Passes over a body in braces, braces in it too, to the `}` that closes it. */
+  function skipBody(): void {
+    let deep = 1
+    skipping = {
+      ends: (line) => {
+        if (line.endsWith('{')) deep++
+        else if (line === '}') deep--
+        return deep === 0
+      },
+    }
+  }
+
+  const skipTo = (...lines: string[]): void => void (skipping = { ends: (line) => lines.includes(line) })
+
+  function preprocessor(line: string): void {
+    leaveOut(tally, 'preprocessor')
+    const word = preprocessorWord(line)
+    if (INCLUDES.has(word)) drawsElsewhere = true
+    if (!runsOn(line, word)) return
+    const end = RUNS_TO.get(word)
+    let deep = 1
+    skipping = {
+      each: 'preprocessor',
+      ends: (inner) => {
+        const said = inner.startsWith('!') ? preprocessorWord(inner) : ''
+        if (said === end) deep--
+        else if (RUNS_TO.get(said) === end && runsOn(inner, said)) deep++
+        return deep === 0
+      },
+    }
+  }
+
+  /** A note: counted, with its lines to `end note` where it says its words on lines of their own. */
+  function note(rest: string): void {
+    leaveOut(tally, 'notes')
+    const alias = ` ${rest}`.lastIndexOf(' as ')
+    if (alias >= 0 && !rest.includes(':')) notes.add(rest.slice(alias + 3).trim())
+    if (!rest.includes(':') && !rest.includes('"')) skipTo('end note', 'endnote')
+  }
+
+  /** A line of the looks of a drawing: passed over, with its further lines where it is written over several. */
+  function looks(word: string, rest: string): boolean {
+    switch (word) {
+      case 'hide':
+      case 'show':
+      case 'scale':
+      case 'caption':
+        return true
+      case 'title':
+      case 'header':
+      case 'footer':
+      case 'legend':
+        if (rest === '' || word === 'legend') skipTo(`end ${word}`, `end${word}`)
+        return true
+      case 'skinparam':
+      case 'sprite':
+        if (rest.endsWith('{')) skipBody()
+        return true
+      default:
+        return false
+    }
+  }
+
+  /** A label that begins on one line and runs on to the line that holds the sign that closes it: the shape is declared there. */
+  function labelOverLines(kind: ShapeKind, keys: readonly string[], begun: string, close: string): void {
+    const lines = [begun]
+    skipping = {
+      ends: (inner) => {
+        const end = inner.indexOf(close)
+        lines.push(end < 0 ? inner : inner.slice(0, end))
+        return end >= 0
+      },
+      then: () => declare(kind, lines.join('\n'), keys),
+    }
+  }
+
+  /**
+   * What stands after the name of a declared shape: `as` with a second name, which may be a label in quotes
+   * that runs over several lines, a label in `[` … `]` that may run over several lines too, a stereotype, a
+   * colour, and `{`, which opens a group after a group word and a body after any other.
+   */
+  function declared(kind: ShapeKind | undefined, group: boolean, first: Term, line: string): void {
+    let at = afterBlanks(line, first.next)
+    let second: Term | null = null
+    if (wordAt(line, at, 'as')) {
+      const from = afterBlanks(line, at + 2)
+      const alias = termAt(line, from)
+      if (alias === null && kind !== undefined && line[from] === '"') return labelOverLines(kind, [first.name], line.slice(from + 1), '"')
+      if (alias === null || 'marker' in alias) return notRead()
+      second = alias
+      at = afterBlanks(line, alias.next)
+    }
+    const aliasFirst = second !== null && second.form === 'quoted' && first.form !== 'quoted'
+    const keys = second === null ? [first.name] : [first.name, second.name]
+    const label = second !== null && aliasFirst ? second.name : first.name
+    if (kind !== undefined && line[at] === '[' && !line.includes(']', at)) return labelOverLines(kind, keys, line.slice(at + 1), ']')
+    let long: string | undefined
+    if (line[at] === '[') {
+      const close = line.indexOf(']', at)
+      long = line.slice(at + 1, close)
+      at = afterBlanks(line, close + 1)
+    }
+    let styled = false
+    for (;;) {
+      const close = line.startsWith('<<', at) ? line.indexOf('>>', at + 2) : -1
+      if (close >= 0) at = close + 2
+      else if (line[at] === '#') at = afterColour(line, at)
+      else break
+      at = afterBlanks(line, at)
+      styled = true
+    }
+    if (styled) leaveOut(tally, 'styles')
+    const opens = line.endsWith('{') && at < line.length
+    if (line.slice(at, opens ? -1 : undefined).trim() !== '') notRead()
+    if (opens && group) openGroup(long ?? label, keys)
+    else if (kind === undefined) notRead()
+    else {
+      declare(kind, long ?? label, keys)
+      if (opens) {
+        leaveOut(tally, 'members')
+        skipBody()
+      }
+    }
+  }
+
+  /** The end of a link: the shape or the zone of that name, or a new shape in the group where the line stands. */
+  function endOf(term: Term): End {
+    const known = names.get(term.name)
+    if (known) return known
+    const end = newShape(KIND_OF_FORM[term.form], term.name)
+    name(term.name, end)
+    return end
+  }
+
+  /** A link: `A <arrow> B [: label]`, with a quoted figure beside either end, which is not carried. */
+  function link(left: Term, line: string): Refused | undefined {
+    let at = afterBlanks(line, left.next)
+    if (line[at] === '"') {
+      const figure = termAt(line, at)
+      if (figure === null) return void notRead()
+      at = afterBlanks(line, figure.next)
+    }
+    const arrow = arrowAt(line, at)
+    if (arrow === null) return void notRead()
+    let right = termAt(line, afterBlanks(line, arrow.next))
+    if (right !== null && !('marker' in right) && right.form === 'quoted') {
+      const after = afterBlanks(line, right.next)
+      if (after < line.length && line[after] !== ':') right = termAt(line, after)
+    }
+    if (right === null) return void notRead()
+    if ('marker' in right) return own(right.marker)
+    at = afterBlanks(line, right.next)
+    if (at < line.length && line[at] !== ':') return void notRead()
+    if (left.name.length > PLANTUML_LIMITS.name || right.name.length > PLANTUML_LIMITS.name) return void notRead()
+    if ((left.form === 'bare' && notes.has(left.name)) || (right.form === 'bare' && notes.has(right.name))) return undefined
+    if (!arrow.plain || left.form !== 'bare' || right.form !== 'bare') onlyMessages = false
+    if (arrow.styled) leaveOut(tally, 'styles')
+    const from = endOf(left)
+    const to = endOf(right)
+    if (arrow.hidden) return undefined
+    const label = at < line.length ? kept(line.slice(at + 1).trim()) : ''
+    if (++count.connectors <= most) {
+      const style = { arrowStart: arrow.arrowStart, arrowEnd: arrow.arrowEnd, dash: arrow.dash }
+      connectors.push(label === '' ? { from, to, style } : { from, to, label, style })
+    }
+    return undefined
+  }
+
+  /** A line that begins with a word of the format. False where the word begins no such line here: it is then a name. */
+  function byWord(word: string, rest: string, line: string): boolean | Refused {
+    const kind = KIND_WORDS.get(word)
+    if (kind !== undefined) return own(kind)
+    if ((word === 'start' || word === 'stop') && rest === '') return own('activity')
+    const turned = word === 'left' || word === 'top' ? DIRECTION_LINES.get(line.split(/\s+/).join(' ')) : undefined
+    if (turned !== undefined) direction = turned
+    else if (word === 'note') note(rest)
+    else if (word === 'together' && rest === '{') open.push(around())
+    else if (!looks(word, rest)) {
+      const shape = SHAPE_WORDS.get(word)
+      const group = GROUP_WORDS.has(word)
+      if (shape === undefined && !group) return false
+      const twoWords = word === 'abstract' && wordAt(rest, 0, 'class')
+      const first = termAt(line, afterBlanks(line, twoWords ? line.indexOf('class') + 5 : word.length))
+      if (first !== null && !('marker' in first)) declared(shape, group, first, line)
+      else if (group && rest === '{') openGroup('', [])
+      else return false
+      onlyMessages = false
+    }
+    return true
+  }
+
+  function take(written: string): Refused | undefined {
+    const line = withDiamondWord(written.trim())
+    if (skipping !== null) {
+      if (skipping.each !== undefined) leaveOut(tally, skipping.each)
+      if (skipping.ends(line)) {
+        const then = skipping.then
+        skipping = null
+        then?.()
+      }
+      return undefined
+    }
+    if (line === '' || isComment(line)) return undefined
+    if (line.length > PLANTUML_LIMITS.lineCharacters) return void notRead()
+    if (line.startsWith("/'")) {
+      if (opensComment(line)) skipping = { ends: closesComment }
+      return undefined
+    }
+    if (line.startsWith('!')) return void preprocessor(line)
+    if (line === '}') return void (open.length > 0 ? open.pop() : notRead())
+    if (line.startsWith('==')) return own('sequence')
+    if (line.startsWith(':') && line.endsWith(';')) return own('activity')
+    if (line.startsWith('<style>')) {
+      if (!line.includes('</style>')) skipTo('</style>')
+      return undefined
+    }
+    if (callsAMacro(line)) {
+      drawsElsewhere = true
+      return void notRead()
+    }
+    const word = wordFrom(line, 0)
+    if (word !== '' && wordAt(line, 0, word)) {
+      const read = byWord(word, line.slice(word.length).trim(), line)
+      if (read !== false) return read === true ? undefined : read
+    }
+    const left = termAt(line, 0)
+    if (left === null) return void notRead()
+    if ('marker' in left) return own(left.marker)
+    const after = afterBlanks(line, left.next)
+    const short = left.form !== 'bare' && left.form !== 'quoted'
+    if (short) onlyMessages = false
+    if (short && (after === line.length || wordAt(line, after, 'as') || line.startsWith('<<', after) || line[after] === '#')) {
+      return void declared(KIND_OF_FORM[left.form], false, left, line)
+    }
+    return link(left, line)
+  }
+
+  function end(whole: boolean): Drawn | Refused {
+    if (skipping !== null) notRead()
+    const made = count.shapes + count.zones
+    if (made > most || count.connectors > most) return { kind: 'tooMany', shapes: made, connectors: count.connectors, most }
+    if (made === 0) return drawsElsewhere ? own('macros') : { kind: whole ? 'notThis' : 'nothingDrawn' }
+    if (onlyMessages && count.connectors > 0) return own('sequence')
+    return { shapes, zones, connectors, direction }
+  }
+
+  return { take, drawn: () => ({ shapes: count.shapes + count.zones, connectors: count.connectors }), end }
+}

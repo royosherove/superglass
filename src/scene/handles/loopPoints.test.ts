@@ -15,8 +15,9 @@ import { useUI } from '../../store/uiStore'
 import { endBurst } from '../../commands/burst'
 import { cancelHandleDrag } from './drag'
 import { IDLE, useHandleState } from './handleStore'
+import { useVisuals } from '../interaction/visuals'
 import { loopEndPlaces } from './loopDrags'
-import { addLoopPoint, layLoopPoint, loopLinePullAt, loopPointDots, loopPointHandle, loopTakesPoint, moveLoopPointInHand, removeLoopPoint, removeLoopPointInHand, startLoopLinePull, startLoopPointDrag, watchLoopPointInHand } from './loopPoints'
+import { addLoopPoint, layLoopPoint, loopDotsDrawn, loopLinePullAt, loopPointDots, loopPointHandle, loopTakesPoint, moveLoopPointInHand, pickedLoopPoints, removeLoopPoint, removeLoopPointInHand, startLoopLinePull, startLoopPointDrag, watchLoopPointInHand } from './loopPoints'
 import type { LoopLinePull } from './loopPoints'
 import { loopTextPlates } from './loopWidth'
 import { GIVE_BACK_PX } from './metrics'
@@ -500,5 +501,56 @@ describe('a point that is added without the pointer', () => {
     const full = held()
     expect([loopTakesPoint('h>e'), addLoopPoint('h>e'), sameAs(held(), full), inHand()]).toEqual([false, false, true, null])
     expect([loopTakesPoint('none'), addLoopPoint('none')]).toEqual([false, false])
+  })
+})
+
+describe('the points of the picked loop, counted', () => {
+  it('are as many as the stage draws, with the one in hand counted from 1 along the line; none in hand, a point that is not drawn and no loop picked are said so', () => {
+    expect(pickedLoopPoints()).toEqual({ inHand: null, of: 3 })
+    useHandleState.setState({ loopPointInHand: { loopId: 'h>e', trip: 'back', place: 0 } })
+    expect(pickedLoopPoints()).toEqual({ inHand: 3, of: 3 })
+    useHandleState.setState({ loopPointInHand: { loopId: 'h>e', trip: 'out', place: 5 } })
+    expect(pickedLoopPoints()).toEqual({ inHand: null, of: 3 })
+    useUI.setState({ viewMode: '3d' })
+    expect(pickedLoopPoints()).toEqual({ inHand: null, of: 0 })
+    useUI.setState({ viewMode: '2d', pickedHomeLoopId: null })
+    expect(pickedLoopPoints()).toBeNull()
+  })
+})
+
+describe('the dots that the stage draws on a loop', () => {
+  const walk = (): string[] => loopDotsDrawn('h>e').map(({ trip, place }) => `${trip} ${place}`)
+
+  it('stand in the order in which the line of the loop runs: along the way out from the shape that the loop starts at, then along the way back; a trip that is hidden has none, and a loop that is not there has none', () => {
+    expect(walk()).toEqual(['out 0', 'out 1', 'back 0'])
+    expect(loopDotsDrawn('h>e').map(({ at }) => at)).toEqual(loopPointDots(doc(), laidIn(doc())).map(({ at }) => at))
+    open(drawing({ outBends: OUT, backBends: BACK, hidden: 'back' }))
+    expect(walk()).toEqual(['out 0', 'out 1'])
+    expect(loopDotsDrawn('none')).toEqual([])
+  })
+
+  it('are none in the 3D view and none while an end of the loop is carried away from where it was, and writing nothing', () => {
+    const before = held()
+    useUI.setState({ viewMode: '3d' })
+    expect(walk()).toEqual([])
+    useUI.setState({ viewMode: '2d' })
+    const carried = { loopId: 'h>e', end: 'end' as const, at: { x: 300, y: 0, z: 40 } }
+    useVisuals.setState({ homeLoopDraft: { homeId: 'h', over: null, drawn: null, carried } })
+    expect(walk()).toEqual([])
+    // Back where the end was picked up the loop is drawn as it was, with its dots.
+    useVisuals.setState({ homeLoopDraft: { homeId: 'h', over: null, drawn: null, carried: { ...carried, at: null } } })
+    expect(walk()).toHaveLength(3)
+    useVisuals.setState({ homeLoopDraft: null })
+    expect([walk().length, sameAs(held(), before)]).toEqual([3, true])
+  })
+
+  it('a point in hand that the stage does not draw is neither removed nor moved', () => {
+    useHandleState.setState({ loopPointInHand: { loopId: 'h>e', trip: 'out', place: 1 } })
+    const before = held()
+    useVisuals.setState({ homeLoopDraft: { homeId: 'h', over: null, drawn: null, carried: { loopId: 'h>e', end: 'end', at: { x: 300, y: 0, z: 40 } } } })
+    expect([moveLoopPointInHand({ x: 20, z: 0 }), sameAs(held(), before)]).toEqual([false, true])
+    removeLoopPointInHand()
+    expect(sameAs(held(), before)).toBe(true)
+    useVisuals.setState({ homeLoopDraft: null })
   })
 })

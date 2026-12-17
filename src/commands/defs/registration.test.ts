@@ -826,6 +826,10 @@ describe('default keys', () => {
       // a click on its tab or its row has just put in hand (the hidden twin of `layer.delete`: ui/layers/keyTakes.ts).
       Backspace: ['run.stepBack.present', 'edge.bend.remove', 'edit.homeLoop.point.remove', 'edit.delete', 'layer.delete.inHand'],
       Delete: ['edge.bend.remove', 'edit.homeLoop.point.remove', 'edit.delete', 'layer.delete.inHand'],
+      // Tab and Shift+Tab go from point to point of a picked loop while the stage draws one (hidden commands that
+      // can run only then), and walk the shapes otherwise.
+      Tab: ['edit.homeLoop.point.next', 'select.next'],
+      'Shift+Tab': ['edit.homeLoop.point.previous', 'select.previous'],
       // The palette's twin that also answers while typing in a field ("/" must stay typeable there).
       // Undo, and its stand-in for when there is nothing to undo right after New or Open.
       'Mod+Z': ['edit.undo', 'edit.undo.previousDiagram'],

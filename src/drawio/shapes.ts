@@ -3,6 +3,7 @@ import { cutTo, oneLine } from '../model/line'
 import type { ShapeKind } from '../model/types'
 import type { Tally } from './kinds'
 import { DRAWIO_LIMITS } from './limits'
+import { wordsUnseen } from './looks'
 import type { Cell, Reading } from './read'
 
 /** A shape that is made of a cell: its kind, the place of its middle and its sides, and which shape of the file it is. */
@@ -67,13 +68,19 @@ const within = (value: number, bound: number): number => Math.max(-bound, Math.m
 
 /**
  * What a shape of this style is drawn as: its kind, the shape of the catalogue where its icon names a service that
- * we have a shape of, and what is counted where it is a plain box in place of something else. `holds`: other
- * shapes stand on it, so it is a zone, which shows them, whatever its outline.
+ * we have a shape of, and what is counted where it is a plain box in place of something else. An icon whose name
+ * is that of a zone of ours is the frame of a group: a zone in the colours of its file. `holds`: other shapes
+ * stand on it, so it is a zone, which shows them, whatever its outline: one whose outline is a drawing of its
+ * own, which a zone does not keep, is counted.
  */
 function drawnAs({ style }: Cell, holds: boolean, tally: Tally): Pick<Shape, 'kind' | 'concept'> {
   const ours = conceptById(style.ours || undefined)
-  if (ours && (!holds || ours.kind === 'zone')) return { kind: ours.kind, concept: ours.id }
-  if (holds) return { kind: 'zone' }
+  if (ours?.kind === 'zone') return { kind: 'zone' }
+  if (ours && !holds) return { kind: ours.kind, concept: ours.id }
+  if (holds) {
+    if (style.outline !== 'plain' && style.outline !== 'zone') tally.nowZones++
+    return { kind: 'zone' }
+  }
   switch (style.outline) {
     case 'plain':
       return { kind: style.bare ? 'text' : style.rounded ? 'roundedBox' : 'box' }
@@ -182,7 +189,6 @@ export function shapesOf(reading: Reading): Placed {
     const x = middle(base.x, numbers.x, width)
     const z = middle(base.z, numbers.y, depth)
     if (!asWritten) tally.notRead++
-    if (cell.style.looksNotCarried || cell.style.dashed) tally.styles++
     return { cell, row: 0, ...drawn, x, z, width, depth }
   }
 
@@ -233,5 +239,7 @@ export function shapesOf(reading: Reading): Placed {
     else if (stands.get(cell)?.leftOut) placed.leftOut.add(cell)
   }
   boxesUnderShapes(placed)
+  // A shape whose style has a look that is not kept is counted once, when it is known what its words stand on.
+  for (const made of placed.shapes) if (made.cell.style.looksNotCarried || made.cell.style.dashed || wordsUnseen(made)) tally.styles++
   return placed
 }

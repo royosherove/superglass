@@ -1,5 +1,5 @@
 import { chooseLayerNames, layerNamesAtDefault, onLayerNamesChange, resetLayerNames, useLayerNamesShown } from './layerNameChoices'
-import { NoRows } from './NoRows'
+import { LayerNamesSample } from './LayerNamesSample'
 import type { SettingsPart } from './part'
 import { ShownSwitch } from './ShownSwitch'
 
@@ -11,12 +11,18 @@ function LayerNamesShown() {
   return <ShownSwitch of={LAYER_NAMES_TITLE} shown={useLayerNamesShown()} onChange={chooseLayerNames} />
 }
 
-/** The part "Layer names when sheets are hidden" of Settings: one line, its heading and its switch. */
+/** Under the heading's line: a small picture of two hidden sheets, with their names as the switch stands. */
+function NamesKept() {
+  return <LayerNamesSample shown={useLayerNamesShown()} />
+}
+
+/** The part "Layer names when sheets are hidden" of Settings: one line, its heading and its switch, and under it a small picture of what the switch does. */
 export const LAYER_NAMES_PART: SettingsPart = {
   id: 'layerNames',
   title: LAYER_NAMES_TITLE,
   Beside: LayerNamesShown,
-  Body: NoRows,
+  Body: NamesKept,
+  preview: 'picture',
   atDefaults: layerNamesAtDefault,
   reset: resetLayerNames,
   onChange: onLayerNamesChange,

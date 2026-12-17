@@ -295,6 +295,10 @@ export function conceptAbout(concept: ConceptInfo): string {
 /**
  * Words people use for things the catalogue calls something else. A request says "nightly" and "cron"; the
  * catalogue says "schedule". Each word of a query is also tried as the words it stands for.
+ *
+ * A word that people say for one shape stands in that shape's own file (`words`), where the library and this
+ * search both read it. This table holds a word that stands for another word of the catalogue, which several
+ * shapes may share.
  */
 const ALSO: Record<string, readonly string[]> = {
   // The app says "AWS" where AWS writes "Amazon" before a name (`awsWording` of src/model/aws.ts).
@@ -363,6 +367,7 @@ const ALSO: Record<string, readonly string[]> = {
   review: ['code-review', 'reviewer'],
   approve: ['approval-gate'],
   git: ['github', 'repo'],
+  shell: ['script'],
   // What people type for a shape of data and analytics: the everyday words of the pack "Data platforms".
   olap: ['clickhouse'],
   spark: ['databricks'],
@@ -390,11 +395,17 @@ function alsoMeant(word: string): readonly string[] {
   return Object.hasOwn(ALSO, word) ? ALSO[word] : []
 }
 
-/** How well a concept of the catalogue matches the words of a query: a word is found anywhere in its texts. */
-function scoreOf(words: readonly string[], title: string, rest: string): { score: number; every: boolean } {
+/**
+ * How well a concept of the catalogue matches the words of a query: a word is found anywhere in its texts, or
+ * where it begins one of its everyday words. `written` says that its texts and the table alone hold every word.
+ */
+function scoreOf(words: readonly string[], title: string, rest: string, everyday: readonly string[]): { score: number; every: boolean; written: boolean } {
   const hit = (word: string): number => (title.includes(word) ? 4 : rest.includes(word) ? 2 : 0)
   // A word found as it was written counts for more than one found through what it stands for.
-  return tally(words.map((word) => Math.max(hit(word), ...alsoMeant(word).map((other) => (title.includes(other) ? 3 : 0)))))
+  const texts = words.map((word) => Math.max(hit(word), ...alsoMeant(word).map((other) => (title.includes(other) ? 3 : 0))))
+  // An everyday word says what the shape is for, as its hint does, and is read from its start, as the library reads it.
+  const hits = texts.map((found, at) => found || (everyday.some((own) => own.startsWith(words[at])) ? 2 : 0))
+  return { ...tally(hits), written: texts.every((found) => found > 0) }
 }
 
 interface AwsSearched {
@@ -455,7 +466,8 @@ function typedWhole(query: string): string | undefined {
 /**
  * Concepts that match the words of a query, best matches first, from the catalogue and from AWS's set. A word
  * also matches as the catalogue's own word for it ("nightly" finds `schedule`). A concept of the catalogue is
- * found by its id, name, label, section, hint and basic shape, a word anywhere in them; one of AWS's by its id,
+ * found by its id, name, label, section, hint and basic shape, a word anywhere in them, and by the everyday
+ * words of its shape file ("tmux", "kpi"), a word where it begins one of them; one of AWS's by its id,
  * name, label, short word ("S3"), category and hint, a word where it begins one of theirs (`awsScoreOf`).
  * "Amazon" and "AWS" find none of AWS's: with other words they are passed over ("aws lambda" is looked for as
  * "lambda"), so that such a query is answered by AWS's concepts first.
@@ -466,7 +478,9 @@ function typedWhole(query: string): string | undefined {
  * 2. Else one of AWS's leads when the query is, whole, its short word, its label, its name or its id, ignoring
  *    case, "Amazon" and "AWS": "s3", "lambda", "agentcore runtime".
  * 3. Then, as it always was: the concepts of the catalogue that match every word, AWS's that match every word,
- *    and those that match some, the catalogue's first. Among the catalogue's of one score a concept that names a
+ *    and those that match some, the catalogue's first. A concept that matches every word only with its everyday
+ *    words stands behind AWS's that match every word: "memcached" lists `aws-elasticache`, then `cache`. Among
+ *    the catalogue's of one score a concept that names a
  *    product comes after the others, unless a word of the query is the product's own (`aProductGivesWay`: "openc"
  *    lists `opencode`, then `openclaw`), and a product whose whole label of several words is the query comes first
  *    (`aWholeLabelLeads`: "cloud cdn" lists `gcp-cloud-cdn`, then `cloudflare-cdn`); else the order is the
@@ -491,7 +505,8 @@ export function findConcepts(query: string, theme?: string): ConceptInfo[] {
       const named = words.every((word) => (word.includes('-') ? title.includes(word) : own.some((part) => part.startsWith(word))))
       // Where a concept stands among those of its score: a product whose whole label was typed first, a product that gives way last.
       const place = itsLabelLeads(concept.id) ? -1 : Number(words.every((word) => aProductGivesWay(concept.id, word)))
-      return { concept, named, place, ...scoreOf(words, title, rest) }
+      const everyday = (conceptById(concept.id)?.words ?? '').toLowerCase().split(/[^a-z0-9]+/)
+      return { concept, named, place, ...scoreOf(words, title, rest, everyday) }
     })
     .filter((entry) => entry.score > 0)
   // Of one score they stand by that place. Array.prototype.sort is stable, so the rest keeps catalogue order (and AWS's the library's).
@@ -515,7 +530,13 @@ export function findConcepts(query: string, theme?: string): ConceptInfo[] {
           })
   aws.sort((a, b) => b.score - a.score)
 
-  const found = [...own.filter((entry) => entry.every), ...aws.filter((entry) => entry.every), ...own.filter((entry) => !entry.every), ...aws.filter((entry) => !entry.every)].map((entry) => entry.concept)
+  const found = [
+    ...own.filter((entry) => entry.every && entry.written),
+    ...aws.filter((entry) => entry.every),
+    ...own.filter((entry) => entry.every && !entry.written),
+    ...own.filter((entry) => !entry.every),
+    ...aws.filter((entry) => !entry.every),
+  ].map((entry) => entry.concept)
   const lead = named ? undefined : typedWhole(query)
   if (lead === undefined) return found
   const leader = all.find((concept) => concept.id === lead) ?? infos.get(lead)

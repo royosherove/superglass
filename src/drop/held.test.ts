@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { formatRow } from '../import/testing/rows'
 import { heldHint } from './held'
 
 const ADD = 'Drop to add as shapes (pictures, SVG drawings, 3D models, shapes written as parts; any other file as a file)'
@@ -49,6 +50,35 @@ describe('the hint while files are held that are not all pictures, SVG or a diag
     expect(heldHint(['', 'model/stl'])).toBe(ADD)
     expect(heldHint(['', 'image/png'])).toBe(ADD)
     expect(heldHint([])).toBe(ADD)
+  })
+
+  it('says of a held file whose type a format of the list claims that letting go opens it, and what becomes of any other file', () => {
+    const graphs = [formatRow('graph', { heldAs: (type) => type === 'text/vnd.graph' }), formatRow('quiet')]
+    const held = (...types: string[]): string => heldHint(types, false, graphs)
+    expect(held('text/vnd.graph')).toBe('Drop to open this diagram, or to add any other file as a file')
+    expect(held('text/vnd.graph', 'application/pdf')).toBe('Drop to open a diagram, or to add any other files as files')
+    expect(held('text/vnd.graph', 'text/vnd.graph')).toBe('Drop to open a diagram, or to add any other files as files')
+    expect(heldHint(['text/vnd.graph'], true, graphs)).toBe(held('text/vnd.graph'))
+  })
+
+  it('keeps every hint of today beside such a format: a type that no row claims, a 3D model and a CAD file that a row claims too, and a file of no type', () => {
+    const greedy = [formatRow('all', { heldAs: () => true })]
+    const failing = [
+      formatRow('broken', {
+        heldAs: () => {
+          throw new Error('a row that fails')
+        },
+      }),
+    ]
+    for (const types of [['model/stl'], ['model/step'], ['model/stl', 'model/obj'], [''], ['', ''], ['image/png', 'application/pdf'], ['application/json'], []]) {
+      expect(heldHint(types, false, greedy)).toBe(heldHint(types))
+    }
+    for (const types of [['application/pdf'], ['text/plain', 'video/mp4'], ['text/vnd.graphviz'], ['text/markdown']]) {
+      expect(heldHint(types, false, [formatRow('graph', { heldAs: (type) => type === 'text/vnd.graph' })])).toBe(heldHint(types))
+      expect(heldHint(types, false, failing)).toBe(heldHint(types))
+    }
+    // The list of today claims no type: its one row, draw.io, names none.
+    expect(heldHint(['application/xml'])).toBe('Drop to add this file as a shape that holds it')
   })
 
   it('promises nothing: no sentence speaks of a next version or says "yet"', () => {

@@ -34,9 +34,9 @@ export interface Style {
   /** Its words are bold, or slanted, where the style says which: else undefined. */
   bold?: boolean
   italic?: boolean
-  /** The size of its words where the style says one that a diagram takes: else 0. */
+  /** The size of its words where the style says one that is kept, from the smallest that is read well to the largest of the app's field: else 0. */
   textSize: number
-  /** It sets a look that is not carried and that a person would miss, or names a colour in a form that is not taken. */
+  /** It sets a look that is not carried and that a person would miss, or names a colour or a size of words that is not taken. */
   looksNotCarried: boolean
   /** It says `locked=1`, which is asked of a layer alone. */
   locked: boolean
@@ -86,6 +86,9 @@ const HEADS: ReadonlyMap<string, ArrowHead> = new Map<string, ArrowHead>([
   ['oval', 'dot'],
 ])
 
+/** A number as a size of words is read: decimal digits, with one point and digits after it at the most. No sign, no exponent, no other base. */
+const PLAIN_NUMBER = /^\d+(\.\d+)?$/
+
 /** The bits of `fontStyle`. */
 const BOLD = 1
 const ITALIC = 2
@@ -134,7 +137,8 @@ function outlineOf(name: string, picture: boolean): Outline {
 /**
  * A style, which is words and `key=value` pairs between semicolons. The outline is what `shape` names, or else the
  * first word. Of a picture nothing but that it is one is read. `whole` false: the text was cut or lost a reference,
- * and is read up to its last whole key.
+ * and is read up to its last whole key; no colour and no size of words of it is kept, since a value that lost a
+ * reference reads as its two halves joined.
  */
 export function styleOf(text: string, whole: boolean): Style {
   const style = { ...NO_STYLE }
@@ -145,14 +149,25 @@ export function styleOf(text: string, whole: boolean): Style {
   let noFill = false
   /** A colour in the form that a diagram takes; else none, and counted where the style names one in another form. */
   const colour = (value: string): string => {
+    if (!whole) return ''
     if (isHexColor(value)) return value
     if (!NO_COLOUR.includes(value)) style.looksNotCarried = true
     return ''
   }
-  const head = (value: string): ArrowHead => {
+  /** The head that a style names; the usual of that end where it names one with no word; an arrow, counted, where a diagram has no such head. */
+  const head = (value: string, usual: ArrowHead): ArrowHead => {
+    if (value === '') return usual
     const known = HEADS.get(value)
     if (!known) style.looksNotCarried = true
     return known ?? 'arrow'
+  }
+  /** A size of words that is kept, written as plain decimal digits; else none, and counted where the style says one. */
+  const size = (value: string): number => {
+    if (!whole) return 0
+    const said = PLAIN_NUMBER.test(value) ? Number(value) : Number.NaN
+    if (value.length <= DRAWIO_LIMITS.numberCharacters && said >= DRAWIO_LIMITS.leastTextSize && said <= TEXT_SIZE_FIELD.most) return said
+    if (value) style.looksNotCarried = true
+    return 0
   }
   for (const entry of (whole ? text : text.slice(0, text.lastIndexOf(';') + 1)).split(';')) {
     const cut = entry.indexOf('=')
@@ -177,11 +192,9 @@ export function styleOf(text: string, whole: boolean): Style {
       const bits = /^\d{1,2}$/.test(value) ? Number(value) : 0
       style.bold = (bits & BOLD) !== 0
       style.italic = (bits & ITALIC) !== 0
-    } else if (key === 'fontSize') {
-      const size = Number(value)
-      style.textSize = value.length <= DRAWIO_LIMITS.numberCharacters && size >= TEXT_SIZE_FIELD.least && size <= TEXT_SIZE_FIELD.most ? size : 0
-    } else if (key === 'endArrow') style.arrowEnd = head(value)
-    else if (key === 'startArrow') style.arrowStart = head(value)
+    } else if (key === 'fontSize') style.textSize = size(value)
+    else if (key === 'endArrow') style.arrowEnd = head(value, NO_STYLE.arrowEnd)
+    else if (key === 'startArrow') style.arrowStart = head(value, NO_STYLE.arrowStart)
     else if ((LOOKS_NOT_CARRIED as readonly string[]).includes(key) && !OFF.includes(value)) style.looksNotCarried = true
   }
   style.outline = outlineOf(shape || word, picture)

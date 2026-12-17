@@ -54,7 +54,8 @@ const SEPARATORS = new RegExp(`[${mark(0x2028)}${mark(0x2029)}]`, 'g')
  *
  * Each expression is asked of one unit at a time, and of a whole text by its source alone. So each is single
  * units with `|` between them (a class in brackets, an escape, a letter that means itself) and has no flag but
- * `g`; `lineEnds` alone may say a carriage return with its line feed (`\r\n?`). `cleanerOf` refuses any other.
+ * `g`; `lineEnds` alone may say a carriage return with its line feed (`\r\n?`), and says a carriage return in
+ * no other unit. `cleanerOf` refuses any other.
  */
 export interface Cleaning {
   readonly dropped?: RegExp
@@ -230,6 +231,15 @@ const unitsWithBars = (unit: string): RegExp => new RegExp(`^(?:${unit})(?:\\|(?
 const SINGLE_UNITS = unitsWithBars(ONE_UNIT)
 const LINE_END_UNITS = unitsWithBars(`${RETURN_AND_FEED}|${ONE_UNIT}`)
 const OF_A_PROPERTY = /\\p\{/i
+const EACH_LINE_END_UNIT = new RegExp(`${RETURN_AND_FEED}|${ONE_UNIT}`, 'g')
+const THE_PAIR = new RegExp(`^${RETURN_AND_FEED}$`)
+
+/**
+ * True where a unit of a line end that is not the pair takes a carriage return. Its expression would end a line
+ * at the carriage return and another at the line feed behind it, where the walk reads the two as one line end:
+ * so the pair is the one way in which a line end says a carriage return.
+ */
+const saysReturnAlone = (lineEnds: string): boolean => (lineEnds.match(EACH_LINE_END_UNIT) ?? []).some((unit) => !THE_PAIR.test(unit) && new RegExp(unit).test('\r'))
 
 /**
  * Throws where the walk cannot read an expression of a cleaning truly: it reads one unit at a time and the
@@ -244,8 +254,7 @@ function readOneUnitAtATime(cleaning: Cleaning): void {
     if (expression.flags.replace('g', '') !== '') throw refused('has a flag other than g')
     if (OF_A_PROPERTY.test(expression.source)) throw refused('names a property of characters, which needs the flag u')
     if (!(field === 'lineEnds' ? LINE_END_UNITS : SINGLE_UNITS).test(expression.source)) throw refused('is not single units with "|" between them')
-    const withFeed = new RegExp(`(?:^|\\|)${RETURN_AND_FEED}(?:$|\\|)`).test(expression.source)
-    if (field === 'lineEnds' && !withFeed && '\r'.search(expression) === 0) throw refused('ends a line at a carriage return without its line feed')
+    if (field === 'lineEnds' && saysReturnAlone(expression.source)) throw refused('ends a line at a carriage return without its line feed')
   }
 }
 
@@ -297,6 +306,9 @@ export const withoutTagMarks = cleanerOf({ tagBlock: true })
 const AS_A_LABEL = cleanerOf({ lineEnds: LINE_ENDS, dropped: UNSAFE_TEXT, tagBlock: true })
 const AS_A_LINE = cleanerOf({ lineEnds: LINE_ENDS, dropped: UNSAFE_TEXT, tagBlock: true, oneBlank: true })
 
+/** What a repair says of a text of a file that came back from the cleaning otherwise than it went in. */
+export const CLEANED_SAYS = 'contained control characters, which were removed'
+
 /**
  * Text as a file keeps it, before it is measured: line breaks written one way, the characters with no place in
  * diagram text and the marks of the tag block taken out, and for a single line (`name`, `line`) every run of
@@ -312,6 +324,16 @@ export const withLineBreaks = cleanerOf({ lineEnds: SEPARATORS })
 
 /** A text with every run of white space written as one space. */
 export const withSingleSpaces = cleanerOf({ blanks: /\s/ })
+
+/**
+ * A vertical tab and a form feed as a blank. They are white space between two words (a slide program writes a
+ * soft line break so), and the cleaning of a text takes them out, which would join the words. A text that
+ * holds neither is handed back as it came, after two searches.
+ */
+const VERTICAL_TAB = '\u000b'
+const FORM_FEED = '\u000c'
+export const feedsAsBlanks = (text: string): string =>
+  text.includes(VERTICAL_TAB) || text.includes(FORM_FEED) ? text.replaceAll(VERTICAL_TAB, ' ').replaceAll(FORM_FEED, ' ') : text
 
 const AS_ONE_LINE = cleanerOf({ lineEnds: new RegExp(`${LINE_ENDS.source}|${SEPARATORS.source}`), dropped: UNSAFE_TEXT, tagBlock: true, oneBlank: true })
 const WITHOUT_DIRECTION = cleanerOf({ dropped: DIRECTION_MARKS, tagBlock: true })

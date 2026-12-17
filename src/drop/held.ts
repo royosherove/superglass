@@ -5,10 +5,16 @@
  * file's name: many systems have none for a 3D model's ending, and some have a word that means something else,
  * so a file of no type is said to be all it may be, a 3D model first. Pure.
  */
+import type { ImportFormat } from '../import/format'
+import { FORMATS } from '../import/formats'
+import { saysYes } from './tell'
 import { CAD_NOT_DRAWN } from './words'
 
-/** What a held file is whose type names it: a 3D model, a CAD file, or another file. A CAD file and another file are added as files. */
-type Named = 'model' | 'cad' | 'file'
+/**
+ * What a held file is whose type names it: a 3D model, a CAD file, a diagram of another tool, or another file. A
+ * CAD file and another file are added as files; a diagram is opened.
+ */
+type Named = 'model' | 'cad' | 'diagram' | 'file'
 
 /** How the types a browser gives a CAD file begin: STEP and IGES, whatever follows the word (`model/step+zip`). */
 const CAD_TYPES = ['model/step', 'model/iges', 'application/step', 'application/iges'] as const
@@ -23,17 +29,20 @@ const MODEL_TYPES: readonly string[] = ['application/vnd.ms-pki.stl', 'applicati
 /**
  * What a held file of this type is named as. Undefined where a shape may be drawn from it (a picture, an SVG, a
  * JSON, which may hold parts) and where the browser gives no type: what such a file is, is told once it is let
- * go.
+ * go. A format of the list is asked only of a type that names no 3D model and no CAD file.
  */
-function namedBy(type: string): Named | undefined {
+function namedBy(type: string, formats: readonly ImportFormat[]): Named | undefined {
   if (type === '' || type.startsWith('image/') || type === 'application/json') return undefined
   if (CAD_TYPES.some((cad) => type.startsWith(cad))) return 'cad'
-  return type.startsWith('model/') || MODEL_TYPES.includes(type) ? 'model' : 'file'
+  if (type.startsWith('model/') || MODEL_TYPES.includes(type)) return 'model'
+  return formats.some((row) => saysYes(() => row.heldAs?.(type))) ? 'diagram' : 'file'
 }
 
 const NAMED: Record<Named, { one: string; several: string }> = {
   model: { one: 'Drop to add this 3D model', several: 'Drop to add these 3D models' },
   cad: { one: `Drop to add this CAD file as a file. ${CAD_NOT_DRAWN}`, several: `Drop to add these CAD files as files. ${CAD_NOT_DRAWN}` },
+  // A type is the system's word for an ending, so the file may still be another: what becomes of it then is said too.
+  diagram: { one: 'Drop to open this diagram, or to add any other file as a file', several: 'Drop to open a diagram, or to add any other files as files' },
   file: { one: 'Drop to add this file as a shape that holds it', several: 'Drop to add these files as shapes that hold them' },
 }
 
@@ -52,12 +61,15 @@ function untypedHint(count: number, traces: boolean): string {
   return `Drop to add ${count === 1 ? 'this 3D model or file' : 'these 3D models or files'}, or to open a diagram${traces ? ' or a recorded run' : ''}`
 }
 
-/** The hint for held files of these types: what letting go makes of them. `traces`: the AI factory interface. */
-export function heldHint(types: readonly string[], traces = false): string {
+/**
+ * The hint for held files of these types: what letting go makes of them. `traces`: the AI factory interface.
+ * `formats`: the formats of other diagram tools, each of which says the types that its files are given.
+ */
+export function heldHint(types: readonly string[], traces = false, formats: readonly ImportFormat[] = FORMATS): string {
   if (types.length > 0 && types.every((type) => type === '')) return untypedHint(types.length, traces)
-  const files = types.flatMap((type) => namedBy(type) ?? [])
+  const files = types.flatMap((type) => namedBy(type, formats) ?? [])
   if (files.length === 0 || files.length < types.length) return ADD_AS_SHAPES
-  // Files of one kind are said by their kind; a model beside a PDF is two files.
-  const kind = files.every((as) => as === files[0]) ? files[0] : 'file'
+  // Where one of them may open as a diagram, that is said. Else files of one kind are said by their kind; a model beside a PDF is two files.
+  const kind = files.includes('diagram') ? 'diagram' : files.every((as) => as === files[0]) ? files[0] : 'file'
   return NAMED[kind][files.length === 1 ? 'one' : 'several']
 }

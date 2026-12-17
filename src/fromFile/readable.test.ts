@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { tell } from '../drop/tell'
+import type { Lists, Told } from '../drop/tell'
 import { typeOfBytes, UNKNOWN_TYPE } from '../files/kinds'
+import type { FileType } from '../files/kinds'
+import { formatRow } from '../import/testing/rows'
 import { fixture } from './fixtures/read'
 import { readable, readableEntry } from './readable'
 
@@ -28,6 +31,39 @@ describe('whether a file can be handed to an agent', () => {
     const drawn = new TextEncoder().encode('<mxfile><diagram/></mxfile>')
     expect(tell(drawn, drawn.length, 'plan.drawio')).toBe('drawio')
     expect([readable(typeOfBytes(drawn), 'drawio'), readable('text/plain', 'drawio')]).toEqual(['notText', 'notText'])
+  })
+
+  describe('a file of a format of another diagram tool', () => {
+    const lists: Lists = {
+      formats: [formatRow('chart'), formatRow('pack', { plainText: false })],
+      neverRead: [{ word: 'oldPack', name: (lowerName) => lowerName.endsWith('.old'), endings: ['.old'], why: 'is a file that is not read' }],
+    }
+    const judged = (type: FileType, told: string): string => readable(type, told as Told, lists)
+
+    it('offers a format of plain text where its bytes are plain text, and says in one line that it is none where they are not', () => {
+      expect([judged('text/plain', 'chart'), judged(UNKNOWN_TYPE, 'chart')]).toEqual(['offer', 'notText'])
+    })
+
+    it('says in one line that a format that is no plain text, and a file that is told and never read, is no plain text', () => {
+      expect([judged('text/plain', 'pack'), judged(UNKNOWN_TYPE, 'pack'), judged('text/plain', 'oldPack'), judged(UNKNOWN_TYPE, 'oldPack')]).toEqual(['notText', 'notText', 'notText', 'notText'])
+    })
+
+    it('judges such a file that was kept as the file it is as one that nothing told', () => {
+      for (const type of ['text/plain', 'application/pdf', 'image/png', UNKNOWN_TYPE] as const) expect(readable(type, 'import-kept')).toBe(readable(type, 'unknown'))
+    })
+
+    it('judges an entry of the table by its name: one named as a format of plain text is offered, as another format it is no plain text', () => {
+      expect(readableEntry({ name: 'plan.chart', type: 'text/plain', bytes: 300 }, lists)).toBe('offer')
+      expect(readableEntry({ name: 'plan.chart', type: UNKNOWN_TYPE, bytes: 300 }, lists)).toBe('notText')
+      expect(readableEntry({ name: 'plan.old', type: UNKNOWN_TYPE, bytes: 300 }, lists)).toBe('notText')
+      expect(readableEntry({ name: 'plan.pack', type: UNKNOWN_TYPE, bytes: 300 }, lists)).toBe('notText')
+      expect(readableEntry({ name: 'plan.chart', type: 'text/plain', bytes: 0 }, lists)).toBe('none')
+    })
+
+    it('still offers every text that was offered before the list: a name that no row tells', () => {
+      expect(readableEntry({ name: 'plan.mmd', type: 'text/plain', bytes: 300 })).toBe('offer')
+      expect(readableEntry({ name: 'ci.yml', type: 'text/plain', bytes: 300 }, lists)).toBe('offer')
+    })
   })
 
   it('says nothing of a picture, an SVG and an empty file', () => {

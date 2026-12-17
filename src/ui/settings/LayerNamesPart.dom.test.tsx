@@ -6,6 +6,7 @@ import { memoryStorage } from '../../store/testkit'
 import { useUI } from '../../store/uiStore'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { chooseLayerNames, layerNamesShown, resetLayerNames } from './layerNameChoices'
+import { standInBrowser } from './pictureTestkit'
 import { SettingsDialog } from './SettingsDialog'
 import { DRAWINGS_OWN_LOOK, RESET } from './words'
 
@@ -57,13 +58,24 @@ describe('the part "Layer names when sheets are hidden" of Settings', () => {
     expect(look().lastElementChild?.textContent).toBe(DRAWINGS_OWN_LOOK)
   })
 
-  it('is one line and nothing under it: the heading, and beside it one switch named "Layer names when sheets are hidden: shown", on as the app opens; no row, no fold, no sentence and no button of its own', () => {
-    expect(part().children).toHaveLength(1)
-    const line = part().firstElementChild!
+  it('is one line and one small picture under it: the heading, and beside it one switch named "Layer names when sheets are hidden: shown", on as the app opens; no row, no fold, no sentence and no button of its own', () => {
+    expect(part().children).toHaveLength(2)
+    const [line, picture] = [...part().children]
+    expect([picture.tagName, picture.getAttribute('class')]).toEqual(['svg', 'settings__sample'])
     expect([line.className, line.children.length, line.firstElementChild?.tagName, line.firstElementChild?.textContent]).toEqual(['settings__part-line', 2, 'H3', 'Layer names when sheets are hidden'])
     expect(part().querySelectorAll('button, [role="switch"], input, select, p')).toHaveLength(1)
     expect([turn().getAttribute('aria-label'), on()]).toEqual(['Layer names when sheets are hidden: shown', true])
     expect(localStorage.getItem(KEY)).toBeNull()
+  })
+
+  it('the small picture under the line draws two hidden sheets with their names or without and follows a press at once: it asks for no frame, says nothing to a screen reader and is no stop of Tab', () => {
+    const browser = standInBrowser('settings__sample')
+    const picture = () => part().querySelector<SVGElement>('svg.settings__sample')!
+    expect([picture().parentElement, picture().getAttribute('data-sample'), picture().getAttribute('aria-hidden')]).toEqual([part(), 'always', 'true'])
+    press(turn())
+    expect([picture().getAttribute('data-sample'), browser.framesAsked()]).toEqual(['never', 0])
+    expect(picture().querySelectorAll('a, button, input, title, [tabindex], [role]')).toHaveLength(0)
+    expect(picture().hasAttribute('tabindex')).toBe(false)
   })
 
   it('a press on the switch holds at once and is kept under the part’s own key; a second press keeps nothing again', () => {

@@ -6,6 +6,7 @@ import { sheetsFitOwnShapes } from '../../scene/stage/sheets/sheetFit'
 import { memoryStorage } from '../../store/testkit'
 import { useUI } from '../../store/uiStore'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { standInBrowser } from './pictureTestkit'
 import { SettingsDialog } from './SettingsDialog'
 import { chooseSheetFit, resetSheetFit } from './sheetFitChoices'
 import { RESET } from './words'
@@ -58,9 +59,10 @@ describe('the part "In 3D, a layer sheet fits" of Settings', () => {
     expect(parts.slice(-3).map((one) => one.getAttribute('data-settings-part'))).toEqual(['layerNames', 'sheetFit', 'loopArch'])
   })
 
-  it('is one line: its heading with two choices beside it, named by the heading, "Its own shapes" chosen as the app opens; no fold, no sentence, no row and no button of its own', () => {
-    const [line] = [...part().children]
-    expect(part().children).toHaveLength(1)
+  it('is one line and one small picture under it: its heading with two choices beside it, named by the heading, "Its own shapes" chosen as the app opens; no fold, no sentence, no row and no button of its own', () => {
+    const [line, picture] = [...part().children]
+    expect(part().children).toHaveLength(2)
+    expect([picture.tagName, picture.getAttribute('class')]).toEqual(['svg', 'settings__sample'])
     expect([line.className, line.children.length, line.firstElementChild?.tagName, line.firstElementChild?.textContent]).toEqual(['settings__part-line', 2, 'H3', 'In 3D, a layer sheet fits'])
     expect(line.lastElementChild?.getAttribute('role')).toBe('radiogroup')
     expect(line.lastElementChild?.getAttribute('aria-labelledby')).toBe(line.firstElementChild?.id)
@@ -69,6 +71,16 @@ describe('the part "In 3D, a layer sheet fits" of Settings', () => {
     expect([chosen(), sheetsFitOwnShapes(), localStorage.getItem(KEY)]).toEqual(['Its own shapes', true, null])
     // One stop of Tab: the chosen one; the arrow keys go to the other.
     expect(choices().map((one) => one.tabIndex)).toEqual([0, -1])
+  })
+
+  it('the small picture under the line draws what a sheet fits and follows a press at once: it asks for no frame, says nothing to a screen reader and is no stop of Tab', () => {
+    const browser = standInBrowser('settings__sample')
+    const picture = () => part().querySelector<SVGElement>('svg.settings__sample')!
+    expect([picture().parentElement, picture().getAttribute('data-sample'), picture().getAttribute('aria-hidden')]).toEqual([part(), 'own', 'true'])
+    press(choices()[1])
+    expect([picture().getAttribute('data-sample'), browser.framesAsked()]).toEqual(['whole', 0])
+    expect(picture().querySelectorAll('a, button, input, title, [tabindex], [role]')).toHaveLength(0)
+    expect(picture().hasAttribute('tabindex')).toBe(false)
   })
 
   it('a press on "The whole drawing" holds at once and is kept under the part’s own key; "Its own shapes" again keeps nothing', () => {

@@ -269,7 +269,7 @@ describe('superglass view', () => {
     expect((await arch3d(['view', 'checkout', 'zoom', ...server])).code).toBe(EXIT.usage)
   })
 
-  it('shows only what a rule matches: show-only with --concept, --kind, --family or --does and no shape', async () => {
+  it('shows only what a rule matches: show-only with --concept, --kind, --family, --does or --state and no shape', async () => {
     expect(viewActions('show-only', [], { where: { family: ['Agents'] } })).toEqual([{ type: 'showOnly', where: { family: ['Agents'] } }, { type: 'view', fit: 'all' }])
     expect(viewActions('show-only', [], { where: { concept: ['service', 'database'], does: ['code'] }, keepView: true })).toEqual([{ type: 'showOnly', where: { concept: ['service', 'database'], does: ['code'] } }])
     const stop = new AbortController()
@@ -298,12 +298,47 @@ describe('superglass view', () => {
     expect(unknown.err).toMatch(/"where\.family" "Robots" is not one of/)
     const both = await arch3d(['view', 'checkout', 'show-only', 'Orders', '--family', 'Agents', ...server])
     expect(both.code).toBe(EXIT.usage)
-    expect(both.err).toMatch(/"view show-only" takes shapes or a rule, not both: name the shapes \(ids or labels\), or give --concept, --kind, --family or --does and no shape\./)
+    expect(both.err).toMatch(/"view show-only" takes shapes or a rule, not both: name the shapes \(ids or labels\), or give --concept, --kind, --family, --does or --state and no shape\./)
     for (const line of [['select', '--family', 'Agents'], ['--does', 'agent'], ['frame', '--kind', 'cylinder'], ['--concept', 'service', '--actions', '[{"type":"showAll"}]']]) {
       const wrong = await arch3d(['view', 'checkout', ...line, ...server])
       expect(wrong.code, line.join(' ')).toBe(EXIT.usage)
       expect(wrong.err, line.join(' ')).toMatch(/(--concept|--kind|--family|--does) goes with show-only and no shape after it: npx superglass view <diagram> show-only --family Agents/)
     }
+  })
+
+  it('shows only the shapes of a state: show-only with --state, repeated for any of several states', async () => {
+    expect(viewActions('show-only', [], { where: { state: ['planned', 'built'] } })).toEqual([{ type: 'showOnly', where: { state: ['planned', 'built'] } }, { type: 'view', fit: 'all' }])
+    await arch3d(['new', 'Stages', ...server])
+    const shapes = [
+      { op: 'addShape', concept: 'service', label: 'Orders', state: 'planned' },
+      { op: 'addShape', concept: 'database', label: 'Orders DB', state: 'planned' },
+      { op: 'addShape', concept: 'queue', label: 'Jobs', state: 'built' },
+      { op: 'addShape', concept: 'service', label: 'Mail' },
+    ]
+    expect((await arch3d(['apply', 'stages', '-', ...server], JSON.stringify(shapes))).code).toBe(EXIT.ok)
+    const showing = async (...options: string[]): Promise<string> => (await arch3d(['view', 'stages', 'show-only', ...options, ...server])).out.split('\n')[0]
+    expect(await showing('--state', 'planned')).toBe('Showing only the 2 shapes that match the rule: n1, n2.')
+    expect(await showing('--state', 'PLANNED', '--state', ' built ')).toBe('Showing only the 3 shapes that match the rule: n1, n2, n3.')
+    expect(await showing('--state', 'planned', '--concept', 'database')).toBe('Showing only the 1 shape that matches the rule: n2.')
+  })
+
+  it('refuses a state that no shape has with the states that are there, and --state after another verb as a usage error', async () => {
+    const unknown = await arch3d(['view', 'stages', 'show-only', '--state', 'plannd', ...server])
+    expect(unknown.code).toBe(EXIT.refused)
+    expect(unknown.err).toMatch(/"where\.state" "plannd" is not the state of a shape in the diagram\. Did you mean "planned"\? States there: "planned", "built"\./)
+    const none = await arch3d(['view', 'checkout', 'show-only', '--state', 'planned', ...server])
+    expect(none.code).toBe(EXIT.refused)
+    expect(none.err).toMatch(/"where\.state" "planned" is not the state of a shape in the diagram\. No shape there has a state\./)
+    const wrong = await arch3d(['view', 'stages', 'select', '--state', 'planned', ...server])
+    expect(wrong.code).toBe(EXIT.usage)
+    expect(wrong.err).toMatch(/--state goes with show-only and no shape after it: npx superglass view <diagram> show-only --family Agents/)
+  })
+
+  it('says --state in the help beside the other options of a rule', async () => {
+    const help = (await arch3d(['view', '--help'])).out
+    expect(help).toContain('\n                             with no shape: the shapes that match --concept, --kind, --family, --does or --state\n')
+    expect(help).toContain('\n  --state <word>         with show-only and no shape: the shapes whose state is this word, such as planned\n                         (repeat one of the five for any of its values;')
+    expect(help).toMatch(/\n {2}\S+ view checkout show-only --state planned\n/)
   })
 
   it('says in how many tabs it was done where two tabs have the diagram open', async () => {

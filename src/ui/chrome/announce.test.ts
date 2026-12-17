@@ -325,6 +325,35 @@ describe('withWait: the stage’s sentence and the sentence of a wait as one mes
   })
 })
 
+describe('announcement: the point of a picked loop in hand', () => {
+  const none = { loopPoints: { inHand: null, of: 3 } }
+  const second = { loopPoints: { inHand: 2, of: 3 } }
+
+  it('says each point that comes in hand by its place along the line and of how many, however it came there', () => {
+    expect(announcement(facts(none), facts(second))).toBe('Point 2 of 3 of the loop, in hand')
+    expect(announcement(facts(second), facts({ loopPoints: { inHand: 3, of: 3 } }))).toBe('Point 3 of 3 of the loop, in hand')
+    // The point that Delete leaves in hand, and a point that is added: the place may be the same, the count is another.
+    expect(announcement(facts(second), facts({ loopPoints: { inHand: 2, of: 2 } }))).toBe('Point 2 of 2 of the loop, in hand')
+    expect(announcement(facts(second), facts({ loopPoints: { inHand: 2, of: 4 } }))).toBe('Point 2 of 4 of the loop, in hand')
+    // A loop that is picked with its point taken in the same moment.
+    expect(announcement(facts(), facts(second))).toBe('Point 2 of 3 of the loop, in hand')
+  })
+
+  it('says once that no point is in hand when the point is let go and the loop stays picked, and nothing while the same point stays in hand', () => {
+    expect(announcement(facts(second), facts(none))).toBe('No point in hand')
+    expect(announcement(facts(second), facts(second))).toBeNull()
+    expect(announcement(facts(none), facts({ loopPoints: { inHand: null, of: 2 } }))).toBeNull()
+  })
+
+  it('says nothing of a point when a loop is picked with none in hand or let go, and what explains more is said in its place', () => {
+    expect(announcement(facts(), facts(none))).toBeNull()
+    expect(announcement(facts(second), facts())).toBeNull()
+    expect(announcement(facts(second), facts({ loopPoints: null }))).toBeNull()
+    expect(announcement(facts(second), facts(one))).toBe('Decision model, diamond, layer Workflow, selected')
+    expect(announcement(facts(second), facts({ viewMode: '3d', loopPoints: { inHand: null, of: 0 } }))).toBe('3D view')
+  })
+})
+
 describe('captionWords: the caption on the stage, as a screen reader hears it', () => {
   it('says the title, then the text', () => {
     expect(captionWords({ title: 'Step 4 of 12', text: 'The reviewer sends it back with changes.' })).toBe('Step 4 of 12. The reviewer sends it back with changes.')

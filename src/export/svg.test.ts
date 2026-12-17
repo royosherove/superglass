@@ -2,7 +2,9 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { parseArtwork } from '../art'
 import { sideAnchor, standingOutline } from '../geometry/outline'
+import { setCover } from '../model/cover'
 import { createDocument, createEdge, createLayer, createNode, KINDS } from '../model/defaults'
+import { factoryOf } from '../model/factory'
 import type { ArchDocument } from '../model/types'
 import { loadSample } from '../samples'
 import { useDoc } from '../store/docStore'
@@ -842,5 +844,15 @@ describe('the text of a connector in colours of its own', () => {
     // Nothing but the two colours differs from the label of a connector that says neither.
     const colours = /fill="#[0-9a-f]+"/g
     expect(own.outerHTML.replace(colours, '')).toBe(usual.replace(colours, ''))
+  })
+})
+
+describe('the SVG of a drawing that has a cover and numbers of today', () => {
+  it('carries nothing of the cover and nothing of who gave the numbers', () => {
+    const doc = structuredClone(sample('ai-software-factory'))
+    setCover(doc, { for: 'Zebrawood', by: 'Quillfeather', intro: 'Marblewick' })
+    doc.factory = { ...factoryOf(doc), today: { perDay: 3, from: 'Thistledown' } }
+    const { svg } = renderSvg(doc)
+    expect(['Zebrawood', 'Quillfeather', 'Marblewick', 'Thistledown'].filter((word) => svg.includes(word))).toEqual([])
   })
 })

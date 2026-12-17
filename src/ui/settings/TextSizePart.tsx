@@ -77,6 +77,7 @@ export const TEXT_SIZE_PART: SettingsPart = {
   title: TEXT_SIZE_TITLE,
   Beside: TextSizes,
   Body: TextSizeSays,
+  preview: 'stage',
   atDefaults: () => isUsual(textSizeInUse()),
   reset: resetTextSize,
   onChange: onTextSizeChange,

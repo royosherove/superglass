@@ -8,6 +8,7 @@ import type { Gestures } from '../../pointer/gestures'
 import { DEFAULT_SCROLL } from '../../pointer/scroll'
 import type { Scroll } from '../../pointer/scroll'
 import { boxAtRest, PAN_BY_DRAG, panWhileOrbiting, viewAtRest, whilePanning, zoomInSentence } from '../../pointer/words'
+import type { LoopPointsCount } from '../../scene/handles/loopPoints'
 import type { GestureKind, PlacingSpec, Tool, ViewMode } from '../../store/uiStore'
 import type { GroupHeld } from '../groups/held'
 import { cornerHeldSays, GROUP_AT_LEAST, oneOfGroupSays, wholeGroupSays } from '../groups/words'
@@ -107,8 +108,8 @@ export interface HintContext {
   loopBends?: boolean
   /** True while a point that bends a side of a picked loop is dragged (scene/handles/loopPoints.ts). It reports a move, as the handles of a connector do. */
   loopPoint?: boolean
-  /** True while a point of the picked loop is in hand (scene/handles/handleStore.ts): the line says what the keys do to the point. */
-  loopPointInHand?: boolean
+  /** The points of the picked loop as the stage draws them, and which is in hand (scene/handles/loopPoints.ts): with one in hand the line says what the keys do to the point. */
+  loopPoints?: LoopPointsCount | null
   /**
    * What letting go would do while a shape is carried to another layer in the 3D view (scene/layerCarry). A carry
    * reports its drag as a move too, and what Shift means in a move is not true of it. Null or absent at rest.
@@ -335,9 +336,11 @@ const LOOP_POINT_DRAGGED = 'Drag the point to bend this side. Back on the line, 
 
 /**
  * Said while a point of the picked loop is in hand: what the keys do to the point. `remove` is the key that takes
- * it off, written out; empty where it has none. No shape is named, so the line is short whatever the names are.
+ * it off, written out; empty where it has none. Tab is named where the loop wears `another` point to go to. No
+ * shape is named, so the line is short whatever the names are.
  */
-const loopPointInHandSays = (remove: string | undefined): string => `The point is in hand. Arrow keys move it${remove ? `, ${remove} removes it` : ''}, Esc lets it go.`
+const loopPointInHandSays = (remove: string | undefined, another: boolean): string =>
+  `The point is in hand. Arrow keys move it${remove ? `, ${remove} removes it` : ''}${another ? ', Tab goes to the next point' : ''}, Esc lets it go.`
 
 /** So many shapes, as a sentence counts them. */
 export const shapesSay = (count: number): string => (count === 1 ? '1 shape' : `${count} shapes`)
@@ -351,7 +354,7 @@ export const shapesSay = (count: number): string => (count === 1 ? '1 shape' : `
  */
 function pickedLoopHint(ctx: HintContext): string | null {
   if (!ctx.homeLoop) return null
-  if (ctx.loopPointInHand) return loopPointInHandSays(ctx.commandKeys?.delete)
+  if (ctx.loopPoints?.inHand) return loopPointInHandSays(ctx.commandKeys?.delete, ctx.loopPoints.of > 1)
   const limit = ctx.loopBends ? BENT_LOOP_NAME_LIMIT : LOOP_NAME_LIMIT
   const what = `Loop from ${loopShapeSays(ctx.homeLoop.home, limit)} to ${loopShapeSays(ctx.homeLoop.end, limit)}.${ctx.loopBends ? ` ${LOOP_BENDS_BY_ITS_LINE}` : ''}`
   return ctx.commandKeys?.delete ? `${what} Press ${ctx.commandKeys.delete} to remove it.` : what

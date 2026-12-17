@@ -3,23 +3,26 @@ import { createDocument } from '../model/defaults'
 import { aiSoftwareFactory } from '../samples/softwareFactory'
 import type { ArchDocument } from '../model/types'
 import { applyOps } from './ops'
-import { matchedSaid, resolveUiActions, SHAPE_IS_FIELDS, UiActionError } from './view'
+import { matchedSaid, resolveUiActions, SHAPE_IS_FIELDS, SHOW_ONLY_FIELDS, UiActionError } from './view'
 
 /**
  * The action `showOnly` with a rule in `where`: the shapes are chosen by what they are (concept, kind, family,
- * does) in the diagram on the stage, and what is sent on is the action as it always was, with the shapes by id.
+ * does) and by their state in the diagram on the stage, and what is sent on is the action as it always was, with the shapes by id.
  */
 
-/** Two agents, a model, a database and a plain cylinder; inside the planner a second diagram with one more agent. */
+/**
+ * Two agents, a model, a database and a plain cylinder; inside the planner a second diagram with one more agent.
+ * The planner and the database are planned, the coder is built, the tank is Open and the helper inside is tested.
+ */
 function drawing(): ArchDocument {
   return applyOps(createDocument('Rule'), [
-    { op: 'addShape', concept: 'orchestrator', label: 'Planner' },
-    { op: 'addShape', concept: 'ephemeral-agent', label: 'Coder' },
+    { op: 'addShape', concept: 'orchestrator', label: 'Planner', state: 'planned' },
+    { op: 'addShape', concept: 'ephemeral-agent', label: 'Coder', state: 'built' },
     { op: 'addShape', concept: 'llm-gateway', label: 'Model' },
-    { op: 'addShape', concept: 'database', label: 'Orders DB' },
-    { op: 'addShape', kind: 'cylinder', label: 'Tank' },
+    { op: 'addShape', concept: 'database', label: 'Orders DB', state: 'planned' },
+    { op: 'addShape', kind: 'cylinder', label: 'Tank', state: 'Open' },
     { op: 'createSubDiagram', shape: 'Planner', name: 'Inside planner' },
-    { op: 'addShape', concept: 'ephemeral-agent', label: 'Helper', diagram: 'Inside planner' },
+    { op: 'addShape', concept: 'ephemeral-agent', label: 'Helper', diagram: 'Inside planner', state: 'tested' },
   ]).doc
 }
 
@@ -80,13 +83,16 @@ describe('showOnly with a rule', () => {
     )
   })
 
-  it('refuses a field that is not one of the four, and a rule with no field', () => {
+  it('refuses a field that is not one of the five, and a rule with no field', () => {
     expect(SHAPE_IS_FIELDS).toEqual(['concept', 'kind', 'family', 'does'])
+    expect(SHOW_ONLY_FIELDS).toEqual([...SHAPE_IS_FIELDS, 'state'])
     expect(refused({ layer: 'Agents' })).toBe(
-      'actions[0] (showOnly): "where.layer" is not a field of this rule. It takes "concept", "kind", "family" and "does"; name any other shape in "shapes".',
+      'actions[0] (showOnly): "where.layer" is not a field of this rule. It takes "concept", "kind", "family", "does" and "state"; name any other shape in "shapes".',
     )
+    for (const field of ['label', 'locked']) expect(refused({ state: 'planned', [field]: 'x' }), field).toMatch(new RegExp(`"where\\.${field}" is not a field of this rule\\.`))
+    expect(refused({ not: { state: 'planned' } })).toMatch(/^actions\[0\] \(showOnly\): "where\.not" is not a field of this rule\./)
     expect(refused({ family: 'Agents', not: { kind: 'cylinder' } })).toMatch(/^actions\[0\] \(showOnly\): "where\.not" is not a field of this rule\./)
-    const empty = 'actions[0] (showOnly): "where" is empty: give at least one of "concept", "kind", "family" and "does". A rule with no field would show everything: that is { "type": "showAll" }.'
+    const empty = 'actions[0] (showOnly): "where" is empty: give at least one of "concept", "kind", "family", "does" and "state". A rule with no field would show everything: that is { "type": "showAll" }.'
     expect(refused({})).toBe(empty)
     expect(refused({ family: null })).toBe('actions[0] (showOnly): "where.family" must not be null: leave it out.')
   })
@@ -98,7 +104,71 @@ describe('showOnly with a rule', () => {
     expect(refused({ concept: 'databse' })).toMatch(/"concept" "databse" is not in the catalogue\. Did you mean "database"/)
   })
 
+  it('shows the shapes of a state, one word or a list, case and white space ignored', () => {
+    expect(shown({ state: 'planned' })).toEqual([{ type: 'showOnly', shapes: ['n1', 'n4'] }])
+    expect(shown({ state: '  PLANNED ' })).toEqual([{ type: 'showOnly', shapes: ['n1', 'n4'] }])
+    expect(shown({ state: ['built', 'open'] })).toEqual([{ type: 'showOnly', shapes: ['n2', 'n5'] }])
+    expect(shown({ state: ['planned', 'planned'] }, { evenPresenting: true })).toEqual([{ type: 'showOnly', shapes: ['n1', 'n4'], evenPresenting: true }])
+    expect(shown({ state: 'planned', family: 'Agents' })).toEqual([{ type: 'showOnly', shapes: ['n1'] }])
+    expect(shown({ state: 'tested' }, {}, 'Inside planner')[0]).toMatchObject({ type: 'showOnly', shapes: [expect.any(String)] })
+  })
+
+  it('refuses a state that no shape of the diagram has, with the states that are there', () => {
+    const said = 'actions[0] (showOnly): "where.state" "plannd" is not the state of a shape in the diagram. Did you mean "planned"? States there: "planned", "built", "Open".'
+    expect(refused({ state: 'plannd' })).toBe(said)
+    expect(refused({ state: ['planned', 'plannd', 'nowhere'] })).toBe(said)
+    expect(refused({ state: 'done', family: 'Agents' })).toBe('actions[0] (showOnly): "where.state" "done" is not the state of a shape in the diagram. States there: "planned", "built", "Open".')
+    // A state of the inner diagram is not one of the main diagram, and the other way round.
+    expect(refused({ state: 'tested' })).toMatch(/"where\.state" "tested" is not the state of a shape in the diagram\. States there: "planned", "built", "Open"\.$/)
+    expect(refusal([{ type: 'openDiagram', shape: 'Planner' }, { type: 'showOnly', where: { state: 'planned' } }])).toMatch(
+      /^actions\[1\] \(showOnly\): "where\.state" "planned" is not the state of a shape in sub-diagram "Inside planner" \(\w+\)\. States there: "tested"\.$/,
+    )
+    for (const word of ['constructor', '__proto__', 'toString']) expect(refused({ state: word }), word).toMatch(/is not the state of a shape in the diagram\. States there: /)
+  })
+
+  it('says that no shape has a state where none has, and the first twelve states of many with how many more', () => {
+    const plain = applyOps(createDocument('Plain'), [{ op: 'addShape', concept: 'service' }]).doc
+    const asked = [{ type: 'showOnly', where: { state: 'planned' } }]
+    expect(refusal(asked, plain)).toBe('actions[0] (showOnly): "where.state" "planned" is not the state of a shape in the diagram. No shape there has a state.')
+    const many = applyOps(createDocument('Many'), Array.from({ length: 15 }, (_, at) => ({ op: 'addShape', concept: 'service', state: `stage ${at}` }))).doc
+    expect(refusal(asked, many)).toBe(
+      `actions[0] (showOnly): "where.state" "planned" is not the state of a shape in the diagram. States there: ${Array.from({ length: 12 }, (_, at) => `"stage ${at}"`).join(', ')} and 3 more.`,
+    )
+  })
+
+  it('gathers the states of a diagram once for a rule, however many words the rule holds', () => {
+    const doc = drawing()
+    let read = 0
+    for (const node of Object.values(doc.nodes)) {
+      const { state } = node
+      Object.defineProperty(node, 'state', { get: () => (read++, state), enumerable: true })
+    }
+    const words = Array.from({ length: 200 }, (_, at) => (at % 2 === 0 ? 'planned' : 'built'))
+    resolveUiActions(doc, [{ type: 'showOnly', where: { state: words } }])
+    const forOneWord = read
+    read = 0
+    resolveUiActions(doc, [{ type: 'showOnly', where: { state: 'planned' } }])
+    expect(forOneWord).toBe(read)
+  })
+
+  it.each([
+    ['a word past the bound', 'x'.repeat(25), '"where.state" is too long (25 characters; the limit is 24).'],
+    ['a word past the bound in a list, by its place', ['planned', 'x'.repeat(100_000)], '"where.state[1]" is too long (100000 characters; the limit is 24).'],
+    ['201 words', Array.from({ length: 201 }, (_, at) => `s${at}`), '"where.state" holds 201 texts; a filter takes 200 at most.'],
+    ['an empty list', [], '"where.state" must be a text or a list of texts (any of them matches), not an empty list.'],
+    ['an empty word', '', '"where.state" must be a text or a list of texts (any of them matches), not "".'],
+    ['a word of blanks', '  ', '"where.state" must be a text or a list of texts (any of them matches), not "  ".'],
+    ['a number', 3, '"where.state" must be a text or a list of texts (any of them matches), not 3.'],
+    ['a list inside a list', [['planned']], '"where.state" must be a text or a list of texts (any of them matches), not a list that holds a list.'],
+    ['nothing', null, '"where.state" must not be null: leave it out.'],
+  ])('refuses the state of a rule before any shape is asked: %s', (_what, state, sentence) => {
+    expect(refused({ state })).toBe(`actions[0] (showOnly): ${sentence}`)
+  })
+
   it('refuses a rule that matches no shape, and says where it looked and that the view was left', () => {
+    expect(refused({ state: 'planned', family: 'Models' })).toBe(
+      'actions[0] (showOnly): the rule matched no shape in the diagram, so the view was left as it is. Read the outline for the concepts and kinds that are there.',
+    )
     expect(refused({ family: 'Harnesses' })).toBe(
       'actions[0] (showOnly): the rule matched no shape in the diagram, so the view was left as it is. Read the outline for the concepts and kinds that are there.',
     )

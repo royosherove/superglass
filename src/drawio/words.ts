@@ -21,6 +21,7 @@ const LEFT_OUT: Record<LeftOutKind, { one: string; several: (n: string) => strin
   icons: { one: '1 icon, now a plain box', several: (n) => `${n} icons, now plain boxes` },
   pictures: { one: '1 picture, now a plain box', several: (n) => `${n} pictures, now plain boxes` },
   otherShapes: { one: '1 other shape, now a plain box', several: (n) => `${n} other shapes, now plain boxes` },
+  nowZones: { one: '1 picture, icon or other shape with shapes on it, now a zone', several: (n) => `${n} pictures, icons and other shapes with shapes on them, now zones` },
   styles: { one: 'styles of 1 shape or label', several: (n) => `styles of ${n} shapes and labels` },
   looseConnectors: { one: '1 connector that ends on no shape', several: (n) => `${n} connectors that end on no shape` },
   links: { one: 'links and details of 1 shape', several: (n) => `links and details of ${n} shapes` },

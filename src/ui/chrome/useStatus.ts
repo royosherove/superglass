@@ -11,7 +11,7 @@ import { roomThatShows } from '../../model/layerRoom'
 import type { ArchDocument, ID } from '../../model/types'
 import { frameCorner, handleFamily, useHandleState } from '../../scene/handles/handleStore'
 import { homeLoopShapedByHand } from '../../geometry/homeLoopShape'
-import { LOOP_POINT } from '../../scene/handles/loopPoints'
+import { LOOP_POINT, pickedLoopPoints } from '../../scene/handles/loopPoints'
 import { LOOP_WIDTH } from '../../scene/handles/loopWidth'
 import { dropBarSentence, useDropInto } from '../../scene/dropInto/offer'
 import { useVisuals } from '../../scene/interaction/visuals'
@@ -184,8 +184,10 @@ function useHintContext(): HintContext {
   const loopWidth = useHandleState((s) => handleFamily(s.pressed) === LOOP_WIDTH)
   // A point of a picked loop in hand: it reports a move, as the handles of a connector do.
   const loopPoint = useHandleState((s) => handleFamily(s.pressed) === LOOP_POINT)
-  // A point of the picked loop in hand: the keys are its own.
-  const loopPointInHand = useHandleState((s) => s.loopPointInHand !== null)
+  // The points of the picked loop and which of them is in hand: the keys are its own. Counted anew when the hand
+  // takes another point and when the drawing changes.
+  useHandleState((s) => s.loopPointInHand)
+  const loopPoints = useDoc(useShallow(pickedLoopPoints))
   const layerCarry = useLayerCarry(carryBarSentence)
   const dropInto = useDropInto(dropBarSentence)
   // A zone cannot be connected to itself: where a connection starts from one, the Connect tool's hint promises no such connector.
@@ -265,7 +267,7 @@ function useHintContext(): HintContext {
     frameCorner: corner,
     loopWidth,
     loopPoint,
-    loopPointInHand,
+    loopPoints,
     loopBends,
     layerCarry,
     dropInto,

@@ -1,4 +1,4 @@
-import { withSingleSpaces } from './line'
+import { CLEANED_SAYS, cleanText, cutTo, feedsAsBlanks, withSingleSpaces } from './line'
 import type { ID, Seconds } from './types'
 
 /**
@@ -78,9 +78,15 @@ function keptNumber(field: TodayNumber, value: unknown): number | undefined {
   return field === 'workingDays' ? Math.max(1, Math.round(value)) : value
 }
 
-/** The name as it is kept: one line, trimmed, cut at its limit. */
+/** Words on one line, trimmed. */
+const onOneLine = (words: string): string => withSingleSpaces(words).trim()
+
+/** The name before it is cut: cleaned as every line of a diagram is, on one line. */
+const tidiedName = (words: string): string => onOneLine(cleanText(feedsAsBlanks(words), 'line'))
+
+/** The name as it is kept: tidied and cut at its limit, at a whole letter. */
 function keptName(words: string): string {
-  return withSingleSpaces(words).trim().slice(0, TODAY_LIMITS.from).trim()
+  return cutTo(tidiedName(words), TODAY_LIMITS.from).trim()
 }
 
 /** Today as it is kept: each number within its limit, an empty field left out; undefined where nothing is left. */
@@ -106,7 +112,9 @@ export function setToday(factory: WithToday, typed: Today): void {
 /**
  * Today as a file says it, read from whatever stands there. It never throws: what is no object is left out; a
  * number that is no number over nothing within its limit is left out with a warning; a name past its limit is
- * cut; a kept run that the file does not hold is left out with a warning.
+ * cut; a name from which the cleaning of a line takes more than white space is kept clean with a warning that
+ * says none of its words; a
+ * kept run that the file does not hold is left out with a warning.
  */
 export function readToday(raw: unknown, kept: ReadonlyArray<{ id: ID }>, warn: (note: string) => void): Pick<WithToday, 'today'> {
   if (raw === undefined || raw === null) return {}
@@ -122,8 +130,10 @@ export function readToday(raw: unknown, kept: ReadonlyArray<{ id: ID }>, warn: (
     if (value === undefined) warn(`The numbers of today: "${TODAY_NAMES[field]}" was no number over 0 within its limit: left out.`)
     else typed[field] = value
   }
-  if (typeof said.from === 'string') typed.from = said.from
-  else if (said.from !== undefined) warn(`The numbers of today: "${TODAY_NAMES.from}" was no text: left out.`)
+  if (typeof said.from === 'string') {
+    typed.from = said.from
+    if (tidiedName(said.from) !== onOneLine(said.from)) warn(`The numbers of today: "${TODAY_NAMES.from}" ${CLEANED_SAYS}.`)
+  } else if (said.from !== undefined) warn(`The numbers of today: "${TODAY_NAMES.from}" was no text: left out.`)
   if (typeof said.kept === 'string' && kept.some((run) => run.id === said.kept)) typed.kept = said.kept
   else if (said.kept !== undefined) warn('The numbers of today named a kept run that this file does not hold: left out.')
   const today = tidyToday(typed)

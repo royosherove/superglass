@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest'
+import { formatOf, FORMATS } from '../formats'
+import { IMPORT_LIMITS } from '../limits'
+import type { ImportFormat } from '../format'
+import type { ArchDocument } from '../../model/types'
+import { pointInFootprint } from '../../model/geometry'
+import { parseDocument } from '../../model/validate'
+import type { ImportProgress } from '../result'
+import { d2 as row } from './format'
+import { importer } from './index'
+import { D2_LIMITS } from './limits'
+import { atEveryBound, bytesOf, d2 } from './testing/d2'
+import { sample } from './testing/sample'
+import { PAST_READING } from './walk'
+
+async function opened(text: string, name = 'plan.d2') {
+  const read = await importer.read(bytesOf(text), name)
+  if ('refused' in read) throw new Error(`The file was refused: ${read.refused.kind}`)
+  return read
+}
+
+const said = (leftOut: Array<{ kind: string; count: number }>): string[] =>
+  leftOut.map(({ kind, count }) => {
+    const words = importer.leftOut?.[kind]
+    return words ? (count === 1 ? words.one : words.several(String(count))) : `${kind}: ${count}`
+  })
+
+const withoutId = (doc: ArchDocument): unknown => ({ ...doc, id: '' })
+
+describe('the reader of a D2 file', () => {
+  it('opens two shapes and an arrow as two boxes and one connector, the first above the second', async () => {
+    const { doc, counts, leftOut, laidOut } = await opened('first -> second')
+    expect(Object.keys(doc.nodes)).toEqual(['n1', 'n2'])
+    expect(Object.keys(doc.edges)).toEqual(['e1'])
+    expect(doc.nodes.n1).toMatchObject({ kind: 'box', label: 'first' })
+    expect(doc.nodes.n1.position.z).toBeLessThan(doc.nodes.n2.position.z)
+    expect(doc.nodes.n1.position.x).toBe(doc.nodes.n2.position.x)
+    expect(doc.edges.e1).toMatchObject({ source: { nodeId: 'n1' }, target: { nodeId: 'n2' }, style: { arrowStart: 'none', arrowEnd: 'arrow', dash: 'solid' } })
+    expect({ counts, leftOut, laidOut, name: doc.name }).toEqual({ counts: { parts: 1, shapes: 2, connectors: 1 }, leftOut: [], laidOut: true, name: 'plan' })
+  })
+
+  it('runs to the right where the root says so', async () => {
+    const { doc } = await opened(d2('direction: right', 'first -> second'))
+    expect(doc.nodes.n1.position.x).toBeLessThan(doc.nodes.n2.position.x)
+    expect(doc.nodes.n1.position.z).toBe(doc.nodes.n2.position.z)
+  })
+
+  it('stands each shape of containers three deep inside the outline of its own zone', async () => {
+    const { doc } = await opened(d2('cloud: { vpc: { subnet: { api; db }; gate }; edge }', 'user -> cloud.vpc.subnet.api', 'cloud.vpc.gate -> cloud.vpc.subnet.db'))
+    const zoneOf = { n1: 'z3', n2: 'z3', n3: 'z2', n4: 'z1' }
+    for (const [shape, zone] of Object.entries(zoneOf)) expect(pointInFootprint(doc.nodes[zone], doc.nodes[shape].position), `${shape} in ${zone}`).toBe(true)
+    expect(pointInFootprint(doc.nodes.z1, doc.nodes.n5.position)).toBe(false)
+    expect(pointInFootprint(doc.nodes.z2, doc.nodes.z3.position)).toBe(true)
+  })
+
+  it('makes a diagram that the app takes as it is, the same for the same file twice, with ids in the order of the file', async () => {
+    const text = d2('b -> a: x', 'c: { d -> _.a }', 'a.shape: cloud', 'e <-> b: { style.stroke-dash: 2 }')
+    const first = await opened(text)
+    const written = JSON.parse(JSON.stringify(first.doc))
+    const parsed = parseDocument(written)
+    expect([parsed.repairs, parsed.warnings, parsed.kept]).toEqual([0, [], []])
+    expect(JSON.parse(JSON.stringify(parsed.doc))).toEqual(written)
+    expect(withoutId((await opened(text)).doc)).toEqual(withoutId(first.doc))
+    expect(Object.values(first.doc.nodes).map((node) => [node.id, node.kind, node.label])).toEqual([
+      ['n1', 'box', 'b'],
+      ['n2', 'cloud', 'a'],
+      ['n3', 'box', 'd'],
+      ['n4', 'box', 'e'],
+      ['z1', 'zone', 'c'],
+    ])
+    expect(first.doc.edges.e3.style).toMatchObject({ arrowStart: 'arrow', arrowEnd: 'arrow', dash: 'dashed' })
+  })
+
+  it('asks and keeps no address of an icon, a picture or a link: each is a plain box, and counted', async () => {
+    const host = ['icons', 'example'].join('.')
+    const { doc, leftOut } = await opened(d2(`a: { icon: https://${host}/a.svg }`, `b: { shape: image; icon: ./cat.png }`, `c: { shape: image; src: https://${host}/c.png }`, `d.link: https://${host}/page`, `e: { icon: https://${host}/e.svg; f }`))
+    const json = JSON.stringify(doc)
+    for (const word of [host, 'https', 'cat.png', 'svg']) expect(json).not.toContain(word)
+    expect(Object.values(doc.nodes).map((node) => [node.kind, node.label])).toEqual([
+      ['box', 'a'],
+      ['box', 'b'],
+      ['box', 'c'],
+      ['box', 'd'],
+      ['box', 'f'],
+      ['zone', 'e'],
+    ])
+    expect(leftOut).toEqual([
+      { kind: 'icons', count: 2 },
+      { kind: 'pictures', count: 1 },
+      { kind: 'styles', count: 1 },
+      { kind: 'links', count: 1 },
+      { kind: 'notRead', count: 1 },
+    ])
+  })
+
+  it('opens no file that the text imports: each import is counted, and a key with one is a plain shape', async () => {
+    const { doc, leftOut } = await opened(d2('x: @a', '...@a', '@/etc/a', 'y: { ...@../b; z: @"c d" }', '...${spread}'))
+    expect(Object.values(doc.nodes).map((node) => node.label)).toEqual(['x', 'z', 'y'])
+    expect(leftOut).toEqual([
+      { kind: 'imports', count: 5 },
+      { kind: 'notRead', count: 1 },
+    ])
+    expect(said(leftOut)[0]).toBe('5 imports of other files')
+  })
+
+  it('makes nothing of an entry with a wildcard, and counts it', async () => {
+    const { doc, counts, leftOut } = await opened(d2('a; b; c', '* -> *', '**: { style.fill: red }', 'a -> *', '*.style.opacity: 0.2', 'a: { &shape: person }', '(a -> *)[*].style.stroke: blue'))
+    expect(Object.keys(doc.nodes)).toEqual(['n1', 'n2', 'n3'])
+    expect({ counts, leftOut }).toEqual({ counts: { parts: 1, shapes: 3, connectors: 0 }, leftOut: [{ kind: 'wildcards', count: 6 }] })
+  })
+
+  it('keeps `${x}` as it is written', async () => {
+    const { doc } = await opened(d2('vars: { x: y }', 'a: ${x} and ${x}', 'b: "${x}${x}"', 'c -> a: ${x} {style.stroke-dash: 1}'))
+    expect(Object.values(doc.nodes).map((node) => node.label)).toEqual(['${x} and ${x}', '${x}${x}', 'c'])
+    expect(doc.edges.e1).toMatchObject({ label: '${x}', style: { dash: 'dashed' } })
+  })
+
+  it('says each kind of its own that it leaves out in words of its own', async () => {
+    const one = await opened(d2('t: { shape: class; row }', 's: { shape: sequence_diagram; a -> b }', '* -> *', '...@x', 'gone: null'))
+    expect(said(one.leftOut).sort()).toEqual(['1 entry with a wildcard', '1 import of another file', '1 row of a table or a class', '1 sequence diagram, drawn as plain shapes', '1 shape or connector that the file takes away again'])
+    const deep = 34
+    const several = await opened(d2('t: { shape: class; a; b }', 's: { shape: sequence_diagram }', 'r: { shape: sequence-diagram }', '*; **', '@x; @y', 'p: null; q: null', `${'z: {'.repeat(deep)} leaf ${'}'.repeat(deep)}`))
+    expect(said(several.leftOut).sort()).toEqual(['2 containers, merged into the ones around them', '2 entries with wildcards', '2 imports of other files', '2 rows of tables and classes', '2 sequence diagrams, drawn as plain shapes', '2 shapes and connectors that the file takes away again'])
+  })
+
+  it('tells a listener how far the reading is, from the first byte to the diagram', async () => {
+    const told: ImportProgress[] = []
+    const bytes = bytesOf(Array.from({ length: 400 }, (_, nth) => `k${nth} -> k${nth + 1}`).join('\n'))
+    await importer.read(bytes, 'plan.d2', { progress: (at) => void told.push(at) })
+    expect(told.length).toBeGreaterThan(10)
+    expect(told[0]).toEqual({ read: 0, of: bytes.length, shapes: 0, connectors: 0 })
+    expect(told.at(-1)).toEqual({ read: bytes.length, of: bytes.length, shapes: 401, connectors: 400 })
+    expect(told.map((at) => at.read)).toEqual([...told.map((at) => at.read)].sort((a, b) => a - b))
+  })
+
+  it('opens a file at every bound at once', async () => {
+    const most = IMPORT_LIMITS.laidOfEach
+    const read = await importer.read(bytesOf(atEveryBound(most)), 'bounds.d2')
+    expect(read).toMatchObject({ counts: { parts: 1, shapes: most, connectors: most - IMPORT_LIMITS.zonesDeep - 1 }, leftOut: [{ kind: 'styles', count: most - IMPORT_LIMITS.zonesDeep }] })
+  })
+
+  it('refuses what the walk refuses, and says its own refusal in a sentence with no word of the file', async () => {
+    expect(await importer.read(new Uint8Array(D2_LIMITS.fileBytes + 1), 'plan.d2')).toEqual({ refused: { kind: 'tooLarge' } })
+    expect(await importer.read(bytesOf('a: {'), 'plan.d2')).toEqual({ refused: { kind: 'damaged' } })
+    const many = Array.from({ length: D2_LIMITS.named + 1 }, (_, nth) => `k${nth}`).join(';')
+    expect(await importer.read(bytesOf(many), 'plan.d2')).toEqual({ refused: { kind: 'own', key: PAST_READING } })
+    expect(importer.refusals?.[PAST_READING]).toEqual({ why: 'names more keys or connections than Superglass reads in one file (over 20,000)' })
+  })
+})
+
+describe('the row of D2', () => {
+  it('says the facts of a D2 file, tells it by its name alone and loads the reader late', async () => {
+    const format: ImportFormat = row
+    expect(format).toMatchObject({ word: 'd2', name: 'D2', article: 'a', thing: 'diagram', counted: 'shapes and zones together', endings: ['.d2'], nameTells: true, type: 'text/plain', fileBytes: 4 * 1024 * 1024, part: ['board', 'boards'], plainText: true, fences: ['d2'] })
+    expect(format.head).toBeUndefined()
+    expect((await format.load?.())?.importer).toBe(importer)
+  })
+
+  it('is not in the list yet: no door opens a D2 file', () => {
+    expect(FORMATS.map((format) => format.word)).not.toContain('d2')
+    expect(formatOf('drawio').word).toBe('drawio')
+  })
+
+  it('reads its sample, which begins as a text STL does, to the counts that the sample says', async () => {
+    expect(new TextDecoder().decode(sample.bytes).startsWith('solid ')).toBe(true)
+    const read = await importer.read(sample.bytes, sample.name)
+    expect(read).toMatchObject({ counts: { parts: 1, shapes: sample.shapes, connectors: sample.connectors }, leftOut: [] })
+    expect('doc' in read && Object.values(read.doc.nodes).some((node) => node.label.includes(sample.word))).toBe(true)
+    expect(sample.name.endsWith(row.endings[0])).toBe(true)
+  })
+})

@@ -216,7 +216,8 @@ describe('the view of a diagram: /api/diagrams/:id/ui', () => {
     }
     expect(await refused({ type: 'showOnly', shapes: ['Planner'], where: { family: 'Agents' } })).toMatch(/actions\[1\] \(showOnly\): give "shapes" or "where", not both/)
     expect(await refused({ type: 'showOnly' })).toMatch(/give "shapes" \(a list of shape ids or labels\) or "where"/)
-    expect(await refused({ type: 'showOnly', where: { label: 'Planner' } })).toMatch(/"where\.label" is not a field of this rule\. It takes "concept", "kind", "family" and "does"/)
+    expect(await refused({ type: 'showOnly', where: { label: 'Planner' } })).toMatch(/"where\.label" is not a field of this rule\. It takes "concept", "kind", "family", "does" and "state"/)
+    expect(await refused({ type: 'showOnly', where: { state: 'planned' } })).toMatch(/"where\.state" "planned" is not the state of a shape in the diagram\. No shape there has a state\./)
     expect(await refused({ type: 'showOnly', where: {} })).toMatch(/"where" is empty/)
     expect(await refused({ type: 'showOnly', where: { family: 'Robots' } })).toMatch(/"where\.family" "Robots" is not one of/)
     expect(await refused({ type: 'showOnly', where: { family: 'Models' } })).toMatch(/the rule matched no shape in the diagram, so the view was left as it is/)

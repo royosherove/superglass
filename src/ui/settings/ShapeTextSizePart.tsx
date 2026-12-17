@@ -43,4 +43,5 @@ export const SHAPE_TEXT_SIZE_PART = drawingTextSizePart({
   write: (size) => write(size ?? SHAPE_TEXT_SIZE),
   writes: 'when left',
   sentence: SHAPE_TEXT_SIZE_SAYS,
+  on: 'shape',
 })

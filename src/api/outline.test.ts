@@ -1,8 +1,10 @@
 import { keepFolder } from '../model/factoryFolder'
 import { drawingKeeping, EMPTY_FILE, MIXED_FILES } from '../testing/keptFolders'
 import { describe, expect, it } from 'vitest'
+import { setCover } from '../model/cover'
 import { CONCEPTS, createDocument, DEFAULT_NODE_SIM, DEFAULT_SETTINGS, KINDS } from '../model/defaults'
 import { DIM_AUTO } from '../model/dimSetting'
+import { factoryOf } from '../model/factory'
 import { homeLoopsOf } from '../model/homeLoop'
 import { group, groupWordByShape, ungroup } from '../model/group'
 import { phasesFixture } from '../model/phasesFixture'
@@ -96,6 +98,13 @@ describe('describeDocument', () => {
     expect(describeDocument(doc).split('\n')[4]).toBe('Keeps a factory folder: 1 file, not shown here.')
     delete doc.factoryFolder
     expect(describeDocument(doc)).not.toContain('factory folder')
+  })
+
+  it('says nothing of the cover of the design document and nothing of who gave the numbers of today', () => {
+    const doc = sample()
+    setCover(doc, { for: 'Zebrawood', by: 'Quillfeather', intro: 'Marblewick' })
+    doc.factory = { ...factoryOf(doc), today: { perDay: 3, from: 'Thistledown' } }
+    expect(['Zebrawood', 'Quillfeather', 'Marblewick', 'Thistledown'].filter((word) => describeDocument(doc).includes(word))).toEqual([])
   })
 
   it('describes an empty diagram', () => {

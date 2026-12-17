@@ -29,12 +29,15 @@ each page. Your draw.io file is not changed.
   a parallelogram, a note, a cloud, a person or free text. A swimlane opens as a zone, and so does any shape
   that holds other shapes.
 - An icon of an AWS, Azure or Google Cloud service opens as Superglass's own shape of that service, when
-  Superglass has one with the same name.
-- Shapes keep their fill, line and text colours, bold and italic text and the size of the text. Connectors keep
-  their label, their colour and their arrowheads, and stay dashed if they were dashed. A connector that is not
-  tied to a shape at both ends is left out.
-- Two exceptions for colours: a colour that Superglass cannot read is replaced by its own, and a black, white
-  or grey connector or free text gets Superglass's own colour, so that you can read it on a dark background.
+  Superglass has one with the same name. A cloud icon with a general name, such as a database or a queue, opens
+  as Superglass's general shape of that name. The frame of a cloud group opens as a zone.
+- Shapes keep their fill, line and text colours, bold and italic text, and a text size of 8 or more. Connectors
+  keep their label, their colour and their arrowheads, and stay dashed if they were dashed. A connector that is
+  not tied to a shape at both ends is left out.
+- Three exceptions for colours: a colour that Superglass cannot read is replaced by its own; a black, white or
+  grey connector or free text gets Superglass's own colour, so that you can read it on a dark background; and
+  a text colour that does not read against the fill of its shape, or against the canvas for free text and a
+  connector, is replaced by Superglass's own.
 - Each way says what was left out, such as other icons and pictures: the app in a message, the command line
   and the agent in their answer.
 

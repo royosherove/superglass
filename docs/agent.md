@@ -1647,7 +1647,8 @@ answers the app this server serves and programs on this machine, and no other we
 
 Its **standing instructions** (`systemPrompt()` in `server/agent/context.ts`): what Superglass is (an app for
 designing AI factories, which draws plain diagrams as well), that it works only through the Superglass tools, how
-to draw well (concepts from the catalogue, layers as tiers, place new shapes near what they connect to, check
+to draw well (concepts from the catalogue, the ten C4 shapes and what goes inside what when a C4 model is asked
+for, layers as tiers, place new shapes near what they connect to, check
 the picture, keep the arrows of a picture that the person gives), that it can change what the person sees
 (select, show only, view), how a factory is told and
 tried (below), when to use sub-agents and how to split the work, and how to answer: short, plain, saying what

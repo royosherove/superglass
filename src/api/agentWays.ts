@@ -47,6 +47,9 @@ const WAYS: AgentWayTable['ways'] = {
   // The tools of the pointer are of the person's hand. What the Connector tool is for, an agent does by connecting.
   'tool.select': { person: 'hand' },
   'tool.hand': { person: 'hand' },
+  // Going from point to point of a picked loop moves the hand of the person and writes nothing.
+  'edit.homeLoop.point.next': { person: 'hand' },
+  'edit.homeLoop.point.previous': { person: 'hand' },
   'tool.connect': { op: 'connect' },
   // Lets go of several things in turn; the selection is the one its title names.
   'tool.cancel': { view: 'select' },

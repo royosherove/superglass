@@ -1,0 +1,31 @@
+/** A kind of Mermaid diagram that is no flowchart, as a refusal names it. */
+export interface OtherKind {
+  /** The key of its refusal. */
+  key: string
+  /** The header words that begin such a diagram. */
+  words: readonly string[]
+  /** What it is, as a sentence says it. */
+  phrase: string
+  /** Whether it is meant to open one day. */
+  yet: boolean
+  /** Whether no plain text begins with its header word, so that the word alone tells the file. */
+  sure: boolean
+}
+
+/** The kinds of Mermaid diagram that are known by their header word and not opened. A word that is not here names no kind. */
+export const OTHER_KINDS: readonly OtherKind[] = [
+  { key: 'state', words: ['stateDiagram', 'stateDiagram-v2'], phrase: 'a Mermaid state diagram', yet: true, sure: true },
+  { key: 'entity', words: ['erDiagram'], phrase: 'a Mermaid entity relationship diagram', yet: true, sure: true },
+  { key: 'class', words: ['classDiagram'], phrase: 'a Mermaid class diagram', yet: true, sure: true },
+  { key: 'c4', words: ['C4Context', 'C4Container', 'C4Component', 'C4Dynamic', 'C4Deployment'], phrase: 'a Mermaid C4 diagram', yet: true, sure: true },
+  { key: 'architecture', words: ['architecture', 'architecture-beta'], phrase: 'a Mermaid architecture diagram', yet: true, sure: false },
+  { key: 'mindmap', words: ['mindmap'], phrase: 'a Mermaid mind map', yet: true, sure: false },
+  { key: 'block', words: ['block'], phrase: 'a Mermaid block diagram', yet: true, sure: false },
+  { key: 'sequence', words: ['sequenceDiagram'], phrase: 'a Mermaid sequence diagram', yet: false, sure: true },
+  { key: 'gitGraph', words: ['gitGraph'], phrase: 'a Mermaid git graph', yet: false, sure: true },
+  { key: 'gantt', words: ['gantt'], phrase: 'a Mermaid Gantt chart', yet: false, sure: false },
+  { key: 'pie', words: ['pie'], phrase: 'a Mermaid pie chart', yet: false, sure: false },
+]
+
+/** The kind that a header word begins, where it begins one. */
+export const KIND_OF_WORD: ReadonlyMap<string, OtherKind> = new Map(OTHER_KINDS.flatMap((kind) => kind.words.map((word) => [word, kind] as const)))

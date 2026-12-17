@@ -7,7 +7,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { answeringPage } from '../server/testing/answeringPage'
 import { Backend } from './backend'
-import { DID, HELD_FOR_TALK_SAID, HELD_PRESENTING, SHAPE_IS_FIELDS } from '../src/api/view'
+import { DID, HELD_FOR_TALK_SAID, HELD_PRESENTING, SHOW_ONLY_FIELDS } from '../src/api/view'
 import { createMcpServer } from './server'
 
 /**
@@ -132,21 +132,22 @@ describe('the view tools', () => {
       return answer.text
     }
     expect(await error({ where: { family: 'Models' } })).toMatch(/the rule matched no shape in the diagram, so the view was left as it is/)
-    expect(await error({ where: { layer: 'Agents' } })).toMatch(/"where\.layer" is not a field of this rule\. It takes "concept", "kind", "family" and "does"; name any other shape in "shapes"/)
+    expect(await error({ where: { layer: 'Agents' } })).toMatch(/"where\.layer" is not a field of this rule\. It takes "concept", "kind", "family", "does" and "state"; name any other shape in "shapes"/)
+    expect(await error({ where: { state: 'planned' } })).toMatch(/"where\.state" "planned" is not the state of a shape in the diagram\. No shape there has a state\./)
     expect(await error({ shapes: ['Planner'], where: { family: 'Agents' } })).toMatch(/give "shapes" or "where", not both/)
     expect(await error({})).toMatch(/give "shapes" \(a list of shape ids or labels\) or "where"/)
     expect(await error({ where: { family: 'Robots' } })).toMatch(/"where\.family" "Robots" is not one of/)
   })
 
-  it('describes the four fields of a rule in one text for show_only and update_where', async () => {
+  it('describes the fields of a rule in one text for show_only and update_where', async () => {
     const { tools } = await client.listTools()
     const fieldsOf = (name: string, field: string): Record<string, { description?: string }> => {
       const schema = tools.find((tool) => tool.name === name)?.inputSchema.properties?.[field] as { properties: Record<string, { description?: string }> }
       return schema.properties
     }
     const where = fieldsOf('show_only', 'where')
-    expect(Object.keys(where)).toEqual([...SHAPE_IS_FIELDS])
-    for (const field of SHAPE_IS_FIELDS) {
+    expect(Object.keys(where)).toEqual([...SHOW_ONLY_FIELDS])
+    for (const field of SHOW_ONLY_FIELDS) {
       expect(where[field].description, field).toBeTruthy()
       expect(where[field].description, field).toBe(fieldsOf('update_where', 'shapes')[field].description)
     }

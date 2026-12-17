@@ -1,0 +1,153 @@
+import type { ArrowHead, DashStyle, ShapeKind } from '../../model/types'
+import type { Id } from './scan'
+
+/**
+ * What is kept of the attributes of a node, an edge and a graph: the few that are read. Of an attribute that
+ * names a file or an address only THAT it is there is kept, by its key: its value is never kept.
+ */
+interface Look {
+  /** The label as it is written, escapes and all. */
+  label?: string
+  /** The label stands between angle brackets: its words are not read. */
+  angled?: boolean
+  /** A key names an address or a hint. */
+  link?: boolean
+  /** How many further labels stand beside it that are not read. */
+  asides?: number
+}
+interface Styled {
+  invisible?: boolean
+  bold?: boolean
+}
+export interface NodeLook extends Look, Styled {
+  shape?: string
+  rounded?: boolean
+  /** A key names a picture on a disk. */
+  picture?: boolean
+  /** The file says where the node stands. */
+  placed?: boolean
+}
+export interface EdgeLook extends Look, Styled {
+  dir?: string
+  head?: string
+  tail?: string
+  dash?: DashStyle
+}
+export interface GraphLook extends Look {
+  rankdir?: string
+}
+
+/** The most signs of a value that is one word of a fixed list: a longer one is none of them. */
+const WORD = 32
+/** The most signs of a `style` that are read: it is a short list of words. */
+const STYLE = 200
+
+const LINKS: ReadonlySet<string> = new Set(
+  ['', 'head', 'tail', 'edge', 'label'].flatMap((end) => ['URL', 'href', 'target', 'tooltip'].map((key) => end + key)),
+)
+const PICTURES: ReadonlySet<string> = new Set(['image', 'shapefile'])
+const ASIDES: ReadonlySet<string> = new Set(['xlabel', 'headlabel', 'taillabel'])
+
+/** The words of a `style`, which are written with commas between them. */
+const stylesOf = (value: Id): Set<string> => new Set(value.text.slice(0, STYLE).split(',').map((word) => word.trim()))
+
+/** What every kind of thing reads of one attribute; false where the key is not one of them. */
+function shared(look: Look & Styled, key: string, value: Id): boolean {
+  if (key === 'label') {
+    look.label = value.text
+    look.angled = value.how === 'angled'
+  } else if (LINKS.has(key)) look.link = true
+  else if (ASIDES.has(key)) look.asides = (look.asides ?? 0) + 1
+  else return false
+  return true
+}
+
+export function nodeSays(look: NodeLook, key: string, value: Id): void {
+  if (shared(look, key, value)) return
+  if (key === 'shape') look.shape = value.text.slice(0, WORD)
+  else if (key === 'style') {
+    const styles = stylesOf(value)
+    look.rounded = styles.has('rounded')
+    look.invisible = styles.has('invis')
+    look.bold = styles.has('bold')
+  } else if (PICTURES.has(key)) look.picture = true
+  else if (key === 'pos') look.placed = true
+}
+
+export function edgeSays(look: EdgeLook, key: string, value: Id): void {
+  if (shared(look, key, value)) return
+  if (key === 'dir') look.dir = value.text.slice(0, WORD)
+  else if (key === 'arrowhead') look.head = value.text.slice(0, WORD)
+  else if (key === 'arrowtail') look.tail = value.text.slice(0, WORD)
+  else if (key === 'style') {
+    const styles = stylesOf(value)
+    look.dash = styles.has('dashed') ? 'dashed' : styles.has('dotted') ? 'dotted' : undefined
+    look.invisible = styles.has('invis')
+    look.bold = styles.has('bold')
+  }
+}
+
+export function graphSays(look: GraphLook, key: string, value: Id): void {
+  if (!shared(look, key, value) && key === 'rankdir') look.rankdir = value.text.slice(0, WORD)
+}
+
+const KINDS: ReadonlyMap<string, ShapeKind> = new Map<string, ShapeKind>([
+  ...['box', 'rect', 'rectangle', 'square', 'record'].map((shape): [string, ShapeKind] => [shape, 'box']),
+  ['Mrecord', 'roundedBox'],
+  ...['ellipse', 'oval', 'circle', 'doublecircle', 'egg', 'point', 'Mcircle'].map((shape): [string, ShapeKind] => [shape, 'ellipse']),
+  ['diamond', 'diamond'],
+  ['Mdiamond', 'diamond'],
+  ['hexagon', 'hexagon'],
+  ['parallelogram', 'parallelogram'],
+  ['cylinder', 'cylinder'],
+  ['note', 'note'],
+  ...['plaintext', 'none', 'plain'].map((shape): [string, ShapeKind] => [shape, 'text']),
+])
+const RECORDS: ReadonlySet<string> = new Set(['record', 'Mrecord'])
+
+/**
+ * The kind of shape that a node becomes, and the kind under which it is counted as left out where the diagram
+ * does not carry it whole: a shape that the app has not is a plain box, and a record, or a label between angle
+ * brackets, is a box under the node's name.
+ */
+export function kindOf(look: NodeLook): { kind: ShapeKind; named: boolean; leftOut?: 'otherShapes' | 'tables' } {
+  const known = look.shape === undefined ? 'ellipse' : KINDS.get(look.shape)
+  if (!known) return { kind: 'box', named: !!look.angled, leftOut: look.angled ? 'tables' : 'otherShapes' }
+  const named = !!look.angled || RECORDS.has(look.shape ?? '')
+  const kind = known === 'box' && look.rounded ? 'roundedBox' : known === 'text' && named ? 'box' : known
+  return named ? { kind, named, leftOut: 'tables' } : { kind, named }
+}
+
+/** The heads that the app draws, by the first shape that an arrow's word names; `plain`: an arrow stands for a head that the app has not. */
+const HEADS: ReadonlyArray<readonly [word: string, head: ArrowHead, plain: boolean]> = [
+  ['normal', 'arrow', false],
+  ['none', 'none', false],
+  ['inv', 'arrow', false],
+  ['vee', 'arrow', false],
+  ['dot', 'dot', false],
+  ['tee', 'bar', false],
+  ['box', 'arrow', true],
+  ['diamond', 'arrow', true],
+  ['crow', 'arrow', true],
+  ['curve', 'arrow', true],
+  ['icurve', 'arrow', true],
+]
+
+/** The head for one word of `arrowhead` or `arrowtail`: `o` (open) and `l` or `r` (half) before a shape change nothing; a second shape is not drawn. */
+function headOf(word: string | undefined): { head: ArrowHead; plain: boolean } {
+  if (word === undefined) return { head: 'arrow', plain: false }
+  let shape = word.startsWith('o') ? word.slice(1) : word
+  if (shape.startsWith('l') || shape.startsWith('r')) shape = shape.slice(1)
+  const found = HEADS.find(([name]) => shape.startsWith(name))
+  return found ? { head: found[1], plain: found[2] || shape.length > found[0].length } : { head: 'arrow', plain: true }
+}
+
+const NO_HEAD = { head: 'none', plain: false } as const
+
+/** The two heads of an edge. `headed`: it is written `->`, which wears a head at its end unless `dir` says another. */
+export function headsOf(look: EdgeLook, headed: boolean): { arrowStart: ArrowHead; arrowEnd: ArrowHead; plain: boolean } {
+  const dir = look.dir ?? (headed ? 'forward' : 'none')
+  const end = dir === 'forward' || dir === 'both' ? headOf(look.head) : NO_HEAD
+  const start = dir === 'back' || dir === 'both' ? headOf(look.tail) : NO_HEAD
+  return { arrowStart: start.head, arrowEnd: end.head, plain: start.plain || end.plain }
+}

@@ -19,7 +19,7 @@ import { Grip } from './Grip'
 import { HANDLING_SAYS } from './edgeDrags'
 import { HOME_LOOP_ENDS, loopEndHandle, loopEndPlaces, startLoopEndDrag } from './loopDrags'
 import { handleFamily, useHandleState } from './handleStore'
-import { LOOP_POINT, loopPointDots, loopPointHandle, removeLoopPoint, startLoopPointDrag, watchLoopPointInHand } from './loopPoints'
+import { LOOP_POINT, loopDotsDrawn, loopPointHandle, removeLoopPoint, startLoopPointDrag, watchLoopPointInHand } from './loopPoints'
 import { loopPlateStand } from './loopPlate'
 import type { AroundPlate, OnPage, PageBox, PlateStand } from './loopPlate'
 import { loopLinesDrawn, loopTextPlates, loopWidthAtRest, loopWidthHandle, loopWidthSquares, plainWidthByDoubleClick, startLoopWidthDrag, useLoopWidthInHand } from './loopWidth'
@@ -112,7 +112,7 @@ export function LoopHandles({ loopId }: LoopHandlesProps) {
   const unitsAPixel = pixelScale(tips[0])
   const room = (SIDE_SIZE / 2 + HIT_PAD) * unitsAPixel
   const squares = arched || carried?.at ? [] : loopWidthSquares(doc, laid, loopTextPlates(doc, shownNodeIds, loopId), room)
-  const dots = arched || carried?.at ? [] : loopPointDots(doc, laid)
+  const dots = loopDotsDrawn(loopId)
   /** What the plate of each square says: of the one in hand what the drag met, of the one under a pointer at rest what it does. */
   const says: Partial<Record<HomeLoopTrip, string>> = inHand
     ? { [inHand.trip]: loopWidthText(inHand.width, inHand.says) }

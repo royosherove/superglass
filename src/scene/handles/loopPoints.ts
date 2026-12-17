@@ -1,6 +1,7 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { applyBurst } from '../../commands/burst'
 import { SIDE_FULL } from '../../commands/defs/homeLoopWords'
+import { stepIn } from '../../commands/navigate'
 import { ringPoint } from '../../geometry/homeLoopLayout'
 import type { LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { homeLoopFreeMiddle, homeLoopPointByHand, homeLoopShapedByHand, homeLoopSideAsLaid, homeLoopSideByHand, nearestOnSide } from '../../geometry/homeLoopShape'
@@ -12,6 +13,8 @@ import { laidHomeLoops } from '../../sim/loopsPlay'
 import { beforeGesture, getDoc, useDoc } from '../../store/docStore'
 import { shapesShownIn } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
+import { loopsStandArched } from '../homeLoops/arched'
+import { useVisuals } from '../interaction/visuals'
 import { beginHandleDrag } from './drag'
 import { sayOnDrag } from './edgeDrags'
 import { handleFamily, letGoOfLoopPoint, useHandleState } from './handleStore'
@@ -52,15 +55,22 @@ export function loopPointDots(doc: ArchDocument, laid: LaidHomeLoop): LoopPointD
 
 const shownIn = (doc: ArchDocument): ReadonlySet<ID> => shapesShownIn(doc, useUI.getState().shownNodeIds)
 
-/** Writes these as the points of a trip of a loop: one change of the loop, held to the one rule of its points by the model. */
-const writePoints = (loopId: ID, trip: HomeLoopTrip, points: readonly HomeLoopBendPoint[]): boolean => useDoc.getState().updateHomeLoop(loopId, { [homeLoopBendsKey(trip)]: points })
-
-/** The dots that a loop of the open diagram wears now. */
-const dotsNow = (loopId: ID): LoopPointDot[] => {
+/**
+ * The dots that the stage draws on a loop of the open diagram now, in the order in which the line of the loop
+ * runs: from the shape that the loop starts at along the way out, then along the way back. None in the 3D view,
+ * where a loop is not bent, and none while an end of the loop is carried. The handles draw these, and whoever
+ * asks which points a loop wears reads them here.
+ */
+export function loopDotsDrawn(loopId: ID): LoopPointDot[] {
   const doc = getDoc()
   const laid = laidHomeLoops(doc, shownIn(doc)).get(loopId)
-  return laid ? loopPointDots(doc, laid) : []
+  const carried = useVisuals.getState().homeLoopDraft?.carried
+  const away = loopsStandArched(useUI.getState().viewMode) || (carried?.loopId === loopId && carried.at)
+  return laid && !away ? loopPointDots(doc, laid) : []
 }
+
+/** Writes these as the points of a trip of a loop: one change of the loop, held to the one rule of its points by the model. */
+const writePoints = (loopId: ID, trip: HomeLoopTrip, points: readonly HomeLoopBendPoint[]): boolean => useDoc.getState().updateHomeLoop(loopId, { [homeLoopBendsKey(trip)]: points })
 
 /** Takes the point at this place of a trip of a loop in hand; with no place, none is in hand. */
 const takeInHand = (loopId: ID, trip: HomeLoopTrip, place: number | null): void => useHandleState.setState({ loopPointInHand: place === null ? null : { loopId, trip, place } })
@@ -268,11 +278,11 @@ export function removeLoopPointInHand(): boolean {
   if (!inHand) return false
   const { loopId, trip, place } = inHand
   const doc = getDoc()
-  const stood = dotsNow(loopId).find((dot) => dot.trip === trip && dot.place === place)?.at
+  const stood = loopDotsDrawn(loopId).find((dot) => dot.trip === trip && dot.place === place)?.at
   const side = homeLoopSideByHand(doc, loopId, trip, shownIn(doc), place)
   const gone = stood !== undefined && side.why === null && writePoints(loopId, trip, side.others)
   const away = (dot: LoopPointDot): number => (stood ? Math.hypot(dot.at.x - stood.x, dot.at.z - stood.z) : 0)
-  const [nearest] = gone ? dotsNow(loopId).sort((one, other) => away(one) - away(other)) : []
+  const [nearest] = gone ? loopDotsDrawn(loopId).sort((one, other) => away(one) - away(other)) : []
   takeInHand(loopId, nearest?.trip ?? trip, nearest?.place ?? null)
   return true
 }
@@ -287,7 +297,7 @@ export function moveLoopPointInHand(by: Vec2): boolean {
   if (!inHand) return false
   const { loopId, trip, place } = inHand
   const doc = getDoc()
-  const stood = dotsNow(loopId).find((dot) => dot.trip === trip && dot.place === place)?.at
+  const stood = loopDotsDrawn(loopId).find((dot) => dot.trip === trip && dot.place === place)?.at
   const side = homeLoopSideByHand(doc, loopId, trip, shownIn(doc), place)
   const answer = stood !== undefined && side.why === null ? homeLoopPointByHand(side, { x: stood.x + by.x, z: stood.z + by.z }) : null
   const loop = answer?.why === null ? patchedHomeLoop(doc, loopId, { [homeLoopBendsKey(trip)]: answer.bends }) : null
@@ -295,6 +305,52 @@ export function moveLoopPointInHand(by: Vec2): boolean {
   const moved = applyBurst(`${LOOP_POINT}:${loopId}:${trip}:${place}`, (draft) => putHomeLoop(draft, loop))
   takeInHand(loopId, trip, answer.place)
   return moved
+}
+
+/**
+ * The points of the picked loop as a person counts them: how many dots the stage draws on it, and which of them is
+ * in hand, from 1 in the order of `loopDotsDrawn`; `inHand` is null with none in hand.
+ */
+export interface LoopPointsCount {
+  inHand: number | null
+  of: number
+}
+
+/** The points of the picked loop, counted; null while no loop is picked. */
+export function pickedLoopPoints(): LoopPointsCount | null {
+  const loopId = useUI.getState().pickedHomeLoopId
+  if (loopId === null) return null
+  const dots = loopDotsDrawn(loopId)
+  const inHand = useHandleState.getState().loopPointInHand
+  const at = inHand?.loopId === loopId ? dots.findIndex((dot) => dot.trip === inHand.trip && dot.place === inHand.place) : -1
+  return { inHand: at < 0 ? null : at + 1, of: dots.length }
+}
+
+/** The loop whose handles stand on the stage: the watch of its point in hand lives as long as they do (`watchLoopPointInHand`). */
+let handlesStandOn: ID | null = null
+
+/**
+ * The dots of the picked loop that a key can go to, each under the id of its handle: those that the stage draws,
+ * while the handles of the loop stand and none is dragged. A point that nobody sees is never taken in hand.
+ */
+function dotsToGoTo(): Array<LoopPointDot & { id: string }> {
+  const loopId = useUI.getState().pickedHomeLoopId
+  if (loopId === null || loopId !== handlesStandOn || useHandleState.getState().dragging) return []
+  return loopDotsDrawn(loopId).map((dot) => ({ ...dot, id: loopPointHandle(dot.trip, dot.place) }))
+}
+
+/** Whether the picked loop has a point that a key can go to now. */
+export const loopPointToGoTo = (): boolean => dotsToGoTo().length > 0
+
+/**
+ * Takes in hand the dot of the picked loop after the point in hand, or with -1 the one before it, in the order in
+ * which the line of the loop runs; after the last comes the first, and with none in hand the first is taken, or
+ * with -1 the last. Nothing is written: the drawing and its steps of Undo are as they were.
+ */
+export function goToLoopPoint(direction: 1 | -1): void {
+  const inHand = useHandleState.getState().loopPointInHand
+  const next = stepIn(dotsToGoTo(), inHand ? loopPointHandle(inHand.trip, inHand.place) : undefined, direction)
+  if (next && handlesStandOn !== null) takeInHand(handlesStandOn, next.trip, next.place)
 }
 
 /**
@@ -309,6 +365,7 @@ export function watchLoopPointInHand(loopId: ID): () => void {
     return loop ? HOME_LOOP_TRIPS.map((trip) => homeLoopBends(loop, trip)) : []
   }
   let watched = sides()
+  handlesStandOn = loopId
   const offHandles = useHandleState.subscribe((s, prev) => {
     if (s.loopPointInHand !== prev.loopPointInHand) watched = sides()
     else if (s.pressed !== null && s.pressed !== prev.pressed && handleFamily(s.pressed) !== LOOP_POINT) letGoOfLoopPoint()
@@ -327,5 +384,6 @@ export function watchLoopPointInHand(loopId: ID): () => void {
     offDoc()
     offView()
     letGoOfLoopPoint()
+    if (handlesStandOn === loopId) handlesStandOn = null
   }
 }

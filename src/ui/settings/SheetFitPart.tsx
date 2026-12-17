@@ -1,6 +1,6 @@
 import { Segmented } from '../kit'
-import { NoRows } from './NoRows'
 import type { SettingsPart } from './part'
+import { SheetFitSample } from './SheetFitSample'
 import { chooseSheetFit, onSheetFitChange, resetSheetFit, SHEET_FITS, sheetFitAtDefault, useSheetFit } from './sheetFitChoices'
 
 /** The part's heading in Settings, which names the two choices beside it and reads on into the chosen one. */
@@ -11,12 +11,18 @@ function SheetFits() {
   return <Segmented value={useSheetFit()} options={SHEET_FITS} onChange={chooseSheetFit} />
 }
 
-/** The part "In 3D, a layer sheet fits" of Settings: one line, its heading and the two ways. */
+/** Under the heading's line: a small picture of two sheets that fit the chosen way. */
+function SheetsFitted() {
+  return <SheetFitSample fit={useSheetFit()} />
+}
+
+/** The part "In 3D, a layer sheet fits" of Settings: one line, its heading and the two ways, and under it a small picture of the chosen way. */
 export const SHEET_FIT_PART: SettingsPart = {
   id: 'sheetFit',
   title: SHEET_FIT_TITLE,
   Beside: SheetFits,
-  Body: NoRows,
+  Body: SheetsFitted,
+  preview: 'picture',
   atDefaults: sheetFitAtDefault,
   reset: resetSheetFit,
   onChange: onSheetFitChange,

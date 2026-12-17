@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { FORMATS } from '../import/formats'
 import { becomes, besideLast, typeTold } from './plan'
 import { FORMS_READ } from './words'
 
@@ -37,6 +38,14 @@ describe('what a told file becomes when it is let go', () => {
 
   it('draws no shape from a file whose whole text is no diagram, and opens none: it is kept as a file, whatever its type and its name say', () => {
     expect(becomes('no-diagram')).toBe('other')
+  })
+
+  it('opens a file of every format of the list as a diagram', () => {
+    for (const { word } of FORMATS) expect(becomes(word)).toBe('document')
+  })
+
+  it('draws no shape from a file of a format that its reader did not open and that is kept: it is the file it was', () => {
+    expect(becomes('import-kept')).toBe('other')
   })
 
   it('leaves a file that was not told to its type and its name', () => {

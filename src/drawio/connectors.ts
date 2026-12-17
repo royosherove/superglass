@@ -1,3 +1,4 @@
+import { lineUnseen } from './looks'
 import type { Cell, Reading } from './read'
 import type { Placed, Shape } from './shapes'
 
@@ -13,6 +14,7 @@ export interface Connector {
  * The connectors of the cells that were read, in the order of the file: each whose two ends are shapes that were
  * made. One that is hidden, or lies on what is left out, is left out; so is one that lies on a hidden layer and
  * joins two shapes of layers that show, which a diagram would draw whole; so is one with an end that is no shape.
+ * A connector that is left out is counted, and so is the label that a cell of its own would have given it.
  */
 export function connectorsOf(reading: Reading, placed: Placed): Connector[] {
   const { tally, byId } = reading
@@ -32,11 +34,15 @@ export function connectorsOf(reading: Reading, placed: Placed): Connector[] {
     else if (!source || !target) tally.looseConnectors++
     else if (!shows(on) && shows(source.cell) && shows(target.cell)) tally.notRead++
     else {
-      if (cell.style.looksNotCarried) tally.styles++
+      const label = cell.value || (placed.labels.get(cell) ?? '')
+      if (cell.style.looksNotCarried || lineUnseen(cell.style, label !== '')) tally.styles++
       // The points that a connector bends at are not read.
       if (cell.bends) tally.notRead++
-      connectors.push({ cell, source, target, label: cell.value || (placed.labels.get(cell) ?? '') })
+      connectors.push({ cell, source, target, label })
+      continue
     }
+    // The label that a cell of its own would have given a connector that is not drawn is not read either.
+    if (placed.labels.has(cell)) tally.notRead++
   }
   return connectors
 }

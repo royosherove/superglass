@@ -64,7 +64,7 @@ import { HOME_LOOP_BENDS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, homeLoopBends, homeLo
 import type { HomeLoopTrip, LostMember, NoHomeLoop } from './homeLoop'
 import { newId } from './ids'
 import { keepSheet } from './layerSheet'
-import { cleanText, cutTo } from './line'
+import { CLEANED_SAYS, cleanText, cutTo } from './line'
 import { isLinkText, LINK_MAX_LENGTH } from './linkedDiagram'
 import { HEADS_SAID } from './headsSaid'
 import { LINE_MEANINGS } from './lineMeaning'
@@ -529,7 +529,7 @@ function text(maxLength: number, mode: 'label' | 'name' | 'line'): Coerce<string
     } else return { ok: false, note: `was ${describe(value)}, not text` }
 
     let out = cleanText(raw, mode)
-    if (out !== raw) note = 'contained control characters, which were removed'
+    if (out !== raw) note = CLEANED_SAYS
     if (out.length > maxLength) {
       out = cutTo(out, maxLength)
       note = `was too long, shortened to ${characters(maxLength)}`

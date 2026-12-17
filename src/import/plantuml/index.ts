@@ -1,0 +1,43 @@
+import { laidOut } from '../laid'
+import { leaveOut, leftOutOf } from '../leftOut'
+import { IMPORT_LIMITS } from '../limits'
+import { soFar, teller } from '../progress'
+import type { Imported, Importer } from '../result'
+import { walk } from './walk'
+import { LEFT_OUT, REFUSALS } from './words'
+
+type Counts = { shapes: number; connectors: number }
+
+/** The counts of a report: a file of this format is laid out here, so they stop at the most of a drawing that is. */
+const counted = (at: Counts): Counts => soFar(at.shapes, at.connectors, IMPORT_LIMITS.laidOfEach)
+
+/**
+ * Reads a PlantUML file of components, of a deployment or of use cases: its first `@startuml` block becomes a
+ * diagram that is laid out here, since the file says no places. Declared shapes and the names of links are
+ * shapes, groups in braces are zones, links are connectors. The reader runs no line of the preprocessor, opens
+ * no other file and asks no address.
+ */
+async function read(bytes: Uint8Array, fileName: string, options: Parameters<Importer['read']>[2] = {}): Promise<Imported> {
+  const tell = teller(options.progress ?? (() => {}), bytes.byteLength)
+  await tell(0, counted({ shapes: 0, connectors: 0 }))
+  const steps = walk(bytes)
+  let step = steps.next()
+  while (!step.done) {
+    await tell(step.value.read, counted(step.value))
+    step = steps.next()
+  }
+  const walked = step.value
+  if ('refused' in walked) return walked
+  const laid = laidOut(fileName, walked.drawn)
+  if ('refused' in laid) return laid
+  for (const { kind, count } of laid.leftOut) leaveOut(walked.tally, kind, count)
+  const counts = {
+    parts: walked.parts,
+    shapes: walked.drawn.shapes.length + walked.drawn.zones.length,
+    connectors: walked.drawn.connectors.length,
+  }
+  await tell(bytes.byteLength, counted(counts), true)
+  return { doc: laid.doc, counts, ...(walked.part > 1 && { part: walked.part }), leftOut: leftOutOf(walked.tally), laidOut: true }
+}
+
+export const importer: Importer = { read, leftOut: LEFT_OUT, refusals: REFUSALS }

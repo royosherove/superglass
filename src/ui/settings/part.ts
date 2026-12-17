@@ -22,6 +22,12 @@ export interface SettingsPart {
   folds?: boolean
   /** The part's rows. Each choice holds at once: a part has no "Save". */
   Body: ComponentType
+  /**
+   * How a person sees or hears what the part does while they choose: a picture in its rows, a sound that its
+   * rows play, or the stage and the interface beside the window. Every part that changes something to see or
+   * hear says one of the three, and only a part that changes nothing to see or hear says none.
+   */
+  preview?: 'picture' | 'sound' | 'stage'
   /** Whether every choice of the part that this browser keeps is its default: "Reset to defaults" has nothing to bring back then. */
   atDefaults: () => boolean
   /** Brings back the defaults of the choices that this browser keeps, and keeps nothing of them there. It never writes a drawing. */

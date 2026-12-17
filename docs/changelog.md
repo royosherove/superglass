@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- A draw.io file opens closer to its drawing. A text colour that does not read against the fill of its shape,
+  or against the canvas, is replaced by Superglass's own. A cloud icon with a general name, such as a database
+  or a queue, opens as the general shape of that name, more cloud icons are found by their name, and the frame
+  of a cloud group opens as a zone. The message also counts a picture or an icon that holds shapes and opened
+  as a zone.
+- Your agent can show only the shapes of a state: `show_only` takes `state` in `where`, one word or a list,
+  and `superglass view <diagram> show-only --state planned` does the same. A state that no shape of the
+  diagram has is refused, and the answer names the states that are there.
+- Who a design document is prepared for and by, its introduction, and the name of who gave today's numbers
+  are kept as a label is: control characters and hidden tag letters are taken out when you type them and
+  when a file is opened. A file that held any opens with one line about it among its repairs.
+- Ask the agent in the chat for a C4 model: it is now told the ten C4 shapes by name and where each box goes.
+  People and systems stand on the main diagram, a system's containers in the diagram inside it, a container's
+  components inside the container, and in a deployment each container in the node that runs it.
+- With a loop picked in the 2D view, Tab goes from point to point of its line and Shift+Tab goes back. The
+  point you reach is in hand: the arrow keys move it and Delete removes it. Esc lets the point go.
+- Your agent finds a shape by the everyday words that the Library knows. A search for tmux, systemd, bash, shell or
+  daemon lists the shapes of Files and programs, and meter, kpi or tally the measures:
+  `superglass catalogue --search tmux`, or `search` of the tool `get_catalogue`.
+- In Settings, Ctrl+Comma (Cmd+Comma on a Mac), under Look, open Text sizes in this drawing or In the 3D view:
+  a small picture under each choice shows what it does as you change it.
 - A draw.io file now opens looking like its drawing. Shapes keep their kind (ellipse, diamond, cylinder,
   hexagon, parallelogram, note, cloud, person, free text) and their colours. A swimlane, or a shape that holds
   other shapes, opens as a zone. Connectors keep their colour, arrowheads and dashes. An AWS, Azure or Google

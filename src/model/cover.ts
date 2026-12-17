@@ -1,4 +1,4 @@
-import { cleanerOf, withSingleSpaces } from './line'
+import { CLEANED_SAYS, cleanerOf, cleanText, cutTo, feedsAsBlanks, withSingleSpaces } from './line'
 import type { ArchDocument } from './types'
 
 /**
@@ -34,10 +34,18 @@ export function coverOf(doc: Covered): Cover {
 /** The words of an introduction: a carriage return, with its line feed or alone, is a line feed, and every run of other white space is one space. */
 const withLinesKept = cleanerOf({ lineEnds: /\r\n?/, blanks: /[^\S\n]/ })
 
-/** One field as it is kept: one line (the introduction keeps its line breaks), trimmed, cut at its limit. */
+/** How a field is cleaned as a text of a diagram: the introduction as a label, which keeps its lines, the others as one line. */
+const cleanedAs = (field: CoverField): 'label' | 'line' => (field === 'intro' ? 'label' : 'line')
+
+/** The words of a field on one line (the introduction keeps its line breaks), trimmed. */
+const spaced = (field: CoverField, words: string): string => (field === 'intro' ? withLinesKept(words) : withSingleSpaces(words)).trim()
+
+/** One field before it is cut: cleaned as every text of a diagram is, then spaced. A soft line break stays a blank between its words. */
+const tidied = (field: CoverField, words: string): string => spaced(field, cleanText(feedsAsBlanks(words), cleanedAs(field)))
+
+/** One field as it is kept: tidied and cut at its limit, at a whole letter. */
 function kept(field: CoverField, words: string): string {
-  const tidy = field === 'intro' ? withLinesKept(words) : withSingleSpaces(words)
-  return tidy.trim().slice(0, COVER_LIMITS[field]).trim()
+  return cutTo(tidied(field, words), COVER_LIMITS[field]).trim()
 }
 
 /** The cover as it is kept: each typed field tidied, an empty one left out; undefined where nothing is left. */
@@ -59,7 +67,9 @@ export function setCover(doc: Covered, typed: Cover): void {
 
 /**
  * The cover of a file, read from whatever stands there. It never throws: what is no object, or holds no words,
- * is left out; a field that is no text is left out with a warning; one past its limit is cut with a warning.
+ * is left out; a field that is no text is left out with a warning; one from which the cleaning of a text takes
+ * more than white space is kept clean with a warning that says none of its words; one past its limit is cut
+ * with a warning.
  */
 export function readCover(raw: unknown, warn: (note: string) => void): Cover | undefined {
   if (raw === undefined || raw === null) return undefined
@@ -75,9 +85,8 @@ export function readCover(raw: unknown, warn: (note: string) => void): Cover | u
       warn(`Left out "${field}" of "cover" (${COVER_NAMES[field]}): it is not text.`)
       continue
     }
-    if (kept(field, value).length < value.trim().length && value.trim().length > COVER_LIMITS[field]) {
-      warn(`Shortened "${field}" of "cover" (${COVER_NAMES[field]}) to its ${COVER_LIMITS[field]} characters.`)
-    }
+    if (tidied(field, value) !== spaced(field, value)) warn(`"${field}" of "cover" (${COVER_NAMES[field]}) ${CLEANED_SAYS}.`)
+    if (tidied(field, value).length > COVER_LIMITS[field]) warn(`Shortened "${field}" of "cover" (${COVER_NAMES[field]}) to its ${COVER_LIMITS[field]} characters.`)
     typed[field] = value
   }
   return tidyCover(typed)

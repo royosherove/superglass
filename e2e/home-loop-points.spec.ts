@@ -19,6 +19,8 @@ const OUT = [{ at: 1 / 3, by: 1.5 }, { at: 0.7, by: 1.3 }]
 const BACK = [{ at: 0.5, by: 1.6 }]
 /** Six places of a side that stand 17 degrees apart: as many as a side holds. */
 const SIX = [46, 63, 80, 97, 114, 131].map((degrees) => ({ at: (1 - Math.cos((degrees * Math.PI) / 180)) / 2, by: 1.2 }))
+/** What the status line says of a point in hand on a loop that wears another point: the key of Delete as this keyboard prints it. */
+const POINT_IN_HAND = /^The point is in hand\. Arrow keys move it, \S+ removes it, Tab goes to the next point, Esc lets it go\.$/
 const INTERFACES = { classic: 'app=basic&sample=tiny&mode=2d', simple: 'app=basic&sample=tiny&mode=2d&shell=lean' }
 
 test.use({ viewport: { width: 1280, height: 800 } })
@@ -186,7 +188,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       const dot = (await handle(page, 'loopPoint:out:1')) as OnPage
       await page.mouse.click(dot.x, dot.y)
       await expect(inHand).toBeVisible()
-      await expect(page.getByText(/^The point is in hand\. Arrow keys move it, \S+ removes it, Esc lets it go\.$/)).toBeVisible()
+      await expect(page.getByText(POINT_IN_HAND)).toBeVisible()
       expect([await steps(page), await drawing(page)]).toEqual([before, start])
     })
 
@@ -353,6 +355,69 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       const laid = (await steps(page)) - before
       for (let step = 0; step < laid; step++) await pressChord(page, 'Mod+Z', 'windows')
       await expect.poll(() => drawing(page)).toBe(start)
+    })
+    expect(errors).toEqual([])
+  })
+}
+
+/** The dot of the picked loop that "Delete removes it" stands beside, above it and to its right: the point in hand. Null while none is. */
+async function dotInHand(page: Page): Promise<string | null> {
+  const said = page.getByText('Delete removes it')
+  const says = (await said.count()) === 1 ? await said.boundingBox() : null
+  if (!says) return null
+  const corner = { x: says.x, y: says.y + says.height }
+  const ids = await dots(page)
+  const far = await Promise.all(ids.map(async (id) => apart(((await handle(page, id)) ?? { x: Infinity, y: Infinity }) as OnPage, corner)))
+  return ids[far.indexOf(Math.min(...far))] ?? null
+}
+
+for (const [name, query] of Object.entries(INTERFACES)) {
+  test(`with a loop picked Tab takes its first point in hand and goes on from point to point, after the last the first, and Shift+Tab goes back; the status line names Tab and the stage says each point for a screen reader; the arrow keys move the point that Tab reached and Delete removes it; Escape lets the point go and leaves the loop picked, and after a second Escape Tab selects a shape (the ${name} interface)`, async ({ page }) => {
+    const errors = await openTwoLoops(page, query, { outBends: OUT, backBends: BACK })
+    const start = await drawing(page)
+    const before = await steps(page)
+    const heard = page.getByTestId('stage-status')
+    await pick(page, BENT.id, 280)
+    await expect.poll(() => dots(page)).toEqual(['loopPoint:back:0', 'loopPoint:out:0', 'loopPoint:out:1'])
+    expect(await dotInHand(page)).toBeNull()
+
+    await test.step('Tab goes along the way out and then the way back, after the last point to the first, and Shift+Tab goes back; nothing is written', async () => {
+      const walk: [string, string, number][] = [['Tab', 'loopPoint:out:0', 1], ['Tab', 'loopPoint:out:1', 2], ['Tab', 'loopPoint:back:0', 3], ['Tab', 'loopPoint:out:0', 1], ['Shift+Tab', 'loopPoint:back:0', 3], ['Shift+Tab', 'loopPoint:out:1', 2]]
+      for (const [key, dot, nth] of walk) {
+        await page.keyboard.press(key)
+        await expect.poll(() => dotInHand(page), `${key} to ${dot}`).toBe(dot)
+        await expect(heard).toContainText(`Point ${nth} of 3 of the loop, in hand`)
+        await expect(page.getByText(POINT_IN_HAND)).toBeVisible()
+      }
+      expect([await steps(page), await drawing(page), await picked(page)]).toEqual([before, start, BENT.id])
+    })
+
+    await test.step('the arrow keys move the point that Tab reached, and Delete removes that point', async () => {
+      const was = await Promise.all(['loopPoint:out:0', 'loopPoint:out:1', 'loopPoint:back:0'].map((id) => handle(page, id) as Promise<OnPage>))
+      await page.keyboard.press('Shift+ArrowUp')
+      await expect.poll(async () => ((await handle(page, 'loopPoint:out:1')) as OnPage).y).toBeLessThan(was[1].y - 1)
+      const now = await Promise.all(['loopPoint:out:0', 'loopPoint:back:0'].map((id) => handle(page, id) as Promise<OnPage>))
+      expect([apart(now[0], was[0]), apart(now[1], was[2])].every((moved) => moved < 0.5)).toBe(true)
+      await page.keyboard.press('Delete')
+      await expect.poll(() => dots(page)).toEqual(['loopPoint:back:0', 'loopPoint:out:0'])
+      await expect(heard).toContainText(/Point [12] of 2 of the loop, in hand/)
+      expect(await picked(page)).toBe(BENT.id)
+    })
+
+    await test.step('Escape lets the point go and leaves the loop picked; Tab then takes the first point again; after a second Escape Tab selects a shape', async () => {
+      await page.keyboard.press('Escape')
+      await expect(heard).toContainText('No point in hand')
+      await expect(page.getByText('Delete removes it')).toBeHidden()
+      await expect(page.getByText(/^Loop from /)).toBeVisible()
+      expect(await picked(page)).toBe(BENT.id)
+      await page.keyboard.press('Tab')
+      await expect.poll(() => dotInHand(page)).toBe('loopPoint:out:0')
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      await expect.poll(() => picked(page)).toBeNull()
+      await page.keyboard.press('Tab')
+      await expect.poll(async () => (await ui<{ nodeIds: string[] }>(page, 'selection')).nodeIds.length).toBe(1)
+      expect(await dotInHand(page)).toBeNull()
     })
     expect(errors).toEqual([])
   })

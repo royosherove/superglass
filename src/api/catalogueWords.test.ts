@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest'
+import { CONCEPTS } from '../model/defaults'
+import { findConcepts, isAwsConcept, listConcepts } from './catalogue'
+
+const SYSTEM_SERVICE = 'programs-system-service'
+const SCHEDULE = 'schedule'
+const SCRIPT = 'programs-script'
+
+/** A shape, and the everyday words of its file that lead to it. */
+const LED_TO_BY: Record<string, readonly string[]> = {
+  'programs-terminal-session': ['tmux'],
+  [SYSTEM_SERVICE]: ['systemd'],
+  [SCRIPT]: ['bash', 'zsh'],
+  'programs-process': ['pid'],
+  'programs-data-file': ['csv'],
+  'programs-config-file': ['yaml', 'toml'],
+  gauge: ['meter'],
+  metric: ['kpi'],
+  counter: ['tally'],
+}
+
+/** A search, and a shape that an everyday word finds for it behind shapes that a word of the search names. */
+const AMONG_THE_FIRST_THREE: readonly (readonly [search: string, shape: string])[] = [
+  ['daemon', SYSTEM_SERVICE],
+  ['systemd unit', SYSTEM_SERVICE],
+  ['env', 'programs-environment-variable'],
+]
+
+/** The everyday words that one of AWS's matches where no name, hint or section of the catalogue does: it leads, as it did before these words were read. */
+const AWS_LEADS: Record<string, string> = {
+  activity: 'aws-detective',
+  alert: 'aws-chatbot',
+  alerts: 'aws-chatbot',
+  autonomous: 'aws-oracle-database-at-aws',
+  calling: 'aws-tools-and-sdks',
+  chatbot: 'aws-chatbot',
+  codebuild: 'aws-codebuild',
+  compliance: 'aws-artifact',
+  controller: 'aws-application-recovery-controller',
+  dashboards: 'aws-quick',
+  delay: 'aws-interactive-video-service',
+  delivery: 'aws-elemental-mediapackage',
+  development: 'aws-cloud-development-kit',
+  digital: 'aws-iot-twinmaker',
+  ecr: 'aws-elastic-container-registry',
+  firehose: 'aws-data-firehose',
+  fleet: 'aws-iot-fleetwise',
+  gather: 'aws-security-hub',
+  governs: 'aws-lake-formation',
+  iam: 'aws-identity-and-access-management',
+  instance: 'aws-reserved-instance-reporting',
+  kms: 'aws-key-management-service',
+  lambda: 'aws-lambda',
+  launch: 'aws-launch-wizard',
+  manager: 'aws-systems-manager',
+  marketplace: 'aws-marketplace',
+  memcached: 'aws-elasticache',
+  notifications: 'aws-user-notifications',
+  npm: 'aws-codeartifact',
+  operate: 'aws-managed-services',
+  partner: 'aws-partner-central',
+  party: 'aws-data-exchange',
+  permissions: 'aws-verified-permissions',
+  poll: 'aws-polly',
+  publish: 'aws-serverless-application-repository',
+  retrieval: 'aws-bedrock-titan-text-embeddings',
+  role: 'aws-identity-and-access-management',
+  runbook: 'aws-systems-manager',
+  s3: 'aws-simple-storage-service',
+  saas: 'aws-appflow',
+  speech: 'aws-nova-sonic',
+  sqs: 'aws-simple-queue-service',
+  third: 'aws-data-exchange',
+  train: 'aws-sagemaker-ai-training-job',
+  transfer: 'aws-data-transfer-terminal',
+  volume: 'aws-express-workflows',
+  vpc: 'aws-virtual-private-cloud',
+}
+
+/** A search, and the shapes that lead its list, in their order: what a name says stands before what an everyday word says. */
+const LEAD_IN_ORDER: readonly (readonly [search: string, first: readonly string[]])[] = [
+  ['timer', ['programs-timer', SCHEDULE]],
+  ['cron', [SCHEDULE]],
+  // One of AWS's that matches the word leads, and the shape that the everyday word finds stands right under it.
+  ['kms', [AWS_LEADS.kms, 'credential-vault']],
+  ['memcached', [AWS_LEADS.memcached, 'cache']],
+  // A word that stands for a word of a name: under the shape that has the word in its name, and first with a second word.
+  ['shell', ['strands-shell', SCRIPT]],
+  ['shell command', [SCRIPT]],
+]
+
+const ids = (search: string): string[] => findConcepts(search).map((concept) => concept.id)
+const everydayWords = (text: string): string[] => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+
+describe('a search of the catalogue by the everyday words of a shape file', () => {
+  const leads = Object.entries(LED_TO_BY).flatMap(([shape, words]) => words.map((word) => [word, shape] as const))
+  const said = CONCEPTS.flatMap((concept) => everydayWords(concept.words ?? '').map((word) => [word, concept.id] as const))
+
+  it.each(leads)('"%s" leads to %s', (word, shape) => {
+    expect(ids(word)[0]).toBe(shape)
+  })
+
+  it.each(AMONG_THE_FIRST_THREE)('"%s" lists %s among the first three', (search, shape) => {
+    expect(ids(search).slice(0, 3)).toContain(shape)
+  })
+
+  it('finds a shape by the start of an everyday word and not by its middle', () => {
+    const [word, shape] = leads[0]
+    expect(ids(word.slice(0, -1))).toContain(shape)
+    expect(ids(word.slice(1))).not.toContain(shape)
+  })
+
+  it.each(LEAD_IN_ORDER)('"%s" lists first, in their order: %j', (search, first) => {
+    expect(ids(search).slice(0, first.length)).toEqual(first)
+  })
+
+  it('answers a shape that an everyday word finds as the catalogue lists it, with no field more', () => {
+    const [word, shape] = leads[0]
+    expect(findConcepts(word)[0]).toEqual(listConcepts().find((concept) => concept.id === shape))
+  })
+
+  it('lists its shape for every everyday word of every shape that comes with the app', () => {
+    expect(said.length).toBeGreaterThan(leads.length)
+    expect(said.filter(([word, shape]) => !ids(word).includes(shape))).toEqual([])
+  })
+
+  it('leaves the first place to one of AWS\'s for every everyday word that it led for, and for no other', () => {
+    const led = said.flatMap(([word]) => {
+      const [first] = findConcepts(word)
+      return isAwsConcept(first) ? [[word, first.id] as const] : []
+    })
+    expect(Object.fromEntries(led)).toEqual(AWS_LEADS)
+  })
+})

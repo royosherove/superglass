@@ -1,0 +1,147 @@
+import type { ShapeKind } from '../../model/types'
+import { leaveOut } from '../leftOut'
+import type { Tally } from '../leftOut'
+import { MERMAID_LIMITS } from './limits'
+import { blanks, endsLine, isBlank, moveTo, pastSpace, quoted, wordsUpTo } from './signs'
+import type { Place } from './signs'
+import { labelOfWords } from './words'
+
+/** A node as one place of a statement writes it: its id, and its kind and words where it writes them. */
+export interface Mention {
+  id: string
+  kind?: ShapeKind
+  label?: string
+  /** Its details say only how something is shown: written alone, it draws nothing. */
+  aside?: true
+}
+
+/** How a bracket form closes, and what it draws. `other`: the app has no such shape, so it is a plain one, counted. */
+interface Close {
+  mark: string
+  kind: ShapeKind
+  other?: true
+}
+
+/** The bracket forms, the longer opening before the shorter that begins it. */
+const FORMS: ReadonlyArray<{ open: string; closes: readonly Close[] }> = [
+  { open: '(((', closes: [{ mark: ')))', kind: 'ellipse', other: true }] },
+  { open: '((', closes: [{ mark: '))', kind: 'ellipse' }] },
+  { open: '([', closes: [{ mark: '])', kind: 'roundedBox' }] },
+  { open: '(-', closes: [{ mark: '-)', kind: 'ellipse' }] },
+  { open: '(', closes: [{ mark: ')', kind: 'roundedBox' }] },
+  { open: '[[', closes: [{ mark: ']]', kind: 'box', other: true }] },
+  { open: '[(', closes: [{ mark: ')]', kind: 'cylinder' }] },
+  { open: '[/', closes: [{ mark: '/]', kind: 'parallelogram' }, { mark: '\\]', kind: 'box', other: true }] }, // prettier-ignore
+  { open: '[\\', closes: [{ mark: '\\]', kind: 'parallelogram' }, { mark: '/]', kind: 'box', other: true }] }, // prettier-ignore
+  { open: '[', closes: [{ mark: ']', kind: 'box' }] },
+  { open: '{{', closes: [{ mark: '}}', kind: 'hexagon' }] },
+  { open: '{', closes: [{ mark: '}', kind: 'diamond' }] },
+  { open: '>', closes: [{ mark: ']', kind: 'box', other: true }] },
+]
+
+const NEVER_IN_AN_ID: ReadonlySet<string> = new Set([' ', '\t', '\n', '\r', ';', '&', '|', '"', '@', '<', '>', '=', '~', '[', ']', '(', ')', '{', '}'])
+const CLASS = ':::'
+
+/** Whether the sign at a place can stand in an id: any sign that parts nothing, begins no bracket form, no class and no link. */
+function inId(text: string, at: number): boolean {
+  const sign = text[at]
+  if (sign === undefined || NEVER_IN_AN_ID.has(sign)) return false
+  if (sign === ':') return !text.startsWith(CLASS, at)
+  return sign !== '-' || (text[at + 1] !== '-' && text[at + 1] !== '.')
+}
+
+/** How many signs of an id stand at a place of the statement. */
+export function idLength(place: Place, from = place.at): number {
+  let at = from
+  while (at < place.stop && inId(place.text, at)) at++
+  return at - from
+}
+
+/** The keys of the details of a node that say something of a node, each with the kind that it is counted as; null: it is kept. */
+const DETAILS: ReadonlyMap<string, string | null> = new Map([['label', null], ['shape', 'otherShapes'], ['img', 'pictures'], ['icon', 'icons']]) // prettier-ignore
+
+/**
+ * What the details of a node say (`@{ key: value, … }`), stepped over to their `}` or to the end of the text: the
+ * label is kept, a shape, a picture and an icon are counted. Details with none of them are a style, counted once.
+ */
+function details(place: Place, mention: Mention, said: Tally): void {
+  const { text } = place
+  let at = place.at + 2
+  let ofANode = false
+  for (;;) {
+    at = pastSpace(text, at)
+    if (at >= text.length) break
+    if (text[at] === '}') {
+      at++
+      break
+    }
+    const from = at
+    while (at < text.length && text[at] !== ':' && text[at] !== ',' && text[at] !== '}' && !endsLine(text[at]) && !isBlank(text[at])) at++
+    const key = text.slice(from, at)
+    at = pastSpace(text, at)
+    let value = ''
+    if (text[at] === ':') {
+      at = pastSpace(text, at + 1)
+      if (text[at] === '"') {
+        place.at = at
+        value = quoted(place)
+        at = place.at
+      } else {
+        const begins = at
+        while (at < text.length && text[at] !== ',' && text[at] !== '}' && !endsLine(text[at])) at++
+        value = text.slice(begins, at).trim()
+      }
+    }
+    if (text[at] === ',' || at === from) at++
+    const counted = DETAILS.get(key)
+    if (counted === undefined) continue
+    ofANode = true
+    if (counted === null) mention.label = labelOfWords(value, said)
+    else leaveOut(said, counted)
+  }
+  if (!ofANode) {
+    mention.aside = true
+    leaveOut(said, 'styles')
+  }
+  moveTo(place, at)
+}
+
+/** The node at the place: an id, then nothing, one bracket form with its words or its details, and a class or none. Null where none is read. */
+export function nodeAt(place: Place, said: Tally): Mention | null {
+  const { text } = place
+  const length = idLength(place)
+  if (length === 0 || length > MERMAID_LIMITS.id) return null
+  const mention: Mention = { id: text.slice(place.at, place.at + length) }
+  place.at += length
+  const form = FORMS.find(({ open }) => text.startsWith(open, place.at))
+  if (text.startsWith('@{', place.at)) details(place, mention, said)
+  else if (form) {
+    place.at += form.open.length
+    const read = wordsUpTo(place, form.closes.map((close) => close.mark)) // prettier-ignore
+    const close = read && form.closes.find((one) => one.mark === read.mark)
+    if (!read || !close) return null
+    mention.kind = close.kind
+    mention.label = labelOfWords(read.words, said)
+    if (close.other) leaveOut(said, 'otherShapes')
+  }
+  if (text.startsWith(CLASS, place.at)) {
+    place.at += CLASS.length
+    place.at += idLength(place)
+    leaveOut(said, 'styles')
+  }
+  return mention
+}
+
+/** The nodes at the place, parted by `&`. Null where one of them is not read. */
+export function nodesAt(place: Place, said: Tally): Mention[] | null {
+  const nodes: Mention[] = []
+  for (;;) {
+    const node = nodeAt(place, said)
+    if (!node) return null
+    nodes.push(node)
+    blanks(place)
+    if (place.text[place.at] !== '&' || place.at >= place.stop) return nodes
+    place.at++
+    blanks(place)
+  }
+}

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { givesToday, readToday, setToday, tidyToday, TODAY_LIMITS, todayOf } from './today'
 import type { Today } from './today'
+import { cleanText } from './line'
+import { regionFlag } from './testing/tagBlock'
+import { markOf, MARKS_THAT_GO, withMarksThatGo } from './testing/unseenMarks'
 import { FACTORY_LIMITS } from './validate'
 
 const KEPT = [{ id: 'k1' }]
@@ -45,6 +48,32 @@ describe('the numbers of today (model/today.ts)', () => {
 
   it('keeps the name as one line of 120 characters at the most, and working days whole', () => {
     expect(tidyToday({ from: `  the lead\n of delivery ${'x'.repeat(200)}`, workingDays: 219.6 })).toEqual({ from: `the lead of delivery ${'x'.repeat(99)}`, workingDays: 220 })
+  })
+
+  it('keeps in the name none of the marks that a text of a diagram loses, and of the others what a line keeps', () => {
+    for (const mark of MARKS_THAT_GO) expect(tidyToday({ from: `the lead of North${mark}wind` })).toEqual({ from: 'the lead of Northwind' })
+    for (const mark of [0x202e, 0x2066, 0x200b].map(markOf)) expect(tidyToday({ from: `North${mark}wind` })).toEqual({ from: cleanText(`North${mark}wind`, 'line') })
+    expect(tidyToday({ from: `North${markOf(0x85)}wind` })).toEqual({ from: 'North wind' })
+    for (const feed of [0x0b, 0x0c].map(markOf)) expect(tidyToday({ from: `North${feed}wind` })).toEqual({ from: 'North wind' })
+  })
+
+  it('leaves a flag written with tag letters out of the name whole where the limit would cut it', () => {
+    expect(tidyToday({ from: `${'x'.repeat(115)}${regionFlag('gbwls')}` })).toEqual({ from: 'x'.repeat(115) })
+  })
+
+  it('keeps the name the second time as it kept it the first, to the letter, and says nothing of it then', () => {
+    for (const from of [withMarksThatGo(' the lead of North', 'wind '), `${'x'.repeat(115)}${regionFlag('gbeng')}`, `a ${markOf(0x07)}\r\n${markOf(0x1b)} b\t${markOf(0x2028)}c`, `a${markOf(0xdb40)}${markOf(0x1b)}${markOf(0xdc41)}b`]) {
+      const once = tidyToday({ perDay: 3, from })
+      expect(tidyToday(once ?? {})).toEqual(once)
+      expect(read(once)).toEqual({ today: once, notes: [] })
+    }
+  })
+
+  it('says of a name of a file that held such marks one line among the repairs, with none of its words', () => {
+    expect(read({ perDay: 3, from: withMarksThatGo('the lead of North', 'wind') })).toEqual({
+      today: { perDay: 3, from: 'the lead of Northwind' },
+      notes: ['The numbers of today: "Who gave these numbers" contained control characters, which were removed.'],
+    })
   })
 
   it('nothing typed leaves no field in the file', () => {

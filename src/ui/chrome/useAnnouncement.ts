@@ -3,6 +3,8 @@ import { useRun } from '../../factory'
 import { conceptById, KINDS } from '../../model/defaults'
 import { diagramDepth, isInsideSubDiagram, openDiagramName } from '../../model/diagrams'
 import type { ArchDocument, NodeItem } from '../../model/types'
+import { useHandleState } from '../../scene/handles/handleStore'
+import { pickedLoopPoints } from '../../scene/handles/loopPoints'
 import { cutIn } from '../../scene/stage/sheets/layerCut'
 import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
@@ -97,6 +99,7 @@ function stageFacts(keeping: Keeping, lastNews: string | null, stopsCome: number
       ? { shown: shownIds.reduce((n, id) => (doc.nodes[id] ? n + 1 : n), 0), total: ui.phaseHolds?.shapes.length ?? Object.keys(doc.nodes).length }
       : null,
     cut: cutIn(ui, doc),
+    loopPoints: pickedLoopPoints(),
     playing: useSim.getState().playing,
     appMode: ui.appMode,
     factoryView: ui.factoryView,
@@ -191,6 +194,10 @@ export function useAnnouncement(keeping: Keeping): string {
       useDoc.subscribe(schedule),
       useUI.subscribe(schedule),
       useSim.subscribe(schedule),
+      // The point of a picked loop in hand is kept with the handles of the stage: another point in hand is the news.
+      useHandleState.subscribe((hands, before) => {
+        if (hands.loopPointInHand !== before.loopPointInHand) schedule()
+      }),
       // A breakpoint is set or cleared in the breakpoints' own store, and a run or the data flow comes to another stop there; what else that store keeps is no news here.
       useRunDebug.subscribe((debug, before) => {
         const anotherStop = debug.stopped !== before.stopped || debug.flowStopped !== before.flowStopped

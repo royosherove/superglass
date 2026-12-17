@@ -13,6 +13,8 @@ import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../a
 import { enter, key, leave, type, undoSteps } from '../factory/build/panel/testkit'
 import { LINE_TEXT_SIZE_PART_ID } from './LineTextSizePart'
 import { resetAll } from './parts'
+import { standInBrowser } from './pictureTestkit'
+import { SAMPLE_WORD } from './sampleSketch'
 import { SettingsDialog } from './SettingsDialog'
 import { SHAPE_TEXT_SIZE_PART_ID, SHAPE_TEXT_SIZE_SAYS, SHAPE_TEXT_SIZE_TITLE, shapeTextSizeStays } from './ShapeTextSizePart'
 import { RESET } from './words'
@@ -99,16 +101,30 @@ describe('the part "Text size on shapes in this drawing" of Settings', () => {
     expect(parts.slice(1, 3)).toEqual([LINE_TEXT_SIZE_PART_ID, SHAPE_TEXT_SIZE_PART_ID])
   })
 
-  it('is one line and one sentence: the heading, at its end one number field that the heading names, which shows 15 where the drawing says nothing, and under the line the sentence and no other word', () => {
-    expect(part().children).toHaveLength(2)
-    const [line, under] = [...part().children]
+  it('is one line and one sentence: the heading, at its end one number field that the heading names, which shows 15 where the drawing says nothing, and under the line the sentence, one small picture and no other word but the sample word of the picture', () => {
+    expect(part().children).toHaveLength(3)
+    const [line, under, picture] = [...part().children]
+    expect([picture.tagName, picture.getAttribute('class')]).toEqual(['svg', 'settings__sample'])
     expect([line.className, line.firstElementChild?.tagName, line.firstElementChild?.textContent]).toEqual(['settings__part-line', 'H3', SHAPE_TEXT_SIZE_TITLE])
     expect(part().querySelectorAll('input, button, [role="switch"], [role="radio"]')).toHaveLength(1)
     expect([field().getAttribute('aria-label'), Number(field().value)]).toEqual([SHAPE_TEXT_SIZE_TITLE, 15])
     expect(field().closest('.settings__line-text-size')?.parentElement).toBe(line)
     expect([under.tagName, under.className, under.textContent]).toEqual(['P', 'settings__flag-whose', SHAPE_TEXT_SIZE_SAYS])
     expect([SHAPE_TEXT_SIZE_TITLE, SHAPE_TEXT_SIZE_SAYS]).toEqual(['Text size on shapes in this drawing', '15 is the usual size. Another number makes every text on shapes larger or smaller by the same share.'])
-    expect(part().textContent).toBe(SHAPE_TEXT_SIZE_TITLE + SHAPE_TEXT_SIZE_SAYS)
+    expect(part().textContent).toBe(SHAPE_TEXT_SIZE_TITLE + SHAPE_TEXT_SIZE_SAYS + SAMPLE_WORD)
+  })
+
+  it('the small picture under the sentence draws one word under a shape at the size of the field and follows the drawing, not an arrow key: it asks for no frame, says nothing to a screen reader and is no stop of Tab', () => {
+    const browser = standInBrowser('settings__sample')
+    const picture = () => part().querySelector<SVGElement>('svg.settings__sample')!
+    expect([picture().parentElement, picture().getAttribute('data-sample'), picture().getAttribute('aria-hidden')]).toEqual([part(), '15', 'true'])
+    act(() => field().focus())
+    key(field(), 'ArrowUp')
+    expect(picture().getAttribute('data-sample')).toBe('15')
+    enter(field(), '20')
+    expect([picture().getAttribute('data-sample'), browser.framesAsked()]).toEqual(['20', 0])
+    expect(picture().querySelectorAll('a, button, input, title, [tabindex], [role]')).toHaveLength(0)
+    expect(picture().hasAttribute('tabindex')).toBe(false)
   })
 
   it('shows the number that the drawing says, also one beyond what the field takes', () => {

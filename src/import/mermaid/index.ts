@@ -1,0 +1,35 @@
+import { NAME } from '../../name.mjs'
+import { laidOut } from '../laid'
+import { leaveOut, leftOutOf } from '../leftOut'
+import { IMPORT_LIMITS } from '../limits'
+import { soFar, teller } from '../progress'
+import type { Importer } from '../result'
+import { OTHER_KINDS } from './kinds'
+import { drawnOf } from './read'
+
+/**
+ * The reader of Mermaid files: a flowchart becomes a diagram that is laid out here, in the app's own colours. It
+ * reads the bytes that it is handed and nothing else: it opens no file, asks no address and runs nothing.
+ */
+export const importer: Importer = {
+  async read(bytes, fileName, options) {
+    const tell = options?.progress && teller(options.progress, bytes.length)
+    const told = (shapes: number, connectors: number): ReturnType<typeof soFar> => soFar(shapes, connectors, IMPORT_LIMITS.laidOfEach)
+    await tell?.(0, told(0, 0))
+    const read = drawnOf(bytes)
+    if ('refused' in read) return read
+    const counts = { shapes: read.drawn.shapes.length + read.drawn.zones.length, connectors: read.drawn.connectors.length }
+    await tell?.(bytes.length, told(counts.shapes, counts.connectors))
+    const laid = laidOut(fileName, read.drawn)
+    if ('refused' in laid) return laid
+    for (const { kind, count } of laid.leftOut) leaveOut(read.tally, kind, count)
+    await tell?.(bytes.length, told(counts.shapes, counts.connectors), true)
+    return { doc: laid.doc, counts: { parts: 1, ...counts }, leftOut: leftOutOf(read.tally), laidOut: true }
+  },
+  leftOut: {
+    merged: { one: '1 subgraph, merged into the one around it', several: (n) => `${n} subgraphs, merged into the one around them` },
+    layoutHints: { one: '1 hint for the layout', several: (n) => `${n} hints for the layout` },
+    inside: { one: '1 diagram inside the diagram, now a plain box', several: (n) => `${n} diagrams inside the diagram, now plain boxes` },
+  },
+  refusals: Object.fromEntries(OTHER_KINDS.map(({ key, phrase, yet }) => [key, { why: `is ${phrase}, which ${NAME.display} does not open${yet ? ' yet' : ''}` }])),
+}

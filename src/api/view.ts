@@ -12,7 +12,7 @@ import { partWhileMarked } from '../factory/picture'
 import { AT_THIS_STOP } from '../factory/words/watch'
 import { NAME } from '../name.mjs'
 import { stopCount } from '../runDebug/words'
-import { shapeTest } from '../model/shapeFilter'
+import { nameKey, shapeTest } from '../model/shapeFilter'
 import { isUsableId } from '../model/validate'
 import { closest, Fields, isRecord, LONGEST_FOUND_ID, show } from './fields'
 import { readShapeFilter } from './filterRead'
@@ -378,15 +378,18 @@ export const MAX_TOAST = 300
 const MAX_IDS = 5000
 
 /**
- * The fields of a rule that say what a shape is, in whatever drawing it stands: what "where" of `showOnly`
- * takes. The refusal here, the schema of the MCP tool and the options of the command line read this list.
+ * The fields of a rule that say what a shape is, in whatever drawing it stands. The schema of the MCP tools
+ * reads this list.
  */
 export const SHAPE_IS_FIELDS = ['concept', 'kind', 'family', 'does'] as const
 export type ShapeIsField = (typeof SHAPE_IS_FIELDS)[number]
+/** What "where" of `showOnly` takes: what a shape is, and its state. */
+export const SHOW_ONLY_FIELDS = [...SHAPE_IS_FIELDS, 'state'] as const
+export type ShowOnlyField = (typeof SHOW_ONLY_FIELDS)[number]
 
-const SHAPE_IS_SAID = `${SHAPE_IS_FIELDS.slice(0, -1)
+const SHAPE_IS_SAID = `${SHOW_ONLY_FIELDS.slice(0, -1)
   .map((field) => `"${field}"`)
-  .join(', ')} and "${SHAPE_IS_FIELDS[SHAPE_IS_FIELDS.length - 1]}"`
+  .join(', ')} and "${SHOW_ONLY_FIELDS[SHOW_ONLY_FIELDS.length - 1]}"`
 const RULE_LIKE = '{ "family": "Agents" }'
 
 /** What a tab says a person is looking at. Ids are of the diagram that is on the stage. */
@@ -750,11 +753,27 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
     const matching = (rule: unknown): ID[] => {
       if (raw.shapes !== undefined) return fail(`give "shapes" or "where", not both: "shapes" names the shapes one by one, "where" is a rule such as ${RULE_LIKE}.`)
       if (!isRecord(rule)) return fail(`"where" must be a rule such as ${RULE_LIKE}, not ${show(rule)}.`)
-      const other = Object.keys(rule).find((key) => !(SHAPE_IS_FIELDS as readonly string[]).includes(key))
+      const other = Object.keys(rule).find((key) => !(SHOW_ONLY_FIELDS as readonly string[]).includes(key))
       if (other !== undefined) return fail(`${show(`where.${other}`)} is not a field of this rule. It takes ${SHAPE_IS_SAID}; name any other shape in "shapes".`)
       const filter = readShapeFilter(new Fields(rule, fail, 'where.'), fail, 'where.', 0, { takesNot: false })
       if (Object.keys(filter).length === 0) return fail(`"where" is empty: give at least one of ${SHAPE_IS_SAID}. A rule with no field would show everything: that is { "type": "showAll" }.`)
-      const ids = Object.values(content.nodes).filter(shapeTest(content, filter)).map((node) => node.id)
+      const nodes = Object.values(content.nodes)
+      if (filter.state !== undefined) {
+        // Each state of the diagram once, as its first shape writes it, under the key that a rule compares a state by.
+        const there = new Map<string, string>()
+        for (const { state } of nodes) if (state !== undefined && !there.has(nameKey(state))) there.set(nameKey(state), state)
+        const unknown = [filter.state].flat().find((word) => !there.has(nameKey(word)))
+        if (unknown !== undefined) {
+          const states = [...there.values()]
+          const near = closest(unknown, states)
+          return fail(
+            `"where.state" ${show(unknown)} is not the state of a shape in ${where}.` +
+              (near.length > 0 ? ` Did you mean ${near.map((state) => show(state)).join(' or ')}?` : '') +
+              (states.length > 0 ? ` States there: ${named(states.map((state) => show(state)))}.` : ' No shape there has a state.'),
+          )
+        }
+      }
+      const ids = nodes.filter(shapeTest(content, filter)).map((node) => node.id)
       if (ids.length === 0) return fail(`the rule matched no shape in ${where}, so the view was left as it is. Read the outline for the concepts and kinds that are there.`)
       if (ids.length > MAX_IDS) return fail(`the rule matched ${ids.length} shapes, and one action shows ${MAX_IDS} at most. Narrow the rule: add a field, or name a concept.`)
       return ids

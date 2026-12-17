@@ -51,7 +51,7 @@ export function documentOf(fileName: string, { layers, shapes, layerOf }: Placed
   }
   connectors.forEach(({ cell, source, target, label }, at) => {
     const id = `e${at + 1}`
-    doc.edges[id] = createEdge({ id, source: idOf(source), target: idOf(target), label, style: connectorLook(cell.style) })
+    doc.edges[id] = createEdge({ id, source: idOf(source), target: idOf(target), label, style: connectorLook(cell.style, label !== '') })
   })
   doc.factory = { scenarios: [], kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }
   markNotMeantToRun(doc.factory, true)

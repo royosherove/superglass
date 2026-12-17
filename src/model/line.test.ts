@@ -338,6 +338,40 @@ describe('a cleaning with an expression that the walk cannot read one unit at a 
     expect(() => cleanerOf(cleaning)).toThrow(said)
   })
 
+  it.each([
+    ['a class that holds the letters of the pair', /[a|\r\n?|b]/],
+    ['a class of the letters of the pair and its bars alone', /[|\r\n?|]/],
+    ['a class that holds a closing bracket and the letters of the pair', /[\]|\r\n?|]/],
+    ['a class of the letters of the pair behind another class', /[a]|[|\r\n?|]/],
+    ['a carriage return alone', /\r|\r\n?/],
+    ['a class of a carriage return', /[\r]|\r\n?/],
+    ['every white space', /\s|\r\n?/],
+    ['a negated class', /[^a]|\r\n?/],
+    ['a carriage return by two digits', new RegExp(String.raw`\x0d|\r\n?`)],
+    ['a carriage return by four digits', new RegExp(String.raw`\u000d|\r\n?`)],
+    ['every unit that is no digit', /\D|\r\n?/],
+    ['every unit that is no letter of a word', /\W|\r\n?/],
+    ['a carriage return alone behind the pair', /\r\n?|\r/],
+  ])('is refused where a line end says a carriage return beside the pair of it and its line feed: %s', (_name, lineEnds) => {
+    expect(() => cleanerOf({ lineEnds })).toThrow(`${String(lineEnds)} (lineEnds) ends a line at a carriage return without its line feed`)
+  })
+
+  it('reads a line end whose only carriage return is the pair as its expression does, for every text of up to five units of five', () => {
+    const units = ['a', 'b', '\r', '\n', marks(0x85)]
+    let texts = ['']
+    const all = [...texts]
+    for (let length = 1; length <= 5; length += 1) {
+      texts = texts.flatMap((text) => units.map((unit) => text + unit))
+      all.push(...texts)
+    }
+    for (const lineEnds of [/\r\n?/, /\r\n?|\u0085/, /\u0085|\r\n?|[b]/, /[^\r\n]|\r\n?/]) {
+      const clean = cleanerOf({ lineEnds })
+      const replaced = new RegExp(lineEnds.source, 'g')
+      expect(all.filter((text) => clean(text) !== text.replace(replaced, '\n'))).toEqual([])
+    }
+    expect(all).toHaveLength(3906)
+  })
+
   it('makes a cleaner of classes, escapes and letters with "|" between them, with the flag g or none', () => {
     const backslash = String.fromCharCode(0x5c)
     expect(cleanerOf({ dropped: /[<>|]|\\|x|\u00a0|\//g })(`a<b|c${backslash}dxe${marks(0xa0)}f/g>`)).toBe('abcdefg')

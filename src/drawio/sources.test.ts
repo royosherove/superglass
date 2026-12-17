@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { fileOf, importsOf, loadedWith } from '../testing/imports'
 
 /** What the reader of a draw.io file may import from outside its folder. */
-const READS = /^src\/(model\/|solid\/model\/xml\.ts$|files\/limits\.ts$|drop\/words\.ts$|name\.mjs$)/
+const READS = /^src\/(model\/|look\/palette\.ts$|solid\/model\/xml\.ts$|files\/limits\.ts$|drop\/words\.ts$|name\.mjs$)/
 
 describe('the sources of the reader of a draw.io file', () => {
   it('load no store, nothing of the scene, of the interface or of the commands, and no package: a command line and a server can load it', () => {
@@ -12,7 +12,7 @@ describe('the sources of the reader of a draw.io file', () => {
     expect([...packages.keys()]).toEqual([])
   })
 
-  it('import the model, the walk of XML, the bounds of a file, the marks of a name and the name of the product, and nothing else outside their folder', () => {
+  it('import the model, the app\'s least contrasts, the walk of XML, the bounds of a file, the marks of a name and the name of the product, and nothing else outside their folder', () => {
     const sources = readdirSync(new URL('.', import.meta.url)).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
     const outside = sources.flatMap((name) => importsOf(`src/drawio/${name}`).map(({ from }) => fileOf(from, `src/drawio/${name}`) ?? from)).filter((file) => !file.startsWith('src/drawio/'))
     expect(outside.filter((file) => !READS.test(file))).toEqual([])

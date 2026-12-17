@@ -7,7 +7,9 @@ import { createDocument, createEdge, createLayer, createNode } from '../../model
 import { liveDiagrams } from '../../model/insideEnds'
 import { markNotMeantToRun } from '../../model/notMeantToRun'
 import { kindName, kindSentence } from '../../model/shapeWords'
+import { marksLeftIn, withMarksThatGo } from '../../model/testing/unseenMarks'
 import type { ArchDocument, Scenario } from '../../model/types'
+import { parseDocument, serializeDocument } from '../../model/validate'
 import { loadSample, SAMPLES } from '../../samples'
 import { designDocument, documentHtml, documentMarkdown } from '.'
 import type { DesignDocument, DocBlock, SectionId } from '.'
@@ -124,6 +126,21 @@ describe('the design document of the example "AI software factory"', () => {
 
   it('runs only the scenarios that were asked for by name', () => {
     expect(designDocument(doc, { made: MADE, scenarios: ['A routine files its own task'] }).scenariosRun).toBe(1)
+  })
+})
+
+describe('a cover that a file brings with marks that nobody sees, in the document', () => {
+  const file = JSON.parse(serializeDocument(sample('ai-software-factory'))) as Record<string, unknown>
+  file.cover = { for: withMarksThatGo('North', 'wind'), by: withMarksThatGo('R. Exa', 'mple'), intro: withMarksThatGo('A chat message becomes', ' a release.') }
+  const made = designDocument(parseDocument(JSON.stringify(file)).doc, { made: MADE })
+
+  it.each([
+    ['HTML', documentHtml(made)],
+    ['Markdown', documentMarkdown(made)],
+  ])('is written as %s with its words on the title and first in short, and with none of the marks', (_form, written) => {
+    expect(written).toContain('Prepared for Northwind by R. Example.')
+    expect(written).toContain('A chat message becomes a release.')
+    expect(marksLeftIn(written)).toEqual([])
   })
 })
 

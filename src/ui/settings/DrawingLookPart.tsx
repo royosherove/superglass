@@ -28,5 +28,6 @@ export const DRAWING_LOOK_PART: SettingsPart = {
   title: DRAWING_LOOK,
   Beside: DrawingLooks,
   Body: NoRows,
+  preview: 'stage',
   ...KEPT_IN_THE_DRAWING,
 }

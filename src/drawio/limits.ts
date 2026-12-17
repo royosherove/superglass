@@ -59,6 +59,8 @@ export const DRAWIO_LIMITS = {
   idBytes: 64,
   /** Characters of a number. */
   numberCharacters: 32,
+  /** The smallest size of words that is kept: smaller words are not read well on the stage, and are drawn in the size of the app. */
+  leastTextSize: 8,
   /** How far from the middle a shape may stand. */
   place: WORLD,
   /** The least and the most that a side of a shape measures. */

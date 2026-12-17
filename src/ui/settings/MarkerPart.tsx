@@ -90,6 +90,7 @@ export const MARKER_PART: SettingsPart = {
   Beside: MarkerShown,
   folds: true,
   Body: MarkerPart,
+  preview: 'picture',
   atDefaults: () => areDefaults(markerInUse()),
   reset: resetMarker,
   onChange: onMarkerChange,

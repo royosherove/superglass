@@ -339,6 +339,18 @@
 }
 
 /*
+ * A small still picture of a choice, under the line of its part, on a drawing's own canvas colour (./zoneWallSketch.ts
+ * says which). It keeps its size: a text that is larger than the picture is cut at its edge.
+ */
+.settings__sample {
+  display: block;
+  flex: none;
+  align-self: flex-start;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+
+/*
  * The tab "Icon packs": rows of words under their headings. A row's name is the size a room reads; what it holds
  * and its folder's name stand after it, quieter, and every folder's name begins at the same place.
  */

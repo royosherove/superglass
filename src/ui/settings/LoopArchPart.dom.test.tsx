@@ -7,6 +7,7 @@ import { memoryStorage } from '../../store/testkit'
 import { useUI } from '../../store/uiStore'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { chooseLoopArch, resetLoopArch } from './loopArchChoices'
+import { standInBrowser } from './pictureTestkit'
 import { SettingsDialog } from './SettingsDialog'
 import { DRAWINGS_OWN_LOOK, RESET } from './words'
 
@@ -60,9 +61,10 @@ describe('the part "In 3D, the arch of a loop is" of Settings', () => {
     expect(look().lastElementChild?.textContent).toBe(DRAWINGS_OWN_LOOK)
   })
 
-  it('is its heading with two choices beside it, named by the heading, "The way out" chosen as the app opens, and one sentence under them; no fold, no row and no button of its own', () => {
-    const [line, says] = [...part().children]
-    expect(part().children).toHaveLength(2)
+  it('is its heading with two choices beside it, named by the heading, "The way out" chosen as the app opens, and under them one sentence and one small picture; no fold, no row and no button of its own', () => {
+    const [line, says, picture] = [...part().children]
+    expect(part().children).toHaveLength(3)
+    expect([picture.tagName, picture.getAttribute('class')]).toEqual(['svg', 'settings__sample'])
     expect([line.className, line.children.length, line.firstElementChild?.tagName, line.firstElementChild?.textContent]).toEqual(['settings__part-line', 2, 'H3', 'In 3D, the arch of a loop is'])
     expect(line.lastElementChild?.getAttribute('role')).toBe('radiogroup')
     expect(line.lastElementChild?.getAttribute('aria-labelledby')).toBe(line.firstElementChild?.id)
@@ -72,6 +74,16 @@ describe('the part "In 3D, the arch of a loop is" of Settings', () => {
     expect([chosen(), archedTrip(), localStorage.getItem(KEY)]).toEqual(['The way out', 'wayOut', null])
     // One stop of Tab: the chosen one; the arrow keys go to the other.
     expect(choices().map((one) => one.tabIndex)).toEqual([0, -1])
+  })
+
+  it('the small picture under the sentence draws the chosen trip as the arch and follows a press at once: it asks for no frame, says nothing to a screen reader and is no stop of Tab', () => {
+    const browser = standInBrowser('settings__sample')
+    const picture = () => part().querySelector<SVGElement>('svg.settings__sample')!
+    expect([picture().parentElement, picture().getAttribute('data-sample'), picture().getAttribute('aria-hidden')]).toEqual([part(), 'wayOut', 'true'])
+    press(choices()[1])
+    expect([picture().getAttribute('data-sample'), browser.framesAsked()]).toEqual(['wayBack', 0])
+    expect(picture().querySelectorAll('a, button, input, title, [tabindex], [role]')).toHaveLength(0)
+    expect(picture().hasAttribute('tabindex')).toBe(false)
   })
 
   it('a press on "The way back" holds at once and is kept under the part’s own key; "The way out" again keeps nothing', () => {

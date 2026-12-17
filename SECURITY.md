@@ -535,8 +535,11 @@ never written.
   whether each is hidden or locked; its shapes, with their place, size, label, kind, colours, bold, italic and
   text size; and its connectors, with their label, colour, arrowheads and dashes. A connector that is not tied
   to a shape at both ends is left out. A colour is kept only when it is written as `#` and three or six hex
-  digits; any other is dropped. Of an icon only the name is read, to find Superglass's own shape of the same
-  AWS, Azure or Google Cloud service. Pictures and links are not read. The message that follows says what was
+  digits; any other is dropped. A text colour that does not read against the fill of its own shape, or against the
+  canvas for free text and a connector, is dropped too, and so is a text size that is too small to read or not
+  written in plain digits: Superglass then draws the text in its own ink and size. A style that was cut or damaged keeps no
+  colour and no text size. Of an icon only the name is read, to find Superglass's own shape of the same AWS,
+  Azure or Google Cloud service, or its general shape of that name. Pictures and links are not read. The message that follows says what was
   left out and which pages were not opened.
 - **The bounds.** A file of more than 32 MB is not opened. A page that would bring the pages of a file together
   to more than 1,000 shapes or 1,000 connectors is not opened, and the other pages are. A page saved in draw.io's

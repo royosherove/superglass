@@ -19,4 +19,5 @@ export const LINE_TEXT_SIZE_PART = drawingTextSizePart({
   shown: (settings) => connectorTextSize(undefined, settings),
   write: (size) => useDoc.getState().updateSettings({ connectorFontSize: size }),
   writes: 'at each step',
+  on: 'line',
 })

@@ -1,4 +1,5 @@
 import { Segmented } from '../kit'
+import { LoopArchSample } from './LoopArchSample'
 import { chooseLoopArch, loopArchAtDefault, LOOP_ARCH_TRIPS, onLoopArchChange, resetLoopArch, useLoopArch } from './loopArchChoices'
 import type { SettingsPart } from './part'
 
@@ -13,17 +14,23 @@ function LoopArchTrips() {
   return <Segmented value={useLoopArch()} options={LOOP_ARCH_TRIPS} onChange={chooseLoopArch} />
 }
 
-/** Under the heading's line: the one sentence. */
+/** Under the heading's line: the one sentence, and a small picture of the loop with the chosen trip as its arch. */
 function OtherWay() {
-  return <p className="settings__flag-whose">{OTHER_WAY}</p>
+  return (
+    <>
+      <p className="settings__flag-whose">{OTHER_WAY}</p>
+      <LoopArchSample trip={useLoopArch()} />
+    </>
+  )
 }
 
-/** The part "In 3D, the arch of a loop is" of Settings: its heading with the two trips on one line, and one sentence under it. */
+/** The part "In 3D, the arch of a loop is" of Settings: its heading with the two trips on one line, and under it one sentence and a small picture of the chosen trip. */
 export const LOOP_ARCH_PART: SettingsPart = {
   id: 'loopArch',
   title: LOOP_ARCH_TITLE,
   Beside: LoopArchTrips,
   Body: OtherWay,
+  preview: 'picture',
   atDefaults: loopArchAtDefault,
   reset: resetLoopArch,
   onChange: onLoopArchChange,

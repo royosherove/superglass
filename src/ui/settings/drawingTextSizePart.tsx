@@ -3,6 +3,8 @@ import { useDoc } from '../../store/docStore'
 import { TextSizeField } from '../inspector/TextSizeField'
 import { KEPT_IN_THE_DRAWING } from './part'
 import type { SettingsPart } from './part'
+import { TextSizeSample } from './TextSizeSample'
+import type { TextOn } from './TextSizeSample'
 
 /** What one part of Settings that sizes a text of the drawing says of itself: the rest stands once, in the maker. */
 interface DrawingTextSize {
@@ -19,15 +21,17 @@ interface DrawingTextSize {
   writes: 'at each step' | 'when left'
   /** The one sentence under the heading's line, where the part has one. */
   sentence?: string
+  /** Where the text that the part sizes stands: what the small picture under the line draws its word on. */
+  on: TextOn
 }
 
 /**
  * A part of Settings that is one line: its heading, and at the end of the line the field that sizes a text of
- * the drawing. Unlike its neighbours such a part is no choice of the person that the browser keeps: it writes
+ * the drawing; under the line a small picture shows one word at the size that the drawing has. Unlike its neighbours such a part is no choice of the person that the browser keeps: it writes
  * the drawing, and is kept in the drawing's file. So "Reset to defaults" leaves it alone: the way back to the
  * usual size is the field, where that size typed says nothing again.
  */
-export function drawingTextSizePart({ id, title, usual, shown, write, writes, sentence }: DrawingTextSize): SettingsPart {
+export function drawingTextSizePart({ id, title, usual, shown, write, writes, sentence, on }: DrawingTextSize): SettingsPart {
   /** Nothing is written where the drawing says that already. */
   const setSize = (size: number): void => {
     if (size !== shown(useDoc.getState().doc.settings)) write(size === usual ? undefined : size)
@@ -43,10 +47,16 @@ export function drawingTextSizePart({ id, title, usual, shown, write, writes, se
     )
   }
 
-  /** Under the heading's line: the one sentence, or nothing. */
+  /** Under the heading's line: the one sentence, where the part has one, and the small picture, which follows the drawing as the field writes it. */
   function Body() {
-    return sentence ? <p className="settings__flag-whose">{sentence}</p> : null
+    const size = useDoc((s) => shown(s.doc.settings))
+    return (
+      <>
+        {sentence ? <p className="settings__flag-whose">{sentence}</p> : null}
+        <TextSizeSample size={size} on={on} />
+      </>
+    )
   }
 
-  return { id, title, Beside, Body, ...KEPT_IN_THE_DRAWING }
+  return { id, title, Beside, Body, preview: 'picture', ...KEPT_IN_THE_DRAWING }
 }

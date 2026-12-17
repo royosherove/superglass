@@ -5,6 +5,11 @@
  */
 import { FIRST_ELEMENT } from '../drawio/firstElement'
 import { headKind } from '../factory/traces/tell'
+import type { ImportFormat } from '../import/format'
+import { FORMATS } from '../import/formats'
+import type { ImportWord } from '../import/formats'
+import { NEVER_READ } from '../import/neverRead'
+import type { NeverRead, NeverReadWord } from '../import/neverRead'
 import { marksPattern } from '../model/formatMarks'
 import { svgIsFirst } from './svgFirst'
 
@@ -19,10 +24,35 @@ const CAD_FORMS = ['step', 'iges'] as const
 export type CadForm = (typeof CAD_FORMS)[number]
 
 /**
- * What a file is. `drawio`: a draw.io file in its plain form. `unknown`: neither its bytes nor its name tell. `no-diagram`: said of no first bytes: of the
- * whole text of a file that only its type or its name called a diagram (`noDiagram.ts`).
+ * What a file is. A word of the list of import formats: a file of another diagram tool, which is opened as a
+ * diagram (`drawio`: a draw.io file in its plain form). A word of the list of files that are told and never read.
+ * `unknown`: neither its bytes nor its name tell. `no-diagram`: said of no first bytes: of the whole text of a file
+ * that only its type or its name called a diagram (`noDiagram.ts`). `import-kept`: said of no first bytes either: of
+ * a file of an import format that its reader did not open and that is kept as the file it is.
  */
-export type Told = 'svg' | 'picture' | 'parts' | 'diagram' | 'drawio' | ModelForm | CadForm | 'empty' | 'unknown' | 'no-diagram'
+export type Told = 'svg' | 'picture' | 'parts' | 'diagram' | ImportWord | NeverReadWord | ModelForm | CadForm | 'empty' | 'unknown' | 'no-diagram' | 'import-kept'
+
+/** The two lists that the teller asks beside what it knows itself: the formats of other diagram tools, and the files that are told and never read. */
+export interface Lists {
+  formats: readonly ImportFormat[]
+  neverRead: readonly NeverRead[]
+}
+
+/** The lists of the app. A row of a test hands lists of its own. */
+export const LISTS: Lists = { formats: FORMATS, neverRead: NEVER_READ }
+
+/** Whether a row says yes. A row that throws says nothing, so that the teller never throws over a stranger's bytes or name. */
+export function saysYes(ask: () => boolean | undefined): boolean {
+  try {
+    return ask() === true
+  } catch {
+    return false
+  }
+}
+
+/** The word of the first row that says yes. A row of a test's own says a word of its own, which is handed on as it is. */
+const firstOf = <Row extends { word: string }>(rows: readonly Row[], yes: (row: Row) => boolean | undefined): Told | undefined =>
+  rows.find((row) => saysYes(() => yes(row)))?.word as Told | undefined
 
 /** Whether a told file is a CAD file. */
 export function isCad(told: Told | undefined): boolean {
@@ -47,14 +77,35 @@ const CAD_ENDINGS: ReadonlyArray<readonly [ending: string, form: CadForm]> = [
   ['.igs', 'iges'],
 ]
 
-/** What the ending of a name says, where the bytes say nothing. A name is a stranger's words: its end is held against the endings that are known, and no pattern is asked of it. */
-export function toldByName(name: string): Told {
-  const lower = name.toLowerCase()
+/** How many of a name's last characters are asked: more than the longest ending that is known. */
+const NAME_END = 64
+
+/** The end of a name, in lower case: all that is ever asked of a name, however long a stranger made it. */
+const lastOf = (name: string): string => name.slice(-NAME_END).toLowerCase()
+
+/** The format that the end of a name tells: a row whose name tells, by an ending that Open offers for it or one that tells it besides. */
+const byEnding = (lower: string, formats: readonly ImportFormat[]): Told | undefined =>
+  firstOf(formats, (row) => row.nameTells && [...row.endings, ...(row.toldAlso ?? [])].some((ending) => lower.endsWith(ending)))
+
+/** What the end of a name says where nothing else tells: the endings that the teller knows itself, then a file that is never read and that its name alone tells. */
+function byKnownName(lower: string, neverRead: readonly NeverRead[]): Told {
   const ends = (ending: string): boolean => lower.endsWith(ending)
   if (ends('.svg')) return 'svg'
   if (PICTURE_ENDINGS.some(ends)) return 'picture'
   if (ends('.shape.json')) return 'parts'
-  return [...CAD_ENDINGS, ...MODEL_ENDINGS].find(([ending]) => ends(ending))?.[1] ?? 'unknown'
+  const known = [...CAD_ENDINGS, ...MODEL_ENDINGS].find(([ending]) => ends(ending))?.[1]
+  return known ?? firstOf(neverRead, (row) => row.name?.(lower)) ?? 'unknown'
+}
+
+/** What a name says where no byte is at hand, among the rows of these lists: the ending of a format whose name tells, then what `byKnownName` says. */
+export function toldByNameAmong(name: string, lists: Lists): Told {
+  const lower = lastOf(name)
+  return byEnding(lower, lists.formats) ?? byKnownName(lower, lists.neverRead)
+}
+
+/** What the ending of a name says, where the bytes say nothing. A name is a stranger's words: its end is held against the endings that are known, and no pattern is asked of it. */
+export function toldByName(name: string): Told {
+  return toldByNameAmong(name, LISTS)
 }
 
 function starts(head: Uint8Array, text: string, at = 0): boolean {
@@ -135,10 +186,10 @@ function isFirst(text: string, ...words: string[]): boolean {
 }
 
 /** What a text of XML is, by its first element. */
-function toldByElement(text: string): Told {
+function toldByElement(text: string): Told | undefined {
   if (svgIsFirst(text)) return 'svg'
   if (isFirst(text, AMF_ELEMENT)) return 'amf'
-  return isFirst(text, FIRST_ELEMENT.file, FIRST_ELEMENT.page) ? 'drawio' : 'unknown'
+  return isFirst(text, FIRST_ELEMENT.file, FIRST_ELEMENT.page) ? 'drawio' : undefined
 }
 
 /** The first words of a STEP file: the name of its standard, and a semicolon. */
@@ -163,42 +214,84 @@ function isIges(head: Uint8Array): boolean {
 /** The key of a shape written as parts with the form that it says, under every word that the key is read with. */
 const PARTS_MARK = new RegExp(`"${marksPattern('parts')}"\\s*:\\s*"shape/1"`)
 
-function toldByText(text: string, whole: boolean): Told {
+/** The sure marks of text: a JSON by what its head holds, an XML by its first element, a STEP file by its first words. */
+function sureText(text: string): Told | undefined {
   if (text.startsWith('{')) {
     if (PARTS_MARK.test(text)) return 'parts'
     if (headKind(text) === 'diagram') return 'diagram'
-    return /"asset"\s*:/.test(text) && /"version"\s*:/.test(text) ? 'gltf' : 'unknown'
+    return /"asset"\s*:/.test(text) && /"version"\s*:/.test(text) ? 'gltf' : undefined
   }
   if (text.startsWith('<')) return toldByElement(text)
-  if (text.startsWith(STEP_FIRST)) return 'step'
-  if (/^solid\s/.test(text)) return 'stl'
-  return isObj(text, whole) ? 'obj' : 'unknown'
+  return text.startsWith(STEP_FIRST) ? 'step' : undefined
 }
 
-function toldByBytes(head: Uint8Array, size: number, name: string): Told {
+/** The weak guesses of text, which the ending of a format's name goes before: the first word of a text STL, the lines of an OBJ. */
+function weakText(text: string, whole: boolean): Told | undefined {
+  if (/^solid\s/.test(text)) return 'stl'
+  return isObj(text, whole) ? 'obj' : undefined
+}
+
+/** What bytes with a signature are: a GLB, a PLY, a picture, a binary STL. */
+function bySignature(head: Uint8Array, size: number): Told | undefined {
   if (starts(head, 'glTF') && head.length >= 8 && count32(head, 4) > 0) return 'glb'
   if (starts(head, 'ply\n') || starts(head, 'ply\r')) return 'ply'
   if (pictureType(head) !== null) return 'picture'
-  if (isBinaryStl(head, size)) return 'stl'
-  if (starts(head, 'PK\x03\x04')) {
-    // A 3MF is a zip that holds its model under one name; where that name lies past the head, the ending says it.
-    const text = new TextDecoder('latin1').decode(head)
-    // A zipped AMF is a zip whose first file is named as an AMF: that name stands after the 30 bytes of the zip's first head, which say its length.
-    if (text.slice(30, 30 + (head[26] | (head[27] << 8))).toLowerCase().endsWith('.amf')) return 'amf'
-    return text.includes('3D/3dmodel.model') || name.toLowerCase().endsWith('.3mf') ? '3mf' : 'unknown'
-  }
+  return isBinaryStl(head, size) ? 'stl' : undefined
+}
+
+/**
+ * What a zip is: by its sure marks first, then a zipped format of the list, then a 3MF by the ending of its name,
+ * then a file that is never read. A zip that none of them tells is left to its name.
+ */
+function toldByZip(head: Uint8Array, lower: string, lists: Lists): Told | undefined {
+  const text = new TextDecoder('latin1').decode(head)
+  // A zipped AMF is a zip whose first file is named as an AMF: that name stands after the 30 bytes of the zip's first head, which say its length.
+  if (text.slice(30, 30 + (head[26] | (head[27] << 8))).toLowerCase().endsWith('.amf')) return 'amf'
+  // A 3MF is a zip that holds its model under one name; where that name lies past the head, the ending says it.
+  if (text.includes('3D/3dmodel.model')) return '3mf'
+  return firstOf(lists.formats, (row) => row.zip?.(text, lower)) ?? (lower.endsWith('.3mf') ? '3mf' : firstOf(lists.neverRead, (row) => row.bytes?.(head, lower)))
+}
+
+/** The first bytes as text, byte order mark and leading blanks off: what the head of a row is asked with. The decoder leaves a byte order mark out by itself. */
+export const textOfHead = (head: Uint8Array): string => new TextDecoder().decode(head).trimStart()
+
+/** Whether a head is text: it holds no zero byte, or it begins with a byte order mark of UTF-16, whose text holds them. */
+function isText(head: Uint8Array): boolean {
+  const utf16 = head.length >= 2 && ((head[0] === 0xff && head[1] === 0xfe) || (head[0] === 0xfe && head[1] === 0xff))
+  return utf16 || !head.includes(0)
+}
+
+/**
+ * What the first bytes tell, each step asked only where the one before told nothing: a signature; a zip; an IGES
+ * file; a file that is never read, by its bytes with its name; the sure marks of text; the head of a format, in
+ * the order of the list; the head of a file that is never read; the ending of a format whose name tells, where
+ * the head is text; the weak guesses of text. So a diagram or an SVG that carries the ending of a format stays
+ * what it is, and a text that only begins with the word of an STL is the format that its name says.
+ */
+function toldByBytes(head: Uint8Array, size: number, lower: string, lists: Lists): Told | undefined {
+  const signed = bySignature(head, size)
+  if (signed !== undefined) return signed
+  if (starts(head, 'PK\x03\x04')) return toldByZip(head, lower, lists)
   if (isIges(head)) return 'iges'
-  // The decoder leaves a byte order mark out by itself.
-  const text = new TextDecoder().decode(head).trimStart()
-  return toldByText(text, size <= head.length)
+  const text = textOfHead(head)
+  const whole = size <= head.length
+  return (
+    firstOf(lists.neverRead, (row) => row.bytes?.(head, lower)) ??
+    sureText(text) ??
+    firstOf(lists.formats, (row) => row.head?.(text, whole)) ??
+    firstOf(lists.neverRead, (row) => row.head?.(text)) ??
+    (isText(head) ? byEnding(lower, lists.formats) : undefined) ??
+    weakText(text, whole)
+  )
 }
 
 /**
  * Tells a file. `head`: its first bytes (`TELL_BYTES` of them are enough; fewer where the file is shorter);
- * `size`: all its bytes; `name`: its name, asked only where the bytes do not tell.
+ * `size`: all its bytes; `name`: its name, of which only the end is asked: by a zipped format, by a file that is
+ * never read, and where the bytes do not tell. `lists`: the formats and the files that are never read.
  */
-export function tell(head: Uint8Array, size: number, name = ''): Told {
+export function tell(head: Uint8Array, size: number, name = '', lists: Lists = LISTS): Told {
   if (size === 0) return 'empty'
-  const told = toldByBytes(head.subarray(0, TELL_BYTES), size, name)
-  return told === 'unknown' ? toldByName(name) : told
+  const lower = lastOf(name)
+  return toldByBytes(head.subarray(0, TELL_BYTES), size, lower, lists) ?? byKnownName(lower, lists.neverRead)
 }

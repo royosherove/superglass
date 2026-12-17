@@ -43,21 +43,23 @@ describe('the sentences of a draw.io file that is opened', () => {
     )
   })
 
-  it('says each of the eight kinds in its own line, of one thing and of several', () => {
+  it('says each of the nine kinds in its own line, of one thing and of several', () => {
     expect(LEFT_OUT_KINDS.map((kind) => said(kind, 1))).toEqual([
       '1 icon, now a plain box',
       '1 picture, now a plain box',
       '1 other shape, now a plain box',
+      '1 picture, icon or other shape with shapes on it, now a zone',
       'styles of 1 shape or label',
       '1 connector that ends on no shape',
       'links and details of 1 shape',
       '1 layer or group, merged',
       '1 other thing that was not read',
     ])
-    expect(LEFT_OUT_KINDS.map((kind, at) => said(kind, [12, 3, 7, 15, 3, 4, 5, 6][at]))).toEqual([
+    expect(LEFT_OUT_KINDS.map((kind, at) => said(kind, [12, 3, 7, 2, 15, 3, 4, 5, 6][at]))).toEqual([
       '12 icons, now plain boxes',
       '3 pictures, now plain boxes',
       '7 other shapes, now plain boxes',
+      '2 pictures, icons and other shapes with shapes on them, now zones',
       'styles of 15 shapes and labels',
       '3 connectors that end on no shape',
       'links and details of 4 shapes',

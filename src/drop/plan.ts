@@ -2,24 +2,26 @@
  * What a file becomes when it is let go on the stage, by what it was told to be (`tell.ts`). Pure: the stage's
  * rules for a whole drop (`src/scene/overlay/dropFiles.ts`) ask it for each file.
  */
+import { LISTS } from './tell'
 import type { Told } from './tell'
 
 /**
  * `artwork`: a shape drawn from an SVG; `image`: a picture shape; `figure`: a shape of parts that stands;
  * `model`: a 3D model that is read and stands as a shape (an STL, a 3MF, a PLY, a GLB, a glTF, an OBJ, an AMF):
  * every form of model that is told is read, so only its reader's refusal keeps a model as a file;
- * `document`: a diagram, which is opened, and a draw.io file, which is opened as a new diagram;
+ * `document`: a diagram, which is opened, and a file of another diagram tool (a draw.io file), which is opened as a
+ * new diagram;
  * `other`: no shape is drawn from it: it is kept as a file shape where a store may hold it (a CAD file, a PDF, a
- * JSON that is no diagram: `withFileShapes` of src/scene/overlay/dropFiles.ts), and is nothing where it is empty.
+ * file of another diagram tool that is not read or was not opened, a JSON that is no diagram: `withFileShapes` of src/scene/overlay/dropFiles.ts), and is nothing where it is empty.
  */
 export type Becomes = 'artwork' | 'image' | 'figure' | 'model' | 'document' | 'other'
 
-const BECOMES: Partial<Record<Told, Becomes>> = {
+/** What each word that the teller knows itself becomes. */
+const OWN: Partial<Record<Told, Becomes>> = {
   svg: 'artwork',
   picture: 'image',
   parts: 'figure',
   diagram: 'document',
-  drawio: 'document',
   glb: 'model',
   gltf: 'model',
   stl: 'model',
@@ -31,7 +33,15 @@ const BECOMES: Partial<Record<Told, Becomes>> = {
   iges: 'other',
   empty: 'other',
   'no-diagram': 'other',
+  'import-kept': 'other',
 }
+
+/** What every told word becomes: the teller's own words, every format of the list, which is opened, and every file that is told and never read, which is kept as a file. */
+const BECOMES: ReadonlyMap<string, Becomes> = new Map<string, Becomes>([
+  ...Object.entries(OWN),
+  ...LISTS.formats.map(({ word }) => [word, 'document'] as const),
+  ...LISTS.neverRead.map(({ word }) => [word, 'other'] as const),
+])
 
 /** The type a browser gives an SVG. */
 export const SVG_TYPE = 'image/svg+xml'
@@ -70,5 +80,5 @@ export function besideLast(before: { x: number; z: number; width: number }, widt
 
 /** What a told file becomes; undefined where it was not told, and its type and name have the word. */
 export function becomes(told: Told): Becomes | undefined {
-  return BECOMES[told]
+  return BECOMES.get(told)
 }

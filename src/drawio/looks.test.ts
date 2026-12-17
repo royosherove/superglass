@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { conceptById, createEdge, createNode } from '../model/defaults'
+import { READS } from '../look/palette'
+import { contrast } from '../model/colors'
+import { conceptById, createEdge, createNode, DEFAULT_SETTINGS, SHIPPED_PACKS } from '../model/defaults'
 import type { NodeStyle, ShapeKind } from '../model/types'
+import { DRAWIO_LIMITS } from './limits'
 import { ourShapeOf } from './ours'
 import { arrow, box, cell, drawn, geometry, holdsOfEveryFixture, opened } from './testing/file'
 
@@ -52,7 +55,7 @@ describe('a shape of a draw.io file as the kind of shape that says the same', ()
     expect(leftOut).toEqual([])
   })
 
-  it('draws a shape that other shapes stand on as a zone whatever its outline, with those shapes where they stood on it, and counts it under no kind', async () => {
+  it('draws a shape that other shapes stand on as a zone whatever its outline, with those shapes where they stood on it, and counts one whose own drawing is not kept', async () => {
     const frame = cell('id="f" value="Frame" style="shape=mxgraph.mockup.containers.window;" vertex="1" parent="1"', geometry(100, 100, 400, 300))
     const lane = cell('id="s" value="Lane" style="swimlane;startSize=30;" vertex="1" parent="1"', geometry(600, 100, 200, 300))
     const { nodes, leftOut } = await opened(drawn(frame, box('a', 'Inside', 10, 20, '', 'f'), lane, box('b', 'Step', 40, 50, 'rounded=1;', 's'), box('c', 'Alone', 0, 600, 'shape=mxgraph.mockup.containers.window;')))
@@ -63,7 +66,10 @@ describe('a shape of a draw.io file as the kind of shape that says the same', ()
       ['Step', 'roundedBox', 700, 180],
       ['Alone', 'box', 60, 630],
     ])
-    expect(leftOut).toEqual([{ kind: 'icons', count: 1 }])
+    expect(leftOut).toEqual([
+      { kind: 'icons', count: 1 },
+      { kind: 'nowZones', count: 1 },
+    ])
   })
 
   it('draws a plain box as a zone where another shape of its layer lies wholly on it, and as a box where one only reaches over it, is of another layer or is as large', async () => {
@@ -135,9 +141,9 @@ describe('the colours and the lines of a draw.io file', () => {
     const { doc, nodes, edges, leftOut } = await opened(
       drawn(...forms.map((form, at) => box(`s${at}`, `Item ${at}`, 0, 100 * at, `fillColor=${form};strokeColor=${form};fontColor=${form};`)), cell('id="e" edge="1" parent="1" source="s0" target="s1" style="strokeColor=red;"')),
     )
-    expect(nodes.map((node) => node.style)).toEqual([...forms.slice(0, 7).map(() => own('box')), { ...own('box'), fill: '#fff', stroke: '#fff', textColor: '#fff' }, own('box')])
+    expect(nodes.map((node) => node.style)).toEqual([...forms.slice(0, 7).map(() => own('box')), { ...own('box'), fill: '#fff', stroke: '#fff' }, own('box')])
     expect(edges[0].style).toEqual(createEdge({ source: 'n1', target: 'n2' }).style)
-    expect(leftOut).toEqual([{ kind: 'styles', count: 9 }])
+    expect(leftOut).toEqual([{ kind: 'styles', count: 10 }])
     expect(JSON.stringify(doc)).not.toMatch(/red|light-dark|rgb|url|javascript|ggg|12345/)
   })
 
@@ -170,7 +176,7 @@ describe('the colours and the lines of a draw.io file', () => {
       drawn(
         box('a', 'Black', 0, 0, 'text;fontColor=#000000;fillColor=#ffffff;'),
         box('b', 'Grey', 0, 100, 'text;fontColor=#666;'),
-        box('c', 'Rust', 0, 200, 'text;fontColor=#b85450;'),
+        box('c', 'Coral', 0, 200, 'text;fontColor=#ea6b66;'),
         lane('d', 0, 'strokeColor=#000000;fontColor=#FFFFFF;fillColor=#dae8fc;'),
         lane('e', 300, 'strokeColor=#6c8ebf;fontColor=#6c8ebf;'),
       ),
@@ -178,30 +184,109 @@ describe('the colours and the lines of a draw.io file', () => {
     expect(nodes.map((node) => [node.kind, node.style.fill, node.style.stroke, node.style.textColor])).toEqual([
       ['text', own('text').fill, 'auto', 'auto'],
       ['text', own('text').fill, 'auto', 'auto'],
-      ['text', own('text').fill, 'auto', '#b85450'],
+      ['text', own('text').fill, 'auto', '#ea6b66'],
       ['zone', '#dae8fc', 'auto', 'auto'],
       ['zone', own('zone').fill, '#6c8ebf', '#6c8ebf'],
     ])
   })
 
-  it('takes a size of words that a person could set, and bold and slanted words from a number of two digits at the most', async () => {
-    const sizes = ['fontSize=5.9;', 'fontSize=6;', 'fontSize=200;', 'fontSize=201;', 'fontSize=1e999;', 'fontSize=large;', 'fontSize=-12;', `fontSize=${'1'.repeat(40)};`, `fontStyle=${'9'.repeat(12)};`, 'fontStyle=-1;', 'fontStyle=5;']
+  it('takes a size of words from the smallest that the stage reads well to the largest that a person could set, and counts any other that is said; bold and slanted words from a number of two digits at the most', async () => {
+    const sizes = ['fontSize=7.9;', 'fontSize=8;', 'fontSize=200;', 'fontSize=201;', 'fontSize=1e999;', 'fontSize=large;', 'fontSize=-12;', `fontSize=${'1'.repeat(40)};`, 'fontSize=6;', 'fontSize=;', `fontStyle=${'9'.repeat(12)};`, 'fontStyle=-1;', 'fontStyle=5;']
     const { nodes, leftOut } = await opened(drawn(...sizes.map((style, at) => box(`s${at}`, `Item ${at}`, 0, 100 * at, style))))
     const usual = own('box').fontSize
     expect(nodes.map((node) => [node.style.fontSize, node.style.bold, node.style.italic])).toEqual([
       [usual, true, false],
-      [6, true, false],
+      [8, true, false],
       [200, true, false],
       [usual, true, false],
       [usual, true, false],
       [usual, true, false],
       [usual, true, false],
       [usual, true, false],
+      [usual, true, false],
+      [usual, true, false],
       [usual, false, false],
       [usual, false, false],
       [usual, true, false],
     ])
+    expect(DRAWIO_LIMITS.leastTextSize).toBe(8)
+    expect(leftOut).toEqual([{ kind: 'styles', count: 7 }])
+  })
+
+  it('reads a size of words only as plain decimal digits, with one point at the most: a sign, an exponent or another base is no size, and is counted', async () => {
+    const sizes = ['20', '20.5', '024', '+20', '1e2', '0x14', '0b10100', '.5e2', '20.']
+    const { nodes, leftOut } = await opened(drawn(...sizes.map((size, at) => box(`s${at}`, `Item ${at}`, 0, 100 * at, `fontSize=${size};`))))
+    const usual = own('box').fontSize
+    expect(nodes.map((node) => node.style.fontSize)).toEqual([20, 20.5, 24, usual, usual, usual, usual, usual, usual])
+    expect(leftOut).toEqual([{ kind: 'styles', count: 6 }])
+  })
+
+  it('draws a head that a style names with no word as the usual of that end, none at the start and an arrow at the end, and counts nothing', async () => {
+    const { edges, leftOut } = await opened(drawn(box('a', 'Alpha', 0, 0), box('b', 'Beta', 300, 0), arrow('p', 'a', 'b', 'startArrow=;endArrow=;'), arrow('q', 'a', 'b', 'startArrow=classic;endArrow=;')))
+    expect(edges.map((edge) => [edge.style.arrowStart, edge.style.arrowEnd])).toEqual([
+      ['none', 'arrow'],
+      ['arrow', 'arrow'],
+    ])
     expect(leftOut).toEqual([])
+  })
+
+  it('keeps no colour and no size of words of a style that lost a reference of XML: the two halves of a value are never joined, and the style is counted as not read', async () => {
+    const { nodes, edges, leftOut } = await opened(
+      drawn(
+        box('a', 'Alpha', 0, 0, 'rounded=1;fillColor=#abc&bogus;def;strokeColor=#ab&bogus;c;fontColor=#fff&bogus;fff;fontSize=1&bogus;50;'),
+        box('b', 'Beta', 300, 0, 'fillColor=#dae8fc;fontSize=20;'),
+        arrow('p', 'a', 'b', 'strokeColor=#7ea&bogus;6e0;dashed=1;'),
+      ),
+    )
+    expect(nodes.map((node) => [node.kind, node.style])).toEqual([
+      ['roundedBox', own('roundedBox')],
+      ['box', { ...own('box'), fill: '#dae8fc', fontSize: 20 }],
+    ])
+    expect([edges[0].style.color, edges[0].style.dash]).toEqual(['auto', 'dashed'])
+    expect(leftOut).toEqual([{ kind: 'notRead', count: 2 }])
+  })
+
+  it('keeps the colour of words only where a person can read them on what they stand on, by the contrast that the app asks of words: on a face against its fill, on the canvas against the canvas of a new diagram; else the app draws its ink, and the shape is counted', async () => {
+    const lane = cell('id="z" value="Lane" style="swimlane;fontColor=#0b0f1a;fillColor=#0b0f1b;" vertex="1" parent="1"', geometry(0, 600, 200, 200))
+    const { doc, nodes, leftOut } = await opened(
+      drawn(
+        box('a', 'Same', 0, 0, 'fillColor=#336699;fontColor=#336699;'),
+        box('b', 'Near', 0, 100, 'fillColor=#336699;fontColor=#3a6fa3;'),
+        box('c', 'Reads', 0, 200, 'fillColor=#336699;fontColor=#ffffff;'),
+        box('d', 'Night', 0, 300, 'text;fontColor=#0b0f1a;'),
+        box('e', 'Sky', 0, 400, 'text;fontColor=#7ea6e0;'),
+        lane,
+      ),
+    )
+    expect(nodes.map((node) => [node.kind, node.style.fill, node.style.textColor])).toEqual([
+      ['box', '#336699', 'auto'],
+      ['box', '#336699', 'auto'],
+      ['box', '#336699', '#ffffff'],
+      ['text', own('text').fill, 'auto'],
+      ['text', own('text').fill, '#7ea6e0'],
+      ['zone', '#0b0f1b', 'auto'],
+    ])
+    expect(leftOut).toEqual([{ kind: 'styles', count: 4 }])
+    expect(doc.settings.background).toBe(DEFAULT_SETTINGS.background)
+    expect([contrast('#3a6fa3', '#336699'), contrast('#0b0f1a', DEFAULT_SETTINGS.background)].every((one) => one < READS.words)).toBe(true)
+    expect([contrast('#ffffff', '#336699'), contrast('#7ea6e0', DEFAULT_SETTINGS.background)].every((one) => one >= READS.words)).toBe(true)
+  })
+
+  it('keeps the colour of a connector only where it reads on the canvas of a new diagram, as a line, and as words where the connector has a label; else the app draws its ink, and the connector is counted', async () => {
+    const { edges, leftOut } = await opened(
+      drawn(
+        box('a', 'Alpha', 0, 0),
+        box('b', 'Beta', 300, 0),
+        arrow('p', 'a', 'b', 'strokeColor=#0b0f1a;'),
+        arrow('q', 'a', 'b', 'strokeColor=#b85450;'),
+        arrow('r', 'a', 'b', 'strokeColor=#b85450;', 'sends'),
+        arrow('s', 'a', 'b', 'strokeColor=#7ea6e0;', 'answers'),
+      ),
+    )
+    expect(edges.map((edge) => edge.style.color)).toEqual(['auto', '#b85450', 'auto', '#7ea6e0'])
+    expect(leftOut).toEqual([{ kind: 'styles', count: 2 }])
+    const rust = contrast('#b85450', DEFAULT_SETTINGS.background)
+    expect(rust >= READS.line && rust < READS.words).toBe(true)
   })
 
   it('keeps of a connector its heads, a dashed line and its colour, unless that is a colour of ink; a head that a diagram has none of is an arrow, and counted', async () => {
@@ -253,6 +338,20 @@ describe('the colours and the lines of a draw.io file', () => {
     expect(leftOut).toEqual([{ kind: 'notRead', count: 4 }])
   })
 
+  it('counts as not read the label that a cell of its own would give a connector that is not drawn: one that ends on no shape, and a hidden one', async () => {
+    const on = (id: string, connector: string): string => cell(`id="${id}" value="sends" style="edgeLabel;" vertex="1" connectable="0" parent="${connector}"`, '<mxGeometry relative="1" as="geometry"/>')
+    const loose = await opened(drawn(box('a', 'Alpha', 0, 0), cell('id="p" edge="1" parent="1" source="a"'), on('p1', 'p')))
+    expect([loose.edges.length, loose.leftOut]).toEqual([
+      0,
+      [
+        { kind: 'looseConnectors', count: 1 },
+        { kind: 'notRead', count: 1 },
+      ],
+    ])
+    const hidden = await opened(drawn(box('a', 'Alpha', 0, 0), box('b', 'Beta', 300, 0), cell('id="q" edge="1" parent="1" source="a" target="b" visible="0"'), on('q1', 'q')))
+    expect([hidden.edges.length, hidden.leftOut]).toEqual([0, [{ kind: 'notRead', count: 2 }]])
+  })
+
   it('counts a dashed line around a shape, which a shape does not carry', async () => {
     const { nodes, leftOut } = await opened(drawn(box('a', 'Alpha', 0, 0, 'dashed=1;fillColor=#dae8fc;')))
     expect([nodes[0].style, leftOut]).toEqual([{ ...own('box'), fill: '#dae8fc' }, [{ kind: 'styles', count: 1 }]])
@@ -270,7 +369,7 @@ describe('the icon of a service of a cloud in a draw.io file as our own shape of
       ['shape=mxgraph.azure.storage_blob;', 'azure-blob-storage'],
       ['shape=mxgraph.gcp2.cloud_run;', 'gcp-cloud-run'],
       ['shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.thermostat;', undefined],
-      ['shape=mxgraph.gcp2.lambda;', undefined],
+      ['shape=mxgraph.gcp2.route_53;', undefined],
       ['shape=mxgraph.floorplan.lambda;', undefined],
     ]
     const { nodes, leftOut } = await opened(drawn(...icons.map(([style], at) => cell(`id="s${at}" value="Item ${at}" style="${style}" vertex="1" parent="1"`, geometry(0, 100 * at, 78, 78)))))
@@ -286,16 +385,18 @@ describe('the icon of a service of a cloud in a draw.io file as our own shape of
     expect(nodes[0]).toMatchObject({ concept: 'aws-lambda', kind, style, art })
   })
 
-  it('draws an icon that other shapes stand on as a zone', async () => {
-    const group = cell('id="g" value="Private" style="shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_security_group;" vertex="1" parent="1"', geometry(0, 0, 400, 300))
-    const { nodes, leftOut } = await opened(drawn(group, box('a', 'Inside', 10, 20, 'shape=mxgraph.aws4.lambda;', 'g'), cell('id="h" value="Holder" style="shape=mxgraph.aws4.lambda;" vertex="1" parent="1"', geometry(0, 500, 400, 300)), box('b', 'Held', 10, 20, '', 'h')))
+  it('draws an icon that other shapes stand on as a zone and counts it; the frame of a group, which a zone of ours has the name of, is a zone in the colours of its file whether or not it holds a shape, and is not counted', async () => {
+    const group = (id: string, y: number): string => cell(`id="${id}" value="Private ${id}" style="shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_security_group;strokeColor=#7AA116;fillColor=none;" vertex="1" parent="1"`, geometry(0, y, 400, 300))
+    const { nodes, leftOut } = await opened(drawn(group('g', 0), box('a', 'Inside', 10, 20, 'shape=mxgraph.aws4.lambda;', 'g'), cell('id="h" value="Holder" style="shape=mxgraph.aws4.lambda;" vertex="1" parent="1"', geometry(0, 500, 400, 300)), box('b', 'Held', 10, 20, '', 'h'), group('e', 1000)))
     expect(nodes.map((node) => [node.label, node.kind === 'zone', node.concept])).toEqual([
-      ['Private', true, undefined],
+      ['Private g', true, undefined],
       ['Inside', false, 'aws-lambda'],
       ['Holder', true, undefined],
       ['Held', false, undefined],
+      ['Private e', true, undefined],
     ])
-    expect(leftOut).toEqual([])
+    expect([nodes[0].style.stroke, nodes[4].style.stroke]).toEqual(['#7AA116', '#7AA116'])
+    expect(leftOut).toEqual([{ kind: 'nowZones', count: 1 }])
   })
 
   it('finds a shape by the words of the name of its service, whatever their order, their case and the marks between them, with or without the words of the maker', () => {
@@ -304,9 +405,40 @@ describe('the icon of a service of a cloud in a draw.io file as our own shape of
     expect(['mxgraph.gcp2.bigquery', 'mxgraph.gcp2.google_bigquery'].map(ourShapeOf)).toEqual(Array(2).fill('gcp-bigquery'))
   })
 
+  it('finds by a general name the general shape of the pack Architecture, never a part of a service that has the same name: a service of the cloud has its names first, then a general shape, then a part', async () => {
+    expect(['mxgraph.aws4.database', 'mxgraph.azure.database', 'mxgraph.aws4.queue', 'mxgraph.aws4.storage', 'mxgraph.gcp2.gateway', 'mxgraph.aws4.table', 'mxgraph.aws4.web_app'].map(ourShapeOf)).toEqual(['database', 'database', 'queue', 'storage', 'gateway', 'table', 'client'])
+    expect(['mxgraph.aws4.api_gateway', 'mxgraph.aws4.sqs', 'mxgraph.aws4.lambda'].map(ourShapeOf)).toEqual(['aws-api-gateway', 'aws-simple-queue-service', 'aws-lambda'])
+    expect(['mxgraph.aws4.lambda_function', 'mxgraph.aws4.bucket'].map(ourShapeOf)).toEqual(['aws-res-lambda-lambda-function', 'aws-res-simple-storage-service-bucket'])
+    // A general name is one only in the set of a cloud: the table of a floor plan is no table of a database.
+    expect(ourShapeOf('mxgraph.floorplan.table')).toBeUndefined()
+    const { nodes, leftOut } = await opened(drawn(cell('id="d" value="Orders" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.database;" vertex="1" parent="1"', geometry(0, 0, 78, 78))))
+    const { kind, style, art } = createNode({ concept: 'database', layerId: 'l1' })
+    expect(nodes[0]).toMatchObject({ label: 'Orders', concept: 'database', kind, style, art })
+    expect(leftOut).toEqual([])
+  })
+
+  it('finds every shape of the pack Architecture by its own id, and each is a shape of that pack', () => {
+    const pack = SHIPPED_PACKS.find((one) => one.id === 'architecture')
+    expect(pack?.shapes.length).toBeGreaterThan(10)
+    expect(pack?.shapes.map((shape) => ourShapeOf(`mxgraph.gcp2.${shape.id}`))).toEqual(pack?.shapes.map((shape) => shape.id))
+  })
+
+  it('finds a shape by a name that its set writes another way: with no mark between its words, with a figure at its end, in the older set of AWS; and by an everyday word that the file of a shape says it is found by', () => {
+    expect(['mxgraph.aws3d.elasticLoadBalancing', 'mxgraph.aws3d.dynamoDb', 'mxgraph.aws3d.internetGateway', 'mxgraph.aws4.auto_scaling2', 'mxgraph.aws4.database2'].map(ourShapeOf)).toEqual([
+      'aws-elastic-load-balancing',
+      'aws-dynamodb',
+      'aws-res-vpc-internet-gateway',
+      'aws-auto-scaling',
+      'database',
+    ])
+    expect(['mxgraph.aws4.mobile', 'mxgraph.aws4.server', 'mxgraph.gcp2.lambda', 'mxgraph.azure.aks'].map(ourShapeOf)).toEqual(['client', 'service', 'function', 'azure-kubernetes-service'])
+    // A name is tried as it is written first, and without its figure it finds no part of a service.
+    expect(['mxgraph.aws4.route_53', 'mxgraph.aws4.ec2', 'mxgraph.aws4.bucket', 'mxgraph.aws4.bucket2'].map(ourShapeOf)).toEqual(['aws-route-53', 'aws-ec2', 'aws-res-simple-storage-service-bucket', undefined])
+  })
+
   it('finds none for a name of no cloud, of another cloud, for a word that an object has of itself, for no name and for a name past the characters that are read', () => {
     const own = ['constructor', '__proto__', 'toString', 'hasOwnProperty']
-    expect(['', 'lambda', 'mxgraph.lambda', 'mxgraph.azure.lambda', 'mxgraph.aws4.', ...own.map((word) => `mxgraph.aws4.${word}`), `mxgraph.aws4.lambda${' x'.repeat(100)}`].map(ourShapeOf)).toEqual(Array(10).fill(undefined))
+    expect(['', 'lambda', 'mxgraph.lambda', 'mxgraph.azure.route_53', 'mxgraph.aws4.', ...own.map((word) => `mxgraph.aws4.${word}`), `mxgraph.aws4.lambda${' x'.repeat(100)}`].map(ourShapeOf)).toEqual(Array(10).fill(undefined))
   })
 
   it('names only shapes that the catalogue has', () => {
