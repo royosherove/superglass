@@ -948,7 +948,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Change how the diagram is looked at',
       description:
-        'Change the user\'s view of the diagram: the flat 2D view or the 3D view, a viewpoint in 3D (iso, top, front, side), and what fills the view (everything, the selection, or the shapes you name). For "show it in 3D", "look from the top", "zoom to the payment services", "fit everything", "zoom in", "go to the Data layer", "move a bit to the left". A zone is a shape: name it in "frame" to go to it and what stands in it. Give any of them: the view and the viewpoint come first, then what is framed, then "zoom" and "pan". The answer ends with what the person now sees; while they drag, type or turn the view themselves, the command waits for their hand, and while they present their view is left alone and the answer says so (show_scenario drives a talk). This moves their camera, not the diagram; to keep a camera position in the diagram use the operation saveView. In the Basic interface it also drives the data flow: "flow" plays, pauses or stops it, and "flowOnly" shows only the data that the shapes you name send, like a click on their rows in the colour legend above the play bar.',
+        'Change the user\'s view of the diagram: the flat 2D view or the 3D view, a viewpoint in 3D (iso, top, front, side), and what fills the view (everything, the selection, or the shapes you name). For "show it in 3D", "look from the top", "zoom to the payment services", "fit everything", "zoom in", "go to the Data layer", "move a bit to the left", "turn it a little to the left", "show it without perspective". A zone is a shape: name it in "frame" to go to it and what stands in it. Give any of them: the view and the viewpoint come first, then what is framed, then "zoom", "pan", "orbit" and "projection". The answer ends with what the person now sees; while they drag, type or turn the view themselves, the command waits for their hand, and while they present their view is left alone and the answer says so (show_scenario drives a talk). This moves their camera, not the diagram; to keep a camera position in the diagram use the operation saveView. In the Basic interface it also drives the data flow: "flow" plays, pauses or stops it, and "flowOnly" shows only the data that the shapes you name send, like a click on their rows in the colour legend above the play bar.',
       inputSchema: z.strictObject({
         id: diagramId,
         mode: z.enum(['2d', '3d']).optional().describe('"2d": flat, from above, like a classic diagram. "3d": the layers stacked in space.'),
@@ -963,6 +963,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .optional()
           .describe(`"in" or "out": one step, as the person's own key. A number: that percent, as their status bar shows it (${ZOOM_PERCENT.least} to ${ZOOM_PERCENT.most}). With "frame": the shape in the middle at that percent, its neighbours in sight.`),
         pan: z.enum(PAN_WAYS).optional().describe('One step sideways, as the person\'s arrow key.'),
+        orbit: z.enum(PAN_WAYS).optional().describe('One step round the diagram in the 3D view, as the person\'s key: "left" and "right" go round it, "up" looks more from above, "down" more from the side.'),
+        projection: z.enum(PROJECTIONS_ASKED).optional().describe('3D only: "orthographic" shows the 3D view without perspective (parallel lines stay parallel), "perspective" with it.'),
         flow: z.enum(FLOW_VERBS).optional().describe('The data flow of the Basic interface: "play", "pause" or "stop" it, like the buttons of its play bar. get_view says whether it is playing, paused or stopped.'),
         flowOnly: z
           .array(z.string().min(1).max(LONGEST_FLOW_NAME))
@@ -973,7 +975,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ id, mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, flow, flowOnly, diagram }) => {
+    async ({ id, mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, orbit, projection, flow, flowOnly, diagram }) => {
       const action: Record<string, unknown> = { type: 'view' }
       if (mode !== undefined) action.mode = mode
       if (viewpoint !== undefined) action.preset = viewpoint
@@ -983,6 +985,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       if (saved !== undefined) action.saved = saved
       if (zoom !== undefined) action.zoom = zoom
       if (pan !== undefined) action.pan = pan
+      if (orbit !== undefined) action.orbit = orbit
+      if (projection !== undefined) action.projection = projection
       const said = [
         // A viewpoint is looked from in 3D: asked together with "2d" the page ends in 3D, and the first line says no other.
         mode ? `the ${mode === '2d' && !viewpoint ? '2D' : '3D'} view${mode === '2d' && viewpoint ? ' (a viewpoint is of the 3D view, so not 2D)' : ''}` : '',
@@ -993,8 +997,10 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         saved ? `the saved view ${show(saved)}` : '',
         zoom === undefined ? '' : typeof zoom === 'number' ? `zoomed to ${zoom} %` : `one step ${zoom === 'in' ? 'closer' : 'further out'}`,
         pan ? `one step to the ${pan === 'up' ? 'top' : pan === 'down' ? 'bottom' : pan}` : '',
+        orbit ? `one step round ${orbit === 'up' ? 'toward above' : orbit === 'down' ? 'toward the side' : `to the ${orbit}`}` : '',
+        projection ? `${projection === 'orthographic' ? 'without' : 'with'} perspective` : '',
       ].filter(Boolean)
-      const viewSaid = `The view is now: ${said.join(', ') || 'unchanged (give mode, viewpoint, frame, layers, saved, zoom or pan)'}.`
+      const viewSaid = `The view is now: ${said.join(', ') || 'unchanged (give mode, viewpoint, frame, layers, saved, zoom, pan, orbit or projection)'}.`
       if (flow === undefined && flowOnly === undefined) return sendView(id, [action], diagram, viewSaid)
       if (flow === 'stop' && flowOnly !== undefined && flowOnly.length > 0) throw new Error('"flow": "stop" shows every colour again: send "flowOnly" empty or leave it out.')
       // The data flow has an action of its own: sent alone where nothing of the view was asked, else after the view.

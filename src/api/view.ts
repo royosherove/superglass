@@ -6,7 +6,8 @@ import { known, knownById } from '../extend/known'
 import { allNodes, flattenToRoot } from '../model/diagrams'
 import { hasLoad, isTour, scenarioIdFromOutside, scenariosOf } from '../model/factory'
 import { diagramIn } from '../model/ownEntry'
-import type { ArchDocument, DiagramContent, ID, NodeItem, Scenario, Seconds } from '../model/types'
+import { PROJECTIONS } from '../model/choices'
+import type { ArchDocument, DiagramContent, ID, NodeItem, Projection, Scenario, Seconds } from '../model/types'
 import { partWhileMarked } from '../factory/picture'
 import { AT_THIS_STOP } from '../factory/words/watch'
 import { NAME } from '../name.mjs'
@@ -145,9 +146,10 @@ export type UiAction =
    * `layers`: the shapes of those layers); `keepZoom`: the least move that brings what is framed into the
    * window, at the zoom the person has. `saved`: a saved view of the diagram (by id; from outside by its name
    * too), which the person's camera flies to, in the 2D or the 3D view it was saved in. Then `zoom` (one step in or out, as the person's key, or a percent as the
-   * status bar shows it) and `pan` (one step sideways, as the person's arrow key).
+   * status bar shows it) and `pan` (one step sideways, as the person's arrow key). In the 3D view alone: `orbit`
+   * (one step round, as the person's key) and `projection` (with or without perspective, as the person's switch).
    */
-  | ({ type: 'view'; mode?: UiViewMode; preset?: UiViewpoint; fit?: 'all' | 'selection' | ID[]; layers?: ID[]; keepZoom?: boolean; saved?: ID; zoom?: UiZoom; pan?: UiPan } & EvenPresenting)
+  | ({ type: 'view'; mode?: UiViewMode; preset?: UiViewpoint; fit?: 'all' | 'selection' | ID[]; layers?: ID[]; keepZoom?: boolean; saved?: ID; zoom?: UiZoom; pan?: UiPan; orbit?: UiPan; projection?: Projection } & EvenPresenting)
   /** Opens the diagram inside a shape (the shape must have one). */
   | ({ type: 'openDiagram'; shape: ID } & EvenPresenting)
   /** Closes the open inner diagram and goes back to the one it belongs to. */
@@ -254,14 +256,27 @@ export function flowNameTooLong(what: string, length: number): string {
 export type UiZoom = 'in' | 'out' | number
 /** The percents a zoom may be asked to: what the status bar can show a person. */
 export const ZOOM_PERCENT = { least: 5, most: 800 } as const
-/** The ways of one step sideways, as the person's arrow keys. */
+/** The ways of one step, as the person's arrow keys: sideways ("pan"), and round the 3D view ("orbit"). */
 export const PAN_WAYS = ['left', 'right', 'up', 'down'] as const
 export type UiPan = (typeof PAN_WAYS)[number]
+const WAYS_SAID = PAN_WAYS.map((way) => `"${way}"`).join(', ')
+/** The words of the action view that are of the 3D view alone: one step round, and with or without perspective. */
+export const OF_3D_VIEW = ['orbit', 'projection'] as const
+/** How a word of the 3D view reaches a person in the flat view, in the fields of the action: the last sentence of `flatViewSaid`, which the command line says in its own words. */
+export const SEND_3D_WITH_IT = 'Send "mode": "3d" with it.'
+/** What a page in the flat view answers to a word of the 3D view that came without it: it refuses the action, and nothing was changed. */
+export const flatViewSaid = (word: (typeof OF_3D_VIEW)[number]): string => refusedBecause(`"${word}" is of the 3D view and the person is in the flat view, so nothing was changed. ${SEND_3D_WITH_IT}`)
+/** The sentence of a step round that is none of the four ways, by the server and by a page alike. */
+export const orbitNoneSaid = (sent: unknown): string => `"orbit" (one step round the 3D view, as the person's key) must be one of ${WAYS_SAID}, not ${show(sent)}.`
+/** The sentence of a projection that is none of the two, by the server and by a page alike. */
+export const projectionNoneSaid = (sent: unknown): string => `"projection" must be "perspective" or "orthographic" (the 3D view without perspective), not ${show(sent)}.`
+/** What a page says of a step up or down that turned nothing, by where the view stands. */
+export const ORBIT_END_SAID = { top: 'the view is at its top, so nothing turned', bottom: 'the view is at its bottom, so nothing turned' } as const
 
 /** What a person's hand is doing on a page, as the page says it: a view command waits for a hand that is not free. */
 export const HAND_SAID = ['free', 'dragging', 'typing', 'turning the view', 'in a dialog'] as const
 export type HandSaid = (typeof HAND_SAID)[number]
-/** Where a page looks from: one of the four viewpoints, or a view the person turned themselves. */
+/** Where a page looks from: one of the four viewpoints, or a view that was turned to none of them (by the person, unless the page says `turnedBy`). */
 export const VIEWPOINTS_SAID = ['iso', 'top', 'front', 'side', 'free'] as const
 export type ViewpointSaid = (typeof VIEWPOINTS_SAID)[number]
 
@@ -306,6 +321,8 @@ export const HELD_PRESENTING = `${DID.held}: ${HELD_FOR_TALK_SAID}`
 
 /** Most actions one request may carry. */
 export const MAX_UI_ACTIONS = 50
+/** Most steps round the 3D view ("orbit") one request may carry: what a person turns with four presses of the key. A far turn is a viewpoint or a saved view. */
+export const MAX_ORBIT_STEPS = 4
 
 /** The longest word of a page for one action that is passed on, in UTF-16 units, before the mark of a cut. A refusal that names a dozen long names with their marks written out is under 6,000. */
 export const LONGEST_DID = 8000
@@ -450,6 +467,8 @@ export interface ViewState {
   /** The zoom, as the percent the status bar shows. This and the fields below: absent from a tab of a build before them. */
   zoom?: number
   viewpoint?: ViewpointSaid
+  /** Beside the viewpoint "free" alone: the view looks where a step round of an agent left it. Absent for a view that the person turned. */
+  turnedBy?: 'agent'
   /** The camera, as the operation `saveView` takes it: "keep this view as Overview" is this, then that operation. */
   camera?: ViewCamera
   /** Layers set aside on this page, whoever hid them (an agent by `focusLayers.hide`): not on the stage, and nothing of it saved. */
@@ -641,6 +660,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
   const everyScenario = scenariosOf(doc)
   const reported = typeof options.scenario === 'string' ? scenarioIdFromOutside(options.scenario) : null
   let inHand: Scenario | undefined = everyScenario.find((s) => s.id === reported) ?? everyScenario[0]
+  let orbitSteps = 0
   /** Every diagram of the document with its shapes, the main one first: where `pick` looks for a shape that is not on the stage. */
   const everyDiagram: Array<{ id: ID | null; where: string; nodes: Record<ID, NodeItem> }> = [
     { id: null, where: 'the main diagram', nodes: doc.nodes },
@@ -667,7 +687,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
     current = scopeId
     const known = (allowed: readonly string[]): void => {
       const extra = Object.keys(raw).find((key) => key !== 'type' && !allowed.includes(key))
-      if (extra !== undefined) fail(`unknown field "${extra}". Fields here: ${allowed.map((key) => `"${key}"`).join(', ') || 'none'}.`)
+      if (extra !== undefined) fail(`unknown field ${show(extra)}. Fields here: ${allowed.map((key) => `"${key}"`).join(', ') || 'none'}.`)
     }
     /** `evenPresenting` as it was written: true is passed on, false is the same as leaving it out. */
     const even = (): EvenPresenting => {
@@ -775,7 +795,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         return { type: 'focusLayers', ...focus, ...(hide ? { hide } : {}), ...(back ? { show: back } : {}), ...even() }
       }
       case 'view': {
-        known(['mode', 'preset', 'fit', 'layers', 'keepZoom', 'saved', 'zoom', 'pan', 'evenPresenting'])
+        known(['mode', 'preset', 'fit', 'layers', 'keepZoom', 'saved', 'zoom', 'pan', 'orbit', 'projection', 'evenPresenting'])
         const action: Extract<UiAction, { type: 'view' }> = { type: 'view' }
         if (raw.mode !== undefined) {
           if (raw.mode !== '2d' && raw.mode !== '3d') return fail(`"mode" must be "2d" (flat, from above) or "3d", not ${show(raw.mode)}.`)
@@ -801,6 +821,20 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
           if (raw.keepZoom && raw.zoom !== undefined) return fail('give either "keepZoom" (the zoom stays as it is) or "zoom", not both.')
           if (raw.keepZoom) action.keepZoom = true
         }
+        // Read before "saved", whose sentence counts what was read before it: a saved view takes neither.
+        if (raw.orbit !== undefined) {
+          const orbit = PAN_WAYS.find((way) => way === raw.orbit)
+          if (!orbit) return fail(orbitNoneSaid(raw.orbit))
+          if (++orbitSteps > MAX_ORBIT_STEPS) return fail(`"orbit" is one step round, and one request holds ${MAX_ORBIT_STEPS} of them at the most: for a far turn send a viewpoint ("preset": "iso", "top", "front" or "side") or a saved view ("saved").`)
+          action.orbit = orbit
+        }
+        if (raw.projection !== undefined) {
+          const projection = PROJECTIONS.find((one) => one === raw.projection)
+          if (!projection) return fail(projectionNoneSaid(raw.projection))
+          action.projection = projection
+        }
+        const of3d = OF_3D_VIEW.find((word) => action[word] !== undefined)
+        if (of3d && action.mode === '2d') return fail(`"${of3d}" is of the 3D view: send "mode": "3d" with it, not "2d".`)
         if (raw.saved !== undefined) {
           const written = raw.saved
           const view = typeof written === 'string' ? (content.views.find((one) => one.id === written) ?? content.views.find((one) => normal(one.name) === normal(written))) : undefined
@@ -816,10 +850,10 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         }
         if (raw.pan !== undefined) {
           const pan = PAN_WAYS.find((way) => way === raw.pan)
-          if (!pan) return fail(`"pan" (one step sideways, as the person's arrow key) must be one of ${PAN_WAYS.map((way) => `"${way}"`).join(', ')}, not ${show(raw.pan)}.`)
+          if (!pan) return fail(`"pan" (one step sideways, as the person's arrow key) must be one of ${WAYS_SAID}, not ${show(raw.pan)}.`)
           action.pan = pan
         }
-        if (Object.keys(action).length === 1) return fail('give at least one of "mode", "preset", "fit", "layers", "saved", "zoom" and "pan".')
+        if (Object.keys(action).length === 1) return fail('give at least one of "mode", "preset", "fit", "layers", "saved", "zoom", "pan", "orbit" and "projection".')
         return { ...action, ...even() }
       }
       case 'openDiagram': {
@@ -1122,6 +1156,7 @@ export function readViewState(input: unknown): ViewState {
   const reach: Partial<ViewState> = {
     ...(zoom === undefined ? {} : { zoom }),
     ...(viewpoint === undefined ? {} : { viewpoint }),
+    ...(viewpoint === 'free' && raw.turnedBy === 'agent' ? { turnedBy: 'agent' } : {}),
     ...(camera === undefined ? {} : { camera }),
     ...(Array.isArray(raw.hiddenHere) ? { hiddenHere: list(raw.hiddenHere) } : {}),
     ...(shapes === undefined || of === undefined ? {} : { inWindow: { shapes, of, ...(Array.isArray(within?.ids) ? { ids: list(within.ids).slice(0, NAMED_IN_WINDOW) } : {}) } }),
@@ -1177,10 +1212,16 @@ function readCamera(input: unknown): ViewCamera | undefined {
   return { position, target, projection: input.projection === 'orthographic' ? 'orthographic' : 'perspective', zoom: input.zoom }
 }
 
+/** Where a view is looked from, after a comma: one of the four viewpoints, or who turned it to none of them: the person by hand, or an agent. Empty for a tab that says no viewpoint. */
+function fromSaid(view: ViewState): string {
+  if (view.viewpoint === undefined) return ''
+  if (view.viewpoint !== 'free') return `, from ${view.viewpoint}`
+  return view.turnedBy === 'agent' ? ', turned by an agent' : ', turned by hand'
+}
+
 /** The view and where it is looked from, as a person would say it: "the 3D view, from iso", "the 2D view (flat, from above)". */
 function lookSaid(view: ViewState): string {
-  if (view.viewMode !== '3d') return 'the 2D view (flat, from above)'
-  return `the 3D view${view.viewpoint === undefined ? '' : view.viewpoint === 'free' ? ', turned by hand' : `, from ${view.viewpoint}`}`
+  return view.viewMode === '3d' ? `the 3D view${fromSaid(view)}` : 'the 2D view (flat, from above)'
 }
 
 /**
@@ -1283,7 +1324,7 @@ export function toldBack(report: ViewReport): string {
 /** The lines of what a page says of its camera, its window, the layers set aside and the person's hand; none from a tab that says none of it. */
 function reachLines(view: ViewState, shapeName: (id: ID) => string, layerName: (id: ID) => string): string[] {
   const lines: string[] = []
-  if (view.zoom !== undefined) lines.push(`Zoom ${view.zoom} %${view.viewpoint === undefined ? '' : view.viewpoint === 'free' ? ', turned by hand' : `, from ${view.viewpoint}`}.`)
+  if (view.zoom !== undefined) lines.push(`Zoom ${view.zoom} %${fromSaid(view)}.`)
   if (view.inWindow) lines.push(`In the window: ${inWindowSaid(view.inWindow)}${view.inWindow.ids && view.inWindow.ids.length > 0 ? `: ${named(view.inWindow.ids.map(shapeName))}` : ''}.`)
   if (view.hiddenHere && view.hiddenHere.length > 0) lines.push(`Hidden here, not saved: ${named(view.hiddenHere.map(layerName))}. { "type": "showAll" } brings them back.`)
   if (view.hand !== undefined && view.hand !== 'free') lines.push(`The person is ${view.hand}: a view command waits for their hand.`)

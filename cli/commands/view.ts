@@ -1,7 +1,7 @@
 import { FACTORY_LENS_IDS, FACTORY_VIEW_IDS } from '../../src/api'
 import { LONGEST_FOUND_ID, show, showId, showSome } from '../../src/api/fields'
 import { noPhasesSaid } from '../../src/api/phasesSaid'
-import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, presentsAlone, readSlide, refusedSaid, SHAPE_IS_FIELDS, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, presentsAlone, readSlide, refusedSaid, SEND_3D_WITH_IT, SHAPE_IS_FIELDS, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
 import type { ShapeIsField, UiBreakpointVerb, UiSlide, ViewReport } from '../../src/api/view'
 import { jsonOf } from '../../src/model/line'
 import { NAME } from '../../src/name.mjs'
@@ -22,7 +22,7 @@ import { forgivingId, resolveWhere } from '../where'
  * this touches the diagram; it is sent to the tabs that have it open, so it needs the server.
  */
 
-const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', 'show', '2d', '3d', 'frame', 'zoom', 'pan', 'open', 'close', 'say', 'scenario', 'flow', 'breakpoint', 'present'] as const
+const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', 'show', '2d', '3d', 'frame', 'zoom', 'pan', 'orbit', 'open', 'close', 'say', 'scenario', 'flow', 'breakpoint', 'present'] as const
 type Verb = (typeof VERBS)[number]
 
 const VIEWPOINTS = ['iso', 'top', 'front', 'side']
@@ -161,6 +161,11 @@ export function presentInWords(sentence: string): string {
   return sentence.replace('"present": true starts one', `"${commandName()} view <diagram> present" starts one`).replace('"slide": "first" goes', '"present first" goes')
 }
 
+/** What a page says of a step round in the flat view names the field of the action: after the verb orbit, which takes no other, it names the command to run first. */
+export function orbitInWords(sentence: string): string {
+  return sentence.replace(SEND_3D_WITH_IT, `Run "${commandName()} view <diagram> 3d" first.`)
+}
+
 /**
  * What the command says once the tabs have answered a list of actions: the sentences, the fields of --json and
  * the exit code. `asked`: the verb and the rule that were typed, the address of the server, and what is said of
@@ -175,8 +180,8 @@ export function sentSaid(sent: SentActions & ViewReport, asked: { verb: string |
   const followed = sent.following === undefined ? {} : { following: sent.following, ...(sent.note === undefined ? {} : { note: sent.note }) }
   // What the page did with it, where a page said so: a list its person's busy hand dropped changed nothing.
   const dropped = droppedSaid(sent)
-  // What a page says of a slide names the fields of the action: after the verb present it is said in the words that were typed.
-  const worded = (sentence: string): string => (verb === 'present' ? presentInWords(sentence) : sentence)
+  // What a page says of a slide or of a step round names the fields of the action: after the verb present or orbit it is said in the words that were typed.
+  const worded = (sentence: string): string => (verb === 'present' ? presentInWords(sentence) : verb === 'orbit' ? orbitInWords(sentence) : sentence)
   // What a page refused (a name that matches no row of its colour legend, a slide that is not there): nothing of that action was done there.
   const refusedByPage = sent.tabs === 0 ? null : refusedSaid(sent)
   const refused = refusedByPage === null ? null : worded(refusedByPage)
@@ -209,6 +214,7 @@ export function viewActions(
     keepZoom?: boolean
     saved?: string
     zoom?: string
+    projection?: string
     view?: string
     play?: boolean
     beat?: number
@@ -231,6 +237,7 @@ export function viewActions(
   if (options.viewpoint !== undefined && !VIEWPOINTS.includes(options.viewpoint)) usage(`--viewpoint must be one of ${VIEWPOINTS.join(', ')}, not ${show(options.viewpoint)}.`)
   if (options.tone !== undefined && !TONES.includes(options.tone)) usage(`--tone must be one of ${TONES.join(', ')}, not ${show(options.tone)}.`)
   if (options.interface !== undefined && verb !== 'present') usage(`--interface goes with present: ${commandName()} view <diagram> present --interface basic`)
+  if (options.projection !== undefined && verb !== '3d') usage(`--projection goes with 3d: ${commandName()} view <diagram> 3d --projection orthographic`)
   if (options.interface !== undefined && !(INTERFACES as readonly string[]).includes(options.interface)) usage(`--interface must be one of ${INTERFACES.join(', ')}, not ${show(options.interface)}.`)
   const framed = (value: string | undefined): unknown => (value === undefined ? undefined : value === 'all' || value === 'selection' ? value : value.split(',').map((part) => part.trim()).filter(Boolean))
   const needs = (what: string): void => {
@@ -270,10 +277,11 @@ export function viewActions(
       return [{ type: 'focusLayers', show: [...rest] }]
     case 'zoom':
       return [{ type: 'view', zoom: zoomTo(rest.length === 1 ? rest[0] : '', '"view zoom"') }]
-    case 'pan': {
+    case 'pan':
+    case 'orbit': {
       const way = PAN_WAYS.find((one) => rest.length === 1 && one === rest[0].trim().toLowerCase())
-      if (!way) usage(`"view pan" needs one of ${PAN_WAYS.join(', ')}: one step sideways, as the arrow key.`)
-      return [{ type: 'view', pan: way }]
+      if (!way) usage(`"view ${verb}" needs one of ${PAN_WAYS.join(', ')}: ${verb === 'pan' ? 'one step sideways, as the arrow key' : 'one step round the 3D view, as the key'}.`)
+      return [{ type: 'view', [verb]: way }]
     }
     case '2d':
     case '3d': {
@@ -282,6 +290,7 @@ export function viewActions(
       if (options.viewpoint !== undefined) action.preset = options.viewpoint
       if (options.frame !== undefined) action.fit = framed(options.frame)
       if (options.zoom !== undefined) action.zoom = zoomTo(options.zoom, '--zoom')
+      if (options.projection !== undefined) action.projection = options.projection
       return [action]
     }
     case 'frame': {
@@ -377,7 +386,7 @@ export const viewCommand: Command = {
   name: 'view',
   group: 'Drawing',
   summary: 'see what is on screen in the app, or change it: select, show only, focus, hide a layer, frame, zoom, 2D / 3D',
-  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|2d|3d|frame|zoom|pan|open|close|say|scenario|flow|breakpoint|present] [arguments] [options]`,
+  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|2d|3d|frame|zoom|pan|orbit|open|close|say|scenario|flow|breakpoint|present] [arguments] [options]`,
   help: `With nothing after the diagram: says what the person who has it open in the app is looking at (the view,
 the inner diagram that is open, what is selected, what is shown, the layers in focus, and while they
 present, which slide is up).
@@ -403,6 +412,8 @@ dropped whole and says so.
   zoom in|out|<percent>      one step closer or further out, as the person's key, or to a percent
                              (${ZOOM_PERCENT.least} to ${ZOOM_PERCENT.most}, as the status bar shows it)
   pan left|right|up|down     one step sideways, as the person's arrow key
+  orbit left|right|up|down   one step round the 3D view, as the person's key: left and right go round
+                             the diagram, up looks more from above, down more from the side
   open <shape>               open the diagram inside a shape
   close                      go back out of the inner diagram
   say <message>              show a short message on screen
@@ -444,6 +455,7 @@ Options
   --layer <layer>        with frame: go to this layer, by name or id: its shapes are framed (repeat for more)
   --keep-zoom            with frame and shapes or --layer: the least move that brings them into the
                          window, at the zoom the person has
+  --projection <name>    with 3d: perspective, or orthographic for 3D without perspective
   --saved <view>         with frame and nothing else: go to this saved view of the diagram, by name or id,
                          as the person's own press on it does
   --zoom <percent>       with frame, 2d or 3d: after the framing, zoom to this percent (or in, out): a
@@ -509,6 +521,7 @@ Examples
     'keep-zoom': { type: 'boolean' },
     saved: { type: 'string' },
     zoom: { type: 'string' },
+    projection: { type: 'string' },
     tone: { type: 'string' },
     view: { type: 'string' },
     part: { type: 'string' },
@@ -576,6 +589,7 @@ Examples
         keepZoom: flag(args, 'keep-zoom') === true,
         saved: text(args, 'saved'),
         zoom: text(args, 'zoom'),
+        projection: text(args, 'projection'),
         view: text(args, 'view'),
         play: flag(args, 'play') === true,
         beat,

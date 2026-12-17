@@ -6,12 +6,13 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { EXIT } from '../cli/errors'
 import type { Io } from '../cli/io'
 import { run } from '../cli/run'
 import { presentRefused } from '../server/agent/presentHold'
 import { answeringPage } from '../server/testing/answeringPage'
 import type { AnsweringPage } from '../server/testing/answeringPage'
-import { HELD_FOR_TALK_SAID, LONGEST_DID, LONGEST_FLOW_NAME, MOST_SLIDE, refusedBecause, SLIDE_KINDS, SLIDE_WORDS, slideInHandSaid, UI_ACTION_TYPES } from '../src/api/view'
+import { flatViewSaid, HELD_FOR_TALK_SAID, LONGEST_DID, LONGEST_FLOW_NAME, MOST_SLIDE, refusedBecause, SLIDE_KINDS, SLIDE_WORDS, slideInHandSaid, UI_ACTION_TYPES } from '../src/api/view'
 import type { FlowLine } from '../src/sim/flowLines'
 import { sourcesNamed } from '../src/sim/flowNamed'
 import { Backend } from './backend'
@@ -135,6 +136,8 @@ describe('one request, three doors: the page is relayed the same actions, and ea
     { name: 'zoom in', api: { type: 'view', zoom: 'in' }, cli: ['zoom', 'in'], mcp: { tool: 'set_view', args: { zoom: 'in' } }, relayed: [{ type: 'view', zoom: 'in' }] },
     { name: 'zoom to a percent', api: { type: 'view', zoom: 100 }, cli: ['zoom', '100'], mcp: { tool: 'set_view', args: { zoom: 100 } }, relayed: [{ type: 'view', zoom: 100 }] },
     { name: 'a step sideways', api: { type: 'view', pan: 'left' }, cli: ['pan', 'left'], mcp: { tool: 'set_view', args: { pan: 'left' } }, relayed: [{ type: 'view', pan: 'left' }] },
+    { name: 'a step round', api: { type: 'view', orbit: 'left' }, cli: ['orbit', 'left'], mcp: { tool: 'set_view', args: { orbit: 'left' } }, relayed: [{ type: 'view', orbit: 'left' }] },
+    { name: 'the 3D view without perspective', api: { type: 'view', mode: '3d', projection: 'orthographic' }, cli: ['3d', '--projection', 'orthographic'], mcp: { tool: 'set_view', args: { mode: '3d', projection: 'orthographic' } }, relayed: [{ type: 'view', mode: '3d', projection: 'orthographic' }] },
     { name: 'a layer as an area', api: { type: 'view', layers: ['Data'] }, cli: ['frame', '--layer', 'Data'], mcp: { tool: 'set_view', args: { layers: ['Data'] } }, relayed: [{ type: 'view', layers: ['l1'] }] },
     {
       name: 'a shape with the zoom kept',
@@ -187,6 +190,30 @@ describe('a presentation that the person walks: the tool and the command line se
     expect(command).toContain(`What became of it: ${KEYS}`)
     expect(tool).toContain(`What became of it: ${KEYS}`)
     expect(tool).not.toContain('Showing the scenario')
+  })
+
+  it('leads with what the page refused of a step round in the flat view: the command line ends as for a refusal, the tool with an error', async () => {
+    const flat = flatViewSaid('orbit')
+    const [command] = await Promise.all([cliWhole(['orbit', 'left']), page.takes(() => [flat])])
+    expect(command.code).toBe(EXIT.refused)
+    expect(`${command.out}${command.err}`).toMatch(/^"orbit" is of the 3D view and the person is in the flat view, so nothing was changed\. Run ".+ view <diagram> 3d" first\.$/)
+    expect(`${command.out}${command.err}`).not.toContain('Done in')
+    const [tool] = await Promise.all([mcpWhole('set_view', { orbit: 'left' }), page.takes(() => [flat])])
+    expect(tool.isError).toBe(true)
+    expect(tool.text).toContain('"orbit" is of the 3D view and the person is in the flat view, so nothing was changed.')
+    expect(tool.text).not.toContain('The view is now')
+  })
+
+  it('the command line refuses --projection beside 2d and beside another verb as a slip of typing, in its own words, and sends nothing', async () => {
+    for (const typed of [['2d', '--projection', 'orthographic'], ['orbit', 'left', '--projection', 'orthographic']]) {
+      const command = await cliWhole(typed)
+      expect(command.code, typed[0]).toBe(EXIT.usage)
+      expect(command.err, typed[0]).toMatch(/--projection goes with 3d: .+ view <diagram> 3d --projection orthographic/)
+      expect(`${command.out}${command.err}`, typed[0]).not.toContain('actions[0]')
+    }
+    // The next list that the page takes is the next one sent: neither of the two reached it.
+    const { actions } = await through(() => byCli(['3d', '--projection', 'orthographic']))
+    expect(actions).toEqual([{ type: 'view', mode: '3d', projection: 'orthographic' }])
   })
 
   it('says what the page refused, in its sentence: the tool as an error, the command line in the words that were typed', async () => {
@@ -458,7 +485,7 @@ describe('the surface stays what it was', () => {
     expect(tools).toHaveLength(34)
     expect(UI_ACTION_TYPES).toHaveLength(12)
     const args = (name: string): string[] => Object.keys(tools.find((tool) => tool.name === name)?.inputSchema.properties ?? {})
-    expect(args('set_view')).toEqual(['id', 'mode', 'viewpoint', 'frame', 'layers', 'keepZoom', 'saved', 'zoom', 'pan', 'flow', 'flowOnly', 'diagram'])
+    expect(args('set_view')).toEqual(['id', 'mode', 'viewpoint', 'frame', 'layers', 'keepZoom', 'saved', 'zoom', 'pan', 'orbit', 'projection', 'flow', 'flowOnly', 'diagram'])
     expect(args('focus_layers')).toEqual(['id', 'layers', 'hide', 'show', 'diagram'])
     expect(args('show_all')).toEqual(['id', 'layers', 'frame'])
   })

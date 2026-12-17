@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'align' | 'tidy' | 'picture' | 'points' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'openDrawing' | 'camera' | 'phaseStage' | 'fromPhase' | 'newFrom' | 'unplanned'
+export type OwedWord = 'copy' | 'align' | 'tidy' | 'picture' | 'points' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'openDrawing' | 'page' | 'phaseStage' | 'fromPhase' | 'newFrom' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -431,6 +431,11 @@ const WAYS: AgentWayTable['ways'] = {
   'view.pan.right': { view: 'view' },
   'view.pan.up': { view: 'view' },
   'view.pan.down': { view: 'view' },
+  'view.orbit.left': { view: 'view' },
+  'view.orbit.right': { view: 'view' },
+  'view.orbit.up': { view: 'view' },
+  'view.orbit.down': { view: 'view' },
+  'view.projection': { view: 'view' },
   'view.panPressed.left': { view: 'view' },
   'view.panPressed.right': { view: 'view' },
   'view.panPressed.up': { view: 'view' },
@@ -481,6 +486,11 @@ const WAYS: AgentWayTable['ways'] = {
   'view.shell.keepUnder': { person: 'hand' },
   'view.shell.letters': { person: 'hand' },
   'view.gizmo': { person: 'hand' },
+  // Three switches that this browser alone keeps for the person: layers that fade as the view zooms through them,
+  // lower layers that show as it zooms in, and readable names.
+  'view.dive': { person: 'hand' },
+  'view.reveal': { person: 'hand' },
+  'view.names': { person: 'hand' },
   'view.fullScreen': { person: 'browser' },
   // The what-ifs of a scenario are written in the drawing: one operation tries, changes, joins and keeps them, and another writes one into the drawing.
   'bottleneck.try': { op: 'setScenario' },
@@ -830,16 +840,8 @@ const OWED: AgentWayTable['owed'] = {
   'file.examples': 'open',
   'file.settings': 'open',
   'file.patterns': 'unplanned',
-  // No action orbits the camera of the person, or sets its projection, its fades, readable names, or dark or light.
-  'view.orbit.left': 'camera',
-  'view.orbit.right': 'camera',
-  'view.orbit.up': 'camera',
-  'view.orbit.down': 'camera',
-  'view.projection': 'camera',
-  'view.dive': 'camera',
-  'view.reveal': 'camera',
-  'view.names': 'camera',
-  'view.theme': 'camera',
+  // No action sets dark or light on the page of the person.
+  'view.theme': 'page',
   // The action of the playback follows a piece of work and never lets go of one.
   'observe.allWork': 'playback',
   // Opens the Export window.

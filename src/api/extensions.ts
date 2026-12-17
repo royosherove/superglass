@@ -7,7 +7,7 @@ import { faultsSaid } from '../extend/shelf'
 import type { ShelfAnswer } from '../extend/shelf'
 import type { ArchDocument } from '../model/types'
 import { NAME } from '../name.mjs'
-import { showBare } from './fields'
+import { showBare, showLines } from './fields'
 import { quotedName } from './traces'
 
 /**
@@ -145,7 +145,8 @@ export function listingOf(known: readonly Known[], takenOut: readonly TakenOut[]
       changed: e?.changed ?? '',
       accepted: e?.accepted ?? false,
       on: e?.on ?? false,
-      ...(fault ? { fault } : {}),
+      // A fault quotes the file: a mark of it that is not seen is written out, here for the list and for its line.
+      ...(fault ? { fault: showLines(fault) } : {}),
     })),
     takenOut,
   }
@@ -270,7 +271,7 @@ export const EXTENSION_WORDS = {
 } as const
 
 function refused(refusal: Refused): Said {
-  const problems = refusal.problems ?? []
+  const problems = (refusal.problems ?? []).map(showLines)
   return { ok: false, status: refusal.status, text: [refusal.error, ...problems.map((problem) => `- ${problem}`)].join('\n'), json: { error: refusal.error, ...(problems.length > 0 ? { problems } : {}) } }
 }
 

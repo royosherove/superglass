@@ -148,7 +148,7 @@ operations `setScenario`, `adoptWhatIf`, `removeScenario`, `setWorkKind`, `remov
 connectors are described in `factories.md`, with a worked example (`setFactory` with `"picture": true` marks a drawing that is
 not meant to run as a factory: the findings about running it rest and no load is worked out; `false` takes the mark off); `screenshot_diagram` also takes `scenario` with `beat` or `time`, and
 with it `part`, `whatIf`, `lens` and `work`; `export_diagram` takes `what` (`story`, `results`, `trace`, `factory`, `bottleneck`, or `document` for the design document as text) and the format `md`.
-The command line has them as `superglass view <diagram> [select|show-only|show-all|focus|hide|show|2d|3d|frame|zoom|pan|open|close|say|scenario|flow|breakpoint|present] …`
+The command line has them as `superglass view <diagram> [select|show-only|show-all|focus|hide|show|2d|3d|frame|zoom|pan|orbit|open|close|say|scenario|flow|breakpoint|present] …`
 (`superglass view <diagram>` alone reads the view).
 
 **Many runs at once** (one run is one draw of the chances): `superglass run <diagram> [<scenario>] --lucks 40`, `run_scenario` with `lucks: 40`, or

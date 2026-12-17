@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Your agent can now turn the 3D view one step at a time and show it with or without perspective, as
+  Alt+Shift+Left (Option+Shift+Left on a Mac) and Shift+O do. From a terminal:
+  `superglass view <diagram> orbit left`. One request turns the view four steps at the most.
 - In the simple UI, the tip of a button shows a single letter as its key only where that letter still runs the
   command. Where typing on the drawing opens the list of shapes, Connect, Text and Send a burst of packets show
   no key, and the button of the chat shows Ctrl+J (Cmd+J on a Mac). Run "Typed letters run shortcuts" and the

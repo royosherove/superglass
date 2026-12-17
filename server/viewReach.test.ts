@@ -247,9 +247,22 @@ describe('POST /api/diagrams/:id/ui with "report": true', () => {
 
   it('refuses a zoom out of range with the range, lists the fields of the two actions, and has twelve action types', async () => {
     expect((await post({ actions: [{ type: 'view', zoom: 9000 }] })).body.error).toMatch(/"zoom" must be "in" or "out" .* or a percent from 5 to 800 .*, not 9000/)
-    expect((await post({ actions: [{ type: 'view', tilt: 3 }] })).body.error).toContain('Fields here: "mode", "preset", "fit", "layers", "keepZoom", "saved", "zoom", "pan", "evenPresenting".')
+    expect((await post({ actions: [{ type: 'view', tilt: 3 }] })).body.error).toContain('Fields here: "mode", "preset", "fit", "layers", "keepZoom", "saved", "zoom", "pan", "orbit", "projection", "evenPresenting".')
     expect((await post({ actions: [{ type: 'focusLayers', dim: [] }] })).body.error).toContain('Fields here: "layers", "hide", "show", "evenPresenting".')
     expect(UI_ACTION_TYPES).toHaveLength(12)
+  })
+
+  it('refuses a list with a fifth step round before the page hears any of it', async () => {
+    const page = await answeringPage(running.url, 'reach')
+    const step = { type: 'view', orbit: 'left' }
+    const asked = await post({ actions: [step, step, step, step, step] })
+    expect(asked.status).toBe(400)
+    expect(asked.body.error).toContain('one request holds 4 of them at the most')
+    // What the page takes next is the list of four: the refused one never reached it.
+    const [four, taken] = await Promise.all([post({ actions: [step, step, step, step] }), page.takes()])
+    expect(four.status).toBe(200)
+    expect(taken.actions).toHaveLength(4)
+    page.close()
   })
 
   it('names every action type where a request holds no action, and passes the action of the data flow on with its names as they were written', async () => {

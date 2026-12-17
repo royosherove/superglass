@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { show } from '../api/fields'
 import { quoted } from '../api/labelSaid'
 import { applyOps } from '../api/ops'
-import { asideSaid, DID, HELD_PRESENTING, named } from '../api/view'
+import { asideSaid, DID, flatViewSaid, HELD_PRESENTING, named, orbitNoneSaid, projectionNoneSaid, refusedBecause } from '../api/view'
 import { editCommands } from '../commands/defs/edit'
 import { toolCommands } from '../commands/defs/tools'
 import { layerRaiseCommands, PUT_ALL_LAYERS_BACK } from '../commands/defs/layerRaise'
-import { PAN_STEP, viewCommands, ZOOM_STEP } from '../commands/defs/view'
+import { ORBIT_STEP, PAN_STEP, viewCommands, ZOOM_STEP } from '../commands/defs/view'
 import { takenBackHearers } from '../commands/context'
 import { registerCommands, runCommand } from '../commands/registry'
 import type { ArchDocument, ID } from '../model/types'
@@ -15,6 +15,7 @@ import { createDocument } from '../model/defaults'
 import { homeLoopsOf } from '../model/homeLoop'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
+import { MAX_POLAR } from '../scene/stage/constants'
 import { standInStage } from '../scene/overlay/testing/fakeStage'
 import { isLayerGhosted, layerCut, setLayerCut, setLayersAside as tellDive, withoutCut } from '../scene/layerDive'
 import { addBoxAt } from '../scene/interaction/create'
@@ -46,12 +47,21 @@ const shape = (label: string): ID => Object.values(useDoc.getState().doc.nodes).
 
 const startUi = useUI.getState()
 const startDoc = useDoc.getState()
-let camera: { [K in 'zoomBy' | 'zoomTo' | 'panBy' | 'fit' | 'setView']: ReturnType<typeof vi.fn> } & { getZoomPercent: () => number }
+let camera: { [K in 'zoomBy' | 'zoomTo' | 'panBy' | 'orbitBy' | 'fit' | 'setView']: ReturnType<typeof vi.fn> } & { getZoomPercent: () => number; getPose: () => typeof pose }
+
+/** A camera 100 away from the middle of the drawing, looked from the two angles of the rig, in degrees: round, and down from straight above. */
+function looksFrom(azimuth: number, polar: number) {
+  const [a, p] = [azimuth, polar].map((degrees) => (degrees * Math.PI) / 180)
+  return { position: [100 * Math.sin(p) * Math.sin(a), 100 * Math.cos(p), 100 * Math.sin(p) * Math.cos(a)] as [number, number, number], target: [0, 0, 0] as [number, number, number], projection: 'perspective' as const, zoom: 1 }
+}
+/** Where the stand-in camera stands: it does not move by itself, as a camera that still glides has not. */
+let pose = looksFrom(30, 60)
 
 beforeEach(() => {
   useDoc.setState((s) => ({ doc: drawing(), past: [], future: [], revision: s.revision + 1 }))
   useUI.setState({ selection: { nodeIds: [], edgeIds: [] }, shownNodeIds: null, focusLayerIds: [], asideLayerIds: [], editing: null, gesture: null, dialog: null, toasts: [] })
-  camera = { zoomBy: vi.fn(), zoomTo: vi.fn(), panBy: vi.fn(), fit: vi.fn(), setView: vi.fn(), getZoomPercent: () => 40 }
+  pose = looksFrom(30, 60)
+  camera = { zoomBy: vi.fn(), zoomTo: vi.fn(), panBy: vi.fn(), orbitBy: vi.fn(), fit: vi.fn(), setView: vi.fn(), getZoomPercent: () => 40, getPose: () => pose }
   bridge.camera = camera as unknown as CameraApi
 })
 
@@ -312,6 +322,131 @@ describe('a saved view on the person’s screen', () => {
     const [{ did }] = await applyAndTell([{ type: 'view', saved, zoom: 'in' }])
     expect(did).toBe(`dropped: "saved" is ${said}, not the id of a saved view`)
     expect(camera.zoomBy).not.toHaveBeenCalled()
+  })
+})
+
+describe('a step round and the projection of the 3D view', () => {
+  beforeEach(() => {
+    useUI.setState({ viewMode: '3d', projection: 'perspective' })
+    registerCommands(viewCommands())
+  })
+
+  it('one step round is what the key of the person asks of the camera, for each of the four ways', async () => {
+    for (const way of ['left', 'right', 'up', 'down']) {
+      camera.orbitBy.mockClear()
+      runCommand(`view.orbit.${way}`)
+      const byKey = camera.orbitBy.mock.calls[0]
+      camera.orbitBy.mockClear()
+      expect((await applyAndTell([{ type: 'view', orbit: way }]))[0].did, way).toBe(DID.done)
+      expect(camera.orbitBy.mock.calls, way).toEqual([byKey])
+    }
+    expect(camera.orbitBy.mock.calls[0].map(Math.abs)).toEqual([0, ORBIT_STEP])
+  })
+
+  it('with and without perspective is the switch of the person: the store holds what was asked, as after their command', async () => {
+    runCommand('view.projection')
+    const byKey = useUI.getState().projection
+    useUI.setState({ projection: 'perspective' })
+    expect((await applyAndTell([{ type: 'view', projection: 'orthographic' }]))[0].did).toBe(DID.done)
+    expect(useUI.getState().projection).toBe(byKey)
+    await applyUiActions([{ type: 'view', projection: 'perspective' }])
+    expect(useUI.getState().projection).toBe('perspective')
+  })
+
+  it('comes after the 3D view and the viewpoint that the same action names', async () => {
+    useUI.setState({ viewMode: '2d' })
+    await applyUiActions([{ type: 'view', mode: '3d', preset: 'top', orbit: 'left', projection: 'orthographic' }])
+    expect(useUI.getState()).toMatchObject({ viewMode: '3d', projection: 'orthographic' })
+    expect(camera.setView.mock.invocationCallOrder[0]).toBeLessThan(camera.orbitBy.mock.invocationCallOrder[0])
+  })
+
+  it('in the flat view nothing turns and nothing of the projection changes: the page says to send the 3D view with the word', async () => {
+    useUI.setState({ viewMode: '2d' })
+    const told = await applyAndTell([{ type: 'view', orbit: 'left' }, { type: 'view', projection: 'orthographic' }, { type: 'view', preset: 'top', orbit: 'up' }])
+    expect(told.map((one) => one.did)).toEqual([flatViewSaid('orbit'), flatViewSaid('projection'), flatViewSaid('orbit')])
+    expect(flatViewSaid('orbit')).toBe('refused: "orbit" is of the 3D view and the person is in the flat view, so nothing was changed. Send "mode": "3d" with it.')
+    expect(useUI.getState()).toMatchObject({ viewMode: '2d', projection: 'perspective' })
+    for (const move of [camera.orbitBy, camera.setView]) expect(move).not.toHaveBeenCalled()
+  })
+
+  it('a step up at the top and a step down at the bottom turn nothing, and the page says where the view stands', async () => {
+    pose = looksFrom(0, 0)
+    expect((await applyAndTell([{ type: 'view', orbit: 'up' }]))[0].did).toBe('nothing to do; the view is at its top, so nothing turned')
+    pose = looksFrom(30, (MAX_POLAR * 180) / Math.PI)
+    expect((await applyAndTell([{ type: 'view', orbit: 'down' }]))[0].did).toBe('nothing to do; the view is at its bottom, so nothing turned')
+    expect(camera.orbitBy).not.toHaveBeenCalled()
+    // Round the drawing and back up the view turns there as anywhere.
+    expect((await applyAndTell([{ type: 'view', orbit: 'left' }, { type: 'view', orbit: 'up' }])).map((one) => one.did)).toEqual([DID.done, DID.done])
+  })
+
+  it('counts a step from where the step before it goes, since the camera glides: near the top the second step up turns nothing', async () => {
+    pose = looksFrom(30, 10)
+    const told = await applyAndTell([{ type: 'view', orbit: 'up' }, { type: 'view', mode: '3d', orbit: 'up' }, { type: 'view', zoom: 'in', orbit: 'up' }])
+    expect(told.map((one) => one.did)).toEqual([DID.done, 'done; the view is at its top, so nothing turned', 'done; the view is at its top, so nothing turned'])
+    expect((await applyAndTell([{ type: 'view', orbit: 'up' }, { type: 'view', orbit: 'up' }]))[1].did).toBe('nothing to do; the view is at its top, so nothing turned')
+    camera.orbitBy.mockClear()
+    await applyAndTell([{ type: 'view', orbit: 'up' }, { type: 'view', orbit: 'up' }, { type: 'view', orbit: 'up' }])
+    expect(camera.orbitBy).toHaveBeenCalledTimes(1)
+    // The next list is counted from where the camera stands, and a viewpoint of the same action is where its step is counted from.
+    expect((await applyAndTell([{ type: 'view', orbit: 'up' }]))[0].did).toBe(DID.done)
+    const after = await applyAndTell([{ type: 'view', preset: 'top', orbit: 'up' }, { type: 'view', preset: 'front', orbit: 'up' }])
+    expect(after.map((one) => one.did)).toEqual(['done; the view is at its top, so nothing turned', DID.done])
+  })
+
+  it('refuses a word for a step round or for the projection that is none, and takes nothing of that action', async () => {
+    const told = await applyAndTell([{ type: 'view', orbit: 'LEFT', zoom: 'in' }, { type: 'view', orbit: null }, { type: 'view', preset: 'top', projection: 'Orthographic' }])
+    expect(told.map((one) => one.did)).toEqual([refusedBecause(orbitNoneSaid('LEFT')), refusedBecause(orbitNoneSaid(null)), refusedBecause(projectionNoneSaid('Orthographic'))])
+    expect(told[0].did).toBe('refused: "orbit" (one step round the 3D view, as the person\'s key) must be one of "left", "right", "up", "down", not "LEFT".')
+    for (const move of [camera.orbitBy, camera.zoomBy, camera.setView]) expect(move).not.toHaveBeenCalled()
+    expect(useUI.getState().projection).toBe('perspective')
+  })
+
+  it('says that an agent turned the view while it looks where the step of the agent sent it, and no longer once the person has turned it', async () => {
+    standInStage({ size: { width: 1280, height: 720 } })
+    try {
+      expect(viewSeen()).toMatchObject({ viewpoint: 'free' })
+      expect(viewSeen().turnedBy).toBeUndefined()
+      await applyUiActions([{ type: 'view', orbit: 'left' }])
+      // The glide has arrived: one step round to the left.
+      pose = looksFrom(30 - ORBIT_STEP, 60)
+      expect(viewSeen()).toMatchObject({ viewpoint: 'free', turnedBy: 'agent' })
+      // The person steps sideways: the turn is still the one of the agent.
+      pose = { ...pose, position: [pose.position[0] + 40, pose.position[1], pose.position[2] + 40], target: [40, 0, 40] }
+      expect(viewSeen().turnedBy).toBe('agent')
+      // The person turns the view: it is theirs.
+      pose = looksFrom(80, 40)
+      expect(viewSeen()).toMatchObject({ viewpoint: 'free' })
+      expect(viewSeen().turnedBy).toBeUndefined()
+      // A step that ends at one of the four viewpoints is said by the name of that viewpoint alone.
+      pose = looksFrom(0, 90 + ORBIT_STEP)
+      await applyUiActions([{ type: 'view', orbit: 'up' }])
+      pose = looksFrom(0, 90)
+      expect(viewSeen()).toMatchObject({ viewpoint: 'front' })
+      expect(viewSeen().turnedBy).toBeUndefined()
+    } finally {
+      bridge.store = null
+    }
+  })
+
+  it('waits for the hand of the person and is dropped whole with a hand that stays busy', async () => {
+    const told = await applyAndTell([{ type: 'view', orbit: 'left' }, { type: 'view', projection: 'orthographic' }], { free: false, was: 'typing' })
+    expect(told.map((one) => one.did)).toEqual(Array(2).fill("dropped: the hand was busy. The person's hand was busy (typing): nothing was changed. Try again."))
+    expect(camera.orbitBy).not.toHaveBeenCalled()
+    expect(useUI.getState().projection).toBe('perspective')
+  })
+
+  it('is held back while the person presents, unless the action says evenPresenting', async () => {
+    useUI.setState({ presenting: true })
+    const told = await applyAndTell([{ type: 'view', orbit: 'left' }, { type: 'view', projection: 'orthographic' }, { type: 'view', orbit: 'left', evenPresenting: true }])
+    expect(told.map((one) => one.did)).toEqual([HELD_PRESENTING, HELD_PRESENTING, DID.done])
+    expect(camera.orbitBy).toHaveBeenCalledTimes(1)
+    expect(useUI.getState().projection).toBe('perspective')
+  })
+
+  it('saves nothing: the drawing, its revision and the steps of Undo are what they were', async () => {
+    const { doc, revision, past } = useDoc.getState()
+    await applyUiActions([{ type: 'view', orbit: 'up' }, { type: 'view', projection: 'orthographic' }])
+    expect(useDoc.getState()).toMatchObject({ doc, revision, past })
   })
 })
 

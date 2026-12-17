@@ -244,7 +244,7 @@ describe('the view of a diagram: /api/diagrams/:id/ui', () => {
     expect(await refused([{ type: 'showOnly', shapes: [] }])).toMatch(/use \{ "type": "showAll" \}/)
     expect(await refused([{ type: 'showOnly', shapes: ['Router'] }])).toMatch(/There is one in sub-diagram g1: open it first/)
     expect(await refused([{ type: 'focusLayers', layers: ['Nowhere'] }])).toMatch(/is not the id or the name of a layer.*"Agents" \(l2\)/)
-    expect(await refused([{ type: 'view' }])).toMatch(/give at least one of "mode", "preset", "fit", "layers", "saved", "zoom" and "pan"/)
+    expect(await refused([{ type: 'view' }])).toMatch(/give at least one of "mode", "preset", "fit", "layers", "saved", "zoom", "pan", "orbit" and "projection"/)
     expect(await refused([{ type: 'view', mode: 'vr' }])).toMatch(/"mode" must be "2d"/)
     expect(await refused([{ type: 'openDiagram', shape: 'Coder' }])).toMatch(/has no sub-diagram to open.*createSubDiagram/)
     expect(await refused([{ type: 'closeDiagram' }])).toMatch(/no inner diagram is open/)

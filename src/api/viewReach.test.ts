@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { factoryDoc } from '../factory/engine/testkit'
 import { lineWithReviewer } from '../factory/engine/testcases'
 import type { ArchDocument } from '../model/types'
-import { describeView, DID, didSomething, droppedSaid, HAND_SAID, HAND_WAIT_MS, HELD_PRESENTING, personNowSees, HELD_FOR_TALK_SAID, readViewState, refusedBecause, REPORT_WAIT_MS, resolveUiActions, SETTLE_MS, toldBack, UI_ACTION_TYPES, UiActionError, ZOOM_PERCENT } from './view'
+import { describeView, MAX_ORBIT_STEPS, PAN_WAYS, DID, didSomething, droppedSaid, HAND_SAID, HAND_WAIT_MS, HELD_PRESENTING, personNowSees, HELD_FOR_TALK_SAID, readViewState, refusedBecause, REPORT_WAIT_MS, resolveUiActions, SETTLE_MS, toldBack, UI_ACTION_TYPES, UiActionError, ZOOM_PERCENT } from './view'
 
 /**
  * The fields an agent zooms, steps sideways, goes to a layer and hides a layer with (of the actions `view` and
@@ -51,6 +51,59 @@ describe('view: zoom, a step sideways, a layer as an area, the zoom kept', () =>
     expect(refused({ type: 'view', pan: 'north' })).toMatch(/"pan" .* must be one of "left", "right", "up", "down", not "north"/)
   })
 
+  it('takes one of the four ways for a step round, and names them when it is another', () => {
+    expect(resolved({ type: 'view', orbit: 'left' })).toEqual({ type: 'view', orbit: 'left' })
+    expect(refused({ type: 'view', orbit: 'north' })).toContain('"orbit" (one step round the 3D view, as the person\'s key) must be one of "left", "right", "up", "down", not "north".')
+    for (const orbit of [15, true, null, ['left']]) expect(refused({ type: 'view', orbit }), String(orbit)).toMatch(/"orbit" .* must be one of/)
+  })
+
+  it('takes perspective or orthographic for the projection, and names the two when it is another', () => {
+    expect(resolved({ type: 'view', projection: 'orthographic' })).toEqual({ type: 'view', projection: 'orthographic' })
+    expect(resolved({ type: 'view', mode: '3d', projection: 'perspective' })).toEqual({ type: 'view', mode: '3d', projection: 'perspective' })
+    expect(refused({ type: 'view', projection: 'flat' })).toContain('"projection" must be "perspective" or "orthographic" (the 3D view without perspective), not "flat".')
+  })
+
+  it('says a step round or a projection that is none back cut, on one line', () => {
+    const sent = `${'a'.repeat(500)}${String.fromCodePoint(10)}left${String.fromCodePoint(0x202e)}`
+    for (const word of ['orbit', 'projection']) {
+      const said = refused({ type: 'view', [word]: sent })
+      expect(said, word).not.toMatch(/[\n\u202e]/)
+      expect(said.length, word).toBeLessThan(400)
+    }
+  })
+
+  it('takes four steps round in one request and refuses the fifth with the way to a far turn, before any is sent on', () => {
+    const steps = (count: number): unknown[] => Array.from({ length: count }, (_, at) => ({ type: 'view', orbit: PAN_WAYS[at % PAN_WAYS.length] }))
+    expect(MAX_ORBIT_STEPS).toBe(4)
+    expect(resolveUiActions(reference(), steps(MAX_ORBIT_STEPS))).toHaveLength(MAX_ORBIT_STEPS)
+    // Other actions between the steps do not count, and a step with more in its action counts once.
+    expect(resolveUiActions(reference(), [{ type: 'view', zoom: 'in' }, ...steps(3), { type: 'view', pan: 'left' }, { type: 'view', mode: '3d', orbit: 'up', projection: 'orthographic' }])).toHaveLength(6)
+    const fifth = 'actions[4] (view): "orbit" is one step round, and one request holds 4 of them at the most: for a far turn send a viewpoint ("preset": "iso", "top", "front" or "side") or a saved view ("saved").'
+    expect(() => resolveUiActions(reference(), steps(5))).toThrow(new UiActionError(4, fifth))
+    expect(() => resolveUiActions(reference(), steps(50))).toThrow(new UiActionError(4, fifth))
+    expect(() => resolveUiActions(reference(), [{ type: 'view', pan: 'left' }, ...steps(5)])).toThrow(/^actions\[5\] \(view\): "orbit" is one step round/)
+  })
+
+  it('names a field that an action does not take as every text that was sent: cut, on one line, in letters alone', () => {
+    const marks = [0x202e, 0x9b, 0x0a, 0x200b].map((code) => String.fromCodePoint(code))
+    for (const type of ['view', 'select', 'toast']) {
+      const said = refused({ type, [`tilt${marks.join('')}`]: 1 })
+      expect(said, type).toContain('unknown field "tilt\\u202e')
+      for (const mark of marks) expect(said, type).not.toContain(mark)
+      expect(refused({ type, ['x'.repeat(100_000)]: 1 }).length, type).toBeLessThan(600)
+    }
+    expect(refused({ type: 'view', tilt: 3 })).toContain('unknown field "tilt". Fields here: "mode", ')
+  })
+
+  it('refuses a step round or a projection with the flat view, and beside a saved view', () => {
+    expect(refused({ type: 'view', mode: '2d', orbit: 'left' })).toContain('"orbit" is of the 3D view: send "mode": "3d" with it, not "2d".')
+    expect(refused({ type: 'view', mode: '2d', projection: 'orthographic' })).toContain('"projection" is of the 3D view: send "mode": "3d" with it, not "2d".')
+    const doc: ArchDocument = { ...reference(), views: [{ id: 'v_1', name: 'Overview', pose: { position: [0, 10, 10], target: [0, 0, 0], projection: 'perspective', zoom: 1 } }] }
+    for (const more of [{ orbit: 'left' }, { projection: 'orthographic' }]) {
+      expect(() => resolveUiActions(doc, [{ type: 'view', saved: 'Overview', ...more }])).toThrow(/"saved" goes to a saved view as it was saved/)
+    }
+  })
+
   it('takes layers by name or by id, as ids, alone or with shapes to frame', () => {
     const [layer] = reference().layers
     expect(resolved({ type: 'view', layers: [layer.name] })).toEqual({ type: 'view', layers: [layer.id] })
@@ -74,8 +127,8 @@ describe('view: zoom, a step sideways, a layer as an area, the zoom kept', () =>
   })
 
   it('names every field in its refusal of an unknown one, and of an action with none', () => {
-    expect(refused({ type: 'view', tilt: 3 })).toContain('unknown field "tilt". Fields here: "mode", "preset", "fit", "layers", "keepZoom", "saved", "zoom", "pan", "evenPresenting".')
-    expect(refused({ type: 'view' })).toContain('give at least one of "mode", "preset", "fit", "layers", "saved", "zoom" and "pan".')
+    expect(refused({ type: 'view', tilt: 3 })).toContain('unknown field "tilt". Fields here: "mode", "preset", "fit", "layers", "keepZoom", "saved", "zoom", "pan", "orbit", "projection", "evenPresenting".')
+    expect(refused({ type: 'view' })).toContain('give at least one of "mode", "preset", "fit", "layers", "saved", "zoom", "pan", "orbit" and "projection".')
   })
 })
 
@@ -197,6 +250,17 @@ describe('what a page says of its camera, its window, the layers set aside and t
     expect(text).toMatch(/In the window: 2 of 4 shapes: reviewer "[^"]+", agent "[^"]+"\./)
     expect(text).toContain('Hidden here, not saved: "People and surfaces" (l_people). { "type": "showAll" } brings them back.')
     expect(text).toContain('The person is typing: a view command waits for their hand.')
+  })
+
+  it('says who turned a view that is at none of the four viewpoints: an agent where the page says so, else the person by hand', () => {
+    const page = { viewMode: '3d', zoom: 40, viewpoint: 'free', seen: true }
+    expect(personNowSees(readViewState({ ...page, turnedBy: 'agent' }))).toContain('the 3D view, turned by an agent, at 40 %')
+    expect(personNowSees(readViewState(page))).toContain('the 3D view, turned by hand, at 40 %')
+    expect(describeView(readViewState({ ...page, turnedBy: 'agent' }), reference())).toContain('Zoom 40 %, turned by an agent.')
+    expect(describeView(readViewState(page), reference())).toContain('Zoom 40 %, turned by hand.')
+    // Any other word of a page, and the word beside one of the four viewpoints, is not passed on.
+    expect(readViewState({ ...page, turnedBy: 'the person' }).turnedBy).toBeUndefined()
+    expect(readViewState({ ...page, viewpoint: 'iso', turnedBy: 'agent' }).turnedBy).toBeUndefined()
   })
 
   it('says nothing of a free hand, and of a page without the keyboard only what is known of it', () => {

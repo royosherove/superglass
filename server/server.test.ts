@@ -352,6 +352,30 @@ describe('changing diagrams', () => {
       await rm(path.join(dir, 'self.superglass.json'))
     }
   })
+
+  const TEAL = [{ op: 'updateWhere', shapes: { layer: 'Agents' }, set: { style: { fill: 'teal' } } }]
+
+  it('answers a dry run that would change nothing as a dry run, at the revision that stands', async () => {
+    await call('POST', '/api/diagrams', { id: 'stands', ops: FLOW })
+    const made = await call('POST', '/api/diagrams/stands/ops', { ops: TEAL })
+    const again = await call('POST', '/api/diagrams/stands/ops', { ops: TEAL })
+    const tried = await call('POST', '/api/diagrams/stands/ops?dryRun=1', { ops: TEAL })
+    expect(tried.status).toBe(200)
+    expect(tried.body).toEqual({ ...again.body, dryRun: true })
+    expect(tried.body.revision).toBe(made.body.revision)
+    expect((await call('POST', '/api/diagrams/stands/ops?dryRun=1', { ops: [] })).body).toMatchObject({ dryRun: true, revision: made.body.revision, results: [] })
+  })
+
+  it('answers a batch that changes nothing and is no dry run without the key "dryRun"', async () => {
+    await call('POST', '/api/diagrams', { id: 'stood', ops: FLOW })
+    const made = await call('POST', '/api/diagrams/stood/ops', { ops: TEAL })
+    const again = await call('POST', '/api/diagrams/stood/ops', { ops: TEAL })
+    expect(again.status).toBe(200)
+    expect(Object.keys(again.body).sort()).toEqual(['id', 'keptProperties', 'keptPropertiesCount', 'modified', 'results', 'revision', 'summary', 'warnings'])
+    expect([again.body.revision, again.body.results]).toEqual([made.body.revision, made.body.results])
+    const none = await call('POST', '/api/diagrams/stood/ops', { ops: [] })
+    expect(Object.keys(none.body).sort()).toEqual(Object.keys(again.body).sort())
+  })
 })
 
 describe('GET /api/diagrams/:id/events', () => {

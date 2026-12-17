@@ -502,6 +502,23 @@ describe('POST /api/diagrams/:id/ui: a piece of work to follow is held against t
     expect(picture.body.error).toContain(`is followed, and the steps are then its own hops: ${hops(2)} of them, and "options.beat" counts them from 0`)
   })
 
+  it('says the name of the piece of work that is followed on one line and in letters alone', async () => {
+    const marks = [0x202e, 0xe0041, 0x200b].map((code) => String.fromCodePoint(code))
+    expect((await call('POST', '/api/diagrams', { name: 'Named line', ops: await OPS() })).status).toBe(201)
+    const named = { op: 'setScenario', scenario: 'Named', starts: [{ at: 'Ticket', label: `Work${marks.join('')} order` }] }
+    expect((await call('POST', '/api/diagrams/named-line/ops', { ops: [named] })).status).toBe(200)
+    const follow = (work: unknown, view = 'observe'): Promise<Answer> =>
+      call('POST', '/api/diagrams/named-line/ui', { actions: [{ type: 'factory', scenario: 'Named', view, part: 'lead' }, { type: 'playback', do: 'pause', follow: work }] })
+    for (const sent of [await follow(1), await follow('failed'), await follow(1, 'story')]) {
+      expect(sent.status).toBe(200)
+      const said = `${sent.body.following} ${sent.body.note}`
+      for (const mark of marks) expect(said).not.toContain(mark)
+      expect(said).toContain('Work\\u202e')
+    }
+    expect((await follow('failed')).body.note).toMatch(/^Nothing failed in this run: what is followed is "Work\\u202e.+ order", the first of the list with failures first, which /)
+    expect((await follow(1, 'story')).body.note).toMatch(/open Simulate or Observe to follow "Work\\u202e.+ order"\.$/)
+  })
+
   it('in Story a told scenario is its own follow: its steps are counted, and the answer says nothing is followed', async () => {
     const told = 'Ticket to merged pull request'
     const story = (playback: Record<string, unknown>): Promise<Answer> => call('POST', '/api/diagrams/ticket-line/ui', { actions: [{ type: 'factory', scenario: told, view: 'story', part: 'lead' }, { type: 'playback', do: 'pause', ...playback }] })

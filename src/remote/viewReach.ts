@@ -1,15 +1,15 @@
 import { quoted } from '../api/labelSaid'
 import { asideSaid, NAMED_IN_WINDOW, SETTLE_MS } from '../api/view'
-import type { UiPan, UiZoom, ViewCamera, ViewState, ViewpointSaid } from '../api/view'
+import type { UiPan, UiViewpoint, UiZoom, ViewCamera, ViewState, ViewpointSaid } from '../api/view'
 import { untoast } from '../commands/context'
-import { PAN_STEP, ZOOM_STEP } from '../commands/defs/view'
+import { ORBIT_STEP, PAN_STEP, ZOOM_STEP } from '../commands/defs/view'
 import { nodeCenter } from '../model/geometry'
 import { homeLoopsOf, ringOf } from '../model/homeLoop'
 import { connectorIn, shapeIn } from '../model/neighbours'
 import type { ArchDocument, ID, Layer } from '../model/types'
 import { bridge, worldToScreen } from '../scene/bridge'
 import { layersAboveCut } from '../scene/layerDive'
-import { ISO_AZIMUTH, ISO_POLAR } from '../scene/stage/constants'
+import { ISO_AZIMUTH, ISO_POLAR, MAX_POLAR } from '../scene/stage/constants'
 import { cutLayerOf } from '../scene/stage/sheets/layerCut'
 import { useDoc } from '../store/docStore'
 import { hiddenByPerson, useUI } from '../store/uiStore'
@@ -17,13 +17,13 @@ import { handNow } from './hand'
 
 /**
  * What an agent does with the person's view beyond a fit, so that it can zoom in, go
- * to an area and hide layers: a step of zoom or a percent, a step sideways, a layer
+ * to an area and hide layers: a step of zoom or a percent, a step sideways or round, a layer
  * as an area, a layer set aside with nothing saved; and what the page says of its camera and its window. The
  * actions themselves are applied in ./uiActions.ts, which asks here.
  */
 
-/** Which way one step sideways goes, in the screen's directions (as the arrow keys of src/commands/defs/view.ts). */
-const PAN_WAYS: Record<UiPan, { x: number; y: number }> = { left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, up: { x: 0, y: -1 }, down: { x: 0, y: 1 } }
+/** Which way one step goes, sideways or round, in the screen's directions (as the arrow keys of src/commands/defs/view.ts). */
+const STEP_WAYS: Record<UiPan, { x: number; y: number }> = { left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, up: { x: 0, y: -1 }, down: { x: 0, y: 1 } }
 
 /** One step of zoom as the person's key takes it, or to the percent the status bar shows. */
 export function zoomView(zoom: UiZoom): void {
@@ -36,8 +36,54 @@ export function zoomView(zoom: UiZoom): void {
 
 /** One step sideways, as the person's arrow key takes it. */
 export function panView(way: UiPan): void {
-  const { x, y } = PAN_WAYS[way]
+  const { x, y } = STEP_WAYS[way]
   bridge.camera?.panBy(x * PAN_STEP, y * PAN_STEP)
+}
+
+const DEG = Math.PI / 180
+/** The two angles a view is looked from, as the rig counts them, in radians: round the drawing, and down from straight above. */
+interface Angles {
+  azimuth: number
+  polar: number
+}
+const VIEWPOINTS: ReadonlyArray<Angles & { id: UiViewpoint }> = [
+  { id: 'top', azimuth: 0, polar: 0 },
+  { id: 'front', azimuth: 0, polar: Math.PI / 2 },
+  { id: 'side', azimuth: Math.PI / 2, polar: Math.PI / 2 },
+  { id: 'iso', azimuth: ISO_AZIMUTH, polar: ISO_POLAR },
+]
+
+/** The angles a camera looks from; straight above, where it stands on what it looks at. */
+function anglesOf(camera: Pick<ViewCamera, 'position' | 'target'>): Angles {
+  const [x, y, z] = camera.position.map((at, i) => at - camera.target[i])
+  const length = Math.hypot(x, y, z)
+  return length === 0 ? { azimuth: 0, polar: 0 } : { azimuth: Math.atan2(x, z), polar: Math.acos(Math.min(1, Math.max(-1, y / length))) }
+}
+
+/** A step up or down that would turn the view by less than this, in radians, turns nothing: the view is at its top or its bottom. */
+const AT_END = 0.01 * DEG
+/** Where the next step round is counted from while the camera still glides to it and its pose lags: where the step before it of the same list goes, or the viewpoint that the action names. Null: from where the camera stands. */
+let stepsFrom: Angles | null = null
+/** Where the last step round of an agent sent the view: while the camera looks from there, an agent turned it. */
+let agentTurnedTo: Angles | null = null
+
+/** The next step round is counted anew: from a viewpoint that the camera was just sent to, else from where it stands. Said at each list of an agent, and where an action moves the camera another way. */
+export function stepsBegin(viewpoint?: UiViewpoint): void {
+  stepsFrom = VIEWPOINTS.find((one) => one.id === viewpoint) ?? null
+}
+
+/** One step round the 3D view, as the person's key takes it. Where the view is at its top for a step up, or at its bottom for a step down, nothing turns and that end is said. */
+export function orbitView(way: UiPan): 'top' | 'bottom' | null {
+  const camera = bridge.camera
+  if (!camera) return null
+  const { x, y } = STEP_WAYS[way]
+  const from = stepsFrom ?? anglesOf(camera.getPose())
+  const to = { azimuth: from.azimuth + x * ORBIT_STEP * DEG, polar: Math.min(MAX_POLAR, Math.max(0, from.polar + y * ORBIT_STEP * DEG)) }
+  if (y !== 0 && Math.abs(to.polar - from.polar) < AT_END) return y < 0 ? 'top' : 'bottom'
+  camera.orbitBy(x * ORBIT_STEP, y * ORBIT_STEP)
+  stepsFrom = to
+  agentTurnedTo = to
+  return null
 }
 
 /** Why a layer gives no shape to frame; null for one that is on the stage. */
@@ -228,32 +274,27 @@ useDoc.subscribe((state, prev) => {
   useUI.getState().setLayersAside([])
 })
 
-const DEG = Math.PI / 180
 /** Two directions are the same viewpoint when they are no further apart than this, in degrees. */
 const SAME_VIEWPOINT = 1.5
-const VIEWPOINTS: ReadonlyArray<{ id: Exclude<ViewpointSaid, 'free'>; azimuth: number; polar: number }> = [
-  { id: 'top', azimuth: 0, polar: 0 },
-  { id: 'front', azimuth: 0, polar: Math.PI / 2 },
-  { id: 'side', azimuth: Math.PI / 2, polar: Math.PI / 2 },
-  { id: 'iso', azimuth: ISO_AZIMUTH, polar: ISO_POLAR },
-]
 
 /** The unit vector from what a camera looks at toward the camera, for a viewpoint's two angles (as the rig's `orbitOffset`). */
-function toward(azimuth: number, polar: number): [number, number, number] {
+function toward({ azimuth, polar }: Angles): [number, number, number] {
   return [Math.sin(polar) * Math.sin(azimuth), Math.cos(polar), Math.sin(polar) * Math.cos(azimuth)]
 }
 
-/** Which of the four viewpoints a camera looks from; `'free'` for a view the person turned themselves. */
-export function viewpointOf(camera: Pick<ViewCamera, 'position' | 'target'>): ViewpointSaid {
+/** Whether a camera looks from two angles, as near as one viewpoint is told from another. Never for a camera that stands on what it looks at. */
+function looksFrom(camera: Pick<ViewCamera, 'position' | 'target'>, angles: Angles): boolean {
   const offset = camera.position.map((at, i) => at - camera.target[i])
   const length = Math.hypot(...offset)
-  if (length === 0) return 'free'
-  const apart = (azimuth: number, polar: number): number => {
-    const way = toward(azimuth, polar)
-    const cos = offset.reduce((sum, part, i) => sum + (part / length) * way[i], 0)
-    return Math.acos(Math.min(1, Math.max(-1, cos))) / DEG
-  }
-  return VIEWPOINTS.find((one) => apart(one.azimuth, one.polar) <= SAME_VIEWPOINT)?.id ?? 'free'
+  if (length === 0) return false
+  const way = toward(angles)
+  const cos = offset.reduce((sum, part, i) => sum + (part / length) * way[i], 0)
+  return Math.acos(Math.min(1, Math.max(-1, cos))) / DEG <= SAME_VIEWPOINT
+}
+
+/** Which of the four viewpoints a camera looks from; `'free'` for a view that was turned to none of them. */
+export function viewpointOf(camera: Pick<ViewCamera, 'position' | 'target'>): ViewpointSaid {
+  return VIEWPOINTS.find((one) => looksFrom(camera, one))?.id ?? 'free'
 }
 
 const round = (value: number): number => Math.round(value * 10) / 10
@@ -290,9 +331,11 @@ export function viewSeen(): Partial<ViewState> {
   const pose = camera.getPose()
   const said: ViewCamera = { position: [round(pose.position[0]), round(pose.position[1]), round(pose.position[2])], target: [round(pose.target[0]), round(pose.target[1]), round(pose.target[2])], projection: pose.projection, zoom: Math.round(pose.zoom * 1000) / 1000 }
   const within = inWindow(doc)
+  const viewpoint = viewpointOf(pose)
   return {
     zoom: Math.round(camera.getZoomPercent()),
-    viewpoint: viewpointOf(pose),
+    viewpoint,
+    ...(viewpoint === 'free' && agentTurnedTo !== null && looksFrom(pose, agentTurnedTo) ? { turnedBy: 'agent' as const } : {}),
     camera: said,
     hiddenHere: [...useUI.getState().asideLayerIds],
     ...(within === undefined ? {} : { inWindow: within }),
@@ -302,7 +345,7 @@ export function viewSeen(): Partial<ViewState> {
 }
 
 /** What a report says of the window: what is on the stage and picked there, the diagram that is open, the camera and what it has in view. */
-const windowOf = ({ selection, shown, focusLayers, activeLayer, openDiagram, viewMode, zoom, viewpoint, camera, hiddenHere, inWindow }: ViewState): Partial<ViewState> => ({ selection, shown, focusLayers, activeLayer, openDiagram, viewMode, zoom, viewpoint, camera, hiddenHere, inWindow })
+const windowOf = ({ selection, shown, focusLayers, activeLayer, openDiagram, viewMode, zoom, viewpoint, turnedBy, camera, hiddenHere, inWindow }: ViewState): Partial<ViewState> => ({ selection, shown, focusLayers, activeLayer, openDiagram, viewMode, zoom, viewpoint, ...(turnedBy === undefined ? {} : { turnedBy }), camera, hiddenHere, inWindow })
 
 /** The window as the last report said it, and the one that the reports keep to (`keepWindow`); null while they say the window as it is. */
 let windowSaid: Partial<ViewState> | null = null

@@ -613,14 +613,16 @@ export class Workspace {
       } catch (error) {
         throw Workspace.refused(error)
       }
-      if (applied.results.length === 0) return { ...Workspace.stored(id, current), warnings: applied.warnings, results: [] }
+      // A dry run says that it is one, also where it would change nothing.
+      const tried = options.dryRun ? { dryRun: true as const } : {}
+      if (applied.results.length === 0) return { ...Workspace.stored(id, current), warnings: applied.warnings, results: [], ...tried }
       // Operations that changed nothing (a layout that left a tidy diagram alone) are not a new revision, and
       // not a step to undo.
       if (serializeDocument(flattenToRoot(applied.doc)) === serializeDocument(flattenToRoot(current.doc))) {
-        return { ...Workspace.stored(id, current), warnings: applied.warnings, results: applied.results }
+        return { ...Workspace.stored(id, current), warnings: applied.warnings, results: applied.results, ...tried }
       }
       // A dry run answers with the document as it would be, and leaves the file and the revision alone.
-      if (options.dryRun) return { ...Workspace.stored(id, current), document: applied.doc, warnings: applied.warnings, results: applied.results, dryRun: true }
+      if (options.dryRun) return { ...Workspace.stored(id, current), document: applied.doc, warnings: applied.warnings, results: applied.results, ...tried }
       const entry = await this.store(id, applied.doc, current.revision + 1, applied.warnings, current.doc)
       this.emit({ id, kind: 'updated', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
       return { ...Workspace.stored(id, entry), results: applied.results }

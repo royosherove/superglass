@@ -413,6 +413,42 @@ describe('what there is, as text', () => {
     expect(lines.slice(lines.indexOf('Added:') + 1)).toEqual([`- ${said}: its file is not read. It does not pass the door.`])
   })
 
+  /** A kind that holds half of a pair, a soft hyphen, a word joiner and a tag letter, made from their numbers. */
+  const UNSEEN_KIND = `x-a${marks(0xd800, 0xad, 0x2060)}${String.fromCodePoint(0xe0041)}`
+  const UNSEEN_WRITTEN = '"x-a\\ud800\\u00ad\\u2060\\udb40\\udc41"'
+  const faultOf = (kind: string): string => {
+    const read = parseExtension({ ...costs, kind }, { kept: true })
+    return read.ok ? '' : read.problems[0]
+  }
+
+  it('lists a file that is not read with the marks of its fault that are not seen written out, in the list and in its line', async () => {
+    const notRead: Known = { id: 'x-costs', extension: null, fault: faultOf(UNSEEN_KIND) }
+    const fault = `"kind" must be a kind this app reads (view, icons, rule); it is ${UNSEEN_WRITTEN}.`
+    expect(listingOf([notRead], []).extensions[0].fault).toBe(fault)
+    const port: ExtensionsPort = { ...portOn(new MemoryShelf()), list: async () => listingOf([notRead], []) }
+    const lines = (await getExtensions(port, {}, 'tool')).text.split('\n')
+    expect(lines[lines.indexOf('Added:') + 1]).toBe(`- x-costs: its file is not read. ${fault}`)
+  })
+
+  it('lists the fault of a file that holds no such mark to the letter: an id, a Persian word with its joiner and a sign of several parts', () => {
+    const persian = String.fromCodePoint(0x645, 0x6cc, 0x200c, 0x62e, 0x648, 0x627, 0x647, 0x645)
+    const flag = String.fromCodePoint(0x1f3f3, 0xfe0f, 0x200d, 0x1f308)
+    for (const kind of ['x-rule', persian, flag]) {
+      const fault = faultOf(kind)
+      expect(fault).toBe(`"kind" must be a kind this app reads (view, icons, rule); it is "${kind}".`)
+      expect(listingOf([{ id: 'x-costs', extension: null, fault }], []).extensions[0].fault).toBe(fault)
+    }
+  })
+
+  it('says the faults of an extension that is not taken with their marks that are not seen written out, as text and as JSON', async () => {
+    const refused = await setExtension(portOn(new MemoryShelf()), { extension: { ...costs, kind: UNSEEN_KIND } }, 'tool')
+    expect(refused.ok).toBe(false)
+    const fault = `"kind" must be a kind this app reads (view, icons, rule); it is ${UNSEEN_WRITTEN}.`
+    expect(refused.text.split('\n')).toContain(`- ${fault}`)
+    expect((refused.json as { problems: string[] }).problems).toContain(fault)
+    expect([...refused.text].filter((letter) => letter.charCodeAt(0) > 126)).toEqual([])
+  })
+
   it('says "an" before a kind whose name begins with a vowel: an icon set that is offered, and one that was taken out', async () => {
     const shelf = new MemoryShelf()
     shelf.put(blueprintGrammar, 'agent')

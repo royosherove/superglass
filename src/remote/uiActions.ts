@@ -1,6 +1,6 @@
 import { show } from '../api/fields'
 import { quoted } from '../api/labelSaid'
-import { BREAKPOINT_VERBS, DID, FACTORY_VIEW_NAMES, FLOW_VERBS, HELD_PRESENTING, HELD_WHILE_PRESENTING, MAX_TOAST, named, PAN_WAYS, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, wayToDiagram, workToFollow } from '../api/view'
+import { BREAKPOINT_VERBS, DID, FACTORY_VIEW_NAMES, flatViewSaid, FLOW_VERBS, HELD_PRESENTING, HELD_WHILE_PRESENTING, MAX_TOAST, named, OF_3D_VIEW, ORBIT_END_SAID, orbitNoneSaid, PAN_WAYS, projectionNoneSaid, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, wayToDiagram, workToFollow } from '../api/view'
 import type { SlidesSaid, UiFactoryLens, UiFactoryView, UiFollow, UiSlide, UiViewMode, UiViewpoint, ViewState } from '../api/view'
 import { commandUnavailable } from '../commands/meta'
 import { duringAScriptsPick } from '../commands/presentPointer'
@@ -28,7 +28,7 @@ import { programBegins } from './byProgram'
 import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
 import { recordedInHand } from './recordedInHand'
-import { bringLayerBack, bringLayersBack, hiddenByPersonNamed, letWindowGo, panView, setLayersAside, shapesNotAside, shapesOfArea, viewSeen, withWindowKept, zoomView } from './viewReach'
+import { bringLayerBack, bringLayersBack, hiddenByPersonNamed, letWindowGo, orbitView, panView, setLayersAside, shapesNotAside, shapesOfArea, stepsBegin, viewSeen, withWindowKept, zoomView } from './viewReach'
 import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { askedByAgent, breakpointsNow, breakpointsToPutBack, MOST_BREAKPOINTS, useRunDebug } from '../store/runDebug'
@@ -633,7 +633,7 @@ function alwaysDoes(action: unknown): boolean {
   if (typeof action !== 'object' || action === null) return false
   const a = action as Record<string, unknown>
   if (a.type === 'toast' || a.type === 'playback') return true
-  return a.type === 'view' && ['preset', 'fit', 'layers', 'saved', 'zoom', 'pan'].some((field) => a[field] !== undefined)
+  return a.type === 'view' && ['preset', 'fit', 'layers', 'saved', 'zoom', 'pan', 'orbit', 'projection'].some((field) => a[field] !== undefined)
 }
 
 /** True for an action that asks nothing of the window: a message, the data flow, a breakpoint, and a playback that names no shape and no piece of work to go to. */
@@ -683,6 +683,7 @@ export async function applyAndTell(actions: readonly unknown[], hand?: HandAnswe
   if (!held.free) return actions.map(() => ({ understood: true, did: `${DID.busy}. ${handBusySaid(held.was)}` }))
   // An action that asks something of the window: whatever was kept of it, the reports say the window as it is from here.
   if (!actions.every(leavesWindow)) letWindowGo()
+  stepsBegin()
   // What a program selects is not a person's doing: whoever tells the two apart asks ./byProgram.ts.
   const done = programBegins()
   let before = openedNow()
@@ -718,7 +719,12 @@ export async function applyUiAction(action: unknown): Promise<boolean> {
 
 /** What a branch answers that was done but for what it left out: said, where there is any. */
 function doneBut(leftOut: readonly string[]): true | string {
-  return leftOut.length > 0 ? `${DID.done}; left out: ${leftOut.join('; ')}` : true
+  return leftOut.length > 0 ? `${DID.done}; ${leftOutSaid(leftOut)}` : true
+}
+
+/** What was left out of an action, as one part of its answer. */
+function leftOutSaid(leftOut: readonly string[]): string {
+  return `left out: ${leftOut.join('; ')}`
 }
 
 /** What a branch answers that has more to say than whether it changed anything since `was`: that, then each thing said. */
@@ -739,7 +745,7 @@ function backSaid(names: readonly string[]): string[] {
   return layersSaid(names, 'is back: the person had hidden it', 'are back: the person had hidden them')
 }
 
-/** Takes the camera of this tab where a `view` action says: the 2D or the 3D view, a saved view, a viewpoint, a framing, a zoom and a pan, in that order. */
+/** Takes the camera of this tab where a `view` action says: the 2D or the 3D view, a saved view, a viewpoint, a framing, a zoom, a pan, a step round and the projection, in that order. */
 async function applyView(a: Record<string, unknown>, doc: ArchDocument, ui: UIState): Promise<true | string> {
   // The whole action is judged before any of it is taken: one that is dropped changes nothing, also not the 2D or the 3D view.
   // What was sent as "saved" is said as every text that was sent (`show`); a view that is there, by its own id.
@@ -749,18 +755,31 @@ async function applyView(a: Record<string, unknown>, doc: ArchDocument, ui: UISt
   if (saved !== undefined && !view) return `dropped: the saved view ${show(saved)} is not there`
   // A view that would empty the person's stage is not gone to: the camera stays, and the answer says why.
   if (view && !stageShowsFrom(view.pose)) return `dropped: the saved view ${saved} would show nothing of this diagram`
+  // A step round and the projection are of the 3D view, as the person's own commands: in the flat view nothing is taken.
+  const of3d = OF_3D_VIEW.find((word) => a[word] !== undefined)
+  if (of3d && (a.mode ?? ui.viewMode) !== '3d') return flatViewSaid(of3d)
+  // A word that is none of those a step round or the projection takes turns nothing: said, as the server says it.
+  const orbit = PAN_WAYS.find((way) => way === a.orbit)
+  if (a.orbit !== undefined && !orbit) return refusedBecause(orbitNoneSaid(a.orbit))
+  const projection = a.projection === 'perspective' || a.projection === 'orthographic' ? a.projection : undefined
+  if (a.projection !== undefined && !projection) return refusedBecause(projectionNoneSaid(a.projection))
+  const preset = a.preset === 'top' || a.preset === 'front' || a.preset === 'side' || a.preset === 'iso' ? a.preset : undefined
+  let switched = false
   if ((a.mode === '2d' || a.mode === '3d') && a.mode !== ui.viewMode) {
     ui.setViewMode(a.mode)
+    switched = true
     // The camera of the other view takes over within a frame or two; a viewpoint or a frame asked for in
     // the same action is meant for that one.
-    if (['preset', 'fit', 'layers', 'zoom', 'pan'].some((field) => a[field] !== undefined)) await frames(3)
+    if (['preset', 'fit', 'layers', 'zoom', 'pan', 'orbit'].some((field) => a[field] !== undefined)) await frames(3)
   }
   // A saved view, as the person's own press on it goes there: in the view it was saved in, and landed before a zoom or a step.
   if (view) await goToView(view)
+  // A step round after another camera took over, or after the camera was sent somewhere, is counted from there: from the viewpoint that this action names, else from where the camera stands.
+  if (view || preset || switched) stepsBegin(preset)
   // A zoom to a percent is measured from where the framing ends: the framing before it is not animated.
   const toPercent = typeof a.zoom === 'number'
   const animate = !toPercent
-  if (a.preset === 'top' || a.preset === 'front' || a.preset === 'side' || a.preset === 'iso') bridge.camera?.setView(a.preset, { animate })
+  if (preset) bridge.camera?.setView(preset, { animate })
   let leftOut: string[] = []
   if (a.fit === 'all' || a.fit === 'selection') bridge.camera?.fit(a.fit, { animate })
   else if (Array.isArray(a.fit) || Array.isArray(a.layers)) {
@@ -772,7 +791,12 @@ async function applyView(a: Record<string, unknown>, doc: ArchDocument, ui: UISt
   if (a.zoom === 'in' || a.zoom === 'out' || typeof a.zoom === 'number') zoomView(a.zoom)
   const pan = PAN_WAYS.find((way) => way === a.pan)
   if (pan) panView(pan)
-  return doneBut(leftOut)
+  const atEnd = orbit ? orbitView(orbit) : null
+  if (projection) ui.setProjection(projection)
+  if (atEnd === null) return doneBut(leftOut)
+  // The step turned nothing: "nothing to do" where the action asked for the step alone, else what else it did is done.
+  const more = ['mode', 'preset', 'fit', 'layers', 'zoom', 'pan', 'projection'].some((field) => a[field] !== undefined)
+  return [more ? DID.done : DID.nothing, ORBIT_END_SAID[atEnd], ...(leftOut.length > 0 ? [leftOutSaid(leftOut)] : [])].join('; ')
 }
 
 const NO_PRESENTATION = 'No presentation runs on this tab, so no slide was turned. "present": true starts one.'

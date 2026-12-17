@@ -228,6 +228,18 @@ describe('update_where', () => {
     expect(refused.isError).toBe(true)
     expect(refused.text).toMatch(/Did you mean "database"/)
   })
+
+  it('says a dry run of a rule that the shapes meet already as a dry run', async () => {
+    const dashed = { id: 'factory', connectors: { to: { concept: 'queue' } }, set: { style: { dash: 'dashed' } } }
+    const made = await call('update_where', dashed)
+    const revision = /is now at revision (\d+)/.exec(made.text)?.[1]
+    const tried = await call('update_where', { ...dashed, dryRun: true })
+    expect(tried.text).toMatch(/^Dry run: nothing was changed\. This is what would happen:\n1\. changed 1 that matched the rule: e2\n/)
+    expect(tried.text).toContain(`"factory" is still at revision ${revision}. Afterwards it would have: `)
+    expect(tried.text).not.toMatch(/is now at revision/)
+    // The same rule without the word is answered as a change that left the revision where it was.
+    expect((await call('update_where', dashed)).text).toContain(`"factory" is now at revision ${revision}: `)
+  })
 })
 
 describe('shape themes for a model', () => {

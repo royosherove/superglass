@@ -26,6 +26,25 @@ describe('the verbs an agent zooms, steps sideways and hides a layer with', () =
     expect(() => viewActions('pan', ['north'])).toThrow(/"view pan" needs one of left, right, up, down/)
   })
 
+  it('orbit takes one of the four ways', () => {
+    expect(viewActions('orbit', ['left'])).toEqual([{ type: 'view', orbit: 'left' }])
+    expect(viewActions('orbit', ['Up'])).toEqual([{ type: 'view', orbit: 'up' }])
+    for (const rest of [[], ['left', 'up'], ['north']]) expect(() => viewActions('orbit', rest)).toThrow(/"view orbit" needs one of left, right, up, down: one step round the 3D view/)
+  })
+
+  it('3d takes the projection as it was typed: the server says which two there are', () => {
+    expect(viewActions('3d', [], { projection: 'orthographic' })).toEqual([{ type: 'view', mode: '3d', projection: 'orthographic' }])
+    expect(viewActions('3d', [], { projection: 'flat' })).toEqual([{ type: 'view', mode: '3d', projection: 'flat' }])
+  })
+
+  it('--projection goes with 3d alone: with 2d and with any other verb the command says so and sends nothing', () => {
+    const others: Array<[string, string[]]> = [['2d', []], ['orbit', ['left']], ['pan', ['left']], ['zoom', ['in']], ['frame', ['all']], ['show-all', []], ['present', []]]
+    for (const [verb, rest] of others) {
+      expect(() => viewActions(verb, rest, { projection: 'orthographic' }), verb).toThrow(UsageError)
+      expect(() => viewActions(verb, rest, { projection: 'orthographic' }), verb).toThrow(/^--projection goes with 3d: .+ view <diagram> 3d --projection orthographic$/)
+    }
+  })
+
   it('hide names layers to take off the screen, and with none ends the hiding', () => {
     expect(viewActions('hide', ['People and surfaces'])).toEqual([{ type: 'focusLayers', hide: ['People and surfaces'] }])
     expect(viewActions('hide', [])).toEqual([{ type: 'focusLayers', hide: [] }])

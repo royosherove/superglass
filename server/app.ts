@@ -33,6 +33,7 @@ import {
 import type { UiAction, UiFactoryView, UiFollow, ViewState } from '../src/api'
 import { wellFormed } from '../src/api/fields'
 import { UI_ACTION_TYPES, addedViewPlays, addedViewRefused, innerDiagram, isAddedViewId, personNowSees, readDid } from '../src/api/view'
+import { show, showBare } from '../src/api/fields'
 import type { UiView } from '../src/api/view'
 import { variableValue } from '../src/api/variables.mjs'
 import { headerNames, headersSaying, healthNameWritten, sentHeader } from '../src/api/wire.mjs'
@@ -341,12 +342,12 @@ export function followedAfter(document: ArchDocument, actions: readonly UiAction
       const said = workAsked(staged.run, staged.reader, action.follow)
       if (found === undefined) throw new HttpError(400, `"follow" ${JSON.stringify(action.follow)} names no piece of work of this run to follow.${'none' in said ? ` ${said.none}` : ''}`)
       if (followedOn(staged, scenario, view, action.follow) === undefined) {
-        following = { name: null, note: `Story follows its own telling, so no piece of work is followed there: open Simulate or Observe to follow ${JSON.stringify(found.name)}.` }
+        following = { name: null, note: `Story follows its own telling, so no piece of work is followed there: open Simulate or Observe to follow ${show(found.name)}.` }
       } else if ('none' in said) {
         // "Failures first" goes on with what is still open, then with what was done (11.3): the tab follows that one.
         const ended = found.fate === 'open' ? 'is still open' : found.fate === 'done' ? 'was done' : `was ${found.fate}`
-        following = { name: found.name, note: `Nothing failed in this run: what is followed is ${JSON.stringify(found.name)}, the first of the list with failures first, which ${ended}.` }
-      } else following = { name: found.name }
+        following = { name: showBare(found.name), note: `Nothing failed in this run: what is followed is ${show(found.name)}, the first of the list with failures first, which ${ended}.` }
+      } else following = { name: showBare(found.name) }
     }
     if (beat === 0) continue
     // The piece of work that is followed when the playhead goes there: the one the list asked for; else the
@@ -362,7 +363,7 @@ export function followedAfter(document: ArchDocument, actions: readonly UiAction
           : undefined
     const steps = stepsOn(staged, followed)
     if (beat < steps) continue
-    throw new HttpError(400, noStepThere('"beat"', beat, scenario, steps, followed), { steps, ...(followed ? { following: followed.name } : {}) })
+    throw new HttpError(400, noStepThere('"beat"', beat, scenario, steps, followed), { steps, ...(followed ? { following: showBare(followed.name) } : {}) })
   }
   return following
 }

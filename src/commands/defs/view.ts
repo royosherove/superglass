@@ -23,7 +23,7 @@ import { themeCommands } from './themes'
 
 /** Screen pixels one press of an arrow key pans the view. */
 export const PAN_STEP = 80
-const ORBIT_STEP = 15
+export const ORBIT_STEP = 15
 export const ZOOM_STEP = 1.25
 /** Saved views with a shortcut of their own (Alt+1 … Alt+9). */
 const SAVED_VIEW_SLOTS = 9
