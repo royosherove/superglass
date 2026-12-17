@@ -1,16 +1,20 @@
 import { BUILT_IN_SCENARIOS, factoryOf, scenarioIdFromOutside, scenariosOf } from './factory'
 import type { ArchDocument, ID, Scenario } from './types'
+import { isUsableId } from './validate'
 
 /**
  * Which scenario an id or a name means, among the scenarios of a drawing (`scenariosOf`): the ONE rule for
  * whoever is asked for a scenario from outside, with the sentences that refuse one. A run for the API reads it
  * (`scenarioNamed` of src/api/factory.ts), and so does what a described view would show (src/extend/view/text.ts):
- * an agent that asks for a scenario is answered the same way at both doors. Pure.
+ * an agent that asks for a scenario is answered the same way at both doors. A refusal says the word that was
+ * asked and every name of the drawing through the words it is handed, and an id bare where it is of the
+ * alphabet of a drawing's ids. Pure.
  */
 
 /**
- * How a refusal quotes what was written and finds what is near it. Both are the API's (`show` and `closest` of
- * src/api/fields.ts), which the model does not import: whoever asks hands them in.
+ * How a refusal quotes a text (what was written, and each name of the drawing) and finds what is near what was
+ * written. Both are the API's (`show` and `closest` of src/api/fields.ts), which the model does not import:
+ * whoever asks hands them in.
  */
 interface RefusalWords {
   show(value: unknown): string
@@ -22,6 +26,11 @@ type ScenarioMeant = { scenario: Scenario } | { refused: string }
 
 /** The name of the built-in scenario of before, as it is compared. */
 const ONE_PIECE_OF_WORK = 'one piece of work'
+
+/** An id for a sentence: bare where it is of the alphabet of a drawing's ids, and else quoted as any text is. */
+function idSaid(id: ID, words: RefusalWords): string {
+  return isUsableId(id) ? id : words.show(id)
+}
 
 /** A name as it is compared: whatever the case and the spaces. */
 function plain(name: string): string {
@@ -46,7 +55,7 @@ export function scenarioMeant(all: readonly Scenario[], reference: string | unde
   const own = named.filter((scenario) => !BUILT_IN_SCENARIOS.some((builtIn) => builtIn.id === scenario.id))
   if (named.length === 1 || own.length === 1 || (named.length > 1 && named[0].name === reference)) return { scenario: named[0] }
   if (named.length > 1) {
-    return { refused: `"scenario" ${words.show(reference)} is ambiguous: ${named.length} scenarios have that name (${named.map((scenario) => scenario.id).join(', ')}). Use the id.` }
+    return { refused: `"scenario" ${words.show(reference)} is ambiguous: ${named.length} scenarios have that name (${named.map((scenario) => idSaid(scenario.id, words)).join(', ')}). Use the id.` }
   }
   // The name of that built-in scenario of before likewise, where no scenario of the document is called so: what
   // was written against the tools as built still reads (12.3).
@@ -55,8 +64,8 @@ export function scenarioMeant(all: readonly Scenario[], reference: string | unde
   const near = words.closest(reference, all.flatMap((scenario) => [scenario.name, scenario.id]))
   return {
     refused:
-      `"scenario" ${words.show(reference)} is not the id or the name of a scenario of this diagram.${near.length > 0 ? ` Did you mean ${near.map((name) => JSON.stringify(name)).join(' or ')}?` : ''} ` +
-      `Scenarios: ${all.map((scenario) => `"${scenario.name}" (${scenario.id})`).join(', ')}.`,
+      `"scenario" ${words.show(reference)} is not the id or the name of a scenario of this diagram.${near.length > 0 ? ` Did you mean ${near.map((name) => words.show(name)).join(' or ')}?` : ''} ` +
+      `Scenarios: ${all.map((scenario) => `${words.show(scenario.name)} (${idSaid(scenario.id, words)})`).join(', ')}.`,
   }
 }
 

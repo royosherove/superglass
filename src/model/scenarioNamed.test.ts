@@ -32,10 +32,14 @@ describe('which scenario an id or a name means', () => {
     const none = scenarioMeant(all, 'Tick', words)
     expect(none).toEqual({
       refused:
-        '"scenario" <Tick> is not the id or the name of a scenario of this diagram. Did you mean "Ticket to merged pull request"? ' +
-        'Scenarios: "Ticket to merged pull request" (s1), "A night of alarms" (s2), "A night of alarms" (s3), "A working day" (builtin:day).',
+        '"scenario" <Tick> is not the id or the name of a scenario of this diagram. Did you mean <Ticket to merged pull request>? ' +
+        'Scenarios: <Ticket to merged pull request> (s1), <A night of alarms> (s2), <A night of alarms> (s3), <A working day> (builtin:day).',
     })
     expect(scenarioMeant(all, 'zzz', words)).toEqual({ refused: expect.stringContaining('of this diagram. Scenarios: ') })
+    // An id stands bare where it is of the alphabet of a drawing's ids, and else in the words that were handed.
+    const odd = [scenario('s 4', 'Odd'), scenario('s5', 'Odd')]
+    expect(scenarioMeant(odd, 'zzz', words)).toEqual({ refused: '"scenario" <zzz> is not the id or the name of a scenario of this diagram. Scenarios: <Odd> (<s 4>), <Odd> (s5).' })
+    expect(scenarioMeant(odd, 'odd', words)).toEqual({ refused: '"scenario" <odd> is ambiguous: 2 scenarios have that name (<s 4>, s5). Use the id.' })
   })
 })
 

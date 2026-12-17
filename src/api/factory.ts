@@ -880,7 +880,7 @@ export function runScenario(document: ArchDocument, asked: RunRequest = {}, now:
   const part: RunPart = request.part ?? (hasLoad(scenario) ? 'load' : 'lead')
   const whatIf = whatIfNamed(scenario, request.whatIf)
   if (asDrawn && whatIf) {
-    throw new FactoryRequestError(`"asDrawn" leaves out the scenario's changes and every what-if, so a run as drawn has no what-if: send "asDrawn" or "whatIf": ${JSON.stringify(whatIf.name)}, not both. To see the two side by side, send "whatIf" with "compare": "asDrawn".`)
+    throw new FactoryRequestError(`"asDrawn" leaves out the scenario's changes and every what-if, so a run as drawn has no what-if: send "asDrawn" or "whatIf": ${show(whatIf.name)}, not both. To see the two side by side, send "whatIf" with "compare": "asDrawn".`)
   }
   if (asDrawn && (request.plays === true || request.prove === true)) {
     throw new FactoryRequestError(`"${request.plays === true ? 'plays' : 'prove'}" tries things on the scenario, with its own changes in force, and "asDrawn" leaves those out: send one of the two.`)
@@ -890,7 +890,7 @@ export function runScenario(document: ArchDocument, asked: RunRequest = {}, now:
   // another run ("one more at once here 149" where the run has six at once): the two are asked one at a time.
   if (whatIf && request.prove === true) {
     throw new FactoryRequestError(
-      `"prove" tries the scenario with no what-if (each trial is one change alone, set beside the run with no what-if), so it is not answered together with "whatIf": ${JSON.stringify(whatIf.name)}. Ask the two one at a time: the trials with no what-if, and the run with that what-if without the trials.`,
+      `"prove" tries the scenario with no what-if (each trial is one change alone, set beside the run with no what-if), so it is not answered together with "whatIf": ${show(whatIf.name)}. Ask the two one at a time: the trials with no what-if, and the run with that what-if without the trials.`,
     )
   }
   const told = { id: scenario.id, name: scenario.name, builtIn: BUILT_IN_SCENARIOS.some((builtIn) => builtIn.id === scenario.id) }

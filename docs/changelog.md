@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- When your agent asks for a scenario that a drawing does not have, the answer says a long scenario name by its
+  first sixty letters, in quotation marks.
 - A draw.io shape that carries a link or extra details now comes with its label when you open, drop or convert
   the file, and connectors reach it. The message counts the links and details that were left out.
 - When a run has played to its end, a screen reader now says "Scenario at the end". It says "Scenario paused"
