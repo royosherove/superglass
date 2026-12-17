@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { timesAsked, unitsAsked } from '../../fromFile/testing/asked'
 import type { ImportFormat } from '../format'
 import { mermaid } from './format'
 import { OTHER_KINDS } from './kinds'
@@ -16,6 +17,11 @@ describe('the row of Mermaid in the list of import formats', () => {
     expect(row.fileBytes).toBe(MERMAID_LIMITS.fileBytes)
     expect(row.fileBytes).toBe(1024 * 1024)
     expect(MERMAID_LIMITS.id).toBe(200)
+  })
+
+  it('names only endings of its own as what a path may end in, and offers no general ending besides', () => {
+    expect(row.endings.every((ending) => /^\.(mmd|mermaid)$/.test(ending))).toBe(true)
+    expect([row.alsoOffered, row.toldAlso]).toEqual([undefined, undefined])
   })
 
   it('loads its reader only when it is asked for it', async () => {
@@ -57,6 +63,13 @@ describe('the row of Mermaid in the list of import formats', () => {
     ['a header word of another kind inside a longer word', 'sequenceDiagrams\n'],
   ])('the head of %s tells nothing', (_what, text) => {
     expect(told(text)).toBe(false)
+  })
+
+  it('is told with no pattern: its head asks the pattern engine nothing, whatever the first bytes of a file hold', () => {
+    const HEAD = 1024
+    const heads = [`{"key": "${'a'.repeat(HEAD)}"}`, '%% said\n'.repeat(128), `%%{ ${'x'.repeat(HEAD)}`, `---\n${'title: x\n'.repeat(120)}`, '\r\n'.repeat(512), `graph${' '.repeat(HEAD)}`, 'flowchart LR\nA --> B\n'].map((text) => text.slice(0, HEAD)) // prettier-ignore
+    expect(heads.map((text) => [timesAsked(() => told(text, false)), unitsAsked(() => told(text, false))])).toEqual(heads.map(() => [0, 0]))
+    expect(heads.map((text) => told(text, false))).toEqual([false, false, false, false, false, false, true])
   })
 
   it('leaves a header word that plain text may begin with to the ending of the name', () => {

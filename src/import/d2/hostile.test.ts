@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { itByTheClock, quickestOf, steadyMs } from '../../testing/time'
 import { IMPORT_LIMITS } from '../limits'
 import { D2_LIMITS } from './limits'
@@ -6,6 +6,17 @@ import { Walk } from './walk'
 import { atEveryBound, bytesOf, drawing, labels, readBytes, refusal } from './testing/d2'
 
 const MEGABYTE = IMPORT_LIMITS.megabyte
+
+/** Walks a text until it ends or is refused: where the walk stood then. */
+function walkedTo(text: string): number {
+  const walk = new Walk(text)
+  try {
+    walk.to(Number.MAX_SAFE_INTEGER)
+  } catch {
+    // Refused: the place says how far the walk came.
+  }
+  return walk.at
+}
 
 describe('a hostile D2 file', () => {
   it('ends a text of braces that never close at the depth that is read, however long it is', async () => {
@@ -51,6 +62,31 @@ describe('a hostile D2 file', () => {
     expect(await refusal('a -> a\n'.repeat(D2_LIMITS.named))).toMatchObject({ kind: 'tooMany', shapes: 1, connectors: D2_LIMITS.named })
   })
 
+  it('refuses a file whose maps set something on its connections more often than is read, and walks no connection past that', async () => {
+    const chain = `a${' -> a'.repeat(D2_LIMITS.named)}`
+    const most = D2_LIMITS.touched / D2_LIMITS.named
+    const roads = [['', 'x'], ['', 'label: y'], ['', 'style.x: 1'], ['', 'target-arrowhead.shape: circle'], ['style: {', 'x'], ['source-arrowhead: {', 'x']]
+    for (const [open, entry] of roads) expect(await refusal(`${chain} {${open}${`${entry};`.repeat(2000)}`)).toEqual({ kind: 'own', key: 'pastSetting' })
+    const walk = new Walk(`${chain} {${'x;'.repeat(200_000)}`)
+    expect(() => walk.to(Number.MAX_SAFE_INTEGER)).toThrow()
+    expect(walk.touched).toBe(D2_LIMITS.touched + D2_LIMITS.named)
+    expect(walk.at).toBeLessThanOrEqual(chain.length + 2 + 2 * (most + 1))
+    expect(await refusal(`${chain} {${'x;'.repeat(most)}}`)).toMatchObject({ kind: 'tooMany', connectors: D2_LIMITS.named })
+    expect(await refusal(`${chain} {${'x;'.repeat(most + 1)}}`)).toEqual({ kind: 'own', key: 'pastSetting' })
+  })
+
+  it('opens a chain of the most connectors with a map of twelve keys, at a small part of what is read', async () => {
+    const keys = Array.from({ length: IMPORT_LIMITS.laidOfEach }, (_, nth) => `k${nth}`)
+    const text = `${keys.join(' -> ')}: sends {${'style.stroke-dash: 2; style.opacity: 0.4; source-arrowhead.shape: circle; '.repeat(4)}}`
+    const walk = new Walk(text)
+    walk.to(Number.MAX_SAFE_INTEGER)
+    expect(walk.touched).toBe(12 * (keys.length - 1))
+    expect(walk.touched * 50).toBeLessThan(D2_LIMITS.touched)
+    const drawn = await drawing(text)
+    expect(drawn.connectors).toHaveLength(keys.length - 1)
+    expect(drawn.connectors.every((connector) => connector.label === 'sends')).toBe(true)
+  })
+
   it('counts the same key a million times as one shape', async () => {
     expect(await drawing('a;'.repeat(1_000_000))).toMatchObject({ shapes: [{ label: 'a' }], leftOut: {} })
   })
@@ -74,6 +110,20 @@ describe('a hostile D2 file', () => {
     expect(labels(await drawing(`a: ${'${'.repeat(100_000)}\nb`))).toHaveLength(2)
   })
 
+  it('looks for the end of the line of a numbered connection between its two brackets, not in the text after them', async () => {
+    const text = '(a)[];'.repeat(10_000)
+    const searches = [vi.spyOn(String.prototype, 'indexOf'), vi.spyOn(String.prototype, 'includes')]
+    try {
+      new Walk(text).to(Number.MAX_SAFE_INTEGER)
+      const searched = searches.flatMap(({ mock }) => mock.calls.map(([word, from], call) => (word === '\n' ? String(mock.contexts[call]).length - (from ?? 0) : 0)))
+      expect(searched.reduce((sum, signs) => sum + signs, 0)).toBeLessThanOrEqual(text.length)
+    } finally {
+      for (const search of searches) search.mockRestore()
+    }
+    expect((await drawing('a -> b; (a -> b)[ 0 ]: first')).connectors[0]?.label).toBe('first')
+    expect(await refusal('a -> b\n(a -> b)[0\n]: first')).toEqual({ kind: 'damaged' })
+  })
+
   it('walks twice the entries in twice the steps: a key is looked up once where it is named', () => {
     const lookups = (shapes: number): number => {
       const walk = new Walk(atEveryBound(shapes))
@@ -91,5 +141,21 @@ describe('a hostile D2 file', () => {
     const half = quickestOf(5, walked(500), steadyMs)
     const whole = quickestOf(5, walked(1000), steadyMs)
     expect(whole).toBeLessThan(half * 4)
+  })
+
+  itByTheClock('reads numbered connections on one line in the time of the same on lines of their own: under four times as long', () => {
+    const walked = (text: string) => () => new Walk(text).to(Number.MAX_SAFE_INTEGER)
+    const onLines = quickestOf(5, walked('(a)[]\n'.repeat(150_000)), steadyMs)
+    const onOne = quickestOf(5, walked('(a)[];'.repeat(150_000)), steadyMs)
+    expect(onOne).toBeLessThan(onLines * 4)
+  })
+
+  itByTheClock('reads a map of twenty times the entries on a chain of the most connections in under four times the time', () => {
+    const chain = `a${' -> a'.repeat(D2_LIMITS.named)}`
+    const walked = (entries: number) => {
+      const text = `${chain} {${'x;'.repeat(entries)}`
+      return () => walkedTo(text)
+    }
+    expect(quickestOf(5, walked(20_000), steadyMs)).toBeLessThan(quickestOf(5, walked(1000), steadyMs) * 4)
   })
 })

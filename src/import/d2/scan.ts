@@ -204,19 +204,42 @@ export function keyAt(text: string, at: number, inBrackets = false): Key {
 }
 
 /** What stands after a colon. `map`: a `{` follows it, and `at` is after that brace. */
-export type Value = { kind: 'none' | 'null' | 'import' | 'list' | 'block'; map: boolean; at: number } | { kind: 'words'; words: string; map: boolean; at: number }
+export type Value = { kind: 'none' | 'null' | 'import' | 'list'; map: boolean; at: number } | { kind: 'words' | 'block'; words: string; map: boolean; at: number }
 
 const fenceSign = (code: number): boolean => (code > SPACE && code < 48) || (code >= COLON && code <= AT) || (code >= LIST && code <= 94) || code === 96 || (code >= MAP && code <= 126)
 
-/** The end of the block string that begins at a place: found by one search for its fence turned round. */
-function blockEnd(text: string, at: number): number {
+/** The tags of a block string whose text is Markdown. A block with no tag is one too. */
+const MARKDOWN: ReadonlySet<string> = new Set(['', 'md', 'markdown'])
+
+/** A line of Markdown without the blanks at its ends and without the marks of a heading before its words. */
+function plainLine(line: string): string {
+  const words = line.trim()
+  let at = 0
+  while (words.charCodeAt(at) === HASH) at++
+  return at > 0 && (at === words.length || blank(words.charCodeAt(at))) ? words.slice(at).trim() : words
+}
+
+/**
+ * The block string that begins at a place. Its end is found by one search for its fence turned round. Its text
+ * stands after its tag (`md`, `tex`, a language) and is kept as plain characters: each line without the blanks
+ * at its ends, no blank line at either end, and nothing of Markdown worked out but the marks of a heading, which
+ * go. No more of a block is taken than a label keeps, and no sign of it is cut in two.
+ */
+function blockAt(text: string, at: number): { words: string; at: number } {
   let from = at + 1
   while (fenceSign(text.charCodeAt(from))) from++
   if (from - at > D2_LIMITS.fence) damaged()
   const closing = [...text.slice(at, from)].reverse().join('')
   const end = text.indexOf(closing, from)
   if (end < 0) damaged()
-  return end + closing.length
+  let begins = from
+  while (begins < end && !blank(text.charCodeAt(begins)) && text.charCodeAt(begins) !== LINE) begins++
+  const markdown = MARKDOWN.has(text.slice(from, begins).toLowerCase())
+  while (begins < end && (blank(text.charCodeAt(begins)) || text.charCodeAt(begins) === LINE)) begins++
+  const upTo = Math.min(end, begins + IMPORT_LIMITS.labelCharacters)
+  const whole = upTo < end && (text.charCodeAt(upTo - 1) & 0xfc00) === 0xd800 ? upTo - 1 : upTo
+  const lines = text.slice(begins, whole).split('\n')
+  return { words: lines.map((line) => (markdown ? plainLine(line) : line.trim())).join('\n').trim(), at: end + closing.length }
 }
 
 /** The end of the list that begins at a place: it is passed over whole. */
@@ -236,14 +259,14 @@ export function valueAt(text: string, at: number): Value {
   at = blanks(text, at)
   const code = text.charCodeAt(at)
   if (code === MAP) return { kind: 'none', map: true, at: at + 1 }
-  let value: { kind: 'none' | 'null' | 'import' | 'list' | 'block' } | { kind: 'words'; words: string }
-  if (code === DOUBLE || code === SINGLE) {
-    const quoted = quotedAt(text, at)
-    value = { kind: 'words', words: quoted.words }
-    at = bare(text, quoted.at, endsValue, false).at
-  } else if (code === PIPE || code === LIST || code === AT) {
-    value = { kind: code === PIPE ? 'block' : code === LIST ? 'list' : 'import' }
-    at = bare(text, code === PIPE ? blockEnd(text, at) : code === LIST ? listEnd(text, at) : at, endsValue, false).at
+  let value: { kind: 'none' | 'null' | 'import' | 'list' } | { kind: 'words' | 'block'; words: string }
+  if (code === DOUBLE || code === SINGLE || code === PIPE) {
+    const read = code === PIPE ? blockAt(text, at) : quotedAt(text, at)
+    value = { kind: code === PIPE ? 'block' : 'words', words: read.words }
+    at = bare(text, read.at, endsValue, false).at
+  } else if (code === LIST || code === AT) {
+    value = { kind: code === LIST ? 'list' : 'import' }
+    at = bare(text, code === LIST ? listEnd(text, at) : at, endsValue, false).at
   } else {
     const words = bare(text, at, endsValue)
     value = words.words === '' ? { kind: 'none' } : words.words === 'null' ? { kind: 'null' } : { kind: 'words', words: words.words }

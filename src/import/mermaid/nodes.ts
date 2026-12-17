@@ -57,12 +57,30 @@ export function idLength(place: Place, from = place.at): number {
   return at - from
 }
 
-/** The keys of the details of a node that say something of a node, each with the kind that it is counted as; null: it is kept. */
-const DETAILS: ReadonlyMap<string, string | null> = new Map([['label', null], ['shape', 'otherShapes'], ['img', 'pictures'], ['icon', 'icons']]) // prettier-ignore
+/** The shapes that the details of a node name and the app has, each with its kind. A name that is not here is a plain box, counted. */
+const SHAPES: ReadonlyMap<string, ShapeKind> = new Map([
+  ['rect', 'box'],
+  ['rounded', 'roundedBox'],
+  ['stadium', 'roundedBox'],
+  ['diamond', 'diamond'],
+  ['circle', 'ellipse'],
+  ['hex', 'hexagon'],
+  ['lean-r', 'parallelogram'],
+  ['lean-l', 'parallelogram'],
+  ['cyl', 'cylinder'],
+  ['h-cyl', 'pipe'],
+  ['cloud', 'cloud'],
+  ['person', 'person'],
+  ['text', 'text'],
+])
+
+/** The details of a node that a diagram does not carry, each with the kind that it is counted as. */
+const NOT_CARRIED: ReadonlyMap<string, string> = new Map([['img', 'pictures'], ['icon', 'icons']]) // prettier-ignore
 
 /**
  * What the details of a node say (`@{ key: value, … }`), stepped over to their `}` or to the end of the text: the
- * label is kept, a shape, a picture and an icon are counted. Details with none of them are a style, counted once.
+ * label is kept, the shape is its kind by the table, a picture and an icon are counted. Details with none of them
+ * are a style, counted once.
  */
 function details(place: Place, mention: Mention, said: Tally): void {
   const { text } = place
@@ -93,11 +111,14 @@ function details(place: Place, mention: Mention, said: Tally): void {
       }
     }
     if (text[at] === ',' || at === from) at++
-    const counted = DETAILS.get(key)
-    if (counted === undefined) continue
+    const counted = NOT_CARRIED.get(key)
+    if (key === 'label') mention.label = labelOfWords(value, said)
+    else if (key === 'shape') {
+      mention.kind = SHAPES.get(value) ?? 'box'
+      if (!SHAPES.has(value)) leaveOut(said, 'otherShapes')
+    } else if (counted !== undefined) leaveOut(said, counted)
+    else continue
     ofANode = true
-    if (counted === null) mention.label = labelOfWords(value, said)
-    else leaveOut(said, counted)
   }
   if (!ofANode) {
     mention.aside = true

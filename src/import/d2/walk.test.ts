@@ -178,17 +178,60 @@ describe('the walk of a D2 text: the board', () => {
     expect(labels(drawn)).toEqual(['a', 'b', 'C# code', 'x', 'g'])
   })
 
-  it('passes over a list and steps over a block string, whose shape keeps its key', async () => {
-    const drawn = await drawing(d2('a.class: [one; two]', 'note: |md', '  # A title -> not an arrow', '  b: { c }', '|', 'code: |||ts const x = a || b |||', 'tick: |`md a | b `| { shape: text }', 'z'))
-    expect(labels(drawn)).toEqual(['a', 'note', 'code', 'tick', 'z'])
-    expect(drawn.shapes[3]?.kind).toBe('text')
-    expect(drawn.leftOut).toEqual({ notRead: 3, styles: 1 })
+  it('passes over a list', async () => {
+    const drawn = await drawing(d2('a.class: [one; two]', 'b: [x; [y; "]"]] { c }', 'z'))
+    expect(labels(drawn)).toEqual(['a', 'c', 'z'])
+    expect(drawn).toMatchObject({ zones: [{ label: 'b' }], leftOut: { styles: 1 } })
   })
 
   it('gives the same drawing for the same text twice', async () => {
     const text = d2('b -> a: x', 'c: { d -> _.a }', 'a.shape: cloud')
     expect(await drawing(text)).toEqual(await drawing(text))
     expect(labels(await drawing(text))).toEqual(['b', 'a', 'd'])
+  })
+})
+
+describe('the walk of a D2 text: block strings', () => {
+  it('reads a block string with each fence as the label of a text shape, in plain characters', async () => {
+    const drawn = await drawing(d2('note: |md', '  # A title -> not an arrow', '', '  b: { c } <b>bold</b>', '|', 'code: |||ts const x = a || b |||', 'two: ||md a | b ||', 'tick: |`md a | b `|', 'z'))
+    expect(drawn.shapes).toEqual([
+      { kind: 'text', label: 'A title -> not an arrow\n\nb: { c } <b>bold</b>' },
+      { kind: 'text', label: 'const x = a || b' },
+      { kind: 'text', label: 'a | b' },
+      { kind: 'text', label: 'a | b' },
+      { kind: 'box', label: 'z' },
+    ])
+    expect(drawn).toMatchObject({ zones: [], connectors: [], leftOut: {} })
+  })
+
+  it('keeps the shape that a key with a block string says, and makes a zone of one that holds shapes', async () => {
+    const drawn = await drawing(d2('a: |md Alpha | { shape: cloud }', 'b: |md Beta | { c }', 'd.shape: hexagon', 'd: |md Delta |'))
+    expect(drawn.shapes).toEqual([{ kind: 'cloud', label: 'Alpha' }, { kind: 'box', label: 'c', zone: 0 }, { kind: 'hexagon', label: 'Delta' }])
+    expect(drawn.zones).toEqual([{ label: 'Beta' }])
+  })
+
+  it('takes a block string after `label`, and on a connection, as the label: neither makes a text shape', async () => {
+    const drawn = await drawing(d2('a.label: |md **Bold** |', 'b: { label: |md', '  Two', '  lines', '| }', 'a -> b: |md sends |', '(a -> b)[0].label: ||md sends | more ||'))
+    expect(drawn.shapes).toEqual([{ kind: 'box', label: '**Bold**' }, { kind: 'box', label: 'Two\nlines' }])
+    expect(drawn.connectors).toMatchObject([{ label: 'sends | more' }])
+    expect(drawn.leftOut).toEqual({})
+  })
+
+  it('reads a block with no tag and one with no text, whose shape keeps its key', async () => {
+    const drawn = await drawing(d2('a: | plain words |', 'b: |md|', 'c: |md', '|'))
+    expect(drawn.shapes).toEqual([{ kind: 'text', label: 'plain words' }, { kind: 'text', label: 'b' }, { kind: 'text', label: 'c' }])
+  })
+
+  it('reads a fence of as many signs as a fence may have, and takes of a block no more than a label keeps', async () => {
+    const fence = '|'.repeat(D2_LIMITS.fence)
+    const drawn = await drawing(d2(`a: ${fence}md longest ${fence}`, `b: |md ${'x'.repeat(3 * IMPORT_LIMITS.labelCharacters)} |`))
+    expect(drawn.shapes[0]).toEqual({ kind: 'text', label: 'longest' })
+    expect(drawn.shapes[1]?.label).toBe('x'.repeat(IMPORT_LIMITS.labelCharacters))
+  })
+
+  it('makes a row, and no shape, of a block string inside a table', async () => {
+    const drawn = await drawing(d2('t: { shape: sql_table; note: |md a row | }'))
+    expect(drawn).toMatchObject({ shapes: [{ kind: 'box', label: 't' }], leftOut: { rows: 1 } })
   })
 })
 

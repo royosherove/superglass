@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest'
+import { itByTheClock, quickestAndLast, roomFor } from '../../testing/time'
 import { IMPORT_LIMITS } from '../limits'
 import { DOT_LIMITS } from './limits'
-import { bytesOf, digraph, edge, node, set } from './testing/file'
+import { bytesOf, defaults, digraph, edge, node, set } from './testing/file'
 import { labelsOf, leftOutOf, opened, refusalOf } from './testing/read'
 import { textOf } from './text'
 import { walk } from './walk'
 
 const MOST = IMPORT_LIMITS.laidOfEach
 const names = (letter: string, count: number): string[] => Array.from({ length: count }, (_, at) => `${letter}${at + 1}`)
+/** A label of escapes that fills a file to its bound, less the room of a thousand short statements beside it. */
+const fileOf = (escapes: string): string => escapes.repeat(Math.floor((DOT_LIMITS.fileBytes - 32 * 1024) / escapes.length))
+/** The slowest run that was measured of a file whose thousand labels are such a label, in seconds: 1.45 on a machine of 64 cores. */
+const SHARED_LABEL_SECONDS = 2
 
 describe('a DOT file that means harm', () => {
   it('refuses a file over its bound before a byte of it is read', () => {
@@ -153,4 +158,30 @@ describe('a DOT file that means harm', () => {
     const whole = reading.end()
     expect('kind' in whole ? whole.kind : whole.nodes.length).toBe(300)
   })
+
+  itByTheClock(
+    'reads a thousand nodes that share 8 MB of a label whose escapes stand for nothing within seconds, each label empty',
+    () => {
+      const text = digraph(defaults('node', { label: fileOf('\\G') }), ...names('n', MOST).map((name) => node(name)))
+      expect(text.length).toBeLessThanOrEqual(DOT_LIMITS.fileBytes)
+      const { ms, last } = quickestAndLast(3, () => opened(text))
+      expect(ms).toBeLessThan(roomFor(SHARED_LABEL_SECONDS))
+      expect(new Set(labelsOf(last))).toEqual(new Set(['']))
+      expect(leftOutOf(last, 'notRead')).toBe(MOST)
+    },
+    4 * roomFor(SHARED_LABEL_SECONDS),
+  )
+
+  itByTheClock(
+    'reads a thousand edges between empty names that share 8 MB of such a label within seconds, none with a label',
+    () => {
+      const text = digraph(defaults('edge', { label: fileOf('\\T\\H') }), ...Array.from({ length: MOST }, () => edge(['', ''])))
+      expect(text.length).toBeLessThanOrEqual(DOT_LIMITS.fileBytes)
+      const { ms, last } = quickestAndLast(3, () => opened(text))
+      expect(ms).toBeLessThan(roomFor(SHARED_LABEL_SECONDS))
+      expect(last.drawn.connectors.filter((connector) => connector.label === undefined)).toHaveLength(MOST)
+      expect(leftOutOf(last, 'notRead')).toBe(MOST)
+    },
+    4 * roomFor(SHARED_LABEL_SECONDS),
+  )
 })

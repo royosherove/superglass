@@ -51,8 +51,8 @@ npx superglass start
 - **Diagrams that run**: click "AI factory" to tell a story step by step, simulate a day of load and find the bottleneck.
 - **Chat with an agent**: your own coding agent, such as Claude Code, draws in the diagram you have open.
 - **Export formats**: SVG, PowerPoint, PDF, PNG, video and 3D models.
-- **draw.io files**: choose "Open diagram" in the File menu or drop the file on the drawing. A script runs
-  `superglass new --from-drawio`, an agent calls `create_diagram` over MCP. [Every format that opens](docs/import.md).
+- **Files from other diagram tools**: draw.io, Mermaid, DOT, PlantUML, D2, Excalidraw and Gliffy files open as a new diagram: choose "Open diagram" in the File menu or drop the file on the drawing.
+  A script runs `superglass new --from` (`superglass new --from-drawio` for one page of a draw.io file), an agent calls `create_diagram` over MCP. [Every format that opens](docs/import.md).
 - **Plain files**: a diagram is one `.superglass.json` file. Copy it and back it up like any other file.
 
 ## Draw

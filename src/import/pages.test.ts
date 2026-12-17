@@ -82,6 +82,7 @@ describe('what SECURITY.md says of a file of another diagram tool', () => {
     'Nothing in the file is run, and no link or address in it is opened.',
     'The file is never changed. What opens is a new diagram.',
     "An agent's tool reports how many shapes and connectors were made, what was left out and the name of the file. Its report holds no text from inside the file.",
+    "An agent's tool takes only a file whose name ends as one of these formats, and follows no link to a file that ends otherwise. The diagram that it makes holds the file's words as labels, so an agent that may use the tool can read such files on this computer.",
   ])('says what holds for every format: "%s"', (said) => {
     expect(onOneLine(security)).toContain(`- ${said}`)
   })
@@ -103,8 +104,8 @@ describe('what SECURITY.md says of a file of another diagram tool', () => {
 })
 
 describe('the formats that the pages name', () => {
-  it('finds formats that have a folder and no row, so that the next row means something', () => {
-    expect(Object.keys(FOUND).length).toBeGreaterThan(ROWS.length)
+  it('finds every format that has a folder, also one that is no row yet, so that the next row means something', () => {
+    expect(Object.keys(FOUND).length).toBeGreaterThanOrEqual(ROWS.length)
     expect(NOT_YET.length).toBe(Object.keys(FOUND).length - ROWS.length)
     expect(names('a D2 file', 'D2')).toBe(true)
     expect(names('a .d2 file of DOTS', 'DOT')).toBe(false)

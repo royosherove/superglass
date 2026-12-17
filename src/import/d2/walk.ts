@@ -3,12 +3,15 @@ import type { Tally } from '../leftOut'
 import { IMPORT_LIMITS } from '../limits'
 import type { ArrowHead } from '../../model/types'
 import { D2_LIMITS } from './limits'
-import { BOARDS, HEAD_OF, HEADS, isHead, LOOKS, RESERVED } from './reserved'
+import { BOARDS, HEAD_OF, HEADS, isHead, LOOKS, RESERVED, TEXT } from './reserved'
 import { arrowAt, blanks, damaged, entryEnd, keyAt, lineEnd, Stop, valueAt } from './scan'
 import type { Arrow, Key, Step, Value } from './scan'
 
 /** The key of the refusal of a file that names more keys or connections than are read. */
 export const PAST_READING = 'pastReading'
+
+/** The key of the refusal of a file whose maps set something on its connections more often than is read. */
+export const PAST_SETTING = 'pastSetting'
 
 /** A key of the file: a shape, a zone, a row of a table, or nothing, as the end of the file tells. */
 export interface Thing {
@@ -17,7 +20,7 @@ export interface Thing {
   /** The key as it was first written. */
   written: string
   label?: string
-  /** The words after its colon. */
+  /** The words after its colon, or the text of the block string there. */
   words?: string
   /** Its shape word, in lower case. */
   shape?: string
@@ -60,6 +63,8 @@ const SKIP: Frame = { kind: 'skip' }
 const NO_VALUE = { kind: 'none', map: false } as const
 const lower = (step: Step | undefined): string | undefined => step?.text.toLowerCase()
 const wordsOf = (value: Value): string | undefined => (value.kind === 'words' ? value.words : undefined)
+/** What a value says as a label: its words, or the text of a block string that has some. */
+const labelOf = (value: Value): string | undefined => (value.kind === 'block' && value.words !== '' ? value.words : wordsOf(value))
 /** A number of a style. Longer than a number is written, or no number: not one. */
 const numberOf = (value: Value): number => (value.kind === 'words' && value.words.length <= 32 ? Number(value.words) : Number.NaN)
 const nameOf = (source: number, target: number, arrow: Arrow): string => `${source}\u0000${target}\u0000${arrow.source ? 1 : 0}${arrow.target ? 1 : 0}`
@@ -78,6 +83,8 @@ export class Walk {
   direction = ''
   /** The boards of the file beside its root. */
   boards = 0
+  /** Times that an entry inside a map has set something on a connection. */
+  touched = 0
   private readonly text: string
   private readonly ids = new Map<string, number>()
   private readonly written = new Map<string, number[]>()
@@ -150,7 +157,7 @@ export class Walk {
       at++
       if (text.charCodeAt(at) === 91) {
         const end = text.indexOf(']', at)
-        if (end < 0 || end > lineEnd(text, at)) damaged()
+        if (end < 0 || text.slice(at, end).includes('\n')) damaged()
         nth = text.slice(at + 1, end).trim()
         at = end + 1
       }
@@ -213,8 +220,8 @@ export class Walk {
       return this.count('removed')
     }
     if (value.kind === 'import') this.count('imports')
-    else if (value.kind === 'block') this.count('notRead')
-    else if (value.kind === 'words') thing.words = value.words
+    else if (value.kind === 'block') thing.shape ??= TEXT
+    thing.words = labelOf(value) ?? thing.words
     return { kind: 'thing', thing: at }
   }
 
@@ -236,7 +243,7 @@ export class Walk {
       if (this.lines.length >= D2_LIMITS.named) throw new Stop({ kind: 'own', key: PAST_READING })
       const [source = 0, target = 0] = ends.slice(nth, nth + 2)
       const line: Line = { source, target, fromArrow: arrow.source, toArrow: arrow.target, dashed: false, styled: false, removed: value.kind === 'null' }
-      const label = wordsOf(value)
+      const label = labelOf(value)
       if (label !== undefined) line.label = label
       const id = this.lines.push(line) - 1
       lines.push(id)
@@ -247,7 +254,6 @@ export class Walk {
     }
     if (value.kind === 'null') return this.count('removed', lines.length)
     if (value.kind === 'import') this.count('imports')
-    else if (value.kind === 'block') this.count('notRead')
     return { kind: 'line', lines }
   }
 
@@ -277,7 +283,7 @@ export class Walk {
       line.removed = true
       return null
     }
-    const label = wordsOf(value)
+    const label = labelOf(value)
     if (label !== undefined) line.label = label
     return { kind: 'line', lines: [id] }
   }
@@ -290,6 +296,7 @@ export class Walk {
     const next = lower(steps[nth + 1])
     const last = next === undefined
     const words = last ? wordsOf(value) : undefined
+    const label = last ? labelOf(value) : undefined
     if (word === 'style') {
       if (last) return { kind: 'style', of: owner }
       this.look(owner, next, value)
@@ -297,7 +304,7 @@ export class Walk {
       const thing = this.things[owner.thing]
       const root = owner.thing === 0
       if (!thing) return null
-      if (word === 'label' && !root) thing.label = words ?? thing.label
+      if (word === 'label' && !root) thing.label = label ?? thing.label
       else if (word === 'shape') thing.shape = words?.toLowerCase() ?? thing.shape
       else if (word === 'direction' && root) this.direction = words?.toLowerCase() ?? this.direction
       else if (word === 'icon') thing.icon = true
@@ -305,15 +312,22 @@ export class Walk {
       else if (LOOKS.has(word)) thing.styled = true
       else if (BOARDS.has(word) && root && last) return { kind: 'boards' }
     } else if (word === 'label') {
-      if (words !== undefined) for (const id of owner.lines) this.line(id).label = words
+      if (label !== undefined) for (const id of this.touch(owner.lines)) this.line(id).label = label
     } else if (isHead(word)) {
       if (last && words === undefined) return { kind: 'head', lines: owner.lines, end: HEADS[word] }
       this.head(owner.lines, HEADS[word], next === 'shape' && steps.length === nth + 2 ? wordsOf(value) : undefined)
       if (last) return { kind: 'head', lines: owner.lines, end: HEADS[word] }
     } else {
-      for (const id of owner.lines) this.line(id).styled = true
+      for (const id of this.touch(owner.lines)) this.line(id).styled = true
     }
     return null
+  }
+
+  /** The connections that one entry inside a map sets something on, counted before they are walked. */
+  private touch(lines: number[]): number[] {
+    this.touched += lines.length
+    if (this.touched > D2_LIMITS.touched) throw new Stop({ kind: 'own', key: PAST_SETTING })
+    return lines
   }
 
   private line(id: number): Line {
@@ -329,7 +343,7 @@ export class Walk {
       if (word === 'border-radius') thing.round = set
       else thing.styled = true
     } else {
-      for (const id of owner.lines) {
+      for (const id of this.touch(owner.lines)) {
         if (word === 'stroke-dash') this.line(id).dashed = set
         else this.line(id).styled = true
       }
@@ -339,7 +353,7 @@ export class Walk {
   /** The head of one end of connections, by its shape word. No word: something else was said of the head, which is not kept. */
   private head(lines: number[], end: End, word: string | undefined): void {
     const head = word === undefined ? undefined : HEAD_OF.get(word.toLowerCase())
-    for (const id of lines) {
+    for (const id of this.touch(lines)) {
       const line = this.line(id)
       if (!head) line.styled = true
       if (word !== undefined) line[end === 'source' ? 'sourceHead' : 'targetHead'] = head ?? 'arrow'

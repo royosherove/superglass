@@ -4,12 +4,16 @@ import { boundedJson } from '../placed/json'
 import { soFar, teller } from '../progress'
 import type { Imported, Importer, ImportListener } from '../result'
 import { drawingOf } from './drawing'
-import { isObject } from './element'
+import { isObject, wordsOf } from './element'
+import { LIBRARY_ENDINGS } from './head'
 import { CUTS, EXCALIDRAW_LIMITS } from './limits'
 import { LEFT_OUT, REFUSALS } from './words'
 
 /** The types of a file that holds one drawing: a saved drawing, and what is copied from one. */
 const DRAWINGS: ReadonlySet<string> = new Set(['excalidraw', 'excalidraw/clipboard'])
+
+/** Whether a file that is no drawing is a library of shapes: by a type of the same maker, or by what its name ends in. */
+const isLibrary = (type: string, fileName: string): boolean => type.startsWith('excalidraw') || LIBRARY_ENDINGS.some((ending) => fileName.toLowerCase().endsWith(ending))
 
 /**
  * An Excalidraw file as a diagram: every shape where the file says it stands, the whole drawing moved round the
@@ -25,8 +29,9 @@ async function read(bytes: Uint8Array, fileName: string, { progress }: { progres
   const parsed = boundedJson(bytes, CUTS)
   if ('refused' in parsed) return parsed
   const file = parsed.value
-  if (!isObject(file) || typeof file.type !== 'string' || !file.type.startsWith('excalidraw')) return { refused: { kind: 'notThis' } }
-  if (!DRAWINGS.has(file.type)) return { refused: { kind: 'own', key: 'library' } }
+  if (!isObject(file)) return { refused: { kind: 'notThis' } }
+  const type = wordsOf(file.type)
+  if (!DRAWINGS.has(type)) return { refused: isLibrary(type, fileName) ? { kind: 'own', key: 'library' } : { kind: 'notThis' } }
   if (!Array.isArray(file.elements)) return { refused: { kind: 'damaged' } }
 
   const drawing = drawingOf(file.elements)

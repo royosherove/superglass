@@ -19,9 +19,77 @@ such a file.
 | Format | File endings | Layout | Largest file that opens |
 | --- | --- | --- | --- |
 | draw.io | `.drawio`, `.dio`, `.xml` | As in the file | 32 MB, with 1,000 shapes and 1,000 connectors |
+| Mermaid | `.mmd`, `.mermaid` | Laid out by Superglass | 1 MB, with 1,000 shapes and 1,000 connectors |
+| DOT | `.gv`, `.dot` | Laid out by Superglass | 8 MB, with 1,000 shapes and zones and 1,000 connectors |
+| PlantUML | `.puml`, `.plantuml`, `.pu`, `.iuml` | Laid out by Superglass | 2 MB, with 1,000 shapes and 1,000 connectors |
+| D2 | `.d2` | Laid out by Superglass | 4 MB, with 1,000 shapes and 1,000 connectors |
+| Excalidraw | `.excalidraw` | As in the file | 32 MB, with 1,000 shapes and 1,000 connectors |
+| Gliffy | `.gliffy` | As in the file | 32 MB, with 1,000 shapes and 1,000 connectors |
 
 ### draw.io
 
 A draw.io file opens with its shapes where they stood and the connectors between them.
 [Open a draw.io file](draw-io.md) says what you get, what is left out, how a file with several pages opens,
 and how the command line or an agent makes one page alone.
+
+### Mermaid
+
+A Mermaid flowchart opens: a file that begins with `flowchart` or `graph`. Each node becomes a shape, each
+subgraph a zone, and each link a connector with its words. A Mermaid file does not say where its shapes
+stand, so Superglass lays the diagram out, in its own colours. A very large flowchart is laid out as a grid
+of equal cells.
+
+Styles, classes, `click` links, icons and pictures are left out. The message after opening says how many.
+
+Other kinds of Mermaid diagram do not open. State, class, entity relationship, C4, architecture and block
+diagrams and mind maps do not open yet. Sequence diagrams, git graphs, Gantt charts and pie charts do not
+open. If you drop such a file on the drawing, it is kept as a file.
+
+### DOT
+
+A DOT file of Graphviz opens as shapes and connectors. Each node is a shape with its label, each edge is a
+connector with its label, arrowheads and dashes, and each cluster is a zone around its nodes. A record or a
+table keeps its words, one field or row to a line. Superglass lays the graph out itself, to the right or
+downwards as the file asks: the places in the file are not read. Only the first graph of a file opens.
+Colours, fonts, pictures, ports and links are left out, and a shape that Superglass does not have becomes a
+plain box.
+
+### PlantUML
+
+A PlantUML file opens when it holds a component, deployment, use case, class, object or entity relationship
+diagram. The file does not say where its shapes stand, so Superglass lays them out. Groups become zones. A
+class becomes one box, without its fields and methods. Notes, colours and text styles are left out.
+
+If the file holds several diagrams, the first one that begins with `@startuml` opens. A `.puml` or `.plantuml`
+file with no `@startuml` line is read as one diagram. A `.pu` or `.iuml` file opens only when it begins with
+`@startuml`, and an agent's tool takes only `.puml` and `.plantuml` files.
+
+State and activity diagrams are not opened yet.
+Sequence diagrams are not opened, and neither is a file that draws with included macros, such as a C4 file.
+A diagram that is only plain arrows between bare names is taken for a sequence diagram: declare one shape
+(`component Shop`) and it opens.
+
+### D2
+
+A D2 file opens with its shapes, its containers as zones and the connections between them. A D2 file does not
+say where a shape stands, so Superglass lays the diagram out. A table or a class opens as one box, and a block
+of text as plain text. Icons, styles, imports of other files and every board but the first are left out, and
+the message says how many. A file is D2 when its name ends in `.d2`: D2 text has no first words that tell it,
+so text from a pipe is not read as D2. The ending is all that tells it: any text file named `.d2` is read as
+D2, and its lines can become the labels of shapes. A file with a zero byte in its first kilobyte is not text,
+and is not read as D2.
+
+### Excalidraw
+
+An Excalidraw drawing opens with its boxes, ellipses, diamonds, sticky notes, text, frames and arrows where
+they stood. A frame becomes a zone, and so does a box with other shapes inside it. An arrow that is not
+attached but ends at one shape is connected to that shape. Colours and the hand-drawn look are not kept, and
+a picture becomes a plain box. Lines, drawings by hand and arrows that end on no shape are left out, and the
+message says how many.
+
+### Gliffy
+
+A Gliffy file opens with its shapes where they stood, on the layers of the file, with the connectors between
+them. A class or an entity becomes one box with its rows as lines of text. A box that holds other shapes
+becomes a zone. A Gliffy diagram that was saved from a wiki page may have no file ending: drop it on the
+drawing. An agent's tool takes a file whose name ends in `.gliffy`.

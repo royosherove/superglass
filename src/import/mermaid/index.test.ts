@@ -49,6 +49,28 @@ describe('a Mermaid file, opened as a diagram', () => {
     expect(parseDocument(JSON.parse(JSON.stringify(out.doc)))).toMatchObject({ doc: out.doc, warnings: [] })
   })
 
+  it('opens every shape that the details of a node may name as a shape of the app, each under its words', async () => {
+    const shapes = ['rect', 'rounded', 'stadium', 'diamond', 'circle', 'hex', 'lean-r', 'lean-l', 'cyl', 'h-cyl', 'cloud', 'person', 'text']
+    const out = await opened(flowchart(shapes.map((shape, at) => `n${at}@{ shape: ${shape}, label: "is ${shape}" }`)))
+    expect(Object.values(out.doc.nodes).map((node) => [node.kind, node.label])).toEqual([
+      ['box', 'is rect'],
+      ['roundedBox', 'is rounded'],
+      ['roundedBox', 'is stadium'],
+      ['diamond', 'is diamond'],
+      ['ellipse', 'is circle'],
+      ['hexagon', 'is hex'],
+      ['parallelogram', 'is lean-r'],
+      ['parallelogram', 'is lean-l'],
+      ['cylinder', 'is cyl'],
+      ['pipe', 'is h-cyl'],
+      ['cloud', 'is cloud'],
+      ['person', 'is person'],
+      ['text', 'is text'],
+    ])
+    expect(out.leftOut).toEqual([])
+    expect(parseDocument(JSON.parse(JSON.stringify(out.doc)))).toMatchObject({ doc: out.doc, warnings: [] })
+  })
+
   it('runs right for LR and down for TD: each shape after the one that points to it', async () => {
     const right = (await opened(flowchart(['A --> B'], 'flowchart LR'))).doc
     expect(footprintBounds(named(right, 'B')).minX).toBeGreaterThan(footprintBounds(named(right, 'A')).maxX)

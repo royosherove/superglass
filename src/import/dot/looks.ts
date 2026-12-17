@@ -8,7 +8,7 @@ import type { Id } from './scan'
 interface Look {
   /** The label as it is written, escapes and all. */
   label?: string
-  /** The label stands between angle brackets: its words are not read. */
+  /** The label stands between angle brackets: it is read for its words alone. */
   angled?: boolean
   /** A key names an address or a hint. */
   link?: boolean
@@ -108,14 +108,15 @@ const RECORDS: ReadonlySet<string> = new Set(['record', 'Mrecord'])
 /**
  * The kind of shape that a node becomes, and the kind under which it is counted as left out where the diagram
  * does not carry it whole: a shape that the app has not is a plain box, and a record, or a label between angle
- * brackets, is a box under the node's name.
+ * brackets, is a box with its words. `fields`: the label is a record's, whose fields are its lines.
  */
-export function kindOf(look: NodeLook): { kind: ShapeKind; named: boolean; leftOut?: 'otherShapes' | 'tables' } {
+export function kindOf(look: NodeLook): { kind: ShapeKind; fields: boolean; leftOut?: 'otherShapes' | 'tables' } {
   const known = look.shape === undefined ? 'ellipse' : KINDS.get(look.shape)
-  if (!known) return { kind: 'box', named: !!look.angled, leftOut: look.angled ? 'tables' : 'otherShapes' }
-  const named = !!look.angled || RECORDS.has(look.shape ?? '')
-  const kind = known === 'box' && look.rounded ? 'roundedBox' : known === 'text' && named ? 'box' : known
-  return named ? { kind, named, leftOut: 'tables' } : { kind, named }
+  if (!known) return { kind: 'box', fields: false, leftOut: look.angled ? 'tables' : 'otherShapes' }
+  const fields = !look.angled && RECORDS.has(look.shape ?? '')
+  const table = !!look.angled || fields
+  const kind = known === 'box' && look.rounded ? 'roundedBox' : known === 'text' && table ? 'box' : known
+  return table ? { kind, fields, leftOut: 'tables' } : { kind, fields }
 }
 
 /** The heads that the app draws, by the first shape that an arrow's word names; `plain`: an arrow stands for a head that the app has not. */

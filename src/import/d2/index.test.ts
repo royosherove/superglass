@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { formatOf, FORMATS } from '../formats'
 import { IMPORT_LIMITS } from '../limits'
+import { openedSays, refusedSays } from '../words'
 import type { ImportFormat } from '../format'
 import type { ArchDocument } from '../../model/types'
 import { pointInFootprint } from '../../model/geometry'
@@ -11,7 +12,7 @@ import { importer } from './index'
 import { D2_LIMITS } from './limits'
 import { atEveryBound, bytesOf, d2 } from './testing/d2'
 import { sample } from './testing/sample'
-import { PAST_READING } from './walk'
+import { PAST_READING, PAST_SETTING } from './walk'
 
 async function opened(text: string, name = 'plan.d2') {
   const read = await importer.read(bytesOf(text), name)
@@ -123,6 +124,29 @@ describe('the reader of a D2 file', () => {
     expect(said(several.leftOut).sort()).toEqual(['2 containers, merged into the ones around them', '2 entries with wildcards', '2 imports of other files', '2 rows of tables and classes', '2 sequence diagrams, drawn as plain shapes', '2 shapes and connectors that the file takes away again'])
   })
 
+  it('opens a table and a class as one box each: their keys make no shapes, and a connector to a row ends on the table', async () => {
+    const read = await opened(d2('users: { shape: sql_table; id: int; name: text }', 'orders: { shape: sql-table; id: int; user_id: int }', 'orders.user_id -> users.id', 'Parser: { shape: class; +read(): void }'))
+    expect(Object.values(read.doc.nodes).map(({ kind, label }) => ({ kind, label }))).toEqual([{ kind: 'box', label: 'users' }, { kind: 'box', label: 'orders' }, { kind: 'box', label: 'Parser' }])
+    expect(read.doc.edges.e1).toMatchObject({ source: { nodeId: 'n2' }, target: { nodeId: 'n1' } })
+    expect(read.counts).toEqual({ parts: 1, shapes: 3, connectors: 1 })
+    expect(openedSays(row, 'plan.d2', read, importer)).toBe('Opened “plan.d2” as a new diagram, laid out by Superglass in its own colours. Left out: 5 rows of tables and classes. The D2 file stays as it is.')
+  })
+
+  it('opens a block of Markdown as a text shape of plain words', async () => {
+    const { doc, leftOut } = await opened(d2('note: |md', '  # Orders', '  Paid *before* they ship.', '|', 'note -> shop'))
+    expect(doc.nodes.n1).toMatchObject({ kind: 'text', label: 'Orders\nPaid *before* they ship.' })
+    expect(doc.nodes.n2).toMatchObject({ kind: 'box', label: 'shop' })
+    expect(leftOut).toEqual([])
+  })
+
+  it('opens the first board alone, and its sentence counts the boards that were not opened', async () => {
+    const read = await opened(d2('a -> b', 'layers: { one: { x }; two: { y } }', 'scenarios: { busy: { a.label: Busy } }'))
+    expect(read.counts).toEqual({ parts: 4, shapes: 2, connectors: 1 })
+    expect(openedSays(row, 'plan.d2', read, importer)).toBe('Opened board 1 of 4 of “plan.d2” as a new diagram, laid out by Superglass in its own colours. The other 3 boards were not opened. The D2 file stays as it is.')
+    const two = await opened(d2('a', 'steps: { 1: { b } }'))
+    expect(openedSays(row, 'plan.d2', two, importer)).toContain('Opened board 1 of 2 of “plan.d2” as a new diagram, laid out by Superglass in its own colours. The other board was not opened.')
+  })
+
   it('tells a listener how far the reading is, from the first byte to the diagram', async () => {
     const told: ImportProgress[] = []
     const bytes = bytesOf(Array.from({ length: 400 }, (_, nth) => `k${nth} -> k${nth + 1}`).join('\n'))
@@ -145,6 +169,11 @@ describe('the reader of a D2 file', () => {
     const many = Array.from({ length: D2_LIMITS.named + 1 }, (_, nth) => `k${nth}`).join(';')
     expect(await importer.read(bytesOf(many), 'plan.d2')).toEqual({ refused: { kind: 'own', key: PAST_READING } })
     expect(importer.refusals?.[PAST_READING]).toEqual({ why: 'names more keys or connections than Superglass reads in one file (over 20,000)' })
+    const set = `a${' -> a'.repeat(D2_LIMITS.named)} {${'x;'.repeat(D2_LIMITS.touched / D2_LIMITS.named + 1)}}`
+    expect(await importer.read(bytesOf(set), 'plan.d2')).toEqual({ refused: { kind: 'own', key: PAST_SETTING } })
+    expect(refusedSays(row, { name: 'plan.d2', bytes: set.length }, { kind: 'own', key: PAST_SETTING }, 'made', importer)).toBe(
+      '\u201cplan.d2\u201d sets something on its connections more than 1,000,000 times, which is more than Superglass reads in one file, so nothing was made.',
+    )
   })
 })
 
@@ -156,9 +185,9 @@ describe('the row of D2', () => {
     expect((await format.load?.())?.importer).toBe(importer)
   })
 
-  it('is not in the list yet: no door opens a D2 file', () => {
-    expect(FORMATS.map((format) => format.word)).not.toContain('d2')
-    expect(formatOf('drawio').word).toBe('drawio')
+  it('is in the list, so that every door opens a D2 file', () => {
+    expect(FORMATS.map((format) => format.word)).toContain('d2')
+    expect(formatOf('d2')).toBe(row)
   })
 
   it('reads its sample, which begins as a text STL does, to the counts that the sample says', async () => {

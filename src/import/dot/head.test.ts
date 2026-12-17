@@ -31,9 +31,9 @@ describe('the head that tells a DOT file', () => {
     expect(head(text)).toBe(false)
   })
 
-  it('answers whether the graph is strict and directed, and where its statements begin', () => {
-    expect(graphHead('strict graph g { a }')).toEqual({ strict: true, directed: false, body: 16 })
-    expect(graphHead('x digraph { a }', 1)).toEqual({ strict: false, directed: true, body: 11 })
+  it('answers whether the graph is strict and directed, and where its name and its statements begin', () => {
+    expect(graphHead('strict graph g { a }')).toEqual({ strict: true, directed: false, name: 13, body: 16 })
+    expect(graphHead('x digraph { a }', 1)).toEqual({ strict: false, directed: true, name: 10, body: 11 })
   })
 
   it('does not copy a word of a megabyte to see that it is no keyword', () => {

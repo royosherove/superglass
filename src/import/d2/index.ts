@@ -6,7 +6,7 @@ import type { Importer } from '../result'
 import { NAME } from '../../name.mjs'
 import { D2_LIMITS } from './limits'
 import { drawnFrom } from './read'
-import { PAST_READING } from './walk'
+import { PAST_READING, PAST_SETTING } from './walk'
 
 /**
  * The reader of a D2 file: the root board, as shapes, zones in one another and connectors, laid out here since
@@ -34,5 +34,6 @@ export const importer: Importer = {
   },
   refusals: {
     [PAST_READING]: { why: `names more keys or connections than ${NAME.display} reads in one file (over ${D2_LIMITS.named.toLocaleString('en-US')})` },
+    [PAST_SETTING]: { why: `sets something on its connections more than ${D2_LIMITS.touched.toLocaleString('en-US')} times, which is more than ${NAME.display} reads in one file` },
   },
 }

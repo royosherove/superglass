@@ -1,12 +1,12 @@
 import { NAME } from '../../name.mjs'
 import type { Importer } from '../result'
-import { plantuml } from './format'
 import type { OwnKey } from './kinds'
 import { PLANTUML_LIMITS } from './limits'
+import { SAID } from './said'
 
 /** The middle of the sentence of a kind of diagram that is not opened. `yet`: it may be opened one day. */
 const notOpened = (kind: string, yet = false): { why: string } => ({
-  why: `is ${plantuml.article} ${plantuml.name} ${kind}, which ${NAME.display} does not open${yet ? ' yet' : ''}`,
+  why: `is ${SAID.article} ${SAID.name} ${kind}, which ${NAME.display} does not open${yet ? ' yet' : ''}`,
 })
 
 /** Why a file is refused for a reason of this reader's own: the middle of its sentence, by the key of the refusal. */
@@ -16,7 +16,7 @@ export const REFUSALS: Readonly<Record<OwnKey, { why: string }>> = {
   state: notOpened('state diagram', true),
   mindmap: notOpened('mind map', true),
   gantt: notOpened('Gantt chart'),
-  otherKind: { why: `is ${plantuml.article} ${plantuml.name} diagram of a kind that ${NAME.display} does not open` },
+  otherKind: { why: `is ${SAID.article} ${SAID.name} diagram of a kind that ${NAME.display} does not open` },
   macros: { why: `draws with included files or macros, which ${NAME.display} does not read` },
   lines: { why: `holds more than ${PLANTUML_LIMITS.lines.toLocaleString('en-US')} lines, which is more than ${NAME.display} reads` },
 }

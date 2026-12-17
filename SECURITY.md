@@ -529,10 +529,19 @@ table:
 - The file is never changed. What opens is a new diagram.
 - An agent's tool reports how many shapes and connectors were made, what was left out and the name of the
   file. Its report holds no text from inside the file.
+- An agent's tool takes only a file whose name ends as one of these formats, and follows no link to a file
+  that ends otherwise. The diagram that it makes holds the file's words as labels, so an agent that may use
+  the tool can read such files on this computer.
 
 | Format | What is read, and the limits |
 | --- | --- |
 | draw.io | [What Superglass reads from a draw.io file](#what-superglass-reads-from-a-drawio-file) |
+| Mermaid | A file of 1 MB at the most, with 1,000 shapes and 1,000 connectors at the most. Only a flowchart is read. A front block, a directive, a `click` and a style are skipped: nothing in them is read, followed or run. A link or a picture in a label is left out and never opened; an address that a label spells out in plain words stays as those words. |
+| DOT | The first graph of the file: its nodes, clusters and edges, with their labels, shapes, arrowheads and dashes. A file over 8 MB is refused before it is read. So is a graph with more than 1,000 nodes and clusters together, more than 1,000 edges, or more than 64 groups inside one another. A label is cut at 10,000 characters and only its first 100,000 are read; the labels of one file are kept up to 1,000,000 characters in all. No picture, font or address that the file names is opened, and none is kept except as the plain words of a name or a label that spells one out. |
+| PlantUML | A file of up to 2 MB and 50,000 lines is read as text, line by line. No line of the preprocessor is run, no file that it names is included, and no address is asked. Up to 1,000 shapes and zones together and 1,000 connectors open; a file with more is not opened. A `.puml` or `.plantuml` file with no `@startuml` line is read as one diagram. A `.pu` or `.iuml` file is read only where it begins with a `@start` line, and an agent's tool reads no file of those two endings. |
+| D2 | Text of up to 4 MB. A file that it imports is never opened, and an icon or a picture that it names is never fetched. At most 20,000 keys and 20,000 connections are read, and at most 1,000 shapes and 1,000 connectors open: a file with more is not opened. Neither is a file whose maps set something on its connections more than 1,000,000 times. A file is taken for D2 by the ending of its name alone: any text named `.d2` is read, and its lines can become labels. A file with a zero byte in its first kilobyte is not read as D2. |
+| Excalidraw | A file of up to 32 MB. Pictures inside the file are never unpacked, and a line of more than 64 points (a drawing by hand) is skipped before the file is parsed. What is left may be 8 MB and may hold 1,000 shapes and 1,000 connectors. No link or web embed is opened, and no address of a link, a picture or an embed from the file is kept in the diagram. An address typed as a text or as the name of a frame stays as plain words and is never opened. |
+| Gliffy | A file of up to 32 MB with up to 1,000 shapes and 1,000 connectors. The part of the file that carries its pictures and drawings is skipped and never parsed, and up to 8 MB of the rest is read. A picture written anywhere else in the file is read as plain data with the rest and is never opened or kept. The address of a picture or of a link is not opened and not kept. |
 
 ## What Superglass reads from a draw.io file
 

@@ -84,7 +84,7 @@ describe('the reader of DOT files', () => {
     const own = read.leftOut.map((one) => one.kind).filter((kind) => !(SHARED_KINDS as readonly string[]).includes(kind))
     expect(own.sort()).toEqual(['hidden', 'places', 'tables'])
     expect(Object.keys(importer.leftOut ?? {}).sort()).toEqual(own)
-    expect(importer.leftOut?.tables.several('2')).toBe('2 records and tables, now plain boxes under their names')
+    expect(importer.leftOut?.tables.several('2')).toBe('2 records and tables, now boxes with their words')
     expect(importer.refusals).toBeUndefined()
   })
 
