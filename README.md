@@ -88,14 +88,14 @@ text. `export` takes the format from the file extension.
 - **Scripts**: `superglass --help` lists every command. Each has `--help`, `--json` and an exit code that says what happened.
 - **App running**: the commands work on the app's diagrams, in `superglass-diagrams` in your home folder.
 - **No app running**: the commands work on files in `./diagrams`, in the folder where you run them.
-- **Headless**: `superglass start --no-open` starts the app without opening a browser.
+- **Headless**: `superglass start --no-open` starts the app without opening a browser. Through a pipe or in CI it asks no question; `--set-up` says what to set up for your agents.
 - **Chromium**: exports to PNG, PDF, video and 3D models need it: [how to add it](docs/cli.md#getting-it-to-run).
 
 ## Use it from an AI agent (MCP)
 
-Install Superglass globally or link it first, as above. At a terminal, `superglass start` lists the agents it
-finds on your computer with what it can set up for each, the skill and the tools (MCP): type `y`, or the
-numbers you want. To do it yourself, in any folder:
+Install Superglass globally or link it first, as above. At a terminal, `superglass start` first asks one question for each agent it finds on your computer, before the app opens:
+`Connect Claude Code to Superglass?`, with what a yes sets up and where, the skill and the tools (MCP). Choose with the arrow keys and Enter. In a script or in CI it asks nothing:
+`superglass start --set-up all` sets up everything ([the options](docs/cli.md#start-it-and-check-it-superglass-start-superglass-doctor)). To do it yourself, in any folder:
 
 ```bash
 superglass mcp --config

@@ -197,7 +197,7 @@ export const commandOf = {
 const SKILL = `${NAME.display} skill`
 /** The command of the app that says how an agent is given the tools. */
 const toolsLater = (id: string): string => `For its tools (MCP): ${commandOf.tools(id)}`
-/** The command of Claude Code that adds this installation's MCP server for every folder: `start` writes and reads nothing of Claude Code's configuration, and runs this command only where a person picks it from the list. */
+/** The command of Claude Code that adds this installation's MCP server for every folder: `start` writes and reads nothing of Claude Code's configuration, and runs this command only where a person picks it at the wizard or names it with `--set-up`. */
 const CLAUDE_ADDS = entryForms(mcpEntry(cliScript()), 'user').claude
 /** Why the file of an agent's MCP servers is left as it is. */
 const LEFT: Record<Left, string> = {
@@ -215,9 +215,9 @@ const toolsByHand = (id: string): string => (id === 'claude' ? `For its tools (M
 /** A bound of time as a sentence says it. */
 const seconds = (ms: number): string => `${Math.round(ms / 1000)} seconds`
 
-/** A thing of the list that was not set up, as the line after a no names it: by the number that the list gave it. */
+/** A thing of the wizard that was not set up, as the line after a no names it: "Claude Code skill". */
 export interface NotSetUp {
-  number: string
+  said: string
 }
 
 /**
@@ -228,30 +228,32 @@ export interface NotSetUp {
  * Where the line cannot name the folder, the words before it say that the person's folder belongs there (`leadsTo`).
  */
 function later(things: readonly NotSetUp[], kept: boolean, all: string, again: string): string {
-  return kept ? ` Start does not offer ${things.length === 1 ? 'it' : all} again. ${leadsTo('To see the whole list again', again)}: ${again} --ask` : ''
+  return kept ? ` Start does not offer ${things.length === 1 ? 'it' : all} again. ${leadsTo('To be asked again', again)}: ${again} --ask` : ''
 }
 
 /**
  * What `start` says under its own lines of the skill and of the tools (MCP) of the agents that the server
- * found: under the list of them at a terminal, with `--connect`, and through a pipe. `agent` is the app's own
+ * found: after the wizard at a terminal, with `--set-up`, with `--connect`, and through a pipe. `agent` is the app's own
  * name for it, `id` its id in the server's list; `update`: the skill is there and is not the one of this
  * version; `file`: the agent's file of MCP servers.
  */
 export const offerWords = {
-  /** Above the question of the list, where no browser was opened: the address of the app, with nothing after it. */
-  address: (url: string): string => `The app is at ${url}`,
-  /** Right above the question of the list, where something was typed before the list was shown: it is nobody's answer. */
-  typedBefore: 'What you typed before this list was shown was not read.',
-  /** Under the question of the list, after a line that came sooner than a person reads the list and answers: the question waits on. */
-  tooSoon: 'That line came too soon after the list and was not read.',
-  /** After a typed line that set something up, once: when an agent reads it. `agents`: the names of the agents that something was written for; `things`: how many things were written. */
+  /** After answers that set something up, once: when an agent reads it. `agents`: the names of the agents that something was written for; `things`: how many things were written. */
   newSession: (agents: readonly string[], things: number): string => (agents.length === 1 ? `A new session of ${agents[0]} picks ${things === 1 ? 'it' : 'these'} up.` : 'A new session of each agent picks these up.'),
-  /** After numbers that left some out: which. `kept`: their noes stand in the file of the home, so no later start offers them; `again`: see `later`. */
-  leftOut: (things: readonly NotSetUp[], kept: boolean, again: string): string => `Left out: ${things.map(({ number }) => number).join(', ')}.${later(things, kept, 'them', again)}`,
-  /** After Enter alone, n or no: a no to every numbered thing; `kept` and `again` as in `leftOut`. */
+  /** After answers that left some things out: which. `kept`: their noes stand in the file of the home, so no later start offers them; `again`: see `later`. */
+  leftOut: (things: readonly NotSetUp[], kept: boolean, again: string): string => `Skipped: ${things.map(({ said }) => said).join(', ')}.${later(things, kept, 'them', again)}`,
+  /** After a no to every question; `kept` and `again` as in `leftOut`. */
   nothingSetUp: (things: readonly NotSetUp[], kept: boolean, again: string): string => `Nothing was set up.${later(things, kept, 'these', again)}`,
-  /** Where nobody answered the list: the input ended, or what came was typed before the list stood. */
-  nobody: 'No answer came, so nothing was written.',
+  /** Where the person left the wizard (Ctrl-C), or its input ended, before the last answer. */
+  left: `Setup was left before the last answer: nothing was written, and ${NAME.display} was not started. To start it: ${START_LINE}`,
+  /** Where Ctrl-C came while the chosen things were set up: the one in hand was finished, the rest was not begun. */
+  stopped: `Stopped by Ctrl-C: nothing more was set up, and ${NAME.display} was not started. To start it: ${START_LINE}`,
+  /** With `--set-up`: an agent that it names is not on this computer. */
+  notFound: (agent: string): string => `${agent} was not found on this computer, so nothing was set up for it.`,
+  /** With `--set-up`: a thing that it names cannot be set up, or is there already. `why`: the words of the list. */
+  notOffered: (thing: string, why: string): string => `${thing}: not set up, because ${why}.`,
+  /** With `--set-up all` where no thing can be set up. */
+  nothingToSetUp: 'Nothing is left to set up for the agents on this computer. Nothing was written.',
   tools: toolsByHand,
   /** Right before the command of an agent that adds its own tools is started, where the question stood: the wait is said, with its bound (`within`, in milliseconds). */
   claudeStarts: (agent: string, within: number): string => `Starting ${agent} to add the tools (MCP). This can take up to ${seconds(within)}.`,
@@ -271,12 +273,12 @@ export const offerWords = {
       case 'timedOut':
         return `${agent} did not finish in ${seconds(within)}, so start stopped it. ${toolsByHand(id)}`
       case 'notFound':
-        return `${agent} is no longer where the list showed it, so nothing was started. ${toolsByHand(id)}`
+        return `${agent} is no longer where it was found, so nothing was started. ${toolsByHand(id)}`
     }
   },
   /** Under that line, where the agent added the tools or has a server of that name and the file of the home (`file`) could not take it: the next start has the number again. */
-  claudeNotKept: (file: string): string => `Start could not keep this in ${pathSaid(file)}, so the list gives the number again at the next start.`,
-  /** After an entry was added from the list: one sentence under every such line says when an agent picks them up. */
+  claudeNotKept: (file: string): string => `Start could not keep this in ${pathSaid(file)}, so start asks about it again at the next start.`,
+  /** After an entry was added by an answer of the wizard: one sentence under every such line says when an agent picks them up. */
   entryAdded,
   /** After `--connect` added an entry: the same, and that a new session of the agent picks it up. */
   toolsAdded: (agent: string, file: string): string => `${entryAdded(file)}. A new session of ${agent} picks it up.`,
@@ -355,6 +357,10 @@ export const startWords = {
   otherFolderOfASession: (address: string, theirs: string, mine: string, again: string): string =>
     `${NAME.display} is already running at ${address} for an agent session, with the diagrams of ${theirs}: that is the app that opens now, and it stops with that session.\n${leadsTo(`To run ${mine} beside it`, again)}: ${again} --port 0`,
 
+  /** `--set-up` beside `--connect`: each chooses without a question, so one of them is given. */
+  setUpOrConnect: 'Give --set-up or --connect, not both: --set-up names what is set up, and --connect chooses by itself.',
+  /** A word of `--set-up` that names nothing. Nothing of the word is said back. */
+  setUpWord: (_word: string): string => '--set-up takes all, none, or agents apart by commas: claude, codex or kiro, each alone or with :skill or :tools behind it (--set-up claude,kiro:tools).',
   opening: (url: string): string => `Opening ${url} in your browser. If no window comes, open that address yourself.`,
   notOpening: (url: string): string => `No browser was opened from here. Open ${url} yourself.`,
 }

@@ -10,11 +10,10 @@ import { TECH } from '../../src/name.mjs'
 import { EXIT } from '../errors'
 import { commandName } from './installed'
 import { SKILL_TARGETS } from '../skill'
-import { answerTyped } from './answer'
+import { wizardChoice } from './wizard'
 import { NOTE_MOST } from './found'
-import { NOT_CHOSEN } from './list'
 import { keepNo, settingsFile } from './saidNo'
-import { arch3d, homeOf, testServer } from './testing'
+import { arch3d, homeOf, testServer, wizardOf } from './testing'
 import { offerWords as say, startWords } from './words'
 
 /**
@@ -23,8 +22,7 @@ import { offerWords as say, startWords } from './words'
  * row has a home of its own; the agents are stand-ins.
  */
 
-vi.mock('../ask', () => ({ typedLine: vi.fn(async () => '') }))
-vi.mock('./answer', () => ({ answerTyped: vi.fn(async () => ''), typedBefore: vi.fn(async () => false) }))
+vi.mock('./wizard', async (original) => ({ ...(await original<typeof import('./wizard')>()), wizardChoice: vi.fn(async () => ({ is: 'no' })) }))
 // The three calls that touch the file of the noes are counted; each still does what it does.
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof import('node:fs')>()
@@ -64,9 +62,10 @@ function start(own: string, more: string[] = [], terminal = true, app = three): 
   return arch3d(own, ['start', '--dir', app.dir, ...more], { env: { SUPERGLASS_PORT: String(app.server.port) }, terminal })
 }
 
-const answers = (line: string): void => void vi.mocked(answerTyped).mockResolvedValueOnce(line)
+/** The answers of the wizard by a line: `y` every thing, numbers those in the order of the questions, an empty line or `n` none. */
+const answers = (line: string): void => void vi.mocked(wizardChoice).mockImplementationOnce(wizardOf(line))
 /** Nobody answers the list: the input ended. */
-const noAnswer = (): void => void vi.mocked(answerTyped).mockResolvedValueOnce(null)
+const noAnswer = (): void => void vi.mocked(wizardChoice).mockImplementationOnce(wizardOf(null))
 const skillOf = (own: string, agent: keyof typeof SKILL_TARGETS = 'claude'): string => path.join(homeOf(own), SKILL_TARGETS[agent].folder, TECH.skill.written)
 const fileOf = (own: string, agent: McpFileAgent): string => path.join(homeOf(own), ...MCP_FILES[agent].file)
 const kept = (own: string): string => settingsFile(homeOf(own))
@@ -110,9 +109,6 @@ function touched(own: string): number[] {
   ]
 }
 
-/** The lines of the list that begin a thing: its number, "ok" or "--", and what stands. */
-const things = (ran: { err: string }): string[] => ran.err.match(/^ {4}\S.*$/gm) ?? []
-
 beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'start-ask-'))
   three = await appWith(['claude', 'codex', 'kiro'])
@@ -122,7 +118,7 @@ beforeAll(async () => {
 beforeEach(() => {
   vi.clearAllMocks()
   // An answer that a row laid and did not use is no answer of the next row.
-  vi.mocked(answerTyped).mockReset().mockResolvedValue('')
+  vi.mocked(wizardChoice).mockReset().mockImplementation(wizardOf(''))
 })
 
 afterAll(async () => {
@@ -135,21 +131,21 @@ describe('start --ask shows the list again', () => {
     const own = await person()
     noAnswer()
     const first = await start(own)
-    expect(first.err).toContain('\nSet up all 5? Type y and Enter.\n')
+    expect(first.err).toContain('Connect Claude Code to Superglass?')
     expect(keepNo(homeOf(own), { skill: 'codex' }, { tools: 'kiro' })).toBe(true)
     const before = await standing(homeOf(own))
 
     noAnswer()
     const plain = await start(own)
-    expect(things(plain).filter((line) => line.startsWith('    --  ') && line.endsWith('you said no before'))).toEqual(['    --  skill: missing; you said no before', '    --  tools (MCP): missing; you said no before'])
-    expect(plain.err).toContain('\nSet up all 3? Type y and Enter.\n')
+    // The two things with a kept no are not asked about: three are left of the five.
+    expect(plain.err.match(/^(Connect .*| {2}- \w+)/gm)).toEqual(['Connect Claude Code to Superglass?', '  - Skill', 'Connect Codex CLI to Superglass?', '  - Tools', 'Connect Kiro CLI to Superglass?', '  - Skill'])
 
     noAnswer()
     const again = await start(own, ['--ask'])
     expect(again.err).toBe(first.err)
     expect(again.err).not.toContain('you said no before')
     expect([again.code, again.out]).toEqual([first.code, first.out])
-    expect(again.out.split('\n').at(-1)).toBe(say.nobody)
+    expect(again.out.split('\n').at(-1)).toBe(say.left)
     // Nobody answered: nothing is written, nothing is kept and nothing is taken away.
     expect(await standing(homeOf(own))).toEqual(before)
     // The negative form is a start without the option.
@@ -172,7 +168,7 @@ describe('start --ask shows the list again', () => {
     expect(touched(own)).toEqual([2, 1, 1])
     // Every thing is there now: no start shows a list.
     expect((await start(own)).err).toBe((await start(twin)).err)
-    expect(answerTyped).toHaveBeenCalledTimes(2)
+    expect(wizardChoice).toHaveBeenCalledTimes(2)
   })
 
   it('numbers at --ask set up those things alone: their noes go and the noes of the others are kept, in one write of the file: one read, one new file and one rename, after the one read of the list', async () => {
@@ -181,13 +177,13 @@ describe('start --ask shows the list again', () => {
     const ran = await start(own, ['--ask'])
     expect(touched(own)).toEqual([2, 1, 1])
     expect(await noes(own)).toEqual({ ...OTHER_KEYS, declined: { ...OTHER_KEYS.declined, 'skill-codex': true, 'skill-kiro': true, 'tools-kiro': true } })
-    expect(ran.out.split('\n').at(-1)).toMatch(/^Left out: 2, 4, 5\. Start does not offer them again\. /)
+    expect(ran.out.split('\n').at(-1)).toMatch(/^Skipped: Codex CLI skill, Kiro CLI skill, Kiro CLI tools \(MCP\)\. Start does not offer them again\. /)
     expect([await readdir(skillOf(own)), await readdir(path.join(homeOf(own), '.codex')), await readdir(path.join(homeOf(own), '.kiro'))]).toEqual([expect.arrayContaining(['SKILL.md']), ['config.toml'], []])
     // A plain start then has nothing to offer: what was set up is there, and the rest has its no.
     const next = await start(own)
     expect(next.err).not.toContain('Type y and Enter')
     expect(next.out.split('\n').slice(-2)).toEqual(['', startWords.agentNative])
-    expect(answerTyped).toHaveBeenCalledTimes(1)
+    expect(wizardChoice).toHaveBeenCalledTimes(1)
   })
 
   it.each([
@@ -215,16 +211,14 @@ describe('start --ask shows the list again', () => {
   })
 
   it.each([
-    ['a word', 'maybe', NOT_CHOSEN],
-    ['a number that was not shown', '9', NOT_CHOSEN],
-    ['no answer', null, say.nobody],
+    ['a person who left', null, say.left],
   ])('%s at --ask writes nothing, keeps nothing and takes nothing away: the home stays byte for byte', async (_, line, said) => {
     const own = await refusedAll()
     const before = await standing(homeOf(own))
     const file = await stat(kept(own))
-    vi.mocked(answerTyped).mockResolvedValueOnce(line)
+    vi.mocked(wizardChoice).mockImplementationOnce(wizardOf(line))
     const ran = await start(own, ['--ask'])
-    expect(ran.err).toContain('\nSet up all 5? Type y and Enter.\n')
+    expect(ran.err.match(/^ {2}- /gm)).toHaveLength(5)
     expect(ran.out.split('\n').at(-1)).toBe(said)
     expect(await standing(homeOf(own))).toEqual(before)
     expect([(await stat(kept(own))).ino, (await stat(kept(own))).mtimeMs]).toEqual([file.ino, file.mtimeMs])
@@ -237,17 +231,17 @@ describe('start --ask shows the list again', () => {
     await writeFile(fileOf(own, 'kiro'), '{}')
     expect(keepNo(homeOf(own), { tools: 'kiro' }, { skill: 'kiro' })).toBe(true)
     const edited = '{"mcpServers": {"mine": {}}}'
-    vi.mocked(answerTyped).mockImplementationOnce(async () => {
+    vi.mocked(wizardChoice).mockImplementationOnce(async (list) => {
       await writeFile(fileOf(own, 'kiro'), edited)
-      return '5'
+      return wizardOf('5')(list)
     })
     const ran = await start(own, ['--ask'])
-    expect(ran.out.split('\n').slice(-2)).toEqual([say.toolsNotAdded(fileOf(own, 'kiro'), 'kiro', 'changed'), expect.stringMatching(/^Left out: 1, 2, 3, 4\. /)])
+    expect(ran.out.split('\n').slice(-2)).toEqual([say.toolsNotAdded(fileOf(own, 'kiro'), 'kiro', 'changed'), expect.stringMatching(/^Skipped: Claude Code skill, Codex CLI skill, Codex CLI tools \(MCP\), Kiro CLI skill\. /)])
     expect(await readFile(fileOf(own, 'kiro'), 'utf8')).toBe(edited)
     expect(await noes(own)).toEqual({ declined: { 'skill-claude': true, 'skill-codex': true, 'tools-codex': true, 'skill-kiro': true } })
     noAnswer()
     const next = await start(own)
-    expect(things(next).filter((thing) => /^ {4}\d/.test(thing))).toEqual(['    1   tools (MCP): missing. A yes adds one entry to'])
+    expect(next.err.match(/^(Connect .*| {2}- \w+)/gm)).toEqual(['Connect Kiro CLI to Superglass?', '  - Tools'])
   })
 
   it('a yes where no no is kept writes no file and makes no folder for the noes', async () => {
@@ -265,7 +259,7 @@ describe('start --ask shows the list again', () => {
     vi.clearAllMocks()
     answers('y')
     const ran = await start(own, ['--ask'], true, one)
-    expect(ran.err).toContain('\nSet it up? Type y and Enter.\n')
+    expect(ran.err).toContain('Connect ')
     expect(await readdir(skillOf(own))).toContain('SKILL.md')
     expect(await noes(own)).toEqual({ declined: { 'skill-codex': true, 'skill-kiro': true } })
     expect(touched(own)).toEqual([2, 1, 1])
@@ -309,7 +303,7 @@ describe('start --ask shows the list again', () => {
     expect(asked.out.split('\n').slice(-3)).toEqual([startWords.agentNative, '', line])
     expect(asked.err).toBe(whole.err)
     expect(await standing(homeOf(own))).toEqual(before)
-    expect(answerTyped).toHaveBeenCalledTimes(1)
+    expect(wizardChoice).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -337,7 +331,7 @@ describe('--ask does something only where the list can come', () => {
     expect([withIt.code, same(withIt.out), same(withIt.err)]).toEqual([without.code, without.out, without.err])
     expect(await standing(homeOf(twin))).toEqual(await standing(homeOf(own)))
     expect(withIt.all).not.toContain('Type y and Enter')
-    expect(answerTyped).not.toHaveBeenCalled()
+    expect(wizardChoice).not.toHaveBeenCalled()
   })
 
   it('where the app shows another folder than was asked for, and where no home folder is known, it is ignored as well', async () => {
@@ -353,20 +347,20 @@ describe('--ask does something only where the list can come', () => {
     expect(nowhere[0].out.split('\n').at(-1)).toBe(say.noHome)
     expect([nowhere[1].code, nowhere[1].out, nowhere[1].err]).toEqual([nowhere[0].code, nowhere[0].out, nowhere[0].err])
     expect(await standing(homeOf(twin))).toEqual(await standing(homeOf(own)))
-    expect(answerTyped).not.toHaveBeenCalled()
+    expect(wizardChoice).not.toHaveBeenCalled()
   })
 
   it('is an option of start alone, and the help of start says it in its usage and in one line under Options', async () => {
     expect((await arch3d(root, ['serve', '--ask'])).code).toBe(EXIT.usage)
     const help = (await arch3d(root, ['start', '--help'])).out
-    expect(help).toContain('[--no-open] [--ask] [--connect | --no-connect]')
-    expect(help).toMatch(/^ {2}--ask {2,}at a terminal, list everything that can be set up again, also what you said no to\n {2}--connect /m)
+    expect(help).toContain('[--no-open] [--ask] [--set-up <what> | --connect | --no-connect]')
+    expect(help).toMatch(/^ {2}--ask {2,}at a terminal, ask again about everything that can be set up, also what you skipped\n {2}--set-up /m)
   })
 })
 
 describe('the line after a no names the one command that shows the whole list again', () => {
   const cmd = commandName()
-  const numbered = (...numbers: string[]): { number: string }[] => numbers.map((number) => ({ number }))
+  const numbered = (...numbers: string[]): { said: string }[] => numbers.map((said) => ({ said }))
   /** The words of the command that a line ends in, as a shell takes them: a word between single quotes is one word. */
   function typed(line: string): string[] {
     const from = line.indexOf(`${cmd} `)
@@ -376,12 +370,12 @@ describe('the line after a no names the one command that shows the whole list ag
 
   it('to the letter, for one thing and for several; where the noes were not kept the line ends after its first sentence', () => {
     const again = `${cmd} start`
-    expect(say.nothingSetUp(numbered('1'), true, again)).toBe(`Nothing was set up. Start does not offer it again. To see the whole list again: ${cmd} start --ask`)
-    expect(say.nothingSetUp(numbered('1', '2'), true, again)).toBe(`Nothing was set up. Start does not offer these again. To see the whole list again: ${cmd} start --ask`)
-    expect(say.leftOut(numbered('4'), true, again)).toBe(`Left out: 4. Start does not offer it again. To see the whole list again: ${cmd} start --ask`)
-    expect(say.leftOut(numbered('2', '4'), true, again)).toBe(`Left out: 2, 4. Start does not offer them again. To see the whole list again: ${cmd} start --ask`)
+    expect(say.nothingSetUp(numbered('1'), true, again)).toBe(`Nothing was set up. Start does not offer it again. To be asked again: ${cmd} start --ask`)
+    expect(say.nothingSetUp(numbered('1', '2'), true, again)).toBe(`Nothing was set up. Start does not offer these again. To be asked again: ${cmd} start --ask`)
+    expect(say.leftOut(numbered('4'), true, again)).toBe(`Skipped: 4. Start does not offer it again. To be asked again: ${cmd} start --ask`)
+    expect(say.leftOut(numbered('2', '4'), true, again)).toBe(`Skipped: 2, 4. Start does not offer them again. To be asked again: ${cmd} start --ask`)
     expect([say.nothingSetUp(numbered('1'), false, again), say.nothingSetUp(numbered('1', '2'), false, again)]).toEqual(['Nothing was set up.', 'Nothing was set up.'])
-    expect([say.leftOut(numbered('4'), false, again), say.leftOut(numbered('2', '4'), false, again)]).toEqual(['Left out: 4.', 'Left out: 2, 4.'])
+    expect([say.leftOut(numbered('4'), false, again), say.leftOut(numbered('2', '4'), false, again)]).toEqual(['Skipped: 4.', 'Skipped: 2, 4.'])
   })
 
   it('a start with no --dir on the usual port is named bare; the line, typed as it stands, shows the whole list', async () => {
@@ -391,11 +385,11 @@ describe('the line after a no names the one command that shows the whole list ag
     answers('n')
     const ran = await arch3d(own, ['start'], { env, terminal: true })
     const line = ran.out.split('\n').at(-1) ?? ''
-    expect(line).toBe(`Nothing was set up. Start does not offer these again. To see the whole list again: ${cmd} start --ask`)
+    expect(line).toBe(`Nothing was set up. Start does not offer these again. To be asked again: ${cmd} start --ask`)
     expect(typed(line)).toEqual(['start', '--ask'])
     noAnswer()
     const again = await arch3d(own, typed(line), { env, terminal: true })
-    expect(again.err).toContain('\nSet up all 5? Type y and Enter.\n')
+    expect(again.err).toContain('Connect Claude Code to Superglass?')
     expect(again.err).not.toContain('you said no before')
   })
 
@@ -405,11 +399,11 @@ describe('the line after a no names the one command that shows the whole list ag
     answers('1')
     const ran = await arch3d(own, ['start', '--dir', three.dir, '--port', port], { terminal: true })
     const line = ran.out.split('\n').at(-1) ?? ''
-    expect(line).toBe(`Left out: 2, 3, 4, 5. Start does not offer them again. To see the whole list again: ${cmd} start --dir ${three.dir} --port ${port} --ask`)
+    expect(line).toBe(`Skipped: Codex CLI skill, Codex CLI tools (MCP), Kiro CLI skill, Kiro CLI tools (MCP). Start does not offer them again. To be asked again: ${cmd} start --dir ${three.dir} --port ${port} --ask`)
     expect(typed(line)).toEqual(['start', '--dir', three.dir, '--port', port, '--ask'])
     noAnswer()
     const again = await arch3d(own, typed(line), { terminal: true })
-    expect(again.err).toContain('\nSet up all 4? Type y and Enter.\n')
+    expect(again.err.match(/^ {2}- /gm)).toHaveLength(4)
     expect(again.err).not.toContain('you said no before')
   })
 
@@ -419,10 +413,10 @@ describe('the line after a no names the one command that shows the whole list ag
     answers('')
     const ran = await start(own, [], true, blank)
     const line = ran.out.split('\n').at(-1) ?? ''
-    expect(line).toBe(`Nothing was set up. Start does not offer it again. To see the whole list again: ${cmd} start --dir '${blank.dir}' --ask`)
+    expect(line).toBe(`Nothing was set up. Start does not offer it again. To be asked again: ${cmd} start --dir '${blank.dir}' --ask`)
     expect(typed(line)).toEqual(['start', '--dir', blank.dir, '--ask'])
     noAnswer()
     const again = await arch3d(own, typed(line), { env: { SUPERGLASS_PORT: String(blank.server.port) }, terminal: true })
-    expect(again.err).toContain('\nSet it up? Type y and Enter.\n')
+    expect(again.err).toContain('Connect ')
   })
 })

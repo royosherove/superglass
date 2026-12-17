@@ -5,6 +5,10 @@ import { startServer } from '../../server'
 import type { RunningServer } from '../../server'
 import type { Io } from '../io'
 import { run } from '../run'
+import { choiceOf } from './choice'
+import type { Choice } from './choice'
+import type { Listed, Thing } from './list'
+import { answersOf, detailOf, sentenceOf } from './wizard'
 
 /** What the tests of `start` and `doctor` share: a command line run in this process, and a server that offers no real agent. */
 
@@ -16,6 +20,9 @@ interface Ran {
   all: string
   json: () => any
 }
+
+/** The streams of the command that `arch3d` runs now: the wizard of a test writes its questions there. */
+let running: Io | undefined
 
 /** Runs one command line with a home of its own under `root`, in a pipe unless `terminal` says that a person reads both streams and types at the keyboard. Nothing listens on port 1, so no test finds a server it was not pointed at. */
 export async function arch3d(root: string, args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv; terminal?: boolean } = {}): Promise<Ran> {
@@ -34,6 +41,7 @@ export async function arch3d(root: string, args: string[], options: { cwd?: stri
     inIsTerminal: options.terminal === true,
     errIsTerminal: options.terminal === true,
   }
+  running = io
   const code = await run(args, io)
   return { code, out: out.join('\n'), err: err.join('\n'), all: all.join('\n'), json: () => JSON.parse(out.join('\n')) }
 }
@@ -95,4 +103,22 @@ export async function testServer(root: string, dir: string, options: { page?: bo
   // A server a person starts makes its workspace folder at once (it watches it); one that does not watch makes it at the first diagram.
   await mkdir(dir, { recursive: true })
   return startServer({ dir, port: 0, watch: false, appDir, agentConfig: await standInAgents(root, options), startedBy: options.startedBy })
+}
+
+/** The questions of a list as plain lines, each with what a yes does and its answers: what a test holds the wizard to, which a test does not draw. */
+export function questionsSaid(list: Listed): string {
+  return list.questions.flatMap((question) => [sentenceOf(question), ...detailOf(question), ...answersOf(question).map(({ label }) => label)]).join('\n')
+}
+
+/**
+ * A wizard of a test: it draws nothing and reads no key. It writes the questions that it was handed to the
+ * standard error of the command that runs (`arch3d`), where the real one draws, and answers by the `line`
+ * that names the things: `y` all of them, numbers those in the order of the questions, an empty line or `n`
+ * none; `null` is a person who left.
+ */
+export function wizardOf(line: string | null): (list: Listed) => Promise<Choice<Thing> | null> {
+  return async (list) => {
+    running?.err(questionsSaid(list))
+    return line === null ? null : choiceOf(line, list.numbered)
+  }
 }

@@ -5,23 +5,17 @@ import { plural } from '../format'
 import { isPath } from '../pathSaid'
 
 /**
- * The one list of the agents found on a computer, as lines: under each agent its skill and its tools (MCP),
- * each with what stands there and, where a yes can set it up, a number, what the yes does and the whole path
- * or command. Then the question that one typed line answers. Plain values in, lines out: nothing here reads a
- * file, looks for a program or asks anything, so the same values give the same lines on every system.
+ * The agents found on a computer, as the questions of `start`: one question for each agent that something can
+ * be set up for, which says in plain words what a yes does for its skill and for its tools (MCP), with the
+ * whole path or command. Plain values in, words out: nothing here reads a file, looks for a program or asks
+ * anything, so the same values give the same words on every system. The wizard (wizard.ts) shows them.
  */
-
-/** The most letters of a line. A line that is a path or a command alone is never cut: a terminal folds it, and a copy of it is whole. */
-export const LINE_MOST = 58
 
 /** The most letters of an agent's name. */
 const NAME_MOST = 40
 
 /** Said in the place of a name that is longer, or is no line of plain letters. */
 const NO_NAME = 'an agent whose name cannot be shown'
-
-/** Said after a typed line that is no answer to the question. Nothing of the line is said back. */
-export const NOT_CHOSEN = 'Not y or a number of the list: nothing was written.'
 
 export type Part = 'skill' | 'tools'
 
@@ -68,101 +62,75 @@ export interface ListedAgent {
   tools: ToolsListed
 }
 
-/**
- * The list: the lines of the `things`, the lines of the `question`, and the `numbered` things in the order of
- * their numbers. An empty line belongs between the two blocks of lines. Where no thing has a number there is
- * no question.
- */
-export interface Listed {
-  things: string[]
-  question: string[]
-  numbered: Thing[]
+/** One thing that a yes sets up, as its question says it: what the yes does, and under it the whole path or command. */
+export interface Offer {
+  thing: Thing
+  does: string
+  under: readonly string[]
 }
 
-/** A number as the list writes it: the first thing that a yes can set up is 1. */
+/** The question of one agent: its name, and what a yes sets up for it, the skill before the tools. */
+export interface Question {
+  name: string
+  offers: Offer[]
+}
+
+/** A thing that no question offers, with why: it is there, it cannot be set up, or a no to it was kept. */
+export interface NotOffered {
+  thing: Thing
+  name: string
+  why: string
+}
+
+/**
+ * The list: the `questions` in the order of the agents, the things that they offer in that order (`numbered`),
+ * and the things that none offers (`notOffered`). Where nothing can be set up there is no question.
+ */
+export interface Listed {
+  questions: Question[]
+  numbered: Thing[]
+  notOffered: NotOffered[]
+}
+
+/** A number as a list writes it: the first thing is 1. */
 export const numberSaid = (place: number): string => String(place + 1)
+
+/** A thing as a sentence names it: "Claude Code skill", "Kiro CLI tools (MCP)". */
+export const thingSaid = (name: string, part: Part): string => `${name} ${LABEL[part]}`
 
 /** What a yes does to a thing, or the command that a person runs themselves (`byHand`). */
 interface Can {
-  /** What stands, in a word. */
-  state: string
-  /** What a yes does, on the thing's own line. */
+  /** What a yes does, in a sentence that ends where the path or the command begins. */
   does: string
   /** The lines under it: a path or a command whole, and the words between two of them. */
   under: readonly string[]
-  /** Every path among those lines: where one cannot be shown whole, the thing has no number and none of these lines. */
+  /** Every path among those lines: where one cannot be shown whole, the thing is not offered and none of these lines is shown. */
   paths: readonly string[]
   byHand?: true
-  /** A yes writes the entry into a file. */
-  entry?: true
-  /** A yes starts a program. */
-  starts?: true
   saidNo?: boolean
 }
 
-/** A thing as its lines say it: there (`ok`), not to be set up (`--`), or what a yes does. */
-type Said = { mark: 'ok' | '--'; words: string } | Can
+/** A thing as it stands: there or not to be set up (`why`), or what a yes does. */
+type Said = { why: string } | Can
 
-function skillSaid(skill: SkillListed): Said {
+function skillSaid(skill: SkillListed, name: string): Said {
+  const teach = `that teach ${name} to use ${NAME.display}`
   switch (skill.is) {
     case 'current':
-      return { mark: 'ok', words: 'this version' }
+      return { why: 'it is there, in this version' }
     case 'other':
-      return { mark: '--', words: 'something else is in its place' }
+      return { why: 'something else is in its place' }
     case 'missing':
-      return { state: 'missing', does: `A yes copies ${plural(skill.files, 'file')} to`, under: [skill.folder], paths: [skill.folder], saidNo: skill.saidNo }
+      return { does: `Skill: copy ${plural(skill.files, 'small file')} ${teach}, into this folder:`, under: [skill.folder], paths: [skill.folder], saidNo: skill.saidNo }
     case 'changed':
-      return { state: 'other version', does: `A yes updates ${plural(skill.files, 'file')} in`, under: [skill.folder], paths: [skill.folder], saidNo: skill.saidNo }
+      return { does: `Skill: update the ${plural(skill.files, 'small file')} ${teach}, in this folder:`, under: [skill.folder], paths: [skill.folder], saidNo: skill.saidNo }
     case 'earlier':
-      return { state: 'other version', does: 'A yes renames this folder', under: [skill.copy, `to this one and updates ${plural(skill.files, 'file')} in it:`, skill.folder], paths: [skill.copy, skill.folder], saidNo: skill.saidNo }
+      return { does: `Skill: rename the folder of the ${plural(skill.files, 'small file')} ${teach}, and update them. From:`, under: [skill.copy, 'to:', skill.folder], paths: [skill.copy, skill.folder], saidNo: skill.saidNo }
   }
 }
 
 /** A program at the head of a command: bare where a shell takes it so, between marks where it does not. */
 const programSaid = (program: string): string => (/^[\w@%+=:,./-]+$/.test(program) ? program : JSON.stringify(program))
-
-function toolsSaid(tools: ToolsListed, script: string): Said {
-  switch (tools.is) {
-    case 'there':
-      return { mark: 'ok', words: 'added' }
-    case 'itsOwn':
-      return { mark: '--', words: `has its own server named ${TECH.mcpKey.written}` }
-    case 'readOnly':
-      return { mark: '--', words: 'read-only file, left as it is' }
-    case 'untold':
-      return { mark: '--', words: 'its file cannot be added to safely' }
-    case 'other':
-      return { mark: '--', words: 'the entry there runs another command' }
-    case 'noFolder':
-      return { mark: '--', words: 'no folder of this agent in your home' }
-    case 'moved':
-      return { mark: '--', words: `its folder is moved by ${tools.by}` }
-    case 'missing': {
-      const folder = tools.made?.folder
-      const made = folder === undefined ? [] : ['and its folder:', folder]
-      const yes = tools.made === undefined ? { does: 'A yes adds one entry to', under: [tools.file] } : { does: 'A yes makes this file:', under: [tools.file, ...made] }
-      return { state: 'missing', ...yes, paths: [tools.file, ...made.slice(1), script], entry: true, saidNo: tools.saidNo }
-    }
-    case 'unknown': {
-      const own = entryForms(mcpEntry(script), 'user').claude
-      if (tools.program === undefined) return { state: 'not known', does: 'by its own command:', under: [own], paths: [script], byHand: true }
-      const program = programSaid(tools.program)
-      return { state: 'not known', does: 'A yes runs this command:', under: [own.replace(/^\S+/, () => program)], paths: [tools.program, script], starts: true, saidNo: tools.saidNo }
-    }
-  }
-}
-
-/** Why a thing that a yes could set up has no number, or nothing where it has one. */
-function refused(can: Can): string | undefined {
-  if (can.saidNo) return 'you said no before'
-  return can.paths.every(isPath) ? undefined : 'a path cannot be shown'
-}
-
-const LABEL: Record<Part, string> = { skill: 'skill', tools: 'tools (MCP)' }
-/** The line of a thing: its mark in four columns, which of the two it is, and what stands. */
-const thingLine = (mark: string, part: Part, words: string): string => `    ${mark.padEnd(4)}${LABEL[part]}: ${words}`
-const underLine = (whole: string): string => `        ${whole}`
-const nameSaid = (name: string): string => (name.length <= NAME_MOST && isPath(name) ? name : NO_NAME)
 
 /** What the entry runs, as a shell takes it. */
 function entryRuns(script: string): string {
@@ -170,60 +138,71 @@ function entryRuns(script: string): string {
   return [commandLine(script), ...rest].join(' ')
 }
 
-/** The head of the list: what every start says of the ways an agent drives the app, on two lines. */
-const HEAD = [`${NAME.display} is agent-native: an agent drives it by the`, 'command line, the MCP server or the skill. Found here:']
-
-/** Under the question, for a line that is no answer: nothing of it is set up, and no no is kept. */
-const NO_ANSWER = 'Any other line: nothing is set up, nothing is remembered.'
-
-/**
- * The question under the things, which says what every answer does before one is typed: how many a y sets up,
- * that numbers choose some, which number starts a program, that Enter alone or n is a no that is kept, as it
- * is for the numbers a line leaves out, and that any other line keeps nothing.
- */
-function questionOf(numbered: number, starters: readonly { place: number; name: string }[]): string[] {
-  if (numbered === 0) return []
-  const one = numbered === 1
-  const asks = one ? ['Set it up? Type y and Enter.'] : [`Set up ${numbered === 2 ? 'both' : `all ${numbered}`}? Type y and Enter.`, 'Only some: type their numbers and Enter.']
-  const starts = starters.map(({ place, name }) => `${one ? 'It' : numberSaid(place)} starts ${name}.`)
-  const kept = one ? ['Enter alone or n: no, and start does not ask again.'] : ['Enter alone or n: none, and start does not ask again.', 'It also does not ask again about numbers you leave out.']
-  return [...asks, ...starts, ...kept, NO_ANSWER]
+function toolsSaid(tools: ToolsListed, name: string, script: string): Said {
+  const sothat = `so that ${name} can open and change your diagrams`
+  switch (tools.is) {
+    case 'there':
+      return { why: 'they are there' }
+    case 'itsOwn':
+      return { why: `it has its own server named ${TECH.mcpKey.written}` }
+    case 'readOnly':
+      return { why: 'its file is read-only and was left as it is' }
+    case 'untold':
+      return { why: 'its file cannot be added to safely' }
+    case 'other':
+      return { why: 'the entry there runs another command' }
+    case 'noFolder':
+      return { why: 'this agent has no folder in your home' }
+    case 'moved':
+      return { why: `its folder is moved by ${tools.by}` }
+    case 'missing': {
+      const folder = tools.made?.folder
+      const made = folder === undefined ? [] : ['in a new folder:', folder]
+      const runs = [`The entry is named ${TECH.mcpKey.written} and runs:`, entryRuns(script)]
+      const does = tools.made === undefined ? `Tools (MCP): add one entry to its settings file, ${sothat}:` : `Tools (MCP): make its settings file with one entry, ${sothat}:`
+      return { does, under: [tools.file, ...made, ...runs], paths: [tools.file, ...made.slice(1), script], saidNo: tools.saidNo }
+    }
+    case 'unknown': {
+      const own = entryForms(mcpEntry(script), 'user').claude
+      if (tools.program === undefined) return { does: 'by its own command:', under: [own], paths: [script], byHand: true }
+      const program = programSaid(tools.program)
+      return { does: `Tools (MCP): run its own command once, ${sothat}:`, under: [own.replace(/^\S+/, () => program)], paths: [tools.program, script], saidNo: tools.saidNo }
+    }
+  }
 }
+
+/** Why a thing that a yes could set up is not offered, or nothing where it is. */
+function refused(can: Can): string | undefined {
+  if (can.saidNo) return 'you said no before'
+  if (can.byHand) return `it is added ${can.does} ${can.under.join(' ')}`
+  return can.paths.every(isPath) ? undefined : 'a path cannot be shown'
+}
+
+const LABEL: Record<Part, string> = { skill: 'skill', tools: 'tools (MCP)' }
+const nameSaid = (name: string): string => (name.length <= NAME_MOST && isPath(name) ? name : NO_NAME)
 
 /**
  * The list of these agents, in the order they are handed in. `script`: the path of the command that the entry
- * of the tools runs. A thing has a number only where every path of its lines can be shown whole, and nothing
- * of a path that cannot is printed.
+ * of the tools runs. A thing is offered only where every path of its lines can be shown whole, and nothing of a
+ * path that cannot is said.
  */
 export function listOf(agents: readonly ListedAgent[], script: string): Listed {
-  const things = [...HEAD, '']
-  const numbered: Thing[] = []
-  const starters: { place: number; name: string }[] = []
-  let entry = false
+  const listed: Listed = { questions: [], numbered: [], notOffered: [] }
   for (const agent of agents) {
     const name = nameSaid(agent.name)
-    things.push(`  ${name}`)
-    for (const [part, said] of [['skill', skillSaid(agent.skill)], ['tools', toolsSaid(agent.tools, script)]] as const) {
-      if ('mark' in said) {
-        things.push(thingLine(said.mark, part, said.words))
-        continue
-      }
-      const why = refused(said)
+    const offers: Offer[] = []
+    for (const [part, said] of [['skill', skillSaid(agent.skill, name)], ['tools', toolsSaid(agent.tools, name, script)]] as const) {
+      const thing: Thing = { agent: agent.id, part }
+      const why = 'why' in said ? said.why : refused(said)
       if (why !== undefined) {
-        things.push(thingLine('--', part, `${said.state}; ${why}`))
+        listed.notOffered.push({ thing, name, why })
         continue
       }
-      const under = said.under.map(underLine)
-      if (said.byHand) {
-        things.push(thingLine('--', part, said.does), ...under)
-        continue
-      }
-      things.push(thingLine(numberSaid(numbered.length), part, `${said.state}. ${said.does}`), ...under)
-      if (said.starts) starters.push({ place: numbered.length, name })
-      entry ||= said.entry === true
-      numbered.push({ agent: agent.id, part })
+      if ('why' in said) continue
+      offers.push({ thing, does: said.does, under: said.under })
+      listed.numbered.push(thing)
     }
+    if (offers.length > 0) listed.questions.push({ name, offers })
   }
-  if (entry) things.push(`Each entry is named ${TECH.mcpKey.written} and runs:`, underLine(entryRuns(script)))
-  return { things, question: questionOf(numbered.length, starters), numbered }
+  return listed
 }
