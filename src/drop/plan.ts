@@ -36,6 +36,9 @@ const OWN: Partial<Record<Told, Becomes>> = {
   'import-kept': 'other',
 }
 
+/** Whether a word is one that the teller says of itself: no row of a list may take it. */
+export const isOwnWord = (word: string): boolean => word === 'unknown' || Object.hasOwn(OWN, word)
+
 /** What every told word becomes: the teller's own words, every format of the list, which is opened, and every file that is told and never read, which is kept as a file. */
 const BECOMES: ReadonlyMap<string, Becomes> = new Map<string, Becomes>([
   ...Object.entries(OWN),

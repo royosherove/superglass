@@ -39,6 +39,7 @@ import { describeWhere, expandHome, fileStem, openDiagram, resolveWhere, shown }
 import type { DiagramHandle, Where } from '../where'
 import { drawnOf, lookedAt, madeOf, NAMES_A_FILE, readDrawioFileOf, refuseOneNameForSeveral, refuseWhatMakes } from './newFromDrawio'
 import type { DrawioPageRead } from './newFromDrawio'
+import { FROM_READS, readFileOf } from './newFromFile'
 
 /** The commands that deal in whole diagrams: list, new, show, outline, delete, open, status. */
 
@@ -166,7 +167,7 @@ function nothingMade({ tree, factory, missing, json }: FolderRead, why: string, 
 
 /**
  * Makes the one diagram of a command line of `new`: empty, of operations, of a factory folder, or of `page`, a
- * page of a draw.io file that was read, and answers where it was made.
+ * page of a file of another diagram tool that was read, and answers where it was made.
  */
 async function newDiagram(ctx: Context, args: Parsed, page?: DrawioPageRead): Promise<Outcome> {
   const factoryFolder = text(args, 'from-open-factory')
@@ -261,7 +262,7 @@ const newCommand: Command = {
   name: 'new',
   group: 'Diagrams',
   summary: 'create a diagram: empty, or built from operations',
-  usage: `${NAME.command} new <name> [--from-ops <file|->] [--id <id>] [--file <path>] [options]\n       ${NAME.command} new [<name>] --from-open-factory <folder> [--dry-run] [--leave-out <path>] [options]\n       ${NAME.command} new [<name>] --from-drawio <file> [--page <number|name>] [--dry-run] [options]`,
+  usage: `${NAME.command} new <name> [--from-ops <file|->] [--id <id>] [--file <path>] [options]\n       ${NAME.command} new [<name>] --from-open-factory <folder> [--dry-run] [--leave-out <path>] [options]\n       ${NAME.command} new [<name>] --from-drawio <file> [--page <number|name>] [--dry-run] [options]\n       ${NAME.command} new [<name>] --from <file> [--dry-run] [options]`,
   help: `Creates a diagram in the workspace (on the running server, or in the workspace folder), or as a file of
 its own with --file. A new diagram has one layer, "Layer 1"; when the operations add layers of their own and
 leave it unused, it is dropped.
@@ -286,7 +287,7 @@ Options
   --dry-run              with --from-open-factory: make nothing, and say what the folder holds,
                          what is not read, and what version 0.1 of the spec refuses in the
                          keys of its files. With --from-drawio: make nothing, and say what the file
-                         holds and what would be left out
+                         holds and what would be left out. With --from: the same
   --leave-out <path>     with --from-open-factory: do not read this file of the folder, named
                          from the folder's top (workers/reviewer/worker.md); may be given more
                          than once
@@ -297,6 +298,14 @@ Options
                          several pages makes a diagram for each page, named after the page
   --page <number|name>   with --from-drawio: make a diagram of this page alone, named after
                          the page unless you give a name
+  --from <file>          make a new diagram from a file of another diagram tool:
+                         ${FROM_READS}. What the file is is told
+                         from its first bytes, and from the end of its name where they tell
+                         nothing; text from a pipe is told by its first lines alone. The
+                         answer says what was left out. The file is not changed. A draw.io
+                         file with several pages makes a diagram for each page. This is
+                         not --from-ops (a batch of operations) and not
+                         "${NAME.command} scenario --from" (the JSON of a scenario)
 
 ${GLOBAL_HELP}
 
@@ -308,7 +317,8 @@ Examples
   ${NAME.command} new --from-open-factory ./my-factory
   ${NAME.command} new --from-open-factory ./my-factory --dry-run
   ${NAME.command} new --from-drawio ./plan.drawio
-  ${NAME.command} new --from-drawio ./plan.drawio --dry-run`,
+  ${NAME.command} new --from-drawio ./plan.drawio --dry-run
+  ${NAME.command} new --from ./plan.drawio`,
   options: {
     'from-ops': { type: 'string' },
     id: { type: 'string' },
@@ -320,23 +330,23 @@ Examples
     'leave-out': { type: 'string', multiple: true },
     'from-drawio': { type: 'string' },
     page: { type: 'string' },
+    from: { type: 'string' },
   },
   positionals: [1, 1],
-  fewerWith: ['from-open-factory', 'from-drawio'],
+  fewerWith: ['from-open-factory', 'from-drawio', 'from'],
   run: async (ctx, args) => {
-    // A draw.io file is judged before anything else is read or made: where it is refused, the command ends here.
+    // A file of another diagram tool is judged before anything else is read or made: where it is refused, the command ends here.
     const drawioFile = text(args, 'from-drawio')
-    if (drawioFile === undefined) {
-      if (text(args, 'page') !== undefined) throw new UsageError(PAGE_NEEDS_THE_FILE, 'new')
-      return newDiagram(ctx, args)
-    }
-    const drawio = await readDrawioFileOf(ctx, args, drawioFile)
-    if (flag(args, 'dry-run')) return lookedAt(drawio)
-    refuseOneNameForSeveral(args, drawio)
+    const anyFile = text(args, 'from')
+    if (drawioFile === undefined && text(args, 'page') !== undefined) throw new UsageError(PAGE_NEEDS_THE_FILE, 'new')
+    if (drawioFile === undefined && anyFile === undefined) return newDiagram(ctx, args)
+    const read = drawioFile !== undefined ? await readDrawioFileOf(ctx, args, drawioFile) : await readFileOf(ctx, args, anyFile ?? '')
+    if (flag(args, 'dry-run')) return lookedAt(read)
+    refuseOneNameForSeveral(args, read)
     // One after the other, in the order of the file: each diagram takes the id that is free when it is made.
     const made: Outcome[] = []
-    for (const page of drawio.pages) made.push(await newDiagram(ctx, args, page))
-    return madeOf(drawio, made)
+    for (const page of read.pages) made.push(await newDiagram(ctx, args, page))
+    return madeOf(read, made)
   },
 }
 

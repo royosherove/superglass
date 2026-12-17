@@ -7,8 +7,8 @@ import { keyWord } from '../../commands/registry'
 import { carriesFiles, droppedFiles } from '../../drop/carried'
 import { isNoDiagram } from '../../drop/noDiagram'
 import { becomes, besideLast, FILE_SHAPE, typeTold } from '../../drop/plan'
-import { isCad, pictureType, tell, TELL_BYTES } from '../../drop/tell'
-import type { Told } from '../../drop/tell'
+import { isCad, LISTS, pictureType, tell, TELL_BYTES } from '../../drop/tell'
+import type { Lists, Told } from '../../drop/tell'
 import { altKept, AS_PICTURE, BESIDE_STAGE, FOLDER, notAsDrawn, saidName, shapeNameOf, whileConverting, WHILE_EXPORTING, WHILE_PRESENTING } from '../../drop/words'
 import type { Taken } from '../../drop/words'
 import { isFileShape } from '../../ui/fileShape/fileShape'
@@ -17,6 +17,8 @@ import { snap } from '../../model/geometry'
 import type { ID } from '../../model/types'
 import { openFromFile } from '../../persistence'
 import { useConverting } from '../../persistence/converting'
+import { showImported } from '../../persistence/files'
+import type { ImportEnded } from '../../persistence/files'
 import { bodyModel } from '../../solid/body'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -25,8 +27,10 @@ import { Button } from '../../ui/kit'
 import { placeOwnShape } from '../../ui/myShapes/place'
 import { addAsPictureInstead, standingOffer, useOfferedShape, useOfferPlace } from './asPicture'
 import { ConvertingBar } from './ConvertingBar'
-import { cascade, describeDrag, dragHint, firstOfDrop, flatFallbackMessage, leftOutMessage, noDiagramsOf, planDrop, skippedMessage, stoppedMessage, withFileShapes, withRest } from './dropFiles'
-import type { DragContent, DropOptions, DropPlan, DroppedPicture } from './dropFiles'
+import { cascade, describeDrag, dragHint, firstOfDrop, flatFallbackMessage, formatTold, leftOutMessage, noDiagramsOf, planDrop, skippedMessage, stoppedMessage, withFileShapes, withRest } from './dropFiles'
+import type { DragContent, DropPlan, DroppedPicture } from './dropFiles'
+import { takeImports } from './dropImports'
+import type { ReadFormat } from './dropImports'
 import { dropSpotAt, followHeldFiles, keepDropSpot } from './dropSpot'
 import { dropUnderWay } from './dropUnderWay'
 import type { UnderWay } from './dropUnderWay'
@@ -130,10 +134,10 @@ async function addArtwork(file: File, aim: Aim | undefined, drop: UnderWay): Pro
 }
 
 /** A dropped file as it is handed on, and what its first bytes say it is. One that cannot be read is left to its type and its name. */
-async function toldFile(file: File): Promise<{ file: File; told?: Told }> {
+async function toldFile(file: File, lists: Lists): Promise<{ file: File; told?: Told }> {
   try {
     const head = new Uint8Array(await file.slice(0, TELL_BYTES).arrayBuffer())
-    const told = tell(head, file.size, file.name)
+    const told = tell(head, file.size, file.name, lists)
     const type = typeTold(told, file.type, pictureType(head))
     return { file: type === file.type ? file : new File([file], file.name, { type }), told }
   } catch {
@@ -192,7 +196,7 @@ interface Added {
  * Adds the dropped shapes in a row from the drop point, in the order they were given: SVGs as shapes, files of
  * parts as figures, 3D models as shapes that stand, pictures as image shapes (`flat`: an SVG among them, kept
  * light), any other file as a file shape. What was added is said in one sentence (takenSaid.ts), but for a shape
- * whose plate says it is not as it was drawn. `stands`: told when a file has become its shape or was told why it does not:
+ * whose plate says it is not as it was drawn. `kept`: why a file of another diagram tool is kept as a file. `stands`: told when a file has become its shape or was told why it does not:
  * the first is the one at the drop point. `drop`: asked before each file whether Esc has ended the drop.
  */
 async function addPictures(
@@ -200,6 +204,7 @@ async function addPictures(
   client: { x: number; y: number } | undefined,
   flat: boolean,
   told: ReadonlyMap<File, Told>,
+  kept: ReadonlyMap<File, string>,
   stands: () => void,
   drop: UnderWay,
 ): Promise<Added> {
@@ -246,7 +251,7 @@ async function addPictures(
       if (id) {
         added.push(id)
         // A shape that is offered as a picture instead is named by the plate of that offer already.
-        if (standingOffer()?.shape !== id) taken.push(takenOf(file, id, told.get(file), model?.said))
+        if (standingOffer()?.shape !== id) taken.push(takenOf(file, id, told.get(file), model?.said ?? kept.get(file)))
       }
     } catch (err) {
       console.error(`Could not add ${file.name}`, err)
@@ -268,10 +273,11 @@ async function addPictures(
  * run file goes to Observe and nothing else of the drop is used. Answers what to do with the plan: 'done' when
  * the file was taken, else the plan to go on with (a diagram with another ending is opened as a diagram).
  */
-async function asRecordedRun(plan: DropPlan<File>, told: ReadonlyMap<File, Told>): Promise<DropPlan<File> | 'done'> {
+async function asRecordedRun(plan: DropPlan<File>, told: ReadonlyMap<File, Told>, lists: Lists): Promise<DropPlan<File> | 'done'> {
   const asked = plan.document ?? (plan.pictures.length === 0 ? plan.skipped[0] : undefined)
-  // A draw.io file is no recorded run: it is not asked.
-  if (!asked || told.get(asked) === 'drawio') return plan
+  // A file of another diagram tool is no recorded run, opened or kept as a file: it is not asked.
+  const word = asked && told.get(asked)
+  if (!asked || word === 'import-kept' || formatTold(word, lists) || lists.neverRead.some((row) => row.word === word)) return plan
   // Asked for only when such a file is let go in AI factory: the stage does not load the reader of traces, or the
   // runtime it shows a run with, for anything else.
   const { takeDropped } = await import('../../ui/factory/traces/drop')
@@ -291,39 +297,58 @@ async function textIsNoDiagram(file: File): Promise<boolean> {
 }
 
 /**
+ * Reads a file of another diagram tool that a drop brought, by the reader of its format, into a tab of its own.
+ * One that cannot be read at all is said so, as a diagram that cannot be opened is.
+ */
+async function readImport(file: File, format: ReadFormat, keeps: boolean): Promise<ImportEnded> {
+  let ended: ImportEnded = 'refused'
+  try {
+    await inNewTab(async () => {
+      ended = await showImported(file, format, keeps)
+    })
+  } catch (err) {
+    console.error(`Could not open ${file.name}`, err)
+    notify(`${saidName(file.name, 'That file')} could not be opened. ${reason(err)}`, 'error')
+  }
+  return ended
+}
+
+/**
  * Takes the files of a drop: each is told by its first bytes, and the whole drop is planned from that. Of more
  * files than one drop adds the first are taken (`firstOfDrop`), and the last sentence says how many were left
- * out. `client`: where they were let go. `stands`: told when the first of them stands as a shape or was told why
- * it does not.
+ * out. A file of another diagram tool is read by the rule of dropImports.ts. `client`: where they were let go.
+ * `stands`: told when the first of them stands as a shape or was told why it does not. `lists`: the formats of
+ * other diagram tools and the files that are never read.
  */
-async function receive(dropped: File[], client: { x: number; y: number } | undefined, flat: boolean, stands: () => void = () => {}): Promise<void> {
+async function receive(dropped: File[], client: { x: number; y: number } | undefined, flat: boolean, stands: () => void = () => {}, lists: Lists = LISTS): Promise<void> {
   if (dropped.length === 0) return
   // One file is converted at a time, and nothing is added to a drawing that is about to leave the front.
   const reading = useConverting.getState().busy
   if (reading !== null) return notify(whileConverting(reading))
   const { first, rest } = firstOfDrop(dropped)
-  const read = await Promise.all(first.map(toldFile))
+  const read = await Promise.all(first.map((file) => toldFile(file, lists)))
   const files = read.map(({ file }) => file)
   const told = new Map(read.flatMap(({ file, told }) => (told ? [[file, told] as const] : [])))
   const factory = useUI.getState().appMode === 'factory'
   // A model among the first files may read a file past them as a part of itself: it is handed the whole drop.
-  const options: DropOptions<File> = { flat, traces: factory, told, beside: [...files, ...rest] }
-  let plan = planDrop(files, options)
-  if (factory) {
-    const next = await asRecordedRun(plan, told)
-    if (next === 'done') return
-    plan = next
-  }
-  // A file that only its type or its name call a diagram is asked of its text before it is opened. One that is
-  // none is told so and the drop is planned anew: it is kept as a file, and what came with it is added.
-  const none = await noDiagramsOf(files, options, textIsNoDiagram)
-  if (none.length > 0) {
+  const options = { flat, traces: factory, told, beside: [...files, ...rest], lists }
+  const plans = async (left: readonly File[]): Promise<DropPlan<File> | 'done'> => {
+    const plan = planDrop(left, options)
+    const next = factory ? await asRecordedRun(plan, told, lists) : plan
+    if (next === 'done') return next
+    // A file that only its type or its name call a diagram is asked of its text before it is opened. One that is
+    // none is told so and the drop is planned anew: it is kept as a file, and what came with it is added.
+    const none = await noDiagramsOf(left, options, textIsNoDiagram)
     for (const file of none) told.set(file, 'no-diagram')
-    plan = planDrop(files, options)
+    return none.length > 0 ? planDrop(left, options) : next
   }
-  plan = withRest(withFileShapes(plan, files), rest)
+  const imports = await takeImports(files, options, plans, readImport)
+  // A recorded run took the drop; or a file that is no plain text was not opened: it has said why, and nothing is kept or added.
+  if (imports.plan === 'done' || imports.ended === 'refused') return
+  const plan = withRest(withFileShapes(imports.plan, files), rest)
   let ended: Added | undefined
-  if (plan.document) {
+  // A file of another diagram tool that its reader opened has said so: what is left is to say what its diagram left out.
+  if (plan.document && imports.ended !== 'opened') {
     const before = useDoc.getState().doc
     try {
       const diagram = plan.document
@@ -340,7 +365,7 @@ async function receive(dropped: File[], client: { x: number; y: number } | undef
     // A layer that takes no shapes takes nothing of the drop: it says why itself, once, and that is all that is said.
     if (!layerForNewShapes()) return
     const drop = dropUnderWay(plan.pictures.length)
-    ended = await addPictures(plan.pictures, client, flat, told, stands, drop).finally(drop.ends)
+    ended = await addPictures(plan.pictures, client, flat, told, imports.said, stands, drop).finally(drop.ends)
   }
   const note = skippedMessage(plan)
   // A refusal: said as an error, which stays until it is read.
@@ -355,7 +380,7 @@ async function receive(dropped: File[], client: { x: number; y: number } | undef
 }
 
 /** Takes files chosen with the keys (Insert › From a file › Any file…) as a drop takes them; they land where new shapes land. */
-export const takeChosenFiles = (files: File[]): Promise<void> => receive(files, undefined, false)
+export const takeChosenFiles = (files: File[], lists: Lists = LISTS): Promise<void> => receive(files, undefined, false, undefined, lists)
 
 export interface FileDropProps {
   /** Any element of the overlay; the stage is found from it. */

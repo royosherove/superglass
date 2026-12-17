@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `superglass new --from <file>` makes a diagram from a file of another diagram tool, and so does
+  `create_diagram` of the MCP server with `fromFile`. What the file is is told from its first bytes. Both
+  read a draw.io file today; more formats follow.
 - A diagram file can say how high on a shape a connector ends: `rise` on the `source` or the `target` of a
   connector, a number over 0 up to 1, where 0.5 is the middle of the height of the shape and 1 its top. The
   3D view and the 3D model draw the connector there; a picture from above shows no height.

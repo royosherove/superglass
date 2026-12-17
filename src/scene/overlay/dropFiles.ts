@@ -12,10 +12,11 @@ import { keyWord } from '../../commands/registry'
 import { heldHint } from '../../drop/held'
 import { becomes, MOST_FILES_OF_A_DROP, SVG_TYPE } from '../../drop/plan'
 import type { Becomes } from '../../drop/plan'
-import { toldByName } from '../../drop/tell'
-import type { Told } from '../../drop/tell'
+import { LISTS, toldByName } from '../../drop/tell'
+import type { Lists, Told } from '../../drop/tell'
 import { saidName } from '../../drop/words'
 import { FILE_LIMITS } from '../../files/limits'
+import type { ImportFormat } from '../../import/format'
 import { namedAsDiagram } from '../../persistence/fileName'
 import { fileWords } from '../../files/words'
 
@@ -77,20 +78,36 @@ export interface DropOptions<F extends FileLike = FileLike> {
   told?: ReadonlyMap<F, Told>
   /** The whole drop, where only its first files are planned (`firstOfDrop`): a model may read a file past them as a part of itself. */
   beside?: readonly F[]
+  /** The formats of other diagram tools and the files that are told and never read; the app's own where none are handed. */
+  lists?: Lists
 }
 
-/** What a file of a drop becomes. With Alt held a draw.io file is not opened: it is kept as the file it is, as a model is. */
-function kindIn<F extends FileLike>(file: F, options: DropOptions<F>): DropKind {
+/** The format of another diagram tool that a file was told to be, among the formats of these lists. */
+export const formatTold = (told: Told | undefined, { formats }: Lists = LISTS): ImportFormat | undefined => formats.find((row) => row.word === told)
+
+/**
+ * What a file of a drop becomes. A file of another diagram tool is opened as a diagram. With Alt held it is not:
+ * it is kept as the file it is, as a model is; and so is one of a format that opens only where it came alone,
+ * among other files. A file that is told and never read is kept as a file. `alone`: the drop is this one file.
+ */
+function kindIn<F extends FileLike>(file: F, options: DropOptions<F>, alone: boolean): DropKind {
   const told = options.told?.get(file)
-  return options.flat && told === 'drawio' ? 'other' : classifyFile(file, options.traces, told)
+  const lists = options.lists ?? LISTS
+  const format = formatTold(told, lists)
+  if (format) return options.flat || (format.aloneInADrop && !alone) ? 'other' : 'document'
+  return lists.neverRead.some((row) => row.word === told) ? 'other' : classifyFile(file, options.traces, told)
 }
+
+/** Whether a drop is one file: of its first files, and of the whole drop where that is handed. */
+const cameAlone = <F extends FileLike>(files: readonly F[], options: DropOptions<F>): boolean => (options.beside ?? files).length === 1
 
 /**
  * Opening a diagram replaces the whole document, so when one is among the dropped files it wins and the rest are
  * skipped: adding pictures to a document that is about to be replaced would only lose them.
  */
 export function planDrop<F extends FileLike>(files: readonly F[], options: DropOptions<F> = {}): DropPlan<F> {
-  const kindOf = (file: F): DropKind => kindIn(file, options)
+  const alone = cameAlone(files, options)
+  const kindOf = (file: F): DropKind => kindIn(file, options, alone)
   const document = files.find((f) => kindOf(f) === 'document') ?? null
   if (document) return { document, pictures: [], skipped: files.filter((f) => f !== document) }
   const pictures: Array<DroppedPicture<F>> = []
@@ -114,24 +131,25 @@ function modelAmong<F extends FileLike>(file: F, files: readonly F[]): DroppedPi
 const isEmpty = (file: FileLike): boolean => file.size === 0
 
 /** Whether the store may hold a file that no shape is drawn from: it is not empty, and within the store's bound on one file. */
-function storable(file: FileLike): boolean {
+export function storable(file: FileLike): boolean {
   return !isEmpty(file) && (file.size ?? 0) <= FILE_LIMITS.file
 }
 
 /**
  * The files of a drop that only their type or their name call a diagram and that are none by their whole text
  * (`isNoDiagram`: src/drop/noDiagram.ts), asked before one of them is opened. They are asked in the order of the
- * drop, up to the file that is opened as before: a diagram or a draw.io file by its bytes, a diagram by the ending of its name (`namedAsDiagram`), one whose
+ * drop, up to the file that is opened as before: a diagram by its bytes, a file of another diagram tool, a diagram by the ending of its name (`namedAsDiagram`), one whose
  * text is not told to be none, or one past the bound of a kept file: no file past it could be kept, and a
  * diagram may be larger than a kept file is. Told `no-diagram`, such a file is kept as a file, and what came
  * with it is added.
  */
 export async function noDiagramsOf<F extends FileLike>(files: readonly F[], options: DropOptions<F>, isNoDiagram: (file: F) => Promise<boolean>): Promise<F[]> {
   const none: F[] = []
+  const alone = cameAlone(files, options)
   for (const file of files) {
     const told = options.told?.get(file)
-    if (kindIn(file, options) !== 'document') continue
-    if (told === 'diagram' || told === 'drawio' || namedAsDiagram(file.name) || !storable(file) || !(await isNoDiagram(file))) break
+    if (kindIn(file, options, alone) !== 'document') continue
+    if (told === 'diagram' || formatTold(told, options.lists) || namedAsDiagram(file.name) || !storable(file) || !(await isNoDiagram(file))) break
     none.push(file)
   }
   return none

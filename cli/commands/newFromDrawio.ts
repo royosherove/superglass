@@ -32,16 +32,16 @@ export function refuseWhatMakes(args: Parsed): void {
   if (args.positionals.length > 0) throw new UsageError(USAGE.makesNothing("A diagram's name"), 'new')
 }
 
-/** One page of a draw.io file as it was read: the diagram that was made of it, and what the answer says of it, a sentence a line. */
+/** One page of a file as it was read: the diagram that was made of it, and what the answer says of it, a sentence a line. */
 export interface DrawioPageRead {
   doc: ArchDocument
   /** What was read of the page, then each kind that was left out. */
   lines: string[]
 }
 
-/** A draw.io file as it was read: the pages of which a diagram is made, and what the answer says of the file, in lines and under --json. */
+/** A file of another diagram tool as it was read: the pages of which a diagram is made, and what the answer says of the file, in lines and under --json. */
 export interface DrawioFileRead {
-  /** In the order of the file: each page that is a diagram, or the one that --page names. */
+  /** In the order of the file: each page that is a diagram, or the one that --page names. Of a format of which one diagram is read: that one. */
   pages: DrawioPageRead[]
   /** What is said before the lines of the pages, and after them of the pages that were not read: nothing where one page is read. */
   before: string[]
@@ -54,26 +54,50 @@ export interface DrawioFileRead {
 /** Each kind that was left out as --json says it: with the line that says it. */
 const leftOutSaid = (leftOut: readonly LeftOut[]): unknown[] => leftOut.map((one) => ({ ...one, says: leftOutSays(one) }))
 
+/** An option of `new` that reads a file of another diagram tool: its name, and its two sentences. */
+export interface ReadsAFile {
+  option: 'from-drawio' | 'from'
+  /** Said where nothing follows the option. */
+  noFile: string
+  /** Said where the command line names the file that is read as the file of the diagram. */
+  writesTheFileRead: string
+}
+
+const FROM_DRAWIO: ReadsAFile = { option: 'from-drawio', noFile: USAGE.noDrawioFile, writesTheFileRead: WRITES_THE_FILE_READ }
+
+/** Every option that names what a new diagram is made from: one of them in a command line. */
+const SOURCES = ['from-ops', 'from-open-factory', 'from-drawio', 'from']
+
+/** The file that an option of `new` reads, as it was typed: where it is, its own name, and its name as a sentence shows it. */
+export interface FileToConvert {
+  file: string
+  name: string
+  said: string
+}
+
 /**
- * `new --from-drawio <file>`: the file is looked at, read within its bound and converted by the reader that File,
- * Open diagram asks. Nothing in it is run or fetched and nothing is written into it: a command line that names it
- * as the file of the diagram is refused before a byte is read.
+ * What a command line that reads a file of another diagram tool is held to before a byte is read: one source,
+ * nothing that names a diagram beside --dry-run, and no word that names the file read as the file of the
+ * diagram, since nothing is ever written into it.
  */
-export async function readDrawioFileOf(ctx: Context, args: Parsed, written: string): Promise<DrawioFileRead> {
-  for (const other of ['from-ops', 'from-open-factory']) if (text(args, other) !== undefined) throw new UsageError(USAGE.twoSources(`--${other}`, '--from-drawio'), 'new')
+export async function fileToConvert(ctx: Context, args: Parsed, written: string, by: ReadsAFile): Promise<FileToConvert> {
+  for (const other of SOURCES) if (other !== by.option && text(args, other) !== undefined) throw new UsageError(USAGE.twoSources(`--${other}`, `--${by.option}`), 'new')
   if (list(args, 'leave-out').length > 0) throw new UsageError(USAGE.leaveOutAlone, 'new')
-  if (written.trim() === '') throw new UsageError(USAGE.noDrawioFile, 'new')
+  if (written.trim() === '') throw new UsageError(by.noFile, 'new')
   if (flag(args, 'dry-run')) refuseWhatMakes(args)
 
   const typed = (one: string): string => path.resolve(ctx.io.cwd, expandHome(one, ctx.io.home))
   const file = typed(written)
   const diagramFile = text(args, 'file') ?? args.positionals.find((name) => NAMES_A_FILE.test(name))
-  if (diagramFile !== undefined && (await sameFolder(file, typed(diagramFile)))) throw new CliError(WRITES_THE_FILE_READ, EXIT.usage)
+  if (diagramFile !== undefined && (await sameFolder(file, typed(diagramFile)))) throw new CliError(by.writesTheFileRead, EXIT.usage)
 
   const name = path.basename(file)
   // Whoever runs the command typed the name: a sentence says as much of it as the command line says back of any text that it was handed.
-  const said = cutName(name, LONGEST_SHOWN)
-  const bytes = await bytesOf(file, { most: DRAWIO_LIMITS.fileBytes, what: 'a file', tooLargeFor: 'to open as a diagram', tooLarge: () => refusedSays(said, { kind: 'tooLarge' }, 'made'), pipeWithin: ctx.io.pipeWithin ?? PIPE_WITHIN })
+  return { file, name, said: cutName(name, LONGEST_SHOWN) }
+}
+
+/** The bytes of a draw.io file as its reader reads them: the pages of which a diagram is made, or the one that --page names. Nothing in the file is run or fetched. */
+export async function drawioRead({ file, name, said }: FileToConvert, bytes: Uint8Array, args: Parsed): Promise<DrawioFileRead> {
   const read = await readDrawio(bytes, name)
   if ('refused' in read) throw new CliError(refusedSays(said, read.refused, 'made'), EXIT.refused)
   const wanted = text(args, 'page')
@@ -93,6 +117,17 @@ export async function readDrawioFileOf(ctx: Context, args: Parsed, written: stri
       leftOut: leftOutSaid(leftOutInAll(pages.map((one) => one.page))),
     },
   }
+}
+
+/**
+ * `new --from-drawio <file>`: the file is looked at, read within its bound and converted by the reader that File,
+ * Open diagram asks. Nothing in it is run or fetched and nothing is written into it: a command line that names it
+ * as the file of the diagram is refused before a byte is read.
+ */
+export async function readDrawioFileOf(ctx: Context, args: Parsed, written: string): Promise<DrawioFileRead> {
+  const typed = await fileToConvert(ctx, args, written, FROM_DRAWIO)
+  const bytes = await bytesOf(typed.file, { most: DRAWIO_LIMITS.fileBytes, what: 'a file', tooLargeFor: 'to open as a diagram', tooLarge: () => refusedSays(typed.said, { kind: 'tooLarge' }, 'made'), pipeWithin: ctx.io.pipeWithin ?? PIPE_WITHIN })
+  return drawioRead(typed, bytes, args)
 }
 
 /** Refused where an option or an argument that names one diagram comes with a file of which several diagrams are made. */

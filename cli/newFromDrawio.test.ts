@@ -530,7 +530,7 @@ describe('superglass new --from-drawio: a file of which nothing is made', () => 
     expect(await told(['--from-drawio', 'plan.drawio', '--leave-out', 'README.md'])).toBe(usage('--leave-out goes with --from-open-factory <folder>: it names a file of the factory folder to leave unread.'))
     expect(await told(['--from-drawio', ' '])).toBe(usage('--from-drawio needs a file: a draw.io file.'))
     expect(await told(['--from-drawio', ''])).toBe(usage('--from-drawio needs a file: a draw.io file.'))
-    expect(await told(['Plan', '--dry-run'])).toBe(usage('--dry-run goes with --from-open-factory <folder> or --from-drawio <file>: it says what was read and makes nothing.'))
+    expect(await told(['Plan', '--dry-run'])).toBe(usage('--dry-run goes with --from-open-factory <folder>, --from-drawio <file> or --from <file>: it says what was read and makes nothing.'))
     for (const [option, value] of [['--file', 'out.json'], ['--id', 'chosen'], ['--name', 'Named']]) {
       expect(await told(['--from-drawio', 'plan.drawio', '--dry-run', option, value])).toBe(usage(`${option} does not go with --dry-run: it makes nothing.`))
     }

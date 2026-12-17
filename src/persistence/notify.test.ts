@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { FORMATS } from '../import/formats'
+import { formatRow } from '../import/testing/rows'
 import { DocumentError } from '../model/validate'
 import { notOpened, readerNotLoaded } from './notify'
 
@@ -51,5 +53,20 @@ describe('the advice for a file that is no diagram', () => {
         expect(said({ name: 'package.json' }, new Refused('This cannot be read.', kind))).toContain(` Open a file saved from ${declared.NAME.display} (its name ends in .kit.json or .quib.json or .zed.json), or a draw.io file.`)
       }
     }
+  })
+})
+
+describe('the formats of other diagram tools in what is said of a file', () => {
+  it('names the format whose reader could not be loaded', () => {
+    expect(readerNotLoaded('seq.chart', 'Chart')).toBe('“seq.chart” was not opened, because the part of Superglass that reads Chart files could not be loaded: try again, or reload the page.')
+  })
+
+  it.each([
+    [[], 'a draw.io file'],
+    [[formatRow('chart')], 'a draw.io or Chart file'],
+    [[formatRow('chart'), formatRow('easel', { name: 'Easel' })], 'a draw.io, Chart or Easel file'],
+  ])('offers a file that is no diagram every format of a list beside draw.io: %#', (more, offered) => {
+    const sentence = notOpened({ name: 'package.json' }, new DocumentError('This cannot be read.', 'not-json'), '', [...FORMATS, ...more])
+    expect(sentence.endsWith(`, or ${offered}.`), sentence).toBe(true)
   })
 })

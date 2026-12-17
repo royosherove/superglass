@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { TECH } from '../src/name.mjs'
-import { openApp, viewAtRest } from './helpers.ts'
+import { openApp, saysNoDiagram, viewAtRest } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
@@ -104,7 +104,7 @@ for (const [ui, shell] of [
     expect(await onStage(page)).toEqual(stood)
 
     await openByKeys(page, 'package.json', '{ "name": "checkout", "version": "1.0.0" }')
-    await expect(page.locator(SAID[shell]).filter({ hasText: 'package.json' }).first()).toContainText(`(its name ends in ${TECH.drawing.read.join(' or ')}), or a draw.io file.`, { timeout: 60_000 })
+    await expect(page.locator(SAID[shell]).filter({ hasText: 'package.json' }).first()).toContainText(saysNoDiagram(TECH.drawing.read), { timeout: 60_000 })
     expect(await tabs(page)).toEqual([first, 'plan*'])
     expect(errors).toEqual([])
   })

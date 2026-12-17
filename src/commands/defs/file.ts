@@ -1,5 +1,6 @@
 import { copyImageToClipboard, quickExport } from '../../export'
 import type { ExportFormat } from '../../export'
+import { FORMATS } from '../../import/formats'
 import { isInsideSubDiagram } from '../../model/diagrams'
 import { NAME } from '../../name.mjs'
 import {
@@ -191,7 +192,8 @@ export function fileCommands(): CommandDef[] {
       title: 'Open diagram',
       group: 'File',
       keys: ['Mod+O'],
-      keywords: 'load file import browse document json drawio draw.io',
+      // Typing the name of a format of another diagram tool finds it: every format of the list brings its words.
+      keywords: `load file import browse document json ${FORMATS.map((format) => format.keywords).join(' ')}`,
       // Works from inside a text field too, where the browser would otherwise open its own file dialog.
       allowInInputs: true,
       // In a tab of its own beside the diagram in front, which stays as it is (src/docTabs/landing.ts).

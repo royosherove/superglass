@@ -59,6 +59,11 @@ export function isCad(told: Told | undefined): boolean {
   return told !== undefined && (CAD_FORMS as readonly Told[]).includes(told)
 }
 
+/** The ending of a name that says an SVG, a shape written as parts, and a 3MF whose zip tells nothing more. */
+const SVG_ENDING = '.svg'
+const PARTS_ENDING = '.shape.json'
+const ZIPPED_MODEL_ENDING = '.3mf'
+
 /** The endings of a name that say a picture. */
 const PICTURE_ENDINGS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.bmp', '.ico']
 /** The endings of a name that say a model whose bytes say nothing. */
@@ -77,11 +82,14 @@ const CAD_ENDINGS: ReadonlyArray<readonly [ending: string, form: CadForm]> = [
   ['.igs', 'iges'],
 ]
 
+/** Every ending that the teller knows by its own names: no row of a list may take one, or the end of one. */
+export const OWN_ENDINGS: readonly string[] = [SVG_ENDING, ...PICTURE_ENDINGS, PARTS_ENDING, ZIPPED_MODEL_ENDING, ...[...CAD_ENDINGS, ...MODEL_ENDINGS].map(([ending]) => ending)]
+
 /** How many of a name's last characters are asked: more than the longest ending that is known. */
 const NAME_END = 64
 
-/** The end of a name, in lower case: all that is ever asked of a name, however long a stranger made it. */
-const lastOf = (name: string): string => name.slice(-NAME_END).toLowerCase()
+/** The end of a name, in lower case: all that is ever asked of a name, however long a stranger made it. A name that is no text says nothing. */
+export const lastOf = (name: string): string => (typeof name === 'string' ? name.slice(-NAME_END).toLowerCase() : '')
 
 /** The format that the end of a name tells: a row whose name tells, by an ending that Open offers for it or one that tells it besides. */
 const byEnding = (lower: string, formats: readonly ImportFormat[]): Told | undefined =>
@@ -90,9 +98,9 @@ const byEnding = (lower: string, formats: readonly ImportFormat[]): Told | undef
 /** What the end of a name says where nothing else tells: the endings that the teller knows itself, then a file that is never read and that its name alone tells. */
 function byKnownName(lower: string, neverRead: readonly NeverRead[]): Told {
   const ends = (ending: string): boolean => lower.endsWith(ending)
-  if (ends('.svg')) return 'svg'
+  if (ends(SVG_ENDING)) return 'svg'
   if (PICTURE_ENDINGS.some(ends)) return 'picture'
-  if (ends('.shape.json')) return 'parts'
+  if (ends(PARTS_ENDING)) return 'parts'
   const known = [...CAD_ENDINGS, ...MODEL_ENDINGS].find(([ending]) => ends(ending))?.[1]
   return known ?? firstOf(neverRead, (row) => row.name?.(lower)) ?? 'unknown'
 }
@@ -240,6 +248,12 @@ function bySignature(head: Uint8Array, size: number): Told | undefined {
 }
 
 /**
+ * The row of the files that are never read whose bytes and name say yes. Each row is handed a copy of the head:
+ * what it writes there is not written into the caller's file, and no byte past the head lies behind it.
+ */
+const neverReadByBytes = (head: Uint8Array, lower: string, rows: readonly NeverRead[]): Told | undefined => firstOf(rows, (row) => row.bytes?.(head.slice(), lower))
+
+/**
  * What a zip is: by its sure marks first, then a zipped format of the list, then a 3MF by the ending of its name,
  * then a file that is never read. A zip that none of them tells is left to its name.
  */
@@ -249,7 +263,7 @@ function toldByZip(head: Uint8Array, lower: string, lists: Lists): Told | undefi
   if (text.slice(30, 30 + (head[26] | (head[27] << 8))).toLowerCase().endsWith('.amf')) return 'amf'
   // A 3MF is a zip that holds its model under one name; where that name lies past the head, the ending says it.
   if (text.includes('3D/3dmodel.model')) return '3mf'
-  return firstOf(lists.formats, (row) => row.zip?.(text, lower)) ?? (lower.endsWith('.3mf') ? '3mf' : firstOf(lists.neverRead, (row) => row.bytes?.(head, lower)))
+  return firstOf(lists.formats, (row) => row.zip?.(text, lower)) ?? (lower.endsWith(ZIPPED_MODEL_ENDING) ? '3mf' : neverReadByBytes(head, lower, lists.neverRead))
 }
 
 /** The first bytes as text, byte order mark and leading blanks off: what the head of a row is asked with. The decoder leaves a byte order mark out by itself. */
@@ -276,7 +290,7 @@ function toldByBytes(head: Uint8Array, size: number, lower: string, lists: Lists
   const text = textOfHead(head)
   const whole = size <= head.length
   return (
-    firstOf(lists.neverRead, (row) => row.bytes?.(head, lower)) ??
+    neverReadByBytes(head, lower, lists.neverRead) ??
     sureText(text) ??
     firstOf(lists.formats, (row) => row.head?.(text, whole)) ??
     firstOf(lists.neverRead, (row) => row.head?.(text)) ??

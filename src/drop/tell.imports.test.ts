@@ -209,3 +209,34 @@ describe('a stranger wrote the file and its name', () => {
     expect(work(TELL_BYTES)).toBeLessThan(6 * work(TELL_BYTES / 4) + 64)
   })
 })
+
+describe('the bytes and the name of the caller', () => {
+  it('hands a row of the files that are never read a copy of the head: what the row writes there is not written into the file, and no byte past the head lies behind it', () => {
+    const seen: number[][] = []
+    const scribbles = never('scribbled', {
+      bytes: (head) => {
+        seen.push([head.length, head.buffer.byteLength])
+        head[0] = 0x58
+        return false
+      },
+    })
+    for (const file of [text(`hello ${'world '.repeat(800)}`), zip('a'.repeat(5000))]) {
+      const before = Array.from(file)
+      tell(file, file.length, 'a.txt', among([], [scribbles]))
+      expect(Array.from(file)).toEqual(before)
+    }
+    expect(seen).toEqual([
+      [TELL_BYTES, TELL_BYTES],
+      [TELL_BYTES, TELL_BYTES],
+    ])
+  })
+
+  it('tells a file under a name that is no text as it tells one with no name: the bytes where they are sure, else nothing', () => {
+    const png = bytes('\x89PNG\r\n\x1a\n')
+    for (const name of [null, 5, {}, []]) {
+      expect(tell(png, png.length, name as unknown as string), String(name)).toBe('picture')
+      expect(told(text('a to b'), name as unknown as string), String(name)).toBe('unknown')
+      expect(toldByName(name as unknown as string), String(name)).toBe('unknown')
+    }
+  })
+})

@@ -12,10 +12,13 @@ import { IMPORT_LIMITS } from './limits'
 import type { NeverRead } from './neverRead'
 import type { Imported, Importer, LeftOut, Refused } from './result'
 
-const count = (n: number): string => n.toLocaleString('en-US')
+/** A reader's number as a sentence counts with it: a whole number from nought to the largest that is exact. What is no number is nought. */
+const whole = (n: number): number => Math.min(Math.max(Math.trunc(n) || 0, 0), Number.MAX_SAFE_INTEGER)
+
+const count = (n: number): string => whole(n).toLocaleString('en-US')
 
 /** So many of one thing, as a sentence counts them: "1 shape", "41 shapes". */
-const some = (n: number, one: string): string => `${count(n)} ${one}${n === 1 ? '' : 's'}`
+const some = (n: number, one: string): string => `${count(n)} ${one}${whole(n) === 1 ? '' : 's'}`
 
 /** What a table of a reader's own says under a key. A key is asked as the table's own alone: no word that every object answers to is one. */
 const ownOf = <Value>(table: Readonly<Record<string, Value>> | undefined, key: string): Value | undefined =>
@@ -41,14 +44,25 @@ export function leftOutSays({ kind, count: n }: LeftOut, importer?: Pick<Importe
   return n === 1 ? words.one : words.several(count(n))
 }
 
+/** The kinds that were left out and that are said: a kind whose count is no whole number above nought is not. */
+export const leftOutSaid = (leftOut: readonly LeftOut[]): LeftOut[] => leftOut.filter(({ count: n }) => Number.isSafeInteger(n) && n > 0)
+
+/** How many parts a file holds, and which of them was read: a file holds one part at the least, and the part is one of them. */
+function partOf({ counts, part = 1 }: Pick<Opened, 'counts' | 'part'>): { parts: number; part: number } {
+  const parts = Math.max(whole(counts.parts), 1)
+  return { parts, part: Math.min(Math.max(whole(part), 1), parts) }
+}
+
 /** What a reader hands back of a file that it opened, the diagram aside. */
 export type Opened = Pick<Extract<Imported, { doc: unknown }>, 'counts' | 'part' | 'leftOut' | 'laidOut'>
 
 /** THE ONE SENTENCE of a file that was opened as a new diagram: which part of how many, who laid it out, what was left out, and that the file stays. */
-export function openedSays(format: ImportFormat, fileName: string, { counts, part = 1, leftOut, laidOut }: Opened, importer?: Pick<Importer, 'leftOut'>): string {
+export function openedSays(format: ImportFormat, fileName: string, read: Opened, importer?: Pick<Importer, 'leftOut'>): string {
   const file = saidAlone(fileName, aFileOf(format))
   const [one, several] = format.part
-  const { parts } = counts
+  const { parts, part } = partOf(read)
+  const leftOut = leftOutSaid(read.leftOut)
+  const { laidOut } = read
   const opened = parts > 1 ? `Opened ${one} ${count(part)} of ${count(parts)} of ${file}` : `Opened ${file}`
   const colours = laidOut ? `laid out by ${NAME.display} in its own colours` : `in ${NAME.possessive} own colours`
   const others = parts > 2 ? ` The other ${count(parts - 1)} ${several} were not opened.` : parts === 2 ? ` The other ${one} was not opened.` : ''
@@ -69,7 +83,7 @@ function tooMany({ counted }: ImportFormat, { shapes, connectors, most }: Extrac
 }
 
 /** So many bytes as a sentence says a bound. */
-const megabytes = (bytes: number): string => `${count(bytes / IMPORT_LIMITS.megabyte)} MB`
+const megabytes = (bytes: number): string => `${(bytes / IMPORT_LIMITS.megabyte).toLocaleString('en-US')} MB`
 
 /**
  * The bound that a file that is too large is over. A refusal does not say which: a file past the bound of its
@@ -98,10 +112,11 @@ function whyOf(format: ImportFormat, bytes: number, refused: Refused, importer?:
       return { why: `is ${aThing}, but the file is damaged or incomplete` }
     case 'notText':
       return { why: 'is not UTF-8 text', advice: 'save it as UTF-8 and open that' }
-    case 'notThis':
-      return notThis
     case 'own':
       return ownOf(importer?.refusals, refused.key) ?? notThis
+    // `notThis`, and a kind that no sentence knows: a reader that hands one still has the sentence of its file said.
+    default:
+      return notThis
   }
 }
 
@@ -129,6 +144,9 @@ export const neverReadSays = (fileName: string, row: Why, nothing: Nothing): str
 /** The same of such a file that a drop keeps as the file it is. */
 export const neverReadKept = (row: Why): string => notReadSays('It', row, KEPT)
 
+/** What a drop says of a file past the most that it reads as diagrams: a sentence about "it", which is kept as a file, unread. */
+export const PAST_THE_READ = `It was not read: ${NAME.display} reads ${count(IMPORT_LIMITS.readOfADrop)} files of one drop as diagrams. Drop it alone.`
+
 /** One kind as the bar counts it: nothing where there is none of it. */
 const soFar = (n: number, one: string): string[] => (n === 0 ? [] : [some(n, one)])
 
@@ -144,13 +162,14 @@ export function convertingSays(format: ImportFormat, fileName: string, at: { sha
 }
 
 /** THE FIRST LINE of a command's answer about a file: how many shapes and connectors were made of it, and of a file of several parts which was read and how many were not. */
-export function readSays(format: ImportFormat, fileName: string, { counts, part = 1 }: Pick<Opened, 'counts' | 'part'>): string {
+export function readSays(format: ImportFormat, fileName: string, read: Pick<Opened, 'counts' | 'part'>): string {
   const file = saidAlone(fileName, aFileOf(format))
   const [one, several] = format.part
-  const made = `${some(counts.shapes, 'shape')}, ${some(counts.connectors, 'connector')}`
-  if (counts.parts <= 1) return `Read ${file}: 1 ${one}, ${made}.`
-  const others = counts.parts > 2 ? `${count(counts.parts - 1)} ${several} were` : `${one} was`
-  return `Read ${one} ${count(part)} of ${count(counts.parts)} of ${file}: ${made}. The other ${others} not read.`
+  const { parts, part } = partOf(read)
+  const made = `${some(read.counts.shapes, 'shape')}, ${some(read.counts.connectors, 'connector')}`
+  if (parts <= 1) return `Read ${file}: 1 ${one}, ${made}.`
+  const others = parts > 2 ? `${count(parts - 1)} ${several} were` : `${one} was`
+  return `Read ${one} ${count(part)} of ${count(parts)} of ${file}: ${made}. The other ${others} not read.`
 }
 
 /** One kind that was left out, in a line of its own of a command's answer. */

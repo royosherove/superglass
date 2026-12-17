@@ -253,6 +253,7 @@ describe('an argument that a tool does not have', () => {
     const plain = (await connected()).client
     const calls: Array<[string, Record<string, unknown>]> = [
       ['create_diagram', { name: 'Made', fromDrawio: { nope: true } }],
+      ['create_diagram', { name: 'Made', fromFile: { path: 'plan.drawio', nope: true } }],
       ['run_scenario', { id: 'checkout', import: { nope: true } }],
       ['show_scenario', { id: 'checkout', breakpoint: { nope: true } }],
       ['layout_diagram', { id: 'checkout', spacing: { nope: true } }],

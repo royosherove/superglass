@@ -1,6 +1,9 @@
 import { shortcutLabel } from '../commands/registry'
 import { FORMAT } from '../drawio/firstElement'
 import { saidAlone } from '../drop/words'
+import { anyFileOf } from '../import/firstWords'
+import type { ImportFormat } from '../import/format'
+import { FORMATS } from '../import/formats'
 import { HEAD, headKind } from '../factory/traces'
 import { fileEndsRead } from '../model/fileEnds'
 import { DocumentError } from '../model/validate'
@@ -99,15 +102,16 @@ export function isNotADiagram(error: unknown): boolean {
  *
  * @param file its name, and its type when the browser gave one
  * @param head the first characters of the file's text, where it was read: what tells a trace, and a recorded run saved from Superglass, whatever its file is named
+ * @param formats the formats of other diagram tools that open as well: a file that is no diagram is offered each
  */
-export function notOpened(file: { name: string; type?: string }, error: unknown, head = ''): string {
+export function notOpened(file: { name: string; type?: string }, error: unknown, head = '', formats: readonly ImportFormat[] = FORMATS): string {
   if (!isNotADiagram(error)) return `Could not open ${saidAlone(file.name, 'the file')}. ${reason(error)}`
   const name = saidAlone(file.name, 'This file')
 
   const kind = (error as DocumentError).kind
   if (kind === 'damaged') return `${name} is ${NAME.withArticle} diagram, but the file is damaged or incomplete. Try another copy of it.`
   // A file that carries a diagram's name, or a second copy's, is not told to go and find one with that name.
-  const instead = namedAsDiagram(file.name) ? 'Try another copy of it.' : `Open a file saved from ${NAME.display} (its name ends in ${fileEndsRead('drawing').join(' or ')}), or a ${FORMAT} file.`
+  const instead = namedAsDiagram(file.name) ? 'Try another copy of it.' : `Open a file saved from ${NAME.display} (its name ends in ${fileEndsRead('drawing').join(' or ')}), or ${anyFileOf(formats)}.`
   if (kind === 'empty') return `${name} is empty, so there is no diagram in it. ${instead}`
   if (file.type?.startsWith('image/') || PICTURE_NAME.test(file.name)) {
     return (
@@ -127,11 +131,12 @@ export function notOpened(file: { name: string; type?: string }, error: unknown,
 }
 
 /**
- * The toast for a draw.io file where the part of the app that reads such files could not be loaded: what did not
- * load and what to do. The browser's own reason names an address of the app, and is for the console (`logRefusal`).
+ * The toast for a file of another diagram tool where the part of the app that reads such files could not be
+ * loaded: what did not load and what to do. `format`: the name of the file's format. The browser's own reason
+ * names an address of the app, and is for the console (`logRefusal`).
  */
-export const readerNotLoaded = (fileName: string): string =>
-  `${saidAlone(fileName, 'This file')} was not opened, because the part of ${NAME.display} that reads ${FORMAT} files could not be loaded: try again, or reload the page.`
+export const readerNotLoaded = (fileName: string, format: string = FORMAT): string =>
+  `${saidAlone(fileName, 'This file')} was not opened, because the part of ${NAME.display} that reads ${format} files could not be loaded: try again, or reload the page.`
 
 /**
  * Where a copy that was set aside can be had, as a message names it: the File menu's row (the commands module's

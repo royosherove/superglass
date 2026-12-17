@@ -9,6 +9,7 @@ import { openInBrowser } from '../cli/browser'
 import { ServerError } from '../cli/client'
 import type { ArchClient, CheckedDiagram, FetchedDiagram } from '../cli/client'
 import { findPack, listPacks, selectCatalogue } from '../cli/commands/catalogue'
+import { firstBytes } from '../cli/commands/newFromFile'
 import { INTERFACES, interfaceRefused, isNone, scenarioActions } from '../cli/commands/view'
 import { writeOutput } from '../cli/files'
 import { bytes as sizeOf, counts, keptSaid, noSuchStep } from '../cli/format'
@@ -60,7 +61,11 @@ import type { DrawioPage } from '../src/drawio'
 import { answerOf, pageWanted } from '../src/drawio/answer'
 import { DRAWIO_LIMITS } from '../src/drawio/limits'
 import { notChangedSays, refusedSays } from '../src/drawio/words'
+import { LISTS, TELL_BYTES } from '../src/drop/tell'
+import type { Lists } from '../src/drop/tell'
 import { cutName } from '../src/drop/words'
+import { endsAsListed, endsSaid, largestOf, namesSaid, notMadeSays, readByRow, readsSaid, roadOf, tooLargeSays } from '../src/import/door'
+import type { ImportFormat } from '../src/import/format'
 import { partWhileMarked } from '../src/factory/picture'
 import { CAPTION_LIMIT } from '../src/factory/story/captionFit'
 import { sayTooLarge, TRACE_LIMITS } from '../src/factory/traces'
@@ -552,6 +557,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         'Create a new diagram. Returns its id and the address where the user can watch it being drawn. Then add to it with add_shapes and connect_shapes.\n' +
         'Give "layers" when the system has tiers or concerns worth separating: they stack in 3D. Leave it out for a simple flow on one layer.\n' +
         '"ops" can build the whole diagram in the same call, for example every shape and connector followed by { "op": "layout" }.\n' +
+        FROM_FILE.tool +
+        '\n' +
         FROM_DRAWIO.tool,
       inputSchema: z.strictObject({
         name: z.string().min(1).max(200).describe('The name shown in the app, such as "Checkout flow". The id is made from it: "checkout-flow".'),
@@ -571,12 +578,13 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .strictObject({ path: z.string().min(1).max(4000), page: z.union([z.number().int().min(1).max(999_999), z.string().min(1).max(200)]).optional() })
           .optional()
           .describe(FROM_DRAWIO.key),
+        fromFile: z.strictObject({ path: z.string().min(1).max(4000) }).optional().describe(FROM_FILE.key),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ name, layers, ops, id, fromDrawio }) =>
+    async ({ name, layers, ops, id, fromDrawio, fromFile }) =>
       backend.call(async (client, connection) => {
-        const drawn = fromDrawio === undefined ? undefined : await fromDrawioFile(connection.workspace, fromDrawio, { layers, ops })
+        const drawn = await madeFromAFile(connection.workspace, { fromDrawio, fromFile }, { layers, ops })
         /** The two lines of a diagram that was made: what it is, and how the user reaches it. */
         const madeLines = (created: Awaited<ReturnType<typeof client.create>>): string[] => {
           // Nothing opens a new diagram. The chat inside the app has no tool that opens one: it is told the address alone.
@@ -2200,6 +2208,10 @@ export async function importSource(workspace: string, given: { path?: string; te
   return { text: bytes.toString('utf8'), name: traceFileName(file) }
 }
 
+/** Said of a field that builds a diagram and was sent beside a key that makes the diagram from a file: by the names that were given. */
+const aloneSays = (key: string, field: string): string =>
+  `With ${show(key)} the diagram is made from the file alone, and ${show(field)} does not go with it: send "name", and "id" where you want one, and change the diagram afterwards with apply_ops.`
+
 /**
  * What the path of a draw.io file ends in that a tool reads: declared once for the tools. draw.io also saves a
  * diagram as .xml: of a file of that ending that is no draw.io diagram the reader says that it is none, and no
@@ -2223,9 +2235,18 @@ export const FROM_DRAWIO = Object.freeze({
   /** A path that ends otherwise. */
   ending: `The draw.io file must end in ${DRAWIO_ENDS_IN}.`,
   /** A field that builds a diagram, sent beside the key: by the name that was given. */
-  alone: (field: string): string =>
-    `With "fromDrawio" the diagram is made from the file alone, and ${show(field)} does not go with it: send "name", and "id" where you want one, and change the diagram afterwards with apply_ops.`,
+  alone: (field: string): string => aloneSays('fromDrawio', field),
 })
+
+/** The diagrams that a tool makes of a file, in the order of the file, each with the number of its page, and what the answer says of the file. */
+interface MadeFromAFile {
+  pages: Array<Pick<DrawioPage, 'doc' | 'number'>>
+  lines: string[]
+}
+
+/** The fields of `create_diagram` that build a diagram, and so go with no key that makes it from a file. */
+const BUILDS_A_DIAGRAM = ['layers', 'ops'] as const
+type BesideAFile = Partial<Record<(typeof BUILDS_A_DIAGRAM)[number], unknown>>
 
 /** A draw.io file by its name: a path that ends in one of the endings, in any case, with a name before it. */
 const DRAWIO_AT_PATH: ReadAtPath = {
@@ -2247,7 +2268,7 @@ const DRAWIO_AT_PATH: ReadAtPath = {
  * @throws Error as `fileToRead`, for a file over the reader's limit, one that cannot be read and one that the
  * reader refuses, each in one fixed sentence
  */
-export async function drawioSource(workspace: string, wanted: string, home: string = homedir(), page?: string | number): Promise<{ pages: DrawioPage[]; lines: string[] }> {
+export async function drawioSource(workspace: string, wanted: string, home: string = homedir(), page?: string | number): Promise<MadeFromAFile> {
   const { file, size } = await fileToRead(workspace, wanted, DRAWIO_AT_PATH, home)
   const name = path.basename(file)
   const said = cutName(name, LONGEST_SHOWN)
@@ -2256,6 +2277,11 @@ export async function drawioSource(workspace: string, wanted: string, home: stri
   const bytes = await bytesWithin(file, DRAWIO_LIMITS.fileBytes).catch(() => null)
   if (bytes === null) throw new Error(IMPORT_WORDS.unreadable(wanted))
   if (bytes === PAST_BOUND) throw new Error(refusedSays(said, { kind: 'tooLarge' }, 'made'))
+  return drawioRead(bytes, name, said, page)
+}
+
+/** The bytes of a draw.io file as its reader reads them: the pages of which a diagram is made, and what the answer says of the file. `name`: the file's own name; `said`: as a sentence shows it. */
+async function drawioRead(bytes: Uint8Array, name: string, said: string, page?: string | number): Promise<MadeFromAFile> {
   const read = await readDrawio(bytes, name)
   if ('refused' in read) throw new Error(refusedSays(said, read.refused, 'made'))
   const chosen = page === undefined ? undefined : pageWanted(read, page, said, '"page"')
@@ -2274,7 +2300,74 @@ function nameOfPage(name: string, number: number): string {
  * What `create_diagram` makes of "fromDrawio". The file alone makes the diagram: a field beside it that builds
  * one is refused by its name before a file is looked at.
  */
-async function fromDrawioFile(workspace: string, { path: wanted, page }: { path: string; page?: string | number }, beside: { layers?: unknown; ops?: unknown }): Promise<{ pages: DrawioPage[]; lines: string[] }> {
-  for (const field of ['layers', 'ops'] as const) if (beside[field] !== undefined) throw new Error(FROM_DRAWIO.alone(field))
+async function fromDrawioFile(workspace: string, { path: wanted, page }: { path: string; page?: string | number }, beside: BesideAFile): Promise<MadeFromAFile> {
+  for (const field of BUILDS_A_DIAGRAM) if (beside[field] !== undefined) throw new Error(FROM_DRAWIO.alone(field))
   return drawioSource(workspace, wanted, homedir(), page)
+}
+
+/** What `create_diagram` says of its key "fromFile", by which it reads a file of any format of the list. docs/mcp.md quotes the refusals. */
+export const FROM_FILE = Object.freeze({
+  /** What the key says of itself. */
+  key:
+    `A file of another diagram tool on this machine to make the diagram from: { "path" }. The path must end in ${endsSaid()}; a relative path is taken from the workspace folder. ` +
+    `What the file is is told from its first bytes, and from the end of its name where they tell nothing: ${readsSaid()}. ` +
+    'Send it with "name" (and "id") and nothing else. A draw.io file with several pages makes a diagram for each page: the first takes "name" and "id", ' +
+    'and each other is named "name" with the number of its page. ' +
+    'The file is read here and is not changed; what is made from it is saved like any other diagram. ' +
+    'The answer says how many shapes and connectors were made and what was left out, and holds no word from inside the file.',
+  /** The line of the description of the tool, before the line of "fromDrawio". */
+  tool: `"fromFile" makes the diagram from a file of another diagram tool instead (${namesSaid()}): send no "layers" and no "ops" with it.`,
+  /** A path that ends otherwise: `lists` are the formats that are read and the files that are told and never read. */
+  ending: (lists: Lists = LISTS): string => `The file of "fromFile" must end in ${endsSaid(lists)}.`,
+  /** A field that builds a diagram, sent beside the key: by the name that was given. */
+  alone: (field: string): string => aloneSays('fromFile', field),
+  /** Both keys that make the diagram from a file. */
+  both: 'Send either "fromDrawio" or "fromFile", not both.',
+})
+
+/**
+ * The diagrams that are made of a file of any format of the list at a path, and what the answer says of the file.
+ * The path must end as a file of the lists ends. Then, in this process: the file's size is asked, and a file
+ * larger than any format reads is refused unread; its first bytes are read and the one teller says what it is,
+ * the bytes before the name; a file larger than its format reads is refused; and it is read once, no further than
+ * that bound (`bytesWithin`). A draw.io file goes the road of "fromDrawio" from there. The reader is handed the
+ * base name, never the path, and no sentence holds a word from inside the file.
+ *
+ * @throws Error as `fileToRead`, for a file over its bound, one that cannot be read, one that is no file of the
+ * list and one that its reader refuses, each in one fixed sentence
+ */
+export async function fileSource(workspace: string, wanted: string, home: string = homedir(), lists: Lists = LISTS): Promise<MadeFromAFile> {
+  const { file, size } = await fileToRead(workspace, wanted, { ends: (asked) => endsAsListed(asked, lists), ending: FROM_FILE.ending(lists) }, home)
+  const name = path.basename(file)
+  const said = cutName(name, LONGEST_SHOWN)
+  const tooLarge = (row: ImportFormat): Error => new Error(tooLargeSays(row, { name: said, bytes: Math.max(size, row.fileBytes + 1) }))
+  const unreadable = (): Error => new Error(IMPORT_WORDS.unreadable(wanted))
+  const largest = largestOf(lists)
+  if (size > largest.fileBytes) throw tooLarge(largest)
+  const head = await firstBytes(file, TELL_BYTES).catch(() => null)
+  if (head === null) throw unreadable()
+  const road = roadOf(head, size, name, lists)
+  if (road.to !== 'reader') throw new Error(notMadeSays(road, { name: said, bytes: size }, lists))
+  const { format } = road
+  if (size > format.fileBytes) throw tooLarge(format)
+  const bytes = await bytesWithin(file, format.fileBytes).catch(() => null)
+  if (bytes === null) throw unreadable()
+  if (bytes === PAST_BOUND) throw tooLarge(format)
+  if (format.load === undefined) return drawioRead(bytes, name, said)
+  const read = await readByRow(format, format.load, bytes, name, said)
+  if ('refused' in read) throw new Error(read.refused)
+  return { pages: [{ doc: read.doc, number: 1 }], lines: [...read.lines, read.notChanged] }
+}
+
+/**
+ * What `create_diagram` makes of a file: of "fromDrawio" or of "fromFile", one of the two. The file alone makes
+ * the diagram: a field beside it that builds one is refused by its name before a file is looked at. Undefined
+ * where neither key was sent.
+ */
+async function madeFromAFile(workspace: string, { fromDrawio, fromFile }: { fromDrawio?: { path: string; page?: string | number }; fromFile?: { path: string } }, beside: BesideAFile): Promise<MadeFromAFile | undefined> {
+  if (fromDrawio !== undefined && fromFile !== undefined) throw new Error(FROM_FILE.both)
+  if (fromDrawio !== undefined) return fromDrawioFile(workspace, fromDrawio, beside)
+  if (fromFile === undefined) return undefined
+  for (const field of BUILDS_A_DIAGRAM) if (beside[field] !== undefined) throw new Error(FROM_FILE.alone(field))
+  return fileSource(workspace, fromFile.path)
 }

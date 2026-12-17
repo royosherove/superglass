@@ -4,11 +4,15 @@ Superglass opens a file that was made in another diagram tool as a new diagram. 
 [SECURITY.md](../SECURITY.md#what-superglass-reads-from-a-file-of-another-diagram-tool) says what is read of
 such a file.
 
-## Two ways to open one
+## Four ways to open one
 
 - **File menu**: choose "Open diagram", or press Ctrl+O (Cmd+O on a Mac), and pick the file. If you do not see
   a File menu, look under "Menu".
 - **Drop**: drop the file on the drawing.
+- **Command line**: `superglass new --from plan.drawio` makes a new diagram from the file
+  ([the command line](cli.md)).
+- **Your agent**: over MCP, `create_diagram` with `fromFile` and the path of the file
+  ([the MCP server](mcp.md)).
 
 ## Formats that open
 
@@ -19,5 +23,5 @@ such a file.
 ### draw.io
 
 A draw.io file opens with its shapes where they stood and the connectors between them.
-[Open a draw.io file](draw-io.md) has two more ways to open one, from the command line and from an AI agent.
-It also says what you get, what is left out and how a file with several pages opens.
+[Open a draw.io file](draw-io.md) says what you get, what is left out, how a file with several pages opens,
+and how the command line or an agent makes one page alone.

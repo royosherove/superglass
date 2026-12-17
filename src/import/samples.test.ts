@@ -1,27 +1,32 @@
 import { describe, expect, it } from 'vitest'
 import { opened } from '../drawio/testing/file'
 import { becomes } from '../drop/plan'
-import { tell, TELL_BYTES } from '../drop/tell'
+import { LISTS, tell, TELL_BYTES } from '../drop/tell'
 import type { Told } from '../drop/tell'
 import { typeOfBytes } from '../files/kinds'
 import { readable } from '../fromFile/readable'
 import type { ImportFormat, ImportSample } from './format'
 import { FORMATS } from './formats'
-import { headsOf } from './testing/rows'
+import type { NeverRead } from './neverRead'
+import { askedThrice, asksOf, faultsOfLists, formatRow, headsOf, slowAsks, WORST_HEADS } from './testing/rows'
+import { itByTheClock } from '../testing/time'
 
 /** The sample of every format, found by its folder: a format that is laid brings its own and is held here by itself. */
 const FOUND = import.meta.glob<{ sample: ImportSample }>('./*/testing/sample.ts', { eager: true })
 const SAMPLES = new Map(Object.entries(FOUND).map(([path, { sample }]) => [path.split('/')[1], sample]))
 const ROWS: readonly ImportFormat[] = FORMATS
-/** The folders that bring a row of their own, in the list or not yet. */
-const ROW_FILES = new Set(Object.keys(import.meta.glob('./*/format.ts')).map((path) => path.split('/')[1]))
+/** Every row that a folder lays: the rows of the list first, then the rows of the readers that wait for their line. A folder exports its row under its own name. */
+const LAID_FOUND = import.meta.glob<Record<string, ImportFormat>>('./*/format.ts', { eager: true })
+const LAID_ROWS = Object.entries(LAID_FOUND).map(([path, rows]) => rows[path.split('/')[1]])
+const LAID: readonly ImportFormat[] = [...ROWS, ...LAID_ROWS.filter((row) => !ROWS.includes(row))]
+/** The lists of the app with the rows that wait: what a stranger's file meets once each line has joined. */
+const ALL = { formats: LAID, neverRead: LISTS.neverRead }
 const sampleOf = (row: ImportFormat): ImportSample => SAMPLES.get(row.word) as ImportSample
 
 describe('the sample of every format of the list', () => {
-  it('is there for every row, and for no folder that brings no row of its own; the first is draw.io\'s', () => {
-    // A reader lands before its line of the list: its folder then holds its row and its sample, and the list not yet.
-    for (const row of ROWS) expect(SAMPLES.has(row.word), row.word).toBe(true)
-    expect([...SAMPLES.keys()].filter((folder) => !ROW_FILES.has(folder))).toEqual([])
+  it('is there for every row that a folder lays, in the list or waiting for its line, and for no other folder; the first of the list is draw.io\'s', () => {
+    expect([...SAMPLES.keys()].sort()).toEqual(LAID_ROWS.map((row) => row.word).sort())
+    expect(LAID).toHaveLength(LAID_ROWS.length)
     expect(ROWS[0].word).toBe('drawio')
   })
 
@@ -60,5 +65,56 @@ describe('the sample of every format of the list', () => {
     const read = await opened(bytes, name)
     expect([read.counts.shapes, read.counts.connectors]).toEqual([shapes, connectors])
     expect(read.labels.join(' ')).toContain(word)
+  })
+})
+
+/** A file of the test's own that is told and never read. */
+const never = (word: string, tells: Partial<NeverRead> = {}): NeverRead => ({ word, endings: [], why: 'is a file that is not read', ...tells })
+
+describe('the rows of both lists, as the file of a stranger meets them', () => {
+  it('take no word and no ending that is the teller\'s own, and no word of the other list', () => {
+    expect(faultsOfLists(ALL)).toEqual([])
+  })
+
+  it.each([
+    [[formatRow('diagram')], [], ['the word diagram is the teller\'s own']],
+    [[formatRow('chart')], [never('unknown'), never('stl')], ['the word unknown is the teller\'s own', 'the word stl is the teller\'s own']],
+    [[formatRow('chart')], [never('chart')], ['the word chart is in both lists']],
+    [[formatRow('chart', { endings: ['.svg'], toldAlso: ['.old.png'] })], [], ['the ending .svg of chart is the teller\'s own', 'the ending .old.png of chart is the teller\'s own']],
+    [[formatRow('chart', { endings: ['.json'] })], [never('old', { endings: ['.3mf'] })], ['the ending .json of chart is the teller\'s own', 'the ending .3mf of old is the teller\'s own']],
+  ])('finds the faults of lists of a test\'s own: %#', (formats, neverRead, faults) => {
+    expect(faultsOfLists({ formats, neverRead })).toEqual(faults)
+  })
+
+  it('holds a table of worst heads, each as long as the head that the teller looks at or one letter short of a whole pair', () => {
+    expect(WORST_HEADS.length).toBeGreaterThan(1000)
+    expect(new Set(WORST_HEADS).size).toBe(WORST_HEADS.length)
+    for (const head of WORST_HEADS) expect(head.length > TELL_BYTES - 16 && head.length <= TELL_BYTES, JSON.stringify(head.slice(0, 20))).toBe(true)
+  })
+
+  it('answer one thing to one head, asked three times: every head, zip, type, bytes and name of both lists, on every worst head', () => {
+    const asks = asksOf(ALL)
+    expect(asks.length).toBeGreaterThanOrEqual(LAID.filter((row) => row.head).length * 2)
+    expect(askedThrice(asks)).toEqual({ unsteady: [], answers: asks.length * WORST_HEADS.length * 3 })
+  })
+
+  it('finds the row of a test\'s own that keeps a place between two askings, and asks every function of a row', () => {
+    const kept = /^a/g
+    const sticky = formatRow('sticky', { head: (text) => kept.test(text), zip: () => true, heldAs: () => false })
+    const old = never('old', { bytes: () => false, head: () => true, name: () => false })
+    const asks = asksOf({ formats: [sticky, formatRow('plain')], neverRead: [old] })
+    expect(asks.map(({ of }) => of)).toEqual(['sticky.head', 'sticky.head (cut)', 'sticky.zip', 'sticky.heldAs', 'old.bytes', 'old.head', 'old.name'])
+    expect(askedThrice(asks, ['a to b', 'b to a'])).toEqual({ unsteady: ['sticky.head', 'sticky.head (cut)'], answers: 42 })
+  })
+
+  itByTheClock('answer every worst head within a few thousandths of a second: no head, zip, type, bytes or name of a list walks back over a stranger\'s letters', () => {
+    expect(slowAsks(asksOf(ALL), 5)).toEqual([])
+  })
+
+  itByTheClock('finds the row of a test\'s own whose pattern goes back over a run of one letter', () => {
+    // Measured on the wave's machine: about 30 ms for the run of 120 letters; a head that only walks takes under a hundredth of one.
+    const goesBack = formatRow('back', { head: (text) => /a*a*a*c/.test(text) })
+    const walks = formatRow('walks', { head: (text) => text.startsWith('chart ') })
+    expect(slowAsks(asksOf({ formats: [goesBack, walks], neverRead: [] }), 5, [`${'a'.repeat(120)}!`])).toEqual(['back.head', 'back.head (cut)'])
   })
 })

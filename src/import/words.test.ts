@@ -5,7 +5,7 @@ import type { Tally } from './leftOut'
 import { IMPORT_LIMITS } from './limits'
 import type { Importer, Refused } from './result'
 import { formatRow } from './testing/rows'
-import { convertingSays, DRY_RUN_MADE_NOTHING, keptSays, leftOutLine, leftOutSays, neverReadKept, neverReadSays, notChangedSays, openedSays, readSays, refusedSays } from './words'
+import { convertingSays, DRY_RUN_MADE_NOTHING, keptSays, leftOutLine, leftOutSaid, leftOutSays, neverReadKept, neverReadSays, notChangedSays, openedSays, readSays, refusedSays } from './words'
 
 const MB = 1024 * 1024
 /** Two formats of the test's own: one that is laid out, one that says its places and takes "an". */
@@ -181,5 +181,42 @@ describe('the lines of a command about a file', () => {
     expect(notChangedSays(chart, 'plan.chart')).toBe('“plan.chart” was not changed.')
     expect(notChangedSays(chart, '')).toBe('The Chart file was not changed.')
     expect(DRY_RUN_MADE_NOTHING).toBe('Nothing was made: --dry-run reads the file and writes nothing.')
+  })
+})
+
+describe('what a reader hands that its type forbids', () => {
+  it('says a refusal of a kind that no sentence knows as a file that is not of the format, in its three endings', () => {
+    const melted = { kind: 'melted' } as unknown as Refused
+    expect(refusedSays(chart, file, melted, 'opened')).toBe('“plan.chart” is not a Chart graph, so nothing was opened.')
+    expect(refusedSays(chart, file, melted, 'made')).toBe('“plan.chart” is not a Chart graph, so nothing was made.')
+    expect(keptSays(chart, file.bytes, melted)).toBe('It is not a Chart graph, so it was kept as a file.')
+  })
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53])('does not say a kind that was left out %s times', (count) => {
+    const leftOut = [
+      { kind: 'icons', count },
+      { kind: 'links', count: 2 },
+    ]
+    expect(leftOutSaid(leftOut)).toEqual([leftOut[1]])
+    expect(openedSays(chart, 'plan.chart', { ...one, leftOut })).toBe(
+      'Opened “plan.chart” as a new diagram, laid out by Superglass in its own colours. Left out: links and details of 2 shapes. The Chart file stays as it is.',
+    )
+  })
+
+  it.each([
+    [1.5, 1.5],
+    [0, 1],
+    [Number.NaN, 2],
+    [-3, Number.POSITIVE_INFINITY],
+  ])('says a file of %s parts as a file of one, whatever part %s it is said to be', (parts, part) => {
+    expect(openedSays(chart, 'plan.chart', { ...one, counts: { ...one.counts, parts }, part })).toBe(openedSays(chart, 'plan.chart', one))
+    expect(readSays(chart, 'plan.chart', { counts: { ...one.counts, parts }, part })).toBe(readSays(chart, 'plan.chart', one))
+  })
+
+  it('holds a part within the parts of the file, and every count to a whole number from nought to the largest that is exact', () => {
+    expect(openedSays(chart, 'plan.chart', { ...one, counts: { ...one.counts, parts: 3 }, part: 7.5 })).toContain('Opened graph 3 of 3 of “plan.chart”')
+    expect(readSays(chart, 'plan.chart', { counts: { parts: 1, shapes: 2.9, connectors: Number.NaN } })).toBe('Read “plan.chart”: 1 graph, 2 shapes, 0 connectors.')
+    const huge = refusedSays(chart, file, { kind: 'tooMany', shapes: Number.MAX_VALUE, connectors: Number.POSITIVE_INFINITY, most: 1000 }, 'opened')
+    expect(huge).toBe('“plan.chart” holds 9,007,199,254,740,991 shapes and zones together and 9,007,199,254,740,991 connectors, and 1,000 of either is the most that is opened, so nothing was opened.')
   })
 })

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { FORMATS } from '../../import/formats'
 import { chooseShell } from '../../store/shellChoice'
 import { paletteRows } from '../palette/model'
 import { allCommands } from '../registry'
@@ -22,5 +23,12 @@ describe('the command that opens a diagram', () => {
       chooseShell(shell)
       expect(listed(typed), shell).toContain('file.open')
     }
+  })
+
+  it('holds the words of every format of the list among its keywords', () => {
+    const keywords = allCommands().find((command) => command.id === 'file.open')?.keywords?.split(' ') ?? []
+    expect(FORMATS.length).toBeGreaterThan(0)
+    for (const row of FORMATS) expect(keywords, row.word).toEqual(expect.arrayContaining(row.keywords.split(' ')))
+    expect(keywords.join(' ')).toBe(`load file import browse document json ${FORMATS.map((row) => row.keywords).join(' ')}`)
   })
 })

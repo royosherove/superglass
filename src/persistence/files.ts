@@ -1,9 +1,14 @@
 import { fileTooLong, notWritten, readerRefuses } from '../api/tooLongSaid'
 import type { DrawioListener } from '../drawio'
-import { FORMAT } from '../drawio/firstElement'
 import { convertingBegins } from '../drawio/firstWords'
-import { tell, TELL_BYTES } from '../drop/tell'
+import { LISTS, tell, TELL_BYTES } from '../drop/tell'
+import type { Lists, Told } from '../drop/tell'
 import { saidAlone, whileConverting } from '../drop/words'
+import { convertingBegins as convertingBeginsOf } from '../import/firstWords'
+import type { ImportFormat } from '../import/format'
+import { FORMATS } from '../import/formats'
+import type { Imported, Importer, ImportListener, Refused } from '../import/result'
+import { convertingSays, keptSays, leftOutSaid, neverReadSays, openedSays, refusedSays } from '../import/words'
 import { HEAD } from '../factory/traces'
 import { fileEndsRead } from '../model/fileEnds'
 import type { ArchDocument } from '../model/types'
@@ -60,15 +65,24 @@ const DIAGRAM_FILES: FileSort = {
   accept: ['.json', ...fileEndsRead('drawing'), 'application/json'].join(','),
 }
 
-/** The endings that a draw.io file is saved under. The dialog of Open offers them; what a file is, its bytes tell. */
-const DRAWIO_ENDS = ['.drawio', '.dio', '.xml']
-
-/** What Open asks for: a diagram's file, or a draw.io file, which opens as a new diagram. Save asks for `DIAGRAM_FILES`: nothing writes a draw.io file. */
-const OPENED_FILES: FileSort = {
-  id: DIAGRAM_FILES.id,
-  types: [{ description: `Diagrams (${NAME.display}, ${FORMAT})`, accept: { ...DIAGRAM_FILES.types[0].accept, 'application/xml': DRAWIO_ENDS } }],
-  accept: [DIAGRAM_FILES.accept, ...DRAWIO_ENDS].join(','),
+/**
+ * What Open asks for where these are the formats of other diagram tools that open as a new diagram: a diagram's
+ * file, or a file of one of them. The row of kinds names each; the endings of each, and those that it offers
+ * besides, stand under its type. What a file is, its bytes tell, and its name where they do not.
+ */
+export function openedFilesOf(formats: readonly ImportFormat[]): FileSort {
+  const accept = new Map(Object.entries(DIAGRAM_FILES.types[0].accept))
+  const offered = formats.map(({ type, endings, alsoOffered = [] }) => ({ type, endings: [...endings, ...alsoOffered] }))
+  for (const { type, endings } of offered) accept.set(type, Array.from(new Set([...(accept.get(type) ?? []), ...endings])))
+  return {
+    id: DIAGRAM_FILES.id,
+    types: [{ description: `Diagrams (${[NAME.display, ...formats.map(({ name }) => name)].join(', ')})`, accept: Object.fromEntries(accept) }],
+    accept: [DIAGRAM_FILES.accept, ...offered.flatMap(({ endings }) => endings)].join(','),
+  }
 }
+
+/** What Open asks for. Save asks for `DIAGRAM_FILES`: nothing writes a file of another diagram tool. */
+const OPENED_FILES: FileSort = openedFilesOf(FORMATS)
 
 function pickers(): PickerHost | null {
   // A scripted browser cannot show the system's file dialog: the pickers reject at once, exactly as if the
@@ -303,9 +317,9 @@ export async function openDocumentFromFile(file?: File): Promise<boolean> {
   return picked ? showPicked(picked) : false
 }
 
-/** Whether the first bytes of a file tell a draw.io file, whatever its name ends in. */
-async function isDrawio(file: File): Promise<boolean> {
-  return tell(new Uint8Array(await file.slice(0, TELL_BYTES).arrayBuffer()), file.size) === 'drawio'
+/** What a file is: told by its first bytes, and by its name where they do not tell. */
+async function toldOf(file: File, lists: Lists): Promise<Told> {
+  return tell(new Uint8Array(await file.slice(0, TELL_BYTES).arrayBuffer()), file.size, file.name, lists)
 }
 
 /** Whether a file is being read into a diagram, so that nothing else is opened: one sentence says which file. */
@@ -371,20 +385,97 @@ async function showDrawio(file: File): Promise<boolean | null> {
 }
 
 /**
- * Puts the diagram of a picked file on the stage, and makes that file the diagram's own. A draw.io file, told by
- * its first bytes, opens as a new diagram instead. While such a file is read no other file is opened.
+ * How the reading of a file of another diagram tool ended. `opened`: its diagram stands. `refused`: it was not
+ * opened, and a sentence has said why. `kept`: it was not opened and the drop that brought it keeps it as the
+ * file it is: the sentence about "it" that follows the sentence of its file shape, where there is one.
+ */
+export type ImportEnded = 'opened' | 'refused' | { kept: string | undefined }
+
+/**
+ * What the reader makes of a file's bytes. A file that grew past the bound of its format since its size was asked
+ * is refused before the reader sees a byte; a reader that fails, or whose diagram is none, is said as a damaged file.
+ */
+async function readBy(importer: Importer, format: ImportFormat, bytes: Uint8Array, fileName: string, progress: ImportListener): Promise<Imported> {
+  if (bytes.length > format.fileBytes) return { refused: { kind: 'tooLarge' } }
+  try {
+    const read = await importer.read(bytes, fileName, { progress })
+    return 'refused' in read ? read : { ...read, doc: parseDocument(read.doc).doc }
+  } catch (error) {
+    logRefusal(fileName, error)
+    return { refused: { kind: 'damaged' } }
+  }
+}
+
+/**
+ * Opens a file of another diagram tool as a new diagram with unsaved changes, by the reader of its format: the
+ * reader is loaded when the first such file comes, and the same bar says the file and how far the reading is.
+ * From here to the end of the reading no other file is opened. A file over the bound of its format is refused
+ * before the reader is loaded and before a byte of it is read. `keeps`: a drop brought the file and keeps it as
+ * the file it is where it is not opened: its sentence is handed back and nothing is said here, but that the
+ * reader could not be loaded.
+ */
+export async function showImported(file: File, format: ImportFormat & Required<Pick<ImportFormat, 'load'>>, keeps = false): Promise<ImportEnded> {
+  if (refusedWhileReading()) return 'refused'
+  const notOpened = (refused: Refused, importer?: Importer): ImportEnded => {
+    if (keeps) return { kept: format.quietWhenKept ? undefined : keptSays(format, file.size, refused, importer) }
+    notify(refusedSays(format, { name: file.name, bytes: file.size }, refused, 'opened', importer), 'error')
+    return 'refused'
+  }
+  if (file.size > format.fileBytes) return notOpened({ kind: 'tooLarge' })
+  const bar = convert(file.name, convertingBeginsOf(format, file.name))
+  let opened = false
+  try {
+    const part = await bar.loaded(format.load()).catch((error: unknown) => {
+      logRefusal(file.name, error)
+      return null
+    })
+    if (!part) {
+      notify(readerNotLoaded(file.name, format.name), 'error')
+      return keeps ? { kept: undefined } : 'refused'
+    }
+    const { importer } = part
+    // The last report comes when the file is read: what is left is the stage's, which says nothing of how far it is.
+    const progress: ImportListener = ({ read, of, ...counts }) =>
+      bar.tell(read < of ? { label: convertingSays(format, file.name, counts), value: read / of } : { label: convertingSays(format, file.name, 'drawing'), value: null })
+    const read = await readBy(importer, format, new Uint8Array(await file.arrayBuffer()), file.name, progress)
+    if ('refused' in read) return notOpened(read.refused, importer)
+    const whole = leftOutSaid(read.leftOut).length === 0 && !(read.counts.parts > 1)
+    showMade([read.doc], () => ({ message: openedSays(format, file.name, read, importer), tone: whole ? 'success' : 'info' }))
+    opened = true
+    return 'opened'
+  } finally {
+    void bar.ends(opened)
+  }
+}
+
+/**
+ * Puts the diagram of a picked file on the stage, and makes that file the diagram's own. A file of another
+ * diagram tool, told by its first bytes and by its name where they do not tell, opens as a new diagram instead:
+ * by the reader of its format, and a format that names none by the road of a draw.io file. A file that is told
+ * and never read is said what it is. While such a file is read no other file is opened.
  * Never rejects. A file that cannot be opened is reported in a toast and the open diagram stays as it is.
  *
+ * @param lists the formats of other diagram tools and the files that are never read
  * @returns true when a diagram was opened
  */
-export async function showPicked(picked: PickedFile): Promise<boolean> {
+export async function showPicked(picked: PickedFile, lists: Lists = LISTS): Promise<boolean> {
   const { name } = picked.file
   if (refusedWhileReading()) return false
   barGoes()
   // The first characters of the file's text: what tells the toast of a file that is no diagram that it is a trace.
   let head = ''
   try {
-    const drawn = (await isDrawio(picked.file)) ? await showDrawio(picked.file) : null
+    const told = await toldOf(picked.file, lists)
+    const format = lists.formats.find((row) => row.word === told)
+    const { load } = format ?? {}
+    // A file that its reader does not open is said so by the reader's door: it is never handed on to the parser of diagrams.
+    if (format && load) return (await showImported(picked.file, { ...format, load })) === 'opened'
+    const never = lists.neverRead.find((row) => row.word === told)
+    if (never) {
+      notify(neverReadSays(name, never, 'opened'), 'error')
+      return false
+    }
+    const drawn = format ? await showDrawio(picked.file) : null
     if (drawn !== null) return drawn
     // Asked before the file is read. A drawing is held to its characters, and Save writes three bytes a character at the
     // most: every file that Save wrote is read, and one of more bytes holds more characters than a drawing may.
