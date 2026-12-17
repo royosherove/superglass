@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- In the Agent tab, a picture you drop that is not in the chat's folder goes to the agent as a picture. To send
+  it as a file that the agent opens itself, press "Use its path…" beside it and choose the folder the picture is
+  in.
+- In a picture made with `--only`, the readable name beside a small shape stands where the picture of the whole
+  diagram has it, so the pictures of a build line up, names included.
+- In the simple UI you can now type the name of a shape on the drawing in every view, also while you watch a
+  run in Observe, Story, Simulate, Bottleneck, Phases or Movie: type "agent" and the list of shapes opens with
+  it. Esc closes the list and nothing has changed. A small letter no longer runs a single-key shortcut there,
+  so the record and the roadmap open from More; to have the letters run their shortcuts again, find "Typed
+  letters run shortcuts" in the list of commands, Ctrl+K (Cmd+K on a Mac).
+- In the simple UI, a menu, the list of commands and the sheet of keyboard shortcuts show a single letter as a
+  shortcut only where it still runs its command. Where typing on the drawing opens the list of shapes, they show
+  the other key of a command, such as Ctrl+J (Cmd+J on a Mac) for the chat. Run "Typed letters run shortcuts"
+  and the letters are shown again.
 - In the simple UI, if you press a single letter on the drawing and close the list of shapes that opens with
   Esc, a line tells you once how to make typed letters run shortcuts again.
 - In the simple UI, the hint under an empty Build drawing and the tip of Shape now say that typing on the

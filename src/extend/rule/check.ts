@@ -1,4 +1,4 @@
-import { isRecord, show } from '../../api/fields'
+import { isRecord, show, showBare } from '../../api/fields'
 import { SAY_PLACES } from '../../factory/advice/described'
 import type { ShapeFilter } from '../../model/shapeFilter'
 import { breaksALine } from '../format'
@@ -64,7 +64,7 @@ function sentenceFaults(say: string, hasReaches: boolean): string[] {
   if (!/[.!?]$/.test(say.trim())) faults.push('The sentence does not end as a sentence ends: with ".", "!" or "?", and nothing after it.')
   const places = new Set([...say.matchAll(/\{([^{}]*)\}/g)].map((match) => match[1]))
   const known: ReadonlySet<string> = new Set(SAY_PLACES)
-  for (const place of places) if (!known.has(place)) faults.push(`The place {${place}} is not one. Places: ${placesSaid()}.`)
+  for (const place of places) if (!known.has(place)) faults.push(`The place {${showBare(place)}} is not one. Places: ${placesSaid()}.`)
   if (!places.has('name')) faults.push('The sentence has no {name}: every row would read the same.')
   if (places.has('to') && !hasReaches) faults.push('The sentence has {to} and the rule has no "reaches".')
   return faults

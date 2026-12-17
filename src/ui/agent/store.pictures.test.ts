@@ -107,6 +107,38 @@ describe('pictures pasted into the chat on the stage', () => {
   })
 })
 
+describe('a picture that came from a file', () => {
+  const PHOTO = { name: 'photo.png', size: 88_000, modified: 1_700_000_000_456 }
+
+  it('carries the name, the size and the time of its file where they are handed over beside it; a pasted one carries none', async () => {
+    const { agent, state } = await taking()
+    await agent.addPictures([file('one')], [PHOTO])
+    await agent.addPictures([file('two')])
+    expect(state().pictures.checkout.map(({ key: _key, ...picture }) => picture)).toEqual([{ ...made('one'), file: PHOTO }, made('two')])
+  })
+
+  it('goes with its message as its bytes alone: the request names no file, and the turn holds its kind, its size and its bytes', async () => {
+    const { agent, fake, chat } = await taking()
+    await agent.addPictures([file('one')], [PHOTO])
+    await agent.send('What is this?')
+    expect(fake.turns.map((turn) => turn.request)).toEqual([{ diagram: 'checkout', ui: UI, message: 'What is this?', harness: 'claude', pictures: [made('one').data] }])
+    expect(chat().turns[0].pictures).toEqual([{ type: 'image/jpeg', bytes: 1000, data: made('one').data }])
+  })
+
+  it('keeps what it carries where a busy server puts it back above the box, and the turn of its message holds no name', async () => {
+    const { agent, fake, state, chat } = await taking()
+    fake.startAnswer = () => {
+      throw new AgentApiError('busy', 'The agent is still working on the last message.', 409)
+    }
+    await agent.addPictures([file('one')], [PHOTO])
+    await agent.send('What is this?')
+    expect(state().pictures.checkout.map((one) => one.file)).toEqual([PHOTO])
+    fake.startAnswer = null
+    await agent.send('What is this?')
+    expect(JSON.stringify(chat().turns)).not.toContain(PHOTO.name)
+  })
+})
+
 describe('a message sent with pictures', () => {
   it('posts them in the message\'s own request, as their data addresses, and empties the strip', async () => {
     const { agent, fake, state, chat } = await taking()

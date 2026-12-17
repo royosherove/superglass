@@ -8,6 +8,7 @@ import { pictureSize } from '../../files/pictureSize'
 import { pastedWithWords } from '../explain/pictures'
 import type { Arrived } from '../explain/pictures'
 import { PICTURE_TROUBLE } from '../explain/words'
+import type { FileToFind } from '../../remote/agent'
 import { NOTHING_TO_PASTE } from './words'
 
 /**
@@ -47,9 +48,13 @@ async function tooHeavy(file: Blob): Promise<boolean> {
   return size !== null && size.width * size.height > PICTURE_PIXELS
 }
 
-/** A picture that waits above the message box, under a name of the page's own. */
+/**
+ * A picture that waits above the message box, under a name of the page's own. One that came from a file (let go
+ * on the tab, or chosen) knows what the search asks of that file; a pasted one knows no file. It stays in the page.
+ */
 export interface WaitingPicture extends MadePicture {
   key: string
+  file?: FileToFind
 }
 
 /** As much of a data address's base64 as holds the bytes that tell a file's kind. */

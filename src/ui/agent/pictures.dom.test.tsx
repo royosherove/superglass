@@ -3,9 +3,11 @@ import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { encode } from '../../commands/images'
 import { agentApi } from '../../remote/agent'
+import { useUI } from '../../store/uiStore'
 import { useShownLarge } from '../explain/shownLarge'
 import { PICTURE_TROUBLE, showLarger } from '../explain/words'
 import { agent } from './agent'
+import { folderInUse } from './store'
 import { beginTurn, chatFromRecord, emptyChat, turnAccepted } from './chat'
 import type { Chat } from './chat'
 import { Conversation } from './Conversation'
@@ -16,7 +18,7 @@ import { sendWay } from '../voice/sendWay'
 import { voice } from '../voice/voice'
 import { LISTENING_HINT } from '../voice/words'
 import { eachCaseOnAPageOfItsOwn, arrived, asks, beingRead, box, composer, GEMINI, hint, host, JPEG, named, paste, pasted, posted, press, pressReturn, root, said, send, SHOT, showComposer, strip, thumbnails, type, xs } from './testing/picturesPage'
-import { NO_PICTURES_HERE, NOTHING_TO_PASTE, PICTURE_OF_MESSAGE, PICTURE_TO_SEND, PICTURES_WAIT, pasteToAskAgain, picturesGone, picturesNotShown, readingPictures, removePicture, sayWhatToDo, sentLargeName, sentName, takeOffToSend, tooManyPictures, waitingName } from './words'
+import { asFileNotPicture, NO_FILES_HERE, NO_PICTURES_HERE, NOTHING_TO_PASTE, PICTURE_OF_MESSAGE, PICTURE_TO_SEND, PICTURES_WAIT, pasteToAskAgain, picturesGone, picturesNotShown, readingPictures, removePicture, sayWhatToDo, sentLargeName, sentName, takeOffToSend, tooManyPictures, waitingName, USE_ITS_PATH, useItsPathOf } from './words'
 
 /**
  * A picture pasted into the chat, in a DOM without layout: what stands above the message box and when, who hears
@@ -241,6 +243,66 @@ describe('the pictures that wait above the box', () => {
     expect(thumbnails()[1].getAttribute('aria-label')).toBe(showLarger(waitingName(2, 2)))
     press(thumbnails()[1])
     expect(useShownLarge.getState().shown).toEqual({ pictures: [{ src: JPEG, alt: PICTURE_TO_SEND }, { src: JPEG, alt: PICTURE_TO_SEND }], at: 1 })
+  })
+})
+
+describe('a waiting picture that came from a file', () => {
+  /** A name with a mark that no person sees: it turns the letters after it around. */
+  const TURNED = `photo${String.fromCodePoint(0x202e)}gnp.exe`
+  const fromFile = async (name: string): Promise<void> => {
+    await act(async () => agent.addPictures([SHOT], [{ name, size: 3, modified: 1 }]))
+    await arrived()
+  }
+  const nodes = (li: Element | undefined): string[] => [...(li?.children ?? [])].map((node) => `${node.tagName} ${node.getAttribute('aria-label')}`)
+
+  it('has "Use its path" between its thumbnail and its x, named by its file; a pasted picture beside it holds the two nodes it held', async () => {
+    showComposer()
+    await pasted()
+    await fromFile('photo.png')
+    const [first, second] = [...strip()!.querySelectorAll('li')]
+    expect(nodes(first)).toEqual([`BUTTON ${showLarger(waitingName(1, 2))}`, `BUTTON ${removePicture(1)}`])
+    expect(nodes(second)).toEqual([`BUTTON ${showLarger(waitingName(2, 2))}`, `BUTTON ${useItsPathOf('photo.png')}`, `BUTTON ${removePicture(2)}`])
+    expect([named(USE_ITS_PATH)?.textContent, useItsPathOf('photo.png'), asFileNotPicture('photo.png', true)]).toEqual([USE_ITS_PATH, `${USE_ITS_PATH} "photo.png"`, 'Send "photo.png" as a file, not as a picture: the agent opens the file itself.'])
+  })
+
+  it('where the chat has no folder its tip says that the folder is chosen and that the agent then works in it, in 120 letters at the most; with a folder the tip says nothing of one', async () => {
+    showComposer()
+    await fromFile('photo.png')
+    const tipSays = async (words: string): Promise<void> => {
+      await act(async () => named(USE_ITS_PATH)?.focus())
+      await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(words))
+      await act(async () => named(USE_ITS_PATH)?.blur())
+    }
+    const none = 'Send "photo.png" as a file, not as a picture: the agent opens it in the folder you choose and then works in that folder.'
+    expect([asFileNotPicture('photo.png', false), none.length <= 120]).toEqual([none, true])
+    await tipSays(none)
+    await act(async () => {
+      agent.store.setState({ takesFolders: true })
+      agent.chooseFolder('/Users/you/code/shop')
+    })
+    expect(folderInUse(agent.store.getState(), agent.chatKey()!)).toBe('/Users/you/code/shop')
+    await tipSays(asFileNotPicture('photo.png', true))
+  })
+
+  it('says the name of its file with every mark that no person sees written out, to a screen reader and to a resting pointer', async () => {
+    showComposer()
+    await fromFile(TURNED)
+    const name = named(USE_ITS_PATH)?.getAttribute('aria-label') ?? ''
+    for (const words of [name, asFileNotPicture(TURNED, true), asFileNotPicture(TURNED, false)]) {
+      expect(words).not.toContain(String.fromCodePoint(0x202e))
+      expect(words).toContain('\\u202e')
+    }
+    expect(name.startsWith(USE_ITS_PATH)).toBe(true)
+  })
+
+  it('the press is the road of files: in a chat that takes no files the app says why and the picture stays; Esc on the button gives the keyboard to the message box', async () => {
+    showComposer()
+    await fromFile('photo.png')
+    await act(async () => named(USE_ITS_PATH)?.click())
+    expect([useUI.getState().toasts.map((toast) => toast.message), thumbnails().length]).toEqual([[NO_FILES_HERE], 1])
+    named(USE_ITS_PATH)?.focus()
+    act(() => void named(USE_ITS_PATH)?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
+    expect(document.activeElement).toBe(box())
   })
 })
 

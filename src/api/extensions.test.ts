@@ -6,6 +6,7 @@ import { isExtensionId, parseExtension } from '../extend/format'
 import type { Extension } from '../extend/format'
 import { kinds, registerKind, workOf } from '../extend/kinds'
 import { setKnown } from '../extend/known'
+import type { Known } from '../extend/known'
 import { MemoryShelf, noSuchExtension, ONLY_THE_PERSON } from '../extend/shelf'
 import type { ShelfAnswer } from '../extend/shelf'
 import { note, noteRow, noteWork, registerNoteKind } from '../extend/testKind'
@@ -40,6 +41,9 @@ beforeAll(async () => {
 
 /** The kinds this process has registered, as a refusal lists them. */
 const kindIds = (): string[] => kinds().map((kind) => kind.id)
+
+/** A text made from the numbers of its marks. */
+const marks = (...units: number[]): string => String.fromCharCode(...units)
 
 /** A shelf in memory behind the port, asked as a person or as an agent: the sentences are tried on the shelf's own answers. */
 function portOn(shelf: MemoryShelf, by: 'agent' | 'person' = 'agent'): ExtensionsPort {
@@ -390,6 +394,23 @@ describe('what there is, as text', () => {
     const lines = (await getExtensions(portOn(shelf), {}, 'tool')).text.split('\n')
     expect(lines[lines.indexOf('Added:') + 1]).toBe('- "Costs" (x-costs): a view added by a person, on. "What each shape costs in a run."')
     expect(lines[lines.findIndex((line) => line.startsWith('Offered')) + 1]).toBe('- "Waits" (x-waits): a view made by an agent, on. "What each shape costs in a run."')
+  })
+
+  it.each<[string, string, string]>([
+    ['a line break', `x-a${marks(10)}Added: b`, 'x-a\\nAdded: b'],
+    ['an escape and a colour', `x-a${marks(27)}[31mb`, 'x-a\\u001b[31mb'],
+    ['a mark of direction', `x-a${marks(0x202e)}b`, 'x-a\\u202eb'],
+    ['a separator of lines', `x-a${marks(0x2028)}b`, 'x-a\\u2028b'],
+    ['a next-line character', `x-a${marks(0x85)}b`, 'x-a\\u0085b'],
+    ['a space that is not seen', `x-a${marks(0x200b)}b`, 'x-a\\u200bb'],
+    ['half of a pair', `x-a${marks(0xd800)}b`, 'x-a\\ud800b'],
+    ['a quotation mark', 'x-a"b', 'x-a\\"b'],
+    ['5,000 letters', 'k'.repeat(5_000), `${'k'.repeat(60)}${marks(0x2026)}`],
+  ])('lists a file that is not read by its name on one line, sixty of it at the most, its marks written out: %s', async (_what, id, said) => {
+    const notRead: Known = { id, extension: null, fault: 'It does not pass the door.' }
+    const port: ExtensionsPort = { ...portOn(new MemoryShelf()), list: async () => listingOf([notRead], []) }
+    const lines = (await getExtensions(port, {}, 'tool')).text.split('\n')
+    expect(lines.slice(lines.indexOf('Added:') + 1)).toEqual([`- ${said}: its file is not read. It does not pass the door.`])
   })
 
   it('says "an" before a kind whose name begins with a vowel: an icon set that is offered, and one that was taken out', async () => {

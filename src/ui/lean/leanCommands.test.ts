@@ -204,7 +204,7 @@ describe('the commands of the simple UI', () => {
     runCommand(LETTERS)
     expect([typedLetters(), ticked(), said()]).toEqual(['shortcuts', true, [`A letter runs its shortcut, as in the advanced UI. ${find} adds a shape by its name.`]])
     runCommand(LETTERS)
-    expect([typedLetters(), ticked(), said()]).toEqual(['shape', false, ['In Build and Basic, type on the drawing and the list of shapes opens with what you typed. Shift with a letter is still a shortcut.']])
+    expect([typedLetters(), ticked(), said()]).toEqual(['shape', false, ['Type on the drawing and the list of shapes opens with what you typed. Shift with a letter is still a shortcut.']])
 
     setSingleKeysEnabled(false)
     runCommand(LETTERS)

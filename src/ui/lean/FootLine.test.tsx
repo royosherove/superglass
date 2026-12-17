@@ -181,7 +181,7 @@ describe('the foot line of the simple UI', () => {
     expect(says()).toBe(AT_REST_BY_TOOL_LINE)
   })
 
-  it('says on an empty drawing that typing adds a shape only where a typed letter starts the name of a shape, and turns at once, the line not drawn anew by the case: given the letters to the shortcuts, with single-key shortcuts off and in a place where a run is read it names “Shape…” before the key', () => {
+  it('says on an empty drawing that typing adds a shape only where a typed letter starts the name of a shape, and turns at once, the line not drawn anew by the case: given the letters to the shortcuts and with single-key shortcuts off it names “Shape…” before the key; where a run is read it says what it says where a drawing is made', () => {
     act(() => void resetApp(createDocument()))
     status.hint = AT_REST
     draw()
@@ -195,7 +195,7 @@ describe('the foot line of the simple UI', () => {
     act(() => setSingleKeysEnabled(true))
     expect(says(), 'on again').toBe(AT_REST_BY_TOOL_LINE)
     act(() => useUI.setState({ factoryView: 'simulate' }))
-    expect(says(), 'a run is read').toBe(AT_REST_BY_SHAPE)
+    expect(says(), 'a run is read').toBe(AT_REST_BY_TOOL_LINE)
     act(() => useUI.setState({ factoryView: 'build' }))
     expect(says(), 'back where a drawing is made').toBe(AT_REST_BY_TOOL_LINE)
   })

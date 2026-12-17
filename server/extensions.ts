@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { AGENT_LABEL } from '../src/api/agentLabel.mjs'
 import { listingOf, tryExtension } from '../src/api/extensions'
-import { isRecord } from '../src/api/fields'
+import { isRecord, showBare } from '../src/api/fields'
 import { registerBuiltInKinds } from '../src/extend/builtInKinds'
 import { takeIconSetsHere } from '../src/extend/icons/here'
 import { isExtensionId, parseExtension, serializeExtension, tooLongToRead } from '../src/extend/format'
@@ -85,12 +85,14 @@ function byArrival(a: Known, b: Known): number {
 const CANNOT_WRITE = `This workspace cannot keep extensions: "${EXTENSIONS_FOLDER}" in its folder cannot be written to. Make it a folder that this server may write to, then send this again.`
 
 /**
- * What is said of an id that has more than one file in the folder: its files as they lie, and a way on that loses
- * none of them. `whose` is what the sentence is said of: "It" behind the id in a list, or the id between
- * quotation marks.
+ * What is said of an id that has more than one file in the folder: its files by their names, each as `showBare`
+ * names a text, and a way on that loses none of them. `whose` is what the sentence is said of: "It" behind the
+ * id in a list, or the id between quotation marks.
  */
-const severalFiles = (whose: string, names: readonly string[]): string =>
-  `${whose} has ${names.length} files in the workspace's folder "${EXTENSIONS_FOLDER}", ${names.slice(0, -1).join(', ')} and ${names.at(-1)}: the app reads none of them until only one is left (move the others out or rename them).`
+function severalFiles(whose: string, names: readonly string[]): string {
+  const said = names.map((name) => showBare(name))
+  return `${whose} has ${names.length} files in the workspace's folder "${EXTENSIONS_FOLDER}", ${said.slice(0, -1).join(', ')} and ${said.at(-1)}: the app reads none of them until only one is left (move the others out or rename them).`
+}
 
 /** How the file of a state ends, by its pile: both piles of an id lie in `.history/<id>/`. */
 const PILE_SUFFIX: Record<Pile, string> = { behind: '.json', ahead: '.ahead.json' }

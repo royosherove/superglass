@@ -11,6 +11,7 @@ import { bridge } from '../scene/bridge'
 import { useDiagramTransition } from '../scene/diagramTransition'
 import { unrevealedLayerIds } from '../scene/layerDive'
 import { resetLiveChanges } from '../scene/liveChanges'
+import { layNamesAsForEverything } from '../scene/names'
 import { nameOnStage } from '../scene/nodes/labelLayout'
 import { wordsComingSince } from '../scene/nodes/wordsComing'
 import { boxCorners, loopsBox } from '../scene/stage/bounds'
@@ -887,6 +888,11 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
     const bare = request.run === false && useUI.getState().appMode === 'factory'
     if (bare) undo.push(standRunDown())
 
+    // 1c. The frame of the whole diagram: the readable names are laid out as for everything from the first drawing
+    //     below, so that a name stands where the picture of everything has it.
+    const whole = request.framing === 'whole'
+    if (whole) undo.push(layNamesAsForEverything())
+
     // 1b. Ink. Whatever is left on "automatic" (connectors, names, labels) is drawn for the diagram's own
     //     background. On another one it is drawn for that one instead, for as long as the capture lasts: the
     //     document is borrowed for it, and comes out exactly as it went in, its undo history and its "unsaved
@@ -989,7 +995,6 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
     //    A fitted frame is fitted to what the picture shows: layers the stage has not revealed yet are not in it.
     //    A picture of chosen shapes is fitted to them alone, with the margin its size was reckoned with.
     const only = request.only
-    const whole = request.framing === 'whole'
     const fitted = only ? pointsAlone(only) : whole || request.framing === 'fit' ? stagePoints(undefined, whole) : null
     const margin = only ? 2 * ALONE_MARGIN : FIT_MARGIN
     // The caption of a run is fixed to the bottom of the frame: a fitted diagram is fitted above it.

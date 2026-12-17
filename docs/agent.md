@@ -519,7 +519,8 @@ sees the diagram and no files.
   the file is added. A file that you drop while the field Folder is empty waits in the same way. A file that is
   still being looked for when you change the folder is looked for in the new folder. A picture that
   is not in the chat's folder is added as a picture, like one you paste: the agent gets the picture itself. To
-  send it as a file instead, set the chat's folder first and drop it again. While a file
+  send it as a file instead, press "Use its path…" beside it: with a folder in the field Folder the file is
+  looked for there; with none, choose the folder the picture is in. While a file
   waits, Enter sends nothing: choose the folder, or take the file off by its x. A file that is not added says why
   in one sentence above the box: "A message takes 8 files: 1 more was not added."; and, for a file whose name reads
   as a key file or a file of settings for a program, "… seems to hold a secret (its name: a file of settings for a

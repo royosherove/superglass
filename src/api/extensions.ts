@@ -7,6 +7,7 @@ import { faultsSaid } from '../extend/shelf'
 import type { ShelfAnswer } from '../extend/shelf'
 import type { ArchDocument } from '../model/types'
 import { NAME } from '../name.mjs'
+import { showBare } from './fields'
 import { quotedName } from './traces'
 
 /**
@@ -292,9 +293,12 @@ function kindSaid(kind: string | null, listing: ExtensionListing): string {
   return `${/^[aeiou]/.test(word ?? '') ? 'an' : 'a'} ${word}`
 }
 
-/** One line of the list for what is on the shelf. A name is a stranger's words: in quotes, on one line. */
+/**
+ * One line of the list for what is on the shelf. A name is a stranger's words: in quotes, on one line. A file
+ * that is not read goes by the name it lies under, said as `showBare` names a text.
+ */
 function rowSaid(row: ExtensionRow, listing: ExtensionListing): string {
-  if (row.fault) return `- ${row.id}: its file is not read. ${row.fault}`
+  if (row.fault) return `- ${showBare(row.id)}: its file is not read. ${row.fault}`
   return `- ${quotedName(row.name)} (${row.id}): ${kindSaid(row.kind, listing)} ${made(row.by)}, ${row.on ? 'on' : 'switched off'}. ${quotedName(row.about)}`
 }
 

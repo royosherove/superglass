@@ -5,6 +5,7 @@ import { doc, resetApp, select } from '../../commands/defs/testkit'
 import { commandsForChord, getCommand, runCommand, setSingleKeysEnabled } from '../../commands/registry'
 import { hideLayersAsPerson, setLayersAside } from '../../remote/viewReach'
 import { startShell } from '../../store/shellChoice'
+import { chooseTypedLetters, resetTypedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
 import type { AnyView } from '../../store/uiStore'
 import { escCloses, escLetGo, layEscDoor } from '../chrome/leanPlace'
@@ -158,21 +159,26 @@ describe('the keys of the two pages at the right in the simple UI', () => {
 })
 
 describe('what Escape says it let go in the simple UI, where the place line speaks', () => {
-  it('says the panel it closed by that panel’s name, and the key that opens it again, for each of the six views that have one, and by the panel’s own name for a view that was added', () => {
-    const says: Array<[AnyView, string]> = [
-      ['observe', 'Closed the record. Y opens it again.'],
-      ['phases', 'Closed the roadmap. Y opens it again.'],
-      ['build', 'Closed “To fix”. Y opens it again.'],
-      ['story', 'Closed the storyboard. Y opens it again.'],
-      ['simulate', 'Closed the charts and the table. Y opens it again.'],
-      ['bottleneck', 'Closed “Tried”. Y opens it again.'],
-      ['x-costs', 'Closed the panel under the drawing. Y opens it again.'],
+  it('says the panel it closed by that panel’s name, and the key that opens it again where the key works, for each of the six views that have one, and by the panel’s own name for a view that was added', () => {
+    const closed: Array<[AnyView, string]> = [
+      ['observe', 'Closed the record.'],
+      ['phases', 'Closed the roadmap.'],
+      ['build', 'Closed “To fix”.'],
+      ['story', 'Closed the storyboard.'],
+      ['simulate', 'Closed the charts and the table.'],
+      ['bottleneck', 'Closed “Tried”.'],
+      ['x-costs', 'Closed the panel under the drawing.'],
     ]
-    for (const [view, sentence] of says) {
-      if (view !== 'observe') viewWithPanel(view)
-      ui().setFactoryView(view)
-      ui().setDock({ open: true })
-      expect([view, escCloses(), said()]).toEqual([view, 'panel', [sentence]])
+    takeBack.push(resetTypedLetters)
+    // A typed letter starts the name of a shape, so no key opens the panel; with the letters given to the shortcuts Y does.
+    for (const [letters, key] of [['shape', ''], ['shortcuts', ' Y opens it again.']] as const) {
+      chooseTypedLetters(letters)
+      for (const [view, sentence] of closed) {
+        if (letters === 'shape' && view !== 'observe') viewWithPanel(view)
+        ui().setFactoryView(view)
+        ui().setDock({ open: true })
+        expect([letters, view, escCloses(), said()]).toEqual([letters, view, 'panel', [`${sentence}${key}`]])
+      }
     }
   })
 

@@ -1,4 +1,4 @@
-import { closest, show, showWhole } from '../../api/fields'
+import { closest, show, showLines, showWhole } from '../../api/fields'
 import { readFactory, readRun, simulate } from '../../factory/engine'
 import { formatCount } from '../../factory/words'
 import { flattenToRoot } from '../../model/diagrams'
@@ -26,6 +26,15 @@ export function says(_content: ViewContent): string {
 
 /** How many rows of a table the text has. */
 export const ROWS_SHOWN = 8
+
+/**
+ * A line of the text as it is said: its marks written out as `showLines` writes them, and a line break and a
+ * tab written out too, so that a text of the description or of the drawing neither ends its line nor turns it.
+ * Nothing is cut: each text was held to its length before it came here.
+ */
+function lineSaid(line: string): string {
+  return showLines(line).replace(/[\n\t]/g, (mark) => (mark === '\n' ? '\\n' : '\\t'))
+}
 
 /** True for something that can be read as a drawing: it has shapes and layers. */
 function isDrawing(doc: unknown): doc is ArchDocument {
@@ -55,7 +64,7 @@ export function linesOf(filled: Filled): string[] {
   if (filled.panel) for (const block of filled.panel.blocks) lines.push(...blockLines(block, 'Side tab'))
   for (const plate of filled.plates) lines.push(`Plate on ${plate.title}: ${plate.text}`)
   if (filled.plates.length > 0) lines.push(`Lit: ${filled.plates.map((plate) => plate.on).join(', ')}.`)
-  return lines
+  return lines.map(lineSaid)
 }
 
 /** The one sentence for what is no drawing, and for a drawing the engine cannot run. */

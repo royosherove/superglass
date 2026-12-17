@@ -2283,7 +2283,10 @@ stage ◀── the diagram's own event stream: document changes (they animate i
   (`lookForWaiting`). `lookIn` lays a place only under the folder that the chat has when the answer comes: where
   the chat has another by then, the files of that asking wait and are looked for once in it. The button "Choose its folder…" (`chooseItsFolder`) asks `folderFromDialog` and hands the
   chosen folder to `chooseFolder`, as the folder button does. A picture among the files that have no place does
-  not wait: the road hands it to the store's `addPictures`, as a paste hands its pictures over.
+  not wait: the road hands it to the store's `addPictures`, as a paste hands its pictures over, with what the
+  search asks of its file beside it (`file` of `WaitingPicture`: its name, its size and the time of its last
+  change, which stay in the page), so that "Use its path…" beside the picture (`sendAsFile`) looks for that file
+  in the folder of the chat and takes the picture off in the step that lays the file with its place.
 
 ### 4.17 Show only
 
@@ -2302,7 +2305,9 @@ A person, by a command or through the agent, shows only the shapes they want to 
 - Exports show what the stage shows: image and video captures are rendered on the stage's own canvas; the
   flat exporters (SVG, PDF, PowerPoint) and the GLB leave out what is not shown. A picture asked with the export
   option `only` lays the set in the page that draws it and asks for the frame of the whole diagram (the framing
-  `whole` of `src/export/capture.ts`), so the shapes that stay stand where the picture of everything has them.
+  `whole` of `src/export/capture.ts`), so the shapes that stay stand where the picture of everything has them,
+  and the readable names are laid out as for everything and drawn for the shown shapes alone, so a name stands
+  where that picture has it.
 - Who holds the shown set: THE PHASE DECIDES WHAT IS THERE; a person's "Show only" and a story's step choose
   among what is there. While `useUI.phaseHolds` is set, `showOnly` keeps only the ids that are there as of the
   phase, and null, an empty list and `'phase'` give the set back to the phase, also when the phase's set is
@@ -4579,7 +4584,7 @@ a name smaller than 11 pixels is drawn once more at 11; this browser's switch, o
 `view.ui` Mod+\ ("Hide or show the panels and bars") · `view.shell.lean` ("Change to simple UI") ·
 `view.shell.full` ("Change to advanced UI": the two switch between the advanced UI and the simple one and have no
 key; each runs only while the other is in use, neither in a tutorial; the choice is this browser's, kept as
-`superglass.shell`; the switch never waits for the simple UI's two lines, which `src/App.tsx` asks of their door) · `view.shell.more` ("More of this place": the simple UI's own, registered only while that interface is in use and forgotten at the switch back, by `src/ui/lean/leanCommands.ts`; no key; it opens the list "More" at the end of the place line with its first row lit, and cannot run while that line is away) · `view.shell.bars` ("Use the advanced bars here": the simple UI's own, as the next two; the open place's advanced bars on and off; ticked while on) · `view.shell.keepSide` ("Keep the side panel open here": the open place keeps the page that stands at its right, any but the chat, and lets it go; ticked while that page is kept) · `view.shell.keepUnder` ("Keep the panel under the drawing open here": the same for the open place's panel, while it is on the screen) · `view.shell.letters` ("Typed letters run shortcuts": in the simple UI a letter typed on the drawing in Build or Basic opens the list of shapes with that letter in its field, by one branch of the registry's own key listener; this command gives the letters back to their shortcuts, and run again to the list; ticked while the shortcuts have them, and kept in this browser) · `view.panel.side` Alt+\ ("Show side panel": hides the
+`superglass.shell`; the switch never waits for the simple UI's two lines, which `src/App.tsx` asks of their door) · `view.shell.more` ("More of this place": the simple UI's own, registered only while that interface is in use and forgotten at the switch back, by `src/ui/lean/leanCommands.ts`; no key; it opens the list "More" at the end of the place line with its first row lit, and cannot run while that line is away) · `view.shell.bars` ("Use the advanced bars here": the simple UI's own, as the next two; the open place's advanced bars on and off; ticked while on) · `view.shell.keepSide` ("Keep the side panel open here": the open place keeps the page that stands at its right, any but the chat, and lets it go; ticked while that page is kept) · `view.shell.keepUnder` ("Keep the panel under the drawing open here": the same for the open place's panel, while it is on the screen) · `view.shell.letters` ("Typed letters run shortcuts": in the simple UI a letter typed on the drawing opens the list of shapes with that letter in its field, by one branch of the registry's own key listener; this command gives the letters back to their shortcuts, and run again to the list; ticked while the shortcuts have them, and kept in this browser; while a typed letter starts a name, the menus, the list of commands and the sheet of keys show no single letter as a shortcut, only the other key of a command where it has one, by one answer of the registry, `chordRuns`, which the key listener reads too, and they show the letters again the moment this command gives them back) · `view.panel.side` Alt+\ ("Show side panel": hides the
 side panel while a person sees it and brings it back as it was otherwise, §4.16; not while presenting) ·
 `view.panel.side.fromField` Alt+Mod+\ (hidden: the same from inside a text field) · `view.panel.layers` Alt+X ·
 `view.panel.inspector` Alt+C (each shows its panel and, pressed again, hides it; in the simple UI one page

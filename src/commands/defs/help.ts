@@ -3,7 +3,7 @@ import type { DialogId } from '../../store/uiStore'
 import { keyHint, toast } from '../context'
 import type { CommandDef } from '../meta'
 import { listOpened } from '../palette/openedFor'
-import { chordThatRuns, setSingleKeysEnabled, singleKeysEnabled } from '../registry'
+import { chordThatRuns, lettersStartNames, setSingleKeysEnabled, singleKeysEnabled } from '../registry'
 import { tutorialCommands } from '../../ui/tutorials/commands'
 
 /** The command that opens the list of every command ("Find a command"): what names it in a sentence reads its title and its key from it. */
@@ -101,7 +101,7 @@ export function helpCommands(): CommandDef[] {
       meta: {
         hint: () =>
           singleKeysEnabled()
-            ? 'On. Turn off if you dictate or keys get pressed by accident'
+            ? `On. ${lettersStartNames() ? 'A letter opens the list of shapes. ' : ''}Turn off if you dictate or keys get pressed by accident`
             : 'Off: only chords and named keys run commands',
       },
     },

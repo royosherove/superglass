@@ -242,7 +242,7 @@ describe('“Shape…” and the list of shapes it opens', () => {
     expect(noShapeFound('zzqx', 'AWS services')).toBe('No shape is found by “zzqx”. Try “database”, “queue” or “agent”, or look in “AWS services”.')
   })
 
-  it('says in the tip of “Shape…” and after the sentence of no shape that a typed word is the name of a shape only where a typed letter starts one, with the key that the registry prints for the list of commands; given the letters to the shortcuts, with single-key shortcuts off and in a place where a run is read each says what it said before, and both turn at once while the list is open', () => {
+  it('says in the tip of “Shape…” and after the sentence of no shape that a typed word is the name of a shape only where a typed letter starts one, with the key that the registry prints for the list of commands; given the letters to the shortcuts and with single-key shortcuts off each says what it said before; in a place where a run is read each says what it says where a drawing is made; and both turn at once while the list is open', () => {
     draw()
     press(button())
     type('zzqx')
@@ -260,7 +260,7 @@ describe('“Shape…” and the list of shapes it opens', () => {
     act(() => setSingleKeysEnabled(true))
     expect(says(), 'on again').toEqual(typed)
     act(() => useUI.setState({ factoryView: 'simulate' }))
-    expect(says(), 'a run is read').toEqual([SHAPE_SAYS, before])
+    expect(says(), 'a run is read').toEqual(typed)
     act(() => useUI.setState({ factoryView: 'build' }))
     expect(says(), 'back where a drawing is made').toEqual(typed)
     // Where the registry prints no key for the list of commands (the command and its twin for a field have none), the button is named without brackets.

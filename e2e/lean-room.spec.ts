@@ -242,14 +242,14 @@ async function saysWhereEverythingIs(page: Page): Promise<void> {
   expect(keys![0].endsWith('K'), `the key of the list of commands: ${keys![0]}`).toBe(true)
 }
 
-/** Observe's sentence in the status bar of the simple UI, as it names what is not in sight: the tab's key, and the record's while the record is closed. */
+/** Observe's sentence in the status bar of the simple UI, as it names what is not in sight: the tab's key. The record has no key to name: a typed letter opens the list of shapes. */
 async function observeSays(page: Page, recordShown: boolean): Promise<void> {
-  const made = (tabKey: string, recordKey?: string) => observeSaysInSimple('', { shown: false, key: tabKey }, { shown: recordShown, key: recordKey })
+  const made = (tabKey: string) => observeSaysInSimple('', { shown: false, key: tabKey }, { shown: recordShown })
   await expect(page.locator(HINT)).toContainText(made('\u0000').split('\u0000')[0])
-  const keys = keysNamed(await page.locator(HINT).innerText(), made, recordShown ? 1 : 2)
+  const keys = keysNamed(await page.locator(HINT).innerText(), made, 1)
   expect(keys, `the status bar’s sentence with the record ${recordShown ? 'open' : 'closed'}`).not.toBeNull()
-  await expect(page.locator(HINT)).toHaveText(made(keys![0], keys![1]))
-  expect([keys![0].endsWith('J'), keys![1] ?? 'Y'], 'the keys the sentence names').toEqual([true, 'Y'])
+  await expect(page.locator(HINT)).toHaveText(made(keys![0]))
+  expect(keys![0].endsWith('J'), `the key the sentence names: ${keys![0]}`).toBe(true)
 }
 
 /** From the page's first node on, in every frame and at every change: whether the side panel was displayed, whether a panel under the drawing was in the page, and whether the switch's sentence was said. */
@@ -645,7 +645,7 @@ test('the two deeds that ask for a shape’s properties bring them in the simple
   expect(errors).toEqual([])
 })
 
-test('Observe opens in the simple UI with nothing at its right and nothing under it, and its status sentence names the keys that show its tab and its record; switched to from the classic UI’s Observe, the record goes', async ({ page }) => {
+test('Observe opens in the simple UI with nothing at its right and nothing under it, and its status sentence names the key that shows its tab; switched to from the classic UI’s Observe, the record goes', async ({ page }) => {
   const errors = await opened(page, `shell=lean&${OBSERVE}`)
   await runReady(page)
   await sideAway(page)
@@ -696,24 +696,24 @@ test('round the seven views, twice, in a page that started in the simple UI: not
   expect(errors).toEqual([])
 })
 
-test('asked for, a panel under the drawing comes, takes its room as in the classic UI, and its own key puts it away: Observe’s record by Y, the roadmap by its command, “To fix” by its command and by the Factory menu; nothing of it is kept; and a panel a person left open is its view’s own', async ({ page }) => {
+test('asked for, a panel under the drawing comes, takes its room as in the classic UI, and its own command puts it away: Observe’s record by its command, the roadmap by its command, “To fix” by its command and by the Factory menu; nothing of it is kept; and a panel a person left open is its view’s own', async ({ page }) => {
   const errors = await opened(page, `shell=lean&${OBSERVE}`)
   await runReady(page)
   const keptWas = await keptDocks(page)
   const dock = page.locator('.app__dock')
 
-  // Observe's record by its key: the stage gives it its room, and the status sentence stops naming its key.
-  await page.keyboard.press('y')
+  // Observe's record by its command: the stage gives it its room, and the status sentence names no key for it, open or closed.
+  await pressOrRun(page, 'factory.dock')
   await expect(dock).toContainText('All work')
   expect((await stageBox(page)).height).toBe(344)
   await observeSays(page, true)
-  await page.keyboard.press('y')
+  await pressOrRun(page, 'factory.dock')
   await nothingUnder(page)
   expect((await stageBox(page)).height).toBe(544)
   await observeSays(page, false)
 
   // What a person left open is their view's: the record is not in Simulate, and stands again back in Observe.
-  await page.keyboard.press('y')
+  await pressOrRun(page, 'factory.dock')
   await expect(dock).toContainText('All work')
   await page.keyboard.press('Shift+3')
   await inView(page, 'simulate')
@@ -722,12 +722,12 @@ test('asked for, a panel under the drawing comes, takes its room as in the class
   await page.keyboard.press('Shift+4')
   await inView(page, 'observe')
   await expect(dock).toContainText('All work')
-  await page.keyboard.press('y')
+  await pressOrRun(page, 'factory.dock')
   await nothingUnder(page)
 
   expect(await keptDocks(page), 'what the browser keeps of the panels under the drawing').toBe(keptWas)
 
-  // The roadmap by its own command, in Phases, on the example that has phases; and away by the panel's key.
+  // The roadmap by its own command, in Phases, on the example that has phases; and away by the panel's command.
   await openedAnew(page, `shell=lean&${PHASED}&view=phases`)
   await inSimpleUI(page)
   await settled(page)
@@ -736,7 +736,7 @@ test('asked for, a panel under the drawing comes, takes its room as in the class
   await expect(page.locator(DOCK)).toBeVisible()
   expect(await openDocks(page)).toEqual(['phases'])
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  await page.keyboard.press('y')
+  await pressOrRun(page, 'factory.dock')
   await nothingUnder(page)
 
   // Build's own panel by its command (a letter typed there starts the name of a shape), and by the row of the Factory menu, each there and away.

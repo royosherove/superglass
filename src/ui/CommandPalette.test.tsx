@@ -4,9 +4,12 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { press } from '../commands/defs/testkit'
+import { atEveryPlace } from '../commands/letterPlacesTestkit'
 import { splitDefs } from '../commands/meta'
 import { nameTypedFor } from '../commands/palette/typedName'
-import { installHotkeys, registerCommands, unregisterCommands } from '../commands/registry'
+import { chordTokens, installHotkeys, registerCommands, unregisterCommands } from '../commands/registry'
+import { startShell } from '../store/shellChoice'
+import { chooseTypedLetters, resetTypedLetters } from '../store/typedLetters'
 import { useUI } from '../store/uiStore'
 import { CommandPalette } from './CommandPalette'
 
@@ -345,5 +348,59 @@ describe('the row a person lit in the list of commands', () => {
       pointAt('test.knitLast')
       expect(afterRowsComeInAbove()).toEqual({ lit: 'Knit last', inSight: true })
     })
+  })
+})
+
+describe('the key cap of a row where a typed letter starts the name of a shape', () => {
+  const CHAT = 'test.chat'
+  const SELECT = 'test.select'
+  /** The caps of the key a row shows; none where it shows no key. */
+  const caps = (id: string) => [...document.querySelectorAll(`.palette [data-command="${id}"] .palette__keys .k-kbd__key`)].map((cap) => cap.textContent)
+  /** Both rows, found by the word that their titles share: the list draws only the rows in sight. */
+  const shown = () => {
+    type('purl')
+    return [caps(CHAT), caps(SELECT)]
+  }
+  /** The list closed and opened again, as it is after a person went to another place. */
+  const reopen = (): void => {
+    act(() => useUI.getState().openDialog(null))
+    act(() => useUI.getState().openDialog('palette'))
+  }
+  const LETTERS = [chordTokens('J'), chordTokens('V')]
+  const NO_LETTER = [chordTokens('Mod+J'), []]
+
+  beforeEach(() => {
+    act(() => {
+      startShell('lean')
+      registerCommands(splitDefs([{ id: CHAT, title: 'Purl the chat', group: 'Tools', keys: ['J', 'Mod+J'], run }, { id: SELECT, title: 'Purl tool', group: 'Tools', keys: ['V'], run }]))
+    })
+  })
+
+  afterEach(() => {
+    act(() => {
+      unregisterCommands([CHAT, SELECT])
+      resetTypedLetters()
+      startShell('full')
+      useUI.setState({ appMode: 'factory', factoryView: 'build' })
+    })
+  })
+
+  it('is the other key of the command, or none; where a letter runs its command it is the letter', () => {
+    const met = atEveryPlace((letterDoes, where) => {
+      reopen()
+      expect(shown(), where).toEqual(letterDoes === 'name' ? NO_LETTER : LETTERS)
+    })
+    expect(new Set(met)).toEqual(new Set(['name', 'shortcut']))
+  })
+
+  it('is the letter again the moment a person gives the letters back to the shortcuts, with the list open; and in the advanced UI', () => {
+    expect(shown()).toEqual(NO_LETTER)
+    act(() => chooseTypedLetters('shortcuts'))
+    expect(shown()).toEqual(LETTERS)
+    act(() => chooseTypedLetters('shape'))
+    expect(shown()).toEqual(NO_LETTER)
+    act(() => startShell('full'))
+    reopen()
+    expect(shown()).toEqual(LETTERS)
   })
 })

@@ -30,7 +30,7 @@ export function placeNow(): Place {
 
 /** What a place is for the keys, one fact a column. */
 export interface PlaceFacts {
-  /** A drawing is made here, so names lead: Enter opens a name and a typed letter starts one. */
+  /** A drawing is made here, so names lead: Enter and a double press open a name in place. */
   readonly namesLead: boolean
   /** A run is watched here, so the arrow keys move the view, also while a shape is selected. */
   readonly arrowsMoveView: boolean
@@ -103,15 +103,15 @@ export function nameLeads(): boolean {
 export type LetterDoes = 'name' | 'shortcut' | 'nothing'
 
 /**
- * What a typed letter does, by the switch of single-key shortcuts, the interface in use and a person's choice
- * (src/store/typedLetters.ts), where `drawingMade` says whether a drawing is made. With the switch off it does
- * nothing, and in the classic UI it runs its shortcut, whatever the place and the choice: both are answered
- * before either is asked. In the simple UI it starts the name of a shape where a drawing is made, unless the
- * choice gives the letters to the shortcuts; where a run is read it runs its shortcut, and the choice is not asked.
+ * What a typed letter does, in every place, by the switch of single-key shortcuts, the interface in use and a
+ * person's choice (src/store/typedLetters.ts). With the switch off it does nothing, and in the classic UI it runs
+ * its shortcut, whatever the choice: both are answered before the choice is asked. In the simple UI it starts the
+ * name of a shape, unless the choice gives the letters to the shortcuts. No place is asked, so the interface's
+ * store is not read.
  */
-function letterDoes(singleKeys: boolean, drawingMade: () => boolean): LetterDoes {
+function letterDoes(singleKeys: boolean): LetterDoes {
   if (!singleKeys) return 'nothing'
-  if (!leanInUse() || !drawingMade()) return 'shortcut'
+  if (!leanInUse()) return 'shortcut'
   return typedLetters() === 'shape' ? 'name' : 'shortcut'
 }
 
@@ -121,7 +121,7 @@ function letterDoes(singleKeys: boolean, drawingMade: () => boolean): LetterDoes
  * nothing of the commands.
  */
 export function letterDoesHere(singleKeys: boolean): LetterDoes {
-  return letterDoes(singleKeys, () => placeFacts(placeNow()).namesLead)
+  return letterDoes(singleKeys)
 }
 
 /*

@@ -20,7 +20,8 @@ import { chooseFolderOf, FILES_NOT_LOOKED_FOR, FOLDER_FIRST, NO_CHAT_FOR_FILES, 
  * that is found waits above the message box as a path; the agent reads it itself. A file that has no place
  * (no folder stands in the field, or the folder does not hold it) waits there for its folder: it is looked for
  * again whenever the chat gets another folder, and by the button that chooses one. A picture that has no place
- * does not wait: it is handed to the chat as a pasted picture is. Of a chosen file this page reads its name, its
+ * does not wait: it is handed to the chat as a pasted picture is, with what the search asks of its file beside
+ * it, and "Use its path…" beside it sends that file in its place once the folder holds it (`sendAsFile`). Of a chosen file this page reads its name, its
  * size and the time of its last change, and here never a byte of what it holds: a picture that is handed over is
  * read where pasted pictures are (the store's `addPictures`). A file whose NAME
  * reads as one that holds a secret (a key file, a file of settings for a program) is not added, and not looked
@@ -38,8 +39,8 @@ export interface FilesAsking {
   state: () => AgentState
   /** Hears every change of the store, until what it answers is called. */
   hear: (heard: (now: AgentState, was: AgentState) => void) => () => void
-  /** The store's own doings: which chat is on the stage, the files it lays there, the search it counts, the folder it takes, the pictures it is handed. */
-  chat: Pick<Agent, 'chatKey' | 'layFiles' | 'layWaiting' | 'lookForFiles' | 'chooseFolder' | 'addPictures'>
+  /** The store's own doings: which chat is on the stage, the files it lays there, the search it counts, the folder it takes, the pictures it is handed and the one it takes off. */
+  chat: Pick<Agent, 'chatKey' | 'layFiles' | 'layWaiting' | 'lookForFiles' | 'chooseFolder' | 'addPictures' | 'removePicture'>
   /** The app says a sentence. */
   say: (words: string) => void
   /** The keyboard goes to the folder's field. */
@@ -131,24 +132,23 @@ function keepWithoutPlace(key: string, asked: readonly FileToFind[], without: re
   const pictures = chat.chatKey() === key ? inHand.filter((file) => saysPicture(file) && placeless.has(sameFile(toFind(file)))) : []
   const shown = new Set(pictures.map((file) => sameFile(toFind(file))))
   chat.layWaiting(key, [...(state().waitingFiles[key] ?? []).filter((file) => !looked.has(sameFile(file))), ...without.filter((file) => !shown.has(sameFile(file)))], said)
-  if (pictures.length > 0) void chat.addPictures(pictures)
+  if (pictures.length > 0) void chat.addPictures(pictures, pictures.map(toFind))
+}
+
+/** What one search answered: the paths that were found, the files without a place (null where the search failed), and the sentence to say. */
+interface Searched {
+  paths: string[]
+  waits: WaitingFile[] | null
+  said: FilesSaid | null
 }
 
 /**
- * One search for `asked` in the folder of the chat `key`. Each file that is found is laid with its place; each
- * that is not is kept as a file without a place is (`inHand`: the files themselves, where the asking has them).
- * A search that failed says the one sentence `first`, or its own, and leaves what waits as it is. False where
- * the search was given up meanwhile: nothing is laid then.
- *
- * A place is laid only under the folder that the chat has when the answer comes. Where the chat has another by
- * then, nothing of the answer is laid: the files in hand wait, and are looked for once in the folder that stands
- * (with none in the field they wait, and `first` is said). A file that waited before stays as it waits: whoever
- * hears the folder change has asked for it.
+ * One search for `asked` in `folder`, counted for the chat `key` while it runs, and nothing laid. A search that
+ * failed says the one sentence `first`, or its own. Null where the search was given up meanwhile.
  */
-async function lookIn(key: string, folder: string, asked: readonly FileToFind[], first: FilesSaid | null, inHand: readonly File[], asking: FilesAsking): Promise<boolean> {
-  const { find, state, chat } = asking
+async function search(key: string, folder: string, asked: readonly FileToFind[], first: FilesSaid | null, { find, state, chat }: FilesAsking): Promise<Searched | null> {
   const ended = chat.lookForFiles(key)
-  let outcome: { paths: string[]; waits: WaitingFile[] | null; said: FilesSaid | null }
+  let outcome: Searched
   try {
     const answer = await find(folder, asked, harnessInUse(state())?.id)
     outcome = answer.search === 'none' ? { paths: [], waits: null, said: NO_FILE_SEARCH } : { ...found(folder, asked, answer.files), said: first }
@@ -156,7 +156,24 @@ async function lookIn(key: string, folder: string, asked: readonly FileToFind[],
     // A refusal is the server's own sentence, on its one bounded line.
     outcome = { paths: [], waits: null, said: error instanceof AgentApiError ? serverSaid(error.message) : FILES_NOT_LOOKED_FOR }
   }
-  if (!ended()) return false
+  return ended() ? outcome : null
+}
+
+/**
+ * One search for `asked` in the folder of the chat `key`. Each file that is found is laid with its place; each
+ * that is not is kept as a file without a place is (`inHand`: the files themselves, where the asking has them).
+ * A search that failed leaves what waits as it is. False where the search was given up meanwhile: nothing is
+ * laid then.
+ *
+ * A place is laid only under the folder that the chat has when the answer comes. Where the chat has another by
+ * then, nothing of the answer is laid: the files in hand wait, and are looked for once in the folder that stands
+ * (with none in the field they wait, and `first` is said). A file that waited before stays as it waits: whoever
+ * hears the folder change has asked for it.
+ */
+async function lookIn(key: string, folder: string, asked: readonly FileToFind[], first: FilesSaid | null, inHand: readonly File[], asking: FilesAsking): Promise<boolean> {
+  const { state, chat } = asking
+  const outcome = await search(key, folder, asked, first, asking)
+  if (outcome === null) return false
   const stands = folderInUse(state(), key)
   if (stands === folder) {
     const said = chat.layFiles(key, outcome.paths, outcome.said)
@@ -260,6 +277,38 @@ export async function chooseItsFolder(asking: FilesAsking = own(), dialog?: Dial
   chat.chooseFolder(folder)
   toBox()
   if (folderInUse(state(), key) === was) await lookForWaiting(key, asking)
+}
+
+/**
+ * The press of "Use its path…" beside a waiting picture (`picture`, by its key) that came from `file`: the file
+ * goes with the message in place of the picture. With no folder in the field the folder dialog is asked first,
+ * as "Choose its folder" asks it. The file is then looked for once in the folder of the chat, and it never waits:
+ * the picture is taken off in the step that lays the file with its place, and nowhere else. Where the folder
+ * does not hold the file the line above the box says so, as it says it of a file that waits; there, and where
+ * the dialog is closed, the search fails or is given up, or the chat has another folder by the answer, the
+ * picture stands as it stood. A picture that left meanwhile (sent, or taken off) is followed by no search.
+ * Where the message has no room for one more file, or the chat takes none by now, the picture stays and the app
+ * says so.
+ */
+export async function sendAsFile(picture: string, file: FileToFind, asking: FilesAsking = own(), dialog?: DialogAsking): Promise<void> {
+  const { state, chat, say, toBox } = asking
+  const key = chat.chatKey()
+  const why = whyNoFiles(state(), key)
+  if (key === null || why !== null) return say(why ?? NO_CHAT_FOR_FILES)
+  const isIt = (one: FileToFind): boolean => sameFile(one) === sameFile(file)
+  const waiting = (): readonly WaitingFile[] => state().waitingFiles[key] ?? []
+  if (!waiting().some(isIt) && (state().files[key]?.length ?? 0) + waiting().length >= FILES_A_MESSAGE) return void chat.layFiles(key, [], 1)
+  if (folderInUse(state(), key) === null) await chooseItsFolder(asking, dialog)
+  else toBox()
+  const folder = folderInUse(state(), key)
+  const stands = (): boolean => chat.chatKey() === key && (state().pictures[key] ?? []).some((one) => one.key === picture)
+  if (folder === null || !stands()) return
+  const outcome = await search(key, folder, [file], null, asking)
+  if (outcome === null || folderInUse(state(), key) !== folder || !stands()) return
+  chat.layFiles(key, outcome.paths, outcome.said ?? (outcome.waits?.length ? lineOfWaiting(outcome.waits, folder) : null))
+  if (!outcome.paths.some((path) => state().files[key]?.includes(path))) return
+  chat.removePicture(picture)
+  if (waiting().some(isIt)) chat.layWaiting(key, waiting().filter((one) => !isIt(one)))
 }
 
 /** What the command and the row of the chat's menu run: the Agent tab comes forward, then the asking. */

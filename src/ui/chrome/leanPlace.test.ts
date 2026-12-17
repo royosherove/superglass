@@ -284,12 +284,12 @@ describe('what a typed letter does in the open place', () => {
   /** The whole table, written out: what a letter does in each of the eight places, under each column. */
   const TABLE: ReadonlyArray<readonly [place: Place, does: readonly LetterDoes[]]> = [
     ['build', ['name', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
-    ['story', ['shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
-    ['simulate', ['shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
-    ['observe', ['shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
-    ['bottleneck', ['shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
-    ['movie', ['shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
-    ['phases', ['shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
+    ['story', ['name', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
+    ['simulate', ['name', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
+    ['observe', ['name', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
+    ['bottleneck', ['name', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
+    ['movie', ['name', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
+    ['phases', ['name', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
     [BASIC_PLACE, ['name', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing']],
   ]
   const PLACES = TABLE.map(([place]) => place)
@@ -326,7 +326,7 @@ describe('what a typed letter does in the open place', () => {
     localStorage.clear()
   })
 
-  it('answers each of the 64 cells of two interfaces, eight places, two choices and the switch on and off as the table is written: the name of a shape in 2, its shortcut in 30, nothing in 32', () => {
+  it('answers each of the 64 cells of two interfaces, eight places, two choices and the switch on and off as the table is written: the name of a shape in 8, its shortcut in 24, nothing in 32', () => {
     expect(PLACES).toEqual([...FACTORY_VIEWS, BASIC_PLACE])
     const cells = { name: 0, shortcut: 0, nothing: 0 }
     COLUMNS.forEach(([shell, letters, singleKeys], column) => {
@@ -338,16 +338,16 @@ describe('what a typed letter does in the open place', () => {
         cells[answer] += 1
       }
     })
-    expect(cells).toEqual({ name: 2, shortcut: 30, nothing: 32 })
+    expect(cells).toEqual({ name: 8, shortcut: 24, nothing: 32 })
   })
 
-  it('in a place that was added no drawing is made: in both interfaces and at both choices a letter runs its shortcut there with the switch on, and does nothing with it off', () => {
+  it('in a place that was added a letter starts the name of a shape in the simple UI at the choice of names with the switch on, as in the eight places; at the other choice and in the classic UI it runs its shortcut, and with the switch off it does nothing', () => {
     const answers = COLUMNS.map(([shell, letters, singleKeys]) => {
       lay(shell, letters)
       useUI.setState(standsIn('x-costs'))
       return letterDoesHere(singleKeys)
     })
-    expect(answers).toEqual(['shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing'])
+    expect(answers).toEqual(['name', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing', 'shortcut', 'nothing'])
   })
 
   it('a browser that keeps `on` for single-key shortcuts and nothing else answers in every interface and place as a browser that keeps nothing', async () => {
@@ -376,14 +376,25 @@ describe('what a typed letter does in the open place', () => {
     }
   })
 
-  it('in the simple UI the choice is read in Build and on a plain diagram alone, when a letter is first asked about there, once', async () => {
+  it('in the simple UI too it answers without reading the interface’s store, at either choice (a guard)', async () => {
+    for (const [letters, answer] of [['shape', 'name'], ['shortcuts', 'shortcut']] as const) {
+      localStorage.clear()
+      if (letters === 'shortcuts') localStorage.setItem(KEY, letters)
+      const page = await pageIn('lean')
+      page.useUI.setState(standsIn('observe'))
+      const store = vi.spyOn(page.useUI, 'getState')
+      expect([page.asks(true), store.mock.calls.length], letters).toEqual([answer, 0])
+    }
+  })
+
+  it('in the simple UI the choice is read when a letter is first asked about with the switch on, in whichever place, once', async () => {
     localStorage.setItem(KEY, 'shortcuts')
-    const runIsRead: Place[] = [...PLACES.filter((place) => place !== 'build' && place !== BASIC_PLACE), 'x-costs']
-    for (const drawn of ['build', BASIC_PLACE] as const) {
+    for (const first of [...PLACES, 'x-costs'] as Place[]) {
       const page = await pageIn('lean')
       const browser = vi.spyOn(Storage.prototype, 'getItem')
-      expect([runIsRead.map((place) => page.does(place, true)), readsOf(browser.mock.calls)], drawn).toEqual([Array(7).fill('shortcut'), 0])
-      expect([page.does(drawn, true), page.does('build', true), page.does(BASIC_PLACE, true), readsOf(browser.mock.calls)], drawn).toEqual(['shortcut', 'shortcut', 'shortcut', 1])
+      expect([page.does(first, false), readsOf(browser.mock.calls)], first).toEqual(['nothing', 0])
+      expect([page.does(first, true), readsOf(browser.mock.calls)], first).toEqual(['shortcut', 1])
+      expect([PLACES.map((place) => page.does(place, true)), readsOf(browser.mock.calls)], first).toEqual([Array(8).fill('shortcut'), 1])
       browser.mockRestore()
     }
   })

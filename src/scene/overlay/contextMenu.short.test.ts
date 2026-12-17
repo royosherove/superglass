@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { registerViewCommands } from '../../commands/defs/factory'
 import { ADD_HOME_LOOP, homeLoopCommands } from '../../commands/defs/homeLoop'
 import { TITLE } from '../../commands/defs/homeLoopWords'
 import { doc, resetApp, select, ui } from '../../commands/defs/testkit'
 import { splitDefs } from '../../commands/meta'
-import { registerCommands, runCommand, unregisterCommands } from '../../commands/registry'
+import { atEveryPlace } from '../../commands/letterPlacesTestkit'
+import { getCommand, isSingleKey, registerCommands, runCommand, setSingleKeysEnabled, unregisterCommands } from '../../commands/registry'
 import { createNode } from '../../model/defaults'
 import { groupsOf } from '../../model/group'
 import { homeLoopsOf } from '../../model/homeLoop'
 import { useDoc } from '../../store/docStore'
+import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import type { AppMode } from '../../store/uiStore'
 import { buildCommands } from '../../ui/factory/build/commands'
@@ -227,5 +229,40 @@ describe('"Add a loop" in the menu of exactly two shapes', () => {
     } finally {
       registerCommands(splitDefs(homeLoopCommands()))
     }
+  })
+})
+
+describe('the key of a row where a typed letter starts the name of a shape', () => {
+  /** The chat, on a letter and on a chord, and the tool Select, on a letter alone. */
+  const CHAT = 'agent.chat'
+  const SELECT = 'tool.select'
+  const keysOf = (id: string) => getCommand(id)!.keys!
+  const shown = () => [chordOf(CHAT), chordOf(SELECT)]
+
+  beforeEach(() => {
+    resetApp()
+    startShell('lean')
+  })
+
+  afterEach(() => {
+    setSingleKeysEnabled(true)
+    startShell('full')
+    resetApp()
+  })
+
+  it('is the other key of the command, or none, and the letter where a letter still runs its command', () => {
+    const [chatLetter, chatChord] = keysOf(CHAT)
+    expect([isSingleKey(chatLetter), isSingleKey(chatChord), keysOf(SELECT).every(isSingleKey)]).toEqual([true, false, true])
+    const met = atEveryPlace((letterDoes, where) => expect(shown(), where).toEqual(letterDoes === 'name' ? [chatChord, undefined] : [chatLetter, keysOf(SELECT)[0]]))
+    expect(new Set(met)).toEqual(new Set(['name', 'shortcut']))
+  })
+
+  it('is as it was with single-key shortcuts off, and in the advanced UI', () => {
+    const [chatLetter, chatChord] = keysOf(CHAT)
+    setSingleKeysEnabled(false)
+    atEveryPlace((_, where) => expect(shown(), where).toEqual(ui().appMode === 'factory' ? [chatChord, undefined] : [chatLetter, keysOf(SELECT)[0]]))
+    setSingleKeysEnabled(true)
+    startShell('full')
+    atEveryPlace((_, where) => expect(shown(), where).toEqual([chatLetter, keysOf(SELECT)[0]]))
   })
 })

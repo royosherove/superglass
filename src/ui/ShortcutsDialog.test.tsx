@@ -3,8 +3,12 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { atEveryPlace } from '../commands/letterPlacesTestkit'
 import { splitDefs } from '../commands/meta'
 import { registerCommands, setSingleKeysEnabled, unregisterCommands } from '../commands/registry'
+import { LETTERS_RUN_SHORTCUTS } from '../factory/words/leanLines'
+import { startShell } from '../store/shellChoice'
+import { chooseTypedLetters } from '../store/typedLetters'
 import { useUI } from '../store/uiStore'
 import { FROM_PATH_TITLE } from './factory/shellWords'
 import { ShortcutsDialog } from './ShortcutsDialog'
@@ -209,6 +213,55 @@ describe('the note under the filter', () => {
     act(() => setSingleKeysEnabled(false))
     expect(note()).toEqual(['Single-key shortcuts are off, so they are left out here. “Use single-key shortcuts” in the list of commands turns them back on: ', 'K'])
   })
+
+  describe('where a typed letter starts the name of a shape', () => {
+    const EVERY_COMMAND = 'Every command, with or without a shortcut, is in the list of commands: '
+    const LETTERS = 'view.shell.letters'
+    const reopen = (): void => {
+      act(() => useUI.getState().openDialog(null))
+      act(() => useUI.getState().openDialog('shortcuts'))
+    }
+
+    afterEach(() => {
+      act(() => {
+        unregisterCommands([LETTERS])
+        startShell('full')
+      })
+    })
+
+    it('says what a letter does there and names the command that turns the letters back, by its title as it is registered, with the key of the list of commands after it; elsewhere, and with single-key shortcuts off, its words of always', () => {
+      act(() => {
+        startShell('lean')
+        registerCommands(splitDefs([{ id: LETTERS, title: LETTERS_RUN_SHORTCUTS, group: 'View', run }]))
+      })
+      const met = atEveryPlace((letterDoes, where) => {
+        reopen()
+        expect(note(), where).toEqual([letterDoes === 'name' ? `A letter starts a shape’s name. “${LETTERS_RUN_SHORTCUTS}” turns the letters back into shortcuts. ` : EVERY_COMMAND, 'K'])
+      })
+      expect(new Set(met)).toEqual(new Set(['name', 'shortcut']))
+      act(() => setSingleKeysEnabled(false))
+      atEveryPlace((_, where) => {
+        reopen()
+        expect(note()[0], where).toContain('Single-key shortcuts are off')
+      })
+    })
+
+    it('says its words of always while that command is not registered, and in the advanced UI', () => {
+      act(() => startShell('lean'))
+      atEveryPlace((_, where) => {
+        reopen()
+        expect(note(), where).toEqual([EVERY_COMMAND, 'K'])
+      })
+      act(() => {
+        startShell('full')
+        registerCommands(splitDefs([{ id: LETTERS, title: LETTERS_RUN_SHORTCUTS, group: 'View', run }]))
+      })
+      atEveryPlace((_, where) => {
+        reopen()
+        expect(note(), where).toEqual([EVERY_COMMAND, 'K'])
+      })
+    })
+  })
 })
 
 describe('a key that two commands share', () => {
@@ -277,5 +330,38 @@ describe('the cheat sheet in Basic', () => {
     expect(document.querySelector('.cheatsheet .cheatsheet__caption')).toBeNull()
     // And no band: one run of columns with every group in it, as the sheet always was.
     expect(runs()).toEqual([{ band: false, sections: ['Tools', 'Flow', 'Factory', 'Help', 'Mouse'] }])
+  })
+})
+
+describe('the sheet where a typed letter starts the name of a shape', () => {
+  /** The rows of Tools as they read; in this registry the group holds the tool Select, on V alone. */
+  const tools = () => rows(section('Tools')).map(read)
+  const ON_ITS_LETTER = [['tool.select', 'Select tool', ['V']]]
+  const reopen = (): void => {
+    act(() => useUI.getState().openDialog(null))
+    act(() => useUI.getState().openDialog('shortcuts'))
+  }
+
+  afterEach(() => act(() => startShell('full')))
+
+  it('draws no row for a command on a single letter alone, and draws it the moment a person gives the letters back to the shortcuts, with the sheet open', () => {
+    act(() => startShell('lean'))
+    const met = atEveryPlace((letterDoes, where) => {
+      reopen()
+      expect(tools(), where).toEqual(letterDoes === 'name' ? [] : ON_ITS_LETTER)
+      if (letterDoes !== 'name') return
+      act(() => chooseTypedLetters('shortcuts'))
+      expect(tools(), `the letters given back: ${where}`).toEqual(ON_ITS_LETTER)
+      act(() => chooseTypedLetters('shape'))
+      expect(tools(), `and taken again: ${where}`).toEqual([])
+    })
+    expect(new Set(met)).toEqual(new Set(['name', 'shortcut']))
+  })
+
+  it('draws every row in the advanced UI, whatever the place', () => {
+    atEveryPlace((_, where) => {
+      reopen()
+      expect(tools(), where).toEqual(ON_ITS_LETTER)
+    })
   })
 })

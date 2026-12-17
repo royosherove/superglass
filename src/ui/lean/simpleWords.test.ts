@@ -104,7 +104,7 @@ describe('a sentence of the classic UI in the simple UI’s words', () => {
     expect(both(), 'the tool line failed').toEqual([AT_REST, HAND_SAYS])
   })
 
-  it('is handed the clause that typing adds a shape where a typed letter starts the name of a shape and the tool line stands: Build’s sentence on an empty drawing says it, at the foot too; given the letters to the shortcuts, with single-key shortcuts off and in a place where a run is read the sentence names “Shape…” before the key; with the interface hidden, where the tool line failed and in the classic UI it is the classic sentence', () => {
+  it('is handed the clause that typing adds a shape where a typed letter starts the name of a shape and the tool line stands: Build’s sentence on an empty drawing says it, at the foot too; given the letters to the shortcuts and with single-key shortcuts off the sentence names “Shape…” before the key; in a place where a run is read it says what it says in Build; with the interface hidden, where the tool line failed and in the classic UI it is the classic sentence', () => {
     const typed = `${TYPE_ADDS_A_SHAPE}, or double-click the stage and type.`
     const byShape = `Press “${SHAPE}” or / to add a shape by its name, or double-click the stage and type.`
     const says = () => [inSimpleWords(AT_REST), footInSimpleWords(AT_REST)]
@@ -120,7 +120,7 @@ describe('a sentence of the classic UI in the simple UI’s words', () => {
     expect(says(), 'single-key shortcuts off').toEqual([byShape, byShape])
     setSingleKeysEnabled(true)
     useUI.setState({ factoryView: 'simulate' })
-    expect(says(), 'a run is read').toEqual([byShape, byShape])
+    expect(says(), 'a run is read').toEqual([typed, typed])
     useUI.setState({ factoryView: 'build' })
     expect(says(), 'back where a drawing is made').toEqual([typed, typed])
     useUI.setState({ showUI: false })

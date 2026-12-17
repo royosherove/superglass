@@ -524,6 +524,14 @@ describe('the folder, where a file has either ending of an extension\'s file', (
     expect(await files()).toEqual([`x-new${WRITTEN}`, `x-old${OTHER}`])
   })
 
+  it('names the files of an id that has two each on one line, its marks written out', async () => {
+    const id = `x-a${String.fromCharCode(0x202e)}b${String.fromCharCode(0x200b)}`
+    await mkdir(folder, { recursive: true })
+    for (const end of TECH.extension.read) await writeFile(path.join(folder, `${id}${end}`), JSON.stringify(view()))
+    const { body } = await call('GET', '/api/extensions')
+    expect(body.extensions.map((row: { id: string; fault: string }) => [row.id, row.fault])).toEqual([[id, twoFiles('x-a\\u202eb\\u200b')]])
+  })
+
   it('lists an id that has a file under both endings once, with the sentence that names both files, and reads, changes, switches, takes out and puts back nothing of it: both files and the kept states are as they were', async () => {
     await keptUnderTheOther()
     await copyFile(other('x-costs'), written('x-costs'))

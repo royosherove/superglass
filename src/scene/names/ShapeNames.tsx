@@ -12,7 +12,6 @@ import type { WorkspaceNames } from '../../model/linkedDiagram'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { wordsAreAll } from '../../model/wordsAreAll'
 import { useDoc } from '../../store/docStore'
-import { isNodeShown } from '../../store/selectors'
 import { useDocWithShapesOnStage, withShapesOnStage } from '../../store/shapeOnStage'
 import { freshSession, useUI } from '../../store/uiStore'
 import { useWorkspaceNames } from '../../ui/linkedDiagram/workspaceNames'
@@ -41,7 +40,7 @@ import { surfacesKey } from '../stage/sheets/surface'
 import type { SheetsUI } from '../stage/sheets/surface'
 import { wallClock } from '../stage/sheets/wallClock'
 import { useGraphicsEpoch } from '../stageSurface'
-import { NOTHING_SAID, noteLines, noteNamesUnder, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
+import { nameAsDrawn, nameCounts, namesForEverything, NOTHING_SAID, noteLines, noteNamesUnder, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
 import { lineHangs, namesComeFirst, NO_LINES_PLACED, placeLines } from './linesAfter'
 import type { LineAsk, LinesPlaced } from './linesAfter'
 import type { SmallName } from './index'
@@ -571,6 +570,8 @@ function Names() {
     delta: number
     last: number
     clip: boolean
+    /** The picture whose names were last laid out as for everything (`namesForEverything`); 0: none. */
+    everything: number
     fresh: boolean
     freshUntil: number
     arrivals: number
@@ -592,6 +593,7 @@ function Names() {
     delta: 0,
     last: 0,
     clip: false,
+    everything: 0,
     fresh: true,
     freshUntil: 0,
     arrivals: 0,
@@ -849,6 +851,16 @@ function Names() {
       seen.refresh = true
       seen.refreshedAt = now
     }
+    // A picture in the frame of the whole diagram with shapes out of sight: every name is counted. In its first
+    // drawing nothing is kept, as while a drawing opens: the names come from the order alone. Its later drawings
+    // keep those places: the two steps by which the picture of everything comes to its names. No name goes back
+    // to where it stood on the stage among the few.
+    const everything = namesForEverything()
+    const opens = everything > 0 && seen.everything !== everything
+    seen.everything = everything
+    const keptBefore = seen.fresh
+    if (opens) seen.fresh = true
+    if (everything > 0) seen.atHome = false
     // The shape pointed at, and the shapes the pointer left less than 0.3 s ago. Pointing does not count in a capture.
     const hovered = capture ? null : ui.hoveredNodeId
     const left = pointer.current.left
@@ -861,6 +873,8 @@ function Names() {
     state.pointed = hovered
     // No fade for a person who asked for reduced motion, nor in a single picture.
     state.whole = prefersStill() || single
+    // Nor where the names of a picture open: each is where the order has it at once.
+    if (opens) state.whole = true
     const stepped = stepShapes()
 
     // Every shape that is drawn, as it is seen; and of those the names that are small.
@@ -923,7 +937,7 @@ function Names() {
     const bases = new Map<ID, number>()
     for (const node of Object.values(doc.nodes)) {
       const { id } = node
-      if (!isLayerVisible(doc, node.layerId) || !isNodeShown(id)) continue
+      if (!isLayerVisible(doc, node.layerId) || !nameCounts(id)) continue
       const look = stationLook(id)
       if (look.emphasis < 0.999) othersBack = true
       // Not on a layer that is a ghost, cut away or not revealed, nor behind a floor: nobody sees the shape.
@@ -970,7 +984,7 @@ function Names() {
         if (sign) signs.push(sign)
       }
       const named = namedRef.current.get(id)
-      const small = smallName(id)
+      const small = nameAsDrawn(id)
       // The line the shape wears, where the lines' own sums hang it. With nothing chosen it is the names' business
       // (a name stands where its line has room). With a choice on it is that only where the shape wears the very
       // line with nothing chosen too; every other line has the room the names leave, the line of a shape with no
@@ -1106,7 +1120,8 @@ function Names() {
     // While nothing is kept the bars are read as they stand in this very drawing: the answer of a quarter of a
     // second ago is the other interface's, or that of a stage that had not yet its size, and where motion is
     // reduced nothing asks for the next drawing until the diagram has arrived.
-    if (!captionIsBare(ui)) before.push(...stageBars(seen.fresh))
+    // The names of a picture open among the bars of the interface, as the names of the stage opened among them.
+    if (!captionIsBare(ui) || (opens && !captionIsBare({ ...ui, exporting: false }))) before.push(...stageBars(seen.fresh))
     // And every text and note that this drawing shows: a name laid over one would hide its words. The name of a shape that stands on one may lie on it.
     const notes = textAndNoteBoxes(shapes, doc.nodes)
     before.push(...notes)
@@ -1225,6 +1240,8 @@ function Names() {
     state.settled = resting && !capture && inHand.size === 0 && ui.selection.nodeIds.length === 0 && ui.selection.edgeIds.length === 0
     // The first layout at rest is the one from the order alone: from here on a name keeps its place.
     if (resting && !capture && now >= seen.freshUntil) seen.fresh = false
+    // The opening of a picture's names is this one drawing's.
+    if (opens) seen.fresh = keptBefore
     const boxes: Box[] = []
     for (const put of state.layout.names.values()) if (put.hand) boxes.push(put.box)
     setTextBoxes('hand', boxes)
@@ -1270,7 +1287,10 @@ function Names() {
     let again = pointer.current.left.size > 0 || (layout.taken?.size ?? 0) > 0
     for (const named of namedRef.current.values()) {
       const small = smallName(named.id)
-      const put = small && named.spot ? (layout.names.get(named.id) ?? null) : null
+      // What the layout gave the name. A shape out of sight has a place only in a layout as for everything: it is kept
+      // for the next drawing of that picture and told to what gives way to names, as in the picture of everything,
+      // and never drawn: a plate is made for a small name alone.
+      const put = named.spot ? (layout.names.get(named.id) ?? null) : null
       const plate = named.plate
       const drawn = !!plate && plate.mesh.visible
       if (state.settled) {

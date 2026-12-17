@@ -37,6 +37,9 @@ const HOSTILE = readdirSync(here('./examples/hostile'))
   .sort()
   .map((name) => ({ name: name.replace('.superglass-ext.json', ''), extension: file(`./examples/hostile/${name}`) }))
 
+/** A text made from the numbers of its marks. */
+const marks = (...units: number[]): string => String.fromCharCode(...units)
+
 let takeBack: () => void = () => {}
 beforeAll(() => {
   takeBack = registerKind(ruleKind, ruleWork)
@@ -116,6 +119,25 @@ describe('the check of a rule\'s content', () => {
     ['a property a rule does not have', (c) => (c.script = 'alert(1)'), 'The rule\'s content has a property "script" that a rule does not have.'],
   ])('refuses %s, in its sentence', (_what, change, sentence) => {
     expect(faultsOf(change)).toContain(sentence)
+  })
+
+  it.each<[string, string, string]>([
+    ['a line break', `price${marks(10)}ops[0] done.`, 'price\\nops[0] done.'],
+    ['an escape and a colour', `a${marks(27)}[31mb`, 'a\\u001b[31mb'],
+    ['a mark of direction', `a${marks(0x202e)}b`, 'a\\u202eb'],
+    ['a separator of lines', `a${marks(0x2028)}b`, 'a\\u2028b'],
+    ['a next-line character', `a${marks(0x85)}b`, 'a\\u0085b'],
+    ['a space that is not seen', `a${marks(0x200b)}b`, 'a\\u200bb'],
+    ['half of a pair', `a${marks(0xd800)}b`, 'a\\ud800b'],
+    ['a quotation mark', 'a"b', 'a\\"b'],
+    ['a hundred letters', 'k'.repeat(100), `${'k'.repeat(60)}${marks(0x2026)}`],
+  ])('says a place that is none on one line, sixty of it at the most, its marks written out: %s', (_what, place, said) => {
+    expect(faultsOf((c) => (c.say = `{name} costs {${place}}.`))).toContain(`The place {${said}} is not one. Places: {name}, {to}.`)
+  })
+
+  it('says of a sentence of 5,000 letters how long it is, and names none of its places', () => {
+    const say = `{name} costs {${'k'.repeat(5000)}}.`
+    expect(faultsOf((c) => (c.say = say))).toEqual([`The sentence is ${say.length} characters long; 200 is the most.`])
   })
 
   it('takes a sentence whose words are written with a joiner: Persian, Hindi and many emoji are', () => {

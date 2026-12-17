@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { LETTERS_RUN_SHORTCUTS, lettersRunShortcuts, lettersStartNames, noShapeFound, SHAPE, SHAPE_SAYS, SHAPE_SAYS_TYPED, TYPE_ADDS_A_SHAPE, typeItsName, underFind } from '../src/factory/words/leanLines.ts'
+import { LETTERS_RUN_SHORTCUTS, lettersRunShortcuts, lettersStartNames, noShapeFound, SHAPE, SHAPE_SAYS, SHAPE_SAYS_TYPED, TYPE_ADDS_A_SHAPE, typeItsName, underFind, MENU as MENU_WORD } from '../src/factory/words/leanLines.ts'
+import { observeSaysInSimple } from '../src/factory/words/shellSwitch.ts'
 import { appIsUp, edgeCount, ENTER_WORD, lastNodeIds, nodeCount, openApp, settled, ui, viewAtRest } from './helpers.ts'
 import { PLAY_KEY } from './keys.ts'
 
@@ -659,4 +660,268 @@ test('one letter typed on the drawing and Escape: the line says once how typed l
   await page.keyboard.press('Escape')
   await expect(page.locator(LIST)).toHaveCount(0)
   expect(await messages(page)).not.toContain(said)
+})
+
+/** “Show grid”, on a letter alone; the chat, on a letter and on a chord; the sheet of keys. */
+const GRID = 'view.grid'
+const SHEET = 'help.shortcuts'
+const EVERY_COMMAND = 'Every command, with or without a shortcut, is in the list of commands: '
+const TURN_OFF = 'Turn off if you dictate or keys get pressed by accident'
+const SHEET_CHORDS = '.cheatsheet .cheatsheet__keys .k-kbd'
+const isLetter = (cap: string): boolean => /^\p{L}$/u.test(cap)
+
+/** The key that the row of “Show grid” shows in the menu View, under Canvas, opened by the pointer and closed again: its caps, none where it shows no key. */
+async function gridKeyInMenu(page: Page): Promise<string[]> {
+  if (await page.locator('.app--lean').count()) {
+    await page.getByTestId('lean-top').getByRole('button', { name: MENU_WORD, exact: true }).click()
+    await page.getByRole('menuitem', { name: 'View', exact: true }).hover()
+  } else await page.getByRole('menubar').getByRole('menuitem', { name: 'View', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Canvas', exact: true }).hover()
+  const row = page.locator(`.k-menu [data-menu-command="${GRID}"]`)
+  await expect(row).toBeVisible()
+  const caps = await row.locator('.k-kbd__key').allTextContents()
+  for (let n = 0; n < 3 && (await page.locator('.k-menu').count()) > 0; n++) await page.keyboard.press('Escape')
+  await expect(page.locator('.k-menu')).toHaveCount(0)
+  return caps
+}
+
+/** The sheet of keys, opened by its command and closed again: every key it shows, each as its caps, and the sentence beside its filter. */
+async function theSheet(page: Page): Promise<{ keys: string[][]; line: string }> {
+  expect(await page.evaluate((id) => window.__app.runCommand(id) as boolean, SHEET)).toBe(true)
+  await expect(page.locator(SHEET_CHORDS).first()).toBeVisible()
+  const keys = await page.locator(SHEET_CHORDS).evaluateAll((chords) => chords.map((chord) => [...chord.querySelectorAll('.k-kbd__key')].map((cap) => cap.textContent ?? '')))
+  const line = await page.locator('.cheatsheet__note').evaluate((note) => note.firstChild?.textContent ?? '')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.cheatsheet')).toHaveCount(0)
+  return { keys, line }
+}
+
+/** A row of the list of commands, found by its title typed: the caps of its key and its second line, whole; the list is closed again. */
+async function rowInList(page: Page, command: string): Promise<{ caps: string[]; secondLine: string | null }> {
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.locator('.palette input').fill(await titleOf(page, command))
+  const row = page.locator(`.palette [data-command="${command}"]`)
+  await expect(row).toBeVisible()
+  const caps = await row.locator('.palette__keys .k-kbd__key').allTextContents()
+  const secondLine = await row.locator('.palette__hint').getAttribute('title')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.palette')).toHaveCount(0)
+  return { caps, secondLine }
+}
+
+test('where a typed letter starts a name no menu, key cap or row of the sheet of keys shows a single letter as a shortcut; after the command that gives the letters to the shortcuts they are shown again', async ({ page }) => {
+  await openApp(page, BUILD_WITH_SHAPES)
+  await viewAtRest(page)
+  // A letter starts a name here: it opens the list of shapes.
+  await page.keyboard.press('g')
+  await expect(page.locator(FIELD)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.locator(LIST)).toHaveCount(0)
+
+  expect(await gridKeyInMenu(page), 'the menu: “Show grid” shows no key').toEqual([])
+  const chat = (await rowInList(page, CHAT)).caps
+  expect(chat.length, 'the list of commands: the chat shows a chord').toBeGreaterThan(1)
+  expect(chat.at(-1)).toBe('J')
+  const { keys: sheet, line } = await theSheet(page)
+  expect(sheet.filter((caps) => caps.length === 1 && isLetter(caps[0])), 'the sheet: no key that is a single letter').toEqual([])
+  expect(sheet.some((caps) => caps.length === 1 && /^\d$/.test(caps[0])), 'the sheet: a digit stands').toBe(true)
+  expect(sheet.some((caps) => caps.length === 2 && isLetter(caps[1]) && !isLetter(caps[0]) && caps[0] !== 'Ctrl' && caps[0] !== 'Alt'), 'the sheet: Shift with a letter stands').toBe(true)
+  expect(line, 'the sheet says what a letter does and what turns it back').toBe(`A letter starts a shape’s name. “${await titleOf(page, LETTERS)}” turns the letters back into shortcuts. `)
+  expect((await rowInList(page, SINGLE_KEYS)).secondLine, 'the switch of single keys says what a letter does').toBe(`On. A letter opens the list of shapes. ${TURN_OFF}`)
+
+  // The letters given back to the shortcuts: each is shown again at once.
+  expect(await page.evaluate((id) => window.__app.runCommand(id) as boolean, LETTERS)).toBe(true)
+  expect(await ticked(page)).toBe(true)
+  expect(await gridKeyInMenu(page), 'the menu, the letters given back').toEqual(['G'])
+  expect((await rowInList(page, CHAT)).caps, 'the list of commands, the letters given back').toEqual(['J'])
+  expect((await rowInList(page, SINGLE_KEYS)).secondLine, 'the switch of single keys, the letters given back').toBe(`On. ${TURN_OFF}`)
+  const back = await theSheet(page)
+  expect(back.keys.some((caps) => caps.length === 1 && isLetter(caps[0])), 'the sheet, the letters given back').toBe(true)
+  expect(back.line, 'the sheet, the letters given back').toBe(EVERY_COMMAND)
+
+  // And taken again by the same command: gone at once.
+  expect(await page.evaluate((id) => window.__app.runCommand(id) as boolean, LETTERS)).toBe(true)
+  expect(await ticked(page)).toBe(false)
+  expect(await gridKeyInMenu(page), 'the menu, the letters with the names again').toEqual([])
+
+  // The advanced UI shows the letter, as it always did.
+  await openApp(page, ADVANCED_WITH_SHAPES)
+  await viewAtRest(page)
+  expect(await gridKeyInMenu(page), 'the advanced UI').toEqual(['G'])
+})
+
+/*
+ * AND WHERE A RUN IS READ: in Observe, Story, Simulate, Bottleneck, Phases and Movie of the simple UI a small letter
+ * opens the same list and no letter runs a shortcut, on the example that has a run, each read once the view rests.
+ */
+
+/** The example with a run in one view of AI factory, in the simple UI unless the advanced one is named. */
+const watched = (view: string, shell: 'lean' | 'full' = 'lean') => `shell=${shell}&sample=ai-software-factory&view=${view}&mode=2d`
+/** The chip of the place line that says a stop at a breakpoint: its sentence and its count. */
+const STOP = '[data-testid="lean-place"] [data-testid="lean-chip-stop"]'
+const STOP_SAYS = `${STOP} .lean-chip__words, ${STOP} .lean-chip__count`
+/** The commands whose keys the cases press as the page names them. */
+const BREAKPOINT = 'debug.breakpoint'
+const NEXT_STEP = 'run.stepForward'
+const TO_START = 'run.restart'
+const RECORD = 'factory.dock'
+const SEND_ONE = 'run.sendOne'
+
+/** The run is worked out and stands on the stage. */
+const runIsReady = (page: Page) =>
+  page.waitForFunction(
+    () => {
+      const run = window.__app.factory?.useRun?.getState()
+      return run?.status === 'ready' && run.run !== null
+    },
+    null,
+    { timeout: 100_000 },
+  )
+/** Observe of the simple UI with its run ready, or of the advanced UI, at rest. */
+async function inObserve(page: Page, shell: 'lean' | 'full' = 'lean'): Promise<void> {
+  await openApp(page, watched('observe', shell))
+  await runIsReady(page)
+  await viewAtRest(page)
+}
+/** The drawing as its file holds it, with how many steps Undo has. */
+const drawing = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const { doc, past } = window.__app.useDoc.getState()
+    return JSON.stringify([doc, past.length])
+  })
+/** How many pieces of work a person sent into the run: the run's own count, which it has once one was sent. */
+const sent = (page: Page): Promise<number> => page.evaluate(() => Number(window.__app.factory.useRun.getState().run?.sent ?? 0))
+/** Where the playhead stands. */
+const time = (page: Page): Promise<number> => page.evaluate(() => window.__app.factory.useRun.getState().time as number)
+/** The first key of a command, as the page's own registry has it. */
+const keyOf = (page: Page, id: string): Promise<string> => page.evaluate((command) => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((one) => one.id === command)!.keys![0], id)
+/** What the status sentence of Observe says of the record while it is closed, where the record has this key. */
+const recordSays = (key: string) => observeSaysInSimple('', { shown: true }, { shown: false, key })
+/** No shape is in the hand. */
+async function nothingInHand(page: Page): Promise<void> {
+  expect([await inHand(page), (await placing(page)) ?? null]).toEqual(['select', null])
+}
+
+test('in Observe the word agent typed on the drawing with no pause opens the list of shapes with the word in its field and runs no shortcut: no shape is in the hand, the drawing is unchanged and no work is sent; Escape closes the list and Space plays', async ({ page }) => {
+  await inObserve(page)
+  const [before, file, work] = [await turnedByShortcuts(page), await drawing(page), await sent(page)]
+
+  await page.keyboard.type('agent')
+  await expect(page.locator(FIELD)).toBeFocused()
+  await expect(page.locator(FIELD)).toHaveValue('agent')
+  await runIsReady(page)
+  await nothingInHand(page)
+  expect([await turnedByShortcuts(page), await drawing(page), await sent(page)]).toEqual([before, file, work])
+
+  await page.keyboard.press('Escape')
+  await expect(page.locator(LIST)).toHaveCount(0)
+  expect(await drawing(page)).toBe(file)
+  await page.keyboard.press(PLAY_KEY)
+  await expect.poll(() => plays(page)).toBe(true)
+})
+
+test('at a stop of a breakpoint a letter opens the list of shapes, Escape closes it, the chip still says the stop and Space plays on', async ({ page }) => {
+  await inObserve(page)
+  // A breakpoint on one shape by its command, the shape let go, and Play: the run stands at the stop.
+  await page.evaluate(() => {
+    const { useDoc, useUI } = window.__app
+    const shapes = Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>
+    useUI.getState().select({ nodeIds: [shapes.find((one) => one.label === 'Review agent')!.id], edgeIds: [] })
+  })
+  expect(await run(page, BREAKPOINT)).toBe(true)
+  await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
+  const from = await time(page)
+  await page.keyboard.press(PLAY_KEY)
+  await page.waitForFunction(
+    (was) => {
+      const state = window.__app.factory.useRun.getState()
+      return !state.playing && state.time !== was
+    },
+    from,
+    { timeout: 100_000 },
+  )
+  await viewAtRest(page)
+  await expect(page.locator(STOP)).toBeVisible()
+  const [stop, at, file] = [await page.locator(STOP_SAYS).allInnerTexts(), await time(page), await drawing(page)]
+  expect(stop.join(' ')).toMatch(/\S/)
+
+  await page.keyboard.press('a')
+  await expect(page.locator(FIELD)).toHaveValue('a')
+  await page.keyboard.press('Escape')
+  await expect(page.locator(LIST)).toHaveCount(0)
+  expect([await page.locator(STOP_SAYS).allInnerTexts(), await time(page), await drawing(page)]).toEqual([stop, at, file])
+
+  await page.keyboard.press(PLAY_KEY)
+  await page.waitForFunction((was) => (window.__app.factory.useRun.getState().time as number) > was, at)
+})
+
+test('the list opens in each place where a run is read', async ({ page }) => {
+  for (const view of ['story', 'simulate', 'bottleneck', 'phases', 'movie']) {
+    await openApp(page, watched(view))
+    await viewAtRest(page)
+    await expect(page.locator(LINE), view).toBeVisible()
+    const file = await drawing(page)
+    await page.keyboard.press('q')
+    await expect(page.locator(FIELD), view).toHaveValue('q')
+    await nothingInHand(page)
+    await page.keyboard.press('Escape')
+    await expect(page.locator(LIST), view).toHaveCount(0)
+    expect(await drawing(page), view).toBe(file)
+  }
+})
+
+test('a letter beside the stepping keys opens the list and the next sign goes into its field', async ({ page }) => {
+  await inObserve(page)
+  expect(await run(page, TO_START)).toBe(true)
+  await viewAtRest(page)
+  const [step, at] = [await keyOf(page, NEXT_STEP), await time(page)]
+
+  await page.keyboard.press('l')
+  await expect(page.locator(FIELD)).toHaveValue('l')
+  await page.keyboard.press(step)
+  await expect(page.locator(FIELD)).toHaveValue(`l${step}`)
+  expect(await time(page)).toBe(at)
+
+  await page.keyboard.press('Escape')
+  await expect(page.locator(LIST)).toHaveCount(0)
+  await page.keyboard.press(step)
+  await page.waitForFunction((was) => (window.__app.factory.useRun.getState().time as number) > was, at)
+})
+
+test('with the letters given back to the shortcuts a letter runs its shortcut in Observe, and the key of the record is printed and works again', async ({ page }) => {
+  await inObserve(page)
+  const [work, record, send] = [await sent(page), await keyOf(page, RECORD), await keyOf(page, SEND_ONE)]
+  await expect(page.locator(SENTENCE)).not.toContainText(recordSays(record))
+
+  expect(await run(page, LETTERS)).toBe(true)
+  await page.keyboard.press(send.toLowerCase())
+  await expect.poll(() => sent(page)).toBe(work + 1)
+  await expect(page.locator(LIST)).toHaveCount(0)
+
+  await expect(page.locator(SENTENCE)).toContainText(recordSays(record))
+  await page.keyboard.press(record.toLowerCase())
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().dock.observe.open as boolean)).toBe(true)
+  await expect(page.locator('.app__dock')).toBeVisible()
+})
+
+test('with single-key shortcuts off a letter opens nothing in Observe', async ({ page }) => {
+  await inObserve(page)
+  expect(await run(page, SINGLE_KEYS)).toBe(true)
+  await settled(page)
+  const [before, file, work] = [await turnedByShortcuts(page), await drawing(page), await sent(page)]
+
+  await page.keyboard.type('agent')
+  await settled(page)
+  await runIsReady(page)
+  await expect(page.locator(LIST)).toHaveCount(0)
+  expect([await turnedByShortcuts(page), await drawing(page), await sent(page)]).toEqual([before, file, work])
+})
+
+test('in the advanced UI e sends a piece of work in Observe, as before, and no list of the simple UI is in the page', async ({ page }) => {
+  await inObserve(page, 'full')
+  const [work, send] = [await sent(page), await keyOf(page, SEND_ONE)]
+  await page.keyboard.press(send.toLowerCase())
+  await expect.poll(() => sent(page)).toBe(work + 1)
+  await expect(page.locator(LIST)).toHaveCount(0)
+  await expect(page.locator(LINE)).toHaveCount(0)
 })

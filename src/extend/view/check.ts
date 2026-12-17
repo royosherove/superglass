@@ -1,4 +1,4 @@
-import { show } from '../../api/fields'
+import { show, showBare } from '../../api/fields'
 import type { MeasureId } from '../../model/types'
 import type { FactsBlock, RowsOf, TableBlock, ViewBlock, ViewCard, ViewContent, ViewFact, ViewOrder, ViewPlates, ViewPlays, ViewWhere } from './types'
 import { BLOCKS_BUILT, fieldOf, fieldsOf, PLACE, PLACES, ROWS_BUILT, SHAPE_MEASURES, VIEW_BLOCKS, VIEW_ICONS, VIEW_LENSES, VIEW_LIMITS, VIEW_MEASURES } from './vocabulary'
@@ -161,7 +161,7 @@ function places(sentence: string, what: string, of: PlacesOf, faults: Faults): v
     const place = match[1].trim()
     if (seen.has(place)) continue
     seen.add(place)
-    const said = `{${place.length > 40 ? `${place.slice(0, 40)}…` : place}}`
+    const said = `{${showBare(place)}}`
     if (place === 'scenario') continue
     if (place === 'count') {
       if (!of.table) faults.add("The place {count} counts the rows of the view's first table, and this view has no table.")

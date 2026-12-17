@@ -1,5 +1,6 @@
 import type { Object3D } from 'three'
 import type { ID } from '../../model/types'
+import { isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { invalidate } from '../bridge'
 import type { Box } from '../factory/plateLayout'
@@ -25,6 +26,8 @@ export interface SmallName {
 }
 
 const small = new Map<ID, SmallName>()
+/** The names of the shapes that "show only" has put out of sight, as each was drawn when it went. */
+const outOfSight = new Map<ID, NameDrawn>()
 /** Counts every name that came or went: whoever keeps a list made from them makes it again. */
 let handed = 0
 
@@ -36,14 +39,58 @@ let handed = 0
 export function registerSmallName(id: ID, name: SmallName): () => void {
   if (!useUI.getState().names) return () => undefined
   small.set(id, name)
+  // With nothing out of sight nothing is kept; a shape that is back is asked by the name it has now.
+  if (useUI.getState().shownNodeIds === null) outOfSight.clear()
+  else outOfSight.delete(id)
   handed++
   invalidate()
   return () => {
     if (small.get(id) !== name) return
     small.delete(id)
+    if (!isNodeShown(id)) outOfSight.set(id, { drawnAt: name.drawnAt, lies: name.lies })
     handed++
     invalidate()
   }
+}
+
+/** What the layout asks a name by: the size it is drawn at, and whether it lies flat. */
+export type NameDrawn = Pick<SmallName, 'drawnAt' | 'lies'>
+
+/** Counts the pictures that asked for the names of everything; 0 while none is being drawn. */
+let pictures = 0
+let forEverything = 0
+
+/**
+ * Said by a picture that keeps the frame of the whole diagram: while it is drawn the names are laid out as for
+ * everything, the shapes that "show only" has put out of sight included, so that a name stands where the picture
+ * of everything has it. Only the names of the shapes on the stage are drawn. Answers the function that takes it
+ * back. With nothing out of sight nothing is said.
+ */
+export function layNamesAsForEverything(): () => void {
+  if (useUI.getState().shownNodeIds === null) return () => undefined
+  const picture = ++pictures
+  forEverything = picture
+  return () => {
+    if (forEverything === picture) forEverything = 0
+  }
+}
+
+/** The picture that the names are laid out as for everything for, by its number; 0 on a stage with no such picture. */
+export function namesForEverything(): number {
+  return forEverything
+}
+
+/** Whether the layout of the names counts a shape: it is on the stage, or the names are laid out as for everything. */
+export function nameCounts(id: ID): boolean {
+  return forEverything > 0 || isNodeShown(id)
+}
+
+/**
+ * What the layout asks the name of a shape by. For a shape out of sight in a layout as for everything: its name
+ * as it was drawn when the shape went. A shape that was never on the stage has none.
+ */
+export function nameAsDrawn(id: ID): NameDrawn | undefined {
+  return small.get(id) ?? (forEverything > 0 ? outOfSight.get(id) : undefined)
 }
 
 /** The small name of a shape, where it has handed itself over. */

@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { CLASSIC_THEME, registerShapeTheme, shapeThemes } from '../../art'
 import type { ShapeTheme } from '../../art'
+import { atEveryPlace } from '../../commands/letterPlacesTestkit'
+import { setSingleKeysEnabled } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
 import { NO_LOAD_TO_PLAY, PLAY_ALL_TITLE } from '../../factory/words/loadTitles'
 import type { MenuActionItem, MenuItem } from '../kit'
 import { BACKGROUNDS, CONCEPT_GROUPS, CONCEPTS, createDocument } from '../../model/defaults'
 import type { ArchDocument, CameraPose } from '../../model/types'
 import { NEXT_TITLE } from '../../runDebug/words'
+import { startShell } from '../../store/shellChoice'
 import { FACTORY_LENSES, FACTORY_VIEWS } from '../../store/uiStore'
 import { COMPARE_AS_DRAWN_TITLE, DOCK_TITLE, FOLLOW_TITLE, RUN_AGAIN_TITLE, SHAPES_SHOW, WAITS_TITLE } from '../factory/shellWords'
 import { FACTORY_VIEW_INFO } from '../factory/views'
@@ -153,6 +156,20 @@ describe('resolveMenu', () => {
       chord: '1',
       enabled: true,
     })
+  })
+
+  it('shows no single letter where a typed letter starts a name: the other key of the command or none; with single-key shortcuts off and in the advanced UI every row is as it was', () => {
+    const lookup = context([command('view.grid', { keys: ['G'] }), command('view.snap', { keys: ['Shift+G'] }), command('view.fit', { keys: ['F', '1'] })])
+    const chords = () => ['view.grid', 'view.snap', 'view.fit'].map((id) => findCommand(resolveMenu(menu('view'), lookup), id).chord)
+    const firstKeys = ['G', 'Shift+G', 'F']
+    startShell('lean')
+    const met = atEveryPlace((letterDoes, where) => expect(chords(), where).toEqual(letterDoes === 'name' ? [undefined, 'Shift+G', '1'] : firstKeys))
+    expect(new Set(met)).toEqual(new Set(['name', 'shortcut']))
+    setSingleKeysEnabled(false)
+    atEveryPlace((_, where) => expect(chords(), where).toEqual(firstKeys))
+    setSingleKeysEnabled(true)
+    startShell('full')
+    atEveryPlace((_, where) => expect(chords(), where).toEqual(firstKeys))
   })
 
   it('falls back to its own wording only while a command is missing', () => {

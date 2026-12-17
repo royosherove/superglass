@@ -9,9 +9,9 @@ import {
   classicBarsAre,
   KEEPING_SAYS,
   LETTERS_RUN_SHORTCUTS,
+  LETTERS_START_A_NAME,
   lettersDoNothing,
   lettersRunShortcuts,
-  lettersStartAName,
   noLongerKept,
   staysOpen,
 } from '../../factory/words/leanLines'
@@ -21,7 +21,7 @@ import { dockOnScreen } from '../../scene/stageRoom/fixedOnPage'
 import { leanInUse, onShellChange } from '../../store/shellChoice'
 import { chooseTypedLetters, typedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
-import { BASIC_PLACE, classicBarsHere, placeNow, setClassicBars } from '../chrome/leanPlace'
+import { classicBarsHere, placeNow, setClassicBars } from '../chrome/leanPlace'
 import { openShapes, placeLineStands } from '../chrome/leanStands'
 import { sheetPage, sidePanelOnScreen } from '../sidePanel/away'
 import { pageName, panelName, placeName } from './moreRows'
@@ -55,12 +55,12 @@ function sayKept(keeps: boolean, what: string): void {
   toast(keeps ? staysOpen(what, place) : noLongerKept(what, place))
 }
 
-/** What a typed letter does from now on where a drawing is made: nothing while single-key shortcuts are off, else what the choice gives it. */
+/** What a typed letter does from now on: nothing while single-key shortcuts are off, else what the choice gives it. */
 function lettersSay(): string {
   const find = shortcutLabel(FIND_A_COMMAND)
   const single = getCommand('help.singleKeys')
   if (single && !singleKeysEnabled()) return lettersDoNothing(find, single.title)
-  return typedLetters() === 'shape' ? lettersStartAName(placeName('build'), placeName(BASIC_PLACE)) : lettersRunShortcuts(find)
+  return typedLetters() === 'shape' ? LETTERS_START_A_NAME : lettersRunShortcuts(find)
 }
 
 function defs(): CommandDef[] {

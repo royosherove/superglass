@@ -356,8 +356,8 @@ export const noLongerKept = (what: string, place: string): string => `${leading(
 export const classicBarsAre = (on: boolean, place: string): string => (on ? `${leading(FULL)} bars are on in ${place}. “${CLASSIC_BARS_HERE}” in ${MORE} takes them off.` : `${leading(FULL)} bars are off in ${place}.`)
 /** The command that gives the typed letters to the shortcuts, ticked while they are theirs; again gives them back to the names of shapes. */
 export const LETTERS_RUN_SHORTCUTS = 'Typed letters run shortcuts'
-/** What a typed letter does while it starts the name of a shape; `build`, `basic`: the two places where a drawing is made, as their tabs name them. */
-export const lettersStartAName = (build: string, basic: string): string => `In ${build} and ${basic}, type on the drawing and the list of shapes opens with what you typed. Shift with a letter is still a shortcut.`
+/** What a typed letter does while it starts the name of a shape, in every place. */
+export const LETTERS_START_A_NAME = 'Type on the drawing and the list of shapes opens with what you typed. Shift with a letter is still a shortcut.'
 /** What it does while it runs its shortcut; `find`: the key of the list of commands, left out where it has none. */
 export const lettersRunShortcuts = (find: string | undefined): string => `A letter runs its shortcut, as in the ${FULL_UI}.${find ? ` ${find} adds a shape by its name.` : ''}`
 /** What it does while single-key shortcuts are off, and the way back; `single`: the title of the command that turns them on. */

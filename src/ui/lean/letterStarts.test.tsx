@@ -35,12 +35,12 @@ afterEach(() => {
 })
 
 describe('whether a typed letter starts the name of a shape, as the simple UI’s sentences ask it', () => {
-  it('answers yes where a letter starts a name, and no where it runs its shortcut or does nothing: by the place, by a person’s choice of the letters and by the switch of single-key shortcuts; in the classic UI it is no', () => {
+  it('answers yes where a letter starts a name, in every place of the simple UI, and no where it runs its shortcut or does nothing: by a person’s choice of the letters and by the switch of single-key shortcuts; in the classic UI it is no', () => {
     expect(letterStartsAName(), 'where a drawing is made').toBe(true)
     at(BASIC_PLACE)
     expect(letterStartsAName(), 'on a plain diagram').toBe(true)
     at('simulate')
-    expect(letterStartsAName(), 'where a run is read').toBe(false)
+    expect(letterStartsAName(), 'where a run is read').toBe(true)
     at('build')
     chooseTypedLetters('shortcuts')
     expect(letterStartsAName(), 'the letters run shortcuts').toBe(false)
@@ -53,7 +53,7 @@ describe('whether a typed letter starts the name of a shape, as the simple UI’
     expect(letterStartsAName(), 'the classic UI').toBe(false)
   })
 
-  it('draws a component that says it again, at once, when the choice of the letters changes, when single-key shortcuts are switched, and when the place changes', () => {
+  it('draws a component that says it again, at once, when the choice of the letters changes and when single-key shortcuts are switched, and says the same in every place', () => {
     act(() => page.root.render(<Reader />))
     expect(says(), 'where a drawing is made').toBe('a name')
     act(() => chooseTypedLetters('shortcuts'))
@@ -65,7 +65,7 @@ describe('whether a typed letter starts the name of a shape, as the simple UI’
     act(() => setSingleKeysEnabled(true))
     expect(says(), 'on again').toBe('a name')
     act(() => at('observe'))
-    expect(says(), 'where a run is read').toBe('no name')
+    expect(says(), 'where a run is read').toBe('a name')
     act(() => at(BASIC_PLACE))
     expect(says(), 'on a plain diagram').toBe('a name')
   })

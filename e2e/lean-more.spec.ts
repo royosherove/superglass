@@ -665,9 +665,11 @@ test('Layers and Properties are two presses from the place line in each of the s
 })
 
 /** The key of a command as a row of a list and a sentence show it: the command's own, read from the page. */
+/** The command that gives the typed letters to the shortcuts, and back. */
+const LETTERS = 'view.shell.letters'
 const keyOf = (page: Page, id: string): Promise<string> => page.evaluate((command) => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((one) => one.id === command)!.keys![0], id)
 
-test('no door: the place line ends in “More” alone in each of the seven places and in Basic, with a run on the stage, at the usual text and at the largest; the record in Observe and the roadmap in Phases are rows of “More” that wear their key: the row shows the panel, the keyboard stays on the drawing, and the key hides it', async ({ page }) => {
+test('no door: the place line ends in “More” alone in each of the seven places and in Basic, with a run on the stage, at the usual text and at the largest; the record in Observe and the roadmap in Phases are rows of “More” that wear no key: the row shows the panel, the keyboard stays on the drawing, and the command hides it; with the letters given back to the shortcuts the row of the record wears its key and the key hides it', async ({ page }) => {
   const errors = await opened(page, `${LEAN}&view=observe`)
   await runIsReady(page)
   const inTheEnd = (): Promise<(string | null)[]> => page.locator(`${PLACE} .lean-place__end`).evaluate((end) => [...end.querySelectorAll('button')].map((button) => button.textContent))
@@ -677,20 +679,32 @@ test('no door: the place line ends in “More” alone in each of the seven plac
     expect(await inTheEnd(), place).toEqual([MORE])
     if (place === 'basic') await backToBuild(page)
   }
-  const key = await keyOf(page, 'factory.dock')
   for (const [words, query] of [[THE_RECORD, `${LEAN}&view=observe`], ['Roadmap', `${PHASED}&view=phases`]] as const) {
     expect(errors).toEqual([])
     errors.push(...(await opened(page, query)))
     await expect(page.locator(DOOR), words).toHaveCount(0)
     await expect(page.locator(UNDER)).toHaveCount(0)
     await openMore(page)
-    await expect(row(page, words).locator('.k-menu__kbd'), `${words}: its key`).toHaveText(key)
+    await expect(row(page, words).locator('.k-menu__kbd'), `${words}: no key`).toHaveCount(0)
     await press(page, row(page, words))
     await expect(page.locator(UNDER), words).toBeVisible()
     expect(await page.evaluate(() => document.activeElement === document.body), `${words}: the keyboard is on the drawing`).toBe(true)
-    await page.keyboard.press(key)
+    await pressOrRun(page, 'factory.dock')
     await expect(page.locator(UNDER), words).toHaveCount(0)
   }
+  // With the letters given back to the shortcuts the row of the record wears its key, and the key hides the panel; then the letters start names again.
+  expect(errors).toEqual([])
+  errors.push(...(await opened(page, `${LEAN}&view=observe`)))
+  const lettersTurn = () => page.evaluate((id) => window.__app.runCommand(id) as boolean, LETTERS)
+  const key = await keyOf(page, 'factory.dock')
+  expect(await lettersTurn()).toBe(true)
+  await openMore(page)
+  await expect(row(page, THE_RECORD).locator('.k-menu__kbd'), 'the record: its key').toHaveText(key)
+  await press(page, row(page, THE_RECORD))
+  await expect(page.locator(UNDER)).toBeVisible()
+  await page.keyboard.press(key)
+  await expect(page.locator(UNDER), 'hidden by its key').toHaveCount(0)
+  expect(await lettersTurn()).toBe(true)
   // At the largest text, where the line has the least room, and with something long said: still no door, and "More" whole.
   await page.evaluate((key) => window.localStorage.setItem(key, JSON.stringify({ step: '150' })), 'superglass.textSize')
   errors.push(...(await opened(page, `${LEAN}&view=observe`)))
@@ -1213,7 +1227,7 @@ test('Escape, rung by rung: in Observe with a shape pressed, the record and Prop
 
   await page.keyboard.press('Escape')
   await expect(page.locator(UNDER)).toHaveCount(0)
-  await expect(page.locator(SAID)).toHaveText(closedPanel(PANEL_NAMES.observe, await keyOf(page, 'factory.dock')))
+  await expect(page.locator(SAID)).toHaveText(closedPanel(PANEL_NAMES.observe, undefined))
   await onePage(page, SHEET_NAMES.properties, 'after the record went')
   await page.keyboard.press('Escape')
   await nothingAtRight(page, 'after the page went')
@@ -1334,7 +1348,7 @@ const lensNow = (page: Page): Promise<string> =>
     return ui.lens[ui.factoryView] as string
   })
 
-test('kept: “Keep open” on Layers in Build is lit and the line says so; after a reload in Build Layers stands in every frame the place line stands in, and after one in Observe nothing is at the right; “Close” does not end it, and pressed again it ends; the record kept in Observe by its row of “More” stands after a reload there, 200 px tall, and not in Build; closed by Y it stands again after the next reload', async ({ page }) => {
+test('kept: “Keep open” on Layers in Build is lit and the line says so; after a reload in Build Layers stands in every frame the place line stands in, and after one in Observe nothing is at the right; “Close” does not end it, and pressed again it ends; the record kept in Observe by its row of “More” stands after a reload there, 200 px tall, and not in Build; closed by its command it stands again after the next reload', async ({ page }) => {
   test.slow()
   await watchFromTheStart(page)
   const errors = await opened(page, LEAN)
@@ -1400,10 +1414,10 @@ test('kept: “Keep open” on Layers in Build is lit and the line says so; afte
   await expect(page.locator(UNDER), 'nothing under the drawing in Build').toHaveCount(0)
   await goTo(page, 'observe')
   await expect(page.locator(UNDER)).toBeVisible()
-  await page.keyboard.press('y')
-  await expect(page.locator(UNDER), 'closed by Y').toHaveCount(0)
+  await pressOrRun(page, 'factory.dock')
+  await expect(page.locator(UNDER), 'closed by its command').toHaveCount(0)
   await reloaded(page)
-  await expect(page.locator(UNDER), 'after Y and a reload').toBeVisible()
+  await expect(page.locator(UNDER), 'after its command and a reload').toBeVisible()
   expect(errors).toEqual([])
 })
 

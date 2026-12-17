@@ -4,6 +4,7 @@ import { layRewording } from '../../ui/chrome/leanPlace'
 import { FROM_PATH_TITLE } from '../../ui/factory/shellWords'
 import { chooseGesture, resetGestures } from '../../ui/settings/choices'
 import { chooseScroll, resetScroll } from '../../ui/settings/scrollChoices'
+import { atEveryPlace } from '../letterPlacesTestkit'
 import { splitDefs } from '../meta'
 import type { CommandDef } from '../meta'
 import type { Command } from '../registry'
@@ -839,6 +840,34 @@ describe('the filter, by the name of a key that is held, on either keyboard', ()
       expect(found('cmd z'), platform).toEqual([['Edit', ['Undo', 'Redo']]])
       expect(found('control z'), platform).toEqual([['Edit', ['Undo', 'Redo']]])
       expect(found(']'), platform).toEqual([['The ] key', ['Go to the layer above', 'Move selection to the layer above']]])
+    }
+  })
+})
+
+describe('the sheet where a typed letter starts the name of a shape', () => {
+  const run = () => {}
+  const commands: Command[] = splitDefs([
+    { id: 't.sheet.chat', title: 'Chat', group: 'Help', keys: ['J', 'Mod+J'], run },
+    { id: 't.sheet.select', title: 'Select tool', group: 'Help', keys: ['V'], run },
+    { id: 't.sheet.three', title: 'Three dimensions', group: 'Help', keys: ['3'], run },
+    { id: 't.sheet.lock', title: 'Lock', group: 'Help', keys: ['Shift+L'], run },
+  ])
+  const rows = (singleKeys = true) => Object.fromEntries(shortcutSections(commands, singleKeys).flatMap((s) => s.rows.map((r) => [r.title, r.chords])))
+  const EVERY_KEY = { Chat: ['J', 'Mod+J'], 'Select tool': ['V'], 'Three dimensions': ['3'], Lock: ['Shift+L'] }
+  const NO_LETTER = { Chat: ['Mod+J'], 'Three dimensions': ['3'], Lock: ['Shift+L'] }
+
+  it('lists no single letter there: a command keeps its other keys, one with no other key has no row, a digit and Shift with a letter stay; where a letter runs its command, and in the advanced UI, every key is listed', () => {
+    try {
+      startShell('lean')
+      const met = atEveryPlace((letterDoes, where) => {
+        expect(rows(), where).toEqual(letterDoes === 'name' ? NO_LETTER : EVERY_KEY)
+        expect(rows(false), `handed single keys off: ${where}`).toEqual({ Chat: ['Mod+J'] })
+      })
+      expect(new Set(met)).toEqual(new Set(['name', 'shortcut']))
+      startShell('full')
+      atEveryPlace((_, where) => expect(rows(), where).toEqual(EVERY_KEY))
+    } finally {
+      startShell('full')
     }
   })
 })

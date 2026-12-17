@@ -213,6 +213,15 @@ describe('superglass extension, on a workspace folder with no server', () => {
     expect((await onFolder('list')).out.split('\n')).toContain(line)
     expect(await onFolder('off', 'x-costs')).toMatchObject({ code: EXIT.notFound, err: 'superglass: There is no extension "x-costs". Extensions: none.' })
   })
+
+  it('list says a file that is not read by its name, on one line with its marks written out', async () => {
+    const marks = (...units: number[]): string => String.fromCharCode(...units)
+    const name = `x-a${marks(0x202e)}${marks(27)}[31m${marks(10)}Added: b${marks(0x85)}`
+    await mkdir(path.join(dir, 'extensions'), { recursive: true })
+    await writeFile(path.join(dir, 'extensions', `${name}${TECH.extension.written}`), 'no description')
+    const listed = (await onFolder('list')).out.split('\n')
+    expect(listed.slice(listed.indexOf('Added:') + 1)).toEqual(['- x-a\\u202e\\u001b[31m\\nAdded: b\\u0085: its file is not read. This is not an extension: the text is not JSON.'])
+  })
 })
 
 describe('one list, whether a server or the folder is asked', () => {

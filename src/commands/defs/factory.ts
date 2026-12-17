@@ -20,6 +20,7 @@ import { FACTORY_LENSES, FACTORY_VIEWS, isBuiltInView, useUI } from '../../store
 import type { AnyView, FactoryLens, FactoryView } from '../../store/uiStore'
 import { shownSideTab, sideViewTab } from '../../ui/agent/sideTabs'
 import { sidePanelOnScreen, toggleSidePanel } from '../../ui/sidePanel/away'
+import { letterDoesHere } from '../../ui/chrome/leanPlace'
 import { legendTitle } from '../../ui/factory/legendContent'
 import { playFirstOrInStory, playStartsNoRunHere, sayOfPicture, unlessFirstRunOfPicture } from '../../ui/factory/picture/actions'
 import { PLAY_STARTS_NO_RUN } from '../../ui/factory/picture/words'
@@ -1452,6 +1453,8 @@ function shellCommands(): CommandDef[] {
       meta: {
         hint: 'It holds what needs width',
         unavailable: () => `${nameOfView(useUI.getState().factoryView)} has no ${PANEL_UNDER_DRAWING}`,
+        // Where a typed letter starts the name of a shape the key opens the list of shapes, so nothing prints it.
+        keyRests: () => letterDoesHere(singleKeysEnabled()) === 'name',
       },
     },
     {

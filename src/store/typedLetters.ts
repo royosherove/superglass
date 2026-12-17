@@ -3,7 +3,7 @@ import { browserKey, declaredKey, removeItem, savedChoice, savedSwitch, saveSwit
 import { leanInUse } from './shellChoice'
 
 /**
- * What a typed letter does where a drawing is made in the simple UI (UI-v2), as this browser keeps a person's
+ * What a typed letter does on the drawing in the simple UI (UI-v2), as this browser keeps a person's
  * choice of it: it starts the name of a shape (`shape`), or it runs its shortcut (`shortcuts`). The plain word is
  * kept under one key of the simple UI's own, and nothing at the default. It is theirs and not the drawing's: no
  * file, no export, no agent and nothing of the page's API reads or sets it.

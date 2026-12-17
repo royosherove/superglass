@@ -1,5 +1,5 @@
 import { commandUnavailable, keysRest } from '../../commands/meta'
-import { getCommand, isEnabled, isHeldBack, isSingleKey, runCommand, shownChord, singleKeysEnabled } from '../../commands/registry'
+import { chordStartsName, getCommand, isEnabled, isHeldBack, isSingleKey, runCommand, shownChord, singleKeysEnabled } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
 import { useUI } from '../../store/uiStore'
 import type { MenuActionItem, MenuItem } from '../../ui/kit'
@@ -50,7 +50,9 @@ export function chordOf(id: string): string | undefined {
   // None for keys that rest: they run their command where another leads on them, and no row names them (src/commands/meta.ts).
   if (!keys || keysRest(id)) return undefined
   // Of those, the one a Mac reaches without fn where the command has one (`shownChord`): "Set a breakpoint" reads Alt+P, not F9.
-  return shownChord(!inFactory() || singleKeysEnabled() ? keys : keys.filter((key) => !isSingleKey(key)))
+  // And no letter where typing it starts the name of a shape (`chordStartsName`), in either interface of the drawing.
+  const run = keys.filter((key) => !chordStartsName(key))
+  return shownChord(!inFactory() || singleKeysEnabled() ? run : run.filter((key) => !isSingleKey(key)))
 }
 
 /** An entry that runs a registry command. Missing or disabled commands are greyed out rather than hidden. */

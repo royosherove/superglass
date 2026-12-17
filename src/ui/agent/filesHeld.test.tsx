@@ -323,7 +323,7 @@ describe('what the Agent tab takes as files', () => {
     expect(frame()).toBe(dropToAdd(1))
     tell('drop', fromPage(), box())
     await arrived()
-    expect([frame(), pictures.mock.calls, search.mock.calls, waitingChips(), said()]).toEqual([null, [[[photo]]], [], [], []])
+    expect([frame(), pictures.mock.calls, search.mock.calls, waitingChips(), said()]).toEqual([null, [[[photo], [{ name: photo.name, size: photo.size, modified: photo.lastModified }]]], [], [], []])
     chatTakingFiles()
     search.mockResolvedValue(answer(null))
     tell('drop', fromPage(), box())

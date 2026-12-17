@@ -10,6 +10,8 @@ import { BUILT_IN_SCENARIOS, factoryOf } from '../../model/factory'
 import type { ArchDocument, ScenarioClock } from '../../model/types'
 import { saveRunToFile } from '../../persistence'
 import { useDoc } from '../../store/docStore'
+import { startShell } from '../../store/shellChoice'
+import { chooseTypedLetters, resetTypedLetters } from '../../store/typedLetters'
 import { FACTORY_LENSES, FACTORY_VIEWS, useUI } from '../../store/uiStore'
 import { PICKER_BUTTON, useShell } from '../../ui/factory/shell'
 import { legendTitle } from '../../ui/factory/legendContent'
@@ -18,7 +20,7 @@ import { registerFactoryView } from '../../ui/factory/slots'
 import { viewHasTab } from '../../ui/factory/views'
 import { shortcutSections } from '../cheatsheet/model'
 import { BASIC_ONLY, FACTORY_ONLY } from '../interface'
-import { commandHint, commandMeta, commandUnavailable } from '../meta'
+import { commandHint, commandMeta, commandUnavailable, keysRest } from '../meta'
 import { paletteRows } from '../palette/model'
 import type { PaletteItem } from '../palette/model'
 import { setPointedWork } from '../pointedWork'
@@ -1186,6 +1188,25 @@ describe('the lens, the panel and the dock', () => {
     expect(ui().dock.story.open).toBe(false)
     press('Y')
     expect(ui().dock.build.open).toBe(false)
+  })
+
+  it('prints the key of the dock only where it works: in the simple UI, where a typed letter starts the name of a shape, the key rests and nothing prints it; with the letters given to the shortcuts it is printed again, with single-key shortcuts off it is not printed and does not rest, and the advanced UI prints it as before', () => {
+    const printed = () => [keysRest('factory.dock'), shortcutLabel('factory.dock')]
+    expect(printed()).toEqual([false, 'Y'])
+    startShell('lean')
+    try {
+      expect(printed()).toEqual([true, undefined])
+      chooseTypedLetters('shortcuts')
+      expect(printed()).toEqual([false, 'Y'])
+      resetTypedLetters()
+      setSingleKeysEnabled(false)
+      expect(printed()).toEqual([false, undefined])
+    } finally {
+      setSingleKeysEnabled(true)
+      resetTypedLetters()
+      startShell('full')
+    }
+    expect(printed()).toEqual([false, 'Y'])
   })
 
   it('has no dock to show for a view that put nothing there, and says so', () => {

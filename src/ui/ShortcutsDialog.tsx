@@ -4,7 +4,7 @@ import type { KeyboardEvent } from 'react'
 import { filterPointerMap, filterSections, POINTER_MAP, sheetBlocks, shortcutSections } from '../commands/cheatsheet/model'
 import type { SheetRow, SheetSection } from '../commands/cheatsheet/model'
 import { digitsBehindShift, onDigitRowFound } from '../commands/digitRow'
-import { allCommands, canonicalChord, chordFromEvent, getCommand, onCommandsChanged, singleKeysEnabled } from '../commands/registry'
+import { allCommands, canonicalChord, chordFromEvent, getCommand, lettersStartNames, onCommandsChanged, singleKeysEnabled } from '../commands/registry'
 import { useUI } from '../store/uiStore'
 import { cx, Dialog, EmptyState, Kbd, TextField } from './kit'
 import { SettingsDoor } from './settings/SettingsDoor'
@@ -50,6 +50,21 @@ function currentSections(): SheetSection[] {
     sectionsFor = place
   }
   return sections
+}
+
+/** The command that gives the typed letters back to the shortcuts, where the simple UI has registered it. */
+const LETTERS_TO_SHORTCUTS = 'view.shell.letters'
+
+/**
+ * The line beside the filter, which the key of the list of commands follows: why single keys are missing while
+ * they are off; where a typed letter starts the name of a shape, what a letter does and the command that turns
+ * it back, by its title as it is registered; else where every command is found.
+ */
+function noteSays(singleKeys: boolean): string {
+  if (!singleKeys) return 'Single-key shortcuts are off, so they are left out here. “Use single-key shortcuts” in the list of commands turns them back on: '
+  const turnsBack = lettersStartNames() ? getCommand(LETTERS_TO_SHORTCUTS)?.title : undefined
+  if (turnsBack) return `A letter starts a shape’s name. “${turnsBack}” turns the letters back into shortcuts. `
+  return 'Every command, with or without a shortcut, is in the list of commands: '
 }
 
 /** The command the sheet is opened with: its keys close the sheet again from the (empty) filter field. */
@@ -196,9 +211,7 @@ function Sheet() {
           data-autofocus
         />
         <span className="cheatsheet__note">
-          {singleKeys
-            ? 'Every command, with or without a shortcut, is in the list of commands: '
-            : 'Single-key shortcuts are off, so they are left out here. “Use single-key shortcuts” in the list of commands turns them back on: '}
+          {noteSays(singleKeys)}
           <Kbd chord="Mod+K" />
         </span>
       </div>

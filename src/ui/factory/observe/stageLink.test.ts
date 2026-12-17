@@ -20,6 +20,7 @@ import { outcomeTone } from '../../../model/factory'
 import type { ArchDocument } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { startShell } from '../../../store/shellChoice'
+import { chooseTypedLetters, resetTypedLetters } from '../../../store/typedLetters'
 import { useUI } from '../../../store/uiStore'
 import { registerCommands, shortcutLabel, unregisterCommands } from '../../../commands/registry'
 import { factoryViewParts } from '../slots'
@@ -1626,6 +1627,7 @@ describe('the view, as index.ts registers it', () => {
       stage().rerun()
     })
     afterEach(() => {
+      resetTypedLetters()
       startShell(null)
       unregisterCommands(KEYS)
     })
@@ -1633,13 +1635,24 @@ describe('the view, as index.ts registers it', () => {
 
     it('names the key that shows what happened at a shape and the key that shows the record, where the tab is away and the record is closed', () => {
       startShell('lean')
+      // The letters run shortcuts in this row: where a typed letter starts the name of a shape, Y is no key of the record.
+      chooseTypedLetters('shortcuts')
       room(false, false)
       expect([tabKey(), recordKey()].every((key) => key !== undefined)).toBe(true)
       expect(hint()).toBe(`${CLICK} ${tabKey()} shows what happened at a shape. ${recordKey()} shows the record.`)
     })
 
+    it('names no key of the record where a typed letter starts the name of a shape: that letter would open the list of shapes', () => {
+      resetTypedLetters()
+      startShell('lean')
+      room(true, false)
+      expect(recordKey()).toBeUndefined()
+      expect(hint()).toBe(WHOLE)
+    })
+
     it('names only what is not in sight: the record’s key with the tab showing, the tab’s key with the record open, and with both in sight it is the classic UI’s sentence; a key that does not run now has no sentence', () => {
       startShell('lean')
+      chooseTypedLetters('shortcuts')
       room(true, false)
       expect(hint()).toBe(`${WHOLE} ${recordKey()} shows the record.`)
       room(false, true)

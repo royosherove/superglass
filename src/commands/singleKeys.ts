@@ -1,9 +1,10 @@
-import { isSingleKey, singleKeysEnabled } from './registry'
+import { chordRuns, isSingleKey, singleKeysEnabled } from './registry'
 
 /**
- * Which of a command's chords are live while single-key shortcuts are switched off (`help.singleKeys`,
- * WCAG 2.1.4), for the places that print chords themselves: the cheat sheet and the palette's key caps. (Menus
- * and tooltips ask the registry's `shortcutLabel`, which already answers with the first chord that still works.)
+ * Which of a command's chords run it now (`chordRuns` of the registry: not a single character while single-key
+ * shortcuts are switched off, `help.singleKeys`, WCAG 2.1.4; not a letter where typing starts the name of a
+ * shape), for the places that print chords themselves: the cheat sheet and the palette's key caps. (Tooltips
+ * ask the registry's `shortcutLabel`, which already answers with the first chord that still works.)
  */
 
 /**
@@ -15,10 +16,9 @@ export function isSingleKeyChord(chord: string): boolean {
 }
 
 /**
- * The chords of `keys` that run their command right now: all of them, or only the ones that are more than a
- * single character while those are off.
+ * The chords of `keys` that run their command right now, by the one answer of the registry (`chordRuns`), which
+ * is handed `singleKeys`: the sheet of keys hands its own.
  */
 export function liveChords(keys: readonly string[] | undefined, singleKeys: boolean = singleKeysEnabled()): string[] {
-  const chords = keys ?? []
-  return singleKeys ? [...chords] : chords.filter((chord) => !isSingleKeyChord(chord))
+  return (keys ?? []).filter((chord) => chordRuns(chord, singleKeys))
 }

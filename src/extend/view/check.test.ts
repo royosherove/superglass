@@ -196,6 +196,25 @@ describe('the check of a view', () => {
       expect(faultsOf({ card: CARD, plates: { by: 'cost', line: '{price}' } })[0]).toMatch(/^The place \{price\} is not a place\. Places: .*and in a line a field of its row: \{name\}, \{kind\}/)
     })
 
+    it.each<[string, string, string]>([
+      ['a mark of direction', `a${String.fromCharCode(0x202e)}b`, 'a\\u202eb'],
+      ['a next-line character', `a${String.fromCharCode(0x85)}b`, 'a\\u0085b'],
+      ['a space that is not seen', `a${String.fromCharCode(0x200b)}b`, 'a\\u200bb'],
+      ['half of a pair', `a${String.fromCharCode(0xd800)}b`, 'a\\ud800b'],
+      ['a quotation mark', 'a"b', 'a\\"b'],
+      ['a hundred letters', 'k'.repeat(100), `${'k'.repeat(60)}${String.fromCharCode(0x2026)}`],
+      ['a line break, which a sentence of a view holds as a space', `a${String.fromCharCode(10)}b`, 'a b'],
+      ['an escape, which a sentence of a view holds as a space', `a${String.fromCharCode(27)}[31mb`, 'a [31mb'],
+      ['a separator of lines, which a sentence of a view holds as a space', `a${String.fromCharCode(0x2028)}b`, 'a b'],
+    ])('a place that is none on one line, sixty of it at the most, its marks written out: %s', (_what, place, said) => {
+      expect(faultsOf({ card: { say: `Cost {${place}}` } })).toEqual([`The place {${said}} is not a place. Places: {measure.<id>}, {scenario}, {count}, {top.<field>}.`])
+    })
+
+    it('a sentence of 5,000 letters by its length, and none of its places', () => {
+      const say = `Cost {${'k'.repeat(5_000)}}`
+      expect(faultsOf({ card: { say } })).toEqual([`The card's "say" has ${say.length} characters; it has 200 at most.`])
+    })
+
     it('what plays that is no part of a scenario, an icon that is none', () => {
       expect(faultsOf({ card: CARD, plays: 'everything' })).toEqual(['"plays" is "lead" (one piece of work), "load" (everything the scenario sends) or "keep", not "everything".'])
       expect(faultsOf({ card: CARD, icon: 'rocket' })).toEqual([`The icon "rocket" is not one of a view's icons. Icons: ${VIEW_ICONS.join(', ')}.`])

@@ -386,7 +386,7 @@ describe('Escape in the simple UI (UI-v2): it says what it let go, and where the
     expect([ui().selection.nodeIds, said(), standing()]).toEqual([[], [], [true, 'properties']])
     // Only now the panel under the drawing, then the page at the right; and then nothing is left.
     press('Escape')
-    expect([said(), standing()]).toEqual([['Closed the record. Y opens it again.'], [false, 'properties']])
+    expect([said(), standing()]).toEqual([['Closed the record.'], [false, 'properties']])
     press('Escape')
     expect([said(), standing()]).toEqual([['Closed Properties. Alt+C opens it again.'], [false, null]])
     press('Escape')

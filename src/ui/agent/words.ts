@@ -214,6 +214,15 @@ export function waitingTitle(n: number, of: number, made: { width: number; heigh
 
 /** The x beside a waiting picture. */
 export const removePicture = (n: number): string => `Remove picture ${n}`
+/**
+ * The small button beside a waiting picture that came from a file, which may open the computer's folder dialog as
+ * "${CHOOSE_A_FOLDER}" does; and its name for a screen reader, which tells two such buttons apart by their files.
+ */
+export const USE_ITS_PATH = `Use its path${CHOOSE_A_FOLDER.slice(-1)}`
+export const useItsPathOf = (name: string): string => `${USE_ITS_PATH} ${fileNamed(name)}`
+/** What a resting pointer and a screen reader are told on it. `folder`: whether the chat has one; with none the press asks for it, and the chosen folder is the one the agent works in. */
+export const asFileNotPicture = (name: string, folder: boolean): string =>
+  `Send ${fileNamed(name)} as a file, not as a picture: the agent opens ${folder ? 'the file itself' : 'it in the folder you choose and then works in that folder'}.`
 
 /**
  * Under the box while pictures wait and the box holds no word: a picture alone is no message. Shorter than the

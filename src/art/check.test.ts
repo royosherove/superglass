@@ -20,6 +20,8 @@ const BLUE = '#0b3d91'
 const picture = (inside = '', root = 'viewBox="0 0 100 100"', fill = BLUE) =>
   `<svg xmlns="http://www.w3.org/2000/svg" ${root}><rect x="1" y="1" width="98" height="98" fill="${fill}" data-role="body"/>${inside}</svg>`
 const GRAMMAR = { paper: BLUE, ink: '#ffffff' }
+/** A text made from the numbers of its marks. */
+const marks = (...units: number[]): string => String.fromCharCode(...units)
 
 describe('the rules a picture is held to', () => {
   it('are the numbers of the contract of an icon set, number 1', () => {
@@ -180,6 +182,22 @@ describe('a set that is added', () => {
     expect(heavy.length).toBeGreaterThan(200_000)
     const problems = said({ pictures: { inbox: heavy, queue: heavy.replace('M0 0', 'M0 1'), topic: heavy.replace('M0 0', 'M0 2') } })
     expect(problems).toContain('characters in all: 600,000 at most.')
+  })
+
+  it.each<[string, string, string]>([
+    ['a line break', `no such thing a${marks(10)}ops[0] done.`, 'no such thing a\\nops[0] done.'],
+    ['an escape and a colour', `no such thing a${marks(27)}[31mb`, 'no such thing a\\u001b[31mb'],
+    ['a mark of direction', `no such thing a${marks(0x202e)}b`, 'no such thing a\\u202eb'],
+    ['a separator of lines', `no such thing a${marks(0x2028)}b`, 'no such thing a\\u2028b'],
+    ['a next-line character', `no such thing a${marks(0x85)}b`, 'no such thing a\\u0085b'],
+    ['a space that is not seen', `no such thing a${marks(0x200b)}b`, 'no such thing a\\u200bb'],
+    ['half of a pair', `no such thing a${marks(0xd800)}b`, 'no such thing a\\ud800b'],
+    ['a quotation mark', 'no such thing a"b', 'no such thing a\\"b'],
+    ['5,000 letters', 'k'.repeat(5_000), `${'k'.repeat(60)}${marks(0x2026)}`],
+  ])('names a field and a concept that are none as show names a text, on one line, sixty of it at the most, its marks written out: %s', (_what, text, shown) => {
+    expect(said({ pictures: { inbox: picture() }, [text]: {} })).toBe(`A shape theme's content has no field "${shown}". Its fields: pictures, grammar.`)
+    expect(said({ pictures: { [text]: picture() } })).toBe(`There is no concept "${shown}".`)
+    expect(said({ grammar: { ...GRAMMAR, [text]: 1 } })).toContain(`The grammar has no field "${shown}". Its fields: `)
   })
 
   it('refuses a picture that brings a script, and nothing of the script would be drawn were it registered all the same', () => {

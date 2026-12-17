@@ -4,10 +4,13 @@ import { startShell } from '../store/shellChoice'
 import { chooseTypedLetters, resetTypedLetters } from '../store/typedLetters'
 import { useUI } from '../store/uiStore'
 import { altGrPress } from './altGrTestkit'
+import { atEveryPlace } from './letterPlacesTestkit'
 import { END_PRESENTING_COMMAND } from './presentIds'
 import {
   canonicalChord,
   chordConflicts,
+  chordRuns,
+  chordStartsName,
   chordFromEvent,
   chordsFromEvent,
   chordThatRuns,
@@ -25,6 +28,7 @@ import {
   isSingleKey,
   keyWord,
   layShapesDoor,
+  liveChord,
   onCommandsChanged,
   PLATFORM,
   registerCommands,
@@ -1105,7 +1109,7 @@ describe('Option in a text field on a Mac', () => {
   })
 })
 
-describe('a letter typed on the drawing where letters start the name of a shape: the simple UI, in Build and Basic', () => {
+describe('a letter typed on the drawing where letters start the name of a shape: the simple UI', () => {
   let ran: string[] = []
   /** What the door of the list of shapes was handed, press by press. */
   let opened: Array<string | undefined> = []
@@ -1149,13 +1153,15 @@ describe('a letter typed on the drawing where letters start the name of a shape:
     document.body.replaceChildren()
   })
 
-  it('opens the list of shapes with the letter as the first text of its field, cancels the press so that the field never gets the letter twice, and runs no shortcut; in Basic too', () => {
+  it('opens the list of shapes with the letter as the first text of its field, cancels the press so that the field never gets the letter twice, and runs no shortcut; in Basic and where a run is read too', () => {
     const inBuild = r()
+    useUI.setState({ factoryView: 'observe' })
+    const inObserve = r()
     useUI.setState({ appMode: 'basic' })
     const inBasic = r()
-    expect(opened).toEqual(['r', 'r'])
+    expect(opened).toEqual(['r', 'r', 'r'])
     expect(ran).toEqual([])
-    expect([inBuild.defaultPrevented, inBasic.defaultPrevented]).toEqual([true, true])
+    expect([inBuild.defaultPrevented, inObserve.defaultPrevented, inBasic.defaultPrevented]).toEqual([true, true, true])
   })
 
   it('takes one letter of any alphabet as it was typed, a capital that Caps Lock types among them: Shift is not held', () => {
@@ -1230,21 +1236,118 @@ describe('a letter typed on the drawing where letters start the name of a shape:
     expect([opened, ran]).toEqual([[], []])
   })
 
-  it('runs the shortcut of today where a run is read, where a person gave the letters back to the shortcuts, and in the advanced UI', () => {
-    useUI.setState({ factoryView: 'observe' })
-    r()
-    useUI.setState({ factoryView: 'build' })
+  it('runs the shortcut of today where a person gave the letters back to the shortcuts, and in the advanced UI', () => {
     chooseTypedLetters('shortcuts')
     r()
     startShell('full')
     r()
     expect(opened).toEqual([])
-    expect(ran).toEqual(['box', 'box', 'box'])
+    expect(ran).toEqual(['box', 'box'])
   })
 
   it('does nothing with single-key shortcuts off, as today', () => {
     setSingleKeysEnabled(false)
     r()
     expect([opened, ran]).toEqual([[], []])
+  })
+})
+
+describe('a single letter is shown as a shortcut only where a press of it runs its command', () => {
+  /** A letter of another alphabet (the Cyrillic Zhe), made from its number. */
+  const FAR_LETTER = String.fromCodePoint(0x416)
+  let ran: string[] = []
+  const quiet = (id: string, keys: string[], more: Partial<Command> = {}): Command => ({ id, title: id, group: 'Help', keys, run: () => void ran.push(id), ...more })
+  const defs: Command[] = [
+    quiet('t.shown.chat', ['J', 'Mod+J']),
+    quiet('t.shown.tool', ['V']),
+    quiet('t.shown.far', [FAR_LETTER]),
+    quiet('t.shown.step', ['E'], { title: 'Step', group: 'View' }),
+    quiet('t.shown.step.page', ['PageDown'], { title: 'Step', group: 'View', hidden: true }),
+    quiet('t.shown.digit', ['3']),
+    quiet('t.shown.sign', ['/']),
+    quiet('t.shown.question', ['Shift+/']),
+    quiet('t.shown.space', ['Space']),
+    quiet('t.shown.named', ['Enter']),
+    quiet('t.shown.capital', ['Shift+L']),
+  ]
+  /** What each command shows where a letter starts a name; every other one shows its first key, as everywhere. */
+  const WHERE_LETTERS_NAME: Record<string, string | undefined> = { 't.shown.chat': 'Mod+J', 't.shown.tool': undefined, 't.shown.far': undefined, 't.shown.step': 'PageDown' }
+  const SHOWN = defs.filter((def) => !def.hidden)
+  const firstKeys = () => SHOWN.map((def) => def.keys![0])
+  const shown = () => SHOWN.map((def) => liveChord(def.id))
+
+  beforeEach(() => {
+    ran = []
+    startShell('lean')
+    useUI.setState({ appMode: 'factory', factoryView: 'build', diagramTransition: null, dialog: null, presenting: false, gesture: null })
+    registerCommands(defs)
+  })
+
+  afterEach(() => {
+    unregisterCommands(defs.map((def) => def.id))
+    layShapesDoor(null)
+    resetTypedLetters()
+    setSingleKeysEnabled(true)
+    startShell('full')
+    useUI.setState({ appMode: 'factory', factoryView: 'build', diagramTransition: null, dialog: null, presenting: false, gesture: null })
+  })
+
+  it('shows the other key of a command, or none, where a typed letter starts a name; a digit, a sign, Space, a named key and Shift with a letter as everywhere', () => {
+    const met = atEveryPlace((letterDoes, where) => {
+      const names = letterDoes === 'name'
+      expect(shown(), where).toEqual(SHOWN.map((def) => (names && def.id in WHERE_LETTERS_NAME ? WHERE_LETTERS_NAME[def.id] : def.keys![0])))
+      expect(shortcutLabel('t.shown.chat'), where).toBe(formatChord(names ? 'Mod+J' : 'J'))
+    })
+    expect(new Set(met)).toEqual(new Set(['name', 'shortcut']))
+  })
+
+  it('shows every first key in the advanced UI, and with single-key shortcuts off what stays without them, whatever the place and the choice', () => {
+    startShell('full')
+    expect(new Set(atEveryPlace((_, where) => expect(shown(), where).toEqual(firstKeys())))).toEqual(new Set(['shortcut']))
+    startShell('lean')
+    setSingleKeysEnabled(false)
+    const withoutSingleKeys = SHOWN.map((def) => (def.id === 't.shown.step' ? 'PageDown' : def.keys!.find((key) => !isSingleKey(key))))
+    expect(new Set(atEveryPlace((_, where) => expect(shown(), where).toEqual(withoutSingleKeys)))).toEqual(new Set(['nothing']))
+  })
+
+  it('answers for one chord: a single letter with no Shift, Ctrl, Cmd or Alt runs nothing where letters start a name, and no single character with single keys off', () => {
+    const letters = ['V', 'j', FAR_LETTER]
+    const others = ['Shift+V', 'Mod+J', 'Alt+J', 'Ctrl+J', '3', '/', 'Shift+/', 'Space', 'Enter', 'F2']
+    atEveryPlace((letterDoes, where) => {
+      const names = letterDoes === 'name'
+      for (const chord of letters) expect([chordStartsName(chord), chordRuns(chord)], `${chord}: ${where}`).toEqual([names, !names])
+      for (const chord of others) expect([chordStartsName(chord), chordRuns(chord)], `${chord}: ${where}`).toEqual([false, true])
+      for (const chord of [...letters, ...others]) expect(chordRuns(chord, false), `${chord} with single keys off: ${where}`).toBe(!isSingleKey(chord))
+    })
+    setSingleKeysEnabled(false)
+    atEveryPlace((_, where) => {
+      for (const chord of [...letters, ...others]) expect([chordStartsName(chord), chordRuns(chord)], `${chord}: ${where}`).toEqual([false, !isSingleKey(chord)])
+    })
+  })
+
+  it('shows a letter exactly where a press of it runs the command', () => {
+    layShapesDoor(() => true)
+    const uninstall = installHotkeys(window)
+    atEveryPlace((_, where) => {
+      ran = []
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'v', code: 'KeyV' }))
+      expect(ran.length === 1, where).toBe(liveChord('t.shown.tool') === 'V')
+    })
+    uninstall()
+  })
+
+  it('tells whoever listens to the registry the moment the choice of typed letters changes, and shows the letter again at once', () => {
+    let told = 0
+    const stop = onCommandsChanged(() => void told++)
+    expect(letterShown()).toBe(false)
+    chooseTypedLetters('shortcuts')
+    expect([told, letterShown()]).toEqual([1, true])
+    chooseTypedLetters('shape')
+    expect([told, letterShown()]).toEqual([2, false])
+    stop()
+
+    function letterShown(): boolean {
+      return liveChord('t.shown.tool') === 'V'
+    }
   })
 })

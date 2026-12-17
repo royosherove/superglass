@@ -25,6 +25,9 @@ const example = (id: string) => {
   return doc
 }
 
+/** A text made from the numbers of its marks. */
+const marks = (...units: number[]): string => String.fromCharCode(...units)
+
 describe('what a view would show, as text', () => {
   const content = checked(costsExtension().content)
 
@@ -60,6 +63,63 @@ describe('what a view would show, as text', () => {
     expect(lines.slice(-4)).toEqual([...filled.plates.map((plate) => `Plate on ${plate.title}: ${plate.text}`), `Lit: ${filled.plates.map((plate) => plate.on).join(', ')}.`])
     expect(filled.plates).toHaveLength(3)
     for (const line of lines) expect(line).not.toMatch(/[\n\r]/)
+  })
+
+  it.each<[string, string, string]>([
+    ['a line break', `a${marks(10)}Lit: b`, 'a\\nLit: b'],
+    ['a tab', `a${marks(9)}b`, 'a\\tb'],
+    ['an escape and a colour', `a${marks(27)}[31mb`, 'a\\u001b[31mb'],
+    ['a mark of direction', `a${marks(0x202e)}b`, 'a\\u202eb'],
+    ['a separator of lines', `a${marks(0x2028)}b`, 'a\\u2028b'],
+    ['a next-line character', `a${marks(0x85)}b`, 'a\\u0085b'],
+    ['a space that is not seen', `a${marks(0x200b)}b`, 'a\\u200bb'],
+    ['half of a pair', `a${marks(0xd800)}b`, 'a\\ud800b'],
+    ['a quotation mark, which stays as it is', 'a"b', 'a"b'],
+    ['5,000 letters, which stay whole', 'k'.repeat(5_000), 'k'.repeat(5_000)],
+  ])('says each text that a line holds outside quotation marks on that one line, its marks written out: %s', (_what, text, said) => {
+    const ran = ranOnExample('ticket-to-pull-request')
+    const filled = fill(content, { run: ran.run, reader: ran.reader, graph: ran.graph, doc: ran.doc, scenario: ran.scenario, at: 0 })
+    const table = filled.dock?.blocks.find((block) => block.block === 'table')
+    if (table?.block !== 'table') throw new Error('The example has no table in its dock')
+    const fact = { name: text, value: text }
+    const lines = linesOf({
+      ...filled,
+      card: { say: text, facts: [fact] },
+      dock: { title: null, blocks: [{ block: 'facts', key: 'dock.0', title: null, facts: [fact] }, { ...table, title: null, count: 1, rows: [{ ...table.rows[0], inside: text, cells: [text, '1'] }] }] },
+      panel: null,
+      plates: [{ ...filled.plates[0], on: text, title: text, text }],
+    })
+    expect(lines.slice(1)).toEqual([
+      `Card: ${said}`,
+      `  ${said}: ${said}`,
+      'Dock, facts:',
+      `  ${said}: ${said}`,
+      `Dock, a table of ${table.of}, 1 row, ${table.sorted}:`,
+      `  ${table.columns.map((column) => column.label).join(' | ')}`,
+      `  ${said} | 1 (${said})`,
+      `Plate on ${said}: ${said}`,
+      `Lit: ${said}.`,
+    ])
+  })
+
+  it('says a name of the drawing with its marks written out: the scenario at its place in the card, a shape in a cell, on a plate and among the lit', () => {
+    const kept = marks(0x202e, 0x200b)
+    const written = (text: string): string => text.replaceAll(kept, '\\u202e\\u200b')
+    const doc = structuredClone(example('ticket-to-pull-request'))
+    const scenario = doc.factory?.scenarios[0]
+    if (!scenario) throw new Error('The example has no scenario of its own')
+    scenario.name = `S${kept}x`
+    for (const node of Object.values(doc.nodes)) node.label = `${node.label}${kept}`
+    const asked = checked({ ...(costsExtension().content as object), card: { say: 'Say {scenario} now.' } })
+    const lines = shows(asked, doc)
+    const ran = ranOn(doc)
+    const filled = fill(asked, { run: ran.run, reader: ran.reader, graph: ran.graph, doc: ran.doc, scenario: ran.scenario, at: 0 })
+    const byCost = shapeRows(ran.run, ran.graph, 'cost', true).filter((row) => row.arrived > 0)
+    const head = lines.indexOf('  Shape | Kind | Cost | Share | Worked | Waited')
+    expect(lines[1]).toBe('Card: Say S\\u202e\\u200bx now.')
+    expect(lines.slice(head + 1, head + 1 + ROWS_SHOWN).map((line) => line.trim().split(' | ')[0])).toEqual(byCost.slice(0, ROWS_SHOWN).map((row) => written(row.name)))
+    expect(lines.slice(-4)).toEqual([...filled.plates.map((plate) => written(`Plate on ${plate.title}: ${plate.text}`)), written(`Lit: ${filled.plates.map((plate) => plate.on).join(', ')}.`)])
+    expect(lines.filter((line) => line.includes(marks(0x202e)) || line.includes(marks(0x200b)))).toEqual([])
   })
 
   it('is of the scenario that is asked for, by id or by name, and of the drawing\'s first when none is', () => {

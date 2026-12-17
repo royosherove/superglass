@@ -1,3 +1,4 @@
+import { show } from '../api/fields'
 import { cfnType } from '../model/cfn'
 import { CONCEPTS, conceptById } from '../model/defaults'
 import type { ConceptSpec } from '../model/defaults'
@@ -98,13 +99,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** A text named in a sentence: in quotes, on one line, 40 characters at most. */
-function quote(text: string): string {
-  let plain = ''
-  for (const character of text.slice(0, 41)) plain += character < ' ' || character === '"' || character === '\u007f' ? ' ' : character
-  return `"${text.length > 40 ? `${plain.slice(0, 40)}…` : plain}"`
-}
-
 function count(n: number): string {
   return n.toLocaleString('en-US')
 }
@@ -149,7 +143,7 @@ function readGrammar(value: unknown, problems: string[]): IconGrammar | null {
   const before = problems.length
   const known = ['paper', 'ink', 'pen', 'dash', 'corner', 'frames', 'sign']
   for (const key of Object.keys(value)) {
-    if (!known.includes(key)) problems.push(`The grammar has no field ${quote(key)}. Its fields: ${known.join(', ')}.`)
+    if (!known.includes(key)) problems.push(`The grammar has no field ${show(key)}. Its fields: ${known.join(', ')}.`)
   }
   const colour = (key: 'paper' | 'ink'): string | null => {
     const written = value[key]
@@ -192,15 +186,15 @@ function readGrammar(value: unknown, problems: string[]): IconGrammar | null {
       for (const [key, frame] of Object.entries(value.frames)) {
         const family = key === ELSE_FRAME ? ELSE_FRAME : familyNamed(key)
         if (family === undefined) {
-          problems.push(`There is no family of concepts ${quote(key)}.${didYouMean(key, grammarFamilies())} Families: ${grammarFamilies().join(', ')}; and "else" for the rest.`)
+          problems.push(`There is no family of concepts ${show(key)}.${didYouMean(key, grammarFamilies())} Families: ${grammarFamilies().join(', ')}; and "else" for the rest.`)
           continue
         }
         if (typeof frame !== 'string' || !(ICON_FRAMES as readonly string[]).includes(frame)) {
-          problems.push(`The frame of ${quote(key)} is not a frame. Frames: ${ICON_FRAMES.join(', ')}.`)
+          problems.push(`The frame of ${show(key)} is not a frame. Frames: ${ICON_FRAMES.join(', ')}.`)
           continue
         }
         if (taken.has(family)) {
-          problems.push(`The family ${quote(family)} has two frames: give it one.`)
+          problems.push(`The family ${show(family)} has two frames: give it one.`)
           continue
         }
         taken.add(family)
@@ -237,10 +231,10 @@ function sideFaults(named: string, width: number, depth: number): string[] {
 
 /** One picture held to the rules; what it is as the app writes it out, or null when it is no picture. */
 function checkPicture(concept: string, text: string, problems: string[]): string | null {
-  const named = `The picture for ${quote(concept)}`
+  const named = `The picture for ${show(concept)}`
   const root = rootAttributes(text)
   for (const name of root.keys()) {
-    if (!ROOT_MAY_SAY.has(name)) problems.push(`${named} has ${quote(name)} on its root: a root says ${ROOT_SAYS_LISTED}, and nothing else.`)
+    if (!ROOT_MAY_SAY.has(name)) problems.push(`${named} has ${show(name)} on its root: a root says ${ROOT_SAYS_LISTED}, and nothing else.`)
   }
   if (DECLARATION.test(text)) problems.push(`${named} has a declaration (a document type, an entity): the format has none. ${ALLOWED}`)
   const parsed = parseArtwork(text)
@@ -277,7 +271,7 @@ export function readIconSet(input: unknown, options: CheckOptions = {}): ReadIco
   const problems: string[] = []
   if (!isRecord(input)) return { content: null, problems: ['A shape theme\'s content is an object with "pictures", a "grammar", or both.'] }
   for (const key of Object.keys(input)) {
-    if (key !== 'pictures' && key !== 'grammar') problems.push(`A shape theme's content has no field ${quote(key)}. Its fields: pictures, grammar.`)
+    if (key !== 'pictures' && key !== 'grammar') problems.push(`A shape theme's content has no field ${show(key)}. Its fields: pictures, grammar.`)
   }
   const hasPictures = Object.hasOwn(input, 'pictures') && input.pictures !== undefined
   const hasGrammar = Object.hasOwn(input, 'grammar') && input.grammar !== undefined
@@ -300,26 +294,26 @@ export function readIconSet(input: unknown, options: CheckOptions = {}): ReadIco
       const ids = CONCEPTS.map((concept) => concept.id)
       for (const [concept, text] of entries.slice(0, most + 20)) {
         if (typeof text !== 'string') {
-          problems.push(`The picture for ${quote(concept)} is not text: a picture is artwork text.`)
+          problems.push(`The picture for ${show(concept)} is not text: a picture is artwork text.`)
           continue
         }
         size += text.length
         // A resource type of CloudFormation wears its service's picture: a set has none under the type's name.
         const spec = cfnType(concept) ? undefined : conceptById(concept)
         if (!spec) {
-          problems.push(`There is no concept ${quote(concept)}.${didYouMean(concept, ids)}`)
+          problems.push(`There is no concept ${show(concept)}.${didYouMean(concept, ids)}`)
           continue
         }
         if (spec.kind === 'zone') {
-          problems.push(`${quote(concept)} is a zone, which stays a region in every shape theme: a set has no picture for it.`)
+          problems.push(`${show(concept)} is a zone, which stays a region in every shape theme: a set has no picture for it.`)
           continue
         }
         if (spec.plain) {
-          problems.push(`${quote(concept)} stays a plain shape in every shape theme: a set has no picture for it.`)
+          problems.push(`${show(concept)} stays a plain shape in every shape theme: a set has no picture for it.`)
           continue
         }
         if (hasOfficialPicture(concept) && !(options.builtIn && KEPT_IN_BUILT_IN.has(concept))) {
-          problems.push(`AWS's own icon is drawn for ${quote(concept)} in every set: a set has no picture for it.`)
+          problems.push(`AWS's own icon is drawn for ${show(concept)} in every set: a set has no picture for it.`)
           continue
         }
         const canonical = checkPicture(concept, text, problems)
@@ -337,7 +331,7 @@ export function readIconSet(input: unknown, options: CheckOptions = {}): ReadIco
       first.set(canonical, concept)
       return false
     }
-    problems.push(`${quote(other)} and ${quote(concept)} are the same picture: no two pictures of a set are alike.`)
+    problems.push(`${show(other)} and ${show(concept)} are the same picture: no two pictures of a set are alike.`)
     return true
   }
   let same = 0
@@ -358,7 +352,7 @@ export function readIconSet(input: unknown, options: CheckOptions = {}): ReadIco
       }
       if (said++ === 0) {
         problems.push(
-          `The grammar draws ${quote(other)} and ${quote(concept.id)} as one picture` +
+          `The grammar draws ${show(other)} and ${show(concept.id)} as one picture` +
             (grammar.sign === 'none' ? ': with "sign": "none" nothing tells the concepts of a frame apart. Give "sign": "glyph", or draw them by hand.' : ': draw one of them by hand.'),
         )
       }

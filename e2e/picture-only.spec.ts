@@ -161,3 +161,236 @@ test('a picture of some shapes in the frame of the whole diagram lines up with t
   await showOnly(page, null)
   await expect.poll(() => shapesDrawn(page)).toBe(all)
 })
+
+/** What the readable names say of one picture: each name that is drawn, in the px of the stage, and the picture itself. */
+interface NamesPictured {
+  /** By the id of its shape: where the name stands by its shape, on how many lines, and its box. */
+  names: Record<string, { place: string; lines: number; box: { x: number; y: number; width: number; height: number } }>
+  /** The box of every shape that the layout counted, by its id, in the same px. */
+  shapes: Record<string, { x: number; y: number; width: number; height: number }>
+  /** The size of the stage that those px are of: the picture draws it larger, by as much as lets the stage's width or height fill the picture's. */
+  frame: { width: number; height: number }
+  /** How many names the layout was asked, and how many drawings of the size of the picture were made. */
+  asked: number
+  drawings: number
+  /** The picture, as a PNG in base64. */
+  png: string
+}
+
+/**
+ * A PNG of the stage by the page's own export with this frame, and what the readable names say of the drawing it
+ * is made of: read once that drawing is made, so after both layouts of the names in it. A name counts where its
+ * plate is drawn (its strength is over nought).
+ */
+const namesPictured = (page: Page, framing: string) =>
+  page.evaluate(
+    async ({ size, framing }) => {
+      const { bridge, exportApi } = window.__app
+      const scene = bridge.root.scene
+      const was = scene.onAfterRender
+      let names: NamesPictured['names'] = {}
+      let shapes: NamesPictured['shapes'] = {}
+      let asked = 0
+      let drawings = 0
+      // oxlint-disable-next-line typescript/no-explicit-any
+      scene.onAfterRender = (renderer: any, ...rest: unknown[]) => {
+        if (renderer.domElement.width === size.width && renderer.domElement.height === size.height) {
+          drawings++
+          const group = scene.getObjectByName('shape-names')
+          names = {}
+          asked = group?.userData.small ?? 0
+          // oxlint-disable-next-line typescript/no-explicit-any
+          shapes = Object.fromEntries((group?.userData.shapes ?? []).map((shape: any) => [shape.id, shape.box]))
+          // oxlint-disable-next-line typescript/no-explicit-any
+          for (const plate of (group?.children ?? []) as any[]) {
+            if (!plate.name.startsWith('name:') || !plate.visible || !plate.userData.box || !(plate.material.uniforms.opacity.value > 0)) continue
+            const { box, place, lines } = plate.userData
+            names[plate.name.slice(5)] = { place, lines: lines.length, box: { x: box.x, y: box.y, width: box.width, height: box.height } }
+          }
+        }
+        // oxlint-disable-next-line typescript/no-explicit-any
+        return (was as any).call(scene, renderer, ...rest)
+      }
+      let blob: Blob
+      try {
+        ;({ blob } = await exportApi.exportDiagram('png', { ...size, scale: 1, framing }))
+      } finally {
+        scene.onAfterRender = was
+      }
+      const bytes = new Uint8Array(await blob.arrayBuffer())
+      let binary = ''
+      for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+      return { names, shapes, frame: { width: bridge.root.size.width, height: bridge.root.size.height }, asked, drawings, png: btoa(binary) }
+    },
+    { size: PICTURE, framing },
+  ) as Promise<NamesPictured>
+
+/** How many px of two pictures differ inside each box, the boxes in the px of a stage of this size. */
+const pxDiffer = (page: Page, one: string, two: string, boxes: Array<{ x: number; y: number; width: number; height: number }>, frame: { width: number; height: number }) =>
+  page.evaluate(
+    async ({ one, two, boxes, frame }) => {
+      const read = async (png: string) => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob())
+        const canvas = document.createElement('canvas')
+        canvas.width = image.width
+        canvas.height = image.height
+        const context = canvas.getContext('2d')!
+        context.drawImage(image, 0, 0)
+        return context.getImageData(0, 0, image.width, image.height)
+      }
+      const [a, b] = [await read(one), await read(two)]
+      const larger = Math.min(a.width / frame.width, a.height / frame.height)
+      return boxes.map((box) => {
+        let differ = 0
+        for (let y = Math.max(0, Math.floor(box.y * larger)); y < Math.min(a.height, Math.ceil((box.y + box.height) * larger)); y++) {
+          for (let x = Math.max(0, Math.floor(box.x * larger)); x < Math.min(a.width, Math.ceil((box.x + box.width) * larger)); x++) {
+            const at = (y * a.width + x) * 4
+            if (a.data[at] !== b.data[at] || a.data[at + 1] !== b.data[at + 1] || a.data[at + 2] !== b.data[at + 2]) differ++
+          }
+        }
+        return differ
+      })
+    },
+    { one, two, boxes, frame },
+  ) as Promise<number[]>
+
+/** The readable names of the stage, as it stands: the shapes whose name is drawn, and whether a name still keeps no place (the drawing is still opening). */
+const namesOnStage = (page: Page) =>
+  page.evaluate(() => {
+    const group = window.__app.bridge.root.scene.getObjectByName('shape-names')
+    const drawn: string[] = []
+    // oxlint-disable-next-line typescript/no-explicit-any
+    for (const plate of (group?.children ?? []) as any[]) {
+      if (plate.name.startsWith('name:') && plate.visible && plate.material.uniforms.opacity.value > 0) drawn.push(plate.name.slice(5))
+    }
+    return { drawn: drawn.sort(), opening: group?.userData.fresh !== false }
+  }) as Promise<{ drawn: string[]; opening: boolean }>
+
+/** The names have opened: from here on a name keeps its place, on the stage and in a picture of it. */
+const namesHaveOpened = (page: Page) => expect.poll(async () => (await namesOnStage(page)).opening, { timeout: 30_000 }).toBe(false)
+
+/** Two boxes meet, or come nearer than `air` px: a shape's own small name lies about it, and it is drawn whole only without readable names. */
+const meet = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }, air = 30): boolean =>
+  a.x < b.x + b.width + air && b.x < a.x + a.width + air && a.y < b.y + b.height + air && b.y < a.y + a.height + air
+
+test('in a picture of some shapes in the frame of the whole diagram a readable name beside a small shape stands at the same px as in the picture of the whole, with and without its neighbours, and no name of a shape that was taken out is drawn', async ({ page }) => {
+  test.setTimeout(240_000)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  // The Basic interface: a picture of a plain diagram is drawn in it.
+  await openApp(page, 'sample=agent-platform-2027&mode=3d&app=basic')
+  await viewAtRest(page)
+  await namesHaveOpened(page)
+
+  // Eight shapes from all over the drawing, and four of those: a name is held with and without its neighbours.
+  const { document, eight } = await page.evaluate(() => {
+    const { doc } = window.__app.useDoc.getState()
+    const eight = Object.keys(doc.nodes)
+      .filter((_, at) => at % 3 === 0)
+      .slice(0, 8)
+    return { document: JSON.parse(JSON.stringify(doc)), eight }
+  })
+  const four = eight.filter((_, at) => at % 2 === 0)
+  const all = Object.keys(document.nodes).length
+
+  // 1. The picture of the whole: some of the eight wear a readable name there and some wear none.
+  const whole = await namesPictured(page, 'fit')
+  const named = eight.filter((id) => whole.names[id])
+  const bare = eight.filter((id) => !whole.names[id])
+  expect(named.length, 'shapes of the eight that wear a readable name in the whole').toBeGreaterThan(0)
+  expect(bare.length, 'shapes of the eight that wear none in the whole').toBeGreaterThan(0)
+
+  /** A picture of these shapes in the frame of the whole has every name of theirs where the whole has it, and no other name. */
+  const standsAsInTheWhole = async (shown: string[], history: string): Promise<NamesPictured> => {
+    let part!: NamesPictured
+    await expect(async () => {
+      part = await namesPictured(page, 'whole')
+      // As many names are laid out as for the whole, in as many drawings.
+      expect(part.asked, `${history}: names the layout was asked`).toBe(whole.asked)
+      expect(part.drawings, `${history}: drawings of the picture`).toBe(whole.drawings)
+      // No name of a shape that was taken out is drawn.
+      expect(Object.keys(part.names).filter((id) => !shown.includes(id)), `${history}: names of shapes that were taken out`).toEqual([])
+      for (const id of shown) {
+        const [here, there] = [part.names[id], whole.names[id]]
+        expect(here !== undefined, `${history}: ${id} wears a readable name`).toBe(there !== undefined)
+        if (!here || !there) continue
+        expect(here.place, `${history}: ${id}: where its name stands by it`).toBe(there.place)
+        expect(here.lines, `${history}: ${id}: the lines of its name`).toBe(there.lines)
+        for (const side of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(here.box[side] - there.box[side]), `${history}: ${id}: ${side} of its name`).toBeLessThanOrEqual(1)
+      }
+    }).toPass({ timeout: 60_000 })
+    return part
+  }
+
+  /** Where the whole draws the name of a shape that was taken out, clear of every shape and name that stays, the picture is the picture without readable names. */
+  const nothingOfANameLeftOut = async (shown: string[], part: NamesPictured, history: string): Promise<void> => {
+    const stays = [...shown.map((id) => part.shapes[id]).filter(Boolean), ...shown.map((id) => part.names[id]?.box).filter(Boolean)]
+    const left = Object.entries(whole.names)
+      .filter(([id, name]) => !shown.includes(id) && !stays.some((box) => meet(name.box, box)))
+      .map(([, name]) => name.box)
+    expect(left.length, `${history}: names of the whole that stand clear of what stays`).toBeGreaterThan(0)
+    await page.evaluate(() => window.__app.useUI.getState().setNames(false))
+    await expect.poll(async () => (await namesOnStage(page)).drawn.length).toBe(0)
+    const without = await namesPictured(page, 'whole')
+    expect(await pxDiffer(page, part.png, without.png, left, part.frame), `${history}: px of a name that was taken out`).toEqual(left.map(() => 0))
+    // And the check is no check of nothing: the whole has px of its own there.
+    expect(Math.max(...(await pxDiffer(page, whole.png, without.png, left, part.frame))), `${history}: px of those names in the whole`).toBeGreaterThan(0)
+    await page.evaluate(() => window.__app.useUI.getState().setNames(true))
+  }
+
+  // History A: the page has rested among everything, then the set is laid.
+  await showOnly(page, eight)
+  await expect.poll(() => shapesDrawn(page)).toBe(eight.length)
+  await viewAtRest(page)
+  await standsAsInTheWhole(eight, 'eight, after a rest among everything')
+  // 3. With four of the eight: a name stands at the same px with and without its neighbours.
+  await showOnly(page, four)
+  await expect.poll(() => shapesDrawn(page)).toBe(four.length)
+  await viewAtRest(page)
+  const partOfFour = await standsAsInTheWhole(four, 'four, after a rest among everything')
+
+  // 5. A fitted picture of the same shapes lays its names among the few: a name stands elsewhere, or one comes or goes.
+  await expect(async () => {
+    const fitted = await namesPictured(page, 'fit')
+    expect(fitted.asked).toBe(four.length)
+    expect(four.some((id) => fitted.names[id]?.place !== whole.names[id]?.place || fitted.names[id]?.lines !== whole.names[id]?.lines)).toBe(true)
+  }).toPass({ timeout: 60_000 })
+
+  // 6. After the pictures, the set still on: the stage draws the names of its own shapes alone, and they stand still.
+  await viewAtRest(page)
+  let stood: string[] = []
+  await expect
+    .poll(async () => {
+      const before = stood
+      stood = (await namesOnStage(page)).drawn
+      return stood.length > 0 && stood.join() === before.join()
+    })
+    .toBe(true)
+  expect(stood.filter((id) => !four.includes(id))).toEqual([])
+
+  // 4. Not a px of a name that was taken out.
+  await nothingOfANameLeftOut(four, partOfFour, 'four, after a rest among everything')
+
+  // History B, as a page that makes one picture goes: the document is laid anew and the set at once, before any rest among everything.
+  await page.evaluate(
+    ({ document, eight }) => {
+      window.__app.useDoc.getState().setDocument(document)
+      window.__app.useUI.getState().showOnly(eight)
+    },
+    { document, eight },
+  )
+  await expect.poll(() => shapesDrawn(page)).toBe(eight.length)
+  await viewAtRest(page)
+  await namesHaveOpened(page)
+  const partOfEight = await standsAsInTheWhole(eight, 'eight, with no rest among everything')
+  await showOnly(page, four)
+  await expect.poll(() => shapesDrawn(page)).toBe(four.length)
+  await viewAtRest(page)
+  await standsAsInTheWhole(four, 'four, with no rest among everything')
+  await showOnly(page, eight)
+  await expect.poll(() => shapesDrawn(page)).toBe(eight.length)
+  await viewAtRest(page)
+  await nothingOfANameLeftOut(eight, partOfEight, 'eight, with no rest among everything')
+
+  await showOnly(page, null)
+  await expect.poll(() => shapesDrawn(page)).toBe(all)
+})

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page, Route } from '@playwright/test'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { WEB_IN_A_FOLDER, WEB_WITH_FILES, WEB_WORDS } from '../src/ui/agent/webWords.ts'
+import { paste, WAITING as THUMBNAIL } from './agent/pictures.ts'
 import { nodeCount, openApp, sideTab } from './helpers.ts'
 
 /*
@@ -746,22 +747,27 @@ test('the line of a file that waits and its button, with the side panel at its n
   expect(errors).toEqual([])
 })
 
+/** Small pictures made in the page, said to the node under a point as a browser says files that come from a folder: the door reads them. Answers whether the page took them. */
+const dropPictures = (page: Page, names: string[], at: { x: number; y: number }) =>
+  page.evaluate(
+    async ({ names, x, y }) => {
+      const canvas = document.createElement('canvas')
+      ;[canvas.width, canvas.height] = [48, 32]
+      const pen = canvas.getContext('2d')!
+      pen.fillStyle = '#22aa77'
+      pen.fillRect(0, 0, 48, 32)
+      const made = await new Promise<Blob>((done) => canvas.toBlob((blob) => done(blob!), 'image/png'))
+      const carried = new DataTransfer()
+      for (const name of names) carried.items.add(new File([made], name, { type: 'image/png' }))
+      return !document.elementFromPoint(x, y)!.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: carried }))
+    },
+    { names, ...at },
+  )
+
 test('a picture dropped on a chat with no folder stands as a picture above the message box, no folder is asked for, and Enter sends the message with the picture and no file', async ({ page }) => {
   const { server, errors } = await openChat(page, 'classic', null, true)
-  // A small picture made in the page, said to the box as a browser says a file that comes from a folder: the door reads it.
-  const taken = await page.evaluate(async ({ x, y }) => {
-    const canvas = document.createElement('canvas')
-    ;[canvas.width, canvas.height] = [48, 32]
-    const pen = canvas.getContext('2d')!
-    pen.fillStyle = '#22aa77'
-    pen.fillRect(0, 0, 48, 32)
-    const made = await new Promise<Blob>((done) => canvas.toBlob((blob) => done(blob!), 'image/png'))
-    const carried = new DataTransfer()
-    carried.items.add(new File([made], 'photo.png', { type: 'image/png' }))
-    return !document.elementFromPoint(x, y)!.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: carried }))
-  }, await overTheBox(page))
-  expect(taken).toBe(true)
-  await expect(page.locator('.agent__pictures-show')).toHaveCount(1)
+  expect(await dropPictures(page, ['photo.png'], await overTheBox(page))).toBe(true)
+  await expect(page.locator(THUMBNAIL)).toHaveCount(1)
   await expect(messageBox(page)).toBeFocused()
   for (const none of [CHIP, WAITS, ASK, SAID_ABOVE]) await expect(page.locator(none)).toHaveCount(0)
 
@@ -769,6 +775,91 @@ test('a picture dropped on a chat with no folder stands as a picture above the m
   await page.keyboard.press('Enter')
   await expect.poll(() => server.posted.map(({ message, folder, files, pictures }) => ({ message, folder, files, pictures }))).toEqual([{ message: 'What does this picture show?', folder: undefined, files: undefined, pictures: 1 }])
   expect([server.searches, server.dialogsAsked, await field(page).inputValue()]).toEqual([[], 0, ''])
+  expect(errors).toEqual([])
+})
+
+for (const shell of SHELLS) {
+  test(`in the ${shell} interface: a picture dropped on a chat with no folder has Use its path beside it; the press opens the folder dialog, the chosen folder becomes the folder of the chat, the picture is gone and its file is a chip with its path; Enter sends the message with the file and no picture`, async ({ page }) => {
+    const { server, errors } = await openChat(page, shell, null, true)
+    // The simple interface opens the chat by its own button.
+    if (shell === 'simple') await page.getByRole('button', { name: 'Agent chat' }).click()
+    await expect(messageBox(page)).toBeInViewport({ ratio: 1 })
+    server.places = { 'photo.png': 'img/photo.png' }
+    server.dialog = { dialog: 'chosen', folder: CHOSEN_FOLDER }
+    const button = page.getByRole('button', { name: 'Use its path… "photo.png"' })
+
+    expect(await dropPictures(page, ['photo.png'], await overTheBox(page))).toBe(true)
+    await expect(page.locator(THUMBNAIL)).toHaveCount(1)
+    await expect(button).toHaveText('Use its path…')
+    await expect(messageBox(page)).toBeFocused()
+
+    // From the message box backward: the x of the picture, then the button; the pointer presses it in the other interface.
+    if (shell === 'classic') {
+      await page.keyboard.press('Shift+Tab')
+      await expect(page.getByRole('button', { name: 'Remove picture 1' })).toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+      await expect(button).toBeFocused()
+      await page.keyboard.press('Space')
+    } else await button.click()
+    await expect(page.locator(THUMBNAIL)).toHaveCount(0)
+    await expect(chipNames(page)).toHaveText(['photo.png'])
+    await expect(page.locator(WAITS)).toHaveCount(0)
+    await expect(messageBox(page)).toBeFocused()
+    if (shell === 'classic') await expect(field(page)).toHaveValue(CHOSEN_FOLDER)
+    expect([server.dialogsAsked, server.searches, server.searchedIn]).toEqual([1, [['photo.png']], [CHOSEN_FOLDER]])
+
+    await page.keyboard.type('What does this picture show?')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => server.posted).toEqual([{ message: 'What does this picture show?', folder: CHOSEN_FOLDER, files: [`${CHOSEN_FOLDER}/img/photo.png`], web: 'links' }])
+    expect([server.dialogsAsked, server.searches]).toEqual([1, [['photo.png']]])
+    expect(errors).toEqual([])
+  })
+}
+
+test('Use its path beside a picture whose file the folder of the chat does not hold: the picture stays, no file waits, the line above the box names the file, and Enter sends the message with the picture and no file', async ({ page }) => {
+  const { server, errors } = await openChat(page, 'classic', FOLDER, true)
+  expect(await dropPictures(page, ['photo.png'], await overTheBox(page))).toBe(true)
+  await expect(page.locator(THUMBNAIL)).toHaveCount(1)
+  await page.getByRole('button', { name: 'Use its path… "photo.png"' }).click()
+  await expect(page.locator(SAID_ABOVE)).toHaveText('"photo.png" is not in the folder of this chat. Choose the folder it is in.')
+  await expect(page.locator(THUMBNAIL)).toHaveCount(1)
+  for (const none of [CHIP, WAITS, ASK]) await expect(page.locator(none)).toHaveCount(0)
+  await expect(messageBox(page)).toBeFocused()
+  expect([server.searches, server.dialogsAsked]).toEqual([[['photo.png'], ['photo.png']], 0])
+
+  await page.keyboard.type('What does this picture show?')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => server.posted.map(({ message, files, pictures }) => ({ message, files, pictures }))).toEqual([{ message: 'What does this picture show?', files: undefined, pictures: 1 }])
+  expect(errors).toEqual([])
+})
+
+test('two dropped pictures, each with Use its path, and a pasted one that has none, with the side panel at its narrowest and the text at its largest: every button stands whole inside the tab and nothing scrolls sideways', async ({ page }) => {
+  // The text size is the browser's to keep: it stands there before the page loads.
+  await page.addInitScript((step) => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step })), TEXT_STEPS.at(-1)!.step)
+  const { errors } = await openChat(page, 'classic', null, true)
+  // A window high enough for the header of the chat and its foot at this text size.
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await page.evaluate(() => document.fonts.ready)
+  const tab = (await page.locator('[data-agent-panel]').boundingBox())!
+  expect(tab.width).toBeLessThanOrEqual(296)
+  const sideways = await scrollingSideways(page)
+
+  expect(await paste(page)).toBe(true)
+  await expect(page.locator(THUMBNAIL)).toHaveCount(1)
+  expect(await dropPictures(page, ['a.png', 'b.png'], await overTheBox(page))).toBe(true)
+  await expect(page.locator(THUMBNAIL)).toHaveCount(3)
+  const buttons = page.getByRole('button', { name: /^Use its path… / })
+  await expect(buttons).toHaveText(['Use its path…', 'Use its path…'])
+  for (const one of await page.locator('.agent__pictures-wait button').all()) {
+    const box = (await one.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(tab.x)
+    expect(box.x + box.width).toBeLessThanOrEqual(tab.x + tab.width)
+    await expect(one).toBeInViewport({ ratio: 1 })
+  }
+  // No letter of a button is cut.
+  expect(await buttons.evaluateAll((all) => all.map((one) => one.scrollWidth <= one.clientWidth))).toEqual([true, true])
+  for (const one of [messageBox(page), page.locator('[data-agent-send]')]) await expect(one).toBeInViewport({ ratio: 1 })
+  expect(await scrollingSideways(page)).toEqual(sideways)
   expect(errors).toEqual([])
 })
 

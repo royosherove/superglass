@@ -4,7 +4,7 @@ import { FILES_A_MESSAGE } from '../../api/chatFiles'
 import { FOLDER as FOLDER_NOT_DROPPED } from '../../drop/words'
 import { AgentApiError } from '../../remote/agent'
 import type { AgentHarnessList, FilePlace, FilePlacesAnswer, FileToFind, FolderDialogAnswer } from '../../remote/agent'
-import { addFilesLetGo, addFilesToMessage, chooseItsFolder, found, hearFolders, lineOfWaiting, pathIn, withoutSecrets } from './files'
+import { addFilesLetGo, addFilesToMessage, chooseItsFolder, found, hearFolders, lineOfWaiting, pathIn, sendAsFile, withoutSecrets } from './files'
 import type { FilesAsking } from './files'
 import type { DialogAsking } from './folderDialog'
 import { folderInUse, TUTORIAL_CHAT } from './store'
@@ -49,9 +49,9 @@ async function asking(files: File[], answer: FilePlacesAnswer | (() => Promise<F
     // The pictures that the road hands over are counted, and go on to the store as they came.
     chat: {
       ...world.agent,
-      addPictures: (handed) => {
+      addPictures: (handed, theirFiles) => {
         seen.pictures.push(handed.map((file) => file.name))
-        return world.agent.addPictures(handed)
+        return world.agent.addPictures(handed, theirFiles)
       },
     },
     say: (words) => void seen.said.push(words),
@@ -296,8 +296,24 @@ describe('a search that is given up before the server answers', () => {
   })
 })
 
+type World = Awaited<ReturnType<typeof asking>>
+/** The folder dialog as a row answers it, and how often it was asked. */
+function dialog(world: World, answer: FolderDialogAnswer | (() => Promise<FolderDialogAnswer>)): DialogAsking & { asked: number } {
+  const parts = {
+    asked: 0,
+    ask: async () => {
+      parts.asked += 1
+      return typeof answer === 'function' ? answer() : answer
+    },
+    diagramId: () => world.world.diagram,
+    say: world.parts.say,
+    goToField: world.parts.goToField,
+  }
+  return parts
+}
+const CHOSEN: FolderDialogAnswer = { dialog: 'chosen', folder: FOLDER }
+
 describe('a file that waits for its folder', () => {
-  type World = Awaited<ReturnType<typeof asking>>
   /** Files let go on a chat on a server that takes files, with no folder in the field unless one is given. */
   async function letGo(files: File[], answer?: FilePlacesAnswer | (() => Promise<FilePlacesAnswer>), folder: string | null = null): Promise<World> {
     const world = await asking([], answer, TAKING_FILES, folder)
@@ -305,21 +321,6 @@ describe('a file that waits for its folder', () => {
     return world
   }
   const waits = (world: World): string[] => (world.state().waitingFiles.checkout ?? []).map((file) => file.name)
-  /** The folder dialog as a row answers it, and how often it was asked. */
-  function dialog(world: World, answer: FolderDialogAnswer | (() => Promise<FolderDialogAnswer>)): DialogAsking & { asked: number } {
-    const parts = {
-      asked: 0,
-      ask: async () => {
-        parts.asked += 1
-        return typeof answer === 'function' ? answer() : answer
-      },
-      diagramId: () => world.world.diagram,
-      say: world.parts.say,
-      goToField: world.parts.goToField,
-    }
-    return parts
-  }
-  const CHOSEN: FolderDialogAnswer = { dialog: 'chosen', folder: FOLDER }
   /** What is under way has its turn. */
   const settled = () => new Promise<void>((done) => setTimeout(done))
 
@@ -777,5 +778,181 @@ describe('a picture that has no place goes as the picture', () => {
     const none = await asking([], undefined, TAKING_FILES, null, { readPicture })
     await addFilesLetGo({ files: four.slice(0, 1), folders: 0 }, none.parts)
     expect([none.state().pictureTrouble.checkout, none.state().pictures.checkout, none.state().waitingFiles.checkout]).toEqual([NO_PICTURES_HERE, undefined, undefined])
+  })
+
+  it('knows its file as the search knows it: its name, its size and the time of its last change, and nothing that the file holds', async () => {
+    const world = await asking([], undefined, { ...TAKING_FILES, pictures: true }, null, { readPicture })
+    await addFilesLetGo({ files: [{ ...saying('photo.png'), size: 88_000, lastModified: 1_700_000_000_456 } as File], folders: 0 }, world.parts)
+    await vi.waitFor(() => expect(world.state().pictures.checkout?.map((one) => one.file)).toEqual([{ name: 'photo.png', size: 88_000, modified: 1_700_000_000_456 }]))
+  })
+})
+
+describe('"Use its path" beside a picture that came from a file', () => {
+  const photo = (): File => ({ ...chosen('photo.png'), type: 'image/png' }) as File
+  const readPicture = async () => ({ data: 'data:image/jpeg;base64,AAAA', type: 'image/jpeg' as const, bytes: 1000, width: 640, height: 400 })
+  /**
+   * A picture that was let go on a chat that takes files and pictures and went as the picture, the folder of the
+   * chat heard as the app hears it, and the press beside the picture. `place`: what the searches after the drop answer.
+   */
+  async function dropped(folder: string | null, place: FilePlace | ((searched: string) => Promise<FilePlacesAnswer>) = NOT_THERE) {
+    let answers: (searched: string) => Promise<FilePlacesAnswer> = async () => ({ search: 'done', files: [NOT_THERE] })
+    const world = await asking([], () => answers(world.seen.searches.at(-1)![0]), { ...TAKING_FILES, pictures: true }, folder, { readPicture })
+    await addFilesLetGo({ files: [photo()], folders: 0 }, world.parts)
+    await vi.waitFor(() => expect(world.state().pictures.checkout?.length).toBe(1))
+    answers = typeof place === 'function' ? place : async () => ({ search: 'done', files: [place] })
+    const [picture, searched, toBox] = [world.state().pictures.checkout[0], world.seen.searches.length, world.seen.toBox]
+    const stop = hearFolders(world.parts)
+    const press = (asked?: DialogAsking): Promise<void> => sendAsFile(picture.key, picture.file!, world.parts, asked).finally(stop)
+    /** What stands after the press: the searches since the drop, the files with a place, those that wait, how many pictures, how often the keyboard went to the box. */
+    const stands = () => [world.seen.searches.length - searched, world.state().files.checkout ?? [], (world.state().waitingFiles.checkout ?? []).map((file) => file.name), world.state().pictures.checkout?.length ?? 0, world.seen.toBox - toBox]
+    return { world, picture, press, stands }
+  }
+  /** What each message that went carried: the paths of its files, and how many pictures. */
+  const carried = (world: World) => world.fake.turns.map(({ request }) => [request.files ?? [], request.pictures?.length ?? 0])
+  /** A dialog that stands until the row answers it. */
+  function standing(world: World) {
+    let answer: (chosen: FolderDialogAnswer) => void = () => {}
+    const asked = dialog(world, () => new Promise<FolderDialogAnswer>((chosen) => (answer = chosen)))
+    return { asked, choose: (chosen: FolderDialogAnswer) => answer(chosen) }
+  }
+  const OTHER = '/Users/you/code/site'
+
+  it('with a folder that holds the file: one search, the file stands with its path, the picture is gone, nothing waits and the keyboard is in the message box', async () => {
+    const { press, stands } = await dropped(FOLDER, at('img/photo.png'))
+    await press()
+    expect(stands()).toEqual([1, [`${FOLDER}/img/photo.png`], [], 0, 1])
+  })
+
+  it('with no folder the dialog is asked once and nothing is searched before it answers; the chosen folder is the folder of the chat, is searched once, and the picture is gone', async () => {
+    let choose: (answer: FolderDialogAnswer) => void = () => {}
+    const { world, press, stands } = await dropped(null, at('img/photo.png'))
+    const asked = dialog(world, () => new Promise<FolderDialogAnswer>((answer) => (choose = answer)))
+    const pressed = press(asked)
+    await vi.waitFor(() => expect(asked.asked).toBe(1))
+    expect(stands()).toEqual([0, [], [], 1, 0])
+    choose(CHOSEN)
+    await pressed
+    await vi.waitFor(() => expect(stands()).toEqual([1, [`${FOLDER}/img/photo.png`], [], 0, 1]))
+    expect([asked.asked, folderInUse(world.state(), 'checkout'), world.seen.searches.at(-1)?.[0]]).toEqual([1, FOLDER, FOLDER])
+  })
+
+  it('a dialog that is closed leaves the picture as it stood: no file waits, nothing is searched and nothing is said', async () => {
+    const { world, press, stands } = await dropped(null)
+    const asked = dialog(world, { dialog: 'closed' })
+    await press(asked)
+    expect([stands(), asked.asked, world.seen.said, world.state().fileTrouble.checkout]).toEqual([[0, [], [], 1, 0], 1, [], undefined])
+  })
+
+  it('a message with no room for one more file loses nothing: the picture stays, no file waits and the line says that a message takes 8 files', async () => {
+    const { world, press, stands } = await dropped(FOLDER)
+    const eight = Array.from({ length: FILES_A_MESSAGE }, (_, n) => `${FOLDER}/${n}.md`)
+    world.agent.layFiles('checkout', eight, null)
+    await press()
+    expect([stands(), world.state().fileTrouble.checkout]).toEqual([[0, eight, [], 1, 0], tooManyFiles(1)])
+  })
+
+  it('a chat that takes no files by now says why, as "Add files to the message" does, and the picture stays', async () => {
+    const { world, press, stands } = await dropped(FOLDER)
+    world.fake.harnessAnswer = () => ({ ...TAKING_FOLDERS, pictures: true })
+    await world.agent.check()
+    await press()
+    expect([stands(), world.seen.said]).toEqual([[0, [], [], 1, 0], [NO_FILES_HERE]])
+  })
+
+  it('a file that waits already is looked for once: where the folder does not hold it the picture stands and the file waits as it did; where it does, the file stands with its path once and neither waits', async () => {
+    const missed = await dropped(FOLDER)
+    missed.world.agent.layWaiting('checkout', [{ ...missed.picture.file!, whole: true }])
+    await missed.press()
+    const held = await dropped(FOLDER, at('img/photo.png'))
+    held.world.agent.layWaiting('checkout', [{ ...held.picture.file!, whole: true }])
+    await held.press()
+    expect([missed.stands(), held.stands()]).toEqual([[1, [], ['photo.png'], 1, 1], [1, [`${FOLDER}/img/photo.png`], [], 0, 1]])
+  })
+
+  it('with a folder that does not hold the file the picture stands as it stood: one search, no file waits, no dialog is asked, the line names the file, and the message carries the picture and no file', async () => {
+    const { world, press, stands } = await dropped(FOLDER)
+    const asked = dialog(world, CHOSEN)
+    await press(asked)
+    expect([stands(), asked.asked, world.state().fileTrouble.checkout]).toEqual([[1, [], [], 1, 1], 0, notInFolder(['photo.png'])])
+    await world.agent.send('What does it show?')
+    expect(carried(world)).toEqual([[[], 1]])
+  })
+
+  it('while the search runs the picture stands, no file waits and no message goes; given up, the picture stands as it stood and goes with the next message', async () => {
+    let end: (answer: FilePlacesAnswer) => void = () => {}
+    const { world, press, stands } = await dropped(FOLDER, () => new Promise<FilePlacesAnswer>((answer) => (end = answer)))
+    const pressed = press()
+    await vi.waitFor(() => expect(stands()).toEqual([1, [], [], 1, 1]))
+    await world.agent.send('What does it show?')
+    expect(carried(world)).toEqual([])
+    world.agent.giveUpFiles()
+    end({ search: 'done', files: [at('img/photo.png')] })
+    await pressed
+    expect(stands()).toEqual([1, [], [], 1, 1])
+    await world.agent.send('What does it show?')
+    expect(carried(world)).toEqual([[[], 1]])
+  })
+
+  it('a search that is refused or not answered leaves the picture as it stood: no file waits, and the line says the sentence of the search', async () => {
+    const refused = await dropped(FOLDER, () => Promise.reject(new AgentApiError('refused', 'That name has a line break.', 400)))
+    await refused.press()
+    const silent = await dropped(FOLDER, () => Promise.reject(new Error('no answer')))
+    await silent.press()
+    expect([refused.stands(), refused.world.state().fileTrouble.checkout, silent.stands(), silent.world.state().fileTrouble.checkout]).toEqual([[1, [], [], 1, 1], 'That name has a line break.', [1, [], [], 1, 1], FILES_NOT_LOOKED_FOR])
+  })
+
+  it('a chat that gets another folder, or a picture that is taken off, while its file is looked for: nothing of the answer is laid and no file waits', async () => {
+    const answers: Array<(answer: FilePlacesAnswer) => void> = []
+    const slow = () => new Promise<FilePlacesAnswer>((answer) => void answers.push(answer))
+    const moved = await dropped(FOLDER, slow)
+    const pressed = moved.press()
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    moved.world.agent.chooseFolder(OTHER)
+    answers[0]({ search: 'done', files: [at('img/photo.png')] })
+    await pressed
+    const gone = await dropped(FOLDER, slow)
+    const pressedToo = gone.press()
+    await vi.waitFor(() => expect(answers).toHaveLength(2))
+    gone.world.agent.removePicture(gone.picture.key)
+    answers[1]({ search: 'done', files: [at('img/photo.png')] })
+    await pressedToo
+    expect([moved.stands(), gone.stands()]).toEqual([[1, [], [], 1, 1], [1, [], [], 0, 1]])
+  })
+
+  it('while the dialog stands nothing of the press waits that an x could take off: the chosen folder is searched once and the file stands with its path in place of the picture', async () => {
+    const { world, picture, press, stands } = await dropped(null, at('img/photo.png'))
+    const { asked, choose } = standing(world)
+    const pressed = press(asked)
+    await vi.waitFor(() => expect(asked.asked).toBe(1))
+    world.agent.removeWaiting(picture.file!)
+    choose(CHOSEN)
+    await pressed
+    expect(stands()).toEqual([1, [`${FOLDER}/img/photo.png`], [], 0, 1])
+  })
+
+  it('a folder typed into the field while the dialog stands is searched for nothing: a message sent before the dialog ends carries the picture alone, and the folder chosen after it is searched for nothing', async () => {
+    const { world, press, stands } = await dropped(null, at('img/photo.png'))
+    const { asked, choose } = standing(world)
+    const pressed = press(asked)
+    await vi.waitFor(() => expect(asked.asked).toBe(1))
+    world.agent.chooseFolder(FOLDER)
+    await new Promise<void>((done) => setTimeout(done))
+    await world.agent.send('What does it show?')
+    expect(carried(world)).toEqual([[[], 1]])
+    choose(CHOSEN)
+    await pressed
+    expect([stands(), folderInUse(world.state(), 'checkout')]).toEqual([[0, [], [], 0, 1], FOLDER])
+  })
+
+  it('another folder chosen in the dialog than the one typed meanwhile: the file is looked for in the chosen folder alone, and where that does not hold it the picture stands and no path stands under the typed folder', async () => {
+    const { world, press, stands } = await dropped(null, async (searched) => ({ search: 'done', files: [searched === FOLDER ? at('img/photo.png') : NOT_THERE] }))
+    const { asked, choose } = standing(world)
+    const pressed = press(asked)
+    await vi.waitFor(() => expect(asked.asked).toBe(1))
+    world.agent.chooseFolder(FOLDER)
+    await new Promise<void>((done) => setTimeout(done))
+    choose({ dialog: 'chosen', folder: OTHER })
+    await pressed
+    expect([stands(), world.seen.searches.at(-1)?.[0], folderInUse(world.state(), 'checkout'), world.state().fileTrouble.checkout]).toEqual([[1, [], [], 1, 1], OTHER, OTHER, notInFolder(['photo.png'])])
   })
 })

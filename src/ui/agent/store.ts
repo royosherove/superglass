@@ -197,8 +197,9 @@ export interface Agent {
   /**
    * Brings pasted pictures in through the door and lays them above the message box of the chat on the stage, in
    * order, as many as a message has room for; what was not taken says why in one sentence above the box.
+   * `theirFiles`: what the search asks of each, in the same order, where they came as files and not by a paste.
    */
-  addPictures: (files: File[]) => Promise<void>
+  addPictures: (files: File[], theirFiles?: readonly FileToFind[]) => Promise<void>
   /** Takes a waiting picture of the chat on the stage off, by the name the page gave it. */
   removePicture: (key: string) => void
   /** Says above the message box why a paste brought nothing. */
@@ -1302,7 +1303,7 @@ export function createAgent(deps: AgentDeps): Agent {
       await post(message, true, waiting, backAbove, key === null ? [] : namedBy(get().suggested[key] ?? NONE_OF_THE_APPS, message), files)
     },
 
-    async addPictures(files) {
+    async addPictures(files, theirFiles) {
       const key = chatKey()
       const read = deps.readPicture
       if (key === null || read === undefined || files.length === 0) return
@@ -1319,7 +1320,7 @@ export function createAgent(deps: AgentDeps): Agent {
       let added = 0
       // One after the other, so that they stand in the order they were pasted in. The chat is the one the paste was
       // made in: a picture the door finishes after another diagram took the stage is still its own chat's.
-      for (const file of taken) {
+      for (const [at, file] of taken.entries()) {
         const made = await read(file)
         // A message that the server did not take came back above the box while this one was read: where as many
         // wait by now as a message takes, it is not added, and the sentence counts it.
@@ -1329,7 +1330,7 @@ export function createAgent(deps: AgentDeps): Agent {
           const readingPictures = { ...s.readingPictures, [key]: (s.readingPictures[key] ?? 1) - 1 }
           if ('trouble' in made) return { readingPictures, pictureTrouble: { ...s.pictureTrouble, [key]: WHY_NOT_ADDED[made.trouble] } }
           if (noRoom) return { readingPictures, pictureTrouble: { ...s.pictureTrouble, [key]: tooManyPictures(left) } }
-          return { readingPictures, pictures: { ...s.pictures, [key]: [...(s.pictures[key] ?? []), { ...made, key: `picture-${++picturesNamed}` }] } }
+          return { readingPictures, pictures: { ...s.pictures, [key]: [...(s.pictures[key] ?? []), { ...made, key: `picture-${++picturesNamed}`, ...(theirFiles?.[at] ? { file: theirFiles[at] } : {}) }] } }
         })
         if (!('trouble' in made) && !noRoom) added += 1
       }

@@ -1,7 +1,7 @@
 import { isShapeTheme } from '../../art'
 import { commandHint, commandUnavailable, keysRest } from '../../commands/meta'
 import { HELD_BACK } from '../../commands/palette/model'
-import { allCommands, getCommand, isEnabled, isHeldBack, shownChord } from '../../commands/registry'
+import { allCommands, chordStartsName, getCommand, isEnabled, isHeldBack, shownChord } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
 import { BACKGROUNDS, BASIC_KINDS, CONCEPT_GROUPS, CONCEPTS, KINDS } from '../../model/defaults'
 import { shapeThemeOf } from '../../model/themes'
@@ -195,7 +195,8 @@ function commandRow(ctx: MenuContext, id: string, title: string, checkedFallback
   const command = ctx.lookup.get(id)
   if (!command) return { type: 'command', id, title, enabled: false }
   const row: CommandRow = { type: 'command', id, title, enabled: isEnabled(command) }
-  const chord = keysRest(id) ? undefined : shownChord(command.keys)
+  // No letter where typing it starts the name of a shape: a row shows a key that runs its command.
+  const chord = keysRest(id) ? undefined : shownChord(command.keys?.filter((key) => !chordStartsName(key)))
   if (chord) row.chord = chord
   const checked = readChecked(command) ?? checkedFallback?.()
   if (checked !== undefined) row.checked = checked

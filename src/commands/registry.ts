@@ -1,4 +1,5 @@
 import { browserKey, readItem, writeItem } from '../store/browserMemory'
+import { onTypedLettersChange } from '../store/typedLetters'
 import { useUI } from '../store/uiStore'
 import { letterDoesHere } from '../ui/chrome/leanPlace'
 import { isImeKey, typesText } from '../ui/kit/chord'
@@ -569,6 +570,34 @@ export function setSingleKeysEnabled(on: boolean): void {
   for (const l of listeners) l()
 }
 
+/** Whether a letter typed in the open place starts the name of a shape and is no shortcut: the one reading of `letterDoesHere`, for the key that is pressed, for whatever shows a key and for a sentence that says what a letter does. */
+export function lettersStartNames(singleKeysOn: boolean = singleKeys): boolean {
+  return letterDoesHere(singleKeysOn) === 'name'
+}
+
+/**
+ * True for a chord that is a letter which starts the name of a shape in the open place now: one letter of any
+ * alphabet with no Shift, Ctrl, Cmd or Alt, the key that `letterTyped` gives to a name. For a row that keeps its
+ * own rule of single keys (a menu's); whatever else shows a chord asks `chordRuns`.
+ */
+export function chordStartsName(chord: string, singleKeysOn: boolean = singleKeys): boolean {
+  return /^\p{L}$/u.test(canonicalChord(chord)) && lettersStartNames(singleKeysOn)
+}
+
+/**
+ * Whether a press of this chord runs its command now, for whatever shows a chord: with single-key shortcuts off
+ * no chord of one character does (`isSingleKey`), and with them on none that starts a name (`chordStartsName`).
+ * A dialog, a presented stage and held input are of the moment of a press and are not asked here.
+ */
+export function chordRuns(chord: string, singleKeysOn: boolean = singleKeys): boolean {
+  return singleKeysOn ? !chordStartsName(chord, singleKeysOn) : !isSingleKey(chord)
+}
+
+// A choice of what a typed letter does turns what is shown of a letter: whoever shows keys is told, in a second window too.
+onTypedLettersChange(() => {
+  for (const l of listeners) l()
+})
+
 const FUNCTION_KEY = /^F\d{1,2}$/
 
 /** True for a chord on a function key ('F9', 'Shift+F8'): a Mac's keyboard reaches those only with fn held. */
@@ -592,16 +621,16 @@ export function shownOrder(keys: readonly string[] = []): string[] {
 
 /**
  * The chord a command shows, as it is registered ('Mod+Z'), or undefined when it has none: of its chords that
- * work now (while single-character shortcuts are off, those that are not one) the one `shownChord` chooses.
+ * run it now (`chordRuns`) the one `shownChord` chooses.
  */
 export function liveChord(id: string): string | undefined {
   // Keys that rest run their command and are shown nowhere: another command leads on them (./meta.ts).
   if (keysRest(id)) return undefined
   const own = commands.get(id)
-  const live = (keys: readonly string[] = []): string | undefined => shownChord(singleKeys ? keys : keys.filter((key) => !isSingleKey(key)))
+  const live = (keys: readonly string[] = []): string | undefined => shownChord(keys.filter((key) => chordRuns(key)))
   let chord = live(own?.keys)
   // A hidden twin is the same command on another key (`run.stepForward.page` on Page Down): where the command's
-  // own keys do not work (single keys are off), the twin's chord is the one to show.
+  // own keys do not run it now (single keys are off, or its letter starts a name), the twin's chord is the one to show.
   if (!chord && own) {
     for (const twin of commands.values()) {
       if (twin.hidden && twin.title === own.title && twin.group === own.group && twin.id.startsWith(`${id}.`)) chord = live(twin.keys)
@@ -768,7 +797,7 @@ function letterTyped(e: KeyboardEvent): string | null {
  */
 function letterStartsName(): boolean {
   const ui = useUI.getState()
-  return ui.dialog === null && !ui.presenting && !inputHeld() && letterDoesHere(singleKeys) === 'name'
+  return ui.dialog === null && !ui.presenting && !inputHeld() && lettersStartNames()
 }
 
 /** A panel, a menu, a select or a dialog of the kit that is open in the page: each wears its layer (src/ui/kit/layer.ts). */
@@ -808,7 +837,7 @@ function letterOpensShapes(e: KeyboardEvent, letter: string, page: Document): bo
  *   chrome normally. Space, which plays everywhere else, belongs to it only where the keyboard reached the
  *   control and the control does not hand the key on (`keepsKey`): this is the one rule of who has Space.
  * - While single-character shortcuts are off (`setSingleKeysEnabled`) a character on its own is no shortcut.
- * - Where the simple UI gives the letters to the names of shapes (Build and Basic, by a person's choice), a letter
+ * - Where the simple UI gives the letters to the names of shapes (by a person's choice), a letter
  *   typed on the drawing with nothing held is no shortcut: it opens the list of shapes with itself in the field
  *   (`letterOpensShapes`), and where that list cannot open it does nothing. In a field, in a dialog, in front of
  *   a room and during a swap of diagrams the letter is kept by the rules below, as any key.
