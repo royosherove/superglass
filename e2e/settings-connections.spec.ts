@@ -340,6 +340,14 @@ async function chooseInHeader(page: Page, name: string): Promise<void> {
   await expect(inHeader(page, 'agent')).toHaveText(name)
 }
 
+/**
+ * Waits until the kit has let go of what the pointer pressed last. It lets go a timer after the press is over
+ * (docs/ui-kit.md, section 2, rule 1; `installFocusPolicy` of src/ui/kit/focus.ts) and then takes the keyboard
+ * off the docked control that has it without a ring: off one that the case put it on meanwhile, too, and Tab is
+ * the drawing's from there. A timer set after the kit's runs after it.
+ */
+const pressIsOver = (page: Page): Promise<void> => page.evaluate(() => new Promise<void>((over) => void window.setTimeout(over, 0)))
+
 /** Presses Tab until the keyboard is on a control, a few times at the most. */
 async function tabTo(page: Page, control: Locator): Promise<void> {
   for (let presses = 0; presses < 12 && !(await control.evaluate((el) => el === document.activeElement)); presses++) await page.keyboard.press('Tab')
@@ -382,6 +390,7 @@ for (const shell of ['classic', 'simple'] as const) {
     // By keys: Tab reaches the button, Enter opens Settings on its tab "Agent" with both commands whole in the window.
     await chooseInHeader(page, 'Far agent')
     const asked = server.asks
+    await pressIsOver(page)
     await page.locator('[data-agent-setting="agent"] [role="combobox"]').focus()
     await tabTo(page, setUp(page))
     await page.keyboard.press('Enter')

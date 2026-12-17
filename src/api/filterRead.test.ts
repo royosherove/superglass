@@ -189,6 +189,8 @@ describe('the filter as read', () => {
 
   it.each<[string, object, string]>([
     ['the dash', { dash: null }, '"connectors.dash" must not be null: leave it out, or match the connectors without "dash" through "not", which matches what its rule does not: { "not": { "dash": … } }.'],
+    ['what a connector means', { means: null }, '"connectors.means" must not be null: leave it out, or match the connectors without "means" through "not", which matches what its rule does not: { "not": { "means": … } }.'],
+    ['what a connector means, inside a not', { not: { means: null } }, '"connectors.not.means" must not be null: leave it out.'],
     ['an end', { from: null }, '"connectors.from" must not be null: leave it out, or match the connectors without "from" through "not"'],
     ['between two layers or not, a field of yes and no', { crossLayer: null }, '"connectors.crossLayer" must not be null: leave it out, or send false to match the connectors without "crossLayer": { "crossLayer": false }.'],
     ['the label, a text that may be empty', { label: null }, '"connectors.label" must not be null: leave it out, or send the empty text to match the connectors without "label": { "label": "" }.'],
@@ -251,10 +253,13 @@ describe('the filter as read', () => {
       '"connectors.not.from.not.not" nests too deep: a filter holds filters 3 deep and no deeper.',
     ],
     ['a dash that is not one, with the dashes there are', { dash: 'wavy' }, '"connectors.dash" "wavy" is not one of "solid", "dashed", "dotted".'],
+    ['a word that no connector can mean, with the words there are', { means: 'owns' }, '"connectors.means" "owns" is not one of "trusts".'],
+    ['an empty list of what a connector means', { means: [] }, '"connectors.means" must be a text or a list of texts (any of them matches), not an empty list.'],
+    ['a list inside the list of what a connector means', { means: [['trusts']] }, '"connectors.means"'],
     [
       'a field that a connector filter does not have, with the fields it has',
       { concept: 'queue' },
-      'unknown field "connectors.concept". Fields here: "label", "labelMatches", "from", "to", "touches", "routing", "dash", "color", "crossLayer", "not".',
+      'unknown field "connectors.concept". Fields here: "label", "labelMatches", "from", "to", "touches", "routing", "dash", "color", "crossLayer", "means", "not".',
     ],
   ])('refuses a connector filter in the sentence of the API: %s', (_what, written, sentence) => {
     expect(() => readConnectors(written)).toThrow(sentence)

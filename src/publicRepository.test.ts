@@ -109,6 +109,12 @@ describe('the README in a release', () => {
   })
 })
 
+describe('the length of the README', () => {
+  it('is at most 130 lines: a part that makes it longer goes to a page of docs/, and one line links it', () => {
+    expect(read('README.md').trimEnd().split('\n').length).toBeLessThanOrEqual(130)
+  })
+})
+
 /** The lines of a workflow, or of one job of it, as the rows below read them, and the values that those lines give a key. */
 function linesOf(text: string) {
   // Each line without its indent and without the dash of a list's row: `uses: …`, `run: …`.

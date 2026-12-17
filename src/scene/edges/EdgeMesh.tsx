@@ -3,12 +3,14 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { Group } from 'three'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { HEAD_IN_FLIGHT } from '../../geometry/shownStretch'
+import { glowOf } from '../../look/glow'
 import { edgeTextColors, resolveEdgeColor, selectionColor } from '../../model/colors'
 import { connectorTextSize } from '../../model/textSize'
 import type { Color, EdgeItem, ID, Vec2 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useEdgeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
+import { ConnectorHalo } from '../look/ConnectorHalo'
 import { edgeThroughSheets } from '../stage/sheets/floorView'
 import { EdgeHead } from './EdgeHead'
 import { EdgeHit } from './EdgeHit'
@@ -366,6 +368,9 @@ function ShownEdge({
   // A tie that is made while the stage is at rest (a seek, a shape selected) is drawn on a frame of its own.
   useEffect(() => invalidate(), [tie, invalidate])
 
+  // A connector whose style says glow wears a standing halo along its whole way: not while it still draws
+  // itself, and not one of which one end is shown, whose line fades along its length.
+  const haloed = glowOf(edge.style) > 0 && half === undefined && !(reveal < 1) && tieWay.length >= 2
   const slot = order % DEPTH_SLOTS
   const depthBias = -DEPTH_STEP * (1 + slot)
   // The least width on the screen goes by the connector's own width, not by its mark's: selected, a call is
@@ -374,6 +379,7 @@ function ShownEdge({
 
   return (
     <group ref={whole3d} name={departing ? `edge-leaving:${id}` : `edge:${id}`}>
+      {haloed && <ConnectorHalo style={edge.style} way={tieWay} color={own} width={drawnWidth} least={least} anchor={layout.labelAt} fade={lineFade} tint={haloTint} />}
       {layout.segments.length >= 2 && (
         <EdgeLine
           segments={layout.segments}

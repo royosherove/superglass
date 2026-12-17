@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { getDoc } from '../../../store/docStore'
+import { diagramAsDrawn } from '../drawn'
 import { useUI } from '../../../store/uiStore'
 import { focusSlab, pickDistance } from '../bounds'
 import { clamp, rayToHeight } from '../math'
@@ -19,7 +19,7 @@ const scratch = new THREE.Vector3()
 export function contentAlong(ray: PointerRay, focusHeight: number): number | null {
   const ui = useUI.getState()
   return (
-    pickDistance(getDoc(), ray.origin, ray.direction, {
+    pickDistance(diagramAsDrawn(), ray.origin, ray.direction, {
       activeLayerId: ui.activeLayerId,
       ghosts: ghostLayers(),
       dive: isDiving(),
@@ -48,7 +48,7 @@ export function slideFocus(camera: RigCamera, t: number): void {
 export function keepFocusOnContent(camera: RigCamera): void {
   const c = camera.controls
   const target = c.getTarget(scratch, false)
-  const slab = focusSlab(getDoc(), ghostLayers())
+  const slab = focusSlab(diagramAsDrawn(), ghostLayers())
   const height = clamp(target.y, slab.min, slab.max)
   if (Math.abs(height - target.y) < 0.5) return
   const forwardY = -Math.cos(c.polarAngle)

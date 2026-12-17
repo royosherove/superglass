@@ -24,6 +24,8 @@ import { useLayerOutOfFocus, useNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { interaction } from '../interaction'
 import { presenceOpacity } from '../layerDive'
+import { shapeHaloInk, wearsHalo } from '../look/haloOfShape'
+import { ShapeHalo } from '../look/ShapeHalo'
 import { nodeThroughSheets } from '../stage/sheets/floorView'
 import { nodeRise } from '../layerMotion/motion'
 import { easeOut, easeOutBack, nodeArrival } from '../liveChanges'
@@ -261,6 +263,8 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
       : style.strokeWidth
   const stroke = resolveStroke(node, background)
   const place = asItStands().position
+  // What the outline of the shape is traced by: a zone's with its walls. Its marks and its standing halo go round it.
+  const outlined = kind === 'zone' ? zoneWalled(size, walls) : size
   /** What every ring of the shape is told of it. */
   const ringed = { parent: group, kind, size, footprint, relief: relief?.relief, opacity: dim, front: selected, light: !isDark(background), top: standing }
 
@@ -342,9 +346,8 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             top={standing}
           />
         )}
-        {highlight && (
-          <NodeHighlight kind={kind} size={kind === 'zone' ? zoneWalled(size, walls) : size} color={highlight} selected={selected} footprint={footprint} relief={relief?.relief} top={standing} />
-        )}
+        {wearsHalo(node) && <ShapeHalo style={style} kind={kind} size={outlined} color={shapeHaloInk(node, background)} footprint={footprint} relief={relief?.relief} top={standing} opacity={dim} />}
+        {highlight && <NodeHighlight kind={kind} size={outlined} color={highlight} selected={selected} footprint={footprint} relief={relief?.relief} top={standing} />}
         <NodeRing {...ringed} tint={ring} />
         {factory && <NodeRing {...ringed} lit tint={spot} />}
         <WorkRing {...ringed} wear={work} />

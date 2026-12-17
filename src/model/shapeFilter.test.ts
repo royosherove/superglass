@@ -152,6 +152,17 @@ describe('a connector filter in one diagram', () => {
   })
 
   it.each<[string, ConnectorFilter, string[]]>([
+    ['one word', { means: 'trusts' }, ['e3']],
+    ['any of a list', { means: ['trusts'] }, ['e3']],
+    ['not: the connectors that say nothing', { not: { means: 'trusts' } }, ['e1', 'e2', 'e4']],
+    ['beside another field, both must hold', { means: 'trusts', routing: 'straight' }, []],
+  ])('picks connectors by what they mean: %s', (_what, filter, ids) => {
+    const doc = small()
+    doc.edges.e3.means = 'trusts'
+    expect(connectorsOf(doc, filter)).toEqual(ids)
+  })
+
+  it.each<[string, ConnectorFilter, string[]]>([
     ['from', { from: {} }, ['e1', 'e2', 'e3', 'e4', 'e5']],
     ['to', { to: {} }, ['e1', 'e2', 'e3', 'e4', 'e6']],
     ['touches, which asks the end that is there', { touches: { concept: ['orchestrator'] } }, ['e1']],

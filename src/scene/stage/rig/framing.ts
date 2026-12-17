@@ -1,7 +1,7 @@
 import { shapeBoxes } from '../../../model/geometry'
 import { layerElevation, visibleNodes } from '../../../model/layers'
 import type { ArchDocument, ID, Selection } from '../../../model/types'
-import { getDoc } from '../../../store/docStore'
+import { diagramAsDrawn } from '../drawn'
 import { useUI } from '../../../store/uiStore'
 import { withRim } from '../../inside/rimBox'
 import { fadeDistances, withoutCut } from '../../layerDive'
@@ -243,7 +243,7 @@ function namesWholeScale(
 export function frameContent(what: FitSubject, azimuth: number, polar: number, viewport: Viewport, opts: FramingOptions): Framing | null {
   if (viewport.width < 8 || viewport.height < 8) return null
   // What a cut takes off the stage is not framed (scene/layerDive.ts); with nothing cut this is the document itself.
-  const doc = withoutCut(getDoc())
+  const doc = withoutCut(diagramAsDrawn())
   // Where a hand left the camera comes before any fit: a fit would look at the middle of what it frames.
   if (opts.back && viewHoldsNodes(shapesOnStage(doc), opts.back, viewport, opts.lens, opts.free)) return { target: opts.back.target.clone(), scale: opts.back.scale }
   const ui = useUI.getState()
@@ -307,7 +307,7 @@ function noCloserThan(closest: Closest, fitted: number, lens: boolean, viewAt: (
 export function sizeOnWholeStage(azimuth: number, polar: number, viewport: Viewport, opts: Pick<FramingOptions, 'spatial' | 'lens'>): number {
   const framing = frameContent('all', azimuth, polar, viewport, { spatial: opts.spatial, lens: opts.lens, free: null })
   if (!framing) return 0
-  return scaleOnGround({ target: framing.target, azimuth, polar, scale: framing.scale }, viewport.height, opts.lens ? FULL_TAN : null, groundLevel(withoutCut(getDoc())))
+  return scaleOnGround({ target: framing.target, azimuth, polar, scale: framing.scale }, viewport.height, opts.lens ? FULL_TAN : null, groundLevel(withoutCut(diagramAsDrawn())))
 }
 
 /** The shapes a selection is about: the selected ones and the ones its connectors join. */
@@ -375,7 +375,7 @@ export function framingFollows(doc: ArchDocument, prev: ArchDocument): boolean {
  */
 export function viewHoldsNodes(ids: readonly ID[], view: Placement, viewport: Viewport, lens: boolean, free: StagePart | null = null): boolean {
   if (viewport.width < 8 || viewport.height < 8) return true
-  const doc = getDoc()
+  const doc = diagramAsDrawn()
   const ui = useUI.getState()
   const onStage = new Set(shapesOnStage(doc))
   const reserve = ui.showUI && !ui.exporting ? BAR_ROOM : 0

@@ -9,6 +9,7 @@ import { bridge } from '../../scene/bridge'
 import { useDoc } from '../../store/docStore'
 import type { DocState } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { givePlayed, takePlayed } from './playing'
 import type { Kept } from './store'
 
 /**
@@ -64,6 +65,7 @@ export function takeOf(stood: Stood): Kept {
     fileName: useKeeping.getState().fileName,
     workspace: linkedAs(stood) ?? arrivedLinkedAs,
     picturesUnder: null,
+    played: takePlayed(stood.doc.id),
   }
 }
 
@@ -86,7 +88,7 @@ export function isBlank(stood: Stood): boolean {
 /**
  * Gives the diagram on the stage what its tab kept beside the document: its file, its view, the selection and
  * the layers in focus, as far as the diagram still has them (a workspace diagram comes back as the workspace has
- * it now).
+ * it now), and what played on it plays on.
  */
 export function giveBack(kept: Kept): void {
   const { doc } = useDoc.getState()
@@ -104,4 +106,5 @@ export function giveBack(kept: Kept): void {
     },
     focusLayerIds: kept.focusLayerIds.filter((id) => shown.layers.some((layer) => layer.id === id)),
   })
+  givePlayed(kept.played)
 }

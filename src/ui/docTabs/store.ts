@@ -5,6 +5,7 @@ import type { Strip } from '../../docTabs/tabs'
 import type { ArchDocument, ID, Selection } from '../../model/types'
 import type { ViewMemory } from '../../persistence/view'
 import { useDoc } from '../../store/docStore'
+import type { Played } from './playing'
 
 /**
  * What a tab keeps of its diagram while it is not in front, in the page's memory: the document as it stood
@@ -32,6 +33,8 @@ export interface Kept {
    * the page began (./remembered.ts): they are put back when the tab comes to the front. Null: it has them all.
    */
   picturesUnder: ID | null
+  /** What played on it as it left the stage, to play on when it comes back (./playing.ts); null where nothing played. */
+  played: Played | null
 }
 
 interface DocTabsState {

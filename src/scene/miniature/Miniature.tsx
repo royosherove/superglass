@@ -12,6 +12,7 @@ import { shapeCorners } from '../hereMarker/corners'
 import { isPrimaryPress } from '../interaction/pointer'
 import { personZooms, viewMovedSinceHand, viewOnlyZoomedSinceHand } from '../interaction/viewAtHand'
 import { pageIsFilm } from '../stage/cubeShown'
+import { diagramAsDrawn } from '../stage/drawn'
 import { askHand } from '../stage/handCursor'
 import { prefersReducedMotion } from '../stage/sheets/pulse'
 import { stageView } from '../stage/viewState'
@@ -112,7 +113,7 @@ function factsNow(pointer: string, cameAnew: boolean, makerBroken: boolean): Fac
   const alone = nodeIds.length === 1 && edgeIds.length === 0 ? nodeIds[0] : null
   const focused = document.activeElement
   return {
-    doc: useDoc.getState().doc,
+    doc: diagramAsDrawn(),
     viewMode: ui.viewMode,
     flat: stageView.flat,
     tool: ui.tool,
@@ -339,7 +340,7 @@ export function Miniature() {
     }
 
     const raise = async (nodeId: ID) => {
-      const doc = useDoc.getState().doc
+      const doc = diagramAsDrawn()
       const diagramId = doc.nodes[nodeId]?.explodesTo
       if (!diagramId) return
       tellMaker(doc)
@@ -351,7 +352,7 @@ export function Miniature() {
       if (compiledFor !== graphics) await gl.compileAsync(model.group, get().camera, get().scene)
       compiledFor = graphics
       // A diagram that changed meanwhile, and a model that was dropped meanwhile, get their model at the next rest.
-      if (alive && maker.good(model, useDoc.getState().doc, diagramId) && mayCome(nodeId)) stand({ nodeId, model })
+      if (alive && maker.good(model, diagramAsDrawn(), diagramId) && mayCome(nodeId)) stand({ nodeId, model })
     }
 
     const look = () => {
@@ -376,7 +377,7 @@ export function Miniature() {
       const hovered = useUI.getState().hoveredNodeId
       rest.hovers(hovered, performance.now())
       wentUnfit.current()
-      tellMaker(useDoc.getState().doc)
+      tellMaker(diagramAsDrawn())
       if (hovered !== null && mayBe(hovered, rest.cameAnew())) maker.ask()
       wait()
     }
@@ -498,7 +499,7 @@ export function Miniature() {
     keyed.current = false
     // A run that begins to play and a menu that takes the keyboard move no store that the model hears.
     if (wentUnfit.current()) return
-    const doc = useDoc.getState().doc
+    const doc = diagramAsDrawn()
     const node = doc.nodes[standing.nodeId]
     const goes = standing.goingAt !== null
     zoomHeard.current(zooming)

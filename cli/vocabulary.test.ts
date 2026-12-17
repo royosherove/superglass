@@ -102,6 +102,14 @@ describe('the operation vocabulary', () => {
     for (const field of known) expect(said, field).toMatch(new RegExp(`(^|[^A-Za-z])${field}([^A-Za-z]|$)`))
   })
 
+  it('connect, updateConnector and updateWhere say what a connector means, and which way the word reads', () => {
+    const signature = (op: string): string => OPS.find((doc) => doc.op === op)!.signature
+    expect(signature('connect')).toContain(', means: trusts (what the connector says of its two shapes: "from" trusts "to", so where B may assume A, draw it from A to B), routing:')
+    expect(signature('updateConnector')).toContain(', means: trusts (as in connect; null takes it off), routing,')
+    expect(signature('updateWhere')).toContain('connectors: label, means, routing,')
+    expect(signature('updateWhere')).toContain(', crossLayer, means (one word or a list: connectors that say one of them), not {..}}')
+  })
+
   it('reads as one entry per operation: what it does, its fields, an example', () => {
     const text = opsReference('  ')
     expect(text.split('\n')).toHaveLength(OPS.length * 3)

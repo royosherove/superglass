@@ -62,7 +62,7 @@ its usual value.
 **What a connector is** (`factory.role`): `flow` a hand-off (the work travels on), `call` a request and its
 answer (the work stays: an agent asking a model or a tool), `uses` (holds a unit of what is at its end: a
 computer), `link` a relation (nothing travels). Left out, it follows from what the connector joins (where an agent is
-connected to a person or a channel and that is a call, the answer of `connect` says so), and
+connected to a person or a channel and that is a call, the answer of `connect` says so; a connector that says what it `means` is a relation whatever it joins), and
 `connect` draws it that way (a call thinner, uses dashed with a dot, a relation dotted). Also `on` (the outcome
 that sends work this way: `"failed"`), `share` (a call: the share of visits that make it, 0 to 1; a hand-off:
 its weight among the hand-offs for the same outcome, 0 to 100), `times` (a call: how often a visit makes it),
@@ -353,6 +353,8 @@ with `--scenario <name>` the drawing's findings and that scenario's. **A drawing
 factory** (an architecture drawing) is marked with ONE operation, `{ "op": "setFactory", "picture": true }`:
 the findings about running it rest, what a story cannot do is still said, and no load is worked out
 (`"picture": false` takes the mark off). Do not set `intended.<code>` facts one by one for such a drawing.
+A finding is never a reason to turn a connector that a picture of the person shows: leave it and tell the person
+what the finding says.
 
 ```bash
 echo '[{ "op": "connect", "from": "Coding agent", "to": "Reviewer", "factory": { "on": "gaveUp" } }]' | superglass apply ticket-line - --dry-run --dir ./diagrams

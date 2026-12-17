@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerShapeTheme } from '../../../art'
+import * as routing from '../../../geometry/routing'
 import { getRoutes, MOVED_ROUTE_NEARNESS } from '../../../geometry/routing'
 import { placesByPhase, movedFromPhaseOnBreaks } from '../../../model/testing/placesByPhase'
 import { phasesFixtureScaleSays, SCALE_SAYS } from '../../../model/testing/phaseEdits'
@@ -2339,6 +2340,47 @@ describe('dragging a shape that the stage draws at a place that it says of a lat
     expect(selected()).toEqual([REVIEW])
     expect(history()).toBe(0)
     expect(said()).toEqual([])
+  })
+
+  describe('and a box dragged over the stage', () => {
+    const DRAWN = FIXTURE_MOVED.later[0].position
+    const asInTheFile = (): { x: number; z: number } => ({ ...pos(REVIEW) })
+    /** What a small box around that point of the stage catches. */
+    const boxed = ({ x, z }: { x: number; z: number }, reach = 20): { nodeIds: ID[]; edgeIds: ID[] } => {
+      const box = createMarqueeGesture(press(x - reach, z - reach))
+      box.move(at(x + reach, z + reach))
+      box.release(at(x + reach, z + reach))
+      return useUI.getState().selection
+    }
+    /** A connector that ends at that shape and is there from Pilot on, and where its name stands in a drawing. */
+    const LINE = 'e_reviewer_agent_review'
+    const nameOf = (drawing: ArchDocument): { x: number; z: number } => getRoutes(drawing).get(LINE)!.labelAt
+
+    it('catches the shape where the phase shown draws it, and nothing of it where the file has it', () => {
+      hold(FIXTURE_PHASES.pilot)
+      expect(boxed(DRAWN).nodeIds).toEqual([REVIEW])
+      expect(boxed(asInTheFile())).toEqual({ nodeIds: [], edgeIds: [] })
+    })
+
+    it('catches a connector by its name where its line runs in the phase shown', () => {
+      hold(FIXTURE_PHASES.pilot)
+      const [drawn, inTheFile] = [nameOf(withShapesOnStage(doc())), nameOf(doc())]
+      expect(Math.hypot(drawn.x - inTheFile.x, drawn.z - inTheFile.z)).toBeGreaterThan(30)
+      expect(boxed(drawn, 10).edgeIds).toEqual([LINE])
+      expect(boxed(inTheFile, 10).edgeIds).not.toContain(LINE)
+    })
+
+    it.each([
+      ['no phase', null],
+      ['the first phase', FIXTURE_PHASES.today],
+    ])('with %s shown catches it where the file has it, and asks its lines of the very drawing of the store', (_, phase) => {
+      hold(phase)
+      const asked = vi.spyOn(routing, 'getRoutes')
+      expect(boxed(asInTheFile()).nodeIds).toEqual([REVIEW])
+      expect(boxed(DRAWN)).toEqual({ nodeIds: [], edgeIds: [] })
+      expect(asked.mock.calls.map(([drawing]) => drawing === doc())).toEqual([true, true])
+      asked.mockRestore()
+    })
   })
 })
 

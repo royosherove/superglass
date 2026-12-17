@@ -1450,7 +1450,8 @@ Not tried. TWO things are the same for every harness, and nothing is done for on
   call that shows them once more; to another agent than the one they were sent to, with "[with 1 picture, which
   went to Claude Code]" and no call: the tool, asked by that agent all the same, answers "Picture 1 of 1 went
   to Claude Code and is shown by this tool to no other agent: ask the person to paste it again." The words about
-  pictures are in the block alone, not in the standing instructions.
+  pictures are in the block alone, but for one point of the standing instructions: the arrows of a picture that
+  the person asks to have drawn are kept as the picture shows them.
 - **One tool, `get_message_pictures`**, of the chat's own Superglass MCP process ([mcp.md](mcp.md)): the server
   starts that process told its chat (`--chat-id`), and only such a process offers the tool, for that chat's
   messages alone; an MCP client you connect yourself has no tool that reaches a chat. It answers with a picture as
@@ -1647,7 +1648,8 @@ answers the app this server serves and programs on this machine, and no other we
 Its **standing instructions** (`systemPrompt()` in `server/agent/context.ts`): what Superglass is (an app for
 designing AI factories, which draws plain diagrams as well), that it works only through the Superglass tools, how
 to draw well (concepts from the catalogue, layers as tiers, place new shapes near what they connect to, check
-the picture), that it can change what the person sees (select, show only, view), how a factory is told and
+the picture, keep the arrows of a picture that the person gives), that it can change what the person sees
+(select, show only, view), how a factory is told and
 tried (below), when to use sub-agents and how to split the work, and how to answer: short, plain, saying what
 changed, in the words the app uses (work that waits stands in a line, not in a queue; an outcome, a hand-off,
 a what-if, a lens, the lead and the load of a scenario, a finding and its fixes). They say in one line each what

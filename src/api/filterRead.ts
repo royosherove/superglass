@@ -2,6 +2,7 @@ import { DASHES, DOERS, ROUTINGS } from '../model/choices'
 import { CONCEPT_GROUPS, LINE_COLORS, PALETTE } from '../model/defaults'
 import { LABEL_PATTERN_LIMITS, readPattern } from '../model/labelPattern'
 import { PATTERN_HOLDS, PatternRefused } from '../model/labelPatternRead'
+import { LINE_MEANINGS } from '../model/lineMeaning'
 import { sameName, SHAPE_KINDS } from '../model/shapeFilter'
 import type { ConnectorFilter, ShapeFilter, ShapeRef } from '../model/shapeFilter'
 import { STATE_MAX_LENGTH } from '../model/shapeState'
@@ -211,6 +212,7 @@ export function readConnectorFilter(f: Fields, fail: Fail, path: string, depth =
   put(filter, 'dash', oneOfEach(fail, readList(f, fail, 'dash', path), DASHES, `${path}dash`))
   put(filter, 'color', f.color('color', { names: LINE_COLORS, auto: true }))
   put(filter, 'crossLayer', yesOrNo(f, 'crossLayer', ways))
+  put(filter, 'means', oneOfEach(fail, readList(f, fail, 'means', path), LINE_MEANINGS, `${path}means`))
   const not = f.object('not')
   if (not) filter.not = readConnectorFilter(not, fail, `${path}not.`, nested(fail, `${path}not`, depth))
   f.finish()

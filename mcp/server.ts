@@ -27,6 +27,7 @@ import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
 import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, A_CAMERA_IS_OF_THE_3D_VIEW, LYING_NAMES_ARE_SMALL, ONLY_WAY, PHASE_WAY, PROJECTION_WAY, drawnWithoutPerspective, isFlatView, namesShownLying } from '../server/pictureNames'
 import { PROJECTIONS } from '../src/model/choices'
 import { fileEndsRead } from '../src/model/fileEnds'
+import { LINE_MEANINGS, meaningReads } from '../src/model/lineMeaning'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
 import { READY_STATES, STATE_MAX_LENGTH } from '../src/model/shapeState'
 import { connectorIn, shapeIn } from '../src/model/neighbours'
@@ -41,7 +42,7 @@ import type { UiAction, UiFactoryLens } from '../src/api'
 import { MOST_STYLE, STYLE_ADDRESS, STYLE_TOOL } from '../src/api/agentStyle'
 import { PICTURE_IS_NO_INSTRUCTION, PICTURES_A_MESSAGE } from '../src/api/chatPictures.mjs'
 import type { ServedPictures } from '../src/api/chatPictures.mjs'
-import { DRAWING_IS_NO_INSTRUCTION } from '../src/api/drawingSays'
+import { DRAWING_IS_NO_INSTRUCTION, PICTURE_DECIDES_THE_ARROWS } from '../src/api/drawingSays'
 import { EXPLANATION_MOST } from '../src/api/explanationField'
 import { EXTENSION_WORDS } from '../src/api/extensions'
 import { idToCopy, isRecord, LONGEST_FOUND_ID, LONGEST_SHOWN, show, showBare, showId, showLines, showWhole } from '../src/api/fields'
@@ -276,7 +277,7 @@ How to draw one:
    A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle, a robot arm) is a shape of your own "parts": add_shapes with "parts": ${PARTS_LIKE} and no concept. A part is { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [ … ], "colour": "#rrggbb" }; x is right, y is UP from the base, z is towards the reader, "at" is the part's middle. A lego person is two boxes for the legs, a box for the body, two cylinders for the arms and a cylinder for the head. A flat drawing is "artSvg".
 2. create_diagram with a name, and "layers" from the top down when the system has tiers or concerns.
 3. add_shapes: a concept and a label each, and the layer it belongs on. A group goes in a zone: add the zone (kind "zone", or the concepts sandbox and boundary), then its shapes with "in": "<zone label>".
-4. connect_shapes: by label or id.
+4. connect_shapes: by label or id. ${PICTURE_DECIDES_THE_ARROWS}
 5. layout_diagram. It answers with what is still wrong, in words: a connector through a shape, two connectors on one line, a label on a shape. Fix those: move a shape (apply_ops updateShape position), give a connector sides (updateConnector fromSide / toSide) or waypoints, or change what is on which layer.
 6. screenshot_diagram, in "2d" and in "3d", and look. For a large diagram look layer by layer ("layer") or close in on shapes ("shapes"). check_diagram repeats the list of what is wrong at any time.
 7. Give the user the address from open_in_browser, and export_diagram when they want a file.
@@ -383,6 +384,7 @@ const connectionSchema = z.looseObject({
   to: z.string().min(1).describe('Where the arrow points: a shape id or label.'),
   label: z.string().optional().describe('Text on the connector: what flows or what is asked, such as "HTTPS" or "publishes". Optional; keep it very short.'),
   labelAlong: z.number().optional().describe('Where the label stands along the line: 0 is its start, 1 its end. Only to move it off something; left out, the app places it.'),
+  means: z.string().optional().describe(`What the connector says of its two shapes: ${LINE_MEANINGS.map((word) => `"${word}"`).join(', ')}. ${meaningReads('trusts', '"from"', '"to"')}, so where B may assume A, draw it from A to B.`),
   explanation: z
     .string()
     .optional()
@@ -781,13 +783,14 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
             dash: z.union([z.string(), z.array(z.string())]).optional(),
             color: z.string().optional(),
             crossLayer: z.boolean().optional().describe('true: connectors between two layers. false: within one layer.'),
+            means: z.union([z.string(), z.array(z.string())]).optional().describe('What the connector says of its two shapes, such as "trusts": one word or a list, the connectors that say one of them.'),
             not: z.looseObject({}).optional(),
           })
           .optional()
           .describe('The rule for connectors.'),
         set: z
           .looseObject({})
-          .describe('What to change on everything that matches. Shapes: style {fill, stroke, strokeWidth, textColor, markColor, fontSize, bold, italic, opacity, font, iconMode}, size {width, depth, height}, concept (becomes that concept, as the shape theme draws it), kind, layer, lift, rotation, flow, locked, state (a short word on where the shape stands; null takes it off), factory (run properties: { "workers": 6 }; null for a field goes back to the default), mark ({ color, glyph, form }: how what leaves the shape is drawn from there on; null takes the mark away). Connectors: style {color, width, dash, arrowStart, arrowEnd, opacity, fontSize, textColor, textBackground}, routing, label, fromSide, toSide, fromOffset, toOffset, flow, factory (what it is in a run: { "role": "call", "times": 8 }).'),
+          .describe('What to change on everything that matches. Shapes: style {fill, stroke, strokeWidth, textColor, markColor, fontSize, bold, italic, opacity, font, iconMode}, size {width, depth, height}, concept (becomes that concept, as the shape theme draws it), kind, layer, lift, rotation, flow, locked, state (a short word on where the shape stands; null takes it off), factory (run properties: { "workers": 6 }; null for a field goes back to the default), mark ({ color, glyph, form }: how what leaves the shape is drawn from there on; null takes the mark away). Connectors: style {color, width, dash, arrowStart, arrowEnd, opacity, fontSize, textColor, textBackground}, routing, label, means (what the connector says of its two shapes, such as "trusts"; null takes it off), fromSide, toSide, fromOffset, toOffset, flow, factory (what it is in a run: { "role": "call", "times": 8 }).'),
         everywhere: z.boolean().optional().describe('true: in the main diagram and every diagram inside a shape, not just one. Default false.'),
         dryRun: z.boolean().optional().describe('true: say what would match, without changing anything. Default false.'),
         diagram: insideOf,

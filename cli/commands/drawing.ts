@@ -290,11 +290,13 @@ Examples
     if (flag(args, 'arrows') === true) throw new UsageError('Arrowheads are the default; --no-arrows removes them.', 'connect')
     const noArrows = flag(args, 'arrows') === false
     if (noArrows && flag(args, 'both-ways')) throw new UsageError('Give --both-ways or --no-arrows, not both.', 'connect')
+    // Either flag says both ends, so that neither is left to what stands for an end that nobody said.
+    const heads = flag(args, 'both-ways') ? 'arrow' : noArrows ? 'none' : undefined
     const style = compact({
       dash: flag(args, 'dashed') ? 'dashed' : flag(args, 'dotted') ? 'dotted' : undefined,
       color: text(args, 'color'),
-      arrowStart: flag(args, 'both-ways') ? 'arrow' : undefined,
-      arrowEnd: noArrows ? 'none' : undefined,
+      arrowStart: heads,
+      arrowEnd: heads,
     })
     const op = compact({
       op: 'connect',

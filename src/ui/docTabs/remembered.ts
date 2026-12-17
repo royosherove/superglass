@@ -81,6 +81,7 @@ export function keptAsRead(doc: ArchDocument, from: Pick<Kept, 'dirty' | 'worksp
     focusLayerIds: [],
     file: null,
     fileName: null,
+    played: null,
     ...from,
   }
 }

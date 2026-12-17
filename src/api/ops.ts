@@ -54,6 +54,8 @@ import { adoptChanges, BUILT_IN_SCENARIOS, connectDefaults, createWhatIf, DEFAUL
 import { footprintBounds, footprintUnion, pointInFootprint } from '../model/geometry'
 import { PatternWork } from '../model/labelPattern'
 import { layerHeights } from '../model/layerRoom'
+import { LINE_MEANINGS } from '../model/lineMeaning'
+import type { LineMeaning } from '../model/lineMeaning'
 import { LOOP_LOGIC_KINDS, loopLogicOf } from '../model/loopLogic'
 import type { LoopLogic } from '../model/loopLogic'
 import { applyLayerMerge, isNodeEditable, planLayerMerge } from '../model/layers'
@@ -478,6 +480,8 @@ export interface ConnectOp extends Targeted {
    * makes a run go round the loop, as in updateConnector.
    */
   logic?: LoopLogic | null
+  /** What the connector says of its two shapes: "trusts" says that `from` trusts `to`; null says nothing. */
+  means?: LineMeaning | null
   id?: ID
 }
 
@@ -521,6 +525,8 @@ export interface UpdateConnectorOp extends Targeted {
    * shape as it is. In Basic the word alone is laid.
    */
   logic?: LoopLogic | null
+  /** What the connector says of its two shapes: "trusts" says that the shape at its start trusts the shape at its end; null takes it off. */
+  means?: LineMeaning | null
   /** Swap the two ends, whole: a way in becomes a way out. */
   reverse?: true
 }
@@ -624,7 +630,7 @@ export interface SetSettingsOp {
  * "turn the agents on the Workers layer into ephemeral agents", "dash every connector into a queue".
  * Give `shapes` or `connectors` (one of the two) and `set`: for shapes what `updateShape` takes for several
  * shapes (kind, concept, size, style, lift, rotation, flow, factory, mark, locked, state, layer), for connectors what
- * `updateConnector` takes (label, routing, fromSide, toSide, fromOffset, toOffset, style, flow, factory).
+ * `updateConnector` takes (label, means, routing, fromSide, toSide, fromOffset, toOffset, style, flow, factory).
  * The result says how many matched (`matched`) and which (`ids`); nothing matching is not an error.
  */
 export interface UpdateWhereOp extends Targeted {
@@ -1469,6 +1475,8 @@ interface Context {
   scenariosSet: Set<ID>
   /** Connectors this batch made, or changed in what decides how a run reads them: what such a one is in a run is said as the batch leaves the drawing (connectorRead.ts). */
   connectorsNoted: ConnectorNoted[]
+  /** The arrowheads that an operation of this batch said of a connector: a look that the batch lays later leaves them as they were said (`layLooks`). */
+  headsSaid: Map<ID, Set<HeadField>>
   /** What each shape or connector showed when this batch first took its explanation off: words for it later in the batch replace that. */
   unexplained: Map<ID, Explanation>
   /** How many explanations this batch has written so far: no batch writes more than a drawing holds. */
@@ -2728,7 +2736,7 @@ function layMark(c: Context, node: NodeItem, change: MarkChange): void {
  */
 export const NULL_TAKES_OFF: Readonly<Record<'updateShape' | 'updateConnector', readonly string[]>> = {
   updateShape: ['concept', 'factory', 'mark', 'state', 'in', 'phase', 'until'],
-  updateConnector: ['fromOffset', 'toOffset', 'factory', 'fromInside', 'toInside', 'labelAlong', 'waypoints', 'phase', 'until'],
+  updateConnector: ['fromOffset', 'toOffset', 'factory', 'fromInside', 'toInside', 'labelAlong', 'means', 'waypoints', 'phase', 'until'],
 }
 
 /** The fields that change the look or the place of any number of shapes at once (updateShape, updateWhere). */
@@ -3092,12 +3100,27 @@ function alongWritten(edge: EdgeItem, wrote: boolean): { labelAlong?: number } {
   return wrote && edge.labelAlong !== undefined ? { labelAlong: edge.labelAlong } : {}
 }
 
+/**
+ * What an operation says a connector means: a word of the model's one table, to the letter; null where the field
+ * is null, nothing where it is not written. `takesOff`: null takes the word off in this operation, so an empty or
+ * a blank text is refused with that way.
+ */
+function readMeans(c: Context, f: Fields, takesOff: boolean): LineMeaning | null | undefined {
+  if (f.isNull('means')) return null
+  const sent = f.peek('means')
+  if (takesOff && typeof sent === 'string' && sent.trim() === '') {
+    return c.fail(`${show(f.path('means'))} must be one of ${LINE_MEANINGS.map((word) => `"${word}"`).join(', ')}, not ${show(sent)}: send null to take off what the connector means.`)
+  }
+  return f.oneOf('means', LINE_MEANINGS)
+}
+
 /** The fields that change any number of connectors at once (updateConnector, updateWhere). */
-const CONNECTOR_CHANGE_FIELDS = 'label, routing, fromSide, toSide, fromOffset, toOffset, style, flow, factory, phase, until'
+const CONNECTOR_CHANGE_FIELDS = 'label, means, routing, fromSide, toSide, fromOffset, toOffset, style, flow, factory, phase, until'
 
 /** Reads those fields and returns what they do to one connector of a diagram, or null when none of them was given. */
 function readConnectorChange(c: Context, f: Fields): ((edge: EdgeItem, content: DiagramContent) => void) | null {
   const label = f.text('label', { max: LABEL_MAX, kept: 'label' })
+  const means = readMeans(c, f, true)
   const routing = f.oneOf('routing', ROUTINGS)
   const sourceSide = f.oneOf('fromSide', SIDES)
   const targetSide = f.oneOf('toSide', SIDES)
@@ -3110,13 +3133,15 @@ function readConnectorChange(c: Context, f: Fields): ((edge: EdgeItem, content: 
   const clearFactory = f.isNull('factory')
   const factoryFields = f.object('factory')
   const factory = readEdgeFactory(c, factoryFields)
-  const given = [label, routing, sourceSide, targetSide, sourceOffset, targetOffset, style, flow, factory].some((value) => value !== undefined) || clearSourceOffset || clearTargetOffset || clearFactory
+  const given = [label, means, routing, sourceSide, targetSide, sourceOffset, targetOffset, style, flow, factory].some((value) => value !== undefined) || clearSourceOffset || clearTargetOffset || clearFactory
   if (!given) return null
   return (edge, content) => {
     if (label !== undefined) edge.label = label
     // An emptied text forgets where a person put it along the line, as in the app (`setEdgeLabel`): one set later stands where the router puts it.
     // Spaces alone are no text either: the app cleans a text before it asks, and the stage draws none of them.
     if (label?.trim() === '') delete edge.labelAlong
+    if (means === null) delete edge.means
+    else if (means !== undefined) edge.means = means
     if (routing !== undefined) edge.routing = routing
     if (sourceSide !== undefined) edge.source.side = sourceSide
     if (targetSide !== undefined) edge.target.side = targetSide
@@ -3132,6 +3157,7 @@ function readConnectorChange(c: Context, f: Fields): ((edge: EdgeItem, content: 
     if (clearSourceOffset || !isCompass(edge.source.side)) delete edge.source.offset
     if (clearTargetOffset || !isCompass(edge.target.side)) delete edge.target.offset
     if (style) layStyle(edge.style, style)
+    noteHeadsSaid(c, edge.id, style)
     if (flow) edge.flow = { ...edge.flow, ...flow }
     if (clearFactory) delete edge.factory
     else if (factory) mergeFactory(edge, factory)
@@ -3428,6 +3454,7 @@ const connect: Handler = (c, f, scope) => {
   const waypoints = readWaypoints(c, f)
   const explain = readExplained(c, f, scope)
   const logic = readLogic(f)
+  const means = readMeans(c, f, false)
   if (from.id === to.id && from.kind === 'zone') c.fail(`"from" and "to" are the same zone (${nameShape(from)}). ${NO_LOOP_ON_A_ZONE}`)
   if (logic && from.id !== to.id) c.fail(logicNeedsALoop(`"from" and "to" are two shapes (${nameShape(from)} and ${nameShape(to)})`, 'Name one shape as both, or leave "logic" out.'))
   const id = idFor(c, f, 'e')
@@ -3444,9 +3471,11 @@ const connect: Handler = (c, f, scope) => {
   }
   const edge = createEdge({ source: from.id, target: to.id, id, label, labelAlong: along === undefined ? undefined : tidyAlong(along), routing, sourceSide, targetSide, sourceOffset, targetOffset, style, flow, waypoints })
   if (factory) mergeFactory(edge, factory)
+  if (means) edge.means = means
   // The diagram as it was read before this connector: what the others were then (see below).
   const before = c.interface === 'factory' ? asItStands(scope.content) : undefined
   scope.content.edges[id] = edge
+  noteHeadsSaid(c, id, written)
   explain?.([], [id])
   phases?.([], [id])
   if (factory && factoryFields) shareFits(c, scope.content, edge, edge.factory?.share, undefined, factoryFields.path('share'))
@@ -3461,8 +3490,9 @@ const connect: Handler = (c, f, scope) => {
     // One more connector may change what the others are in a run: "agent, reviewer, merge" drawn left to right
     // makes the call into the reviewer a hand-off once the reviewer hands on. A connector that still has
     // exactly the look and the data flow it was made with takes those of what it is read as now; one the op or
-    // a person styled keeps them (`relookDefaults` is the one that knows).
-    if (before) for (const [other, look] of Object.entries(relookDefaults(before, asItStands(scope.content)))) Object.assign(scope.content.edges[other], look)
+    // a person styled keeps them (`relookDefaults` is the one that knows), and so does an arrowhead that an
+    // operation of this batch said, whatever the rest of its look is (`layLooks`).
+    if (before) layLooks(c, scope.content, relookDefaults(before, asItStands(scope.content)))
   }
   // What the loop says is laid last, as a person chooses it on a loop that stands.
   const round = logic ? layLogic(c, scope, edge, logic, undefined) : ''
@@ -3566,6 +3596,29 @@ function drawnAsItStands(c: Context, scope: Scope): ArchDocument {
   return structuredClone({ ...c.doc, ...contentOf(scope.content), diagrams: undefined, openDiagramId: null, trail: [] })
 }
 
+/** The two fields of a connector's style that say its arrowheads. */
+const HEAD_FIELDS = ['arrowStart', 'arrowEnd'] as const
+type HeadField = (typeof HEAD_FIELDS)[number]
+
+/** Remembers, for the rest of the batch, the arrowheads that an operation says of a connector. */
+function noteHeadsSaid(c: Context, id: ID, style: Partial<EdgeStyle> | undefined): void {
+  const said = HEAD_FIELDS.filter((field) => style?.[field] !== undefined)
+  if (said.length > 0) c.headsSaid.set(id, new Set([...(c.headsSaid.get(id) ?? []), ...said]))
+}
+
+/**
+ * Lays the looks of the connectors that read as another kind since one more connector was made or one was turned
+ * (`relookDefaults`), but for an arrowhead that an operation of this batch said: that one stays as it was said,
+ * whatever its connector is read as now. So a drawing made from a picture keeps the heads of the picture.
+ */
+function layLooks(c: Context, content: DiagramContent, looks: Record<ID, Pick<EdgeItem, 'style' | 'flow'>>): void {
+  for (const [id, look] of Object.entries(looks)) {
+    const edge = content.edges[id]
+    const said = Object.fromEntries([...(c.headsSaid.get(id) ?? [])].map((field) => [field, edge.style[field]]))
+    Object.assign(edge, look, { style: { ...look.style, ...said } })
+  }
+}
+
 /**
  * Turns a connector round, the last act of its operation, as the app's "Reverse connector direction" does: the
  * turn is the model's (`reversedInPlace`, which keeps the line where it is drawn). For a person who works in AI
@@ -3577,7 +3630,7 @@ function turnRound(c: Context, scope: Scope, edge: EdgeItem): string {
   const turns = reversedInPlace(drawnAsItStands(c, scope), [edge.id], getRoutes)
   const plan = c.interface === 'factory' ? planTurn(c.doc, scope.content, scope.diagramId, turns, factoryAsItStands) : undefined
   for (const [id, turn] of turns) Object.assign(scope.content.edges[id], turn)
-  for (const [id, look] of Object.entries(plan?.looks ?? {})) Object.assign(scope.content.edges[id], look)
+  if (plan) layLooks(c, scope.content, plan.looks)
   return plan ? turnedSays(plan, (id, inside) => sayShape(shapeOfTurn(c.doc, scope.content, id, inside))) : ''
 }
 
@@ -6354,6 +6407,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const placedForYou = new Set<ID>()
   const scenariosSet = new Set<ID>()
   const connectorsNoted: ConnectorNoted[] = []
+  const headsSaid = new Map<ID, Set<HeadField>>()
   const unexplained = new Map<ID, Explanation>()
   const written = { explanations: 0 }
   const arranging = { work: 0 }
@@ -6381,7 +6435,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     // any other operation may bend a connector.
     if (name !== 'layout') loopsFound.clear()
     if (name !== 'addShape') labelled.clear()
-    const c: Context = { doc: work, ids, placedForYou, scenariosSet, connectorsNoted, unexplained, written, arranging, loopsFound, laidOnOriginals, hand, loopCounts, labelled, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+    const c: Context = { doc: work, ids, placedForYou, scenariosSet, connectorsNoted, headsSaid, unexplained, written, arranging, loopsFound, laidOnOriginals, hand, loopCounts, labelled, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
     const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : name === 'updateWhere' ? UPDATE_WHERE_ROADS : ROADS)
     f.peek('op')
     const stood = takesNothingOffALayer(name, f.source()) ? undefined : thingsStanding(work)

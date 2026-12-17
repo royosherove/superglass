@@ -133,6 +133,7 @@ connect id: refused
 connect label: kept
 connect labelAlong: refused
 connect logic: refused
+connect means: refused
 connect op: refused
 connect phase: refused
 connect routing: refused
@@ -684,6 +685,7 @@ updateConnector fromSide: refused
 updateConnector label: kept
 updateConnector labelAlong: refused
 updateConnector logic: refused
+updateConnector means: refused
 updateConnector op: refused
 updateConnector phase: refused
 updateConnector reverse: refused

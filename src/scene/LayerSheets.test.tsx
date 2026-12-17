@@ -6,9 +6,13 @@ import * as THREE from 'three'
 import type { Object3D, WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { driveByMovie } from '../factory/movie/driving'
+import { createDocument, createNode } from '../model/defaults'
 import { rectUnion } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
+import { thereIn } from '../model/phases'
+import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixtureMoved } from '../model/phasesFixture'
+import type { ID } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { OUTLINE_POSITION, slideSheets } from '../ui/layers/sheetSolid'
@@ -31,8 +35,10 @@ import { stageView } from './stage/viewState'
 
 /** The plate that each layer's name tab was last handed. */
 const plates = vi.hoisted(() => new Map<string, unknown>())
+/** How often a sheet was drawn: each time that it is, its name tab is handed its plate. */
+const sheetsDrawn = vi.hoisted(() => ({ times: 0 }))
 
-vi.mock('./stage/sheets/NameTab', () => ({ NameTab: ({ layerId, fill }: { layerId: string; fill: unknown }) => (plates.set(layerId, fill), null) }))
+vi.mock('./stage/sheets/NameTab', () => ({ NameTab: ({ layerId, fill }: { layerId: string; fill: unknown }) => (sheetsDrawn.times++, plates.set(layerId, fill), null) }))
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined
@@ -760,5 +766,77 @@ describe('the sheet of a layer that is pulled lower than it can go', () => {
     sheetGives(other, 4)
     frame()
     expect([sheetsStand(), gridStands()]).toEqual([{ ...sheets, [other]: sheets[other] - 4 }, grid])
+  })
+})
+
+describe('the sheet of a layer under a shape that stands in another place from a later phase on', () => {
+  const DRAWN = FIXTURE_MOVED.later[0].position
+  const hold = (phase: ID | null): void => {
+    const { doc } = useDoc.getState()
+    act(() => useUI.getState().holdPhase(phase === null ? null : { phase, ...thereIn(doc, phase, null) }))
+    frame()
+  }
+  /** The one sheet of the drawing as the scene has it: how far it reaches, and how high it stands. */
+  const sheet = (): { minX: number; maxX: number; minZ: number; maxZ: number; y: number } => {
+    let found: Object3D | undefined
+    store.getState().scene.traverse((o: Object3D) => {
+      if (o.name === 'layer-sheet') found = o
+    })
+    const fill = found!.getObjectByName('sheet-fill')!
+    const { x, z } = fill.position
+    return { minX: x - fill.scale.x / 2, maxX: x + fill.scale.x / 2, minZ: z - fill.scale.y / 2, maxZ: z + fill.scale.y / 2, y: found!.position.y }
+  }
+  const sheetOfTheFile = (): object => {
+    const { doc } = useDoc.getState()
+    return layerSheet(doc, doc.layers[0].id)
+  }
+
+  beforeEach(() => {
+    stageView.flat = 0
+    act(() => useDoc.getState().setDocument(phasesFixtureMoved()))
+    frame()
+  })
+  afterEach(() => hold(null))
+
+  it('with that phase shown reaches under the shape where it is drawn, at the height at which the layer stands', () => {
+    const before = sheet()
+    expect(before.maxZ).toBeLessThan(DRAWN.z)
+    hold(FIXTURE_PHASES.pilot)
+    expect(sheet().maxZ).toBeGreaterThan(DRAWN.z)
+    expect(sheet().y).toBe(before.y)
+  })
+
+  it.each([
+    ['no phase', null],
+    ['the first phase', FIXTURE_PHASES.today],
+  ])('with %s shown is the sheet of the file, as before a phase was shown', (_, phase) => {
+    hold(FIXTURE_PHASES.pilot)
+    hold(phase)
+    expect(sheet()).toMatchObject(sheetOfTheFile())
+  })
+})
+
+describe('how often the sheets are drawn anew', () => {
+  /** One shape of the drawing moved by one unit, twenty times over, as a drag moves it; and how often a sheet was drawn for it. */
+  const drawnForTwentyMoves = (shape: ID): number => {
+    const before = sheetsDrawn.times
+    for (let move = 0; move < 20; move++) act(() => useDoc.getState().apply((doc) => void (doc.nodes[shape].position.x += 1)))
+    return sheetsDrawn.times - before
+  }
+
+  beforeEach(() => {
+    stageView.flat = 0
+    const doc = createDocument('a thousand shapes')
+    for (let at = 0; at < 1000; at++) {
+      const shape = createNode({ id: `n${at}`, layerId: doc.layers[0].id, x: (at % 40) * 200, z: Math.floor(at / 40) * 200 })
+      doc.nodes[shape.id] = shape
+    }
+    act(() => useDoc.getState().setDocument(doc))
+    frame()
+  })
+
+  it('a shape of a thousand that is dragged inside its sheet draws no sheet anew; one that carries the edge of its sheet does', () => {
+    expect(drawnForTwentyMoves('n500')).toBe(0)
+    expect(drawnForTwentyMoves('n39')).toBeGreaterThan(0)
   })
 })

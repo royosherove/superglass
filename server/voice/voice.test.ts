@@ -1,6 +1,4 @@
 import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -11,8 +9,8 @@ import { startServer } from '../app'
 import type { RunningServer } from '../app'
 import { HEAR_MODEL, HEAR_URL, programFrom, whereOf } from './hear/program'
 import { MAX_STRETCH_BYTES } from './hear/stretch'
-import { createVoiceService } from './index'
 import { HELLO, startStandInRecogniser } from './testing/stand-in-recogniser.mjs'
+import { service } from './testing/voiceServer'
 
 type StandIn = Awaited<ReturnType<typeof startStandInRecogniser>>
 
@@ -25,33 +23,6 @@ async function standIn(): Promise<StandIn> {
   const running = await startStandInRecogniser()
   closing.push(running.close)
   return running
-}
-
-/** The voice service alone behind a plain server, set up by these variables. */
-async function service(env: NodeJS.ProcessEnv, loopbackOnly = true): Promise<string> {
-  const voice = createVoiceService(
-    {
-      loopbackOnly,
-      send(res, status, body, headers = {}) {
-        res.writeHead(status, { 'Content-Type': 'application/json', ...headers })
-        res.end(JSON.stringify(body))
-      },
-      fail(status, message) {
-        throw Object.assign(new Error(message), { status })
-      },
-    },
-    env,
-  )
-  const server = createServer((req, res) => {
-    const parts = (req.url ?? '').split('?')[0].split('/').filter(Boolean).slice(2)
-    voice.handle(req, res, parts, new URLSearchParams()).catch((error: { status?: number; message: string }) => {
-      res.writeHead(error.status ?? 500, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify({ error: error.message }))
-    })
-  })
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
-  closing.push(() => new Promise((done) => (server.close(done), server.closeAllConnections())))
-  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 }
 
 /** The app's whole server on a workspace of its own, with no agent listed but the stand-in (never a real program). */
@@ -115,6 +86,19 @@ describe('GET /api/voice', () => {
     const answer = await fetch(`${url}/api/voice`, { headers: { Origin: 'http://127.0.0.1:9', 'Sec-Fetch-Site': 'cross-site' } })
     expect(answer.status).toBe(403)
     expect((await hear(url, WAV, { Origin: 'http://localhost:1' })).status).toBe(403)
+  })
+})
+
+describe('the routes of a line that is read aloud', () => {
+  it('are handed no speech service by the app’s own server: no voices, no line read, and the workspace as it was', async () => {
+    const { running, root } = await wholeServer()
+    const was = await readdir(root, { recursive: true })
+    const voices = await fetch(`${running.url}/api/voice/voices`)
+    expect([voices.status, await voices.json()]).toEqual([200, { providers: [] }])
+    const line = { provider: 'stand-in', voice: 'calm', text: 'Add a gate after the builder.' }
+    const aloud = await fetch(`${running.url}/api/voice/aloud`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(line) })
+    expect([aloud.status, await aloud.json()]).toEqual([404, { error: 'This server has no such speech service.' }])
+    expect(await readdir(root, { recursive: true })).toEqual(was)
   })
 })
 
@@ -225,7 +209,7 @@ describe('nothing heard is kept', () => {
   it('has no way to write a file: no module of the service reads or writes the disk', async () => {
     const here = path.dirname(new URL(import.meta.url).pathname)
     const files = (await readdir(here, { recursive: true })).filter((file) => /\.ts$/.test(file) && !/\.test\.ts$/.test(file) && !file.startsWith('testing'))
-    expect(files.sort()).toEqual(['hear/program.ts', 'hear/rate.ts', 'hear/stretch.ts', 'index.ts'])
+    expect(files.sort()).toEqual(['aloud/ask.ts', 'aloud/provider.ts', 'aloud/routes.ts', 'hear/program.ts', 'hear/rate.ts', 'hear/stretch.ts', 'index.ts'])
     for (const file of files) expect(await readFile(path.join(here, file), 'utf8'), file).not.toMatch(/node:fs|from 'fs|console\./)
   })
 

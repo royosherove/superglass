@@ -9,6 +9,7 @@ import { LINK_ROLE_STYLE, resolveEdgeFactory } from '../model/factory'
 import { groupWordByShape } from '../model/group'
 import { HOME_LOOP_COLORS, homeLoopsOf } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
+import { meaningOf } from '../model/lineMeaning'
 import { sheetMark } from '../model/layerSheet'
 import { shapeIn } from '../model/neighbours'
 import { keptFilesOf } from '../model/factoryFolder'
@@ -400,6 +401,9 @@ function connectorLine(doc: ArchDocument, content: DiagramContent, edge: EdgeIte
   const target = farEndSaid(edge, to ? shapeName(to) : edge.target.nodeId)
   const elsewhere = to && to.layerId !== from.layerId ? ` on ${quotedWhole(content.layers.find((l) => l.id === to.layerId)?.name ?? to.layerId)}` : ''
   const notes = [edge.label.trim() ? `${edge.id} ${quotedWhole(edge.label)}` : edge.id]
+  // What the connector says of its two shapes, by the word an operation writes.
+  const means = meaningOf(edge)
+  if (means !== undefined) notes.push(means)
   if (edge.style.dash !== 'solid') notes.push(edge.style.dash)
   if (edge.routing !== 'orthogonal') notes.push(edge.routing)
   // The ends, where they are not the usual ones (nothing at the start, an arrow at the end): "arrows both ways"

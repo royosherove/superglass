@@ -1,6 +1,7 @@
 import { askedCall, behindAskedCallSays, idSaid, MAKES_A_HAND_OFF } from '../factory/advice/askedCall'
 import type { FactoryGraph } from '../factory/engine'
 import { KIND_IN_A_SENTENCE } from '../factory/build'
+import { meaningOf } from '../model/lineMeaning'
 import type { ArchDocument, DiagramContent, EdgeItem, ID } from '../model/types'
 import { MOST_SHOWN } from './fields'
 import { sayShape } from './labelSaid'
@@ -26,7 +27,7 @@ export interface ConnectorNoted {
 
 /** What a connector is read as by, but for the rest of the drawing: an operation that changes none of it made the connector nothing new. */
 export function readBy(edge: EdgeItem): string {
-  return JSON.stringify([edge.source.nodeId, edge.target.nodeId, edge.factory?.role, edge.flow?.enabled !== false])
+  return JSON.stringify([edge.source.nodeId, edge.target.nodeId, edge.factory?.role, edge.flow?.enabled !== false, meaningOf(edge)])
 }
 
 /** The sentence about a connector that stores no role and is a call from an agent to a person or a channel; null for any other. */

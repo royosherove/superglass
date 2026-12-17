@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from './defaults'
 import type { NewNodeInput } from './defaults'
-import { defaultLinkRole, linkRoleByRule, resolveEdgeFactory } from './factory'
+import { connectDefaults, defaultLinkRole, linkRoleByRule, resolveEdgeFactory } from './factory'
 import type { EdgeItem } from './types'
 
 /** A drawing made shape by shape and connector by connector, and what one of its connectors is read as. */
@@ -65,6 +65,56 @@ describe('what a connector is read as, with the rule that read it', () => {
       asks: { role: 'call', rule: 'asksStep' },
       calls: { role: 'call', rule: 'called' },
     })
+  })
+
+  it('reads a connector that says what it means as a relation, by the rule "means", whatever stands at its ends', () => {
+    const { shape, link, read } = sketch()
+    shape('desk', { concept: 'agent' })
+    shape('next', { concept: 'agent' })
+    shape('brain', { concept: 'bedrock' })
+    shape('box', { concept: 'computer' })
+    link('on', 'desk', 'next', { means: 'trusts' })
+    link('asks', 'desk', 'brain', { means: 'trusts' })
+    link('lent', 'desk', 'box', { means: 'trusts' })
+    link('round', 'desk', 'desk', { means: 'trusts' })
+    link('plain', 'next', 'desk')
+    expect(Object.fromEntries(['on', 'asks', 'lent', 'round', 'plain'].map((id) => [id, read(id)]))).toEqual({
+      on: { role: 'link', rule: 'means' },
+      asks: { role: 'link', rule: 'means' },
+      lent: { role: 'link', rule: 'means' },
+      round: { role: 'link', rule: 'itself' },
+      plain: { role: 'flow', rule: 'handsOn' },
+    })
+  })
+
+  it('a stored role wins over the word, and the word taken off leaves the connector what it was', () => {
+    const { doc, shape, link } = sketch()
+    shape('desk', { concept: 'agent' })
+    shape('next', { concept: 'agent' })
+    link('on', 'desk', 'next')
+    const role = (): string => resolveEdgeFactory(doc, doc.edges.on).role
+    expect(role()).toBe('flow')
+    // The same connector, changed in place: the answer kept for it follows the word.
+    doc.edges.on.means = 'trusts'
+    expect(role()).toBe('link')
+    doc.edges.on.factory = { role: 'call' }
+    expect(role()).toBe('call')
+    delete doc.edges.on.factory
+    delete doc.edges.on.means
+    expect(role()).toBe('flow')
+  })
+
+  it('a connector made with the word in AI factory gets the look of a relation and keeps the head at its end', () => {
+    const { doc, shape, link } = sketch()
+    shape('desk', { concept: 'agent' })
+    shape('next', { concept: 'agent' })
+    link('on', 'desk', 'next', { means: 'trusts' })
+    link('plain', 'next', 'desk', { flow: { enabled: false } as EdgeItem['flow'] })
+    const made = connectDefaults(doc, doc.edges.on)
+    expect(made.style).toMatchObject({ dash: 'dotted', arrowStart: 'none', arrowEnd: 'arrow' })
+    expect(made.flow?.enabled).toBe(false)
+    // A relation that says nothing is made as before: dotted, with no head.
+    expect(connectDefaults(doc, doc.edges.plain).style).toMatchObject({ dash: 'dotted', arrowStart: 'none', arrowEnd: 'none' })
   })
 
   it('answers the role that the drawing gives, whatever is stored on the connector', () => {

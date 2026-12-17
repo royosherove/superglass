@@ -10,6 +10,7 @@ import { flattenToRoot } from '../model/diagrams'
 import { sheetMark } from '../model/layerSheet'
 import { startViewOf } from '../model/startView'
 import { DEFAULT_EDGE_FACTORY, DEFAULT_NODE_FACTORY, factoryOf } from '../model/factory'
+import { meaningOf } from '../model/lineMeaning'
 import { loopLogicOf } from '../model/loopLogic'
 import { notMeantToRun } from '../model/notMeantToRun'
 import { phasesOf } from '../model/phases'
@@ -577,7 +578,7 @@ function connectorLines(before: DiagramContent, after: DiagramContent, doc?: Arc
   lines.push(
     ...listed(
       added,
-      (e) => `added connector ${e.id}${label(e)} from ${route(after, e)}${loopLogicOf(e) === undefined ? '' : `, which says "${loopLogicOf(e)}"`}`,
+      (e) => `added connector ${e.id}${label(e)} from ${route(after, e)}${loopLogicOf(e) === undefined ? '' : `, which says "${loopLogicOf(e)}"`}${meaningOf(e) === undefined ? '' : `, which means "${meaningOf(e)}"`}`,
       (all) => `added ${all.length} connectors: ${names(all.map((e) => `${e.id} (${e.source.nodeId} to ${farEndSaid(e, e.target.nodeId)})`))}`,
       NAME_UP_TO,
     ),
@@ -611,6 +612,12 @@ function connectorLines(before: DiagramContent, after: DiagramContent, doc?: Arc
         return `connector ${p.now.id} now says "${is}"${was === undefined ? '' : `, not "${was}"`}`
       },
       (all) => `changed what ${all.length} connectors say`,
+    ),
+    // What a connector says of its two shapes: laid, or taken off.
+    ...listed(
+      kept.filter((p) => meaningOf(p.old) !== meaningOf(p.now)),
+      (p) => (meaningOf(p.now) === undefined ? `connector ${p.now.id} no longer means "${meaningOf(p.old)}"` : `connector ${p.now.id} now means "${meaningOf(p.now)}"`),
+      (all) => `changed what ${all.length} connectors mean: ${names(all.map((p) => p.now.id), 8)}`,
     ),
     ...listed(
       kept.filter((p) => p.old.label !== p.now.label),

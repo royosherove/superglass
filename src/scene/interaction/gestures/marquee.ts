@@ -3,7 +3,8 @@ import { stillAClick } from '../../../pointer/gestures'
 import { groupsOf } from '../../../model/group'
 import { visibleEdges, visibleNodes } from '../../../model/layers'
 import type { ArchDocument, ID, Selection } from '../../../model/types'
-import { getDoc } from '../../../store/docStore'
+import { useDoc } from '../../../store/docStore'
+import { withShapesOnStage } from '../../../store/shapeOnStage'
 import { useUI } from '../../../store/uiStore'
 import { worldToScreen } from '../../bridge'
 import { hiddenOnStage, nodeUnderFloor } from '../../stage/sheets/floorView'
@@ -82,8 +83,9 @@ export function createMarqueeGesture(press: PressInfo, options: MarqueeOptions =
     // A box catches no loop and may catch nothing at all: the picked loop is let go as the box begins.
     useUI.getState().pickHomeLoop(null)
     origin = stageOrigin()
-    // The camera cannot move during the gesture, so everything is projected to the screen once.
-    const doc = getDoc()
+    // The camera cannot move during the gesture, so everything is projected to the screen once: each shape and
+    // each line where the stage draws it, so the box catches what a person sees under it.
+    const doc = withShapesOnStage(useDoc.getState().doc)
     shapes = []
     for (const node of visibleNodes(doc)) {
       // Layers that are out of focus or ghosted by the dive are out of the rectangle's reach, like locked ones,
@@ -153,7 +155,7 @@ export function createMarqueeGesture(press: PressInfo, options: MarqueeOptions =
       useVisuals.setState({ marquee: null })
       // Catching shapes from one layer only is as good as clicking them: that layer becomes the one to work on.
       const ui = useUI.getState()
-      const doc = getDoc()
+      const doc = withShapesOnStage(useDoc.getState().doc)
       const layers = new Set(ui.selection.nodeIds.map((id) => doc.nodes[id]?.layerId).filter(Boolean))
       if (layers.size === 1) ui.setActiveLayer([...layers][0])
       return 'done'

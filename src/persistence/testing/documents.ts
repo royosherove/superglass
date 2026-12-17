@@ -460,6 +460,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       routing: 'curved',
       label: 'calls',
       labelAlong: 0.25,
+      means: 'trusts',
       style: { color: '#e5383b', width: 4, dash: 'dotted', arrowStart: 'dot', arrowEnd: 'none', opacity: 0.25, fontSize: 18, textColor: '#fff4d6', textBackground: '#3a2a08', glow: 0.7, colorDrawn: '#101060' },
       flow: { enabled: false, speed: 120, weight: 3, color: 'auto', size: 9 },
       factory: RUN_CONNECTOR,
@@ -654,6 +655,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
           routing: 'straight',
           label: 'feeds',
           labelAlong: 0.8,
+          means: 'trusts',
           style: { color: 'auto', width: 1.5, dash: 'dashed', arrowStart: 'arrow', arrowEnd: 'dot', opacity: 0.6, fontSize: 9.5, textColor: '#102a43', textBackground: '#e6f0ff', glow: 0.15, colorDrawn: 'auto' },
           flow: { enabled: true, speed: 60, weight: 0.5, color: '#2fc5a0', size: 3 },
           factory: RUN_CONNECTOR,
@@ -1433,7 +1435,7 @@ export function problems(doc: ArchDocument): string[] {
       totals.connectors += Object.keys(d.edges).length
       for (const [key, edge] of Object.entries(d.edges)) {
         const w = `${of}connector ${key}`
-        if (!plain(edge, w, ['id', 'source', 'target', 'routing', 'label', 'style'], ['labelAlong', 'logic', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until'], true)) continue
+        if (!plain(edge, w, ['id', 'source', 'target', 'routing', 'label', 'style'], ['labelAlong', 'logic', 'means', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until'], true)) continue
         check(edge.id === key && id(key), `${w} id`)
         explains(edge, w)
         phased(edge, w)
@@ -1457,6 +1459,8 @@ export function problems(doc: ArchDocument): string[] {
         if ('labelAlong' in edge) check(num(edge.labelAlong, 0, 1), `${w} label place`)
         // What a loop says of itself: one of two words, and only on a connector from a shape to itself.
         if ('logic' in edge) check(['while', 'recursive'].includes(edge.logic as string) && edge.source.nodeId === edge.target.nodeId, `${w} logic`)
+        // What the connector says of its two shapes: one word.
+        if ('means' in edge) check(edge.means === 'trusts', `${w} meaning`)
         if (plain(edge.style, `${w} style`, ['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'], ['fontSize', 'textColor', 'textBackground', 'glow', ...Object.values(CONNECTOR_DRAWN)], true)) {
           const kept = (edge.style as Record<string, unknown>).colorDrawn
           if (kept !== undefined) check(inLook && auto(kept), `${w} colour kept from before the look`)

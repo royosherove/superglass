@@ -3,7 +3,8 @@ import { Vector3 } from 'three'
 import { useRun } from '../../factory/runStore'
 import { rightDragDoes } from '../../pointer/gestures'
 import type { CameraPose, ID, Projection, Vec3 } from '../../model/types'
-import { getDoc, useDoc } from '../../store/docStore'
+import { useDoc } from '../../store/docStore'
+import { diagramAsDrawn } from './drawn'
 import { useUI } from '../../store/uiStore'
 import type { ViewMode, ViewPreset } from '../../store/uiStore'
 import { useTutorial } from '../../tutorials/store'
@@ -360,7 +361,7 @@ export class Rig implements InputHost {
     this.camera.write({ target: new Vector3(), ...angles, scale: 1, ...look }, look.perspective ? 'perspective' : 'orthographic')
     this.settle()
     this.frameAll()
-    this.shownDiagram = getDoc().openDiagramId ?? null
+    this.shownDiagram = diagramAsDrawn().openDiagramId ?? null
     forgetDive()
     cleanStart()
 
@@ -432,7 +433,7 @@ export class Rig implements InputHost {
       // A person switched the names of the layers on or off (Settings). With the sheets hidden in the 3D view that
       // changes what a fit holds, as a switch of the sheets does: a kept view is owed it, a framing of the rig's is made afresh.
       onLayerNamesChange(() => {
-        if (this.mode !== '3d' || useDoc.getState().doc.settings.showLayerPlanes) return
+        if (this.mode !== '3d' || diagramAsDrawn().settings.showLayerPlanes) return
         this.fitHoldsAnother()
       }),
       // A person chose what a layer sheet fits (Settings): in the 3D view the stack of sheets is another box.
@@ -524,7 +525,7 @@ export class Rig implements InputHost {
 
   /** Another diagram of the document came onto the stage (a shape exploded, or its diagram closed). */
   private diagramChanged(): void {
-    const open = getDoc().openDiagramId ?? null
+    const open = diagramAsDrawn().openDiagramId ?? null
     if (open === this.shownDiagram) return
     this.viewTaken()
     this.shownDiagram = open
@@ -906,7 +907,7 @@ export class Rig implements InputHost {
    */
   private leastMoveFor(what: 'all' | readonly ID[], view: Placement, into?: StagePart, arriving = false): Framing | null {
     const ui = useUI.getState()
-    const doc = withoutCut(getDoc())
+    const doc = withoutCut(diagramAsDrawn())
     const onStage = shapesOnStage(doc)
     const named = what === 'all' ? onStage : what
     const spatial = this.mode === '3d'
@@ -934,7 +935,7 @@ export class Rig implements InputHost {
   /** How large a view draws the ground where the camera looks: the measure of how close a framing comes (`scaleOnGround`). */
   private onGround(view: Placement): number {
     const lens = this.mode === '3d' && this.projection === 'perspective'
-    return scaleOnGround(view, this.camera.viewport.height, lens ? FULL_TAN : null, groundLevel(withoutCut(getDoc())))
+    return scaleOnGround(view, this.camera.viewport.height, lens ? FULL_TAN : null, groundLevel(withoutCut(diagramAsDrawn())))
   }
 
   /** What a fit holds is another box though no edit made it so: a kept view is owed it once it is home, a framing of the rig's is made afresh. */
@@ -958,7 +959,7 @@ export class Rig implements InputHost {
     }
     const factory = useUI.getState().appMode === 'factory'
     // On an empty stage the last fit framed nothing: the line that begins comes back to the size the camera stands at.
-    const begins = factory && arrived !== null && firstOnStage(arrived, shapesOnStage(withoutCut(getDoc())))
+    const begins = factory && arrived !== null && firstOnStage(arrived, shapesOnStage(withoutCut(diagramAsDrawn())))
     if (begins) this.askedOnGround = this.onGround(this.motion.goal())
     if (arrived && factory) {
       this.atWork = true
@@ -1033,7 +1034,7 @@ export class Rig implements InputHost {
 
   /** What the read-out would say with the drawing itself fitted into this part (`fitPercentOfDrawing`): asked of the framing alone, so no part is remembered and nothing is owed. */
   percentOfDrawingIn(part: StagePart): number | null {
-    if (shapesOnStage(withoutCut(getDoc())).length === 0) return null
+    if (shapesOnStage(withoutCut(diagramAsDrawn())).length === 0) return null
     const spatial = this.mode === '3d'
     const { azimuth, polar } = this.motion.goal()
     const framing = frameContent('all', azimuth, polar, this.camera.viewport, { spatial, lens: spatial && this.projection === 'perspective', free: part, itself: true })

@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+- A dry run of a change to a drawing given by its file, such as `superglass apply <file> - --dry-run`, is
+  turned down with the same message and exit code as the change itself where the folder holds the drawing
+  under both endings of its name.
+- `superglass connect --both-ways` and `--no-arrows` say both ends of the line to the drawing: an arrowhead at
+  each end, or none at either. Without them a line has one arrowhead, at its end.
+- A connector can say that one shape trusts another. Your agent sets `means` to `trusts` on `connect`,
+  `updateConnector` or `updateWhere`. The connector runs from the shape that trusts to the shape that is trusted:
+  where account B may assume role A, draw it from A to B. The word is kept on the connector itself, so it works
+  the same in Basic and in AI factory; a rule of `updateWhere` picks such connectors, the outline says
+  `trusts` on the line of the connector, and in a run nothing travels along it.
+- A run that plays while you look at another tab of your browser no longer stands still. Back on the page it is
+  where it would be had you watched, in Basic's data flow and in Simulate, Observe and Bottleneck.
+- A run that plays keeps playing when you go to another tab of the app. Play one there too: both go on. Back in
+  a tab, its run has moved on by the time you were away, in Basic's data flow and in Simulate, Observe and
+  Bottleneck. A story that plays step by step goes on from the step it was at.
+- An arrowhead that an operation says for a connector (`arrowStart` or `arrowEnd` in `style`) now stays for the
+  rest of its batch, also where a later connector changes what the first one is in a run and its line turns
+  dotted or dashed.
+- Give your agent a picture of a diagram and ask it to draw it: the skill, the MCP server and the chat now tell
+  the agent to keep every arrow as the picture shows it, the same direction and the same heads, whatever a rule
+  or a check says.
+- With a later phase shown, a shape that stands in another place from that phase on is found where you see
+  it: a box dragged over it selects it, Fit frames it, and in the 3D view its layer sheet reaches under it and
+  the small 3D model of the diagram inside it stands next to it.
+- A shape or a connector whose style says glow in the drawing file (a number over 0 up to 1) now has a soft halo
+  in its own colour, in the flat view and in 3D. Pictures and films of the stage show it.
 - Open a draw.io file that has layers (File, Open diagram, or drop the file on the drawing): the new diagram has
   the same layers, with their names, and a layer that was hidden or locked in draw.io stays hidden or locked. In
   the 3D view the layers stand one above the other.

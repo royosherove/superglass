@@ -7,6 +7,7 @@ import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
 import type { ID, Layer } from '../model/types'
 import { useDoc } from '../store/docStore'
+import { usePartOnStage } from '../store/shapeOnStage'
 import { useUI } from '../store/uiStore'
 import { useNameTabsOnStage } from '../ui/settings/layerNameChoices'
 import { useSheetFit } from '../ui/settings/sheetFitChoices'
@@ -73,18 +74,16 @@ const noTab = { tabColumn: null, onTabWidth: () => {} }
  * the ground has a grid of its own, which stays where it is.
  */
 export function LayerSheets() {
-  const layers = useDoc((s) => s.doc.layers)
+  const layers = usePartOnStage((drawn) => drawn.layers)
+  // A sheet stands with the bodies of its shapes: at the height that its layer has in the file.
   const elevations = useDoc(useShallow((s) => s.doc.layers.map((l) => layerElevation(s.doc, l.id))))
   // What a sheet fits is a person's choice (Settings): when it turns the boxes are asked anew.
   useSheetFit()
-  const rects = useDoc(useShallow((s) => s.doc.layers.map((l) => layerSheet(s.doc, l.id))))
-  const background = useDoc((s) => s.doc.settings.background)
-  const showSheets = useDoc((s) => s.doc.settings.showLayerPlanes)
+  // The boxes by the drawing as the stage draws it: under a later phase a sheet reaches under each shape where that phase has it.
+  const rects = usePartOnStage(useShallow((drawn) => drawn.layers.map((l) => layerSheet(drawn, l.id))))
+  const { background, showLayerPlanes: showSheets, showGrid, showShadows, gridSize } = usePartOnStage((drawn) => drawn.settings)
   // The names of the layers stay without the sheets, unless a person switched that off in Settings.
   const showTabs = useNameTabsOnStage()
-  const showGrid = useDoc((s) => s.doc.settings.showGrid)
-  const showShadows = useDoc((s) => s.doc.settings.showShadows)
-  const gridSize = useDoc((s) => s.doc.settings.gridSize)
   const activeLayerId = useUI((s) => s.activeLayerId)
   // Which layer new shapes go on is the editor's business, like the selection and the grid: a picture or a clip
   // of the stage draws every sheet alike (docs/ARCHITECTURE.md §4.2).

@@ -2740,6 +2740,14 @@ paper: a working note that is not published ([CONTRIBUTING.md](../CONTRIBUTING.m
     keeps its colour. The halo is made when a connector first glows (for every connector while a run is being
     captured), is not there in Basic, and is not drawn in a picture with no background. On the screen a glow
     comes on at once and falls no faster than 0.35 s (`settleGlow`).
+  - **The standing halo** (`scene/look/`): a shape or a connector whose style says `glow` has a halo for as
+    long as the file says so: two soft bands under the line of a connector (`ConnectorHalo`), one band round
+    the top of a shape (`ShapeHalo`), each mounted inside its thing, so it goes where the thing goes. Every
+    number of a halo is in `look/glow.ts`. Keep four things: one question for its strength (`haloShown`,
+    which reads `glowOf`); a halo is as faint as its thing is drawn; the halo of a connector has no least
+    width on the screen (it is a count of widths of its line and shrinks with it, so from far it stays a line
+    with a soft edge); and every halo is drawn lower while a run plays or a step is in hand
+    (`otherLightOnStage`). Nothing is mounted for a drawing with no glow, and a halo asks for no frame at rest.
   - **factory-stage**: badges, callouts, the caption and the card of a piece of work are painted on 2D
     canvases and used as textures (`scene/factory/plate.ts`, `platePaint.ts`, `plateLayout.ts`), not set with
     the scene's text renderer, for the reason the flow's counters are: an export captures frame after frame
@@ -4090,7 +4098,9 @@ with those shapes (`withShapesOnStage`), in which a connector of which an end st
 points, so that it has no dot of one and a pull on its line writes nothing and says why (`bendsAsideOf`,
 src/scene/handles/laterShape.ts), and every command that would take or write the bend points of the file asks
 that one question (`bendsAsideAmong` there; `showsBends` of src/ui/connectors/handling/shownBends.ts); the readable names (src/scene/names) are laid out from the same
-document, and one test lists the folders of the stage that read it (src/store/shapeOnStage.sources.test.ts).
+document, and one test lists who on the stage reads it: the readable names, the selection box, the sheets of the
+layers, the fit of the view with what the camera keeps, and the small 3D model of the diagram inside a shape
+(src/store/shapeOnStage.sources.test.ts).
 The document of the store stays the file: showing a phase writes
 nothing, and every edit goes to the shape of the file. While a shape is drawn at a place that an entry of its
 `later` says, a handle that resizes or turns it, a move, Align or Space evenly that takes a zone along, and

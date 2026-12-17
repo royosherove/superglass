@@ -29,7 +29,7 @@ beforeAll(async () => {
 afterAll(() => registry.close())
 
 describe('the pages on the check for a newer version', () => {
-  it.each(['README.md', 'SECURITY.md', 'docs/cli.md', 'skills/superglass/reference.md'])('%s names the command, the host that is asked and the variable that switches it off', (file) => {
+  it.each(['SECURITY.md', 'docs/cli.md', 'skills/superglass/reference.md'])('%s names the command, the host that is asked and the variable that switches it off', (file) => {
     const text = page(file)
     for (const said of [COMMAND, `\`${HOST}\``, SWITCH]) expect(text, said).toContain(said)
   })
@@ -68,7 +68,7 @@ describe('the pages on the check for a newer version', () => {
     expect(asksByItself({ ...person, host: '0.0.0.0' })).toEqual({ asks: false, why: 'listening' })
   })
 
-  it.each(['README.md', 'SECURITY.md', 'docs/cli.md', 'docs/api.md'])('%s says that a server first asks about a minute after it starts, as the code waits, and nowhere that it asks when it starts', (file) => {
+  it.each(['SECURITY.md', 'docs/cli.md', 'docs/api.md'])('%s says that a server first asks about a minute after it starts, as the code waits, and nowhere that it asks when it starts', (file) => {
     const text = page(file).replace(/\s+/g, ' ')
     expect(FIRST_MS).toBe(60 * 1000)
     expect(text).toMatch(/about a minute after (its server|the server|it) starts/)

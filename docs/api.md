@@ -946,7 +946,8 @@ everyday pattern over 20,000 shapes takes between a hundred thousand steps and f
 
 A rule for **connectors**: `label`, `labelMatches` (`""` as a label matches connectors without one), `from`, `to`,
 `touches` (the shape at that end, or at either: one shape by id or label, or a shape rule such as
-`{ "concept": "queue" }`), `routing`, `dash`, `color`, `crossLayer` (`true`: between two layers), `not`.
+`{ "concept": "queue" }`), `routing`, `dash`, `color`, `crossLayer` (`true`: between two layers), `means` (one word or a list: the
+connectors that say one of them, such as `"trusts"`), `not`.
 
 A rule holds rules (a `not`, the shape rule at a connector's end) three deep and no deeper.
 
@@ -956,7 +957,7 @@ is neither word, the shapes with no state among them.
 
 `set` takes, for shapes: `style`, `size`, `concept`, `kind`, `layer`, `lift`, `rotation`, `flow`, `mark`, `locked`, `state`, `phase`, `until` (what
 [`updateShape`](#updateshape) takes for several shapes; `concept` and `kind` leave each shape consistent). For
-connectors: `label`, `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset`, `style`, `flow`, `phase`, `until`.
+connectors: `label`, `means`, `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset`, `style`, `flow`, `phase`, `until`.
 
 `"everywhere": true` applies the rule in the main diagram and every sub-diagram at once (a layer or zone named in
 the rule then simply matches nothing where it does not exist); otherwise it works in one diagram, the main one or
@@ -996,7 +997,7 @@ operation's `say` counts them: `1 connector no longer says where it goes in.` So
 
 ### connect
 
-`from`, `to` (required), `label`, `labelAlong` (below), `routing` (`orthogonal` default, `straight`, `curved`), `fromSide`, `toSide`
+`from`, `to` (required), `label`, `labelAlong` (below), `means` (what the connector says of its two shapes: `"trusts"` says that `from` trusts `to`, so where account B may assume role A, draw it from A to B), `routing` (`orthogonal` default, `straight`, `curved`), `fromSide`, `toSide`
 (`auto`, `n`, `s`, `e`, `w`, `up`, `down`: north is the top of the page, up is towards the layer above),
 `style` (`color`, `width`, `dash` `solid | dashed | dotted`, `arrowStart`, `arrowEnd` `none | arrow | dot | bar`
 (a `bar` is a short line across the end, lying against the shape),
@@ -1018,7 +1019,8 @@ when the operation gives it. What the operation says of `style` and `flow` itsel
 connector drawn earlier that still has exactly the look it was made with, and reads otherwise now that this
 one is there, takes the look of what it is now (agent, reviewer, merge drawn left to right: the first connector
 is thin, as a call, until the second is drawn, and then both look like hand-offs); a style an operation or a
-person gave stays. That holds when the tab that last reported for the diagram is in AI factory, and when no tab has reported (a file, a
+person gave stays, and so does an arrowhead (`arrowStart`, `arrowEnd`) that an operation of the same batch said,
+whatever its connector reads as later. That holds when the tab that last reported for the diagram is in AI factory, and when no tab has reported (a file, a
 folder, a fresh server). **For a person whose tab is in Basic `connect` draws**: a plain
 connector, the look of a role only when `factory.role` is given, and the data flow left alone. In code:
 `applyOps(doc, ops, { interface: 'basic' })`; left out, `'factory'`.
@@ -1153,7 +1155,7 @@ run: a run goes in where the app chooses.` On the example "AI software factory":
 
 ### updateConnector
 
-`connector` (required), then any of `label`, `labelAlong`, `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset` (`null`
+`connector` (required), then any of `label`, `labelAlong`, `means` (as in [`connect`](#connect); `null` takes it off), `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset` (`null`
 lets the router place that end again), `style`, `flow`, `waypoints` (`null` or `[]` removes them), `explanation`
 (the words its card shows, as in [`addShape`](#addshape); `null` takes it off), `phase`, `until` (as in
 [`addShape`](#addshape); `null` takes one off), `logic` (what a connector from a shape to itself says, as in
@@ -1479,7 +1481,7 @@ on the grid, left to right
 connectors, each shape after the ones that lead to it; `"grid"` gives rows and columns of equal cells in the order
 of the drawing, for shapes that no connector orders. Another name is refused.
 
-- Shapes are ranked by what feeds them (a connector always points forward, loops aside), ordered to keep
+- Shapes are ranked by what feeds them (a connector that leads back to an earlier shape is ranked as if it ran the other way; the layout moves shapes and never turns a connector), ordered to keep
   connectors from crossing, and placed on the grid.
 - Parts that are not connected to each other are set out separately; loose shapes go in rows.
 - With `"strategy": "grid"` the shapes of a layer stand in equal cells, which suits what no connector orders: an
@@ -1623,7 +1625,7 @@ way and three quarters the other), `times` (a call: how many times one visit mak
 hand-off: taken only by work of this kind, a kind id; `""` for any) and `parks` (a call: the caller lets go of
 its worker while it waits). Without a `role` a connector is what its ends make it: into a model, a tool or a
 store it is a call, and so it is from an agent to a person or a channel that hands the work on to no other
-shape, to a computer it is uses, to or from a zone or a note it is a relation, otherwise a hand-off.
+shape, to a computer it is uses, to or from a zone or a note it is a relation, and so is one that says what it `means`, whatever it joins, otherwise a hand-off.
 
 **The standard outcomes** are written by these names in `outcomes` and `on`, and in a finding's `outcome`;
 the texts say them in words. Good: `done`, `passed`, `approved`, `kept`, `allowed`. A warning: `changed` (the
@@ -2835,7 +2837,7 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   `data flow (role source, rate 2)` with the fields of the shape's own data flow that were set and are not the
   usual ones.
 - Under a shape, one `->` line per connector that starts there: the target, `on "<layer>"` when it is on another
-  layer, then in brackets the connector id, its label, and what is unusual about it (`dashed`, `curved`,
+  layer, then in brackets the connector id, its label, `trusts` where the connector says that the shape at its start trusts the shape at its end, and what is unusual about it (`dashed`, `curved`,
   `no arrowheads`, `arrows both ways` where both ends are arrows, any other end that is not the usual one
   (nothing at the start, an arrow at the end) by its name: `dot at its end`, `bar at its start`,
   `none at its end`, `bar at both ends`; a `colour`, `width`, `opacity`, `text size`, `text colour` or `text background` that was set; how many
@@ -3440,6 +3442,9 @@ you run beside the server ([running.md](running.md#the-agent)).
 Both answer the app's own page alone (`403` to what is not the app's own page). Nothing sent is kept. A page
 names its two hands in `X-Superglass-Client` (`voice-…`, `trial-…`), and the server takes one stretch at a time
 under each.
+
+`GET /api/voice/voices` and `POST /api/voice/aloud` answer the app's own page alone too, and read nothing aloud:
+the first answers `{ providers: [] }`, the second `404`, "This server has no such speech service."
 
 ---
 

@@ -1,6 +1,6 @@
 import type { RootStore } from '@react-three/fiber'
 import * as THREE from 'three'
-import { getDoc } from '../../../store/docStore'
+import { diagramAsDrawn } from '../drawn'
 import { clipVolume } from '../bounds'
 import { ANGLE_EPSILON } from '../constants'
 import { depthRange, distanceForScale, orbitOffset, perspectiveForTan, scaleForDistance, tanHalfFov } from '../math'
@@ -207,7 +207,7 @@ export class RigCamera {
    */
   private keepParallelCameraBack(): boolean {
     const c = this.controls
-    const { corners, reach } = clipVolume(getDoc())
+    const { corners, reach } = clipVolume(diagramAsDrawn())
     const target = c.getTarget(scratchA, false)
     const towardEye = orbitOffset(c.azimuthAngle, c.polarAngle, scratchB)
     let extent = 0
@@ -223,7 +223,7 @@ export class RigCamera {
   private updateClipPlanes(): void {
     const c = this.controls
     const camera = this.active
-    const { corners, reach } = clipVolume(getDoc())
+    const { corners, reach } = clipVolume(diagramAsDrawn())
     const range = depthRange(corners, c.getPosition(scratchA, false), this.forward(scratchB))
     let near: number
     let far: number

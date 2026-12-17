@@ -3,6 +3,7 @@ import { conceptById, DEFAULT_EDGE_STYLE, runsLike, SHIPPED_PACKS } from './defa
 import type { ConceptGroup } from './defaults'
 import { pointInFootprint } from './geometry'
 import { newId } from './ids'
+import { meaningOf } from './lineMeaning'
 import { refListsTurned, STEP_REF_LISTS } from './stepFields'
 import type {
   ArchDocument,
@@ -591,7 +592,7 @@ interface Kept<Item extends { factory?: object }, Value> {
 }
 
 const printOfNode = (node: NodeItem): string => `${node.concept ?? ''}|${node.kind}`
-const printOfEdge = (edge: EdgeItem): string => `${edge.source.nodeId}|${edge.target.nodeId}|${edge.flow?.enabled === false ? 0 : 1}|${weightOf(edge) ?? ''}`
+const printOfEdge = (edge: EdgeItem): string => `${edge.source.nodeId}|${edge.target.nodeId}|${edge.flow?.enabled === false ? 0 : 1}|${weightOf(edge) ?? ''}|${meaningOf(edge) ?? ''}`
 
 /**
  * The weight a connector has in Basic, among the connectors that leave the same shape: undefined when it has none
@@ -809,10 +810,12 @@ function baseAt(view: Reading, node: NodeItem): NodeFactory {
  * not broken).
  *
  * Before any of them: a connector from a shape to itself is a relation. Nothing travels round a loop in a run
- * until somebody stores what it is.
+ * until somebody stores what it is. And a connector that says what it means (`EdgeItem.means`) is a relation,
+ * whatever stands at its ends: the word says something of its two shapes, and nothing travels along it.
  */
 function byItsEnds(view: Reading, edge: EdgeItem): LinkRole | null {
   if (edge.source.nodeId === edge.target.nodeId) return 'link'
+  if (meaningOf(edge) !== undefined) return 'link'
   const from = shapeAt(view, edge.source.nodeId)
   const to = shapeAt(view, edge.target.nodeId)
   if (!from || !to) return 'link'
@@ -1229,16 +1232,17 @@ export function defaultLinkRole(content: DiagramContent, edge: EdgeItem): LinkRo
 
 /**
  * What `defaultLinkRole` answers, with the rule that read it: `itself` (a connector from a shape to itself),
+ * `means` (a connector that says what it means),
  * `lent` (rule 2), `flowOff` (rule 3), `noPart` (rule 4), the three cases of rule 5 (`inbox`; `asksStep`, a step
  * by which an agent asks; `asked`, a person or a channel that an agent asks), `called` (rule 6) and `handsOn`
  * (rule 7, and rules 5 and 6 where the shape at the end hands work on).
  */
-export function linkRoleByRule(content: DiagramContent, edge: EdgeItem): { role: LinkRole; rule: 'itself' | 'lent' | 'flowOff' | 'noPart' | 'inbox' | 'asksStep' | 'asked' | 'called' | 'handsOn' } {
+export function linkRoleByRule(content: DiagramContent, edge: EdgeItem): { role: LinkRole; rule: 'itself' | 'means' | 'lent' | 'flowOff' | 'noPart' | 'inbox' | 'asksStep' | 'asked' | 'called' | 'handsOn' } {
   const view = readingOf(content)
   const role = ruleAt(view, edge)
   if (role === 'flow') return { role, rule: 'handsOn' }
   if (role === 'uses') return { role, rule: 'lent' }
-  if (role === 'link') return { role, rule: edge.source.nodeId === edge.target.nodeId ? 'itself' : edge.flow?.enabled === false ? 'flowOff' : 'noPart' }
+  if (role === 'link') return { role, rule: edge.source.nodeId === edge.target.nodeId ? 'itself' : meaningOf(edge) !== undefined ? 'means' : edge.flow?.enabled === false ? 'flowOff' : 'noPart' }
   const from = shapeAt(view, edge.source.nodeId)
   const to = shapeAt(view, edge.target.nodeId)
   const end = to && standingOf(to)
@@ -1614,6 +1618,8 @@ export const carriesNoData = (role: LinkRole): boolean => role === 'uses' || rol
 /** The style and the data flow of a connector as it is made with that role: the role's look over the style it has. */
 function madeAs(edge: EdgeItem, role: LinkRole): Pick<EdgeItem, 'style' | 'flow'> {
   const style: EdgeStyle = { ...edge.style, ...LINK_ROLE_STYLE[role] }
+  // A connector that says what it means reads from its start to its end: it keeps the head that shows which way.
+  if (meaningOf(edge) !== undefined) style.arrowEnd = edge.style.arrowEnd
   const flow = carriesNoData(role) ? { ...edge.flow, enabled: false } : edge.flow
   return flow === undefined ? { style } : { style, flow }
 }

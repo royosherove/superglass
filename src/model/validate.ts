@@ -66,6 +66,7 @@ import { newId } from './ids'
 import { keepSheet } from './layerSheet'
 import { cleanText } from './line'
 import { isLinkText, LINK_MAX_LENGTH } from './linkedDiagram'
+import { LINE_MEANINGS } from './lineMeaning'
 import { isLoop, LOOP_LOGIC_KINDS } from './loopLogic'
 import { MARK_THENS, MARK_WAYS, MOVIE_LIMITS, MOVIE_MODES, MOVIE_SHAPES, MOVIE_SPEEDS, MOVIE_VIEWPOINTS, movieNameAmong } from './movie'
 import type { CameraMark, MarkAt, MarkFrame, MarkOrbit, MarkView, Movie, MovieAngle, PlaysRun, PlaysStory } from './movie'
@@ -1889,6 +1890,8 @@ function buildEdge(
     if (isLoop(edge)) edge.logic = logic
     else r.warn(`"logic" was ${describe(logic)}, which only a connector from a shape to itself can say; ignored.`)
   }
+  // What the connector says of its two shapes (`EdgeItem.means`): a word of the one table, to the letter.
+  put(edge, 'means', r.optional('means', choice(LINE_MEANINGS)))
   const shows = explanations.namedBy(r)
   if (shows !== undefined) edge.explainedBy = shows
   readItemPhases(r, edge)
@@ -4403,7 +4406,7 @@ const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
 const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn'])
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
-const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'style', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until'])
+const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until'])
 const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'wide', 'outBends', 'backBends', 'outLabel', 'backLabel', 'hidden'])
 const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'inside', 'insideAt'])
 const INSIDE_PLACE_KEYS = keysOf<InsidePlace>()(['side', 'offset'])

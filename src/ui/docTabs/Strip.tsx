@@ -21,6 +21,7 @@ import './docTabs.css'
 import { FlagPlate } from './FlagPlate'
 import { keepNextDeleteOut } from './lastDelete'
 import { closeTab, keptOnPageOnly } from './openTabs'
+import { notePlaying } from './playing'
 import { useDocTabs } from './store'
 import type { Kept } from './store'
 import { bringToFront } from './swap'
@@ -133,6 +134,9 @@ export function DocTabs() {
   const closes = hasOtherTabs(strip)
   const newTab = getCommand(TABS.new)
   const canMakeOne = newTab !== undefined && isEnabled(newTab)
+
+  // What plays on the stage is noted for as long as the strip stands: a tab that goes behind keeps it (./playing.ts).
+  useEffect(notePlaying, [])
 
   // A first press anywhere begins a new pair: two fast clicks that began elsewhere, on a cross whose tab closed,
   // rename no tab that came under the pointer meanwhile.

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { getDoc } from '../../../store/docStore'
+import { diagramAsDrawn } from '../drawn'
 import { visibleElevations } from '../bounds'
 import { MAX_SCALE, MIN_SCALE, ZOOM_GLIDE } from '../constants'
 import { clamp, rayToHeight, scaleForDistance, viewBasis, zoomParallel, zoomTowards } from '../math'
@@ -64,7 +64,7 @@ export function zoomAt(camera: RigCamera, factor: number, clientX: number, clien
  */
 function limitDepth(ray: PointerRay, reach: number): number {
   if (!isDiving()) return reach
-  const elevations = visibleElevations(getDoc())
+  const elevations = visibleElevations(diagramAsDrawn())
   if (elevations.length === 0) return reach
   return Math.max(reach, rayToHeight(ray.origin, ray.direction, Math.min(...elevations)) ?? reach)
 }

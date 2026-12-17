@@ -177,3 +177,12 @@ export function useShapeOnStage(id: ID, same?: (before: NodeItem, now: NodeItem)
 export function useDocWithShapesOnStage(): ArchDocument {
   return useAsked(() => withShapesOnStage(useDoc.getState().doc))
 }
+
+/**
+ * A part of `withShapesOnStage` of the document of the store, for a component that draws by that part alone: it
+ * is drawn anew only where `part` answers another object. So `part` answers the same object for as long as what
+ * it reads is the same: a list goes through `useShallow`.
+ */
+export function usePartOnStage<Part>(part: (drawn: ArchDocument) => Part): Part {
+  return useAsked(() => part(withShapesOnStage(useDoc.getState().doc)))
+}

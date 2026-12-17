@@ -17,7 +17,7 @@ decision models and LLM gateways, next to basics like services, databases and qu
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 22.12 or newer and a browser with WebGL.
+You need [Node.js](https://nodejs.org) 22.12 or newer and a browser with WebGL, and git to install from source.
 
 ```bash
 npm install @inceptionstack/superglass
@@ -26,14 +26,10 @@ npx superglass start
 
 The app opens in your browser at http://127.0.0.1:4317. `npx superglass stop` stops it.
 
-- Type `npx superglass` in the folder where Superglass is installed. To type `superglass` in any folder,
-  install it with `npm install -g @inceptionstack/superglass` instead.
-- `npx superglass doctor` shows what works and what is missing.
-- `npx superglass version` shows the version.
+- Type `npx superglass` in the folder where Superglass is installed.
+- `npx superglass doctor` shows what works and what is missing, and `npx superglass version` shows the version.
 
 ### Install from source
-
-You also need git.
 
 ```bash
 git clone https://github.com/royosherove/superglass.git
@@ -42,8 +38,6 @@ npm install
 npm run build
 npx superglass start
 ```
-
-Run `npm link` once in the Superglass folder, and `superglass start` works in any folder.
 
 ## Features
 
@@ -54,14 +48,11 @@ Run `npm link` once in the Superglass folder, and `superglass start` works in an
 - **More shapes**: packs to install, such as entity relationship and UML, and a template for making your own, in
   [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes).
   Install one with `superglass pack install royosherove/superglass-extra-shapes/uml`.
-- **Diagrams that run**: click "AI factory" in the top bar to tell a story step by step, simulate a day of
-  load, and find the bottleneck.
-- **Open to AI agents and scripts**: a command line, an MCP server and an HTTP API.
+- **Diagrams that run**: click "AI factory" to tell a story step by step, simulate a day of load and find the bottleneck.
 - **Chat with an agent**: your own coding agent, such as Claude Code, draws in the diagram you have open.
 - **Export formats**: SVG, PowerPoint, PDF, PNG, video and 3D models.
-- **draw.io files**: choose "Open diagram" in the File menu (under "Menu" in the simple UI), or drop the file on
-  the drawing, and it opens as a new diagram. A script runs `superglass new --from-drawio`, and an agent calls
-  `create_diagram` over MCP. [Open a draw.io file](docs/draw-io.md) has the details.
+- **draw.io files**: choose "Open diagram" in the File menu or drop the file on the drawing. A script runs
+  `superglass new --from-drawio`, an agent calls `create_diagram` over MCP: [Open a draw.io file](docs/draw-io.md).
 - **Plain files**: a diagram is one `.superglass.json` file. Copy it and back it up like any other file.
 
 ## Draw
@@ -94,21 +85,17 @@ superglass export checkout --out checkout.svg
 `open` shows the diagram in your browser. Watch the next commands change it. `outline` prints the diagram as
 text. `export` takes the format from the file extension.
 
-- **Scripts**: `superglass --help` lists every command. Each one has `--help` and `--json`, and its exit
-  code says what happened.
+- **Scripts**: `superglass --help` lists every command. Each has `--help`, `--json` and an exit code that says what happened.
 - **App running**: the commands work on the app's diagrams, in `superglass-diagrams` in your home folder.
 - **No app running**: the commands work on files in `./diagrams`, in the folder where you run them.
 - **Headless**: `superglass start --no-open` starts the app without opening a browser.
-- **Chromium**: commands and MCP tools need it to export PNG, PDF, video and 3D models. SVG, PowerPoint and
-  JSON work without it. Add it in the folder where Superglass is installed:
-  `npx playwright-core install chromium`.
+- **Chromium**: exports to PNG, PDF, video and 3D models need it: [how to add it](docs/cli.md#getting-it-to-run).
 
 ## Use it from an AI agent (MCP)
 
-Superglass is agent-native: an agent drives it by the command line, the MCP server or the skill. Install
-Superglass globally or link it first, as above. At a terminal, `superglass start` lists the agents it finds
-on your computer with what it can set up for each, the skill and the tools (MCP): type `y`, or the numbers you
-want. To do it yourself, in any folder:
+Install Superglass globally or link it first, as above. At a terminal, `superglass start` lists the agents it
+finds on your computer with what it can set up for each, the skill and the tools (MCP): type `y`, or the
+numbers you want. To do it yourself, in any folder:
 
 ```bash
 superglass mcp --config
@@ -122,12 +109,9 @@ MCP server keeps its diagrams in `./diagrams`, in the folder where your MCP clie
 ## Security
 
 Superglass listens on `127.0.0.1:4317`. Only your own computer can reach it. There is no password, so do not
-open that port to a network. Superglass sends no telemetry. When you run `superglass update --check` or
-`superglass update --dry-run`, it asks npm's registry, `registry.npmjs.org`, which version of Superglass is the
-latest. Nothing is installed. To switch that off, set `SUPERGLASS_NO_UPDATE_CHECK=1`. A copy installed with npm
-also asks by itself, about a minute after the server starts and then at most once a day: the same variable, or
-`--no-update-check` on `superglass start`, switches that off. [SECURITY.md](SECURITY.md) lists what it writes,
-which programs it starts and how to report a security problem.
+open that port to a network. Superglass sends no telemetry. It does ask npm which version is the latest:
+[SECURITY.md](SECURITY.md#what-it-calls-outside-your-computer) says when, and how to turn that off.
+[SECURITY.md](SECURITY.md) lists what it writes, which programs it starts and how to report a security problem.
 
 ## Documentation
 
@@ -135,10 +119,7 @@ which programs it starts and how to report a security problem.
 - [Command line](docs/cli.md), [MCP server](docs/mcp.md) and [HTTP API](docs/api.md)
 - [Chat with an agent](docs/agent.md), [extensions](docs/extensions.md) and [your own icons](docs/api.md#packs)
 - [Changelog](docs/changelog.md) and [all docs](docs/README.md)
-
-## Contributing
-
-To report a bug or send a change, open an issue first: [CONTRIBUTING.md](CONTRIBUTING.md) has the steps.
+- [Contributing](CONTRIBUTING.md): to report a bug or send a change, open an issue first
 
 ## License
 

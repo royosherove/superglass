@@ -382,15 +382,16 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
       const applied = applyOps(document, ops)
       // Operations that changed nothing (a layout that left a tidy diagram alone) are not written, and not a step to undo.
       const changed = serializeDocument(applied.doc) !== serializeDocument(document)
-      // A dry run is refused where the reader of the file would refuse the call in earnest, and writes nothing.
-      if (changed && options.dryRun) diagramFileText(applied.doc)
-      if (changed && !options.dryRun) {
+      if (changed) {
+        // Both refusals come before anything is kept or written, and a dry run asks them as the call in earnest does:
+        // it is refused with the same sentence. A drawing that is refused leaves no step to undo.
         refuseTwin(file)
-        // Read as its file will be before the earlier state is kept: a drawing that is refused leaves no step to undo.
         const text = diagramFileText(applied.doc)
-        // What the file held is kept next to it (.history), so the change can be undone.
-        await remember(path.dirname(file), historyName(file), serializeDocument(document))
-        await writeDiagramText(file, text)
+        if (!options.dryRun) {
+          // What the file held is kept next to it (.history), so the change can be undone.
+          await remember(path.dirname(file), historyName(file), serializeDocument(document))
+          await writeDiagramText(file, text)
+        }
       }
       return { results: applied.results, warnings: [...warnings, ...applied.warnings], kept, revision: null, summary: summarize(applied.doc) }
     },

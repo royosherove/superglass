@@ -47,4 +47,11 @@ describe('what the skill page shows of a layout and of a picture', () => {
       expect(made.doc.views.map(({ name }) => name)).toEqual([view.name])
     }
   })
+
+  it('says at the step that connects that a picture the person gave decides the direction and the heads of every arrow drawn from it', async () => {
+    const step = (await page()).split('\n').find((line) => line.startsWith('4. **Connect**'))
+    expect(step).toContain('On the direction and the heads of an arrow the picture wins over every rule of these pages and over any check or finding: never turn an arrow to fit a rule')
+    expect(step).toContain('`arrowStart`')
+    expect(step).toContain('`arrowEnd`')
+  })
 })

@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import type { ArchDocument, ID } from '../../../model/types'
-import { getDoc } from '../../../store/docStore'
+import { diagramAsDrawn } from '../drawn'
 import { useUI } from '../../../store/uiStore'
 import type { UIState } from '../../../store/uiStore'
 import {
@@ -113,7 +113,7 @@ export function driveDive(camera: RigCamera, frame: DiveFrame, delta: number): v
   diving = frame.dive
   revealing = frame.reveal
   const ui = useUI.getState()
-  const doc = getDoc()
+  const doc = diagramAsDrawn()
   const eye = camera.active.position
   const forwardY = camera.forward(sight).y
   // The fade depends on how large a layer looks, so it needs the lens: its field of view and the stage's shape.
@@ -191,7 +191,7 @@ export function noteZoom(camera: RigCamera, direction: ZoomDirection, clientX: n
   protect = NO_LAYERS
   if (direction !== 'in' || !(diving || revealing) || exportFrom) return
   const ui = useUI.getState()
-  const doc = getDoc()
+  const doc = diagramAsDrawn()
   const aimed = aimedLayers(camera, doc, clientX, clientY, ghostLayers(), shownSet(ui.shownNodeIds))
   protect = protectedLayers(doc, aimed)
   if (ui.pinnedLayerId !== null && !aimed.includes(ui.pinnedLayerId)) ui.setPinnedLayer(null)

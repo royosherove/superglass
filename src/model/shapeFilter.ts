@@ -2,6 +2,8 @@ import { conceptById, KINDS } from './defaults'
 import { resolveNodeFactory } from './factory'
 import { pointInFootprint } from './geometry'
 import { PatternWork, readPattern, readWildcards } from './labelPattern'
+import { meaningOf } from './lineMeaning'
+import type { LineMeaning } from './lineMeaning'
 import type { DashStyle, DiagramContent, Doer, EdgeItem, EdgeRouting, ID, Layer, NodeItem, ShapeKind } from './types'
 
 /**
@@ -77,6 +79,8 @@ export interface ConnectorFilter {
   color?: ColorInput
   /** true: connectors between two layers; false: connectors within one layer. */
   crossLayer?: boolean
+  /** What the connector says of its two shapes: one word or a list, the connectors that say one of them. */
+  means?: OneOrMore<LineMeaning>
   not?: ConnectorFilter
 }
 
@@ -250,6 +254,9 @@ function connectorTestAt(content: DiagramContent, filter: ConnectorFilter, stric
   const dashes = anyOf(filter.dash)
   if (dashes) tests.push((edge) => dashes.has(edge.style.dash))
   if (color !== undefined) tests.push((edge) => edge.style.color.toLowerCase() === color)
+  // A connector that says nothing matches no word.
+  const meanings = anyOf(filter.means)
+  if (meanings) tests.push((edge) => meanings.has(meaningOf(edge) as LineMeaning))
   if (crossLayer !== undefined) {
     tests.push((edge) => {
       const a = end(edge.source.nodeId)

@@ -329,7 +329,7 @@ describe('updateConnector: "fromInside" and "toInside"', () => {
     expect(refusal([{ op: 'updateWhere', connectors: {}, set: { label: 'x', fromInside: null } }])).toContain('"set.fromInside" says the shape inside that one connector comes out of, so a rule cannot set it: use { "op": "updateConnector"')
     // The rule's own fields are refused and listed as they were.
     expect(refusal([{ op: 'updateWhere', connectors: {}, set: { colour: 'red' } }])).toBe(
-      'ops[0] (updateWhere): unknown field "set.colour". Fields here: "label", "routing", "fromSide", "toSide", "fromOffset", "toOffset", "style", "flow", "factory", "phase", "until".',
+      'ops[0] (updateWhere): unknown field "set.colour". Fields here: "label", "means", "routing", "fromSide", "toSide", "fromOffset", "toOffset", "style", "flow", "factory", "phase", "until".',
     )
   })
 })
