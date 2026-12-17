@@ -216,20 +216,13 @@ Forgetting the copy of a linked diagram takes its address out of both, for that 
 **Your home folder.** `superglass start` keeps one small file there, `.superglass/settings.json`. It holds
 one line for each thing you said no to when `start` offered it (the skill of an agent, the tools of an
 agent), so that you are not asked for that thing again; one line where Claude Code added the tools or said
-that it already has a server under their name; and nothing else. A question that nobody answered
-(Ctrl+D, a closed terminal) is not kept as a
-no.
-`superglass start --ask` lists the things you said no to again, and what you pick there is taken out of the
-file.
+that it already has a server under their name; and nothing else. A question that you left (Ctrl-C, a closed terminal) is not kept as a no. `superglass start --ask` asks about the things you said no to again, and what you pick there is taken out of the file.
 To say whether the skill is installed, the server looks into the folders where Claude Code, Codex and Kiro
 keep skills (`~/.claude/skills`, `~/.agents/skills`, `~/.kiro/skills`): it reads the names there and the files
-of the Superglass skill, and writes nothing. `superglass start` writes the skill there only where you pick it
-from the list it shows at a terminal (`y` and Enter for everything with a number, or the numbers you want), or
-with `--connect`. Enter alone writes nothing.
+of the Superglass skill, and writes nothing. `superglass start` writes the skill there only where you say yes to it at the question it asks at a terminal, or with `--set-up` or `--connect`. A no writes nothing.
 To say whether an agent has the Superglass tools (MCP), the server reads the file where Kiro CLI and Codex CLI
 keep their MCP servers (`~/.kiro/settings/mcp.json`, `~/.codex/config.toml`). It says yes or no and writes
-nothing. `superglass start` adds one entry, for the Superglass tools, to such a file only where you pick it
-from that list, or with `--connect`. At a terminal the list shows every file and folder first, says where a yes
+nothing. `superglass start` adds one entry, for the Superglass tools, to such a file only where you say yes to it at that question, or with `--set-up` or `--connect`. At a terminal the list shows every file and folder first, says where a yes
 makes a file, and says what the entry runs; `--connect` writes without
 showing them. Every other entry in the file stays as it is, in its order; blanks inside an empty `{}` of
 `mcp.json` may go. Where the file is not there, it is made, and for Kiro CLI the folder `~/.kiro/settings` with

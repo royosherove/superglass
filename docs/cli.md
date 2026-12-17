@@ -736,7 +736,7 @@ is. If the app is open, go back to its window: it no longer lists the pack.
 
 | Command | |
 | --- | --- |
-| `superglass start [--dir <folder>] [--port <n>] [--no-open] [--ask] [--connect \| --no-connect] [--no-update-check]` | start the app the sure way and open it: `serve` in the background on ONE workspace (`--dir`, else `SUPERGLASS_DIR`, else `~/superglass-diagrams`), then say what is missing (`doctor` prints the whole report). `--no-update-check`: the server it starts does not ask npm's registry whether a newer release is out. See [Start it and check it](#start-it-and-check-it-superglass-start-superglass-doctor). |
+| `superglass start [--dir <folder>] [--port <n>] [--no-open] [--ask] [--set-up <what> \| --connect \| --no-connect] [--no-update-check]` | start the app the sure way and open it: `serve` in the background on ONE workspace (`--dir`, else `SUPERGLASS_DIR`, else `~/superglass-diagrams`), then say what is missing (`doctor` prints the whole report). `--no-update-check`: the server it starts does not ask npm's registry whether a newer release is out. See [Start it and check it](#start-it-and-check-it-superglass-start-superglass-doctor). |
 | `superglass doctor [--server <url>]` | say what is here and what is missing, one line each (`ok`, `no` or `?`), and who can reach the app. Exit 0 when the server, the page and the agent's tools are there and the workspace can be written, 5 when no server answers, 1 when a needed part is missing. |
 | `superglass serve [--dir <folder>] [--port <n>] [--host <address>] [--open] [--background] [--app <folder>] [--max-body <MB>] [--agent-config <file>] [--no-update-check]` | start the [server](api.md#start-the-server). `--open` opens the app. `--no-update-check`: do not ask npm's registry whether a newer release is out. `--background` starts it as a process of its own, returns when it answers, and prints how to stop it. When one is already running on the port and serves the same folder, says so and exits with 0; when it is another session's and serves another folder, exits with 4 and says how to run both. |
 | `superglass status` | is a server answering, where, on which folder, its process, when the server and the web app were built, and whether commands in this folder use it. Exit 0 when one is, 5 when none is. |
@@ -778,59 +778,91 @@ or for an error in the agents' settings, every line `?`, and the first agent's l
 installed and signed in. Then, after an empty line, who can reach the app. It prints no line `ok` and no line
 about pictures: `doctor` prints the whole report. Its line `Workspace` says how many diagrams the folder holds.
 Under these lines, one line says that Superglass is agent-native: an agent drives it by the command line, the
-MCP server or the skill, and `npx superglass connect-agent` says how to connect yours. Where `start` shows
-the list below, the first lines of the list say this instead.
+MCP server or the skill, and `npx superglass connect-agent` says how to connect yours. After the questions
+below, their box has said this instead.
 
-- At a terminal, after all of these lines, `start` lists the coding agents that it finds on this computer:
-  Claude Code, Codex CLI and Kiro CLI, in that order. Under each agent it shows the Superglass skill and the
-  Superglass tools (MCP), each with `ok` if it is there, a number if `start` can set it up, or `--` and the
-  reason if it cannot. Every line with a number says what a yes writes or runs and gives the whole path. Type `y` and
-  Enter to set up everything with a number, or type the numbers you want and Enter. Enter alone or `n` sets
-  up nothing. Any other line sets up nothing and keeps nothing.
-  One line for each thing you picked says what was done, or why nothing was.
-  Where it cannot write to the agent's folder, it says so in one line with the command to run later.
-  What you leave out is kept in `~/.superglass/settings.json` and is not offered again: the numbers you did
-  not type, or every number after Enter alone or `n`. One line names the command that shows the whole list
-  again: `superglass start --ask`. It gives a number to everything that can be set up, also to what you said
-  no to. What you pick there is no longer kept as a no. Where it
-  cannot write that file, the list comes again at the next start. A list that nobody answered is not a no: after Ctrl+D or a
-  closed terminal nothing is kept, and the list comes again at the next start. The list comes only while
-  something has a number. Where no browser was opened, one line above the question gives the address of the
-  app. What you typed before the list was shown is not read, and one line above the question says so. A line
-  typed sooner than a person can read the list is not read either: one line under the question says so, and
-  the question waits for your answer. With no terminal (a pipe, a script) and no `--connect`, it asks
-  nothing and writes nothing: one line names the command that installs the skill. `--connect` installs the
-  skill without a question, at a terminal and without one (a pipe, a script). `--no-connect` skips the offer
-  for that run, and wins where both are given. `--ask` changes nothing through a pipe, with `--connect`, with
-  `--no-connect` or with `--json`.
+- **The questions come first.** At a terminal, before it starts the app or opens a browser, `start` looks for
+  the coding agents on this computer: Claude Code, Codex CLI and Kiro CLI, in that order. For each one that
+  lacks the Superglass skill or the Superglass tools (MCP) it asks one question, `Connect Claude Code to
+  Superglass?`. Under the question stands what a yes does and where, with the whole path or command. Move the
+  highlight with the Up and Down arrows and press Enter. The answer that sets everything up is highlighted
+  first; where an agent lacks both, you can also take the skill alone or the tools alone. Nothing is typed.
+
+  ```text
+    Question 1 of 2
+    Connect Claude Code to Superglass?
+
+    A yes does 2 things:
+      - Skill: copy 12 small files that teach Claude Code to use Superglass, into this folder:
+          /home/ada/.claude/skills/superglass
+      - Tools (MCP): run its own command once, so that Claude Code can open and change your diagrams:
+          /usr/local/bin/claude mcp add --scope user superglass -- node "/opt/superglass/cli/bin.js" mcp
+
+    ❯ Yes, set up both
+      Only the skill
+      Only the tools
+      No, skip Claude Code
+
+    Up and Down arrows move. Enter chooses. Ctrl-C leaves and changes nothing.
+  ```
+
+  Nothing is written before the last answer. A box then shows what you chose, the chosen things are set up,
+  and only then is the app started and opened. One line for each thing says what was done, or why nothing
+  was; where it cannot write to the agent's folder, it says so in one line with the command to run later.
+  Ctrl-C leaves at any question: nothing is written, nothing is remembered, the app is not started and
+  `start` exits with 1. Ctrl-C while the chosen things are written lets the one in hand finish and stops
+  the rest. What you skip is kept in `~/.superglass/settings.json` and is not asked about again. One line
+  names the command that asks again: `superglass start --ask`. It asks about everything that can be set up,
+  also about what you skipped; what you pick there is no longer kept as a no. Where it cannot write that
+  file, the question comes again at the next start. The questions come only while something can be set up:
+  once you have answered, a later start asks nothing. A key pressed before the first question is shown is
+  not read, and an Enter that comes sooner than a person can read a question is passed over.
+- **With nobody to ask, nothing is asked and nothing waits for input.** That is: standard input, standard
+  output or standard error is no terminal (a pipe, a script), the variable `CI` is set (to anything but
+  `0` or `false`), or `--json`, `--set-up`, `--connect` or `--no-connect` is given. The same choices are
+  made by options:
+
+  | Option | What it sets up, without a question |
+  | --- | --- |
+  | none of them | nothing: one line names the command that installs the skill |
+  | `--set-up all` | everything that the questions would offer |
+  | `--set-up claude,kiro` | the skill and the tools of those agents (`claude`, `codex`, `kiro`) |
+  | `--set-up claude:skill,kiro:tools` | one of the two things alone, with `:skill` or `:tools` behind the agent |
+  | `--set-up none`, `--no-connect` | nothing, and no line about it; `--no-connect` wins over the others |
+  | `--connect` | the skill for the first agent found that lacks it, and the entries of Kiro CLI and Codex CLI |
+
+  `--set-up` sets up what it names whatever was skipped before, and keeps nothing for what it leaves out. A
+  thing that it names and that cannot be set up, or is there already, gets one line that says why; a word
+  that names no agent is refused (exit 2), and so is `--set-up` beside `--connect`. `--ask` changes nothing
+  where nobody is asked.
 - The tools (MCP) of Kiro CLI and of Codex CLI are one entry in the file where the agent keeps its MCP
   servers. Kiro CLI keeps its MCP servers in `~/.kiro/settings/mcp.json`, Codex CLI in
-  `~/.codex/config.toml`. The list shows the file and what the entry runs. A yes adds that one entry
+  `~/.codex/config.toml`. The question shows the file and what the entry runs. A yes adds that one entry
   (`mcpServers.superglass` for Kiro CLI, `[mcp_servers.superglass]` for Codex CLI). Every other entry in the file stays as it is, in its order; blanks inside an empty
-  `{}` of `mcp.json` may go. Where the file is not there, the list says that a yes makes it; for Kiro CLI a
-  yes makes the folder `~/.kiro/settings` too. Here too, a list that nobody answered (Ctrl+D, a closed terminal) is not a no.
+  `{}` of `mcp.json` may go. Where the file is not there, the question says that a yes makes it; for Kiro CLI a
+  yes makes the folder `~/.kiro/settings` too.
   While it adds, `start` keeps a small file of its own in the agent's folder (`~/.kiro` or `~/.codex`; its name
   begins with a number and ends in `-adds`), and for Kiro CLI it writes the new text to a second file beside
   `mcp.json` (`mcp.json.<letters>.new`), which then takes its place. Both are gone when it is done.
   A file that it cannot add to safely stays as it is: a link, a read-only file, a file larger than 1 MiB, or a
   file where it cannot tell how the MCP servers are set (an `mcp.json` that is not JSON, say). So does a file
-  that already has an entry under that key that does not run this app's command. The list shows such a file
-  with `--` and the reason. Where no list is shown, one line says so and gives
+  that already has an entry under that key that does not run this app's command. No question offers such a
+  file. Where no question is asked, one line says so and gives
   the command that shows the entry. That line comes at every such start, at a terminal and with `--connect`, until
   the file is put right; at a terminal it does not come once you have said no for that agent.
-  Where `KIRO_HOME` or `CODEX_HOME` is set, `start` offers no tools (MCP) for that agent: the list shows them
-  with `--` and names the variable, and `--connect` adds no entry. The skill of that agent is still offered,
+  Where `KIRO_HOME` or `CODEX_HOME` is set, `start` offers no tools (MCP) for that agent,
+  and `--connect` adds no entry. The skill of that agent is still offered,
   in `~/.kiro/skills` or `~/.agents/skills`.
   With no terminal it asks nothing and writes nothing. `--connect` adds the entries without a question and
   without showing them first: the lines it prints name each file. For Claude Code `start` writes nothing:
-  Claude Code adds the tools itself, for every folder, with `claude mcp add` and `--scope user`. At a terminal
-  the list gives that command a number where `start` finds `claude` on your `PATH`. A yes runs it once, and
-  one line says how it ended. Where `claude` is not found, the command stands under Claude Code with `--`, for
-  you to copy. `--connect` starts nothing and prints the command.
-  After Claude Code added the tools, or said that it already has a server under their name, the list gives no
-  number for them again, not with `--ask` either: to get the number back, take the line `"claudeTools"` out
+  Claude Code adds the tools itself, for every folder, with `claude mcp add` and `--scope user`. The
+  question of Claude Code offers that command where `start` finds `claude` on your `PATH`. A yes runs it
+  once, and one line says how it ended; `--set-up claude:tools` runs it without a question. Where `claude` is
+  not found, the command is not offered. `--connect` starts nothing and prints the command.
+  After Claude Code added the tools, or said that it already has a server under their name, `start` does not
+  ask about them again, not with `--ask` either: to be asked again, take the line `"claudeTools"` out
   of `~/.superglass/settings.json`, and the comma before it if it is the last line. Where `start` cannot
-  write that file, one line says so, and the list gives the number again at the next start.
+  write that file, one line says so, and `start` asks about them again at the next start.
 - Where no home folder is known (`HOME` is empty or is not a full path), `start` looks at nothing, asks nothing
   and writes nothing for an agent, with `--connect` too: one line says so.
 
@@ -857,7 +889,7 @@ Otherwise it exits as its report does: 0 when the app is whole, 1 when a needed 
 prints `{ url, workspace, app, started, opened, report }`, with `pid` and `log` where a server was started,
 `connect` (`{ agent, name, skill, dir, files, tools, mcp }`: what `--connect` did for the skill and, in `mcp`,
 for the tools of each agent; or `{ agent: null }` where no agent was found, with the line in `said` where no home
-folder is known) with `--connect`, `offer` without it (for each agent found: what is there of the skill and of the
+folder is known) with `--connect`, `setUp` (for each thing that was named: `{ agent, part, did, said }`, where `did` is `setUp`, `refused` or `notOffered`) with `--set-up`, `offer` without either (for each agent found: what is there of the skill and of the
 tools, and what a yes would write and where; nothing is written; not there where no home folder is known), `ownDiagrams` (how many) where the folder has diagrams in `./diagrams`, `otherHome` (`{ folder, diagrams }`)
 where the folder of an earlier name in your home holds diagrams beside the one that is open, and `asked` (the
 workspace that was asked for) where the app on the port shows another.

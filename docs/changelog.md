@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `superglass start` asks about the skill and the tools (MCP) of your agents BEFORE it starts the app or
+  opens a browser, in a small wizard: one question for each agent, in plain words, with what a yes sets up
+  and where. Choose with the Up and Down arrows and Enter; the answer that sets everything up is highlighted
+  first, and a box shows what you chose. Nothing is written before the last answer. Ctrl-C leaves: nothing
+  is written and the app is not started. The numbered list with a typed line is gone.
+- With nobody to ask, `start` asks nothing and waits for nothing: through a pipe, where the variable `CI` is
+  set, and with `--json`. The new option `--set-up` makes the same choices without a question: `all`,
+  `none`, or agents apart by commas (`--set-up claude,kiro:tools`). With none of the options a start with
+  nobody to ask sets up nothing, as before. `--connect`, `--no-connect` and `--ask` work as before.
 - The MCP tools that read a file at a path (`create_diagram` with `fromFile` or `fromDrawio`, `run_scenario`
   with `import`) refuse a link that leads to a file of another ending than the one they ask for. A link to a
   file that ends as they ask is read.
