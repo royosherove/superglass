@@ -1,0 +1,372 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { chordOf, openApp, settled, shapeOnPage, viewAtRest } from './helpers.ts'
+import { PLAY_KEY, pressChord } from './keys.ts'
+
+/*
+ * THE RUN BAR BY THE KEYBOARD ALONE, in Observe of the simple interface on the factory example at 1280 x 720.
+ * A person presses the key that goes round the parts of the window until the keyboard is among the bars on the
+ * drawing, and Tab from there until it is in the run bar. Inside the bar Left and Right go from button to button,
+ * Tab goes on to the time line and then to the controls after it, and Esc gives the keyboard back to the drawing,
+ * where Space plays and pauses again. The road is walked with nothing selected, with a shape selected, with the
+ * watch window open at a breakpoint and in 3D. Every key is read from the list of commands or is Tab, Esc, Space
+ * or an arrow. Which control the round reaches first, what Space does on the time line and what the status
+ * region is told while a run plays are written down beside each case, and are not held.
+ */
+
+test.use({ viewport: { width: 1280, height: 720 } })
+
+const observe = (mode: '2d' | '3d') => `shell=lean&sample=ai-software-factory&mode=${mode}&view=observe`
+const PLACE = '[data-testid="lean-place"]'
+const SAYS = `${PLACE} .lean-place__says`
+/** The bars, cards and windows that lie on the drawing. */
+const BARS = '.app__overlay'
+const RUN_BAR = '[data-testid="playback-bar"]'
+const TIME_LINE = `${RUN_BAR} [role="slider"]`
+const WATCH_WINDOW = '.watch-window'
+const STOP_CHIP = `${PLACE} [data-testid="lean-chip-stop"]`
+const REGION = '[data-testid="stage-status"]'
+/** The commands, by their ids: the round of the parts of the window, Play, a faster run, a breakpoint, the watch window. */
+const ROUND = 'focus.next'
+const PLAY = 'run.toggle'
+const FASTER = 'run.faster'
+const BREAKPOINT = 'debug.breakpoint'
+const WATCH = 'debug.watch'
+/** The toolbar of the run bar that holds Play, and its buttons. */
+const PLAY_TOOLBAR = `${RUN_BAR} [role="toolbar"]:has([data-command="${PLAY}"])`
+const SHAPE = 'Review agent'
+/** The most presses of the round until the keyboard is among the bars, and of Tab from there to the run bar. */
+const MOST_ROUNDS = 12
+const MOST_TABS = 40
+/** Frames given to a thing that may not happen at all, before it is written down as it stands. */
+const A_WHILE = 300
+
+/** So many presses of a key, as a sentence says it. */
+const pressesOf = (count: number, key: string) => `${count} ${count === 1 ? 'press' : 'presses'} of ${key}`
+/** What is written down beside a case: one plain sentence each. */
+const note = (sentence: string) => test.info().annotations.push({ type: 'what the keyboard met', description: sentence })
+
+/** Observe of the simple interface on the example, its run whole and its view at rest. */
+async function opened(page: Page, mode: '2d' | '3d'): Promise<string[]> {
+  const errors = await openApp(page, observe(mode))
+  await page.waitForFunction(() => {
+    const ids = (window.__app.allCommands() as Array<{ id: string }>).map((command) => command.id)
+    return ['build.', 'story.', 'simulate.', 'observe.', 'bottleneck.'].every((view) => ids.some((id) => id.startsWith(view)))
+  })
+  await page.waitForFunction(
+    () => {
+      const run = window.__app.factory.useRun.getState()
+      return run.status === 'ready' && run.run !== null
+    },
+    null,
+    { timeout: 100_000 },
+  )
+  await viewAtRest(page)
+  await expect(page.locator(PLACE)).toBeVisible()
+  return errors
+}
+
+interface RunNow {
+  playing: boolean
+  time: number
+  ended: number
+}
+const runNow = (page: Page): Promise<RunNow> =>
+  page.evaluate(() => {
+    const { run, playing, time } = window.__app.factory.useRun.getState()
+    return { playing, time: Math.round(time), ended: run?.ended ?? 0 }
+  })
+const runPlays = (page: Page, plays: boolean) => page.waitForFunction((wanted) => window.__app.factory.useRun.getState().playing === wanted, plays)
+const selected = (page: Page): Promise<string[]> => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds as string[])
+const select = (page: Page, ids: string[]) => page.evaluate((nodeIds) => window.__app.useUI.getState().select({ nodeIds, edgeIds: [] }), ids)
+const shapeCalled = (page: Page, label: string): Promise<string> =>
+  page.evaluate((name) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((shape) => shape.label === name)!.id, label)
+const runs = (page: Page, command: string): Promise<boolean> => page.evaluate((id) => window.__app.runCommand(id) as boolean, command)
+
+/** The run plays from its start after one press of the key of Play: Observe opens with the run at its end. */
+async function played(page: Page): Promise<void> {
+  await page.keyboard.press(PLAY_KEY)
+  await runPlays(page, true)
+}
+
+/** Where the keyboard is: on the drawing, or on a control, with what the page says of it. */
+interface Stop {
+  drawing: boolean
+  /** Which of the page's holders of bars the control stands in, or null outside them. */
+  bars: string | null
+  runBar: boolean
+  command: string | null
+  name: string
+  /** The toolbar, card or window around the control, by its spoken name. */
+  within: string
+  ring: boolean
+  role: string | null
+}
+const keyboardIsOn = (page: Page): Promise<Stop> =>
+  page.evaluate(
+    ([bars, runBar]) => {
+      const active = document.activeElement
+      if (!(active instanceof HTMLElement) || active === document.body) return { drawing: true, bars: null, runBar: false, command: null, name: 'the drawing', within: '', ring: false, role: null }
+      const holders = [...document.querySelectorAll(bars)]
+      const holder = active.closest(bars)
+      const around = active.parentElement?.closest('[aria-label], [data-testid]')
+      const words = active.getAttribute('aria-label') ?? (active as HTMLInputElement).labels?.[0]?.textContent ?? active.textContent ?? ''
+      return {
+        drawing: false,
+        bars: holder === null ? null : `${holder.getAttribute('data-testid') === 'stage-overlay' ? 'the bars of the stage' : 'the bars of the window'} (${holders.indexOf(holder) + 1} of ${holders.length})`,
+        runBar: active.closest(runBar) !== null,
+        command: active.getAttribute('data-command'),
+        name: words.trim().slice(0, 60),
+        within: around?.getAttribute('aria-label') ?? around?.getAttribute('data-testid') ?? '',
+        ring: active.matches(':focus-visible'),
+        role: active.getAttribute('role'),
+      }
+    },
+    [BARS, RUN_BAR] as const,
+  )
+
+/** One press of a key that moves the keyboard inside the window, and the page given its two frames. */
+async function key(page: Page, name: string): Promise<Stop> {
+  await page.keyboard.press(name)
+  await settled(page)
+  return keyboardIsOn(page)
+}
+
+interface Landing {
+  presses: number
+  /** Every control that the round stopped on, in order: the last is where it landed. */
+  road: string[]
+  at: Stop
+}
+/**
+ * WHERE THE ROUND LANDS: from the drawing, the key that goes round the parts of the window is pressed until the
+ * keyboard is among the bars on the drawing. Each press waits until the keyboard has moved.
+ */
+async function land(page: Page): Promise<Landing> {
+  const round = await chordOf(page, ROUND)
+  const road: string[] = []
+  let at = await keyboardIsOn(page)
+  expect(at.drawing, 'the keyboard starts on the drawing: nothing has it').toBe(true)
+  while (road.length < MOST_ROUNDS && at.bars === null) {
+    const was = await page.evaluateHandle(() => document.activeElement)
+    await pressChord(page, round, 'windows')
+    await page.waitForFunction((before) => document.activeElement !== before, was)
+    await settled(page)
+    at = await keyboardIsOn(page)
+    road.push(at.command ?? at.name)
+  }
+  expect(at.bars, `the key that goes round the parts of the window, pressed ${road.length} times, puts the keyboard among the bars on the drawing; it went by ${road.join(', ')}`).not.toBeNull()
+  return { presses: road.length, road, at }
+}
+
+interface Tabbed {
+  presses: number
+  key: 'Tab' | 'Shift+Tab'
+}
+/** Tab, or Shift+Tab where the place stands earlier in the page, pressed until the keyboard is inside the place, and counted. */
+async function byTab(page: Page, into: string, what: string): Promise<Tabbed> {
+  const inside = () => page.evaluate((place) => document.querySelector(place)?.contains(document.activeElement) === true, into)
+  const key = await page.evaluate((place) => (document.querySelector(place)!.compareDocumentPosition(document.activeElement!) & Node.DOCUMENT_POSITION_FOLLOWING ? 'Shift+Tab' : 'Tab'), into)
+  let presses = 0
+  for (; presses < MOST_TABS && !(await inside()); presses++) {
+    await page.keyboard.press(key)
+    await settled(page)
+  }
+  expect(await inside(), `${key}, pressed ${presses} times, puts the keyboard ${what}; it is on ${(await keyboardIsOn(page)).name}`).toBe(true)
+  return { presses, key }
+}
+
+/** The road of every state: the round until the keyboard is among the bars, then Tab into the run bar. What it met is written down. */
+async function toTheRunBar(page: Page, state: string): Promise<Landing> {
+  const landing = await land(page)
+  const { at } = landing
+  const tabbed = await byTab(page, RUN_BAR, 'in the run bar')
+  const yes = (fact: boolean) => (fact ? 'yes' : 'no')
+  note(
+    `${state}: ${pressesOf(landing.presses, 'the key that goes round the parts of the window')} put the keyboard on “${at.name}”${at.command ? ` (${at.command})` : ''} in “${at.within}”, ${at.bars}; it went by ${landing.road.join(', ')}. ` +
+      `Of the run bar: ${yes(at.runBar)}. Play: ${yes(at.command === PLAY)}. The ring is drawn: ${yes(at.ring)}. ` +
+      `To the run bar from there: ${tabbed.presses === 0 ? 'no key more' : pressesOf(tabbed.presses, tabbed.key)}.`,
+  )
+  return landing
+}
+
+/** Esc, with the keyboard on a control of the run bar, gives the keyboard back to the drawing. */
+async function givenBack(page: Page, state: string): Promise<void> {
+  expect((await keyboardIsOn(page)).runBar, `${state}: the keyboard is on a control of the run bar`).toBe(true)
+  expect((await key(page, 'Escape')).drawing, `${state}: Esc gives the keyboard back to the drawing`).toBe(true)
+}
+
+test('in Observe of the simple interface the keyboard reaches the run bar without a pointer: the key that goes round the parts of the window, then Left, Right and Tab inside the bar; Esc gives the keyboard back to the drawing and Space pauses the run', async ({ page }) => {
+  const errors = await opened(page, '2d')
+  await played(page)
+  await toTheRunBar(page, 'Nothing selected')
+
+  /** A key pressed inside the bar: the run goes on playing and nothing is selected, as it would be had the key fallen through to the drawing. */
+  const inTheBar = async (name: string): Promise<Stop> => {
+    const at = await key(page, name)
+    expect([(await runNow(page)).playing, await selected(page)], `after ${name} in the run bar the run goes on playing and nothing is selected`).toEqual([true, []])
+    return at
+  }
+
+  // To Play: by Tab into its toolbar where the keyboard stands elsewhere in the bar, then by the arrows. The buttons of the toolbar are read as they stand.
+  const order = await page.locator(`${PLAY_TOOLBAR} [data-command]`).evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-command')!))
+  const play = order.indexOf(PLAY)
+  expect([play > 0, play < order.length - 1], `Play has a button before it and one after it in its toolbar: ${order.join(', ')}`).toEqual([true, true])
+  const tabbed = await byTab(page, PLAY_TOOLBAR, 'in the toolbar of Play')
+  let at = await keyboardIsOn(page)
+  const arrow = order.indexOf(at.command ?? '') < play ? 'ArrowRight' : 'ArrowLeft'
+  let arrows = 0
+  for (; arrows < order.length && at.command !== PLAY; arrows++) at = await inTheBar(arrow)
+  expect(at.command, `${pressesOf(arrows, arrow)} put the keyboard on Play`).toBe(PLAY)
+  note(`Nothing selected: from where the keyboard came into the run bar, Play is ${tabbed.presses === 0 ? '' : `${pressesOf(tabbed.presses, tabbed.key)} and `}${pressesOf(arrows, arrow)} away. The ring is drawn on Play: ${at.ring ? 'yes' : 'no'}.`)
+
+  expect((await inTheBar('ArrowLeft')).command, 'Left on Play goes to the button before it').toBe(order[play - 1])
+  expect((await inTheBar('ArrowRight')).command, 'Right goes back to Play').toBe(PLAY)
+  expect((await inTheBar('ArrowRight')).command, 'Right on Play goes to the button after it').toBe(order[play + 1])
+  expect((await inTheBar('ArrowLeft')).command, 'Left goes back to Play').toBe(PLAY)
+
+  at = await inTheBar('Tab')
+  expect([at.runBar, at.role], 'Tab on Play goes to the time line').toEqual([true, 'slider'])
+  at = await inTheBar('Tab')
+  const afterTheTimeLine = await page.locator(TIME_LINE).evaluate((line) => !line.contains(document.activeElement) && (line.compareDocumentPosition(document.activeElement!) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0)
+  expect([at.runBar, afterTheTimeLine], `Tab on the time line goes to a control of the run bar after it: ${at.name}`).toEqual([true, true])
+
+  await givenBack(page, 'Nothing selected')
+  expect((await runNow(page)).playing, 'the run plays on after Esc').toBe(true)
+  await page.keyboard.press(PLAY_KEY)
+  await runPlays(page, false)
+  const paused = await runNow(page)
+  expect(paused.time < paused.ended, `with the keyboard back on the drawing one press of ${PLAY_KEY} pauses the run before its end`).toBe(true)
+  expect(await selected(page)).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test('the run bar is reached by the keyboard with a shape selected, with the watch window open and in 3D, and Esc gives the keyboard back each time', async ({ page }) => {
+  // The app is opened three times.
+  test.slow()
+
+  // A shape selected by a press of the pointer on it, the run playing.
+  const errors = await opened(page, '2d')
+  const shape = await shapeCalled(page, SHAPE)
+  const on = await shapeOnPage(page, shape)
+  await page.mouse.move(on.x - 40, on.y - 30, { steps: 3 })
+  await page.mouse.move(on.x, on.y, { steps: 5 })
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect.poll(() => selected(page), `a press of the pointer on ${SHAPE} selects it`).toEqual([shape])
+  await played(page)
+  await toTheRunBar(page, 'A shape selected')
+  await givenBack(page, 'A shape selected')
+  expect(await selected(page), 'the shape is still selected after Esc').toEqual([shape])
+
+  // The watch window open where the run stopped at a breakpoint on the shape.
+  errors.push(...(await opened(page, '2d')))
+  await select(page, [await shapeCalled(page, SHAPE)])
+  expect(await runs(page, BREAKPOINT), 'the command that sets a breakpoint on the selected shape ran').toBe(true)
+  await select(page, [])
+  const from = (await runNow(page)).time
+  await page.keyboard.press(PLAY_KEY)
+  await page.waitForFunction(
+    (was) => {
+      const run = window.__app.factory.useRun.getState()
+      return !run.playing && Math.round(run.time) !== was
+    },
+    from,
+    { timeout: 100_000 },
+  )
+  await viewAtRest(page)
+  await expect(page.locator(STOP_CHIP), 'the run stands at the breakpoint').toBeVisible()
+  await runs(page, WATCH)
+  await expect(page.locator(WATCH_WINDOW), 'the watch window is open').toBeVisible()
+  await settled(page)
+  await toTheRunBar(page, 'The watch window open at a breakpoint')
+  await givenBack(page, 'The watch window open at a breakpoint')
+  await expect(page.locator(WATCH_WINDOW), 'the watch window still stands after Esc').toBeVisible()
+
+  // Nothing selected in 3D, the run playing.
+  errors.push(...(await opened(page, '3d')))
+  await played(page)
+  await toTheRunBar(page, 'Nothing selected, in 3D')
+  await givenBack(page, 'Nothing selected, in 3D')
+  expect((await runNow(page)).playing, 'the run plays on after Esc').toBe(true)
+  expect(errors).toEqual([])
+})
+
+/** Keeps every sentence that the stage's status region is told from here on, in order. */
+const watchRegion = (page: Page) =>
+  page.evaluate((selector) => {
+    const told: string[] = []
+    ;(window as unknown as { __told: string[] }).__told = told
+    const region = document.querySelector(selector)!
+    new MutationObserver(() => told.push(region.textContent ?? '')).observe(region, { childList: true, characterData: true, subtree: true })
+  }, REGION)
+/** What the region was told since the watch was laid. It ends a sentence that it says twice in a row with a no-break space: the words are trimmed. */
+const told = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { __told: string[] }).__told.map((sentence) => sentence.trim()))
+
+/** What the region is told after so many sentences: it is given a while to say one, and may say none. */
+async function heardAfter(page: Page, count: number): Promise<string[]> {
+  await page.evaluate(
+    ([sentences, frames]) =>
+      new Promise<void>((done) => {
+        let left = frames
+        const turn = () => ((window as unknown as { __told: string[] }).__told.length > sentences || --left <= 0 ? done() : requestAnimationFrame(turn))
+        requestAnimationFrame(turn)
+      }),
+    [count, A_WHILE] as const,
+  )
+  await settled(page)
+  return (await told(page)).slice(count)
+}
+
+test('Space on the time line and what the status region says when a run has played out are written down', async ({ page }) => {
+  const errors = await opened(page, '2d')
+  await watchRegion(page)
+  const quoted = (sentences: string[]) => (sentences.length > 0 ? sentences.map((sentence) => `“${sentence}”`).join(', ') : 'nothing')
+
+  await played(page)
+  const asItPlays = await heardAfter(page, 0)
+  let heard = (await told(page)).length
+
+  // The keyboard on the time line, by the round and Tab, and one press of Space there.
+  await land(page)
+  const tabbed = await byTab(page, TIME_LINE, 'on the time line')
+  const before = await runNow(page)
+  expect(before.playing, 'the run plays while the keyboard goes to the time line').toBe(true)
+  await page.keyboard.press(PLAY_KEY)
+  const onTheTimeLine = await heardAfter(page, heard)
+  heard = (await told(page)).length
+  const [after, at] = [await runNow(page), await keyboardIsOn(page)]
+  note(
+    `With the keyboard on the time line (${pressesOf(tabbed.presses, tabbed.key)} from where the round landed) one press of ${PLAY_KEY}: the run ${after.playing ? 'went on playing' : 'paused'} ` +
+      `(playing ${before.playing} at ${before.time} of ${before.ended} before, playing ${after.playing} at ${after.time} after); the keyboard is then on “${at.name}”; ` +
+      `the line says “${await page.locator(SAYS).innerText()}”; the status region was told ${quoted(onTheTimeLine)}; selected: ${(await selected(page)).length} shapes.`,
+  )
+
+  // Back on the drawing the run is paused by its key, and then played out at a faster speed by the key of that command.
+  expect((await key(page, 'Escape')).drawing, 'Esc gives the keyboard back to the drawing').toBe(true)
+  if (!(await runNow(page)).playing) {
+    await played(page)
+    await heardAfter(page, heard)
+    heard = (await told(page)).length
+  }
+  await page.keyboard.press(PLAY_KEY)
+  await runPlays(page, false)
+  const atAPause = await heardAfter(page, heard)
+  heard = (await told(page)).length
+  const faster = await chordOf(page, FASTER)
+  for (let press = 0; press < 4; press++) await page.keyboard.press(faster)
+  await page.keyboard.press(PLAY_KEY)
+  const asItPlaysOn = await heardAfter(page, heard)
+  heard = (await told(page)).length
+  await page.waitForFunction(() => {
+    const { run, playing, time } = window.__app.factory.useRun.getState()
+    return run !== null && !playing && time >= run.ended
+  })
+  const playedOut = await heardAfter(page, heard)
+  note(
+    `The status region was told, as the run began to play: ${quoted(asItPlays)}; at a pause: ${quoted(atAPause)}; as it played on at a faster speed: ${quoted(asItPlaysOn)}; ` +
+      `when the run had played out to its end: ${quoted(playedOut)}; the line then says “${await page.locator(SAYS).innerText()}”. All that it was told, in order: ${quoted(await told(page))}.`,
+  )
+  expect((await runNow(page)).playing, 'the run has played out').toBe(false)
+  expect(errors).toEqual([])
+})

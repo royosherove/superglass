@@ -58,6 +58,7 @@ const REFUSED: Place[] = [
   { option: 'diagram', ask: (text) => ['png', { diagram: text }], sentence: (said) => `"options.diagram" ${said} is not a sub-diagram of this document (it has none).` },
   { option: 'layer', ask: (text) => ['png', { layer: text }], sentence: (said) => `"options.layer" ${said} is not a layer of this diagram. Its layers, top first: ${LAYERS}.` },
   { option: 'shapes', ask: (text) => ['png', { shapes: text }], sentence: (said) => `"options.shapes" ${said} is not the id or the label of a shape in this diagram.` },
+  { option: 'only', ask: (text) => ['png', { only: text }], sentence: (said) => `"options.only" ${said} is not the id or the label of a shape in this diagram.` },
   { option: 'format', ask: (text) => [text, {}], sentence: (said) => `"format" must be one of ${Object.keys(EXPORT_FORMATS).join(', ')}; got ${said}.` },
   { option: 'what', ask: (text) => ['png', { what: text }], sentence: (said) => `"options.what" must be one of ${Object.keys(EXPORT_WHATS).join(', ')}; got ${said}.` },
   { option: 'part', ask: (text) => ['png', { scenario: 'A day', part: text }], sentence: (said) => `"options.part" must be "lead" (the scenario's first piece of work alone) or "load" (everything it sends), not ${said}.` },

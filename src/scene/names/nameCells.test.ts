@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Box } from '../factory/plateLayout'
 import { layOutNames, NAMES_MOST } from './nameRules'
 import type { NameAsk, NameLayout, NameOptions, NameStage } from './nameRules'
-import { layoutSaid } from './testkit'
+import { boxesHeld, layoutSaid } from './testkit'
 
 /*
  * A layout holds a name against the shapes near it alone (the cells of `layOutNames`). These rows lay made
@@ -145,18 +145,7 @@ describe('a layout that holds a name against the shapes near it alone', () => {
   })
 
   /** How often a layout of the drawing reads the box of a shape of the stage: each shape counts the reads of its own box. */
-  const reads = ({ asks, stage }: Drawing, opts: NameOptions = {}): number => {
-    let count = 0
-    const shapes = stage.shapes.map(({ id, box: own }) => ({
-      id,
-      get box(): Box {
-        count += 1
-        return own
-      },
-    }))
-    layOutNames(asks, { ...stage, shapes }, { most: NAMES_MOST, ...opts })
-    return count
-  }
+  const reads = ({ asks, stage }: Drawing, opts: NameOptions = {}): number => boxesHeld(asks, stage, { most: NAMES_MOST, ...opts }).shapes
   /** A layout reads the box of a shape no more often than this for each name it is asked for, however many shapes the drawing has. */
   const READS_A_NAME = 50
 

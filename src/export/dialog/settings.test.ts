@@ -1302,6 +1302,20 @@ describe('the tick boxes: which formats Export makes', () => {
     expect(restsBecause(['png', 'webm'], 'png', cannot, 'diagram')).toBe(`WebM: ${cannot.webm}`)
   })
 
+  it('names a format that a movie is too long for while another format is in hand, says the reason alone while it is in hand, and rests nothing once it is unticked', () => {
+    const cannot = { gif: 'This movie is longer than a GIF can be (1 minute). Steps 1 to 9 fit. Export it as MP4 or WebM, or make a shorter movie.' }
+    expect(restsBecause(['mp4', 'gif'], 'mp4', cannot, 'movie')).toBe(`GIF: ${cannot.gif}`)
+    expect(restsBecause(['mp4', 'gif'], 'gif', cannot, 'movie')).toBe(cannot.gif)
+    expect(restsBecause(['mp4'], 'mp4', cannot, 'movie')).toBeUndefined()
+  })
+
+  it('says a reason that the format in hand has as well without the name of a format', () => {
+    const nothing = 'The story of the movie "Launch film" has no steps yet: there is nothing to film.'
+    const cannot = { mp4: nothing, webm: nothing, gif: nothing }
+    expect(restsBecause(['mp4', 'webm'], 'webm', cannot, 'movie')).toBe(nothing)
+    expect(restsBecause(['mp4'], 'webm', cannot, 'movie')).toBe(nothing)
+  })
+
   it('makes each ticked format with the options it has when it is the one in hand', () => {
     const held = ticked(['png', 'pdf'], { format: 'glb' })
     for (const format of formatsToExport(held, context)) expect(exportOptions({ ...held, format }, context)).toEqual(exportOptions(settings({ format }), context))

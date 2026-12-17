@@ -1,6 +1,8 @@
+import type { ID } from '../../model/types'
+import { countingList } from '../../testing/countingList'
 import type { Box } from '../factory/plateLayout'
-import { NAME_AIR, NAME_FAR, namePlaces } from './nameRules'
-import type { NameAsk, NameLayout } from './nameRules'
+import { layOutNames, NAME_AIR, NAME_FAR, namePlaces } from './nameRules'
+import type { NameAsk, NameLayout, NameOptions, NamePut, NameStage } from './nameRules'
 
 /**
  * Plates that leave a name no room further out: one beyond each of its places, from where the name's air ends
@@ -25,4 +27,33 @@ export function walledIn(ask: NameAsk): Box[] {
 export function layoutSaid(layout: NameLayout): { names: unknown[]; why: unknown[]; taken: unknown[] | null; cover: unknown[] } {
   const cover = [...layout.cover].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
   return { names: [...layout.names], why: [...layout.why], taken: layout.taken ? [...layout.taken] : null, cover }
+}
+
+/**
+ * What a layout of a drawing costs, by a count and not by the clock: how many boxes it holds the places of its
+ * names against. Each read of a shape's box, of a box that stands before every name and of a name that stands
+ * already is counted, by the stage and the layout it is handed; the layout itself counts nothing. `shapes`: the
+ * reads of the shapes' boxes alone. The same figures on every machine.
+ */
+export function boxesHeld(asks: readonly NameAsk[], stage: NameStage, opts: NameOptions = {}): { all: number; shapes: number; layout: NameLayout } {
+  let shapes = 0
+  let others = 0
+  const counted = stage.shapes.map(({ id, box: own }) => ({
+    id,
+    get box(): Box {
+      shapes += 1
+      return own
+    },
+  }))
+  const names = new Map<ID, NamePut>()
+  const standing = names.values.bind(names)
+  names.values = function* (): Generator<NamePut, undefined> {
+    for (const put of standing()) {
+      others += 1
+      yield put
+    }
+  }
+  const before = countingList(stage.before, () => void (others += 1))
+  const layout = layOutNames(asks, { ...stage, shapes: counted, before }, { ...opts, from: { names, cover: new Map(), why: new Map() } })
+  return { all: shapes + others, shapes, layout }
 }

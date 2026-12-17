@@ -6,7 +6,7 @@ import type { Movie } from '../../model/movie'
 import type { ArchDocument } from '../../model/types'
 import { ticketToPullRequest } from '../../samples/factory/ticketToPullRequest'
 import { aiSoftwareFactory } from '../../samples/softwareFactory'
-import { filmSaid } from './hooks'
+import { filmSaid, filmsRefused } from './hooks'
 
 /** What the export dialog says of a movie's film before it is made, for a movie of a story and for a movie of a run. */
 
@@ -54,6 +54,18 @@ describe('what the export dialog says of a film before it is made', () => {
     expect(filmSaid(holding(told.doc, [run]), run.id, 'gif', null)).toEqual({ refused: expect.stringMatching(/^This movie is longer than a GIF can be \(1 minute\)\. Steps 1 to \d+ fit\. Export it as MP4 or WebM\.$/) })
     const gone: Movie = { ...run, plays: { run: 'sc_no_longer_there' } }
     expect(filmSaid(holding(told.doc, [gone]), gone.id, 'mp4', null)).toEqual({ refused: 'The scenario of this movie was removed: the movie is kept and is not played.' })
+  })
+
+  it('names the formats that a movie cannot be made in, each with its reason: GIF alone for a movie longer than a minute, none in a drawing with no movie', () => {
+    const run = movieOfRun(told.scenario, { id: 'mv_2', name: 'A day' })
+    expect(filmsRefused(holding(told.doc, [run]), run.id)).toEqual({ gif: expect.stringMatching(/^This movie is longer than a GIF can be \(1 minute\)\. Steps 1 to \d+ fit\. Export it as MP4 or WebM\.$/) })
+    expect(filmsRefused(holding(told.doc, []), null)).toEqual({})
+  })
+
+  it('refuses every format in the one sentence where a movie has nothing to film', () => {
+    const { doc, movie } = nothingRuns('Run film')
+    const nothing = 'Nothing of this drawing runs yet: there is nothing to film for the movie "Run film".'
+    expect(filmsRefused(doc, movie.id)).toEqual({ mp4: nothing, webm: nothing, gif: nothing })
   })
 
   it('says of a movie of a run in a drawing in which nothing runs that there is nothing to film, where it would count no stop', () => {

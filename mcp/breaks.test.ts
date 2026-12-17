@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { ArchClient } from '../cli/client'
-import { A_CAMERA_IS_OF_THE_3D_VIEW, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LYING_NAMES_ARE_SMALL, PROJECTION_WAY } from '../server/pictureNames'
+import { A_CAMERA_IS_OF_THE_3D_VIEW, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LYING_NAMES_ARE_SMALL, ONLY_WAY, PROJECTION_WAY } from '../server/pictureNames'
 import type { ArchDocument } from '../src/model/types'
 import { checkReport } from '../src/api/check'
 import { applyOps } from '../src/api/ops'
@@ -10,7 +10,7 @@ import { createDocument } from '../src/model/defaults'
 import { serializeDocument } from '../src/model/validate'
 import { LEGO_PERSON } from '../src/solid/testing/figures'
 import { pictureLines, pictureOptions, stepCloseIn } from './server'
-import { byApi, byCli, byMcp, closeThreeDoors, DIAGRAM, documentIn, freshWorkspace, SCENARIO, threeDoors, toolsOfMcp } from './threeDoors'
+import { byApi, byCli, byMcp, byMcpInTurn, closeThreeDoors, DIAGRAM, documentIn, freshWorkspace, SCENARIO, threeDoors, toolsOfMcp } from './threeDoors'
 import type { Answered, Asked } from './threeDoors'
 
 /**
@@ -179,6 +179,45 @@ describe('the words an agent and a person read', () => {
     const film = await byMcp(await freshWorkspace(), { tool: 'screenshot_diagram', args: { movie: 'Film', second: 1, layerNames: false } })
     expect(film.ok).toBe(false)
     expect(film.text).toContain('A picture of a movie\'s film is of the film as it is told: leave "layerNames" out ("width" and "height" may stay).')
+  })
+
+  it('screenshot_diagram and "options" of export_diagram take "only" as a list of 1 to 2,000 names and say what it does in the same sentence', async () => {
+    const tools = await toolsOfMcp(await freshWorkspace())
+    const picture = tools.find((one) => one.name === 'screenshot_diagram')
+    const fieldsOf = (tool: string): Record<string, Record<string, unknown> & { properties?: Record<string, Record<string, unknown>> }> => tools.find((one) => one.name === tool)?.inputSchema.properties ?? {}
+    for (const field of [fieldsOf('screenshot_diagram').only, fieldsOf('export_diagram').options?.properties?.only]) {
+      expect(field).toMatchObject({ type: 'array', minItems: 1, maxItems: 2000, items: { type: 'string', minLength: 1 }, description: ONLY_WAY })
+    }
+    expect(picture?.description).toContain('"shapes" frames the shapes you name; ')
+    expect(picture?.description).toContain(' "only" shows the shapes you name alone, where they stand in the picture of the whole diagram. ')
+  })
+
+  it('screenshot_diagram refuses "only" beside a picture of a film, in the sentence of the other fields', async () => {
+    const film = await byMcp(await freshWorkspace(), { tool: 'screenshot_diagram', args: { movie: 'Film', second: 1, only: ['n2'] } })
+    expect(film.ok).toBe(false)
+    expect(film.text).toContain('A picture of a movie\'s film is of the film as it is told: leave "only" out ("width" and "height" may stay).')
+  })
+
+  it('screenshot_diagram says what the server refuses of a picture by its own fields, and export_diagram by the fields of its "options"', async () => {
+    const dir = await freshWorkspace()
+    const picture = (args: Record<string, unknown>) => ({ tool: 'screenshot_diagram', args })
+    const [nobody, framed, both, layered, staged, nowhere, file] = await byMcpInTurn(dir, [
+      picture({ only: ['Nobody'] }),
+      picture({ shapes: ['Nobody'] }),
+      picture({ only: ['n2'], shapes: ['n2'] }),
+      picture({ only: ['n2'], layer: 'Layer 1' }),
+      picture({ only: ['n2'], scenario: SCENARIO }),
+      picture({ layer: 'Nowhere' }),
+      { tool: 'export_diagram', args: { format: 'png', options: { only: ['Nobody'] } } },
+    ])
+    for (const answer of [nobody, framed, both, layered, staged, nowhere, file]) expect(answer.ok, answer.text).toBe(false)
+    expect(nobody.text).toBe('"only" "Nobody" is not the id or the label of a shape in this diagram.')
+    expect(framed.text).toBe('"shapes" "Nobody" is not the id or the label of a shape in this diagram.')
+    expect(both.text).toBe('"only" keeps the frame of the whole diagram and "shapes" closes in: send one of the two.')
+    expect(layered.text).toBe('"only" keeps the frame of the whole diagram and "layer" closes in: send one of the two.')
+    expect(staged.text).toBe('"only" is for a picture of the diagram as it is drawn: leave "scenario" out.')
+    expect(nowhere.text).toMatch(/^"layer" "Nowhere" is not a layer of this diagram\. Its layers, top first: /)
+    expect(file.text).toBe('"options.only" "Nobody" is not the id or the label of a shape in this diagram.')
   })
 
   it('screenshot_diagram and "options" of export_diagram say what "projection" does in the same sentence', async () => {
@@ -353,6 +392,19 @@ describe('the words under a picture and what a picture asks the server for (held
     expect(linesOf(document, { layer: 'Layer 1' })).toEqual([`"ticket-line" in the 3D view, layer "Layer 1" alone, 1600 x 1000. ${KEEP}`, NOTHING_WRONG])
     expect(linesOf(document, { shapes: ['n2'] })).toEqual([`"ticket-line" in the 3D view, closed in on 1 shape, 1600 x 1000. ${KEEP}`, NOTHING_WRONG])
     expect(linesOf(document, { shapes: ['n2', 'CI'], camera: 'top' })).toEqual([`"ticket-line" in the 3D view (top), closed in on 2 shapes, 1600 x 1000. ${KEEP}`, NOTHING_WRONG])
+  })
+
+  it('says in the first line how many shapes the picture shows alone, as the server counted them, and that they stand where the whole diagram has them, and asks the server for them', async () => {
+    const document = await documentIn(await freshWorkspace())
+    /** The first line under a picture of which the server says that it shows this many shapes alone. */
+    const first = (asked: Parameters<typeof pictureLines>[1], alone: number): string => pictureLines(DIAGRAM, asked, SIZE, false, { labelMode: 'billboard' }, checkReport(document), { document }, alone)[0]
+    expect(first({ only: ['n2'] }, 1)).toBe(`"ticket-line" in the 3D view, 1 shape alone, where it stands in the whole diagram, 1600 x 1000. ${KEEP}`)
+    expect(first({ only: ['n2', 'CI', 'n1'], camera: 'top' }, 3)).toBe(`"ticket-line" in the 3D view (top), 3 shapes alone, where they stand in the whole diagram, 1600 x 1000. ${KEEP}`)
+    // One name of a label that three shapes wear, and one shape named twice: the shapes are counted, whatever the names.
+    expect(first({ only: ['Reviewer'] }, 3)).toBe(`"ticket-line" in the 3D view, 3 shapes alone, where they stand in the whole diagram, 1600 x 1000. ${KEEP}`)
+    expect(first({ only: ['n2', 'n2'] }, 1)).toBe(`"ticket-line" in the 3D view, 1 shape alone, where it stands in the whole diagram, 1600 x 1000. ${KEEP}`)
+    expect(pictureOptions({ only: ['n2', 'CI'] }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard', only: ['n2', 'CI'] })
+    expect(pictureOptions({}, SIZE, false)).not.toHaveProperty('only')
   })
 
   it('says in the first line that a picture of the 3D view is without perspective: where "orthographic" was asked, or nothing was asked and the saved view has none', async () => {

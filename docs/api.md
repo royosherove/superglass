@@ -1677,8 +1677,9 @@ every other view, and in the file, the shape is as it was drawn. Given `steps` w
 step holds the looks it is given and no others: a look that it held and is not given again goes, and the answer
 says how many went.
 
-A shape or a connector that a step names under `lights` takes part in that step beside the work, which stays
-where it is: the list is of that step alone, moves no work and changes no run. An entry names one thing: a shape
+A shape or a connector that a step names under `lights` is lit in Story at that step, with what the work
+touches, and in every picture, slide and film of that step; the work stays where it is: the list is of that
+step alone, moves no work and changes no run. An entry names one thing: a shape
 under `node` (its id or what is written on it), or a connector under `connector` (its id, its label, `"A -> B"`
 or `{ "from", "to" }`) or under `edge` (its id), with `diagram` for one inside a shape. `lights` in `setStep`
 gives the list whole, and `null` takes it off.
@@ -3001,6 +3002,7 @@ How it went: done in 1.2 h, $1.80, one person, once.
 | `settle` | `700` | milliseconds to wait before rendering |
 | `timeout` | 2 minutes (15 for video) | milliseconds before giving up (`504`), 15 minutes at the most |
 | `layerNames` | `true` | `false`: a 3D picture of a diagram whose layer sheets are hidden has no layer names and closes in on the shapes |
+| `only` | every shape | A picture (`png`, `jpeg`, `webp`) of the diagram: the id or the label of a shape, or a list of them. The picture shows those shapes alone, with the connectors between them, each where it stands in the picture of the whole diagram: the same frame, the same camera, the same layer sheets and layer names. Pictures taken this way with the same size and camera line up shape for shape, so a diagram can be built up step by step. Nothing of the diagram changes. With `framing` `"view"` the picture is the view as the camera has it, with those shapes alone. It does not go with `shapes`, `layer`, a scenario or a movie. The answer says in the header `X-Superglass-Only` how many shapes the picture shows; an answer without that header did not take `only`. |
 | `projection` | as the camera has it | `"orthographic"`: a 3D picture or clip of the diagram without perspective, from any camera, with no view saved in the diagram. `"perspective"`: with perspective, also from a saved view that has none. Only a picture or a clip of the diagram takes it, or a PDF or a deck that does not leave out the picture of the view |
 
 **Pictures** (`png`, `jpeg`, `webp`): `width`, `height` in pixels, or `scale` (a multiple of the viewport,
@@ -4074,7 +4076,9 @@ curl -X POST http://127.0.0.1:4317/api/diagrams/checkout/export -H 'Content-Type
 ## Looking at part of a diagram
 
 Export options every format takes: `layer` (a name or id, or a list): only that layer, the others hidden for the
-export. Pictures also take `shapes` (ids or labels): the picture closes in on them; and `labelMode` (`flat`,
+export. Pictures also take `shapes` (ids or labels): the picture closes in on them; `only` (ids or labels): the
+picture shows those shapes alone and keeps the frame of the whole diagram, so each stands where the picture of the
+whole diagram has it; and `labelMode` (`flat`,
 `billboard` or `document`): how shape names and zone titles are drawn in a 3D picture. `flat` lays every one on the
 drawing as the diagram has it, `billboard` turns them to face the camera, `document` is as the diagram is set. Where
 it says that they lie (`flat`, or `document` on a diagram whose labels are flat) no name is drawn a second time

@@ -4,7 +4,7 @@ import { startShell } from '../../store/shellChoice'
 import { chooseTypedLetters, resetTypedLetters } from '../../store/typedLetters'
 import { FACTORY_VIEWS, useUI } from '../../store/uiStore'
 import { doc } from '../../commands/defs/testkit'
-import { BASIC_PLACE, classicBarsHere, escCloses, escLetGo, forgetClassicBars, layEscDoor, layRewording, letterDoesHere, nameLeads, nameLeadsHere, placeNow, placeOf, saidInUse, setClassicBars } from './leanPlace'
+import { arrowsMoveViewHere, BASIC_PLACE, classicBarsHere, escCloses, escLetGo, forgetClassicBars, layEscDoor, layRewording, letterDoesHere, nameLeads, nameLeadsHere, placeFacts, placeNow, placeOf, saidInUse, setClassicBars } from './leanPlace'
 import type { LetGo, LetterDoes, Place } from './leanPlace'
 
 /* Where a person is in the simple UI (UI-v2): asked of the interface's store at the instant it is asked. */
@@ -190,6 +190,62 @@ describe('where Enter and a double press open a name in place', () => {
     selects(['a'])
     const read = vi.spyOn(useUI, 'getState')
     expect([nameLeads(), read.mock.calls.length]).toEqual([false, 0])
+  })
+})
+
+describe('what a place is for the keys', () => {
+  const selects = (nodeIds: string[], edgeIds: string[] = []): void => useUI.setState({ selection: { nodeIds, edgeIds } })
+  /** A view that was added while the app ran. */
+  const ADDED = 'x-costs'
+  /** Every view: those of the app's own list and the added one. */
+  const VIEWS: ReadonlyArray<Exclude<Place, typeof BASIC_PLACE>> = [...FACTORY_VIEWS, ADDED]
+  /** The places where the arrow keys move the view now, asked of each view of the app's own list, of an added view and of the plain interface. */
+  function arrowsMoveViewIn(): string[] {
+    const places: string[] = VIEWS.filter((factoryView) => {
+      useUI.setState({ appMode: 'factory', factoryView })
+      return arrowsMoveViewHere()
+    })
+    useUI.setState({ appMode: 'basic' })
+    return arrowsMoveViewHere() ? [...places, BASIC_PLACE] : places
+  }
+
+  afterEach(() => {
+    startShell('full')
+    selects([])
+    vi.restoreAllMocks()
+  })
+
+  it('has one row a place: names lead in Build and on a plain diagram, the arrow keys move the view in Observe, Story, Simulate, Bottleneck, Movie and a view that was added, and Phases is neither', () => {
+    const places: Place[] = [...FACTORY_VIEWS, BASIC_PLACE, ADDED]
+    const facts = places.map((place) => [place, placeFacts(place).namesLead, placeFacts(place).arrowsMoveView])
+    expect(facts).toEqual([
+      ['build', true, false],
+      ['story', false, true],
+      ['simulate', false, true],
+      ['observe', false, true],
+      ['bottleneck', false, true],
+      ['movie', false, true],
+      ['phases', false, false],
+      [BASIC_PLACE, true, false],
+      [ADDED, false, true],
+    ])
+  })
+
+  it('the arrow keys move the view in the simple UI in the five places where a run is watched and in an added view, whatever is selected; not in Build, on a plain diagram or in Phases, and nowhere in the classic UI', () => {
+    const WATCHED = ['story', 'simulate', 'observe', 'bottleneck', 'movie', ADDED]
+    startShell('lean')
+    expect(arrowsMoveViewIn(), 'nothing selected').toEqual(WATCHED)
+    selects(['a', 'b'], ['ab'])
+    expect(arrowsMoveViewIn(), 'several things selected').toEqual(WATCHED)
+    startShell('full')
+    expect(arrowsMoveViewIn(), 'the classic UI').toEqual([])
+  })
+
+  it('in the classic UI it answers no before the interface’s store is read (a guard)', () => {
+    useUI.setState({ appMode: 'factory', factoryView: 'observe' })
+    selects(['a'])
+    const read = vi.spyOn(useUI, 'getState')
+    expect([arrowsMoveViewHere(), read.mock.calls.length]).toEqual([false, 0])
   })
 })
 

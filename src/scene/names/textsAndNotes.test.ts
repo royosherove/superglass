@@ -3,12 +3,11 @@ import { CLASSIC_THEME, defaultShapeTheme, shapeThemes } from '../../art/registr
 import { createNode } from '../../model/defaults'
 import type { ID, NodeItem } from '../../model/types'
 import { loadSample } from '../../samples/index'
-import { quickestOf, steadyMs } from '../../testing/time'
 import type { Box } from '../factory/plateLayout'
 import { boxesMeet, layOutNames, NAME_AIR, NAME_CLEAR, namePlaces } from './nameRules'
 import type { NameAsk, NameLayout, NameOptions, NamePlace, NameStage } from './nameRules'
 import drawing from './ShapeNames.tsx?raw'
-import { walledIn } from './testkit'
+import { boxesHeld, walledIn } from './testkit'
 import { notesStoodOn, textAndNoteBoxes } from './textsAndNotes'
 
 /**
@@ -217,7 +216,7 @@ describe('a shape that stands on a note, or under a text that is laid over it', 
 })
 
 describe('what the texts and notes cost the layout', () => {
-  it('with 100 notes among 400 shapes, 300 of them named, the layout lays every name where it stood and takes no more than twice the time', () => {
+  it('with 100 notes among 400 shapes, 300 of them named, the layout lays every name where it stood and does no more than twice the work', () => {
     const COLUMNS = 20
     const all: Words[] = Array.from({ length: 400 }, (_, index) => ({ id: `s${index}`, box: box(40 + (index % COLUMNS) * 120, 40 + Math.floor(index / COLUMNS) * 100) }))
     const asks = all.slice(0, 300).map((each) => name(each.id, each.box))
@@ -228,12 +227,12 @@ describe('what the texts and notes cost the layout', () => {
     const opts = { most: 300 }
     expect(layOutNames(asks, without, opts).names.size).toBe(300)
     expect(places(layOutNames(asks, among, opts))).toEqual(places(layOutNames(asks, without, opts)))
-    // The code is slower in its first runs than it can be: both are run a dozen times before they are read.
-    for (let warm = 0; warm < 12; warm++) {
-      layOutNames(asks, without, opts)
-      layOutNames(asks, among, opts)
-    }
-    const plain = quickestOf(12, () => layOutNames(asks, without, opts), steadyMs)
-    expect(quickestOf(12, () => layOutNames(asks, among, opts), steadyMs)).toBeLessThanOrEqual(plain * 2)
+    // The work is the boxes that the layout holds the places of its names against: each note is one more box
+    // for every place tried. A count, so the row says the same on a busy machine as on a quiet one.
+    const plain = boxesHeld(asks, without, opts)
+    const withNotes = boxesHeld(asks, among, opts)
+    expect(places(withNotes.layout)).toEqual(places(plain.layout))
+    expect(withNotes.all).toBeGreaterThan(plain.all)
+    expect(withNotes.all).toBeLessThanOrEqual(plain.all * 2)
   })
 })

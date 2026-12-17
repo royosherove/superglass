@@ -123,6 +123,17 @@ export class ServerError extends Error {
   }
 }
 
+/**
+ * A server handed a file and did not say that it took an option of the request: it runs a build from before that
+ * option, and the file is not handed on. `word` is the option as the door that was asked names it.
+ */
+export class ServerOlder extends Error {
+  constructor(url: string, word: string) {
+    super(`The ${NAME.display} server at ${url} runs an older build than this command and does not know ${word}: stop it and start it again (${commandName()} stop --server ${url}, then ${commandName()} serve --background with the port and the folder it was started with).`)
+    this.name = 'ServerOlder'
+  }
+}
+
 /** Nothing answered at the address, or what answered is not Superglass. */
 export class ServerUnreachable extends Error {
   readonly url: string
@@ -546,17 +557,27 @@ export class ArchClient {
     return this.json('DELETE', ArchClient.at(id), { headers: ArchClient.ifMatch(ifRevision) })
   }
 
-  /** Renders the diagram to a file. Waits for as long as the server takes (it has its own time limit). */
-  async export(id: string, format: string, options: ExportRequestOptions = {}): Promise<ExportedFile> {
+  /**
+   * Renders the diagram to a file. Waits for as long as the server takes (it has its own time limit). A picture
+   * asked with `options.only` is taken from a server that says how many shapes it shows alone (the header `only`
+   * of the answer): a build from before the option says nothing of it. `only` is that option as the door that
+   * asks names it.
+   * @throws ServerOlder where `options.only` was sent and the answer does not say that it was taken
+   */
+  async export(id: string, format: string, options: ExportRequestOptions = {}, only = '"options.only"'): Promise<ExportedFile> {
     const answer = await this.send('POST', `${ArchClient.at(id)}/export`, { body: { format, options }, headers: { Accept: '*/*' } })
     if (answer.status < 200 || answer.status >= 300) throw ArchClient.refusal(answer)
     const said = sentHeader(answer.headers, 'said')
+    const alone = sentHeader(answer.headers, 'only')
+    const shown = typeof alone === 'string' && /^[1-9]\d*$/.test(alone) ? Number(alone) : undefined
+    if (options.only !== undefined && shown === undefined) throw new ServerOlder(this.url, only)
     return {
       bytes: new Uint8Array(answer.body),
       mime: String(answer.headers['content-type'] ?? 'application/octet-stream').split(';')[0].trim(),
       filename: fileNameSent(String(answer.headers['content-disposition'] ?? '')) ?? `diagram.${isExportFormat(format) ? EXPORT_FORMATS[format].extension : format}`,
       renderer: sentHeader(answer.headers, 'renderer') === 'browser' ? 'browser' : 'node',
       ...(typeof said === 'string' ? { said: decodeURIComponent(said) } : {}),
+      ...(shown === undefined ? {} : { only: shown }),
     }
   }
 

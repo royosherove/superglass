@@ -456,7 +456,8 @@ describe('a picture and a file of a run', () => {
   it('screenshot_diagram refuses a lens and a what-if that are not one before a picture is taken', async () => {
     const whatIf = await call('screenshot_diagram', { id: 'ticket-line', scenario: 'A busy day', whatIf: 'Three reviewers' })
     expect(whatIf.isError).toBe(true)
-    expect(whatIf.text).toContain('"options.whatIf" "Three reviewers" is not a what-if of "A busy day".')
+    expect(whatIf.text).toContain('"whatIf" "Three reviewers" is not a what-if of "A busy day".')
+    expect(whatIf.text).not.toContain('options.')
     expect(whatIf.content.some((block) => block.type === 'image')).toBe(false)
     const part = await call('screenshot_diagram', { id: 'ticket-line', part: 'load', work: 'lead', beat: 9 })
     expect(part.isError).toBe(true)

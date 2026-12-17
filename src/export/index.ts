@@ -29,7 +29,7 @@ import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { useWorkspaceNames } from '../ui/linkedDiagram/workspaceNames'
 import { count } from '../ui/wrap/words'
-import { whenDiagramIsSteady, withCaptureLock } from './capture'
+import { framingAsked, whenDiagramIsSteady, withCaptureLock } from './capture'
 import type { CaptureBackground, CaptureFraming } from './capture'
 import { useExportRun } from './dialog/run'
 import { downloadBlob, exportFileName, safeFileName } from './download'
@@ -313,7 +313,7 @@ function picture(format: ImageFormat, options: ExportOptions): Promise<CapturedI
     scale: number(options.scale),
     quality: number(options.quality),
     background: text(options.background),
-    framing: options.framing === 'fit' ? 'fit' : 'view',
+    framing: framingAsked(options.framing),
     run: flag(options.run),
   })
 }
@@ -1094,6 +1094,8 @@ export async function copyImageToClipboard(of: 'view' | 'selection' = 'view'): P
   }
 }
 
+/** The frames a picture can be asked with: a page that draws for a server says by this list which of them its build knows. */
+export { FRAMINGS } from './capture'
 export { captureImage } from './image'
 export type { CaptureImageOptions, CapturedImage } from './image'
 export { captureStory, stageFor } from './story/capture'

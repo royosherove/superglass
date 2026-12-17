@@ -10,7 +10,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { maxTextureSize, stageSize } from '../capture'
 import type { PixelSize } from '../capture'
-import { exportText, handedRunName, isSlowFormat, storyBoard } from '../index'
+import { EXPORT_WHAT, exportText, handedRunName, isSlowFormat, storyBoard } from '../index'
 import type { ExportFormat, ExportWhat } from '../index'
 import { filmOf, filmRefusal, filmSize, filmTimesOf, filmWeighsAtMost, filmWeight, sizeWords } from '../movie'
 import { canRecord, cannotRecordMessage, documentCanDive, documentHasFlow, playbackFactsOf } from '../video'
@@ -236,17 +236,23 @@ export function useUnavailableFormats(): Partial<Record<ExportFormat, string>> {
   return unavailable
 }
 
+/** The movie the dialog is on with its film and the film's time line, or why it has no film; null in a document with no movie. */
+function filmOnDialog(doc: ArchDocument, movieId: ID | null) {
+  const movie = movieOnDialog(doc, movieId)
+  if (!movie) return null
+  const film = filmOf(doc, movie.id)
+  return 'refused' in film ? film : { movie, film, times: filmTimesOf(doc, film) }
+}
+
 /**
  * What the dialog says of a movie's film before it is made ("16 steps, about 1 min 24 s, 1920 × 1080, about 28
  * MB"; "5 stops, …, up to 34 MB" of a run that nobody told: the most that its film weighs), or why it cannot be
  * made in this format (`filmRefusal`); null in a document with no movie. Pure. (Exported for its tests.)
  */
 export function filmSaid(doc: ArchDocument, movieId: ID | null, format: VideoFormat, chosen: PixelSize | null): { made: string } | { refused: string } | null {
-  const movie = movieOnDialog(doc, movieId)
-  if (!movie) return null
-  const film = filmOf(doc, movie.id)
-  if ('refused' in film) return film
-  const times = filmTimesOf(doc, film)
+  const on = filmOnDialog(doc, movieId)
+  if (!on || 'refused' in on) return on
+  const { movie, film, times } = on
   const refused = filmRefusal(film, times, format)
   if (refused !== null) return { refused }
   const { count, stop } = filmStops(times)
@@ -263,10 +269,27 @@ export function useFilmSaid(format: ExportFormat): ReturnType<typeof filmSaid> {
 }
 
 /**
- * Why the movie the dialog is on cannot be made in this format, while the dialog is on "The movie": "Export"
- * rests and the dialog says why, where it says that a format cannot be made in this browser.
+ * The formats of "The movie" that the movie the dialog is on cannot be made in, each with its reason (the one
+ * that `filmSaid` says of it); none in a document with no movie. The film's time line is worked out once for
+ * all of them. Pure. (Exported for its tests.)
  */
-export function useMovieRefused(what: ExportWhat, format: ExportFormat): string | undefined {
-  const said = useFilmSaid(format)
-  return what === 'movie' && said && 'refused' in said ? said.refused : undefined
+export function filmsRefused(doc: ArchDocument, movieId: ID | null): Partial<Record<ExportFormat, string>> {
+  const on = filmOnDialog(doc, movieId)
+  const refused: Partial<Record<ExportFormat, string>> = {}
+  if (!on) return refused
+  for (const format of EXPORT_WHAT.movie.formats.filter(isSlowFormat)) {
+    const why = 'refused' in on ? on.refused : filmRefusal(on.film, on.times, format)
+    if (why !== null) refused[format] = why
+  }
+  return refused
+}
+
+/**
+ * Why the movie the dialog is on cannot be made, by format, while the dialog is on "The movie": "Export" rests
+ * while one of these is ticked and the dialog says why, where it says that a format cannot be made in this browser.
+ */
+export function useMovieRefused(what: ExportWhat): Partial<Record<ExportFormat, string>> {
+  const doc = useDoc((s) => s.doc)
+  const movieId = useMovieChosen((s) => s.movieId)
+  return useMemo(() => (what === 'movie' ? filmsRefused(doc, movieId) : {}), [doc, movieId, what])
 }

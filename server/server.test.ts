@@ -578,7 +578,7 @@ describe('errors and limits', () => {
     const preflight = await call('OPTIONS', '/api/diagrams/x', undefined, { Origin: 'http://127.0.0.1:5173', 'Access-Control-Request-Method': 'PUT' })
     expect(listed(preflight, 'access-control-allow-headers')).toEqual(expect.arrayContaining(TECH.header.read.map((head) => `${head}client`)))
     const local = await call('GET', '/api/health', undefined, { Origin: 'http://localhost:5173' })
-    const ofAnAnswer = TECH.header.read.flatMap((head) => ['revision', 'renderer', 'said'].map((name) => `${head}${name}`))
+    const ofAnAnswer = TECH.header.read.flatMap((head) => ['revision', 'renderer', 'said', 'only'].map((name) => `${head}${name}`))
     expect(listed(local, 'access-control-expose-headers')).toEqual(expect.arrayContaining(ofAnAnswer))
   })
 

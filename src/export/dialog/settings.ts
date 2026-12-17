@@ -334,13 +334,14 @@ export const NONE_TICKED = 'Tick a format to export.'
 
 /**
  * Why Export rests, if it does: no box is ticked, or one of the formats it would make cannot be made here
- * (`cannot`: the reason, by format). The reason of a format that is not the one in hand begins with its name.
+ * (`cannot`: the reason, by format). The reason of a format that is not the one in hand begins with its name,
+ * unless the one in hand cannot be made for the same reason.
  */
 export function restsBecause(making: ExportFormat[], inHand: ExportFormat, cannot: Partial<Record<ExportFormat, string>>, what: ExportWhat): string | undefined {
   if (making.length === 0) return NONE_TICKED
   const stopped = making.find((format) => cannot[format])
   if (stopped === undefined) return undefined
-  return stopped === inHand ? cannot[stopped] : `${formatEntry(stopped, what).name}: ${cannot[stopped]}`
+  return cannot[stopped] === cannot[inHand] ? cannot[stopped] : `${formatEntry(stopped, what).name}: ${cannot[stopped]}`
 }
 
 /** The ticks after a press on the name of a row: while no more than one box is ticked, the tick goes with the hand. */

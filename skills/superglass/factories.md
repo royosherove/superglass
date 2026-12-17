@@ -168,7 +168,8 @@ connectors that are; a step that cannot happen on the drawing is accepted and re
 another shape, as a walk through a drawing part by part does, put `"startsAgain": true` on the step that
 leaves that shape, a step of one hop: the work starts again there and nothing travels to it. `shows` adds
 shapes to the stage: a shape comes on at the step that names it and stays, and no step takes a shape off.
-`lights` names the shapes and connectors that take part in a step while the work stays where it is:
+`lights` names the shapes and connectors that are lit in Story at a step, with what the work touches, while
+the work stays where it is:
 `[{ "node": "Controller" }, { "connector": "Controller -> Account A" }]`. The list is of that step alone.
 A step that is a call
 and nothing else, out of a shape that makes no call of its own (it has a diagram inside, it starts work, or

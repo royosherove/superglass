@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A picture can show some shapes of a diagram alone, each where it stands in the picture of the whole diagram:
+  `superglass export <diagram> --out step-1.png --only "Ann,Bob"`, or `only` in the options of an export.
+  Pictures taken this way line up shape for shape, so you can build a diagram up slide by slide, and the
+  diagram itself is not changed. Agents have it as `only` on `screenshot_diagram` and `export_diagram`.
+- In the Export window, when you tick several formats for The movie and the movie is too long for one of
+  them, the window names that format and says why before anything is made. Untick it and Export makes the
+  others.
 - A shape can have a state: a short word such as planned, built or tested. Your agent sets it with `state` on
   `addShape`, `updateShape` or `updateWhere`, picks shapes by it in a rule of `updateWhere` (every shape whose
   state is planned), and reads it on the line of the shape in the outline. Any short word is taken; the drawing

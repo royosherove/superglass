@@ -4,7 +4,7 @@ import { stationIdOf } from '../../factory/engine/stationId'
 import { goesWithKind } from '../../model/goesWith'
 import type { EdgeItem, ID, NodeItem, Selection } from '../../model/types'
 import { useDoc } from '../../store/docStore'
-import { BASIC_PLACE } from '../chrome/leanPlace'
+import { BASIC_PLACE, placeFacts } from '../chrome/leanPlace'
 import type { Place } from '../chrome/leanPlace'
 import { pressedOnLine } from '../chrome/leanStands'
 import { CONNECTOR_PART, connectorPartsShown } from '../inspector/connectorParts'
@@ -26,8 +26,8 @@ export type PressedWord = 'putIn' | 'rename' | 'does' | 'needs' | 'is' | 'look' 
 
 /** Where what a shape does in a run, and what a connector is in one, is set: Build. */
 const RUN_IS_SET_IN: Place = 'build'
-/** Where a drawing is made: Build and a plain diagram. In every other place a run is read, and no word that changes the drawing stands in sight. */
-const DRAWN_IN: readonly Place[] = [RUN_IS_SET_IN, BASIC_PLACE]
+/** Whether a drawing is made in `place`: Build and a plain diagram. In every other place a run is read, and no word that changes the drawing stands in sight. */
+const drawnIn = (place: Place): boolean => placeFacts(place).namesLead
 /** A place of AI factory: every place but a plain diagram. */
 const inFactory = (place: Place): boolean => place !== BASIC_PLACE
 
@@ -116,7 +116,7 @@ function wordsOfConnectors(place: Place, ids: readonly ID[]): PressedWord[] {
  * which asks here: no sight holds both.
  */
 export function breakpointOnLine(place: Place, selection: Pick<Selection, 'nodeIds'>): boolean {
-  return !DRAWN_IN.includes(place) && selection.nodeIds.length > 0
+  return !drawnIn(place) && selection.nodeIds.length > 0
 }
 
 /**
@@ -127,7 +127,7 @@ export function breakpointOnLine(place: Place, selection: Pick<Selection, 'nodeI
  */
 export function goesWithInMore(place: Place, selection: Selection): boolean {
   const { nodeIds, edgeIds } = selection
-  if (!DRAWN_IN.includes(place) || nodeIds.length !== 1 || edgeIds.length > 0) return false
+  if (!drawnIn(place) || nodeIds.length !== 1 || edgeIds.length > 0) return false
   const shape = useDoc.getState().doc.nodes[nodeIds[0]]
   return Boolean(shape) && goesWithKind(shape).length > 0
 }
@@ -135,7 +135,7 @@ export function goesWithInMore(place: Place, selection: Selection): boolean {
 /** The words for `selection` in `place`, in the line's order: the last stands at the line's right end; where a run is read, “More”, and before it the button of a breakpoint over shapes. None where the line does not hold the tools of what is pressed. */
 export function pressedWords(place: Place, selection: Selection): readonly PressedWord[] {
   if (!pressedOnLine(selection)) return []
-  if (!DRAWN_IN.includes(place)) return breakpointOnLine(place, selection) ? ['breakpoint', 'more'] : ['more']
+  if (!drawnIn(place)) return breakpointOnLine(place, selection) ? ['breakpoint', 'more'] : ['more']
   const { nodeIds, edgeIds } = selection
   const words = nodeIds.length > 0 ? wordsOfShapes(place, nodeIds, edgeIds.length > 0) : wordsOfConnectors(place, edgeIds)
   return [...words, 'delete', 'more']

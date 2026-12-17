@@ -2300,7 +2300,9 @@ A person, by a command or through the agent, shows only the shapes they want to 
   it when nothing else is in the way). While it is on the stage says so in a small bar
   ("Showing 12 of 41 shapes" with a "Show everything" button), and the layers panel counts what is shown.
 - Exports show what the stage shows: image and video captures are rendered on the stage's own canvas; the
-  flat exporters (SVG, PDF, PowerPoint) and the GLB leave out what is not shown.
+  flat exporters (SVG, PDF, PowerPoint) and the GLB leave out what is not shown. A picture asked with the export
+  option `only` lays the set in the page that draws it and asks for the frame of the whole diagram (the framing
+  `whole` of `src/export/capture.ts`), so the shapes that stay stand where the picture of everything has them.
 - Who holds the shown set: THE PHASE DECIDES WHAT IS THERE; a person's "Show only" and a story's step choose
   among what is there. While `useUI.phaseHolds` is set, `showOnly` keeps only the ids that are there as of the
   phase, and null, an empty list and `'phase'` give the set back to the phase, also when the phase's set is
@@ -3750,6 +3752,9 @@ window" says which file holds what.
   "More" itself, which never gives way. Nothing stands before it: the panel under the drawing of a place ("The
   record", "Roadmap") is a row of that list, with its key, in every place alike.
   WHERE A PERSON IS, a view of AI factory or Basic, is `placeNow()` of `src/ui/chrome/leanPlace.ts`.
+  What a place is for the keys is one table there, a row a place (`placeFacts`): names lead where a drawing is
+  made (Build, Basic), the arrow keys move the view where a run is watched (Observe, Story, Simulate, Bottleneck,
+  Movie and a view that was added), and Phases is neither.
   The simple UI's own four commands (`view.shell.more`, "More of this place", and the three after it in
   section 6) exist only while that interface is in use (`leanCommands.ts`: registered as the folder loads and
   at every switch there, forgotten at the switch back).

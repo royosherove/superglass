@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, describe, expect, it } from 'vitest'
+import { headersSaying } from '../src/api/wire.mjs'
 import { TECH } from '../src/name.mjs'
 import { ArchClient, fileNameSent } from './client'
 
@@ -45,6 +46,20 @@ describe('the answer to an export', () => {
       const headers = { 'Content-Type': 'image/svg+xml', [`${head}renderer`]: 'browser', [`${head}said`]: encodeURIComponent('One picture was left out.') }
       const address = await answering((_req, res) => res.writeHead(200, headers).end('<svg/>'))
       expect(await new ArchClient(address).export('plan', 'svg')).toMatchObject({ renderer: 'browser', said: 'One picture was left out.' })
+    }
+  })
+
+  it('reads how many shapes a picture shows alone from a header of either name, and takes an answer to "only" from a server that says it', async () => {
+    for (const head of TECH.header.read) {
+      const address = await answering((_req, res) => res.writeHead(200, { 'Content-Type': 'image/png', [`${head}only`]: '3' }).end('a picture'))
+      expect((await new ArchClient(address).export('plan', 'png', { only: ['Ann'] })).only).toBe(3)
+    }
+    for (const said of [undefined, '', '0', '-1', '1.5', 'yes', '3 shapes']) {
+      const address = await answering((_req, res) => res.writeHead(200, { 'Content-Type': 'image/png', ...(said === undefined ? {} : headersSaying({ only: said })) }).end('a picture'))
+      const refused = new ArchClient(address).export('plan', 'png', { only: ['Ann'] })
+      await expect(refused, String(said)).rejects.toMatchObject({ name: 'ServerOlder' })
+      await expect(refused).rejects.toThrow(`The Superglass server at ${address} runs an older build than this command and does not know "options.only": stop it and start it again (`)
+      expect(await new ArchClient(address).export('plan', 'png')).not.toHaveProperty('only')
     }
   })
 })

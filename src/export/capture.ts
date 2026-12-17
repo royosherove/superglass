@@ -47,9 +47,17 @@ export interface PixelSize {
 
 /**
  * `'view'`: the frame shows what the stage shows (the default). `'fit'`: the same camera angle, zoomed and
- * centred so that the diagram fills the frame, whatever the stage happens to be zoomed to.
+ * centred so that the diagram fills the frame, whatever the stage happens to be zoomed to. `'whole'`: the frame
+ * that `'fit'` finds for the whole diagram, also while "show only" has shapes out of sight: what is shown stands
+ * where it stands in the picture of everything.
  */
-export type CaptureFraming = 'view' | 'fit'
+export const FRAMINGS = ['view', 'fit', 'whole'] as const
+export type CaptureFraming = (typeof FRAMINGS)[number]
+
+/** The frame that was asked for: the view, where the word is none of the three. */
+export function framingAsked(written: unknown): CaptureFraming {
+  return FRAMINGS.find((frame) => frame === written) ?? 'view'
+}
 
 export interface CaptureRequest extends PixelSize {
   background?: CaptureBackground
@@ -365,15 +373,19 @@ export function framedPoints(
  * stage has not revealed yet and without the shapes "show only" has put out of sight.
  *
  * `tabsSeenBy` is given for a clip: the stage's camera and size and, when the camera goes round the diagram,
- * `turning`: what `containScale` says for the clip's frame.
+ * `turning`: what `containScale` says for the clip's frame. `whole` counts the shapes that "show only" has put
+ * out of sight as well: the points of the picture of everything (`CaptureFraming`).
  */
-export function stagePoints(tabsSeenBy?: {
-  camera: THREE.Camera
-  stage: PixelSize
-  turning?: { x: number; y: number }
-}): THREE.Vector3[] {
+export function stagePoints(
+  tabsSeenBy?: {
+    camera: THREE.Camera
+    stage: PixelSize
+    turning?: { x: number; y: number }
+  },
+  whole = false,
+): THREE.Vector3[] {
   const doc = useDoc.getState().doc
-  const shownIds = useUI.getState().shownNodeIds
+  const shownIds = whole ? null : useUI.getState().shownNodeIds
   // With the sheets, or with the layers' names where they once stood (scene/stage/sheets/nameTabs.ts).
   const stackDrawn = nameTabsOnStage(doc) && useUI.getState().viewMode === '3d'
   const absent = new Set(unrevealedLayerIds())
@@ -457,22 +469,37 @@ export function sizeAlone(only: readonly ID[], scale: number, maxSide?: number):
  * The zoom and shift that fit a still to what the stage shows (`fitFrame`), for the camera that takes it. The
  * name of a layer hangs where its camera sees it, so the names are counted for that camera, as large as a stage
  * of that size draws them, beside `shown`: what the stage showed when the capture began (`stagePoints()`). Null
- * when a part of that is level with or behind the camera, or when there is nothing to fit.
+ * when a part of that is level with or behind the camera, or when there is nothing to fit. `whole`: `shown` is
+ * the whole diagram while "show only" is on, and the names are counted as for it.
  *
  * A still backs off for the names as far as they need, so that every name is whole in it. It does not ask the
  * bound of the stage's fit (`NAMES_BACK_OFF` of scene/stage/sheets/namePlate.ts): a stage can be panned to a
  * name, a picture cannot.
  */
-export function stillFit(camera: THREE.Camera, stage: PixelSize, band = 0, shown: readonly THREE.Vector3[] = stagePoints()): { zoom: number; x: number; y: number } | null {
-  const box = projectedBox([...shown, ...namesOfStill(camera, stage)], camera)
+export function stillFit(camera: THREE.Camera, stage: PixelSize, band = 0, shown: readonly THREE.Vector3[] = stagePoints(), whole = false): { zoom: number; x: number; y: number } | null {
+  const box = projectedBox([...shown, ...namesOfStill(camera, stage, whole)], camera)
   return box ? fitFrame(box, FIT_MARGIN, band) : null
 }
 
+/**
+ * Does `step` with nothing taken out by "show only" where the frame is that of the whole diagram (`whole`), and
+ * lays the set back as it was, however the step ends.
+ */
+export function withNothingTakenOut(whole: boolean, step: () => void): void {
+  const shownNodeIds = useUI.getState().shownNodeIds
+  if (whole) useUI.setState({ shownNodeIds: null })
+  try {
+    step()
+  } finally {
+    if (whole) useUI.setState({ shownNodeIds })
+  }
+}
+
 /** The plates of the layers' names in a still of the stage: where the stack is the picture (as `stagePoints` has it), for the camera of the still. */
-function namesOfStill(camera: THREE.Camera, stage: PixelSize): THREE.Vector3[] {
+function namesOfStill(camera: THREE.Camera, stage: PixelSize, whole: boolean): THREE.Vector3[] {
   const doc = useDoc.getState().doc
   const { viewMode, shownNodeIds } = useUI.getState()
-  if (!nameTabsOnStage(doc) || viewMode !== '3d' || shownNodeIds !== null) return []
+  if (!nameTabsOnStage(doc) || viewMode !== '3d' || (shownNodeIds !== null && !whole)) return []
   return namePoints(doc, new Set(unrevealedLayerIds()), { camera, stage })
 }
 
@@ -962,7 +989,8 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
     //    A fitted frame is fitted to what the picture shows: layers the stage has not revealed yet are not in it.
     //    A picture of chosen shapes is fitted to them alone, with the margin its size was reckoned with.
     const only = request.only
-    const fitted = only ? pointsAlone(only) : request.framing === 'fit' ? stagePoints() : null
+    const whole = request.framing === 'whole'
+    const fitted = only ? pointsAlone(only) : whole || request.framing === 'fit' ? stagePoints(undefined, whole) : null
     const margin = only ? 2 * ALONE_MARGIN : FIT_MARGIN
     // The caption of a run is fixed to the bottom of the frame: a fitted diagram is fitted above it.
     const told = fitted && !bare && useUI.getState().appMode === 'factory' && useRun.getState().run ? useRun.getState().caption : null
@@ -977,7 +1005,7 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
       scaleClipSpace(camera.projectionMatrix, squeeze.x * wider, squeeze.y * wider)
       // The names of the layers are counted where the camera of this render sees them; a picture of chosen shapes has none.
       const box = fitted && only ? projectedBox(fitted, camera) : null
-      const fit = !fitted ? null : only ? (box ? fitFrame(box, margin, band) : null) : stillFit(camera, stage, band, fitted)
+      const fit = !fitted ? null : only ? (box ? fitFrame(box, margin, band) : null) : stillFit(camera, stage, band, fitted, whole)
       if (fit) {
         scaleClipSpace(camera.projectionMatrix, fit.zoom, fit.zoom)
         shiftClipSpace(camera.projectionMatrix, fit.x, fit.y)
@@ -1001,7 +1029,9 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
       if (trial === null || trial < WIDEST_LENS_ZOOM) {
         const pose = rig.getPose()
         undo.push(() => void rig.setPose(pose, { animate: false }).catch(() => undefined))
-        rig.fit('all', { animate: false })
+        // The rig frames what "show only" has left. For the frame of the whole diagram the camera goes back as far as
+        // for everything: the set is lifted for this one call and laid back as it was, before anything is drawn.
+        withNothingTakenOut(whole, () => rig.fit('all', { animate: false }))
       }
     }
     const previousBefore = scene.onBeforeRender

@@ -129,6 +129,11 @@ export const LABELS_WAYS =
 /** What "layerNames" does to a picture: said by both doors. */
 export const LAYER_NAMES_WAY = '3D pictures of a diagram whose layer sheets are hidden: false leaves the names of the layers out, and the picture closes in on the shapes. Default true: the names stay.'
 
+/** What "only" does to a picture: said by both doors. */
+export const ONLY_WAY =
+  'Show these shapes alone (ids or labels), with the connectors between them, each where it stands in the picture of the whole diagram. ' +
+  'Pictures taken this way with the same size and camera line up shape for shape, so a diagram can be built up step by step. Nothing of the diagram changes.'
+
 /** What "projection" does to a picture: said by both doors. */
 export const PROJECTION_WAY = '3D pictures: "orthographic" draws the view without perspective, "perspective" with it, whatever the camera or the saved view says. Default: a preset camera has perspective, a saved view its own.'
 

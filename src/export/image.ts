@@ -3,7 +3,7 @@ import { workStill } from '../factory/workShown'
 import type { ID } from '../model/types'
 import { setLegendCorner } from '../scene/factory/stageText'
 import { useUI } from '../store/uiStore'
-import { beginCapture, clampCaptureSize, maxTextureSize, sizeAlone, stageSize, whenDiagramIsSteady, withCaptureLock } from './capture'
+import { beginCapture, clampCaptureSize, framingAsked, maxTextureSize, sizeAlone, stageSize, whenDiagramIsSteady, withCaptureLock } from './capture'
 import type { CaptureBackground, CaptureFraming, PixelSize } from './capture'
 import { blobToDataUrl } from './download'
 
@@ -106,7 +106,7 @@ export function captureImage(options: CaptureImageOptions = {}): Promise<Capture
     const requested = alone ?? resolveImageSize(options, stage, largest)
     const background = format === 'jpeg' && options.background === 'transparent' ? 'document' : options.background
 
-    const framing = options.framing === 'fit' ? 'fit' : 'view'
+    const framing = framingAsked(options.framing)
     let encoded: Promise<Blob | null>
     let size: PixelSize
     // Said before the first drawing and taken back when the picture is taken, as the run is put back (`hideRun`).

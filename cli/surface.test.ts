@@ -7,7 +7,7 @@ import type { RunningServer } from '../server'
 import { applyOps, createFromOps, FACTORY_LENS_IDS } from '../src/api'
 import { toFixText } from './commands/diagrams'
 import { inFlags } from './commands/factory'
-import { runOptionsInFlags } from './commands/output'
+import { optionsInFlags } from './commands/output'
 import { interfaceRefused, presentInWords, scenarioActions, scenarioRefusalInFlags, viewActions, workNamed } from './commands/view'
 import { EXIT } from './errors'
 import { noSuchStep, resultLine } from './format'
@@ -367,7 +367,7 @@ describe('superglass export --what', () => {
     expect(noWork.code).toBe(EXIT.refused)
     expect(noWork.err).toMatch(/^superglass: --work 100000 names no piece of work of this run\. There is no piece of work number 100000 in this run: they are numbered 1 to \d+, in the order they entered\.$/)
     expect((await arch3d(['export', 'ticket-line', '--what', 'results', '--scenario', 'Nope', '--format', 'md', '--out', '-', '--dir', dir])).err).toContain('superglass: --scenario "Nope" is not the id or the name of a scenario of this diagram.')
-    expect(runOptionsInFlags('Give either "options.beat" (a step) or "options.time" (a moment), not both.')).toBe('Give either --beat (a step) or --time (a moment), not both.')
+    expect(optionsInFlags('Give either "options.beat" (a step) or "options.time" (a moment), not both.', 'export')).toBe('Give either --beat (a step) or --time (a moment), not both.')
   })
 
   it('writes the design document as text with no browser and no server: to a file named as the app names it, or to standard output; an option of a run is refused by its flag', async () => {

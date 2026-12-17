@@ -4,7 +4,7 @@ import { browserKey, savedFields, saveJson } from '../../store/browserMemory'
 import { leanInUse } from '../../store/shellChoice'
 import { typedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
-import type { AnyView, UIState } from '../../store/uiStore'
+import type { AnyView, FactoryView, UIState } from '../../store/uiStore'
 
 /*
  * WHERE A PERSON IS in the simple UI (UI-v2): one of the views of AI factory, or Basic, which has no views. The
@@ -28,8 +28,33 @@ export function placeNow(): Place {
   return placeOf(useUI.getState())
 }
 
-/** Where a drawing is made: Build and a plain diagram. In every other place a run is read. */
-const DRAWN_IN: readonly Place[] = ['build', BASIC_PLACE]
+/** What a place is for the keys, one fact a column. */
+export interface PlaceFacts {
+  /** A drawing is made here, so names lead: Enter opens a name and a typed letter starts one. */
+  readonly namesLead: boolean
+  /** A run is watched here, so the arrow keys move the view, also while a shape is selected. */
+  readonly arrowsMoveView: boolean
+}
+
+const DRAWING_MADE: PlaceFacts = { namesLead: true, arrowsMoveView: false }
+const RUN_WATCHED: PlaceFacts = { namesLead: false, arrowsMoveView: true }
+
+/** One row a place. In Phases a move of a shape counts from the phase shown on, so the arrow keys stay the shape's. */
+const PLACE_FACTS: Readonly<Record<FactoryView | typeof BASIC_PLACE, PlaceFacts>> = {
+  build: DRAWING_MADE,
+  story: RUN_WATCHED,
+  simulate: RUN_WATCHED,
+  observe: RUN_WATCHED,
+  bottleneck: RUN_WATCHED,
+  movie: RUN_WATCHED,
+  phases: { namesLead: false, arrowsMoveView: false },
+  [BASIC_PLACE]: DRAWING_MADE,
+}
+
+/** What `place` is for the keys. A view that was added while the app ran has no row: a run is watched there. */
+export function placeFacts(place: Place): PlaceFacts {
+  return Object.hasOwn(PLACE_FACTS, place) ? PLACE_FACTS[place as keyof typeof PLACE_FACTS] : RUN_WATCHED
+}
 
 /**
  * Whether names lead in the open place: the simple UI is in use and a drawing is made here. It asks the interface
@@ -37,7 +62,16 @@ const DRAWN_IN: readonly Place[] = ['build', BASIC_PLACE]
  * key means one thing in a place: no line and no fault is asked. In the classic UI it is no before the store is read.
  */
 export function nameLeadsHere(): boolean {
-  return leanInUse() && DRAWN_IN.includes(placeNow())
+  return leanInUse() && placeFacts(placeNow()).namesLead
+}
+
+/**
+ * Whether the arrow keys move the view in the open place: the simple UI is in use and a run is watched here. As
+ * `nameLeadsHere`, it asks the interface and the place and not the selection, and in the classic UI it is no
+ * before the store is read.
+ */
+export function arrowsMoveViewHere(): boolean {
+  return leanInUse() && placeFacts(placeNow()).arrowsMoveView
 }
 
 /**
@@ -73,7 +107,7 @@ function letterDoes(singleKeys: boolean, drawingMade: () => boolean): LetterDoes
  * nothing of the commands.
  */
 export function letterDoesHere(singleKeys: boolean): LetterDoes {
-  return letterDoes(singleKeys, () => DRAWN_IN.includes(placeNow()))
+  return letterDoes(singleKeys, () => placeFacts(placeNow()).namesLead)
 }
 
 /*

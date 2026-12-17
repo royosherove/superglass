@@ -78,9 +78,9 @@ function OpenExportDialog() {
   const what = whatOf(settings, context)
   const format = formatOf(settings, context)
   const making = formatsToExport(settings, context)
-  const refused = useMovieRefused(what, format)
+  const refused = useMovieRefused(what)
   /** Why a format cannot be made here, by format. */
-  const cannot: Partial<Record<ExportFormat, string>> = refused && !unavailable[format] ? { ...unavailable, [format]: refused } : unavailable
+  const cannot: Partial<Record<ExportFormat, string>> = { ...refused, ...unavailable }
   const blocked = restsBecause(making, format, cannot, what)
   /** The settings as they are with another format in hand: what a ticked format is named and made with. */
   const withInHand = (one: ExportFormat) => ({ ...settings, format: one })

@@ -17,6 +17,6 @@ export const SHOWS_ADDS =
 export const LOOKS_WORN =
   'A shape that a step names under "looks" is drawn in Story with that name ("label") or fill colour ("style": { "fill": … }) from that step to the end, or until a later step gives it another or puts it back ("asDrawn": true); the drawing itself is not changed.'
 
-/** What "lights" says: which shapes and connectors take part in a step beside the work, and nothing of the work. */
+/** What "lights" does: which shapes and connectors a step lights in Story beside what the work touches, and nothing of the work. */
 export const LIGHTS_BESIDE =
-  'A shape or a connector that a step names under "lights" takes part in that step beside the work, which stays where it is: the list is of that step alone, moves no work and changes no run.'
+  'A shape or a connector that a step names under "lights" is lit in Story at that step, with what the work touches, and in every picture, slide and film of that step; the work stays where it is: the list is of that step alone, moves no work and changes no run.'

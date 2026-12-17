@@ -76,7 +76,7 @@ export function toCliError(error: unknown): CliError {
   if (typeof revision === 'number') details.revision = revision
   if (typeof opIndex === 'number') details.opIndex = opIndex
 
-  if (error.name === 'ServerUnreachable') return new CliError(error.message, EXIT.unavailable)
+  if (error.name === 'ServerUnreachable' || error.name === 'ServerOlder') return new CliError(error.message, EXIT.unavailable)
   if (error.name === 'OpError' || error.name === 'DocumentError') return new CliError(error.message, EXIT.refused, details)
   // WorkspaceError, ExportError and ServerError all carry the HTTP status their failure maps to.
   const status = field(error, 'status')

@@ -235,7 +235,11 @@ describe('the text of a story that holds lights', () => {
     expect(scenarioOutline(ticketLine()).join('\n')).not.toContain('lights')
   })
 
-  it('the sentence says what the field is and nothing of the stage', () => {
-    expect(LIGHTS_BESIDE).toBe('A shape or a connector that a step names under "lights" takes part in that step beside the work, which stays where it is: the list is of that step alone, moves no work and changes no run.')
+  it('the sentence names the field and says what is seen of it in Story, and the page for a caller says it to the letter, once', () => {
+    expect(LIGHTS_BESIDE).toContain('"lights"')
+    expect(LIGHTS_BESIDE).toMatch(/lit in Story at that step/)
+    expect(LIGHTS_BESIDE).toMatch(/moves no work and changes no run\.$/)
+    const page = readFileSync(new URL('../../docs/api.md', import.meta.url), 'utf8').replace(/\s+/g, ' ')
+    expect(page.split(LIGHTS_BESIDE.replace('"lights"', '`lights`'))).toHaveLength(2)
   })
 })

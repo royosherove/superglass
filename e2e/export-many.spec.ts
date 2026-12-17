@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Download } from '@playwright/test'
-import { appIsUp, openApp } from './helpers.ts'
+import { EXPORT, MAKE_MOVIE } from '../src/ui/factory/movie/buttons.ts'
+import { appIsUp, openApp, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
 /** First bytes every file of a format starts with. */
@@ -192,6 +193,64 @@ test('the choices of the Export window are still there after the page is loaded 
   // The story is on PowerPoint, as it was left.
   await entry('The story').click()
   await inHandAlone('pptx')
+
+  expect(downloads).toBe(0)
+  expect(errors).toEqual([])
+})
+
+test('on The movie a ticked format that the movie is too long for rests Export and is named with its reason, whichever format is in hand; unticked, Export is live again', async ({ page }) => {
+  const errors = await openApp(page, 'sample=ai-software-factory&mode=2d&view=movie')
+  let downloads = 0
+  page.on('download', () => downloads++)
+
+  // A movie of the story, made on the Movie card, is longer than a GIF can be; "Export" on the card opens the window on it.
+  const onCard = (name: string) => page.locator('.movie-card').getByRole('button', { name, exact: true })
+  await viewAtRest(page)
+  await onCard(MAKE_MOVIE).click()
+  await onCard(EXPORT).click()
+  const dialog = page.getByRole('dialog', { name: 'Export' })
+  const row = (format: string) => dialog.locator(`[role="option"][data-format="${format}"]`)
+  const ticked = dialog.locator('[role="option"][aria-checked="true"]')
+  const button = dialog.getByRole('button', { name: /^Export/ })
+  const alert = dialog.getByRole('alert')
+
+  // As it opens: MP4 in hand, ticked alone; nothing is said and Export is live.
+  await expect(dialog.getByRole('radio', { name: 'The movie', exact: true })).toHaveAttribute('aria-checked', 'true')
+  await expect(row('mp4')).toBeFocused()
+  await expect(ticked).toHaveCount(1)
+  await expect(row('mp4')).toHaveAttribute('aria-checked', 'true')
+  await expect(alert).toHaveCount(0)
+  await expect(button).toHaveText(/^Export MP4/)
+  await expect(button).toBeEnabled()
+
+  // GIF in hand and ticked beside MP4: the reason stands as it is and Export rests.
+  await page.keyboard.press('End')
+  await expect(row('gif')).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(ticked).toHaveCount(2)
+  await expect(row('gif')).toHaveAttribute('aria-checked', 'true')
+  await expect(alert).toHaveText(/^This movie is longer than a GIF can be \(1 minute\)\. /)
+  await expect(button).toBeDisabled()
+
+  // MP4 in hand, both ticked: the reason is still there, after the name of the format it is about; Enter makes nothing.
+  await page.keyboard.press('Home')
+  await expect(row('mp4')).toBeFocused()
+  await expect(ticked).toHaveCount(2)
+  await expect(alert).toHaveText(/^GIF: This movie is longer than a GIF can be \(1 minute\)\. /)
+  await expect(button).toHaveText(/^Export 2 files/)
+  await expect(button).toBeDisabled()
+  await page.keyboard.press('Enter')
+  await expect(dialog).toBeVisible()
+
+  // GIF unticked: nothing is said and Export makes the MP4.
+  await page.keyboard.press('End')
+  await page.keyboard.press('Space')
+  await page.keyboard.press('Home')
+  await expect(ticked).toHaveCount(1)
+  await expect(row('mp4')).toHaveAttribute('aria-checked', 'true')
+  await expect(alert).toHaveCount(0)
+  await expect(button).toHaveText(/^Export MP4/)
+  await expect(button).toBeEnabled()
 
   expect(downloads).toBe(0)
   expect(errors).toEqual([])

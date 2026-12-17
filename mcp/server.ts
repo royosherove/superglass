@@ -24,12 +24,13 @@ import { EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
 import { isOwnFolder } from '../server/agent/scratch'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
-import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, A_CAMERA_IS_OF_THE_3D_VIEW, LYING_NAMES_ARE_SMALL, PROJECTION_WAY, drawnWithoutPerspective, isFlatView, namesShownLying } from '../server/pictureNames'
+import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, A_CAMERA_IS_OF_THE_3D_VIEW, LYING_NAMES_ARE_SMALL, ONLY_WAY, PROJECTION_WAY, drawnWithoutPerspective, isFlatView, namesShownLying } from '../server/pictureNames'
 import { PROJECTIONS } from '../src/model/choices'
 import { fileEndsRead } from '../src/model/fileEnds'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
 import { READY_STATES, STATE_MAX_LENGTH } from '../src/model/shapeState'
 import { connectorIn, shapeIn } from '../src/model/neighbours'
+import { lightsOf } from '../src/model/stepFields'
 import { phasesOf } from '../src/model/phases'
 import type { LoopLogic } from '../src/model/loopLogic'
 import type { ArchDocument, NodeItem, Projection } from '../src/model/types'
@@ -104,6 +105,14 @@ const SCREENSHOT = PICTURE_SIZE
 const READABLE_SPAN = 2200
 /** How many shapes one picture may be asked to close in on. */
 const SHAPES_ASKED_MOST = 200
+/** How many shapes one picture may be asked to show alone. */
+const ONLY_ASKED_MOST = 2000
+/** The shapes that a picture shows alone, where they stand in the picture of the whole diagram: the field of both picture tools. */
+const onlyAsked = z.array(z.string().min(1)).min(1).max(ONLY_ASKED_MOST).optional().describe(ONLY_WAY)
+
+/** What the server refuses of a picture, with the fields that it names as the API takes them ("options.shapes") said as screenshot_diagram takes them. */
+const inPictureFields = (message: string): string =>
+  message.replace(/"options\.(layer|shapes|only|layerNames|projection|diagram|scenario|beat|time|part|whatIf|lens|work|width|height|movie|second)"/g, '"$1"')
 
 /** The longer side of the box these shapes stand in, in the drawing's units. */
 function reach(shapes: readonly NodeItem[]): number {
@@ -114,7 +123,8 @@ function reach(shapes: readonly NodeItem[]): number {
 
 /**
  * What the answer of a picture of a step ends with when the picture shows the whole drawing: the shapes the
- * step lights, said small where they take less than a third of the drawing's longer side, and the call that
+ * step lights (those the work touches, then those it names under `lights` and the two ends of each connector it
+ * names there), said small where they take less than a third of the drawing's longer side, and the call that
  * closes in on them. Read from the document's own steps, which a
  * run tells one stop each unless a step is told with the one before it (hops and no caption): from there on
  * the count of stops is the run's, so no shape is named. Null for a scenario with no such step.
@@ -135,6 +145,12 @@ export function stepCloseIn(document: ArchDocument, asked: { scenario?: string; 
     return edge ? (hop.back ? [edge.target.nodeId, edge.source.nodeId] : [edge.source.nodeId, edge.target.nodeId]) : []
   })
   if (step.at && here(step.at.diagram)) ends.push(step.at.node)
+  const beside = lightsOf([step], asked.diagram)
+  ends.push(...beside.nodes)
+  for (const id of beside.edges) {
+    const edge = content ? connectorIn(content.edges, id) : undefined
+    if (edge) ends.push(edge.source.nodeId, edge.target.nodeId)
+  }
   const lit = toldAlone && content ? [...new Set(ends)].flatMap((id) => shapeIn(content.nodes, id) ?? []) : []
   if (lit.length === 0) return `Step ${asked.beat} is small in a picture of the whole drawing: add "shapes" with the ids of the step's shapes to close in on it.`
   // A label is a stranger's words in an answer an agent reads, and so is an id: each is said as a quotation, and a few of them.
@@ -153,6 +169,7 @@ interface PictureAsked {
   camera?: string
   layer?: string
   shapes?: string[]
+  only?: string[]
   labels?: (typeof LABELS_ASKED)[number]
   layerNames?: boolean
   projection?: Projection
@@ -180,12 +197,13 @@ interface PictureSize {
  * where the tool was given a word on them.
  */
 export function pictureOptions(asked: PictureAsked, size: PictureSize, staged: boolean): ExportRequestOptions {
-  const { view, camera, layer, shapes, labels, layerNames, projection, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
+  const { view, camera, layer, shapes, only, labels, layerNames, projection, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
   const exportOptions: ExportRequestOptions = { ...size, mode: view ?? '3d' }
   if (camera !== undefined) exportOptions.view = camera
   if (diagram !== undefined) exportOptions.diagram = diagram
   if (layer !== undefined) exportOptions.layer = layer
   if (shapes !== undefined) exportOptions.shapes = shapes
+  if (only !== undefined) exportOptions.only = only
   if (!isFlatView({ mode: view, camera, views: [] })) exportOptions.labelMode = labels ?? 'billboard'
   if (layerNames !== undefined) exportOptions.layerNames = layerNames
   if (projection !== undefined) exportOptions.projection = projection
@@ -204,12 +222,14 @@ export function pictureOptions(asked: PictureAsked, size: PictureSize, staged: b
 /**
  * What the picture tool says under a picture, a line each: which diagram it is of and how it was taken, that a
  * wide diagram has small labels, what the check finds in that diagram, what the picture does to names, and the
- * shapes that a step lights.
+ * shapes that a step lights. `alone`: how many shapes a picture asked with "only" shows, as the server counted
+ * them and said with the picture: a label names every shape that wears it, so the names are not counted.
  */
-export function pictureLines(name: string, asked: PictureAsked, size: PictureSize, staged: boolean, exportOptions: Pick<ExportRequestOptions, 'labelMode'>, checked: Pick<CheckedDiagram, 'findings' | 'checked' | 'notChecked'>, fetched: Pick<FetchedDiagram, 'document'>): string[] {
+export function pictureLines(name: string, asked: PictureAsked, size: PictureSize, staged: boolean, exportOptions: Pick<ExportRequestOptions, 'labelMode'>, checked: Pick<CheckedDiagram, 'findings' | 'checked' | 'notChecked'>, fetched: Pick<FetchedDiagram, 'document'>, alone?: number): string[] {
   const { view, camera, layer, shapes, labels, projection, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
   const running = staged ? workOfPictureText({ scenario, time, beat, part, whatIf, lens, work }) : ''
-  const closeUp = layer !== undefined ? `, layer ${show(layer)} alone` : shapes !== undefined ? `, closed in on ${shapes.length} ${shapes.length === 1 ? 'shape' : 'shapes'}` : ''
+  const shownAlone = alone === undefined ? '' : `, ${alone} ${alone === 1 ? 'shape alone, where it stands' : 'shapes alone, where they stand'} in the whole diagram`
+  const closeUp = layer !== undefined ? `, layer ${show(layer)} alone` : shapes !== undefined ? `, closed in on ${shapes.length} ${shapes.length === 1 ? 'shape' : 'shapes'}` : shownAlone
   const shown = diagram === undefined ? undefined : [...checked.checked, ...checked.notChecked].find((row) => row.diagram === diagram || row.name === diagram)
   const inside = (shown?.diagram ? innerDiagram(fetched.document, shown.diagram) : undefined) ?? fetched.document
   const picture = { mode: view, camera, views: inside.views }
@@ -1447,6 +1467,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
             background: z.string().optional().describe('"document" (default), "transparent" or a #rrggbb colour.'),
             diagram: z.string().optional().describe('Export the diagram inside a shape: a sub-diagram id such as "g1".'),
             layer: z.string().optional().describe('Export one layer only: its name or id.'),
+            only: onlyAsked,
             includeSubDiagrams: z.boolean().optional().describe('pptx and pdf: a section for each diagram inside a shape. Default true.'),
             perLayer: z.boolean().optional().describe('pptx and pdf: a slide or page per layer. Default true.'),
             fontFace: z.string().optional().describe('pptx: the font of all text. Default Arial Narrow.'),
@@ -1524,7 +1545,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Look at a diagram',
       description:
-        'Take a picture of a diagram and get it back as an image, so you can see what you drew. Use it after every round of changes. "2d" is the flat view from above, the best one for judging the layout; "3d" (default) shows the layers stacked in space, with names turned to face the camera, but for the name under a picture shape, which still lies ("labels" says which). The whole diagram is shown unless you close in: "layer" shows one layer alone, "shapes" frames the shapes you name; use them when the diagram is large, because labels in a picture of everything are then too small to read. ' +
+        'Take a picture of a diagram and get it back as an image, so you can see what you drew. Use it after every round of changes. "2d" is the flat view from above, the best one for judging the layout; "3d" (default) shows the layers stacked in space, with names turned to face the camera, but for the name under a picture shape, which still lies ("labels" says which). The whole diagram is shown unless you close in: "layer" shows one layer alone, "shapes" frames the shapes you name; use them when the diagram is large, because labels in a picture of everything are then too small to read. "only" shows the shapes you name alone, where they stand in the picture of the whole diagram. ' +
         'With "movie" (or "second") the picture is ONE FRAME OF A MOVIE\'S FILM at that second, as the film\'s file has it: the camera on the movie\'s path, the step told then, its caption unless the movie has none. Look at a few seconds of a movie you authored before you say it is done; get_factory with "only": "movies" gives each camera mark\'s second. It is told to that second frame by frame: a late second takes longer. ' +
         'With "scenario" (or "part", "whatIf", "lens", "work") the picture is of the AI factory\'s stage with a run on it: the work at a step or a moment, the lens with its legend, the plates and the caption, since all of them are in the scene. The answer also lists what check_diagram finds, in words. Takes a second or two. ' +
         `${CLOSE_IN_ON_STEP} While a step is lit the rest steps back to a level reckoned from the drawing's background (about 0.47 on near-black, 0.67 on paper), or to the drawing's own "dimLevel" (setSettings: 0.1 to 0.9, or "auto"); 0.25 gives what every drawing had before.`,
@@ -1534,6 +1555,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         camera: z.string().optional().describe('3D only: "iso" (default), "top", "front", "side", or the name or id of a saved view.'),
         layer: z.string().optional().describe('Show this layer alone, filling the picture: its name or id. The other layers are hidden in the picture only.'),
         shapes: z.array(z.string().min(1)).min(1).max(SHAPES_ASKED_MOST).optional().describe(`Close in on these shapes (ids or labels): the picture frames them and what lies between them. ${CLOSE_IN_ON_STEP}`),
+        only: onlyAsked,
         labels: z.enum(LABELS_ASKED).optional().describe(`3D only, how shape names and zone titles are drawn. ${LABELS_WAYS} ${LABELS_NEVER_REACH}`),
         layerNames: z.boolean().optional().describe(LAYER_NAMES_WAY),
         projection: z.enum(PROJECTIONS_ASKED).optional().describe(PROJECTION_WAY),
@@ -1552,15 +1574,15 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ id, view, camera, layer, shapes, labels, layerNames, projection, width, height, diagram, scenario, beat, time, part, whatIf, lens, work, movie, second }) =>
+    async ({ id, view, camera, layer, shapes, only, labels, layerNames, projection, width, height, diagram, scenario, beat, time, part, whatIf, lens, work, movie, second }) =>
       onDiagram(id, async (client, name) => {
         if (movie !== undefined || second !== undefined) {
           // One frame of a movie's film: the film is the movie's own (its story, its view mode, its camera), so nothing of the diagram's picture goes with it.
-          const beside = Object.entries({ view, camera, layer, shapes, labels, layerNames, projection, diagram, scenario, beat, time, part, whatIf, lens, work }).filter(([, given]) => given !== undefined)
+          const beside = Object.entries({ view, camera, layer, shapes, only, labels, layerNames, projection, diagram, scenario, beat, time, part, whatIf, lens, work }).filter(([, given]) => given !== undefined)
           if (beside.length > 0) throw new Error(`A picture of a movie's film is of the film as it is told: leave ${beside.map(([word]) => `"${word}"`).join(', ')} out ("width" and "height" may stay).`)
           // The server's refusal names the API's fields: here they are this tool's own "second" and "movie".
           const inThisToolsWords = (error: unknown): never => {
-            throw new Error((error instanceof Error ? error.message : String(error)).replace(/"options\.(second|movie)"/g, '"$1"'))
+            throw new Error(inPictureFields(error instanceof Error ? error.message : String(error)))
           }
           const film = await client
             .export(name, 'png', { what: 'movie', ...(second === undefined ? {} : { second }), ...(movie === undefined ? {} : { movie }), ...(width === undefined ? {} : { width }), ...(height === undefined ? {} : { height }) })
@@ -1574,19 +1596,21 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         }
         const size = { width: width ?? SCREENSHOT.width, height: height ?? SCREENSHOT.height }
         const staged = [scenario, beat, time, part, whatIf, lens, work].some((given) => given !== undefined)
-        const asked = { view, camera, layer, shapes, labels, layerNames, projection, diagram, scenario, beat, time, part, whatIf, lens, work }
+        const asked = { view, camera, layer, shapes, only, labels, layerNames, projection, diagram, scenario, beat, time, part, whatIf, lens, work }
         const exportOptions = pictureOptions(asked, size, staged)
         let file
         try {
-          file = await client.export(name, 'png', exportOptions)
+          file = await client.export(name, 'png', exportOptions, '"only"')
         } catch (error) {
+          // What the server refuses it says in the API's fields ("options.only"): here they are this tool's own.
+          if (error instanceof ServerError && error.status === 400 && (beat === undefined || error.steps === undefined)) throw new Error(inPictureFields(error.message), { cause: error })
           // A step that is not there. The server counts steps from 0; this tool numbers them from 1, as the outline does.
           if (beat === undefined || !(error instanceof ServerError) || error.steps === undefined) throw error
           throw new Error(noSuchStep('"beat"', beat, error.steps, scenario ? show(scenario) : 'the first scenario', ' Leave "beat" out for a picture of the stage.', error.following), { cause: error })
         }
         // What the picture cannot be trusted to show at this size, in words: which diagram it is of, the check of THAT diagram, and what this picture does to names.
         const [checked, fetched] = await Promise.all([client.check(name), client.get(name)])
-        const lines = pictureLines(name, asked, size, staged, exportOptions, checked, fetched)
+        const lines = pictureLines(name, asked, size, staged, exportOptions, checked, fetched, file.only)
         return {
           content: [
             { type: 'image', data: Buffer.from(file.bytes).toString('base64'), mimeType: 'image/png' },

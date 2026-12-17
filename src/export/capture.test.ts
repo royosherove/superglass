@@ -27,6 +27,8 @@ import {
   FIT_MARGIN,
   fitFrame,
   framedPoints,
+  FRAMINGS,
+  framingAsked,
   hideCutNames,
   frameTurn,
   inkBackground,
@@ -36,6 +38,7 @@ import {
   stillFit,
   textBeingLaidOut,
   TURN_MARGIN,
+  withNothingTakenOut,
   whenDiagramIsSteady,
   withCaptureLock,
   captionBand,
@@ -572,6 +575,42 @@ describe('framedPoints', () => {
   })
 })
 
+describe('framingAsked', () => {
+  it('knows the view, the fit and the frame of the whole diagram, and reads every other word as the view', () => {
+    expect(FRAMINGS).toEqual(['view', 'fit', 'whole'])
+    for (const frame of FRAMINGS) expect(framingAsked(frame)).toBe(frame)
+    for (const other of [undefined, null, '', 'Whole', 'only', 3, {}]) expect(framingAsked(other)).toBe('view')
+  })
+})
+
+describe('withNothingTakenOut', () => {
+  afterEach(() => useUI.setState({ shownNodeIds: null }))
+
+  it('for the frame of the whole diagram the step finds nothing taken out, and the set lies as it was afterwards, also where the step ends in a failure', () => {
+    const taken = ['n_b']
+    useUI.setState({ shownNodeIds: taken })
+    const found: unknown[] = []
+    withNothingTakenOut(true, () => void found.push(useUI.getState().shownNodeIds))
+    expect(found).toEqual([null])
+    expect(useUI.getState().shownNodeIds).toBe(taken)
+    expect(() =>
+      withNothingTakenOut(true, () => {
+        throw new Error('no fit')
+      }),
+    ).toThrow('no fit')
+    expect(useUI.getState().shownNodeIds).toBe(taken)
+  })
+
+  it('for another frame the step finds the set as it is', () => {
+    const taken = ['n_b']
+    useUI.setState({ shownNodeIds: taken })
+    const found: unknown[] = []
+    withNothingTakenOut(false, () => void found.push(useUI.getState().shownNodeIds))
+    expect(found).toEqual([taken])
+    expect(useUI.getState().shownNodeIds).toBe(taken)
+  })
+})
+
 describe('stagePoints', () => {
   afterEach(() => {
     keepLayerNames(true)
@@ -625,6 +664,14 @@ describe('stagePoints', () => {
     useUI.setState({ shownNodeIds: ['n_b'] })
     expect(widest(stagePoints())).toBe(380)
     expect(widest(stagePoints({ camera: cameraAt(5000), stage }))).toBe(380)
+  })
+
+  it('for the frame of the whole diagram it counts what it counts with nothing taken out, point for point, while "show only" is on', () => {
+    onStage()
+    const everything = stagePoints()
+    useUI.setState({ shownNodeIds: ['n_b'] })
+    expect(stagePoints()).not.toEqual(everything)
+    expect(stagePoints(undefined, true)).toEqual(everything)
   })
 
   it('counts the sheets for a camera that goes round with "show only" on, when the whole stack is in its first frame', () => {
@@ -792,6 +839,16 @@ describe('stillFit', () => {
     camera.updateMatrixWorld()
     return camera
   }
+
+  it('for the frame of the whole diagram a still is fitted as with nothing taken out while "show only" is on: the names of the layers are counted', () => {
+    onStage()
+    const camera = cameraFrom(30, 35)
+    const everything = stillFit(camera, stage)
+    expect(everything).not.toBeNull()
+    useUI.setState({ shownNodeIds: ['n_b'] })
+    expect(stillFit(camera, stage)).not.toEqual(everything)
+    expect(stillFit(camera, stage, 0, stagePoints(undefined, true), true)).toEqual(everything)
+  })
 
   /** How far past the margin of a fitted frame the name that reaches furthest lands, as a part of half the frame: nought or less when every name is whole inside the margin. */
   function pastTheMargin(doc: ArchDocument, camera: THREE.PerspectiveCamera, fit: { zoom: number; x: number; y: number }, of = stage): number {

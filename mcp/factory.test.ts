@@ -170,10 +170,11 @@ describe('the factory tools', () => {
     const far = await call('screenshot_diagram', { id: 'ticket-line', beat: 100, view: '2d' })
     expect(far.isError).toBe(true)
     expect(far.text).toBe('"beat" 100 is not a step of the first scenario: its run has 6 steps, and "beat" numbers them from 1 to 6.')
-    // Another refusal of a picture comes through as the server said it.
+    // Another refusal of a picture comes through as the server said it, by the field of this tool.
     const unknown = await call('screenshot_diagram', { id: 'ticket-line', scenario: 'Nope', beat: 2 })
     expect(unknown.isError).toBe(true)
-    expect(unknown.text).toContain('"options.scenario" "Nope" is not the id or the name of a scenario of this diagram.')
+    expect(unknown.text).toContain('"scenario" "Nope" is not the id or the name of a scenario of this diagram.')
+    expect(unknown.text).not.toContain('options.')
   })
 
   it('show_scenario sends the tab to AI factory, the view and the scenario, plays or goes to a step, and says whether anyone saw it', async () => {

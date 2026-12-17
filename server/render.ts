@@ -144,6 +144,12 @@ export interface ExportRequestOptions {
   /** Pictures: close in on these shapes (ids or labels) instead of showing the whole diagram. */
   shapes?: string | string[]
   /**
+   * Pictures of the diagram itself: these shapes alone (ids or labels) with the connectors between them, in the
+   * frame of the picture of the whole diagram. The page that draws the picture takes the others out of sight; the
+   * diagram is not changed.
+   */
+  only?: string | string[]
+  /**
    * Pictures: how shape names and zone titles are drawn: lying `flat` as the diagram has them, as a `billboard`
    * facing the camera, or as the `document` is set. Where it says that they lie, the page's readable names
    * are off (server/pictureNames.ts); with no word here the picture is as the page draws it.
@@ -199,6 +205,8 @@ export interface ExportedFile {
   renderer: 'node' | 'browser'
   /** What whoever asked is told with the file: the stored pictures that are not here (server/files.ts). */
   said?: string
+  /** A picture that was asked with `options.only`: how many shapes it shows alone. Whoever asked reads by it that the option was taken. */
+  only?: number
 }
 
 /** Thrown when an export cannot be done. `status` is the HTTP status it maps to. */
@@ -713,6 +721,73 @@ function layersAsked(doc: ArchDocument, options: ExportRequestOptions): string[]
   return options.layer === undefined ? undefined : doc.layers.filter((l) => l.visible).map((l) => l.id)
 }
 
+/** A label as a name finds it: without its case and its runs of blanks. */
+const asNamed = (label: string): string => label.replace(/\s+/g, ' ').trim().toLowerCase()
+
+/**
+ * The ids of the shapes that a field of a request names, each once, in the order in which the names find them: an
+ * id before a label, and a label that several shapes wear names them all. Each shape is looked at once, however
+ * many names there are, and the ids are never more than the shapes of the diagram. `field` is the option that is
+ * said back where a name finds no shape.
+ */
+export function shapesNamed(doc: ArchDocument, written: readonly unknown[], field: 'shapes' | 'only'): string[] {
+  const ids = new Set<string>()
+  const byLabel = new Map<string, string[]>()
+  for (const node of Object.values(doc.nodes)) {
+    ids.add(node.id)
+    const label = asNamed(node.label)
+    const wearers = byLabel.get(label)
+    if (wearers) wearers.push(node.id)
+    else byLabel.set(label, [node.id])
+  }
+  const named = new Set<string>()
+  for (const name of written) {
+    if (typeof name === 'string' && ids.has(name)) {
+      named.add(name)
+      continue
+    }
+    const text = typeof name === 'string' ? asNamed(name) : ''
+    const hits = text === '' ? undefined : byLabel.get(text)
+    if (!hits) throw new ExportError(`"options.${field}" ${show(name)} is not the id or the label of a shape in this diagram.`)
+    for (const id of hits) named.add(id)
+    // A label brings its wearers once: named again, it has none left to bring.
+    byLabel.set(text, [])
+  }
+  return [...named]
+}
+
+/** The formats that are a picture: what "only" is for. */
+const PICTURES: readonly ExportFormat[] = ['png', 'jpeg', 'webp']
+
+/**
+ * The shapes that `options.only` shows alone, by id, and how many of them are on a layer that is shown: the
+ * shapes of the picture. Null where it was not asked. Refuses, before a browser is asked, what is no list of
+ * names, what closes in (the frame is that of the whole diagram), what is no picture of the diagram as it is
+ * drawn, and a set of which nothing would be in the picture.
+ */
+function onlyAsked(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, what: ExportWhat, ofARun: (typeof RUN_OPTIONS)[number] | undefined): { ids: string[]; shown: number } | null {
+  const { only } = options
+  if (only === undefined) return null
+  const written: readonly unknown[] = Array.isArray(only) ? only : [only]
+  if (written.length === 0 || written.some((name) => typeof name !== 'string' || name.trim() === '')) {
+    throw new ExportError('"options.only" must be the id or the label of a shape, or a list of them.')
+  }
+  const closesIn = options.shapes !== undefined ? 'shapes' : options.layer !== undefined ? 'layer' : undefined
+  if (closesIn) throw new ExportError(`"options.only" keeps the frame of the whole diagram and "options.${closesIn}" closes in: send one of the two.`)
+  const notAsDrawn = ofARun ?? (options.movie !== undefined ? 'movie' : options.second !== undefined ? 'second' : what !== 'diagram' ? 'what' : undefined)
+  if (notAsDrawn) throw new ExportError(`"options.only" is for a picture of the diagram as it is drawn: leave "options.${notAsDrawn}" out.`)
+  if (!PICTURES.includes(format)) throw new ExportError(`"options.only" is for a picture (${PICTURES.join(', ')}), not for ${format}.`)
+  const shapes = Object.keys(doc.nodes).length
+  if (written.length > shapes) {
+    throw new ExportError(`"options.only" names ${written.length.toLocaleString('en-US')} shapes and this diagram has ${shapes.toLocaleString('en-US')}.`)
+  }
+  const named = shapesNamed(doc, written, 'only')
+  const shownLayers = new Set(doc.layers.filter((layer) => layer.visible).map((layer) => layer.id))
+  const shown = named.filter((id) => shownLayers.has(doc.nodes[id].layerId)).length
+  if (shown === 0) throw new ExportError('No shape of "options.only" is on a layer that is shown, so the picture would be empty.')
+  return { ids: named, shown }
+}
+
 function firstLine(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)).split('\n')[0].trim()
 }
@@ -720,7 +795,7 @@ function firstLine(error: unknown): string {
 /** The slice of `window.__app` the export page uses. */
 interface PageApp {
   useDoc: { getState: () => { setDocument: (doc: unknown) => void; doc: { views: Array<{ id: string; name: string; pose: CameraPose }> } } }
-  useUI?: { getState: () => { setScenario?: (id: string | null) => void; setLens?: (lens: string) => void; setNames?: (on: boolean) => void } }
+  useUI?: { getState: () => { setScenario?: (id: string | null) => void; setLens?: (lens: string) => void; setNames?: (on: boolean) => void; showOnly?: (shapes: string[]) => void } }
   /** The one writer of whether the names of the layers stay while the sheets are hidden: there in a build that knows `options.layerNames`. */
   chooseLayerNames?: (shown: 'never') => void
   /** The AI factory side: there once the app has loaded it. */
@@ -754,6 +829,8 @@ interface PageApp {
     exportDiagram: (format: string, options?: Record<string, unknown>) => Promise<{ blob: Blob; filename: string }>
     /** The app's table of what can be exported: there in a build that knows `options.what`. */
     EXPORT_WHAT?: unknown
+    /** The frames a picture can be asked with: `whole` is among them in a build that knows `options.only`. */
+    FRAMINGS?: readonly string[]
   }
 }
 
@@ -770,6 +847,8 @@ interface PageJob {
    * playback action that follows a piece of work, as the server resolved it.
    */
   run: { scenario: string; beat: number | null; time: number | null; still: boolean; view: 'story' | 'simulate'; part: 'lead' | 'load' | null; whatIf: string | null; lens: string | null; follow: UiAction | null } | null
+  /** The shapes to show alone, by id, in the frame of the whole diagram. Absent: every shape is shown. */
+  only?: string[]
   settle: number
   /** `document`: every shape name and zone title is drawn once, as the document has it. Absent: the page's own switch for the readable names stands. */
   names?: 'document'
@@ -788,6 +867,7 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; filename: s
   const held = window as unknown as Record<string, PageApp | undefined>
   const app = (held.__app ?? held.__arch3d)!
   const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+  const old = (what: string): Error => new Error(`This build of the web app cannot ${what}. Build the app again ("npm run build").`)
   // Before the document is laid: the readable names are on in every new browser, and no name may be drawn with them first.
   if (job.names === 'document') app.useUI?.getState().setNames?.(false)
   // Before the document is laid too: the fit of its first frame asks whether the names of the layers are on the stage. The choice is kept by this page's browser alone, which ends with the picture.
@@ -817,6 +897,13 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; filename: s
     await pause(50)
     camera.fit(job.focus, { animate: false })
   }
+  if (job.only) {
+    // A build from before the frame of the whole diagram would read it as the view and hand back another picture, and nobody would be told.
+    const showOnly = app.useUI?.getState().showOnly
+    if (!showOnly || !app.exportApi.FRAMINGS?.includes('whole')) throw old('show some shapes alone')
+    // The camera stands as for the picture of the whole diagram: the others go out of sight by the page's own "Show only", which ends with this page.
+    showOnly(job.only)
+  }
   if (job.run) {
     // The work of a run at one moment: the scenario is taken in hand, the run is worked out, the playhead put there.
     for (let waited = 0; !app.factory && waited < 10_000; waited += 50) await pause(50)
@@ -825,7 +912,6 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; filename: s
     setScenario(job.run.scenario)
     await pause(50)
     const playback = (): ReturnType<NonNullable<PageApp['factory']>['useRun']['getState']> => app.factory!.useRun.getState()
-    const old = (what: string): Error => new Error(`This build of the web app cannot ${what}. Build the app again ("npm run build").`)
     // A build from before "what" would hand back the diagram's own export, and nobody would be told.
     if (job.options.what !== undefined && job.options.what !== 'diagram' && !app.exportApi.EXPORT_WHAT) throw old('export the story or the results of a scenario')
     // The part, the what-if and the lens, through the app's own stores, as a person's choice would go.
@@ -950,23 +1036,17 @@ export class Exporter {
       for (const node of Object.values(doc.nodes)) if (wanted.includes(node.layerId)) focus.add(node.id)
     }
     if (options.shapes !== undefined) {
-      const nodes = Object.values(doc.nodes)
-      const named = (Array.isArray(options.shapes) ? options.shapes : [options.shapes]).map((written) => {
-        const text = typeof written === 'string' ? written.replace(/\s+/g, ' ').trim().toLowerCase() : ''
-        const found = nodes.filter((n) => n.id === written)
-        const hits = found.length > 0 ? found : nodes.filter((n) => text !== '' && n.label.replace(/\s+/g, ' ').trim().toLowerCase() === text)
-        if (hits.length === 0) throw new ExportError(`"options.shapes" ${show(written)} is not the id or the label of a shape in this diagram.`)
-        return hits.map((n) => n.id)
-      })
+      const named = shapesNamed(doc, Array.isArray(options.shapes) ? options.shapes : [options.shapes], 'shapes')
       focus.clear()
-      for (const id of named.flat()) focus.add(id)
+      for (const id of named) focus.add(id)
     }
     // What is exported (13): the diagram, or of an AI factory its story, its results, a trace or the factory as text.
     const what = options.what ?? 'diagram'
     if (!isExportWhat(what)) throw new ExportError(`"options.what" must be one of ${Object.keys(EXPORT_WHATS).join(', ')}; got ${show(what)}.`)
     if (!EXPORT_WHATS[what].formats.includes(format)) throw new ExportError(notExportedAs(what, format))
-    const filmed = what === 'movie' ? filmAsked(doc, format, options) : null
     const given = RUN_OPTIONS.find((key) => options[key] !== undefined)
+    const only = onlyAsked(doc, format, options, what, given)
+    const filmed = what === 'movie' ? filmAsked(doc, format, options) : null
     // Every text of the table is written here, with no browser.
     const asText = (words: string, filename: string): ExportedFile => ({ bytes: new TextEncoder().encode(words), mime: EXPORT_FORMATS.md.mime, filename, renderer: 'node' })
     // Named as the app names the file that it saves. Its own sentence refuses a diagram inside, with every other option.
@@ -995,8 +1075,8 @@ export class Exporter {
       const bytes = await this.inNode(doc, format, options)
       return { bytes, mime, filename, renderer: 'node', ...inHand.told }
     }
-    const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run, gone)
-    return { bytes: rendered, mime, filename, renderer: 'browser', ...inHand.told }
+    const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run, only?.ids ?? null, gone)
+    return { bytes: rendered, mime, filename, renderer: 'browser', ...inHand.told, ...(only ? { only: only.shown } : {}) }
   }
 
   private async inNode(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions): Promise<Uint8Array> {
@@ -1099,18 +1179,18 @@ export class Exporter {
     return this.browser
   }
 
-  private inBrowser(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], gone?: () => boolean): Promise<Uint8Array> {
-    const job = this.line.then(() => this.render(doc, format, options, focus, run, gone))
+  private inBrowser(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], only: string[] | null, gone?: () => boolean): Promise<Uint8Array> {
+    const job = this.line.then(() => this.render(doc, format, options, focus, run, only, gone))
     this.line = job.catch(() => undefined)
     return job
   }
 
-  private async render(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], gone?: () => boolean): Promise<Uint8Array> {
+  private async render(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], only: string[] | null, gone?: () => boolean): Promise<Uint8Array> {
     const appUrl = this.appUrl()
     if (!appUrl) {
       throw new ExportError(`A ${format} export is rendered by the web app, which has not been built yet. Run "npm run build" and try again.`, 503)
     }
-    const { diagram: _diagram, layer: _layer, shapes: _shapes, labelMode: _labelMode, layerNames: _layerNames, projection: _projection, scenario: _scenario, beat: _beat, time: _time, part: _part, whatIf: _whatIf, lens: _lens, work: _work, mode, view, viewport, theme, settle, timeout, ...passed } = options
+    const { diagram: _diagram, layer: _layer, shapes: _shapes, only: _only, labelMode: _labelMode, layerNames: _layerNames, projection: _projection, scenario: _scenario, beat: _beat, time: _time, part: _part, whatIf: _whatIf, lens: _lens, work: _work, mode, view, viewport, theme, settle, timeout, ...passed } = options
     if (mode !== undefined && mode !== '2d' && mode !== '3d') throw new ExportError('"options.mode" must be "2d" or "3d".')
     if (view !== undefined) {
       const wanted = typeof view === 'string' ? view.trim().toLowerCase() : ''
@@ -1131,7 +1211,9 @@ export class Exporter {
     const limit = givesUpAfter(timeout, slow)
     // A picture of the whole diagram is what someone asking over an API wants, wherever the camera happens to be;
     // one that closes in on a layer or on some shapes shows what the camera was pointed at.
-    const exportOptions: Record<string, unknown> = { framing: focus ? 'view' : 'fit', ...passed, layerIds: layersAsked(doc, options) }
+    // Shapes shown alone stand where the picture of the whole diagram has them, unless the view as the camera has it was asked.
+    const frame = only && passed.framing !== 'view' ? { framing: 'whole' } : {}
+    const exportOptions: Record<string, unknown> = { framing: focus ? 'view' : 'fit', ...passed, ...frame, layerIds: layersAsked(doc, options) }
 
     // Its asker went while it waited its turn: no browser, no context and no page for it.
     if (gone?.()) throw askerGone()
@@ -1170,6 +1252,7 @@ export class Exporter {
         view: view ?? null,
         focus,
         run,
+        ...(only ? { only } : {}),
         settle: typeof settle === 'number' && settle >= 0 ? Math.min(settle, 10_000) : 700,
         ...namesForPage(options.labelMode, { mode, camera: view, views: doc.views }, doc),
         ...layerNamesForPage(options.layerNames, { mode, camera: view, views: doc.views }),

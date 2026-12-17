@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs'
 import path from 'node:path'
 import { EXPORT_FORMATS, EXPORT_WHATS, isExportFormat, notExportedAs, refuseSecondFile } from '../../server'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../../server'
-import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, isFlatView } from '../../server/pictureNames'
+import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, ONLY_WAY, isFlatView } from '../../server/pictureNames'
 import { FACTORY_LENS_IDS, PICTURE_SIZE } from '../../src/api'
 import { show } from '../../src/api/fields'
 import { withoutUnseen } from '../../src/api/unseen'
@@ -85,6 +85,7 @@ export function exportOptions(args: Parsed, command: string): ExportRequestOptio
       theme: oneOf(text(args, 'theme'), '--theme', ['dark', 'light'] as const),
       diagram: text(args, 'in'),
       layer: text(args, 'layer'),
+      only: names(args, 'only'),
       includeSubDiagrams: flag(args, 'include-inside'),
       includeView: flag(args, 'include-view'),
       perLayer: flag(args, 'per-layer'),
@@ -97,9 +98,15 @@ export function exportOptions(args: Parsed, command: string): ExportRequestOptio
   }
 }
 
-/** The options that put a run in a picture or a file, as a refusal names them, by the flags they are typed as. */
-export function runOptionsInFlags(message: string): string {
-  return message.replace(/"options\.(scenario|part|whatIf|lens|work|beat|time|what|movie|second)"/g, (_all, field: string) => (field === 'whatIf' ? '--what-if' : `--${field}`))
+/**
+ * The options that put a run in a picture or a file, and those that say which layer or which shapes a picture
+ * shows, as a refusal names them, by the flags they are typed as in `command`. The shapes to close in on have a
+ * flag in `screenshot`; `export` takes them by their key.
+ */
+export function optionsInFlags(message: string, command: string): string {
+  return message.replace(/"options\.(scenario|part|whatIf|lens|work|beat|time|what|movie|second|layer|shapes|only)"/g, (_all, field: string) =>
+    field === 'whatIf' ? '--what-if' : field === 'shapes' && command !== 'screenshot' ? '--option shapes' : `--${field}`,
+  )
 }
 
 /** The endings of a file of a kind of export, each with its dot: the ones that the MCP server holds a file to. */
@@ -143,8 +150,8 @@ async function exportTo(ctx: Context, args: Parsed, format: ExportFormat, out: s
     const beat = number(text(args, 'beat'), '--beat', { integer: true, min: 1 })
     const { steps, following } = error instanceof Error ? (error as Error & { steps?: unknown; following?: unknown }) : { steps: undefined, following: undefined }
     const refused = (error instanceof ServerError || (error instanceof Error && error.name === 'ExportError')) && (error as Error & { status?: unknown }).status === 400
-    // What the exporter refuses of a run it names as the API takes it ("options.whatIf"): whoever typed flags is told the flag.
-    if (refused && (beat === undefined || typeof steps !== 'number')) throw new CliError(runOptionsInFlags((error as Error).message), EXIT.refused)
+    // What the exporter refuses it names as the API takes it ("options.whatIf", "options.only"): whoever typed flags is told the flag.
+    if (refused && (beat === undefined || typeof steps !== 'number')) throw new CliError(optionsInFlags((error as Error).message, command), EXIT.refused)
     if (beat === undefined || typeof steps !== 'number' || !(error instanceof ServerError || (error as Error).name === 'ExportError')) throw error
     const scenario = text(args, 'scenario')
     // While a piece of work is followed (--work) the steps are its own hops.
@@ -226,8 +233,12 @@ const SHARED_OPTIONS = {
   theme: { type: 'string' },
   in: { type: 'string' },
   layer: { type: 'string' },
+  only: { type: 'string' },
   option: { type: 'string', multiple: true },
 } as const
+
+/** The row of --only in the help of both commands. */
+const ONLY_ROW = optionRow('--only <a,b,…>', ONLY_WAY)
 
 const exportCommand: Command = {
   name: 'export',
@@ -295,6 +306,7 @@ ${CAMERA_IS_OF_THE_3D_VIEW}
   --fps <n>              video: frames per second
   --in <sub-diagram>     export the diagram inside a shape: its id (g1)
   --layer <layer>        export one layer alone, by name or id
+${ONLY_ROW}
   --option <key=value>   any other export option of docs/api.md, repeatable: --option quality=0.9
                          --option pageSize=a4 --option embedFont=false --option viewport.width=1200
                          --option fontFace=Calibri (pptx: the font of all text)
@@ -457,6 +469,7 @@ ${CAMERA_IS_OF_THE_3D_VIEW}
   --in <sub-diagram>     picture the diagram inside a shape: its id (g1)
   --layer <layer>        show this layer alone, filling the picture (a name or id)
 ${optionRow('--shapes <a,b,…>', `close in on these shapes (ids or labels, separated by commas). ${inFlags(CLOSE_IN_ON_STEP)}`)}
+${ONLY_ROW}
 ${RUN_HELP}
 ${optionRow('--labels <how>', `3D, how shape names and zone titles are drawn. ${LABELS_WAYS} ${LABELS_NEVER_REACH}`)}
   --option <key=value>   any other export option of docs/api.md, repeatable

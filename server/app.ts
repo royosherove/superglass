@@ -736,7 +736,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         'Content-Disposition': contentDisposition(file.filename),
         'Cache-Control': 'no-store',
         // A file's name may hold letters a header cannot: the sentence travels percent-encoded.
-        ...headersSaying({ revision: String(stored.revision), renderer: file.renderer, ...(file.said === undefined ? {} : { said: encodeURIComponent(file.said) }) }),
+        // A picture of some shapes alone says how many it shows: a caller reads by that header that "only" was taken.
+        ...headersSaying({ revision: String(stored.revision), renderer: file.renderer, ...(file.said === undefined ? {} : { said: encodeURIComponent(file.said) }), ...(file.only === undefined ? {} : { only: String(file.only) }) }),
       })
       res.end(file.bytes)
       return
@@ -851,7 +852,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if (origin !== undefined) {
         res.setHeader('Access-Control-Allow-Origin', origin)
         res.setHeader('Vary', 'Origin')
-        res.setHeader('Access-Control-Expose-Headers', ['ETag', 'Content-Disposition', 'Location', ...headerNames('revision', 'renderer', 'said')].join(', '))
+        res.setHeader('Access-Control-Expose-Headers', ['ETag', 'Content-Disposition', 'Location', ...headerNames('revision', 'renderer', 'said', 'only')].join(', '))
       }
       if (req.method === 'OPTIONS') {
         res.writeHead(204, {

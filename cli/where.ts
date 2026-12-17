@@ -256,7 +256,7 @@ function serverHandle(client: ArchClient, written: string, workspace: string): D
     scenarios: () => id.run((name) => client.scenarios(name)),
     run: (request) => id.run((name) => client.run(name, request)),
     undo: () => id.run((name) => client.undo(name)),
-    export: (format, options) => id.run((name) => client.export(name, format, options)),
+    export: (format, options) => id.run((name) => client.export(name, format, options, '--only')),
     remove: (ifRevision) => id.run(async (name) => {
       await client.remove(name, ifRevision)
     }),
