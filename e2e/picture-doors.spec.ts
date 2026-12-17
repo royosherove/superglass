@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { A_PICTURE_PLAYS_IN_STORY, PLAY_STARTS_NO_RUN } from '../src/ui/factory/picture/words.ts'
 import { STEP_INTO, STEP_OVER } from '../src/ui/runDebug/ids.ts'
 import { openApp, viewAtRest } from './helpers.ts'
-import { PLAY_KEY, pressChord, tellPlatform } from './keys.ts'
+import { PLAY_KEY, pressChord, pressOrRun, tellPlatform } from './keys.ts'
 
 /**
  * The doors of a run other than Space on a drawing that is marked as a picture, not a factory. In Build, with no
@@ -15,8 +15,10 @@ import { PLAY_KEY, pressChord, tellPlatform } from './keys.ts'
 const SENTENCE = `${A_PICTURE_PLAYS_IN_STORY}.`
 const CARDS = ['abstract-one-station', 'abstract-factory', 'open-factory-ticket-line', 'open-factory-page-line']
 const RUN_BAR = '[data-testid="playback-bar"]'
-/** The keys of "Next step", "Previous step", Page Down and "Send one piece of work now", as the commands have them. */
-const KEYS = ["'", ';', 'PageDown', 'E']
+/** The keys of "Next step", "Previous step" and Page Down, as the commands have them: none is a letter. */
+const KEYS = ["'", ';', 'PageDown']
+/** "Send one piece of work now". Its key is a letter, and in the simple UI a typed letter opens the list of shapes. */
+const SEND_ONE = 'run.sendOne'
 /** The keys of "Step over" and "Step into", as the commands have them. */
 const STEPS_OF_A_PIECE = ['Alt+.', 'Alt+Shift+.']
 /** The rows of the list of commands that step on: none of them is grey on a picture. */
@@ -36,9 +38,9 @@ async function openView(page: Page, view: 'build' | 'story', tabs: boolean): Pro
   else await page.evaluate((next) => window.__app.useUI.getState().setFactoryView(next), view)
 }
 
-/** After a press on a picture in Build: the sentence was said once, no run was made and the bar, where one stands, shows none. */
-async function saidOnceAndNoRun(page: Page, bar: boolean): Promise<void> {
-  await expect.poll(() => said(page)).toEqual([SENTENCE])
+/** After `door` was taken on a picture in Build: the sentence was said once, no run was made and the bar, where one stands, shows none. */
+async function saidOnceAndNoRun(page: Page, bar: boolean, door: string): Promise<void> {
+  await expect.poll(() => said(page), { message: door }).toEqual([SENTENCE])
   expect((await run(page)).made).toBe(false)
   if (bar) await expect(page.locator(RUN_BAR)).toHaveAttribute('data-run', 'none')
   await unsay(page)
@@ -62,11 +64,14 @@ for (const [shell, query, bar] of [
       expect(await said(page)).toEqual([])
       for (const key of KEYS) {
         await pressChord(page, key, 'mac')
-        await saidOnceAndNoRun(page, bar)
+        await saidOnceAndNoRun(page, bar, key)
       }
+      // By its key in the advanced UI; in the simple UI the command is run, as a pick of its row in the list of commands runs it.
+      await pressOrRun(page, SEND_ONE)
+      await saidOnceAndNoRun(page, bar, SEND_ONE)
       if (bar) {
         await page.locator(RUN_BAR).getByRole('button', { name: /^Next step/ }).click()
-        await saidOnceAndNoRun(page, bar)
+        await saidOnceAndNoRun(page, bar, 'Next step of the bar')
       }
       expect(errors, card).toEqual([])
     }
@@ -90,12 +95,12 @@ for (const [shell, query, bar] of [
     await page.waitForFunction(() => window.__app.factory.useRun.getState().run === null)
     await viewAtRest(page)
     await pressChord(page, "'", 'mac')
-    await saidOnceAndNoRun(page, bar)
+    await saidOnceAndNoRun(page, bar, "' back in Build")
 
     // "Step over" and "Step into" are as "Next step" is: each key says the sentence once and makes no run.
     for (const key of STEPS_OF_A_PIECE) {
       await pressChord(page, key, 'mac')
-      await saidOnceAndNoRun(page, bar)
+      await saidOnceAndNoRun(page, bar, key)
     }
     // Space and then the key of "Next step", the first message still up: one message stands, what the last
     // press says; and the other way round.
@@ -129,7 +134,7 @@ for (const [shell, query, bar] of [
     await viewAtRest(windows)
     for (const key of STEPS_OF_A_PIECE) {
       await pressChord(windows, key, 'windows')
-      await saidOnceAndNoRun(windows, bar)
+      await saidOnceAndNoRun(windows, bar, `${key} on Windows`)
     }
     await windows.close()
 

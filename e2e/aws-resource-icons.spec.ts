@@ -9,15 +9,28 @@ import { lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
  * every row it had before them.
  */
 
-/** True when the page has fetched the chunk of the resource icons (the module src/art/official/resources.ts). */
-const fetchedResourceIcons = (page: Page) =>
-  page.evaluate(() => performance.getEntriesByType('resource').some((entry) => /\/resources[-.][^/]*\.(js|ts)(\?|$)/.test(entry.name)))
+/** The address of the resource icons' file: the chunk of a build, or the module src/art/official/resources.ts served as it is. */
+const RESOURCE_ICONS = /\/(?:resources[-.][^/]*\.js|art\/official\/resources\.ts)(\?|$)/
+
+/**
+ * Listens, from before the page loads, for the file of the resource icons, and answers whether the page has
+ * fetched it. The browser's own list of fetched files is not asked: it keeps the first 250 and drops the rest,
+ * and the app fetches about that many as it opens when it is built, and thousands when it is not.
+ */
+function resourceIconsFetched(page: Page): () => boolean {
+  let fetched = false
+  page.on('requestfinished', (request) => {
+    if (RESOURCE_ICONS.test(request.url())) fetched = true
+  })
+  return () => fetched
+}
 
 test('an AWS resource icon is found by its name after "/" and lands as a shape with AWS\'s sign', async ({ page }) => {
+  const fetchedResourceIcons = resourceIconsFetched(page)
   const errors = await openApp(page, 'sample=tiny&mode=2d')
   await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
   const before = await nodeCount(page)
-  expect(await fetchedResourceIcons(page)).toBe(false)
+  expect(fetchedResourceIcons()).toBe(false)
 
   await page.keyboard.press('/')
   await page.keyboard.type('glue crawler')
@@ -38,7 +51,7 @@ test('an AWS resource icon is found by its name after "/" and lands as a shape w
   expect(shape).toEqual({ concept: 'aws-res-glue-crawler', label: 'Crawler', kind: 'art', art: 'tiles/aws-res-glue-crawler', width: 60, depth: 60 })
 
   // Its sign has come: one path in AWS's purple of Analytics, on no square.
-  await expect.poll(() => fetchedResourceIcons(page)).toBe(true)
+  await expect.poll(fetchedResourceIcons).toBe(true)
   await expect
     .poll(() =>
       page.evaluate(() => {
