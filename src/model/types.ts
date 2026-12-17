@@ -225,6 +225,12 @@ export interface EdgeEnd {
    */
   offset?: number
   /**
+   * How high on its shape the connector meets it, as a share of the height of the shape, over 0 up to 1: 0.5 is
+   * the middle, 1 the top. Absent: near the foot, where every connector met a shape before. Never stored as 0.
+   * Not read on the sides up and down.
+   */
+  rise?: number
+  /**
    * The shape, in the diagram this end's shape opens, that the connector goes in at (on `target`) or comes out
    * of (on `source`). Absent: the app chooses the way in, and work leaves when the inside is done. One level deep.
    */

@@ -309,7 +309,7 @@ describe('parseDocument fills in what is missing', () => {
     expect(result.doc.nodes.n_a.size.height).toBe(44)
     expect(result.doc.settings.sim.seed).toBe(1)
     expect(result.doc.views[0].pose.zoom).toBe(1)
-    expect(result.doc.edges.e_ab.target).toEqual({ nodeId: 'n_b', side: 'auto', inside: 'n_s', insideAt: { side: 'w', offset: 1 } })
+    expect(result.doc.edges.e_ab.target).toEqual({ nodeId: 'n_b', side: 'auto', rise: 1, inside: 'n_s', insideAt: { side: 'w', offset: 1 } })
   })
 
   it('says nothing more about the fields of an object that is missing altogether', () => {

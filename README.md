@@ -52,7 +52,7 @@ npx superglass start
 - **Chat with an agent**: your own coding agent, such as Claude Code, draws in the diagram you have open.
 - **Export formats**: SVG, PowerPoint, PDF, PNG, video and 3D models.
 - **draw.io files**: choose "Open diagram" in the File menu or drop the file on the drawing. A script runs
-  `superglass new --from-drawio`, an agent calls `create_diagram` over MCP: [Open a draw.io file](docs/draw-io.md).
+  `superglass new --from-drawio`, an agent calls `create_diagram` over MCP. [Every format that opens](docs/import.md).
 - **Plain files**: a diagram is one `.superglass.json` file. Copy it and back it up like any other file.
 
 ## Draw

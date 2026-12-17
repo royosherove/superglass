@@ -1,6 +1,6 @@
 import { artworkFor, buildRelief } from '../art'
 import type { Artwork, Relief } from '../art'
-import { edgeAttachY, footprintBounds, nodeBaseY, nodeTopY, unrotateLocal } from '../model/geometry'
+import { endAttachY, footprintBounds, nodeBaseY, nodeTopY, unrotateLocal } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
 import type { AnchorSide, ArchDocument, EdgeEnd, EdgeItem, ID, NodeItem, Vec2, Vec3 } from '../model/types'
@@ -296,14 +296,15 @@ function shapeOf(node: NodeItem): Shape {
   return shape
 }
 
-function endOf(doc: ArchDocument, node: NodeItem): End {
+/** The shape of one end with its heights; `end` is the end of the connector there, and none for an end in the air. */
+function endOf(doc: ArchDocument, node: NodeItem, end?: EdgeEnd): End {
   const shape = shapeOf(node)
   const base = finite(nodeBaseY(doc, shape.node))
   return {
     shape,
     base,
     top: finite(nodeTopY(doc, shape.node), base),
-    attach: finite(edgeAttachY(doc, shape.node), base),
+    attach: finite(endAttachY(doc, shape.node, end), base),
   }
 }
 
@@ -2478,8 +2479,8 @@ function movedWith(
     ...known,
     a,
     b,
-    source: endOf(doc, a),
-    target: endOf(doc, b),
+    source: endOf(doc, a, edge.source),
+    target: endOf(doc, b, edge.target),
     layer: kept.layer,
     trace: {
       probes: trace.probes.map((at, i) => at + (i % 2 === 0 ? step.x : step.z)),
@@ -2525,8 +2526,8 @@ function entryFor(doc: ArchDocument, edge: EdgeItem, elevations: Map<ID, number>
   }
   const moved = from && movedWith(from, doc, edge, a, b, { elevationA, elevationB, taken, layer })
   if (moved) return moved
-  const source = endOf(doc, a)
-  const target = endOf(doc, b)
+  const source = endOf(doc, a, edge.source)
+  const target = endOf(doc, b, edge.target)
   const trace = newTrace()
   const field = fieldOf(around, source.shape, target.shape, trace)
   const resolved = resolveSides(edge, source, target, field, around)
@@ -2900,8 +2901,8 @@ export function routeEdge(doc: ArchDocument, edge: EdgeItem): RoutedEdge | null 
   const a = doc.nodes[edge.source.nodeId]
   const b = doc.nodes[edge.target.nodeId]
   if (!a || !b) return null
-  const source = endOf(doc, a)
-  const target = endOf(doc, b)
+  const source = endOf(doc, a, edge.source)
+  const target = endOf(doc, b, edge.target)
   const around = surroundingsOf(doc)
   const field = fieldOf(around, source.shape, target.shape, newTrace())
   return toRoute(edge, build(edge, source, target, resolveSides(edge, source, target, field, around), SOLO, field))
@@ -3126,7 +3127,7 @@ export function routeToPoint(doc: ArchDocument, edge: EdgeItem, end: 'source' | 
   const left = doc.nodes[edge[end].nodeId]
   const kept = doc.nodes[edge[stays].nodeId]
   if (!left || !kept) return null
-  const held = endOf(doc, kept)
+  const held = endOf(doc, kept, edge[stays])
   const from = endOf(doc, left)
   const air = inTheAir(from, point)
   if (contains(held.shape, air.shape.centre)) return null

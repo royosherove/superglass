@@ -525,6 +525,22 @@ A factory folder written in the Open Factory Spec may come from somebody else. `
   could not be read and each key of a thing that the spec refuses are cut after 200 characters, and the keys
   of one such thing are no more than 200 characters together.
 
+## What Superglass reads from a file of another diagram tool
+
+A file that was made in another diagram tool may come from somebody else. This holds for every format in the
+table:
+
+- The app reads the file in your browser. A command or an agent's tool reads it on the computer where it
+  runs. The file is sent nowhere.
+- Nothing in the file is run, and no link or address in it is opened.
+- The file is never changed. What opens is a new diagram.
+- An agent's tool reports how many shapes and connectors were made, what was left out and the name of the
+  file. Its report holds no text from inside the file.
+
+| Format | What is read, and the limits |
+| --- | --- |
+| draw.io | [What Superglass reads from a draw.io file](#what-superglass-reads-from-a-drawio-file) |
+
 ## What Superglass reads from a draw.io file
 
 A draw.io file that you open with File, Open diagram or drop on the drawing may come from somebody else. It is

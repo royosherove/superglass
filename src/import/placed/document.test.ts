@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { notMeantToRun } from '../../model/notMeantToRun'
+import { markOf, withMarksThatGo } from '../../model/testing/unseenMarks'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { parseDocument } from '../../model/validate'
 import { IMPORT_LIMITS } from '../limits'
@@ -228,6 +229,24 @@ describe('a drawing that a diagram cannot hold as it is written', () => {
     const { nodes, leftOut } = opened(drawing(shapes))
     expect([nodes[99].label.length, nodes[100].label]).toEqual([IMPORT_LIMITS.labelCharacters, ''])
     expect(leftOut).toEqual([{ kind: 'notRead', count: 1 }])
+  })
+
+  it('cuts a label, the name of the diagram and the name of a layer at a whole letter: none ends in half of one', () => {
+    const face = markOf(0x1f600)
+    /** No first half of a pair without its second, and no second without its first. */
+    const wellFormed = (text: string): boolean => !/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(text)
+    const label = `${'x'.repeat(IMPORT_LIMITS.labelCharacters - 1)}${face}`
+    const name = `${'n'.repeat(IMPORT_LIMITS.name - 1)}${face}`
+    const { nodes, doc } = opened(drawing([box(label, 0, 0)], [], { layers: [{ name }] }), `${name}.file`)
+    expect([nodes[0].label, doc.name, doc.layers[0].name]).toEqual(['x'.repeat(IMPORT_LIMITS.labelCharacters - 1), 'n'.repeat(IMPORT_LIMITS.name - 1), 'n'.repeat(IMPORT_LIMITS.name - 1)])
+    expect([nodes[0].label, doc.name, doc.layers[0].name].every(wellFormed)).toBe(true)
+  })
+
+  it('names the diagram with none of the marks that a name of the model loses, and the parser repairs nothing of it', () => {
+    const { doc } = opened(drawing([box('A', 0, 0)]), `${withMarksThatGo('North', 'wind')}.file`)
+    expect(doc.name).toBe('Northwind')
+    const back = parseDocument(JSON.parse(JSON.stringify(doc)))
+    expect([back.repairs, back.warnings]).toEqual([0, []])
   })
 
   it('cuts the name of the diagram and of a layer to the characters of a name, the layer counted', () => {

@@ -9,6 +9,7 @@ The repository's [README](../README.md) says what Superglass is and how to run i
 | [running.md](running.md) | Running Superglass on your own computer: the road from a clone to the app, what is kept where, pictures, who can reach it. |
 | [agent.md](agent.md) | Building with an agent: the chat, what the agent may and may not do, and the agent programs it starts. |
 | [pictures-from-others.md](pictures-from-others.md) | Pictures from other people: what the frame that draws them does not hold, and what an export does with such a picture. |
+| [import.md](import.md) | Files from other diagram tools: the formats that open as a new diagram, and the ways to open one. |
 | [draw-io.md](draw-io.md) | draw.io files: the four ways to open one as a new diagram, and what you get. |
 | [phases.md](phases.md) | Phases: a drawing as it is today and as it will be. |
 | [decisions.md](decisions.md) | Decisions kept on the drawing: what was decided, why, and what follows. |

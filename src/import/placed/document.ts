@@ -2,6 +2,7 @@ import { createDocument, createEdge, createLayer, createNode, KINDS } from '../.
 import { DEFAULT_FACTORY_DOC } from '../../model/factory'
 import { clamp, footprintBounds, footprintUnion, rectCenter } from '../../model/geometry'
 import { group } from '../../model/group'
+import { cleanText, cutTo } from '../../model/line'
 import { markNotMeantToRun } from '../../model/notMeantToRun'
 import type { ArchDocument, EdgeItem, EdgeStyle, Layer, NodeItem, ShapeKind, Vec2 } from '../../model/types'
 import { leaveOut, leftOutOf } from '../leftOut'
@@ -63,11 +64,16 @@ function withoutEnding(fileName: string): string {
   return ending < 0 ? fileName : fileName.slice(0, ending)
 }
 
-/** Cuts every label to the characters that a diagram keeps of one, and of all the labels of a file together: a later one is empty. */
+/** The name of the diagram of a file: the name of the file without its ending, cleaned as a name of the model is and cut at a whole letter. Nothing: the app's name for a new diagram. */
+function nameOf(fileName: string): string | undefined {
+  return cutTo(cleanText(withoutEnding(fileName), 'name'), IMPORT_LIMITS.name).trim() || undefined
+}
+
+/** Cuts every label to the characters that a diagram keeps of one, at a whole letter, and of all the labels of a file together: a later one is empty. */
 function labelsWithin(tally: Tally): (label: string) => string {
   let room: number = IMPORT_LIMITS.labelCharactersInAll
   return (label) => {
-    const kept = label.slice(0, Math.min(IMPORT_LIMITS.labelCharacters, room))
+    const kept = cutTo(label, Math.min(IMPORT_LIMITS.labelCharacters, room))
     if (kept.length < label.length) leaveOut(tally, 'notRead')
     room -= kept.length
     return kept
@@ -79,7 +85,7 @@ function layersOf(given: Placed['layers'], tally: Tally): Layer[] {
   const named = given?.length ? given : [{ name: '' }]
   leaveOut(tally, 'merged', named.length - IMPORT_LIMITS.layers)
   return named.slice(0, IMPORT_LIMITS.layers).map(({ name, hidden, locked }, at) => {
-    const kept = name.slice(0, IMPORT_LIMITS.name).trim()
+    const kept = cutTo(name, IMPORT_LIMITS.name).trim()
     if (kept.length < name.trim().length) leaveOut(tally, 'notRead')
     return { ...createLayer(kept || `Layer ${at + 1}`, at, `l${at + 1}`), visible: !hidden, locked: Boolean(locked) }
   })
@@ -135,7 +141,7 @@ export function placedDocument(fileName: string, placed: Placed): { doc: ArchDoc
 
   const tally: Tally = new Map()
   const labelOf = labelsWithin(tally)
-  const doc = createDocument(withoutEnding(fileName).slice(0, IMPORT_LIMITS.name).trim() || undefined)
+  const doc = createDocument(nameOf(fileName))
   doc.layers = layersOf(placed.layers, tally)
   doc.groundLayerId = doc.layers[0].id
   doc.factory = { scenarios: [], kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }

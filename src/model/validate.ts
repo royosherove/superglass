@@ -59,6 +59,7 @@ import { orderedExplanation, withoutUnshown } from './explanation'
 import { pictureAllowance, readExplanation } from './explanationRead'
 import { DEFAULT_FACTORY_DOC, WORK_KINDS } from './factory'
 import { isMark, marksPattern, markWritten } from './formatMarks'
+import { END_RISE_BOUNDS } from './geometry'
 import { dropLooseWords } from './group'
 import { HOME_LOOP_BENDS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, homeLoopBends, homeLoopBendsKey, homeLoopsOf, isHomeLoopWide, tallyHomeLoops, trueHomeLoop, trueHomeLoopBends } from './homeLoop'
 import type { HomeLoopTrip, LostMember, NoHomeLoop } from './homeLoop'
@@ -1693,6 +1694,9 @@ function buildEnd(r: Reader, key: 'source' | 'target', nodeId: ID, reader: Reade
     if (COMPASS_SIDES.has(end.side)) end.offset = offset
     else reader.warn(`"${reader.path('offset')}" only applies to the sides n, s, e and w, not to "${end.side}"; ignored.`)
   }
+  // How high on its shape the end meets it (`EdgeEnd.rise`), kept beside every side. Zero is no rise: no key.
+  const rise = reader.optional('rise', number(END_RISE_BOUNDS.least, END_RISE_BOUNDS.most))
+  if (rise) end.rise = rise
   // The shape inside that the connector goes in at or comes out of (`EdgeEnd.inside`): an id, kept as written.
   // Whether the diagram this end's shape opens holds such a shape is asked where the whole document is read.
   const inside = reader.peek('inside')
@@ -4405,7 +4409,7 @@ const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until'])
 const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'wide', 'outBends', 'backBends', 'outLabel', 'backLabel', 'hidden'])
-const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'inside', 'insideAt'])
+const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'rise', 'inside', 'insideAt'])
 const INSIDE_PLACE_KEYS = keysOf<InsidePlace>()(['side', 'offset'])
 const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity', 'fontSize', 'textColor', 'textBackground', 'glow', 'colorDrawn'])
 const EDGE_FLOW_KEYS = keysOf<EdgeFlow>()(['enabled', 'speed', 'weight', 'color', 'size'])

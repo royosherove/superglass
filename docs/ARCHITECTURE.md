@@ -1780,7 +1780,10 @@ end, which takes it in hand, and a drag.
   another leaves. An end with an offset stays where it was put and takes no part in the lanes, but for
   connectors that join the same two shapes at the very same places: they would lie on one line from end to
   end, so each gets a lane beside that place. The store drops
-  `offset` when the side is not a compass side. In a file, a connector with such an end on a rotated shape
+  `offset` when the side is not a compass side. An end may also hold `rise`, over 0 up to 1: how high on the
+  shape the connector meets its side, as a share of the height of the shape (0.5 the middle, 1 the top).
+  Absent means near the foot. The router reads it through one function of `src/model`, and the store drops it
+  when the end is given another shape. In a file, a connector with such an end on a rotated shape
   carries `"sides": "stage"`; without it the file is an older one, and the end is read once in the shape's own
   frame and tied to the side of the stage where it stood (`tiedToStage` in `geometry/stageSides.ts`). That
   reading changes nothing a person has to save. Only a saved text can be an older file: a drawing handed over
@@ -1867,7 +1870,8 @@ end, which takes it in hand, and a drag.
   ("Attach ends automatically") resets both ends. In the interface the sides are called Automatic, North side,
   East side, South side, West side, Top face and Underside, in both views, so that a side of a shape is never
   mistaken for the 3D view's top and bottom.
-- Files: `offset` is validated (-1 … 1, only with a compass side) and round-trips. API: `connect` and
+- Files: `offset` is validated (-1 … 1, only with a compass side) and round-trips. `rise` is validated
+  (over 0 up to 1) and round-trips. API: `connect` and
   `updateConnector` take `fromSide`, `fromOffset`, `toSide`, `toOffset` and can re-attach an end to another shape.
 - **How connectors keep out of each other's way** (all of it `getRoutes(doc)` in `src/geometry/routing.ts`:
   deterministic, the same for the app, the exporters and the API). Orthogonal and curved routes go round the

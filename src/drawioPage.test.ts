@@ -1,20 +1,14 @@
-import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { COMMANDS } from '../cli/run'
 import { fileCommands } from './commands/defs/file'
 import { formatChord, keyWord } from './commands/registry'
 import { NAME } from './name.mjs'
+import { bulletsOf, deadLinksOf, isThere, onOneLine, read } from './testing/pages'
 
 /** The page that says the ways a draw.io file opens, from the root of the repository. */
 const PAGE = 'docs/draw-io.md'
-
-const read = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
-
-/** A text on one line, so that a sentence is found however it is wrapped. */
-const onOneLine = (text: string): string => text.replace(/\s+/g, ' ')
-
-/** The bullets of a page, each with the lines that carry it on. */
-const bulletsOf = (page: string): string[] => page.match(/^- .*(?:\n {2}.*)*/gm) ?? []
+/** The page that lists every format that opens: the README links it, and it links the page of draw.io. */
+const FORMATS_PAGE = 'docs/import.md'
 
 /** The command that opens a diagram from a file, as the app declares it. */
 const open = fileCommands().find((command) => command.id === 'file.open')
@@ -28,11 +22,8 @@ function optionOfNew(name: string): string {
 /** A shortcut as a page writes it the first time: the Windows keys, then the Mac's in a bracket. */
 const onBoth = (keys: string): string => `${formatChord(keys, 'other')} (${keys.replace('Mod', keyWord('Mod', 'mac'))} on a Mac)`
 
-/** How a heading is addressed in a link: small letters, blanks as hyphens, no other marks. */
-const anchorOf = (heading: string): string => heading.toLowerCase().replace(/[^a-z0-9 -]/g, '').replaceAll(' ', '-')
-
 describe('the pages that say how a draw.io file opens', () => {
-  it('README.md says in one bullet the four ways a draw.io file opens and links the page', () => {
+  it('README.md says in one bullet the four ways a draw.io file opens, and links the page of every format, which links the page', () => {
     const readme = read('README.md')
     const named = bulletsOf(readme).filter((bullet) => /draw\.?io/i.test(bullet))
     expect(named).toHaveLength(1)
@@ -43,8 +34,9 @@ describe('the pages that say how a draw.io file opens', () => {
     expect(bullet).toContain(`choose "${open?.title}" in the ${open?.group} menu`)
     expect(bullet).toContain('drop the file on the drawing')
     expect(bullet).toContain(`\`${NAME.command} new ${optionOfNew('from-drawio')}\``)
-    expect(bullet).toContain(`(${PAGE})`)
-    expect(existsSync(new URL(`../${PAGE}`, import.meta.url))).toBe(true)
+    expect(bullet).toContain(`(${FORMATS_PAGE})`)
+    expect(read(FORMATS_PAGE)).toContain(`(${PAGE.replace('docs/', '')})`)
+    expect(isThere(PAGE)).toBe(true)
   })
 
   it('docs/draw-io.md names each way as the app, the command line and the tool name it', () => {
@@ -53,12 +45,8 @@ describe('the pages that say how a draw.io file opens', () => {
     expect(page).toContain(`or press ${onBoth(open?.keys?.[0] ?? '')}`)
     expect(page).toContain('- **Drop**: drop the file on the drawing.')
     expect(page).toContain(`\`${NAME.command} new ${optionOfNew('from-drawio')} plan.drawio\`. Add \`${optionOfNew('dry-run')}\``)
-    const links = [...page.matchAll(/\]\(([^)#]+)(?:#([^)]+))?\)/g)].map(([, file, anchor]) => ({ file: new URL(file, new URL(`../${PAGE}`, import.meta.url)), anchor }))
-    expect(links.length).toBeGreaterThan(0)
-    for (const { file, anchor } of links) {
-      expect(existsSync(file), file.pathname).toBe(true)
-      if (anchor !== undefined) expect(readFileSync(file, 'utf8').match(/^#+ .*$/gm)?.map((heading) => anchorOf(heading.replace(/^#+ /, '')))).toContain(anchor)
-    }
+    expect(page).toMatch(/\]\([^)]+\)/)
+    expect(deadLinksOf(PAGE)).toEqual([])
   })
 
   it('a release carries the page that the README links', () => {

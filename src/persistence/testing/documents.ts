@@ -455,8 +455,8 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
   edges: {
     e_ab: {
       id: 'e_ab',
-      source: { nodeId: 'n_a', side: 'e', offset: 0.5, inside: 'n_c', insideAt: { side: 'n', offset: -0.5 } },
-      target: { nodeId: 'n_b', side: 's', offset: -1, inside: 'n_s', insideAt: { side: 'w', offset: 1 } },
+      source: { nodeId: 'n_a', side: 'e', offset: 0.5, rise: 0.5, inside: 'n_c', insideAt: { side: 'n', offset: -0.5 } },
+      target: { nodeId: 'n_b', side: 's', offset: -1, rise: 1, inside: 'n_s', insideAt: { side: 'w', offset: 1 } },
       routing: 'curved',
       label: 'calls',
       labelAlong: 0.25,
@@ -651,8 +651,8 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       edges: {
         e_ab: {
           id: 'e_ab',
-          source: { nodeId: 'n_c', side: 'w', offset: 0, inside: 'n_a', insideAt: { side: 'e', offset: 0 } },
-          target: { nodeId: 'n_a', side: 'n', offset: -0.25, inside: 'n_s', insideAt: { side: 's', offset: 0.25 } },
+          source: { nodeId: 'n_c', side: 'w', offset: 0, rise: 0.25, inside: 'n_a', insideAt: { side: 'e', offset: 0 } },
+          target: { nodeId: 'n_a', side: 'n', offset: -0.25, rise: 0.75, inside: 'n_s', insideAt: { side: 's', offset: 0.25 } },
           routing: 'straight',
           label: 'feeds',
           labelAlong: 0.8,
@@ -1442,7 +1442,7 @@ export function problems(doc: ArchDocument): string[] {
         explains(edge, w)
         phased(edge, w)
         for (const end of [edge.source, edge.target]) {
-          if (!plain(end, `${w} end`, ['nodeId', 'side'], ['offset', 'inside', 'insideAt'])) continue
+          if (!plain(end, `${w} end`, ['nodeId', 'side'], ['offset', 'rise', 'inside', 'insideAt'])) continue
           // The shape inside that the connector goes in at or comes out of: an id, whatever it names.
           if ('inside' in end) check(id(end.inside), `${w} inside`)
           // Where on that shape the end stands: a side and a place along it, only beside the shape.
@@ -1454,6 +1454,8 @@ export function problems(doc: ArchDocument): string[] {
           check(['auto', 'n', 's', 'e', 'w', 'up', 'down'].includes(end.side), `${w} side`)
           // A place along the side: only a compass side has any.
           if ('offset' in end) check(['n', 's', 'e', 'w'].includes(end.side) && num(end.offset, -1, 1), `${w} offset`)
+          // How high on its shape the end meets it: over 0 up to 1, beside any side.
+          if ('rise' in end) check(num(end.rise, 0, 1) && end.rise !== 0, `${w} rise`)
         }
         check(['straight', 'orthogonal', 'curved'].includes(edge.routing), `${w} routing`)
         check(label(edge.label), `${w} label`)

@@ -1,7 +1,7 @@
 import { layerHeights } from './layerRoom'
 import { visibleNodes } from './layers'
 import { nodeStandingHeight } from './nodeStanding'
-import type { ArchDocument, ID, NodeItem, Vec2, Vec3 } from './types'
+import type { ArchDocument, EdgeEnd, ID, NodeItem, Vec2, Vec3 } from './types'
 
 // Asked here by every reader that has a shape's place in hand; its own file is why (./nodeStanding).
 export { nodeStandingHeight }
@@ -44,6 +44,23 @@ export function nodeStandingTopY(doc: ArchDocument, node: NodeItem): number {
 /** World Y at which connectors attach to this node. */
 export function edgeAttachY(doc: ArchDocument, node: NodeItem): number {
   return nodeBaseY(doc, node) + Math.min(EDGE_ATTACH_HEIGHT, node.size.height / 2)
+}
+
+/** What an end of a connector may say as its rise (`EdgeEnd.rise`): a number over the least, up to the most. */
+export const END_RISE_BOUNDS = { least: 0, most: 1 } as const
+
+/**
+ * World Y at which this end of a connector meets its shape: the base of the shape plus the share of its height
+ * that the end says as its rise, and never lower than a connector without one meets it (`edgeAttachY`). It is
+ * that height itself where no end is given, where the end says no rise or one that is no number over 0 up to
+ * 1, and on the sides up and down. Whoever draws, sets or drops an end at a height asks here.
+ */
+export function endAttachY(doc: ArchDocument, node: NodeItem, end?: Pick<EdgeEnd, 'side' | 'rise'>): number {
+  const foot = edgeAttachY(doc, node)
+  if (!end || end.side === 'up' || end.side === 'down') return foot
+  const { rise } = end
+  if (typeof rise !== 'number' || !(rise > END_RISE_BOUNDS.least && rise <= END_RISE_BOUNDS.most)) return foot
+  return Math.max(foot, nodeBaseY(doc, node) + rise * node.size.height)
 }
 
 /** Centre of the node's volume in world space. */

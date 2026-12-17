@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A diagram file can say how high on a shape a connector ends: `rise` on the `source` or the `target` of a
+  connector, a number over 0 up to 1, where 0.5 is the middle of the height of the shape and 1 its top. The
+  3D view and the 3D model draw the connector there; a picture from above shows no height.
 - A draw.io file opens closer to its drawing. A text colour that does not read against the fill of its shape,
   or against the canvas, is replaced by Superglass's own. A cloud icon with a general name, such as a database
   or a queue, opens as the general shape of that name, more cloud icons are found by their name, and the frame

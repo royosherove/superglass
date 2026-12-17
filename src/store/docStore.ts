@@ -1,4 +1,5 @@
 import { clampOffset, isCompassSide } from '../geometry/outline'
+import { clamp, END_RISE_BOUNDS } from '../model/geometry'
 import { current, freeze, produce } from 'immer'
 import { create } from 'zustand'
 import type { StateCreator } from 'zustand'
@@ -383,6 +384,8 @@ function applyEdgePatch(edge: EdgeItem, patch: EdgePatch): void {
     if (!to) continue
     const leaves = to.nodeId !== undefined && to.nodeId !== end.nodeId
     if (leaves && !('inside' in to)) delete end.inside
+    // How high the end met its shape was said for the wall of that shape: it goes too, unless the patch says one.
+    if (leaves && !('rise' in to)) delete end.rise
     // The place on that shape was said for that shape: with another one, the app chooses it again unless the patch says one.
     if ((leaves || ('inside' in to && to.inside !== end.inside)) && !('insideAt' in to)) delete end.insideAt
     Object.assign(end, to)
@@ -417,6 +420,10 @@ function setBag<T extends object>(item: { factory?: Partial<T> }, bag: Partial<T
 function tidyEnd(end: EdgeItem['source']): void {
   if (!isCompassSide(end.side) || typeof end.offset !== 'number' || !Number.isFinite(end.offset)) delete end.offset
   else end.offset = clampOffset(end.offset)
+  // A rise is held to its bounds; what is no number, and no rise at all, leaves no key behind.
+  const rise = typeof end.rise === 'number' ? clamp(end.rise, END_RISE_BOUNDS.least, END_RISE_BOUNDS.most) : END_RISE_BOUNDS.least
+  if (rise > END_RISE_BOUNDS.least) end.rise = rise
+  else delete end.rise
   // A shape inside that was taken off leaves no key behind, and neither does the place on it.
   if (end.inside === undefined) {
     delete end.inside
