@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { shapesNamed } from '../../api/testing/large'
 import { FILE_LIMITS } from '../../files/limits'
 import { namedTableOf } from '../../files/tableTestkit'
 import { fileWords } from '../../files/words'
 import type { ID } from '../../model/types'
+import { LIMITS } from '../../model/validate'
 import { previewNode } from '../../scene/interaction/create'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -37,6 +39,16 @@ describe('a shape of one\'s own, placed again', () => {
     const id = placeOwnShape(HOUSE, { x: 0, z: 0 })
     expect(useDoc.getState().doc.nodes[id ?? '']).toMatchObject({ kind: 'art', label: 'House', size: HOUSE.size })
     expect(useUI.getState().selection.nodeIds).toEqual([id])
+  })
+
+  it('is not added to a drawing that holds as many shapes as its file may: nothing is handed back and nothing is selected', () => {
+    useDoc.getState().setDocument(shapesNamed(LIMITS.nodes, 'a'))
+    useUI.setState({ activeLayerId: useDoc.getState().doc.layers[0].id, selection: { nodeIds: [], edgeIds: [] } })
+
+    expect(placeOwnShape(HOUSE, { x: 0, z: 0 })).toBeNull()
+
+    expect(Object.keys(useDoc.getState().doc.nodes)).toHaveLength(LIMITS.nodes)
+    expect(useUI.getState().selection.nodeIds).toEqual([])
   })
 
   it('that names a file is not added where the drawing\'s table of files is full: the sentence names the file and says why, and nothing is laid', () => {

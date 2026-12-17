@@ -1,6 +1,7 @@
 import type { CameraPose, ID, SavedView } from '../../model/types'
 import { bridge } from '../../scene/bridge'
 import { useDoc } from '../../store/docStore'
+import { stands } from '../../store/stands'
 import { useUI } from '../../store/uiStore'
 import type { ViewMode } from '../../store/uiStore'
 
@@ -27,12 +28,13 @@ export function nextViewName(views: readonly SavedView[]): string {
   }
 }
 
-/** Saves where the camera is now. Returns the new view's id, or null while the scene is still starting. */
+/** Saves where the camera is now. Returns the new view's id, or null while the scene is still starting or where the drawing took no view more. */
 export function saveCurrentView(): ID | null {
   const camera = bridge.camera
   if (!camera) return null
   const { doc, saveView } = useDoc.getState()
-  return saveView(nextViewName(doc.views), camera.getPose())
+  const id = saveView(nextViewName(doc.views), camera.getPose())
+  return stands(id) ? id : null
 }
 
 function nextFrame(): Promise<void> {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { HANDED_MOST } from '../../src/fromFile/bounds'
+import { CHECKED_MOST, HANDED_MOST } from '../../src/fromFile/bounds'
 import { TELL_BYTES } from '../../src/drop/tell'
 import { seemsSecret } from '../../src/fromFile/secrets'
 import { timesAsked, unitsAsked } from '../../src/fromFile/testing/asked'
@@ -53,10 +53,10 @@ const PASSWORD_LINE = 'POSTGRES_PASSWORD: made-up-not-real'
 const STATE = 'a Terraform state, which holds every secret of what it built'
 const AGAIN = 'so nothing was sent. Send the message again to send it all the same.'
 
-/** A file as it is handed to the judgement after its one read: its first bytes and its size. */
-const read = (file: string | Uint8Array): { head: Uint8Array; size: number } => {
+/** A file as it is handed to the judgement after its one read: its first bytes, its size and the bound that it was read up to. */
+const read = (file: string | Uint8Array): { head: Uint8Array; size: number; most?: number } => {
   const bytes = typeof file === 'string' ? new TextEncoder().encode(file) : file
-  return { head: bytes.subarray(0, HANDED_MOST + 1), size: bytes.length }
+  return { head: bytes.subarray(0, CHECKED_MOST + 1), size: bytes.length, most: CHECKED_MOST }
 }
 const judged = (written: string, file: string | Uint8Array, real: string = written) => fileJudged(written, real, read(file), 'linux')
 const says = (written: string, file: string | Uint8Array, real: string = written): string | null => {
@@ -64,7 +64,7 @@ const says = (written: string, file: string | Uint8Array, real: string = written
   return stop === null ? null : stopSays(written, stop)
 }
 
-describe('one file judged by its names and the beginning of its text', () => {
+describe('one file judged by its names and its text', () => {
   it('a private key on a line is never sent, and is said with its own line whatever stands above it', () => {
     const text = [PASSWORD_LINE, 'made up', KEY_LINE].join('\n')
     expect(judged('/shop/notes.md', text)).toEqual({ stop: { seems: { line: 3, looks: 'a private key', mayBeSent: false }, ofLink: false, again: false }, plainText: true })
@@ -112,7 +112,7 @@ describe('one file judged by its names and the beginning of its text', () => {
   })
 })
 
-describe('a file longer than is read, whose last line within the bound does not end there', () => {
+describe('a file whose last line is longer than an agent is handed', () => {
   const stopOf = ({ line, looks, mayBeSent }: LongLine) => ({ seems: { line, looks, mayBeSent }, ofLink: false, again: mayBeSent })
   const sentence = ({ name, line, looks, mayBeSent }: LongLine): string => `"${name}" seems to hold a secret (line ${line}: ${looks}), ${mayBeSent ? AGAIN : 'so nothing was sent.'}`
 
@@ -123,7 +123,7 @@ describe('a file longer than is read, whose last line within the bound does not 
     expect(says(`/shop/${form.name}`, text)).toBe(sentence(form))
   })
 
-  it.each(LONG_LINES)('$name: the same text under the bound, and with a line feed at byte 59,000, is judged the same', (form) => {
+  it.each(LONG_LINES)('$name: the same text of 50,000 bytes, and with a line feed at byte 59,000, is judged the same', (form) => {
     const [under, ended] = [longLine(form, 'under'), longLine(form, 'ended')]
     expect([under.length, ended.indexOf('\n', 100) + 1, ended.length]).toEqual([50_000, 59_000, 71_000])
     for (const text of [under, ended]) expect(says(`/shop/${form.name}`, text)).toBe(sentence(form))
@@ -136,6 +136,64 @@ describe('a file longer than is read, whose last line within the bound does not 
   it.each(KEYS_READ_WHOLE)('$name: a private key in a form that is read whole is never sent', ({ name, text, line }) => {
     expect(judged(`/shop/${name}`, text).stop?.again).toBe(false)
     expect(says(`/shop/${name}`, text)).toBe(`"${name}" seems to hold a secret (line ${line.toLocaleString('en-US')}: a private key), so nothing was sent.`)
+  })
+})
+
+describe('a file judged up to the bound of a file of a chat message', () => {
+  const M = CHECKED_MOST
+  const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text)
+  /** 190,000 lines of a workflow with no find: 1,900,000 bytes. */
+  const ABOVE = 'step: one\n'.repeat(190_000)
+  const BELOW = 'step: two\n'.repeat(9_000)
+
+  it('a password on a line near the end of a file of 2 MB stops the message once, and is said with its line', () => {
+    const text = `${ABOVE}${PASSWORD_LINE}\n${BELOW}`
+    expect(judged('/shop/notes.yml', text)).toEqual({ stop: { seems: { line: 190_001, looks: 'a password set to a plain value', mayBeSent: true }, ofLink: false, again: true }, plainText: true })
+    expect(says('/shop/notes.yml', text)).toBe(`"notes.yml" seems to hold a secret (line 190,001: a password set to a plain value), ${AGAIN}`)
+  })
+
+  it('a private key on a line near the end of a file of 2 MB is never sent', () => {
+    const text = `${ABOVE}${PASSWORD_LINE}\n${KEY_LINE}\n${BELOW}`
+    expect(judged('/shop/notes.md', text).stop?.again).toBe(false)
+    expect(says('/shop/notes.md', text)).toBe('"notes.md" seems to hold a secret (line 190,002: a private key), so nothing was sent.')
+  })
+
+  it('a Terraform state with sorted keys is never sent', () => {
+    const keys = Array.from({ length: 5_600 }, (_, at) => `  "k${String(at).padStart(5, '0')}": "made up",\n`).join('')
+    const state = `{\n${keys}  "terraform_version": "1.9.0",\n  "version": 4\n}\n`
+    expect(state.indexOf('terraform_version')).toBeGreaterThan(128_000)
+    expect(judged('/shop/layout.json', state).stop?.again).toBe(false)
+    expect(says('/shop/layout.json', state)).toBe(`"layout.json" seems to hold a secret (line 5,602: ${STATE}), so nothing was sent.`)
+  })
+
+  it('a text of 2 MB with no find is taken and can be handed as plain text', () => {
+    const text = 'step: one\n'.repeat(M / 10 + 1).slice(0, M)
+    expect(new TextEncoder().encode(text).length).toBe(M)
+    expect(judged('/shop/notes.yml', text)).toEqual({ stop: null, plainText: true })
+  })
+
+  it('a file of 3 MB is judged by its first 2,097,152 bytes: a find on the line that the bound cuts, before the bound, stops it', () => {
+    const text = `${'var a=1;\n'.repeat(229_000)}var password="made-up";${'a=1;'.repeat(280_000)}`
+    expect([text.lastIndexOf('\n') < M - 5_000, text.length > 3 * 1024 * 1024]).toEqual([true, true])
+    expect(says('/shop/soft.js', text)).toBe(`"soft.js" seems to hold a secret (line 229,001: a password set to a plain value), ${AGAIN}`)
+  })
+
+  it('a file of 3 MB is judged by its first 2,097,152 bytes: what stands behind them is not judged', () => {
+    const text = `${'a=1;\n'.repeat(Math.ceil(M / 5))}var password="made-up";\n${KEY_LINE}\n${'a=1;\n'.repeat(210_000)}`
+    expect([text.indexOf('password') >= M, text.length > 3 * 1024 * 1024]).toEqual([true, true])
+    expect(judged('/shop/soft.js', text)).toEqual({ stop: null, plainText: true })
+  })
+
+  it('a page with a password on line 3 and a zero byte at byte 70,000 is stopped with line 3', () => {
+    const page = bytesOf(`<!doctype html>\n<html>\n<script>var password="made-up";</script>\n${'<p>made up</p>\n'.repeat(5_000)}`)
+    page[70_000] = 0
+    expect(says('/shop/page.html', page)).toBe(`"page.html" seems to hold a secret (line 3: a password set to a plain value), ${AGAIN}`)
+  })
+
+  it('the first line of a key above one line of 70,000 letters with a zero byte near its start is never sent, under the ending of a picture', () => {
+    const text = `${KEY_LINE}\n${'a'.repeat(10)}${String.fromCodePoint(0)}${'a'.repeat(70_000)}`
+    expect(judged('/shop/sketch.png', text)).toEqual({ stop: { seems: { line: 1, looks: 'a private key', mayBeSent: false }, ofLink: false, again: false }, plainText: false })
+    expect(says('/shop/sketch.png', text)).toBe('"sketch.png" seems to hold a secret (line 1: a private key), so nothing was sent.')
   })
 })
 
@@ -206,12 +264,33 @@ describe('the work of the judgement, counted in the units of text its patterns a
     expect(unitsAsked(eight(read(state)))).toBe(8 * work)
   })
 
-  it('asks 60,001 empty lines as often as the rule does and 256 times more at the most: the slowest text of the bound is held by the count of its asks', () => {
+  it('asks 60,001 empty lines as often as the rule does and 256 times more at the most: what is asked around the rule does not grow with the lines', () => {
     const text = '\n'.repeat(N + 1)
     const asks = timesAsked(one(read(text)))
     expect(asks - timesAsked(() => seemsSecret('notes.md', text))).toBeLessThanOrEqual(256)
     expect(asks).toBeLessThanOrEqual(8 * (N + 1) + 8 + 256)
     expect(timesAsked(eight(read(text)))).toBe(8 * asks)
+  })
+})
+
+describe('the work of the judgement at the bound of a file of a chat message, each text judged once', () => {
+  const M = CHECKED_MOST
+  const AROUND = 8 * TELL_BYTES
+  const work = (text: string): number => unitsAsked(() => fileJudged('/shop/notes.md', '/shop/notes.md', read(text), 'linux'))
+
+  it('asks its patterns of each unit of a file of 2 MB eleven times at the most: the rule, and the screen of the text once', () => {
+    const slowest = `password: ${'a'.repeat(M - 10)}`
+    const rule = unitsAsked(() => seemsSecret('notes.md', slowest, true, M))
+    const asked = work(slowest)
+    expect(rule).toBeLessThanOrEqual(10 * M)
+    expect(asked - rule).toBeGreaterThanOrEqual(M)
+    expect(asked - rule).toBeLessThanOrEqual(M + AROUND)
+  })
+
+  it('asks its patterns of each unit twelve times at the most of a Terraform state by its form of 2 MB, which is never sent', () => {
+    const state = `{"terraform_version": "1.9.0", "password": "${'a'.repeat(M - 60)}"}`
+    expect(state.length).toBeLessThanOrEqual(M)
+    expect(work(state)).toBeLessThanOrEqual(12 * M + AROUND)
   })
 })
 

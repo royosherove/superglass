@@ -5,7 +5,9 @@ import type { ArchDocument } from '../model/types'
 import { AskedError, readCheckAsked } from './asked'
 import { FIT_MARGIN as EXPORT_MARGIN } from '../export/capture'
 import { FIT_MARGIN } from '../geometry/fitMargin'
-import { checkDocument, checkReport, checkWork, describeCheck, describeFindings, ROUTE_WORK } from './check'
+import { MONO_ADVANCE } from '../look/mono'
+import { FACE_INSET } from '../scene/nodes/labelLayout'
+import { checkDocument, checkReport, checkWork, columnsWidth, describeCheck, describeFindings, ROUTE_WORK } from './check'
 import { PICTURE_SIZE, pictureNames, smallNames, standingNames } from './pictureNames'
 import type { FindingKind } from './check'
 import { applyOps, createFromOps } from './ops'
@@ -291,10 +293,22 @@ describe('a label is reported only where the app cannot fit it', () => {
     expect(kinds({ ...doc, nodes: inMono })).toEqual([])
   })
 
-  it('a word that is still broken at the smallest letters is reported', () => {
+  it('a word that is wider than the shape at the smallest letters is reported', () => {
     const findings = checkDocument(box('Supercalifragilisticexpialidocious-and-then-some-more', { width: 120, depth: 200 }))
     expect(findings.map((finding) => finding.kind)).toEqual(['tight-label'])
-    expect(findings[0].message).toContain('still broken across lines')
+    expect(findings[0].message).toBe(
+      'The label of "Supercalifragilisticexpialidocious-and-t…" (n1) does not fit its shape: at the smallest letters the app draws (60 per cent of style.fontSize 15) a word is wider than the shape. Shorten it, lower style.fontSize or widen the shape.',
+    )
+    const two = checkDocument(box('Supercalifragilisticexpialidocious Internationalization', { width: 70, depth: 200 }))
+    expect(two[0].message).toContain('2 words are wider than the shape')
+  })
+
+  it('monospace words of one long word that runs past its free text or note still name the width that holds them', () => {
+    for (const kind of ['text', 'note'] as const) {
+      const node = createNode({ layerId: 'l', kind, label: 'Internationalization', size: { width: 60 }, style: { font: 'mono' } })
+      expect(columnsWidth(node), kind).toBe(Math.ceil(20 * MONO_ADVANCE * node.style.fontSize) + FACE_INSET * 2)
+      expect(columnsWidth({ ...node, size: { ...node.size, width: 400 } }), kind).toBeNull()
+    }
   })
 })
 

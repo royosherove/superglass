@@ -29,6 +29,18 @@ describe('glyphs', () => {
     expect(hasGlyph('custom:threshold')).toBe(true)
   })
 
+  it('draws a sign of its own for a command-line tool: the angle of a prompt with two short strokes to its right, side by side on one level', () => {
+    expect(hasGlyph('custom:cli-tool')).toBe(true)
+    const strokes = CUSTOM_GLYPHS['custom:cli-tool'].slice(1).map(([, { d }]) => d?.split(/[ h]/) ?? [])
+    expect(strokes).toHaveLength(2)
+    expect(strokes[0][1]).toBe(strokes[1][1])
+    expect(strokes[0][0]).not.toBe(strokes[1][0])
+  })
+
+  it('draws a sign of its own for a file of data: a sheet with a folded corner that holds a small table', () => {
+    expect(hasGlyph('custom:data-file')).toBe(true)
+  })
+
   it('copies no drawing of its own from the installed glyph library: no path of an own glyph longer than a short stroke is a path of an icon there', () => {
     const icons = fileURLToPath(new URL('../../node_modules/lucide-react/dist/esm/icons', import.meta.url))
     const theirs = new Set(readdirSync(icons).flatMap((file) => [...readFileSync(`${icons}/${file}`, 'utf8').matchAll(/\bd: "([^"]+)"/g)].map(([, d]) => d)))

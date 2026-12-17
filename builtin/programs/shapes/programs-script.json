@@ -1,0 +1,9 @@
+{
+  "name": "Script",
+  "hint": "Commands that run one after another, from a file or as typed",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#5cc8b8" },
+  "words": "bash zsh",
+  "order": 4350
+}

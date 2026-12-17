@@ -10,11 +10,12 @@ import { loadSample } from '../../samples'
 import { useUI } from '../../store/uiStore'
 import type { AppMode, DialogId } from '../../store/uiStore'
 import { CARD_STAY_PART, CARD_STAY_TITLE } from './CardStayPart'
-import { OPEN_CARD_STAY, OPEN_CONNECTIONS, OPEN_ICON_PACKS, OPEN_SETTINGS } from './commands'
+import { OPEN_CARD_STAY, OPEN_CONNECTIONS, OPEN_DRAWING_TEXT_SIZES, OPEN_ICON_PACKS, OPEN_SETTINGS } from './commands'
 import { CONNECTIONS_PART_ID, CONNECTIONS_TITLE } from './connectionsWords'
+import { LINE_TEXT_SIZE_PART_ID } from './LineTextSizePart'
 import { askedPart, askedTab, forgetAskedPart } from './openAt'
 import { PACKS_TAB } from './tabs'
-import { SETTINGS_TITLE, TAB_PACKS } from './words'
+import { SETTINGS_TITLE, TAB_PACKS, TEXT_SIZES_IN_DRAWING } from './words'
 
 /*
  * The command "Settings…" on the real registry: its key, what finds it in the list of commands in both
@@ -112,6 +113,48 @@ describe('the command that opens Settings at “Card of a shape”', () => {
 
     it.each(['card', 'hover', 'minimap', 'small map', 'tooltip', 'stays'])('“%s” lists it', (typed) => {
       expect(found(typed)).toContain(OPEN_CARD_STAY)
+    })
+  })
+})
+
+describe('the command that opens Settings at the text sizes of a drawing', () => {
+  beforeEach(() => forgetAskedPart())
+
+  it('is File’s, titled by the heading of the two text sizes as a row that opens a dialog, with no key', () => {
+    const command = getCommand(OPEN_DRAWING_TEXT_SIZES)!
+    expect(command.title).toBe(`${TEXT_SIZES_IN_DRAWING}…`)
+    expect(command.group).toBe('File')
+    expect(command.keys ?? []).toEqual([])
+  })
+
+  it('says on its second line what the part sets and where the row leads', () => {
+    expect(commandHint(OPEN_DRAWING_TEXT_SIZES)).toBe('How large the text on lines and shapes is: Settings opens there')
+  })
+
+  it('opens Settings at the text size on lines, the first part behind that heading, and says nothing', () => {
+    const said = useUI.getState().toasts.length
+    runCommand(OPEN_DRAWING_TEXT_SIZES)
+
+    expect(useUI.getState().dialog).toBe('settings')
+    expect(askedPart()).toBe(LINE_TEXT_SIZE_PART_ID)
+    expect(useUI.getState().toasts).toHaveLength(said)
+  })
+
+  it('cannot run under another dialog', () => {
+    useUI.getState().openDialog('export')
+
+    expect(isEnabled(getCommand(OPEN_DRAWING_TEXT_SIZES)!)).toBe(false)
+  })
+
+  describe.each<AppMode>(['factory', 'basic'])('typed into the list of commands of %s', (appMode) => {
+    beforeEach(() => useUI.getState().setAppMode(appMode))
+
+    it.each(['text size', 'line text size', 'shape text size'])('“%s” lists it', (typed) => {
+      expect(found(typed)).toContain(OPEN_DRAWING_TEXT_SIZES)
+    })
+
+    it('its own title typed whole leads with it', () => {
+      expect(found(TEXT_SIZES_IN_DRAWING)[0]).toBe(OPEN_DRAWING_TEXT_SIZES)
     })
   })
 })

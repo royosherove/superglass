@@ -1325,6 +1325,16 @@ tiles/preview-environment
 tiles/product-person
 tiles/production
 tiles/production-issue
+tiles/programs-cli-tool
+tiles/programs-config-file
+tiles/programs-data-file
+tiles/programs-environment-variable
+tiles/programs-log-file
+tiles/programs-process
+tiles/programs-script
+tiles/programs-system-service
+tiles/programs-terminal-session
+tiles/programs-timer
 tiles/pull-request
 tiles/queue
 tiles/rag-db

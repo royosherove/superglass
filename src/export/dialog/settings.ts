@@ -325,6 +325,20 @@ export function formatOf(settings: Pick<ExportSettings, 'what' | 'format'>, cont
 }
 
 /**
+ * What the dialog takes in hand of an export that was begun outside it: the entry of the run, where AI factory
+ * has another in hand; else the format of the run, where the entry in hand has it and it is not in hand yet;
+ * else nothing. A format that the entry does not have cannot come in hand, so it is never asked for.
+ */
+export function takenInHand(
+  run: { what: ExportWhat | null; format: ExportFormat },
+  inHand: { what: ExportWhat; format: ExportFormat },
+  factory: boolean,
+): { what: ExportWhat } | { format: ExportFormat } | undefined {
+  if (factory && run.what && run.what !== inHand.what) return { what: run.what }
+  return run.format !== inHand.format && exportsAs(inHand.what, run.format) ? { format: run.format } : undefined
+}
+
+/**
  * What Export makes now, in the order it makes them: the ticked formats that the entry has, in the order of its
  * list, the clips last, so that the quick files are saved before a long clip begins.
  */
@@ -341,13 +355,17 @@ export const NONE_TICKED = 'Tick a format to export.'
 /**
  * Why Export rests, if it does: no box is ticked, or one of the formats it would make cannot be made here
  * (`cannot`: the reason, by format). The reason of a format that is not the one in hand begins with its name,
- * unless the one in hand cannot be made for the same reason.
+ * unless the one in hand cannot be made for the same reason, and ends with what to do while another ticked
+ * format can be made: untick the one that is named.
  */
 export function restsBecause(making: ExportFormat[], inHand: ExportFormat, cannot: Partial<Record<ExportFormat, string>>, what: ExportWhat): string | undefined {
   if (making.length === 0) return NONE_TICKED
   const stopped = making.find((format) => cannot[format])
   if (stopped === undefined) return undefined
-  return cannot[stopped] === cannot[inHand] ? cannot[stopped] : `${formatEntry(stopped, what).name}: ${cannot[stopped]}`
+  if (cannot[stopped] === cannot[inHand]) return cannot[stopped]
+  const { name } = formatEntry(stopped, what)
+  const untick = making.some((format) => !cannot[format]) ? ` Untick ${name} to export the rest.` : ''
+  return `${name}: ${cannot[stopped]}${untick}`
 }
 
 /** The ticks after a press on the name of a row: while no more than one box is ticked, the tick goes with the hand. */

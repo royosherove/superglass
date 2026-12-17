@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { displayText, needsSystemFont } from './labelText'
+import { displayText, needsSystemFont, WHOLE_WORD_LETTERS, wordsStayWhole } from './labelText'
 
 describe('the text of a label and the bundled font', () => {
   it('draws Latin text, accents and everyday punctuation with the bundled font', () => {
@@ -40,5 +40,29 @@ describe('the text of a label and the bundled font', () => {
     expect(needsSystemFont('┌─┐', 'mono')).toBe(false)
     expect(needsSystemFont('┌─┐')).toBe(true)
     expect(needsSystemFont('Kyoto 京都', 'mono')).toBe(true)
+  })
+})
+
+describe('whether the words of a text stay whole where one is wider than its line', () => {
+  const letters = (count: number) => String.fromCodePoint(0x61).repeat(count)
+
+  it('keeps words of up to 60 letters whole, and counts a word to its hyphen', () => {
+    expect(WHOLE_WORD_LETTERS).toBe(60)
+    expect(wordsStayWhole('Compliance and Orchestration')).toBe(true)
+    expect(wordsStayWhole(letters(60))).toBe(true)
+    expect(wordsStayWhole(`${letters(59)}-${letters(60)} ${letters(60)}\n${letters(60)}`)).toBe(true)
+  })
+
+  it('cuts a text that holds a word of more than 60 letters', () => {
+    expect(wordsStayWhole(letters(61))).toBe(false)
+    expect(wordsStayWhole(`Compliance ${letters(61)}`)).toBe(false)
+    expect(wordsStayWhole(`${letters(60)}-`)).toBe(false)
+  })
+
+  it('cuts a text in a writing that puts no spaces between its words', () => {
+    // One letter each of Han, Hiragana, Katakana, Thai, Lao, Khmer and Myanmar.
+    for (const code of [0x4e00, 0x3042, 0x30a2, 0x0e01, 0x0e81, 0x1780, 0x1000]) expect(wordsStayWhole(`Kyoto ${String.fromCodePoint(code)}`), code.toString(16)).toBe(false)
+    // Korean puts spaces between its words, as Hebrew and Greek do.
+    for (const code of [0xd55c, 0x05e9, 0x03b1]) expect(wordsStayWhole(String.fromCodePoint(code).repeat(8)), code.toString(16)).toBe(true)
   })
 })

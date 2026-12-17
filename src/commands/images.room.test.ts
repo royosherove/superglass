@@ -9,7 +9,10 @@ import { DRAWN, standInImages } from '../art/testing/browserImages'
 import { HONEST, svgAddress } from '../art/testing/madePictures'
 import { standInPen, standInRooms } from '../art/testing/standInRoom'
 import type { StoodInRooms } from '../art/testing/standInRoom'
+import { shapesNamed } from '../api/testing/large'
 import { createDocument } from '../model/defaults'
+import { holdsNoMore } from '../model/held'
+import { LIMITS } from '../model/validate'
 import { takeChosenFiles } from '../scene/overlay/FileDrop'
 import '../scene/overlay/storedDrop'
 import { useDoc } from '../store/docStore'
@@ -73,6 +76,23 @@ async function theRoomGivesItUp(): Promise<void> {
 }
 
 describe('an SVG file at the door, in a page where a room stands apart', () => {
+  it('is not added to a drawing that holds as many shapes as its file may: nothing is handed back, nothing is selected and the drawing says why', async () => {
+    const full = shapesNamed(LIMITS.nodes, 'a')
+    useDoc.setState({ doc: full })
+    useUI.setState({ activeLayerId: full.layers[0].id })
+    const adding = addImageFromFile(svgFile(HONEST, 'logo.svg'))
+    await stoodIn.laid(1)
+    await stoodIn.holdsTogether(stoodIn.rooms[0])
+    await stoodIn.answers(stoodIn.rooms[0], { width: 48, height: 24 })
+    await stoodIn.answers(stoodIn.rooms[0], { width: 1024, height: 512, pixels: new ArrayBuffer(1024 * 512 * 4) })
+
+    expect(await stoodIn.ended(adding)).toBeNull()
+
+    expect(shapes()).toHaveLength(LIMITS.nodes)
+    expect(useUI.getState().selection.nodeIds).toEqual([])
+    expect(said()).toEqual([holdsNoMore({ of: 'shapes', limit: LIMITS.nodes })])
+  })
+
   it('is drawn by the room and added as before: the shape takes its size from the room’s answer, and the page makes no image of the file', async () => {
     const adding = addImageFromFile(svgFile(HONEST, 'logo.svg'))
     await stoodIn.laid(1)

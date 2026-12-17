@@ -196,8 +196,8 @@ interface TightLabel {
   lines: number
   /** How much taller than the shape's room the block is; 0 where it is no taller. */
   over: number
-  /** How many words are still broken across lines. */
-  broken: number
+  /** How many words are wider than the shape's room. */
+  wide: number
 }
 
 /**
@@ -211,22 +211,23 @@ function tightLabel(node: NodeItem): TightLabel | null {
   if (!Number.isFinite(room.maxHeight)) return null
   const block = layoutText(node.label, node.style.fontSize * MIN_FIT, room.maxWidth, fontVariant(node.style.bold, node.style.italic), node.style.font)
   const over = block.height - room.maxHeight
-  if (over <= 1e-6 && block.brokenWords === 0) return null
-  return { lines: block.lines, over: Math.max(0, over), broken: block.brokenWords }
+  if (over <= 1e-6 && block.wideWords === 0) return null
+  return { lines: block.lines, over: Math.max(0, over), wide: block.wideWords }
 }
 
 function tightLabelWords(node: NodeItem, tight: TightLabel): string {
   const how =
     tight.over > 0
       ? `it is ${tight.lines} ${tight.lines === 1 ? 'line' : 'lines'}, ${Math.max(1, Math.round(tight.over))} px taller than the shape's room`
-      : `${tight.broken === 1 ? 'a word is' : `${tight.broken} words are`} still broken across lines`
+      : `${tight.wide === 1 ? 'a word is' : `${tight.wide} words are`} wider than the shape`
   return `The label of ${name(node)} does not fit its shape: at the smallest letters the app draws (${Math.round(MIN_FIT * 100)} per cent of style.fontSize ${node.style.fontSize}) ${how}. Shorten it, lower style.fontSize or widen the shape.`
 }
 
 /**
  * The drawing's own rule of words in the monospace font on a text shape or a note (`FaceLabel`: they wrap at the
- * face's room, and a wrapped line leaves its columns): null where every line stands whole, else the least width
- * of the shape that holds them, by the font's own advance. Not judged: words the font does not draw itself.
+ * face's room, and a wrapped line leaves its columns; a line of one long word runs past the shape instead): null
+ * where every line stands whole inside the room, else the least width of the shape that holds them, by the
+ * font's own advance. Not judged: words the font does not draw itself.
  */
 export function columnsWidth(node: NodeItem): number | null {
   const { style } = node
@@ -236,7 +237,8 @@ export function columnsWidth(node: NodeItem): number | null {
   const variant = fontVariant(style.bold, style.italic)
   const room = faceLabelBox(node.kind, node.size, style.fontSize)
   const drawnAt = style.fontSize * fitScale(words, style.fontSize, room.maxWidth, room.maxHeight, variant, style.font)
-  if (layoutText(words, drawnAt, room.maxWidth, variant, style.font).lines === words.split('\n').length) return null
+  const block = layoutText(words, drawnAt, room.maxWidth, variant, style.font)
+  if (block.lines === words.split('\n').length && block.wideWords === 0) return null
   return Math.ceil(layoutText(words, style.fontSize, Infinity, variant, style.font).width) + FACE_INSET * 2
 }
 

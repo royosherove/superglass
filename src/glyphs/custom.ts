@@ -65,4 +65,18 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M21 10h1' }],
     ['path', { d: 'M3 19l5-5 4 3 8-11' }],
   ],
+  // The angle of a prompt and, to its right on one level, two short strokes with a gap between them: a command with its two options.
+  'custom:cli-tool': [
+    ['path', { d: 'M3 7l5 5-5 5' }],
+    ['path', { d: 'M12 12h3.5' }],
+    ['path', { d: 'M18 12h3.5' }],
+  ],
+  // A sheet with a folded corner that holds a small table, two level lines crossed by one upright line: a file of records.
+  'custom:data-file': [
+    ['path', { d: 'M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z' }],
+    ['path', { d: 'M13 3v4a2 2 0 0 0 2 2h4' }],
+    ['path', { d: 'M8 13h8' }],
+    ['path', { d: 'M8 17h8' }],
+    ['path', { d: 'M11 11v8' }],
+  ],
 }

@@ -4,6 +4,7 @@ import { layerElevation } from '../model/layers'
 import type { ID } from '../model/types'
 import { bridge } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
+import { whileTheStoreRefuses } from '../store/testing/refuses'
 import { useUI } from '../store/uiStore'
 import { registerAllCommands } from './defs'
 import { doc, node, resetApp, toasts, ui } from './defs/testkit'
@@ -180,6 +181,17 @@ describe('sendShapes: the deed is the plan', () => {
     const before = { ...node('b').position }
     sendShapes(['b'], 1)
     expect(node('b').position).toEqual(before)
+  })
+
+  it('moves no shape and says nothing where the layer it was to make past the end is not taken', () => {
+    keepsOne('mid')
+    const active = ui().activeLayerId
+
+    const asked = whileTheStoreRefuses(() => sendShapes(['m'], 7))
+
+    expect(asked).toBe(1)
+    expect(ui().activeLayerId).toBe(active)
+    expect(toasts()).toEqual([])
   })
 
   it('makes one layer however far past the end the shapes are sent, one spacing beyond the end and no sheet moved', () => {

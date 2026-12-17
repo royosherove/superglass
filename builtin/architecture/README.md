@@ -19,7 +19,7 @@ cache, a queue or storage. A boundary and a tenant are zones: each holds the par
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - Packs with shapes of the same category: [Abstract bindings](../abstract/README.md), [Azure services](../azure/README.md), [C4 model](../c4/README.md),
   [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md), [Google Cloud services](../gcp/README.md), [Network](../network/README.md),
-  [Open Factory Spec](../open-factory/README.md).
+  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

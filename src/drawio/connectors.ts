@@ -10,10 +10,12 @@ export interface Connector {
 
 /**
  * The connectors of the cells that were read, in the order of the file: each whose two ends are shapes that were
- * made. One that is hidden, or lies on what is hidden, is left out; so is one with an end that is no shape.
+ * made. One that is hidden, or lies on what is left out, is left out; so is one that lies on a hidden layer and
+ * joins two shapes of layers that show, which a diagram would draw whole; so is one with an end that is no shape.
  */
 export function connectorsOf(reading: Reading, placed: Placed): Connector[] {
   const { tally, byId } = reading
+  const shows = (cell: Cell | undefined): boolean => !placed.layers[placed.layerOf(cell)].hidden
   const named = (id: string | null): Cell | undefined => (id ? byId.get(id) : undefined)
   const shapeAt = (id: string): Shape | undefined => {
     const cell = named(id)
@@ -27,6 +29,7 @@ export function connectorsOf(reading: Reading, placed: Placed): Connector[] {
     const target = shapeAt(cell.target)
     if (cell.hidden || (on && placed.leftOut.has(on))) tally.notRead++
     else if (!source || !target) tally.looseConnectors++
+    else if (!shows(on) && shows(source.cell) && shows(target.cell)) tally.notRead++
     else {
       if (cell.style.looksNotCarried) tally.styles++
       // The points that a connector bends at are not read.

@@ -9,8 +9,8 @@ export const SETTINGS = 'Settings'
 /** The command that opens it: a row that opens a dialog ends in an ellipsis. */
 export const SETTINGS_TITLE = `${SETTINGS}…`
 
-/** The last line of the tab “Look”: where a drawing’s own look is set, which Settings does not hold. */
-export const DRAWINGS_OWN_LOOK = 'A drawing’s own look (canvas, grid, icon set) is in the Design tab, with nothing selected.'
+/** The last line of the tab “Look”: what the Design tab holds for a drawing, beside what this tab sets. */
+export const DRAWINGS_OWN_LOOK = 'A drawing’s canvas, grid and icon set are in the Design tab, with nothing selected.'
 
 /** The tabs across its top: one bare word each, a word the app has for the same thing elsewhere (a heading of the shortcuts sheet, a tab of “Options…”, a menu), and the two words a person asks for the last one by. */
 export const TAB_MOUSE = 'Mouse'

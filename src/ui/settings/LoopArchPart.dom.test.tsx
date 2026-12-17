@@ -53,7 +53,7 @@ afterEach(() => {
 })
 
 describe('the part "In 3D, the arch of a loop is" of Settings', () => {
-  it('is the last part of "Look", after "In 3D, a layer sheet fits", and the sentence about a drawing’s own look still ends the tab', () => {
+  it('is the last part of "Look", after "In 3D, a layer sheet fits", and the sentence about what the Design tab holds still ends the tab', () => {
     const parts = [...look().querySelectorAll('[data-settings-part]')]
     expect(parts.slice(-2).map((one) => one.getAttribute('data-settings-part'))).toEqual(['sheetFit', 'loopArch'])
     expect(part().closest('[role="tabpanel"] > *')?.nextElementSibling).toBe(look().lastElementChild)

@@ -54,7 +54,7 @@ afterEach(() => {
 })
 
 describe('the part "Drawing look" of Settings', () => {
-  it('is one line right under the heading "Text sizes in this drawing": its heading with "As drawn", "Dark" and "Neon" beside it and no rows, and the sentence about a drawing’s own look still ends the tab', () => {
+  it('is one line right under the heading "Text sizes in this drawing": its heading with "As drawn", "Dark" and "Neon" beside it and no rows, and the sentence about what the Design tab holds still ends the tab', () => {
     const lines = [...look().children]
     expect(lines[lines.indexOf(part()) - 1].textContent).toContain('Text sizes in this drawing')
     expect(part().querySelector('.settings__part-head')?.textContent).toBe('Drawing look')

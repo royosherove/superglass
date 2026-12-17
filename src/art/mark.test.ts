@@ -35,7 +35,7 @@ describe('which pictures have a mark', () => {
       return mark && apart.length > 0 ? [`${file.name}: ${apart.length}`] : []
     })
     // A tile that the tile maker wrote says its mark, the glyph: its inner line stays the tile's, as in a tile made at run time (below).
-    const byBeginning = CONCEPTS.filter((concept) => concept.id.startsWith('abstract-') || concept.id.startsWith('open-factory-') || (concept.id.startsWith('net-') && concept.kind !== 'zone')).map((concept) => concept.id)
+    const byBeginning = CONCEPTS.filter((concept) => concept.id.startsWith('abstract-') || concept.id.startsWith('open-factory-') || (concept.id.startsWith('net-') && concept.kind !== 'zone') || concept.id.startsWith('programs-')).map((concept) => concept.id)
     const made = [...byBeginning, 'gauge', 'metric', 'counter', 'rate', 'threshold'].map((id) => `${id}: 1`)
     expect(linesApart).toEqual([...made, 'ephemeral-agent: 2', 'preview-environment: 2', 'service-twin: 1'].sort())
   })

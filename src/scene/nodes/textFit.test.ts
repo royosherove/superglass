@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MONO_ADVANCE, MONO_LINE_HEIGHT } from '../../look/mono'
 import { ASCII_ADVANCES, BUNDLED_CODE_RANGES, bundledAdvance, estimatedAdvance, LATIN1_ADVANCES } from './fontMetrics'
+import { faceLabelBox } from './labelLayout'
 import { drawsFrames, fitScale, fontVariant, layoutText, LINE_HEIGHT, lineHeightOf, MIN_FIT } from './textFit'
 
 /** Width of a run of ASCII text at font size 1, straight from the table. */
@@ -25,7 +26,7 @@ describe('layoutText', () => {
     expect(block.lines).toBe(1)
     expect(block.width).toBeCloseTo(width('Database') * 15, 6)
     expect(block.height).toBeCloseTo(15 * LINE_HEIGHT, 6)
-    expect(block.brokenWords).toBe(0)
+    expect(block.wideWords).toBe(0)
   })
 
   it('is narrower in the regular weight than in bold', () => {
@@ -46,23 +47,54 @@ describe('layoutText', () => {
     // the line ends part-way through the b's: the whole word moves down, and the c still fits beside it
     const block = layoutText('aaaaaa bbbbbbbb c', 10, width('aaaaaa bbbbbb') * 10, 'bold')
     expect(block.lines).toBe(2)
-    expect(block.brokenWords).toBe(0)
+    expect(block.wideWords).toBe(0)
     expect(block.width).toBeCloseTo(width('bbbbbbbb c') * 10, 6)
   })
 
   it('breaks after a hyphen', () => {
     const block = layoutText('request-response', 10, width('request-resp') * 10, 'bold')
     expect(block.lines).toBe(2)
-    expect(block.brokenWords).toBe(0)
+    expect(block.wideWords).toBe(0)
     expect(block.width).toBeCloseTo(width('response') * 10, 6)
   })
 
-  it('splits a word only when it is wider than a whole line, and says so', () => {
+  it('keeps a word of up to 60 letters whole on a line that runs wider than the room, and says so', () => {
     const word = 'PaymentAuthorizationServiceControllerV2'
     const block = layoutText(word, 15, 144, 'bold')
+    expect(block.lines).toBe(1)
+    expect(block.wideWords).toBe(1)
+    expect(block.width).toBeCloseTo(width(word) * 15, 6)
+  })
+
+  it('breaks every other line of a name with a long word where it broke', () => {
+    const word = 'Internationalization'
+    const short = layoutText('Team for all of the pages', 36, 144, 'bold')
+    const block = layoutText(`Team for all of the pages ${word}`, 36, 144, 'bold')
+    expect(block.lines).toBe(short.lines + 1)
+    expect(block.wideWords).toBe(1)
+    expect(block.width).toBeCloseTo(width(word) * 36, 6)
+    // After a hyphen the line may still break: each half is whole on a line of its own.
+    const halves = layoutText('Internationalization-Compliance', 36, 144, 'bold')
+    expect([halves.lines, halves.wideWords]).toEqual([2, 2])
+    expect(halves.width).toBeCloseTo(width('Internationalization-') * 36, 6)
+  })
+
+  it('cuts a word of more than 60 letters where the line ends, and every word of its text with it', () => {
+    const made = String.fromCodePoint(0x61).repeat(61)
+    const block = layoutText(made, 15, 144, 'bold')
     expect(block.lines).toBeGreaterThan(1)
-    expect(block.brokenWords).toBe(block.lines - 1)
+    expect(block.wideWords).toBe(block.lines - 1)
     expect(block.width).toBeLessThanOrEqual(144)
+    // The text renderer takes one setting for a whole text: beside a made word, a long word is cut as well.
+    const both = layoutText(`${made} PaymentAuthorizationServiceControllerV2`, 15, 144, 'bold')
+    expect(both.width).toBeLessThanOrEqual(144)
+  })
+
+  it('wraps a name in a writing without spaces between its letters, at the room', () => {
+    const thirty = String.fromCodePoint(...Array.from({ length: 30 }, (_, index) => 0x4e00 + index))
+    const block = layoutText(thirty, 15, 140, 'regular')
+    expect(block.lines).toBeGreaterThan(1)
+    expect(block.width).toBeLessThanOrEqual(140)
   })
 
   it('honours line breaks, and a trailing one adds no line', () => {
@@ -180,7 +212,24 @@ describe('fitScale', () => {
     const full = width(word) * 15
     const scale = fitScale(word, 15, full * 0.85, 68, 'bold')
     expect(scale).toBeLessThan(1)
-    expect(layoutText(word, 15 * scale, full * 0.85, 'bold').brokenWords).toBe(0)
+    expect(layoutText(word, 15 * scale, full * 0.85, 'bold').wideWords).toBe(0)
+  })
+
+  it('on a box 100 wide: a word fits at full size, fits at a smaller size, or stays whole at the smallest', () => {
+    const fitted = (fontSize: number) => {
+      const room = faceLabelBox('box', { width: 100, depth: 80, height: 40 }, fontSize)
+      const scale = fitScale('Compliance', fontSize, room.maxWidth, room.maxHeight, 'bold')
+      return { scale, room: room.maxWidth, block: layoutText('Compliance', fontSize * scale, room.maxWidth, 'bold') }
+    }
+    expect(fitted(15).scale).toBe(1)
+    const smaller = fitted(22)
+    expect(smaller.scale).toBeLessThan(1)
+    expect(smaller.scale).toBeGreaterThan(MIN_FIT)
+    expect([smaller.block.lines, smaller.block.wideWords]).toEqual([1, 0])
+    const smallest = fitted(36)
+    expect(smallest.scale).toBeCloseTo(MIN_FIT, 6)
+    expect([smallest.block.lines, smallest.block.wideWords]).toEqual([1, 1])
+    expect(smallest.block.width).toBeGreaterThan(smallest.room)
   })
 
   it('does not shrink text that has no height limit', () => {
@@ -208,7 +257,7 @@ describe('a text in the monospace font', () => {
     const block = layoutText('aaaa bbbb', 10, 30, 'regular', 'mono')
     expect(block.lines).toBe(2)
     expect(block.width).toBeCloseTo(4 * 10 * MONO_ADVANCE, 9)
-    expect(block.brokenWords).toBe(0)
+    expect(block.wideWords).toBe(0)
   })
 
   it('is measured as in the usual font where the font lacks one of its characters: the system\'s fonts paint such a text', () => {

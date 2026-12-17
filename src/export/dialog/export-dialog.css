@@ -21,8 +21,10 @@
 }
 
 /*
- * AI factory: the switch "What to export" is one row above the two columns. The columns give it its height
- * (the row and the gap under it), so the dialog is as tall as it was and still fits a window of 720.
+ * AI factory: the switch "What to export" stands above the two columns. The columns give it the height of one
+ * row (the row and the gap under it), so the dialog is as tall as it was and still fits a window of 720. In a
+ * narrow window and at a large text the switch wraps onto a second row, and the columns shrink by that row
+ * where the window has no room for it.
  */
 .xd__what {
   display: flex;
@@ -458,6 +460,17 @@
 
 .xd__file-name {
   font-size: var(--text-md);
+}
+
+/* The beginning of one name among several that have no room on the line: at most half the line less the room of
+   an ending and the comma, so that two names always show their endings. Cut with an ellipsis; an inline block,
+   so the line stays one text. */
+.xd__file-stem {
+  display: inline-block;
+  max-width: calc(50% - 7ch);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
 }
 
 .xd__file-about {

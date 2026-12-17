@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- Open a draw.io file that has layers (File, Open diagram, or drop the file on the drawing): the new diagram has
+  the same layers, with their names, and a layer that was hidden or locked in draw.io stays hidden or locked. In
+  the 3D view the layers stand one above the other.
+- In the 3D view the grid is drawn on the ground under the whole drawing, so you see it in a drawing of several
+  layers too. It stays on the sheet of the layer you work on as well. The flat view is as it was, and with
+  "Show grid" off or the sheets hidden no grid is drawn.
+- In SVG, PDF and PowerPoint exports a long word on the face of a shape stays in one piece too, as on the
+  drawing.
+- A long word in the name of a shape stays in one piece on the drawing, in 2D and in 3D, at any text size, so
+  Compliance is no longer drawn as Complian and ce. The line with that word runs wider than the shape. This
+  holds for words of up to 60 letters, and in pictures of the drawing too.
+- A new pack, Files and programs, has ten shapes for what runs on one computer: Script, System service, Config
+  file, Data file, Log file, Terminal session, CLI tool, Process, Timer and Environment variable. Type "/" and
+  a name such as script, or open the Library and look under Files and programs. Typing timer now leads to the
+  new Timer; Schedule is right under it.
+- A diagram on the page now also stops at 200 layers and 200 saved views, which is what its file can hold. One
+  more is not added, and a message says why and what to do. When a shape, a layer or a view is not added, nothing
+  is selected, opened for typing or reported as saved.
+- The Export window fits a narrow browser window and the largest text size: the Export button and What to export
+  stay in view, and with two formats ticked you can read both file names.
+- In the Export window, a note about a format that you have not ticked is grey, not red: Export still works.
+  When a ticked format cannot be made, the window says which one to untick to export the rest.
+- Press Ctrl+K (Cmd+K on a Mac) and type "text size": the list of commands offers Text sizes in this drawing.
+  It opens Settings at the text size on lines and the text size on shapes.
+- In Settings, the last line of Look names what the Design tab holds for a drawing: its canvas, grid and icon
+  set. The text sizes and the look of a drawing are set on Look itself.
+- A new page, `docs/draw-io.md`, shows the four ways to open a draw.io file: Open diagram in the File menu, a
+  drop on the drawing, `superglass new --from-drawio` from a terminal, and `create_diagram` for an agent.
 - In the simple UI, an empty plain diagram shows its title and two lines: type to add a shape, or double-click
   to add a box. The buttons and the line under the drawing say the rest. The advanced UI shows six lines.
 - A first visit that opens on a blank diagram, because the example could not be loaded, now shows the card
@@ -246,7 +274,7 @@
 - When the chat stops a message because a file seems to hold a secret, your words and your files are back in
   the message box with the reason above it: press Enter again to send it all the same. A key file, a private
   key or a Terraform state is taken off the message.
-- When you send a message with files, the server reads the beginning of each file for a password, a key or a
+- When you send a message with files, the server reads each file, up to 2 MB of it, for a password, a key or a
   token. A private key or a Terraform state is never sent. Anything else stops the message once and the chat
   names the file and the line: send the message again and it goes.
 - `superglass export <diagram> --what open-factory --out <folder>` now says which files of a diagram file it

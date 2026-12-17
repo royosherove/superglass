@@ -9,7 +9,7 @@ import { placesMoved } from './shapeDiffers'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, SubDiagram, Vec2 } from './types'
 import { freePlace, holds, idOf, nameOf, sameLayer, STEP, wayFor } from './unwrap'
 import type { UnwrapHints } from './unwrap'
-import { LIMITS, WORLD } from './validate'
+import { count, LIMITS, WORLD } from './validate'
 import { followNewIds } from './decisionsFollow'
 import { crossTo, followInScenarios, leadAbove, rolesRead, ROUNDS, storeRolesLost } from './wrap'
 import type { RolesRead, WrapPlan } from './wrap'
@@ -120,7 +120,7 @@ export function moveIntoRefusal(doc: ArchDocument, content: DiagramContent, ids:
     const own = going.find((shape) => shape.explodesTo !== undefined && holds(doc, shape.explodesTo, inner))
     if (own) return `${nameOf(own)} holds that diagram itself: a shape cannot go inside its own diagram.`
   } else if (Object.keys(subDiagramsOf(doc)).length >= LIMITS.diagrams) {
-    return `This drawing has ${LIMITS.diagrams.toLocaleString('en-US')} diagrams, the most a file holds: ${name} cannot get one.`
+    return `This drawing has ${count(LIMITS.diagrams)} diagrams, the most a file holds: ${name} cannot get one.`
   }
   const layer = (id: ID): Layer | undefined => content.layers.find((one) => one.id === id)
   if (target.locked) return `${name} is locked: unlock it to put shapes inside it.`

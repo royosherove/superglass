@@ -158,8 +158,23 @@ describe('wrapText that keeps a word whole', () => {
     expect(wrapText(`to the ${WORD} end`, 90, 10, false, { measure: fixed, wholeWords: false })).toEqual(cut)
   })
 
-  it('is asked for everywhere but on the face of a shape', () => {
-    expect((['face', 'below', 'corner', 'line'] as const).map(keepsWordsWhole)).toEqual([false, true, true, true])
+  it('is asked for everywhere, and on the face of a shape for every text but one that the app cuts', () => {
+    expect((['face', 'below', 'corner', 'line'] as const).map((place) => keepsWordsWhole(place, WORD))).toEqual([true, true, true, true])
+    const made = String.fromCodePoint(0x61).repeat(61)
+    expect((['face', 'below', 'corner', 'line'] as const).map((place) => keepsWordsWhole(place, made))).toEqual([false, true, true, true])
+  })
+
+  it('on a face the letters shrink first: a word fits at full size, fits at a smaller size, or stays whole at the smallest', () => {
+    // WORD has 20 letters of an em each: 200 wide at the size 10 and 120 at the smallest, 6.
+    const fitted = (room: number) => fitText(WORD, 10, room, 100, false, { measure: fixed, wholeWords: true })
+    expect(fitted(200)).toEqual({ fontSize: 10, lines: [WORD] })
+    const smaller = fitted(150)
+    expect(smaller.lines).toEqual([WORD])
+    expect(smaller.fontSize).toBeLessThan(10)
+    expect(smaller.fontSize).toBeGreaterThan(10 * MIN_FIT)
+    const smallest = fitted(100)
+    expect(smallest.lines).toEqual([WORD])
+    expect(smallest.fontSize).toBeCloseTo(10 * MIN_FIT, 6)
   })
 })
 

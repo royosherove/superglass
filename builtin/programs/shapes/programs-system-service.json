@@ -1,0 +1,9 @@
+{
+  "name": "System service",
+  "hint": "A program that the system starts and keeps running in the background",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#5cc8b8" },
+  "words": "daemon systemd",
+  "order": 4360
+}

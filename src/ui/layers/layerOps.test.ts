@@ -4,6 +4,7 @@ import { createDocument, createEdge, createLayer, createNode } from '../../model
 import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { startStoreSync } from '../../store/sync'
+import { whileTheStoreRefuses } from '../../store/testing/refuses'
 import { useUI } from '../../store/uiStore'
 import {
   activateEndLayer,
@@ -108,6 +109,15 @@ it('runs without any layer command registered', () => {
 })
 
 describe('adding layers', () => {
+  it('leaves the active layer the one in hand where the drawing takes no layer more', () => {
+    const active = ui().activeLayerId
+
+    whileTheStoreRefuses(() => addLayer('above'))
+
+    expect(order()).toHaveLength(3)
+    expect(ui().activeLayerId).toBe(active)
+  })
+
   it('adds above the active layer and makes the new layer active', () => {
     addLayer('above')
     expect(order()).toHaveLength(4)
@@ -297,6 +307,13 @@ describe('solo', () => {
 })
 
 describe('row menu', () => {
+  it('leaves the layer it was asked to duplicate the one in hand where the drawing takes no layer more', () => {
+    whileTheStoreRefuses(() => duplicateLayer('base'))
+
+    expect(order()).toHaveLength(3)
+    expect(ui().activeLayerId).toBe('base')
+  })
+
   it('duplicates a layer with its shapes and makes the copy active', () => {
     duplicateLayer('base')
     expect(order()).toHaveLength(4)

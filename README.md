@@ -59,6 +59,9 @@ Run `npm link` once in the Superglass folder, and `superglass start` works in an
 - **Open to AI agents and scripts**: a command line, an MCP server and an HTTP API.
 - **Chat with an agent**: your own coding agent, such as Claude Code, draws in the diagram you have open.
 - **Export formats**: SVG, PowerPoint, PDF, PNG, video and 3D models.
+- **draw.io files**: choose "Open diagram" in the File menu (under "Menu" in the simple UI), or drop the file on
+  the drawing, and it opens as a new diagram. A script runs `superglass new --from-drawio`, and an agent calls
+  `create_diagram` over MCP. [Open a draw.io file](docs/draw-io.md) has the details.
 - **Plain files**: a diagram is one `.superglass.json` file. Copy it and back it up like any other file.
 
 ## Draw

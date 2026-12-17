@@ -88,7 +88,11 @@ export const ALSO_ASKED: Readonly<Record<string, readonly string[]>> = {
   // The size of the interface's text: the words of making text larger ask for the command that opens
   // the size too, so that AT THE LARGEST SIZE, where neither the shape's row (nothing selected) nor the command that makes the text larger can run, the first row
   // is one that runs. While either can run it leads and this command stands under it (pairs of ./stepsAside.ts). In Basic as well (`ASKED_IN_BASIC_TOO`).
-  'settings.textSize': ['larger text', 'bigger text', 'increase font', 'increase font size'],
+  'settings.textSize': ['larger text', 'bigger text', 'increase font', 'increase font size', 'text size'],
+  // The text sizes of a drawing are a part of Settings whose title says "sizes": the two words that a person types for any size of text ask for the command that
+  // opens that part AND for the command of the interface's text, which led them and leads still: the two stand in the registry's order, this one right under
+  // that one, and what stepped aside for that one steps aside as before (./stepsAside.ts). In Basic as well (`ASKED_IN_BASIC_TOO`).
+  'settings.drawingTextSizes': ['text size'],
   // The marker that says "you are here" on a drawing: its choices are a part of Settings, and
   // no word of that command says so (a keyword there turned a pinned row). Typed whole, each of the three finds “Settings…”: what led for them was found by
   // scattered letters. In Basic as well (`ASKED_IN_BASIC_TOO`): the command is of both interfaces.
@@ -246,7 +250,7 @@ export const A_DEBUGGERS_WORDS: readonly DebuggersWords[] = [
  * looks for it, in whichever interface a new drawing opened. And “remove start point”, “remove end point” and “remove end”: the two commands of a start
  * point and an end point are of both interfaces, as their menu is. Every other wording is AI factory's alone: Basic's list is, to the row, what it was.
  */
-export const ASKED_IN_BASIC_TOO: readonly string[] = ['get help', 'see keyboard shortcuts', 'remove start point', 'remove end point', 'remove end', 'patterns', 'design document', 'design doc', 'marker', 'map marker', 'you are here', 'larger text', 'bigger text', 'increase font', 'increase font size', 'mouse wheel', 'zoom with mouse', 'magic mouse', 'two fingers', 'exit', 'leave', 'leave the diagram', 'pack', 'packs', 'icon pack', 'icons', 'my icons']
+export const ASKED_IN_BASIC_TOO: readonly string[] = ['get help', 'see keyboard shortcuts', 'remove start point', 'remove end point', 'remove end', 'patterns', 'design document', 'design doc', 'marker', 'map marker', 'you are here', 'larger text', 'bigger text', 'increase font', 'increase font size', 'text size', 'mouse wheel', 'zoom with mouse', 'magic mouse', 'two fingers', 'exit', 'leave', 'leave the diagram', 'pack', 'packs', 'icon pack', 'icons', 'my icons']
 
 /**
  * WORDINGS THAT COUNT ONLY WHILE THEIR COMMAND IS TICKED. A command that is a switch does the opposite thing once it is on:

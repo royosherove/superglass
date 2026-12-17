@@ -1,0 +1,8 @@
+{
+  "name": "Timer",
+  "hint": "Starts a program when a set time has passed, once or again and again",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#5cc8b8" },
+  "order": 4430
+}

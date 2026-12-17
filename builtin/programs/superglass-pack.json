@@ -1,0 +1,11 @@
+{
+  "format": "superglass-pack",
+  "version": 1,
+  "name": "Files and programs",
+  "about": "The programs of one computer as shapes, from a script to a process and a timer, with the files they read and write.",
+  "use": "When a drawing shows what runs on one machine and which files it reads and writes. For services across machines, see Architecture; for devices, Network.",
+  "together": "A Timer or a System service starts a Script. A Script runs CLI tools, each a Process while it runs. A Process reads a Config file and Environment variables, works on Data files and writes a Log file. A person types in a Terminal session.",
+  "bar": false,
+  "release": "1.0.0",
+  "brings": { "shapes": { "contract": 1 } }
+}

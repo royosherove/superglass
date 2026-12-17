@@ -81,7 +81,7 @@ import type { MarkChange } from '../workMark/marked'
 import { asTextSizeField, boundMetBy, SHAPE_TEXT_SIZE, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD, withShapeTextSize } from '../model/textSize'
 import type { TextSizeBound } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
-import { cleanText, FACTORY_LIMITS, isFactName, isOutcomeName, isUsableId as fileKeepsId, LIMITS, writtenTooLong } from '../model/validate'
+import { cleanText, count as counted, FACTORY_LIMITS, isFactName, isOutcomeName, isUsableId as fileKeepsId, LIMITS, writtenTooLong } from '../model/validate'
 import type { TooManyInAll } from '../model/validate'
 import { connectorTest, matchShapes, nameKey as normal, SHAPE_KINDS, shapeTest } from '../model/shapeFilter'
 import type { ColorInput, ConnectorFilter, LayerRef, ShapeFilter, ShapeRef, StrictLookups } from '../model/shapeFilter'
@@ -5366,11 +5366,6 @@ function readExpects(c: Context, value: unknown, scope: Scope, inside: Inside): 
 }
 
 /* ---- how much the scenarios of a document hold in all */
-
-/** A count as a sentence writes it: 200,000. */
-function counted(amount: number): string {
-  return amount.toLocaleString('en-US')
-}
 
 /**
  * The hops, the looks and the lights of every step and the starts of every scenario, as the validator counts them before it

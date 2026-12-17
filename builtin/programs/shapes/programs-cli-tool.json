@@ -1,0 +1,8 @@
+{
+  "name": "CLI tool",
+  "hint": "A program that is run by typing its name and options",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#5cc8b8" },
+  "order": 4410
+}

@@ -1,6 +1,6 @@
 import { flattenToRoot, subDiagramsOf } from './diagrams'
-import type { ArchDocument } from './types'
-import { LIMITS, tooManyInAll } from './validate'
+import type { ArchDocument, ID } from './types'
+import { count, LIMITS, tooManyInAll } from './validate'
 import type { TooManyInAll } from './validate'
 
 /** How many entries a table of shapes or of connectors holds. */
@@ -51,32 +51,76 @@ export function grewPastInAll(before: ArchDocument, after: ArchDocument, sizeOf 
   return past.find((one) => one.found > was[one.of])
 }
 
+/** The two lists of a diagram that the reader of a file bounds for each diagram by itself, as it names them. */
+const LISTS = [
+  { list: 'layers', of: 'layers', limit: LIMITS.layers },
+  { list: 'views', of: 'saved views', limit: LIMITS.views },
+] as const
+
+type List = (typeof LISTS)[number]
+
+/**
+ * How long that list is in each diagram of a document as its file will hold it: the main one under '', one
+ * inside a shape under its id.
+ */
+function lengthsOf(doc: ArchDocument, list: List['list']): Map<ID, number> {
+  const file = flattenToRoot(doc)
+  const lengths = new Map([['', file[list].length]])
+  for (const [id, inside] of Object.entries(subDiagramsOf(file))) lengths.set(id, inside[list].length)
+  return lengths
+}
+
+/** The tables of a document in which a list of a diagram stands: a change that left each the object it was grew no list. */
+const HOLD_LISTS = ['layers', 'views', 'diagrams', 'trail'] as const
+
+/** The first of those lists that a change left longer, in one diagram, than a file takes and than it was. */
+function grewPastAList(before: ArchDocument, after: ArchDocument): List | undefined {
+  if (HOLD_LISTS.every((table) => before[table] === after[table])) return undefined
+  return LISTS.find(({ list, limit }) => {
+    const past = [...lengthsOf(after, list)].filter(([, length]) => length > limit)
+    // What stood before is asked only for a diagram that is past the bound now.
+    return past.length > 0 && past.some(([id, length]) => length > (lengthsOf(before, list).get(id) ?? 0))
+  })
+}
+
 /** A thing of which a change left more than the reader of a file takes. */
 export interface PastABound {
-  of: TooManyInAll['of'] | 'diagrams inside shapes'
+  of: TooManyInAll['of'] | 'diagrams inside shapes' | List['of']
   /** The most of them that the reader of a file takes. */
   limit: number
 }
 
 /** The tables of a document that hold what is counted here: a change that left each the object it was added nothing. */
-const TABLES = ['nodes', 'edges', 'diagrams', 'trail'] as const
+const TABLES = ['nodes', 'edges', 'diagrams', 'trail', 'layers', 'views'] as const
 
 /**
  * The first bound of the reader of a file that a change grew a document past: its shapes and connectors in all,
- * then the diagrams inside its shapes. Nothing where the change added nothing past a bound, so removing is never
- * refused by it. A change that left every counted table the object it was costs nothing; any other lists the
- * keys of each table of shapes and of connectors of what it left, or asks `sizeOf` for them.
+ * then the diagrams inside its shapes, then the layers and the saved views of one diagram. Nothing where the
+ * change added nothing past a bound, so removing is never refused by it. A change that left every counted table
+ * the object it was costs nothing; any other lists the keys of each table of shapes and of connectors of what it
+ * left, or asks `sizeOf` for them.
  */
 export function grewPastABound(before: ArchDocument, after: ArchDocument, sizeOf = listed): PastABound | undefined {
   if (TABLES.every((table) => before[table] === after[table])) return undefined
   const inAll = grewPastInAll(before, after, sizeOf)
   if (inAll) return { of: inAll.of, limit: inAll.limit }
   const inside = (doc: ArchDocument): number => Object.keys(subDiagramsOf(doc)).length
-  return inside(after) > Math.max(LIMITS.diagrams, inside(before)) ? { of: 'diagrams inside shapes', limit: LIMITS.diagrams } : undefined
+  if (inside(after) > Math.max(LIMITS.diagrams, inside(before))) return { of: 'diagrams inside shapes', limit: LIMITS.diagrams }
+  const list = grewPastAList(before, after)
+  return list && { of: list.of, limit: list.limit }
+}
+
+/** Who holds no more of a thing, and what a person can do about it. */
+const SAID: Record<PastABound['of'], { holder: string; way: string }> = {
+  shapes: { holder: 'This drawing', way: 'Remove some first, or put part of it into another drawing.' },
+  connectors: { holder: 'This drawing', way: 'Remove some first, or put part of it into another drawing.' },
+  'diagrams inside shapes': { holder: 'This drawing', way: 'Remove some first.' },
+  layers: { holder: 'A diagram', way: 'Remove or merge some first.' },
+  'saved views': { holder: 'A diagram', way: 'Remove some first.' },
 }
 
 /** Said to a person whose change was not done because it would leave more of a thing than a file may hold. */
 export function holdsNoMore({ of, limit }: PastABound): string {
-  const instead = of === 'diagrams inside shapes' ? '' : ', or put part of it into another drawing'
-  return `This drawing holds ${limit.toLocaleString('en-US')} ${of} at the most, so nothing was changed. Remove some first${instead}.`
+  const { holder, way } = SAID[of]
+  return `${holder} holds ${count(limit)} ${of} at the most, so nothing was changed. ${way}`
 }

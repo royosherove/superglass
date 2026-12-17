@@ -1,0 +1,9 @@
+{
+  "name": "Terminal session",
+  "hint": "An open terminal where commands are typed and their output is read",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#5cc8b8" },
+  "words": "tmux",
+  "order": 4400
+}

@@ -41,11 +41,18 @@ export const PLACE_BESIDE = 240
 export const PLACE_STEP = 40
 
 /* The name under a shape, as the scene lays it out (scene/nodes/labelLayout.ts): 8 south of the footprint,
- * wrapped at the footprint's width or 140, whichever is more, every line 1.2 times the font size. The width of
- * the text is not measured here but guessed a character at a time, in parts of the font size, on the wide side. */
+ * wrapped at the footprint's width or 140, whichever is more, every line 1.2 times the font size. A word wider
+ * than that stays in one piece, and the name is then as wide as the word. The width of the text is not measured
+ * here but guessed a character at a time, in parts of the font size, on the wide side. */
 const CAPTION_GAP = 8
 const CAPTION_MIN_WIDTH = 140
 const CAPTION_LINE = 1.2
+/** The most letters of a word that stays whole: `WHOLE_WORD_LETTERS` of scene/nodes/labelText.ts. */
+const WHOLE_WORD_LETTERS = 60
+/** A letter of Chinese or Japanese: the scene cuts a name that holds one where a line ends (`wordsStayWhole` there). */
+const CUT_ANYWHERE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
+/** A hyphen: a word ends after it. */
+const HYPHEN = /[-\u2010\u2012-\u2014]/
 
 /** How wide a line of a name is taken to be, in units of the font size: capitals and digits wider, ideographs a full square. */
 function guessedWidth(line: string): number {
@@ -60,13 +67,49 @@ function guessedWidth(line: string): number {
   return width
 }
 
+/**
+ * How wide a word is at the most, in units of the font size: no letter of the label font, bold or not, is wider
+ * than it is taken here (W in bold 0.783, the per cent sign 0.81, an arrow 1).
+ */
+function widthAtMost(word: string): number {
+  let width = 0
+  for (const char of word) {
+    const code = char.codePointAt(0) ?? 0
+    if (code > 0x7e) width += 1
+    else if ((code >= 0x41 && code <= 0x5a) || (code >= 0x30 && code <= 0x39) || char === 'm' || char === 'w' || char === '%' || char === '@') width += 0.81
+    else width += 0.65
+  }
+  return width
+}
+
+/**
+ * How wide the widest word of a name is where its words stay whole, in units of the font size and on the wide
+ * side: a word here ends at white space alone. Nothing for a name that the scene cuts where a line ends: one
+ * with a word of more than `WHOLE_WORD_LETTERS` letters, or with a letter of Chinese or Japanese.
+ */
+function widestWholeWord(label: string): number {
+  let letters = 0
+  for (const char of label) {
+    if (/\s/.test(char)) {
+      letters = 0
+      continue
+    }
+    if (++letters > WHOLE_WORD_LETTERS || CUT_ANYWHERE.test(char)) return 0
+    if (HYPHEN.test(char)) letters = 0
+  }
+  let widest = 0
+  for (const word of label.split(/[^\S\u00A0]+/)) widest = Math.max(widest, widthAtMost(word))
+  return widest
+}
+
 /** The block a shape's name takes under it, guessed on the wide side; null when the name is not drawn under the shape, or is empty. */
 function nameUnder(node: NodeItem): NameBlock | null {
   const label = node.label.trim()
   if (label === '' || nodeLabelPlacement(node) !== 'below') return null
   const wrapAt = Math.max(node.size.width, CAPTION_MIN_WIDTH)
   let lines = 0
-  let widest = 0
+  // A word that stays whole is not wrapped: the name is as wide as it at the least.
+  let widest = widestWholeWord(label) * node.style.fontSize
   for (const line of label.split('\n')) {
     const width = guessedWidth(line.trim()) * node.style.fontSize
     lines += Math.max(1, Math.ceil(width / wrapAt))
@@ -90,13 +133,22 @@ export function placeSizeOf(node: NodeItem): PlaceSize {
 /**
  * How far from its middle the room of a shape can reach at the most, reckoned without measuring its name: for
  * whoever sorts out the shapes near a place before asking `roomOf` of each. Never less than the room reaches:
- * a name wraps at `CAPTION_MIN_WIDTH` or wider, and no character is wider than its font size.
+ * a name wraps at `CAPTION_MIN_WIDTH` or wider, a word that stays whole has `WHOLE_WORD_LETTERS` letters at the
+ * most, and no character is wider than its font size.
  */
 export function roomReach(node: NodeItem): number {
-  const letters = node.label.length
+  const label = node.label
+  const letters = label.length
+  // The longest run of the name with no space, tab or line end in it: no whole word is longer.
+  let longest = 0
+  for (let at = 0, run = 0; at < letters; at++) {
+    if (label.charCodeAt(at) <= 32) run = 0
+    else if (++run > longest) longest = run
+  }
+  const word = Math.min(longest, WHOLE_WORD_LETTERS) * node.style.fontSize
   const lines = letters + 1 + (letters * node.style.fontSize) / CAPTION_MIN_WIDTH
   const south = node.size.depth / 2 + (letters === 0 ? 0 : CAPTION_GAP + lines * node.style.fontSize * CAPTION_LINE)
-  return Math.hypot(Math.max(node.size.width, CAPTION_MIN_WIDTH) / 2, south)
+  return Math.hypot(Math.max(node.size.width, CAPTION_MIN_WIDTH, word) / 2, south)
 }
 
 /** The room a shape takes on its layer: the bounds of its footprint and of its name when that is drawn under it. */

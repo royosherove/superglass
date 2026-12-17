@@ -74,6 +74,8 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   workers, automations and runners.
 - [People](people/README.md) (`people`, 9 shapes): The people of a software factory by role: developer, product person, user, reviewer, on-call engineer, domain
   owner.
+- [Files and programs](programs/README.md) (`programs`, 10 shapes): The programs of one computer as shapes, from a script to a process and a timer, with the
+  files they read and write.
 - [Strands](strands/README.md) (`strands`, 9 shapes): Strands' products as shapes: the harness and its SDK, a box, a shell, evals, a decider, a stash, Labs and
   the Factory.
 - [Tests](tests/README.md) (`tests`, 12 shapes): Kinds of test, from unit to acceptance tests and evals of AI output, and a twin of an outside service to test

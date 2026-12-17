@@ -9,7 +9,9 @@ import { ART_LIMITS, parseArtwork, serializeArtwork } from '../../art/parse'
 import type { ArtElement, Artwork } from '../../art/parse'
 import { buildRelief } from '../../art/relief'
 import robot from '../../art/testing/robot.svg?raw'
+import { shapesNamed } from '../../api/testing/large'
 import { createDocument } from '../../model/defaults'
+import { LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { STRANGERS_NAME_SAID, strangersName, TURNS_OR_BREAKS } from '../../testing/strangersName'
@@ -871,6 +873,17 @@ describe('adding the shape', () => {
     expect(node.artSvg).toBe(serializeArtwork(parseArtwork(robot).artwork as Artwork))
     expect(useUI.getState().selection.nodeIds).toEqual([id])
     expect(toasts()).toEqual([])
+  })
+
+  it('adds no artwork shape to a drawing that holds as many shapes as its file may: nothing is handed back and nothing is selected', async () => {
+    const full = shapesNamed(LIMITS.nodes, 'a')
+    useDoc.setState({ doc: full })
+    useUI.setState({ activeLayerId: full.layers[0].id })
+
+    expect(await addArtworkFromFile(new File([robot], 'robot.svg', { type: 'image/svg+xml' }), { x: 130, z: -45 })).toBeNull()
+
+    expect(nodes()).toHaveLength(LIMITS.nodes)
+    expect(useUI.getState().selection.nodeIds).toEqual([])
   })
 
   it('steps aside to free space when a shape is already where it was asked to land', async () => {

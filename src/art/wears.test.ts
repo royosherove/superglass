@@ -158,6 +158,16 @@ describe('a concept that not every set has drawn yet', () => {
       'net-access-point wears gateway',
       'net-modem wears gateway',
       'net-internet wears external',
+      'programs-script wears code-step',
+      'programs-system-service wears service',
+      'programs-config-file wears file-context',
+      'programs-data-file wears file-context',
+      'programs-log-file wears audit-log',
+      'programs-terminal-session wears dev-environment',
+      'programs-cli-tool wears saved-command',
+      'programs-process wears service',
+      'programs-timer wears schedule',
+      'programs-environment-variable wears secret',
     ])
     const inFolders = builtInFolderConcepts().map((concept) => concept.id)
     for (const concept of WEARERS) {

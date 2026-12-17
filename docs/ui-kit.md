@@ -757,6 +757,7 @@ toolbar control at either end.
 | `onChange` | `(value: T) => void` | required | |
 | `size` | `'sm' \| 'md'` | `'md'` | |
 | `fill` | `boolean` | `false` | Stretch to the container with equal-width options. |
+| `wrap` | `boolean` | `false` | Let the options go onto a second row where one row has no room for them. |
 | `disabled`, `className`, `aria-label` | | | |
 
 ```tsx

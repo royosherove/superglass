@@ -1218,6 +1218,28 @@ label.k-iconbtn:hover {
   padding: 0 4px;
 }
 
+/* A switch that wraps (Segmented's `wrap`): where one row has no room its options go onto a second one. Each row
+   is as tall as a switch of one row. Every option draws the line at its left and the line over it and lies one
+   px over its neighbour, or over the frame: so no row begins with two lines and the first has none over it. */
+.k-seg--wrap {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+}
+
+.k-seg--wrap > .k-seg__opt {
+  height: calc(var(--control-h) - 1px);
+  margin: -1px 0 0 -1px;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+
+.k-seg--sm.k-seg--wrap > .k-seg__opt {
+  height: calc(var(--control-h-sm) - 1px);
+}
+
 .k-seg__opt:enabled:hover {
   background: var(--bg-hover);
   color: var(--text);

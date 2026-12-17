@@ -1,0 +1,10 @@
+{
+  "name": "Config file",
+  "hint": "Settings that a program reads when it starts",
+  "group": "Architecture",
+  "kind": "note",
+  "style": { "fill": "#d9b36c" },
+  "words": "yaml toml",
+  "run": { "role": "none" },
+  "order": 4370
+}

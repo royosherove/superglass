@@ -11,6 +11,8 @@ import { addShapeAt, buildContextMenu, menuLabel } from './contextMenu'
 import { actions, entry, everyWord, outline, rowsUnder } from './menuTestkit'
 import { MORE } from './shapeMenuWords'
 import { mountFakeStage } from './testing/fakeStage'
+import { shapesNamed } from '../../api/testing/large'
+import { LIMITS } from '../../model/validate'
 
 const doc = () => useDoc.getState().doc
 const ui = () => useUI.getState()
@@ -630,6 +632,20 @@ describe('stage menu', () => {
     addShapeAt('box', AT)
     expect(ui().tool).toBe('select')
     expect(ui().placing).toBeNull()
+  })
+
+  it('adds no shape to a drawing that holds as many shapes as its file may: nothing is selected, no name opens and an armed tool stays in hand', () => {
+    mountFakeStage()
+    useDoc.getState().setDocument(shapesNamed(LIMITS.nodes, 'a'))
+    useUI.setState({ activeLayerId: doc().layers[0].id })
+    ui().startPlacing({ kind: 'diamond' })
+
+    expect(addShapeAt('box', AT)).toBeNull()
+
+    expect(Object.keys(doc().nodes)).toHaveLength(LIMITS.nodes)
+    expect(ui().selection.nodeIds).toEqual([])
+    expect(ui().editing).toBeNull()
+    expect(ui().tool).toBe('place')
   })
 
   it('says why it cannot add to a hidden or locked layer', () => {

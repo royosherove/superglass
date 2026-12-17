@@ -22,7 +22,7 @@ R2, D1, KV and Queues, and calls Workers AI through AI Gateway.
 - Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Access and safety](../access-and-safety/README.md),
   [Architecture](../architecture/README.md), [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md),
   [Google Cloud services](../gcp/README.md), [Models](../models/README.md), [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md),
-  [Workflows](../workflows/README.md).
+  [Files and programs](../programs/README.md), [Workflows](../workflows/README.md).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

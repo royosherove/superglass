@@ -2,11 +2,12 @@ import type { CommandDef } from '../../commands/meta'
 import { useUI } from '../../store/uiStore'
 import { CARD_STAY_PART, CARD_STAY_TITLE } from './CardStayPart'
 import { CONNECTIONS_PART_ID, CONNECTIONS_TITLE } from './connectionsWords'
+import { LINE_TEXT_SIZE_PART_ID } from './LineTextSizePart'
 import { openSettingsAt } from './openAt'
 import { scrollCommands } from './scrollCommands'
 import { PACKS_TAB } from './tabs'
 import { textSizeCommands } from './textSizeCommands'
-import { SETTINGS_TITLE, TAB_PACKS } from './words'
+import { SETTINGS_TITLE, TAB_PACKS, TEXT_SIZES_IN_DRAWING } from './words'
 import { ZONE_WALLS_PART, ZONE_WALLS_TITLE } from './ZoneWallPart'
 
 /** The command that opens Settings: what leads to the dialog runs it or names it by this. */
@@ -23,6 +24,9 @@ export const OPEN_CONNECTIONS = 'settings.connections'
 
 /** The command that opens Settings at its tab "Icon packs". */
 export const OPEN_ICON_PACKS = 'settings.iconPacks'
+
+/** The command that opens Settings at the text sizes of a drawing. */
+export const OPEN_DRAWING_TEXT_SIZES = 'settings.drawingTextSizes'
 
 /**
  * Nothing else is in the way: no dialog is open, or Settings itself (its key closes it again), the list of
@@ -101,6 +105,16 @@ export function settingsCommands(): CommandDef[] {
       meta: { hint: 'What is installed, where it is kept and how to add more: Settings opens at that tab' },
     },
     ...textSizeCommands(free),
+    {
+      // The heading holds two parts, the text on lines and the text on shapes: Settings opens at the first, with the other right under it. "text size" asks
+      // for it and for the command of the interface's text alike (wordings of ../../commands/palette/alsoSaid.ts): it is listed after the four of that text and so stands right under theirs.
+      id: OPEN_DRAWING_TEXT_SIZES,
+      title: `${TEXT_SIZES_IN_DRAWING}…`,
+      group: 'File',
+      run: () => openSettingsAt(LINE_TEXT_SIZE_PART_ID),
+      enabled: free,
+      meta: { hint: 'How large the text on lines and shapes is: Settings opens there' },
+    },
     ...scrollCommands(),
   ]
 }

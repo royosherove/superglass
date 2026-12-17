@@ -39,7 +39,7 @@ const chain = (links: number): string[] => Array.from({ length: links }, (_, at)
 
 describe('the bounds of a draw.io file that is read', () => {
   it('reads each figure of another module from it', () => {
-    expect(DRAWIO_LIMITS).toMatchObject({ fileBytes: FILE_LIMITS.file, openElements: XML_LIMITS.depth, labelBytes: XML_MOST_VALUE_BYTES, labelCharacters: LIMITS.label, place: WORLD, mostSide: EXTENT, name: LIMITS.name })
+    expect(DRAWIO_LIMITS).toMatchObject({ fileBytes: FILE_LIMITS.file, openElements: XML_LIMITS.depth, labelBytes: XML_MOST_VALUE_BYTES, labelCharacters: LIMITS.label, place: WORLD, mostSide: EXTENT, layers: LIMITS.layers, name: LIMITS.name })
     expect(DRAWIO_LIMITS).toMatchObject({ ofEach: 1_000, parents: 32, labelCharactersInAll: 1_000_000, styleBytes: 8_192, idBytes: 64, numberCharacters: 32, leastSide: 1 })
     expect(DRAWIO_LIMITS).not.toHaveProperty('valueBytes')
   })

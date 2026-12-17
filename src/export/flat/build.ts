@@ -197,7 +197,7 @@ function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null): 
   const placement = placementOf(node)
   const box = nameBox(node, placement, art)
   // A label on a shape shrinks to stay on it, as it does in the app; captions and titles keep their size.
-  const wholeWords = keepsWordsWhole(placement)
+  const wholeWords = keepsWordsWhole(placement, text)
   const { fontSize, lines } = fitText(text, node.style.fontSize, box.width, box.height, bold, { italic, measure, wholeWords })
   const lineHeight = fontSize * lineHeightOf(text, mono === null ? undefined : 'mono')
   let y = box.y
@@ -426,7 +426,7 @@ function betweenOutlines(points: Pt[], source: NodeItem, target: NodeItem): Pt[]
 function lineLabel(text: string, anchor: Pt, color: Color, plate: Color, fontSize: number): FlatLabel {
   const lineHeight = fontSize * EDGE_LABEL.lineHeight
   const maxWidth = LINE_LABEL_MAX_WIDTH * (fontSize / CONNECTOR_TEXT_SIZE)
-  const wholeWords = keepsWordsWhole('line')
+  const wholeWords = keepsWordsWhole('line', text)
   const lines = wrapText(text, maxWidth, fontSize, false, { wholeWords })
   return {
     text,

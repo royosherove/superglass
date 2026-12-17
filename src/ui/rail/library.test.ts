@@ -873,7 +873,7 @@ describe('the parts of an AI factory (the core, section 6)', () => {
       actor: 'user',
       activity: 'step',
       condition: 'decision',
-      timer: 'schedule',
+      timer: 'programs-timer',
       ui: 'client',
       proxy: 'llm-gateway',
       backlog: 'work-queue',
@@ -887,6 +887,7 @@ describe('the parts of an AI factory (the core, section 6)', () => {
     for (const [word, id] of Object.entries(led)) expect(best(word), word).toBe(id)
     // The new ones are still found by the same words, further down the list.
     expect(found('timer')).toContain('wait')
+    expect(found('timer')).toContain('schedule')
     expect(found('vm')).toContain('computer')
     expect(found('backlog')).toContain('task-board')
     expect(found('proxy')).toContain('tool-gateway')

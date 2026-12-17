@@ -35,3 +35,19 @@ describe('Segmented: what a screen reader is told of an option', () => {
     expect(radios.map((radio) => radio.textContent)).toEqual(['Scale to…', 'Pilot', ''])
   })
 })
+
+describe('Segmented: a switch that may wrap', () => {
+  it('wears the class of the wrap only where it is asked to', () => {
+    const options = [
+      { value: 'one', label: 'One' },
+      { value: 'two', label: 'Two' },
+    ]
+    const classes = (wrap?: boolean): string[] => {
+      act(() => root.render(<Segmented aria-label="Which" value="one" onChange={() => {}} options={options} wrap={wrap} />))
+      return (host.querySelector('[role="radiogroup"]')?.className ?? '').split(' ')
+    }
+    expect(classes(true)).toEqual(['k-seg', 'k-seg--wrap'])
+    expect(classes()).toEqual(['k-seg'])
+    expect(classes(false)).toEqual(['k-seg'])
+  })
+})

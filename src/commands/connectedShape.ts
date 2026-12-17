@@ -9,6 +9,7 @@ import type { AnchorSide, ArchDocument, EdgeItem, ID, NodeItem, Vec2 } from '../
 import { knownEdgeStyle, knownNodeStyle } from '../model/validate'
 import { captionBlock, nameBox, nameOnStage } from '../scene/nodes/labelLayout'
 import { useDoc } from '../store/docStore'
+import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
 import type { PlacingSpec } from '../store/uiStore'
 import { NAME_ROOM_ALONE, shortName } from '../ui/phases/words'
@@ -188,14 +189,18 @@ export function canAddConnected(): boolean {
 
 /**
  * Finds (or makes) the layer above / below `layerId` and readies it for a new shape.
- * Must run inside `transact`. Returns null, with a toast, when that layer is locked.
+ * Must run inside `transact`. Returns null, with a toast, when that layer is locked or the drawing takes no
+ * layer more.
  */
 function neighbourLayerFor(layerId: ID, where: 'above' | 'below'): ID | null {
   const store = useDoc.getState()
   const doc = store.doc
   const index = layerIndex(doc, layerId)
   const neighbour = doc.layers[where === 'above' ? index + 1 : index - 1]
-  if (!neighbour) return store.addLayer({ relativeTo: layerId, where })
+  if (!neighbour) {
+    const made = store.addLayer({ relativeTo: layerId, where })
+    return stands(made) ? made : null
+  }
   if (neighbour.locked) {
     const name = shortName(neighbour.name.trim(), NAME_ROOM_ALONE) || 'That layer'
     toast(`${name} is locked. Unlock it${keyHint('layer.toggleLock')} to add shapes to it.`, 'error')

@@ -526,15 +526,15 @@ sees the diagram and no files.
   as a key file or a file of settings for a program, "… seems to hold a secret (its name: a file of settings for a
   program), so it was not added to the message."
   When you send the message, the server checks each file before your agent is told of it: its name, the name of
-  the file that a link leads to, and the beginning of its text (the first 60,000 bytes), for a password, a key
-  or a token. A private key and a Terraform state are never sent, and the reason says why: "… seems to hold a
+  the file that a link leads to, and its text, up to 2 MB of it, for a password, a key or a token. A private key and a Terraform state are never sent, and the reason says why: "… seems to hold a
   secret (its name: a private key), so nothing was sent." Anything else that it finds stops the message once,
   and the reason names the line: "… seems to hold a secret (line 13: a password set to a plain value), so
   nothing was sent. Send the message again to send it all the same." Where more files have such a find, the
   sentence names the first and says how many more there are. Send it again and it goes, as long as the files
   have not changed. The check is a help, not a promise: it stops some harmless files, such as a workflow with
   the password of a test database, and it does not know every form of a secret. It sees the file as it was when
-  you pressed Enter. A file that is not plain text is checked by its name alone. The server keeps nothing of a
+  you pressed Enter. Of a file larger than 2 MB it checks the first 2 MB. A file that is not plain text is
+  checked by its name alone. The server keeps nothing of a
   file. Your agent works in the folder and can read any file there by itself, also one that was not sent.
   In the app a stopped message is back in the message box with its files, and the reason stands above the box;
   if you typed or added something meanwhile, it stays in the chat with the reason and "Try again" under it.
@@ -1269,7 +1269,7 @@ the event stream.
   while it was checked),
   `403 file-folder-too-wide` (the file lies in a folder that `folder` would be refused for),
   `403 file-outside-folder` (the file, or the file a link leads to, is not under the folder),
-  `422 file-seems-secret` (the file's name, the name of the file a link leads to, or the beginning of its text
+  `422 file-seems-secret` (the file's name, the name of the file a link leads to, or its text
   reads as a secret; the answer carries `"file"`: the place of that file in `files`, counted from 0; where the
   file is no private key and no Terraform state it carries `"judged"` as well: a list with one entry of
   `"file"`, `"bytes"` and `"hash"` for each such file of the message, and the same message with `"told"` set
@@ -1283,8 +1283,8 @@ the event stream.
   braces and no hidden characters, the agent is also told, under the list, how to draw that file as a new
   diagram if the message asks for a drawing: about 9,000 characters more in that turn.
   Each path stands on one line, in quotes, and a mark in it that is not seen is written out by its number.
-  The server opens each file once, reads its first 60,001 bytes at the most to check it, and keeps nothing of
-  it. The agent reads the files itself. Just before the agent is
+  The server opens each file once, reads at most its first 2,097,153 bytes (2 MB and one byte) to check it,
+  and keeps nothing of it. The agent reads the files itself. Just before the agent is
   started each file is asked about once more: where one is gone, or is another file by then, the turn ends
   in a sentence and nothing is started. What the server keeps and says of the turn is the name of each file
   (`"fileNames": ["page.html"]`), never its path.

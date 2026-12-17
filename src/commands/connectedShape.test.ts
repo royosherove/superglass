@@ -10,6 +10,7 @@ import { FIXTURE_PHASES, phasesFixture } from '../model/phasesFixture'
 import type { NodeItem } from '../model/types'
 import { nameRoom } from '../scene/nodes/labelLayout'
 import { useDoc } from '../store/docStore'
+import { whileTheStoreRefuses } from '../store/testing/refuses'
 import { useUI } from '../store/uiStore'
 import { scaledFontSize, SHAPE_TEXT_SIZE } from '../model/textSize'
 import { addConnectedShape, addPickedShape, canAddConnected, connectInOrder, connectSelection, ledToFrom, shapeAsPicked } from './connectedShape'
@@ -223,6 +224,17 @@ describe('adding a connected shape', () => {
     const picture = useDoc.getState().addNode({ id: 'pic', kind: 'image', layerId: 'top', imageSrc: 'data:image/png;base64,AA' })
     select([picture])
     expect(node(addConnectedShape('right')!).style.fontSize).toBe(20)
+  })
+
+  it('in 3D asks for no shape on a layer above the top one that the drawing did not take', () => {
+    useUI.setState({ viewMode: '3d' })
+    select([useDoc.getState().addNode({ layerId: 'top', x: 0, z: 0 })])
+    let added: string | null = 'unasked'
+
+    const asked = whileTheStoreRefuses(() => (added = addConnectedShape('above')))
+
+    expect(added).toBeNull()
+    expect(asked).toBe(1)
   })
 
   it('in 3D goes to the layer above, directly over its source, and makes that layer active', () => {

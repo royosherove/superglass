@@ -16,6 +16,7 @@ import { isNodeEditable, layerById, layerElevation } from '../../model/layers'
 import { addressLinkedBy, OPEN_LINKED, opensItsLink } from '../../model/linkedDiagram'
 import type { Doer, ID, NodeItem, ShapeKind } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { stands } from '../../store/stands'
 import { useUI } from '../../store/uiStore'
 import { explainRows } from '../../ui/explain/menuRows'
 import { GROUP, UNGROUP } from '../../ui/groups/commands'
@@ -366,6 +367,7 @@ export function addShapeAt(kind: ShapeKind, at: Point): ID | null {
   const spot = { x: snap(hit.x, grid), z: snap(hit.z, grid) }
   // A free text is as large as its words read at that spot, as one dropped with the place tool is.
   const id = useDoc.getState().addNode({ kind, layerId: layer.id, ...spot, ...newTextLook({ kind }, layer.id, spot) })
+  if (!stands(id)) return null
   // As when a shape is dropped any other way: an armed tool has done its job.
   if (ui.tool !== 'select') ui.setTool('select')
   ui.select({ nodeIds: [id] })

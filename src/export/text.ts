@@ -1,6 +1,7 @@
 import { CAP_HEIGHT, ITALIC_WIDTH_FACTOR } from './flat/metrics'
 import type { LabelPlacement } from '../model/defaults'
 import { bundledAdvance } from '../scene/nodes/fontMetrics'
+import { WHOLE_WORD_LETTERS, wordsStayWhole } from '../scene/nodes/labelText'
 
 /**
  * Text measuring and wrapping for the flat exporters (SVG / PPTX / PDF).
@@ -180,19 +181,13 @@ export interface WrapOptions {
 }
 
 /**
- * The most letters of a word that stays whole. What is longer is no word of a language (an address, a made
- * text): it is cut between letters everywhere, so that one line of it does not make a drawing too wide to read.
+ * Whether a word of `text` that is wider than its line stays in one piece, by where the text stands. A name
+ * under a shape, the title in the corner of a zone and the label of a line have nothing to stay on: there the
+ * word is whole and its line runs wider than the room. A name on the face of a shape is as the app draws it
+ * (`wordsStayWhole`): whole and past both edges of the shape, unless its text is one that the app cuts.
  */
-const WHOLE_WORD_LETTERS = 60
-
-/**
- * Whether a word that is wider than its line stays in one piece, by where the text stands. A name on the face
- * of a shape is cut, so that it stays on its shape as the app draws it. A name under a shape, the title in the
- * corner of a zone and the label of a line have nothing to stay on: there the word is whole and its line runs
- * wider than the room.
- */
-export function keepsWordsWhole(place: LabelPlacement | 'line'): boolean {
-  return place !== 'face'
+export function keepsWordsWhole(place: LabelPlacement | 'line', text: string): boolean {
+  return place !== 'face' || wordsStayWhole(text)
 }
 
 /** A line may also break after one of these, inside a word ("front-end" can wrap after the hyphen). */
@@ -221,8 +216,8 @@ function breakablePieces(paragraph: string): Array<{ text: string; spaced: boole
 
 interface Wrapped {
   lines: string[]
-  /** How many times a word had to be split between characters because it is wider than a whole line. */
-  brokenWords: number
+  /** How many words are wider than a whole line: a word that stays whole counts once, a word that is cut once for every time it is split. */
+  wideWords: number
 }
 
 /** A word of more letters than this is searched for the end of each line; a shorter one is walked a letter at a time. */
@@ -273,7 +268,7 @@ function wrap(text: string, maxWidth: number, fontSize: number, bold: boolean, o
   const limit = Number.isFinite(maxWidth) && maxWidth > 0 ? maxWidth : Infinity
   const fits = (s: string) => measure(s, fontSize, bold, italic) <= limit
   const lines: string[] = []
-  let brokenWords = 0
+  let wideWords = 0
 
   for (const paragraph of text.replace(/\r\n?/g, '\n').split('\n')) {
     const pieces = breakablePieces(paragraph)
@@ -291,11 +286,14 @@ function wrap(text: string, maxWidth: number, fontSize: number, bold: boolean, o
       if (line) lines.push(line)
       // The piece starts a new line; when it is too wide even alone, peel off as many characters as fit,
       // unless words stay whole: then it is a line by itself, since nothing fits beside it.
+      const alone = line === ''
       line = piece.text
       const letters = Array.from(piece.text)
+      // A piece that stood alone is known not to fit; one that only had no room beside others is measured.
+      const wide = letters.length > 1 && (alone || !fits(piece.text))
+      if (wide) wideWords++
       if (options.wholeWords && letters.length <= WHOLE_WORD_LETTERS) continue
-      if (letters.length > 1 && !fits(piece.text)) {
-        brokenWords++
+      if (wide) {
         let from = 0
         for (let count = lettersOnNextLine(letters, from, fits); count < letters.length - from; count = lettersOnNextLine(letters, from, fits)) {
           lines.push(letters.slice(from, from + count).join(''))
@@ -306,7 +304,7 @@ function wrap(text: string, maxWidth: number, fontSize: number, bold: boolean, o
     }
     lines.push(line)
   }
-  return { lines, brokenWords }
+  return { lines, wideWords }
 }
 
 /**
@@ -332,21 +330,22 @@ export interface FittedText {
 }
 
 /**
- * Wraps `text` at `maxWidth` and steps its font down until the block is no taller than `maxHeight`, the way
- * the app fits a label onto the top of a shape (scene/nodes/textFit.ts: same steps, same floor). Sizes that
- * keep every word whole are preferred. An infinite `maxHeight` means "never shrink".
+ * Wraps `text` at `maxWidth` and steps its font down until the block is no taller than `maxHeight` and every
+ * word has room across, the way the app fits a label onto the top of a shape (scene/nodes/textFit.ts: same
+ * steps, same floor). Where no size gives every word room, whole words stand at the floor, and words that are
+ * cut at the largest size at which the block is low enough. An infinite `maxHeight` means "never shrink".
  */
 export function fitText(text: string, fontSize: number, maxWidth: number, maxHeight: number, bold = false, options: WrapOptions = {}): FittedText {
   if (!Number.isFinite(maxHeight)) return { fontSize, lines: wrap(text, maxWidth, fontSize, bold, options).lines }
-  let withBrokenWords: FittedText | null = null
+  let withCutWords: FittedText | null = null
   for (let scale = 1; scale > MIN_FIT - 1e-6; scale -= FIT_STEP) {
     const size = fontSize * scale
-    const { lines, brokenWords } = wrap(text, maxWidth, size, bold, options)
+    const { lines, wideWords } = wrap(text, maxWidth, size, bold, options)
     if (lines.length * LINE_HEIGHT * size > maxHeight + 1e-6) continue
-    if (brokenWords === 0) return { fontSize: size, lines }
-    withBrokenWords ??= { fontSize: size, lines }
+    if (wideWords === 0) return { fontSize: size, lines }
+    if (!options.wholeWords) withCutWords ??= { fontSize: size, lines }
   }
-  if (withBrokenWords) return withBrokenWords
+  if (withCutWords) return withCutWords
   const size = fontSize * MIN_FIT
   return { fontSize: size, lines: wrap(text, maxWidth, size, bold, options).lines }
 }

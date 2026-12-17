@@ -5,6 +5,7 @@ import { layerById, layerIndex, nodesOnLayer } from '../../model/layers'
 import type { Color, ID } from '../../model/types'
 import { cutNow } from '../../scene/stage/sheets/layerCut'
 import { useDoc } from '../../store/docStore'
+import { stands } from '../../store/stands'
 import { useUI } from '../../store/uiStore'
 import { runOr } from '../rail/run'
 import { noteShownAlone, tickedIds } from './ticks'
@@ -55,7 +56,7 @@ export function activateForMenu(id: ID): void {
 export function addLayer(where: 'above' | 'below'): void {
   runOr(where === 'above' ? 'layer.addAbove' : 'layer.addBelow', () => {
     const id = useDoc.getState().addLayer({ relativeTo: useUI.getState().activeLayerId, where })
-    activateLayer(id)
+    if (stands(id)) activateLayer(id)
   })
 }
 

@@ -3,11 +3,12 @@ import { shapesNamed } from '../api/testing/large'
 import type { Block } from '../model/block'
 import { createEdge } from '../model/defaults'
 import { flattenToRoot, newSubDiagram } from '../model/diagrams'
-import type { ArchDocument, ID } from '../model/types'
+import type { ArchDocument, CameraPose, ID } from '../model/types'
 import { LIMITS } from '../model/validate'
 import { blockDocument } from '../patterns/block'
 import { loadSample } from '../samples'
 import { useDoc } from './docStore'
+import { stands } from './stands'
 import { useUI } from './uiStore'
 
 /*
@@ -17,6 +18,8 @@ import { useUI } from './uiStore'
 
 const NO_MORE_SHAPES = 'This drawing holds 20,000 shapes at the most, so nothing was changed. Remove some first, or put part of it into another drawing.'
 const NO_MORE_CONNECTORS = 'This drawing holds 40,000 connectors at the most, so nothing was changed. Remove some first, or put part of it into another drawing.'
+const NO_MORE_LAYERS = 'A diagram holds 200 layers at the most, so nothing was changed. Remove or merge some first.'
+const NO_MORE_VIEWS = 'A diagram holds 200 saved views at the most, so nothing was changed. Remove some first.'
 const NO_MORE_DIAGRAMS = 'This drawing holds 1,000 diagrams inside shapes at the most, so nothing was changed. Remove some first.'
 
 const s = () => useDoc.getState()
@@ -50,6 +53,15 @@ describe('a drawing that holds as many shapes as its file may', () => {
     expect(s().doc).toBe(full.doc)
     expect(s().doc.nodes[refused]).toBeUndefined()
     expect(s().past).toBe(full.past)
+    expect(said()).toEqual([{ message: NO_MORE_SHAPES, tone: 'error' }])
+  })
+
+  it('copies no layer whose shapes would not fit with their copies, and hands back none', () => {
+    open(LIMITS.nodes)
+
+    expect(s().duplicateLayer(layer())).toBeNull()
+
+    expect(s().doc.layers).toHaveLength(1)
     expect(said()).toEqual([{ message: NO_MORE_SHAPES, tone: 'error' }])
   })
 
@@ -163,6 +175,54 @@ describe('a drawing that holds as many connectors as its file may', () => {
 
     expect(Object.keys(s().doc.edges)).toHaveLength(40_000)
     expect(said()).toEqual([{ message: NO_MORE_CONNECTORS, tone: 'error' }])
+  })
+})
+
+describe('a diagram that holds as many layers or saved views as its file may', () => {
+  const POSE = { position: [0, 10, 10], target: [0, 0, 0], projection: 'perspective', zoom: 1 } satisfies CameraPose
+
+  /** Adds layers until the open diagram holds so many. */
+  function layersUpTo(count: number): void {
+    while (s().doc.layers.length < count) s().addLayer({ where: 'above' })
+  }
+
+  it('takes the 200th layer and not one more, by a new layer or by a copy of one, and says why', () => {
+    open(1)
+    layersUpTo(LIMITS.layers)
+    expect(said()).toEqual([])
+    const full = s().doc
+
+    expect(stands(s().addLayer({ where: 'above' }))).toBe(false)
+    expect(s().duplicateLayer(layer())).toBeNull()
+
+    expect(s().doc).toBe(full)
+    expect(said()).toEqual([{ message: NO_MORE_LAYERS, tone: 'error' }])
+  })
+
+  it('takes no 201st layer in a diagram inside a shape either, and takes one again once a layer is removed', () => {
+    const doc = open(2)
+    const holder = Object.keys(doc.nodes)[0]
+    s().createSubDiagram(holder)
+    s().enterDiagram(holder)
+    layersUpTo(LIMITS.layers)
+
+    expect(stands(s().addLayer({ where: 'above' }))).toBe(false)
+    expect(said()).toEqual([{ message: NO_MORE_LAYERS, tone: 'error' }])
+
+    s().removeLayer(s().doc.layers[1].id)
+    expect(stands(s().addLayer({ where: 'above' }))).toBe(true)
+    expect(s().doc.layers).toHaveLength(LIMITS.layers)
+  })
+
+  it('takes the 200th saved view and not one more, and says why', () => {
+    open(1)
+    for (let at = 0; at < LIMITS.views; at++) s().saveView(`View ${at}`, POSE)
+    expect(said()).toEqual([])
+
+    expect(stands(s().saveView('One more', POSE))).toBe(false)
+
+    expect(s().doc.views).toHaveLength(LIMITS.views)
+    expect(said()).toEqual([{ message: NO_MORE_VIEWS, tone: 'error' }])
   })
 })
 

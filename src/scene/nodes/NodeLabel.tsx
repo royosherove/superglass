@@ -25,7 +25,7 @@ import {
   tagBlock,
 } from './labelLayout'
 import type { FaceSpot } from './labelLayout'
-import { displayText, needsSystemFont } from './labelText'
+import { displayText, needsSystemFont, wordsStayWhole } from './labelText'
 import { isTurned, labelHeading, textFacing, useLowView } from './labelView'
 import { setNameStep } from './nameStep'
 import { paintOpacity, PresenceContext, usePresencePaint } from './presence'
@@ -137,7 +137,7 @@ function TextBody({ text, style, fontSize, color, opacity, maxWidth, anchorX, an
       textAlign={style.font === 'mono' ? 'left' : anchorX}
       anchorX={anchorX}
       anchorY={anchorY}
-      overflowWrap="break-word"
+      overflowWrap={wordsStayWhole(text) ? 'normal' : 'break-word'}
       // Text lies a hair above a surface; this keeps it in front of that surface at any viewing distance.
       depthOffset={-1}
       onSync={onSync}
@@ -370,7 +370,7 @@ function FloatingLabel(props: NodeLabelProps) {
     },
     [key],
   )
-  const block = tagBlock(estimate, maxWidth, painted && measured?.key === key ? measured : null)
+  const block = tagBlock(estimate, painted && measured?.key === key ? measured : null)
   const padX = style.fontSize * 0.5
   const padY = style.fontSize * 0.16
   const border = style.strokeWidth > 0 ? Math.max(1, Math.min(style.strokeWidth, 2)) * 0.6 : 0

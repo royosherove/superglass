@@ -1011,7 +1011,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
         d.edges[copy.id] = copy
       }
     })
-    return newLayerId
+    return layerIndex(get().doc, newLayerId) >= 0 ? newLayerId : null
   },
 
   /* ------------------------------------------------------------- nodes */

@@ -12,6 +12,7 @@ import { keepCarriedFiles } from '../remote/files'
 import { stagePoint } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
 import type { Fragment } from '../store/docStore'
+import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
 import { lineSpeaks } from '../ui/chrome/leanStands'
 import { inNewTab } from '../ui/docTabs/openTabs'
@@ -149,19 +150,34 @@ function plural(count: number, one: string): string {
   return `${count} ${count === 1 ? one : `${one}s`}`
 }
 
-/** Adds the layers a paste needs, working outwards from one end of the stack, and returns how many it added. */
-function addLayers(looks: ReadonlyArray<LayerLook | null>, where: 'above' | 'below'): string[] {
+/** Adds one layer a paste needs beyond an end of the stack. Null where the drawing took no layer more. */
+function addLayerFor(look: LayerLook | null, where: 'above' | 'below'): ID | null {
   const store = useDoc.getState()
-  const names: string[] = []
-  for (const look of looks) {
-    const layers = useDoc.getState().doc.layers
-    const edge = where === 'above' ? layers[layers.length - 1] : layers[0]
-    const id = store.addLayer({ relativeTo: edge.id, where, name: look?.name.trim() || undefined })
-    if (look?.color) store.updateLayer(id, { color: look.color })
-    const added = useDoc.getState().doc.layers.find((layer) => layer.id === id)
-    if (added) names.push(added.name)
+  const edge = where === 'above' ? store.doc.layers[store.doc.layers.length - 1] : store.doc.layers[0]
+  const id = store.addLayer({ relativeTo: edge.id, where, name: look?.name.trim() || undefined })
+  if (!stands(id)) return null
+  if (look?.color) store.updateLayer(id, { color: look.color })
+  return id
+}
+
+/**
+ * Adds the layers a paste needs, working outwards from both ends of the stack, and returns their names. Null,
+ * with none of them left, where the drawing took one of them not: a paste is not laid on fewer storeys.
+ */
+function addLayers(below: ReadonlyArray<LayerLook | null>, above: ReadonlyArray<LayerLook | null>): string[] | null {
+  const made: ID[] = []
+  for (const [looks, where] of [[below, 'below'], [above, 'above']] as const) {
+    for (const look of looks) {
+      const id = addLayerFor(look, where)
+      if (!id) {
+        for (const one of made) useDoc.getState().removeLayer(one)
+        return null
+      }
+      made.push(id)
+    }
   }
-  return names
+  const { layers } = useDoc.getState().doc
+  return made.map((id) => layers.find((layer) => layer.id === id)?.name ?? '')
 }
 
 /**
@@ -184,7 +200,8 @@ export function pasteFragment(copied: ClipboardFragment, sourceText: string): bo
   const fragment = withArrivingExplanations(copyTurned(copied, currentDoc().settings), currentDoc())
   const plan = planPaste(fragment, currentDoc(), layer.id)
   const outcome = transact(() => {
-    const layers = [...addLayers(plan.layersBelow, 'below'), ...addLayers(plan.layersAbove, 'above')]
+    const layers = addLayers(plan.layersBelow, plan.layersAbove)
+    if (!layers) return null
     if (plan.diagrams.length > 0) {
       useDoc.getState().apply((draft) => {
         draft.diagrams ??= {}
@@ -200,8 +217,8 @@ export function pasteFragment(copied: ClipboardFragment, sourceText: string): bo
     for (const id of created.nodeIds) laid.ids.add(id)
     return { created, layers, beside }
   })
+  if (!outcome || outcome.created.nodeIds.length === 0) return false
   const { created, layers, beside } = outcome
-  if (created.nodeIds.length === 0) return false
   selectCreated(created, beside)
 
   const said: string[] = []
@@ -240,6 +257,8 @@ function addTextShape(raw: string): boolean {
   const size = textFootprint(label, fontSize)
   const at = freeDropPoint(layer.id, size)
   const id = useDoc.getState().addNode({ kind: 'text', layerId: layer.id, x: at.x, z: at.z, label, size })
+  // A drawing that holds no more shapes took none and said so: the paste is answered.
+  if (!stands(id)) return true
   selectCreated({ nodeIds: [id], edgeIds: [] })
   if (whole.length > label.length) {
     toast(`Pasted the first ${MAX_PASTED_TEXT.toLocaleString('en')} characters of the text. The rest, ${(whole.length - label.length).toLocaleString('en')} more, was left out.`)

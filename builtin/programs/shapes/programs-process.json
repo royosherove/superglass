@@ -1,0 +1,9 @@
+{
+  "name": "Process",
+  "hint": "One program while it is running",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#5cc8b8" },
+  "words": "pid",
+  "order": 4420
+}

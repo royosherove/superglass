@@ -1692,6 +1692,8 @@ const THE_TEXTS_TITLES_LEAD = 'the words of a title of the interface’s text si
 const WHILE_THE_SHAPES_ROW_CANNOT_RUN = 'the shape’s own row steps aside while it cannot run; where it can, it leads'
 const AT_A_LARGER_SIZE = 'at the largest size of the interface’s text: the row that cannot run steps aside for the first that can'
 const UNDER_THE_SHAPES_OWN_ROWS = 'what led before the commands of the interface’s text size came leads, the command right under it, in Basic too'
+const THE_DRAWINGS_TEXT_SIZES_UNDER_THE_INTERFACES = '“text size” leads with the command of the interface’s text size, as before, and the command that opens the text sizes of a drawing stands right under it'
+const THE_DRAWINGS_TEXT_SIZES_BY_THEIR_TITLE = 'the title of the command that opens the text sizes of a drawing, typed whole, leads with it'
 const THE_TEXT_OF_THE_INTERFACE: FirstRows[] = [
   { typed: 'interface', state: 'B0', first: ['view.ui', 'factory.interface.basic', 'factory.interface.factory'], rule: THE_TEXTS_COMMANDS_STAND_BEHIND },
   { typed: 'interface', state: 'B1', first: ['view.ui', 'factory.interface.basic', 'factory.interface.factory'], rule: THE_TEXTS_COMMANDS_STAND_BEHIND },
@@ -1711,9 +1713,16 @@ const THE_TEXT_OF_THE_INTERFACE: FirstRows[] = [
   { typed: 'font size', state: 'B0', first: ['settings.textSize', 'style.fontSmaller'], greyed: ['style.fontSmaller'], rule: WHILE_THE_SHAPES_ROW_CANNOT_RUN },
   { typed: 'font size', state: 'BASIC', first: ['settings.textSize', 'style.fontSmaller'], greyed: ['style.fontSmaller'], rule: WHILE_THE_SHAPES_ROW_CANNOT_RUN },
   { typed: 'font size', state: 'B1', first: ['style.fontSmaller', 'style.fontLarger'], rule: WHILE_THE_SHAPES_ROW_CANNOT_RUN },
-  { typed: 'text size', state: 'B0', first: ['settings.textSize', 'settings.textUsual', 'style.fontSmaller'], greyed: ['settings.textUsual', 'style.fontSmaller'], rule: WHILE_THE_SHAPES_ROW_CANNOT_RUN },
-  { typed: 'text size', state: 'BASIC', first: ['settings.textSize', 'settings.textUsual', 'style.fontSmaller'], greyed: ['settings.textUsual', 'style.fontSmaller'], rule: WHILE_THE_SHAPES_ROW_CANNOT_RUN },
-  { typed: 'text size', state: 'B1', first: ['style.fontSmaller', 'settings.textSize', 'settings.textUsual'], greyed: ['settings.textUsual'], rule: WHILE_THE_SHAPES_ROW_CANNOT_RUN },
+  { typed: 'text size', state: 'B0', first: ['settings.textSize', 'settings.drawingTextSizes', 'settings.textUsual', 'style.fontSmaller'], greyed: ['settings.textUsual', 'style.fontSmaller'], rule: WHILE_THE_SHAPES_ROW_CANNOT_RUN },
+  { typed: 'text size', state: 'BASIC', first: ['settings.textSize', 'settings.drawingTextSizes', 'settings.textUsual', 'style.fontSmaller'], greyed: ['settings.textUsual', 'style.fontSmaller'], rule: WHILE_THE_SHAPES_ROW_CANNOT_RUN },
+  { typed: 'text size', state: 'B1', first: ['style.fontSmaller', 'settings.textSize', 'settings.drawingTextSizes'], rule: WHILE_THE_SHAPES_ROW_CANNOT_RUN },
+  { typed: 'text size', state: 'SIM', first: ['settings.textSize', 'settings.drawingTextSizes'], rule: THE_DRAWINGS_TEXT_SIZES_UNDER_THE_INTERFACES },
+  { typed: 'text size', state: 'STORY', first: ['settings.textSize', 'settings.drawingTextSizes'], rule: THE_DRAWINGS_TEXT_SIZES_UNDER_THE_INTERFACES },
+  { typed: 'text size', state: 'OBSERVE', first: ['settings.textSize', 'settings.drawingTextSizes'], rule: THE_DRAWINGS_TEXT_SIZES_UNDER_THE_INTERFACES },
+  { typed: 'text size', state: 'BOTTLENECK', first: ['settings.textSize', 'settings.drawingTextSizes'], rule: THE_DRAWINGS_TEXT_SIZES_UNDER_THE_INTERFACES },
+  { typed: 'text sizes in this drawing', state: 'B0', first: ['settings.drawingTextSizes'], rule: THE_DRAWINGS_TEXT_SIZES_BY_THEIR_TITLE },
+  { typed: 'text sizes in this drawing', state: 'BASIC', first: ['settings.drawingTextSizes'], rule: THE_DRAWINGS_TEXT_SIZES_BY_THEIR_TITLE },
+  { typed: 'text sizes in this drawing', state: 'B1', first: ['settings.drawingTextSizes'], rule: THE_DRAWINGS_TEXT_SIZES_BY_THEIR_TITLE },
   { typed: 'larger text', state: 'B0', first: ['settings.textLarger', 'settings.textSize'], rule: WHILE_THE_SHAPES_ROW_CANNOT_RUN },
   { typed: 'larger text', state: 'SIM', first: ['settings.textLarger', 'settings.textSize'], rule: WHILE_THE_SHAPES_ROW_CANNOT_RUN },
   { typed: 'larger text', state: 'STORY', first: ['settings.textLarger', 'settings.textSize'], rule: WHILE_THE_SHAPES_ROW_CANNOT_RUN },
@@ -2764,6 +2773,18 @@ const MEASURES_UNDER_A_COMMAND: readonly FirstRows[] = [
   ...inStates(['BASIC'], 'rate', ['flow.slower', c('rate')], MEASURE_STEPS_ASIDE),
 ]
 
+/**
+ * Script and Process of the pack "Files and programs": each whole name is a word that a command was found by and led for. The command keeps its row
+ * where the list is opened for anything, in Basic too, and the shape stands right under it. In AI factory no command led for “process”.
+ */
+const PROGRAMS_UNDER_A_COMMAND: readonly FirstRows[] = [
+  ...inStates(['B0', 'BASIC'], 'script', ['agent.liveEvents', c('programs-script')], MEASURE_STEPS_ASIDE),
+  ...inStates(['BASIC'], 'process', ['flow.counters', c('programs-process')], MEASURE_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'data file', ['file.export.json', c('programs-data-file')], MEASURE_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'log file', ['insert.artwork', c('programs-log-file')], MEASURE_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'cli tool', [c('programs-cli-tool'), c('mcp-server')], 'leads for its whole name, and the shape that led for those two words before it came stands right under it'),
+]
+
 export const FIRST_ROWS: readonly FirstRows[] = [
   ...ALL_LAYERS_PUT_BACK,
   ...HIDING_A_LAYER_HERE,
@@ -2783,7 +2804,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...A_PERSONS_SETTINGS,
   ...A_QUESTIONS_OPENING_WORDS,
   ...A_SHAPE_CONNECTED_TO_ITSELF,
-  ...A_TABLE_AMONG_THE_SHAPES, ...MEASURES_UNDER_A_COMMAND,
+  ...A_TABLE_AMONG_THE_SHAPES, ...MEASURES_UNDER_A_COMMAND, ...PROGRAMS_UNDER_A_COMMAND,
   ...BASIC,
   ...EVERYDAY_WORDS,
   ...FILES_FOR_A_MESSAGE,

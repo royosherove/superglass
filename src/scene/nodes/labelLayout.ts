@@ -87,17 +87,14 @@ export function floatingLabelWidth(size: Size3, fontSize: number): number {
 }
 
 /**
- * The block of text a standing tag is cut to (see `FloatingLabel`): as predicted from the label font, or, for
- * a text that has said how large it was really drawn (one painted with the system's fonts, whose widths no
- * prediction knows), exactly that. The tag is this block and a little padding, so it covers all of its text.
+ * The block of text a standing tag is cut to (see `FloatingLabel`): as predicted from the label font, as wide
+ * as its longest word, or, for a text that has said how large it was really drawn (one painted with the
+ * system's fonts, whose widths no prediction knows), exactly that. The tag is this block and a little padding,
+ * so it covers all of its text.
  */
-export function tagBlock(
-  estimate: { width: number; height: number },
-  maxWidth: number,
-  drawn: { width: number; height: number } | null,
-): { width: number; height: number } {
+export function tagBlock(estimate: { width: number; height: number }, drawn: { width: number; height: number } | null): { width: number; height: number } {
   if (drawn && drawn.width > 0 && drawn.height > 0) return { width: drawn.width, height: drawn.height }
-  return { width: Math.min(estimate.width, maxWidth), height: estimate.height }
+  return { width: estimate.width, height: estimate.height }
 }
 
 /** Wrapping width of a caption below the footprint. */

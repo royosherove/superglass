@@ -1,7 +1,7 @@
 import { tell } from '../drop/tell'
 import { typeOfBytes } from '../files/kinds'
 import { cutAtBound, cutLine, plainLines } from './bounds'
-import type { Handed } from './bounds'
+import type { Cut, Handed } from './bounds'
 import { readable } from './readable'
 import type { Readable } from './readable'
 import { keyFurtherOn, neverSent, seemsSecret, stateFurtherOn } from './secrets'
@@ -12,8 +12,8 @@ import type { Seems, Whole } from './secrets'
  * teller, the bound and the rule for a secret in one order, and has no pattern, list or bound of its own.
  *
  * A caller that has the whole file in hand gives it (the command line), and what stands behind the lines that
- * are handed is searched for a private key and a Terraform state. A caller that has the beginning alone (the
- * server) is answered by the bytes it read.
+ * are handed is searched for a private key and a Terraform state. A caller that read the file up to a bound of
+ * its own (the server) says that bound and is answered by the bytes it read.
  *
  * The text of a file that is stopped stands in the answer for the command line alone, which prints that same
  * text where a way on exists and a person takes it. The server never keeps that text and never hands it on.
@@ -41,6 +41,27 @@ function isText(bytes: Uint8Array): boolean {
   }
 }
 
+/** The mark that stands where bytes are no UTF-8, once they are made a text. */
+const NO_UTF8 = String.fromCodePoint(0xfffd)
+
+/**
+ * The bytes behind the lines that are handed, as the text that is judged with them. With no bound of a caller:
+ * the line that the bound of what is handed cuts, where it is text. With one (`most`, in bytes of the file):
+ * all that stands before it, and of a file that is not handed as text as far as it is text, which is up to its
+ * first zero byte or its first byte that is no UTF-8. That byte is looked for behind the line that the bound of
+ * what is handed cuts where that line is text: the mark written in it is a letter of it, as with no bound.
+ */
+function furtherOn(head: Uint8Array, cut: Cut | null, handedAsText: boolean, most: number | undefined): string {
+  const bytes = most === undefined ? cutLine(head, cut) : head.subarray(cut?.read ?? head.length, most)
+  if (bytes.length === 0) return ''
+  const text = LINE_AS_TEXT.decode(bytes)
+  if (handedAsText || isText(bytes)) return plainLines(text)
+  if (most === undefined) return ''
+  const line = cutLine(head, cut)
+  const from = isText(line) ? LINE_AS_TEXT.decode(line).length : 0
+  return plainLines(text.slice(0, Math.min(...[text.indexOf('\0', from), text.indexOf(NO_UTF8, from)].filter((at) => at >= 0))))
+}
+
 /**
  * `name`: the file's name as its caller has it. `file`: its first bytes (the bound of what is handed and one
  * byte more are enough) and its size; without them the name alone is judged. What is text is judged by its
@@ -48,12 +69,16 @@ function isText(bytes: Uint8Array): boolean {
  * to the bound, the line that the bound cuts included, and is handed up to the last line that ends within it:
  * each part is screened once.
  *
+ * `file.most`: how many bytes of the file its caller read to have them judged, where that is more than is
+ * handed. The text is then judged up to that bound and is handed as without it. Left out, the bound is that of
+ * what is handed.
+ *
  * `file.whole`: every byte of the file, from a caller that has them. For a file that can be handed as text the
  * rule is then asked of the lines that are handed, and before it the whole file is searched behind them for the
  * first line of a private key, then for the word of a Terraform state: such a find is the answer, and `never`
  * says the same. A file that cannot be handed as text is not searched.
  */
-export function held(name: string, file?: { head: Uint8Array; size: number; whole?: Whole }): Held {
+export function held(name: string, file?: { head: Uint8Array; size: number; whole?: Whole; most?: number }): Held {
   if (file === undefined) return { seems: seemsSecret(name, ''), can: null, handed: null }
   const told = tell(file.head, file.size, name)
   const can = told === 'empty' ? 'empty' : readable(typeOfBytes(file.head), told)
@@ -64,10 +89,8 @@ export function held(name: string, file?: { head: Uint8Array; size: number; whol
   const whole = can === 'offer' ? file.whole : undefined
   const behind = whole === undefined ? null : (keyFurtherOn(whole, cut) ?? stateFurtherOn(whole, lines, cut))
   if (behind !== null) return { seems: behind, never: behind, can, handed }
-  const next = cutLine(file.head, cut)
-  const nextLine = whole === undefined && asText && next.length > 0 && (can === 'offer' || isText(next)) ? plainLines(LINE_AS_TEXT.decode(next)) : ''
-  const judged = `${lines}${nextLine}`
-  const seems = seemsSecret(name, judged)
-  const never = seems !== null && seems.line !== null && !seems.mayBeSent ? neverSent(name, judged) : null
+  const judged = `${lines}${whole === undefined && asText ? furtherOn(file.head, cut, can === 'offer', file.most) : ''}`
+  const seems = seemsSecret(name, judged, true, file.most)
+  const never = seems !== null && seems.line !== null && !seems.mayBeSent ? neverSent(name, judged, file.most) : null
   return { seems, ...(never === null ? {} : { never }), can, handed }
 }

@@ -111,7 +111,7 @@ describe('a draw.io file read into a diagram', () => {
     expect(count('merged')).toBe(1)
   })
 
-  it('counts under its kind what it does not carry: a link, a picture, an icon, another outline, what is hidden, a label of a connector, a second layer', async () => {
+  it('counts under its kind what it does not carry: a link, a picture, an icon, another outline, what is hidden, a label of a connector, and a connector on a hidden layer between two shapes that show; a second layer and a hidden layer are layers of the diagram, with what lies on them', async () => {
     const wrapped = `<UserObject label="Wrapped" link="https://wrapped.example/" id="u">${box('', '', 0, 500)}</UserObject><object label="Also" id="o">${box('', '', 0, 600)}</object>`
     const picture = box('p', 'Photo', 0, 100, 'shape=image;image=https://pictures.example/cat.png;')
     const worded = box('q', 'Snap', 200, 100, 'image;image=data:image/png,AAAA;')
@@ -134,10 +134,20 @@ describe('a draw.io file read into a diagram', () => {
       ['Snap', 'box'],
       ['Bucket', 'box'],
       ['Tube', 'box'],
+      ['Muted', 'box'],
+    ])
+    expect(answer.doc.layers.map((layer) => [layer.id, layer.name, layer.visible])).toEqual([
+      ['l1', 'Layer 1', true],
+      ['l2', 'Second', true],
+      ['l3', 'Layer 3', false],
+    ])
+    expect(answer.nodes.filter((node) => node.layerId !== 'l1').map((node) => [node.label, node.layerId])).toEqual([
+      ['Beta', 'l2'],
+      ['Muted', 'l3'],
     ])
     expect(answer.edges).toHaveLength(1)
-    expect(Object.fromEntries(answer.leftOut.map((one) => [one.kind, one.count]))).toEqual({ notRead: 6, pictures: 2, icons: 1, otherShapes: 1, links: 1, merged: 1 })
-    expect(answer.leftOut.map((one) => one.kind)).toEqual(['notRead', 'pictures', 'icons', 'otherShapes', 'links', 'merged'])
+    expect(Object.fromEntries(answer.leftOut.map((one) => [one.kind, one.count]))).toEqual({ notRead: 4, pictures: 2, icons: 1, otherShapes: 1, links: 1 })
+    expect(answer.leftOut.map((one) => one.kind)).toEqual(['notRead', 'pictures', 'icons', 'otherShapes', 'links'])
     expect(JSON.stringify(answer.doc)).not.toMatch(/example|png|https|data:/)
   })
 

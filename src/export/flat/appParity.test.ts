@@ -5,7 +5,7 @@ import { BASIC_KINDS, createDocument, createNode, KINDS } from '../../model/defa
 import type { NodeItem, ShapeKind } from '../../model/types'
 import { artFaceSpot, CAPTION_GAP, captionBlock, captionWidth, CORNER_INSET, cornerLabelWidth, FACE_INSET, faceLabelBox } from '../../scene/nodes/labelLayout'
 import { fitScale, fontVariant, LINE_HEIGHT as APP_LINE_HEIGHT, MIN_FIT as APP_MIN_FIT } from '../../scene/nodes/textFit'
-import { fitText, LINE_HEIGHT, MIN_FIT } from '../text'
+import { fitText, keepsWordsWhole, LINE_HEIGHT, MIN_FIT } from '../text'
 import { buildFlatDiagram } from './build'
 import { CAPTION_GAP as FLAT_CAPTION_GAP, LABEL_PAD, labelBox, ZONE_TITLE_INSET } from './symbols'
 import { ROBOT_ART, TILE_ART } from './testDiagrams'
@@ -85,7 +85,7 @@ describe('label layout matches the app', () => {
           const app = faceLabelBox(kind, { width, depth, height: 28 }, fontSize)
           const expected = fitScale(label, fontSize, app.maxWidth, app.maxHeight, fontVariant(bold, italic))
           const box = labelBox(kind, width, depth, fontSize)
-          const fitted = fitText(label, fontSize, box.width, box.height, bold, { italic })
+          const fitted = fitText(label, fontSize, box.width, box.height, bold, { italic, wholeWords: keepsWordsWhole('face', label) })
           expect(fitted.fontSize / fontSize, `${kind}: "${label}" ${bold ? 'bold' : 'regular'}${italic ? ' italic' : ''}`).toBeCloseTo(expected, 6)
         }
       }

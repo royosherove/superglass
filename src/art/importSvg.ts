@@ -9,6 +9,7 @@ import { stagePoint } from '../scene/bridge'
 import { offerAsPicture } from '../scene/overlay/asPicture'
 import { landingSpot } from '../scene/overlay/landing'
 import { useDoc } from '../store/docStore'
+import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
 import { flattenElement, pointInRing, ringArea, toRegions } from './flatten'
 import type { Point, Ring } from './flatten'
@@ -2670,7 +2671,7 @@ function keyHint(commandId: string): string {
  * Adds a shape made of the given artwork (text in the artwork format) on the active layer and selects it.
  * It lands at `at` (default: under the pointer, else the middle of the stage) when that spot is free, and on
  * the nearest free spot otherwise.
- * Returns the new shape's id, or null when the active layer cannot take shapes (a toast says why).
+ * Returns the new shape's id, or null when the active layer cannot take shapes or the drawing no more of them (a toast says why).
  */
 export function addArtworkShape(artSvg: string, options: { label?: string; at?: { x: number; z: number } } = {}): string | null {
   const { doc } = useDoc.getState()
@@ -2692,6 +2693,7 @@ export function addArtworkShape(artSvg: string, options: { label?: string; at?: 
   const input: NewNodeInput = { layerId: layer.id, artSvg, label: options.label ?? '' }
   const spot = landingSpot(input, { x: snap(asked.x, grid), z: snap(asked.z, grid) })
   const id = useDoc.getState().addNode({ ...input, x: spot.x, z: spot.z })
+  if (!stands(id)) return null
   if (ui.tool !== 'select') ui.setTool('select')
   ui.select({ nodeIds: [id] })
   return id

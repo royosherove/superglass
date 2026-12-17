@@ -356,6 +356,16 @@ net-internet
 net-site
 net-rack
 net-vlan
+programs-script
+programs-system-service
+programs-config-file
+programs-data-file
+programs-log-file
+programs-terminal-session
+programs-cli-tool
+programs-process
+programs-timer
+programs-environment-variable
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails

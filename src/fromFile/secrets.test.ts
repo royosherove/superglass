@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FILE_LIMITS } from '../files/limits'
-import { cutAtBound, HANDED_MOST, plainLines } from './bounds'
+import { CHECKED_MOST, cutAtBound, HANDED_MOST, plainLines } from './bounds'
 import { fixtureText } from './fixtures/read'
 import { keyFurtherOn, neverSent, seemsSecret, stateFurtherOn } from './secrets'
 import type { Seems } from './secrets'
@@ -522,5 +522,65 @@ describe('what is never sent with a message of a chat', () => {
     expect(unitsAsked(() => neverSent('', 'a'.repeat(HANDED_MOST)))).toBe(HANDED_MOST)
     expect(unitsAsked(() => neverSent('', `${'a'.repeat(HANDED_MOST)}\n${KEY_LINE}`))).toBe(HANDED_MOST)
     expect(neverSent('', `${'a'.repeat(HANDED_MOST)}\n${KEY_LINE}`)).toBeNull()
+  })
+})
+
+describe('the rule reads a text as far as its caller says, in units of the text', () => {
+  const FAR = 3 * HANDED_MOST
+  /** 4,000 lines of a workflow with no find: 72,000 units, so the line after them stands behind what an agent is handed. */
+  const ABOVE = 'run: echo made up\n'.repeat(4_000)
+  const PASSWORD = `${ABOVE}password: hunter2\n`
+  const KEY = `${ABOVE}${KEY_LINE}\n`
+  /** A Terraform state whose word of its version is the last of 4,000 keys. */
+  const SORTED_STATE = `{\n${'"a": "made up",\n'.repeat(4_000)}"terraform_version": "1.9.0"\n}`
+  const never = (line: number, looks: string): Seems => ({ line, looks, mayBeSent: false })
+
+  it('with the figure of a caller, a password, a private key and the word of a Terraform state on line 4,001 and after are answered with their lines', () => {
+    expect(ABOVE.length).toBeGreaterThan(HANDED_MOST)
+    expect(seemsSecret('notes.yml', PASSWORD, true, FAR)).toEqual(onLine(4_001, 'a password set to a plain value'))
+    expect(seemsSecret('notes.md', KEY, true, FAR)).toEqual(never(4_001, 'a private key'))
+    expect(neverSent('notes.md', KEY, FAR)).toEqual(never(4_001, 'a private key'))
+    expect(seemsSecret('layout.json', SORTED_STATE, true, FAR)).toEqual(never(4_002, STATE))
+    expect(neverSent('layout.json', SORTED_STATE, FAR)).toEqual(never(4_002, STATE))
+  })
+
+  it('with no figure, the same texts are read as far as an agent is handed', () => {
+    expect([seemsSecret('notes.yml', PASSWORD), seemsSecret('notes.md', KEY), neverSent('notes.md', KEY), seemsSecret('layout.json', SORTED_STATE), neverSent('layout.json', SORTED_STATE)]).toEqual([null, null, null, null, null])
+    expect(unitsAsked(() => seemsSecret('', PASSWORD))).toBe(unitsAsked(() => seemsSecret('', PASSWORD.slice(0, HANDED_MOST))))
+  })
+
+  it('a line behind the figure of the caller is not looked at', () => {
+    const text = `${'a'.repeat(FAR)}\npassword: hunter2`
+    expect(seemsSecret('', text, true, FAR)).toBeNull()
+    expect(neverSent('', `${'a'.repeat(FAR)}\n${KEY_LINE}`, FAR)).toBeNull()
+    expect(unitsAsked(() => seemsSecret('', text, true, FAR))).toBe(8 * FAR)
+  })
+})
+
+describe('the work of the rule at the bound of a file of a chat message, each text judged once', () => {
+  const M = CHECKED_MOST
+  const units = (text: string): number => unitsAsked(() => seemsSecret('', text, true, M))
+
+  it('the bound is 2 MB, counted in bytes of a file: a text made of them has no more units', () => {
+    expect(M).toBe(2 * 1024 * 1024)
+    expect(new TextDecoder().decode(new TextEncoder().encode(String.fromCodePoint(0x1f511, 0xe9, 0x61))).length).toBeLessThanOrEqual(7)
+  })
+
+  it('asks its patterns of each unit eight times for one name of 2 MB, and ten times at the most for a password set to 2 MB of letters', () => {
+    expect(units('a'.repeat(M))).toBe(8 * M)
+    expect(units(`password: ${'a'.repeat(M - 10)}`)).toBe(10 * M - 22)
+  })
+
+  it('asks its patterns of each unit ten times at the most for a Terraform state by its form of 2 MB, and one pattern once more for the line that says why', () => {
+    const state = `{"terraform_version": "1.9.0", "password": "${'a'.repeat(M - 60)}"}`
+    expect(seemsSecret('', state, true, M)).toMatchObject({ line: 1, mayBeSent: false })
+    expect(neverSent('', state, M)).toEqual({ line: 1, looks: STATE, mayBeSent: false })
+    expect(units(state)).toBeLessThanOrEqual(10 * M)
+    expect(unitsAsked(() => neverSent('', state, M))).toBe(state.length)
+  })
+
+  it('asks 2,097,153 empty lines of no unit, eight times each', { timeout: 120_000 }, () => {
+    const asks = timesAsked(() => seemsSecret('', '\n'.repeat(M), true, M))
+    expect(asks).toBe(8 * (M + 1) + 8)
   })
 })

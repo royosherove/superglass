@@ -87,7 +87,7 @@ describe('the list “On the left bar”', () => {
     expect([at('C4 model').checked, at('Flow').checked]).toEqual([false, true])
     expect(localStorage.getItem(KEY)).toBe('{"agents":false,"c4":false,"flow":true}')
     click(at('Agents'))
-    expect(PACKS.map((pack) => pack.group).filter((name) => !ticked().includes(name))).toEqual(['Architecture', 'Azure services', 'C4 model', 'Cloud', 'Cloudflare services', 'Google Cloud services', 'Network'])
+    expect(PACKS.map((pack) => pack.group).filter((name) => !ticked().includes(name))).toEqual(['Architecture', 'Azure services', 'C4 model', 'Cloud', 'Cloudflare services', 'Files and programs', 'Google Cloud services', 'Network'])
   })
 
   it.each(PACKS_OFF_THE_BAR)('has a row for $name, a pack that says it stays off the bar, with no tick in a browser that never chose, under the picture of its first shape; its tick is kept under the pack’s folder, and “Reset” takes it off again', ({ folder, name, first }) => {

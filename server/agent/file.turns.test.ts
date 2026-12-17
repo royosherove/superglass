@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { HANDED_MOST } from '../../src/fromFile/bounds'
+import { CHECKED_MOST } from '../../src/fromFile/bounds'
 import { fixture } from '../../src/fromFile/fixtures/read'
 import { HONEST_LONG_LINE, LONG_LINES, longLine } from '../../src/fromFile/testing/longLines'
 import { startServer } from '../app'
@@ -290,6 +290,21 @@ describe('the list of files, held before anything is started', () => {
       })
     }
     await nothingWasMade('outside')
+  })
+
+  it('a message with files that is one too many is refused before a file of it is looked at', async () => {
+    const chats = ['busy-1', 'busy-2', 'busy-3']
+    const all = chats.map((chatId) => turn(chatId, { message: 'fake:slow' }))
+    await eventually(async () => {
+      const states = await Promise.all(chats.map((chatId) => call('GET', `/api/agent/chats/${chatId}`)))
+      return states.every((state) => state.status === 200 && state.body.running === 1) || undefined
+    }, 'three turns to run at once')
+    expect(await send('one-too-many', { message: 'fake:add', folder: shop, files: [secret] })).toEqual({
+      status: 429,
+      body: { code: 'too-many-turns', error: '3 agents are already working, which is as many as this server runs at once. Try again when one has finished.' },
+    })
+    await Promise.all(all)
+    await nothingWasMade('one-too-many')
   })
 
   it('a turn with files is refused the whole web in a sentence that says what to choose, and takes the links of its message', async () => {
@@ -595,7 +610,7 @@ describe('a file whose text reads as that of a secret', () => {
   }
   /** The mark of a file as the server makes it: the place, the size, and SHA-256 over the name, one zero byte and the bytes that are read. */
   function markOf(place: number, name: string, bytes: Uint8Array): { file: number; bytes: number; hash: string } {
-    const read = bytes.subarray(0, HANDED_MOST + 1)
+    const read = bytes.subarray(0, CHECKED_MOST + 1)
     return { file: place, bytes: bytes.length, hash: createHash('sha256').update(name).update(new Uint8Array(1)).update(read).digest('hex') }
   }
   async function ask(chatId: string, files: string[], told?: unknown): Promise<Answer> {
@@ -691,7 +706,7 @@ describe('a file whose text reads as that of a secret', () => {
     expect(await toldOf('text-two', [first, second], both)).toEqual([path.join('texts', 'ci-one.yml'), path.join('texts', 'two.env')])
   })
 
-  it('a private key and a Terraform state on a line that is longer than is read are answered 422 with three keys, also with the mark of the file', async () => {
+  it('a private key and a Terraform state on a line of 70,000 bytes are answered 422 with three keys, also with the mark of the file', async () => {
     const before = await added()
     const never = LONG_LINES.filter(({ mayBeSent }) => !mayBeSent)
     expect(never.length).toBe(4)
@@ -725,14 +740,23 @@ describe('a file whose text reads as that of a secret', () => {
     expect(await toldOf('text-long-honest', [file], undefined)).toEqual([path.join('texts', HONEST_LONG_LINE.name)])
   })
 
-  it('eight files, each a text longer than is read and with no find, are taken: eight files are read, 60,001 bytes of each', async () => {
-    const eight = await Promise.all(Array.from({ length: 8 }, (_, at) => put(`long-${at + 1}.md`, 'step: one\n'.repeat(7_000))))
+  it('a password on a line near the end of a file of 2 MB stops the message once, and the same message with the mark of the answer is taken', async () => {
+    const bytes = new TextEncoder().encode(`${'step: one\n'.repeat(190_000)}POSTGRES_PASSWORD: made-up-not-real\n${'step: two\n'.repeat(9_000)}`)
+    const file = await put('long-ci.yml', bytes)
+    const stopped = await ask('text-far', [file])
+    expect(stopped).toEqual({ status: 422, body: { error: `"long-ci.yml" seems to hold a secret (line 190,001: a password set to a plain value), ${AGAIN}`, code: 'file-seems-secret', file: 0, judged: [markOf(0, 'long-ci.yml', bytes)] } })
+    await nothingWasMade('text-far')
+    expect(await toldOf('text-far', [file], stopped.body.judged)).toEqual([path.join('texts', 'long-ci.yml')])
+  })
+
+  it('eight files, each a text longer than 2 MB with no find, are taken: eight files are read, 2,097,153 bytes of each', async () => {
+    const eight = await Promise.all(Array.from({ length: 8 }, (_, at) => put(`long-${at + 1}.md`, 'step: one\n'.repeat(210_000))))
     heads.read = 0
     heads.bytes = 0
     expect(await toldOf('text-eight', eight, undefined)).toEqual(eight.map((file) => path.relative(shop, file)))
     expect(heads.read).toBe(8)
-    expect(heads.bytes).toBe(8 * (HANDED_MOST + 1))
-    expect(heads.bytes).toBe(480_008)
+    expect(heads.bytes).toBe(8 * (CHECKED_MOST + 1))
+    expect(heads.bytes).toBe(16_777_224)
   })
 
   it('a file that is another file by the time it is read is answered 422 in the sentence of a file that changed', async () => {

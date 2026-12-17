@@ -16,30 +16,35 @@ const GRID_DROP = 0.3
 export const GRID_RENDER_ORDER = -5
 
 export interface GridPlaneProps {
-  /** The active layer: the one the grid belongs to. */
+  /** The layer the grid lies on and fades with: the active one, or the lowest that shows for the grid of the ground. */
   layerId: ID
-  /** The sheet rectangle: the grid's extent in the 3D view. */
+  /** The grid's extent in the 3D view: the sheet of its layer, or the box of every sheet that shows where it lies on the ground. */
   rect: Rect2
   /** Grid step in world units. */
   step: number
   background: Color
-  /** Height of the active layer: where the grid lies in the 3D view. */
+  /** Height of its layer: where the grid lies in the 3D view. */
   elevation: number
   /** Height of the lowest visible layer: in the 2D view the grid lies under everything, like a whiteboard. */
   floor: number
   /**
-   * Whether the active layer has a sheet in the 3D view: the layer is visible and "Show sheets" is on. The grid
+   * Whether its layer has a sheet in the 3D view: the layer is visible and "Show sheets" is on. The grid
    * lies on that sheet, so where no sheet is drawn there is no grid either; the flat view's whiteboard has no
    * sheet and asks for none.
    */
   hasSheet: boolean
+  /**
+   * The grid of the ground, drawn under the whole drawing while the layer in hand lies higher: of the 3D view
+   * alone, the flat view's whiteboard being the grid in hand.
+   */
+  ground?: boolean
 }
 
 /**
- * The active layer's grid: confined to the layer's sheet in the 3D view, endless in the 2D view, and something in
- * between while the view is switching. It fades to a ghost with its layer when the camera dives through it.
+ * A grid of the stage: confined to `rect` in the 3D view, endless in the 2D view, and something in between while
+ * the view is switching. It fades to a ghost with its layer when the camera dives through it.
  */
-export function GridPlane({ layerId, rect, step, background, elevation, floor, hasSheet }: GridPlaneProps) {
+export function GridPlane({ layerId, rect, step, background, elevation, floor, hasSheet, ground = false }: GridPlaneProps) {
   const mesh = useRef<THREE.Mesh>(null)
   const material = useRef<THREE.ShaderMaterial>(null)
   const shader = useMemo(() => gridShader(), [])
@@ -60,7 +65,8 @@ export function GridPlane({ layerId, rect, step, background, elevation, floor, h
     if (!plane || !material.current) return
     const flat = stageView.flat
     // Read straight from the store: a capture may render before React has re-rendered for `exporting`.
-    const opacity = useUI.getState().exporting ? 0 : (hasSheet ? 1 : flat) * presenceOpacity(layerId)
+    const onSheet = hasSheet ? 1 - flat : 0
+    const opacity = useUI.getState().exporting ? 0 : (ground ? onSheet : onSheet + flat) * presenceOpacity(layerId)
     plane.visible = opacity > 0.003
     if (!plane.visible) return
     const u = gridUniforms(material.current)

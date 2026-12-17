@@ -348,5 +348,15 @@
   "net-server": { "glyph": "server-cog", "why": "a machine at work, answering requests" },
   "net-access-point": { "glyph": "custom:access-point", "why": "the waves of Wi-Fi over the box that sends them" },
   "net-modem": { "glyph": "custom:modem", "why": "a box with its lights at the end of the provider's line" },
-  "net-internet": { "glyph": "custom:internet", "why": "the whole world, drawn as a globe" }
+  "net-internet": { "glyph": "custom:internet", "why": "the whole world, drawn as a globe" },
+  "programs-script": { "glyph": "square-terminal", "why": "commands kept ready to run" },
+  "programs-system-service": { "glyph": "cog", "why": "a wheel that keeps turning" },
+  "programs-config-file": { "glyph": "toggle-right", "why": "a setting switched on or off" },
+  "programs-data-file": { "glyph": "custom:data-file", "why": "a sheet that holds a table" },
+  "programs-log-file": { "glyph": "notebook-pen", "why": "notes written as things happen" },
+  "programs-terminal-session": { "glyph": "terminal", "why": "a prompt that waits for commands" },
+  "programs-cli-tool": { "glyph": "custom:cli-tool", "why": "a command with its options" },
+  "programs-process": { "glyph": "cpu", "why": "a program at work now" },
+  "programs-timer": { "glyph": "alarm-clock", "why": "rings when the time has come" },
+  "programs-environment-variable": { "glyph": "variable", "why": "a value under a name" }
 }

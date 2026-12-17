@@ -1,7 +1,8 @@
 /**
  * WHAT A draw.io FILE BECOMES: a diagram of its first page's boxes and arrows, with what was left out counted by
  * its kind, or the reason why it is not read. Pure: the same answer in a browser and in Node. The file is read and
- * never written or kept; of its words the diagram keeps the labels and the file's name without its ending.
+ * never written or kept; of its words the diagram keeps the labels, the names of the layers and the file's name
+ * without its ending.
  */
 import type { ArchDocument } from '../model/types'
 import { XmlWalk } from '../solid/model/xml'
@@ -62,7 +63,7 @@ export async function readDrawio(bytes: Uint8Array, fileName: string, { progress
   if (placed.shapes.length === 0) return { refused: { kind: 'nothingDrawn' } }
   const connectors = connectorsOf(reading, placed)
   const counts = { pages: reading.pages, shapes: placed.shapes.length, connectors: connectors.length }
-  const read = { doc: documentOf(fileName, placed.shapes, connectors), counts, leftOut: leftOutOf(reading.tally) }
+  const read = { doc: documentOf(fileName, placed, connectors), counts, leftOut: leftOutOf(reading.tally) }
   if (tell) await tell(bytes.length, soFar(counts.shapes, counts.connectors), true)
   return read
 }

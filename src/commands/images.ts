@@ -7,6 +7,7 @@ import type { ImageBound } from '../art/imageText'
 import type { ID } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { saidName, shapeNameOf } from '../drop/words'
+import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
 import { dropPoint, keepShown, layerForNewShapes, snapPoint, toast } from './context'
 
@@ -255,6 +256,7 @@ export async function addImageFromFile(file: Blob, at?: { x: number; z: number }
     imageSrc: encoded.dataUrl,
     label: file instanceof File ? shapeNameOf(file.name) : undefined,
   })
+  if (!stands(id)) return null
   const ui = useUI.getState()
   if (ui.tool !== 'select') ui.setTool('select')
   keepShown([id])

@@ -129,7 +129,7 @@ server that other computers can reach refuses every folder. This road is not tri
 With a message, the server also takes the paths of files in that folder, from the app's own page alone. Each
 file passes the same checks as the folder, and is checked again just before the agent starts. The agent is
 told where each file is in the folder and how large it is, and it can read everything in that folder, not
-only those files; the server opens each file once to check the beginning of its text for a secret, and keeps
+only those files; the server opens each file once to check its text, up to 2 MB, for a secret, and keeps
 nothing of it, and the chat keeps only the names of the files.
 
 The app's own page can also ask the server where a file is in one folder, by the file's name, size and date.
@@ -531,13 +531,16 @@ A draw.io file that you open with File, Open diagram or drop on the drawing may 
 read in your browser and sent nowhere. Nothing in it is run, no address that it names is asked, and the file is
 never written.
 
-- **What is read.** Of the first page: the shapes with their place, size and label, and the connectors between
-  two shapes. Colours, pictures, icons and links are not read. The message that follows says what was left out.
+- **What is read.** Of the first page: the layers with their names and whether each is hidden or locked, the
+  shapes with their place, size and label, and the connectors between two shapes. Colours, pictures, icons and
+  links are not read. The message that follows says what was left out.
 - **The bounds.** A file of more than 32 MB, or with more than 1,000 shapes or 1,000 connectors, is not opened.
   Elements lie at most 64 deep. A label is read up to 65,536 bytes and kept up to 10,000 characters, the
   labels of one file up to 1,000,000 characters in all, a style is read up to 8,192 bytes, an id up to 64
   bytes, a number up to 32 characters. A shape stands within 1,000,000 units of the middle, with sides from 1
-  to 100,000, under at most 32 parents. The diagram's name is cut at 200 characters.
+  to 100,000, under at most 32 parents. The diagram gets at most 200 layers: what lies on a later layer of the
+  file stands on the last of them, and a later layer that is hidden is left out. The name of the diagram and
+  the name of each layer are cut at 200 characters.
 
 From a terminal, `superglass new --from-drawio` reads the file on this computer with the same reader, within
 the same bounds. The diagram that is made is written into the workspace or into the file that you named, or

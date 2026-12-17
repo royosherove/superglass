@@ -1,0 +1,10 @@
+{
+  "name": "Data file",
+  "hint": "A file of records that programs read and write",
+  "group": "Architecture",
+  "kind": "note",
+  "style": { "fill": "#d9b36c" },
+  "words": "csv",
+  "run": { "role": "none" },
+  "order": 4380
+}

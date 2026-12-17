@@ -7,13 +7,14 @@ import type { NewNodeInput } from '../../model/defaults'
 import type { ID, Vec2 } from '../../model/types'
 import { landingSpot } from '../../scene/overlay/landing'
 import { useDoc } from '../../store/docStore'
+import { stands } from '../../store/stands'
 import { useUI } from '../../store/uiStore'
 import type { HeldBody, OwnShape } from './bodies'
 
 /**
  * Adds a new shape to the open diagram on the active layer, selected: at `at`, or under the pointer, or in the
  * middle of the stage, and on the nearest free spot where something stands there already. Null when the layer
- * takes no shapes (that is said where it is found).
+ * takes no shapes or the drawing no more of them (each is said where it is found).
  */
 export function placeNew(shape: Omit<NewNodeInput, 'layerId' | 'x' | 'z'>, at?: Vec2): ID | null {
   const layer = layerForNewShapes()
@@ -21,6 +22,7 @@ export function placeNew(shape: Omit<NewNodeInput, 'layerId' | 'x' | 'z'>, at?: 
   const input: NewNodeInput = { ...shape, layerId: layer.id }
   const spot = landingSpot(input, at ?? dropPoint(layer.id))
   const id = useDoc.getState().addNode({ ...input, x: spot.x, z: spot.z })
+  if (!stands(id)) return null
   const ui = useUI.getState()
   if (ui.tool !== 'select') ui.setTool('select')
   keepShown([id])

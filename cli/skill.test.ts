@@ -126,6 +126,21 @@ describe('what the skill says can be drawn', () => {
     const reference = await readFile(path.join(skillDir(), 'reference.md'), 'utf8')
     for (const name of LAYOUT_STRATEGY_NAMES) expect(reference, name).toContain(`\`${name}\` (${LAYOUT_STRATEGIES[name].use})`)
   })
+
+  it('reference.md names --from-drawio in its row of new, with --dry-run, as the command has them', async () => {
+    const { COMMANDS } = await import('./run')
+    const options = Object.keys(COMMANDS.find((command) => command.name === 'new')?.options ?? {})
+    /** An option of `new` as it is typed: a name that the command does not take fails here. */
+    const option = (name: string): string => {
+      expect(options).toContain(name)
+      return `--${name}`
+    }
+    const reference = await readFile(path.join(skillDir(), 'reference.md'), 'utf8')
+    const row = reference.split('\n').find((line) => line.startsWith('| `new <name> [')) ?? ''
+    const from = row.indexOf(` \`new ${option('from-drawio')} <file>\` converts a draw.io file into a new diagram`)
+    expect(from).toBeGreaterThan(-1)
+    expect(row.slice(from)).toContain(`\`${option('dry-run')}\` makes nothing`)
+  })
 })
 
 describe('installSkill', () => {

@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { shapesNamed } from '../api/testing/large'
 import { CLASSIC_THEME, defaultShapeTheme } from '../art/registry'
 import { conceptById, DEFAULT_EDGE_STYLE } from '../model/defaults'
 import { LINK_ROLE_STYLE } from '../model/factory'
 import { footprintBounds, rectsIntersect } from '../model/geometry'
 import type { NodeItem } from '../model/types'
+import { LIMITS } from '../model/validate'
 import { bridge, stagePoint } from '../scene/bridge'
 import { standInStage } from '../scene/overlay/testing/fakeStage'
 import { nameRoom } from '../scene/nodes/labelLayout'
@@ -21,6 +23,11 @@ vi.mock('../export', async () => (await import('./defs/standIns')).exportStandIn
 vi.mock('../persistence', async () => (await import('./defs/standIns')).persistenceStandIn())
 vi.mock('../scene/interaction', async () => (await import('./defs/standIns')).interactionStandIn())
 // The real one answers null without a scene, as this does until a test says where the pointer is.
+// A picture's proportions are read by the browser, which no test here has: the armed picture lands in the usual slab.
+vi.mock('./images', async (original) => ({
+  ...(await original<typeof import('./images')>()),
+  footprintOfPicture: vi.fn(async () => null),
+}))
 vi.mock('../scene/bridge', async (original) => ({
   ...(await original<typeof import('../scene/bridge')>()),
   stagePoint: vi.fn(() => null),
@@ -78,6 +85,21 @@ function pointerRestsAt(x: number, z: number): void {
   bridge.pointer.overStage = true
   vi.mocked(stagePoint).mockReturnValue({ x, y: 0, z })
 }
+
+describe('an armed picture dropped on a drawing that holds as many shapes as its file may', () => {
+  it('is not laid: nothing is selected and the picture stays in hand', async () => {
+    resetApp(shapesNamed(LIMITS.nodes, 'a'))
+    useUI.setState({ activeLayerId: doc().layers[0].id, toasts: [] })
+    arm({ imageSrc: 'data:image/png;base64,AAAA' })
+
+    expect(dropArmedShape()).toBe(true)
+    await vi.waitFor(() => expect(ui().toasts).toHaveLength(1))
+
+    expect(Object.keys(doc().nodes)).toHaveLength(LIMITS.nodes)
+    expect(ui().selection.nodeIds).toEqual([])
+    expect(ui().tool).toBe('place')
+  })
+})
 
 describe('Enter with a shape armed and one shape selected, in AI factory', () => {
   it('puts what was picked beside the selected shape, joined to it, and opens its name', () => {

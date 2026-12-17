@@ -33,7 +33,9 @@ export const MORE_IN_ICON_TILES: readonly string[] = [
   'kiro-vscode', 'metric', 'net-access-point', 'net-firewall', 'net-internet', 'net-load-balancer',
   'net-modem', 'net-router', 'net-server', 'net-switch', 'open-factory-automation', 'open-factory-benchmark', 'open-factory-configuration',
   'open-factory-end', 'open-factory-foreman', 'open-factory-gate', 'open-factory-runner', 'open-factory-scorer',
-  'open-factory-stage', 'open-factory-start', 'open-factory-webhook', 'open-factory-worker', 'rate', 'strands-decider',
+  'open-factory-stage', 'open-factory-start', 'open-factory-webhook', 'open-factory-worker',
+  'programs-cli-tool', 'programs-config-file', 'programs-data-file', 'programs-environment-variable',
+  'programs-log-file', 'programs-process', 'programs-script', 'programs-system-service', 'programs-terminal-session', 'programs-timer', 'rate', 'strands-decider',
   'strands-evals', 'strands-factory', 'strands-harness', 'strands-harness-sdk', 'strands-labs', 'strands-shell',
   'strands-stash', 'threshold',
 ]

@@ -37,6 +37,8 @@ import type { AgentConfig, AgentLimits, Chosen, HarnessRecipe, HarnessStatus, Pl
 import { listedInFolder } from './inFolder'
 import { CHAT_ID, CHAT_ID_SAID, createKeeper, nameOnDisk, namesDiagram, reasonOf } from './kept'
 import type { KeptItem, LiveChat, SaidTurn } from './kept'
+import { messagesOnTheirWay } from './onTheirWay'
+import type { Place } from './onTheirWay'
 import { askedPictures, bytesOf, copiesToGo, placesAsked, readCopy, readPictures, removeCopies, weightAsBase64, writeCopies } from './pictures'
 import { KILL_AFTER_MS, startProgram } from './process'
 import type { RunningProgram } from './process'
@@ -457,6 +459,14 @@ export function createAgentService(context: AgentContext): AgentService {
   const leaving = new Map<string, number>()
   const isLeaving = (chatId: string): boolean => leaving.has(chatId) || leaving.has(EVERY_CHAT)
   const running = new Set<Turn>()
+  const onTheirWay = messagesOnTheirWay()
+  /** The sentence that refuses a message while the running turns and the messages on their way hold every place of `most`, else null. */
+  const noPlace = (most: number): string | null => {
+    if (running.size + onTheirWay.count() < most) return null
+    if (onTheirWay.count() > 0) return 'This server is working on as many messages as it takes at once. Try again when one has finished.'
+    const busy = running.size === 1 ? 'One agent is' : `${running.size} agents are`
+    return `${busy} already working, which is as many as this server runs at once. Try again when one has finished.`
+  }
   const live = new Set<RunningProgram>()
   /** What the last look found of each recipe's program. `turnSince`: a turn of that agent has ended after the look. */
   const detected = new Map<string, { at: number; status: HarnessStatus & { file: string | null }; turnSince: boolean }>()
@@ -1125,7 +1135,7 @@ export function createAgentService(context: AgentContext): AgentService {
     return { sort: 'diagram', id: diagram }
   }
 
-  const startTurn = async (req: IncomingMessage, res: ServerResponse, chatId: string): Promise<void> => {
+  const startTurn = async (req: IncomingMessage, res: ServerResponse, chatId: string, place: Place): Promise<void> => {
     // A message that is larger with its pictures than a turn takes is told so in the turn's own words where the
     // turn's bound is the smaller one; on a server started with less, the server's own sentence is the right one.
     if (MAX_TURN_BODY <= context.maxBody && Number(req.headers['content-length'] ?? 0) > MAX_TURN_BODY) {
@@ -1172,6 +1182,13 @@ export function createAgentService(context: AgentContext): AgentService {
     // that a refusal starts nothing and asks no program for its version.
     const folder = await startFolder(body.folder, { tutorial: subject.sort === 'tutorial', thisComputerOnly: context.thisComputerOnly === true, recipe, homes: homeFolders() })
     if ('status' in folder) return context.send(res, folder.status, { error: folder.error, code: folder.code })
+    // A message with files holds a place from here until it is answered or its turn runs: a message that is one too
+    // many is refused before a file is read.
+    if (asked.length > 0) {
+      const full = noPlace(settings.limits.maxRunning)
+      if (full !== null) return context.send(res, 429, { error: full, code: 'too-many-turns' })
+      place.take()
+    }
     // Each file is checked whole, and must lie under that folder: one that is refused and the message is not taken.
     // "told" says back the marks of files that stopped this message once (./fileSecret.ts).
     const messageFiles = await filesTaken(asked, folder.folder === null ? null : folder.is, { homes: homeFolders() }, body.told)
@@ -1188,6 +1205,8 @@ export function createAgentService(context: AgentContext): AgentService {
 
     // Nothing waits from here on, so two requests cannot both find the chat free. The server may have begun to
     // close while this one waited: what it started now nothing would end, and what it wrote nothing would remove.
+    // Its own place is given back first: its turn is counted here or it is answered, and it never counts twice.
+    place.leave()
     if (closed) refuse(503, CLOSING)
     if (isLeaving(chatId)) {
       return context.send(res, 409, { error: 'Chats are being deleted right now. Send the message again in a moment.', code: 'chat-leaving' })
@@ -1200,10 +1219,8 @@ export function createAgentService(context: AgentContext): AgentService {
     if (chat.running) {
       return context.send(res, 409, { error: 'The agent is still working on the last message in this chat. Stop it, or wait for it to finish.', code: 'turn-running', turn: chat.running.turn })
     }
-    if (running.size >= settings.limits.maxRunning) {
-      const busy = running.size === 1 ? 'One agent is' : `${running.size} agents are`
-      return context.send(res, 429, { error: `${busy} already working, which is as many as this server runs at once. Try again when one has finished.`, code: 'too-many-turns' })
-    }
+    const full = noPlace(settings.limits.maxRunning)
+    if (full !== null) return context.send(res, 429, { error: full, code: 'too-many-turns' })
     const turn: Turn = {
       turn: (chat.turns.at(-1)?.turn ?? 0) + 1,
       message,
@@ -1526,7 +1543,7 @@ export function createAgentService(context: AgentContext): AgentService {
         if (!CHAT_ID.test(chatId)) refuse(400, `A chat id is ${CHAT_ID_SAID}.`)
         if (action === 'turns') {
           allow('POST')
-          return startTurn(req, res, chatId)
+          return onTheirWay.during((place) => startTurn(req, res, chatId, place))
         }
         if (action === 'events') {
           allow('GET')

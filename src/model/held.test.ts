@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { shapesNamed } from '../api/testing/large'
-import { createEdge } from './defaults'
+import { createEdge, createLayer } from './defaults'
 import { newSubDiagram } from './diagrams'
 import { countedOnce, grewPastABound, grewPastInAll, heldInAll, holdsNoMore } from './held'
-import type { ArchDocument, ID } from './types'
+import type { ArchDocument, ID, SavedView } from './types'
 import { LIMITS } from './validate'
 
 /** A drawing of so many shapes and so many connectors between its first two, made in memory. */
@@ -23,6 +23,12 @@ function withInside(doc: ArchDocument, shapes: number, id: ID = 'g1'): ArchDocum
 
 /** The drawing with one more shape in its main diagram. */
 const oneMore = (doc: ArchDocument): ArchDocument => ({ ...doc, nodes: { ...doc.nodes, more: { ...Object.values(doc.nodes)[0], id: 'more' } } })
+
+/** The drawing with so many layers and so many saved views in its main diagram. */
+function listing(doc: ArchDocument, layers: number, views = 0): ArchDocument {
+  const view = (at: number): SavedView => ({ id: `v${at}`, name: `View ${at}`, pose: { position: [0, 10, 10], target: [0, 0, 0], projection: 'perspective', zoom: 1 } })
+  return { ...doc, layers: Array.from({ length: layers }, (_, at) => doc.layers[at] ?? createLayer(`Layer ${at}`, at, `l${at}`)), views: Array.from({ length: views }, (_, at) => view(at)) }
+}
 
 describe('what a whole drawing holds', () => {
   it('counts the shapes and connectors of the main diagram and of every diagram inside a shape', () => {
@@ -87,9 +93,33 @@ describe('a change that grew a drawing past what a file holds', () => {
     expect(grewPastABound(full, { ...full, diagrams: { ...diagrams, more: newSubDiagram('Inside', 'more') } })).toEqual({ of: 'diagrams inside shapes', limit: 1_000 })
   })
 
+  it('names the layers at one more than a diagram of a file holds, and the saved views', () => {
+    const full = listing(drawing(1), LIMITS.layers, LIMITS.views)
+    expect(grewPastABound(listing(drawing(1), LIMITS.layers - 1, LIMITS.views - 1), full)).toBeUndefined()
+    expect(grewPastABound(full, listing(full, LIMITS.layers + 1, LIMITS.views))).toEqual({ of: 'layers', limit: 200 })
+    expect(grewPastABound(full, listing(full, LIMITS.layers, LIMITS.views + 1))).toEqual({ of: 'saved views', limit: 200 })
+  })
+
+  it('counts the layers of each diagram by itself, the open one as its file will hold it', () => {
+    const inner = listing(drawing(1), LIMITS.layers)
+    const holder: ArchDocument = { ...drawing(2), diagrams: { g1: { ...newSubDiagram('Inside', 'g1'), layers: inner.layers } } }
+    const open: ArchDocument = { ...holder, ...inner, diagrams: holder.diagrams, openDiagramId: 'g1' }
+
+    expect(grewPastABound(holder, listing(holder, LIMITS.layers))).toBeUndefined()
+    expect(grewPastABound(open, listing(open, LIMITS.layers + 1))).toEqual({ of: 'layers', limit: 200 })
+  })
+
+  it('is none where a diagram that lay past its layers or saved views is left with fewer or as many', () => {
+    const past = listing(drawing(2), LIMITS.layers + 2, LIMITS.views + 2)
+    expect(grewPastABound(past, listing(past, LIMITS.layers + 1, LIMITS.views + 1))).toBeUndefined()
+    expect(grewPastABound(past, oneMore(past))).toBeUndefined()
+  })
+
   it('says each in one sentence that names the bound and what to do', () => {
     expect(holdsNoMore({ of: 'shapes', limit: LIMITS.nodes })).toBe('This drawing holds 20,000 shapes at the most, so nothing was changed. Remove some first, or put part of it into another drawing.')
     expect(holdsNoMore({ of: 'connectors', limit: LIMITS.edges })).toBe('This drawing holds 40,000 connectors at the most, so nothing was changed. Remove some first, or put part of it into another drawing.')
     expect(holdsNoMore({ of: 'diagrams inside shapes', limit: LIMITS.diagrams })).toBe('This drawing holds 1,000 diagrams inside shapes at the most, so nothing was changed. Remove some first.')
+    expect(holdsNoMore({ of: 'layers', limit: LIMITS.layers })).toBe('A diagram holds 200 layers at the most, so nothing was changed. Remove or merge some first.')
+    expect(holdsNoMore({ of: 'saved views', limit: LIMITS.views })).toBe('A diagram holds 200 saved views at the most, so nothing was changed. Remove some first.')
   })
 })

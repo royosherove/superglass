@@ -1,0 +1,9 @@
+{
+  "name": "Log file",
+  "hint": "Lines that a program writes as things happen, to be read later",
+  "group": "Architecture",
+  "kind": "note",
+  "style": { "fill": "#d9b36c" },
+  "run": { "role": "none" },
+  "order": 4390
+}

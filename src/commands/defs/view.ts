@@ -3,6 +3,7 @@ import type { ID } from '../../model/types'
 import { bridge } from '../../scene/bridge'
 import { CANVAS_COLOUR } from '../../scene/overlay/showProperties'
 import { useDoc } from '../../store/docStore'
+import { stands } from '../../store/stands'
 import { hiddenByPerson, useUI } from '../../store/uiStore'
 import type { ViewPreset } from '../../store/uiStore'
 import { shownSideTab } from '../../ui/agent/sideTabs'
@@ -157,6 +158,7 @@ function saveView(): void {
   // The lowest "View n" that is free, as the panel's button names it: never two views with one name.
   const name = nextViewName(views)
   const id = useDoc.getState().saveView(name, camera.getPose())
+  if (!stands(id)) return
   // The place the view has after the save: while a drawing is presented it is laid after the slide in hand (../slides.ts).
   const slot = currentDoc().views.findIndex((view) => view.id === id) + 1
   const recall = slot <= SAVED_VIEW_SLOTS ? shortcutLabel(`view.saved.${slot}`) : undefined

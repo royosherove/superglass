@@ -44,7 +44,9 @@ export const DRAWIO_LIMITS = {
   /** The least and the most that a side of a shape measures. */
   leastSide: 1,
   mostSide: EXTENT,
-  /** Characters of the diagram's name. */
+  /** Layers of a diagram: what lies on a later layer of the file stands on the last of them. */
+  layers: LIMITS.layers,
+  /** Characters of the diagram's name and of the name of each layer. */
   name: LIMITS.name,
 } as const
 

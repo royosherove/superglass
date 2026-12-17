@@ -57,6 +57,7 @@ import {
   stepRanges,
   storyPlan,
   storySteps,
+  takenInHand,
   transparentNote,
   unfoldsLayers,
   useExportSettings,
@@ -991,6 +992,42 @@ describe('what to export: the switch', () => {
   })
 })
 
+describe('an export that was begun outside the dialog', () => {
+  it('takes the format of a quick export in hand, and the entry of a run where AI factory has another in hand', () => {
+    expect(takenInHand({ what: 'diagram', format: 'mp4' }, { what: 'diagram', format: 'png' }, true)).toEqual({ format: 'mp4' })
+    expect(takenInHand({ what: 'diagram', format: 'mp4' }, { what: 'diagram', format: 'png' }, false)).toEqual({ format: 'mp4' })
+    expect(takenInHand({ what: 'story', format: 'gif' }, { what: 'diagram', format: 'png' }, true)).toEqual({ what: 'story' })
+    expect(takenInHand({ what: 'diagram', format: 'mp4' }, { what: 'diagram', format: 'mp4' }, true)).toBeUndefined()
+  })
+
+  it('takes nothing of a run whose format the entry in hand does not have', () => {
+    expect(takenInHand({ what: 'diagram', format: 'md' }, { what: 'diagram', format: 'png' }, true)).toBeUndefined()
+    // Basic has the diagram alone: the Markdown of a story is nothing it can take in hand.
+    expect(takenInHand({ what: 'story', format: 'md' }, { what: 'diagram', format: 'png' }, false)).toBeUndefined()
+  })
+
+  it('asks for nothing more once what it asked for is in hand, for every run and every entry', () => {
+    const formats = Object.keys(EXPORT_FORMATS) as ExportFormat[]
+    const most: number[] = []
+    for (const factory of [true, false]) {
+      for (const run of WHAT_ORDER.flatMap((what) => formats.map((format) => ({ what, format })))) {
+        for (const entry of factory ? WHAT_ORDER : (['diagram'] as const)) {
+          let inHand = { what: entry, format: firstFormat(entry) }
+          let asked = 0
+          for (let taken = takenInHand(run, inHand, factory); taken && asked < 4; taken = takenInHand(run, inHand, factory)) {
+            asked += 1
+            // What the store then has in hand: the entry with its first format, or the format as the entry has it.
+            inHand = 'what' in taken ? { what: taken.what, format: firstFormat(taken.what) } : { what: inHand.what, format: formatOf({ ...inHand, format: taken.format }, factory ? telling() : context) }
+          }
+          most.push(asked)
+        }
+      }
+    }
+    // An entry, then a format: two at the most.
+    expect(Math.max(...most)).toBe(2)
+  })
+})
+
 describe('what to export: it says what it will make', () => {
   it('says a length of clip in minutes and seconds', () => {
     expect(clipLength(45)).toBe('45 s')
@@ -1299,14 +1336,21 @@ describe('the tick boxes: which formats Export makes', () => {
     expect(restsBecause([], 'png', {}, 'diagram')).toBe(NONE_TICKED)
     expect(restsBecause(['png', 'pdf'], 'webm', cannot, 'diagram')).toBeUndefined()
     expect(restsBecause(['png', 'webm'], 'webm', cannot, 'diagram')).toBe(cannot.webm)
-    expect(restsBecause(['png', 'webm'], 'png', cannot, 'diagram')).toBe(`WebM: ${cannot.webm}`)
+    expect(restsBecause(['png', 'webm'], 'png', cannot, 'diagram')).toBe(`WebM: ${cannot.webm} Untick WebM to export the rest.`)
   })
 
   it('names a format that a movie is too long for while another format is in hand, says the reason alone while it is in hand, and rests nothing once it is unticked', () => {
     const cannot = { gif: 'This movie is longer than a GIF can be (1 minute). Steps 1 to 9 fit. Export it as MP4 or WebM, or make a shorter movie.' }
-    expect(restsBecause(['mp4', 'gif'], 'mp4', cannot, 'movie')).toBe(`GIF: ${cannot.gif}`)
+    expect(restsBecause(['mp4', 'gif'], 'mp4', cannot, 'movie')).toBe(`GIF: ${cannot.gif} Untick GIF to export the rest.`)
     expect(restsBecause(['mp4', 'gif'], 'gif', cannot, 'movie')).toBe(cannot.gif)
     expect(restsBecause(['mp4'], 'mp4', cannot, 'movie')).toBeUndefined()
+  })
+
+  it('says which format to untick only where another ticked format can be made', () => {
+    const cannot = { webm: 'This browser cannot record WebM.', gif: 'This browser cannot record GIF.' }
+    expect(restsBecause(['png', 'webm', 'gif'], 'png', cannot, 'diagram')).toBe(`WebM: ${cannot.webm} Untick WebM to export the rest.`)
+    expect(restsBecause(['webm', 'gif'], 'png', cannot, 'diagram')).toBe(`WebM: ${cannot.webm}`)
+    expect(restsBecause(['png', 'webm'], 'webm', cannot, 'diagram')).toBe(cannot.webm)
   })
 
   it('says a reason that the format in hand has as well without the name of a format', () => {

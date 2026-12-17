@@ -18,7 +18,7 @@ availability zones with public and private subnets. A security group stands roun
   [addShape](../../docs/api.md#addshape) for an operation.
 - Packs with shapes of the same category: [Abstract bindings](../abstract/README.md), [Architecture](../architecture/README.md),
   [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloudflare services](../cloudflare/README.md), [Google Cloud services](../gcp/README.md),
-  [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md).
+  [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

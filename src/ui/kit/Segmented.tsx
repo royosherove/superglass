@@ -29,6 +29,8 @@ export interface SegmentedProps<T extends string = string> {
   size?: 'sm' | 'md'
   /** Stretch to the container's width, with equal-width options. */
   fill?: boolean
+  /** Let the options go onto a second row where one row has no room for them. */
+  wrap?: boolean
   disabled?: boolean
   className?: string
   'aria-label'?: string
@@ -44,6 +46,7 @@ export function Segmented<T extends string = string>({
   onChange,
   size = 'md',
   fill,
+  wrap,
   disabled,
   className,
   'aria-label': ariaLabel,
@@ -81,7 +84,7 @@ export function Segmented<T extends string = string>({
     <div
       ref={root}
       role="radiogroup"
-      className={cx('k-seg', size === 'sm' && 'k-seg--sm', fill && 'k-seg--fill', className)}
+      className={cx('k-seg', size === 'sm' && 'k-seg--sm', fill && 'k-seg--fill', wrap && 'k-seg--wrap', className)}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabel ? undefined : field?.labelId}
       aria-disabled={disabled || undefined}

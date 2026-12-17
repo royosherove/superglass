@@ -10,7 +10,7 @@ import { homeLoops } from '../../samples/testing'
 import { EDGE_LABEL } from '../../scene/edges/look'
 import { artFaceSpot, captionWidth, CORNER_INSET, cornerLabelWidth, faceLabelBox, nameBox, nameOnStage, standingFaceSpot, standingSize } from '../../scene/nodes/labelLayout'
 import { renderSvg } from '../svg'
-import { fitText, measureText } from '../text'
+import { fitText, measureText, MIN_FIT } from '../text'
 import { buildFlatDiagram, connectorBox, DEFAULT_PADDING, isolateLayer, shapeExtent, standsUpright } from './build'
 import { polylineLength } from './connectors'
 import { labelBox, symbolSilhouette } from './symbols'
@@ -399,16 +399,16 @@ describe('a word that is wider than its line', () => {
     }
   })
 
-  it('is cut on the face of a box, and a shorter word shrinks there until it is whole: the size and the lines of a name that stays on its shape', () => {
+  it('is whole on the face of a box at the smallest letters where no size gives it room, and a shorter word shrinks there until it has room', () => {
     const doc = createDocument()
     const layerId = doc.layers[0].id
     docWith([createNode({ id: 'a', layerId, label: LONG }), createNode({ id: 'b', layerId, x: 400, label: 'Compliance', style: { fontSize: 36 } })], [], doc)
-    const [cut, shrunk] = buildFlatDiagram(doc).layers[0].shapes.map((shape) => shape.label)
+    const [whole, shrunk] = buildFlatDiagram(doc).layers[0].shapes.map((shape) => shape.label)
     const room = labelBox('box', doc.nodes.a.size.width, doc.nodes.a.size.depth, 15)
-    expect({ fontSize: cut?.fontSize, lines: cut?.lines }).toEqual(fitText(LONG, 15, room.width, room.height, true))
-    expect(cut?.lines.length).toBeGreaterThan(1)
-    expect(cut?.lines.join('')).toBe(LONG)
-    for (const line of cut?.lines ?? []) expect(measureText(line, cut?.fontSize ?? 0, true)).toBeLessThanOrEqual(room.width)
+    expect({ fontSize: whole?.fontSize, lines: whole?.lines }).toEqual(fitText(LONG, 15, room.width, room.height, true, { wholeWords: true }))
+    expect(whole?.lines).toEqual([LONG])
+    expect(whole?.fontSize).toBeCloseTo(15 * MIN_FIT, 6)
+    expect(whole?.width).toBeGreaterThan(room.width)
     expect(shrunk?.lines).toEqual(['Compliance'])
     expect(shrunk?.fontSize).toBeLessThan(36)
     expect(shrunk?.width).toBeLessThanOrEqual(shrunk?.maxWidth ?? 0)

@@ -1,32 +1,31 @@
-import { createDocument, createEdge, createNode } from '../model/defaults'
+import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import { DEFAULT_FACTORY_DOC } from '../model/factory'
-import { cutTo, oneLine } from '../model/line'
 import { markNotMeantToRun } from '../model/notMeantToRun'
 import type { ArchDocument } from '../model/types'
 import type { Connector } from './connectors'
-import { DRAWIO_LIMITS } from './limits'
-import type { Shape } from './shapes'
+import { nameOf } from './shapes'
+import type { Placed, Shape } from './shapes'
 
-/** The name of a diagram that is made of a file: the file's name on one line, without its ending, as long as a name may be. */
-function nameOf(fileName: string): string {
-  const line = oneLine(fileName)
+/** The name of a file without its ending. */
+function withoutEnding(line: string): string {
   const ending = line.lastIndexOf('.')
-  return cutTo(ending < 0 ? line : line.slice(0, ending), DRAWIO_LIMITS.name).trim()
+  return ending < 0 ? line : line.slice(0, ending)
 }
 
 /**
- * The diagram of the shapes and connectors that were made of a file: all on one layer, in the app's own colours,
- * marked as a picture that is not meant to run. Its ids are its own, in the order of the file: no id of the file
- * is kept.
+ * The diagram of the layers, shapes and connectors that were made of a file: named as the file without its ending,
+ * each layer under its name, hidden or locked as the file says, the first at the bottom, and every shape on the
+ * layer that it lay on. A layer with no name is named by its place, as the app names one. The colours are the
+ * app's own, and the diagram is marked as a picture that is not meant to run. Its ids are its own, in the order of
+ * the file: no id of the file is kept.
  */
-export function documentOf(fileName: string, shapes: readonly Shape[], connectors: readonly Connector[]): ArchDocument {
-  const doc = createDocument(nameOf(fileName) || undefined)
-  const layer = { ...doc.layers[0], id: 'l1' }
-  doc.layers = [layer]
-  doc.groundLayerId = layer.id
+export function documentOf(fileName: string, { layers, shapes, layerOf }: Placed, connectors: readonly Connector[]): ArchDocument {
+  const doc = createDocument(nameOf(fileName, withoutEnding).name || undefined)
+  doc.layers = layers.map(({ name, hidden, locked }, at) => ({ ...createLayer(name || `Layer ${at + 1}`, at, `l${at + 1}`), visible: !hidden, locked }))
+  doc.groundLayerId = doc.layers[0].id
   const idOf = (shape: Shape): string => `n${shape.row}`
   for (const shape of shapes) {
-    doc.nodes[idOf(shape)] = createNode({ id: idOf(shape), layerId: layer.id, kind: shape.kind, label: shape.cell.value, x: shape.x, z: shape.z, size: { width: shape.width, depth: shape.depth } })
+    doc.nodes[idOf(shape)] = createNode({ id: idOf(shape), layerId: doc.layers[layerOf(shape.cell)].id, kind: shape.kind, label: shape.cell.value, x: shape.x, z: shape.z, size: { width: shape.width, depth: shape.depth } })
   }
   connectors.forEach(({ cell, source, target }, at) => {
     const id = `e${at + 1}`

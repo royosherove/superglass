@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { shapesNamed } from '../api/testing/large'
 import { parseArtwork, registerShapeTheme, serializeArtwork } from '../art'
 import { artworkShapeFromFile } from '../art/importSvg'
 import type { ArtworkOutcome } from '../art/importSvg'
@@ -7,9 +8,11 @@ import robot from '../art/testing/robot.svg?raw'
 import { roomOf } from '../factory/advice/place'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { EdgeItem } from '../model/types'
+import { LIMITS } from '../model/validate'
 import { duplicateOf } from '../docTabs/duplicate'
 import { bridge, stagePoint } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
+import { whileTheStoreRefuses } from '../store/testing/refuses'
 import { useUI } from '../store/uiStore'
 import {
   clearClipboard,
@@ -230,6 +233,17 @@ describe('paste', () => {
     expect(node(ui().selection.nodeIds[0]).layerId).toBe('top')
   })
 
+  it('lays nothing of a paste whose storeys need a layer that the drawing does not take', () => {
+    select(['a', 'm'])
+    const { transfer } = fire('copy')
+    ui().setActiveLayer('top')
+
+    const asked = whileTheStoreRefuses(() => fire('paste', clipboardWith(transfer.getData('text/plain'))))
+
+    expect(asked).toBe(1)
+    expect(toasts()).toEqual([])
+  })
+
   it('keeps the storeys of shapes copied from several layers', () => {
     select(['a', 'm'])
     const { transfer } = fire('copy')
@@ -434,6 +448,17 @@ describe('paste', () => {
     fire('paste', clipboardWith('{"superglass":"fragment","nodes":[{"id":"x","kind":"hexagon","position":{"x":100,"z":40}}]}'))
     expect(newNodes()).toHaveLength(1)
     expect(newNodes()[0]).toMatchObject({ kind: 'hexagon', layerId: 'base', label: 'Gateway' })
+  })
+
+  it('lays no text shape on a drawing that holds as many shapes as its file may: nothing is selected', () => {
+    resetApp(shapesNamed(LIMITS.nodes, 'a'))
+    useUI.setState({ activeLayerId: doc().layers[0].id })
+
+    const { event } = fire('paste', clipboardWith('Billing'))
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(Object.keys(doc().nodes)).toHaveLength(LIMITS.nodes)
+    expect(ui().selection.nodeIds).toEqual([])
   })
 
   it('turns plain text into a text shape', () => {

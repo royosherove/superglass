@@ -31,7 +31,9 @@ export interface OptionsPanelProps {
   context: ExportContext
   /** What went wrong with the last attempt, shown until something changes. */
   error: string | null
-  /** Why this format cannot be made in this browser, if it cannot. */
+  /** Why Export rests, if it does. */
+  rests: string | undefined
+  /** Why the format in hand cannot be made here, if it cannot: said quietly while nothing else is to be said in red. */
   unavailable: string | undefined
   /** An export is running: no new previews. */
   busy: boolean
@@ -44,12 +46,14 @@ export interface OptionsPanelProps {
  * scenario in hand or the whole factory, and by what will be made, said before it is made: "12 steps, about
  * 1 min 20 s, 1920 × 1080", "14 slides". Text has no options: its first lines are shown as they will be written.
  */
-export function OptionsPanel({ settings, context, error, unavailable, busy }: OptionsPanelProps) {
+export function OptionsPanel({ settings, context, error, rests, unavailable, busy }: OptionsPanelProps) {
   const what = whatOf(settings, context)
   const format = formatOf(settings, context)
   const entry = formatEntry(format, what)
   const { kind } = entry
-  const problem = error ?? unavailable
+  // Red is for what stops Export: the last attempt that failed, or why the button rests. The reason of a format
+  // in hand that is not ticked stops nothing, and is said in the grey of the sentence under it.
+  const problem = error ?? rests
   const title = entryTitle(settings, context)
   const summary = what === 'diagram' ? '' : outputSummary(settings, context)
   const lead = what === 'diagram' ? LEAD[format] : leadSentence(settings, context)
@@ -60,6 +64,11 @@ export function OptionsPanel({ settings, context, error, unavailable, busy }: Op
         <p className="xd__error" role="alert">
           <TriangleAlert size={16} strokeWidth={1.75} aria-hidden />
           <span>{problem}</span>
+        </p>
+      )}
+      {!problem && unavailable && (
+        <p className="xd__lead" data-unavailable>
+          {unavailable}
         </p>
       )}
       {what !== 'diagram' && (title || summary) && (

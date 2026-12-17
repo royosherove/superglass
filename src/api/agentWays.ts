@@ -879,6 +879,7 @@ const OWED: AgentWayTable['owed'] = {
   'settings.connections': 'open',
   'settings.iconPacks': 'open',
   'settings.textSize': 'open',
+  'settings.drawingTextSizes': 'open',
   'voice.hearing': 'open',
   // No tool makes a drawing as a copy of another.
   'tabs.duplicate': 'newFrom',

@@ -23,8 +23,8 @@ import { listed } from './testkit'
 const MAKERS_SHAPES: ReadonlySet<string> = new Set(MAKER_SHAPES.map((shape) => shape.id))
 /** The five shapes for measures and limits of the pack "Architecture" (builtin/architecture), which came after the pack "Network": a walk of an older pack reads none of them either. */
 const MEASURES: ReadonlySet<string> = new Set(['gauge', 'metric', 'counter', 'rate', 'threshold'])
-/** The pack that came last. A walk of an older pack reads no shape of it, in the list as it is now either: what that walk says is what its pack moved. */
-const ofThePackThatCameLast = (shape: string): boolean => shape.startsWith('net-') || MEASURES.has(shape)
+/** The packs that came last, the ten shapes of the pack "Files and programs" (builtin/programs) after the measures. A walk of an older pack reads no shape of them, in the list as it is now either: what that walk says is what its pack moved. */
+const ofThePackThatCameLast = (shape: string): boolean => shape.startsWith('net-') || MEASURES.has(shape) || shape.startsWith('programs-')
 const shapeCameLater = (shape: string): boolean => MAKERS_SHAPES.has(shape) || ofThePackThatCameLast(shape)
 const shapeOf = (command: Command): string => command.id.replace('insert.concept.', '')
 const cameLater = (command: Command): boolean => shapeCameLater(shapeOf(command))

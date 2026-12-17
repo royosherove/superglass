@@ -6,6 +6,8 @@ import * as THREE from 'three'
 import type { Object3D, WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { driveByMovie } from '../factory/movie/driving'
+import { rectUnion } from '../model/geometry'
+import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -16,6 +18,7 @@ import { sheetGives } from './layerRaise/sheetGive'
 import { LayerSheets } from './LayerSheets'
 import { OUTLINE } from './stage/sheets/palette'
 import { goTo } from './stage/sheets/pulseTesting'
+import { layerSheet } from './stage/sheets/sheetBox'
 import { endStepBack, isSteppingBack, STEP_BACK, stepBackShare } from './stage/sheets/stepBack'
 import { stageView } from './stage/viewState'
 
@@ -319,9 +322,9 @@ describe('the sheets on the stage', () => {
 })
 
 describe('the grid lies on the sheet of the layer in hand, and with "Show sheets" off no ghost of a grid is left', () => {
-  /** The grids on the stage: whether each is drawn, and the height it lies at. */
-  function grids(): { drawn: boolean; height: number }[] {
-    const found: { drawn: boolean; height: number }[] = []
+  /** The grids on the stage: whether each is drawn, the height it lies at and the box it is held to in 3D. */
+  function grids(): { drawn: boolean; height: number; box: Rect2 }[] {
+    const found: { drawn: boolean; height: number; box: Rect2 }[] = []
     store.getState().scene.traverse((o: Object3D) => {
       const material = (o as THREE.Mesh).material
       if (!(material instanceof THREE.ShaderMaterial) || !('uConfine' in material.uniforms)) return
@@ -329,23 +332,75 @@ describe('the grid lies on the sheet of the layer in hand, and with "Show sheets
       o.traverseAncestors((above) => {
         drawn = drawn && above.visible
       })
-      found.push({ drawn, height: o.position.y })
+      const { x: minX, y: minZ, z: maxX, w: maxZ } = material.uniforms.uRect.value as THREE.Vector4
+      found.push({ drawn, height: o.position.y, box: { minX, minZ, maxX, maxZ } })
     })
     return found
   }
   const heightOf = (layerId: string) => layerElevation(useDoc.getState().doc, layerId)
   const showSheets = (on: boolean) => act(() => useDoc.getState().updateSettings({ showLayerPlanes: on }))
 
-  it('in 3D with the sheets shown: one grid, on the sheet of the layer in hand, and it goes with that layer', () => {
+  /** A shape on each layer, apart, so that the two sheets lie apart and the ground is wider than either. */
+  function twoSheetsApart(): { ground: Rect2; sheets: Rect2[] } {
     const [first, second] = useDoc.getState().doc.layers
+    act(() => {
+      useDoc.getState().addNode({ layerId: first.id, kind: 'box', label: 'Below', x: -900, z: 0 })
+      useDoc.getState().addNode({ layerId: second.id, kind: 'box', label: 'Above', x: 900, z: 400 })
+    })
+    const doc = useDoc.getState().doc
+    const sheets = [first, second].map((layer) => layerSheet(doc, layer.id))
+    return { ground: rectUnion(sheets[0], sheets[1]), sheets }
+  }
+
+  it('in 3D with the lowest layer in hand: one grid, on the ground under every sheet that shows', () => {
+    const [first] = useDoc.getState().doc.layers
+    const { ground, sheets } = twoSheetsApart()
+    expect(ground).not.toEqual(sheets[0])
     stageView.flat = 0
     frame()
     expect(grids().map((g) => g.drawn)).toEqual([true])
     expect(grids()[0].height).toBeCloseTo(heightOf(first.id), 0)
+    expect(grids()[0].box).toEqual(ground)
+  })
+
+  it('in 3D with an upper layer in hand: the grid of its sheet goes with that layer, and the ground under the whole drawing has one too', () => {
+    const [first, second] = useDoc.getState().doc.layers
+    const { ground, sheets } = twoSheetsApart()
+    stageView.flat = 0
     act(() => useUI.getState().setActiveLayer(second.id))
+    frame()
+    const [onGround, inHand] = grids().sort((a, b) => a.height - b.height)
+    expect(grids().map((g) => g.drawn)).toEqual([true, true])
+    expect(onGround.height).toBeCloseTo(heightOf(first.id), 0)
+    expect(onGround.box).toEqual(ground)
+    expect(inHand.height).toBeCloseTo(heightOf(second.id), 0)
+    expect(inHand.box).toEqual(sheets[1])
+    // With "Show sheets" off neither is drawn.
+    showSheets(false)
+    frame()
+    expect(grids().filter((g) => g.drawn)).toEqual([])
+  })
+
+  it('the ground is where the lowest layer that shows lies: with the layer under it hidden, the layer in hand carries the one grid on its own sheet', () => {
+    const [first, second] = useDoc.getState().doc.layers
+    const { sheets } = twoSheetsApart()
+    stageView.flat = 0
+    act(() => {
+      useUI.getState().setActiveLayer(second.id)
+      useDoc.getState().updateLayer(first.id, { visible: false })
+    })
     frame()
     expect(grids().map((g) => g.drawn)).toEqual([true])
     expect(grids()[0].height).toBeCloseTo(heightOf(second.id), 0)
+    expect(grids()[0].box).toEqual(sheets[1])
+  })
+
+  it('the grid of the ground is of the 3D view alone: in the flat view one whiteboard is drawn, whichever layer is in hand', () => {
+    const [, second] = useDoc.getState().doc.layers
+    stageView.flat = 1
+    act(() => useUI.getState().setActiveLayer(second.id))
+    frame()
+    expect(grids().filter((g) => g.drawn)).toHaveLength(1)
   })
 
   it('in 3D with "Show sheets" off: no grid is drawn, and it is back with the sheets', () => {

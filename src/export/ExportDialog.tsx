@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from 'react'
 import { useUI } from '../store/uiStore'
 import { Button, cx, Dialog, Progress, Segmented } from '../ui/kit'
 import './dialog/export-dialog.css'
+import { FileNames } from './dialog/FileNames'
 import { FormatList } from './dialog/FormatList'
 import { formatEntry, neighbourFormat, WHAT_ORDER, whatName } from './dialog/formats'
 import { useExportContext, useMovieRefused, useUnavailableFormats } from './dialog/hooks'
 import { entryWithMovie } from './dialog/movieChosen'
 import { OptionsPanel } from './dialog/OptionsPanel'
 import { barLabel, runAnnouncement, useExportRun } from './dialog/run'
-import { entryListed, entryOnOpen, exportOptions, formatOf, formatsToExport, outputFileName, outputSummary, restsBecause, useExportSettings, whatOf } from './dialog/settings'
+import { entryListed, entryOnOpen, exportOptions, formatOf, formatsToExport, outputFileName, outputSummary, restsBecause, takenInHand, useExportSettings, whatOf } from './dialog/settings'
 import { saveExports } from './index'
 import type { ExportFormat } from './index'
 
@@ -119,12 +120,17 @@ function OpenExportDialog() {
     useUI.getState().openDialog(null)
   }
 
-  // A quick export of a video opens this dialog already running: show what is being made, and its format.
+  // A quick export of a video opens this dialog already running: show what is being made, and its format where
+  // the entry in hand has it. A run of anything else is shown by its bar alone.
+  const inFactory = !!context.factory
+  const { setWhat, setFormat } = settings
   useEffect(() => {
     if (!running || !runFormat || ownRun.current) return
-    if (context.factory && runWhat && runWhat !== what) settings.setWhat(runWhat)
-    else if (runFormat !== format) settings.setFormat(runFormat)
-  }, [running, runFormat, runWhat, what, format, settings, context.factory])
+    const taken = takenInHand({ what: runWhat, format: runFormat }, { what, format }, inFactory)
+    if (!taken) return
+    if ('what' in taken) setWhat(taken.what)
+    else setFormat(taken.format)
+  }, [running, runFormat, runWhat, what, format, inFactory, setWhat, setFormat])
 
   // An error belongs to the attempt it came from: choosing something else clears it.
   useEffect(() => {
@@ -242,7 +248,7 @@ function OpenExportDialog() {
   ) : (
     <>
       <div className="xd__file">
-        <span className="xd__file-name">{making.map((one) => outputFileName(withInHand(one), context)).join(', ')}</span>
+        <FileNames key={making.join()} names={making.map((one) => outputFileName(withInHand(one), context))} />
         {making.length > 1 ? <span className="xd__file-about">{SEVERAL_DOWNLOADS}</span> : summary && <span className="xd__file-about">{summary}</span>}
       </div>
       <Button onClick={close}>Cancel</Button>
@@ -261,6 +267,7 @@ function OpenExportDialog() {
             What to export
           </span>
           <Segmented
+            wrap
             aria-label="What to export"
             value={what}
             onChange={settings.setWhat}
@@ -270,7 +277,7 @@ function OpenExportDialog() {
       )}
       <div className={cx('xd', context.factory && 'xd--switch')} ref={root} inert={running}>
         <FormatList what={what} value={format} onChange={settings.setFormat} ticked={making} onPick={settings.pickFormat} onTick={settings.turnTick} onExport={start} unavailable={unavailable} />
-        <OptionsPanel settings={settings} context={context} error={error} unavailable={blocked ?? cannot[format]} busy={running} />
+        <OptionsPanel settings={settings} context={context} error={error} rests={blocked} unavailable={cannot[format]} busy={running} />
       </div>
       {/* Always there, so that what it comes to say is announced; outside the part that is inert while running. */}
       <p className="xd__status" role="status">

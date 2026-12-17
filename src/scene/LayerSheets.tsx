@@ -1,7 +1,9 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Group } from 'three'
 import { useShallow } from 'zustand/react/shallow'
+import { rectUnion } from '../model/geometry'
+import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
 import type { ID, Layer } from '../model/types'
 import { useDoc } from '../store/docStore'
@@ -66,7 +68,9 @@ const noTab = { tabColumn: null, onTabWidth: () => {} }
  * is read from the keeper, which tells in the act's own microtask, so that it is committed before the act's
  * first frame: a sheet that forms wears the look of the sheet in hand, and a sheet that has left the document
  * is drawn a moment longer, as `layer-sheet-leaving`. The grid goes with the layer in hand: its group opens
- * with that layer's field and rides its slide.
+ * with that layer's field and rides its slide. In the 3D view the grid also lies on the ground, under every sheet
+ * that shows: the grid in hand reaches that far while its layer is the lowest, and under a higher layer in hand
+ * the ground has a grid of its own, which stays where it is.
  */
 export function LayerSheets() {
   const layers = useDoc((s) => s.doc.layers)
@@ -169,6 +173,11 @@ export function LayerSheets() {
   const activeElevation = activeIndex >= 0 ? elevations[activeIndex] : 0
   const visibleElevations = elevations.filter((_, i) => layers[i].visible)
   const floor = Math.min(activeElevation, ...visibleElevations)
+  // The ground of the drawing in the 3D view: where the lowest layer that shows lies, as far as the sheets that show reach.
+  const groundHeight = Math.min(...visibleElevations)
+  const lowest = layers.find((layer, i) => layer.visible && elevations[i] === groundHeight)
+  const ground = useMemo(() => layers.reduce<Rect2 | null>((box, layer, i) => (layer.visible ? rectUnion(box, rects[i]) : box), null), [layers, rects])
+  const inHandOnGround = active?.visible === true && activeElevation === groundHeight
 
   // Sheets on the same plane would hang their tabs on top of each other: those stand as a column at one corner
   // instead (stage/sheets/namePlate.ts).
@@ -223,7 +232,7 @@ export function LayerSheets() {
         {showGrid && active && !film && (
           <GridPlane
             layerId={active.id}
-            rect={rects[activeIndex]}
+            rect={(inHandOnGround && ground) || rects[activeIndex]}
             step={gridSize}
             background={background}
             elevation={activeElevation}
@@ -232,6 +241,9 @@ export function LayerSheets() {
           />
         )}
       </group>
+      {showGrid && lowest && ground && !inHandOnGround && !film && (
+        <GridPlane ground layerId={lowest.id} rect={ground} step={gridSize} background={background} elevation={groundHeight} floor={groundHeight} hasSheet={showSheets} />
+      )}
       <TravelMarks />
     </group>
   )

@@ -380,7 +380,8 @@ function describe(value: unknown): string {
   return typeof value === 'object' ? 'an object' : `a ${typeof value}`
 }
 
-function count(n: number): string {
+/** A count as a sentence writes it, with its comma: 20,000. The one place of that figure for the model and its doors. */
+export function count(n: number): string {
   return n.toLocaleString('en-US')
 }
 

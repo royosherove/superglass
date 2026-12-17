@@ -1108,6 +1108,47 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     inBasicToo: true,
     why: '"rate" is a word that the commands that slow a run down and speed it up are found by, and the one that slows it down led for it before the shape Rate came, in Basic too, where it slows the flow. It is also the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it. After "/" the shape leads.',
   },
+  {
+    aside: 'insert.concept.programs-script',
+    for: 'agent.liveEvents',
+    when: 'whether or not the other can run',
+    upTo: ['script'],
+    inBasicToo: true,
+    why: '"script" is a word that the command that shows the live events of an agent is found by, which led for it before the shape Script came, in Basic too, and it is the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it. After "/" the shape leads.',
+  },
+  {
+    aside: 'insert.concept.programs-process',
+    for: 'flow.counters',
+    when: 'while the other can run',
+    upTo: ['process'],
+    inBasicToo: true,
+    why: '"process" begins a word that the command that shows the counters of the lines in Basic is found by, which led for it there before the shape Process came, and it is the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it. After "/" the shape leads, and so it does in AI factory, where the command is not listed.',
+  },
+  {
+    aside: 'insert.concept.programs-data-file',
+    for: 'file.export.json',
+    when: 'whether or not the other can run',
+    upTo: ['data file'],
+    inBasicToo: true,
+    why: '"data file" are two words that the command that saves the drawing as a file of data is found by, which led for them before the shape Data file came, in Basic too, and they are the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it. After "/" the shape leads.',
+  },
+  {
+    aside: 'insert.concept.programs-log-file',
+    for: 'insert.artwork',
+    when: 'whether or not the other can run',
+    upTo: ['log file'],
+    inBasicToo: true,
+    why: '"log file" begins two words that the command that adds a picture from a file is found by, which led for them before the shape Log file came, in Basic too, and they are the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it. After "/" the shape leads.',
+  },
+  {
+    aside: 'insert.concept.mcp-server',
+    for: 'insert.concept.programs-cli-tool',
+    when: 'whether or not the other can run',
+    from: 'cli tool',
+    upTo: ['cli tool'],
+    inBasicToo: true,
+    why: '"cli tool" is the whole name of the shape CLI tool, and each of its two words is a word that older shapes are found by, so the shape stands behind while either is typed alone. With the name typed whole, Tool or MCP server, which led for those two words before the shape came, steps aside for it and stands right under it, in Basic too. On the way to the name and for "tool" alone it leads as it led.',
+  },
 ]
 
 /**
@@ -1188,6 +1229,23 @@ const MEASURES: ReadonlyArray<readonly [shape: string, ownWords: readonly string
   ['counter', ['counter', 'tally']],
   ['rate', ['rate', 'frequency']],
   ['threshold', ['threshold']],
+]
+
+/**
+ * The ten shapes of the pack "Files and programs" (builtin/programs), each with the words that are its own: a word of its name that must lead with the
+ * shape once it is typed whole, and the everyday words that found nothing before the shapes came. IN THE PACK'S OWN ORDER, as the shapes of the pack "Network".
+ */
+const PROGRAMS: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
+  ['script', ['script', 'bash', 'zsh']],
+  ['system-service', ['service', 'systemd']],
+  ['config-file', ['toml']],
+  ['data-file', ['file', 'csv']],
+  ['log-file', ['file']],
+  ['terminal-session', ['tmux']],
+  ['cli-tool', []],
+  ['process', ['process', 'pid']],
+  ['timer', ['timer']],
+  ['environment-variable', []],
 ]
 
 /**
@@ -1455,6 +1513,13 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
       commands: [`insert.concept.${shape}`],
       words,
       why: 'The names and the hints of the five shapes for measures and limits (Gauge, Metric, Counter, Rate, Threshold) begin with letters and hold words that led with other rows before the shapes came: "ga" with LLM gateway, "me" with a gate, "cou" with Chief of staff, "ra" with RAG database, "th" with commands, "value", "response" and "second" with services of a cloud. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once its whole name or an everyday word of its own is typed.',
+    }),
+  ),
+  ...PROGRAMS.map(
+    ([shape, words]): StandsBehind => ({
+      commands: [`insert.concept.programs-${shape}`],
+      words,
+      why: 'The names and the hints of the ten shapes of the pack "Files and programs" begin with letters and hold words that led with other rows before the pack came: "scr" and "pr" with commands, "serv" with Service, "config" with AWS Config, "file" and "data" with older shapes, "term" with Terminal agent, "cli" with three older shapes, "env" with Secrets. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once its whole name or an everyday word of its own is typed.',
     }),
   ),
 ]

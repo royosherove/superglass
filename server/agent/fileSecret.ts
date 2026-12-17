@@ -5,7 +5,7 @@ import type { Seems } from '../../src/fromFile/secrets'
 import { seemsSecretStops } from '../../src/fromFile/words'
 
 /**
- * Whether one file of a chat's message seems to hold a secret, by its names and by the beginning of its text
+ * Whether one file of a chat's message seems to hold a secret, by its names and by its text as far as it was read
  * (docs/agent.md, "The folder the agent works in"), and whether a request says back the mark of a file that was
  * stopped once. The one judgement (src/fromFile/held.ts) and the table of names (src/fromFile/secrets.ts) are
  * asked here. The bytes are handed in by whoever read them: this file takes in nothing that asks the disk or
@@ -60,19 +60,20 @@ export function fileSecret(written: string, real: string, platform: NodeJS.Platf
   return never === null ? null : stopSays(written, never)
 }
 
-/** What is said of a file whose beginning was read: what stops it, or null, and whether it can be handed to an agent as plain text. */
+/** What is said of a file that was read: what stops it, or null, and whether it can be handed to an agent as plain text. */
 export interface FileJudged {
   stop: Stop | null
   plainText: boolean
 }
 
 /**
- * One file judged by its names and the beginning of its text: `read` is its first bytes and its size. A name
+ * One file judged by its names and its text: `read` is its first bytes, its size, and how many of those bytes
+ * are judged (`most`: the bound that its reader read up to; left out, as much as an agent is handed). A name
  * that is never sent holds over everything; then the one judgement is asked once, with the name that a chat
  * keeps. A private key or a Terraform state in the text is never sent, and is said with its own line. Any other
  * find of the text or of that name, and after them of the other names of the file, stops the message once.
  */
-export function fileJudged(written: string, real: string, read: { head: Uint8Array; size: number }, platform: NodeJS.Platform = process.platform): FileJudged {
+export function fileJudged(written: string, real: string, read: { head: Uint8Array; size: number; most?: number }, platform: NodeJS.Platform = process.platform): FileJudged {
   const never = neverByNames(written, real, platform)
   if (never !== null) return { stop: never, plainText: false }
   const { seems, never: neverInText, can } = held(fileName(written), read)

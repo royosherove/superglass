@@ -2,16 +2,17 @@ import { holdsBoxCharacters, MONO_ADVANCE, MONO_LINE_HEIGHT } from '../../look/m
 import type { ShapeFont } from '../../model/types'
 import { bundledAdvance, estimatedAdvance, UNITS_PER_EM } from './fontMetrics'
 import type { FontVariant } from './fontMetrics'
-import { needsSystemFont } from './labelText'
+import { needsSystemFont, wordsStayWhole } from './labelText'
 
 /**
  * Predicts how a label will wrap, so a label that would not fit its shape can be given a smaller font
  * before it is drawn. The scene's text renderer lays text out asynchronously; working it out here first
  * means a label appears at its final size instead of jumping, and exports never catch it mid-way.
  *
- * The rules mirror the text renderer's (troika): break after white space and hyphens, break inside a word
- * only when it is wider than the line, ignore trailing white space. Kerning is not modelled; it only ever
- * makes real lines a little shorter, so the prediction errs toward wrapping early.
+ * The rules mirror the text renderer's (troika): break after white space and hyphens, ignore trailing white
+ * space. A word wider than the line stays in one piece and its line runs wider than the room, unless the words
+ * of the text do not stay whole (`wordsStayWhole`): then it is cut where the line ends. Kerning is not
+ * modelled; it only ever makes real lines a little shorter, so the prediction errs toward wrapping early.
  */
 
 /** Line height of a label, as a multiple of its font size, but for a frame in the monospace font (`lineHeightOf`). */
@@ -58,20 +59,26 @@ function advance(char: string, variant: FontVariant): number {
 
 export interface TextBlock {
   lines: number
-  /** Width of the widest line, without trailing white space. */
+  /** Width of the widest line, without trailing white space: more than the room where a whole word is wider. */
   width: number
   height: number
-  /** How many times a word had to be split because it is wider than a whole line. */
-  brokenWords: number
+  /** How many words are wider than a whole line; a word that is cut counts once for every cut. */
+  wideWords: number
 }
 
 /** The block a text occupies when wrapped at `maxWidth`, in the units of `fontSize`; `font` is the font its shape asks for. */
 export function layoutText(text: string, fontSize: number, maxWidth: number, variant: FontVariant, font?: ShapeFont): TextBlock {
+  return laidOut(text, fontSize, maxWidth, variant, font, wordsStayWhole(text))
+}
+
+/** `layoutText` for a caller that knows already whether the words of the text stay `whole`. */
+function laidOut(text: string, fontSize: number, maxWidth: number, variant: FontVariant, font: ShapeFont | undefined, whole: boolean): TextBlock {
   // In the monospace font every character is that font's one advance wide, unless the system's fonts paint the text.
   const mono = font === 'mono' && !needsSystemFont(text, font)
   let lines = 1
   let widest = 0
-  let brokenWords = 0
+  let wideWords = 0
+  let wide = false // the word being walked is wider than its line already
   let pen = 0 // where the next character goes on the current line
   let inked = 0 // right edge of the last visible character on the current line
   let count = 0 // characters on the current line
@@ -88,6 +95,7 @@ export function layoutText(text: string, fontSize: number, maxWidth: number, var
     count = 0
     breakAt = -1
     previousBreaks = false
+    wide = false
   }
 
   for (const char of text) {
@@ -108,9 +116,12 @@ export function layoutText(text: string, fontSize: number, maxWidth: number, var
         inked = pen
         count -= countAtBreak
         breakAt = -1
-      } else {
+      } else if (!whole) {
         newLine()
-        brokenWords++
+        wideWords++
+      } else if (!wide) {
+        wide = true
+        wideWords++
       }
     }
     pen += width
@@ -121,26 +132,30 @@ export function layoutText(text: string, fontSize: number, maxWidth: number, var
       breakAt = pen
       inkedAtBreak = inked
       countAtBreak = count
+      wide = false
     }
   }
   widest = Math.max(widest, inked)
   // A trailing line break does not open a line of its own.
   if (count === 0 && lines > 1 && text.endsWith('\n')) lines--
-  return { lines, width: widest, height: lines * lineHeightOf(text, font) * fontSize, brokenWords }
+  return { lines, width: widest, height: lines * lineHeightOf(text, font) * fontSize, wideWords }
 }
 
 /**
  * The fraction of `fontSize` (1 down to `MIN_FIT`) at which the text fits a box `maxWidth` wide and
- * `maxHeight` tall. Sizes that keep every word whole are preferred; when nothing fits, `MIN_FIT`.
+ * `maxHeight` tall: the largest size at which the block is low enough and every word has room across. Where
+ * no size gives every word room, `MIN_FIT`: a whole word then runs over the box the least. A text whose words
+ * are cut (`wordsStayWhole`) takes the largest size at which its block is low enough instead.
  */
 export function fitScale(text: string, fontSize: number, maxWidth: number, maxHeight: number, variant: FontVariant, font?: ShapeFont): number {
   if (!Number.isFinite(maxHeight)) return 1
-  let fitsWithBrokenWords: number | null = null
+  const whole = wordsStayWhole(text)
+  let fitsWithCutWords: number | null = null
   for (let scale = 1; scale > MIN_FIT - 1e-6; scale -= FIT_STEP) {
-    const block = layoutText(text, fontSize * scale, maxWidth, variant, font)
+    const block = laidOut(text, fontSize * scale, maxWidth, variant, font, whole)
     if (block.height > maxHeight + 1e-6) continue
-    if (block.brokenWords === 0) return scale
-    fitsWithBrokenWords ??= scale
+    if (block.wideWords === 0) return scale
+    if (!whole) fitsWithCutWords ??= scale
   }
-  return fitsWithBrokenWords ?? MIN_FIT
+  return fitsWithCutWords ?? MIN_FIT
 }

@@ -6,8 +6,8 @@ import type { FolderIs } from './folderRule'
 
 /**
  * THE ONE PLACE of the server that opens a file of a chat's message (docs/agent.md, "The folder the agent works
- * in"). The beginning of the file is read once, so that it can be checked for a secret before an agent is told
- * of the file; whoever asks lets the bytes go with its answer.
+ * in"). The file is read once from its first byte, for as many bytes as its caller says, so that it can be
+ * checked for a secret before an agent is told of the file; whoever asks lets the bytes go with its answer.
  */
 
 /** The first bytes of a file, and the size that the open file says: never less than the bytes that were read. */
@@ -19,12 +19,33 @@ export interface FileHead {
 /** Whether what the disk answers is a plain file and the very file that the check saw. */
 const veryFile = (is: FolderIs, file: string, now: { dev: bigint; ino: bigint; isFile: () => boolean }): boolean => now.isFile() && veryFolder(is, { path: file, dev: now.dev, ino: now.ino })
 
+/** How many bytes one read is asked for at the most: a file is read in stretches, so that a short file takes the room of one. */
+const STRETCH = 64 * 1024
+
+/**
+ * The first `most` bytes of an open file. Each read goes on from where the one before it ended, until the
+ * bound is reached or a read gives no byte, which is the end of the file: every turn of the loop adds a byte
+ * at the least, so no file is read more often than `most` times, whatever size it says.
+ */
+async function firstBytes(handle: Awaited<ReturnType<typeof open>>, most: number): Promise<Buffer> {
+  const stretches: Buffer[] = []
+  let read = 0
+  while (read < most) {
+    const room = Math.min(STRETCH, most - read)
+    const { bytesRead, buffer } = await handle.read(Buffer.alloc(room), 0, room, read)
+    if (bytesRead === 0) break
+    stretches.push(buffer.subarray(0, bytesRead))
+    read += bytesRead
+  }
+  return Buffer.concat(stretches, read)
+}
+
 /**
  * The first `most` bytes of the file at the real path `file`, or null where what stands there is not the plain
  * file that the check saw (`is`: its device and inode). The path is looked at without following a link, and
  * only that plain file is opened: for reading alone, following no link, never waiting, since a pipe would
  * never answer, and never as the terminal of the server. The open file is asked once more that it is that plain
- * file, is read once from its first byte, and is closed in every case.
+ * file, is read from its first byte up to `most` bytes or its end, each byte once, and is closed in every case.
  */
 export async function fileHead(file: string, is: FolderIs, most: number): Promise<FileHead | null> {
   try {
@@ -33,8 +54,8 @@ export async function fileHead(file: string, is: FolderIs, most: number): Promis
     try {
       const found = await handle.stat({ bigint: true })
       if (!veryFile(is, file, found)) return null
-      const { bytesRead, buffer } = await handle.read(Buffer.alloc(most), 0, most, 0)
-      return { head: buffer.subarray(0, bytesRead), size: Math.max(Number(found.size), bytesRead) }
+      const head = await firstBytes(handle, most)
+      return { head, size: Math.max(Number(found.size), head.length) }
     } finally {
       await handle.close()
     }

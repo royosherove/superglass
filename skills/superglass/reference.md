@@ -72,7 +72,7 @@ on standard error), `--server <url>`, `--dir <folder>` and `--help`.
 | Command | Does |
 | --- | --- |
 | `list [--linked]` | list the diagrams of the workspace; `--linked`: the kept copies of linked diagrams instead (the host, the time of the download and the size of each; only a person can forget one) |
-| `new <name> [--from-ops <file\|->] [--id <id>] [--file <path>]` | create a diagram: empty, or built from operations; `--file` writes a file of its own. `new --from-open-factory <folder>` draws a factory folder written in the Open Factory Spec (the name is then the factory's unless you give one; nothing in the folder is run; `--dry-run` makes nothing: it says what the folder holds and what version 0.1 of the spec refuses in the keys of its files) |
+| `new <name> [--from-ops <file\|->] [--id <id>] [--file <path>]` | create a diagram: empty, or built from operations; `--file` writes a file of its own. `new --from-open-factory <folder>` draws a factory folder written in the Open Factory Spec (the name is then the factory's unless you give one; nothing in the folder is run; `--dry-run` makes nothing: it says what the folder holds and what version 0.1 of the spec refuses in the keys of its files) `new --from-drawio <file>` converts a draw.io file into a new diagram (the name is then the file's unless you give one; the answer says what was left out; the draw.io file is not changed; `--dry-run` makes nothing: it says what the file holds and what would be left out) |
 | `show <diagram>` | print the document as JSON |
 | `outline <diagram>` | print the diagram as text (the way to read one) |
 | `delete <diagram>` | delete it |

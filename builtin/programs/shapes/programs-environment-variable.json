@@ -1,0 +1,10 @@
+{
+  "name": "Environment variable",
+  "hint": "A named value that a program reads from where it runs",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#d9b36c" },
+  "words": "env",
+  "run": { "role": "none" },
+  "order": 4440
+}

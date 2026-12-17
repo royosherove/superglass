@@ -165,9 +165,9 @@ describe('the tab "Look"', () => {
     forgetAskedPart()
   })
 
-  it('ends with one line that says where a drawing’s own look is set, in the classic interface’s word for that place', () => {
+  it('ends with one line that says where a drawing’s canvas, grid and icon set are, in the classic interface’s word for that place', () => {
     expect(endOf('Look')?.tagName).toBe('P')
-    expect(endOf('Look')?.textContent).toBe('A drawing’s own look (canvas, grid, icon set) is in the Design tab, with nothing selected.')
+    expect(endOf('Look')?.textContent).toBe('A drawing’s canvas, grid and icon set are in the Design tab, with nothing selected.')
   })
 
   it('says “Properties” for that place when Settings opens in the simple interface', () => {
@@ -175,7 +175,7 @@ describe('the tab "Look"', () => {
     startSimpleWords()
     startShell('lean')
     act(() => useUI.getState().openDialog('settings'))
-    expect(endOf('Look')?.textContent).toBe('A drawing’s own look (canvas, grid, icon set) is in Properties, with nothing selected.')
+    expect(endOf('Look')?.textContent).toBe('A drawing’s canvas, grid and icon set are in Properties, with nothing selected.')
   })
 
   it('shows seven lines as Settings opens: the two headings that hold parts are buttons that say that their parts are closed, and the five parts behind them are in the page and hidden', () => {

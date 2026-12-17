@@ -343,6 +343,7 @@ const DRAWIO_BOUNDS = [
   `within ${counted(DRAWIO_LIMITS.place)} units of the middle`,
   `sides from ${DRAWIO_LIMITS.leastSide} to ${counted(DRAWIO_LIMITS.mostSide)}`,
   `at most ${DRAWIO_LIMITS.parents} parents`,
+  `at most ${DRAWIO_LIMITS.layers} layers`,
   `cut at ${DRAWIO_LIMITS.name} characters`,
 ]
 

@@ -14,9 +14,11 @@ export interface Style {
   noArrow: boolean
   /** It sets a look that is not carried and that a person would miss. */
   looksNotCarried: boolean
+  /** It says `locked=1`, which is asked of a layer alone. */
+  locked: boolean
 }
 
-export const NO_STYLE: Style = { outline: 'plain', rounded: false, html: false, noArrow: false, looksNotCarried: false }
+export const NO_STYLE: Style = { outline: 'plain', rounded: false, html: false, noArrow: false, looksNotCarried: false, locked: false }
 
 /** The values by which a style says that a look is off. */
 const OFF = ['', '0', 'none']
@@ -64,6 +66,7 @@ export function styleOf(text: string, whole: boolean): Style {
     else if (key === 'image') picture = true
     else if (key === 'rounded') style.rounded = value === '1'
     else if (key === 'html') style.html = value === '1'
+    else if (key === 'locked') style.locked = value === '1'
     else if (key === 'endArrow') {
       style.noArrow = value === NO_ARROW
       if (value !== NO_ARROW && value !== USUAL_ARROW) style.looksNotCarried = true

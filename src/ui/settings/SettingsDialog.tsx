@@ -147,7 +147,7 @@ function PartsBehind({ line: { heading, parts }, strip }: { line: PartsBehindHea
   )
 }
 
-/** The tab whose last line says where a drawing’s own look is set: what a person may look for among these parts. */
+/** The tab whose last line says what the Design tab holds for a drawing: what a person may look for among these parts. */
 const ENDS_WITH_DRAWINGS_LOOK: SettingsTabId = 'look'
 
 /**

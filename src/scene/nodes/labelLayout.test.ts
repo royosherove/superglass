@@ -148,19 +148,41 @@ describe('the block a name takes under its shape', () => {
 })
 
 describe('the block a standing tag is cut to', () => {
-  it('is the predicted block, never wider than the text may run, while the text has not said otherwise', () => {
-    expect(tagBlock({ width: 72, height: 18 }, 144, null)).toEqual({ width: 72, height: 18 })
-    expect(tagBlock({ width: 150, height: 36 }, 144, null)).toEqual({ width: 144, height: 36 })
+  it('is the predicted block, as wide as its longest word, while the text has not said otherwise', () => {
+    expect(tagBlock({ width: 72, height: 18 }, null)).toEqual({ width: 72, height: 18 })
+    // "Compliance" at 36 on the tag of a box 100 wide: one line, wider than the 84 that the other lines wrap at.
+    const estimate = layoutText('Compliance', 36, 84, 'bold')
+    expect(estimate.lines).toBe(1)
+    expect(estimate.width).toBeGreaterThan(84)
+    expect(tagBlock(estimate, null)).toEqual({ width: estimate.width, height: estimate.height })
   })
 
   it('is the block the text was really drawn in once it has said so, wider or narrower than predicted', () => {
     // eight arrows at size 15: predicted 72 wide, painted 113.7 wide by the system's font
-    expect(tagBlock({ width: 72, height: 18 }, 144, { width: 113.7, height: 18 })).toEqual({ width: 113.7, height: 18 })
-    expect(tagBlock({ width: 120, height: 18 }, 144, { width: 70, height: 36 })).toEqual({ width: 70, height: 36 })
+    expect(tagBlock({ width: 72, height: 18 }, { width: 113.7, height: 18 })).toEqual({ width: 113.7, height: 18 })
+    expect(tagBlock({ width: 120, height: 18 }, { width: 70, height: 36 })).toEqual({ width: 70, height: 36 })
   })
 
   it('keeps the prediction when the text reports an empty block', () => {
-    expect(tagBlock({ width: 72, height: 18 }, 144, { width: 0, height: 0 })).toEqual({ width: 72, height: 18 })
+    expect(tagBlock({ width: 72, height: 18 }, { width: 0, height: 0 })).toEqual({ width: 72, height: 18 })
+  })
+})
+
+describe('the name under a shape that is one long word', () => {
+  it('takes one line as wide as the word, wider than the room that a name wraps at', () => {
+    const node = createNode({ layerId: 'l', kind: 'person', label: 'Compliance', style: { fontSize: 36 } })
+    const { bold, italic } = node.style
+    const block = captionBlock(node)!
+    expect(block.depth).toBeCloseTo(LINE_HEIGHT * 36, 6)
+    expect(block.width).toBeCloseTo(layoutText('Compliance', 36, Infinity, fontVariant(bold, italic)).width, 6)
+    expect(block.width).toBeGreaterThan(CAPTION_MIN_WIDTH)
+  })
+
+  it('leaves a name of several short words as it was: three lines, none wider than the room', () => {
+    const node = createNode({ layerId: 'l', kind: 'person', label: 'Head of the team for pages', style: { fontSize: 36 } })
+    const block = captionBlock(node)!
+    expect(block.depth).toBeCloseTo(3 * LINE_HEIGHT * 36, 6)
+    expect(block.width).toBeLessThanOrEqual(CAPTION_MIN_WIDTH)
   })
 })
 

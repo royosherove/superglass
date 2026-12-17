@@ -108,6 +108,17 @@ describe('create_diagram with "fromDrawio": what the tool says of the key', () =
     expect(page).toContain(`("${FROM_DRAWIO.alone('layers')}")`)
   })
 
+  it('README.md and docs/draw-io.md name the tool as the server lists it, and the page its key and the endings that it reads', async () => {
+    const said = async (file: string): Promise<string> => (await readFile(new URL(`../${file}`, import.meta.url), 'utf8')).replace(/\s+/g, ' ')
+    const { tools } = await client.listTools()
+    const takesTheKey = tools.filter((one) => 'fromDrawio' in (one.inputSchema.properties ?? {}))
+    expect(takesTheKey).toHaveLength(1)
+    const [{ name }] = takesTheKey
+    expect(await said('README.md')).toContain(`an agent calls \`${name}\` over MCP`)
+    const endings = FROM_DRAWIO.endings.map((ending) => `\`${ending}\``).join(' or ')
+    expect(await said('docs/draw-io.md')).toContain(`the MCP tool \`${name}\` takes \`fromDrawio\` with the \`path\` of a ${endings} file`)
+  })
+
   it('refuses a key beside "path" inside "fromDrawio", and a path of no characters', async () => {
     expect(await refusal({ name: 'Text', fromDrawio: { path: 'plan.drawio', text: TWO_BOXES } })).toContain('text')
     expect(await refusal({ name: 'No path', fromDrawio: { path: '' } })).toContain('path')

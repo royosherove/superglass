@@ -4,6 +4,12 @@
  */
 export const HANDED_MOST = 60_000
 
+/**
+ * How much of a file of a chat message is checked for a secret: 2 MB, counted in bytes of the file. The rule
+ * for a secret counts units of a text, and a text has no more units than the bytes it was made of.
+ */
+export const CHECKED_MOST = 2 * 1024 * 1024
+
 /** How a text was cut: the bytes read, of how many, and the last whole line read where it was cut at a line's end. */
 export interface Cut {
   read: number

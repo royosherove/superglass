@@ -76,6 +76,38 @@ export type Measure = (text: string) => number
 /** White space (but not the no-break space) and hyphens: where the scene's labels may break (see textFit.ts). */
 const BREAK_AFTER = /[^\S\u00A0]|[-\u2010\u2012-\u2014]/
 
+/**
+ * The most letters of a word that stays whole. What is longer is no word of a language (an address, a made
+ * text): it is cut between letters everywhere, so that one line of it does not make a drawing too wide to read.
+ */
+export const WHOLE_WORD_LETTERS = 60
+
+/** A letter of a writing that puts no spaces between its words: Chinese, Japanese, Thai, Lao, Khmer, Burmese. */
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u
+/** The first of those letters in Unicode: no letter before it is asked. */
+const FIRST_UNSPACED = 0x0e00
+
+/**
+ * Whether the words of a text stay whole where one is wider than its line: such a word then stands in one piece
+ * and its line runs wider than the room. They do unless the text holds a word of more than `WHOLE_WORD_LETTERS`
+ * letters or a letter of a writing without spaces: that text is cut where a line ends. One answer for a whole
+ * text, since the scene's text renderer takes one; a letter is a code point, and a word ends where a line may
+ * break. The stage, its prediction (textFit.ts) and painted text (`wrapLines`) ask here.
+ */
+export function wordsStayWhole(text: string): boolean {
+  let letters = 0
+  for (const char of text) {
+    if (WHITE_SPACE.test(char)) {
+      letters = 0
+      continue
+    }
+    if (++letters > WHOLE_WORD_LETTERS) return false
+    if (char.codePointAt(0)! >= FIRST_UNSPACED && UNSPACED.test(char)) return false
+    if (BREAK_AFTER.test(char)) letters = 0
+  }
+  return true
+}
+
 /** The pieces a line may be broken between: words with the white space or hyphen that ends them. */
 function pieces(paragraph: string): string[] {
   const out: string[] = []
@@ -98,10 +130,12 @@ function graphemes(word: string): string[] {
 
 /**
  * Wraps text at `maxWidth` by the rules of the scene's labels (textFit.ts): break after white space and
- * hyphens, break inside a word only when it is wider than a whole line, ignore white space at the end of a
- * line. Line breaks in the text are kept.
+ * hyphens, keep a word that is wider than a whole line in one piece on a line of its own, or cut it where
+ * the line ends in a text whose words do not stay whole (`wordsStayWhole`); ignore white space at the end of
+ * a line. Line breaks in the text are kept.
  */
 export function wrapLines(text: string, maxWidth: number, measure: Measure): string[] {
+  const whole = wordsStayWhole(text)
   const lines: string[] = []
   for (const paragraph of text.split('\n')) {
     let line = ''
@@ -111,7 +145,8 @@ export function wrapLines(text: string, maxWidth: number, measure: Measure): str
         continue
       }
       if (line.trimEnd() !== '') lines.push(line.trimEnd())
-      line = ''
+      line = piece
+      if (whole) continue
       // A word wider than a whole line is cut where the line ends.
       let part = ''
       for (const char of graphemes(piece)) {

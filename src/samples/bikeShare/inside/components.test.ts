@@ -24,7 +24,7 @@ describe('the components of the bike share', () => {
     for (const node of components()) {
       const room = faceLabelBox(node.kind, node.size, node.style.fontSize)
       const block = layoutText(node.label, node.style.fontSize, room.maxWidth, fontVariant(node.style.bold, node.style.italic))
-      expect([block.lines, block.brokenWords], node.label).toEqual([2, 0])
+      expect([block.lines, block.wideWords], node.label).toEqual([2, 0])
     }
   })
 })

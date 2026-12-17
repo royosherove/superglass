@@ -3,6 +3,7 @@ import type { ID, NodeItem } from '../model/types'
 import { staysArmed } from '../scene/interaction/armed'
 import { newTextLook } from '../scene/interaction/newText'
 import { useDoc } from '../store/docStore'
+import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
 import type { PlacingSpec } from '../store/uiStore'
 import { canBeLedTo } from '../ui/inside/ends'
@@ -147,7 +148,7 @@ async function dropPicture(spec: PlacingSpec, layerId: ID, at: { x: number; z: n
     imageSrc: spec.imageSrc,
     size: footprint ?? undefined,
   })
-  finish(id, false, keepArmed)
+  if (stands(id)) finish(id, false, keepArmed)
 }
 
 /**

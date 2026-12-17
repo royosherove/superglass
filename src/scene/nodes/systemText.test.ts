@@ -20,9 +20,14 @@ describe('wrapping text that is painted with the system’s fonts', () => {
     expect(wrapLines('read-only', 60, measure)).toEqual(['read-', 'only'])
   })
 
-  it('cuts a word that is wider than a whole line, as text without spaces has to be', () => {
+  it('cuts a text without spaces where the line ends, and keeps a word whole on a line wider than the room', () => {
     expect(wrapLines('京都京都京都京都', 30, measure)).toEqual(['京都京', '都京都', '京都'])
-    expect(wrapLines('go abcdefgh', 40, measure)).toEqual(['go', 'abcd', 'efgh'])
+    expect(wrapLines('go abcdefgh → stop', 40, measure)).toEqual(['go', 'abcdefgh', '→', 'stop'])
+  })
+
+  it('cuts a word of more than 60 letters where the line ends', () => {
+    const made = String.fromCodePoint(0x61).repeat(61)
+    expect(wrapLines(made, 400, measure)).toEqual([made.slice(0, 40), made.slice(40)])
   })
 
   it('keeps the line breaks of the text, empty lines included', () => {
@@ -31,12 +36,14 @@ describe('wrapping text that is painted with the system’s fonts', () => {
 
   it('never splits an emoji made of several code points', () => {
     const family = '👨‍👩‍👧'
-    const lines = wrapLines(`${family}${family}`, 10, () => 100)
-    expect(lines).toEqual([family, family])
+    // Thirteen of them are more than 60 code points: no word, so the line is cut, between two of them.
+    const lines = wrapLines(family.repeat(13), 10, () => 100)
+    expect(lines).toEqual(Array.from({ length: 13 }, () => family))
   })
 
   it('always puts at least one character on a line, however narrow', () => {
-    expect(wrapLines('abc', 1, measure)).toEqual(['a', 'b', 'c'])
+    const made = String.fromCodePoint(0x61).repeat(61)
+    expect(wrapLines(made, 1, measure)).toEqual(Array.from(made))
   })
 })
 

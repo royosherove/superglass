@@ -5,7 +5,7 @@ import type { Rect2 } from '../../model/geometry'
 import type { ArchDocument, ID, NodeItem, ShapeKind, Vec2 } from '../../model/types'
 import { loadSample } from '../../samples'
 import { occupiedRect } from '../../samples/quality'
-import { PLACE_BESIDE, PLACE_GAP, PLACE_NORTH, PLACE_STEP, placeBeside, placeBetween, placeSizeOf, roomOf } from './place'
+import { PLACE_BESIDE, PLACE_GAP, PLACE_NORTH, PLACE_STEP, placeBeside, placeBetween, placeSizeOf, roomOf, roomReach } from './place'
 import type { PlaceSize } from './place'
 import { gapsDoc } from './testkit'
 import { itByTheClock } from '../../testing/time'
@@ -216,7 +216,7 @@ describe('placeBeside', () => {
     const spot = placeBeside(doc, 'a', 's', SIZE)
     expect(landsOn(doc, spot, SIZE, 'ground')).toEqual([])
     // Whatever the name is made of: capitals, digits, a word longer than a line, another script, bold or not.
-    const labels = ['PRODUCTION ISSUE IN THE WEST REGION', 'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMM', 'Supercalifragilisticexpialidocious reviewer', '承認する人はここにいます、すべてのリリースを確認します', '2026 Q4 RELEASE 12 OF 48', 'il il il il il', 'One\nTwo\n\nFour']
+    const labels = ['PRODUCTION ISSUE IN THE WEST REGION', 'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMM', 'Supercalifragilisticexpialidocious reviewer', '承認する人はここにいます、すべてのリリースを確認します', '2026 Q4 RELEASE 12 OF 48', 'il il il il il', 'One\nTwo\n\nFour', 'W'.repeat(60), 'W'.repeat(61), 'a well-' + 'W'.repeat(40) + '-known word', '승인하는사람은여기에있습니다 모든릴리스를확인합니다', 'RATE@99.95%&MORE#TAGS_HERE', '→'.repeat(24), 'Überprüfungsgeschäftsführerin']
     for (const label of labels) {
       for (const bold of [true, false]) {
         const named: typeof person = { ...person, label, style: { ...person.style, bold } }
@@ -225,6 +225,10 @@ describe('placeBeside', () => {
         expect(kept.maxZ, label).toBeGreaterThanOrEqual(drawn.maxZ)
         expect(kept.minX, label).toBeLessThanOrEqual(drawn.minX)
         expect(kept.maxX, label).toBeGreaterThanOrEqual(drawn.maxX)
+        // The bound that measures no name reaches as far as the room at the least.
+        const across = Math.max(named.position.x - kept.minX, kept.maxX - named.position.x)
+        const along = Math.max(named.position.z - kept.minZ, kept.maxZ - named.position.z)
+        expect(roomReach(named), label).toBeGreaterThanOrEqual(Math.hypot(across, along))
       }
     }
     // A shape whose name is on its face takes its footprint and no more.

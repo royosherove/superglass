@@ -6,6 +6,7 @@ import { moveSet } from '../../scene/interaction/zones'
 import { clearCut, cutNow, isAboveCut, toggleCut } from '../../scene/stage/sheets/layerCut'
 import { useDoc } from '../../store/docStore'
 import { leanInUse } from '../../store/shellChoice'
+import { stands } from '../../store/stands'
 import { useUI } from '../../store/uiStore'
 import { applyBurst } from '../burst'
 import { currentDoc, pruneSelection, toast } from '../context'
@@ -140,6 +141,7 @@ function announceInHand(message: string): void {
 function addLayer(where: 'above' | 'below'): void {
   const soloed = isSoloed()
   const id = useDoc.getState().addLayer({ relativeTo: useUI.getState().activeLayerId, where })
+  if (!stands(id)) return
   activate(id, soloed)
   const layer = layerById(currentDoc(), id)
   if (layer) announceInHand(`Added ${named(layer)} ${where} and made it the active layer.`)

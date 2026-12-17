@@ -356,6 +356,16 @@ net-internet c64a1fe58c4fdea9
 net-site f6529fc749cc224b
 net-rack e1e7fd0a9db46c9e
 net-vlan 14862ec9df1938fd
+programs-script ec5bff86973f49a2
+programs-system-service 9bc46350d50569e4
+programs-config-file c9e70144e095af60
+programs-data-file 41f0d743d7071f17
+programs-log-file 2cc2d0521711cd7e
+programs-terminal-session 23140ead4d206661
+programs-cli-tool f588e1ca4fecc2b6
+programs-process 36b2db1d15443759
+programs-timer 55d346f2a3f5b1ae
+programs-environment-variable 691ee86aea5da4e6
 aws-bedrock-agents 6be37801f8d530bd
 aws-bedrock-knowledge-bases ce550ef4728e4cc8
 aws-bedrock-guardrails 5efb342509054851

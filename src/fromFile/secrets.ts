@@ -289,12 +289,12 @@ export function keyFurtherOn(whole: Whole, cut: Cut | null): Seems | null {
 
 /**
  * What in `text` seems a secret: a private key on any line; else the first line that holds one; else that it is
- * a Terraform state by its form; else what the name says; else null. No more of the text is read than an agent is handed, and no more of
- * the name than its first and its last units. `valueUnderName`: whether a plain value under a secret's name on a
+ * a Terraform state by its form; else what the name says; else null. The text is read as far as its caller says (`most`, in units of the text; left out:
+ * as much as an agent is handed), and no more of the name than its first and its last units. `valueUnderName`: whether a plain value under a secret's name on a
  * line above counts; a caller whose files list the names of secrets above other values asks without it.
  */
-export function seemsSecret(name: string, text: string, valueUnderName = true): Seems | null {
-  const read = text.slice(0, HANDED_MOST)
+export function seemsSecret(name: string, text: string, valueUnderName = true, most = HANDED_MOST): Seems | null {
+  const read = text.slice(0, most)
   const lines = read.split('\n')
   const called = spellings(name)
   const state = stateLine(read, lines)
@@ -313,11 +313,12 @@ export function seemsSecret(name: string, text: string, valueUnderName = true): 
 /**
  * What of a file is never sent with a message of a chat, whatever else the file holds: a private key on a line
  * that is read, else a Terraform state by its form, else a name of the table that is a private key's, a key
- * file's or a state's. Null where the file is none of these. The line and the kind, as `seemsSecret` says them;
+ * file's or a state's. Null where the file is none of these. The line and the kind, as `seemsSecret` says them,
+ * of a text read as far as `most` says, as there;
  * the command line, which has a flag for a key file under its own name, asks `seemsSecret` alone.
  */
-export function neverSent(name: string, text = ''): Seems | null {
-  const read = text.slice(0, HANDED_MOST)
+export function neverSent(name: string, text = '', most = HANDED_MOST): Seems | null {
+  const read = text.slice(0, most)
   const lines = read.split('\n')
   const state = stateLine(read, lines)
   const byName = (): Found | null => {

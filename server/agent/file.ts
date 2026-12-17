@@ -2,7 +2,7 @@ import { realpath, stat } from 'node:fs/promises'
 import type { IncomingMessage } from 'node:http'
 import path from 'node:path'
 import { FILES_A_MESSAGE, fileName } from '../../src/api/chatFiles'
-import { HANDED_MOST } from '../../src/fromFile/bounds'
+import { CHECKED_MOST } from '../../src/fromFile/bounds'
 import type { WebStand } from '../../src/api/webStands'
 import { NAME } from '../../src/name.mjs'
 import { pressRefusal } from '../ownPage'
@@ -21,11 +21,11 @@ import type { FolderIs } from './folderRule'
  *
  * A turn may name files that lie under the folder its agent is started in. Who may name them, how many, that
  * each is a file the check takes (`fileFolder` of ./folder.ts) and lies under that folder, that its names and
- * the beginning of its text do not seem to hold a secret (./fileSecret.ts), and that each is still the very
+ * its text, up to 2 MB of it, do not seem to hold a secret (./fileSecret.ts), and that each is still the very
  * file in the moment before the start: all of it is here, with every sentence a refusal says.
  * The agent is told where each file lies under its folder and how large it is (./context.ts), and reads it
  * itself. Here the disk is asked where a path leads (`realpath`) and what stands there (`stat`), and no more:
- * a file is opened in one place, ./fileHead.ts, which reads its beginning once.
+ * a file is opened in one place, ./fileHead.ts, which reads it once, up to that bound.
  */
 
 /** Where a file of a message lies and what it is, as the check found it: its real path, that path said from the folder of the turn, its device and inode, its size in bytes, and whether it can be handed to an agent as plain text. */
@@ -129,7 +129,7 @@ export async function pathUnder(real: string, folder: FolderIs): Promise<string 
  * The files of a message, each checked whole in the order of the list and held under `folder` (the folder of
  * the turn as its check found it; null: the turn names none), or the refusal of the first that is not taken: one refused file and the message is not taken. A link is followed and the real file decides, so a link
  * in the folder that leads out of it is a file outside it. A file under the folder is asked last whether it
- * seems to hold a secret: its names with no byte read, then the beginning of its text, read once. A file that
+ * seems to hold a secret: its names with no byte read, then its text up to 2 MB, read once. A file that
  * is never sent refuses the message at once. The files that stop the message once are gathered and answered
  * together after the last file, but for those whose mark `told` of the request says back.
  * The same file named twice is one file.
@@ -146,9 +146,9 @@ export async function filesTaken(paths: readonly string[], folder: FolderIs | nu
     if (under === null) return refused(403, 'file-outside-folder', `"${taken.written}" is not in the folder of this chat. Choose the folder it is in, or take the file off the message.`)
     const named = fileSecret(written, taken.file, ask.platform)
     if (named !== null) return { status: 422, code: 'file-seems-secret', error: named, file: place }
-    const read = await fileHead(taken.file, taken.fileIs, HANDED_MOST + 1)
+    const read = await fileHead(taken.file, taken.fileIs, CHECKED_MOST + 1)
     if (read === null) return { status: 422, code: 'file-not-found', error: changedSays(fileName(written)) }
-    const { stop, plainText } = fileJudged(written, taken.file, read, ask.platform)
+    const { stop, plainText } = fileJudged(written, taken.file, { ...read, most: CHECKED_MOST }, ask.platform)
     if (stop !== null && !stop.again) return { status: 422, code: 'file-seems-secret', error: stopSays(written, stop), file: place }
     if (stop !== null) {
       const mark = { file: place, bytes: read.size, hash: markOf(fileName(written), read.head) }

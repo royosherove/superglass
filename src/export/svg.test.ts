@@ -817,14 +817,12 @@ describe('a word that is wider than its line', () => {
   it.each([
     ['as the export measures it', undefined],
     ['with a measure handed in', { measure: (text: string, size: number) => text.length * size * 0.6, fontFamily: () => 'Helvetica', styled: true }],
-  ])('is one line of text under a picture, in the title of a zone and on a line, and is cut on the face of a box, %s', (_, measuredText) => {
+  ])('is one line of text under a picture, in the title of a zone, on a line and on the face of a box, %s', (_, measuredText) => {
     const svg = parse(renderFlatSvg(buildFlatDiagram(drawing()), measuredText ? { measuredText } : {}).svg)
     expect(linesOf(svg, 'g[data-id="picture"]')).toEqual(['Compliance'])
     expect(linesOf(svg, 'g[data-id="zone"]')).toEqual([LONG])
     expect(linesOf(svg, 'g[data-label-for="line"]')).toEqual([LONG])
-    const onBox = linesOf(svg, 'g[data-id="box"]')
-    expect(onBox.length).toBeGreaterThan(1)
-    expect(onBox.join('')).toBe(LONG)
+    expect(linesOf(svg, 'g[data-id="box"]')).toEqual([LONG])
   })
 })
 

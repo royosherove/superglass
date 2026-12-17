@@ -4,13 +4,17 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { parseArtwork, registerShapeTheme, serializeArtwork } from '../../art'
 import robot from '../../art/testing/robot.svg?raw'
 import { KINDS } from '../../model/defaults'
+import { holdsNoMore } from '../../model/held'
+import { LIMITS } from '../../model/validate'
 import { footprintBounds } from '../../model/geometry'
 import { bridge } from '../../scene/bridge'
 import { standInStage } from '../../scene/overlay/testing/fakeStage'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
+import { whileTheStoreRefuses } from '../../store/testing/refuses'
 import { useUI } from '../../store/uiStore'
 import { loopsOf } from '../../ui/connectors/handling/loops'
+import { saveCurrentView } from '../../ui/inspector/views'
 import { flatStageSpeaksNow } from '../../ui/layerSign/speaks'
 import { keyHint } from '../context'
 import { HANDLE_HINT } from '../heightSays'
@@ -812,6 +816,55 @@ describe('style', () => {
       expect(node('b').style).not.toHaveProperty('glow')
       expect(edge('bc').style).not.toHaveProperty('glow')
     })
+  })
+})
+
+describe('a command that makes a layer or saves a view, where the drawing takes none more', () => {
+  it.each(['layer.addAbove', 'layer.addBelow', 'layer.duplicate'])('%s leaves the active layer the one in hand and says nothing', (id) => {
+    const active = ui().activeLayerId
+
+    whileTheStoreRefuses(() => runCommand(id))
+
+    expect(ui().activeLayerId).toBe(active)
+    expect(toasts()).toEqual([])
+  })
+
+  it('view.saveView does not say that the view was saved', () => {
+    whileTheStoreRefuses(() => runCommand('view.saveView'))
+
+    expect(doc().views).toEqual([])
+    expect(toasts()).toEqual([])
+  })
+
+  it('the button of the saved views is handed no view', () => {
+    let saved: string | null = 'unasked'
+
+    whileTheStoreRefuses(() => (saved = saveCurrentView()))
+
+    expect(saved).toBeNull()
+  })
+})
+
+describe('a drawing whose diagram holds as many layers or saved views as its file may', () => {
+  it('makes no layer by layer.addAbove: the layer in hand stays the active one and one sentence says why', () => {
+    while (doc().layers.length < LIMITS.layers) useDoc.getState().addLayer({ where: 'above' })
+    const active = ui().activeLayerId
+
+    runCommand('layer.addAbove')
+
+    expect(doc().layers).toHaveLength(LIMITS.layers)
+    expect(ui().activeLayerId).toBe(active)
+    expect(toasts()).toEqual([holdsNoMore({ of: 'layers', limit: LIMITS.layers })])
+  })
+
+  it('saves no view by view.saveView: one sentence says why, and none that a view was saved', () => {
+    for (let at = 0; at < LIMITS.views; at++) runCommand('view.saveView')
+    useUI.setState({ toasts: [] })
+
+    runCommand('view.saveView')
+
+    expect(doc().views).toHaveLength(LIMITS.views)
+    expect(toasts()).toEqual([holdsNoMore({ of: 'saved views', limit: LIMITS.views })])
   })
 })
 

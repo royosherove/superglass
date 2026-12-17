@@ -3,6 +3,7 @@ import { layerById, layerElevation, layerIndex } from '../model/layers'
 import type { ArchDocument, ID, Layer } from '../model/types'
 import { movableIds } from '../scene/interaction/zones'
 import { useDoc } from '../store/docStore'
+import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
 import { NAME_ROOM_ALONE, shortName } from '../ui/phases/words'
 import { currentDoc, goToLayer, keyHint, pruneSelection, toast, transact } from './context'
@@ -164,16 +165,21 @@ export function heightToBe(doc: ArchDocument, where: 'above' | 'below'): number 
 
 /* ----------------------------------------------------------------- the deed */
 
-/** Adds the one layer beyond an end of the stack; no sheet that is there moves for it. */
-function makeLayer(where: 'above' | 'below'): ID {
+/** Adds the one layer beyond an end of the stack; no sheet that is there moves for it. Null where the drawing took no layer more. */
+function makeLayer(where: 'above' | 'below'): ID | null {
   const store = useDoc.getState()
-  return store.addLayer({ relativeTo: endLayer(store.doc, where).id, where })
+  const made = store.addLayer({ relativeTo: endLayer(store.doc, where).id, where })
+  return stands(made) ? made : null
 }
 
-/** Writes the plan into the document, inside the undo step its caller holds. Returns the layer it made, if any. */
-function carryOut(plan: SendPlan): ID | null {
+/**
+ * Writes the plan into the document, inside the undo step its caller holds. Returns the layer it made, if any;
+ * null where the layer it was to make was not made: no shape is moved then.
+ */
+function carryOut(plan: SendPlan): { made: ID | null } | null {
   const store = useDoc.getState()
   const made = plan.makes ? makeLayer(plan.makes) : null
+  if (plan.makes && !made) return null
   if (made) store.moveNodesToLayer(boundForNew(plan), made)
   for (const { on, ids } of plan.groups) {
     if (on === 'new') continue
@@ -181,7 +187,7 @@ function carryOut(plan: SendPlan): ID | null {
     if (!on.visible) store.updateLayer(on.id, { visible: true })
     store.moveNodesToLayer(ids, on.id)
   }
-  return made
+  return { made }
 }
 
 /**
@@ -200,12 +206,12 @@ export function sendShapes(ids: readonly ID[], steps: number, leads: readonly ID
     return
   }
   const moved = movedBy(plan) > 0
-  const madeId = moved ? transact(() => carryOut(plan)) : null
+  const done = moved ? transact(() => carryOut(plan)) : null
   if (plan.locked) toast(`${named(plan.locked)} is locked. Unlock it to move shapes onto it.`, 'error')
-  if (!moved) return
+  if (!done) return
   const doc = currentDoc()
   activate(doc.nodes[plan.lead.id].layerId, soloed)
-  const made = madeId ? (layerById(doc, madeId) ?? null) : null
+  const made = done.made ? (layerById(doc, done.made) ?? null) : null
   const message = sendSays(plan, made)
   if (made || plan.shows.length > 0) toast(message)
   else announce(message)

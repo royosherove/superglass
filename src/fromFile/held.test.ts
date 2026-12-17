@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cutAtBound, HANDED_MOST, plainLines } from './bounds'
+import { CHECKED_MOST, cutAtBound, HANDED_MOST, plainLines } from './bounds'
 import { fixture } from './fixtures/read'
 import { held } from './held'
 import type { Held } from './held'
@@ -315,5 +315,72 @@ describe('a caller that has the whole file in hand', () => {
   it('a private key or a Terraform state that is found behind the lines is what takes the way on away', () => {
     expect(askWhole(KEY_FAR_BEHIND.name, Buffer.from(KEY_FAR_BEHIND.text)).never).toEqual(onLine(4_002, 'a private key', false))
     expect(askWhole(STATE_WORD_BEHIND.name, Buffer.from(STATE_WORD_BEHIND.text)).never).toEqual(onLine(2_006, STATE, false))
+  })
+})
+
+describe('a caller that read a file up to a bound of its own says that bound', () => {
+  /** The function asked as a caller asks it that read a file up to `most` bytes and one more. */
+  const askUpTo = (name: string, file: Uint8Array | string, most = CHECKED_MOST): Held => {
+    const bytes = typeof file === 'string' ? bytesOf(file) : file
+    return held(name, { head: bytes.subarray(0, most + 1), size: bytes.length, most })
+  }
+  /** 4,000 lines of a workflow with no find: 72,000 bytes, so the line after them stands behind what is handed. */
+  const ABOVE = 'run: echo made up\n'.repeat(4_000)
+  const PASSWORD_BEHIND = `${ABOVE}${PASSWORD_LINE}\n`
+
+  it('a password and a private key on line 4,001 are answered with their line, and the text is handed as with no bound of a caller', () => {
+    expect(ask('notes.yml', PASSWORD_BEHIND).seems).toBeNull()
+    const answer = askUpTo('notes.yml', PASSWORD_BEHIND)
+    expect(answer.seems).toEqual(onLine(4_001, A_PASSWORD))
+    expect([answer.can, answer.handed]).toEqual(['offer', ask('notes.yml', PASSWORD_BEHIND).handed])
+    const key = onLine(4_001, 'a private key', false)
+    expect(askUpTo('notes.md', `${ABOVE}${KEY_LINE}\n`)).toMatchObject({ seems: key, never: key })
+  })
+
+  it('a Terraform state whose word of its version stands on line 4,002 is answered with that line', () => {
+    const state = `{\n${'"a": "made up",\n'.repeat(4_000)}"terraform_version": "1.9.0"\n}`
+    const found = onLine(4_002, STATE, false)
+    expect(askUpTo('layout.json', state)).toMatchObject({ seems: found, never: found })
+  })
+
+  it('one long line is judged up to the bound of the caller', () => {
+    const text = `${'a=1;'.repeat(20_000)}var password="made-up";`
+    expect(ask('soft.min.js', text).seems).toBeNull()
+    expect(askUpTo('soft.min.js', text).seems).toEqual(onLine(1, A_PASSWORD))
+  })
+
+  it('nothing behind the bound of the caller is judged', () => {
+    expect(askUpTo('notes.yml', PASSWORD_BEHIND, ABOVE.length).seems).toBeNull()
+    expect(askUpTo('notes.yml', PASSWORD_BEHIND, ABOVE.length + 30).seems).toEqual(onLine(4_001, A_PASSWORD))
+  })
+
+  it.each([
+    ['a zero byte', [0]],
+    ['two bytes that are no UTF-8', [0xff, 0xfe]],
+  ])('a file that is no plain text is judged as far as it is text: %s further on leaves what stands before it judged', (_, bad) => {
+    const bytes = Uint8Array.from([...bytesOf(PASSWORD_BEHIND), ...bytesOf('made up '), ...bad, ...bytesOf(` more\n${KEY_LINE}\n`)])
+    expect(askUpTo('sketch.png', bytes)).toEqual({ seems: onLine(4_001, A_PASSWORD), can: 'none', handed: null })
+    expect(askUpTo('sketch.png', Uint8Array.from([...bytesOf(ABOVE), ...bad, ...bytesOf(`\n${PASSWORD_LINE}\n`)])).seems).toBeNull()
+  })
+
+  it('a letter of two bytes that the bound of the caller splits leaves what stands before it judged, under the ending of a picture', () => {
+    const bytes = bytesOf(`${PASSWORD_BEHIND}${String.fromCodePoint(0xe9).repeat(10)}`)
+    expect(askUpTo('sketch.png', bytes, PASSWORD_BEHIND.length + 3).seems).toEqual(onLine(4_001, A_PASSWORD))
+  })
+
+  it.each([
+    ['under the ending of a picture', 'sketch.png', '', 'none'],
+    ['in a page that begins with the sign of a tag', 'page.html', '<!doctype html>\n', 'notText'],
+  ])('the mark of no UTF-8 written as a letter on the line that the bound of what is handed cuts leaves that line judged, %s', (_, name, begins, can) => {
+    const above = `${begins}${'run: echo made up\n'.repeat(3_320)}`
+    const line = above.split('\n').length
+    /** A file whose line `line` begins before the bound of what is handed, holds the written mark and `secret` behind it, and ends past the bound. */
+    const withMark = (secret: string): string => `${above}made${String.fromCodePoint(0xfffd)}up ${secret} ${'x'.repeat(400)}\n${'run: echo made up\n'.repeat(2_300)}`
+    const zeroFurtherOn = (secret: string): Uint8Array => Uint8Array.from([...bytesOf(withMark(secret)), 0, ...bytesOf(' more\n')])
+    const key = onLine(line, 'a private key', false)
+    expect(askUpTo(name, zeroFurtherOn(KEY_LINE))).toEqual({ seems: key, never: key, can, handed: null })
+    expect(askUpTo(name, zeroFurtherOn(PASSWORD_LINE)).seems).toEqual(onLine(line, A_PASSWORD))
+    const split = bytesOf(`${withMark(KEY_LINE)}${String.fromCodePoint(0xe9).repeat(10)}`)
+    expect(askUpTo(name, split, bytesOf(withMark(KEY_LINE)).length + 1).seems).toEqual(key)
   })
 })
