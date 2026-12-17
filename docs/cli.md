@@ -796,7 +796,7 @@ below, their box has said this instead.
       - Skill: copy 12 small files that teach Claude Code to use Superglass, into this folder:
           /home/ada/.claude/skills/superglass
       - Tools (MCP): run its own command once, so that Claude Code can open and change your diagrams:
-          /usr/local/bin/claude mcp add --scope user superglass -- node "/opt/superglass/cli/bin.js" mcp
+          /usr/local/bin/claude mcp add …
 
     ❯ Yes, set up both
       Only the skill

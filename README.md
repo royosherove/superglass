@@ -93,12 +93,9 @@ text. `export` takes the format from the file extension.
 
 ## Use it from an AI agent (MCP)
 
-Install Superglass globally or link it first, as above. At a terminal, `superglass start` first asks one
-question for each agent it finds on your computer, before the app opens: `Connect Claude Code to Superglass?`,
-with what a yes sets up and where, the skill and the tools (MCP). Choose with the arrow keys and Enter. In a
-script or in CI it asks nothing: `superglass start --set-up all` sets up everything, and
-`--set-up claude,kiro:tools` only what you name ([all the options](docs/cli.md#start-it-and-check-it-superglass-start-superglass-doctor)).
-To do it yourself, in any folder:
+Install Superglass globally or link it first, as above. At a terminal, `superglass start` first asks one question for each agent it finds on your computer, before the app opens:
+`Connect Claude Code to Superglass?`, with what a yes sets up and where, the skill and the tools (MCP). Choose with the arrow keys and Enter. In a script or in CI it asks nothing:
+`superglass start --set-up all` sets up everything ([the options](docs/cli.md#start-it-and-check-it-superglass-start-superglass-doctor)). To do it yourself, in any folder:
 
 ```bash
 superglass mcp --config
