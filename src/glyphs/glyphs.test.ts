@@ -41,6 +41,16 @@ describe('glyphs', () => {
     expect(hasGlyph('custom:data-file')).toBe(true)
   })
 
+  it('draws a sign of its own for a stack of files: a sheet with a folded corner in front and the edges of two more sheets behind it, each the same step up and to the right', () => {
+    expect(hasGlyph('custom:file-stack')).toBe(true)
+    const behind = CUSTOM_GLYPHS['custom:file-stack'].map(([, { d }]) => d ?? '').filter((d) => !d.endsWith('z') && d.length > 12)
+    const startOf = (d: string) => d.match(/^M(\d+) (\d+)/)!.slice(1).map(Number)
+    const edge = (d: string) => d.replace(/^M\d+ \d+V\d+/, '')
+    expect(behind).toHaveLength(2)
+    expect(edge(behind[0])).toBe(edge(behind[1]))
+    expect(startOf(behind[1]).map((at, axis) => at - startOf(behind[0])[axis])).toEqual([3, -3])
+  })
+
   it('copies no drawing of its own from the installed glyph library: no path of an own glyph longer than a short stroke is a path of an icon there', () => {
     const icons = fileURLToPath(new URL('../../node_modules/lucide-react/dist/esm/icons', import.meta.url))
     const theirs = new Set(readdirSync(icons).flatMap((file) => [...readFileSync(`${icons}/${file}`, 'utf8').matchAll(/\bd: "([^"]+)"/g)].map(([, d]) => d)))

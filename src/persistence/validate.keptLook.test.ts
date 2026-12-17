@@ -306,7 +306,7 @@ describe('a mark that no eye sees', () => {
   })
 
   it('stays in a label as it was written', () => {
-    const label = `${text(0x1f468, 0x200d, 0x1f469)} a${text(0xfe0f)}b${text(0xe0041)}c${text(0x200c)}d${text(0xe000)}e`
+    const label = `${text(0x1f468, 0x200d, 0x1f469)} a${text(0xfe0f)}b${text(0xe0100)}c${text(0x200c)}d${text(0xe000)}e`
     const input = full()
     at(input, 'nodes', 'n_a').label = label
     const { doc, warnings } = expectSound(input)

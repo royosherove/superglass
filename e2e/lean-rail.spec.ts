@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { PLACE_SAYS, SHAPE } from '../src/factory/words/leanLines.ts'
-import { nodeCount, openApp, settled, stageCentre, ui, viewAtRest } from './helpers.ts'
+import { nodeCount, openApp, pressIsOver, settled, stageCentre, ui, viewAtRest } from './helpers.ts'
 
 /*
  * THE SIMPLE UI (UI-v2) HAS NO RAIL (the owner's request 122, step 6 of its design): in the seven places and in
@@ -416,6 +416,7 @@ test('there and back (a guard): after the switch to the simple UI and back the c
   const railNow = async () => {
     await viewAtRest(page)
     const buttons = await page.locator(`${RAIL} button`).evaluateAll((all) => all.map((one) => one.getAttribute('aria-label') ?? one.getAttribute('title') ?? one.textContent))
+    await pressIsOver(page)
     await page.locator(`${RAIL} [data-rail="family"]`).first().focus()
     await page.keyboard.press('ArrowRight')
     const family = page.locator('.rail-flyout--tiles .rail-flyout__body')

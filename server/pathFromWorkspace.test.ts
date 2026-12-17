@@ -1,4 +1,4 @@
-import { chmod, copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { chmod, copyFile, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,8 +6,9 @@ import { createDocument } from '../src/model/defaults'
 import { itByTheClock } from '../src/testing/time'
 import { type RunningServer, startServer } from './app'
 import { HISTORY_FOLDER } from './history'
-import { byLastName, failureFromWorkspaceOn, fromWorkspaceOn, SAID_MOST } from './pathFromWorkspace'
+import { byLastName, failureFromWorkspaceOn, fromWorkspaceOn, SAID_MOST, wholeForLog } from './pathFromWorkspace'
 import { Exporter } from './render'
+import { logKept } from './testing/logKept'
 
 /*
  * A message of the server about a file names it from the workspace folder on, never from the root of the disk.
@@ -167,5 +168,85 @@ describe('an export whose browser cannot be started', () => {
     expect(refused).toBeInstanceOf(Error)
     expect((refused as Error).message).toMatch(/^This export needs headless Chromium, which could not be started \(browserType\.launch: Executable doesn't exist at [\w.-]+\)\. Install it with /)
     expect((refused as Error).message).not.toContain(ODD)
+  })
+})
+
+describe('the log of the server, on its own terminal', () => {
+  /** Text made from code points: a row never holds a mark that is not seen. */
+  const mark = (...points: number[]): string => String.fromCodePoint(...points)
+  const FILE_HEAD = 'Diagram file: cannot be opened: '
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  describe.skipIf(NOTHING_HELD_BACK)('about a diagram file that the system keeps shut', () => {
+    it('says in one line the failure as the system gave it, with the whole path of the file', async () => {
+      await shutToReaders('noread')
+      const lines = logKept()
+      expect((await call('GET', '/api/diagrams/noread')).status).toBe(422)
+      expect(lines).toEqual([`${FILE_HEAD}${JSON.stringify(`EACCES: permission denied, open '${fileOf('noread')}'`)}`])
+    })
+
+    it('says the whole path of a file that cannot be looked at, as a link that points at itself', async () => {
+      await symlink('loop.superglass.json', fileOf('loop'))
+      const lines = logKept()
+      expect((await call('GET', '/api/diagrams/loop')).status).toBe(422)
+      expect(lines).toHaveLength(1)
+      expect(lines[0].startsWith(`${FILE_HEAD}"ELOOP: `)).toBe(true)
+      expect(lines[0]).toContain(fileOf('loop'))
+    })
+
+    it('is returned by no route: what the log said leaves in no answer', async () => {
+      await shutToReaders('noread')
+      const lines = logKept()
+      const answers = [await call('GET', '/api/diagrams/noread'), await call('GET', '/api/diagrams'), await call('GET', '/api/diagrams/noread/history'), await call('POST', '/api/diagrams/noread/ops', { ops: [] })]
+      expect(lines.length).toBeGreaterThan(0)
+      for (const { text } of answers) {
+        expect(text).not.toContain(FILE_HEAD)
+        expect(text).not.toContain(ODD)
+      }
+    })
+
+    it('writes no line for a file that is refused for what it is: its answer never held a path from the root', async () => {
+      await mkdir(fileOf('folder'))
+      const lines = logKept()
+      expect((await call('GET', '/api/diagrams/folder')).status).toBe(422)
+      expect(lines).toEqual([])
+    })
+  })
+
+  describe('a text for a line of it', () => {
+    it('stands on one line between quotes, with a line break, a control and a mark that turns the direction written out', () => {
+      expect(wholeForLog(`a${mark(0x0a)}b${mark(0x1b)}[2J${mark(0x202e)}c`)).toBe('"a\\nb\\u001b[2J\\u202ec"')
+    })
+
+    it('keeps a path from the root of the disk whole', () => {
+      expect(wholeForLog("open '/srv/ws/a.superglass.json'")).toBe('"open \'/srv/ws/a.superglass.json\'"')
+    })
+
+    it('is cut at the bound of a failure\'s text, with the mark of the cut', () => {
+      expect(wholeForLog(`${'x'.repeat(SAID_MOST)}y`)).toBe(`"${'x'.repeat(SAID_MOST)}${mark(0x2026)}"`)
+    })
+  })
+
+  describe('about an export whose browser cannot be started', () => {
+    it('says in one line the whole failure, with where the browser was looked for', async () => {
+      vi.stubEnv('PLAYWRIGHT_BROWSERS_PATH', path.join(root, ODD, 'no-browsers'))
+      const lines = logKept()
+      const exporter = new Exporter({ appUrl: () => running.url, files: dir })
+      const refused: unknown = await exporter.export(createDocument('Drawn'), 'png').catch((error: unknown) => error)
+      await exporter.close()
+      const head = 'Export: the browser could not be started: '
+      expect(lines).toHaveLength(1)
+      expect(lines[0].startsWith(head)).toBe(true)
+      expect(lines[0]).not.toMatch(/[\n\r]/)
+      const failure = JSON.parse(lines[0].slice(head.length)) as string
+      expect(failure.split('\n').length).toBeGreaterThan(1)
+      // Playwright reads where its browsers lie once in a process: the folder may be the one of an earlier row of this file.
+      expect(failure.split('\n')[0]).toContain("Executable doesn't exist at ")
+      expect(failure.split('\n')[0]).toContain(path.join(ODD, 'no-browsers', 'chromium'))
+      expect((refused as Error).message).not.toContain(ODD)
+    })
   })
 })

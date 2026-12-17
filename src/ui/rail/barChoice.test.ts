@@ -48,11 +48,11 @@ afterEach(() => {
 })
 
 describe('the packs that a person ticked for the left bar', () => {
-  it('are, before a choice, every pack but Flow, Architecture, the pack that holds only zones and the packs that say they stay off, “Network” and “Files and programs” among them, in the bar’s order', async () => {
+  it('are, before a choice, every pack but Flow, Architecture, the pack that holds only zones and the packs that say they stay off, “Network”, “Files and programs” and “Data platforms” among them, in the bar’s order', async () => {
     const { onBar } = await loaded()
     expect(onBar()).toEqual(BEFORE_A_CHOICE)
-    expect(onBar()).toHaveLength(FOLDERS.length - 8)
-    expect(onBar().filter((name) => name === 'Flow' || name === 'Architecture' || name === 'Cloud' || name === 'Cloudflare services' || name === 'Azure services' || name === 'Google Cloud services' || name === 'Network' || name === 'Files and programs')).toEqual([])
+    expect(onBar()).toHaveLength(FOLDERS.length - 9)
+    expect(onBar().filter((name) => name === 'Flow' || name === 'Architecture' || name === 'Cloud' || name === 'Cloudflare services' || name === 'Azure services' || name === 'Google Cloud services' || name === 'Network' || name === 'Files and programs' || name === 'Data platforms')).toEqual([])
   })
 
   it('keeps each tick under one key of this browser, true or false for a pack’s folder, and draws again whoever shows the bar', async () => {
@@ -77,7 +77,7 @@ describe('the packs that a person ticked for the left bar', () => {
     expect(onBar()).toEqual([])
     expect(Object.values(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, boolean>)).toEqual(FOLDERS.map(() => false))
     tick(FOLDERS, true)
-    expect(onBar()).toEqual([...BEFORE_A_CHOICE.slice(0, -3), 'Flow', 'Architecture', 'C4 model', 'Open Factory Spec', 'Cloud', 'Abstract bindings', 'Cloudflare services', 'Azure services', 'Google Cloud services', 'Network', 'Files and programs'])
+    expect(onBar()).toEqual([...BEFORE_A_CHOICE.slice(0, -3), 'Flow', 'Architecture', 'C4 model', 'Open Factory Spec', 'Cloud', 'Abstract bindings', 'Cloudflare services', 'Azure services', 'Google Cloud services', 'Network', 'Files and programs', 'Data platforms'])
     expect(onBar()).toHaveLength(FOLDERS.length)
   })
 

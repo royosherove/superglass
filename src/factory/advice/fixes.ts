@@ -1128,6 +1128,8 @@ function forStartsNothing(c: Ctx): Fix[] {
         if (!edge) return { nodes: [], edges: [] }
         setLink(edge, { role: 'flow' })
         Object.assign(edge.style, edgeLookForRole('flow'))
+        // The ends are a hand-off's now: none of them counts as chosen any more, and they follow what it is.
+        delete edge.headsSaid
         // A connector whose data flow was turned off in Basic carries nothing there either: it is on again.
         if (edge.flow && edge.flow.enabled === false) edge.flow.enabled = true
         return { nodes: [], edges: [edge.id] }

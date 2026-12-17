@@ -9,7 +9,7 @@ import { FIRST_DRAWING } from './kept/firstDrawing'
 import { loadMap } from './map'
 import type { DefinitionMap } from './map'
 import { MOST, leftOutSaid } from './said'
-import { MADE_UP_MAP, UNSEEN_LETTER, UNSEEN_TAGS, UNSEEN_TAGS_SAID, noSuchValueSaid, notAlongSaid, standsElsewhereSaid } from './testing'
+import { MADE_UP_MAP, UNSEEN_LETTER, UNSEEN_PAIRS, UNSEEN_PAIRS_SAID, noSuchValueSaid, notAlongSaid, standsElsewhereSaid } from './testing'
 import { CARD_LABEL, DEFINITION_FILE_END, writeDefinition } from './write'
 import type { Written } from './write'
 
@@ -786,11 +786,11 @@ describe("a stranger's words", () => {
   })
 
   it.each([
-    ['has no value', `{ a${UNSEEN_TAGS}b }`],
-    ['stands twice', `{ a${UNSEEN_TAGS}b: 1, a${UNSEEN_TAGS}b: 2 }`],
+    ['has no value', `{ a${UNSEEN_PAIRS}b }`],
+    ['stands twice', `{ a${UNSEEN_PAIRS}b: 1, a${UNSEEN_PAIRS}b: 2 }`],
   ])('are said by the numbers of their letters that nobody sees where a key in braces %s, in a need of a slot', (why, typed) => {
     const file = written([slot('store', 'Uploads', { is: 'durable-store', 'needs.retention': typed })])
-    expect(file.leftOut).toEqual([`"Uploads": "retention" is "${typed.replaceAll(UNSEEN_TAGS, UNSEEN_TAGS_SAID)}". The key "a${UNSEEN_TAGS_SAID}b" ${why}.`])
+    expect(file.leftOut).toEqual([`"Uploads": "retention" is "${typed.replaceAll(UNSEEN_PAIRS, UNSEEN_PAIRS_SAID)}". The key "a${UNSEEN_PAIRS_SAID}b" ${why}.`])
     expect(file.leftOut.join(' ')).not.toMatch(UNSEEN_LETTER)
   })
 

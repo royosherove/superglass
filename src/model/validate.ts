@@ -64,7 +64,7 @@ import { HOME_LOOP_BENDS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, homeLoopBends, homeLo
 import type { HomeLoopTrip, LostMember, NoHomeLoop } from './homeLoop'
 import { newId } from './ids'
 import { keepSheet } from './layerSheet'
-import { cleanText } from './line'
+import { cleanText, cutTo } from './line'
 import { isLinkText, LINK_MAX_LENGTH } from './linkedDiagram'
 import { HEADS_SAID } from './headsSaid'
 import { LINE_MEANINGS } from './lineMeaning'
@@ -351,12 +351,6 @@ function own(raw: Raw, key: string): unknown {
   return value === null ? undefined : value
 }
 
-/** The first `length` characters of a text, without leaving half of a surrogate pair at the end. */
-function clip(text: string, length: number): string {
-  const last = text.charCodeAt(length - 1)
-  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? length - 1 : length)
-}
-
 /**
  * What no sentence carries, and no text that is kept without being known: controls of both kinds, the separators
  * that break a line, and every mark that no eye sees. Those are the format marks (a zero-width space or joiner, a
@@ -369,7 +363,7 @@ const NEVER_SAID = /[\p{Cc}\p{Cf}\p{Co}\p{Default_Ignorable_Code_Point}\u2028\u2
 
 /** A string quoted for a warning: short and on one line, whatever the file contained. */
 function quote(text: string): string {
-  const short = text.length > 40 ? `${clip(text, 40)}…` : text
+  const short = text.length > 40 ? `${cutTo(text, 40)}…` : text
   return `"${short.replace(NEVER_SAID, ' ')}"`
 }
 
@@ -537,7 +531,7 @@ function text(maxLength: number, mode: 'label' | 'name' | 'line'): Coerce<string
     let out = cleanText(raw, mode)
     if (out !== raw) note = 'contained control characters, which were removed'
     if (out.length > maxLength) {
-      out = clip(out, maxLength)
+      out = cutTo(out, maxLength)
       note = `was too long, shortened to ${characters(maxLength)}`
     }
     if (mode === 'name' && out.trim() === '') return { ok: false, note: 'was empty' }
@@ -555,7 +549,7 @@ const stateText: Coerce<string> = (value) => {
   const whole = stateOf(read.value)
   if (whole === undefined) return { ok: false, note: 'was empty' }
   if (whole.length <= STATE_MAX_LENGTH) return { ok: true, value: whole, note: read.note }
-  const first = clip(whole, STATE_MAX_LENGTH)
+  const first = cutTo(whole, STATE_MAX_LENGTH)
   const kept = stateOf(first)
   if (kept === undefined) return { ok: false, note: `was too long, and its first ${characters(first.length)} show nothing` }
   return { ok: true, value: kept, note: `was too long, shortened to ${characters(kept.length)}` }

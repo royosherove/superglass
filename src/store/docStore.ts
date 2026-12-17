@@ -370,6 +370,8 @@ const UNSAID_IN_EDGE_STYLE = ['fontSize', 'textColor', 'textBackground'] as cons
 function applyEdgePatch(edge: EdgeItem, patch: EdgePatch): void {
   const { style, flow, source, target, factory, ...rest } = patch
   Object.assign(edge, rest)
+  // A patch that gives the chosen ends back leaves no key behind.
+  if (edge.headsSaid === undefined) delete edge.headsSaid
   // A text that is emptied forgets where a person put it along the line: a text set later stands where the app puts it.
   if (rest.label === '') delete edge.labelAlong
   if (style) Object.assign(edge.style, style)

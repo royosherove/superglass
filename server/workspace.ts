@@ -47,8 +47,9 @@ export class WorkspaceError extends Error {
   /** For a refused op: its index in the batch. */
   readonly opIndex?: number
 
-  constructor(code: WorkspaceErrorCode, message: string, details: { revision?: number; opIndex?: number } = {}) {
-    super(message)
+  /** `details.cause` is the failure of the system behind the refusal, kept as the error's cause for the log of whoever serves the workspace: no message holds it. */
+  constructor(code: WorkspaceErrorCode, message: string, details: { revision?: number; opIndex?: number; cause?: unknown } = {}) {
+    super(message, details.cause === undefined ? undefined : { cause: details.cause })
     this.name = 'WorkspaceError'
     this.code = code
     this.status = { 'not-found': 404, conflict: 409, exists: 409, invalid: 400, unreadable: 422 }[code]
@@ -201,9 +202,9 @@ function notOpened(found: Stats): string | undefined {
 /** A diagram's file named for a message: its id on one line and in letters alone, since a file's name may hold a mark, then the ending that the file has. */
 const fileSaid = (id: string, name: string): string => `${showLines(id) === id ? id : show(id)}${name.slice(id.length)}`
 
-/** The one place of what is said of a diagram's file that cannot be opened, and why. */
-const cannotBeOpened = (id: string, file: string, why: string): WorkspaceError =>
-  new WorkspaceError('unreadable', `${fileSaid(id, path.basename(file))} cannot be opened: ${why}`)
+/** The one place of what is said of a diagram's file that cannot be opened, and why; `cause` is the failure of the system where it gave one. */
+const cannotBeOpened = (id: string, file: string, why: string, cause?: unknown): WorkspaceError =>
+  new WorkspaceError('unreadable', `${fileSaid(id, path.basename(file))} cannot be opened: ${why}`, { cause })
 
 /**
  * Why an error says that a file is not read: its first line, in letters alone, since it may quote a few letters of
@@ -370,7 +371,7 @@ export class Workspace {
       info = await stat(file)
     } catch (error) {
       // What stands under the name and cannot be looked at, as a link that points at itself, is one file that cannot be opened: nothing is kept of it.
-      if (!isMissing(error)) throw cannotBeOpened(id, file, whyOf(error, this.dir))
+      if (!isMissing(error)) throw cannotBeOpened(id, file, whyOf(error, this.dir), error)
       this.refusals.delete(id)
       if (known) {
         this.entries.delete(id)
@@ -398,7 +399,7 @@ export class Workspace {
     } catch (error) {
       if (isMissing(error)) throw new WorkspaceError('not-found', `There is no diagram called ${showId(id)} in the workspace.`)
       // Where the system gave no bytes nothing is kept: the next ask tries the file again.
-      throw error instanceof PastBound ? await refuse(TOO_LARGE) : cannotBeOpened(id, file, whyOf(error, this.dir))
+      throw error instanceof PastBound ? await refuse(TOO_LARGE) : cannotBeOpened(id, file, whyOf(error, this.dir), error)
     }
     let parsed
     try {

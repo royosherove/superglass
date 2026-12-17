@@ -17,6 +17,7 @@ import {
   unshownExplanations,
   withoutUnshown,
 } from './explanation'
+import { hasTagMark, regionFlag, tagLetters } from './testing/tagBlock'
 import type { ArchDocument, Explanation, ExplanationBlock } from './types'
 import { LIMITS, parseDocument, serializeDocument } from './validate'
 
@@ -192,6 +193,13 @@ describe('explanations in a file', () => {
       explainItems(d, d.diagrams?.g_a ?? d, ['in'], [], 'x_1')
       explainItems(d, d, ['b'], [], { id: 'x_2', blocks: text('Other', { strong: true, code: true }) })
     })
+
+  it('a file whose card holds a word in tag letters is read without them: the flag of a region stays', () => {
+    const file = serializeDocument(explainedDrawing()).replace('"Other"', JSON.stringify(`Oth${tagLetters('a hidden word')}er ${regionFlag('gbeng')}`))
+    const read = serializeDocument(parseDocument(file).doc)
+    expect(read).toContain(`"Other ${regionFlag('gbeng')}"`)
+    expect(hasTagMark(read.replaceAll(regionFlag('gbeng'), ''))).toBe(false)
+  })
 
   it('a drawing with shared explanations is written and read back as it was, with no repair', () => {
     const doc = explainedDrawing()

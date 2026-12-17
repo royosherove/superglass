@@ -595,9 +595,11 @@ describe('the bend points', () => {
 
 describe('in AI factory, a look that follows a role', () => {
   const HAND_OFF = 'e_new_ticket_to_agent'
-  const FOLLOWS =
-    'Dashes, width and ends follow what this connector is in a run until you change one here: after that it keeps your look.'
+  const FOLLOWS = 'Dashes, width and ends follow what this connector is in a run until you change one here.'
   const KEPT = 'This connector keeps the look you gave it.'
+  const END_STAYS =
+    'The end you chose stays. Dashes, width and the other end follow what this connector is in a run. Look of its role makes that end follow again.'
+  const ENDS_STAY = 'The ends you chose stay. Dashes and width follow what this connector is in a run. Look of its role makes the ends follow again.'
   const sentence = () => roleLook()?.querySelector('p')?.textContent
   const back = () => roleLook()?.querySelector('button') ?? null
 
@@ -646,27 +648,33 @@ describe('in AI factory, a look that follows a role', () => {
     expect(doc()).toBe(styled)
   })
 
-  it('says the same in the Arrowheads popover, and a changed end ends the following', () => {
+  it('says the same in the Arrowheads popover, and that an end chosen there stays while the rest follows', () => {
     select([HAND_OFF])
     press(button('Arrowheads'))
     expect(sentence()).toBe(FOLLOWS)
     press(pictures()[2])
     expect(doc().edges[HAND_OFF].style.arrowStart).toBe('dot')
-    expect(sentence()).toBe(KEPT)
+    expect(sentence()).toBe(END_STAYS)
     press(back())
     expect(doc().edges[HAND_OFF].style.arrowStart).toBe('none')
     expect(sentence()).toBe(FOLLOWS)
   })
 
-  it('stops following at a click on "Arrow at both ends", and follows again after the second click', () => {
+  it('says that both ends stay after a click on "Arrow at both ends" and after the second click, until the look of its role is taken', () => {
     select([HAND_OFF])
     press(button('Arrowheads'))
     expect(sentence()).toBe(FOLLOWS)
     press(button(BOTH_ENDS))
     expect(doc().edges[HAND_OFF].style).toMatchObject({ arrowStart: 'arrow', arrowEnd: 'arrow' })
-    expect(sentence()).toBe(KEPT)
+    expect(sentence()).toBe(ENDS_STAY)
+    // The second click lays the ends a hand-off is made with, and they are chosen still: they stay until the button gives them back.
     press(button(BOTH_ENDS))
+    expect(doc().edges[HAND_OFF]).toMatchObject({ style: { arrowStart: 'none', arrowEnd: 'arrow' }, headsSaid: 'both' })
+    expect(sentence()).toBe(ENDS_STAY)
+    press(back())
+    expect('headsSaid' in doc().edges[HAND_OFF]).toBe(false)
     expect(sentence()).toBe(FOLLOWS)
+    expect(back()).toBeNull()
   })
 
   it('goes on following through a change of kind and of colour', () => {
@@ -683,9 +691,7 @@ describe('in AI factory, a look that follows a role', () => {
     const others = ['e_agent_to_pull_request', 'e_agent_to_llm_gateway']
     select([HAND_OFF, ...others])
     press(button(CONNECTOR_DASHES))
-    expect(sentence()).toBe(
-      'Dashes, width and ends follow what these connectors are in a run until you change one here: after that they keep your look.',
-    )
+    expect(sentence()).toBe('Dashes, width and ends follow what these connectors are in a run until you change one here.')
     act(() => useDoc.getState().updateEdge(HAND_OFF, { style: { dash: 'dashed' } }))
     expect(sentence()).toBe('1 of these 3 connectors keeps the look you gave it.')
     expect(back()?.textContent).toBe('Look of their roles')

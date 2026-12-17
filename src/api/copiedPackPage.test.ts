@@ -232,11 +232,11 @@ This folder holds example.superglass.json. Open it in Superglass with File > Ope
   })
 
   it('writes a mark that nobody sees by its number wherever a pack has one, and keeps the joiner and the selector that a sign of several parts needs', () => {
-    const [tag, filler, joiner, selector] = [0xe0041, 0x3164, 0x200d, 0xfe0f].map((code) => String.fromCodePoint(code))
-    const page = copiedPackPage(card({ name: `a${tag}b`, author: `c${filler}d`, icons: 2 }), [shape('s', { name: `e${tag}f`, hint: `g${filler}h` })], { icons: [`i${tag}j`, `k${joiner}l${selector}`] })
+    const [variant, filler, joiner, selector] = [0xe0100, 0x3164, 0x200d, 0xfe0f].map((code) => String.fromCodePoint(code))
+    const page = copiedPackPage(card({ name: `a${variant}b`, author: `c${filler}d`, icons: 2 }), [shape('s', { name: `e${variant}f`, hint: `g${filler}h` })], { icons: [`i${variant}j`, `k${joiner}l${selector}`] })
     expect(showLines(page)).toBe(page)
-    expect(page).toContain(`# a${showLines(tag)}b\n`)
-    expect(page).toContain(`> i${showLines(tag)}j, k${joiner}l${selector}\n`)
+    expect(page).toContain(`# a${showLines(variant)}b\n`)
+    expect(page).toContain(`> i${showLines(variant)}j, k${joiner}l${selector}\n`)
   })
 
   it('says nothing about a folder of pictures that has no pack file: what the app says of such a folder is not the pack\'s word', () => {
@@ -388,8 +388,8 @@ describe('a text of a pack that holds a dollar sign, on the page of the pack', (
   })
 
   it('writes a mark that nobody sees by its number inside a span as outside one', () => {
-    const tag = String.fromCodePoint(0xe0041)
-    expect(asName(`a${tag}${DOLLAR}b`)).toBe(`${TICK}a${showLines(tag)}${DOLLAR}b${TICK}`)
+    const variant = String.fromCodePoint(0xe0100)
+    expect(asName(`a${variant}${DOLLAR}b`)).toBe(`${TICK}a${showLines(variant)}${DOLLAR}b${TICK}`)
   })
 
   it('leaves no dollar sign of a pack outside a span, and every span holds its text to the letter', () => {

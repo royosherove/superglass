@@ -162,7 +162,7 @@ describe('setDecision: what is refused, and nothing is written', () => {
     ['a zero-width space', '\u200b', '\\u200b'],
     ['a mark that turns the writing', '\u202e', '\\u202e'],
     ['a soft hyphen', '\u00ad', '\\u00ad'],
-    ['a tag', '\u{e0041}', '\\udb40\\udc41'],
+    ['a selector of a variant', '\u{e0100}', '\\udb40\\udd00'],
     ['half of a pair', '\ud83d', '\\ud83d'],
     ['a separator of lines', '\u2028', '\\u2028'],
     ['a separator of paragraphs', '\u2029', '\\u2029'],

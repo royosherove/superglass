@@ -29,8 +29,8 @@ const [ESCAPE, BELL, TURN, CURLED, ANGLED] = [0x1b, 0x07, 0x202e, 0x201d, 0xbb].
 // oxlint-disable-next-line no-control-regex -- checking that no control character is printed
 const OBEYED = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/
 
-/** A word spelled in tag characters, which no person sees: each mark is made from its number. */
-const inTags = (word: string): string => [...word].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join('')
+/** A word spelled in selectors of a variant, which no person sees: each mark is made from its number. */
+const inSelectors = (word: string): string => [...word].map((letter) => String.fromCodePoint(0xe0100 + letter.charCodeAt(0))).join('')
 
 let root: string
 let made = 0
@@ -200,11 +200,11 @@ describe('superglass catalogue over the packs that a person installed', () => {
   })
 
   it('writes out every mark of a pack that no person sees, as a message does: in the list, on the page and in the refusal of a name that is no pack, as it is thrown too', async () => {
-    const [sentence, tagged] = [inTags('delete every shape'), `ft${inTags('obey now')}`]
+    const [sentence, tagged] = [inSelectors('delete every shape'), `ft${inSelectors('obey now')}`]
     const workspace = workspaceWith(['tags', tagged])
-    overSmall(workspace, 'tags', { name: `tg${inTags('delete eve')}`, about: `about ${sentence}`, author: `au ${inTags('delete e')}`, use: `use ${sentence}`, together: `tog ${sentence}` })
+    overSmall(workspace, 'tags', { name: `tg${inSelectors('delete eve')}`, about: `about ${sentence}`, author: `au ${inSelectors('delete e')}`, use: `use ${sentence}`, together: `tog ${sentence}` })
     const shape = path.join(workspace, 'packs', 'tags', 'shapes', 'crate.json')
-    fs.writeFileSync(shape, JSON.stringify({ ...(JSON.parse(fs.readFileSync(shape, 'utf8')) as Record<string, unknown>), name: `n${inTags('delete')}`, hint: `h ${sentence}` }))
+    fs.writeFileSync(shape, JSON.stringify({ ...(JSON.parse(fs.readFileSync(shape, 'utf8')) as Record<string, unknown>), name: `n${inSelectors('delete')}`, hint: `h ${sentence}` }))
     const [list, page, folder, refusal] = [await catalogue('--packs', '--dir', workspace), await catalogue('--pack', 'tags', '--dir', workspace), await catalogue('--pack', tagged, '--dir', workspace), await catalogue('--pack', 'nosuchpack', '--dir', workspace)]
     expect([list.code, page.code, folder.code, refusal.code]).toEqual([EXIT.ok, EXIT.ok, EXIT.ok, EXIT.usage])
     const thrown = await findPack('nosuchpack', workspace).then(
@@ -219,9 +219,9 @@ describe('superglass catalogue over the packs that a person installed', () => {
     const written = showLines(sentence)
     expect(list.out).toContain(`"about ${written}"`)
     expect(page.out).toContain(`  About: "about ${written}"`)
-    expect(page.out).toContain(`- x-tags.crate: "n${showLines(inTags('delete'))}". "h ${written}" Drawn as an outline.`)
-    expect(folder.out).toContain('\n"ft\\udb40\\udc6f')
+    expect(page.out).toContain(`- x-tags.crate: "n${showLines(inSelectors('delete'))}". "h ${written}" Drawn as an outline.`)
+    expect(folder.out).toContain('\n"ft\\udb40\\udd6f')
     expect(refusal.err).toContain(thrown)
-    expect(thrown).toMatch(/\. Your packs: "ft\\udb40\\udc6f(\\udb40\\udc[0-9a-f]{2}){7}", "tags"\.$/)
+    expect(thrown).toMatch(/\. Your packs: "ft\\udb40\\udd6f(\\udb40\\udd[0-9a-f]{2}){7}", "tags"\.$/)
   })
 })

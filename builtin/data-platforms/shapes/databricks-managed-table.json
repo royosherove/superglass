@@ -1,0 +1,11 @@
+{
+  "name": "Databricks managed table",
+  "hint": "A Delta table that Unity Catalog manages",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "plain": true,
+  "style": { "fill": "#ff3621" },
+  "size": { "width": 250, "depth": 80 },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4480
+}

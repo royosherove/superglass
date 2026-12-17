@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { READ_AS_FIXED } from '../src/stageRoom/ranks.ts'
 import { exampleCard } from './exampleCard.ts'
-import { openApp, viewAtRest } from './helpers.ts'
+import { openApp, pressIsOver, viewAtRest } from './helpers.ts'
 import { win } from './phasesWindow.ts'
 
 /*
@@ -118,6 +118,7 @@ for (const { ui, query, popUp } of STARTS) {
     for (const phase of PHASES) {
       if (phase !== PHASES[0]) {
         if (popUp) {
+          await pressIsOver(page)
           await next.focus()
           await page.keyboard.press('Enter')
         } else {

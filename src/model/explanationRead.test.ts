@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { wordsOf } from './explanation'
 import { EXPLAIN_LIMITS, linkOf, linkWords, notArrivedWhole, readExplanation } from './explanationRead'
+import { hasTagMark, regionFlag, tagLetters } from './testing/tagBlock'
 import type { Explanation, ExplanationBlock } from './types'
 
 const u = (hex: string): string => String.fromCharCode(Number.parseInt(hex, 16))
@@ -179,5 +180,39 @@ describe('explanations that arrive with items that show them (a paste)', () => {
     const loose = { id: 'x_2', blocks: [{ block: 'list', items: ['one', 'two'] }] }
     expect(notArrivedWhole({ x_1: WORDS, x_2: loose }, { x_1: WORDS, x_2: { id: 'x_2', blocks: readExplanation(loose).blocks } })).toBe(0)
     expect(notArrivedWhole({}, {})).toBe(0)
+  })
+})
+
+describe('the words of a card and the marks that nobody sees', () => {
+  const UNSEEN_READ = 'A line break or a mark that is not seen was read as a space.'
+
+  it('keeps no tag letter of a run: the words stand as they are seen', () => {
+    expect(readExplanation(text(`Card b${tagLetters('a hidden word')} z, s${tagLetters('x')}een`))).toEqual({ blocks: text('Card b z, seen'), notes: [], unknown: [] })
+  })
+
+  it('keeps the flag of a region and no tag letter after it', () => {
+    for (const region of ['gbeng', 'gbsct', 'gbwls']) expect(readExplanation(text(`Made in ${regionFlag(region)}${tagLetters('hidden')}`)).blocks).toEqual(text(`Made in ${regionFlag(region)}`))
+  })
+
+  it('keeps what a person writes with beside a tag letter: joined emoji, a Persian joiner, the selector of an emoji', () => {
+    const written = [`${String.fromCodePoint(0x1f469)}${u('200d')}${String.fromCodePoint(0x1f467)}`, `${u('645')}${u('200c')}${u('6cc')}`, `${u('2764')}${u('fe0f')}`].join(' ')
+    expect(readExplanation(text(`${written}${tagLetters('x')}`))).toEqual({ blocks: text(written), notes: [], unknown: [] })
+  })
+
+  it('reads the word joiner, the unseen signs of mathematics and the withdrawn format marks as a space', () => {
+    for (const mark of ['2060', '2061', '2062', '2063', '2064', '206a', '206b', '206c', '206d', '206e', '206f']) {
+      expect(readExplanation(text(`2${u(mark)}x`)), mark).toEqual({ blocks: text('2 x'), notes: [UNSEEN_READ], unknown: [] })
+    }
+  })
+
+  it('leaves the flag of a region out whole where the words are cut inside it', () => {
+    const words = 'w'.repeat(EXPLAIN_LIMITS.text - 3)
+    expect(readExplanation(text(`${words}${regionFlag('gbwls')}`)).blocks).toEqual(text(words))
+  })
+
+  it('lets no two halves of a tag letter meet where the mark between them is read as a space', () => {
+    const [first, second] = tagLetters('A').split('')
+    const { blocks } = readExplanation(text(`a${first}${u('200b')}${second}${first}${first}${second}b`))
+    expect(hasTagMark(JSON.stringify(blocks))).toBe(false)
   })
 })

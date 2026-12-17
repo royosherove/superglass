@@ -2785,6 +2785,17 @@ const PROGRAMS_UNDER_A_COMMAND: readonly FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'cli tool', [c('programs-cli-tool'), c('mcp-server')], 'leads for its whole name, and the shape that led for those two words before it came stands right under it'),
 ]
 
+/**
+ * Three shapes of the pack "Data platforms": letters that begin a name or a word of a hint of theirs, and for which an older shape led. The older shape
+ * keeps its row, in Basic too, and the new shape stands right under it.
+ */
+const DATA_PLATFORM_STEPS_ASIDE = 'steps aside for the older shape that led for these letters before the shape came, and stands right under it'
+const DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE: readonly FirstRows[] = [
+  ...inStates(['B0', 'BASIC'], 'azure data', [c('azure-sql-database'), c('azure-data-explorer')], DATA_PLATFORM_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'ingestion', [c('aws-res-redshift-streaming-ingestion'), c('edelbyte-table')], DATA_PLATFORM_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'datase', [c('aws-res-file-cache-s3-linked-datasets'), c('dataset')], DATA_PLATFORM_STEPS_ASIDE),
+]
+
 export const FIRST_ROWS: readonly FirstRows[] = [
   ...ALL_LAYERS_PUT_BACK,
   ...HIDING_A_LAYER_HERE,
@@ -2804,7 +2815,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...A_PERSONS_SETTINGS,
   ...A_QUESTIONS_OPENING_WORDS,
   ...A_SHAPE_CONNECTED_TO_ITSELF,
-  ...A_TABLE_AMONG_THE_SHAPES, ...MEASURES_UNDER_A_COMMAND, ...PROGRAMS_UNDER_A_COMMAND,
+  ...A_TABLE_AMONG_THE_SHAPES, ...MEASURES_UNDER_A_COMMAND, ...PROGRAMS_UNDER_A_COMMAND, ...DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE,
   ...BASIC,
   ...EVERYDAY_WORDS,
   ...FILES_FOR_A_MESSAGE,

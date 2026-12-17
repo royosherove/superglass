@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp } from './helpers.ts'
+import { openApp, pressIsOver } from './helpers.ts'
 
 /**
  * The far left of a layer's see-through slider leaves nothing of its sheet but a striped outer edge and its name
@@ -82,6 +82,7 @@ test.describe('the far left of a layer’s see-through slider', () => {
     await expect.poll(() => sheetInHand(page)).toMatchObject({ surface: false, wash: null, striped: true, tag: true })
 
     // One step right, by the Right arrow: the layer keeps nothing again, and its sheet is the glass sheet it was.
+    await pressIsOver(page)
     await slider.focus()
     await page.keyboard.press('ArrowRight')
     await expect(slider).toHaveAttribute('aria-valuenow', '0')

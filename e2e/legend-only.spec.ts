@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { chordOf, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { chordOf, openApp, pressIsOver, shapeOnPage, viewAtRest } from './helpers.ts'
 import { PLAY_KEY, pressChord, tellPlatform } from './keys.ts'
 import type { Platform } from './keys.ts'
 
@@ -82,6 +82,7 @@ async function drawn(page: Page, wanted?: number): Promise<Drawn> {
 
 /** Reaches a line by Tab: the keyboard is put on the first line of the list, steps back out of the list and walks in again. */
 async function tabTo(page: Page, target: ReturnType<typeof line>): Promise<void> {
+  await pressIsOver(page)
   await block(page).getByRole('button').first().focus()
   await page.keyboard.press('Shift+Tab')
   for (let i = 0; i < 5 && !(await target.evaluate((button) => button === document.activeElement)); i++) await page.keyboard.press('Tab')

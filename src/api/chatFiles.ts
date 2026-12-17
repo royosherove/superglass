@@ -1,3 +1,4 @@
+import { withoutTagMarks } from '../model/line'
 import { UNSEEN } from './factoryText'
 
 /**
@@ -21,9 +22,9 @@ export function fileName(written: string): string {
   return cleaned(written.split(/[/\\]/).at(-1) ?? '')
 }
 
-/** A name with no unseen mark and no break of the line, cut to a length. */
+/** A name with no unseen mark, no mark of the tag block and no break of the line, cut to a length. */
 function cleaned(name: string): string {
-  return Array.from(name.replace(UNSEEN, '').replace(LINE_BREAK, '')).slice(0, MOST_FILE_NAME).join('')
+  return Array.from(withoutTagMarks(name.replace(UNSEEN, '').replace(LINE_BREAK, ''))).slice(0, MOST_FILE_NAME).join('')
 }
 
 /**

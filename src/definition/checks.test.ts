@@ -9,7 +9,7 @@ import { SECOND_DRAWING } from './kept/secondDrawing'
 import { loadMap } from './map'
 import type { DefinitionMap } from './map'
 import { MOST } from './said'
-import { MADE_UP_MAP, UNSEEN_LETTER, UNSEEN_TAGS, UNSEEN_TAGS_SAID, noSuchValueSaid } from './testing'
+import { MADE_UP_MAP, UNSEEN_LETTER, UNSEEN_PAIRS, UNSEEN_PAIRS_SAID, noSuchValueSaid } from './testing'
 import { DEFINITION_FILE_END, writeDefinition } from './write'
 import type { Written } from './write'
 
@@ -339,13 +339,13 @@ describe('the words of a stranger in a standing check', () => {
   })
 
   it.each([
-    ['how often it runs', 'every', 'has no value', `{ a${UNSEEN_TAGS}b }`],
-    ['how often it runs', 'every', 'stands twice', `{ a${UNSEEN_TAGS}b: 1, a${UNSEEN_TAGS}b: 2 }`],
-    ['a value of it', 'with.max-age', 'has no value', `{ a${UNSEEN_TAGS}b }`],
-    ['a value of it', 'with.max-age', 'stands twice', `{ a${UNSEEN_TAGS}b: 1, a${UNSEEN_TAGS}b: 2 }`],
+    ['how often it runs', 'every', 'has no value', `{ a${UNSEEN_PAIRS}b }`],
+    ['how often it runs', 'every', 'stands twice', `{ a${UNSEEN_PAIRS}b: 1, a${UNSEEN_PAIRS}b: 2 }`],
+    ['a value of it', 'with.max-age', 'has no value', `{ a${UNSEEN_PAIRS}b }`],
+    ['a value of it', 'with.max-age', 'stands twice', `{ a${UNSEEN_PAIRS}b: 1, a${UNSEEN_PAIRS}b: 2 }`],
   ])('a key in braces in the place of %s (%s) that %s is said by the numbers of its letters that nobody sees', (_, fact, why, typed) => {
     const file = written(check('Drift', { check: 'evidence-fresh', 'on-break': 'stop', [fact]: typed }))
-    expect(file.leftOut).toEqual([`"Drift": "${fact}" is "${typed.replaceAll(UNSEEN_TAGS, UNSEEN_TAGS_SAID)}". The key "a${UNSEEN_TAGS_SAID}b" ${why}.`])
+    expect(file.leftOut).toEqual([`"Drift": "${fact}" is "${typed.replaceAll(UNSEEN_PAIRS, UNSEEN_PAIRS_SAID)}". The key "a${UNSEEN_PAIRS_SAID}b" ${why}.`])
     expect(file.leftOut.join(' ')).not.toMatch(UNSEEN_LETTER)
   })
 

@@ -261,6 +261,13 @@ describe('the sheet of the simple UI’s two lines', () => {
     expect(declared('.lean-shapes__makers')).toEqual({ margin: '0', padding: '0', 'list-style': 'none' })
   })
 
+  it('keeps one pixel of room under the last of the names that roll, and stops a name that the keys bring into sight that far from the foot: the heights of the names need not add up to whole pixels, and the last name is whole in sight all the same', () => {
+    const roll = declared('.lean-shapes__groups')
+    expect([roll.padding, roll['scroll-padding-bottom']]).toEqual(['0 0 1px', '1px'])
+    // While names go on below, the soft edge keeps its own, larger stop.
+    expect(declared('.lean-shapes__groups[data-more-below]')['scroll-padding-bottom']).toBe('var(--lean-edge)')
+  })
+
   it('keeps room for three names above the area of cloud makers: the height of a name and the floor of three names are each declared once, on the names’ column, in the letter that a name is set in; a name is that high and the names that roll are never lower than the floor. Where the column has no room for the floor and the area, the column itself rolls: the names stand in it at their whole height and the area ends what rolls, by no rule of its own; the soft edge is then the column’s, by the same paint and the same measure', () => {
     const column = declared('.lean-shapes__names')
     expect([column['--lean-name'], column['--lean-names-floor'], column['overflow-y']]).toEqual(['calc(1.6 * var(--text-sm))', 'calc(3 * var(--lean-name))', undefined])

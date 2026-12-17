@@ -339,8 +339,8 @@ describe('superglass pack check', () => {
   })
 
   it('says with --json the page that --page prints, letter for letter, of a pack that has marks that nobody sees in its name, its author and the name of an icon', async () => {
-    // Made from their numbers: a tag character, two fillers of Hangul and a mark of mathematics that is drawn as nothing.
-    const unseen = [0xe0041, 0x115f, 0x3164, 0x2061].map((code) => String.fromCodePoint(code)).join('')
+    // Made from their numbers: a selector of a variant, two fillers of Hangul and the mark that begins a note between lines.
+    const unseen = [0xe0100, 0x115f, 0x3164, 0xfff9].map((code) => String.fromCodePoint(code)).join('')
     const folder = await copyOfHello('page-unseen', { name: `Un${unseen}seen`, author: `Some${unseen}one` })
     await writeFile(path.join(folder, 'icons', `be${unseen}ll.svg`), SVG)
     const printed = (await check(folder, '--page')).out

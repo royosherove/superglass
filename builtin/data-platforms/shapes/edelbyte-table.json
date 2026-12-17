@@ -1,0 +1,10 @@
+{
+  "name": "Edelbyte table",
+  "hint": "A table in Edelbyte that ingestion jobs fill",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "plain": true,
+  "style": { "fill": "#6a5acd" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4590
+}

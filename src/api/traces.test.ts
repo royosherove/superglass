@@ -9,6 +9,7 @@ import { agentSays, modelSays, oneLongLine, otlpOf, sizedText, toolSays } from '
 import type { MadeSpan } from '../factory/traces/fixtures'
 import { drawing, sample } from '../factory/traces/testkit'
 import { SIMULATED } from '../factory/words'
+import { regionFlag, tagLetters } from '../model/testing/tagBlock'
 import { FactoryRequestError, readRunRequest } from './factory'
 import { runScenario } from '../testing/workedRun'
 import { describeFactory, describeRun } from './factoryText'
@@ -789,6 +790,8 @@ describe('text for a model is data', () => {
     expect(quotedName('search_orders')).toBe('"search_orders"')
     expect(quotedName('  two\nlines\tand a tab ')).toBe('"two lines and a tab"')
     expect(quotedName('say "hi" \\ bye')).toBe('"say \\"hi\\" \\\\ bye"')
+    expect(quotedName(`search${tagLetters(' and a hidden word')}_orders`), 'a word in tag letters').toBe('"search_orders"')
+    expect(quotedName(`team ${regionFlag('gbwls')}`), 'the flag of a region').toBe(JSON.stringify(`team ${regionFlag('gbwls')}`))
     expect(quotedName('a\u0000b\u202ec\u2066d\u009fe')).toBe('"a b c d e"')
     // Every mark that turns the direction of a text is out: the three single ones (left to right, right to left,
     // Arabic letter) as the embeddings, the overrides and the isolates. Written by their numbers: none is seen in a file.

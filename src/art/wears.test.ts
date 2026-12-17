@@ -168,6 +168,17 @@ describe('a concept that not every set has drawn yet', () => {
       'programs-process wears service',
       'programs-timer wears schedule',
       'programs-environment-variable wears secret',
+      'clickhouse wears database',
+      'databricks wears database',
+      'databricks-foreign-catalog wears table',
+      'azure-data-explorer wears database',
+      'iceberg-table wears table',
+      'delta-table wears table',
+      'parquet-files wears storage',
+      'mdf-recording wears storage',
+      'signal-catalog wears file-context',
+      'dataset wears storage',
+      'edelbyte wears database',
     ])
     const inFolders = builtInFolderConcepts().map((concept) => concept.id)
     for (const concept of WEARERS) {

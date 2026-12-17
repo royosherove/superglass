@@ -31,8 +31,8 @@ const FILLER = 'm'
 
 /** A control that a terminal obeys. */
 const ESCAPE = '\u001b'
-/** A turn of the line's direction, a mark of no width and a letter that no person sees (a tag). */
-const HIDDEN = ['\u202e', '\u200b', '\u{e0041}']
+/** A turn of the line's direction, a mark of no width and a mark that no person sees (a selector of a variant). */
+const HIDDEN = ['\u202e', '\u200b', '\u{e0100}']
 /** A word, a line break with a word of the text's own after it, and the three hidden marks between words. */
 const marks = (control: string): string => `Pay${control}\nown${HIDDEN[0]}line${HIDDEN[1]}${HIDDEN[2]}end `
 

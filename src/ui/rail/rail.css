@@ -293,10 +293,23 @@
   min-height: 0;
 }
 
-/* What the highlighted tile is for, under the tiles: two lines at most, and always there, so nothing moves. */
+/*
+ * How many lines the name of the highlighted tile and what it is for may take. The same words in larger letters
+ * need more lines of the same width: with a third line the longest of the catalogue is said whole at every
+ * larger text of the interface (the root says its size only where it is larger than the usual one).
+ */
+:root {
+  --rail-about-lines: 2;
+}
+
+:root[data-text-size] {
+  --rail-about-lines: 3;
+}
+
+/* What the highlighted tile is for, under the tiles: room for those lines, always there, so nothing moves. */
 .rail-flyout__foot {
   flex: none;
-  min-height: 46px;
+  min-height: calc(var(--rail-about-lines) * 1.3 * var(--text-sm) + 14.8px);
   padding: 6px var(--sp-3) 7px;
   border-top: 1px solid var(--line);
   font-size: var(--text-sm);
@@ -308,7 +321,7 @@
  * tile of the group alike, so nothing moves from tile to tile or while a search narrows them.
  */
 .rail-flyout__foot[data-with] {
-  min-height: 62px;
+  min-height: calc((var(--rail-about-lines) + 1) * 1.3 * var(--text-sm) + 15.2px);
 }
 
 .rail-flyout__foot > [data-help-line='with'] {
@@ -325,7 +338,7 @@
   margin: 0;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: var(--rail-about-lines);
 }
 
 .rail-flyout__foot-name,
@@ -567,8 +580,8 @@
  * list room to bring its last row up above the line.
  */
 .rail-library--grid > .rail-flyout__list {
-  padding-bottom: 48px;
-  scroll-padding-bottom: 48px;
+  padding-bottom: calc(var(--rail-about-lines) * 1.3 * var(--text-sm) + 16.8px);
+  scroll-padding-bottom: calc(var(--rail-about-lines) * 1.3 * var(--text-sm) + 16.8px);
 }
 
 /* ------------------------------------------------- the packs for the left bar */
@@ -897,7 +910,10 @@
   font-size: var(--text-sm);
 }
 
-/* Two lines at most; a name that needs more is cut short and said in full in the tooltip. */
+/*
+ * Two lines at most; a name that needs more is cut short and said in full in the tooltip. A word that is wider
+ * than the tile wears smaller letters (useTileLetters.ts); only one that is wider even so is broken.
+ */
 .picks--grid .pick__name {
   display: -webkit-box;
   max-width: 100%;

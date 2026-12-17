@@ -79,4 +79,11 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M8 17h8' }],
     ['path', { d: 'M11 11v8' }],
   ],
+  // A sheet with a folded corner and, behind it, the edges of two more sheets, each a step up and to the right: files of one kind, stacked.
+  'custom:file-stack': [
+    ['path', { d: 'M5 8h6l4 4v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z' }],
+    ['path', { d: 'M11 8v4h4' }],
+    ['path', { d: 'M6 8V7a2 2 0 0 1 2-2h6l4 4v8a2 2 0 0 1-2 2h-1' }],
+    ['path', { d: 'M9 5V4a2 2 0 0 1 2-2h6l4 4v8a2 2 0 0 1-2 2h-1' }],
+  ],
 }

@@ -1,0 +1,9 @@
+{
+  "name": "MDF recording",
+  "hint": "Measurement recordings in ASAM MDF (MF4) from vehicles or test benches, such as CAN logs",
+  "group": "Architecture",
+  "kind": "note",
+  "style": { "fill": "#e0a23c" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4550
+}

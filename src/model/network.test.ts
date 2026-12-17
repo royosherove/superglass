@@ -56,7 +56,8 @@ describe('the shapes of the pack "Network"', () => {
 
   it('stand in Architecture after every older shape of it, each under its name, which is its label, with its outline and its colour', () => {
     for (const { id, name, kind, fill } of SHAPES) expect(concept(id), id).toMatchObject({ name, label: name, group: 'Architecture', kind, style: { fill } })
-    const architecture = CONCEPTS.filter((spec) => spec.group === 'Architecture' && !spec.id.startsWith('programs-')).map((spec) => spec.id)
+    const ofDataPlatforms = new Set(SHIPPED_PACKS.find((pack) => pack.id === 'data-platforms')?.shapes.map((shape) => shape.id))
+    const architecture = CONCEPTS.filter((spec) => spec.group === 'Architecture' && !spec.id.startsWith('programs-') && !ofDataPlatforms.has(spec.id)).map((spec) => spec.id)
     expect(architecture.slice(-IDS.length)).toEqual(IDS)
   })
 

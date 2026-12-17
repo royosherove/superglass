@@ -10,6 +10,7 @@ import { followPress, releaseCapture } from './carry'
 import { pickRowId } from './pick'
 import type { PickEntry, PickLayout, PickSection } from './pick'
 import { ShapeIcon } from './ShapeIcon'
+import { useTileLetters } from './useTileLetters'
 
 export interface PickListProps extends Omit<HTMLAttributes<HTMLDivElement>, 'id'> {
   /** DOM id of the list. Row ids derive from it: see `pickRowId`. */
@@ -86,6 +87,7 @@ export function PickList({
   }, [id, active, keyboard, layout])
 
   const grid = layout === 'grid'
+  useTileLetters(id, grid)
   return (
     <div
       id={id}

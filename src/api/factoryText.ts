@@ -21,6 +21,7 @@ import { chipWords, doerWords, formatClock, formatCount, formatMeasure, formatMo
 import { CONCEPT_GROUPS } from '../model/defaults'
 import { flattenToRoot } from '../model/diagrams'
 import { BUILT_IN_SCENARIOS, DEFAULT_FACTORY_DOC, factoryOf, isTour, kindsOf, loadWords, nodeFactoryDefaults, resolveEdgeFactory, WORK_KINDS } from '../model/factory'
+import { withoutTagMarks } from '../model/line'
 import { lookWritten } from '../model/shapeDiffers'
 import type {
   ArchDocument,
@@ -414,7 +415,7 @@ const TRACE_NAMES: typeof import('../factory/traces').TRACE_NAMES_FACT = 'Trace 
  * The control characters, and every mark that turns the direction of the text around it: the three single marks
  * (left to right, right to left, Arabic letter), the embeddings and overrides, and the isolates. A name that came
  * out of a trace is said without them: a kept one here (`traceNames`), one of a recorded run by `quotedName` of
- * traces.ts, which reads this one pattern.
+ * traces.ts, which reads this one pattern. Each takes the marks of the tag block out after it (`withoutTagMarks`).
  */
 export const UNSEEN = /[\p{Cc}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu
 
@@ -428,7 +429,7 @@ function traceNames(facts: Record<string, string>): string[] {
   if (typeof kept !== 'string') return []
   return kept
     .split(',')
-    .map((name) => name.replace(UNSEEN, ' ').replace(/\s+/g, ' ').trim())
+    .map((name) => withoutTagMarks(name.replace(UNSEEN, ' ')).replace(/\s+/g, ' ').trim())
     .filter((name) => name !== '')
     .map((name) => quoted(name.length > 200 ? `${name.slice(0, 199)}…` : name))
 }

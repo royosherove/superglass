@@ -2,9 +2,9 @@ import { PART } from './map'
 import type { DefinitionMap } from './map'
 import { BLOCK, OPEN } from './words'
 
-/** Seven letters that nobody sees, each of two halves (U+E0001 and six of its block), and how a sentence says them: each half by its number. */
-export const UNSEEN_TAGS = String.fromCodePoint(0xe0001, 0xe0049, 0xe0047, 0xe004e, 0xe004f, 0xe0052, 0xe0045)
-export const UNSEEN_TAGS_SAID = Array.from(UNSEEN_TAGS, (letter) => `\\u${letter.charCodeAt(0).toString(16)}\\u${letter.charCodeAt(1).toString(16)}`).join('')
+/** Seven marks that nobody sees, each of two halves (the selectors of a variant U+E0100 to U+E0106), and how a sentence says them: each half by its number. */
+export const UNSEEN_PAIRS = String.fromCodePoint(0xe0100, 0xe0101, 0xe0102, 0xe0103, 0xe0104, 0xe0105, 0xe0106)
+export const UNSEEN_PAIRS_SAID = Array.from(UNSEEN_PAIRS, (letter) => `\\u${letter.charCodeAt(0).toString(16)}\\u${letter.charCodeAt(1).toString(16)}`).join('')
 /** Any letter that nobody sees: a control, a mark that steers a text, a line or a paragraph mark. */
 export const UNSEEN_LETTER = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
 

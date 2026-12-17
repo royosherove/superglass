@@ -315,6 +315,16 @@ describe('walk 1 on the document with its gaps', () => {
     expect(isIntended(intended.doc, { node: 'evals' }, 'badEndsHere')).toBe(true)
   })
 
+  it('a fix that makes a connector a hand-off lays a hand-off’s ends over an end somebody chose, and the ends follow again', () => {
+    const doc = gapsDoc()
+    Object.assign(doc.edges['product-chat'].style, { arrowEnd: 'dot' })
+    doc.edges['product-chat'].headsSaid = 'end'
+    const on = applied(doc, fixOf(advise(doc), 'sourceGoesNowhere', 'handOn'))
+    const edge = on.doc.edges['product-chat']
+    expect([edge.style.arrowStart, edge.style.arrowEnd, edge.style.dash]).toEqual(['none', 'arrow', 'solid'])
+    expect('headsSaid' in edge).toBe(false)
+  })
+
   it('the ideas: leaving shapes out, letting requests go on, letting the agent read', () => {
     const doc = gapsDoc()
     const list = advise(doc)

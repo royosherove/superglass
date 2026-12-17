@@ -183,7 +183,7 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['system-step external c4-external-system', { by: 'system', takes: 1 }],
   ['automation', { workers: 4, takes: min(5) }],
   ['client', { role: 'source', by: 'system', every: min(10), makes: 'request' }],
-  ['database table cache storage c4-database', { by: 'system', takes: 0.02 }],
+  ['database table cache storage c4-database clickhouse clickhouse-table databricks databricks-managed-table databricks-foreign-catalog azure-data-explorer azure-data-explorer-table iceberg-table delta-table parquet-files mdf-recording signal-catalog dataset edelbyte edelbyte-table edelbyte-lake-table', { by: 'system', takes: 0.02 }],
   // The pack "Open Factory Spec" (builtin/open-factory): listed in Architecture, each runs as the older shape it is most like.
   ['open-factory-foreman', { takes: min(1), tokens: 8_000, cost: 0.12, flaws: 0 }, { as: 'Agents' }],
   ['open-factory-gate', {}, { as: 'People' }],

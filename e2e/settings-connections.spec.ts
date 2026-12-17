@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page, Route } from '@playwright/test'
 import { CONNECTIONS_WHOSE, copyLineName, LOOK, LOOK_AGAIN, NO_SERVER_HERE, RUN_THESE } from '../src/ui/settings/connectionsWords.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
-import { openApp, servedByTheServer, sideTab, toSettingsTab } from './helpers.ts'
+import { openApp, pressIsOver, servedByTheServer, sideTab, toSettingsTab } from './helpers.ts'
 
 /*
  * The part "Connections" of Settings, with a real pointer and real keys: that opening Settings asks the server
@@ -339,14 +339,6 @@ async function chooseInHeader(page: Page, name: string): Promise<void> {
   await page.getByRole('option', { name: new RegExp(`^${name}\\b`) }).click()
   await expect(inHeader(page, 'agent')).toHaveText(name)
 }
-
-/**
- * Waits until the kit has let go of what the pointer pressed last. It lets go a timer after the press is over
- * (docs/ui-kit.md, section 2, rule 1; `installFocusPolicy` of src/ui/kit/focus.ts) and then takes the keyboard
- * off the docked control that has it without a ring: off one that the case put it on meanwhile, too, and Tab is
- * the drawing's from there. A timer set after the kit's runs after it.
- */
-const pressIsOver = (page: Page): Promise<void> => page.evaluate(() => new Promise<void>((over) => void window.setTimeout(over, 0)))
 
 /** Presses Tab until the keyboard is on a control, a few times at the most. */
 async function tabTo(page: Page, control: Locator): Promise<void> {

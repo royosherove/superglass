@@ -1,0 +1,9 @@
+{
+  "name": "Delta table",
+  "hint": "A Delta Lake table: data files with a log of changes, an open table format",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#19b3c4" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4530
+}

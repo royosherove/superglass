@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { showWhole } from '../src/api/fields'
 
 /** What a message says where the system names the workspace folder itself. */
 const THE_FOLDER = 'the workspace folder'
@@ -38,6 +39,15 @@ const asPath = (said: string): string => said.replace(/\bfile:\/\/(?=\/)/g, '')
  */
 export function byLastName(said: string): string {
   return asPath(within(said)).replace(FROM_THE_ROOT, '$1')
+}
+
+/**
+ * A failure for a line of the server's own log, which the person at the server reads on its terminal: its text
+ * whole, with every path from the root of the disk, cut at `SAID_MOST` letters; on one line between quotes, with
+ * each line break and each mark that a terminal obeys written out.
+ */
+export function wholeForLog(failure: unknown): string {
+  return showWhole(within(failure instanceof Error ? failure.message : String(failure)))
 }
 
 /**

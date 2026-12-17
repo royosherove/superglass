@@ -269,13 +269,13 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
   })
 
   it('writes out a mark of a name that is not seen, in the design document\'s text', async () => {
-    // A mark that turns the direction of the words, a tag letter (two halves of a pair) and a blank of no width.
-    const marks = [String.fromCharCode(0x202e), String.fromCodePoint(0xe0041), String.fromCharCode(0x200b)]
+    // A mark that turns the direction of the words, a selector of a variant (two halves of a pair) and a blank of no width.
+    const marks = [String.fromCharCode(0x202e), String.fromCodePoint(0xe0100), String.fromCharCode(0x200b)]
     expect((await call('POST', '/api/diagrams', { name: 'Marked', ops: [{ op: 'addShape', concept: 'agent', label: `Coder${marks.join('')}` }] })).status).toBe(201)
     const written = await call('POST', '/api/diagrams/marked/export', { format: 'md', options: { what: 'document' } })
     expect(written.status).toBe(200)
     const slash = String.fromCharCode(92)
-    expect(written.body).toContain(`Coder${slash}u202e${slash}udb40${slash}udc41${slash}u200b`)
+    expect(written.body).toContain(`Coder${slash}u202e${slash}udb40${slash}udd00${slash}u200b`)
     for (const mark of marks) expect(written.body).not.toContain(mark)
   })
 

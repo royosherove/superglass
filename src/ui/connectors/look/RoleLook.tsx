@@ -6,20 +6,20 @@ import { Button } from '../../kit'
 import { roleLookButton, roleLookOf, roleLookSentence, takeLookOfRole } from './roleLookModel'
 
 /**
- * In AI factory: whether the selected connectors' dashes, width and ends still follow what each is in a run, and,
- * once one does not, the button that gives it the look of its role again. It stands in the bar's "Line style" and
+ * In AI factory: how much of the selected connectors' dashes, width and ends still follows what each is in a run,
+ * and, once a part of one does not, the button that gives it the look of its role again. It stands in the bar's "Line style" and
  * "Arrowheads" popovers and in the panel's "Look" section. Basic knows no roles and shows nothing here.
  */
 export function RoleLook({ ids }: { ids: readonly ID[] }) {
   const factory = useUI((s) => s.appMode === 'factory')
   const doc = useDoc((s) => s.doc)
-  const { count, kept } = useMemo(() => roleLookOf(doc, ids), [doc, ids])
+  const { following, own } = useMemo(() => roleLookOf(doc, ids), [doc, ids])
   const home = useRef<HTMLDivElement>(null)
-  if (!factory || count === 0) return null
+  if (!factory || following.length === 0) return null
   return (
     <div ref={home} tabIndex={-1} className="conn-rolelook" data-testid="connector-role-look">
-      <p className="insp-note">{roleLookSentence(count, kept.length)}</p>
-      {kept.length > 0 && (
+      <p className="insp-note">{roleLookSentence(following)}</p>
+      {own.length > 0 && (
         <Button
           size="sm"
           onClick={() => {
@@ -29,7 +29,7 @@ export function RoleLook({ ids }: { ids: readonly ID[] }) {
             takeLookOfRole(ids)
           }}
         >
-          {roleLookButton(count)}
+          {roleLookButton(following.length)}
         </Button>
       )}
     </div>

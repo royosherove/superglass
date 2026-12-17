@@ -1149,6 +1149,30 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     inBasicToo: true,
     why: '"cli tool" is the whole name of the shape CLI tool, and each of its two words is a word that older shapes are found by, so the shape stands behind while either is typed alone. With the name typed whole, Tool or MCP server, which led for those two words before the shape came, steps aside for it and stands right under it, in Basic too. On the way to the name and for "tool" alone it leads as it led.',
   },
+  {
+    aside: 'insert.concept.azure-data-explorer',
+    for: 'insert.concept.azure-sql-database',
+    when: 'whether or not the other can run',
+    upTo: ['azure data e'],
+    inBasicToo: true,
+    why: '"azure data" begins the name of the shape Azure Data Explorer and is found in the name of Azure SQL Database, which led for those letters before the shape came, in Basic too. The older shape keeps its row while the name is being typed and the new one stands right under it; from "azure data ex" on, Azure Data Explorer leads.',
+  },
+  {
+    aside: 'insert.concept.edelbyte-table',
+    for: 'insert.concept.aws-res-redshift-streaming-ingestion',
+    when: 'whether or not the other can run',
+    upTo: ['ingestion'],
+    inBasicToo: true,
+    why: '"ingestion" is a word of the hint of the shape Edelbyte table and of the name of a resource type of AWS Redshift, which led for it before the shape came, in Basic too. The resource type keeps its row and the shape stands right under it.',
+  },
+  {
+    aside: 'insert.concept.dataset',
+    for: 'insert.concept.aws-res-file-cache-s3-linked-datasets',
+    when: 'whether or not the other can run',
+    upTo: ['datase'],
+    inBasicToo: true,
+    why: '"datase" begins the name of the shape Dataset and a word of the name of a resource type of AWS File Cache, which led for those letters before the shape came, in Basic too. The resource type keeps its row while the name is being typed and the shape stands right under it; with "dataset" typed whole, Dataset leads.',
+  },
 ]
 
 /**
@@ -1246,6 +1270,31 @@ const PROGRAMS: ReadonlyArray<readonly [shape: string, ownWords: readonly string
   ['process', ['process', 'pid']],
   ['timer', ['timer']],
   ['environment-variable', []],
+]
+
+/**
+ * The sixteen shapes of the pack "Data platforms" (builtin/data-platforms), each with the words that are its own: the name of its product or format,
+ * and the everyday words and short names that found nothing before the shapes came ("olap", "kusto", "mf4", "dbc"). "spark" is Databricks' own, and
+ * "dataset" is the name of Dataset and a word of Parquet files, which stands right under it. Delta table and the table of Azure Data Explorer have
+ * none but "adx": "delta", "data", "table" and "explorer" lead with what they led with. IN THE PACK'S OWN ORDER, as the shapes of the pack "Network".
+ */
+const DATA_PLATFORMS: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
+  ['clickhouse', ['clickhouse', 'olap']],
+  ['clickhouse-table', ['clickhouse']],
+  ['databricks', ['databricks', 'lakehouse', 'spark']],
+  ['databricks-managed-table', ['databricks']],
+  ['databricks-foreign-catalog', ['databricks']],
+  ['azure-data-explorer', ['kusto', 'adx']],
+  ['azure-data-explorer-table', ['adx']],
+  ['iceberg-table', ['iceberg']],
+  ['delta-table', []],
+  ['parquet-files', ['parquet', 'columnar', 'dataset']],
+  ['mdf-recording', ['mdf', 'mf4', 'asam']],
+  ['signal-catalog', ['dbc']],
+  ['dataset', ['dataset']],
+  ['edelbyte', ['edelbyte']],
+  ['edelbyte-table', ['edelbyte']],
+  ['edelbyte-lake-table', ['edelbyte']],
 ]
 
 /**
@@ -1520,6 +1569,13 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
       commands: [`insert.concept.programs-${shape}`],
       words,
       why: 'The names and the hints of the ten shapes of the pack "Files and programs" begin with letters and hold words that led with other rows before the pack came: "scr" and "pr" with commands, "serv" with Service, "config" with AWS Config, "file" and "data" with older shapes, "term" with Terminal agent, "cli" with three older shapes, "env" with Secrets. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once its whole name or an everyday word of its own is typed.',
+    }),
+  ),
+  ...DATA_PLATFORMS.map(
+    ([shape, words]): StandsBehind => ({
+      commands: [`insert.concept.${shape}`],
+      words,
+      why: 'The names and the hints of the sixteen shapes of the pack "Data platforms" begin with letters and hold words that led with other rows before the pack came: "data" with Database, "delta" with AWS Elemental Delta, "table" with Table, "lake", "catalog" and "explorer" with services of AWS, "signal" and "files" with older shapes, "format" and "column" with commands. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once the name of its product or format, or an everyday word of its own, is typed whole.',
     }),
   ),
 ]

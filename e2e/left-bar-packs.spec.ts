@@ -14,8 +14,8 @@ const INTERFACES = [
 ]
 /** The two general packs: no category of the bar, and no icon of it by pack until they are ticked. */
 const GENERAL = ['Architecture', 'Flow']
-/** The packs that are no icon of the bar until they are ticked: the two general ones, Cloud, which holds only zones, and Azure services, Cloudflare services, Files and programs, Google Cloud services and Network, which say that they stay off. */
-const OFF_AT_FIRST = ['Architecture', 'Azure services', 'Cloud', 'Cloudflare services', 'Files and programs', 'Flow', 'Google Cloud services', 'Network']
+/** The packs that are no icon of the bar until they are ticked: the two general ones, Cloud, which holds only zones, and Azure services, Cloudflare services, Data platforms, Files and programs, Google Cloud services and Network, which say that they stay off. */
+const OFF_AT_FIRST = ['Architecture', 'Azure services', 'Cloud', 'Cloudflare services', 'Data platforms', 'Files and programs', 'Flow', 'Google Cloud services', 'Network']
 
 /** Names from A to Z, capitals and marks not counted: the order of the ticks. */
 const letters = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')

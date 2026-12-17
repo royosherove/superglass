@@ -23,7 +23,7 @@ import type { ArchDocument, CameraPose, FactoryRun, Phase, Projection, SavedView
 import { serializeDocument, writtenTooLong } from '../src/model/validate'
 import { withStoredPictures } from './files'
 import { withoutKeys } from './agent/harnesses'
-import { byLastName } from './pathFromWorkspace'
+import { byLastName, wholeForLog } from './pathFromWorkspace'
 import { cameraDrawsFile, isFlatView, isLabelsAsked, isProjection, layerNamesForPage, namesForPage, PROJECTION_NEEDS_A_CAMERA, projectionForPage, withLabelsAsked } from './pictureNames'
 import type { LabelsAsked } from './pictureNames'
 import { DOCUMENT_VISITS_AT_MOST, documentRefused, OUTGREW } from '../src/api/document/asks'
@@ -277,6 +277,14 @@ export function settleOfJob(settle: unknown): PageSettle {
 /** What the server's log says of a picture whose page had not arrived within the bound. The answer says nothing of it: the picture is made as before. */
 export function waitedOutSaid(format: string): string {
   return `Export: the page had not come to rest after ${PAGE_ARRIVES_WITHIN_MS / 1000} seconds, so the ${format} was made of the drawing as it stood.`
+}
+
+/**
+ * Says in the server's own log why the browser of an export did not start: the failure whole, with where on the
+ * disk it was looked for, which the answer does not say.
+ */
+function logNotStarted(what: string, failure: unknown): void {
+  console.error(`Export: ${what}: ${wholeForLog(failure)}`)
 }
 
 /** How often an export that is being made asks whether its asker has gone, in milliseconds. */
@@ -1242,6 +1250,7 @@ export class Exporter {
       try {
         chromium = (await import('playwright-core')).chromium
       } catch (error) {
+        logNotStarted('Playwright could not be loaded', error)
         throw new ExportError(
           `This export needs headless Chromium, and Playwright is not installed (${byLastName(firstLine(error))}). ` +
             // A release carries no package that starts Chromium and no npm to add one with: there the page says how pictures are had.
@@ -1253,6 +1262,7 @@ export class Exporter {
         // The browser draws the app's own page and needs no key: it is handed the server's environment without them.
         return await chromium.launch({ headless: true, args: chromiumArgs(), env: withoutKeys(process.env) })
       } catch (error) {
+        logNotStarted('the browser could not be started', error)
         throw new ExportError(
           `This export needs headless Chromium, which could not be started (${byLastName(firstLine(error))}). ` +
             `Install it with "${isRelease() ? addChromiumLine(true) : 'npx playwright install chromium'}". SVG, PowerPoint and JSON exports work without it.`,

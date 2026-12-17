@@ -1,0 +1,9 @@
+{
+  "name": "Edelbyte",
+  "hint": "A unified data platform for real-time applications, AI and analytics",
+  "group": "Architecture",
+  "kind": "cylinder",
+  "style": { "fill": "#6a5acd" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4580
+}

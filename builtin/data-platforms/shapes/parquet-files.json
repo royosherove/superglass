@@ -1,0 +1,10 @@
+{
+  "name": "Parquet files",
+  "hint": "A folder or prefix of Apache Parquet files: one dataset kept in columns",
+  "group": "Architecture",
+  "kind": "note",
+  "style": { "fill": "#50acee" },
+  "words": "columnar",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4540
+}

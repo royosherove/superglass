@@ -156,6 +156,15 @@ export const viewAtRest = (page: Page): Promise<void> =>
 export const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 
 /**
+ * Waits until the kit has let go of what the pointer pressed last. It lets go a timer after every press of the
+ * pointer, wherever the press was (docs/ui-kit.md, section 2, rule 1; `installFocusPolicy` of src/ui/kit/focus.ts),
+ * and then takes the keyboard off the docked control that has it without a ring: off one that the case put it on
+ * by script meanwhile, too, and the keys that follow are the drawing's. A timer set after the kit's runs after it.
+ * A case waits here between a press of the pointer and a script's focus on a docked control that keys follow.
+ */
+export const pressIsOver = (page: Page): Promise<void> => page.evaluate(() => new Promise<void>((over) => void window.setTimeout(over, 0)))
+
+/**
  * The list after "/" covers the pointer, and for a moment after it closes the stage still thinks the pointer has
  * left: a Return pressed then drops the picked shape mid-stage, not beside the shape under the pointer. A case
  * whose pointer is over the stage waits here before that Return; with the pointer anywhere else this never ends.

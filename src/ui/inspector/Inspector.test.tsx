@@ -646,9 +646,7 @@ describe('Inspector', () => {
       expect(followsRole(doc(), doc().edges.ab)).toBe(true)
       expect(doc().edges.ab.style.arrowStart).toBe('none')
       expect(useDoc.getState().past).toHaveLength(past + 1)
-      expect(roleLook()?.querySelector('p')?.textContent).toBe(
-        'Dashes, width and ends follow what this connector is in a run until you change one here: after that it keeps your look.',
-      )
+      expect(roleLook()?.querySelector('p')?.textContent).toBe('Dashes, width and ends follow what this connector is in a run until you change one here.')
       expect(roleLook()?.querySelector('button')).toBeNull()
     })
   })

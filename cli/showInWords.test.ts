@@ -40,7 +40,7 @@ afterAll(async () => {
 
 describe('"show" without --json', () => {
   it('writes a mark that turns the order of a line and a letter that no person sees as escapes: a parser reads the same document', async () => {
-    const unseen = `${String.fromCodePoint(0x202e)}${String.fromCodePoint(0xe0041)}`
+    const unseen = `${String.fromCodePoint(0x202e)}${String.fromCodePoint(0xe0100)}`
     const honest = await diagramFile('Orders', 'Payments')
     const text = honest.text.replace('"Orders"', JSON.stringify(`Orders${unseen}`)).replace('"Payments"', JSON.stringify(`Pay${unseen}ments`))
     expect(text.split(unseen)).toHaveLength(3)
@@ -48,7 +48,7 @@ describe('"show" without --json', () => {
     const shown = await printed(['show', honest.file], path.dirname(honest.file))
     expect(shown).not.toContain(unseen[0])
     expect(showLines(shown)).toBe(shown)
-    expect(shown).toContain('"Orders\\u202e\\udb40\\udc41"')
+    expect(shown).toContain('"Orders\\u202e\\udb40\\udd00"')
     expect(parseDocument(shown)).toEqual(parseDocument(text))
   })
 

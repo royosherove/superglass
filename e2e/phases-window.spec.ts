@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { at, holds as boxHolds, lieOn } from '../src/stageRoom/tries/judge.ts'
-import { openApp, viewAtRest } from './helpers.ts'
+import { openApp, pressIsOver, viewAtRest } from './helpers.ts'
 import { PLAY_KEY } from './keys.ts'
 import { selected, stageBox, win, zoomSaid } from './phasesWindow.ts'
 import { readRoom, withReader } from './stage-room/read.ts'
@@ -421,6 +421,7 @@ test('by keys alone: Enter on the x leaves the keyboard on “Show phases”, an
   await page.setViewportSize({ width: 1280, height: 720 })
   await openApp(page, EXAMPLE)
   await win(page).locator('[role="radio"]', { hasText: 'Pilot' }).click()
+  await pressIsOver(page)
   await x(page).focus()
   await page.keyboard.press('Enter')
   await expect(showPhases(page)).toBeFocused()

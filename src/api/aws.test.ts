@@ -624,7 +624,7 @@ describe('an operation takes an AWS concept', () => {
     }
     // And a word of ordinary length is measured only against the texts within its reach, not against all of them.
     vi.mocked(closest).mockClear()
-    expect(suggested('databse')).toEqual(['database'])
+    expect(suggested('databse')).toEqual(['database', 'dataset'])
     const [[, candidates]] = vi.mocked(closest).mock.calls
     expect(candidates.length).toBeGreaterThan(0)
     expect(candidates.every((text) => Math.abs(text.length - 'databse'.length) <= 2)).toBe(true)

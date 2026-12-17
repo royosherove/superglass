@@ -91,6 +91,8 @@ the view pans; the segmented control is not what receives the key. Text fields a
 you start typing. (This is what Safari and native macOS controls do; the kit makes all browsers agree.)
 
 - In tests, do not `click()` a control and then send it keys. Focus it (`locator.focus()` or Tab) and then send keys.
+  After a pointer press, `await pressIsOver(page)` (from `e2e/helpers.ts`) before `locator.focus()` on a docked
+  control: the release runs a moment after the press, and would take the focus off that control too.
 - Inside a menu, popover or dialog (the kit's, or any element with `role="dialog"`), focus behaves the normal
   browser way.
 

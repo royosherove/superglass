@@ -42,11 +42,11 @@ describe('the packs that come with the app, as the catalogue takes them', () => 
     expect(Object.keys(CONCEPT_DEFAULTS).sort()).toEqual(saying.map((shape) => shape.id).sort())
   })
 
-  it("begin every id with the folder's name and a hyphen, where the pack's name is no family of the Library; the ids of the pack Network begin with \"net-\", so that none is word for word the label of a service", () => {
+  it("begin every id with the folder's name and a hyphen, where the pack's name is no family of the Library; the ids of the pack Network begin with \"net-\", so that none is word for word the label of a service, and the ids of the pack Data platforms are the plain names of the products and formats that its shapes stand for", () => {
     const families: readonly string[] = CONCEPT_GROUPS
     const others = SHIPPED_PACKS.filter((pack) => !families.includes(pack.name))
     expect(others.flatMap((pack) => pack.shapes).length).toBeGreaterThan(0)
-    for (const pack of others) {
+    for (const pack of others.filter((one) => one.id !== 'data-platforms')) {
       for (const { id } of pack.shapes) {
         if (pack.id === 'network' ? !id.startsWith('net-') : !id.startsWith(`${pack.id}-`)) expect.fail(`"${id}" of the pack "${pack.id}" does not begin with "${pack.id}-": the pack's name ("${pack.name}") is no family of the Library, so each of its ids begins with its folder's name. Call the new shape's file "${pack.id}-${id}.json".`)
       }

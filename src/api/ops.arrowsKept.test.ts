@@ -231,6 +231,11 @@ describe('what a connector keeps of the heads that were said', () => {
     expect('headsSaid' in Object.values(createFromOps('Hooks', [...HOOK, TO_ORDERS]).doc.edges)[0]).toBe(false)
   })
 
+  it('a role that an operation stores lays no look: the head that was said stands, and what was said of it', () => {
+    const e1 = drawnBy([[{ ...TO_ORDERS, style: { arrowEnd: 'dot' } }], [{ op: 'updateConnector', connector: 'e1', factory: { role: 'link' } }]]).edges.e1
+    expect([e1.factory?.role, e1.style.arrowStart, e1.style.arrowEnd, e1.style.dash, e1.headsSaid]).toEqual(['link', 'none', 'dot', 'solid', 'end'])
+  })
+
   it('a turn of the connector leaves its heads in their fields, and what was said of them with them', () => {
     const before = drawnBy([[{ ...TO_ORDERS, style: { arrowStart: 'dot' } }]]).edges.e1
     const after = drawnBy([[{ ...TO_ORDERS, style: { arrowStart: 'dot' } }], [{ op: 'updateConnector', connector: 'e1', reverse: true }]]).edges.e1

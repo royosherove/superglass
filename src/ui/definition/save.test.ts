@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyOps } from '../../api/ops'
 import { FIRST_DRAWING } from '../../definition/kept/firstDrawing'
 import { SECOND_DRAWING } from '../../definition/kept/secondDrawing'
-import { UNSEEN_LETTER, UNSEEN_TAGS, UNSEEN_TAGS_SAID } from '../../definition/testing'
+import { UNSEEN_LETTER, UNSEEN_PAIRS, UNSEEN_PAIRS_SAID } from '../../definition/testing'
 import { DEFINITION_FILE_END } from '../../definition/write'
 import { createDocument } from '../../model/defaults'
 import { catchDownloads, diskFile, installPickers, recordToasts, removePickers } from '../../persistence/testing/app'
@@ -100,12 +100,12 @@ describe('saving the drawing as a definition file', () => {
   })
 
   it.each([
-    ['how often a standing check runs', [...FIRST_DRAWING, { op: 'addShape', id: 'fresh', label: 'Fresh evidence', position: { x: 300, z: 600 }, factory: { facts: { check: 'evidence-fresh', 'with.max-age': '90 d', every: `{ a${UNSEEN_TAGS}b }`, 'on-break': 'propose' } } }], '"Fresh evidence": "every"'],
-    ['a need of a slot', FIRST_DRAWING.map((op) => ('id' in op && op.id === 'intake' ? { ...op, factory: { facts: { 'needs.max-wait': `{ a${UNSEEN_TAGS}b }` } } } : op)), '"Intake": "max-wait"'],
+    ['how often a standing check runs', [...FIRST_DRAWING, { op: 'addShape', id: 'fresh', label: 'Fresh evidence', position: { x: 300, z: 600 }, factory: { facts: { check: 'evidence-fresh', 'with.max-age': '90 d', every: `{ a${UNSEEN_PAIRS}b }`, 'on-break': 'propose' } } }], '"Fresh evidence": "every"'],
+    ['a need of a slot', FIRST_DRAWING.map((op) => ('id' in op && op.id === 'intake' ? { ...op, factory: { facts: { 'needs.max-wait': `{ a${UNSEEN_PAIRS}b }` } } } : op)), '"Intake": "max-wait"'],
   ])('says letters that nobody sees by their numbers where they stand in a key in braces, in %s', async (_, ops, place) => {
     open(ops)
     await saveDefinition()
-    expect(toasts.messages()).toEqual([`Downloaded “${FILE}”: ${HOLDS}. 1 thing is not in the file: ${place} is "{ a${UNSEEN_TAGS_SAID}b }". The key "a${UNSEEN_TAGS_SAID}b" has no value.`])
+    expect(toasts.messages()).toEqual([`Downloaded “${FILE}”: ${HOLDS}. 1 thing is not in the file: ${place} is "{ a${UNSEEN_PAIRS_SAID}b }". The key "a${UNSEEN_PAIRS_SAID}b" has no value.`])
     expect(toasts.messages().join(' ')).not.toMatch(UNSEEN_LETTER)
   })
 

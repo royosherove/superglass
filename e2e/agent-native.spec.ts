@@ -4,7 +4,7 @@ import { connectSteps } from '../src/api/connect.ts'
 import type { AgentKind, ConnectFacts } from '../src/api/connect.ts'
 import { TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { DIALOG_TITLE } from '../src/ui/connect/words.ts'
-import { layerCount, openApp, servedByTheServer, viewAtRest } from './helpers.ts'
+import { layerCount, openApp, pressIsOver, servedByTheServer, viewAtRest } from './helpers.ts'
 import { pressOrRun } from './keys.ts'
 import { standInServer } from './voice/standIn.ts'
 
@@ -277,6 +277,7 @@ for (const shell of SHELLS) {
       await expect(card).toBeVisible()
     }
     // Tab reaches its two buttons, one after the other.
+    await pressIsOver(page)
     await card.getByRole('button', { name: 'Connect your agent' }).focus()
     await page.keyboard.press('Tab')
     await expect(card.getByRole('button', { name: 'Close' })).toBeFocused()

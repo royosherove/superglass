@@ -1,0 +1,10 @@
+{
+  "name": "ClickHouse table",
+  "hint": "A table in ClickHouse (MergeTree): one shape for each table",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "plain": true,
+  "style": { "fill": "#faff69" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4460
+}

@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { createEdge, DEFAULT_EDGE_STYLE } from '../../../model/defaults'
-import { connectDefaults, relookDefaults, resolveEdgeFactory } from '../../../model/factory'
+import { connectDefaults, edgeLookForRole, relookDefaults, resolveEdgeFactory } from '../../../model/factory'
+import { HEAD_FIELDS, headFieldsSaid } from '../../../model/headsSaid'
+import type { HeadsSaid } from '../../../model/headsSaid'
 import { readFactory } from '../../../factory/engine/graph'
 import type { ArchDocument, EdgeItem, EdgeStyle, ID } from '../../../model/types'
 import { loadSample } from '../../../samples'
-import { followsRole, lookOfRole } from './follows'
+import { followingOf, followsRole, lookOfRole } from './follows'
+import type { Following } from './follows'
 
 /**
- * "This connector still follows its role" is the model's rule (`looksAsMade`, which `relookDefaults` asks), and
+ * "This connector still follows its role" is the model's rule (`looksAsMadeButSaidHeads`, which `relookDefaults` asks), and
  * follows.ts asks the model for it. It is held to what the rule is for here, on "Ticket to pull request": whatever
  * `followsRole` calls following is given another look when its role changes, and whatever it calls kept is not.
  */
@@ -208,5 +211,64 @@ describe('the look of its role', () => {
     expect(again.edges[CALL].style.width).toBe(1.75)
     const looks = relookDefaults(again, withWayOn(again))
     expect(looks[CALL].style).toMatchObject({ width: 2.5, dash: 'solid', arrowEnd: 'arrow', arrowStart: 'none' })
+  })
+})
+
+describe('a connector with an end somebody chose', () => {
+  const chosen = (headsSaid: HeadsSaid, style: Partial<EdgeStyle> = {}) => (edge: EdgeItem): EdgeItem => ({ ...edge, headsSaid, style: { ...edge.style, ...style } })
+  const byHand = (style: Partial<EdgeStyle>) => (edge: EdgeItem): EdgeItem => ({ ...edge, style: { ...edge.style, ...style } })
+  /** Each state a connector can be in, and how much of its look follows its role then. */
+  const STATES: ReadonlyArray<[string, (edge: EdgeItem) => EdgeItem, Following]> = [
+    ['as made', (edge) => edge, 'all'],
+    ['its far end chosen, as the role has it', chosen('end'), 'butEnd'],
+    ['its far end chosen, a dot', chosen('end', { arrowEnd: 'dot' }), 'butEnd'],
+    ['its near end chosen, an arrow', chosen('start', { arrowStart: 'arrow' }), 'butEnd'],
+    ['both ends chosen, as the role has them', chosen('both'), 'butEnds'],
+    ['both ends chosen, a dot and a bar', chosen('both', { arrowStart: 'dot', arrowEnd: 'bar' }), 'butEnds'],
+    ['dashes changed by hand', byHand({ dash: 'dashed' }), 'none'],
+    ['6 wide by hand and its far end chosen', chosen('end', { width: 6, arrowEnd: 'dot' }), 'none'],
+    ['a dot at its far end that nobody is known to have chosen', byHand({ arrowEnd: 'dot' }), 'none'],
+  ]
+  const CALLS = [CALL, 'e_llm_gateway_to_bedrock']
+
+  it('says how much of its look follows: all of it, all but the chosen end or ends, or none of it', () => {
+    for (const [name, change, following] of STATES) {
+      const doc = withEdge(example(), HAND_OFF, change)
+      expect([name, followingOf(doc, doc.edges[HAND_OFF])]).toEqual([name, following])
+      expect([name, followsRole(doc, doc.edges[HAND_OFF])]).toEqual([name, following === 'all'])
+    }
+  })
+
+  it('says what relookDefaults does when its role changes: what follows is laid anew, a chosen end stays, a kept look is left', () => {
+    for (const [name, change, following] of STATES) {
+      let before = example()
+      for (const id of CALLS) before = withEdge(before, id, change)
+      const after = withWayOn(before)
+      const looks = relookDefaults(before, after)
+      for (const id of CALLS) {
+        const edge = before.edges[id]
+        const is = resolveEdgeFactory(after, after.edges[id]).role
+        expect([name, id, resolveEdgeFactory(before, edge).role === is]).toEqual([name, id, false])
+        expect([name, id, followingOf(before, edge)]).toEqual([name, id, following])
+        expect([name, id, Object.hasOwn(looks, id)]).toEqual([name, id, following !== 'none'])
+        if (following === 'none') continue
+        const role = { ...DEFAULT_EDGE_STYLE, ...edgeLookForRole(is) }
+        const laid = looks[id].style
+        expect([name, id, laid.dash, laid.width]).toEqual([name, id, role.dash, role.width])
+        const said: readonly string[] = headFieldsSaid(edge)
+        for (const end of HEAD_FIELDS) expect([name, id, end, laid[end]]).toEqual([name, id, end, said.includes(end) ? edge.style[end] : role[end]])
+      }
+    }
+  })
+
+  it('follows whole again with the look of its role: the ends are the role’s', () => {
+    for (const [name, change, following] of STATES) {
+      const doc = withEdge(example(), HAND_OFF, change)
+      const back = withEdge(doc, HAND_OFF, (edge) => {
+        const { headsSaid: _given, ...rest } = edge
+        return { ...rest, ...lookOfRole(doc, edge) }
+      })
+      expect([name, following, followingOf(back, back.edges[HAND_OFF])]).toEqual([name, following, 'all'])
+    }
   })
 })

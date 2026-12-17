@@ -107,7 +107,7 @@ describe('the filter as read', () => {
     ['a named group, in a filter inside "not"', { not: { labelMatches: '(?<n>a)' } }, '"shapes.not.labelMatches" "(?<n>a)" holds a named group ("(?<"), which a pattern here does not take.'],
     ['a count past 100', { labelMatches: 'a{101}' }, '"shapes.labelMatches" "a{101}" holds a count past 100 ({101}), which a pattern here does not take.'],
     ['repeats that multiply to more states than a pattern may make', { labelMatches: '(a{50}){40}' }, '"shapes.labelMatches" "(a{50}){40}" holds repeats that multiply to more than 2000 states, which a pattern here does not take.'],
-    ['a concept that is not in the catalogue, with the one that was meant', { concept: 'databse' }, '"concept" "databse" is not in the catalogue. Did you mean "database"?'],
+    ['a concept that is not in the catalogue, with the one that was meant', { concept: 'databse' }, '"concept" "databse" is not in the catalogue. Did you mean "database" or "dataset"?'],
     [
       'the id of a copied pack\'s shape, with what that id is and no shape of the app\'s in its place',
       { concept: 'x-acme.database' },

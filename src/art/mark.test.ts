@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CONCEPTS } from '../model/defaults'
+import { CONCEPTS, SHIPPED_PACKS } from '../model/defaults'
 import { markOf } from './mark'
 import { parseArtwork, serializeArtwork } from './parse'
 import type { Artwork } from './parse'
@@ -35,9 +35,11 @@ describe('which pictures have a mark', () => {
       return mark && apart.length > 0 ? [`${file.name}: ${apart.length}`] : []
     })
     // A tile that the tile maker wrote says its mark, the glyph: its inner line stays the tile's, as in a tile made at run time (below).
-    const byBeginning = CONCEPTS.filter((concept) => concept.id.startsWith('abstract-') || concept.id.startsWith('open-factory-') || (concept.id.startsWith('net-') && concept.kind !== 'zone') || concept.id.startsWith('programs-')).map((concept) => concept.id)
+    // The ids of the pack "Data platforms" share no beginning: they are read from the pack. Its five plain tables have no tile.
+    const ofDataPlatforms = new Set(SHIPPED_PACKS.find((pack) => pack.id === 'data-platforms')?.shapes.map((shape) => shape.id))
+    const byBeginning = CONCEPTS.filter((concept) => concept.id.startsWith('abstract-') || concept.id.startsWith('open-factory-') || (concept.id.startsWith('net-') && concept.kind !== 'zone') || concept.id.startsWith('programs-') || (ofDataPlatforms.has(concept.id) && !concept.plain)).map((concept) => concept.id)
     const made = [...byBeginning, 'gauge', 'metric', 'counter', 'rate', 'threshold'].map((id) => `${id}: 1`)
-    expect(linesApart).toEqual([...made, 'ephemeral-agent: 2', 'preview-environment: 2', 'service-twin: 1'].sort())
+    expect([...linesApart].sort()).toEqual([...made, 'ephemeral-agent: 2', 'preview-environment: 2', 'service-twin: 1'].sort())
   })
 
   it('the Ephemeral agent, first on the rail of AI factory: its hourglass is the mark, on the dark plate', () => {

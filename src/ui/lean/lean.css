@@ -1444,12 +1444,19 @@
   border-right: 1px solid var(--line);
 }
 
+/*
+ * The heights of the names need not add up to whole pixels, and the box rolls by whole pixels: at its end the
+ * last name would be cut by a part of one. So one pixel of room stands under the last name, and a name that the
+ * keys bring into sight stops that far from the foot: the last name is whole in sight with any count of names
+ * and at every text size.
+ */
 .lean-shapes__groups {
   flex: 1 1 0;
   min-height: var(--lean-names-floor);
   margin: 0;
-  padding: 0;
+  padding: 0 0 1px;
   overflow-y: auto;
+  scroll-padding-bottom: 1px;
   list-style: none;
 }
 

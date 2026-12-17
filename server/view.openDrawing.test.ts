@@ -1,12 +1,13 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { LONGEST_FOUND_ID } from '../src/api/fields'
 import { startServer } from './app'
 import type { RunningServer } from './app'
 import { answeringPage, PAGE_SHOWS } from './testing/answeringPage'
 import { follow } from './testing/follow'
+import { logKept } from './testing/logKept'
 import { NO_PAGE_FOR_DRAWING, onePageSaid } from './viewReach'
 
 /**
@@ -142,6 +143,20 @@ describe('a list of view actions that opens another diagram of the workspace', (
     await next
     page.close()
     await closed()
+  })
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('says in the log of the server, and not in the answer, the whole path of a diagram file that the system keeps shut', async () => {
+    const file = path.join(root, 'workspace', 'shut.superglass.json')
+    await copyFile(path.join(root, 'workspace', 'orders.superglass.json'), file)
+    await chmod(file, 0)
+    const page = await answeringPage(running.url, 'orders', { client: 'browser-open10' })
+    const lines = logKept()
+    const { status, body } = await post({ actions: [open('shut')] })
+    vi.restoreAllMocks()
+    page.close()
+    await closed()
+    expect([status, body.error]).toEqual([422, "actions[0] (openDrawing): shut.superglass.json cannot be opened: EACCES: permission denied, open 'shut.superglass.json'"])
+    expect(lines).toEqual([`Diagram file: cannot be opened: ${JSON.stringify(`EACCES: permission denied, open '${file}'`)}`])
   })
 
   it.each([

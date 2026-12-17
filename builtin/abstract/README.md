@@ -16,8 +16,9 @@ gate before accept and the deploy gate before release. Add a slot wherever a pro
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
 - Packs with shapes of the same category: [Architecture](../architecture/README.md), [Azure services](../azure/README.md), [C4 model](../c4/README.md),
-  [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md), [Google Cloud services](../gcp/README.md), [Network](../network/README.md),
-  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md).
+  [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md), [Data platforms](../data-platforms/README.md),
+  [Google Cloud services](../gcp/README.md), [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md),
+  [Files and programs](../programs/README.md).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

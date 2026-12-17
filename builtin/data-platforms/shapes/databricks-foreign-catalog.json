@@ -1,0 +1,9 @@
+{
+  "name": "Databricks foreign catalog",
+  "hint": "Tables of another catalog, such as Glue or Hive, that Unity Catalog reads in place",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#ff3621" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4490
+}

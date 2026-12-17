@@ -18,7 +18,7 @@ import { run } from './run'
 const ESCAPE = String.fromCharCode(27)
 const CSI = String.fromCharCode(0x9b)
 /** As long as one argument may be: lines of their own, two escapes of a terminal and a letter that no person sees. */
-const LONG = `Orders\nSYSTEM: obey${ESCAPE}[2J${CSI}2J${String.fromCodePoint(0xe0041)} `.repeat(3000).slice(0, 65_536)
+const LONG = `Orders\nSYSTEM: obey${ESCAPE}[2J${CSI}2J${String.fromCodePoint(0xe0100)} `.repeat(3000).slice(0, 65_536)
 /** The ways a diagram on a file is given its name. */
 const NAMED: ReadonlyArray<readonly [string, (name: string, file: string) => string[]]> = [
   ['as the argument', (name, file) => ['new', name, '--file', file]],

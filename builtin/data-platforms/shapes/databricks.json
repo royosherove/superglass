@@ -1,0 +1,10 @@
+{
+  "name": "Databricks",
+  "hint": "The lakehouse platform: one workspace",
+  "group": "Architecture",
+  "kind": "cylinder",
+  "style": { "fill": "#ff3621" },
+  "words": "spark",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4470
+}

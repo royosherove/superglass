@@ -52,6 +52,8 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   before an origin and networks.
 - [Context](context/README.md) (`context`, 11 shapes): What an agent knows and remembers: memory, a knowledge base, specs and notes in files, and the files that
   agents share.
+- [Data platforms](data-platforms/README.md) (`data-platforms`, 16 shapes): Shapes for data-lake and analytics drawings: recordings, Parquet files, open table
+  formats and four data platforms.
 - [Decisions](decisions/README.md) (`decisions`, 6 shapes): Where work is judged and sent one way or another: by a model, a rule, an evaluator, a guardrail or
   an approval.
 - [Environments](environments/README.md) (`environments`, 8 shapes): Where software and agents run: the environments from dev to production, and the computers
@@ -183,7 +185,8 @@ A saved diagram keeps a shape's id, and a script or an agent may ask for a shape
 - A new shape takes an id and a name that nothing else has. Capitals and extra spaces do not count, and a name
   may not spell another shape's id (a shape named `Secrets` beside an id `secrets`).
 - In a pack that is not a family of the Library, every id begins with the folder's name (`kiro-ide`,
-  `c4-person`). In a pack for one product or notation, where the plain word is taken or is an everyday
+  `c4-person`). A pack of named products and formats uses their plain names (`clickhouse`,
+  `parquet-files`). In a pack for one product or notation, where the plain word is taken or is an everyday
   word, put the pack's word first in `name` (`C4 person`) and the plain word in `label` (`Person`).
 - A new shape may come first in the search only for a word that is its whole name or its whole label
   (`Firewall` for "firewall"): change that word's row in the test that fails, in the same commit, and say so

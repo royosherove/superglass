@@ -710,3 +710,19 @@ CLI tool	programs-cli-tool
 Process	programs-process
 Timer	programs-timer
 Environment variable	programs-environment-variable
+ClickHouse	clickhouse
+ClickHouse table	clickhouse-table
+Databricks	databricks
+Databricks managed table	databricks-managed-table
+Databricks foreign catalog	databricks-foreign-catalog
+Azure Data Explorer	azure-data-explorer
+Azure Data Explorer table	azure-data-explorer-table
+Iceberg table	iceberg-table
+Delta table	delta-table
+Parquet files	parquet-files
+MDF recording	mdf-recording
+Signal catalog	signal-catalog
+Dataset	dataset
+Edelbyte	edelbyte
+Edelbyte table	edelbyte-table
+Edelbyte lake table	edelbyte-lake-table

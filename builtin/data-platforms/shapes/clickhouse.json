@@ -1,0 +1,10 @@
+{
+  "name": "ClickHouse",
+  "hint": "A column-store database built for analytics over very many rows",
+  "group": "Architecture",
+  "kind": "cylinder",
+  "style": { "fill": "#faff69" },
+  "words": "olap column store",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4450
+}

@@ -1,5 +1,6 @@
 import { DEFAULT_EDGE_STYLE } from '../../model/defaults'
 import { edgeLookForRole, relookDefaults, resolveEdgeFactory, resolveNodeFactory } from '../../model/factory'
+import { headFieldsSaid } from '../../model/headsSaid'
 import type { DiagramContent, EdgeFactory, EdgeItem, EdgePatch, EdgeStyle, ID, LinkRole } from '../../model/types'
 import { isOutcomeName } from '../../model/validate'
 import type { FactoryGraph, Link } from '../engine/types'
@@ -35,8 +36,10 @@ function lookOf(role: LinkRole): RoleLook {
   return { dash: look.dash, width: look.width, arrowStart: look.arrowStart, arrowEnd: look.arrowEnd }
 }
 
-function looksLike(style: EdgeStyle, look: RoleLook): boolean {
-  return LOOK_KEYS.every((key) => style[key] === look[key])
+/** True when the connector has that look, but for the ends somebody chose for it (`EdgeItem.headsSaid`): those are held against nothing. */
+function looksLike(edge: EdgeItem, look: RoleLook): boolean {
+  const chosen: readonly string[] = headFieldsSaid(edge)
+  return LOOK_KEYS.every((key) => chosen.includes(key) || edge.style[key] === look[key])
 }
 
 /**
@@ -46,7 +49,9 @@ function looksLike(style: EdgeStyle, look: RoleLook): boolean {
  * work) when it stops being a hand-off; `times`, `parks` and `share` (how often the call is made) when it stops
  * being a call. It takes the look of the new role when its look was still the
  * look of the role it had, or the look every connector is made with (a drawing from before roles had looks);
- * a look the person changed is left alone. A use or a relation that becomes a hand-off or a call gets its data
+ * a look the person changed is left alone. An end somebody chose is no such change: the person now chooses what
+ * the connector is, so it takes the ends of the new role with the rest of the look and the choice of the end is
+ * given back (`headsSaid` goes: the ends follow again). A use or a relation that becomes a hand-off or a call gets its data
  * flow in Basic back when it was still off, as a use and a relation are made (a use made a hand-off carries
  * packets in Basic again). A hand-off or a call that becomes a use or a relation keeps its data flow as it is:
  * turned off, the drawing would read the connector as a relation once the role is no longer stored (a connector
@@ -63,11 +68,12 @@ export function roleChange(content: DiagramContent, edge: EdgeItem, role: LinkRo
   }
   const patch: EdgePatch = { factory }
   if (had === 'flow' && role !== 'flow' && edge.label !== '' && labelIsOutcome(edge)) patch.label = ''
-  if (had !== role && (looksLike(edge.style, lookOf(had)) || looksLike(edge.style, lookOf('flow')))) {
+  if (had !== role && (looksLike(edge, lookOf(had)) || looksLike(edge, lookOf('flow')))) {
     const look = lookOf(role)
     const style: Partial<EdgeStyle> = {}
     for (const key of LOOK_KEYS) if (edge.style[key] !== look[key]) Object.assign(style, { [key]: look[key] })
     if (Object.keys(style).length > 0) patch.style = style
+    if (edge.headsSaid !== undefined) patch.headsSaid = undefined
   }
   // A use or a relation is made with its data flow in Basic off (`connectDefaults`). Made a hand-off or a call
   // while it still is off, it carries packets in Basic again; one a person turned on
@@ -80,6 +86,7 @@ export function roleChange(content: DiagramContent, edge: EdgeItem, role: LinkRo
 export function withPatch(edge: EdgeItem, patch: EdgePatch): EdgeItem {
   const { style, flow, source, target, factory, ...rest } = patch
   const next: EdgeItem = { ...edge, ...rest, style: { ...edge.style, ...style } }
+  if (next.headsSaid === undefined) delete next.headsSaid
   if (flow) next.flow = { ...edge.flow, ...flow } as EdgeItem['flow']
   if (source) next.source = { ...edge.source, ...source }
   if (target) next.target = { ...edge.target, ...target }

@@ -1,0 +1,10 @@
+{
+  "name": "Signal catalog",
+  "hint": "A mapping from raw frames to named signals: a DBC, an ARXML or a list of signals",
+  "group": "Architecture",
+  "kind": "note",
+  "style": { "fill": "#c9a0dc" },
+  "words": "database",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4560
+}

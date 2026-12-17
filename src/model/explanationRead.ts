@@ -1,3 +1,4 @@
+import { cutTo, withoutTagMarks } from './line'
 import type { Explanation, ExplanationBlock, ExplanationRun, ID } from './types'
 import { isEmbeddedImage } from './validate'
 
@@ -35,14 +36,15 @@ export const EXPLAIN_LIMITS = {
 /* ------------------------------------------------------------------- words */
 
 // What is not seen in a line of words and changes how it reads: controls, the separators that break a line, a
-// zero-width space, a byte-order mark and every mark that turns the direction of text. The two joiners (U+200C,
-// U+200D) stay: words of Persian and Hindi and many emoji are written with them. Asked through `replace` and
+// zero-width space, the word joiner and the unseen signs of mathematics (U+2060 to U+2064), the withdrawn format
+// marks (U+206A to U+206F), a byte-order mark and every mark that turns the direction of text. The two joiners
+// (U+200C, U+200D) stay: words of Persian and Hindi and many emoji are written with them. Asked through `replace` and
 // `search` alone, which begin at the start whatever was asked before.
 // oxlint-disable-next-line no-control-regex -- control characters are exactly what a run of words must not hold
-const UNSEEN = /[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff\ufffe\uffff]/g
+const UNSEEN = /[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u2069\u206a-\u206f\ufeff\ufffe\uffff]/g
 
-/** What is not seen is a space, and several spaces are one. */
-const spaced = (value: string): string => value.replace(UNSEEN, ' ').replace(/ {2,}/g, ' ')
+/** What is not seen is a space, the marks of the tag block go (two halves cannot meet: a space stands where a mark stood), and several spaces are one. */
+const spaced = (value: string): string => withoutTagMarks(value.replace(UNSEEN, ' ')).replace(/ {2,}/g, ' ')
 
 /** A line break of a paragraph with the spaces and the breaks beside it: however many, one break between two lines. */
 const BREAKS = / *\n[ \n]*/g
@@ -54,7 +56,7 @@ const BREAKS = / *\n[ \n]*/g
  */
 function cleanWords(value: string, max: number, lines = false): string {
   const out = lines ? value.split('\n').map(spaced).join('\n').replace(BREAKS, '\n') : spaced(value)
-  const cut = out.length > max ? out.slice(0, max) : out
+  const cut = cutTo(out, max)
   // Never half of a pair at the end: it would be drawn as a broken character.
   const last = cut.charCodeAt(cut.length - 1)
   return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut

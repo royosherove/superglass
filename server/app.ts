@@ -57,7 +57,7 @@ import { linkedRoute } from './linked'
 import { passLiveMessage } from './live'
 import { fromOwnPage, pageThatLoads } from './ownPage'
 import { packInstallRoute } from './packInstall/planRoute'
-import { failureFromWorkspaceOn } from './pathFromWorkspace'
+import { failureFromWorkspaceOn, wholeForLog } from './pathFromWorkspace'
 import { makePacksFolder, packRoute } from './packs'
 import { Exporter, ExportError, followedOn, noStepThere, stagedRun, stepsOn } from './render'
 import type { ExportRequestOptions, StagedRun } from './render'
@@ -159,6 +159,14 @@ function send(res: ServerResponse, status: number, body: unknown, headers: Recor
 }
 
 const UNFORESEEN = `${NAME.display} server: a request failed unexpectedly`
+
+/**
+ * Says in the server's own log the failure of the system behind a diagram file that cannot be opened, whole: the
+ * answer names the file from the workspace folder on, and the person at the server reads here where it lies.
+ */
+function logCause(refusal: WorkspaceError): void {
+  if (refusal.cause !== undefined) console.error(`Diagram file: cannot be opened: ${wholeForLog(refusal.cause)}`)
+}
 
 /**
  * The listener a server is made with: whatever its handler throws is taken here, because Node ends the
@@ -438,7 +446,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const noSuchDrawing = (actions: readonly UiAction[]) => (error: unknown): never => {
     if (!(error instanceof WorkspaceError) || (error.code !== 'not-found' && error.code !== 'unreadable')) throw error
     const head = `actions[${actions.length - 1}] (openDrawing): `
-    if (error.code === 'unreadable') throw new HttpError(error.status, `${head}${error.message}`)
+    if (error.code === 'unreadable') {
+      logCause(error)
+      throw new HttpError(error.status, `${head}${error.message}`)
+    }
     throw new HttpError(400, `${head}${error.message} list_diagrams and GET /api/diagrams name the diagrams that it has.`)
   }
   const fail = (status: number, message: string): never => {
@@ -910,6 +921,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         return send(res, error.status, { error: error.message, ...steps }, headers)
       }
       if (error instanceof WorkspaceError) {
+        logCause(error)
         const details: Record<string, unknown> = {}
         if (error.revision !== undefined) details.revision = error.revision
         if (error.opIndex !== undefined) details.opIndex = error.opIndex

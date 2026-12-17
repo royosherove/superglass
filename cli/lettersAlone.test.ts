@@ -23,7 +23,7 @@ const mark = (point: number): string => String.fromCodePoint(point)
 const [TURN, TURN_ENDS, NO_WIDTH] = [mark(0x202e), mark(0x202c), mark(0x200b)]
 
 /** Those three, a filler that reads as a blank, and a letter that no person sees: a tag, which is written with two halves. */
-const UNSEEN = `${TURN}${TURN_ENDS}${NO_WIDTH}${mark(0x3164)}${mark(0xe0041)}`
+const UNSEEN = `${TURN}${TURN_ENDS}${NO_WIDTH}${mark(0x3164)}${mark(0xe0100)}`
 
 /** A control after DEL, which a terminal obeys: the reader of a file refuses a fact of such a name, and its warning says the name back. */
 const CONTROL = mark(0x9b)

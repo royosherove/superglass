@@ -6,6 +6,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { pickHeads } from '../../ui/inspector/edits'
 import { takeLookOfRole } from '../../ui/connectors/look/roleLookModel'
+import { setRole } from '../../ui/factory/build/actions'
 import { connectShapes } from './create'
 
 /**
@@ -64,6 +65,18 @@ describe('an arrowhead that a person picked for a connector', () => {
     expect('headsSaid' in edge(first)).toBe(false)
     connect('hook', 'runs')
     expect(heads(first)).toEqual(['none', 'none', 'dotted', undefined])
+  })
+
+  it('is the app’s again once a person says what the connector is: it gets the ends of that, and they follow', () => {
+    pickHeads([first], { arrowEnd: 'dot' })
+    expect(heads(first)).toEqual(['none', 'dot', 'solid', 'end'])
+    const steps = store().past.length
+    setRole([first], 'uses')
+    expect(heads(first)).toEqual(['none', 'dot', 'dashed', undefined])
+    expect('headsSaid' in edge(first)).toBe(false)
+    expect(store().past.length).toBe(steps + 1)
+    store().undo()
+    expect(heads(first)).toEqual(['none', 'dot', 'solid', 'end'])
   })
 
   it('stays on a copy: a duplicate and a pasted copy keep it when their own webhook is given a connector to the automation', () => {

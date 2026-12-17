@@ -1,0 +1,9 @@
+{
+  "name": "Azure Data Explorer",
+  "hint": "A database for logs and time series, also called Kusto or ADX",
+  "group": "Architecture",
+  "kind": "cylinder",
+  "style": { "fill": "#0078ae" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4500
+}

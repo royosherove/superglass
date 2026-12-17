@@ -1,0 +1,11 @@
+{
+  "name": "Edelbyte lake table",
+  "hint": "A table in Edelbyte over lake data, read where it lies through a catalog entry, not loaded",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "plain": true,
+  "style": { "fill": "#6a5acd" },
+  "size": { "width": 190, "depth": 80 },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4600
+}

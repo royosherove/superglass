@@ -1,0 +1,10 @@
+{
+  "name": "Iceberg table",
+  "hint": "A table in Apache Iceberg: data files and metadata, read in place by many engines and platforms",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8fd3f4" },
+  "words": "open table format",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4520
+}

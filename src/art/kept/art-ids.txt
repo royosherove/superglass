@@ -1182,6 +1182,7 @@ tiles/artifact-registry
 tiles/ask-person
 tiles/audit-log
 tiles/automation
+tiles/azure-data-explorer
 tiles/azure-devops
 tiles/azure-pipelines
 tiles/batch
@@ -1199,6 +1200,7 @@ tiles/cicd-system
 tiles/claude-code
 tiles/claude-desktop
 tiles/claude-platform
+tiles/clickhouse
 tiles/client
 tiles/cloud-session
 tiles/code-push
@@ -1216,9 +1218,13 @@ tiles/cursor
 tiles/custom-agent
 tiles/customer-need
 tiles/database
+tiles/databricks
+tiles/databricks-foreign-catalog
+tiles/dataset
 tiles/decision
 tiles/decision-model
 tiles/deepseek-harness
+tiles/delta-table
 tiles/deploy
 tiles/dev-environment
 tiles/developer
@@ -1226,6 +1232,7 @@ tiles/discord
 tiles/domain-owner
 tiles/dreaming
 tiles/e2e-tests
+tiles/edelbyte
 tiles/egress-gateway
 tiles/email
 tiles/embedding-model
@@ -1256,6 +1263,7 @@ tiles/holdout-scenarios
 tiles/hook
 tiles/human-in-the-loop
 tiles/human-step
+tiles/iceberg-table
 tiles/ide
 tiles/identity
 tiles/inbox
@@ -1282,6 +1290,7 @@ tiles/local-computer
 tiles/long-term-memory
 tiles/manual-run
 tiles/mcp-server
+tiles/mdf-recording
 tiles/memory-consolidation
 tiles/memory-index
 tiles/merge-queue
@@ -1315,6 +1324,7 @@ tiles/opencode
 tiles/openrouter
 tiles/orchestrator
 tiles/package
+tiles/parquet-files
 tiles/performance-tests
 tiles/person
 tiles/planning
@@ -1358,6 +1368,7 @@ tiles/self-learning-loop
 tiles/service
 tiles/service-twin
 tiles/short-term-memory
+tiles/signal-catalog
 tiles/skill
 tiles/skill-registry
 tiles/slack

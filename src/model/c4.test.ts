@@ -198,7 +198,6 @@ describe('finding the C4 shapes', () => {
     ['queue', 'queue'],
     ['topic', 'queue'],
     ['messages', 'conversation'],
-    ['files', 'shared-filesystem'],
     ['boundary', 'boundary'],
     ['machine', 'computer'],
     ['docker', 'package'],

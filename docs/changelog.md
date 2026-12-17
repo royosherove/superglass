@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- Names, labels and the other texts of a diagram drop a few kinds of invisible character when a file is read
+  or a text is set: the tag characters, the word joiner and the invisible math signs, a byte order mark inside
+  a text, and six format marks that Unicode withdrew. The text of an explanation drops the tag characters and
+  reads the others as a space. Joined emoji, Persian and Indic joiners and variant selectors stay. In a name
+  or a label the flags of England, Scotland and Wales stay too, and one that is cut to its length keeps such
+  a flag whole or leaves it out.
+- In AI factory, the note under a connector's dashes and arrowheads now says what the connector does once you
+  have chosen an arrowhead: that end stays, and the dashes, the width and the other end still follow what the
+  connector is in a run. "Look of its role" lets the end follow again, and so does choosing what the connector
+  is under "This is".
+- At a larger text size the line under the tiles says the highlighted shape's name and what it is for in full,
+  on up to three lines.
+- At a larger text size the name under a tile of the Library, or of a group of the left bar, keeps every word in
+  one piece: a name with a long word is written in smaller letters, never smaller than at the usual text size.
+- A new pack, Data platforms, has sixteen shapes for data-lake and analytics diagrams: ClickHouse, Databricks,
+  Azure Data Explorer and Edelbyte with their tables, Iceberg and Delta tables, Parquet files, MDF recordings, a
+  signal catalog and a dataset. Type "/" and a name or a word such as kusto, parquet or mf4, or open the Library
+  and look under Data platforms. Its page says how the shapes go together with AWS S3, Glue and Athena. Typing
+  spark now leads to Databricks; AWS EMR is right under it.
 - A new install opens on an empty diagram of your own, in the flat view, in the simple UI. The example "Agent
   platform 2027" is in "Browse examples", in the File menu under "Menu". A browser that keeps a drawing opens
   on that drawing, and one that keeps the advanced UI and no drawing opens on the example in 3D.
@@ -14,7 +33,7 @@
 - In the simple UI, the line under the drawing keeps its first sentence whole at the largest text size in a
   window 1,024 px wide. The layer button shortens to "Layer" to make room.
 - A message about a diagram file names it from the workspace folder on, as `a.superglass.json`, where the
-  system names it by its whole path on the disk.
+  system names it by its whole path on the disk. The log of the server on its own terminal says the whole path.
 - In a plain diagram, a new shape and the first name you type for it are one step, as in a factory: one Undo
   takes the shape, its name and the connector it came with, and one Redo brings them back. Undo used to take the
   name first and the shape at a second press.

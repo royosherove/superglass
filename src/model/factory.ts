@@ -1639,6 +1639,16 @@ export function looksAsMade(edge: EdgeItem, role: LinkRole): boolean {
   return looksAsMadeBy(edge, role, LOOK_FIELDS)
 }
 
+/**
+ * `looksAsMade` but for the arrowheads somebody said (`EdgeItem.headsSaid`): true while the rest of the look is the
+ * role's. Such a connector is given the look of another role when it becomes one, and its said heads stay
+ * (`relookDefaults`). With no head said it is `looksAsMade`.
+ */
+export function looksAsMadeButSaidHeads(edge: EdgeItem, role: LinkRole): boolean {
+  const said: readonly string[] = headFieldsSaid(edge)
+  return looksAsMadeBy(edge, role, LOOK_FIELDS.filter((field) => !said.includes(field)))
+}
+
 /** `looksAsMade`, held by those fields of the look alone. */
 function looksAsMadeBy(edge: EdgeItem, role: LinkRole, fields: readonly (typeof LOOK_FIELDS)[number][]): boolean {
   const look = LINK_ROLE_STYLE[role]
@@ -1676,7 +1686,7 @@ export function relookDefaults(before: DiagramContent, after: DiagramContent): R
     const had = resolveEdgeFactory(before, was).role
     const is = resolveEdgeFactory(after, edge).role
     const said = headFieldsSaid(edge)
-    if (had === is || !looksAsMadeBy(edge, had, LOOK_FIELDS.filter((field) => !(said as readonly string[]).includes(field)))) continue
+    if (had === is || !looksAsMadeButSaidHeads(edge, had)) continue
     const plain: EdgeItem = { ...edge, style: { ...edge.style, width: DEFAULT_EDGE_STYLE.width } }
     const { style } = madeAs(plain, is)
     for (const field of said) style[field] = edge.style[field]

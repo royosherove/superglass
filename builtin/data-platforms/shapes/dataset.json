@@ -1,0 +1,9 @@
+{
+  "name": "Dataset",
+  "hint": "A data file or a set of files, where no shape for its format fits",
+  "group": "Architecture",
+  "kind": "note",
+  "style": { "fill": "#9aa7b1" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4570
+}

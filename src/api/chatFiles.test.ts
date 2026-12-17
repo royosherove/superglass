@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { countingList } from '../testing/countingList'
+import { regionFlag, tagLetters } from '../model/testing/tagBlock'
 import { FILES_A_MESSAGE, fileName, fileNameOfPath, fileNamesRead } from './chatFiles'
 
 /** A mark that turns the direction of text and a break of the line, each by its number. */
@@ -21,6 +22,10 @@ describe('the files of a message, as a chat names them', () => {
   it('a name keeps its blanks and its quote, and is one line with no unseen mark', () => {
     expect(fileName('/code/two  blanks "here" .md')).toBe('two  blanks "here" .md')
     expect(fileName(`/code/a${TURNS_TEXT}b\n${LINE_BREAK}c.md`)).toBe('abc.md')
+    expect(fileName(`/code/plan${tagLetters('hidden')}.md`), 'a word in tag letters').toBe('plan.md')
+    const [first, second] = tagLetters('A').split('')
+    expect(fileName(`/code/a${first}${TURNS_TEXT}${second}${first}${LINE_BREAK}${second}b.md`), 'two halves of a tag letter that meet').toBe('ab.md')
+    expect(fileName(`/code/${regionFlag('gbsct')}.md`), 'the flag of a region').toBe(`${regionFlag('gbsct')}.md`)
   })
 
   it('a name is cut to what a file system takes for one, and never in the middle of a sign', () => {

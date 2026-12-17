@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { sizesOf, TEXT_STEPS, USUAL } from '../src/ui/settings/textSizeChoice.ts'
-import { openApp } from './helpers.ts'
+import { openApp, pressIsOver } from './helpers.ts'
 
 /*
  * At 115, 130 and 150 per cent the page's words still fit (a person can make the text of the page larger,
@@ -254,6 +254,7 @@ for (const app of INTERFACES) {
     expect([after.pair, after.corner, after.sentence, after.deaf]).toEqual([true, 'long', { whole: true, toItsFeet: true, inItsBar: true }, []])
 
     // With the focus on it Enter presses it. (The focus is given here: no key of the app brings it there, Tab selects the next shape.)
+    await pressIsOver(page)
     await smaller.focus()
     await page.keyboard.press('Enter')
     await atRest(page)

@@ -358,5 +358,16 @@
   "programs-cli-tool": { "glyph": "custom:cli-tool", "why": "a command with its options" },
   "programs-process": { "glyph": "cpu", "why": "a program at work now" },
   "programs-timer": { "glyph": "alarm-clock", "why": "rings when the time has come" },
-  "programs-environment-variable": { "glyph": "variable", "why": "a value under a name" }
+  "programs-environment-variable": { "glyph": "variable", "why": "a value under a name" },
+  "clickhouse": { "glyph": "funnel", "why": "many rows in, one answer out" },
+  "databricks": { "glyph": "warehouse", "why": "a house for lake data" },
+  "databricks-foreign-catalog": { "glyph": "external-link", "why": "points to tables kept elsewhere" },
+  "azure-data-explorer": { "glyph": "telescope", "why": "looks far into logs" },
+  "iceberg-table": { "glyph": "mountain", "why": "ice, most of it below" },
+  "delta-table": { "glyph": "git-compare", "why": "one version against the next" },
+  "parquet-files": { "glyph": "custom:file-stack", "why": "files of one kind, stacked" },
+  "mdf-recording": { "glyph": "activity", "why": "signals as they were measured" },
+  "signal-catalog": { "glyph": "book-open", "why": "says what each signal means" },
+  "dataset": { "glyph": "folder", "why": "files that belong together" },
+  "edelbyte": { "glyph": "gem", "why": "a precious stone, as its name" }
 }

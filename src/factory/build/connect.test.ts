@@ -4,7 +4,8 @@ import { connectDefaults, edgeLookForRole, resolveEdgeFactory } from '../../mode
 import type { ArchDocument, EdgeFactory, EdgeItem, EdgePatch, EdgeStyle, LinkRole } from '../../model/types'
 import { readFactory } from '../engine'
 import type { FactoryGraph, Link } from '../engine/types'
-import { isStoreCall, nextRole, onChange, readWriteChange, relookOthers, roleChange, roleChanges, ROLE_ORDER } from './connect'
+import type { HeadsSaid } from '../../model/headsSaid'
+import { isStoreCall, nextRole, onChange, readWriteChange, relookOthers, roleChange, roleChanges, ROLE_ORDER, withPatch } from './connect'
 
 /** A coding agent, a model, a store, a record, a computer and a reviewer, and one connector from the agent to each. */
 function drawing(connectors: Record<string, { to: string; factory?: Partial<EdgeFactory>; style?: Partial<EdgeStyle>; label?: string }> = {}): ArchDocument {
@@ -453,5 +454,44 @@ describe('isStoreCall and readWriteChange', () => {
     expect(linkIn(readFactory(written), 'remember').carries).toBe('memory')
     written.edges.remember = patched(written.edges.remember, readWriteChange(false))
     expect(linkIn(readFactory(written), 'remember').carries).toBe('context')
+  })
+})
+
+describe('roleChange of a connector with an end somebody chose', () => {
+  const chosen = (style: Partial<EdgeStyle>, headsSaid: HeadsSaid): ArchDocument => {
+    const doc = drawing({ way: { to: 'ci', style } })
+    doc.edges.way.headsSaid = headsSaid
+    return doc
+  }
+
+  it('lays the whole look of the new role, its ends too, and gives the choice back: the connector follows again', () => {
+    // An end that differs from the hand-off's own, the hand-off's own end chosen, and both ends chosen.
+    for (const doc of [chosen({ arrowEnd: 'dot' }, 'end'), chosen({ arrowEnd: 'arrow' }, 'end'), chosen({ arrowStart: 'dot', arrowEnd: 'bar' }, 'both')]) {
+      expect(resolveEdgeFactory(doc, doc.edges.way).role).toBe('flow')
+      const patch = roleChange(doc, doc.edges.way, 'uses')
+      expect(lookOf(patched(doc.edges.way, patch).style)).toEqual(roleLook('uses'))
+      expect('headsSaid' in patch).toBe(true)
+      expect(patch.headsSaid).toBeUndefined()
+      expect('headsSaid' in withPatch(doc.edges.way, patch)).toBe(false)
+    }
+  })
+
+  it('leaves a look whose dashes or width a person changed alone, and the choice with it', () => {
+    for (const doc of [chosen({ dash: 'dotted', arrowEnd: 'dot' }, 'end'), chosen({ width: 6 }, 'start')]) {
+      const patch = roleChange(doc, doc.edges.way, 'uses')
+      expect(patch.style).toBeUndefined()
+      expect('headsSaid' in patch).toBe(false)
+    }
+  })
+
+  it('leaves the choice where the role chosen is the one the connector has', () => {
+    const doc = chosen({ arrowEnd: 'dot' }, 'end')
+    expect(roleChange(doc, doc.edges.way, 'flow')).toEqual({ factory: { role: 'flow' } })
+    expect('headsSaid' in roleChange(doc, doc.edges.way, 'flow')).toBe(false)
+  })
+
+  it('names no choice in the patch of a connector that has none', () => {
+    const doc = drawing({ way: { to: 'ci' } })
+    expect('headsSaid' in roleChange(doc, doc.edges.way, 'call')).toBe(false)
   })
 })
