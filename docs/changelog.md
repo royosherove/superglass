@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - In the simple UI, an empty plain diagram tells you to type: start typing the name of a shape and pick it
   from the list that opens. After "Typed letters run shortcuts" it teaches R, then Enter.
