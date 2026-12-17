@@ -77,28 +77,36 @@ describe('the size of the text on the shapes of a drawing, in the store', () => 
     expect('shapeFontSize' in s().doc.settings).toBe(false)
   })
 
+  /** A drawing of so many shapes: half of them in the open diagram, the others in ten diagrams inside shapes. */
+  const many = (count: number): ArchDocument => {
+    const doc = createDocument('Many')
+    const layerId = doc.layers[0].id
+    const shapes = (mark: string, of: number) => Object.fromEntries(Array.from({ length: of }, (_, at) => [`${mark}${at}`, createNode({ id: `${mark}${at}`, kind: at % 2 ? 'box' : 'art', x: at, z: 0, layerId })]))
+    const content = { layers: doc.layers, groundLayerId: doc.groundLayerId, edges: {}, views: [] }
+    return { ...doc, nodes: shapes('n', count / 2), diagrams: Object.fromEntries(Array.from({ length: 10 }, (_, at) => [`d${at}`, { ...content, id: `d${at}`, name: `Inside ${at}`, nodes: shapes(`d${at}n`, count / 20) }])) }
+  }
+
+  const thereAndBack = () => {
+    s().setShapeTextSize(20)
+    s().undo()
+  }
+
+  it('the most shapes a file may hold, a part of them in diagrams inside shapes: after the action and its Undo every size is as it was', () => {
+    const most = many(LIMITS.nodes)
+    s().setDocument(most)
+    thereAndBack()
+    expect(Object.keys(sizes())).toHaveLength(LIMITS.nodes)
+    expect(sizes()).toEqual(sizes(most))
+  })
+
   itByTheClock('the most shapes a file may hold, a part of them in diagrams inside shapes: the action and its Undo take under forty times what a tenth of them take', () => {
-    const many = (count: number): ArchDocument => {
-      const doc = createDocument('Many')
-      const layerId = doc.layers[0].id
-      const shapes = (mark: string, of: number) => Object.fromEntries(Array.from({ length: of }, (_, at) => [`${mark}${at}`, createNode({ id: `${mark}${at}`, kind: at % 2 ? 'box' : 'art', x: at, z: 0, layerId })]))
-      const content = { layers: doc.layers, groundLayerId: doc.groundLayerId, edges: {}, views: [] }
-      return { ...doc, nodes: shapes('n', count / 2), diagrams: Object.fromEntries(Array.from({ length: 10 }, (_, at) => [`d${at}`, { ...content, id: `d${at}`, name: `Inside ${at}`, nodes: shapes(`d${at}n`, count / 20) }])) }
-    }
-    const thereAndBack = () => {
-      s().setShapeTextSize(20)
-      s().undo()
-    }
     const timeOf = (doc: ArchDocument, runs: number): number => {
       s().setDocument(doc)
       thereAndBack()
       return quickestOf(runs, thereAndBack, steadyMs)
     }
     const tenth = timeOf(many(LIMITS.nodes / 10), 10)
-    const most = many(LIMITS.nodes)
-    const ofMost = timeOf(most, 3)
-    expect(Object.keys(sizes())).toHaveLength(LIMITS.nodes)
-    expect(sizes()).toEqual(sizes(most))
+    const ofMost = timeOf(many(LIMITS.nodes), 3)
     expect(ofMost).toBeLessThan(Math.max(tenth, 1) * 40)
   })
 })

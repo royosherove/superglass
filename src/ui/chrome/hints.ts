@@ -525,12 +525,15 @@ function busyHint(ctx: HintContext, keys: KeyNames): string | null {
   }
 }
 
+/** What the key of the list of commands does on an empty drawing: the head of the sentence of rest, and what the first hint of an empty plain diagram asks the interface in use. */
+export const listKeyAdds = (list: string): string => `Press ${list} to add a shape by its name`
+
 /**
  * Build's sentence of rest: how to start drawing, the keyboard's way first. `list` is the key of the list of
  * commands, where it has one.
  */
 export function startsDrawing(list: string | undefined): string {
-  return list ? `Press ${list} to add a shape by its name, or double-click the stage and type.` : 'Double-click to drop a shape and type, or pick a part on the left.'
+  return list ? `${listKeyAdds(list)}, or double-click the stage and type.` : 'Double-click to drop a shape and type, or pick a part on the left.'
 }
 
 /** What to tell the person right now, as one or two short sentences. */

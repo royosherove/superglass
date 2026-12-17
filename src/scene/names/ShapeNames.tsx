@@ -40,7 +40,7 @@ import { surfacesKey } from '../stage/sheets/surface'
 import type { SheetsUI } from '../stage/sheets/surface'
 import { wallClock } from '../stage/sheets/wallClock'
 import { useGraphicsEpoch } from '../stageSurface'
-import { nameAsDrawn, nameCounts, namesForEverything, NOTHING_SAID, noteLines, noteNamesUnder, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
+import { nameAsDrawn, nameCounts, namesForEverything, NOTHING_SAID, noteLines, noteNamesUnder, sayNamesArriving, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
 import { lineHangs, namesComeFirst, NO_LINES_PLACED, placeLines } from './linesAfter'
 import type { LineAsk, LinesPlaced } from './linesAfter'
 import type { SmallName } from './index'
@@ -50,7 +50,7 @@ import { linkSaid, nameBlocks } from './nameLink'
 import { loadNameFonts, measureName, NAME_BLEED, paintName, plateOffset } from './namePaint'
 import type { NameWords } from './namePaint'
 import { roomBeforeMark, titleLines } from './titleMark'
-import { atRest, awaitsSize, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, NAME_GONE, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameDrawOrder, nameFades, nameGround, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, whoseLine } from './nameRules'
+import { atRest, awaitsSize, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameDrawOrder, nameFades, nameGround, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, whoseLine } from './nameRules'
 import type { ChoiceKept, NameAsk, NameClock, NameLayout, NamePlace, NameRank, NameShown, NameSign, NameSpot, NameStage, NameTie, Pt } from './nameRules'
 import { titleAgainst } from './standsOn'
 import { notesStoodOn, textAndNoteBoxes } from './textsAndNotes'
@@ -106,8 +106,6 @@ const REST_MS = NAME_REST * 1000
 const OPENING_MS = 2500
 /** The same in seconds of drawings. */
 const OPENING = OPENING_MS / 1000
-/** A layer's tabs are looked for in the scene this often, in seconds of drawings. */
-const TABS_EVERY = 0.5
 
 /** The stage as the names remember it: the document, the diagram on it, flat or 3D, the interface. */
 function stageOn(doc: ArchDocument, ui: { viewMode: string; appMode: string }): string {
@@ -698,6 +696,7 @@ function Names() {
       setTextBoxes('names', NO_BOXES)
       noteNamesUnder(NOWHERE)
       noteLines(NOTHING_SAID)
+      sayNamesArriving(false)
       if (seen.timer !== null) window.clearTimeout(seen.timer)
       if (seen.opened !== null) window.clearTimeout(seen.opened)
       if (stood.again) window.clearTimeout(stood.again.timer)
@@ -1127,7 +1126,7 @@ function Names() {
     before.push(...notes)
     // Every layer's tab that is drawn, by its corners as they are seen.
     const quads: Pt[][] = []
-    if (now - tabs.current.at > TABS_EVERY || now < tabs.current.at) {
+    if (looksForTabs(now, tabs.current.at, single || seen.fresh)) {
       const found: Object3D[] = []
       bridge.root?.scene.traverse((object) => {
         if (object.name === 'sheet-tab') found.push(object)
@@ -1242,6 +1241,7 @@ function Names() {
     if (resting && !capture && now >= seen.freshUntil) seen.fresh = false
     // The opening of a picture's names is this one drawing's.
     if (opens) seen.fresh = keptBefore
+    sayNamesArriving(namesArriving(seen.fresh, asks.length))
     const boxes: Box[] = []
     for (const put of state.layout.names.values()) if (put.hand) boxes.push(put.box)
     setTextBoxes('hand', boxes)
@@ -1418,6 +1418,8 @@ function Names() {
       // No layout sees a stage that has no name to lay out: where it is another than the names remember (an empty
       // drawing between a drawing's close and its opening again), they remember none, and what comes next opens.
       motion.current.key = stageRemembered(motion.current.key, stageOn(doc, ui))
+      // Nor does a layout say whether names are on their way: they are only while a diagram that has names opens or closes.
+      sayNamesArriving(ui.diagramTransition !== null && named.size > 0)
       putBack()
       for (const entry of named.values()) {
         giveBack(entry)

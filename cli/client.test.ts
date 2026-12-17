@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import type { AddressInfo, Socket } from 'node:net'
 import { afterAll, describe, expect, it } from 'vitest'
 import { headersSaying } from '../src/api/wire.mjs'
 import { TECH } from '../src/name.mjs'
@@ -154,5 +154,30 @@ describe('who the client says it is', () => {
     await new ArchClient(address, 'mcp').ask()
     const underEachWord = (label: string): string[] => TECH.header.read.map(() => label)
     expect(asked.map((headers) => TECH.header.read.map((head) => headers[`${head}client`]))).toEqual([underEachWord('cli'), underEachWord('mcp')])
+  })
+})
+
+describe('the connection that a call goes out on', () => {
+  it('is a connection of its own for each call: three calls come over three connections, one request on each', async () => {
+    const requestsOn = new Map<Socket, number>()
+    const address = await answering((req, res) => {
+      requestsOn.set(req.socket, (requestsOn.get(req.socket) ?? 0) + 1)
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"diagrams":[]}')
+    })
+    const client = new ArchClient(address)
+    for (let call = 0; call < 3; call++) expect(await client.list()).toEqual([])
+    expect([...requestsOn.values()]).toEqual([1, 1, 1])
+  })
+
+  it('says a call whose connection the server closes without an answer, whichever way it closes, and has sent it once', async () => {
+    for (const how of ['resetAndDestroy', 'destroy'] as const) {
+      let requests = 0
+      const address = await answering((req) => {
+        requests += 1
+        req.socket[how]()
+      })
+      await expect(new ArchClient(address).list(), how).rejects.toMatchObject({ name: 'ServerUnreachable' })
+      expect(requests, how).toBe(1)
+    }
   })
 })

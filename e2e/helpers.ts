@@ -64,6 +64,22 @@ export async function appIsUp(page: Page, whyNot: (error: Error) => Error = (err
   await page.waitForTimeout(500)
 }
 
+/**
+ * Before `openApp`: the page as the Superglass server hands it out, with the mark that tells the app a server
+ * stands behind it (server/static.ts, SERVER_MARK). A page on plain hosting asks for no server by itself
+ * (`mayAskServer` of src/ui/agent/agent.ts), and a build under `vite preview` is such a page: with the mark a case
+ * runs against a build as against the development server.
+ */
+export async function servedByTheServer(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.pathname === '/',
+    async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="superglass-server" content="1">') })
+    },
+  )
+}
+
 /** Before `openApp`: "The way back" kept as the arch of a loop in the 3D view (Settings, "Look"), for a case that holds the drawing with that choice. */
 export async function wayBackAsArch(page: Page): Promise<void> {
   await page.addInitScript(() => window.localStorage.setItem('superglass.loopArch', '{"trip":"wayBack"}'))

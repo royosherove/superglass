@@ -1238,6 +1238,7 @@ describe('the factory tools of the chat\'s agent', () => {
     expect(describeOps([{ op: 'copyShapes', shapes: ['Lint'] }, { op: 'copyShapes', shapes: ['Lint'] }]).line).toBe('Copied shapes')
     expect(describeOps([{ op: 'groupShapes', shapes: ['Lint', 'Unit tests'] }])).toEqual({ line: 'Grouped shapes', kind: 'change' })
     expect(describeOps([{ op: 'ungroupShapes', shape: 'Lint' }, { op: 'ungroupShapes', shape: 'Build' }]).line).toBe('Ungrouped shapes')
+    expect(describeOps([{ op: 'alignShapes', shapes: ['Lint', 'Unit tests'], how: 'left' }])).toEqual({ line: 'Lined up shapes', kind: 'change' })
     expect(describeOps([{ op: 'unwrapShape', shape: 'CI pipeline' }, { op: 'unwrapShape', shape: 'Deploy' }, { op: 'layout' }]).line).toBe('Tidied the layout and unwrapped 2 shapes')
     // "Make the best one the drawing and guard it", the fifth sentence under the message box: the what-if is
     // written into the drawing ("Write the what-if into the drawing"), and the chat says that, not "made 1 other change".

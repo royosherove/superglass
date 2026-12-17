@@ -72,8 +72,11 @@ describe('a long story of steps that cannot happen and wait behind no such conne
   const drawing = createFromOps('Rows', [...DRAWING, { op: 'addShape', id: 'far', concept: 'agent', label: 'Far desk' }, { op: 'connect', id: 'e3', from: 'far', to: 'desk' }]).doc
   const told = (steps: number) => () => applyOps(drawing, [{ op: 'setScenario', scenario: 'Again', steps: Array.from({ length: steps }, () => ({ hop: 'e3' })) }])
 
-  itByTheClock('is not asked where the told work stands for each step: eight times the steps take under 32 times the time', () => {
+  it('says 200 warnings of a story of 400 such steps', () => {
     expect(told(400)().warnings).toHaveLength(200)
+  })
+
+  itByTheClock('is not asked where the told work stands for each step: eight times the steps take under 32 times the time', () => {
     expect(quickestOf(3, told(400))).toBeLessThan(quickestOf(3, told(50)) * 32)
   })
 })

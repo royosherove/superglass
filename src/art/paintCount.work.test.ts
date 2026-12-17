@@ -215,10 +215,18 @@ describe('the work of reckoning a picture', () => {
     expect(reckoned(drawn(50_000)).steps - reckoned(svg(`<path e="${outline(50_000)}"/>`)).steps).toBe(Math.ceil(outline(50_000).length / 8))
   })
 
+  /** An outline whose numbers are over a megabyte. */
+  const megabyte = (): string => svg(`<path d="M0 0${'l1.5-2.5'.repeat(125_000)}"/>`)
+
+  it('an outline of over a megabyte of numbers is said to paint too much', () => {
+    const text = megabyte()
+    expect(text.length).toBeGreaterThan(1_000_000)
+    expect(paintOf(text, () => 0)).toBe('paints-too-much')
+  })
+
   itByTheClock('reads a megabyte of the numbers of an outline for what it sweeps in less than a second', () => {
-    const megabyte = svg(`<path d="M0 0${'l1.5-2.5'.repeat(125_000)}"/>`)
-    expect(megabyte.length).toBeGreaterThan(1_000_000)
-    expect(quickestOf(3, () => void paintOf(megabyte, () => 0))).toBeLessThan(1000)
+    const text = megabyte()
+    expect(quickestOf(3, () => void paintOf(text, () => 0))).toBeLessThan(1000)
   })
 
   it('reads what a style writes once: 10,000 names of the property that writes letters, with no end between them, are looked at a fixed number of times a unit, in a sheet and in a style', () => {

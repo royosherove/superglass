@@ -214,6 +214,9 @@ export function resultLine(result: OpResult): string {
       return `grouped ${plural(result.ids?.length ?? 0, 'shape')} as ${result.id}`
     case 'ungroupShapes':
       return `ungrouped ${plural(result.ids?.length ?? 0, 'shape')}`
+    // Lining up says in its own sentence how many of the shapes moved; without it the line still counts them.
+    case 'alignShapes':
+      return said(result) ?? `moved ${plural(result.ids?.length ?? 0, 'shape')}`
     default:
       return String((result as { op: string }).op)
   }

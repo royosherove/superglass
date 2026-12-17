@@ -1,9 +1,24 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { LIMITS } from '../model/validate'
-import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
 import { applyOps, MAX_OPS } from './ops'
+
+// What a copy asks of the shapes that stand, to find its place beside its originals, is watched: how far a shape
+// reaches, asked of the shapes in sight, and the room of a shape, asked of those near. The answers are the real ones.
+const asked = vi.hoisted(() => ({ reaches: 0, rooms: 0 }))
+vi.mock('../factory/advice/place', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../factory/advice/place')>()
+  const roomReach: typeof real.roomReach = (node) => {
+    asked.reaches++
+    return real.roomReach(node)
+  }
+  const roomOf: typeof real.roomOf = (node) => {
+    asked.rooms++
+    return real.roomOf(node)
+  }
+  return { ...real, roomReach, roomOf }
+})
 
 /**
  * A drawing with three shapes a, b and c in a column, a handing work to b and b to c, and `others` more shapes
@@ -30,8 +45,19 @@ function copiesOfCopies(count: number): unknown[] {
   return Array.from({ length: count }, (_, at) => ({ op: 'copyShapes', shapes: at === 0 ? ['a', 'b', 'c'] : [3 * at - 2, 3 * at - 1, 3 * at].map((n) => `n${n}`) }))
 }
 
-// Both times are read on the processor's clock, as the least of several runs, and held against each other
-// (src/testing/time.ts): no row waits on a clock for a bound.
+/** What 20 copyShapes of three shapes each, one after another, ask in a drawing of so many other shapes, and how many shapes each of them had in sight, added up. */
+function askedByTwentyCopies(others: number): { reaches: number; rooms: number; inSight: number } {
+  const drawing = crowded(others)
+  asked.reaches = 0
+  asked.rooms = 0
+  const { doc } = applyOps(drawing, copiesOfCopies(20))
+  expect(Object.keys(doc.nodes)).toHaveLength(others + 3 + 60)
+  expect(Object.keys(doc.edges)).toHaveLength(Object.keys(drawing.edges).length + 40)
+  // A copy has in sight every shape that stands but the three that it copies: the others, and three more after each copy before it.
+  const inSight = Array.from({ length: 20 }, (_, before) => others + 3 * before).reduce((sum, shapes) => sum + shapes, 0)
+  return { ...asked, inSight }
+}
+
 describe('what copies cost in a batch', () => {
   it('a batch of 10,000 copyShapes is refused at the bound of shapes, at the operation that passes it, and the drawing it was handed is as it was', () => {
     const room = 30
@@ -41,16 +67,18 @@ describe('what copies cost in a batch', () => {
     expect(JSON.stringify(full)).toBe(before)
   })
 
-  itByTheClock('in a drawing of 19,000 shapes, 20 copyShapes of three shapes each take at most four times what 60 addShape at a place take', () => {
-    const runs = 2
+  it('in a drawing of 19,000 shapes, 20 copyShapes of three shapes each leave 60 shapes and 40 connectors more', () => {
     const large = crowded(19_000)
-    const copies = copiesOfCopies(20)
-    const adds = Array.from({ length: 60 }, (_, at) => ({ op: 'addShape', position: { x: at * 300, z: -5000 } }))
-    let left = large
-    const copying = quickestOf(runs, () => void (left = applyOps(large, copies).doc), steadyMs)
-    const adding = quickestOf(runs, () => void applyOps(large, adds), steadyMs)
+    const left = applyOps(large, copiesOfCopies(20)).doc
     expect(Object.keys(left.nodes)).toHaveLength(19_003 + 60)
     expect(Object.keys(left.edges)).toHaveLength(Object.keys(large.edges).length + 40)
-    expect(copying / adding, `${copying.toFixed(1)} ms for the copies, ${adding.toFixed(1)} ms for the shapes added`).toBeLessThan(4)
+  })
+
+  it('in a drawing of 19,000 shapes, each of 20 copyShapes of three shapes asks once how far each shape in sight reaches, and the 20 ask for the room of as many shapes as in a drawing of 1,000', () => {
+    const few = askedByTwentyCopies(1_000)
+    const many = askedByTwentyCopies(19_000)
+    expect(many.reaches).toBe(many.inSight)
+    expect(few.rooms).toBeGreaterThan(0)
+    expect(many.rooms).toBe(few.rooms)
   }, 120_000)
 })

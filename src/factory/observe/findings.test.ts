@@ -567,18 +567,22 @@ describe('costliest: the dearest piece of work cost three times the typical one 
     expect(dear.say).not.toMatch(/went round|\blaps?\b/)
   })
 
+  it('of a week of several hundred pieces of work whose record nothing has read, the one rule that fires is the costliest piece of work', () => {
+    const { run, graph, reader, doc, work } = busyWeek()
+    expect(rules(findingsOf({ ...run }, graph, reader, { doc, work }))).toEqual(['costliest'])
+  })
+
   itByTheClock('takes well under 50 ms on a week of several hundred pieces of work and tens of thousands of spans', () => {
     const { run, graph, reader, doc, work } = busyWeek()
     // A copy of the record: nothing remembered, as when a run has just been worked out.
     const fresh: FactoryRun = { ...run }
     let cold = performance.now()
-    const first = findingsOf(fresh, graph, reader, { doc, work })
+    findingsOf(fresh, graph, reader, { doc, work })
     cold = performance.now() - cold
     let warm = performance.now()
     for (let i = 0; i < 5; i++) findingsOf(fresh, graph, reader, { doc, work })
     warm = (performance.now() - warm) / 5
     console.info(`findingsOf on ${run.spans.length} spans, ${work.length} pieces of work: ${cold.toFixed(1)} ms the first time (the record is read), ${warm.toFixed(1)} ms after`)
-    expect(rules(first)).toEqual(['costliest'])
     // Generous: many engineers share this machine. The aim is 50 ms.
     expect(cold).toBeLessThan(400)
     expect(warm).toBeLessThan(100)

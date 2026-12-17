@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- In the simple UI, an empty plain diagram tells you to type: start typing the name of a shape and pick it
+  from the list that opens. After "Typed letters run shortcuts" it teaches R, then Enter.
+- An agent can now line shapes up or space them evenly, as Align and Space evenly do in the app: the operation
+  `alignShapes` takes the shapes and one word, such as `left`, `middle` or `spreadAcross`.
+- Open a draw.io file whose labels have paragraphs, a list or a table (File, Open diagram, or drop the file on
+  the drawing): each paragraph, heading and list item is on a line of its own, and the cells of a table row are
+  side by side on one line.
 - Your agent can now turn the 3D view one step at a time and show it with or without perspective, as
   Alt+Shift+Left (Option+Shift+Left on a Mac) and Shift+O do. From a terminal:
   `superglass view <diagram> orbit left`. One request turns the view four steps at the most.
@@ -27,6 +34,11 @@
   in.
 - In a picture made with `--only`, the readable name beside a small shape stands where the picture of the whole
   diagram has it, so the pictures of a build line up, names included.
+- Pictures of the same drawing made by `superglass screenshot`, `superglass export` or your agent now have
+  every name and every layer name in the same place from one picture to the next, also on a busy machine. The
+  picture is taken once the label font, the layer names and the readable names have arrived, not after a fixed
+  0.7 seconds. A picture with readable names takes about two seconds longer, a picture of a scenario about
+  four. `settle` with a number still waits that many milliseconds.
 - In the simple UI you can now type the name of a shape on the drawing in every view, also while you watch a
   run in Observe, Story, Simulate, Bottleneck, Phases or Movie: type "agent" and the list of shapes opens with
   it. Esc closes the list and nothing has changed. A small letter no longer runs a single-key shortcut there,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { freshSession } from '../../store/uiStore'
 import type { Box } from '../factory/plateLayout'
+import { namesStillArriving, sayNamesArriving } from './index'
 import {
   atRest,
   awaitsSize,
@@ -10,6 +11,8 @@ import {
   forcedNames,
   layOutNames,
   lingers,
+  looksForTabs,
+  namesArriving,
   NAME_AIR_MOVING,
   NAME_CLEAR,
   NAME_FADE,
@@ -262,6 +265,36 @@ describe('the names’ clock', () => {
     // And when the camera stands for 0.2 s of the clip, it is at rest, as on the stage.
     clock = stepClock(stepClock(clock, 0.1, false), 0.1, false)
     expect(atRest(clock)).toBe(true)
+  })
+
+  it('looks for the layers’ tabs once in half a second of drawings on the stage, and at once in a drawing whose names keep nothing: one that opens, and a single picture', () => {
+    // The stage: not again before half a second of drawings has passed, and at once where the clock began anew.
+    expect(looksForTabs(1.4, 1, false)).toBe(false)
+    expect(looksForTabs(1.6, 1, false)).toBe(true)
+    expect(looksForTabs(0.2, 1, false)).toBe(true)
+    // Nothing is kept: the layout sees the tabs as they stand now, so no name is given a place where a tab has come since.
+    expect(looksForTabs(1, 1, true)).toBe(true)
+    expect(looksForTabs(1.4, 1, true)).toBe(true)
+    // The drawing asks the rule with its own clock, for a single picture and while nothing is kept.
+    expect(drawing).toMatch(/\n    const single = capture && !seen\.clip\n/)
+    expect(drawing).toMatch(/\n    if \(looksForTabs\(now, tabs\.current\.at, single \|\| seen\.fresh\)\) \{\n/)
+  })
+
+  it('says that readable names are still on their way while nothing is kept and a name was asked, in every drawing, says so of a stage with no name only while a diagram opens, and takes it back with the names', () => {
+    expect(namesArriving(true, 3)).toBe(true)
+    // The opening has ended: the layout that the stage keeps is made.
+    expect(namesArriving(false, 3)).toBe(false)
+    // No name is asked: a drawing with no shape, or with every name large enough, waits for none.
+    expect(namesArriving(true, 0)).toBe(false)
+    sayNamesArriving(true)
+    expect(namesStillArriving()).toBe(true)
+    sayNamesArriving(false)
+    expect(namesStillArriving()).toBe(false)
+    // The drawing says it once its opening is decided, and the names take it back as they are taken down.
+    expect(drawing).toMatch(/\n    if \(opens\) seen\.fresh = keptBefore\n    sayNamesArriving\(namesArriving\(seen\.fresh, asks\.length\)\)\n/)
+    expect(drawing).toMatch(/\n      sayNamesArriving\(false\)\n      if \(seen\.timer !== null\) window\.clearTimeout\(seen\.timer\)\n/)
+    // A stage with no name to lay out has no layout that could say it: an empty drawing after one whose names were opening waits for none.
+    expect(drawing).toMatch(/\n    if \(!there\) \{\n(.*\n){4}      sayNamesArriving\(ui\.diagramTransition !== null && named\.size > 0\)\n/)
   })
 
   it('keeps a shape that was pointed at in hand for 0.3 s after the pointer has left', () => {

@@ -320,14 +320,20 @@ describe('how long one look of a described rule takes', () => {
     return sample('tiny', ops)
   }
 
+  /** A rule that looks at every connected shape, each of them one to reach. */
+  const wide: DescribedRule = { ...GATE, shapes: { connected: true }, reaches: { connected: true } }
+
+  it('flags over 190 of two hundred shapes, each of them one to reach', () => {
+    const doc = line(200)
+    expect(whatItSees(wide, doc, readFactory(doc)).flagged.length).toBeGreaterThan(190)
+  })
+
   // One search for each pair of a shape looked at and a shape to reach took a second here, and eight times as
   // long for each doubling of the drawing: a rule is asked at every change of a drawing (the specification's
   // 5.5: 5 ms for 100 shapes).
   itByTheClock('looks at two hundred shapes, each of them one to reach, in under 10 ms', () => {
-    const wide: DescribedRule = { ...GATE, shapes: { connected: true }, reaches: { connected: true } }
     const doc = line(200)
     const graph = readFactory(doc)
-    expect(whatItSees(wide, doc, graph).flagged.length).toBeGreaterThan(190)
     // The typical look of forty, and the best of three such rounds: a bound on the clock is never read from one
     // go on a machine many test runs share.
     const typical = (): number => {

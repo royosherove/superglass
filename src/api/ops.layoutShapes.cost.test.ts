@@ -101,18 +101,22 @@ function cellsAsked<T>(run: () => T): { answer: T; cells: number } {
 // The times are read on the processor's clock, as the least of several runs, and held against each other
 // (src/testing/time.ts): no row waits on a clock for a bound.
 describe('what a layout of some shapes costs', () => {
+  it('in a drawing of 4,000 shapes, a layout of every layer moves all 4,000, and one label 10,000 times before another shape moves the one shape of that label', () => {
+    const drawing = rows(4_000, 3)
+    const moved = (fields: Record<string, unknown>): ID[] | undefined => applyOps(drawing, [{ op: 'layout', ...fields }]).results[0].ids
+    expect(moved({ force: true })).toHaveLength(4_000)
+    expect(moved({ shapes: [...times(10_000, ' f0 '), 'f1'] })).toEqual(['f0'])
+  })
+
   itByTheClock('in a drawing of 4,000 shapes, a list of 2,000 shapes, one id 10,000 times and one label 10,000 times each take at most four times a layout of every layer', () => {
     const runs = 2
     const drawing = rows(4_000, 3)
     const half = Object.keys(drawing.nodes).slice(0, 2_000)
-    let moved: ID[] | undefined = []
-    const arranging = (fields: Record<string, unknown>): number => quickestOf(runs, () => void (moved = applyOps(drawing, [{ op: 'layout', ...fields }]).results[0].ids), steadyMs)
+    const arranging = (fields: Record<string, unknown>): number => quickestOf(runs, () => void applyOps(drawing, [{ op: 'layout', ...fields }]), steadyMs)
     const everyLayer = arranging({ force: true })
-    expect(moved).toHaveLength(4_000)
     const thousands = arranging({ shapes: half })
     const oneId = arranging({ shapes: [...times(10_000, 'f0'), 'f1'] })
     const oneLabel = arranging({ shapes: [...times(10_000, ' f0 '), 'f1'] })
-    expect(moved).toEqual(['f0'])
     const said = `${everyLayer.toFixed(0)} ms for every layer; ${thousands.toFixed(0)} ms for 2,000 shapes, ${oneId.toFixed(0)} ms for one id, ${oneLabel.toFixed(0)} ms for one label`
     expect(Math.max(thousands, oneId, oneLabel) / everyLayer, said).toBeLessThan(4)
   }, 120_000)
@@ -128,22 +132,30 @@ describe('what a layout of some shapes costs', () => {
     expect(byLabels).toEqual(byIds)
   })
 
-  itByTheClock('in a drawing of 19,000 shapes, placing 9,000 of them beside the 10,000 that stay takes at most twelve times what arranging those 9,000 alone takes', () => {
-    const runs = 3
+  /** A drawing of 19,000 shapes in one chain, and the first 9,000 of them, which are asked to be placed beside the 10,000 that stay. */
+  const besideThoseThatStay = (): { drawing: ArchDocument; asked: ID[]; movable: Set<ID> } => {
     const drawing = rows(19_000, 19_000)
     const asked = Object.keys(drawing.nodes).slice(0, 9_000)
-    const movable = new Set(asked)
+    return { drawing, asked, movable: new Set(asked) }
+  }
+
+  it('in a drawing of 19,000 shapes, placing 9,000 of them beside the 10,000 that stay finds no room, and says so of all 9,000', () => {
+    const { drawing, asked, movable } = besideThoseThatStay()
+    // The block is tried in every place of the search: among the rows that stay there is no room for it.
+    expect(placeShapes(drawing, { shapes: asked, movable, grid: drawing.settings.gridSize }).noRoom?.shapes).toBe(9_000)
+  })
+
+  itByTheClock('in a drawing of 19,000 shapes, placing 9,000 of them beside the 10,000 that stay takes at most twelve times what arranging those 9,000 alone takes', () => {
+    const runs = 3
+    const { drawing, asked, movable } = besideThoseThatStay()
     const alone = (): DiagramContent => {
       const copy: DiagramContent = { layers: drawing.layers, groundLayerId: drawing.groundLayerId, nodes: {}, edges: {}, views: [] }
       for (const id of asked) copy.nodes[id] = structuredClone(drawing.nodes[id])
       for (const edge of Object.values(drawing.edges)) if (movable.has(edge.source.nodeId) && movable.has(edge.target.nodeId)) copy.edges[edge.id] = structuredClone(edge)
       return copy
     }
-    let tried = 0
-    const placing = quickestOf(runs, () => void (tried = placeShapes(drawing, { shapes: asked, movable, grid: drawing.settings.gridSize }).noRoom?.shapes ?? 0), steadyMs)
+    const placing = quickestOf(runs, () => void placeShapes(drawing, { shapes: asked, movable, grid: drawing.settings.gridSize }), steadyMs)
     const arranging = quickestOf(runs, () => void layoutDiagram(alone(), { layerIds: [drawing.layers[0].id], grid: drawing.settings.gridSize }), steadyMs)
-    // The block is tried in every place of the search: among the rows that stay there is no room for it.
-    expect(tried).toBe(9_000)
     expect(placing / arranging, `${placing.toFixed(0)} ms for the placing, ${arranging.toFixed(0)} ms for the arrangement alone`).toBeLessThan(12)
   }, 120_000)
 

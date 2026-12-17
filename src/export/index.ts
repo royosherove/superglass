@@ -1096,6 +1096,8 @@ export async function copyImageToClipboard(of: 'view' | 'selection' = 'view'): P
 
 /** The frames a picture can be asked with: a page that draws for a server says by this list which of them its build knows. */
 export { FRAMINGS } from './capture'
+/** Whether nothing of the stage is still arriving: a page that draws for a server is asked it before its picture is taken. */
+export { stageHasArrived } from './arrived'
 export { captureImage } from './image'
 export type { CaptureImageOptions, CapturedImage } from './image'
 export { captureStory, stageFor } from './story/capture'

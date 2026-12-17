@@ -268,6 +268,17 @@ describe('the five factory tools take what the specification gives them, and no 
     expect(ungrouped.text).toMatch(/1\. ungrouped 2 shapes/)
   })
 
+  it('apply_ops lines shapes up, says how many moved, and refuses two shapes to space evenly', async () => {
+    const shapes = [{ op: 'addShape', label: 'A', position: { x: 0, z: 0 } }, { op: 'addShape', label: 'B', position: { x: 300, z: 120 } }, { op: 'addShape', label: 'C', position: { x: 700, z: 260 } }]
+    expect((await call('create_diagram', { name: 'Lined up', ops: shapes })).isError).toBeFalsy()
+    const lined = await call('apply_ops', { id: 'lined-up', ops: [{ op: 'alignShapes', shapes: ['A', 'B', 'C'], how: 'left' }] })
+    expect(lined.isError).toBeFalsy()
+    expect(lined.text).toMatch(/1\. Moved 2 of the 3 shapes into line/)
+    const refused = await call('apply_ops', { id: 'lined-up', ops: [{ op: 'alignShapes', shapes: ['A', 'B'], how: 'spreadAcross' }] })
+    expect(refused.isError).toBe(true)
+    expect(refused.text).toContain('spacing evenly takes three or more, since the outer two stay where they are.')
+  })
+
   it('apply_ops merges layers and adopts a what-if, and says what each did', async () => {
     expect((await call('create_diagram', { name: 'Layers', layers: ['Top', 'Middle', 'Ground'], ops: [{ op: 'addShape', label: 'A', layer: 'Top' }, { op: 'addShape', label: 'B', layer: 'Middle' }] })).isError).toBeFalsy()
     const merged = await call('apply_ops', { id: 'layers', ops: [{ op: 'mergeLayers', layers: ['Top', 'Middle'], into: 'Middle' }] })

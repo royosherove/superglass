@@ -123,6 +123,9 @@ describe('resultLine', () => {
     expect(resultLine({ op: 'copyShapes', ids: ['n5', 'n6'] })).toBe('copied 2 shapes')
     expect(resultLine({ op: 'groupShapes', id: 'u1', ids: ['n1', 'n2', 'n3'] })).toBe('grouped 3 shapes as u1')
     expect(resultLine({ op: 'ungroupShapes', ids: ['n1', 'n2', 'n3'] })).toBe('ungrouped 3 shapes')
+    // Lining up says itself, and without its sentence the line still counts the shapes that moved.
+    expect(resultLine({ op: 'alignShapes', ids: ['n1', 'n2'], say: 'Moved 2 of the 3 shapes into line.' })).toBe('Moved 2 of the 3 shapes into line')
+    expect(resultLine({ op: 'alignShapes', ids: ['n1', 'n2'] })).toBe('moved 2 shapes')
     // Nothing falls through to the bare operation name.
     for (const op of OP_NAMES) expect(resultLine({ op } as OpResult)).not.toBe(op)
   })

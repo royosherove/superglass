@@ -413,13 +413,19 @@ describe('writePackets', () => {
     expect(writePackets([], routes, topology, dark, buffers)).toEqual({ spheres: 0, glows: 0, faint: 0, unseen: 0 })
   })
 
+  /** Five thousand packets, each at a place of its own on its way. */
+  const fiveThousand = () => Array.from({ length: 5000 }, (_, i) => packet({ id: i, t: (i % 997) / 997 }))
+
+  it('writes a sphere for each of 5,000 packets', () => {
+    expect(writePackets(fiveThousand(), routes, topology, dark, createPacketBuffers(8192)).spheres).toBe(5000)
+  })
+
   itByTheClock('writes thousands of packets quickly', () => {
     const buffers = createPacketBuffers(8192)
-    const crowd = Array.from({ length: 5000 }, (_, i) => packet({ id: i, t: (i % 997) / 997 }))
+    const crowd = fiveThousand()
     const started = performance.now()
     for (let frame = 0; frame < 20; frame++) writePackets(crowd, routes, topology, dark, buffers)
     const perFrame = (performance.now() - started) / 20
-    expect(writePackets(crowd, routes, topology, dark, buffers).spheres).toBe(5000)
     // Generous: it takes well under a millisecond on a laptop, and a frame has sixteen.
     expect(perFrame).toBeLessThan(8)
   })

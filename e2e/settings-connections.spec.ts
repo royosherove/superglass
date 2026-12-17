@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page, Route } from '@playwright/test'
 import { CONNECTIONS_WHOSE, copyLineName, LOOK, LOOK_AGAIN, NO_SERVER_HERE, RUN_THESE } from '../src/ui/settings/connectionsWords.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
-import { openApp, sideTab, toSettingsTab } from './helpers.ts'
+import { openApp, servedByTheServer, sideTab, toSettingsTab } from './helpers.ts'
 
 /*
  * The part "Connections" of Settings, with a real pointer and real keys: that opening Settings asks the server
@@ -99,13 +99,7 @@ async function standInServer(page: Page, agents: Listed[]): Promise<StandIn> {
   )
   // The page itself, as the app's server hands it out: with the server's mark in its head (server/static.ts). A page
   // on plain hosting carries none and asks for no server by itself: against a build the part's look would find nothing.
-  await page.route(
-    (url) => url.pathname === '/',
-    async (route) => {
-      const response = await route.fetch()
-      await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="superglass-server" content="1">') })
-    },
-  )
+  await servedByTheServer(page)
   return server
 }
 

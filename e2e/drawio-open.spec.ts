@@ -80,7 +80,7 @@ for (const [ui, shell] of [
     await openByKeys(page, 'plan.drawio', PLAN)
     await expect(up(page, shell, 'plan.drawio').first()).toContainText(OPENED, { timeout: 60_000 })
     // Counted once the count stands still.
-    await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual({ name: 'plan', labels: ['Orders', 'Billing ', 'Ledger'], connectors: 2, unsaved: true })
+    await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual({ name: 'plan', labels: ['Orders', 'Billing', 'Ledger'], connectors: 2, unsaved: true })
     expect(await tabs(page)).toEqual([first, 'plan*'])
     await expect(page.locator(`${TAB}[aria-selected="true"]`)).toHaveAttribute('aria-description', /^Changes are not saved to a file/)
     expect(elsewhere).toEqual([])

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { WEB_IN_A_FOLDER, WEB_KEY, WEB_WORDS, WHOLE_WEB_COST } from '../src/ui/agent/webWords.ts'
-import { openApp, viewAtRest } from './helpers.ts'
+import { openApp, servedByTheServer, viewAtRest } from './helpers.ts'
 import { answerTo, standInServer } from './voice/standIn.ts'
 
 /*
@@ -25,17 +25,6 @@ const FOLDER = '[data-agent-setting="folder"] input'
 const SWITCH = 'button.chrome-status__shell'
 const SHELLS = ['classic', 'simple'] as const
 type Shell = (typeof SHELLS)[number]
-
-/** The page as the Superglass server hands it out, with the mark that tells the app a server stands behind it (as in ./agent-opens-ready.spec.ts). */
-async function servedByTheServer(page: Page): Promise<void> {
-  await page.route(
-    (url) => url.pathname === '/',
-    async (route) => {
-      const response = await route.fetch()
-      await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="superglass-server" content="1">') })
-    },
-  )
-}
 
 /** The app on a drawing of the browser's own, in the interface asked for, with the chat open and the keyboard in its message box. */
 async function openChat(page: Page, shell: Shell): Promise<string[]> {

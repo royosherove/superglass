@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { MOST_STYLE, OWN_STYLE, STYLE_CHANGED } from '../src/api/agentStyle.ts'
 import { TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { AGENT_STYLE_PART_ID, AGENT_STYLE_TITLE, PUT_BACK, PUT_BACK_OWN, STYLE_GUIDE_ROW, STYLE_IS_BACK, WAS_PUT_BACK } from '../src/ui/settings/agentStyleWords.ts'
-import { openApp, toSettingsTab, viewAtRest } from './helpers.ts'
+import { openApp, servedByTheServer, toSettingsTab, viewAtRest } from './helpers.ts'
 import { answerTo, standInServer } from './voice/standIn.ts'
 import type { StandIn } from './voice/standIn.ts'
 
@@ -54,17 +54,6 @@ async function styleServer(page: Page): Promise<StyleServer> {
     },
   )
   return server
-}
-
-/** The page as the Superglass server hands it out, with the mark that a server stands behind it (as e2e/agent-opens-ready.spec.ts lays it). */
-async function servedByTheServer(page: Page): Promise<void> {
-  await page.route(
-    (url) => url.pathname === '/',
-    async (route) => {
-      const response = await route.fetch()
-      await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="superglass-server" content="1">') })
-    },
-  )
 }
 
 /**

@@ -1741,12 +1741,17 @@ describe('what it may cost (5.5): the verdict of a run in 2 ms, of a week\'s run
     expect(quickest(day, sentences)).toBeLessThan(2)
   })
 
+  /** A week of the line with five times the work. */
+  const heavyWeek = () => runOf(line, {}, [{ target: { node: 'tickets' }, set: { every: 240 } }])
+
+  it('a week of five times the work starts over 1,500 pieces of work', () => {
+    expect(heavyWeek().run.totals.started).toBeGreaterThan(1500)
+  })
+
   itByTheClock('a week of the line, and a week of five times the work', () => {
     expect(quickest(week, sentences)).toBeLessThan(20)
     // Without a reader the notes read the pieces of work off the record: within the same budget.
     expect(quickest(week, (run, graph) => void notes(run, graph, false))).toBeLessThan(20)
-    const heavy = runOf(line, {}, [{ target: { node: 'tickets' }, set: { every: 240 } }])
-    expect(heavy.run.totals.started).toBeGreaterThan(1500)
-    expect(quickest(heavy, sentences)).toBeLessThan(20)
+    expect(quickest(heavyWeek(), sentences)).toBeLessThan(20)
   })
 })

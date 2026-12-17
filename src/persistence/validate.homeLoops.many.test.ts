@@ -135,10 +135,18 @@ describe('many loops in a file', () => {
     expect(loops).toBeGreaterThan(2_000)
   })
 
-  itByTheClock(`${LIMITS.loops.toLocaleString('en-US')} loops in one diagram are read in a moment: each loop is read once`, () => {
+  /** A handwritten file of one diagram with the most loops a file may hold, each between two shapes of its own. */
+  const fullOfLoops = () => {
     const shapes = Array.from({ length: 60 }, (_, at) => `s${at}`)
-    const file = handwritten({ nodes: shapesNamed(shapes), loops: loopsOfTheirOwn(shapes, LIMITS.loops) })
-    expect(Object.keys(parseDocument(file).doc.loops ?? {})).toHaveLength(LIMITS.loops)
+    return handwritten({ nodes: shapesNamed(shapes), loops: loopsOfTheirOwn(shapes, LIMITS.loops) })
+  }
+
+  it(`${LIMITS.loops.toLocaleString('en-US')} loops in one diagram are all read`, () => {
+    expect(Object.keys(parseDocument(fullOfLoops()).doc.loops ?? {})).toHaveLength(LIMITS.loops)
+  })
+
+  itByTheClock(`${LIMITS.loops.toLocaleString('en-US')} loops in one diagram are read in a moment: each loop is read once`, () => {
+    const file = fullOfLoops()
     // Read loop against loop it took a second.
     expect(quickestOf(5, () => parseDocument(file))).toBeLessThan(50)
   })

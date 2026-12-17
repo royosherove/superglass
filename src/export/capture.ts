@@ -611,6 +611,12 @@ interface TextInTheMaking {
   _isSyncing?: boolean
 }
 
+/** True while this text is being laid out, off the main thread: it is not drawn until it is back. */
+export function inTheMaking(object: THREE.Object3D): boolean {
+  const text = object as TextInTheMaking
+  return text._isSyncing === true || text._needsSync === true
+}
+
 /** Longest a capture waits for text that is still being laid out: several times what a name takes. */
 const TEXT_PATIENCE = 600
 
@@ -631,8 +637,7 @@ function awaitsItsFont(object: THREE.Object3D): boolean {
 export function textBeingLaidOut(scene: THREE.Object3D): boolean {
   let pending = false
   scene.traverseVisible((object) => {
-    const text = object as TextInTheMaking
-    if (text._isSyncing === true || text._needsSync === true || awaitsItsFont(object)) pending = true
+    if (inTheMaking(object) || awaitsItsFont(object)) pending = true
   })
   return pending
 }

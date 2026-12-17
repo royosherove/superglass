@@ -113,7 +113,7 @@ describe('the judgment, on made-up commands', () => {
 
   it('names a row, with a way or with none, that no command bears', () => {
     expect(faultsOf(IDS, withWays({ 'edit.gone': { view: 'select' } }))).toEqual([noCommand('edit.gone')])
-    expect(faultsOf(IDS, { ...SOUND, owed: { ...SOUND.owed, 'edit.left': 'align' } })).toEqual([noCommand('edit.left')])
+    expect(faultsOf(IDS, { ...SOUND, owed: { ...SOUND.owed, 'edit.left': 'tidy' } })).toEqual([noCommand('edit.left')])
   })
 
   it('names a family that no command begins with, and one that has no row', () => {

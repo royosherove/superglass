@@ -396,9 +396,11 @@ describe('shapeRows', () => {
     expect(rows.find((row) => row.id === 'agent')?.arrived).toBeGreaterThan(0)
   })
 
+  it('the reader of a week of the reviewer line counts the started work as the run does', () => {
+    expect(readRun(run, graph).totals().started).toBe(run.totals.started)
+  })
+
   itByTheClock('is made in a few milliseconds for a week of the reviewer line, and reads nothing but the totals', () => {
-    const reader = readRun(run, graph)
-    expect(reader.totals().started).toBe(run.totals.started)
     const started = performance.now()
     for (let i = 0; i < 50; i++) shapeRows(run, graph, 'waited', true)
     expect((performance.now() - started) / 50).toBeLessThan(5)

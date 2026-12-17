@@ -1471,6 +1471,29 @@ export function captureIsClip(was: boolean, delta: number): boolean {
   return was || delta > 0
 }
 
+/** The stage looks for the layers' tabs in the scene this often, in seconds of drawings. */
+const TABS_EVERY = 0.5
+
+/**
+ * Whether this drawing looks for the layers' tabs in the scene again, having last looked at `lookedAt` on the
+ * names' clock. The stage looks once in half a second of drawings, and at once where the clock began anew. A
+ * drawing whose names keep nothing (`anew`: a drawing that opens, a single picture) looks at once: a tab comes
+ * when its font has, which may be after the stage last looked, and the places that such a layout gives are kept.
+ */
+export function looksForTabs(now: number, lookedAt: number, anew: boolean): boolean {
+  return anew || now - lookedAt > TABS_EVERY || now < lookedAt
+}
+
+/**
+ * Whether readable names are still on their way after a drawing: nothing is kept yet (`fresh`: the stage is
+ * opening, and the layout that it will keep comes with one drawing more) and the layout was asked a name. A
+ * stage that asks no name (no shape, or every name large enough as it is drawn) has nothing of theirs to wait
+ * for, however long its opening lasts.
+ */
+export function namesArriving(fresh: boolean, asked: number): boolean {
+  return fresh && asked > 0
+}
+
 /** The camera is at rest: it has not moved for 0.2 s of drawings. */
 export function atRest(clock: NameClock): boolean {
   return clock.now - clock.movedAt >= NAME_REST - 1e-9

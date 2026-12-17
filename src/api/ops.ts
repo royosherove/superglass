@@ -56,14 +56,16 @@ import { PatternWork } from '../model/labelPattern'
 import { layerHeights } from '../model/layerRoom'
 import { LOOP_LOGIC_KINDS, loopLogicOf } from '../model/loopLogic'
 import type { LoopLogic } from '../model/loopLogic'
-import { applyLayerMerge, planLayerMerge } from '../model/layers'
+import { applyLayerMerge, isNodeEditable, planLayerMerge } from '../model/layers'
+import { alignPositions, applyMoves, bendsThatTravel, canChange, distributePositions, fixedBlocksStay, oneDistanceABlock, planMoves, tidy } from '../model/lineUp'
+import type { AlignEdge, Axis } from '../model/lineUp'
 import { dropEmptyLayers, layersLeftEmpty, leftEmptySentence, thingsOnLayers, type Stack } from '../model/layersLeft'
 import { keepSheet } from '../model/layerSheet'
 import { applyWrap, planWrap, wrapShape } from '../model/wrap'
 import { layCopies, shiftOnto, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
-import { group, groupWordByShape, groupWordsOf, settleGroups, ungroup, whyNoGroup } from '../model/group'
+import { blocksOf, group, groupsOf, groupWordByShape, groupWordsOf, settleGroups, ungroup, whyNoGroup } from '../model/group'
 import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopsOf, isHomeLoopWide, patchedHomeLoop, putHomeLoop, whyNoHomeLoop, whyNoMember, withMember, withoutLostHomeLoops, withoutMember } from '../model/homeLoop'
 import type { HomeLoopCounts, HomeLoopTrip, LeftMember } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
@@ -769,6 +771,27 @@ export interface LayoutOp extends Targeted {
   force?: boolean
 }
 
+/** The ways of `alignShapes`: a side or the middles on one line, or equal gaps. The sides are those of the drawing, as the flat view has them. */
+export const ALIGN_WAYS = ['left', 'centre', 'right', 'top', 'middle', 'bottom', 'spreadAcross', 'spreadDown'] as const
+export type AlignWay = (typeof ALIGN_WAYS)[number]
+
+/**
+ * Lines shapes up on one side or through their middles, or spaces them evenly, as Align and Space evenly do in
+ * the app (model/lineUp.ts): only places change. A group whose shapes are all named moves as one, a zone carries
+ * the shapes inside it, and a shape that is locked or on a locked or hidden layer stays where it is.
+ */
+export interface AlignShapesOp extends Targeted {
+  op: 'alignShapes'
+  /** Two or more shapes of one diagram, by id or label; three or more to space them evenly. */
+  shapes?: ShapeRef[]
+  /**
+   * `left`, `right`, `top`, `bottom`: that side of every shape on one line (left is the lowest x, top the lowest
+   * z). `centre`: the middles on one line up and down; `middle`: on one line across. `spreadAcross`, `spreadDown`:
+   * equal gaps along x or along z, the outer two staying where they are.
+   */
+  how?: AlignWay
+}
+
 /** A shape of the document in a scenario: its id or label (in the diagram the operation works in), or the stored form. */
 export type ScenarioShapeRef = ShapeRef | NodeRef
 
@@ -1111,6 +1134,7 @@ export type Op =
   | SaveViewOp
   | RemoveViewOp
   | LayoutOp
+  | AlignShapesOp
   | SetScenarioOp
   | RemoveScenarioOp
   | SetMovieOp
@@ -1241,6 +1265,7 @@ export const OP_NAMES: readonly OpName[] = [
   'saveView',
   'removeView',
   'layout',
+  'alignShapes',
   'setScenario',
   'removeScenario',
   'setMovie',
@@ -1286,7 +1311,8 @@ export const MAX_OPS = 10_000
  * its search for room counted (the unit of `ROOM_WORK_AT_MOST`: one thing held against another), before each
  * check of a drawing that it asks what that check holds against what and the routes that it works out
  * (`checkWork`), and where it chooses the sides of connectors the steps that the router's searches took for the
- * routes worked out there, as they are worked out (`SIDE_STEP_WORK`). The first layout of a batch always runs,
+ * routes worked out there, as they are worked out (`SIDE_STEP_WORK`). The first layout of a batch always runs
+ * where no `alignShapes` before it used the budget up (`MOVED_SHAPE_WORK`),
  * and a layout that began is carried out, unless its places are ones a drawing file cannot hold
  * (`pastWhatAFileHolds`): each choosing of sides alone ends at a bound of its own (`SIDES_WORK_AT_MOST`). One layout of a tidy drawing of 4,000 shapes, the dearest found that
  * somebody would send, tells 24 million (three checks of 8 million each): the budget stands four times over it.
@@ -1297,6 +1323,17 @@ export const BATCH_LAYOUT_WORK_AT_MOST = 2 * ROOM_WORK_AT_MOST
 
 /** Said by a layout that comes after the layouts of its batch used their budget of work up: what to send instead, which is always carried out as far as the next such layout. */
 export const TOO_MUCH_ARRANGING = 'this batch asks for more arranging than one batch may do. Send the operations before this one as one batch, and the rest after it.'
+
+/**
+ * What `alignShapes` tells the same budget for each shape that it moves: a place written and an id answered, in
+ * the unit of one shape that a moving zone is asked about. Its recipe tells the shapes of the diagram for each
+ * zone that moves (`planMoves`). So lining up counts with the layouts of its batch: no `alignShapes` begins at
+ * or past the budget, and one whose own work would pass what is left is refused before it moves anything.
+ */
+const MOVED_SHAPE_WORK = 10
+
+/** Said by an `alignShapes` that passes the budget with nothing told before it in its batch: no smaller batch would carry it out. */
+export const TOO_MUCH_LINING_UP = 'this one operation asks for more arranging than one batch may do: too many zones would move, each with the shapes inside it. Nothing is moved.'
 
 /**
  * The limits of the AI factory parts are the document validator's own (`FACTORY_LIMITS` in model/validate.ts,
@@ -1434,12 +1471,14 @@ interface Context {
   unexplained: Map<ID, Explanation>
   /** How many explanations this batch has written so far: no batch writes more than a drawing holds. */
   written: { explanations: number }
-  /** What the layouts of this batch have told of their work so far: a layout begins only while it is under `BATCH_LAYOUT_WORK_AT_MOST`. */
+  /** What the layouts and the lining up of this batch have told of their work so far: a layout or an `alignShapes` begins only while it is under `BATCH_LAYOUT_WORK_AT_MOST`. */
   arranging: { work: number }
   /** The connectors that loop over themselves, as the layouts found them since the last operation that was no layout. */
   loopsFound: LoopsKept['found']
   /** Where a hand began: the drawing at the start of the batch, then as the last look that the batch laid left it. What the batch wrote since is a hand's (src/look/hand.ts). */
   hand: BatchHand
+  /** The first shape of each label, a diagram at a time, while one addShape follows another: any other operation may change a label or take a shape. Only addShape reads it. */
+  labelled: Map<DiagramContent, Map<string, NodeItem>>
   /** The loops of the working copy counted once, while one addLoop follows another; absent, a loop is counted as it comes. Only addLoop reads it. */
   loopCounts?: HomeLoopCounts
   /** The interface the batch draws for: what `connect` gives a new connector, and what `reverse` lays and says of a run (12.1). */
@@ -2539,6 +2578,17 @@ function readPhases(c: Context, f: Fields, scope: Scope): ((nodes: readonly ID[]
   return marks && ((nodes, edges) => layPhaseMarks(phaseDoor(c), marks, { nodes, edges }, scope.diagramId))
 }
 
+/** The first shape of each label of a diagram, in the order of its shapes: the one that a new shape of that label is held against. */
+function firstByLabel(content: DiagramContent): Map<string, NodeItem> {
+  const first = new Map<string, NodeItem>()
+  for (const node of Object.values(content.nodes)) {
+    if (node.label.trim() === '') continue
+    const plain = normal(node.label)
+    if (!first.has(plain)) first.set(plain, node)
+  }
+  return first
+}
+
 const addShape: Handler = (c, f, scope) => {
   const kind = f.oneOf('kind', SHAPE_KINDS)
   const conceptName = f.text('concept')
@@ -2603,10 +2653,15 @@ const addShape: Handler = (c, f, scope) => {
   if (zone) placeInZone(scope.content, zone, node, position, grid)
   else node.position = position ?? freeSpot(scope.content, node, grid)
   if (position === null) c.placedForYou.add(id)
-  const twin = Object.values(scope.content.nodes).find((n) => n.label.trim() !== '' && normal(n.label) === normal(node.label))
+  // Read once for a run of addShape; each new shape joins it below. An id starts with a letter, so a new shape stands after every shape that was there.
+  const labelled = c.labelled.get(scope.content) ?? firstByLabel(scope.content)
+  c.labelled.set(scope.content, labelled)
+  const plain = normal(node.label)
+  const twin = labelled.get(plain)
   if (twin) c.warn(`a shape labelled ${quoted(node.label)} already exists (${twin.id}), so the label no longer says which one: refer to these two by id (${twin.id}, ${id}).`)
   node.style = joinsLook(node, c.doc.settings).style
   scope.content.nodes[id] = node
+  if (!twin && node.label.trim() !== '') labelled.set(plain, node)
   laidIntoLook(c.hand, scope.content, node, c.doc.settings)
   sayCameInLook(c, node, c.doc.settings.palette)
   explain?.([id], [])
@@ -2907,8 +2962,14 @@ const updateShape: Handler = (c, f, scope) => {
  * later phase on, that phase and those after it draw it there still: the answer says which phases the move is of.
  */
 function warnMovedBefore(c: Context, node: NodeItem): void {
+  const says = movedBeforeSays(c, node)
+  if (says) c.warn(says)
+}
+
+/** What `warnMovedBefore` says of a moved shape; null where the shape says no other place from a later phase on. */
+function movedBeforeSays(c: Context, node: NodeItem): string | null {
   const from = placeSaidFrom(c.doc, node, phasesOf(c.doc).at(-1)?.id ?? null)
-  if (from) c.warn(`${show(node.id)} stands in another place from ${quoted(from.name)} on: this move is of the phases before it.`)
+  return from ? `${show(node.id)} stands in another place from ${quoted(from.name)} on: this move is of the phases before it.` : null
 }
 
 /* ------------------------------------------------------- changes by rule */
@@ -4360,14 +4421,13 @@ function warnOfLoops(c: Context, arranged: ID | null): void {
 /** How many findings, and how many connectors set back to automatic sides, a layout spells out; the rest are counted. */
 const FINDINGS_SHOWN = 8
 
+/** What an operation that moves named shapes warns where none of them may move. */
+const NONE_FREE_TO_MOVE = 'moved nothing: none of the shapes named is free to move.'
+
 const LAYOUT_SHAPES_EXAMPLE = '{ "op": "layout", "shapes": ["Lint", "Unit tests"] }'
 
-/**
- * The shapes that `shapes` of a layout names, in the order of the drawing whatever the order of the list, and
- * the zones among them apart: an arrangement of some shapes moves and resizes no zone.
- */
-function shapesToArrange(c: Context, scope: Scope, written: unknown): { shapes: NodeItem[]; zones: NodeItem[] } {
-  if (!Array.isArray(written) || written.length === 0) return c.fail(`"shapes" must be a list of the shapes to arrange, two or more of them by id or label, like ${LAYOUT_SHAPES_EXAMPLE}.`)
+/** The shapes that a list of ids and labels names, each once, in the order in which the list first names them. An entry that is no shape of the diagram is refused with its place in the list. */
+function shapesListed(c: Context, scope: Scope, written: readonly unknown[]): Set<NodeItem> {
   // A text that was read is not looked for again: one label written ten thousand times is one walk of the drawing.
   // And a long list of labels is one walk too: the labels are read once, and a text that is no id and is the label
   // of one shape alone, to the letter, is that shape, as `resolveShape` answers. Every other text is asked of it.
@@ -4379,7 +4439,16 @@ function shapesToArrange(c: Context, scope: Scope, written: unknown): { shapes: 
     const labelled = typeof reference === 'string' && reference.trim() !== '' && !Object.hasOwn(scope.content.nodes, reference) ? alone.get(reference) : null
     read.set(reference, labelled ?? resolveShape(c, scope, reference, `shapes[${i}]`))
   })
-  const named = new Set(read.values())
+  return new Set(read.values())
+}
+
+/**
+ * The shapes that `shapes` of a layout names, in the order of the drawing whatever the order of the list, and
+ * the zones among them apart: an arrangement of some shapes moves and resizes no zone.
+ */
+function shapesToArrange(c: Context, scope: Scope, written: unknown): { shapes: NodeItem[]; zones: NodeItem[] } {
+  if (!Array.isArray(written) || written.length === 0) return c.fail(`"shapes" must be a list of the shapes to arrange, two or more of them by id or label, like ${LAYOUT_SHAPES_EXAMPLE}.`)
+  const named = shapesListed(c, scope, written)
   const inDrawing = Object.values(scope.content.nodes).filter((node) => named.has(node))
   const zones = inDrawing.filter((node) => node.kind === 'zone')
   const shapes = inDrawing.filter((node) => node.kind !== 'zone')
@@ -4412,7 +4481,7 @@ function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<
   const free = shapes.filter((node) => !node.locked)
   const locked = shapes.filter((node) => node.locked).map((node) => node.id)
   if (free.length < 2) {
-    c.warn(free.length === 1 ? `moved nothing: only ${nameShape(free[0])} is free to move, and one shape alone is not arranged.` : 'moved nothing: none of the shapes named is free to move.')
+    c.warn(free.length === 1 ? `moved nothing: only ${nameShape(free[0])} is free to move, and one shape alone is not arranged.` : NONE_FREE_TO_MOVE)
     return { outcome: { moved: [], locked }, layers, say: left, tooLong: false }
   }
   const asked = { ...options, shapes: shapes.map((node) => node.id), movable: new Set(free.map((node) => node.id)) }
@@ -4540,6 +4609,149 @@ const layout: Handler = (c, f, scope) => {
   }
   const sidesReset = reset.length > 0 ? { sidesReset: reset.slice(0, FINDINGS_SHOWN), sidesResetCount: reset.length } : {}
   return { ...answer, ids: outcome.moved, layers: layers.map((l) => l.id), findings: findings.length, rerouted, ...sidesReset, ...(named && { say: named.say }) }
+}
+
+/** What each way of `alignShapes` asks of the recipe: the axis, and the part of each shape that comes onto the line (none: equal gaps). */
+const LINE_UP: Record<AlignWay, { axis: Axis; edge?: AlignEdge }> = {
+  left: { axis: 'x', edge: 'min' },
+  centre: { axis: 'x', edge: 'center' },
+  right: { axis: 'x', edge: 'max' },
+  top: { axis: 'z', edge: 'min' },
+  middle: { axis: 'z', edge: 'center' },
+  bottom: { axis: 'z', edge: 'max' },
+  spreadAcross: { axis: 'x' },
+  spreadDown: { axis: 'z' },
+}
+
+/** How many moved shapes are said one by one where they stand elsewhere from a later phase on; the rest are counted. */
+const MOVED_BEFORE_SHOWN = 3
+
+/** The count of one `alignShapes`: it tells the budget of the batch, and refuses the operation the moment that budget is passed. */
+function lineUpBudget(c: Context): Count {
+  const alone = c.arranging.work === 0
+  return (units) => {
+    c.arranging.work += units
+    if (c.arranging.work > BATCH_LAYOUT_WORK_AT_MOST) c.fail(alone ? TOO_MUCH_LINING_UP : TOO_MUCH_ARRANGING)
+  }
+}
+
+/** Why `alignShapes` has too few to line up; null where the way has the blocks that it takes. */
+function tooFewToLineUp(named: readonly NodeItem[], blocks: number, spread: boolean): string | null {
+  if (named.length === 1) return `"shapes" names one shape, ${nameShape(named[0])}: lining up takes two or more different shapes.`
+  if (blocks === 1) return 'the shapes named are one group, which moves as one: name a shape outside it too, or ungroup it first with ungroupShapes.'
+  if (!spread || blocks >= 3) return null
+  const asOne = blocks < named.length ? `, which move as ${blocks} since a group moves as one` : ''
+  return `"shapes" names ${counted(named.length)} shapes${asOne}: spacing evenly takes three or more, since the outer two stay where they are.`
+}
+
+/** The one warning of the shapes that `alignShapes` left: those of every block that may not be changed, by their ids. */
+function warnLeftInPlace(c: Context, content: DiagramContent, stayed: readonly NodeItem[]): void {
+  const one = stayed.length === 1
+  // A group stays whole beside its one locked shape: the other shapes of it are named too, with why.
+  const mates = stayed.some((node) => isNodeEditable(content, node))
+  const why = one ? 'it is locked, or its layer is locked or hidden' : `they are locked, ${mates ? '' : 'or '}their layer is locked or hidden${mates ? ', or their group holds such a shape' : ''}`
+  c.warn(`left ${one ? '1 shape where it is' : `${counted(stayed.length)} shapes where they are`} (${listed(stayed.map((node) => node.id))}): ${why}.`)
+}
+
+/** What `alignShapes` warns of the shapes that it moved: the phases that draw them elsewhere, and the bend points that did not travel. */
+function warnOfMoved(c: Context, content: DiagramContent, moves: ReadonlyMap<ID, Vec2>): void {
+  const elsewhere = phasesOf(c.doc).length === 0 ? [] : [...moves.keys()].flatMap((id) => movedBeforeSays(c, content.nodes[id]) ?? [])
+  for (const says of elsewhere.slice(0, MOVED_BEFORE_SHOWN)) c.warn(says)
+  const more = elsewhere.length - MOVED_BEFORE_SHOWN
+  if (more > 0) c.warn(`${counted(more)} more moved ${more === 1 ? 'shape stands' : 'shapes stand'} in another place from a later phase on.`)
+  // Bend points follow only where both ends of their connector made the same move: the others stay as they were laid.
+  const kept = Object.values(content.edges).filter(
+    (edge) => edge.waypoints?.length && (moves.has(edge.source.nodeId) || moves.has(edge.target.nodeId)) && !bendsThatTravel(edge, moves),
+  )
+  if (kept.length === 0) return
+  const one = kept.length === 1
+  c.warn(
+    `${one ? '1 connector of moved shapes keeps its' : `${counted(kept.length)} connectors of moved shapes keep their`} bend points (${listed(kept.map((edge) => edge.id))}): ` +
+      `look at ${one ? 'it' : 'them'} in a picture, and set "waypoints" with updateConnector where a line now turns back.`,
+  )
+}
+
+/** The one warning of the named shapes that `alignShapes` moved without the rest of their group: a group keeps its arrangement only where its shapes make one move. */
+function warnOfGroupsParted(c: Context, content: DiagramContent, lined: readonly NodeItem[], moves: ReadonlyMap<ID, Vec2>): void {
+  if (lined.length === 0) return
+  const named = new Set(lined.map((node) => node.id))
+  const asOne = (mates: readonly ID[]): boolean => {
+    const first = moves.get(mates[0])
+    return mates.every((id) => first !== undefined && moves.get(id)?.x === first.x && moves.get(id)?.z === first.z)
+  }
+  const apart = groupsOf(content).flatMap((mates) => (asOne(mates) ? [] : mates.filter((id) => named.has(id))))
+  if (apart.length === 0) return
+  const one = apart.length === 1
+  c.warn(`moved ${one ? '1 shape without the rest of its group' : `${counted(apart.length)} shapes without the rest of their groups`} (${listed(apart)}): name every shape of a group to move it as one.`)
+}
+
+/** What the sentence of `alignShapes` adds of the shapes that were not named and went with a zone that moved: how many. Nothing where none did. */
+function carriedSaid(lined: readonly NodeItem[], carried: number): string {
+  if (carried === 0) return ''
+  const one = lined.filter((node) => node.kind === 'zone').length === 1
+  return `, and the ${counted(carried)} ${carried === 1 ? 'shape' : 'shapes'} inside ${one ? 'the zone' : 'the zones'} moved with ${one ? 'it' : 'them'}`
+}
+
+/** What these moves would set at a place that a drawing file cannot hold, in words: the shapes, and the bend points that travel with them. Null where nothing. */
+function setOutside(content: DiagramContent, moves: ReadonlyMap<ID, Vec2>): string | null {
+  const outside = (at: Vec2, by: Vec2): boolean => Math.abs(tidy(at.x + by.x)) > WORLD || Math.abs(tidy(at.z + by.z)) > WORLD
+  const shapes = [...moves].filter(([id, by]) => outside(content.nodes[id].position, by)).length
+  const bends = Object.values(content.edges).flatMap((edge) => {
+    const travel = bendsThatTravel(edge, moves)
+    return travel ? travel.points.filter((point) => outside(point, travel.by)) : []
+  }).length
+  const said = [
+    ...(shapes > 0 ? [`${counted(shapes)} ${shapes === 1 ? 'shape' : 'shapes'}`] : []),
+    ...(bends > 0 ? [`${counted(bends)} bend ${bends === 1 ? 'point' : 'points'}`] : []),
+  ]
+  return said.length > 0 ? said.join(' and ') : null
+}
+
+/**
+ * Lines the named shapes up or spaces them evenly. It holds no rule of its own: the blocks are those of the groups
+ * (model/group.ts), the places and the moves those of the recipe that the commands of Arrange call
+ * (model/lineUp.ts), in the order in which the commands call it. The places are those of the diagram, as a
+ * "position" of updateShape is.
+ */
+const alignShapes: Handler = (c, f, scope) => {
+  if (c.arranging.work >= BATCH_LAYOUT_WORK_AT_MOST) c.fail(TOO_MUCH_ARRANGING)
+  const written = f.peek('shapes')
+  if (!Array.isArray(written) || written.length === 0) return c.fail('"shapes" must be a list of the shapes to line up, two or more of them by id or label.')
+  const how = f.oneOf('how', ALIGN_WAYS) ?? c.fail(`give "how": one of ${ALIGN_WAYS.join(', ')}.`)
+  f.finish()
+  const { content } = scope
+  const named = [...shapesListed(c, scope, written)]
+  const blocks = blocksOf(content, named.map((node) => node.id)).map((ids) => ids.map((id) => content.nodes[id]))
+  const { axis, edge } = LINE_UP[how]
+  const tooFew = tooFewToLineUp(named, blocks.length, edge === undefined)
+  if (tooFew) return c.fail(tooFew)
+  const answer = { op: 'alignShapes' as const }
+  const fixed = blocks.filter((block) => !canChange(content, block))
+  if (fixed.length === blocks.length) {
+    c.warn(NONE_FREE_TO_MOVE)
+    return { ...answer, ids: [], say: `Left the ${counted(named.length)} shapes where they are.` }
+  }
+  // Blocks that cannot move become the reference: the others line up with them.
+  const positions = edge === undefined ? distributePositions(blocks, axis) : alignPositions(blocks, axis, edge, fixed.length > 0 ? fixed : blocks)
+  const told = lineUpBudget(c)
+  const moves = planMoves(content, fixedBlocksStay(content, positions, blocks), told)
+  told(MOVED_SHAPE_WORK * moves.size)
+  oneDistanceABlock(moves, blocks)
+  const outside = setOutside(content, moves)
+  if (outside) return c.fail(`this would set ${outside} outside what a position may be (${-WORLD} to ${WORLD}), so nothing is moved.`)
+  applyMoves(content, moves)
+  if (fixed.length > 0) warnLeftInPlace(c, content, fixed.flat())
+  warnOfMoved(c, content, moves)
+  const all = counted(named.length)
+  const lined = named.filter((node) => moves.has(node.id))
+  warnOfGroupsParted(c, content, lined, moves)
+  const say =
+    moves.size > 0
+      ? `Moved ${counted(lined.length)} of the ${all} shapes ${edge === undefined ? 'to even gaps' : 'into line'}${carriedSaid(lined, moves.size - lined.length)}.`
+      : Object.keys(positions).length > 0
+        ? `Left the ${all} shapes where they are.`
+        : `The ${all} shapes ${edge === undefined ? 'have even gaps' : 'are in line'} already.`
+  return { ...answer, ids: [...moves.keys()], say }
 }
 
 /* --------------------------------------------- scenarios, kinds, office hours */
@@ -5898,6 +6110,7 @@ const HANDLERS: Record<OpName, Handler> = {
   saveView,
   removeView,
   layout,
+  alignShapes,
   setScenario,
   removeScenario,
   setMovie,
@@ -6151,6 +6364,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const laidOnOriginals: Context['laidOnOriginals'] = new Map()
   const hand = batchHand(start)
   let loopCounts: HomeLoopCounts | undefined
+  const labelled: Context['labelled'] = new Map()
 
   ops.forEach((raw, index) => {
     const name = opName(raw)
@@ -6169,7 +6383,8 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     // What the layouts found of connectors that loop over themselves is true only while one layout follows another:
     // any other operation may bend a connector.
     if (name !== 'layout') loopsFound.clear()
-    const c: Context = { doc: work, ids, placedForYou, scenariosSet, connectorsNoted, unexplained, written, arranging, loopsFound, laidOnOriginals, hand, loopCounts, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+    if (name !== 'addShape') labelled.clear()
+    const c: Context = { doc: work, ids, placedForYou, scenariosSet, connectorsNoted, unexplained, written, arranging, loopsFound, laidOnOriginals, hand, loopCounts, labelled, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
     const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : name === 'updateWhere' ? UPDATE_WHERE_ROADS : ROADS)
     f.peek('op')
     const stood = takesNothingOffALayer(name, f.source()) ? undefined : thingsStanding(work)

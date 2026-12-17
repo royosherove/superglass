@@ -2,11 +2,14 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { SHAPE } from '../../factory/words/leanLines'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { registerAllCommands } from '../../commands/defs'
+import { setSingleKeysEnabled } from '../../commands/registry'
+import { SHAPE, TYPE_ADDS_A_SHAPE } from '../../factory/words/leanLines'
 import { createDocument } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
+import { chooseTypedLetters, resetTypedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
 import { layRewording } from '../../ui/chrome/leanPlace'
 import { asWhereNoFolderCame, folderHasCome, toolLineFailed } from '../../ui/chrome/leanStands'
@@ -65,6 +68,52 @@ describe('the first line on an empty plain diagram', () => {
     act(() => toolLineFailed())
     expect(first()?.textContent).toBe(lineWith(CLASSIC))
     act(() => startShell('full'))
+    expect(first()?.textContent).toBe(lineWith(CLASSIC))
+  })
+})
+
+describe('the first line where the simple UI teaches typing', () => {
+  const BY_TOOL_LINE = `or pick a shape from “${SHAPE}” under the drawing`
+  const TYPED = `${TYPE_ADDS_A_SHAPE}, ${BY_TOOL_LINE}`
+
+  beforeAll(() => registerAllCommands())
+  beforeEach(() => {
+    startSimpleWords()
+    act(() => {
+      startShell('lean')
+      folderHasCome()
+    })
+  })
+  afterEach(() => {
+    resetTypedLetters()
+    setSingleKeysEnabled(true)
+  })
+
+  it('says that typing adds a shape, and prints no key, where a typed letter starts the name of a shape and the tool line stands', () => {
+    expect(first()?.textContent).toBe(TYPED)
+    expect(keys()).toHaveLength(0)
+  })
+
+  it('teaches the two keys again, with no reload, once typed letters run shortcuts, and typing again when they start a name', () => {
+    act(() => chooseTypedLetters('shortcuts'))
+    expect(keys()).toHaveLength(2)
+    expect(first()?.textContent).toBe(lineWith(BY_TOOL_LINE))
+    act(() => chooseTypedLetters('shape'))
+    expect(first()?.textContent).toBe(TYPED)
+  })
+
+  it('says what it said while single-key shortcuts are off, and typing again when they are on', () => {
+    act(() => setSingleKeysEnabled(false))
+    expect(first()?.textContent).toBe(lineWith(BY_TOOL_LINE))
+    act(() => setSingleKeysEnabled(true))
+    expect(first()?.textContent).toBe(TYPED)
+  })
+
+  it('says the classic line where the tool line failed, and in the classic UI', () => {
+    act(() => toolLineFailed())
+    expect(first()?.textContent).toBe(lineWith(CLASSIC))
+    act(() => startShell('full'))
+    expect(keys()).toHaveLength(2)
     expect(first()?.textContent).toBe(lineWith(CLASSIC))
   })
 })

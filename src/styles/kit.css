@@ -356,6 +356,18 @@ label.k-iconbtn:hover {
   margin-right: -3px;
 }
 
+/*
+ * With a key cap the tip is as wide as its words and the cap need: the words keep the room they have without a
+ * cap (the 280px less the padding), so a sentence that stands on one line stays on one line when its key is shown.
+ */
+.k-tooltip:has(> .k-kbd) {
+  max-width: none;
+}
+
+.k-tooltip > span:has(+ .k-kbd) {
+  max-width: 264px;
+}
+
 /* ------------------------------------------------------------------- menus */
 
 .k-menubar {

@@ -26,19 +26,27 @@ describe('the words of a message that the app wrote', () => {
     expect(ownWords('ababa b', ['aba'])).toBe('\n b')
   })
 
+  /** A message of 200,000 letters, twenty long stretches that cross themselves everywhere in it, and twenty that stand nowhere in it. */
+  const long = 'a'.repeat(200_000)
+  const crossing = (): string[] => Array.from({ length: MOST_SUGGESTED }, (_, at) => 'a'.repeat(100_000 - at))
+  const nowhere = (): string[] => Array.from({ length: MOST_SUGGESTED }, (_, at) => `${'a'.repeat(1_000)}b${'a'.repeat(98_999 + at)}`)
+
+  it('a long message with twenty long stretches that cross themselves everywhere goes out whole', () => {
+    expect(ownWords(long, crossing())).toBe('\n')
+  })
+
   itByTheClock('a long message with twenty long stretches that cross themselves everywhere is read in well under half a second', () => {
-    const message = 'a'.repeat(200_000)
-    const stretches = Array.from({ length: MOST_SUGGESTED }, (_, at) => 'a'.repeat(100_000 - at))
-    expect(quickestOf(3, () => ownWords(message, stretches))).toBeLessThan(500)
-    expect(ownWords(message, stretches)).toBe('\n')
+    const stretches = crossing()
+    expect(quickestOf(3, () => ownWords(long, stretches))).toBeLessThan(500)
+  })
+
+  it('twenty long stretches that stand nowhere in a long message are found in no place of it', () => {
+    expect(standingIn(long, nowhere())).toEqual([])
   })
 
   itByTheClock('twenty long stretches that stand nowhere in a long message are looked for in well under half a second', () => {
-    const message = 'a'.repeat(200_000)
-    const nowhere = `${'a'.repeat(1_000)}b${'a'.repeat(98_999)}`
-    const stretches = Array.from({ length: MOST_SUGGESTED }, (_, at) => nowhere + 'a'.repeat(at))
-    expect(standingIn(message, stretches)).toEqual([])
-    expect(quickestOf(3, () => standingIn(message, stretches))).toBeLessThan(500)
+    const stretches = nowhere()
+    expect(quickestOf(3, () => standingIn(long, stretches))).toBeLessThan(500)
   })
 
   it('a stretch is counted in every place it stands, places that cross each other too, and an empty one stands nowhere', () => {

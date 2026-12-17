@@ -1,7 +1,7 @@
 import { footprintUnion, pointInFootprint } from './geometry'
 import type { Rect2 } from './geometry'
 import { isNodeEditable } from './layers'
-import type { DiagramContent, ID, NodeItem, Vec2 } from './types'
+import type { DiagramContent, EdgeItem, ID, NodeItem, Vec2 } from './types'
 
 /**
  * Lining shapes up, spacing them evenly and moving them, as plain maths on the shapes of one diagram: the
@@ -149,15 +149,23 @@ export function zoneContents(doc: Drawing, zone: NodeItem): NodeItem[] {
  * Turns "these shapes go here" into the full set of moves: drops shapes that may not move, and adds the
  * contents of every zone that moves (unless a content shape has a move of its own).
  *
+ * @param told a count of the work, for a caller that bounds it. A zone that moves is asked about every shape of
+ *   its diagram: the count is told that many units the moment the zone joins the moves, before the zone is
+ *   asked, and what the count throws ends the plan.
  * @returns how far each shape travels, by id
  */
-export function planMoves(doc: Drawing, positions: Positions): Map<ID, Vec2> {
+export function planMoves(doc: Drawing, positions: Positions, told?: (units: number) => void): Map<ID, Vec2> {
   const moves = new Map<ID, Vec2>()
+  const all = told ? Object.keys(doc.nodes).length : 0
+  const join = (node: NodeItem, delta: Vec2): void => {
+    moves.set(node.id, delta)
+    if (node.kind === 'zone') told?.(all)
+  }
   for (const [id, to] of Object.entries(positions)) {
     const node = doc.nodes[id]
     if (!node || !isNodeEditable(doc, node)) continue
     const delta = { x: to.x - node.position.x, z: to.z - node.position.z }
-    if (delta.x !== 0 || delta.z !== 0) moves.set(id, delta)
+    if (delta.x !== 0 || delta.z !== 0) join(node, delta)
   }
   // Zones found on the way (a zone inside a moving zone) are processed in turn, so nesting works to any depth.
   const queue = [...moves.keys()]
@@ -167,11 +175,22 @@ export function planMoves(doc: Drawing, positions: Positions): Map<ID, Vec2> {
     if (!zone || !delta || zone.kind !== 'zone') continue
     for (const inside of zoneContents(doc, zone)) {
       if (moves.has(inside.id) || positions[inside.id] || !isNodeEditable(doc, inside)) continue
-      moves.set(inside.id, delta)
+      join(inside, delta)
       queue.push(inside.id)
     }
   }
   return moves
+}
+
+/**
+ * The bend points of a connector that travel under these moves, with how far: they belong to the pair of its
+ * ends, so they follow only where both ends make the same move. Null where it has none or they stay as laid.
+ */
+export function bendsThatTravel(edge: Pick<EdgeItem, 'source' | 'target' | 'waypoints'>, moves: ReadonlyMap<ID, Vec2>): { points: Vec2[]; by: Vec2 } | null {
+  if (!edge.waypoints?.length) return null
+  const a = moves.get(edge.source.nodeId)
+  const b = moves.get(edge.target.nodeId)
+  return a && b && a.x === b.x && a.z === b.z ? { points: edge.waypoints, by: a } : null
 }
 
 /**
@@ -191,14 +210,11 @@ export function applyMoves(draft: Pick<DiagramContent, 'nodes' | 'edges'>, moves
     node.position.z = tidy(node.position.z + delta.z)
   }
   for (const edge of Object.values(draft.edges)) {
-    if (!edge.waypoints?.length) continue
-    const a = moves.get(edge.source.nodeId)
-    const b = moves.get(edge.target.nodeId)
-    // Bend points belong to the pair: they follow only when both ends make the same move.
-    if (!a || !b || a.x !== b.x || a.z !== b.z) continue
-    for (const point of edge.waypoints) {
-      point.x = tidy(point.x + a.x)
-      point.z = tidy(point.z + a.z)
+    const bends = bendsThatTravel(edge, moves)
+    if (!bends) continue
+    for (const point of bends.points) {
+      point.x = tidy(point.x + bends.by.x)
+      point.z = tidy(point.z + bends.by.z)
     }
   }
 }

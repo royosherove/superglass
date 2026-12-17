@@ -346,7 +346,9 @@ export class ArchClient {
     }
     return new Promise<Answer>((resolve, reject) => {
       const start = target.protocol === 'https:' ? httpsRequest : httpRequest
-      const req = start(target, { method, headers, signal: options.signal }, (res) => {
+      // A call never rides a connection kept from an earlier one: a server may close such a connection in the
+      // instant a call is written into it, and a call is never sent twice.
+      const req = start(target, { method, headers, signal: options.signal, agent: false }, (res) => {
         const chunks: Buffer[] = []
         res.on('data', (chunk: Buffer) => chunks.push(chunk))
         res.on('error', (error) => reject(new ServerUnreachable(this.url, error.message)))

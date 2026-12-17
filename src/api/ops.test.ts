@@ -758,7 +758,7 @@ describe('error messages', () => {
 
   it('knows every op it documents', () => {
     expect([...OP_NAMES].sort()).toEqual(
-      ['addLayer', 'addLoop', 'addShape', 'adoptWhatIf', 'connect', 'copyShapes', 'createSubDiagram', 'groupShapes', 'layout', 'linkSubDiagram', 'mergeLayers', 'moveToLayer', 'removeConnector', 'removeDecision', 'removeLayer', 'removeLoop', 'removeMovie', 'removePhase', 'removeScenario', 'removeShape', 'removeView', 'removeWorkKind', 'rename', 'saveView', 'setDecision', 'setFactory', 'setMovie', 'setPhase', 'setScenario', 'setSettings', 'setWorkKind', 'ungroupShapes', 'unwrapShape', 'updateConnector', 'updateLayer', 'updateLoop', 'updateShape', 'updateWhere', 'wrapShapes'],
+      ['addLayer', 'addLoop', 'addShape', 'adoptWhatIf', 'alignShapes', 'connect', 'copyShapes', 'createSubDiagram', 'groupShapes', 'layout', 'linkSubDiagram', 'mergeLayers', 'moveToLayer', 'removeConnector', 'removeDecision', 'removeLayer', 'removeLoop', 'removeMovie', 'removePhase', 'removeScenario', 'removeShape', 'removeView', 'removeWorkKind', 'rename', 'saveView', 'setDecision', 'setFactory', 'setMovie', 'setPhase', 'setScenario', 'setSettings', 'setWorkKind', 'ungroupShapes', 'unwrapShape', 'updateConnector', 'updateLayer', 'updateLoop', 'updateShape', 'updateWhere', 'wrapShapes'],
     )
   })
 })

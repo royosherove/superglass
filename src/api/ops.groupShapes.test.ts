@@ -4,7 +4,7 @@ import { group, groupWordByShape, groupsOf } from '../model/group'
 import type { ArchDocument, ID } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { applyOps } from './ops'
-import { itByTheClock } from '../testing/time'
+import { itByTheClock, quickestOf } from '../testing/time'
 
 /**
  * The operations groupShapes and ungroupShapes: what they make, what they answer and what they refuse.
@@ -352,17 +352,11 @@ describe('one operation that names every shape of a large group', () => {
     return { doc, ids }
   }
 
-  /** One operation as a batch of its own on this drawing: the shapes it answers, and the milliseconds of the quicker of two turns, so that a pause of the machine is not counted. */
-  function quicker(doc: ArchDocument, op: Record<string, unknown>): { ids: ID[]; ms: number } {
-    let ids: ID[] = []
-    let ms = Infinity
-    for (let turn = 0; turn < 2; turn++) {
-      const from = performance.now()
-      ids = applyOps(doc, [op]).results[0].ids as ID[]
-      ms = Math.min(ms, performance.now() - from)
-    }
-    return { ids, ms }
-  }
+  /** The shapes that one operation answers, as a batch of its own on this drawing. */
+  const answered = (doc: ArchDocument, op: Record<string, unknown>) => applyOps(doc, [op]).results[0].ids
+
+  /** One operation as a batch of its own on this drawing: the milliseconds of the quicker of two turns, so that a pause of the machine is not counted. */
+  const quicker = (doc: ArchDocument, op: Record<string, unknown>): number => quickestOf(2, () => void applyOps(doc, [op]))
 
   /**
    * How many times the time of moveToLayer of the same list an operation on a group may take. Both read the list
@@ -371,17 +365,23 @@ describe('one operation that names every shape of a large group', () => {
    */
   const FEW = 5
 
+  it('ungroupShapes of all 20,000 shapes of one group answers the shapes it was sent, in their order', () => {
+    const { doc, ids } = large(20_000, 20_000)
+    expect(answered(doc, { op: 'ungroupShapes', shapes: ids })).toEqual(ids)
+  })
+
   itByTheClock('ungroupShapes of all 20,000 shapes of one group takes a few times what moveToLayer of the same list takes, not more', () => {
     const { doc, ids } = large(20_000, 20_000)
-    const ended = quicker(doc, { op: 'ungroupShapes', shapes: ids })
-    expect(ended.ids).toEqual(ids)
-    expect(ended.ms).toBeLessThan(FEW * quicker(doc, { op: 'moveToLayer', shapes: ids, layer: 'high' }).ms)
+    expect(quicker(doc, { op: 'ungroupShapes', shapes: ids })).toBeLessThan(FEW * quicker(doc, { op: 'moveToLayer', shapes: ids, layer: 'high' }))
+  })
+
+  it('groupShapes of a whole group of 19,999 shapes and one shape more answers the shapes it was sent, in their order', () => {
+    const { doc, ids } = large(20_000, 19_999)
+    expect(answered(doc, { op: 'groupShapes', shapes: ids })).toEqual(ids)
   })
 
   itByTheClock('groupShapes of a whole group of 19,999 shapes and one shape more takes a few times what moveToLayer of the same list takes, not more', () => {
     const { doc, ids } = large(20_000, 19_999)
-    const made = quicker(doc, { op: 'groupShapes', shapes: ids })
-    expect(made.ids).toEqual(ids)
-    expect(made.ms).toBeLessThan(FEW * quicker(doc, { op: 'moveToLayer', shapes: ids, layer: 'high' }).ms)
+    expect(quicker(doc, { op: 'groupShapes', shapes: ids })).toBeLessThan(FEW * quicker(doc, { op: 'moveToLayer', shapes: ids, layer: 'high' }))
   })
 })

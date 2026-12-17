@@ -549,11 +549,22 @@ describe('workOf on a run with no work, and on one that is still growing', () =>
 })
 
 describe('workOf is one pass', () => {
-  itByTheClock('reads a working week of a busy line quickly', () => {
+  /** A working week of a busy line: its drawing, its graph and its run. */
+  const weekOfBusyLine = () => {
     const spec = busyLine()
     const doc = factoryDoc(spec.shapes, spec.connectors)
     const graph = readFactory(doc)
     const run = simulate(graph, scenario({ load: 'stream', clock: { lasts: 5 * DAY } }))
+    return { doc, graph, run }
+  }
+
+  it('tells as many pieces of work of a working week of a busy line as the run started', () => {
+    const { doc, graph, run } = weekOfBusyLine()
+    expect(workOf(run, graph, doc)).toHaveLength(run.totals.started)
+  })
+
+  itByTheClock('reads a working week of a busy line quickly', () => {
+    const { doc, graph, run } = weekOfBusyLine()
     workOf(run, graph, doc) // once to warm up
     const times: number[] = []
     let work: WorkRow[] = []
@@ -564,7 +575,6 @@ describe('workOf is one pass', () => {
     }
     times.sort((a, b) => a - b)
     console.info(`workOf, a working week of busyLine: ${run.items.length} items, ${run.spans.length} spans, ${work.length} pieces of work: ${times[3].toFixed(2)} ms (median of 7; fastest ${times[0].toFixed(2)} ms)`)
-    expect(work.length).toBe(run.totals.started)
     // The aim is under 20 ms; the bound here is loose because many others share this machine.
     expect(times[0]).toBeLessThan(200)
   })

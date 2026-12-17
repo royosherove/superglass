@@ -105,6 +105,10 @@ adoptWhatIf diagram: refused
 adoptWhatIf op: refused
 adoptWhatIf scenario: refused
 adoptWhatIf whatIf: refused
+alignShapes diagram: refused
+alignShapes how: refused
+alignShapes op: refused
+alignShapes shapes[]: refused
 connect diagram: refused
 connect explanation: kept
 connect factory.carries: refused

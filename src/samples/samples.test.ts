@@ -298,7 +298,7 @@ describe('sample registry', () => {
     expect(SAMPLES.filter((s) => s.toFinish).map((s) => s.id)).toEqual(['line-to-finish'])
     expect(EXAMPLES[EXAMPLES.length - 1]).toBe('line-to-finish')
     const sample = SAMPLES.find((s) => s.id === 'line-to-finish')
-    expect(sample).toMatchObject({ name: 'A line to finish', description: 'A ticket line with three things left to fix. Open the panel under the drawing (Y) and fix them.' })
+    expect(sample).toMatchObject({ name: 'A line to finish', description: 'A ticket line with three things left to fix. Open the panel under the drawing and fix them.' })
     // It is not one of the finished factories: it has no scenario of its own, and something to fix.
     expect(sample?.factory).toBeUndefined()
     expect(sample?.unlisted).toBeUndefined()

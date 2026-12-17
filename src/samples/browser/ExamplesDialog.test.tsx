@@ -73,7 +73,7 @@ describe('ExamplesDialog', () => {
     // The example made with gaps says what it is and what to do with it.
     const toFinish = card('line-to-finish')
     expect(toFinish.querySelector('.ex-card__name')?.textContent).toBe('A line to finish')
-    expect(toFinish.querySelector('.ex-card__desc')?.textContent).toBe('A ticket line with three things left to fix. Open the panel under the drawing (Y) and fix them.')
+    expect(toFinish.querySelector('.ex-card__desc')?.textContent).toBe('A ticket line with three things left to fix. Open the panel under the drawing and fix them.')
     expect(toFinish.querySelector('.ex-card__meta')?.textContent).toBe('1 layer, 11 shapes')
     for (const id of AI_FACTORIES) expect(card(id).querySelector('.ex-card__meta')?.textContent, id).toMatch(/shapes/)
 

@@ -875,10 +875,10 @@ describe('sentences with names that have spaces, capitals and a line break', () 
 /* ----------------------------------------------------------------------- speed */
 
 describe('how long it takes', () => {
-  itByTheClock('reads a hundred shapes in under 5 ms', () => {
+  /** Ten lines of ten: a trigger, an agent, tests, a reviewer, a memory, a deploy pipeline and production, with loops. */
+  const tenLinesOfTen = (): ArchDocument => {
     const shapes: Drawn[] = []
     const connectors: Array<{ from: ID; to: ID; run?: Partial<EdgeFactory> }> = []
-    // Ten lines of ten: a trigger, an agent, tests, a reviewer, a memory, a deploy pipeline and production, with loops.
     const concepts = ['chat-message', 'always-on-agent', 'pull-request', 'unit-tests', 'evals', 'reviewer', 'cd-pipeline', 'production', 'long-term-memory', 'monitoring']
     for (let row = 0; row < 10; row++) {
       concepts.forEach((concept, column) => shapes.push({ id: `s${row}-${column}`, concept, x: column * 240, z: row * 240, label: `${concept} ${row}` }))
@@ -887,10 +887,18 @@ describe('how long it takes', () => {
       connectors.push({ from: `s${row}-1`, to: `s${row}-8`, run: { role: 'call', carries: 'memory' } })
       if (row > 0) connectors.push({ from: `s${row - 1}-7`, to: `s${row}-1` })
     }
-    const doc = drawn(shapes, connectors)
+    return drawn(shapes, connectors)
+  }
+
+  it('says over five findings of a hundred shapes in ten lines', () => {
+    const doc = tenLinesOfTen()
     expect(Object.keys(doc.nodes)).toHaveLength(100)
+    expect(adviseFactory(doc, readFactory(doc)).length).toBeGreaterThan(5)
+  })
+
+  itByTheClock('reads a hundred shapes in under 5 ms', () => {
+    const doc = tenLinesOfTen()
     const graph = readFactory(doc)
-    expect(adviseFactory(doc, graph).length).toBeGreaterThan(5)
     // The typical reading of forty, and the best of three such rounds: a bound on the clock is never read from
     // one go on a machine many test runs share.
     const typical = (): number => {

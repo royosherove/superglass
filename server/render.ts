@@ -252,6 +252,32 @@ export function givesUpAfter(timeout: unknown, slow: boolean): number {
   return slow ? EXPORT_TAKES_AT_MOST_MS : 2 * 60_000
 }
 
+/** The longest that the page of a picture is waited for until its stage has arrived, in milliseconds: then the picture is taken as the stage stands, and the server's log says so. */
+export const PAGE_ARRIVES_WITHIN_MS = 8_000
+
+/** What a page of an older build, which cannot say whether its stage has arrived, waits by the clock, in milliseconds. */
+const OLDER_PAGE_SETTLES_MS = 700
+
+/** How a page waits before its picture is taken: so many milliseconds by the clock, or until its stage has arrived, `atMost` milliseconds at the most (`older`: by the clock, where its build cannot say so). */
+export type PageSettle = number | { atMost: number; older: number }
+
+/**
+ * How the page of this request waits before its picture is taken. A request that names `settle` is given that
+ * many milliseconds by the clock, ten seconds at the most. Any other is waited for until its stage has arrived
+ * (`stageHasArrived` of src/export/arrived.ts): what the clock gave was too short on a busy machine, where a
+ * picture then lacked a layer's name tab and had names elsewhere than the next picture of the same drawing.
+ * Pure. (Exported for its tests.)
+ */
+export function settleOfJob(settle: unknown): PageSettle {
+  if (typeof settle === 'number' && settle >= 0) return Math.min(settle, 10_000)
+  return { atMost: PAGE_ARRIVES_WITHIN_MS, older: OLDER_PAGE_SETTLES_MS }
+}
+
+/** What the server's log says of a picture whose page had not arrived within the bound. The answer says nothing of it: the picture is made as before. */
+export function waitedOutSaid(format: string): string {
+  return `Export: the page had not come to rest after ${PAGE_ARRIVES_WITHIN_MS / 1000} seconds, so the ${format} was made of the drawing as it stood.`
+}
+
 /** How often an export that is being made asks whether its asker has gone, in milliseconds. */
 const ASKER_ASKED_EVERY_MS = 250
 
@@ -864,6 +890,8 @@ interface PageApp {
     EXPORT_WHAT?: unknown
     /** The frames a picture can be asked with: `whole` is among them in a build that knows `options.only`. */
     FRAMINGS?: readonly string[]
+    /** Whether nothing of the stage is still arriving: there in a build that can say so. */
+    stageHasArrived?: () => boolean
   }
 }
 
@@ -882,7 +910,7 @@ interface PageJob {
   run: { scenario: string; beat: number | null; time: number | null; still: boolean; view: 'story' | 'simulate'; part: 'lead' | 'load' | null; whatIf: string | null; lens: string | null; follow: UiAction | null } | null
   /** The shapes to show alone, by id, in the frame of the whole diagram. Absent: every shape is shown. */
   only?: string[]
-  settle: number
+  settle: PageSettle
   /** `document`: every shape name and zone title is drawn once, as the document has it. Absent: the page's own switch for the readable names stands. */
   names?: 'document'
   /** `false`: the names of the layers are left out where the sheets are hidden. Absent: they stay. */
@@ -895,7 +923,7 @@ interface PageJob {
  * Runs inside the page. Self-contained on purpose: Playwright sends this function to the browser as text, so
  * it can use nothing from this module.
  */
-async function exportInPage(job: PageJob): Promise<{ base64: string; filename: string }> {
+async function exportInPage(job: PageJob): Promise<{ base64: string; filename: string; waitedOut: boolean }> {
   // The app's handle: a page of an older build has it under its earlier name only.
   const held = window as unknown as Record<string, PageApp | undefined>
   const app = (held.__app ?? held.__arch3d)!
@@ -989,13 +1017,25 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; filename: s
     }
     await pause(250)
   }
-  // Labels are laid out off the main thread; give them time to land before the picture is taken.
-  await pause(job.settle)
+  // Labels are laid out off the main thread, the label font is read from a file and the names of a drawing that opens take their places: all of it lands before the picture is taken.
+  const arrived = app.exportApi.stageHasArrived
+  let waitedOut = false
+  if (typeof job.settle === 'number') await pause(job.settle)
+  else if (!arrived) await pause(job.settle.older)
+  else {
+    const until = Date.now() + job.settle.atMost
+    // Two readings in a row: what the last line above asked of the stage has reached it by the second.
+    for (let quiet = 0; quiet < 2 && !waitedOut; ) {
+      await pause(50)
+      quiet = arrived() ? quiet + 1 : 0
+      waitedOut = quiet < 2 && Date.now() >= until
+    }
+  }
   const { blob, filename } = await app.exportApi.exportDiagram(job.format, job.options)
   const bytes = new Uint8Array(await blob.arrayBuffer())
   let binary = ''
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return { base64: btoa(binary), filename }
+  return { base64: btoa(binary), filename, waitedOut }
 }
 
 export interface ExporterOptions {
@@ -1300,7 +1340,7 @@ export class Exporter {
         focus,
         run,
         ...(only ? { only } : {}),
-        settle: typeof settle === 'number' && settle >= 0 ? Math.min(settle, 10_000) : 700,
+        settle: settleOfJob(settle),
         ...namesForPage(options.labelMode, { mode, camera: view, views: doc.views }, doc),
         ...layerNamesForPage(options.layerNames, { mode, camera: view, views: doc.views }),
         ...projectionForPage(options.projection, { mode, camera: view, views: doc.views }),
@@ -1311,6 +1351,7 @@ export class Exporter {
       })
       try {
         const result = await Promise.race([page.evaluate(exportInPage, pageJob), expired])
+        if (result.waitedOut) console.error(waitedOutSaid(format))
         return new Uint8Array(Buffer.from(result.base64, 'base64'))
       } catch (error) {
         if (error instanceof ExportError) throw error

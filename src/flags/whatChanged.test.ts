@@ -208,12 +208,20 @@ describe('what others changed, item by item', () => {
     expect(whatChanged(base, watched)).toEqual([])
   })
 
-  itByTheClock('compares 200 shapes and 300 connectors in under 5 ms', () => {
+  /** The ticket line with 200 shapes and 300 connectors more, and the same with one shape named anew. */
+  const bigAndChanged = (): [ArchDocument, ArchDocument] => {
     const shapes = Array.from({ length: 200 }, (_, at) => ({ op: 'addShape', kind: 'box', label: `Shape ${at}`, position: { x: (at % 20) * 200, z: Math.floor(at / 20) * 200 } }))
     const lines = Array.from({ length: 300 }, (_, at) => ({ op: 'connect', from: `Shape ${at % 200}`, to: `Shape ${(at * 7 + 3) % 200}` }))
     const big = after(ticketLine(), [...shapes, ...lines])
-    const changed = after(big, [{ op: 'updateShape', shape: 'Shape 17', label: 'Seventeen' }])
-    expect(whatChanged(big, changed)).toHaveLength(1)
+    return [big, after(big, [{ op: 'updateShape', shape: 'Shape 17', label: 'Seventeen' }])]
+  }
+
+  it('tells the one change between two versions of 200 shapes and 300 connectors', () => {
+    expect(whatChanged(...bigAndChanged())).toHaveLength(1)
+  })
+
+  itByTheClock('compares 200 shapes and 300 connectors in under 5 ms', () => {
+    const [big, changed] = bigAndChanged()
     expect(quickestOf(20, () => whatChanged(big, changed))).toBeLessThan(5)
   })
 })
@@ -275,13 +283,18 @@ describe('a loop that others added, changed or removed', () => {
     expect([changed.name, changed.ends]).toEqual([`Coding agent to ${idOf(base, 'CI')}`, ['Coding agent', '']])
   })
 
+  /** So many loops in one version, and the same loops in another colour in the next. */
+  const differing = (count: number): [ArchDocument, ArchDocument] => {
+    const was = withManyHomeLoops(ticketLine(), count)
+    return [was, withLoops(was, (loop) => ({ ...loop, color: '#ff8fb1' }))]
+  }
+
+  it('tells each of 2,000 loops that differ', () => {
+    expect(whatChanged(...differing(2000))).toHaveLength(2000)
+  })
+
   itByTheClock('ten times the loops that differ take under forty times as long to tell', () => {
-    const differing = (count: number): [ArchDocument, ArchDocument] => {
-      const was = withManyHomeLoops(ticketLine(), count)
-      return [was, withLoops(was, (loop) => ({ ...loop, color: '#ff8fb1' }))]
-    }
     const [few, many] = [differing(200), differing(2000)]
-    expect(whatChanged(...many)).toHaveLength(2000)
     expect(quickestOf(5, () => whatChanged(...many))).toBeLessThan(40 * quickestOf(20, () => whatChanged(...few)))
   })
 })

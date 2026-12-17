@@ -183,13 +183,23 @@ describe('the rules of the flags, of a loop', () => {
     expect(afterUndo(runs, turned, looped)).toEqual([])
   })
 
-  itByTheClock('asks the loops of a version of a diagram once, however many flagged loops ask where they stand', () => {
+  /** A version of the diagram with 2,000 loops more, the flag of each, and what asks where so many of them stand. */
+  const manyFlagged = () => {
     const many = withManyHomeLoops(after(base, []), 2000)
     const flags = whatChanged(base, many).filter((changed) => changed.kind === 'loop')
-    expect(flags).toHaveLength(2000)
-    const few = flags.slice(0, 200)
     const stood = (asked: typeof flags) => () => asked.map((changed) => standsOnStage(changed, many))
+    return { flags, stood }
+  }
+
+  it('2,000 flagged loops of a version of a diagram each stand here', () => {
+    const { flags, stood } = manyFlagged()
+    expect(flags).toHaveLength(2000)
     expect(new Set(stood(flags)())).toEqual(new Set(['here']))
+  })
+
+  itByTheClock('asks the loops of a version of a diagram once, however many flagged loops ask where they stand', () => {
+    const { flags, stood } = manyFlagged()
+    const few = flags.slice(0, 200)
     expect(quickestOf(5, stood(flags))).toBeLessThan(40 * quickestOf(20, stood(few)))
   })
 })

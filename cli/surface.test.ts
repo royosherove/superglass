@@ -594,6 +594,23 @@ describe('what the commands say of findings and of the new operations', () => {
     expect(resultLine({ op: 'ungroupShapes', ids: ['n1'] })).toBe('ungrouped 1 shape')
   })
 
+  it('lines shapes up through the command line: the sentence of the operation, and a refusal in its sentence', async () => {
+    const file = path.join(root, 'align.superglass.json')
+    const shapes = [{ op: 'addShape', label: 'A', position: { x: 0, z: 0 } }, { op: 'addShape', label: 'B', position: { x: 300, z: 120 } }, { op: 'addShape', label: 'C', position: { x: 700, z: 260 } }]
+    await writeFile(path.join(root, 'align.ops.json'), JSON.stringify(shapes))
+    expect((await arch3d(['new', 'Align', '--file', file, '--from-ops', path.join(root, 'align.ops.json')])).code).toBe(EXIT.ok)
+    await writeFile(path.join(root, 'align.json'), JSON.stringify([{ op: 'alignShapes', shapes: ['A', 'B', 'C'], how: 'top' }]))
+    const lined = await arch3d(['apply', file, path.join(root, 'align.json')])
+    expect(lined.code).toBe(EXIT.ok)
+    expect(lined.out).toContain('Moved 2 of the 3 shapes into line')
+    const places = Object.values(JSON.parse(await readFile(file, 'utf8')).nodes as Record<string, { position: { z: number } }>).map((node) => node.position.z)
+    expect(places).toEqual([0, 0, 0])
+    await writeFile(path.join(root, 'spread.json'), JSON.stringify([{ op: 'alignShapes', shapes: ['A', 'B'], how: 'spreadDown' }]))
+    const refused = await arch3d(['apply', file, path.join(root, 'spread.json')])
+    expect(refused.code).toBe(EXIT.refused)
+    expect(refused.err).toContain('spacing evenly takes three or more, since the outer two stay where they are.')
+  })
+
   it('a start view is set through the command line: the line says it, the file holds the mark, the outline names it', async () => {
     const file = path.join(root, 'opens.superglass.json')
     await writeFile(path.join(root, 'opens.ops.json'), JSON.stringify([{ op: 'addShape', label: 'A' }, { op: 'saveView', name: 'Overview', look: 'top' }]))

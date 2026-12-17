@@ -263,10 +263,11 @@ export function describeOps(ops: unknown): Activity {
   if (count('copyShapes') > 0) other.push('copied shapes')
   if (count('groupShapes') > 0) other.push('grouped shapes')
   if (count('ungroupShapes') > 0) other.push('ungrouped shapes')
+  if (count('alignShapes') > 0) other.push('lined up shapes')
 
   const known = [
     ...['addLayer', 'addShape', 'connect', 'createSubDiagram', 'linkSubDiagram', 'saveView', 'updateShape', 'moveToLayer', 'updateWhere', 'updateConnector', 'updateLayer', 'setSettings'],
-    ...['setScenario', 'setWorkKind', 'setFactory', 'removeShape', 'removeConnector', 'removeLayer', 'removeView', 'removeScenario', 'removeWorkKind', 'rename', 'layout', 'wrapShapes', 'unwrapShape', 'copyShapes', 'groupShapes', 'ungroupShapes'],
+    ...['setScenario', 'setWorkKind', 'setFactory', 'removeShape', 'removeConnector', 'removeLayer', 'removeView', 'removeScenario', 'removeWorkKind', 'rename', 'layout', 'wrapShapes', 'unwrapShape', 'copyShapes', 'groupShapes', 'ungroupShapes', 'alignShapes'],
     ...['mergeLayers', 'adoptWhatIf', 'setMovie', 'removeMovie', 'setDecision', 'removeDecision', 'addLoop', 'updateLoop', 'removeLoop', 'setPhase', 'removePhase'],
   ]
   const rest = list.filter((op) => !known.includes(String(op.op))).length

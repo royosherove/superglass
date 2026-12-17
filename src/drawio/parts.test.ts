@@ -4,12 +4,12 @@ import { styleOf } from './style'
 
 describe('the words of an HTML label', () => {
   it('drops tags, reads a br as a line break and leaves what only looks like a tag', () => {
-    expect(wordsOfHtml('<p style="x">Alpha</p><BR/>Beta<br >Gamma<brx>Delta')).toBe('Alpha\nBeta\nGammaDelta')
+    expect(wordsOfHtml('<p style="x">Alpha</p><BR/>Beta<br >Gamma<brx>Delta')).toBe('Alpha\n\nBeta\nGammaDelta')
     expect(wordsOfHtml('1 < 2 and 3 > 2, a <= b')).toBe('1 < 2 and 3 > 2, a <= b')
   })
 
   it('reads a reference once: words that spell a tag or a reference after that stay words', () => {
-    expect(wordsOfHtml('&lt;b&gt; &amp;lt; &amp;amp; &nbsp;&quot;&apos; &copy; &')).toBe('<b> &lt; &amp;  "\' &copy; &')
+    expect(wordsOfHtml('&lt;b&gt; &amp;lt; &amp;amp; &nbsp;&quot;&apos; &copy; &')).toBe('<b> &lt; &amp; "\' &copy; &')
   })
 
   it('leaves a tag that never closes as words, in one pass however many begin', () => {

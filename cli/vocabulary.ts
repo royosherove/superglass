@@ -280,6 +280,15 @@ export const OPS: readonly OpDoc[] = [
     example: { op: 'layout' },
   },
   {
+    op: 'alignShapes',
+    does: 'line shapes up on one side or through their middles, or space them evenly, as Align and Space evenly do in the app; only their places change',
+    fields: ['shapes', 'how'],
+    signature:
+      'shapes! [two or more ids or labels; three or more to space evenly], how!: left|right|top|bottom (that side of every shape on one line) | ' +
+      'centre|middle (their middles on one line up and down | across) | spreadAcross|spreadDown (equal gaps left to right | top to bottom; the outer two stay)',
+    example: { op: 'alignShapes', shapes: ['Orders', 'Payments', 'Shipping'], how: 'left' },
+  },
+  {
     op: 'setScenario',
     does: 'make a scenario, or change the one with that id or name: what enters, the told path step by step, what is different, what should hold, the changes to try',
     fields: ['scenario', 'name', 'about', 'load', 'starts', 'steps', 'changes', 'expects', 'whatIfs', 'addWhatIf', 'addStep', 'setStep', 'removeSteps', 'removeWhatIf', 'clock', 'index'],

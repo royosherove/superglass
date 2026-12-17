@@ -102,7 +102,7 @@ describe('the cards of the examples browser', () => {
     expect(cards.filter((c) => c.category === null).map((c) => c.id)).toEqual([BLANK])
     expect(cards.find((c) => c.id === 'line-to-finish')).toMatchObject({
       name: 'A line to finish',
-      description: 'A ticket line with three things left to fix. Open the panel under the drawing (Y) and fix them.',
+      description: 'A ticket line with three things left to fix. Open the panel under the drawing and fix them.',
       meta: '1 layer, 11 shapes',
       category: 'ai-factories',
     })

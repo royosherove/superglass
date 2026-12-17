@@ -14,7 +14,7 @@ import { BUILT_IN_SCENARIOS, connectDefaults, DEFAULT_FACTORY_DOC, defaultLinkRo
 import type { ArchDocument, DiagramContent, FactoryRun, Scenario, ScenarioCheck, ScenarioStep } from '../../model/types'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import { parseDocument, serializeDocument } from '../../model/validate'
-import { itByTheClock, quickestAndLast, steadyMs } from '../../testing/time'
+import { itByTheClock, quickestOf, steadyMs } from '../../testing/time'
 import { FIRST_RUN_SAMPLE, loadSample, SAMPLES } from '../index'
 import { explodingProblems } from '../quality'
 import { DAY } from './kit'
@@ -942,15 +942,20 @@ describe('the tests of 4.8 that are about what the engine gives', () => {
   // guards against an engine whose time grows faster than its line does. Both weeks are worked out here, on the
   // processor's clock, after every other test of this file: it read about 11 to 19 times where it was measured, and an
   // engine that grew with the square of the spans would take about 64 times as long.
+  it('test 19, a third reading: the same week with "Ten times the mail" starts over five times the mail of the week as it ships, and its run is this one to the letter', () => {
+    const { at, week } = weekOfMail('Ten times the mail')
+    const last = simulate(at.graph, week, { part: 'load' })
+    expect(['finished', 'timeUp']).toContain(last.stopped)
+    expect(last.totals.started).toBeGreaterThan(5 * simulate(at.graph, weekOfMail().week, { part: 'load' }).totals.started)
+    expect(sizeOf(last)).toBe('4880 started: 87 done, 0 failed, 3423 dropped, 1370 open, in 68044 spans')
+  })
+
   itByTheClock('test 19, a third reading with a bound of its own: the same week with "Ten times the mail" takes under 40 times as long to work out as the week as it ships', () => {
     const { at, week } = weekOfMail('Ten times the mail')
-    const { ms: took, last } = quickestAndLast(3, () => simulate(at.graph, week, { part: 'load' }), steadyMs)
-    const asItShips = quickestAndLast(12, () => simulate(at.graph, weekOfMail().week, { part: 'load' }), steadyMs)
-    expect(['finished', 'timeUp']).toContain(last.stopped)
-    expect(last.totals.started).toBeGreaterThan(5 * asItShips.last.totals.started)
-    expect(sizeOf(last)).toBe('4880 started: 87 done, 0 failed, 3423 dropped, 1370 open, in 68044 spans')
-    const times = took / asItShips.ms
-    const said = `ten times the mail: ${took.toFixed(0)} ms against ${asItShips.ms.toFixed(1)} ms, ${times.toFixed(1)} times as long, ${load()}`
+    const took = quickestOf(3, () => void simulate(at.graph, week, { part: 'load' }), steadyMs)
+    const asItShips = quickestOf(12, () => void simulate(at.graph, weekOfMail().week, { part: 'load' }), steadyMs)
+    const times = took / asItShips
+    const said = `ten times the mail: ${took.toFixed(0)} ms against ${asItShips.toFixed(1)} ms, ${times.toFixed(1)} times as long, ${load()}`
     console.info(said)
     expect(times, said).toBeLessThan(40)
   })

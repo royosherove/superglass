@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'align' | 'tidy' | 'picture' | 'points' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'openDrawing' | 'page' | 'phaseStage' | 'fromPhase' | 'newFrom' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'openDrawing' | 'page' | 'phaseStage' | 'fromPhase' | 'newFrom' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -180,6 +180,17 @@ const WAYS: AgentWayTable['ways'] = {
   'arrange.shorter': { op: 'updateShape' },
   'arrange.group': { op: 'groupShapes' },
   'arrange.ungroup': { op: 'ungroupShapes' },
+  // Left, right, top and bottom are the sides of the drawing for an agent, as the flat view has them.
+  'arrange.alignLeft': { op: 'alignShapes' },
+  'arrange.alignRight': { op: 'alignShapes' },
+  'arrange.alignTop': { op: 'alignShapes' },
+  'arrange.alignBottom': { op: 'alignShapes' },
+  'arrange.alignCenterX': { op: 'alignShapes' },
+  'arrange.alignCenterZ': { op: 'alignShapes' },
+  'arrange.distributeX': { op: 'alignShapes' },
+  'arrange.distributeZ': { op: 'alignShapes' },
+  // The size of the first shape is a field for an agent: it reads it and sends "size" to the others.
+  'arrange.matchSize': { op: 'updateShape' },
   'arrange.shapes.right': { op: 'layout' },
   'arrange.shapes.down': { op: 'layout' },
   'arrange.layer.right': { op: 'layout' },
@@ -777,15 +788,6 @@ const OWED: AgentWayTable['owed'] = {
   // A family: the shapes of a pack that a person copied. No operation takes such a shape.
   'insert.concept.x-': 'packShape',
   'edit.redo': 'unplanned',
-  'arrange.alignLeft': 'align',
-  'arrange.alignRight': 'align',
-  'arrange.alignTop': 'align',
-  'arrange.alignBottom': 'align',
-  'arrange.alignCenterX': 'align',
-  'arrange.alignCenterZ': 'align',
-  'arrange.distributeX': 'align',
-  'arrange.distributeZ': 'align',
-  'arrange.matchSize': 'align',
   'arrange.tidyConnectors': 'tidy',
   'arrange.lanes.team': 'unplanned',
   'arrange.lanes.back': 'unplanned',

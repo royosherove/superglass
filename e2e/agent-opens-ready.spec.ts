@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { ASK_TO_DRAW } from '../src/ui/factory/build/buildWords.ts'
-import { layerCount, nodeCount, openApp, savedToTheWorkspace, sideTab, ui, viewAtRest } from './helpers.ts'
+import { layerCount, nodeCount, openApp, savedToTheWorkspace, servedByTheServer, sideTab, ui, viewAtRest } from './helpers.ts'
 import { pressOrRun } from './keys.ts'
 import { standInServer } from './voice/standIn.ts'
 
@@ -51,22 +51,6 @@ function savesOf(page: Page): unknown[] {
     if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/diagrams') saves.push(request.postDataJSON())
   })
   return saves
-}
-
-/**
- * The page as the Superglass server hands it out: with the mark that tells the app a server stands behind it
- * (server/static.ts, SERVER_MARK). A page on plain hosting asks for no server by itself (`mayAskServer` of
- * src/ui/agent/agent.ts), and a build under `vite preview` is such a page: with the mark these cases run against
- * a build as against the development server.
- */
-async function servedByTheServer(page: Page): Promise<void> {
-  await page.route(
-    (url) => url.pathname === '/',
-    async (route) => {
-      const response = await route.fetch()
-      await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="superglass-server" content="1">') })
-    },
-  )
 }
 
 /** The app on a drawing of the browser's own, in the interface asked for (the simple UI by a press on the switch in the status bar). */

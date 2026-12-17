@@ -578,7 +578,7 @@ describe('reading, exporting and opening', () => {
   })
 
   it('what the answer for a pack and for an icon set say of the tools is so: add_shapes takes a shape of the pack by its id as "concept", and apply_ops takes the operation that switches a diagram to the set', async () => {
-    await call('create_diagram', { name: 'Pack lines' })
+    expect((await call('create_diagram', { name: 'Pack lines' })).text).toContain('pack-lines')
     try {
       const [, first] = /\n- [^(\n]+ \(`([a-z0-9-]+)`\): /.exec((await call('get_catalogue', { pack: 'c4' })).text) ?? []
       expect(first).toBe('c4-person')

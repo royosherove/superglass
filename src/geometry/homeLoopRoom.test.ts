@@ -370,10 +370,13 @@ describe('what an answer costs', () => {
     return drawing([A, B, ...inTheWay, ...rows], pairs)
   }
 
+  it('400 and 4,000 shapes and loops are each answered with eight moves', () => {
+    for (const doc of [crowd(4000), crowd(400)]) expect(homeLoopRoom(doc, 'A', 'B', handed(doc)).moves).toHaveLength(8)
+  })
+
   // The quickest of a dozen runs on each side, and a bound of 50: a busy machine does not turn the row, and an answer that grew by the square (100 times) still does.
   itByTheClock('ten times the shapes and loops take under 50 times as long to answer', () => {
     const [many, few] = [crowd(4000), crowd(400)].map((doc) => ({ doc, hand: handed(doc) }))
-    for (const { doc, hand } of [many, few]) expect(homeLoopRoom(doc, 'A', 'B', hand).moves).toHaveLength(8)
     const [ofMany, ofFew] = [quickestOf(12, () => homeLoopRoom(many.doc, 'A', 'B', many.hand), steadyMs), quickestOf(12, () => homeLoopRoom(few.doc, 'A', 'B', few.hand), steadyMs)]
     expect(ofMany / ofFew, `${ofMany.toFixed(1)} ms against ${ofFew.toFixed(2)} ms`).toBeLessThan(50)
   })

@@ -55,6 +55,7 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
   saveView: [{ name: 'Second' }],
   removeView: [{ view: 'Front door' }],
   layout: [{ spacing: {} }, { shapes: ['a', 'b'] }],
+  alignShapes: [{ shapes: ['a', 'b'], how: 'left' }],
   setScenario: [
     {
       scenario: 'A day',

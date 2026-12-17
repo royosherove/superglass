@@ -80,6 +80,23 @@ export function namesForEverything(): number {
   return forEverything
 }
 
+/** Whether readable names of the stage are still on their way, as their last drawing said it. */
+let arriving = false
+
+/**
+ * Said by the readable names as each drawing of the stage is laid out, and taken back as they are taken down:
+ * whether they are still on their way (`namesArriving` of nameRules.ts). Whoever waits for the stage to arrive
+ * reads it (src/export/arrived.ts).
+ */
+export function sayNamesArriving(are: boolean): void {
+  arriving = are
+}
+
+/** True while readable names of the stage are still on their way. Never where there are none: with the switch of the names off nothing of them is waited for. */
+export function namesStillArriving(): boolean {
+  return arriving
+}
+
 /** Whether the layout of the names counts a shape: it is on the stage, or the names are laid out as for everything. */
 export function nameCounts(id: ID): boolean {
   return forEverything > 0 || isNodeShown(id)

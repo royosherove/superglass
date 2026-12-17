@@ -11,6 +11,7 @@ import { layerPresence, presenceOpacity } from '../../layerDive'
 import { FIELD, standAbout } from '../../layerMotion/field'
 import { sheetField, sheetSlide } from '../../layerMotion/motion'
 import { sheetGive } from '../../layerRaise/sheetGive'
+import { WordsToCome } from '../../nodes/WordsToCome'
 import { stageView } from '../viewState'
 import type { NameColumn } from './namePlate'
 import { NameTab } from './NameTab'
@@ -311,9 +312,9 @@ export function LayerSheet({ layerId, rect, elevation, name, tint, background, a
           )}
         </>
       )}
-      {/* The label font loads asynchronously; never let that blank the rest of the scene. A sheet that has left has no tab. */}
+      {/* The label font loads asynchronously; never let that blank the rest of the scene: a place-holder says that the tab is on its way. A sheet that has left has no tab. */}
       {!gone && tabColumn && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<WordsToCome />}>
           <NameTab
             layerId={layerId}
             name={name}

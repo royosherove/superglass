@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { atWorkIn, DISMISS, HIDE_WORK, nameAlone, OPEN_DIAGRAM, SHOW_WAY, SHOW_WHY, SHOW_WORK, SIGN_SAYS } from '../src/ui/agentSign/words.ts'
-import { openApp, sideTab, viewAtRest } from './helpers.ts'
+import { openApp, servedByTheServer, sideTab, viewAtRest } from './helpers.ts'
 import { madeMicrophone, noRealRecogniser, openOnWorkspaceDiagram, standInServer } from './voice/standIn.ts'
 
 /*
@@ -583,13 +583,7 @@ test('a person at another diagram sees that the command line’s agent draws, an
 test('a person on a drawing of their own, saved to no workspace, sees that the command line’s agent draws and where (the classic interface, AI factory, 1280 x 720)', async ({ page }) => {
   const elsewhere = await agentDrawsElsewhere(page)
   // The page as the app's server hands it out: with the mark that makes it look for its server by itself.
-  await page.route(
-    (url) => url.pathname === '/',
-    async (route) => {
-      const response = await route.fetch()
-      await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="superglass-server" content="1">') })
-    },
-  )
+  await servedByTheServer(page)
   await page.setViewportSize(WIDE)
   const errors = await openApp(page, 'sample=ticket-to-pull-request&mode=2d&theme=dark')
   const sign = page.locator(SIGN)

@@ -180,7 +180,9 @@ interface NamesPictured {
 /**
  * A PNG of the stage by the page's own export with this frame, and what the readable names say of the drawing it
  * is made of: read once that drawing is made, so after both layouts of the names in it. A name counts where its
- * plate is drawn (its strength is over nought).
+ * plate is drawn (its strength is over nought). The picture is taken as the page of a server takes it: once the
+ * stage has arrived (no text on its way, the names opened), after eight seconds at the most. Two pictures taken
+ * one after the other while a text was still arriving differed by a few px on a busy machine.
  */
 const namesPictured = (page: Page, framing: string) =>
   page.evaluate(
@@ -188,6 +190,11 @@ const namesPictured = (page: Page, framing: string) =>
       const { bridge, exportApi } = window.__app
       const scene = bridge.root.scene
       const was = scene.onAfterRender
+      const until = Date.now() + 8_000
+      for (let quiet = 0; quiet < 2 && Date.now() < until; ) {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        quiet = exportApi.stageHasArrived() ? quiet + 1 : 0
+      }
       let names: NamesPictured['names'] = {}
       let shapes: NamesPictured['shapes'] = {}
       let asked = 0
@@ -273,10 +280,32 @@ const namesHaveOpened = (page: Page) => expect.poll(async () => (await namesOnSt
 const meet = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }, air = 30): boolean =>
   a.x < b.x + b.width + air && b.x < a.x + a.width + air && a.y < b.y + b.height + air && b.y < a.y + a.height + air
 
-// Skipped for now: on a busy machine two pictures taken one after the other can differ by a few pixels while
-// text is still arriving on the page (1 run of 20 under load). It comes back once the server takes a picture
-// only when the page is at rest.
-test.fixme('in a picture of some shapes in the frame of the whole diagram a readable name beside a small shape stands at the same px as in the picture of the whole, with and without its neighbours, and no name of a shape that was taken out is drawn', async ({ page }) => {
+/** How many names the layout of the stage is asked: every shape that is on the stage with its name is one. */
+const namesAsked = (page: Page) => page.evaluate(() => window.__app.bridge.root.scene.getObjectByName('shape-names')?.userData.small ?? 0) as Promise<number>
+
+/** A picture of these shapes in the frame of the whole has every name of theirs where this picture of the whole has it, and no other name. */
+const standsAsInTheWhole = async (page: Page, whole: NamesPictured, shown: string[], history: string): Promise<NamesPictured> => {
+  let part!: NamesPictured
+  await expect(async () => {
+    part = await namesPictured(page, 'whole')
+    // As many names are laid out as for the whole, in as many drawings.
+    expect(part.asked, `${history}: names the layout was asked`).toBe(whole.asked)
+    expect(part.drawings, `${history}: drawings of the picture`).toBe(whole.drawings)
+    // No name of a shape that was taken out is drawn.
+    expect(Object.keys(part.names).filter((id) => !shown.includes(id)), `${history}: names of shapes that were taken out`).toEqual([])
+    for (const id of shown) {
+      const [here, there] = [part.names[id], whole.names[id]]
+      expect(here !== undefined, `${history}: ${id} wears a readable name`).toBe(there !== undefined)
+      if (!here || !there) continue
+      expect(here.place, `${history}: ${id}: where its name stands by it`).toBe(there.place)
+      expect(here.lines, `${history}: ${id}: the lines of its name`).toBe(there.lines)
+      for (const side of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(here.box[side] - there.box[side]), `${history}: ${id}: ${side} of its name`).toBeLessThanOrEqual(1)
+    }
+  }).toPass({ timeout: 60_000 })
+  return part
+}
+
+test('in a picture of some shapes in the frame of the whole diagram a readable name beside a small shape stands at the same px as in the picture of the whole, with and without its neighbours, and no name of a shape that was taken out is drawn', async ({ page }) => {
   test.setTimeout(240_000)
   await page.setViewportSize({ width: 1280, height: 720 })
   // The Basic interface: a picture of a plain diagram is drawn in it.
@@ -302,28 +331,6 @@ test.fixme('in a picture of some shapes in the frame of the whole diagram a read
   expect(named.length, 'shapes of the eight that wear a readable name in the whole').toBeGreaterThan(0)
   expect(bare.length, 'shapes of the eight that wear none in the whole').toBeGreaterThan(0)
 
-  /** A picture of these shapes in the frame of the whole has every name of theirs where the whole has it, and no other name. */
-  const standsAsInTheWhole = async (shown: string[], history: string): Promise<NamesPictured> => {
-    let part!: NamesPictured
-    await expect(async () => {
-      part = await namesPictured(page, 'whole')
-      // As many names are laid out as for the whole, in as many drawings.
-      expect(part.asked, `${history}: names the layout was asked`).toBe(whole.asked)
-      expect(part.drawings, `${history}: drawings of the picture`).toBe(whole.drawings)
-      // No name of a shape that was taken out is drawn.
-      expect(Object.keys(part.names).filter((id) => !shown.includes(id)), `${history}: names of shapes that were taken out`).toEqual([])
-      for (const id of shown) {
-        const [here, there] = [part.names[id], whole.names[id]]
-        expect(here !== undefined, `${history}: ${id} wears a readable name`).toBe(there !== undefined)
-        if (!here || !there) continue
-        expect(here.place, `${history}: ${id}: where its name stands by it`).toBe(there.place)
-        expect(here.lines, `${history}: ${id}: the lines of its name`).toBe(there.lines)
-        for (const side of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(here.box[side] - there.box[side]), `${history}: ${id}: ${side} of its name`).toBeLessThanOrEqual(1)
-      }
-    }).toPass({ timeout: 60_000 })
-    return part
-  }
-
   /** Where the whole draws the name of a shape that was taken out, clear of every shape and name that stays, the picture is the picture without readable names. */
   const nothingOfANameLeftOut = async (shown: string[], part: NamesPictured, history: string): Promise<void> => {
     const stays = [...shown.map((id) => part.shapes[id]).filter(Boolean), ...shown.map((id) => part.names[id]?.box).filter(Boolean)]
@@ -331,25 +338,32 @@ test.fixme('in a picture of some shapes in the frame of the whole diagram a read
       .filter(([id, name]) => !shown.includes(id) && !stays.some((box) => meet(name.box, box)))
       .map(([, name]) => name.box)
     expect(left.length, `${history}: names of the whole that stand clear of what stays`).toBeGreaterThan(0)
-    await page.evaluate(() => window.__app.useUI.getState().setNames(false))
-    await expect.poll(async () => (await namesOnStage(page)).drawn.length).toBe(0)
-    const without = await namesPictured(page, 'whole')
-    expect(await pxDiffer(page, part.png, without.png, left, part.frame), `${history}: px of a name that was taken out`).toEqual(left.map(() => 0))
-    // And the check is no check of nothing: the whole has px of its own there.
-    expect(Math.max(...(await pxDiffer(page, whole.png, without.png, left, part.frame))), `${history}: px of those names in the whole`).toBeGreaterThan(0)
-    await page.evaluate(() => window.__app.useUI.getState().setNames(true))
+    // On a graphics card the edges of lines can differ by a few px from one drawing to the next. Where the two
+    // pictures differ, both are taken once more before it is a finding: a name that is drawn is there at every taking.
+    let withNames = part.png
+    await expect(async () => {
+      await page.evaluate(() => window.__app.useUI.getState().setNames(false))
+      await expect.poll(async () => (await namesOnStage(page)).drawn.length).toBe(0)
+      const without = await namesPictured(page, 'whole')
+      const differ = await pxDiffer(page, withNames, without.png, left, part.frame)
+      // And the check is no check of nothing: the whole has px of its own there.
+      expect(Math.max(...(await pxDiffer(page, whole.png, without.png, left, part.frame))), `${history}: px of those names in the whole`).toBeGreaterThan(0)
+      await page.evaluate(() => window.__app.useUI.getState().setNames(true))
+      if (differ.some((px) => px > 0)) withNames = (await namesPictured(page, 'whole')).png
+      expect(differ, `${history}: px of a name that was taken out`).toEqual(left.map(() => 0))
+    }).toPass({ timeout: 90_000 })
   }
 
   // History A: the page has rested among everything, then the set is laid.
   await showOnly(page, eight)
   await expect.poll(() => shapesDrawn(page)).toBe(eight.length)
   await viewAtRest(page)
-  await standsAsInTheWhole(eight, 'eight, after a rest among everything')
+  await standsAsInTheWhole(page, whole, eight, 'eight, after a rest among everything')
   // 3. With four of the eight: a name stands at the same px with and without its neighbours.
   await showOnly(page, four)
   await expect.poll(() => shapesDrawn(page)).toBe(four.length)
   await viewAtRest(page)
-  const partOfFour = await standsAsInTheWhole(four, 'four, after a rest among everything')
+  const partOfFour = await standsAsInTheWhole(page, whole, four, 'four, after a rest among everything')
 
   // 5. A fitted picture of the same shapes lays its names among the few: a name stands elsewhere, or one comes or goes.
   await expect(async () => {
@@ -384,11 +398,11 @@ test.fixme('in a picture of some shapes in the frame of the whole diagram a read
   await expect.poll(() => shapesDrawn(page)).toBe(eight.length)
   await viewAtRest(page)
   await namesHaveOpened(page)
-  const partOfEight = await standsAsInTheWhole(eight, 'eight, with no rest among everything')
+  const partOfEight = await standsAsInTheWhole(page, whole, eight, 'eight, with no rest among everything')
   await showOnly(page, four)
   await expect.poll(() => shapesDrawn(page)).toBe(four.length)
   await viewAtRest(page)
-  await standsAsInTheWhole(four, 'four, with no rest among everything')
+  await standsAsInTheWhole(page, whole, four, 'four, with no rest among everything')
   await showOnly(page, eight)
   await expect.poll(() => shapesDrawn(page)).toBe(eight.length)
   await viewAtRest(page)
@@ -396,4 +410,59 @@ test.fixme('in a picture of some shapes in the frame of the whole diagram a read
 
   await showOnly(page, null)
   await expect.poll(() => shapesDrawn(page)).toBe(all)
+})
+
+/** The examples that are built up shape by shape, each with the example that its second page opens on first. */
+const BUILT_UP = [
+  { sample: 'agent-platform-2027', other: 'ai-software-factory' },
+  { sample: 'ai-software-factory', other: 'agent-platform-2027' },
+]
+
+test('at every step of a diagram built up in pictures of some shapes in the frame of the whole diagram no readable name stands elsewhere than in the picture of the whole, also on a page that never rested among everything', async ({ page, context }) => {
+  test.setTimeout(480_000)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  for (const { sample, other } of BUILT_UP) {
+    // The Basic interface: a picture of a plain diagram is drawn in it.
+    await openApp(page, `sample=${sample}&mode=3d&app=basic`)
+    await viewAtRest(page)
+    await namesHaveOpened(page)
+    const document = await page.evaluate(() => JSON.parse(JSON.stringify(window.__app.useDoc.getState().doc)))
+    const shapes = Object.keys(document.nodes)
+    // The diagram is built up in the order of its file: a quarter, a half and three quarters of its shapes.
+    const steps = [0.25, 0.5, 0.75].map((part) => shapes.slice(0, Math.round(shapes.length * part)))
+
+    // 1. The picture of the whole wears readable names: the steps are held against something.
+    const whole = await namesPictured(page, 'fit')
+    expect(Object.keys(whole.names).length, `${sample}: readable names in the picture of the whole`).toBeGreaterThan(shapes.length / 2)
+    for (const shown of steps) expect(shown.filter((id) => whole.names[id]).length, `${sample}: readable names of the first ${shown.length} shapes in the whole`).toBeGreaterThan(0)
+
+    // 2. Each step, on the page that has rested among everything.
+    for (const shown of steps) {
+      await showOnly(page, shown)
+      await expect.poll(() => shapesDrawn(page)).toBe(shown.length)
+      await viewAtRest(page)
+      await standsAsInTheWhole(page, whole, shown, `${sample}: ${shown.length} of ${shapes.length} shapes, after a rest among everything`)
+    }
+
+    // 3. The same steps on a second page, which opens on another example and never rests among this one.
+    const second = await context.newPage()
+    await second.setViewportSize({ width: 1280, height: 720 })
+    await openApp(second, `sample=${other}&mode=3d&app=basic`)
+    await second.evaluate((document) => window.__app.useDoc.getState().setDocument(document), document)
+    // Every shape has been on the stage with its name: the layout is asked as many names as the whole was.
+    await expect.poll(() => namesAsked(second), { timeout: 30_000 }).toBe(whole.asked)
+    for (const shown of steps) {
+      await showOnly(second, shown)
+      await expect.poll(() => shapesDrawn(second)).toBe(shown.length)
+      const part = await standsAsInTheWhole(second, whole, shown, `${sample}: ${shown.length} of ${shapes.length} shapes, with no rest among everything`)
+      // The frame is that of the first page: every shape that the layout counted stands where the whole has it.
+      expect(Object.keys(part.shapes).sort(), `${sample}: the shapes that the layout counted`).toEqual(Object.keys(whole.shapes).sort())
+      for (const [id, box] of Object.entries(part.shapes)) {
+        for (const side of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(box[side] - whole.shapes[id][side]), `${sample}: ${id}: ${side} of its box`).toBeLessThanOrEqual(1)
+      }
+    }
+    await second.close()
+    await showOnly(page, null)
+    await expect.poll(() => shapesDrawn(page)).toBe(shapes.length)
+  }
 })

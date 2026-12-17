@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { noAnswerWords } from '../src/api/agentAnswer.ts'
 import { TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
-import { openApp, viewAtRest } from './helpers.ts'
+import { openApp, servedByTheServer, viewAtRest } from './helpers.ts'
 import { standInServer } from './voice/standIn.ts'
 import type { StandIn } from './voice/standIn.ts'
 
@@ -27,17 +27,6 @@ const STEPS = [
   { line: 'This did not work: added 1 connector (there is no shape called "Build")', kind: 'other' },
 ]
 const SENTENCE = noAnswerWords({ steps: STEPS.length, failed: 3, changed: false })
-
-/** The page as the Superglass server hands it out, with the mark that a server stands behind it (as e2e/agent-opens-ready.spec.ts lays it). */
-async function servedByTheServer(page: Page): Promise<void> {
-  await page.route(
-    (url) => url.pathname === '/',
-    async (route) => {
-      const response = await route.fetch()
-      await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="superglass-server" content="1">') })
-    },
-  )
-}
 
 /** A chat's stream as the server sends it of turns that ended with no word: for each message sent, its steps, the sentence as the turn's error, and the end. */
 async function agentSaysNothing(page: Page, standIn: StandIn): Promise<void> {

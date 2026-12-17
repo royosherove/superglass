@@ -148,7 +148,7 @@ const emptySays = (key: string) => ({
   byToolLine: {
     card: `Press ${key} and type what you want: person, AI agent, queue. Or pick one from “${SHAPE}” under the drawing, or double-click the stage and type.`,
     build: `${TYPE_ADDS_A_SHAPE}, or double-click the stage and type.`,
-    plainCard: new RegExp(`, to add a box and type its name, or pick a shape from “${SHAPE}” under the drawing$`),
+    plainCard: `${TYPE_ADDS_A_SHAPE}, or pick a shape from “${SHAPE}” under the drawing`,
     plain: `Double-click anywhere to add a box. Pick other shapes from “${SHAPE}”.`,
   },
 })

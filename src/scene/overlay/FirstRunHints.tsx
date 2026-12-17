@@ -1,8 +1,10 @@
-import { canonicalChord, getCommand, liveChord } from '../../commands/registry'
+import { useSyncExternalStore } from 'react'
+import { canonicalChord, getCommand, liveChord, onCommandsChanged } from '../../commands/registry'
 import { isDark } from '../../model/colors'
 import type { NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { listKeyAdds } from '../../ui/chrome/hints'
 import { saidInUse } from '../../ui/chrome/leanPlace'
 import { useFootLineStands, useToolLineStands } from '../../ui/chrome/leanStands'
 import { Kbd } from '../../ui/kit'
@@ -48,6 +50,21 @@ function backKey(): string {
 /** The last clause of the first line: where the simple UI's tool line stands, the interface in use names that line's first button in its place. */
 const FROM_THE_LEFT = 'or drag a shape in from the left'
 
+/**
+ * The head of the first line where typing adds a shape, or null where the two keys are taught. The interface in
+ * use is asked what the key of the list of commands does: where a typed letter starts the name of a shape it
+ * answers that typing adds one and names no key, and R would open that list there, not arm a box.
+ */
+function typingAdds(): string | null {
+  const listKey = liveChord('help.palette')
+  if (!listKey) return null
+  const said = saidInUse(listKeyAdds(listKey))
+  return said.split(' ').includes(listKey) ? null : said
+}
+
+/** The same for the hint, read again whenever the registry tells of what the keys do: a choice of what a typed letter does, the switch of single-key shortcuts. */
+const useTypingAdds = (): string | null => useSyncExternalStore(onCommandsChanged, typingAdds, () => null)
+
 export function FirstRunHints({ hidden = false }: { hidden?: boolean }) {
   const empty = useDoc((s) => isEmpty(s.doc.nodes))
   const background = useDoc((s) => s.doc.settings.background)
@@ -62,6 +79,7 @@ export function FirstRunHints({ hidden = false }: { hidden?: boolean }) {
   // Drawn again as the simple UI's lines come and go: the first line's last clause is theirs to turn.
   useFootLineStands()
   useToolLineStands()
+  const typed = useTypingAdds()
 
   if (!empty || !showUI || placing || hidden) return null
 
@@ -92,8 +110,13 @@ export function FirstRunHints({ hidden = false }: { hidden?: boolean }) {
         {/* R only arms the box (a click drops it where the pointer is); from the keyboard it is Enter that drops it,
             mid-stage, ready to be named. Both keys are named here because this hint is gone once R is pressed. */}
         <li>
-          Press <Kbd chord={keyOf('insert.roundedBox', 'R')} />, then <Kbd chord={keyOf('edit.drop', 'Enter')} />, to add a box and type
-          its name, {saidInUse(FROM_THE_LEFT)}
+          {typed ?? (
+            <>
+              Press <Kbd chord={keyOf('insert.roundedBox', 'R')} />, then <Kbd chord={keyOf('edit.drop', 'Enter')} />, to add a box and type
+              its name
+            </>
+          )}
+          , {saidInUse(FROM_THE_LEFT)}
         </li>
         <li>Double-click anywhere to add a box and start typing</li>
         <li>Drag from a dot on a shape to connect it to another</li>

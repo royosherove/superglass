@@ -693,7 +693,8 @@ while no layer under it needs more space.
 
 **Strictness.** Unknown fields, wrong types and out-of-range numbers are refused, never guessed at. Locks
 (`locked` shapes and layers) are a rule for the pointer in the app: ops apply to locked things, except that
-`layout` leaves locked shapes where they are.
+`layout` leaves locked shapes where they are and `alignShapes` leaves a shape that is locked or on a locked or
+hidden layer.
 
 ### addLayer
 
@@ -1503,7 +1504,7 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   cannot be given with `layer`, and needs no `force`.
 - One batch can only do so much arranging. A layout past that refuses the whole batch ("this batch asks for more
   arranging than one batch may do. Send the operations before this one as one batch, and the rest after it."). A
-  batch with one layout is never refused for that.
+  batch whose only arranging is one layout is never refused for that.
 - A layout that would set a shape outside what a position may be (-1000000 to 1000000), or make a zone larger
   than a side may be, is refused and changes nothing; so is a layout of zones more than 100 deep inside one
   another.
@@ -1551,6 +1552,34 @@ Result: `ids` (the shapes that moved), `layers`, `strategy` (where the operation
 { "op": "layout", "layer": "Services", "direction": "down", "spacing": { "rank": 80 } }
 { "op": "layout", "shapes": ["Lint", "Unit tests", "Build"] }
 { "op": "layout", "strategy": "grid" }
+```
+
+### alignShapes
+
+`shapes`: two or more shapes of one diagram, by id or label. `how`: `left`, `right`, `top` or `bottom` brings
+that side of every shape onto one line, the side of the shape that is furthest out; `centre` puts their middles
+on one line up and down, `middle` on one line across. `spreadAcross` and `spreadDown` take three or more shapes
+and make the gaps between them equal, left to right or top to bottom; the outer two stay where they are. This
+is what Align and Space evenly do in the app. Left is the lowest x and top the lowest z, as the flat view draws
+them.
+
+Only places change. A group whose shapes are all named moves as one, and a zone carries the shapes inside it. A
+shape named without the rest of its group moves alone, and a warning names it. A
+shape that is locked, or on a locked or hidden layer, stays where it is and the others line up with it; a
+warning names it.
+
+Lining up counts towards the arranging that one batch may do, as its layouts do: each zone that moves counts
+the shapes of its diagram, and each shape that moves counts ten. An `alignShapes` past that refuses the whole
+batch with the sentence that a layout has: send the operations before it as one batch, and the rest after it.
+One that is too much by itself, such as a zone that carries thousands of zones, says so and moves nothing.
+
+The result has `ids`, every shape that moved, and `say`, one sentence that counts the named shapes that moved
+and, after them, the shapes that went with a zone. Refused with one sentence and nothing
+changed: fewer shapes than the way takes, a name that is no shape of the diagram, another word for `how`, a
+place outside what a drawing holds, for a shape or for a bend point that travels with its two shapes.
+
+```json
+{ "op": "alignShapes", "shapes": ["Orders", "Payments", "Shipping"], "how": "left" }
 ```
 
 ### Run properties: `factory` on addShape, updateShape, connect, updateConnector and updateWhere
@@ -3008,7 +3037,7 @@ How it went: done in 1.2 h, $1.80, one person, once.
 | `view` | the iso view | `iso`, `top`, `front`, `side`, or the name or id of a saved view. With the flat view asked too, a camera still gives a picture of the 3D view; only a saved view that looks straight down without perspective keeps it flat. |
 | `viewport` | `{ "width": 1600, "height": 1000 }` | size of the stage in CSS pixels |
 | `theme` | `"dark"` | `"light"` |
-| `settle` | `700` | milliseconds to wait before rendering |
+| `settle` | until the page has come to rest | By default the picture is taken once everything on the stage has arrived: the label font is read, every text is laid out and the readable names stand. That is waited for 8 seconds at the most. A number: wait that many milliseconds instead, 10,000 at the most. |
 | `timeout` | 2 minutes (15 for video) | milliseconds before giving up (`504`), 15 minutes at the most |
 | `layerNames` | `true` | `false`: a 3D picture of a diagram whose layer sheets are hidden has no layer names and closes in on the shapes |
 | `only` | every shape | A picture (`png`, `jpeg`, `webp`) of the diagram: the id or the label of a shape, or a list of them. The picture shows those shapes alone, with the connectors between them, each where it stands in the picture of the whole diagram: the same frame, the same camera, the same layer sheets and layer names. Pictures taken this way with the same size and camera line up shape for shape, so a diagram can be built up step by step. Nothing of the diagram changes. With `framing` `"view"` the picture is the view as the camera has it, with those shapes alone. It does not go with `shapes`, `layer`, a scenario or a movie. The answer says in the header `X-Superglass-Only` how many shapes the picture shows; an answer without that header did not take `only`. |

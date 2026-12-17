@@ -4,7 +4,7 @@ import { connectSteps } from '../src/api/connect.ts'
 import type { AgentKind, ConnectFacts } from '../src/api/connect.ts'
 import { TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { DIALOG_TITLE } from '../src/ui/connect/words.ts'
-import { layerCount, openApp, viewAtRest } from './helpers.ts'
+import { layerCount, openApp, servedByTheServer, viewAtRest } from './helpers.ts'
 import { pressOrRun } from './keys.ts'
 import { standInServer } from './voice/standIn.ts'
 
@@ -63,17 +63,6 @@ const clipboard = (page: Page): Promise<string> => page.evaluate(() => navigator
 const inFocus = (page: Page): Promise<string> => page.evaluate(() => (document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '').trim())
 /** The keys of the browser that this piece keeps. */
 const kept = (page: Page): Promise<string[]> => page.evaluate((keys) => keys.filter((key) => window.localStorage.getItem(key) !== null), [AWAY_KEY, CARD_KEY])
-
-/** The page as the Superglass server hands it out: with the mark that tells the app a server stands behind it. */
-async function servedByTheServer(page: Page): Promise<void> {
-  await page.route(
-    (url) => url.pathname === '/',
-    async (route) => {
-      const response = await route.fetch()
-      await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="superglass-server" content="1">') })
-    },
-  )
-}
 
 /** The server stood in: the chat with its agents, then what the server says of how an agent connects. */
 async function standIn(page: Page, facts: () => ConnectFacts = () => FACTS, agent = 'claude'): Promise<void> {

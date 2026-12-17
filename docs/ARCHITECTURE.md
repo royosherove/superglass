@@ -243,7 +243,9 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   in three places: where a file is read, after every step of the document's store (in the diagrams whose shapes
   that step changed) and at the end of a batch of operations. Copies never join the group of their originals: copies made together out of one group wear one new
   word, and a lone copy wears none (`layCopies` of `model/copy.ts`). An agent groups and ungroups by the operations
-  `groupShapes` and `ungroupShapes` (`api/ops.ts`), which call that file and hold no rule of their own. What of a
+  `groupShapes` and `ungroupShapes` (`api/ops.ts`), which call that file and hold no rule of their own. An agent
+  lines shapes up and spaces them evenly by the operation `alignShapes`, which calls the recipe that the commands
+  of Arrange call (`model/lineUp.ts`) and holds no rule of its own. What of a
   group the selection holds (a whole group, one shape of a group, or neither) is asked in one place, `groupHeld` of
   `ui/groups/held.ts`: the status line, the title of Properties and the frame of a group among the handles read its
   answer. The commands that line shapes up ask `blocksOf` of `model/group.ts`, which says which blocks the selected

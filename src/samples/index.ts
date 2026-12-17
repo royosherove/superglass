@@ -418,8 +418,9 @@ const REGISTRY: Sample[] = [
   {
     id: 'line-to-finish',
     name: 'A line to finish',
-    // Two sentences, where every other card has one: they are the specification's (7.4, H), word for word.
-    description: `A ticket line with three things left to fix. Open the ${PANEL_UNDER_DRAWING} (Y) and fix them.`,
+    // Two sentences, where every other card has one: they are the specification's (7.4, H), word for word. They name no
+    // key: the command line prints them too, and the panel's own button shows its key wherever pressing it works.
+    description: `A ticket line with three things left to fix. Open the ${PANEL_UNDER_DRAWING} and fix them.`,
     category: 'ai-factories',
     toFinish: true,
     build: lineToFinish,
