@@ -20,6 +20,7 @@ import { onScrollChange, resetScroll, scrollInUse } from './scrollChoices'
 import { flagChoice, onFlagChoiceChange, resetFlagChoice } from './startEndChoices'
 import { START_END_TITLE, StartEndPart, StartEndShown } from './StartEndPart'
 import { TEXT_SIZE_PART } from './TextSizePart'
+import { TYPED_LETTERS_PART } from './TypedLettersPart'
 import { isDefaultWalls } from './zoneWallChoice'
 import { onZoneWallsChange, resetZoneWalls, zoneWalls } from './zoneWallChoices'
 import { ZONE_WALLS_PART, ZONE_WALLS_TITLE, ZoneWallPart, ZoneWallsShown } from './ZoneWallPart'
@@ -69,6 +70,7 @@ export const SETTINGS_PARTS: readonly SettingsPart[] = [
   SHEET_FIT_PART,
   LOOP_ARCH_PART,
   CARD_STAY_PART,
+  TYPED_LETTERS_PART,
   TEXT_SIZE_PART,
   LINE_TEXT_SIZE_PART,
   SHAPE_TEXT_SIZE_PART,

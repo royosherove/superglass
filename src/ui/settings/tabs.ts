@@ -17,7 +17,7 @@ export type TabLine = string | PartsBehindHeading
  * exactly one row. The last tab holds no part: it shows what the app has, and sets nothing.
  */
 const TABS = [
-  { id: 'mouse', title: TAB_MOUSE, lines: ['pointer', 'cardStay'] },
+  { id: 'mouse', title: TAB_MOUSE, lines: ['pointer', 'typedLetters', 'cardStay'] },
   // The text size stands first: no part is over its row of sizes, and the dialog's head and its strip of tabs keep
   // their height (./settings.css), so the size that a person pressed stays under the pointer. The choices that are
   // set once, for a drawing or for the 3D view, stand behind two headings: the tab shows whole without them.

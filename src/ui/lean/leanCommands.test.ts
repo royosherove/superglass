@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp } from '../../commands/defs/testkit'
@@ -15,6 +17,7 @@ import { classicBarsHere } from '../chrome/leanPlace'
 import { asWhereNoFolderCame, folderHasCome } from '../chrome/leanStands'
 import { leanGivesDocksBack } from '../factory/leanDocks'
 import { registerFactoryView } from '../factory/slots'
+import { TYPED_LETTERS_PART } from '../settings/TypedLettersPart'
 import { leanGivesSidePanelBack, leanStartsSidePanel } from '../sidePanel/away'
 import { startLeanCommands } from './leanCommands'
 import { keptOpen } from './placesKeep'
@@ -24,6 +27,8 @@ import { keptOpen } from './placesKeep'
  * of interface is made as the page's start makes it, and the button that "More of this place" presses stands
  * in for the place line's.
  */
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -211,6 +216,27 @@ describe('the commands of the simple UI', () => {
     expect([typedLetters(), said()]).toEqual(['shortcuts', [`Single-key shortcuts are off, so a typed letter does nothing. To turn them on, press ${shortcutLabel('help.palette')} and choose “${getCommand('help.singleKeys')?.title}”.`]])
     setSingleKeysEnabled(true)
     resetTypedLetters()
+  })
+
+  it('says the sentence of the line “Typed letters” of Settings from the moment the folder starts: after each run of the command the line says what the command said, with the letters given to the shortcuts, given back, and with single-key shortcuts off', () => {
+    startShell('lean')
+    const root = createRoot(document.body.appendChild(document.createElement('div')))
+    takeBack.push(() => {
+      act(() => root.unmount())
+      setSingleKeysEnabled(true)
+      resetTypedLetters()
+    })
+    act(() => root.render(createElement(TYPED_LETTERS_PART.Body)))
+    /** The command run once: what the line says then, and what the command said. */
+    const afterARun = (): [string | null, string[]] => {
+      act(() => void runCommand(LETTERS))
+      return [document.body.textContent, said()]
+    }
+    const seen = [afterARun(), afterARun()]
+    setSingleKeysEnabled(false)
+    seen.push(afterARun())
+    for (const [line, command] of seen) expect([line]).toEqual(command)
+    expect(new Set(seen.map(([line]) => line)).size).toBe(3)
   })
 
   it('leaves the registry without any of them while the classic UI is in use (a guard)', () => {

@@ -1,13 +1,6 @@
-import {
-  ASCII_BOLD,
-  ASCII_REGULAR,
-  CAP_HEIGHT,
-  ITALIC_WIDTH_FACTOR,
-  LATIN1_BOLD,
-  LATIN1_REGULAR,
-  OTHER_WIDTHS,
-} from './flat/metrics'
+import { CAP_HEIGHT, ITALIC_WIDTH_FACTOR } from './flat/metrics'
 import type { LabelPlacement } from '../model/defaults'
+import { bundledAdvance } from '../scene/nodes/fontMetrics'
 
 /**
  * Text measuring and wrapping for the flat exporters (SVG / PPTX / PDF).
@@ -73,10 +66,7 @@ function isWide(cp: number): boolean {
 
 /** Advance of one code point in the label font, in 1/1000 em, or null when the font has no glyph for it. */
 function glyphWidth(cp: number, bold: boolean): number | null {
-  if (cp >= 0x20 && cp <= 0x7e) return (bold ? ASCII_BOLD : ASCII_REGULAR)[cp - 0x20]
-  if (cp >= 0xa0 && cp <= 0xff) return (bold ? LATIN1_BOLD : LATIN1_REGULAR)[cp - 0xa0]
-  const other = OTHER_WIDTHS[cp]
-  return other ? other[bold ? 1 : 0] : null
+  return bundledAdvance(cp, bold ? 'bold' : 'regular') ?? null
 }
 
 /** True when the label font (the bundled Latin subset) has a glyph for every character of `text`. */

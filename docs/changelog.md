@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In the simple UI, Settings has a line for what typed letters do: on the Mouse tab, Typed letters, with Find a
+  shape and Run shortcuts. It is the same choice as the command Typed letters run shortcuts, and Reset to
+  defaults brings Find a shape back.
 - When your agent asks for a scenario that a drawing does not have, the answer says a long scenario name by its
   first sixty letters, in quotation marks.
 - A draw.io shape that carries a link or extra details now comes with its label when you open, drop or convert

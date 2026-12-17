@@ -89,6 +89,16 @@
   margin-top: var(--sp-5);
 }
 
+/*
+ * The line "Typed letters" (./TypedLettersPart.tsx) stands closer under the rows of the mouse than a part does,
+ * and its sentence closer under it than a part's rows do: with the line, the tab "Mouse" is still no higher
+ * than its panel at the usual text size, so nothing of it scrolls as Settings opens.
+ */
+.settings__part:has(> .settings__letters-say) {
+  gap: var(--sp-1);
+  margin-top: var(--sp-3);
+}
+
 .settings__part-head,
 .settings-packs__head {
   margin: 0;

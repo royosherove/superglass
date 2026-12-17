@@ -23,6 +23,7 @@ import { chooseTypedLetters, typedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
 import { classicBarsHere, placeNow, setClassicBars } from '../chrome/leanPlace'
 import { openShapes, placeLineStands } from '../chrome/leanStands'
+import { layLettersSay } from '../settings/typedLettersSay'
 import { sheetPage, sidePanelOnScreen } from '../sidePanel/away'
 import { pageName, panelName, placeName } from './moreRows'
 import { keepSide, keepUnder, keptOpen } from './placesKeep'
@@ -153,9 +154,10 @@ function follow(): void {
   }
 }
 
-/** Started once, as the folder's file loads: the commands follow the choice of interface from then on, and a letter typed on the drawing has the door of the list of shapes. */
+/** Started once, as the folder's file loads: the commands follow the choice of interface from then on, a letter typed on the drawing has the door of the list of shapes, and the line "Typed letters" of Settings has who says what a letter does. */
 export function startLeanCommands(): void {
   layShapesDoor(openShapes)
+  layLettersSay(lettersSay)
   follow()
   onShellChange(follow)
 }

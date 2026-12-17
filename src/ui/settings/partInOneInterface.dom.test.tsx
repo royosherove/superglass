@@ -22,9 +22,9 @@ import { RESET } from './words'
 
 /**
  * A part of Settings that says the one interface in which it stands (`onlyIn`): in the other interface it is not
- * drawn, and the reset of its tab neither counts nor resets it. No part of the list says so, so a row lays the
- * fact on a part of the list for its own length: on "Card of a shape", which stands on "Mouse" beside one other
- * part and keeps its choice in this browser.
+ * drawn, and the reset of its tab neither counts nor resets it. A row lays the fact on a part of the list that
+ * stands in both, for its own length: on "Card of a shape", which stands on "Mouse" and keeps its choice in this
+ * browser. The one part of the list that says so itself, "Typed letters", has its rows in its own file.
  */
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -112,8 +112,8 @@ describe('a part of Settings that stands in one interface only', () => {
   it('in the interface that it names is drawn where it stands today, lights the reset and is brought back by it', () => {
     act(() => chooseCardStay('five'))
     open('lean', 'lean')
-    expect(headings()[0]).toEqual(['Mouse and track pad', CARD_STAY_TITLE])
-    expect(sections()).toEqual([2, 10, 3, 1])
+    expect(headings()[0]).toEqual(['Mouse and track pad', 'Typed letters', CARD_STAY_TITLE])
+    expect(sections()).toEqual([3, 10, 3, 1])
     expect(greyed()).toBe(false)
     press(reset())
     expect(cardStay()).toBe(USUAL_STAY)
@@ -162,13 +162,13 @@ describe('a part of Settings that stands in one interface only', () => {
   })
 })
 
-describe('the parts of the list, none of which stands in one interface only', () => {
-  it('stand under the same headings on the same tabs in the simple interface as in the advanced one: fifteen parts and the two headings that hold five of them', () => {
+describe('the parts of the list that stand in both interfaces', () => {
+  it('stand under the same headings on the same tabs in the simple interface as in the advanced one: fifteen parts and the two headings that hold five of them; the simple one has "Typed letters" on "Mouse" besides, before "Card of a shape"', () => {
     open('full')
     const advanced = headings()
     act(() => useUI.getState().openDialog(null))
     open('lean')
-    expect(headings()).toEqual(advanced)
+    expect(headings()).toEqual([[advanced[0][0], 'Typed letters', ...advanced[0].slice(1)], ...advanced.slice(1)])
     expect(advanced.map((tab) => tab.length)).toEqual([2, 12, 3, 0])
   })
 })
