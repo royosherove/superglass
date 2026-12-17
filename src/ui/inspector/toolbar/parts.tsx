@@ -16,7 +16,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { getCommand, isEnabled, runCommand } from '../../../commands/registry'
+import { getCommand, isEnabled, liveChord, runCommand } from '../../../commands/registry'
 import { canEnter } from '../../../model/diagrams'
 import { OPEN_LINKED, opensItsLink } from '../../../model/linkedDiagram'
 import { drawnFill } from '../../../model/shapeColours'
@@ -103,7 +103,7 @@ function commandItem(id: string): MenuItem | null {
   return {
     id,
     label: command.title,
-    shortcut: command.keys?.[0],
+    shortcut: liveChord(id),
     disabled: !isEnabled(command),
     onSelect: () => runCommand(id),
   }

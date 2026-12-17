@@ -1,7 +1,7 @@
 import { SquareSquare } from 'lucide-react'
 import { toast } from '../../commands/context'
 import { commandUnavailable } from '../../commands/meta'
-import { getCommand, isEnabled, runCommand } from '../../commands/registry'
+import { getCommand, isEnabled, liveChord, runCommand } from '../../commands/registry'
 import { IconButton } from '../kit'
 import type { Side } from '../kit'
 import { PUT_IN } from './commands'
@@ -28,7 +28,7 @@ export function PutInButton({ away, givesWay = false }: { away: Side; givesWay?:
       className={givesWay ? 'put-in-gives-way' : undefined}
       icon={<SquareSquare />}
       label={why ? `${command.title} ${why}.` : command.title}
-      shortcut={command.keys?.[0]}
+      shortcut={liveChord(PUT_IN)}
       aria-disabled={rests ? true : undefined}
       tooltipSide={away}
       data-put-in-button=""

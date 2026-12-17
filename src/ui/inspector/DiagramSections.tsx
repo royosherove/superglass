@@ -9,6 +9,7 @@ import { useDoc } from '../../store/docStore'
 import { ColorField, cx, Field, NumberField, Row, Section, Segmented, Select, Slider, Swatch, Switch } from '../kit'
 import type { SegmentedOption } from '../kit'
 import { endGesture, patchSettings, setFlowSpeed, setShowCounters } from './edits'
+import { useRegistryVersion } from '../rail/run'
 import { chordOf, oneUndoStep } from './bind'
 import { Lead, Tip } from './fields'
 import { KeptSection } from './KeptSection'
@@ -136,6 +137,8 @@ function ShapeTheme() {
 
 function Canvas() {
   useEffect(() => endGesture, [])
+  // The keys in the tips of the grid's two switches follow what a typed letter does: drawn again when that changes.
+  useRegistryVersion()
   const background = useDoc((s) => s.doc.settings.background)
   const gridSize = useDoc((s) => s.doc.settings.gridSize)
   const showGrid = useDoc((s) => s.doc.settings.showGrid)

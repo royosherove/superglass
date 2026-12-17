@@ -182,7 +182,7 @@ function action(
     label,
     icon,
     description: off ? ((command ? commandUnavailable(id) : undefined) ?? opts.whyNot) : undefined,
-    shortcut: workingChord(command?.keys),
+    shortcut: workingChord(id),
     disabled: off,
     danger: opts.danger,
     onSelect: () => runOr(id, () => void otherwise?.()),

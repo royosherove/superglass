@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { getCommand, runCommand } from '../../commands/registry'
+import { getCommand, liveChord, runCommand } from '../../commands/registry'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { useLeaveAsking } from '../deliver/leaveAsking'
@@ -53,7 +53,7 @@ function UndoButton() {
   const undo = getCommand(UNDO)
   // Greyed and not switched off: a button that is switched off under the hand drops the keyboard to the page.
   return (
-    <Button shortcut={undo?.keys?.[0]} aria-disabled={!can || undefined} onClick={() => void runCommand(UNDO)} data-shape-options="undo">
+    <Button shortcut={liveChord(UNDO)} aria-disabled={!can || undefined} onClick={() => void runCommand(UNDO)} data-shape-options="undo">
       {undo?.title}
     </Button>
   )

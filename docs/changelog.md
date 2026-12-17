@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- In the simple UI, the tip of a button shows a single letter as its key only where that letter still runs the
+  command. Where typing on the drawing opens the list of shapes, Connect, Text and Send a burst of packets show
+  no key, and the button of the chat shows Ctrl+J (Cmd+J on a Mac). Run "Typed letters run shortcuts" and the
+  letters are shown again. With single-key shortcuts switched off, the tip of a button shows no single key, in
+  the advanced UI too.
 - In the simple UI, Settings has a line for what typed letters do: on the Mouse tab, Typed letters, with Find a
   shape and Run shortcuts. It is the same choice as the command Typed letters run shortcuts, and Reset to
   defaults brings Find a shape back.

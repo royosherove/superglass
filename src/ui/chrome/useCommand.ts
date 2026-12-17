@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { getCommand, isEnabled, onCommandsChanged } from '../../commands/registry'
+import { getCommand, isEnabled, liveChord, onCommandsChanged } from '../../commands/registry'
 import { useRun } from '../../factory'
 import { bridge } from '../../scene/bridge'
 import { useLoopsAlone } from '../../sim/loopsPlay'
@@ -21,7 +21,7 @@ export interface CommandState {
   registered: boolean
   /** The registry title, when registered. */
   title: string | undefined
-  /** The primary chord in registry syntax ('Mod+E'), which is what the kit's `shortcut` props take. */
+  /** The chord to show, in registry syntax ('Mod+E'), which is what the kit's `shortcut` props take: the one that runs the command now. */
   chord: string | undefined
   /** Registered and currently allowed to run. */
   enabled: boolean
@@ -42,7 +42,7 @@ function read(id: string): CommandState {
     id,
     registered: true,
     title: command.title,
-    chord: command.keys?.[0],
+    chord: liveChord(id),
     enabled: isEnabled(command),
     checked,
   }
@@ -133,4 +133,16 @@ function subscribe(listener: () => void): () => void {
 
 export function useCommand(id: string): CommandState {
   return useSyncExternalStore(subscribe, () => commandSnapshot(id))
+}
+
+/**
+ * The chord that a control shows for a command (`liveChord`: of its chords the one that runs it now), read again
+ * whenever the registry tells its listeners, so that a shown key never outlives a change of what the keys do.
+ */
+export function useLiveChord(id: string): string | undefined {
+  return useSyncExternalStore(
+    onCommandsChanged,
+    () => liveChord(id),
+    () => undefined,
+  )
 }

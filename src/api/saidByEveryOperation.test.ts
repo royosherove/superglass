@@ -2,12 +2,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { addEntry, entry, factsOf } from '../files/table'
 import { createDocument } from '../model/defaults'
 import { liveDiagrams } from '../model/insideEnds'
+import { thingsOnLayers } from '../model/layersLeft'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { withKeptRun } from './factory'
 import { runScenario } from '../testing/workedRun'
 import { Fields, OpError } from './fields'
-import { applyOps, MOVES_BETWEEN_DIAGRAMS, OP_NAMES } from './ops'
+import { applyOps, MOVES_BETWEEN_DIAGRAMS, OP_NAMES, takesNothingOffALayer } from './ops'
 import type { OpName } from './ops'
 import { FIELD_EXAMPLES, FIGURE, NAME_EXAMPLES } from './testing/opExamples'
 
@@ -387,6 +388,20 @@ describe('what an operation says of a text', () => {
       return [...stood].some(([shape, diagram]) => stands.has(shape) && stands.get(shape) !== diagram)
     }
     expect(OP_NAMES.filter((op) => examplesOf(op).some((example) => movesOne(op, example)))).toEqual(MOVES_BETWEEN_DIAGRAMS)
+  })
+
+  it('of the examples here, an operation around which the layers are not counted leaves no layer of any diagram with fewer things than it had; an updateShape that names "layer" or "in", also as null, is counted', () => {
+    const onLayers = (doc: ArchDocument): Map<string | null, Record<string, number>> => new Map(liveDiagrams(doc).map(({ id, content }) => [id, thingsOnLayers(content.nodes)] as const))
+    const stood = onLayers(PLAIN)
+    const notCounted = OP_NAMES.flatMap((op) => examplesOf(op).filter((example) => takesNothingOffALayer(op, example)).map((example) => ({ op, example })))
+    expect(new Set(notCounted.map(({ op }) => op))).toEqual(new Set(['addShape', 'connect', 'updateShape']))
+    for (const { op, example } of notCounted) {
+      const stands = onLayers(applyOps(PLAIN, [{ op, ...example }]).doc)
+      for (const [diagram, layers] of stood) {
+        for (const [layer, things] of Object.entries(layers)) expect(stands.get(diagram)?.[layer] ?? 0, `${op} ${JSON.stringify(example)}: layer ${layer}`).toBeGreaterThanOrEqual(things)
+      }
+    }
+    for (const named of [{ layer: 'top' }, { layer: null }, { in: 'Zone' }, { in: null }]) expect(takesNothingOffALayer('updateShape', { shape: 'a', ...named }), JSON.stringify(named)).toBe(false)
   })
 
   const all: Walked = { reds: [], fields: [], sentences: 0 }

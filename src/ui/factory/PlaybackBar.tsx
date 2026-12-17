@@ -543,7 +543,7 @@ function commandRow(id: string, label: string, icon: ReactNode, otherwise: () =>
     label,
     icon,
     description: off ? commandUnavailable(id) : undefined,
-    shortcut: workingChord(command?.keys),
+    shortcut: workingChord(id),
     disabled: off,
     onSelect: () => runOr(id, otherwise),
   }
@@ -574,7 +574,7 @@ function speedItems(): MenuItem[] {
     return {
       id,
       label,
-      shortcut: workingChord(command?.keys),
+      shortcut: workingChord(id),
       disabled: atEnd || (command ? !isEnabled(command) : false),
       onSelect: () => runOr(id, () => (direction > 0 ? useRun.getState().faster() : useRun.getState().slower())),
     }

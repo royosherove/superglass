@@ -715,7 +715,7 @@ export function Rows({ list, read, columns, marked, old }: RowsProps) {
       return {
         id,
         label,
-        shortcut: workingChord(command?.keys),
+        shortcut: workingChord(id),
         disabled: !can || (command ? !isEnabled(command) : false),
         onSelect: () => runOr(id, otherwise),
       }

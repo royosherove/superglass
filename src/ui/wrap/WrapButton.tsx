@@ -1,5 +1,5 @@
 import { Group } from 'lucide-react'
-import { getCommand, runCommand } from '../../commands/registry'
+import { liveChord, runCommand } from '../../commands/registry'
 import { IconButton } from '../kit'
 import type { Side } from '../kit'
 import { askWrap } from './commands'
@@ -13,7 +13,7 @@ export function WrapButton({ away }: { away: Side }) {
     <IconButton
       icon={<Group />}
       label="Wrap in a new shape"
-      shortcut={getCommand('diagram.wrap')?.keys?.[0]}
+      shortcut={liveChord('diagram.wrap')}
       tooltipSide={away}
       data-wrap-button=""
       onClick={() => {

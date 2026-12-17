@@ -5,7 +5,7 @@ import { isBuiltInView, useUI } from '../store/uiStore'
 import type { SidePanelTab } from '../store/uiStore'
 import { doorAtTheCard, focusAgentChat } from './agent/actions'
 import { AgentPanel } from './agent/AgentPanel'
-import { useWorkingChord } from './agent/run'
+import { useLiveChord } from './chrome/useCommand'
 import { shownSideTab, sideTabOrder, useShownSideTab, useSideViewTab } from './agent/sideTabs'
 import { Boundary } from './Boundary'
 import { ViewPanel } from './factory/ViewPanel'
@@ -51,8 +51,8 @@ export function SidePanel() {
   const tab = useShownSideTab()
   // A tab shows the keys that would open it as the keys are set. While single-key shortcuts are off, J alone does
   // nothing, so the Agent tab says Mod+J; and Shift+J types a J, so the view's tab then shows no keys.
-  const chatChord = useWorkingChord('agent.chat')
-  const viewChord = useWorkingChord('factory.panel')
+  const chatChord = useLiveChord('agent.chat')
+  const viewChord = useLiveChord('factory.panel')
   // Set when another view, or the other interface, takes the place of the view the keyboard was in.
   const keyboardWasInViewTab = useRef(false)
   // In the simple UI (UI-v2) one page stands at a time under a head that names it, in the place of the tabs: its folder's part, once that has come.

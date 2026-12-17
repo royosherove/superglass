@@ -2,7 +2,7 @@ import { Pin, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
 import { commandUnavailable } from '../../commands/meta'
-import { formatChord, getCommand, isEnabled, runCommand } from '../../commands/registry'
+import { formatChord, getCommand, isEnabled, liveChord, runCommand } from '../../commands/registry'
 import { hasOtherTabs, namesOnStrip, TABS_WITH_A_KEY } from '../../docTabs/tabs'
 import type { Tab } from '../../docTabs/tabs'
 import { closeLabel, goesToIt, KEPT, landingRule, PINNED, RENAME_BY_DOUBLE_CLICK, STRIP_KEYS, STRIP_NAME, TAB_MENU, TITLE } from '../../docTabs/words'
@@ -187,7 +187,7 @@ export function DocTabs() {
         const pinned = tab.pinned === true
         const where = pinned ? `${keptWhere} ${PINNED}` : keptWhere
         const flagged = flags > 0 ? tabSaid(flags) : ''
-        const key = i < TABS_WITH_A_KEY ? getCommand(goToId(i + 1))?.keys?.[0] : undefined
+        const key = i < TABS_WITH_A_KEY ? liveChord(goToId(i + 1)) : undefined
         const signs = (
           <>
             {pinned && <Pin className="doc-tabs__pin" size={12} aria-hidden="true" />}
@@ -265,7 +265,7 @@ export function DocTabs() {
       })}
       <Tooltip
         side="bottom"
-        shortcut={newTab?.keys?.[0]}
+        shortcut={liveChord(TABS.new)}
         content={
           <span className="doc-tabs__tip">
             <strong>{TITLE.new}</strong>

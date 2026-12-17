@@ -17,6 +17,7 @@ import { somethingPlays } from '../../sim/pulse'
 import { useDoc } from '../../store/docStore'
 import { breakpointsNow } from '../../store/runDebug'
 import { chooseShell, startShell } from '../../store/shellChoice'
+import { chooseTypedLetters, resetTypedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { Boundary } from '../Boundary'
@@ -100,7 +101,7 @@ function atRest(on: Element): string {
 const shapeList = () => document.querySelector(`[role="dialog"][aria-label="${SHAPES}"]`)
 
 /** What the button of a command says at a rest of the pointer: the command's own title, its second line and its key, as the registry has them. */
-const tipOf = (id: string): string => `${getCommand(id)!.title}. ${commandHint(id)}. | ${formatChord(getCommand(id)!.keys![0])}`
+const tipOf = (id: string): string => [`${getCommand(id)!.title}. ${commandHint(id)}.`, ...[liveChord(id)].flatMap((chord) => (chord ? [formatChord(chord)] : []))].join(' | ')
 
 /** The status bar's cell as the app lays it (src/App.tsx): the tool line in a boundary of its own that is handed the veto, only while it stands, above the foot line. */
 function Cell({ Line }: { Line: () => React.ReactNode }) {
@@ -185,14 +186,21 @@ describe('the tool line of the simple UI', () => {
     expect(lit()).toEqual([false, false, false])
   })
 
-  it('says at a rest of the pointer on a tool its command’s own title, its second line and its key, as the registry has them: C for “Connect” and T for “Text”; lit, the Select tool’s with V, which is what a press then runs; none is a function key', () => {
+  it('says at a rest of the pointer on a tool its command’s own title and its second line, and its key only where the key runs it: none where a typed letter starts a name, and with the letters given to the shortcuts C for “Connect” and T for “Text”; lit, the Select tool’s with V, which is what a press then runs; none is a function key', () => {
     act(() => page.root.render(<ToolLine />))
+    const keys = () => [CONNECT_TOOL, TEXT_IN_HAND, SELECT_TOOL].map((id) => tipOf(id).split(' | ')[1])
+    expect(keys()).toEqual([undefined, undefined, undefined])
     expect([atRest(buttons()[1]), atRest(buttons()[2])]).toEqual([tipOf(CONNECT_TOOL), tipOf(TEXT_IN_HAND)])
-    expect([tipOf(CONNECT_TOOL).split(' | ')[1], tipOf(TEXT_IN_HAND).split(' | ')[1], tipOf(SELECT_TOOL).split(' | ')[1]]).toEqual(['C', 'T', 'V'])
-    press(buttons()[1])
-    expect(atRest(buttons()[1])).toBe(tipOf(SELECT_TOOL))
-    press(buttons()[2])
-    expect([atRest(buttons()[1]), atRest(buttons()[2])]).toEqual([tipOf(CONNECT_TOOL), tipOf(SELECT_TOOL)])
+    act(() => chooseTypedLetters('shortcuts'))
+    try {
+      expect(keys()).toEqual(['C', 'T', 'V'])
+      press(buttons()[1])
+      expect(atRest(buttons()[1])).toBe(tipOf(SELECT_TOOL))
+      press(buttons()[2])
+      expect([atRest(buttons()[1]), atRest(buttons()[2])]).toEqual([tipOf(CONNECT_TOOL), tipOf(SELECT_TOOL)])
+    } finally {
+      act(() => resetTypedLetters())
+    }
     for (const id of [CONNECT_TOOL, TEXT_IN_HAND, SELECT_TOOL]) expect(getCommand(id)!.keys!.some(isFunctionKey), id).toBe(false)
   })
 

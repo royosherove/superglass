@@ -20,7 +20,7 @@ import { registerFactoryView } from '../../ui/factory/slots'
 import { viewHasTab } from '../../ui/factory/views'
 import { shortcutSections } from '../cheatsheet/model'
 import { BASIC_ONLY, FACTORY_ONLY } from '../interface'
-import { commandHint, commandMeta, commandUnavailable, keysRest } from '../meta'
+import { commandHint, commandMeta, commandUnavailable } from '../meta'
 import { paletteRows } from '../palette/model'
 import type { PaletteItem } from '../palette/model'
 import { setPointedWork } from '../pointedWork'
@@ -1190,23 +1190,23 @@ describe('the lens, the panel and the dock', () => {
     expect(ui().dock.build.open).toBe(false)
   })
 
-  it('prints the key of the dock only where it works: in the simple UI, where a typed letter starts the name of a shape, the key rests and nothing prints it; with the letters given to the shortcuts it is printed again, with single-key shortcuts off it is not printed and does not rest, and the advanced UI prints it as before', () => {
-    const printed = () => [keysRest('factory.dock'), shortcutLabel('factory.dock')]
-    expect(printed()).toEqual([false, 'Y'])
+  it('prints the key of the dock only where it works: in the simple UI, where a typed letter starts the name of a shape, nothing prints it; with the letters given to the shortcuts it is printed again, with single-key shortcuts off it is not printed, and the advanced UI prints it as before', () => {
+    const printed = () => shortcutLabel('factory.dock')
+    expect(printed()).toBe('Y')
     startShell('lean')
     try {
-      expect(printed()).toEqual([true, undefined])
+      expect(printed()).toBeUndefined()
       chooseTypedLetters('shortcuts')
-      expect(printed()).toEqual([false, 'Y'])
+      expect(printed()).toBe('Y')
       resetTypedLetters()
       setSingleKeysEnabled(false)
-      expect(printed()).toEqual([false, undefined])
+      expect(printed()).toBeUndefined()
     } finally {
       setSingleKeysEnabled(true)
       resetTypedLetters()
       startShell('full')
     }
-    expect(printed()).toEqual([false, 'Y'])
+    expect(printed()).toBe('Y')
   })
 
   it('has no dock to show for a view that put nothing there, and says so', () => {

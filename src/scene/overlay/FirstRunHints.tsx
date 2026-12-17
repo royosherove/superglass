@@ -1,4 +1,4 @@
-import { canonicalChord, getCommand } from '../../commands/registry'
+import { canonicalChord, getCommand, liveChord } from '../../commands/registry'
 import { isDark } from '../../model/colors'
 import type { NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -42,7 +42,7 @@ function keyOf(commandId: string, expected: string): string {
  */
 function backKey(): string {
   const escapes = (getCommand('tool.cancel')?.keys ?? []).some((k) => canonicalChord(k) === 'Escape')
-  return escapes ? 'Escape' : (getCommand('diagram.close')?.keys?.[0] ?? 'Escape')
+  return escapes ? 'Escape' : (liveChord('diagram.close') ?? 'Escape')
 }
 
 /** The last clause of the first line: where the simple UI's tool line stands, the interface in use names that line's first button in its place. */

@@ -6002,6 +6002,16 @@ function thingsStanding(doc: ArchDocument): Map<Stack, Record<ID, number>> {
 export const MOVES_BETWEEN_DIAGRAMS: readonly string[] = ['wrapShapes', 'unwrapShape'] satisfies OpName[]
 
 /**
+ * The operations that add to a diagram or change a shape where it stands: none of them can take the last thing off
+ * a layer, so the layers are not counted around them. An updateShape that names "layer" or "in" may move its shape
+ * (src/api/saidByEveryOperation.test.ts walks every operation's examples for it).
+ */
+export function takesNothingOffALayer(name: string, raw: Readonly<Record<string, unknown>>): boolean {
+  if (name === 'addShape' || name === 'connect') return true
+  return name === 'updateShape' && !Object.hasOwn(raw, 'layer') && !Object.hasOwn(raw, 'in')
+}
+
+/**
  * Where every shape and connector stands before an operation is applied, as a document that `followDecisions`
  * reads beside the one that the operation leaves: the maps of each diagram are copied, their items are not.
  */
@@ -6162,9 +6172,10 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     const c: Context = { doc: work, ids, placedForYou, scenariosSet, connectorsNoted, unexplained, written, arranging, loopsFound, laidOnOriginals, hand, loopCounts, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
     const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : name === 'updateWhere' ? UPDATE_WHERE_ROADS : ROADS)
     f.peek('op')
-    const stood = thingsStanding(work)
+    const stood = takesNothingOffALayer(name, f.source()) ? undefined : thingsStanding(work)
     const before = work.decisions && MOVES_BETWEEN_DIAGRAMS.includes(name) ? whereThingsStand(work) : undefined
-    results.push(withoutLayersLeft(c, stood, HANDLERS[name as OpName](c, f, scopeOf(c, f))))
+    const answer = HANDLERS[name as OpName](c, f, scopeOf(c, f))
+    results.push(stood ? withoutLayersLeft(c, stood, answer) : answer)
     // A decision follows its shape into the diagram of a wrap and out of one that was unwrapped, as it does on the
     // page. At once: the batch's end cannot tell where a shape went that the batch itself added.
     if (before) work.decisions = followDecisions(before, work).decisions

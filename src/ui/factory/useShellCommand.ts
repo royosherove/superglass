@@ -1,6 +1,7 @@
 import { useRef, useSyncExternalStore } from 'react'
 import { commandUnavailable } from '../../commands/meta'
-import { getCommand, isEnabled, isSingleKey, onCommandsChanged, runCommand, shownChord, singleKeysEnabled } from '../../commands/registry'
+import { getCommand, isEnabled, onCommandsChanged, runCommand, shownChord } from '../../commands/registry'
+import { liveChords } from '../../commands/singleKeys'
 import { useRun } from '../../factory'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -34,12 +35,13 @@ export interface ShellCommand {
 }
 
 /**
- * The chord of a command to show, of those that work now (with single-character shortcuts off, those that are
- * not one): the first on no function key where there is one (`shownChord`), else the first.
+ * The chord of a command to show, of its own chords that run it now (`liveChords`: none of one character while
+ * single-character shortcuts are off, and no letter where typing starts the name of a shape): the first on no
+ * function key where there is one (`shownChord`), else the first. The chord of a hidden twin is not answered
+ * here: a control that has a twin shows its chord only while the twin can run (the step buttons of the bar).
  */
-export function workingChord(keys: readonly string[] | undefined): string | undefined {
-  if (!keys) return undefined
-  return shownChord(singleKeysEnabled() ? keys : keys.filter((key) => !isSingleKey(key)))
+export function workingChord(id: string): string | undefined {
+  return shownChord(liveChords(getCommand(id)?.keys))
 }
 
 function read(id: string): ShellCommand {
@@ -54,7 +56,7 @@ function read(id: string): ShellCommand {
   const enabled = isEnabled(command)
   // The reason is the command's to give, and it is asked only while the command cannot run.
   const unavailable = enabled ? undefined : commandUnavailable(id)?.trim() || undefined
-  return { registered: true, title: command.title, chord: workingChord(command.keys), enabled, unavailable, checked }
+  return { registered: true, title: command.title, chord: workingChord(id), enabled, unavailable, checked }
 }
 
 function same(a: ShellCommand, b: ShellCommand): boolean {

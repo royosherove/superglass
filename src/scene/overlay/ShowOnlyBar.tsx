@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { getCommand, onCommandsChanged, runCommand } from '../../commands/registry'
+import { liveChord, onCommandsChanged, runCommand } from '../../commands/registry'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { Button } from '../../ui/kit'
@@ -21,9 +21,9 @@ import { shownCount, showOnlyText } from './showOnly'
 
 const SHOW_ALL = 'view.showAll'
 
-/** The command's own first key, so the button can never name a key that does nothing. */
+/** The key that runs the command now, so the button can never name a key that does nothing. */
 function showAllKey(): string | undefined {
-  return getCommand(SHOW_ALL)?.keys?.[0]
+  return liveChord(SHOW_ALL)
 }
 
 function showEverything(): void {

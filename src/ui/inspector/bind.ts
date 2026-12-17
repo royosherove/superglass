@@ -1,13 +1,13 @@
-import { getCommand } from '../../commands/registry'
+import { liveChord } from '../../commands/registry'
 import { beginGesture, endGesture } from './edits'
 import { isMixed } from './mixed'
 import type { MaybeMixed } from './mixed'
 
 /** Glue between the kit's controls and the document: shortcuts to show, undo grouping, mixed colours. */
 
-/** The primary chord of a command in registry syntax ('Mod+B'), which is what the kit's `shortcut` props take. */
+/** The chord a control shows for a command, in registry syntax ('Mod+B'), which is what the kit's `shortcut` props take: the one that runs it now. */
 export function chordOf(id: string): string | undefined {
-  return getCommand(id)?.keys?.[0]
+  return liveChord(id)
 }
 
 /** Spread onto any kit control that changes continuously, so a drag or a scrub is one undo step. */

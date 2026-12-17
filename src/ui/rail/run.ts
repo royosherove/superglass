@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { getCommand, onCommandsChanged, runCommand } from '../../commands/registry'
+import { getCommand, liveChord, onCommandsChanged, runCommand } from '../../commands/registry'
 
 /**
  * How the rail and the layers panel talk to the command registry.
@@ -18,9 +18,9 @@ export function runOr(id: string, fallback: () => void): void {
   else fallback()
 }
 
-/** The primary chord of a command ('Shift+L'), for tooltips and menus. Undefined when it has none. */
+/** The chord a control shows for a command ('Shift+L'), for tooltips and menus: the one that runs it now. Undefined when it has none. */
 export function chordOf(id: string): string | undefined {
-  return getCommand(id)?.keys?.[0]
+  return liveChord(id)
 }
 
 let registryVersion = 0

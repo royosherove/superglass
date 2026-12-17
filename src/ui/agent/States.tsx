@@ -12,7 +12,7 @@ import { agent, useAgent } from './agent'
 import { useKeyboardStays } from './keyboardStays'
 import { OwnAgentLine, OwnAgentPart } from './OwnAgent'
 import { putOwnAgentAway } from './ownAgentRows'
-import { useWorkingChord } from './run'
+import { useLiveChord } from '../chrome/useCommand'
 import { START_BLOCK } from './startBlock'
 import { canAnswer, harnessInUse } from './store'
 import { putInMessageBox, useViewSuggestions } from './suggestions'
@@ -428,7 +428,7 @@ export function LocalOnly() {
  * (`data-agent-back`: `toggleAgentChat` of ./actions).
  */
 export function PracticeDrawing() {
-  const chord = useWorkingChord('agent.chat')
+  const chord = useLiveChord('agent.chat')
   return (
     <div className="agent__state" data-agent-practice="">
       <EmptyState

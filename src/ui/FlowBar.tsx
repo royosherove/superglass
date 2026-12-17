@@ -1,6 +1,6 @@
 import { Pause, Play, Radio, Square, Zap } from 'lucide-react'
 import { Fragment, useEffect, useReducer } from 'react'
-import { getCommand, isEnabled, onCommandsChanged, runCommand } from '../commands/registry'
+import { getCommand, isEnabled, liveChord, onCommandsChanged, runCommand } from '../commands/registry'
 import { liveNow } from '../sim/bar/feedText'
 import { LiveFeedPanel } from '../sim/bar/LiveFeedPanel'
 import { flowReadout, formatSpeed } from '../sim/bar/readout'
@@ -108,7 +108,7 @@ function run(commandId: string, otherwise: () => void): void {
 }
 
 function chordOf(commandId: string): string | undefined {
-  return getCommand(commandId)?.keys?.[0]
+  return liveChord(commandId)
 }
 
 /** A button is called what its command is called: one name in the bar, the menus, the palette and the cheat sheet. */
@@ -124,7 +124,7 @@ function speedItems(speed: number): MenuItem[] {
     return {
       id: commandId,
       label,
-      shortcut: command?.keys?.[0],
+      shortcut: liveChord(commandId),
       disabled: command ? !isEnabled(command) : atEnd,
       onSelect: () => run(commandId, () => stepFlowSpeed(direction)),
     }

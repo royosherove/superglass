@@ -1,5 +1,5 @@
 import { commandUnavailable } from '../../commands/meta'
-import { getCommand, isEnabled, runCommand } from '../../commands/registry'
+import { getCommand, isEnabled, liveChord, runCommand } from '../../commands/registry'
 import { TURN_INTO } from './commands'
 
 /**
@@ -25,7 +25,7 @@ export function changeShapeDoor(): ChangeShapeDoor | null {
   const why = greyed ? commandUnavailable(TURN_INTO) : undefined
   return {
     label: why ? `${command.title} ${why}.` : command.title,
-    chord: command.keys?.[0],
+    chord: liveChord(TURN_INTO),
     greyed,
     open: () => void runCommand(TURN_INTO),
   }

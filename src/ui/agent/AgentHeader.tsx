@@ -18,7 +18,7 @@ import { agent, useAgent } from './agent'
 import { copyConversation } from './copy'
 import { openChatHistory } from './history/open'
 import { CHAT_HISTORY_ROW, COPY, HISTORY, HISTORY_DOES, historyGreyed, NEW_CHAT, newChatDoes, NOTHING_TO_CLEAR, whatIsLeft } from './history/words'
-import { useCommandChord } from './run'
+import { useLiveChord } from '../chrome/useCommand'
 import { folderText, noteIsAway } from './folderMemory'
 import { linesLeft } from './linesLeft'
 import { agentPick, PICK_WORDS, settingPick } from './picks'
@@ -348,7 +348,7 @@ export function AgentHeader({ diagram, started, tutorial = null }: AgentHeaderPr
   const configError = useAgent((s) => s.configError)
   const name = useDoc((s) => s.doc.name)
   const inner = useDoc((s) => (s.doc.openDiagramId ? openDiagramName(s.doc) : null))
-  const newChatChord = useCommandChord('agent.newChat')
+  const newChatChord = useLiveChord('agent.newChat')
   const chat = useAgent((s) => s.chats[diagram])
   const keepsChats = useAgent((s) => s.keepsChats)
   // A chat about a tutorial is kept nowhere, and its practice tab has no history.

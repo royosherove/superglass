@@ -1,10 +1,11 @@
 import { X } from 'lucide-react'
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect } from 'react'
 import type { ComponentType } from 'react'
-import { getCommand, onCommandsChanged } from '../../../../commands/registry'
+import { getCommand } from '../../../../commands/registry'
 import { useRun } from '../../../../factory'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
+import { useLiveChord } from '../../../chrome/useCommand'
 import { IconButton, Segmented } from '../../../kit'
 import type { SegmentedOption } from '../../../kit'
 import { focusDock } from '../../shell'
@@ -31,15 +32,6 @@ const TABS: ReadonlyArray<{ value: ResultsTab; label: string; about: string; Bod
 
 /** The command that goes from each tab to the one after it. */
 const NEXT_TAB = 'simulate.results.next'
-
-/** The first chord a command has in the registry, read again when the commands change; undefined when it has none. */
-function useChord(id: string): string | undefined {
-  return useSyncExternalStore(
-    onCommandsChanged,
-    () => getCommand(id)?.keys?.[0],
-    () => undefined,
-  )
-}
 
 /**
  * What a tab says when it is pointed at. While the command that shows the other tab (`simulate.results.next`)
@@ -79,8 +71,8 @@ export function Dock() {
   // A tab this build does not know reads as the table.
   const tab = TABS.find((t) => t.value === wanted) ?? TABS[0]
   const Body = tab.Body
-  const nextChord = useChord(NEXT_TAB)
-  const dockChord = useChord('factory.dock')
+  const nextChord = useLiveChord(NEXT_TAB)
+  const dockChord = useLiveChord('factory.dock')
 
   // The keyboard comes into the dock through the shell (`focusDock`, 5.7): its first stop is the table's row, or
   // the first chart. A command that still asks the view for it (`simulate.results.next`, the other tab) is passed

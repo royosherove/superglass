@@ -180,7 +180,7 @@ to the document store so the whole gesture is one undo step:
 - **`size?: 'sm' | 'md'`** on every control (default `'md'`, 28px; `'sm'` is 24px). `IconButton` also has `'lg'` (36px).
 - **Icons** are passed as nodes: `icon={<Download />}`. The kit sizes them to 16px with a 1.75 stroke; do not set
   `size` or `strokeWidth` yourself. `lucide-react` is a recent major: check that the export exists.
-- **Shortcuts** are registry chords (`'Mod+E'`, `'Shift+Mod+Z'`, `'V'`): pass `getCommand(id)?.keys?.[0]`. The kit only
+- **Shortcuts** are registry chords (`'Mod+E'`, `'Shift+Mod+Z'`, `'V'`): pass `liveChord(id)` of the registry. The kit only
   displays them (as key caps, in the platform's notation). It never binds keys; the registry does. Every control
   that takes `shortcut` (`Button`, `IconButton`, `MenuButton`, a menu's row, an option of `Segmented`, a tab) says
   the chord twice from that one prop: as key caps, in the control or in its tooltip, and as `aria-keyshortcuts` for
@@ -1035,7 +1035,7 @@ attributes pass through (`aria-label`).
 **A menu from the command registry.** Titles, shortcuts, enabled and checked states all come from the command:
 
 ```tsx
-import { getCommand, isEnabled, runCommand } from '../commands/registry'
+import { getCommand, isEnabled, liveChord, runCommand } from '../commands/registry'
 import type { MenuItem } from '../ui/kit'
 
 function commandItem(id: string): MenuItem {
@@ -1044,7 +1044,7 @@ function commandItem(id: string): MenuItem {
   return {
     id,
     label: command.title,
-    shortcut: command.keys?.[0],
+    shortcut: liveChord(id),
     disabled: !isEnabled(command),
     checked: command.checked?.(),
     onSelect: () => runCommand(id),
@@ -1058,7 +1058,7 @@ function commandItem(id: string): MenuItem {
 **A button for a command**, with its shortcut in the tooltip:
 
 ```tsx
-<IconButton icon={<Copy />} label="Duplicate" shortcut={getCommand('edit.duplicate')?.keys?.[0]}
+<IconButton icon={<Copy />} label="Duplicate" shortcut={liveChord('edit.duplicate')}
   onClick={() => runCommand('edit.duplicate')} />
 ```
 
