@@ -50,8 +50,8 @@ async function load(address: string, opts: { lifecycle?: boolean } = {}) {
   return { useDoc, useUI, useKeeping: persistence.useKeeping, where, modes }
 }
 
-/** A Superglass server behind the page that holds one workspace diagram, `checker`. */
-function fakeServer(name: string): string[] {
+/** A Superglass server behind the page that holds one workspace diagram, `checker`; `listed`: what it answers when it is asked for its list. */
+function fakeServer(name: string, listed?: unknown): string[] {
   const served = JSON.parse(serializeDocument(createDocument(name)))
   const asked: string[] = []
   class NoEvents {
@@ -72,6 +72,7 @@ function fakeServer(name: string): string[] {
     const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
     if (url.startsWith('/api/health')) return json({ name: 'arch3d' })
     if (url === '/api/diagrams/checker' && method === 'GET') return json({ document: served, revision: 1 })
+    if (url === '/api/diagrams' && method === 'GET' && listed !== undefined) return json(listed)
     return new Response(null, { status: 204 })
   })
   return asked
@@ -382,6 +383,86 @@ describe('a browser that is not at a first run is not touched', () => {
     await vi.dynamicImportSettled()
     const other = await load('/?sample=agent-platform-2027&mode=3d')
     expect(other.where()).toMatchObject({ name: 'Agent platform 2027', mode: '3d' })
+  })
+})
+
+describe('a page at a plain address that the server marks as its own, over a workspace that holds diagrams', () => {
+  /** The list as the server orders it, by name: `checker` was changed last. */
+  const LISTED = {
+    diagrams: [
+      { id: 'checker', name: 'A workspace diagram', modified: '2026-12-03T10:00:00.000Z' },
+      { id: 'later-by-name', name: 'An older diagram', modified: '2026-12-02T10:00:00.000Z' },
+    ],
+  }
+  const list = (asked: readonly string[]): string[] => asked.filter((request) => request.startsWith('GET /api/diagrams'))
+  let unmark: (() => void) | null = null
+
+  beforeEach(async () => {
+    unmark = (await import('../remote/testkit')).markedByServer()
+  })
+  afterEach(() => unmark?.())
+
+  /** The page has heard of its server, and what follows from that at once has happened. */
+  async function serverHeard(): Promise<void> {
+    const { useRemote } = await import('../remote')
+    await vi.waitFor(() => expect(useRemote.getState().connected).toBe(true), { timeout: 20_000, interval: 20 })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+
+  it('in a browser that has never run the app opens the diagram that was changed last, flat, and its address names it; the first drawing waits for it', async () => {
+    const asked = fakeServer('A workspace diagram', LISTED)
+    const page = await load('/')
+    expect(page.where().name).toBe('Untitled diagram')
+    const { workspaceAwaited } = await import('../remote')
+    await workspaceAwaited()
+    expect(page.where()).toEqual({ name: 'A workspace diagram', mode: '2d', app: 'basic', view: 'build' })
+    expect(asked.slice(0, 3)).toEqual(['GET /api/health', 'GET /api/diagrams', 'GET /api/diagrams/checker'])
+    expect(new URLSearchParams(window.location.search).get('doc')).toBe('checker')
+    expect(page.modes).toEqual(['2d'])
+    // No drawing is kept in the browser for it: the diagram lives in its file.
+    expect(Object.keys(localStorage).filter((key) => /autosave|backup|previous/i.test(key))).toEqual([])
+  })
+
+  it('in a new browser whose address asks for more than the simple UI opens the reference and asks for no list', async () => {
+    const asked = fakeServer('A workspace diagram', LISTED)
+    const page = await load('/?theme=light')
+    expect((await import('../remote')).workspaceAwaited()).toBeNull()
+    await serverHeard()
+    expect(page.where().name).toBe('Agent platform 2027')
+    expect(list(asked)).toEqual([])
+  })
+
+  it.each([
+    ['a drawing of its own', { [AUTOSAVE_KEY]: serializeDocument(createDocument('My work'), { compact: true }), [AUTOSAVE_META_KEY]: '{"dirty":true,"withoutPictures":false}' }, 'My work'],
+    ['a drawing of its own and the simple UI', { [AUTOSAVE_KEY]: serializeDocument(createDocument('My work'), { compact: true }), 'superglass.shell': 'lean' }, 'My work'],
+    ['the simple UI and no drawing', { 'superglass.shell': 'lean' }, 'Untitled diagram'],
+    ['the classic UI and no drawing', { 'superglass.shell': 'full' }, 'Agent platform 2027'],
+    ['a drawing that cannot be read, and the simple UI', { [AUTOSAVE_KEY]: '{"format":', 'superglass.shell': 'lean' }, 'Untitled diagram'],
+    ['a key of the app that is no drawing and no choice', { 'superglass.theme': 'light' }, 'Agent platform 2027'],
+  ])('in a browser that keeps %s asks for no list: it opens what it opens with no workspace behind it, and keeps the same keys', async (_, kept, opens) => {
+    const lay = (): void => Object.entries(kept).forEach(([key, text]) => localStorage.setItem(key, text))
+    // With no server behind the page, as it was.
+    lay()
+    const alone = await load('/')
+    const without = { opens: alone.where(), keeps: { ...localStorage } }
+    expect(without.opens.name).toBe(opens)
+    stop?.()
+    await vi.dynamicImportSettled()
+    localStorage.clear()
+    sessionStorage.clear()
+    // And behind a server whose workspace holds diagrams.
+    lay()
+    const asked = fakeServer('A workspace diagram', LISTED)
+    const page = await load('/')
+    expect((await import('../remote')).workspaceAwaited()).toBeNull()
+    await serverHeard()
+    expect(list(asked)).toEqual([])
+    expect(page.where()).toEqual(without.opens)
+    expect(new URLSearchParams(window.location.search).has('doc')).toBe(false)
+    // The tabs' row names the diagram of this load, which is made anew at each: every other key holds the same text.
+    const same = (keys: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(keys).filter(([key]) => key !== 'superglass.docTabs'))
+    expect(same({ ...localStorage })).toEqual(same(without.keeps))
+    expect(Object.keys(localStorage).sort()).toEqual(Object.keys(without.keeps).sort())
   })
 })
 

@@ -14,6 +14,7 @@ import { boot } from './app/boot'
 import { leanAsked } from './app/leanFolder'
 import App from './App'
 import { drawApart } from './art/drawn'
+import { workspaceAwaited } from './remote'
 
 // react-three-fiber 9 still builds a THREE.Clock, which three r187 announces as deprecated on every start. That
 // line is about their code, not ours: leave it out so a real warning stands out, and print everything else the way
@@ -55,7 +56,9 @@ function draw(): void {
 }
 
 // A page that starts in the simple UI (UI-v2) is drawn when its two lines have come, or have not: `boot()` asked
-// for them, so its first frame holds them and never the classic top. Every other page is drawn at once.
-const lines = leanAsked()
-if (lines) void lines.then(draw)
+// for them, so its first frame holds them and never the classic top. A page that asked for the newest diagram of
+// its workspace is drawn when that diagram stands on the stage, or will not: its first frame is never the empty
+// diagram that the workspace's one then replaces. Every other page is drawn at once.
+const awaited = [leanAsked(), workspaceAwaited()].filter((ask) => ask !== null)
+if (awaited.length > 0) void Promise.all(awaited).then(draw)
 else draw()

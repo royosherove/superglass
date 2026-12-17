@@ -137,6 +137,14 @@ export function workspace(diagrams: Record<string, ArchDocument> = {}) {
   return server
 }
 
+/** The page says that the Superglass server serves it, as the server's own page does. Returns what takes the mark away. */
+export function markedByServer(): () => void {
+  const mark = document.createElement('meta')
+  mark.name = 'superglass-server'
+  document.head.append(mark)
+  return () => mark.remove()
+}
+
 /**
  * A request that is never answered, as one that waits in a browser with no free connection: it ends only when its
  * own signal ends it, and then fails as a request that the page ended fails.

@@ -1,3 +1,4 @@
+import { newestDiagram, START_WAIT_MS } from './newest'
 import { useRemote } from './status'
 import { clientId, connectToWorkspace, openWorkspaceDiagram } from './sync'
 import { applyAndTell, applyUiAction, applyUiActions, currentViewState } from './uiActions'
@@ -17,16 +18,53 @@ export { useRemote } from './status'
 export type { RemoteStatus } from './status'
 export { askedNow, openWorkspaceDiagram } from './sync'
 
+/** What the first drawing of the page waits for; null where it waits for nothing of the workspace. */
+let awaited: Promise<void> | null = null
+
+/**
+ * The newest diagram of the workspace, opened as the page starts, within a bound of time: settled when the tab
+ * is linked to it, when it is known that there is none to open, or when the time is over. The list is not asked
+ * for after that time, and one that is on its way then is dropped unread.
+ */
+function openNewest(): Promise<void> {
+  const giveUp = new AbortController()
+  const opened = connectToWorkspace(() => newestDiagram(giveUp.signal))
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      giveUp.abort()
+      resolve()
+    }, START_WAIT_MS)
+    void opened.finally(() => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
+}
+
+/**
+ * The start's ask of the workspace as it stands: null until a page asked for the newest diagram of its
+ * workspace. Whoever draws the page first waits for it, so that the empty diagram is never drawn before the
+ * diagram that takes its place. It never rejects.
+ */
+export function workspaceAwaited(): Promise<void> | null {
+  return awaited
+}
+
 /**
  * Call once at startup, after `initPersistence()`. Returns at once; the work happens in the background.
  * On plain static hosting (no Superglass server behind the page) it changes nothing.
+ *
+ * @param nothingToShow the page began on an empty diagram in a browser that keeps nothing of the app: behind a
+ *   server whose workspace holds diagrams it opens the one that was changed last (`workspaceAwaited`)
  */
-export function startRemoteSync(): void {
+export function startRemoteSync(nothingToShow = false): void {
+  awaited = null
   if (typeof window === 'undefined' || typeof fetch !== 'function') return
   // The debug handle is created at the end of boot(); add to it once that has happened.
   queueMicrotask(() => {
     const handle = (window as unknown as { __app?: Record<string, unknown> }).__app
     if (handle) handle.remote = { useRemote, clientId, openWorkspaceDiagram, applyUiAction, applyUiActions, applyAndTell, currentViewState }
   })
-  void connectToWorkspace()
+  if (nothingToShow) awaited = openNewest()
+  else void connectToWorkspace()
 }

@@ -9,6 +9,7 @@ import type { WaitSign } from '../factory'
 import { playStartsNoRun } from '../factory/picture'
 import { nameNow } from '../factory/words'
 import { initPersistence, inPractice, useKeeping } from '../persistence'
+import { startsEmpty } from '../persistence/startsEmpty'
 import { startRemoteSync } from '../remote'
 import { nameAddedViewsBy, openDrawingsBy, readTheShelfBy } from '../remote/uiActions'
 import { showOpeningView } from '../samples/browser/open'
@@ -122,10 +123,13 @@ export function boot(): void {
   // What decides whether the page starts on an empty diagram of the person's own (src/persistence/startsEmpty.ts)
   // is gathered here, before a drawing is chosen: the simple UI is this browser's own where the page would start
   // in it with no word of the address.
-  initPersistence({ simpleIsOwn: shellAtStart(null, keptNothing) === 'lean', address: params })
+  const page = { simpleIsOwn: shellAtStart(null, keptNothing) === 'lean', address: params }
+  initPersistence(page)
   // Automation (ARCHITECTURE §4.11): when the page is served by the local Superglass server, ?doc=<id> opens that
-  // workspace diagram and keeps it in step with its file. Does nothing on plain static hosting.
-  startRemoteSync()
+  // workspace diagram and keeps it in step with its file. Does nothing on plain static hosting. A browser that
+  // kept nothing of the app and began on the empty diagram has nothing of a person's to show: behind a server it
+  // opens the diagram of the workspace that was changed last.
+  startRemoteSync(keptNothing && startsEmpty({ ...page, nothingCameBack: useKeeping.getState().nothingToBringBack }))
   // What the agent opened is said with the word on the view's tab, also for a view that was added.
   nameAddedViewsBy(viewName)
   readTheShelfBy(readTheWorkspace)

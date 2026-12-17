@@ -28,3 +28,10 @@ export function noteHeadsSaid(edge: EdgeItem, written: Partial<EdgeStyle> | unde
   else if (said.has('arrowStart')) edge.headsSaid = 'start'
   else if (said.has('arrowEnd')) edge.headsSaid = 'end'
 }
+
+/** Takes those heads out of what was said of a connector: from then on they follow what the connector is read as. */
+export function forgetHeadsSaid(edge: EdgeItem, given: readonly HeadField[]): void {
+  const [kept, other] = headFieldsSaid(edge).filter((field) => !given.includes(field))
+  if (kept === undefined) delete edge.headsSaid
+  else if (other === undefined) edge.headsSaid = kept === 'arrowStart' ? 'start' : 'end'
+}

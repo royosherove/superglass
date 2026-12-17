@@ -264,7 +264,7 @@ A list of JSON objects, each with an `op`. A batch is applied in order, as a who
 | `layout` | `layer` (default: every layer; with it that layer alone is arranged and lined up with the layers that stay), `shapes` (two or more ids or labels: only those are arranged, among themselves, and nothing else moves; not with `layer`), `direction`: `right` (default) \| `down`, `strategy`: `flow` (follows the connectors, each shape after the ones that lead to it) \| `grid` (rows and columns of equal cells in the order of the drawing, for shapes that no connector orders), default `flow`, `spacing` `{rank, node}`, `force: true` (arrange even a diagram the check finds nothing wrong with). A chain of more than seven steps is folded into rows, unless shapes of another layer connect to its steps: then a chain of up to twelve steps stays one row; a zone with nothing in it goes past the end of its layer (in a grid it takes a cell) |
 
 `style.fontSize`: 1 to 1000, the size of the label; `null` goes back to the size of the drawing. `style.textColor` and `style.textBackground`: the colour of the label and of the plate under it, written as `#` and three or six hex digits, like `#3d6dff`; `null` goes back to the usual colour. `style.dash`: `solid` \| `dashed` \| `dotted`. `style.arrowStart` / `arrowEnd`: `none` \| `arrow` \| `dot` \| `bar`, a short line across the end (the
-default is an arrow at the end only). Sides: `n` is the top of the page, `s` the bottom, `up` is towards the
+default is an arrow at the end only; with `updateConnector` and `updateWhere`, `null` gives that head back to the app). Sides: `n` is the top of the page, `s` the bottom, `up` is towards the
 layer above.
 
 **Examples**

@@ -1021,7 +1021,7 @@ one is there, takes the look of what it is now (agent, reviewer, merge drawn lef
 is thin, as a call, until the second is drawn, and then both look like hand-offs); a style an operation or a
 person gave stays, and so does an arrowhead (`arrowStart`, `arrowEnd`) that an operation or a person said, in this
 batch or at any time before, whatever its connector reads as later: the connector keeps which heads were said in
-its key `headsSaid` (`"start"`, `"end"` or `"both"`), and the rest of its look still follows. That holds when the tab that last reported for the diagram is in AI factory, and when no tab has reported (a file, a
+its key `headsSaid` (`"start"`, `"end"` or `"both"`; `null` for `arrowStart` or `arrowEnd` in the `style` of `updateConnector` or of the `set` of `updateWhere` gives that head back to the app, and the answer says which head the connector has then), and the rest of its look still follows. That holds when the tab that last reported for the diagram is in AI factory, and when no tab has reported (a file, a
 folder, a fresh server). **For a person whose tab is in Basic `connect` draws**: a plain
 connector, the look of a role only when `factory.role` is given, and the data flow left alone. In code:
 `applyOps(doc, ops, { interface: 'basic' })`; left out, `'factory'`.

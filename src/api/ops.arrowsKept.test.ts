@@ -243,3 +243,85 @@ describe('what a connector keeps of the heads that were said', () => {
     expect([after.style.arrowStart, after.style.arrowEnd, after.headsSaid]).toEqual([before.style.arrowStart, before.style.arrowEnd, 'start'])
   })
 })
+
+describe('an arrowhead that null gives back to the app', () => {
+  const CHOSEN = { ...TO_ORDERS, style: { arrowStart: 'dot', arrowEnd: 'bar' } }
+  const back = (style: object) => ({ op: 'updateConnector', connector: 'e1', style })
+  const first = (doc: ArchDocument) => Object.values(doc.edges)[0]
+  const headsOf = (doc: ArchDocument) => [first(doc).style.arrowStart, first(doc).style.arrowEnd, first(doc).headsSaid]
+  const inBasic = (ops: readonly unknown[]) => createFromOps('Hooks', [...HOOK, ...ops], { interface: 'basic' })
+
+  it('by updateConnector: that head becomes the one of what the connector is read as and its mark goes; the other stays as chosen', () => {
+    expect(headsOf(drawnBy([[CHOSEN], [back({ arrowEnd: null })]]))).toEqual(['dot', 'arrow', 'start'])
+    expect(headsOf(drawnBy([[CHOSEN], [back({ arrowStart: null })]]))).toEqual(['none', 'bar', 'end'])
+    const both = drawnBy([[CHOSEN], [back({ arrowStart: null, arrowEnd: null })]])
+    expect(headsOf(both)).toEqual(['none', 'arrow', undefined])
+    expect('headsSaid' in first(both)).toBe(false)
+    expect(JSON.stringify(serializeDocument(both))).not.toContain('headsSaid')
+  })
+
+  it('by the set of updateWhere, for every connector of the rule', () => {
+    const ops = [CHOSEN, { ...WOKEN_BY, style: { arrowEnd: 'dot' } }, { op: 'updateWhere', connectors: { from: 'Hook' }, set: { style: { arrowStart: null, arrowEnd: null } } }]
+    const { doc, results } = createFromOps('Hooks', [...HOOK, ...ops])
+    expect(Object.values(doc.edges).map((edge) => [edge.style.arrowStart, edge.style.arrowEnd, edge.headsSaid])).toEqual([['none', 'arrow', undefined], ['none', 'dot', 'end']])
+    expect(results.at(-1)).toMatchObject({ matched: 1, say: 'The arrowheads at the start and the end of each are no longer chosen ones: each is as the app draws its connector.' })
+  })
+
+  it('a head that was given back follows what the connector is read as from then on', () => {
+    expect(looksAfter([[CHOSEN], [back({ arrowStart: null, arrowEnd: null })], [WAKES]], 0)).toEqual({ arrowStart: 'none', arrowEnd: 'none', dash: 'dotted' })
+    expect(looksAfter([[CHOSEN], [WAKES]], 0)).toEqual({ arrowStart: 'dot', arrowEnd: 'bar', dash: 'dotted' })
+  })
+
+  it('is the head of the kind the connector is read as at that moment: of a relation none', () => {
+    expect(headsOf(drawnBy([[CHOSEN], [WAKES], [back({ arrowEnd: null })]]))).toEqual(['dot', 'none', 'start'])
+  })
+
+  it('in Basic: the head every new connector has, or the one of the role its connector stores', () => {
+    expect(headsOf(inBasic([CHOSEN, back({ arrowStart: null, arrowEnd: null })]).doc)).toEqual(['none', 'arrow', undefined])
+    expect(headsOf(inBasic([{ ...CHOSEN, factory: { role: 'uses' } }, back({ arrowEnd: null })]).doc)).toEqual(['dot', 'dot', 'start'])
+  })
+
+  it('of a connector that says what it means: the arrow at its end that every new connector has', () => {
+    const means = { ...CHOSEN, means: 'trusts' }
+    expect(headsOf(drawnBy([[means], [back({ arrowStart: null, arrowEnd: null })]]))).toEqual(['none', 'arrow', undefined])
+    expect(headsOf(drawnBy([[means], [WAKES], [back({ arrowStart: null, arrowEnd: null })]]))).toEqual(['none', 'arrow', undefined])
+  })
+
+  it('is the head of the role that the same operation says, by one connector and by a rule', () => {
+    const uses = { factory: { role: 'uses' }, style: { arrowEnd: null } }
+    expect(headsOf(drawnBy([[CHOSEN], [{ op: 'updateConnector', connector: 'e1', ...uses }]]))).toEqual(['dot', 'dot', 'start'])
+    expect(headsOf(drawnBy([[CHOSEN], [{ op: 'updateWhere', connectors: { to: 'Orders' }, set: uses }]]))).toEqual(['dot', 'dot', 'start'])
+  })
+
+  it('one head given back and the other said in one style: each as it was sent', () => {
+    expect(headsOf(drawnBy([[CHOSEN], [back({ arrowStart: null, arrowEnd: 'dot' })]]))).toEqual(['none', 'dot', 'end'])
+  })
+
+  it('a head that nobody chose is laid as the app draws it, and no mark is made', () => {
+    expect(headsOf(drawnBy([[TO_ORDERS], [back({ arrowEnd: null })]]))).toEqual(['none', 'arrow', undefined])
+  })
+
+  it('the answer says what became of the head, after the sentence of the connector', () => {
+    const said = (style: object) => createFromOps('Hooks', [...HOOK, CHOSEN, back(style)]).results.at(-1)
+    expect(said({ arrowEnd: null })?.say).toBe('Updated e1 ("Hook" to "Orders"). The arrowhead at its end is no longer a chosen one: it is "arrow" now, as the app draws this connector.')
+    expect(said({ arrowStart: null })?.say).toBe('Updated e1 ("Hook" to "Orders"). The arrowhead at its start is no longer a chosen one: it is "none" now, as the app draws this connector.')
+    expect(said({ arrowStart: null, arrowEnd: null })?.say).toBe('Updated e1 ("Hook" to "Orders"). The arrowheads at its start and its end are no longer chosen ones: they are "none" and "arrow" now, as the app draws this connector.')
+    expect(said({ dash: 'dashed' })?.say).toBeUndefined()
+  })
+
+  it('on connect null says nothing: the connector is made as with no head said', () => {
+    const made = (style?: object) => first(createFromOps('Hooks', [...HOOK, { ...TO_ORDERS, ...(style ? { style } : {}) }]).doc)
+    expect(made({ arrowStart: null, arrowEnd: null })).toEqual(made())
+  })
+
+  it('a batch that is refused after the null leaves the head and its mark as they were', () => {
+    const before = drawnBy([[CHOSEN]])
+    const kept = structuredClone(before)
+    expect(() => applyOps(before, [back({ arrowStart: null, arrowEnd: null }), { op: 'updateConnector', connector: 'no such connector', label: 'x' }])).toThrow()
+    expect(before).toEqual(kept)
+  })
+
+  it.each([5, '', 'ARROW', true, ['arrow']])('what is neither a head nor null is refused as before: %j', (value) => {
+    expect(() => applyOps(drawnBy([[CHOSEN]]), [back({ arrowEnd: value })])).toThrow(/"style.arrowEnd" must be one of/)
+  })
+})

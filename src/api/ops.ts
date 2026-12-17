@@ -50,11 +50,12 @@ import type { Considered, DecisionState } from '../model/decisions'
 import { followDecisions } from '../model/decisionsFollow'
 import { contentOf, flattenToRoot, newSubDiagram, subDiagramNameFor } from '../model/diagrams'
 import { DIM_AUTO, DIM_LEVEL } from '../model/dimSetting'
-import { adoptChanges, BUILT_IN_SCENARIOS, connectDefaults, createWhatIf, DEFAULT_FACTORY_DOC, defaultLinkRole, edgeLookForRole, kindsOf, relookDefaults, resolveEdgeFactory, resolveNodeFactory, scenarioIdFromOutside, WORK_KINDS, withoutRefs } from '../model/factory'
+import { adoptChanges, BUILT_IN_SCENARIOS, connectDefaults, createWhatIf, DEFAULT_FACTORY_DOC, defaultLinkRole, edgeLookForRole, headsAsMade, kindsOf, relookDefaults, resolveEdgeFactory, resolveNodeFactory, scenarioIdFromOutside, WORK_KINDS, withoutRefs } from '../model/factory'
 import { footprintBounds, footprintUnion, pointInFootprint } from '../model/geometry'
 import { PatternWork } from '../model/labelPattern'
 import { layerHeights } from '../model/layerRoom'
-import { noteHeadsSaid } from '../model/headsSaid'
+import { forgetHeadsSaid, HEAD_FIELDS, noteHeadsSaid } from '../model/headsSaid'
+import type { HeadField } from '../model/headsSaid'
 import { LINE_MEANINGS } from '../model/lineMeaning'
 import type { LineMeaning } from '../model/lineMeaning'
 import { LOOP_LOGIC_KINDS, loopLogicOf } from '../model/loopLogic'
@@ -3049,11 +3050,13 @@ const updateWhere: Handler = (c, f, scope) => {
     for (const each of scopes) {
       const matches = Object.values(each.content.edges).filter(connectorTest(each.content, rule, everywhere ? undefined : strictIn(c, each, 'connectors.'), patterns))
       for (const edge of matches) {
-        change?.(edge, each.content)
+        change?.lay(edge, each.content)
         ids.push(edge.id)
       }
+      if (change) giveHeadsBack(c, each.content, matches, change.headsBack)
       if (marks) layPhaseMarks(phaseDoor(c), marks, { nodes: [], edges: matches.map((edge) => edge.id) }, each.diagramId)
     }
+    if (change && change.headsBack.length > 0 && ids.length > 0) return { op: 'updateWhere', ids, matched: ids.length, say: headsBackOfEachSays(change.headsBack) }
   }
   if (ids.length === 0) {
     c.warn(`the rule matched nothing${everywhere ? ' in any diagram of the document' : ` in ${scope.where}`}, so nothing was changed. Read the outline for the concepts, kinds, layers and labels that are there.`)
@@ -3117,7 +3120,48 @@ function readMeans(c: Context, f: Fields, takesOff: boolean): LineMeaning | null
 const CONNECTOR_CHANGE_FIELDS = 'label, means, routing, fromSide, toSide, fromOffset, toOffset, style, flow, factory, phase, until'
 
 /** Reads those fields and returns what they do to one connector of a diagram, or null when none of them was given. */
-function readConnectorChange(c: Context, f: Fields): ((edge: EdgeItem, content: DiagramContent) => void) | null {
+/**
+ * What a change says of a connector: `lay` writes its fields, and `headsBack` names the arrowheads that it gives
+ * back to the app (`giveHeadsBack`, after the fields are laid on every connector of the change).
+ */
+interface ConnectorChange {
+  lay: (edge: EdgeItem, content: DiagramContent) => void
+  headsBack: readonly HeadField[]
+}
+
+/**
+ * Gives those arrowheads of the connectors back to the app: nobody says them any longer, and each is the head of
+ * what its connector is read as now. The diagram is read once for all of them: a head changes nothing of what a
+ * connector is read as.
+ */
+function giveHeadsBack(c: Context, content: DiagramContent, edges: readonly EdgeItem[], fields: readonly HeadField[]): void {
+  if (fields.length === 0) return
+  const read = asItStands(content)
+  for (const edge of edges) {
+    forgetHeadsSaid(edge, fields)
+    const made = headsAsMade(read, edge, c.interface)
+    for (const field of fields) edge.style[field] = made[field]
+  }
+}
+
+const END_OF: Record<HeadField, string> = { arrowStart: 'start', arrowEnd: 'end' }
+
+/** What the answer says of the arrowheads that one connector gave back to the app. */
+function headsBackSays(edge: EdgeItem, fields: readonly HeadField[]): string {
+  const now = fields.map((field) => `"${edge.style[field]}"`).join(' and ')
+  return fields.length > 1
+    ? `The arrowheads at its start and its end are no longer chosen ones: they are ${now} now, as the app draws this connector.`
+    : `The arrowhead at its ${END_OF[fields[0]]} is no longer a chosen one: it is ${now} now, as the app draws this connector.`
+}
+
+/** The same of every connector that a rule matched. */
+function headsBackOfEachSays(fields: readonly HeadField[]): string {
+  return fields.length > 1
+    ? 'The arrowheads at the start and the end of each are no longer chosen ones: each is as the app draws its connector.'
+    : `The arrowhead at the ${END_OF[fields[0]]} of each is no longer a chosen one: each is as the app draws its connector.`
+}
+
+function readConnectorChange(c: Context, f: Fields): ConnectorChange | null {
   const label = f.text('label', { max: LABEL_MAX, kept: 'label' })
   const means = readMeans(c, f, true)
   const routing = f.oneOf('routing', ROUTINGS)
@@ -3127,14 +3171,17 @@ function readConnectorChange(c: Context, f: Fields): ((edge: EdgeItem, content: 
   const sourceOffset = f.number('fromOffset', -1, 1)
   const clearTargetOffset = f.isNull('toOffset')
   const targetOffset = f.number('toOffset', -1, 1)
-  const style = readConnectorStyle(f.object('style'))
+  const styleFields = f.object('style')
+  // null for an arrowhead gives it back to the app: whoever lays the change does so after its fields (`giveHeadsBack`).
+  const headsBack = HEAD_FIELDS.filter((field) => styleFields?.isNull(field) === true)
+  const style = readConnectorStyle(styleFields)
   const flow = readConnectorFlow(f.object('flow'))
   const clearFactory = f.isNull('factory')
   const factoryFields = f.object('factory')
   const factory = readEdgeFactory(c, factoryFields)
   const given = [label, means, routing, sourceSide, targetSide, sourceOffset, targetOffset, style, flow, factory].some((value) => value !== undefined) || clearSourceOffset || clearTargetOffset || clearFactory
   if (!given) return null
-  return (edge, content) => {
+  const lay: ConnectorChange['lay'] = (edge, content) => {
     if (label !== undefined) edge.label = label
     // An emptied text forgets where a person put it along the line, as in the app (`setEdgeLabel`): one set later stands where the router puts it.
     // Spaces alone are no text either: the app cleans a text before it asks, and the stage draws none of them.
@@ -3163,6 +3210,7 @@ function readConnectorChange(c: Context, f: Fields): ((edge: EdgeItem, content: 
     // A share or a role that was written is held against what the connector now is.
     if (factory && factoryFields && ('share' in factory || 'role' in factory)) shareFits(c, content, edge, edge.factory?.share, undefined, factoryFields.path('share'))
   }
+  return { lay, headsBack }
 }
 
 /* ----------------------------------------- the shape inside that an end says */
@@ -3552,7 +3600,8 @@ const updateConnector: Handler = (c, f, scope) => {
     if (said !== undefined || logic === null) delete edge.logic
   }
   if (reattached && waypoints === undefined) delete edge.waypoints
-  change?.(edge, scope.content)
+  change?.lay(edge, scope.content)
+  if (change) giveHeadsBack(c, scope.content, [edge], change.headsBack)
   // What the loop says is laid after the operation's other fields, as a person chooses it on a loop that stands.
   const round = isLoop(edge) && logic !== undefined ? layLogic(c, scope, edge, logic, said) : ''
   // What the sentence calls the connector: where this operation made it a loop, or changed what the loop says.
@@ -3572,7 +3621,9 @@ const updateConnector: Handler = (c, f, scope) => {
   const ofARun = reverse ? turnRound(c, scope, edge) : ''
   const told = writeWays(c, scope, edge, ways, reverse === true, false, called).say ?? (called !== undefined || ofARun !== '' ? `${updatedHead(scope, edge, called)}.` : undefined)
   const ofTheLoop = told === undefined || called === undefined ? told : round === '' ? loopSays(c, scope, edge, told) : `${told} ${round}`
-  const say = ofTheLoop === undefined ? undefined : `${ofTheLoop}${ofARun === '' ? '' : ` ${ofARun}`}`
+  const ofTheRest = ofTheLoop === undefined ? undefined : `${ofTheLoop}${ofARun === '' ? '' : ` ${ofARun}`}`
+  // The heads are read last: a turn of this operation may lay the look of the connector anew.
+  const say = change && change.headsBack.length > 0 ? `${ofTheRest ?? `${updatedHead(scope, edge, called)}.`} ${headsBackSays(edge, change.headsBack)}` : ofTheRest
   // A turn says what the connector is now itself: nothing is noted where it did.
   if (c.interface === 'factory' && ofARun === '' && readBy(edge) !== readBefore) c.connectorsNoted.push({ index: c.index, content: scope.content, edge, head: say ?? `${updatedHead(scope, edge, called)}.` })
   return { op: 'updateConnector', id: edge.id, ...alongWritten(edge, along !== undefined || reverse === true), ...(say === undefined ? {} : { say }) }

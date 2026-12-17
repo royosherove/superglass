@@ -184,9 +184,10 @@ Two things `start` does for a person who has used `serve`:
 
   It looks and counts. It never moves or copies a diagram. The line stops the app first because one is
   showing another folder whenever this is said (the one `start` has just started in your home, too).
-  The app's page opens on its example, or on what your browser last drew, whichever workspace it runs on:
-  `superglass open <diagram>` shows a diagram of the workspace (`superglass list` names them), and so does
-  the app's address with `?doc=<id>` after it.
+  The app's page opens on what your browser last drew, whichever workspace it runs on. A browser that has
+  never opened the app opens the diagram of the workspace that was changed last, or an empty diagram where
+  the workspace has none. `superglass open <diagram>` shows any diagram of the workspace (`superglass list`
+  names them), and so does the app's address with `?doc=<id>` after it.
 
 - **Where an app already runs and shows another folder** (a `serve` you left running, say) it starts nothing.
   It says which folder that app shows, opens that app, and gives the line that runs this workspace in its place:

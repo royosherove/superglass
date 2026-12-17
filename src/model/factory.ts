@@ -3,6 +3,7 @@ import { conceptById, DEFAULT_EDGE_STYLE, runsLike, SHIPPED_PACKS } from './defa
 import type { ConceptGroup } from './defaults'
 import { pointInFootprint } from './geometry'
 import { headFieldsSaid } from './headsSaid'
+import type { SaidHeads } from './headsSaid'
 import { newId } from './ids'
 import { meaningOf } from './lineMeaning'
 import { refListsTurned, STEP_REF_LISTS } from './stepFields'
@@ -1623,6 +1624,18 @@ function madeAs(edge: EdgeItem, role: LinkRole): Pick<EdgeItem, 'style' | 'flow'
   if (meaningOf(edge) !== undefined) style.arrowEnd = edge.style.arrowEnd
   const flow = carriesNoData(role) ? { ...edge.flow, enabled: false } : edge.flow
   return flow === undefined ? { style } : { style, flow }
+}
+
+/**
+ * The arrowheads a connector has where nobody chose them: for a person who works in AI factory the ones
+ * `connectDefaults` lays for what it is read as in `content`; in Basic the ones of the role it stores, or of
+ * every new connector.
+ */
+export function headsAsMade(content: DiagramContent, edge: EdgeItem, face: 'factory' | 'basic'): Required<SaidHeads> {
+  const plain: EdgeItem = { ...edge, style: { ...edge.style, arrowStart: DEFAULT_EDGE_STYLE.arrowStart, arrowEnd: DEFAULT_EDGE_STYLE.arrowEnd } }
+  const stored = storedLinkRole(edge)
+  const { arrowStart, arrowEnd } = face === 'factory' ? madeAs(plain, stored ?? defaultLinkRole(content, edge)).style : { ...plain.style, ...(stored === undefined ? {} : LINK_ROLE_STYLE[stored]) }
+  return { arrowStart, arrowEnd }
 }
 
 /** What a role's look says of a connector: the rest of its style (the colour, the opacity) is the connector's own. */

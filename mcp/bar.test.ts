@@ -52,8 +52,11 @@ describe('a bar as an end, through the MCP server', () => {
   it('connect_shapes lists the bar among the ends of its schema, and says what it is', async () => {
     const tool = (await client.listTools()).tools.find((one) => one.name === 'connect_shapes')
     const style = (tool as { inputSchema: any }).inputSchema.properties.connections.items.properties.style.properties
-    expect(style.arrowStart.enum).toEqual(['none', 'arrow', 'dot', 'bar'])
-    expect(style.arrowEnd.enum).toEqual(['none', 'arrow', 'dot', 'bar'])
+    // Each end is one of the four words, or null (which says nothing on a new connector).
+    for (const end of [style.arrowStart, style.arrowEnd]) {
+      expect(end.anyOf).toContainEqual(expect.objectContaining({ enum: ['none', 'arrow', 'dot', 'bar'] }))
+      expect(end.anyOf).toContainEqual({ type: 'null' })
+    }
     expect(style.arrowEnd.description).toBe('"bar": a short line across the end, against the shape.')
   })
 

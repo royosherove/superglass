@@ -405,8 +405,8 @@ const connectionSchema = z.looseObject({
     .looseObject({
       dash: z.enum(['solid', 'dashed', 'dotted']).optional().describe('dashed for something optional, asynchronous or occasional.'),
       color: z.string().optional().describe('A line colour name (ink, white, slate, red, orange, yellow, green, teal, blue, violet, pink), "auto" or #rrggbb.'),
-      arrowStart: z.enum(['none', 'arrow', 'dot', 'bar']).optional().describe('"arrow" for an arrow at both ends.'),
-      arrowEnd: z.enum(['none', 'arrow', 'dot', 'bar']).optional().describe('"bar": a short line across the end, against the shape.'),
+      arrowStart: z.enum(['none', 'arrow', 'dot', 'bar']).nullable().optional().describe('"arrow" for an arrow at both ends. null, for either end, says nothing on a new connector; on one that stands (updateConnector, update_where) it gives that head back to the app.'),
+      arrowEnd: z.enum(['none', 'arrow', 'dot', 'bar']).nullable().optional().describe('"bar": a short line across the end, against the shape.'),
       fontSize: z.number().nullable().optional().describe('The size of the label, 1 to 1000. null goes back to the size of the drawing (setSettings "connectorFontSize", 13 unless set).'),
       textColor: z.unknown().optional().describe('The colour of the label, written as # and three or six hex digits, like "#3d6dff". null goes back to the usual colour.'),
       textBackground: z.unknown().optional().describe('The colour of the plate under the label, written as # and three or six hex digits, like "#113355". null goes back to the usual colour.'),
@@ -790,7 +790,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .describe('The rule for connectors.'),
         set: z
           .looseObject({})
-          .describe('What to change on everything that matches. Shapes: style {fill, stroke, strokeWidth, textColor, markColor, fontSize, bold, italic, opacity, font, iconMode}, size {width, depth, height}, concept (becomes that concept, as the shape theme draws it), kind, layer, lift, rotation, flow, locked, state (a short word on where the shape stands; null takes it off), factory (run properties: { "workers": 6 }; null for a field goes back to the default), mark ({ color, glyph, form }: how what leaves the shape is drawn from there on; null takes the mark away). Connectors: style {color, width, dash, arrowStart, arrowEnd, opacity, fontSize, textColor, textBackground}, routing, label, means (what the connector says of its two shapes, such as "trusts"; null takes it off), fromSide, toSide, fromOffset, toOffset, flow, factory (what it is in a run: { "role": "call", "times": 8 }).'),
+          .describe('What to change on everything that matches. Shapes: style {fill, stroke, strokeWidth, textColor, markColor, fontSize, bold, italic, opacity, font, iconMode}, size {width, depth, height}, concept (becomes that concept, as the shape theme draws it), kind, layer, lift, rotation, flow, locked, state (a short word on where the shape stands; null takes it off), factory (run properties: { "workers": 6 }; null for a field goes back to the default), mark ({ color, glyph, form }: how what leaves the shape is drawn from there on; null takes the mark away). Connectors: style {color, width, dash, arrowStart, arrowEnd (null gives that arrowhead back to the app), opacity, fontSize, textColor, textBackground}, routing, label, means (what the connector says of its two shapes, such as "trusts"; null takes it off), fromSide, toSide, fromOffset, toOffset, flow, factory (what it is in a run: { "role": "call", "times": 8 }).'),
         everywhere: z.boolean().optional().describe('true: in the main diagram and every diagram inside a shape, not just one. Default false.'),
         dryRun: z.boolean().optional().describe('true: say what would match, without changing anything. Default false.'),
         diagram: insideOf,

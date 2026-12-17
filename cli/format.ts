@@ -132,7 +132,7 @@ export function resultLine(result: OpResult): string {
       const matched = result.matched ?? result.ids?.length ?? 0
       if (matched === 0) return 'the rule matched nothing'
       const shown = (result.ids ?? []).slice(0, 12)
-      return `changed ${matched} that matched the rule: ${shown.join(', ')}${matched > shown.length ? ` and ${matched - shown.length} more` : ''}`
+      return `changed ${matched} that matched the rule: ${shown.join(', ')}${matched > shown.length ? ` and ${matched - shown.length} more` : ''}${said(result) ? `; ${said(result)}` : ''}`
     }
     case 'removeShape':
       return `removed ${ids(result.ids)}${wentWith(result)}${said(result) ? `; ${said(result)}` : ''}`

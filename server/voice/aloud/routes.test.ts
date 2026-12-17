@@ -233,12 +233,16 @@ describe('POST /api/voice/aloud', () => {
 
   it('takes one line at a time from a page, and its next line once the page has ended its request', async () => {
     const { url, speech } = await road()
-    speech.next({ pieces: 50, pauseMs: 100 })
+    // The line goes on until the row cuts in: it is still read when the page asks again, however slow the machine.
+    speech.next({ pieces: 3_000, pauseMs: 100 })
     const cutIn = new AbortController()
-    expect((await aloud(url, LINE, pageNamed('voice-one'), cutIn.signal)).status).toBe(200)
+    // The row holds the answer that it does not read: an answer that nothing holds may be collected, and its connection ends with it.
+    const first = await aloud(url, LINE, pageNamed('voice-one'), cutIn.signal)
+    expect(first.status).toBe(200)
     const second = await aloud(url, LINE, pageNamed('voice-one'))
     expect([second.status, second.headers.get('retry-after'), await second.json()]).toEqual([429, '1', { error: 'One line at a time: the last one is still being read.', wait: 1000 }])
     expect((await aloud(url, LINE, pageNamed('voice-two'))).status).toBe(200)
+    expect(first.bodyUsed).toBe(false)
     cutIn.abort()
     await expect.poll(() => speech.asked[0].ended).toBe(true)
     expect((await aloud(url, LINE, pageNamed('voice-one'))).status).toBe(200)
@@ -248,13 +252,18 @@ describe('POST /api/voice/aloud', () => {
   it('reads four lines at once and no more, whatever the pages name themselves', async () => {
     const { url, speech } = await road()
     const cutIn = new AbortController()
+    // The row holds the four answers that it does not read: an answer that nothing holds may be collected, and its connection ends with it.
+    const held: Response[] = []
     for (let at = 0; at < LINES_AT_ONCE; at++) {
-      speech.next({ pieces: 50, pauseMs: 100 })
-      expect((await aloud(url, LINE, pageNamed(`page-${at}`), cutIn.signal)).status).toBe(200)
+      // Each line goes on for five minutes, piece by piece, until the row cuts in: the four are still read when the fifth asks, however slow the machine.
+      speech.next({ pieces: 3_000, pauseMs: 100 })
+      held.push(await aloud(url, LINE, pageNamed(`page-${at}`), cutIn.signal))
+      expect(held[at].status).toBe(200)
     }
     const fifth = await aloud(url, LINE, pageNamed('a-name-that-is-new'))
     expect([fifth.status, await fifth.json()]).toEqual([429, { error: 'This server is reading as many lines as it can. Try again in a moment.', wait: 1000 }])
     expect(speech.asked).toHaveLength(LINES_AT_ONCE)
+    expect(held).toHaveLength(LINES_AT_ONCE)
     cutIn.abort()
     await expect.poll(() => speech.asked.every(({ ended }) => ended)).toBe(true)
     expect((await aloud(url, LINE, pageNamed('a-name-that-is-new'))).status).toBe(200)

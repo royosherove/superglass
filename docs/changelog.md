@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- An agent can give a chosen arrowhead back to the app: `null` for `arrowStart` or `arrowEnd` in the `style` of
+  `updateConnector` or of the `set` of `updateWhere`. The head is then drawn as the app draws that connector and
+  follows what the connector is from then on, and the answer says which head it has now.
+- Behind `superglass start`, a browser that has never opened the app opens the diagram of your workspace
+  that was changed last. Where the workspace has no diagram it opens on an empty one, and a browser that
+  has used the app before opens as it did.
 - Names, labels and the other texts of a diagram drop a few kinds of invisible character when a file is read
   or a text is set: the tag characters, the word joiner and the invisible math signs, a byte order mark inside
   a text, and six format marks that Unicode withdrew. The text of an explanation drops the tag characters and

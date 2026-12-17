@@ -326,6 +326,13 @@ function notify(message: string, tone: 'info' | 'success' | 'error' = 'info'): v
   useUI.getState().toast(message, tone)
 }
 
+/** The address names the workspace diagram `id` from here on: a reload comes back to it. */
+function addressNames(id: string): void {
+  const url = new URL(window.location.href)
+  url.searchParams.set('doc', id)
+  window.history.replaceState(window.history.state, '', url)
+}
+
 /** The address names no workspace diagram any more: the tab is linked to none. */
 function addressNamesNone(): void {
   const url = new URL(window.location.href)
@@ -1438,11 +1445,8 @@ export async function openWorkspaceDiagram(id: string, leaving?: () => void, sav
   if (typeof window === 'undefined' || typeof fetch !== 'function' || !(await serverIsThere(true))) return failed(asked)
   useRemote.setState({ connected: true })
   const linked = await open(id, asked, true, leaving, saved?.drawing)
-  if (!linked) return linked
-  const url = new URL(window.location.href)
-  url.searchParams.set('doc', id)
-  window.history.replaceState(window.history.state, '', url)
-  return true
+  if (linked) addressNames(id)
+  return linked
 }
 
 /**
@@ -1458,15 +1462,21 @@ function mayHaveServer(id: string | null): boolean {
 /**
  * Looks for the Superglass server once and, when the address has `?doc=<id>`, opens that workspace diagram and
  * keeps it in step with its file. Safe to call anywhere: without a server it does nothing.
+ *
+ * @param unnamed asked for a diagram where the address names none and a server answers: the one it answers is
+ *   opened as one that the address named, and the address names it once the tab is linked to it
  */
-export async function connectToWorkspace(): Promise<void> {
-  const id = new URLSearchParams(window.location.search).get('doc')
-  if (!mayHaveServer(id)) return
+export async function connectToWorkspace(unnamed?: () => Promise<string | null>): Promise<void> {
+  const named = new URLSearchParams(window.location.search).get('doc')
+  if (!mayHaveServer(named)) return
   // Asked as the page begins, on the drawing that its start put on the stage: the look for the server takes time too.
   const asked = askedNow()
   if (!(await serverIsThere())) return
   useRemote.setState({ connected: true })
-  if (id) await open(id, asked)
+  const id = named ?? (await unnamed?.()) ?? null
+  if (!id) return
+  const linked = await open(id, asked)
+  if (linked && named === null) addressNames(id)
 }
 
 /** What the workspace answers when it is asked for a diagram: the diagram, `'gone'` where it has none by that id, null where it gave no answer. */
