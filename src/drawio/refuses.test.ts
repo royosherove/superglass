@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrow, box, bytesOf, cell, drawn, geometry, holdsOfEveryFixture, opened, page, refused } from './testing/file'
+import { arrow, box, bytesOf, cell, drawn, geometry, holdsOfEveryFixture, opened, page, refused, wrapped } from './testing/file'
 
 const mark = (...codes: number[]): string => String.fromCodePoint(...codes)
 
@@ -80,6 +80,14 @@ describe('a draw.io file in a form that is not read as it is written', () => {
   it('names a diagram of a file whose name shows nothing as a new diagram is named', async () => {
     const { doc } = await opened(drawn(box('a', 'Alpha', 0, 0)), `${mark(0x202e, 0x7)}.drawio`)
     expect(doc.name).toBe('Untitled diagram')
+  })
+
+  it('does not read a label or an id of a wrapper whose bytes are no UTF-8, and counts each', async () => {
+    const inside = cell('vertex="1" parent="1"', geometry(0, 0))
+    const label = await opened(withBytes(drawn(wrapped('UserObject', 'label="HERE" id="u"', inside)), 'HERE', NOT_UTF8))
+    expect([label.labels, label.leftOut]).toEqual([[''], [{ kind: 'notRead', count: 1 }]])
+    const id = await opened(withBytes(drawn(wrapped('object', 'label="Alpha" id="HERE"', inside), box('b', 'Beta', 0, 100), arrow('e', 'b', 'b')), 'HERE', NOT_UTF8))
+    expect([id.labels, id.edges.length, id.leftOut]).toEqual([['Alpha', 'Beta'], 1, [{ kind: 'notRead', count: 1 }]])
   })
 
   holdsOfEveryFixture()

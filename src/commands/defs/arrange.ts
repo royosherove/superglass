@@ -2,6 +2,7 @@ import { hasOfficialArt } from '../../art'
 import { kindHasBody } from '../../geometry/shapes3d'
 import { isNodeEditable } from '../../model/layers'
 import { blocksOf } from '../../model/group'
+import { canChange, fixedBlocksStay, oneDistanceABlock as asOne } from '../../model/lineUp'
 import type { ArchDocument, ID, NodeItem, Vec2 } from '../../model/types'
 import { bridge } from '../../scene/bridge'
 import { looksDownTheUpright } from '../../scene/handles/heightStand'
@@ -91,23 +92,6 @@ function selectedBlocks(doc: ArchDocument = currentDoc()): NodeItem[][] {
   return blocksOf(doc, useUI.getState().selection.nodeIds, (id) => nodeReacts(doc, doc.nodes[id])).map((ids) => ids.map((id) => doc.nodes[id]))
 }
 
-/** Whether a block may be moved or resized: every shape of it may be changed, so that a group never comes apart. */
-function canChange(doc: ArchDocument, block: readonly NodeItem[]): boolean {
-  return block.every((node) => isNodeEditable(doc, node))
-}
-
-/**
- * Gives the shapes of each block one distance, to the last digit. A place that is read back as a distance
- * differs in its last digit from shape to shape, and the bends between two shapes follow only where both make
- * the same move.
- */
-function asOne(moves: ReadonlyMap<ID, Vec2>, blocks: readonly NodeItem[][]): void {
-  for (const block of blocks) {
-    const distances = block.flatMap((node) => moves.get(node.id) ?? [])
-    for (const distance of distances) Object.assign(distance, distances[0])
-  }
-}
-
 /** What Align and Space evenly line up: the selected blocks, in the drawing that their move takes its starts from. */
 interface LinedUp {
   /** Whether the move counts from the phase in hand on: it does where no zone is among the shapes. */
@@ -140,10 +124,7 @@ function allFixed({ doc, blocks }: LinedUp): boolean {
  */
 function move(positions: Positions, { fromPhaseOn, doc, blocks }: LinedUp): void {
   if (!fromPhaseOn && placeRefused(blocks.flat().map((node) => node.id), 'arrange')) return
-  const places = { ...positions }
-  // A block that may not be changed stays, whole: each of its shapes is sent to the place it has.
-  for (const block of blocks) if (!canChange(doc, block)) for (const node of block) places[node.id] = node.position
-  const moves = planMoves(doc, places)
+  const moves = planMoves(doc, fixedBlocksStay(doc, positions, blocks))
   if (moves.size === 0) return
   asOne(moves, blocks)
   const says = fromPhaseOn ? writeFromPhaseOn(doc, moves) : writeInEveryPhase(doc, moves)

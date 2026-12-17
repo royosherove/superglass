@@ -51,6 +51,7 @@ const { useObserve } = await import('../store')
 const setRun = (state: Record<string, unknown>): void => (useRun.setState as (state: unknown) => void)(state)
 const { BARS_INSET } = await import('./layout')
 const { Ruler } = await import('./Ruler')
+const { handsSpaceOn } = await import('../../../../commands/registry')
 const { noteBarsDrawn } = await import('./zoom')
 
 const WIDTH = 696
@@ -188,6 +189,13 @@ describe('Ruler: a slider', () => {
     expect(key(ruler, 'p').defaultPrevented).toBe(false)
     expect(key(ruler, 'ArrowRight', { ctrlKey: true }).defaultPrevented).toBe(false)
     expect(key(ruler, 'Home', { metaKey: true }).defaultPrevented).toBe(false)
+    expect(sought).toEqual([])
+  })
+
+  it('Space is the page’s too: the ruler hands it on, and it plays; the playhead stays where it is', () => {
+    const ruler = show()
+    expect(key(ruler, ' ').defaultPrevented).toBe(false)
+    expect(handsSpaceOn(ruler)).toBe(true)
     expect(sought).toEqual([])
   })
 

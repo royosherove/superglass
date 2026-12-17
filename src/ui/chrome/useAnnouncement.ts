@@ -9,6 +9,7 @@ import { useDoc } from '../../store/docStore'
 import { breakpointsNow, useRunDebug } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
 import { stopWordsNow } from '../breakpoints/onStop'
+import { restsAtEnd } from '../factory/readout'
 import { captionWords, settle, withWait } from './announce'
 import type { StageFacts } from './announce'
 import type { Keeping } from './keeping'
@@ -100,6 +101,7 @@ function stageFacts(keeping: Keeping, lastNews: string | null, stopsCome: number
     appMode: ui.appMode,
     factoryView: ui.factoryView,
     running: useRun.getState().playing,
+    atEnd: restsAtEnd(useRun.getState()),
     waits: ui.waits,
     breakpoints: nodeIds.filter((id) => breakpointsNow(doc).has(id)).length,
     stop: stop === null ? null : { sentence: stop, nth: stopsCome },

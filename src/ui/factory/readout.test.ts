@@ -5,7 +5,7 @@ import { factory, scenario } from '../../factory/engine/testkit'
 import type { ConnectorSpec, ShapeSpec } from '../../factory/engine/testkit'
 import type { FactoryRun, RunTotals } from '../../model/types'
 import { flowReadout } from '../../sim/bar/readout'
-import { chipButton, flowStands, MOST_NOTCHES, playheadWords, runOnStage, runStands, scrubberOf, scrubStep, speedLabel, whatIfName } from './readout'
+import { chipButton, flowStands, MOST_NOTCHES, playheadWords, restsAtEnd, runOnStage, runStands, scrubberOf, scrubStep, speedLabel, whatIfName } from './readout'
 import type { FlowFacts, RunFacts } from './readout'
 
 const MIN = 60
@@ -221,6 +221,12 @@ describe('runStands', () => {
   it('by the clock, has nothing to say while no run is on the stage, of a run that nobody played, stepped or stopped, wherever a view left its playhead, while a stop is said, and while the run is worked out or out of date and nothing plays', () => {
     const cases: Partial<RunFacts>[] = [{ run: null, status: 'none' }, { inHand: false }, { inHand: false, time: END }, { stopSpeaks: true }, { stopSpeaks: true, time: END }, { status: 'working' }, { status: 'old', time: END }]
     expect(cases.map(byClock)).toEqual(cases.map(() => null))
+  })
+
+  it('tells the end from a pause by one answer that asks nothing of who has the run in hand (`restsAtEnd`): the last step, or the end of the clock; never with no run on the stage or with a run of no step', () => {
+    const nobodys = { ...paused, inHand: false, stopSpeaks: true }
+    expect([restsAtEnd({ ...nobodys, beat: 4 }), restsAtEnd({ ...nobodys, beat: 3, time: END }), restsAtEnd({ ...nobodys, motion: 'time', time: END }), restsAtEnd({ ...nobodys, motion: 'time', time: END - 0.1, beat: 4 })]).toEqual([true, false, true, false])
+    expect([restsAtEnd({ ...paused, run: null, beat: 4 }), restsAtEnd({ ...paused, beat: -1, beats: 0 })]).toEqual([false, false])
   })
 
   it('asks the steps nothing where the run goes by the clock, and the clock nothing where it goes by steps', () => {

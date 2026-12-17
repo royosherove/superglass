@@ -597,6 +597,33 @@ describe('the stop and the stage’s status region, which a screen reader hears'
     })
   })
 
+  it('it is told “Scenario at the end” when a run by the clock has played out, and “Scenario paused” where the run is paused before its end', () => {
+    open('simulate')
+    withRegion((told, settle) => {
+      act(() => run().play())
+      settle()
+      act(() => advancePlayback(1 / 60))
+      act(() => run().pause())
+      settle()
+      act(() => run().play())
+      settle()
+      act(() => playToStop())
+      settle()
+      expect([run().motion, told()]).toEqual(['time', ['Scenario playing', 'Scenario paused', 'Scenario playing', 'Scenario at the end']])
+    })
+  })
+
+  it('it is told “Scenario at the end” when a story has played to its last step', () => {
+    open('story')
+    withRegion((told, settle) => {
+      act(() => run().play())
+      settle()
+      act(() => playToStop())
+      settle()
+      expect([run().motion, told()]).toEqual(['beats', ['Scenario playing', 'Scenario at the end']])
+    })
+  })
+
   it('a step of the stepping card tells it nothing, and what else the breakpoints’ store keeps does not wake it', () => {
     aRunWithABreakpoint()
     startShell('lean')

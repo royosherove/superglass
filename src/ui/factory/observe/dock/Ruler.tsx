@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import type { CSSProperties, KeyboardEvent, PointerEvent, ReactElement } from 'react'
+import { spaceGoesOn } from '../../../../commands/registry'
 import { formatClock, playhead, runReader, useRun } from '../../../../factory'
 import type { Beat } from '../../../../factory/engine/types'
 import type { TraceRow } from '../../../../factory/observe/trace'
@@ -254,6 +255,8 @@ export function Ruler({ rows }: RulerProps) {
       tabIndex={0}
       // One of the kit's controls as far as the keyboard goes: Esc hands it back to the stage (docs/ui-kit.md, 2).
       data-k-control=""
+      // A slider has no use for Space: with the keyboard here it plays, as from the rows under the ruler.
+      {...spaceGoesOn}
       aria-label="Time in the run"
       aria-orientation="horizontal"
       aria-valuemin={0}

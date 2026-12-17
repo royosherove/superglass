@@ -58,6 +58,12 @@ const ROOT = 4
 const CELL = 5
 const GEOMETRY = 6
 const NOT_READ = 7
+const WRAPPER = 8
+
+const CELL_ELEMENT = 'mxCell'
+
+/** The elements that hold one cell which carries a link or details: the id and the label of that cell are theirs. */
+const WRAPPERS = ['UserObject', 'object']
 
 const UTF8 = new TextDecoder('utf-8', { fatal: true })
 
@@ -125,6 +131,10 @@ export class Reading implements XmlListener {
   private room: number = DRAWIO_LIMITS.labelCharactersInAll
   private paged = false
   private layered = false
+  /** Of the wrapper in hand: its cell has begun, it has an attribute beside its id and its label, and what was counted as not read when it began. */
+  private celled = false
+  private detailed = false
+  private countedBefore = 0
 
   begins(name: Held): boolean {
     const place = this.placeOf(name, this.depth === 0 ? OUTSIDE : this.places[this.depth - 1])
@@ -136,6 +146,7 @@ export class Reading implements XmlListener {
   attribute(name: Held, value: Held): boolean {
     const place = this.places[this.depth - 1]
     if (place === CELL) this.ofCell(name, value)
+    else if (place === WRAPPER) this.ofWrapper(name, value)
     else if (place === GEOMETRY) this.ofGeometry(name, value)
     return true
   }
@@ -144,8 +155,12 @@ export class Reading implements XmlListener {
     return true
   }
 
+  /** A cell that ends is kept; the link and the details of its wrapper are counted once where it is. A wrapper that ends with no cell is counted, unless something of it was. */
   ends(): boolean {
-    if (this.places[--this.depth] === CELL) this.keep(this.cell)
+    const place = this.places[--this.depth]
+    if (place === CELL) {
+      if (this.keep(this.cell) && this.detailed) this.tally.links++
+    } else if (place === WRAPPER && !this.celled && this.tally.notRead === this.countedBefore) this.tally.notRead++
     return true
   }
 
@@ -172,10 +187,20 @@ export class Reading implements XmlListener {
         return is(name, FIRST_ELEMENT.page) && !this.paged ? this.page() : this.notRead()
       case MODEL:
         return is(name, 'root') ? ROOT : this.notRead()
-      case ROOT:
-        if (!is(name, 'mxCell')) return this.notRead()
+      case ROOT: {
+        const wrapper = WRAPPERS.some((one) => is(name, one))
+        if (!wrapper && !is(name, CELL_ELEMENT)) return this.notRead()
         this.cell = newCell()
         this.label = NOTHING_READ
+        this.celled = false
+        this.detailed = false
+        this.countedBefore = this.tally.notRead
+        return wrapper ? WRAPPER : CELL
+      }
+      case WRAPPER:
+        // A wrapper holds one cell: a second one, and any other element, is not read.
+        if (this.celled || !is(name, CELL_ELEMENT)) return this.notRead()
+        this.celled = true
         return CELL
       case CELL:
         return is(name, 'mxGeometry') ? GEOMETRY : this.notRead()
@@ -200,13 +225,32 @@ export class Reading implements XmlListener {
     return NOT_READ
   }
 
+  /** The id of the cell in hand, or its label where the attribute has the name that says a label there; false where the attribute is neither. */
+  private says(name: Held, value: Held, label: string): boolean {
+    if (is(name, 'id')) this.cell.id = this.named(value, true)
+    else if (is(name, label)) this.label = readOf(value, DRAWIO_LIMITS.labelBytes)
+    else return false
+    return true
+  }
+
+  /** An attribute of a wrapper: its id and its label are those of its cell. Any other is a link or a detail, told by its name alone: its value is never read. */
+  private ofWrapper(name: Held, value: Held): void {
+    if (!this.says(name, value, 'label')) this.detailed = true
+  }
+
+  /** An id or a value that the cell inside a wrapper writes of its own: not read, and counted where it is not empty. */
+  private notItsOwn(name: Held, value: Held): boolean {
+    if (!is(name, 'id') && !is(name, 'value')) return false
+    if (value.length > 0) this.tally.notRead++
+    return true
+  }
+
   private ofCell(name: Held, value: Held): void {
     const cell = this.cell
-    if (is(name, 'id')) cell.id = this.named(value, true)
-    else if (is(name, 'parent')) cell.parent = this.named(value, false)
+    if (this.places[this.depth - 2] === WRAPPER ? this.notItsOwn(name, value) : this.says(name, value, 'value')) return
+    if (is(name, 'parent')) cell.parent = this.named(value, false)
     else if (is(name, 'source')) cell.source = this.named(value, false)
     else if (is(name, 'target')) cell.target = this.named(value, false)
-    else if (is(name, 'value')) this.label = readOf(value, DRAWIO_LIMITS.labelBytes)
     else if (is(name, 'style')) cell.style = this.styled(readOf(value, DRAWIO_LIMITS.styleBytes))
     else if (is(name, 'vertex')) cell.vertex = is(value, '1')
     else if (is(name, 'edge')) cell.edge = is(value, '1')
@@ -249,28 +293,29 @@ export class Reading implements XmlListener {
     return id ?? ''
   }
 
-  /** A cell has ended: it is kept while there is room for its kind, and counted either way. A second cell with one id, or with no parent, is not read. */
-  private keep(cell: Cell): void {
+  /** A cell has ended: it is kept while there is room for its kind, and counted either way. A second cell with one id, or with no parent, is not read. Whether it is kept. */
+  private keep(cell: Cell): boolean {
     this.labelled(cell)
     if (cell.edge) {
-      if (++this.connectors > DRAWIO_LIMITS.ofEach) return
+      if (++this.connectors > DRAWIO_LIMITS.ofEach) return false
     } else if (cell.parent === null) {
       if (this.first) {
         this.tally.notRead++
-        return
+        return false
       }
       this.first = cell
       // The first cell is what the layers lie under: one that is itself a shape is not drawn, and counted.
       if (cell.vertex) this.tally.notRead++
-    } else if (!this.isTheFirstLayer(cell) && ++this.others > DRAWIO_LIMITS.ofEach) return
+    } else if (!this.isTheFirstLayer(cell) && ++this.others > DRAWIO_LIMITS.ofEach) return false
     if (cell.id !== '') {
       if (this.byId.has(cell.id)) {
         this.tally.notRead++
-        return
+        return false
       }
       this.byId.set(cell.id, cell)
     }
     this.cells.push(cell)
+    return true
   }
 
   /** The first cell under the first cell that is no shape: the one layer that every file has, which does not count against the bound. */

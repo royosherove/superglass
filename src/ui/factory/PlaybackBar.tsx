@@ -5,7 +5,7 @@ import { toast } from '../../commands/context'
 import { followSays } from '../../commands/defs/factory'
 import { commandUnavailable } from '../../commands/meta'
 import { startPresenting } from '../../commands/present'
-import { getCommand, isEnabled } from '../../commands/registry'
+import { getCommand, isEnabled, spaceGoesOn } from '../../commands/registry'
 import { graphOfRun, RUN_SPEEDS, useRun } from '../../factory'
 import { useLoopsAlone } from '../../sim/loopsPlay'
 import { useDoc } from '../../store/docStore'
@@ -216,6 +216,7 @@ export function PlaybackBar() {
                 className="factory-playback__track"
                 data-notches={scrub.notches > 0 ? scrub.notches : undefined}
                 style={{ '--notches': Math.max(1, scrub.notches) } as CSSProperties}
+                {...spaceGoesOn}
               >
                 {/* Without the words beside it, the scrubber says where the playhead is when it is pointed at. */}
                 <Tooltip content={worded ? '' : (words ?? '')}>{slider}</Tooltip>

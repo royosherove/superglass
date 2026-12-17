@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { runSays } from '../src/factory/words/leanLines.ts'
 import { chordOf, openApp, settled, shapeOnPage, viewAtRest } from './helpers.ts'
 import { PLAY_KEY, pressChord } from './keys.ts'
 
@@ -11,8 +12,10 @@ import { PLAY_KEY, pressChord } from './keys.ts'
  * drawing, where Space plays and pauses again. The road is walked with nothing selected, with a shape selected
  * (the bar over the shape is reached from Play by Tab), with the watch window open at a breakpoint (one more
  * press of the round goes into the window) and in 3D. Every key is read from the list of commands or is Tab, Esc,
- * Space or an arrow. What Space does on the time line and what the status region is told while a run plays are
- * written down beside each case, and are not held.
+ * Space or an arrow. With the keyboard on the time line Space pauses the run and plays it on, as it does on the
+ * drawing: the keyboard stays on the time line and the arrows still move along the run. A screen reader is told
+ * by the status region that the scenario plays, that it is paused, and that it is at the end when the run has
+ * played out.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -29,6 +32,10 @@ const WATCH_WINDOW = '.watch-window'
 const SHAPE_BAR = '[data-testid="selection-toolbar"]'
 const STOP_CHIP = `${PLACE} [data-testid="lean-chip-stop"]`
 const REGION = '[data-testid="stage-status"]'
+/** What the region tells a screen reader of a run: that it plays, that it was paused, that it has played out. */
+const PLAYING = 'Scenario playing'
+const PAUSED = 'Scenario paused'
+const AT_THE_END = 'Scenario at the end'
 /** The commands, by their ids: the round of the parts of the window and the same round backwards, Play, a faster run, a breakpoint, the watch window. */
 const ROUND = 'focus.next'
 const ROUND_BACK = 'focus.previous'
@@ -39,6 +46,8 @@ const WATCH = 'debug.watch'
 /** The toolbar of the run bar that holds Play, and its buttons. */
 const PLAY_TOOLBAR = `${RUN_BAR} [role="toolbar"]:has([data-command="${PLAY}"])`
 const SHAPE = 'Review agent'
+/** The name of the place, as the line of the simple interface says it before how the run stands. */
+const OBSERVE = 'Observe'
 /** The most presses of the round until the keyboard is among the bars, and of Tab from there to the run bar. */
 const MOST_ROUNDS = 12
 const MOST_TABS = 40
@@ -348,55 +357,57 @@ async function heardAfter(page: Page, count: number): Promise<string[]> {
   return (await told(page)).slice(count)
 }
 
-test('Space on the time line and what the status region says when a run has played out are written down', async ({ page }) => {
+test('with the keyboard on the time line Space pauses the run and plays it on; a screen reader is told that the scenario plays, that it is paused, and that it is at the end when the run has played out', async ({ page }) => {
   const errors = await opened(page, '2d')
   await watchRegion(page)
-  const quoted = (sentences: string[]) => (sentences.length > 0 ? sentences.map((sentence) => `“${sentence}”`).join(', ') : 'nothing')
+  const playKey = await chordOf(page, PLAY)
+  expect(playKey, 'the key of Play in the list of commands').toBe(PLAY_KEY)
 
   await played(page)
-  const asItPlays = await heardAfter(page, 0)
-  let heard = (await told(page)).length
+  expect(await heardAfter(page, 0), 'as the run begins to play').toEqual([PLAYING])
 
-  // The keyboard on the time line, by the round and Tab, and one press of Space there.
+  // The keyboard goes to the time line by the round and Tab while the run plays.
   await land(page)
   const tabbed = await byTab(page, TIME_LINE, 'on the time line')
-  const before = await runNow(page)
-  expect(before.playing, 'the run plays while the keyboard goes to the time line').toBe(true)
-  await page.keyboard.press(PLAY_KEY)
-  const onTheTimeLine = await heardAfter(page, heard)
-  heard = (await told(page)).length
-  const [after, at] = [await runNow(page), await keyboardIsOn(page)]
-  note(
-    `With the keyboard on the time line (${pressesOf(tabbed.presses, tabbed.key)} from where the round landed) one press of ${PLAY_KEY}: the run ${after.playing ? 'went on playing' : 'paused'} ` +
-      `(playing ${before.playing} at ${before.time} of ${before.ended} before, playing ${after.playing} at ${after.time} after); the keyboard is then on “${at.name}”; ` +
-      `the line says “${await page.locator(SAYS).innerText()}”; the status region was told ${quoted(onTheTimeLine)}; selected: ${(await selected(page)).length} shapes.`,
-  )
+  expect((await runNow(page)).playing, 'the run plays while the keyboard goes to the time line').toBe(true)
+  note(`The time line is ${pressesOf(tabbed.presses, tabbed.key)} from where the round landed.`)
 
-  // Back on the drawing the run is paused by its key, and then played out at a faster speed by the key of that command.
-  expect((await key(page, 'Escape')).drawing, 'Esc gives the keyboard back to the drawing').toBe(true)
-  if (!(await runNow(page)).playing) {
-    await played(page)
-    await heardAfter(page, heard)
-    heard = (await told(page)).length
-  }
+  // One press of the key of Play there pauses the run, and the keyboard stays on the time line.
   await page.keyboard.press(PLAY_KEY)
   await runPlays(page, false)
-  const atAPause = await heardAfter(page, heard)
-  heard = (await told(page)).length
+  await settled(page)
+  const paused = await runNow(page)
+  let at = await keyboardIsOn(page)
+  expect(paused.time < paused.ended, `with the keyboard on the time line one press of ${PLAY_KEY} pauses the run before its end`).toBe(true)
+  expect([at.runBar, at.role, at.ring], 'the keyboard is still on the time line, with the ring drawn').toEqual([true, 'slider', true])
+  expect(await selected(page), 'nothing is selected').toEqual([])
+  await expect(page.locator(SAYS), 'the line says that the run is paused and what the key does next').toHaveText(runSays(OBSERVE, 'paused', playKey))
+  expect(await heardAfter(page, 1), 'at the pause').toEqual([PAUSED])
+
+  // The arrows are still the time line's: Right moves the playhead on and the run stays paused.
+  at = await key(page, 'ArrowRight')
+  const moved = await runNow(page)
+  expect([moved.playing, moved.time > paused.time], `one press of Right moves the playhead on, from ${paused.time} to ${moved.time}, and the run stays paused`).toEqual([false, true])
+  expect([at.runBar, at.role], 'the keyboard stays on the time line after Right').toEqual([true, 'slider'])
+
+  // The key of Play again plays the run on, and Esc gives the keyboard back to the drawing.
+  await page.keyboard.press(PLAY_KEY)
+  await runPlays(page, true)
+  expect((await keyboardIsOn(page)).role, 'the keyboard is on the time line as the run plays on').toBe('slider')
+  expect(await heardAfter(page, 2), 'as the run plays on').toEqual([PLAYING])
+  expect((await key(page, 'Escape')).drawing, 'Esc gives the keyboard back to the drawing').toBe(true)
+  expect((await runNow(page)).playing, 'the run plays on after Esc').toBe(true)
+
+  // The run is played out at a faster speed, by the key of that command.
   const faster = await chordOf(page, FASTER)
   for (let press = 0; press < 4; press++) await page.keyboard.press(faster)
-  await page.keyboard.press(PLAY_KEY)
-  const asItPlaysOn = await heardAfter(page, heard)
-  heard = (await told(page)).length
   await page.waitForFunction(() => {
     const { run, playing, time } = window.__app.factory.useRun.getState()
     return run !== null && !playing && time >= run.ended
   })
-  const playedOut = await heardAfter(page, heard)
-  note(
-    `The status region was told, as the run began to play: ${quoted(asItPlays)}; at a pause: ${quoted(atAPause)}; as it played on at a faster speed: ${quoted(asItPlaysOn)}; ` +
-      `when the run had played out to its end: ${quoted(playedOut)}; the line then says “${await page.locator(SAYS).innerText()}”. All that it was told, in order: ${quoted(await told(page))}.`,
-  )
+  expect(await heardAfter(page, 3), 'when the run has played out').toEqual([AT_THE_END])
+  expect(await told(page), 'all that the region was told, in order').toEqual([PLAYING, PAUSED, PLAYING, AT_THE_END])
+  await expect(page.locator(SAYS), 'the line says that the run is at its end and what the key does next').toHaveText(runSays(OBSERVE, 'atEnd', playKey))
   expect((await runNow(page)).playing, 'the run has played out').toBe(false)
   expect(errors).toEqual([])
 })

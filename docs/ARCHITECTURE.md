@@ -2791,8 +2791,9 @@ paper: a working note that is not published ([CONTRIBUTING.md](../CONTRIBUTING.m
   marks `.chrome-top[data-crowded]`), then the words of where the diagram is kept
   (`.chrome-title[data-compact]`), then the actions' words and the menus at fixed steps. The right of the bar
   has the same steps in both interfaces, so nothing moves under the pointer when the switch is pressed. The
-  status region a screen reader hears (`announce.ts`) also says "Scenario playing" and "Scenario paused" (where
-  the place line of the simple UI stands, the sentence of a stop at a breakpoint in the place of the pause),
+  status region a screen reader hears (`announce.ts`) also says "Scenario playing", "Scenario paused" and, when a
+  run has played out, "Scenario at the end" (where the place line of the simple UI stands, the sentence of a stop
+  at a breakpoint in the place of the pause),
   "AI factory interface, Build view" and "Basic interface", and the view's name when the view changes. The
   message with the keys of presenting is told by what it says (`saysPresentingKeys` in `toastList.ts`): it is
   on screen for three seconds from when it is drawn (`PRESENTING_KEYS_MS`), whatever the store does with it
@@ -4768,7 +4769,8 @@ The hotkey dispatcher (`installHotkeys` in the registry) also holds to these:
 - A focused control (button, slider, menu item…) keeps Tab, Enter, Space, the arrows, Home, End, the Page keys,
   Backspace and Delete for itself, unless Mod or Alt is held. Space, which plays everywhere else, stays with a
   control only where the keyboard reached it: after a press of the pointer it plays and presses nothing. A list
-  whose rows have no use for Space hands it on (`spaceGoesOn`), and it plays from there too.
+  whose rows have no use for Space hands it on (`spaceGoesOn`), and it plays from there too. The time line of the
+  run bar and the time ruler over the list of work in Observe hand it on as well.
 - `help.singleKeys` turns the shortcuts that are a single character off (V, R, 3, /, Shift+L…) and is
   remembered in this browser; chords with Mod, Alt or Ctrl and the named keys work either way.
   `singleKeysEnabled()` / `setSingleKeysEnabled(on)`; `isSingleKey(chord)` is exported for whatever lists chords

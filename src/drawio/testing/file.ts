@@ -21,6 +21,9 @@ export const box = (id: string, label: string, x: number, y: number, style = '',
 export const arrow = (id: string, source: string, target: string, style = '', label = ''): string =>
   cell(`id="${id}" value="${label}" style="${style}" edge="1" parent="1" source="${source}" target="${target}"`, '<mxGeometry relative="1" as="geometry"/>')
 
+/** An element that wraps one cell which carries a link or details: `UserObject` or `object`, with the id and the label of the cell. */
+export const wrapped = (name: string, attributes: string, inside = ''): string => `<${name} ${attributes}>${inside}</${name}>`
+
 /** One page: the first cell, the first layer and the cells of a row. */
 export const page = (...cells: string[]): string => `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cells.join('')}</root></mxGraphModel>`
 
@@ -68,10 +71,10 @@ export async function refused(fixture: string | Uint8Array, name?: string) {
 
 const said = ({ name, read: answer }: Seen): string => ('refused' in answer ? refusedSays(name, answer.refused, 'opened') : openedSays(name, answer.counts.pages, answer.leftOut))
 
-/** The words that a fixture writes as a label or an id, three letters or more. */
+/** The words that a fixture writes as a label, an id, a link or a tooltip, three letters or more. */
 function wordsOf(bytes: Uint8Array): string[] {
   const text = new TextDecoder('latin1').decode(bytes.subarray(0, 100_000))
-  return [...text.matchAll(/\b(?:value|id)="([^"]*)"/g)].flatMap(([, written]) => written.match(/[A-Za-z_]{3,}/g) ?? [])
+  return [...text.matchAll(/\b(?:value|id|label|link|tooltip)="([^"]*)"/g)].flatMap(([, written]) => written.match(/[A-Za-z_]{3,}/g) ?? [])
 }
 
 /** The rows that hold of every fixture of a file. They stand last in it. */

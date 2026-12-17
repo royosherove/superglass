@@ -74,6 +74,19 @@ export interface RunFacts extends Pick<RunState, 'run' | 'status' | 'motion' | '
   stopSpeaks: boolean
 }
 
+/** What tells the end of a run from a pause in it: the run and its playhead, as the run's store publishes them. */
+export type EndFacts = Pick<RunState, 'run' | 'motion' | 'time' | 'beat' | 'beats'>
+
+/**
+ * Whether the playhead rests at the end of the run: by the clock the time is at the end of the run or past it, by
+ * steps the step is the last one. The ONE answer for whoever tells the end of a run from a pause in it: the word
+ * of `runStands` and the status region that a screen reader hears (../chrome/useAnnouncement.ts).
+ */
+export function restsAtEnd({ run, motion, time, beat, beats }: EndFacts): boolean {
+  if (!run) return false
+  return motion === 'time' ? time >= run.ended : beats > 0 && beat >= beats - 1
+}
+
 /**
  * How the run stands, as one word for whoever says it; null where there is nothing to say of it. The ONE answer:
  * a sentence about the state of a run asks here and adds no rule of its own.
@@ -90,10 +103,10 @@ export function runStands(facts: RunFacts): RunStands | null {
   if (!facts.run || !facts.inHand || facts.stopSpeaks || facts.status !== 'ready') return null
   if (facts.motion === 'time') {
     if (atTheStart(facts.time)) return null
-    return facts.time >= facts.run.ended ? 'atEnd' : 'paused'
+    return restsAtEnd(facts) ? 'atEnd' : 'paused'
   }
   if (facts.beats <= 0 || facts.beat < 0) return null
-  return facts.beat >= facts.beats - 1 ? 'atEnd' : 'paused'
+  return restsAtEnd(facts) ? 'atEnd' : 'paused'
 }
 
 /** How the data flow of a plain diagram stands: it plays, or it was played and paused. A data flow has no end. */

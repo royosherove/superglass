@@ -49,6 +49,8 @@ export interface StageFacts {
   factoryView: 'build' | 'story' | 'simulate' | 'observe' | 'bottleneck' | 'movie' | 'phases' | `x-${string}`
   /** The scenario is playing: the run on the stage is moving by itself (AI factory). */
   running: boolean
+  /** The run on the stage rests at its end: what the scenario is said to be when it stops playing there. Absent: a pause. */
+  atEnd?: boolean
   /**
    * The signs of what work waits for are on (`useUI.waits`; docs/design/ai-factory-toc.md, T2.6). A key
    * switches them, and with no run on the stage nothing a person can see says so. Absent: not said.
@@ -179,7 +181,7 @@ export function announcement(previous: StageFacts, next: StageFacts): string | n
   if (next.stop && next.stop.nth !== previous.stop?.nth) return next.stop.sentence
 
   if (next.playing !== previous.playing) return next.playing ? 'Data flow playing' : 'Data flow paused'
-  if (next.running !== previous.running) return next.running ? 'Scenario playing' : 'Scenario paused'
+  if (next.running !== previous.running) return next.running ? 'Scenario playing' : next.atEnd ? 'Scenario at the end' : 'Scenario paused'
 
   if (next.keeping !== previous.keeping && next.keeping !== null) return next.keeping
 

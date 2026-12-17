@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A draw.io shape that carries a link or extra details now comes with its label when you open, drop or convert
+  the file, and connectors reach it. The message counts the links and details that were left out.
+- When a run has played to its end, a screen reader now says "Scenario at the end". It says "Scenario paused"
+  only when you pause the run.
+- With the keyboard on the time line under the drawing (Tab reaches it from Play), Space now plays and pauses
+  the run, as it does on the drawing, in the simple UI and in the advanced UI. The arrow keys still move along
+  the run. The time ruler above the list of work in Observe does the same.
 - In the Agent tab, a picture you drop that is not in the chat's folder goes to the agent as a picture. To send
   it as a file that the agent opens itself, press "Use its path…" beside it and choose the folder the picture is
   in.

@@ -100,7 +100,7 @@ ring. While it has focus:
 | Key | What happens | Reaches the stage hotkeys? |
 | --- | --- | --- |
 | Tab, Shift+Tab | Moves focus, as usual | No |
-| Enter, Space | Activates the control | No |
+| Enter, Space | Activates the control | No (Space plays where the app marks a control that has no use for it with `spaceGoesOn`) |
 | Arrows, Home, End | Used by Slider, Segmented, Toolbar, MenuBar, Select, palette swatches | Not when the control uses them |
 | Esc | Leaves the control: focus returns to the stage | No (but see below) |
 | Anything else (letters, ⌘Z, Delete…) | Nothing in the kit | Yes |

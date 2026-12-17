@@ -166,6 +166,18 @@ describe('announcement: what a screen reader hears about the stage', () => {
     expect(announcement(factory, { ...factory, ...one, running: true })).toBe('Decision model, diamond, layer Workflow, selected')
   })
 
+  it('says that the scenario is at the end when a run has played out, and that it is paused at a pause', () => {
+    const factory = facts({ appMode: 'factory' })
+    const playing = { ...factory, running: true }
+    expect(announcement(playing, { ...factory, atEnd: true })).toBe('Scenario at the end')
+    expect(announcement(playing, { ...factory, atEnd: false })).toBe('Scenario paused')
+    // A playhead that a person moves to the end of a paused run is no news, and Play from the end is.
+    expect(announcement(factory, { ...factory, atEnd: true })).toBeNull()
+    expect(announcement({ ...factory, atEnd: true }, { ...playing, atEnd: true })).toBe('Scenario playing')
+    // A stop at a breakpoint says its own sentence, at the end of a run too.
+    expect(announcement(playing, { ...factory, atEnd: true, stop })).toBe(stop.sentence)
+  })
+
   it('says where a run stopped at a breakpoint in the place of “Scenario paused”, and where the data flow did in the place of “Data flow paused”', () => {
     const factory = facts({ appMode: 'factory' })
     expect(announcement({ ...factory, running: true }, { ...factory, stop })).toBe(stop.sentence)

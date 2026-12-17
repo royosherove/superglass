@@ -5,7 +5,7 @@ import type { Root } from 'react-dom/client'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { factoryCommands } from '../../commands/defs/factory'
 import { commandHint, splitDefs } from '../../commands/meta'
-import { getCommand, registerCommands, setSingleKeysEnabled, unregisterCommands } from '../../commands/registry'
+import { getCommand, installHotkeys, registerCommands, setSingleKeysEnabled, unregisterCommands } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
 import { chipWords, engine, factoryGraph, openScenario, useRun } from '../../factory'
 import { createDocument } from '../../model/defaults'
@@ -16,6 +16,7 @@ import { putCardAway } from '../../store/runDebug'
 import { startStoreSync } from '../../store/sync'
 import { useUI } from '../../store/uiStore'
 import { Dock } from './Dock'
+import { PLAY_KEY } from '../../factory/words/playKey'
 import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
 import { FactoryStrip } from './FactoryStrip'
 import { InterfaceSwitch } from './InterfaceSwitch'
@@ -102,9 +103,9 @@ function click(el: HTMLElement): void {
   act(() => el.click())
 }
 
-function press(el: HTMLElement, key: string): void {
+function press(el: HTMLElement, key: string, init: KeyboardEventInit = {}): void {
   act(() => {
-    el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }))
   })
 }
 
@@ -1491,5 +1492,32 @@ describe('with the app\'s own factory commands: what "from what is here" says ag
     act(() => useUI.getState().select({ nodeIds: [addAgent()] }))
     story.leftItSelected = true
     expect(fromHere()).toEqual({ row: 'From the path this run took', tellsTheSelection: false })
+  })
+})
+
+/** After the commands of the app have come to stay (the describe above): the time line hands Space on to the key's own command. */
+describe('with the app\'s own factory commands: the keyboard on the time line of the run bar', () => {
+  beforeAll(() => {
+    registerCommands(splitDefs(factoryCommands()))
+  })
+
+  it('with the keyboard on the time line of the run bar Space plays and pauses the run, once for a held key, and an arrow still moves along the run', () => {
+    expect(getCommand('run.toggle')!.keys).toEqual([PLAY_KEY])
+    undo.push(installHotkeys(window))
+    addAgent()
+    const seek = vi.fn()
+    act(() => useRun.setState({ run: aRun(), status: 'ready', motion: 'time', time: 300, seek }))
+    const slider = q('[data-testid="playback-bar"] [role="slider"]')!
+    // The keyboard comes to the time line as Tab brings it: this DOM draws the focus ring on whatever has the keyboard.
+    act(() => slider.focus())
+    const plays = () => getCommand('run.toggle')!.checked?.() === true
+    press(slider, ' ')
+    expect(plays()).toBe(true)
+    press(slider, ' ', { repeat: true })
+    expect(plays()).toBe(true)
+    press(slider, ' ')
+    expect([plays(), document.activeElement === slider]).toEqual([false, true])
+    press(slider, 'ArrowRight')
+    expect(seek).toHaveBeenCalledTimes(1)
   })
 })

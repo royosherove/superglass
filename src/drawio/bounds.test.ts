@@ -5,7 +5,7 @@ import { EXTENT, LIMITS, WORLD } from '../model/validate'
 import { XML_LIMITS, XML_MOST_VALUE_BYTES } from '../solid/model/xml'
 import { readDrawio } from './index'
 import { DRAWIO_LIMITS } from './limits'
-import { arrow, box, bytesOf, cell, drawn, geometry, holdsOfEveryFixture, opened, read, refused } from './testing/file'
+import { arrow, box, bytesOf, cell, drawn, geometry, holdsOfEveryFixture, opened, read, refused, wrapped } from './testing/file'
 import { refusedSays } from './words'
 
 /** A text of so many bytes: letters of one byte, and at its end, where asked, one letter of three. */
@@ -238,6 +238,25 @@ describe('the bounds of a draw.io file that is read', () => {
     const ids = new Set(kept.mock.calls.map(([key]) => key).filter((key) => typeof key === 'string' && key.startsWith('x')))
     kept.mockRestore()
     expect(ids.size).toBe(DRAWIO_LIMITS.ofEach)
+  })
+
+  it('keeps a label of a wrapper of as many characters as a label may have whole, cuts a longer one and counts it once', async () => {
+    const most = DRAWIO_LIMITS.labelCharacters
+    const inside = cell('vertex="1" parent="1"', geometry(0, 0))
+    const whole = await opened(drawn(wrapped('UserObject', `label="${ofBytes(most)}" id="u"`, inside)))
+    expect([whole.labels[0].length, whole.leftOut]).toEqual([most, []])
+    const cut = await opened(drawn(wrapped('object', `label="${ofBytes(most + 1)}" id="u"`, inside)))
+    expect([cut.labels[0].length, cut.leftOut]).toEqual([most, [{ kind: 'notRead', count: 1 }]])
+  })
+
+  it('finds a wrapper by an id of as many bytes as an id may have; a longer one names nothing', async () => {
+    const [short, long] = [ofBytes(DRAWIO_LIMITS.idBytes), ofBytes(DRAWIO_LIMITS.idBytes + 1)]
+    const inside = cell('vertex="1" parent="1"', geometry(0, 0))
+    const found = await opened(drawn(wrapped('UserObject', `label="Alpha" id="${short}"`, inside), box('b', 'Beta', 0, 100), arrow('e', short, 'b')))
+    expect([found.labels, found.edges.length, found.leftOut]).toEqual([['Alpha', 'Beta'], 1, []])
+    const lost = await opened(drawn(wrapped('object', `label="Alpha" id="${long}"`, inside), box('b', 'Beta', 0, 100), arrow('e', long, 'b')))
+    expect([lost.labels, lost.edges.length]).toEqual([['Alpha', 'Beta'], 0])
+    expect(Object.fromEntries(lost.leftOut.map((one) => [one.kind, one.count]))).toEqual({ notRead: 1, looseConnectors: 1 })
   })
 
   holdsOfEveryFixture()

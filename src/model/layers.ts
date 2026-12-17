@@ -1,7 +1,7 @@
 import { layerHeights, storeyOf } from './layerRoom'
-import type { ArchDocument, EdgeItem, ID, Layer, NodeItem } from './types'
+import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem } from './types'
 
-export function layerById(doc: ArchDocument, id: ID): Layer | undefined {
+export function layerById(doc: Pick<DiagramContent, 'layers'>, id: ID): Layer | undefined {
   return doc.layers.find((l) => l.id === id)
 }
 
@@ -57,7 +57,7 @@ export function visibleEdges(doc: ArchDocument): EdgeItem[] {
 }
 
 /** True when the node may be edited: neither it nor its layer is locked, and its layer is visible. */
-export function isNodeEditable(doc: ArchDocument, node: NodeItem): boolean {
+export function isNodeEditable(doc: Pick<DiagramContent, 'layers'>, node: NodeItem): boolean {
   const layer = layerById(doc, node.layerId)
   return !!layer && layer.visible && !layer.locked && !node.locked
 }
