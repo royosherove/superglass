@@ -19,6 +19,9 @@ function checked(written: unknown): { filter: unknown; problems: string[] } {
 
 const faultsOf = (written: unknown): string[] => checked(written).problems
 
+/** A text made from the numbers of its marks. */
+const marks = (...units: number[]): string => String.fromCharCode(...units)
+
 describe('a filter of shapes that an extension wrote', () => {
   it('is answered as the app\'s one reader reads it: plain data, held to the catalogue', () => {
     expect(checked({ does: 'Agent', not: { family: 'agent processes' } })).toStrictEqual({ filter: { does: ['agent'], not: { family: ['Agent processes'] } }, problems: [] })
@@ -69,6 +72,25 @@ describe('a filter of shapes that an extension wrote', () => {
   it('is refused a property that every object has, and reaches no prototype', () => {
     const written: unknown = JSON.parse('{ "__proto__": { "polluted": true }, "does": "agent" }')
     expect([faultsOf(written).length, ({} as { polluted?: boolean }).polluted]).toEqual([1, undefined])
+  })
+
+  it.each<[string, string, string]>([
+    ['a line break', `a${marks(10)}ops[9] done.`, 'a\\nops[9] done.'],
+    ['an escape and a colour', `a${marks(27)}[31mb`, 'a\\u001b[31mb'],
+    ['a mark of direction', `a${marks(0x202e)}b`, 'a\\u202eb'],
+    ['a separator of lines', `a${marks(0x2028)}b`, 'a\\u2028b'],
+    ['half of a pair', `a${marks(0xd800)}b`, 'a\\ud800b'],
+    ['a quotation mark', 'a"b', 'a\\"b'],
+    ['100,000 letters', 'k'.repeat(100_000), `${'k'.repeat(60)}${marks(0x2026)}`],
+  ])('says a key that is no field on one line, sixty of it at the most, its marks written out: %s', (_what, key, said) => {
+    const sentence = (path: string): string => `"${path}.${said}" is not a field of a filter of shapes. Fields: ${shapeFieldNames()}.`
+    expect(faultsOf({ [key]: 1, does: 'agent' })).toEqual([sentence('content.shapes')])
+    expect(faultsOf({ not: { not: { [key]: 1 } } })).toEqual([sentence('content.shapes.not.not')])
+  })
+
+  it.each(['__proto__', 'constructor', 'toString'])('says the key %s, written as a field, as a key that is no field', (key) => {
+    const written: unknown = JSON.parse(`{ "${key}": { "does": "agent" } }`)
+    expect(faultsOf(written)).toEqual([`"content.shapes.${key}" is not a field of a filter of shapes. Fields: ${shapeFieldNames()}.`])
   })
 
   it('is refused a label with more wildcards than an extension\'s holds', () => {

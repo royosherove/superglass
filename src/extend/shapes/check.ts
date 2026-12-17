@@ -1,5 +1,5 @@
 import { copiedShapeForm } from '../../api/conceptNamed'
-import { Fields, isRecord, show } from '../../api/fields'
+import { Fields, isRecord, show, showBare } from '../../api/fields'
 import type { Fail } from '../../api/fields'
 import { readShapeFilter } from '../../api/filterRead'
 import { conceptById } from '../../model/defaults'
@@ -49,12 +49,13 @@ function copiedShapeFault(concept: unknown, at: string): string | null {
 
 /**
  * What of a written filter is an extension's to say, as a fresh object for the reader: the fields an extension
- * may use, own properties only. Every other field is a fault, and so is what passes a bound.
+ * may use, own properties only. Every other field is a fault, and so is what passes a bound. A sentence names
+ * a key as `show` names a text: sixty of it at the most, on one line, its marks written out.
  */
 function allowedOf(written: Record<string, unknown>, path: string, nots: number, problems: string[]): Record<string, unknown> {
   const allowed: Record<string, unknown> = {}
   for (const key of Object.keys(written)) {
-    const at = `${path}.${key}`
+    const at = `${path}.${showBare(key)}`
     const value = written[key]
     if (Object.hasOwn(WITHHELD_SHAPE_FIELDS, key)) {
       problems.push(`"${at}" is not for an extension: ${WITHHELD_SHAPE_FIELDS[key as keyof typeof WITHHELD_SHAPE_FIELDS]}`)
