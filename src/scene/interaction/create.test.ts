@@ -28,12 +28,12 @@ describe('the copy pulled out of a shape’s dot', () => {
   it('takes the look of its source, and no property that this build does not know', () => {
     // Laid past the types on the style itself, as a file of a newer build lays it.
     store().apply((draft) => {
-      Object.assign(draft.nodes.n_ticket.style, { glow: 0.4 })
+      Object.assign(draft.nodes.n_ticket.style, { gloss: 0.4 })
     })
     const copy = pullCopy()
-    expect(store().doc.nodes[copy].style).not.toHaveProperty('glow')
+    expect(store().doc.nodes[copy].style).not.toHaveProperty('gloss')
     expect(store().doc.nodes[copy].style.fill).toBe(store().doc.nodes.n_ticket.style.fill)
-    expect(store().doc.nodes.n_ticket.style).toHaveProperty('glow', 0.4)
+    expect(store().doc.nodes.n_ticket.style).toHaveProperty('gloss', 0.4)
   })
 
   it('comes in with the phase in hand, and so does its connector', () => {

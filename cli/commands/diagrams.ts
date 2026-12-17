@@ -534,7 +534,7 @@ What it says about the factory does not change the exit code.
 
 A drawing can hold look properties that this version does not know and keeps, as one written by hand or by a
 newer version may. The check names them in one line on standard error, the first 50 and a count of the rest:
-"Kept 2 properties this copy does not know: animate, glow." They are no finding: the exit code stays.
+"Kept 2 properties this copy does not know: animate, gloss." They are no finding: the exit code stays.
 
 Arguments
 ${DIAGRAM_ARGUMENT}

@@ -944,7 +944,7 @@ wrote does. Not every one is kept. Only those under a plain name of letters and 
 text of one line, a number or true or false are kept, by value: a number written `2.0` comes back `2`. `show`,
 `outline`, `check`, `scaffold` and each command that applies operations to a drawing, such as `add-shape`,
 `connect` and `apply`, name the kept ones in one line on standard error, by name and never by value:
-`Kept 3 properties this copy does not know: animate, frosted, glow.` With `--json` the names are the list
+`Kept 3 properties this copy does not know: animate, frosted, gloss.` With `--json` the names are the list
 `keptProperties`. The line and the list name the first 50 names: the line then says how many more there are
 (`and 12 more`), and `keptPropertiesCount` is the count of all.
 

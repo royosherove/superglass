@@ -5,12 +5,12 @@ import { getCommand, registerCommands } from '../../commands/registry'
 import { phasesOf } from '../../model/phases'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { addPhase, askRemoveInHand, chipToNextCorner, hasSelection, keyboardOnMark, movePhase, moveWindowByKeys, phaseInHand, putWindowHome, showPhase, showWindowInView, startPhases, stepPhase, thereAlways, windowInSight } from './actions'
+import { addPhase, askRemoveInHand, chipToNextCorner, hasSelection, hasShapesSelected, keyboardOnMark, laterPhaseOnStage, movePhase, moveWindowByKeys, phaseInHand, putWindowHome, sameInEvery, selectionChanges, showPhase, showWindowInView, startPhases, stepPhase, takeBackShown, thereAlways, windowInSight } from './actions'
 import { phaseHoldsIn, startHolding } from './hold'
 import { startWalking } from './walk'
 import { rename } from './store'
 import { putWindowAway, usePhasesWindow } from './windowKept'
-import { AT_THE_FIRST, AT_THE_LAST, HINTS, KEYWORDS, NOTHING_SELECTED, NO_PHASES, NO_PHASE_IN_HAND, OPEN_PHASES_FIRST, TITLES, WINDOW } from './words'
+import { AT_THE_FIRST, AT_THE_LAST, HINTS, KEYWORDS, NOTHING_SELECTED, NO_LATER_PHASE_SHOWN, NO_PHASES, NO_PHASE_IN_HAND, NO_SHAPES_SELECTED, noneChangesIn, OPEN_PHASES_FIRST, SAME_ALREADY, TITLES, WINDOW } from './words'
 
 /**
  * The phases' commands. None has a key (no new chord): the bar's own arrows,
@@ -48,6 +48,22 @@ function noneInHand(): string | undefined {
 /** Why a command about the selected shapes cannot run. It runs in every view: the options hold the two fields everywhere. */
 function noneSelected(): string | undefined {
   return noPhases() ?? (hasSelection() ? undefined : NOTHING_SELECTED)
+}
+
+/** Why a command about the selected shapes that change in a later phase cannot run. Connectors are passed over. */
+function noShapes(): string | undefined {
+  return noPhases() ?? (hasShapesSelected() ? undefined : NO_SHAPES_SELECTED)
+}
+
+/** Why what the selected shapes change in the phase shown cannot be taken back: it takes a later phase on the stage. */
+function cannotTakeBack(): string | undefined {
+  const phase = laterPhaseOnStage()
+  return noShapes() ?? (phase === undefined ? NO_LATER_PHASE_SHOWN : selectionChanges(phase) ? undefined : noneChangesIn(phase.name))
+}
+
+/** Why the selected shapes cannot be made the same in every phase. It runs in every view and whichever phase is shown. */
+function cannotBeSame(): string | undefined {
+  return noShapes() ?? (selectionChanges() ? undefined : SAME_ALREADY)
 }
 
 /** Why the phase in hand cannot move one place earlier (-1) or later (1). */
@@ -104,6 +120,8 @@ function defs(): CommandDef[] {
     def('comesIn', () => keyboardOnMark('comesIn'), noneSelected),
     def('leaves', () => keyboardOnMark('goneFrom'), noneSelected),
     def('always', thereAlways, noneSelected),
+    def('takeBack', takeBackShown, cannotTakeBack),
+    def('same', sameInEvery, cannotBeSame),
     def('rename', () => rename(phaseInHand()?.id ?? null), noneInHand),
     def('earlier', () => movePhase(-1), () => cannotMove(-1)),
     def('later', () => movePhase(1), () => cannotMove(1)),

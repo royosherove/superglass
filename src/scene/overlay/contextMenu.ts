@@ -28,6 +28,7 @@ import { yesStands } from '../../ui/linked/standingYes'
 import { COPY_ROWS } from '../../ui/linked/words'
 import { WORK_MARK } from '../../ui/workMark/ids'
 import { breakpointRows, clearAllRows } from '../../ui/breakpoints/menuRows'
+import { laterRows } from '../../ui/phases/menuRows'
 import { startEndRows } from '../../ui/startEnd/menuRows'
 import type { MenuActionItem, MenuItem } from '../../ui/kit'
 import { PUT_IN } from '../../ui/putIn/commands'
@@ -266,6 +267,7 @@ function shapeMenu(at: Point): MenuItem[] {
     [command('edit.lock', allLocked ? 'Unlock' : 'Lock', at)],
     ofDiagram,
     [...ungroupBelow, ...wrap],
+    laterRows(at),
   ])
   return grouped([
     [

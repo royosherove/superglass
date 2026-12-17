@@ -3,15 +3,19 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { doc, resetApp, sampleDocument, select, toasts, ui } from '../../commands/defs/testkit'
 import { commandHint, commandUnavailable } from '../../commands/meta'
-import { allCommands, getCommand, isEnabled, runCommand } from '../../commands/registry'
-import { phasesOf } from '../../model/phases'
+import { pressPhase } from '../../commands/phaseShownTestkit'
+import { allCommands, getCommand, isEnabled, runCommand, shortcutLabel } from '../../commands/registry'
+import { phasesOf, shapeAsOf } from '../../model/phases'
 import { createDocument } from '../../model/defaults'
-import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
+import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixture, phasesFixtureMoved } from '../../model/phasesFixture'
+import { SCALE_SAYS } from '../../model/testing/phaseEdits'
+import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { comeInWith } from './actions'
+import { shapeName } from '../wrap/words'
+import { comeInWith, takeBack } from './actions'
 import { usePhaseBar } from './store'
-import { atTheEnd, NO_PHASES } from './words'
+import { atTheEnd, NO_LATER_PHASE_SHOWN, NO_PHASES, NO_SHAPES_SELECTED, noneChangesIn, SAME_ALREADY, sameInEverySays, takenBackSays } from './words'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -20,7 +24,7 @@ vi.mock('../../scene/interaction', async () => (await import('../../commands/def
 /* The phases' commands as the app registers them: what each does, what it says when it cannot run, and that none has a key. */
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
-const IDS = ['phase.start', 'phase.next', 'phase.back', 'phase.everything', 'phase.add', 'phase.comesIn', 'phase.leaves', 'phase.always', 'phase.rename', 'phase.earlier', 'phase.later', 'phase.remove', 'phase.window', 'phase.windowHide', 'phase.windowMove', 'phase.windowHome', 'phase.chipCorner']
+const IDS = ['phase.start', 'phase.next', 'phase.back', 'phase.everything', 'phase.add', 'phase.comesIn', 'phase.leaves', 'phase.always', 'phase.takeBack', 'phase.same', 'phase.rename', 'phase.earlier', 'phase.later', 'phase.remove', 'phase.window', 'phase.windowHide', 'phase.windowMove', 'phase.windowHome', 'phase.chipCorner']
 const names = () => phasesOf(doc()).map((phase) => phase.name)
 
 beforeAll(() => {
@@ -37,13 +41,13 @@ function start(drawing = phasesFixture()): void {
 beforeEach(() => start())
 
 describe('the phases’ commands', () => {
-  it('are seventeen, in AI factory, each with no key of its own', () => {
+  it('are nineteen, in AI factory, each with no key of its own', () => {
     const mine = allCommands().filter((command) => command.id.startsWith('phase.'))
     expect(mine.map((command) => command.id)).toEqual(IDS)
     expect(mine.filter((command) => (command.keys ?? []).length > 0)).toEqual([])
   })
 
-  it('are the same seventeen in Basic, each with the title, the hint and the keywords that it has in AI factory', () => {
+  it('are the same nineteen in Basic, each with the title, the hint and the keywords that it has in AI factory', () => {
     const said = () => allCommands().flatMap((command) => (command.id.startsWith('phase.') ? [[command.id, command.title, command.keywords, commandHint(command.id)]] : []))
     const inFactory = said()
     useUI.setState({ appMode: 'basic' })
@@ -51,7 +55,7 @@ describe('the phases’ commands', () => {
     expect(said().map(([id]) => id)).toEqual(IDS)
   })
 
-  it('in Basic on a drawing with no phases only “Add phases to this drawing” can run: the other sixteen are grey and say that the drawing has no phases yet', () => {
+  it('in Basic on a drawing with no phases only “Add phases to this drawing” can run: the other eighteen are grey and say that the drawing has no phases yet', () => {
     start(sampleDocument())
     useUI.setState({ appMode: 'basic' })
     const mine = allCommands().filter((command) => command.id.startsWith('phase.'))
@@ -316,5 +320,126 @@ describe('one choice for a whole selection', () => {
     expect(toasts().at(-1)).toMatch(/^Nothing changed: 1 connector /)
     expect(ui().selection.edgeIds).toEqual(gonePilot())
     expect(JSON.stringify(doc())).toBe(before)
+  })
+})
+
+describe('the two commands of the selected shapes that change in a later phase', () => {
+  const [TAKE_BACK, SAME] = ['phase.takeBack', 'phase.same']
+  const [REVIEW, BUILD] = [FIXTURE_MOVED.shape, 'n_build']
+  const BOTH = [REVIEW, BUILD]
+  const undoKey = () => shortcutLabel('edit.undo')
+  const namesOf = (ids: readonly ID[]) => ids.map((id) => shapeName(doc().nodes[id]))
+  const plain = ({ later: _later, ...fields }: NodeItem) => fields
+  const why = (id: string) => (isEnabled(getCommand(id)!) ? undefined : commandUnavailable(id))
+
+  /** "Review" and "Build" stand elsewhere from "Pilot" on; with `scale`, "Review" stands elsewhere again from "Scale" on. */
+  function bothMoved(scale = false): ArchDocument {
+    const drawing = phasesFixtureMoved()
+    drawing.nodes[BUILD].later = [{ from: PILOT, position: { x: -360, z: 480 } }]
+    if (scale) drawing.nodes[REVIEW].later = [...drawing.nodes[REVIEW].later!, { from: SCALE, position: { ...SCALE_SAYS } }]
+    return drawing
+  }
+
+  /** A drawing on the stage with a phase shown as a press shows it, or none, and these shapes selected. */
+  function shown(drawing: ArchDocument, phase: ID | null, shapes: ID[], connectors: ID[] = []): ArchDocument {
+    start(drawing)
+    pressPhase(phase)
+    select(shapes, connectors)
+    return doc()
+  }
+
+  /** One step of Undo gives back the same bytes, Redo takes them again, and the selection is as it was. */
+  function expectOneStep(before: ArchDocument, selection: ID[]): void {
+    const [was, is] = [JSON.stringify(before), JSON.stringify(doc())]
+    expect(is).not.toBe(was)
+    expect(ui().selection.nodeIds).toEqual(selection)
+    useDoc.getState().undo()
+    expect(JSON.stringify(doc())).toBe(was)
+    useDoc.getState().redo()
+    expect(JSON.stringify(doc())).toBe(is)
+    expect(ui().selection.nodeIds).toEqual(selection)
+  }
+
+  it('the first draws every selected shape, from the phase shown on, as the phase before draws it, in one step of Undo, and says how many are the same in every phase again', () => {
+    const before = shown(bothMoved(), PILOT, BOTH)
+    runCommand(TAKE_BACK)
+    for (const id of BOTH) {
+      expect(doc().nodes[id]).toEqual(plain(before.nodes[id]))
+      for (const phase of [TODAY, PILOT, SCALE]) expect(shapeAsOf(doc(), doc().nodes[id], phase)).toEqual(plain(before.nodes[id]))
+    }
+    expect(toasts().at(-1)).toBe(takenBackSays(namesOf(BOTH), undefined, undoKey()))
+    expectOneStep(before, BOTH)
+  })
+
+  it('the first names the phase while a later phase still changes one of the shapes, and that phase keeps what it says', () => {
+    const before = shown(bothMoved(true), PILOT, BOTH)
+    runCommand(TAKE_BACK)
+    expect(doc().nodes[REVIEW].later).toEqual([{ from: SCALE, position: SCALE_SAYS }])
+    expect(doc().nodes[BUILD]).not.toHaveProperty('later')
+    expect(toasts().at(-1)).toBe(takenBackSays(namesOf(BOTH), 'Pilot', undoKey()))
+    expectOneStep(before, BOTH)
+  })
+
+  it('the first, for one shape, is the press of “Take it back”: the same drawing and the same message', () => {
+    shown(bothMoved(), PILOT, [REVIEW])
+    runCommand(TAKE_BACK)
+    const [byCommand, said] = [JSON.stringify(doc().nodes), toasts().at(-1)]
+    shown(bothMoved(), PILOT, [REVIEW])
+    takeBack(REVIEW, PILOT)
+    expect([JSON.stringify(doc().nodes), toasts().at(-1)]).toEqual([byCommand, said])
+    expect(said).toBe(takenBackSays(namesOf([REVIEW]), undefined, undoKey()))
+  })
+
+  it.each([PILOT, SCALE])('the second makes every phase draw the selected shapes as the later phase on the stage shows them, in one step of Undo, and names that phase: %s', (phase) => {
+    const before = shown(bothMoved(true), phase, BOTH)
+    runCommand(SAME)
+    for (const id of BOTH) {
+      expect(doc().nodes[id]).not.toHaveProperty('later')
+      for (const every of [null, TODAY, PILOT, SCALE]) expect(shapeAsOf(doc(), doc().nodes[id], every)).toEqual(plain(shapeAsOf(before, before.nodes[id], phase)))
+    }
+    expect(toasts().at(-1)).toBe(sameInEverySays(namesOf(BOTH), phasesOf(before).find((one) => one.id === phase)!.name, undoKey()))
+    expectOneStep(before, BOTH)
+  })
+
+  it.each([null, TODAY])('the second, with no later phase on the stage, leaves the shapes as the file has them and takes what they change in later phases: %s', (phase) => {
+    const before = shown(bothMoved(true), phase, BOTH)
+    runCommand(SAME)
+    for (const id of BOTH) expect(doc().nodes[id]).toEqual(plain(before.nodes[id]))
+    expect(toasts().at(-1)).toBe(sameInEverySays(namesOf(BOTH), undefined, undoKey()))
+    expectOneStep(before, BOTH)
+  })
+
+  it('each counts the shapes that changed alone, and passes over a connector in the selection', () => {
+    const connector = Object.keys(phasesFixture().edges)[0]
+    shown(bothMoved(), PILOT, [REVIEW, 'n_ticket'], [connector])
+    runCommand(SAME)
+    expect(toasts().at(-1)).toBe(sameInEverySays(namesOf([REVIEW]), 'Pilot', undoKey()))
+    shown(bothMoved(), PILOT, [REVIEW, 'n_ticket'], [connector])
+    runCommand(TAKE_BACK)
+    expect(toasts().at(-1)).toBe(takenBackSays(namesOf([REVIEW]), undefined, undoKey()))
+  })
+
+  it('each says why it cannot run, in this order: no shape selected, no later phase shown, nothing of the selection changes', () => {
+    const connector = Object.keys(phasesFixture().edges)[0]
+    shown(bothMoved(), PILOT, [])
+    expect([why(TAKE_BACK), why(SAME)]).toEqual([NO_SHAPES_SELECTED, NO_SHAPES_SELECTED])
+    shown(bothMoved(), PILOT, [], [connector])
+    expect([why(TAKE_BACK), why(SAME)]).toEqual([NO_SHAPES_SELECTED, NO_SHAPES_SELECTED])
+    for (const phase of [null, TODAY]) {
+      shown(bothMoved(), phase, BOTH)
+      expect([why(TAKE_BACK), why(SAME)]).toEqual([NO_LATER_PHASE_SHOWN, undefined])
+    }
+    shown(bothMoved(), SCALE, BOTH)
+    expect([why(TAKE_BACK), why(SAME)]).toEqual([noneChangesIn('Scale'), undefined])
+    shown(bothMoved(), PILOT, BOTH)
+    expect([why(TAKE_BACK), why(SAME)]).toEqual([undefined, undefined])
+  })
+
+  it('a selection of which nothing changes leaves the document the same object, and each command is grey with its reason', () => {
+    const before = shown(bothMoved(), PILOT, ['n_ticket'])
+    expect([why(TAKE_BACK), why(SAME)]).toEqual([noneChangesIn('Pilot'), SAME_ALREADY])
+    runCommand(TAKE_BACK)
+    runCommand(SAME)
+    expect(doc()).toBe(before)
   })
 })

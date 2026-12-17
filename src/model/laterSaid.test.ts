@@ -1,11 +1,11 @@
 import { produce } from 'immer'
 import { describe, expect, it } from 'vitest'
 import { readAgain, READ_AS_WRITTEN } from '../testing/readAgain'
-import { changesFrom, takenBackFrom } from './laterSaid'
+import { changesFrom, sameInEveryPhase, takenBackFrom } from './laterSaid'
 import { phasesOf, shapeAsOf } from './phases'
 import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixture, phasesFixtureMoved, phasesFixtureTurned } from './phasesFixture'
 import { choiceOf, laterWritten } from './shapeDiffers'
-import { phasesFixtureScaleSays, SCALE_SAYS } from './testing/phaseEdits'
+import { dragged, phasesFixtureScaleSays, SCALE_SAYS } from './testing/phaseEdits'
 import type { ArchDocument, ID, LaterShape, NodeItem, Vec2 } from './types'
 
 const REVIEW = FIXTURE_MOVED.shape
@@ -206,5 +206,109 @@ describe('taking back what shapes say from a phase on', () => {
     expect(produce(noPhase, takenBackFrom([REVIEW], NO_PHASE))).toBe(noPhase)
     const text = saying(HELD[0][1])
     expect(produce(text, takenBackFrom([REVIEW], PILOT))).toBe(text)
+  })
+})
+
+/** "Review" comes in with "Pilot" and moves from "Scale" on. */
+const comesInThenMoves = (): ArchDocument => {
+  const doc = phasesFixtureScaleSays()
+  doc.nodes[REVIEW].phase = PILOT
+  return doc
+}
+/** "Review" stands elsewhere from "Pilot" on, and a connector of it is bent by hand. */
+const movedAndBent = (): ArchDocument => {
+  const doc = phasesFixtureMoved()
+  const connector = Object.values(doc.edges).find(({ source, target }) => [source.nodeId, target.nodeId].includes(REVIEW))!
+  connector.waypoints = [{ x: 60, z: 300 }]
+  return doc
+}
+/** Every field of a shape but what it says of later phases. */
+const plain = ({ later: _later, ...fields }: NodeItem): Omit<NodeItem, 'later'> => fields
+
+describe('making shapes the same in every phase', () => {
+  const SAME: ReadonlyArray<[name: string, drawing: () => ArchDocument, shapes: ID[]]> = [
+    ['a place from Pilot on', phasesFixtureMoved, [REVIEW]],
+    ['a database from Pilot on', phasesFixtureTurned, [REVIEW]],
+    ['a place from Pilot on and another from Scale on', twoPlaces, [REVIEW]],
+    ['a database from Pilot on and a move from Scale on', turnedThenMoved, [REVIEW]],
+    ['a shape that comes in with Pilot and moves from Scale on', comesInThenMoves, [REVIEW]],
+    ['the places of two shapes', twoShapes, [REVIEW, BUILD]],
+    ['a place from Pilot on, beside a connector bent by hand', movedAndBent, [REVIEW]],
+  ]
+  /** Each phase that can be handed over, and none. */
+  const HANDED: ReadonlyArray<ID | null> = [null, TODAY, PILOT, SCALE]
+
+  it.each(SAME.flatMap(([name, drawing, shapes]) => HANDED.map((phase) => [name, phase ?? 'no phase', drawing, shapes, phase] as const)))(
+    'draws each shape in every phase as the phase handed over drew it, and writes nothing else: %s, handed %s',
+    (_name, _handed, drawing, shapes, phase) => {
+      const doc = drawing()
+      const after = produce(doc, sameInEveryPhase(shapes, phase))
+      expect(after).not.toBe(doc)
+      for (const id of shapes) {
+        const was = plain(shapeAsOf(doc, doc.nodes[id], phase))
+        // (i) As of every phase, and of none, the shape is field by field what the phase handed over drew.
+        for (const every of HANDED) expect(plain(shapeAsOf(after, after.nodes[id], every))).toEqual(was)
+        // (ii) It says nothing of later phases.
+        expect(after.nodes[id]).not.toHaveProperty('later')
+        // (iii) The phase it comes in with and the phase it is gone from are as they were.
+        expect([after.nodes[id].phase, after.nodes[id].until]).toEqual([doc.nodes[id].phase, doc.nodes[id].until])
+      }
+      // (iv) Every other shape and every connector is the same object.
+      for (const id of Object.keys(doc.nodes)) if (!shapes.includes(id)) expect(after.nodes[id]).toBe(doc.nodes[id])
+      expect(after.edges).toBe(doc.edges)
+      // (v) Written and read again it says no repair and is the same text.
+      expect(readAgain(after)).toMatchObject(READ_AS_WRITTEN)
+    },
+  )
+
+  it('with no phase and with the first phase the shape of the file stays and what it says of later phases goes', () => {
+    for (const phase of [null, TODAY]) {
+      const doc = turnedThenMoved()
+      expect(produce(doc, sameInEveryPhase([REVIEW], phase)).nodes[REVIEW]).toEqual(plain(doc.nodes[REVIEW]))
+    }
+  })
+
+  it('makes the shape of the file what the phase handed over draws: its sort and its place', () => {
+    expect(produce(phasesFixtureMoved(), sameInEveryPhase([REVIEW], PILOT)).nodes[REVIEW].position).toEqual(ELSEWHERE)
+    expect(produce(phasesFixtureTurned(), sameInEveryPhase([REVIEW], SCALE)).nodes[REVIEW].concept).toBe('database')
+    expect(produce(twoPlaces(), sameInEveryPhase([REVIEW], PILOT)).nodes[REVIEW].position).toEqual(ELSEWHERE)
+    const last = produce(turnedThenMoved(), sameInEveryPhase([REVIEW], SCALE)).nodes[REVIEW]
+    expect([last.concept, last.position]).toEqual(['database', SCALE_SAYS])
+    expect(produce(turnedThenMoved(), sameInEveryPhase([REVIEW], PILOT)).nodes[REVIEW].position).toEqual(phasesFixture().nodes[REVIEW].position)
+  })
+
+  it('leaves the bend points of the file as a move of that one shape made with the first phase shown leaves them', () => {
+    const doc = movedAndBent()
+    const { x, z } = doc.nodes[REVIEW].position
+    const moved = produce(doc, dragged([REVIEW], [], { x: ELSEWHERE.x - x, z: ELSEWHERE.z - z }))
+    const same = produce(doc, sameInEveryPhase([REVIEW], PILOT))
+    expect(same.nodes[REVIEW].position).toEqual(moved.nodes[REVIEW].position)
+    expect([same.edges, moved.edges]).toEqual([doc.edges, doc.edges])
+    expect(same.edges).toBe(moved.edges)
+  })
+
+  it('leaves the document the same object for a shape that says nothing of later phases, a zone, an id that is no shape and a phase that is not there', () => {
+    const plainOne = phasesFixture()
+    for (const phase of HANDED) expect(produce(plainOne, sameInEveryPhase([REVIEW, BUILD], phase))).toBe(plainOne)
+    const moved = phasesFixtureMoved()
+    for (const phase of HANDED) {
+      expect(produce(moved, sameInEveryPhase([BUILD], phase))).toBe(moved)
+      expect(produce(moved, sameInEveryPhase(['n_nobody'], phase))).toBe(moved)
+      expect(produce(moved, sameInEveryPhase([], phase))).toBe(moved)
+    }
+    expect(produce(moved, sameInEveryPhase([REVIEW], NO_PHASE))).toBe(moved)
+    const zone = phasesFixtureMoved()
+    zone.nodes[REVIEW].kind = 'zone'
+    for (const phase of HANDED) expect(produce(zone, sameInEveryPhase([REVIEW], phase))).toBe(zone)
+  })
+
+  it.each(HELD)('throws nothing whatever memory holds, and what is held goes: %s', (_name, later) => {
+    for (const phase of HANDED) {
+      const doc = saying(later)
+      let after = doc
+      expect(() => (after = produce(doc, sameInEveryPhase([REVIEW], phase)))).not.toThrow()
+      expect(after.nodes[REVIEW]).not.toHaveProperty('later')
+      expect(readAgain(after)).toMatchObject(READ_AS_WRITTEN)
+    }
   })
 })

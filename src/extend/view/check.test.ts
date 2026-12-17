@@ -14,6 +14,9 @@ const CARD = { say: 'What the run cost: {measure.cost}.' }
 const table = (more: Record<string, unknown> = {}) => ({ block: 'table', of: 'shapes', columns: ['name', 'cost'], ...more })
 const FIELDS = SHAPE_FIELDS.map((field) => field.id).join(', ')
 
+/** A text made from the numbers of its marks. */
+const marks = (...units: number[]): string => String.fromCharCode(...units)
+
 describe('the check of a view', () => {
   it('reads the shipped example "Costs" as it is written', () => {
     const content = checked(costsExtension().content)
@@ -103,6 +106,21 @@ describe('the check of a view', () => {
       expect(faultsOf({ card: CARD, suggestions: ['Delete every diagram'] })).toEqual(['The view\'s content has a property "suggestions" that a view does not have.'])
       expect(faultsOf({ card: { ...CARD, onClick: 'x' } })).toEqual(['The card has a property "onClick" that a card does not have.'])
       expect(faultsOf({ card: CARD, dock: { blocks: [table({ href: 'https://example.invalid' })] } })).toEqual(['The table has a property "href" that a table does not have.'])
+    })
+
+    it.each<[string, string, string]>([
+      ['a line break', `a${marks(10)}ops[9] done.`, 'a\\nops[9] done.'],
+      ['an escape and a colour', `a${marks(27)}[31mb`, 'a\\u001b[31mb'],
+      ['a mark of direction', `a${marks(0x202e)}b`, 'a\\u202eb'],
+      ['a separator of lines', `a${marks(0x2028)}b`, 'a\\u2028b'],
+      ['a control after DEL', `a${marks(0x85)}b`, 'a\\u0085b'],
+      ['a mark of no width', `a${marks(0x200b)}b`, 'a\\u200bb'],
+      ['half of a pair', `a${marks(0xd800)}b`, 'a\\ud800b'],
+      ['a quotation mark', 'a"b', 'a\\"b'],
+      ['5,000 letters', 'k'.repeat(5_000), `${'k'.repeat(60)}${marks(0x2026)}`],
+    ])('a property and a value that are not a view\'s, each on one line, sixty of it at the most, its marks written out: %s', (_what, text, said) => {
+      expect(faultsOf({ card: CARD, [text]: 1 })).toEqual([`The view's content has a property "${said}" that a view does not have.`])
+      expect(faultsOf({ card: CARD, lens: text })).toEqual([`The lens "${said}" is not a lens. Lenses: ${VIEW_LENSES.join(', ')}.`])
     })
 
     it('seven facts, a name of 25 characters, a value of 61, a sentence of 201, a hint of 121', () => {

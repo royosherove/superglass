@@ -4125,6 +4125,10 @@ another place than in the phase before; the lines under "About it" in the option
 (`LaterLines`, src/ui/phases/marks.tsx). `takenBackFrom(ids, phaseId)` is the recipe of their button "Take it
 back" (`takeBack`, src/ui/phases/actions.ts): it takes the entry of that phase from each shape and leaves the
 shape as the door of a file would (`shapesSettled`), in one undo step.
+`sameInEveryPhase(ids, phaseId)`, in the same file, is the recipe that makes each shape, in the file itself, what
+one phase draws and takes what the shape says of later phases. The commands `phase.takeBack` and `phase.same`
+ask the two recipes for the selected shapes and the phase on the stage (`takeBackShown` and `sameInEvery`,
+src/ui/phases/actions.ts).
 
 `newsOf(doc, phaseId)` is what a phase brings: what comes (there as of this phase and not as of the one before),
 what leaves (the other way round; the first phase takes nothing away) and the phase's own changes, each by the
@@ -4181,7 +4185,7 @@ phase holds the stage: a corner of that frame, the bottom right until a person m
 stands there already (`chipCorner.ts`); a person drags the chip, taken anywhere but on the arrows of its picker,
 and let go it rests in the nearest corner that is free (`useChipDrag.ts`); the chip ends nothing of the stage's
 top and takes no room from a fit,
-`commands.ts` the seventeen commands `phase.*` (the window has four: `phase.window` to show it and
+`commands.ts` the nineteen commands `phase.*` (the window has four: `phase.window` to show it and
 `phase.windowHide` to hide it, each of which can run where the other cannot, `phase.windowMove` and
 `phase.windowHome`; the chip has one, `phase.chipCorner`, which takes it one corner on while the window is away), `words.ts` every sentence, and `barParts.ts` the slot other parts mount through
 (`registerBarPart`, `registerPhaseFact`, `registerClosingSlide`). `there.ts` counts what is there, `arrive.ts`
@@ -4665,8 +4669,8 @@ The cheat sheet (`src/commands/cheatsheet/model.ts`) opens, in AI factory, on a 
 ends with these eight chords, and the open view's own commands after it (`SheetSection.band`), above the other
 groups. What the filter finds is one run of sections with no band, and so is Basic's sheet.
 
-**Phases** (§4.17, §4.30) the seventeen commands `phase.start`, `phase.next`, `phase.back`, `phase.everything`,
-`phase.add`, `phase.comesIn`, `phase.leaves`, `phase.always`, `phase.rename`, `phase.earlier`, `phase.later`,
+**Phases** (§4.17, §4.30) the nineteen commands `phase.start`, `phase.next`, `phase.back`, `phase.everything`,
+`phase.add`, `phase.comesIn`, `phase.leaves`, `phase.always`, `phase.takeBack`, `phase.same`, `phase.rename`, `phase.earlier`, `phase.later`,
 `phase.remove`, `phase.window`, `phase.windowHide`, `phase.windowMove`, `phase.windowHome`, `phase.chipCorner`: group Factory, no
 key, in both interfaces. `phase.comesIn`, `phase.leaves` and `phase.always` run
 in every view; outside the view the first two open the right bar on the field's row (`keyboardOnMark` of

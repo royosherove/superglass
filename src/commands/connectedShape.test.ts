@@ -72,25 +72,25 @@ describe('adding a connected shape', () => {
   it('gives the new shape no property that this build does not know', () => {
     // Laid past the types on the style itself, as a file of a newer build lays it.
     useDoc.getState().apply((draft) => {
-      Object.assign(draft.nodes.c.style, { glow: 0.4 })
+      Object.assign(draft.nodes.c.style, { gloss: 0.4 })
     })
     select(['c'])
     const id = addConnectedShape('right')!
-    expect(node(id).style).not.toHaveProperty('glow')
+    expect(node(id).style).not.toHaveProperty('gloss')
     expect(node(id).style.fill).toBe(node('c').style.fill)
-    expect(node('c').style).toHaveProperty('glow', 0.4)
+    expect(node('c').style).toHaveProperty('gloss', 0.4)
   })
 
   it('gives the connector to the new shape no property that this build does not know', () => {
     // In Basic the new connector takes all of the look of the one that it continues.
     useUI.setState({ appMode: 'basic' })
     useDoc.getState().apply((draft) => {
-      Object.assign(draft.edges.bc.style, { glow: 0.4 })
+      Object.assign(draft.edges.bc.style, { gloss: 0.4 })
     })
     select(['c'])
     const id = addConnectedShape('right')!
-    expect(edgeInto(id).style).not.toHaveProperty('glow')
-    expect(edge('bc').style).toHaveProperty('glow', 0.4)
+    expect(edgeInto(id).style).not.toHaveProperty('gloss')
+    expect(edge('bc').style).toHaveProperty('gloss', 0.4)
   })
 
   it('connects the selected shape to the new one, on the sides that face each other', () => {

@@ -28,8 +28,8 @@ import { run } from './run'
 
 /** A text that stands in the drawing as the value of a kept property: no door but the document itself may show it. */
 const VALUE = 'SEENVALUE'
-const NAMES = ['Zoom', 'animate', 'frosted', 'glow', 'haze', 'labelSize']
-const LINE = 'Kept 6 properties this copy does not know: Zoom, animate, frosted, glow, haze, labelSize.'
+const NAMES = ['Zoom', 'animate', 'frosted', 'gloss', 'haze', 'labelSize']
+const LINE = 'Kept 6 properties this copy does not know: Zoom, animate, frosted, gloss, haze, labelSize.'
 
 /** Lays properties on an object of the drawing past its type, as a file that holds them does. */
 function lay(on: object, props: Record<string, unknown>): void {
@@ -54,12 +54,12 @@ function drawing(name: string, keeps: boolean, overlap = false): string {
   a.explodesTo = 'g_a'
   doc.diagrams = { g_a: { id: 'g_a', name: 'Inside A', layers: within.layers, groundLayerId: within.groundLayerId, views: [], nodes: { [inner.id]: inner }, edges: {} } }
   if (keeps) {
-    lay(a.style, { glow: 0.4, animate: VALUE })
-    lay(ab.style, { glow: 1, frosted: true })
+    lay(a.style, { gloss: 0.4, animate: VALUE })
+    lay(ab.style, { gloss: 1, frosted: true })
     lay(ab, { labelSize: 14 })
     lay(layer, { haze: VALUE })
     lay(doc.settings, { Zoom: 2 })
-    lay(inner.style, { glow: 0.2, animate: VALUE })
+    lay(inner.style, { gloss: 0.2, animate: VALUE })
     lay(within.layers[0], { frosted: false })
   }
   return serializeDocument(doc)
@@ -150,8 +150,8 @@ const PLACES: [place: string, of: (name: string) => Promise<string[]>][] = [
 
 describe('the one line that names what a reading kept', () => {
   it('says the names in their order, and how many', () => {
-    expect(keptSaid(keptNamed(['animate', 'frosted', 'glow']))).toBe('Kept 3 properties this copy does not know: animate, frosted, glow.')
-    expect(keptSaid(keptNamed(['glow']))).toBe('Kept 1 property this copy does not know: glow.')
+    expect(keptSaid(keptNamed(['animate', 'frosted', 'gloss']))).toBe('Kept 3 properties this copy does not know: animate, frosted, gloss.')
+    expect(keptSaid(keptNamed(['gloss']))).toBe('Kept 1 property this copy does not know: gloss.')
   })
 
   it('is not there where nothing was kept', () => {
@@ -161,16 +161,16 @@ describe('the one line that names what a reading kept', () => {
   })
 
   it('says no name that is not a plain one, and does not count it', () => {
-    const names = ['glow', 'a\u001b[31mb', 'two words', '<b>', 'x'.repeat(41)]
-    expect(keptSaid({ keptProperties: names })).toBe('Kept 1 property this copy does not know: glow.')
-    expect(keptSaid({ keptProperties: names, keptPropertiesCount: 5 })).toBe('Kept 1 property this copy does not know: glow.')
-    expect(keptSaid({ keptProperties: names, keptPropertiesCount: 9 })).toBe('Kept 5 properties this copy does not know: glow and 4 more.')
+    const names = ['gloss', 'a\u001b[31mb', 'two words', '<b>', 'x'.repeat(41)]
+    expect(keptSaid({ keptProperties: names })).toBe('Kept 1 property this copy does not know: gloss.')
+    expect(keptSaid({ keptProperties: names, keptPropertiesCount: 5 })).toBe('Kept 1 property this copy does not know: gloss.')
+    expect(keptSaid({ keptProperties: names, keptPropertiesCount: 9 })).toBe('Kept 5 properties this copy does not know: gloss and 4 more.')
   })
 
   it('believes no count that is no whole number or is less than the names that stand there', () => {
-    const line = 'Kept 2 properties this copy does not know: animate, glow.'
-    for (const count of [-1, 0, 1, 2.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 60]) expect(keptSaid({ keptProperties: ['animate', 'glow'], keptPropertiesCount: count }), String(count)).toBe(line)
-    expect(keptSaid({ keptProperties: ['animate', 'glow'], keptPropertiesCount: '7' as unknown as number })).toBe(line)
+    const line = 'Kept 2 properties this copy does not know: animate, gloss.'
+    for (const count of [-1, 0, 1, 2.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 60]) expect(keptSaid({ keptProperties: ['animate', 'gloss'], keptPropertiesCount: count }), String(count)).toBe(line)
+    expect(keptSaid({ keptProperties: ['animate', 'gloss'], keptPropertiesCount: '7' as unknown as number })).toBe(line)
   })
 })
 
@@ -347,7 +347,7 @@ describe('the server and the tools of an agent', () => {
 
   it('the text of a tool that changed a drawing ends with the line', () => {
     const applied: Parameters<typeof appliedText>[0] = { id: 'x', revision: 2, results: [], warnings: [], summary: summarize(createDocument('X')) }
-    expect(appliedText({ ...applied, keptProperties: ['animate', 'glow'] }).split('\n').slice(-2)).toEqual(['', 'Kept 2 properties this copy does not know: animate, glow.'])
+    expect(appliedText({ ...applied, keptProperties: ['animate', 'gloss'] }).split('\n').slice(-2)).toEqual(['', 'Kept 2 properties this copy does not know: animate, gloss.'])
     expect(appliedText({ ...applied, keptProperties: [] })).not.toContain('Kept')
     // A server of an earlier version says no list.
     expect(appliedText(applied)).not.toContain('Kept')

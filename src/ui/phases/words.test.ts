@@ -7,7 +7,7 @@ import type { PhaseNewsList } from '../../model/phases'
 import { kindName } from '../../model/shapeWords'
 import { expectNameSaidSafely, UNSEEN_NAME, UNSEEN_NAME_SAID } from '../../testing/namesSaid'
 import { changedToast } from '../turnInto/words'
-import { changesFromSays, TAKE_IT_BACK, takenBackSays } from './words'
+import { changesFromSays, HINTS, NO_LATER_PHASE_SHOWN, NO_SHAPES_SELECTED, noneChangesIn, SAME_ALREADY, sameInEverySays, TAKE_IT_BACK, takenBackSays } from './words'
 import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromPhaseOnSays, fromTheFirstSays, goneFrom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedFromPhaseOnSays, ownColoursSays, sameAgainSays, stillFromSays, movedInEveryPhaseSays, placesGo, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, saidAsOfPhase, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW } from './words'
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
@@ -522,5 +522,56 @@ describe('the lines of the options of a shape that changes from a later phase on
     }
     expect(takenBackSays('W'.repeat(40), 'W'.repeat(40), 'Ctrl+Z')).toBe(`${'W'.repeat(35)}… no longer changes from “${'W'.repeat(31)}…” on. Ctrl+Z turns it back.`)
     expect(takenBackSays('W'.repeat(40), 'W'.repeat(40), 'Ctrl+Z')).toHaveLength(120)
+  })
+})
+
+describe('the words of the two commands of shapes that change in a later phase', () => {
+  const of = (...codes: number[]): string => String.fromCodePoint(...codes)
+
+  it('say for several shapes how many no longer change from the phase on, or are the same in every phase again', () => {
+    expect(takenBackSays(['Review', 'Build', 'Ship'], 'Pilot', 'Ctrl+Z')).toBe('3 shapes no longer change from “Pilot” on. Ctrl+Z turns it back.')
+    expect(takenBackSays(['Review', 'Build', 'Ship'], undefined, 'Ctrl+Z')).toBe('3 shapes are the same in every phase again. Ctrl+Z turns it back.')
+    // One shape in a list is the one shape by its name: the message of the button, to the letter.
+    expect(takenBackSays(['Review'], 'Pilot', 'Ctrl+Z')).toBe(takenBackSays('Review', 'Pilot', 'Ctrl+Z'))
+  })
+
+  it('say that every phase now draws the shapes as the phase shows them or, with no later phase shown, that they are the same in every phase again', () => {
+    expect(sameInEverySays(['Review'], 'Pilot', 'Ctrl+Z')).toBe('Review is now drawn in every phase as “Pilot” shows it. Ctrl+Z turns it back.')
+    expect(sameInEverySays(['Review', 'Build', 'Ship'], 'Pilot', 'Ctrl+Z')).toBe('3 shapes are now drawn in every phase as “Pilot” shows them. Ctrl+Z turns it back.')
+    expect(sameInEverySays(['Review'], undefined, 'Ctrl+Z')).toBe(takenBackSays('Review', undefined, 'Ctrl+Z'))
+    expect(sameInEverySays(['Review', 'Build', 'Ship'], undefined, undefined)).toBe('3 shapes are the same in every phase again. Undo turns it back.')
+  })
+
+  it('say each message in 120 letters at the most with its key written out, whatever the names', () => {
+    const names = [
+      'W'.repeat(40),
+      // A mark that turns the direction of writing, a letter under a column of marks, an emoji of several parts.
+      `${of(0x202e)}weiveR`.repeat(12),
+      `R${of(0x0301).repeat(60)}eview`,
+      of(0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467, 0x200d, 0x1f466).repeat(30),
+      of(0x201d).repeat(40),
+      // Forty letters that each take two places.
+      of(0x1f600).repeat(40),
+    ]
+    for (const shape of names) {
+      for (const phase of names) {
+        for (const shapes of [[shape], Array.from({ length: 500 }, () => shape)]) {
+          for (const said of [takenBackSays(shapes, phase, 'Ctrl+Shift+Z'), sameInEverySays(shapes, phase, 'Ctrl+Shift+Z'), sameInEverySays(shapes, undefined, 'Ctrl+Shift+Z')]) {
+            expect(said.length).toBeLessThanOrEqual(120)
+            expect(said).not.toContain(of(0x202e))
+            expect(said.endsWith(' Ctrl+Shift+Z turns it back.')).toBe(true)
+          }
+        }
+      }
+    }
+  })
+
+  it('say why a command cannot run in one short sentence with no full stop, the phase between its marks and never a raw mark of direction', () => {
+    expect(noneChangesIn('Pilot')).toBe('No selected shape changes in “Pilot”')
+    expect(noneChangesIn(`${of(0x202e)}tolip`)).not.toContain(of(0x202e))
+    for (const said of [NO_SHAPES_SELECTED, NO_LATER_PHASE_SHOWN, SAME_ALREADY, noneChangesIn('W'.repeat(40)), HINTS.takeBack, HINTS.same]) {
+      expect(said.endsWith('.')).toBe(false)
+      expect(said.length).toBeLessThanOrEqual(80)
+    }
   })
 })

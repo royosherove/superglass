@@ -1,10 +1,10 @@
 import { flushSync } from 'react-dom'
 import { currentDoc, toast } from '../../commands/context'
 import { runCommand, shortcutLabel } from '../../commands/registry'
-import { changesFrom, takenBackFrom } from '../../model/laterSaid'
+import { changesFrom, sameInEveryPhase, takenBackFrom } from '../../model/laterSaid'
 import { phasesOf, planRemovePhase, planSetPhaseOf } from '../../model/phases'
 import type { MergeInto, PhaseInput } from '../../model/phases'
-import type { ID, Phase } from '../../model/types'
+import type { ArchDocument, ID, Phase } from '../../model/types'
 import { showPropertiesRow } from '../../scene/overlay/showProperties'
 import { useDoc } from '../../store/docStore'
 import { isEdgeShown, isNodeShown } from '../../store/selectors'
@@ -14,11 +14,11 @@ import { unfold } from '../factory/build/panel/fieldParts'
 import { FACTORY_VIEW_INFO } from '../factory/views'
 import { shapeName } from '../wrap/words'
 import { chipCornerNow, nextRound } from './chipCorner'
-import { staysHereForPhases, inViewOfPhases, phaseHoldsIn, VIEW_OF_PHASES } from './hold'
+import { staysHereForPhases, inViewOfPhases, phaseHoldsIn, phaseOnStage, VIEW_OF_PHASES } from './hold'
 import { askRemoval, freshSettled, keyboardOnBar, MARK_ROW, nameFresh, rename, showFirstCard } from './store'
 import type { Mark } from './store'
 import { placeWindow, seatChip, showWindow, usePhasesWindow } from './windowKept'
-import { AS_IT_WAS, atTheEnd, FIRST_NAMES, leftAsItWas, nextName, nowAlways, nowComeInWith, nowGoneFrom, refusalSays, removedSays, takenBackSays } from './words'
+import { AS_IT_WAS, atTheEnd, FIRST_NAMES, leftAsItWas, nextName, nowAlways, nowComeInWith, nowGoneFrom, refusalSays, removedSays, sameInEverySays, takenBackSays } from './words'
 import type { MarksSaid } from './words'
 
 /**
@@ -298,16 +298,62 @@ export function thereAlways(): void {
   setMarks(selected(), { phase: null, until: null }, nowAlways, () => undefined)
 }
 
+/** True while a shape or a zone is selected: a command of shapes passes over the connectors. */
+export function hasShapesSelected(): boolean {
+  return selected().nodes.length > 0
+}
+
+/** The later phase that the stage draws: none with the first phase shown, with all phases at once and in a view that draws every phase. */
+export function laterPhaseOnStage(): Phase | undefined {
+  const phase = phaseOnStage()
+  return phase !== undefined && phase.id !== phasesOf(currentDoc())[0]?.id ? phase : undefined
+}
+
+/** True where a selected shape changes from this phase on or, with no phase named, from any later phase on. */
+export function selectionChanges(phase?: Phase): boolean {
+  const doc = currentDoc()
+  return selected().nodes.some((id) => changesFrom(doc, id).some((change) => phase === undefined || change.phase.id === phase.id))
+}
+
 /**
- * Takes back what one shape says from a phase on: from that phase on it is drawn as the phase before draws it.
- * One undo step, which writes the file itself whichever phase is shown, and a message that names the phase
- * while a later phase still says something of the shape.
+ * THE ONE ROAD of an act that writes what shapes say of later phases: one `apply`, so one undo step, which
+ * writes the file itself whichever phase is shown, and one message about the shapes that it changed (`say`:
+ * handed their names). Nothing is said where nothing changed.
  */
-export function takeBack(shapeId: ID, phaseId: ID): void {
+function writeLater(ids: readonly ID[], recipe: (draft: ArchDocument) => void, say: (names: string[], changed: ID[]) => string): void {
   const before = currentDoc()
-  const phase = phasesOf(before).find((one) => one.id === phaseId)
-  useDoc.getState().apply(takenBackFrom([shapeId], phaseId))
+  useDoc.getState().apply(recipe)
   const after = currentDoc()
-  if (after === before || phase === undefined) return
-  toast(takenBackSays(shapeName(after.nodes[shapeId]), changesFrom(after, shapeId).length > 0 ? phase.name : undefined, shortcutLabel('edit.undo')))
+  const changed = ids.filter((id) => after.nodes[id] !== before.nodes[id])
+  if (changed.length > 0) toast(say(changed.map((id) => shapeName(after.nodes[id])), changed))
+}
+
+/**
+ * Takes back what these shapes say from a phase on: from that phase on each is drawn as the phase before draws
+ * it. The message names the phase while a later phase still says something of one of them.
+ */
+function takeBackFrom(ids: readonly ID[], phase: Phase): void {
+  writeLater(ids, takenBackFrom(ids, phase.id), (names, changed) => {
+    const still = changed.some((id) => changesFrom(currentDoc(), id).length > 0)
+    return takenBackSays(names, still ? phase.name : undefined, shortcutLabel('edit.undo'))
+  })
+}
+
+/** The press of "Take it back" in the options of one shape. */
+export function takeBack(shapeId: ID, phaseId: ID): void {
+  const phase = phasesOf(currentDoc()).find((one) => one.id === phaseId)
+  if (phase) takeBackFrom([shapeId], phase)
+}
+
+/** That press for every selected shape and the later phase on the stage. */
+export function takeBackShown(): void {
+  const phase = laterPhaseOnStage()
+  if (phase) takeBackFrom(selected().nodes, phase)
+}
+
+/** Every phase then draws the selected shapes as the later phase on the stage shows them; with none on the stage, as the file has them. */
+export function sameInEvery(): void {
+  const phase = laterPhaseOnStage()
+  const ids = selected().nodes
+  writeLater(ids, sameInEveryPhase(ids, phase?.id ?? null), (names) => sameInEverySays(names, phase?.name, shortcutLabel('edit.undo')))
 }

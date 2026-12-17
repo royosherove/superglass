@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Two new commands for shapes that move or change shape in a later phase: "Take back what changes in this
+  phase", and "Draw the selected shapes the same in every phase", which makes every phase draw them as they are
+  shown now. Find them in the list of commands or, on such a shape, under "More" in the right-click menu.
 - In the simple UI, while you watch a run, Ctrl+Alt+. (Option+Cmd+. on a Mac), the key that goes round the parts
   of the window, lands on Play in the run bar, whatever is selected. Left and Right reach the other buttons and
   Tab the time line. With the watch window open, one more press goes into the window.

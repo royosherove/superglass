@@ -59,3 +59,23 @@ export function takenBackFrom(ids: readonly ID[], phaseId: ID): (draft: ArchDocu
     shapesSettled(taken)(draft)
   }
 }
+
+/**
+ * The recipe that makes these shapes the same in every phase: each becomes, in the file itself, what one phase
+ * draws (`shapeAsOf`: its sort with all that a change of sort lays on it, and where it stands), and what it says
+ * of later phases goes whole. With no phase, and with the first, the shape of the file stays and what it says
+ * goes. It writes no connector: the bend points of the file stay as a move of one shape leaves them. It writes
+ * nothing for a shape that says nothing of later phases, for a zone, for a phase that is not there and for an id
+ * that is no shape.
+ */
+export function sameInEveryPhase(ids: readonly ID[], phaseId: ID | null): (draft: ArchDocument) => void {
+  return (draft) => {
+    if (phaseId !== null && !ranksOf(phasesOf(draft)).has(phaseId)) return
+    for (const id of ids) {
+      const shape = draft.nodes[id]
+      if (shape === undefined || shape.kind === 'zone' || shape.later === undefined) continue
+      const { later: _later, ...drawn } = shapeAsOf(draft, shape, phaseId)
+      draft.nodes[id] = drawn
+    }
+  }
+}

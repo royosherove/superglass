@@ -453,6 +453,14 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: 'The command of the roadmap is asked for by "timeline" and by "what changes" (wordings of ./alsoSaid.ts), and each led with another row before it came: the dock of a run, the trace in Observe, the view Observe in Basic; the comparison of two runs, and in Simulate the what-if. Those rows lead again and the command stands right under them.',
   },
   {
+    aside: 'phase.takeBack',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['what changes'],
+    inBasicToo: true,
+    why: 'The title of the command that takes back what shapes change in a phase says "what changes": in Basic, where every row that the two words find waits, it would lead them. The row that led leads again, with the command of the roadmap right under it, and this command stands under both.',
+  },
+  {
     aside: 'phase.comesIn',
     for: THE_ROW_UNDER_IT,
     when: 'whether or not the other can run',
@@ -1260,6 +1268,12 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     commands: ['roadmap.show'],
     words: ['roadmap', 'timeline', 'changes', 'plan', 'numbers', 'compare', 'done'],
     why: 'The command that shows the roadmap of a drawing in phases is found by everyday words ("timeline", "phases", "what", "changes", "plan", "lead", "time", "cost", "table", "show"). It stands behind until "roadmap", "timeline" or "changes" is typed whole: every other typing leads with what it led with, and "roadmap", for which nothing was found, leads with it; for the two other words it is asked and stands under the row that led (its pair).',
+  },
+  {
+    commands: ['phase.takeBack', 'phase.same'],
+    words: ['back', 'same'],
+    alsoWhileItCannotRun: true,
+    why: 'The two commands of the selected shapes that change in a later phase say everyday words in their titles ("take", "what changes", "draw", "selected shapes", "every phase") beside the phases’ own, and each can run only on such a selection. They stand behind until "back" or "same" is typed whole, as a title typed out does, and while they cannot run: every other typing leads with what it led with.',
   },
   {
     commands: ['phase.start', 'phase.next', 'phase.back', 'phase.everything', 'phase.add', 'phase.comesIn', 'phase.leaves', 'phase.always', 'phase.rename', 'phase.earlier', 'phase.later', 'phase.remove'],

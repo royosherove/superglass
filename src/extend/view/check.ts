@@ -1,3 +1,4 @@
+import { show } from '../../api/fields'
 import type { MeasureId } from '../../model/types'
 import type { FactsBlock, RowsOf, TableBlock, ViewBlock, ViewCard, ViewContent, ViewFact, ViewOrder, ViewPlates, ViewPlays, ViewWhere } from './types'
 import { BLOCKS_BUILT, fieldOf, fieldsOf, PLACE, PLACES, ROWS_BUILT, SHAPE_MEASURES, VIEW_BLOCKS, VIEW_ICONS, VIEW_LENSES, VIEW_LIMITS, VIEW_MEASURES } from './vocabulary'
@@ -34,9 +35,9 @@ function sortOf(value: unknown): string {
   return 'an object'
 }
 
-/** A value as a sentence shows it: a text in quotes and cut short, a number as it is, anything else by its sort. */
+/** A value as a sentence shows it: a text as `show` names one (in quotes, short, on one line, its marks written out), a number as it is, anything else by its sort. */
 function shown(value: unknown): string {
-  if (typeof value === 'string') return JSON.stringify(value.length > 40 ? `${value.slice(0, 40)}…` : value)
+  if (typeof value === 'string') return show(value)
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
   return sortOf(value)
 }

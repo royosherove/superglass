@@ -750,9 +750,9 @@ describe('style', () => {
     beforeEach(() => {
       useDoc.getState().apply((draft) => {
         Object.assign(draft.nodes.a.style, { fromSource: 'march' })
-        Object.assign(draft.nodes.b.style, { glow: 0.4 })
+        Object.assign(draft.nodes.b.style, { gloss: 0.4 })
         Object.assign(draft.edges.ab.style, { fromSource: 'march' })
-        Object.assign(draft.edges.bc.style, { glow: 0.4 })
+        Object.assign(draft.edges.bc.style, { gloss: 0.4 })
       })
       select(['a'], ['ab'])
       press('Alt+Mod+C')
@@ -771,13 +771,13 @@ describe('style', () => {
 
     it('a paste leaves the shape its own, and gives it none of the source', () => {
       press('Alt+Mod+V')
-      expect(node('b').style).toEqual({ ...heldShapeStyle(), glow: 0.4 })
+      expect(node('b').style).toEqual({ ...heldShapeStyle(), gloss: 0.4 })
       expect(node('a').style).toHaveProperty('fromSource', 'march')
     })
 
     it('a paste leaves the connector its own, and gives it none of the source', () => {
       press('Alt+Mod+V')
-      expect(edge('bc').style).toEqual({ ...heldConnectorLook()?.style, glow: 0.4 })
+      expect(edge('bc').style).toEqual({ ...heldConnectorLook()?.style, gloss: 0.4 })
       expect(edge('ab').style).toHaveProperty('fromSource', 'march')
     })
   })

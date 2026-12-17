@@ -28,6 +28,18 @@ const example = (id: string) => {
 describe('what a view would show, as text', () => {
   const content = checked(costsExtension().content)
 
+  it('says the scenario and each title between quotation marks on one line, their marks written out', () => {
+    const ran = ranOnExample('ticket-to-pull-request')
+    const filled = fill(content, { run: ran.run, reader: ran.reader, graph: ran.graph, doc: ran.doc, scenario: ran.scenario, at: 0 })
+    const name = `a${String.fromCharCode(10)}b ${String.fromCharCode(0x202e)}"c"`
+    const said = '"a\\nb \\u202e\\"c\\""'
+    const dock = filled.dock && { ...filled.dock, title: name, blocks: filled.dock.blocks.map((block) => ({ ...block, title: name })) }
+    const lines = linesOf({ ...filled, scenario: name, dock })
+    expect(lines[0]).toBe(`On the scenario ${said}, the whole run:`)
+    expect(lines.filter((line) => line.startsWith('Dock')).map((line) => line.split(', a table')[0])).toEqual([`Dock ${said} ${said}`])
+    expect(lines.filter((line) => line.includes(String.fromCharCode(10)) || line.includes(String.fromCharCode(0x202e)))).toEqual([])
+  })
+
   it('says the card\'s sentence, each fact, the table\'s head and its first eight rows, and each plate', () => {
     const ran = ranOnExample('ticket-to-pull-request')
     const lines = shows(content, ran.doc)

@@ -1,4 +1,4 @@
-import { closest, show } from '../../api/fields'
+import { closest, show, showWhole } from '../../api/fields'
 import { readFactory, readRun, simulate } from '../../factory/engine'
 import { formatCount } from '../../factory/words'
 import { flattenToRoot } from '../../model/diagrams'
@@ -35,7 +35,7 @@ function isDrawing(doc: unknown): doc is ArchDocument {
 }
 
 function blockLines(block: FilledBlock, place: string): string[] {
-  const title = block.title === null ? '' : ` "${block.title}"`
+  const title = block.title === null ? '' : ` ${showWhole(block.title)}`
   if (block.block === 'facts') return [`${place}${title}, facts:`, ...block.facts.map((fact) => `  ${fact.name}: ${fact.value}`)]
   const rows = block.rows.slice(0, ROWS_SHOWN)
   const count = block.count === 1 ? '1 row' : `${formatCount(block.count)} rows`
@@ -49,9 +49,9 @@ function blockLines(block: FilledBlock, place: string): string[] {
 /** What `fill` answered, as lines of text. With nothing to read: one sentence. */
 export function linesOf(filled: Filled): string[] {
   if (filled.empty !== null) return [`${filled.empty.title} ${filled.empty.hint}`]
-  const lines = [`On the scenario "${filled.scenario}", the whole run:`, `Card: ${filled.card.say}`]
+  const lines = [`On the scenario ${showWhole(filled.scenario)}, the whole run:`, `Card: ${filled.card.say}`]
   for (const fact of filled.card.facts) lines.push(`  ${fact.name}: ${fact.value}`)
-  if (filled.dock) filled.dock.blocks.forEach((block, at) => lines.push(...blockLines(block, at === 0 && filled.dock?.title ? `Dock "${filled.dock.title}"` : 'Dock')))
+  if (filled.dock) filled.dock.blocks.forEach((block, at) => lines.push(...blockLines(block, at === 0 && filled.dock?.title ? `Dock ${showWhole(filled.dock.title)}` : 'Dock')))
   if (filled.panel) for (const block of filled.panel.blocks) lines.push(...blockLines(block, 'Side tab'))
   for (const plate of filled.plates) lines.push(`Plate on ${plate.title}: ${plate.text}`)
   if (filled.plates.length > 0) lines.push(`Lit: ${filled.plates.map((plate) => plate.on).join(', ')}.`)

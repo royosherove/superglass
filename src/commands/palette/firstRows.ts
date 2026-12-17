@@ -1183,7 +1183,7 @@ const THE_ROADMAPS_PHRASES: FirstRows[] = [
   { typed: 'what changes', state: 'OBSERVE', first: ['run.compare', 'roadmap.show'], greyed: ['run.compare'], rule: UNDER_WHAT_LED_FOR_THE_ROADMAP },
   { typed: 'what changes', state: 'BOTTLENECK', first: ['run.compare', 'roadmap.show'], greyed: ['run.compare'], rule: UNDER_WHAT_LED_FOR_THE_ROADMAP },
   { typed: 'what changes', state: 'B1', first: ['run.compare', 'roadmap.show'], greyed: ['run.compare'], rule: UNDER_WHAT_LED_FOR_THE_ROADMAP },
-  { typed: 'what changes', state: 'BASIC', first: ['run.compare', 'roadmap.show'], greyed: ['run.compare', 'roadmap.show'], rule: UNDER_WHAT_LED_FOR_THE_ROADMAP },
+  { typed: 'what changes', state: 'BASIC', first: ['run.compare', 'roadmap.show', 'phase.takeBack'], greyed: ['run.compare', 'roadmap.show', 'phase.takeBack'], rule: UNDER_WHAT_LED_FOR_THE_ROADMAP },
 ]
 
 /** “comes in with”: the row that says what a thing is leads, as it did; the phases' command that is asked by the words, second. */

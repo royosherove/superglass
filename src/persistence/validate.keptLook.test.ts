@@ -39,11 +39,11 @@ function withProps(path: Path, props: Raw): Raw {
 
 describe.each(KEEPERS)('a property nobody knows on $noun', ({ noun, path }) => {
   it.each(KEPT_VALUES)('is read and written back as it was: %s', (_kind, value) => {
-    const { doc, warnings, repairs } = expectSound(withProps(path, { glow: value }))
-    expect(at(doc, ...path).glow).toBe(value)
+    const { doc, warnings, repairs } = expectSound(withProps(path, { gloss: value }))
+    expect(at(doc, ...path).gloss).toBe(value)
     expect(warnings).toEqual([])
     expect(repairs).toBe(0)
-    expect(at(JSON.parse(serializeDocument(doc)), ...path).glow).toBe(value)
+    expect(at(JSON.parse(serializeDocument(doc)), ...path).gloss).toBe(value)
   })
 
   it.each([
@@ -57,9 +57,9 @@ describe.each(KEEPERS)('a property nobody knows on $noun', ({ noun, path }) => {
     ['a text with a zero-width space', 'ab\u200bcd'],
     ['a number that is not finite', Number.POSITIVE_INFINITY],
   ])('leaves out and says %s', (_what, value) => {
-    const { doc, warnings } = expectSound(withProps(path, { glow: value }))
-    expect(at(doc, ...path)).not.toHaveProperty('glow')
-    expect(warnings).toEqual([ignored('glow', noun)])
+    const { doc, warnings } = expectSound(withProps(path, { gloss: value }))
+    expect(at(doc, ...path)).not.toHaveProperty('gloss')
+    expect(warnings).toEqual([ignored('gloss', noun)])
   })
 
   it.each([
@@ -99,8 +99,8 @@ describe.each(KEEPERS)('a property nobody knows on $noun', ({ noun, path }) => {
   })
 
   it('reads negative zero as zero', () => {
-    const { doc } = expectSound(withProps(path, { glow: -0 }))
-    expect(Object.is(at(doc, ...path).glow, 0)).toBe(true)
+    const { doc } = expectSound(withProps(path, { gloss: -0 }))
+    expect(Object.is(at(doc, ...path).gloss, 0)).toBe(true)
   })
 })
 
@@ -110,13 +110,13 @@ describe('a property nobody knows', () => {
     const inside = at(input, 'diagrams', 'g_inside')
     const shape = Object.keys(at(inside, 'nodes'))[0]
     const connector = Object.keys(at(inside, 'edges'))[0]
-    at(inside, 'nodes', shape, 'style').glow = 0.4
+    at(inside, 'nodes', shape, 'style').gloss = 0.4
     at(inside, 'edges', connector, 'style').animate = 'march'
     at(inside, 'edges', connector).labelSize = 14
     at(inside, 'layers', 0).frosted = true
     const { doc, warnings } = expectSound(input)
     const read = at(doc, 'diagrams', 'g_inside')
-    expect(at(read, 'nodes', shape, 'style').glow).toBe(0.4)
+    expect(at(read, 'nodes', shape, 'style').gloss).toBe(0.4)
     expect(at(read, 'edges', connector, 'style').animate).toBe('march')
     expect(at(read, 'edges', connector).labelSize).toBe(14)
     expect(at(read, 'layers', 0).frosted).toBe(true)
@@ -125,7 +125,7 @@ describe('a property nobody knows', () => {
 
   it('is no repair: a file whose only strangeness is such properties reads with no warning, the first time and after', () => {
     const input = full()
-    for (const { path } of KEEPERS) Object.assign(at(input, ...path), { glow: 0.4, fill2: '#102030', labelSize: 14, animate: 'march' })
+    for (const { path } of KEEPERS) Object.assign(at(input, ...path), { gloss: 0.4, fill2: '#102030', labelSize: 14, animate: 'march' })
     const first = parseDocument(input)
     expect(first.warnings).toEqual([])
     expect(first.repairs).toBe(0)
@@ -147,10 +147,10 @@ describe('a property nobody knows', () => {
       { noun: 'the diagram', path: [] },
     ]
     const input = full()
-    for (const { path } of others) at(input, ...path).glow = 0.4
+    for (const { path } of others) at(input, ...path).gloss = 0.4
     const { doc, warnings } = expectSound(input)
-    expect(JSON.stringify(doc)).not.toContain('glow')
-    expect([...warnings].sort()).toEqual(others.map(({ noun }) => ignored('glow', noun)).sort())
+    expect(JSON.stringify(doc)).not.toContain('gloss')
+    expect([...warnings].sort()).toEqual(others.map(({ noun }) => ignored('gloss', noun)).sort())
   })
 
   it('is never a property the reader knows with a value it cannot use', () => {
@@ -188,13 +188,13 @@ describe('the reader names what it kept', () => {
   /** The full fixture with kept properties on all six objects of the main diagram and on four objects inside a shape. */
   function keeping(): Raw {
     const input = full()
-    for (const { path } of KEEPERS) Object.assign(at(input, ...path), { glow: 0.4, animate: 'march' })
+    for (const { path } of KEEPERS) Object.assign(at(input, ...path), { gloss: 0.4, animate: 'march' })
     at(input, 'settings').Zoom = 2
     const inside = at(input, 'diagrams', 'g_inside')
     const shape = Object.keys(at(inside, 'nodes'))[0]
     const connector = Object.keys(at(inside, 'edges'))[0]
     at(inside, 'nodes', shape, 'style').frosted = true
-    at(inside, 'edges', connector, 'style').glow = 1
+    at(inside, 'edges', connector, 'style').gloss = 1
     at(inside, 'edges', connector).labelSize = 14
     at(inside, 'layers', 0).haze = 'low'
     return input
@@ -202,7 +202,7 @@ describe('the reader names what it kept', () => {
 
   it('each name once, in the order of the names, from all six objects and from inside a shape', () => {
     const read = parseDocument(keeping())
-    expect(read.kept).toEqual(['Zoom', 'animate', 'frosted', 'glow', 'haze', 'labelSize'])
+    expect(read.kept).toEqual(['Zoom', 'animate', 'frosted', 'gloss', 'haze', 'labelSize'])
     // Naming them is no repair and no warning.
     expect(read.warnings).toEqual([])
     expect(read.repairs).toBe(0)
@@ -212,14 +212,14 @@ describe('the reader names what it kept', () => {
   it('and names nothing for a drawing that keeps nothing', () => {
     expect(parseDocument(full()).kept).toEqual([])
     // What is left out is said as a warning, and is not among the names of what was kept.
-    const left = parseDocument(withProps(['settings'], { label_size: 14, glow: { deep: true } }))
+    const left = parseDocument(withProps(['settings'], { label_size: 14, gloss: { deep: true } }))
     expect(left.kept).toEqual([])
     expect(left.warnings).toHaveLength(2)
   })
 
   it('and never a value', () => {
-    const read = parseDocument(withProps(['nodes', 'n_a', 'style'], { animate: 'SEENVALUE', glow: 123456789, frosted: true }))
-    expect(read.kept).toEqual(['animate', 'frosted', 'glow'])
+    const read = parseDocument(withProps(['nodes', 'n_a', 'style'], { animate: 'SEENVALUE', gloss: 123456789, frosted: true }))
+    expect(read.kept).toEqual(['animate', 'frosted', 'gloss'])
     expect(JSON.stringify(read.kept)).not.toMatch(/SEENVALUE|123456789|true/)
   })
 
@@ -279,9 +279,9 @@ describe('a mark that no eye sees', () => {
   const style: Path = ['nodes', 'n_a', 'style']
 
   it.each(UNSEEN)('in a text is not kept: %s', (_what, code) => {
-    const { doc, warnings, kept } = expectSound(withProps(style, { glow: `a${text(code)}b` }))
-    expect(at(doc, ...style)).not.toHaveProperty('glow')
-    expect(warnings).toEqual([ignored('glow', 'the style of a shape')])
+    const { doc, warnings, kept } = expectSound(withProps(style, { gloss: `a${text(code)}b` }))
+    expect(at(doc, ...style)).not.toHaveProperty('gloss')
+    expect(warnings).toEqual([ignored('gloss', 'the style of a shape')])
     expect(kept).toEqual([])
   })
 
@@ -291,17 +291,17 @@ describe('a mark that no eye sees', () => {
   })
 
   it.each(ORDINARY)('is in no ordinary text, which is kept and quoted as it is written: %s', (_what, written) => {
-    const read = expectSound(withProps(style, { glow: written }))
-    expect(at(read.doc, ...style).glow).toBe(written)
+    const read = expectSound(withProps(style, { gloss: written }))
+    expect(at(read.doc, ...style).gloss).toBe(written)
     expect(read.warnings).toEqual([])
-    expect(at(JSON.parse(serializeDocument(read.doc)), ...style).glow).toBe(written)
+    expect(at(JSON.parse(serializeDocument(read.doc)), ...style).gloss).toBe(written)
     expect(expectSound(withProps(['nodes', 'n_a'], { [written]: 14 })).warnings).toEqual([ignored(written, 'a shape')])
   })
 
   it.each(WITH_A_MARK)('is in some ordinary texts, which are then not kept, and quoted with a space for it: %s', (_what, written, said) => {
-    const { doc, warnings } = expectSound(withProps(style, { glow: written }))
-    expect(at(doc, ...style)).not.toHaveProperty('glow')
-    expect(warnings).toEqual([ignored('glow', 'the style of a shape')])
+    const { doc, warnings } = expectSound(withProps(style, { gloss: written }))
+    expect(at(doc, ...style)).not.toHaveProperty('gloss')
+    expect(warnings).toEqual([ignored('gloss', 'the style of a shape')])
     expect(expectSound(withProps(['nodes', 'n_a'], { [written]: 14 })).warnings).toEqual([ignored(said, 'a shape')])
   })
 
@@ -347,7 +347,7 @@ describe('serializeDocument writes a property nobody knows', () => {
 
   it('and gives back the document that is in memory', () => {
     const doc = parseDocument(full()).doc
-    for (const { path } of KEEPERS) Object.assign(at(doc, ...path), { glow: 0.4, fill2: '#102030', frosted: true })
+    for (const { path } of KEEPERS) Object.assign(at(doc, ...path), { gloss: 0.4, fill2: '#102030', frosted: true })
     const back = parseDocument(serializeDocument(doc))
     expect(back.doc).toEqual(doc)
     expect(back.warnings).toEqual([])

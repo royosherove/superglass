@@ -44,6 +44,8 @@ export const TITLES = {
   comesIn: 'Selected shapes come in with a phase…',
   leaves: 'Selected shapes are gone from a phase…',
   always: 'Selected shapes are there in every phase',
+  takeBack: 'Take back what changes in this phase',
+  same: 'Draw the selected shapes the same in every phase',
   rename: 'Rename this phase',
   earlier: 'Move this phase earlier',
   later: 'Move this phase later',
@@ -60,6 +62,8 @@ export const HINTS = {
   comesIn: 'They are not drawn before the phase you choose',
   leaves: 'They are not drawn from the phase you choose on',
   always: 'From the first phase on, and gone from none',
+  takeBack: 'Selected shapes are then drawn as in the phase before',
+  same: 'Every phase draws them as shown now',
   rename: 'Types a new name for the phase in hand',
   earlier: 'Moves the phase in hand one place towards the first',
   later: 'Moves the phase in hand one place towards the last',
@@ -105,6 +109,9 @@ export const WINDOW = {
 export const NO_PHASES = 'This drawing has no phases yet'
 export const NO_PHASE_IN_HAND = 'Choose a phase first'
 export const NOTHING_SELECTED = 'Select shapes or connectors first'
+export const NO_SHAPES_SELECTED = 'Select shapes first'
+export const NO_LATER_PHASE_SHOWN = 'Show a later phase first'
+export const SAME_ALREADY = 'The selected shapes are the same in every phase already'
 /** The view of phases as a sentence names it: by its tab. */
 const THE_TAB = 'the tab “Phases”'
 export const OPEN_PHASES_FIRST = `Open ${THE_TAB} first`
@@ -291,17 +298,48 @@ export const TAKE_IT_BACK = 'Take it back'
 const TAKEN_BACK_MOST = 120
 
 /**
- * Said after "Take it back": the shape by its name with no marks round it, then that it no longer changes from
- * the phase on or, where nothing of a later phase is left (`phase` undefined), that it is the same in every
- * phase again; then the key that turns it back (`undoKey`: Undo's key as the page prints it; where it prints
- * none the command is named). 120 letters at the most whatever the two names.
+ * A message about shapes that Undo turns back: one shape by its name with no marks round it, several by their
+ * count; then what became of them (`what`, said of one or of several, with the room that a phase's name has
+ * in it); then the key that turns it back (`undoKey`: Undo's key as the page prints it; where it prints none
+ * the command is named). 120 letters at the most whatever the names: the name of the shape gives its letters
+ * first, then the name of the phase.
  */
-export function takenBackSays(name: string, phase: string | undefined, undoKey: string | undefined): string {
-  const say = (short: string): string => `${nameOnOneLine(short)} ${phase === undefined ? sameAgainSays(true) : `no longer changes from ${nameInRoom(phase)} on.`} ${undoKey ?? 'Undo'} turns it back.`
-  for (let room = Math.max(1, TAKEN_BACK_MOST - say('').length); ; room -= 1) {
-    const said = say(shortName(name, room))
-    if (said.length <= TAKEN_BACK_MOST || room <= 1) return said
+function shapesSay(names: readonly string[], what: (one: boolean, phaseRoom: number) => string, undoKey: string | undefined): string {
+  const one = names.length === 1
+  const say = (who: string, phaseRoom: number): string => `${who} ${what(one, phaseRoom)} ${undoKey ?? 'Undo'} turns it back.`
+  const who = (room: number): string => (one ? nameOnOneLine(shortName(names[0], room)) : thingsSaid(names.length, 0))
+  for (let phaseRoom = NAME_ROOM_IN_SENTENCE; ; phaseRoom -= 1) {
+    for (let room = one ? Math.max(1, TAKEN_BACK_MOST - say('', phaseRoom).length) : 1; room >= 1; room -= 1) {
+      const said = say(who(room), phaseRoom)
+      if (said.length <= TAKEN_BACK_MOST || (room === 1 && phaseRoom === 1)) return said
+    }
   }
+}
+
+/**
+ * Said after "Take it back" and after the command that takes back what the selected shapes change in the phase
+ * shown: the one shape by its name, or how many, then that it no longer changes from the phase on or, where
+ * nothing of a later phase is left in any (`phase` undefined), that it is the same in every phase again.
+ */
+export function takenBackSays(shapes: string | readonly string[], phase: string | undefined, undoKey: string | undefined): string {
+  const what = (one: boolean, room: number): string => (phase === undefined ? sameAgainSays(one) : `no longer ${one ? 'changes' : 'change'} from ${nameInRoom(phase, room)} on.`)
+  return shapesSay(typeof shapes === 'string' ? [shapes] : shapes, what, undoKey)
+}
+
+/**
+ * Said after the command that draws the selected shapes the same in every phase: with a later phase on the
+ * stage, that every phase now draws them as that phase shows them (no shape moves on the stage, so the message
+ * names the phase); with none (`phase` undefined), that they are the same in every phase again.
+ */
+export function sameInEverySays(names: readonly string[], phase: string | undefined, undoKey: string | undefined): string {
+  const what = (one: boolean, room: number): string =>
+    phase === undefined ? sameAgainSays(one) : `${one ? 'is' : 'are'} now drawn in every phase as ${nameInRoom(phase, room)} shows ${one ? 'it' : 'them'}.`
+  return shapesSay(names, what, undoKey)
+}
+
+/** Why the command that takes back what changes in the phase shown cannot run on this selection: the phase between its marks. */
+export function noneChangesIn(phase: string): string {
+  return `No selected shape changes in ${nameInRoom(phase)}`
 }
 
 /** A sentence of a message about a thing that was changed for every phase: the later phase that still draws it as something else, and as what. */

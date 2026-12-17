@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { chordOf, openApp, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
+import { openUnder, shapeMenu } from './shape-menu.ts'
 
 /**
  * A shape that stands in another place from a later phase on: while that phase is shown the stage draws it
@@ -677,6 +678,80 @@ for (const [ui, shell] of INTERFACES) {
     await close()
     expect(errors).toEqual([])
   })
+
+  test(`in ${ui} Take back what changes in this phase and the command that draws the selected shapes the same in every phase stand under More of the right click only on a shape that changes in a later phase; each is one step of Undo and says what it did`, async ({ page }) => {
+    const { errors, review, home, south } = await openTheFile(page, `${EXAMPLE}${shell}`)
+    const opening = await text(page)
+    const [takeBack, same] = [await titleOf(page, 'phase.takeBack'), await titleOf(page, 'phase.same')]
+    // A shape that is the same in every phase: the one at the far end of a connector of "Review".
+    const other = await page.evaluate(() => {
+      const shape = Object.values(window.__app.useDoc.getState().doc.nodes as unknown as Record<string, { id: string; label: string; position: Place }>).find((one) => one.label === 'Manual deploy')!
+      return { id: shape.id, at: { x: shape.position.x, z: shape.position.z } }
+    })
+    /** A right click on a shape where it is drawn, then "More": which of the two rows stand there. The menu is closed again. */
+    const rowsOf = async (id: string, at: Place): Promise<string[]> => {
+      await viewAtRest(page)
+      const body = await onPage(page, at)
+      await page.mouse.click(body.x, body.y, { button: 'right' })
+      await expect.poll(() => selected(page)).toEqual([id])
+      const more = await openUnder(page, 'More')
+      const there = (await more.getByRole('menuitem').allTextContents()).map((words) => [takeBack, same].find((title) => words.includes(title))).filter((title) => title !== undefined)
+      for (let presses = 0; presses < 3 && (await shapeMenu(page).count()) > 0; presses++) await page.keyboard.press('Escape')
+      await expect(shapeMenu(page)).toHaveCount(0)
+      return there
+    }
+
+    // "Today": no row on a shape that is the same in every phase, the second alone on "Review".
+    await show(page, 'Today')
+    expect(await rowsOf(other.id, other.at)).toEqual([])
+    expect(await rowsOf(review, home)).toEqual([same])
+
+    // "Pilot": both rows on "Review". A press on the first puts it where the file has it, in one step of Undo.
+    await show(page, 'Pilot')
+    await expect.poll(() => drawnAt(page, review)).toEqual(south)
+    expect(await rowsOf(review, south)).toEqual([takeBack, same])
+    const body = await onPage(page, south)
+    await page.mouse.click(body.x, body.y, { button: 'right' })
+    await saidSince(page)
+    await (await openUnder(page, 'More')).getByRole('menuitem', { name: takeBack, exact: true }).click()
+    await viewAtRest(page)
+    await expect.poll(() => drawnAt(page, review)).toEqual(home)
+    expect(await saidSince(page)).toEqual([`Review is the same in every phase again. ${UNDO_KEY} turns it back.`])
+    expect(await stepsOfUndo(page)).toBe(1)
+    await page.keyboard.press('ControlOrMeta+z')
+    await viewAtRest(page)
+    await expect.poll(() => drawnAt(page, review)).toEqual(south)
+    expect(await text(page)).toBe(opening)
+
+    // Still under "Pilot", the second by the list of commands: "Review" stays where it stands, and the message names the phase.
+    await page.mouse.click(body.x, body.y)
+    await expect.poll(() => selected(page)).toEqual([review])
+    await pressChord(page, 'Mod+K', 'windows')
+    await expect(page.locator('.palette__field input')).toBeFocused()
+    await page.keyboard.type(same)
+    await expect(page.locator('.palette [aria-selected="true"]')).toContainText(same)
+    await page.keyboard.press('Enter')
+    await viewAtRest(page)
+    expect(await saidSince(page)).toEqual([`Review is now drawn in every phase as “Pilot” shows it. ${UNDO_KEY} turns it back.`])
+    await expect.poll(() => drawnAt(page, review)).toEqual(south)
+    expect(await stepsOfUndo(page)).toBe(1)
+
+    // "Today" draws it south too, its options say no line of a later phase, and neither row is left on it.
+    await show(page, 'Today')
+    await expect.poll(() => drawnAt(page, review)).toEqual(south)
+    expect(await inFile(page, review)).toEqual(south)
+    await openAbout(page, review, south)
+    await expect(page.getByRole('dialog').locator('.ph-later__line')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(await rowsOf(review, south)).toEqual([])
+
+    // One Undo: the document is the one that was opened.
+    await page.keyboard.press('ControlOrMeta+z')
+    await viewAtRest(page)
+    expect(await text(page)).toBe(opening)
+    expect(errors).toEqual([])
+  })
 }
 
 /** Whether a line and its button stand whole inside a part of the page: boxes read from the page. */
@@ -731,5 +806,66 @@ test('at the largest text the line and its button stand whole in the options, wi
   await bar.getByRole('button', { name: TAKE_IT_BACK, exact: true }).scrollIntoViewIfNeeded()
   expect(await lineFits(bar)).toEqual(FITS)
   await bar.getByRole('button', { name: TAKE_IT_BACK, exact: true }).click({ trial: true })
+  expect(errors).toEqual([])
+})
+
+/** Whether the rows with these words stand whole on one line inside their menu, and the menu inside the window: boxes read from the page. */
+const rowsFit = (menu: Locator, titles: string[]) =>
+  menu.evaluate((list, words) => {
+    const room = list.getBoundingClientRect()
+    const menuInWindow = room.left >= 0 && room.top >= 0 && room.right <= window.innerWidth && room.bottom <= window.innerHeight
+    return words.map((title) => {
+      const row = [...list.querySelectorAll<HTMLElement>('.k-menu__item')].find((item) => item.textContent?.includes(title))
+      if (!row) return { there: false }
+      const label = [...row.querySelectorAll<HTMLElement>('*')].find((part) => part.children.length === 0 && part.textContent === title) ?? row
+      const [box, said] = [row.getBoundingClientRect(), label.getBoundingClientRect()]
+      return {
+        there: true,
+        insideMenu: box.left >= room.left - 1 && box.right <= room.right + 1 && box.top >= room.top - 1 && box.bottom <= room.bottom + 1,
+        wordsInsideRow: said.left >= box.left - 1 && said.right <= box.right + 1,
+        oneLine: said.height < parseFloat(getComputedStyle(label).fontSize) * 2,
+        noLetterCut: row.scrollWidth <= row.clientWidth + 1 && (label === row || label.clientWidth === 0 || label.scrollWidth <= label.clientWidth + 1),
+        menuInWindow,
+      }
+    })
+  }, titles)
+const ROW_FITS = { there: true, insideMenu: true, wordsInsideRow: true, oneLine: true, noLetterCut: true, menuInWindow: true }
+
+test('at the largest text the two rows of a shape that changes in a later phase stand whole under More, and the list of commands says each title and its explanation whole', async ({ page }) => {
+  // The largest text, kept before the page loads.
+  await page.addInitScript(([key, step]) => {
+    if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, JSON.stringify({ step }))
+  }, ['superglass.textSize', TEXT_STEPS.at(-1)!.step] as const)
+  const { errors, review, south } = await openTheFile(page, EXAMPLE)
+  const titles = [await titleOf(page, 'phase.takeBack'), await titleOf(page, 'phase.same')]
+  await show(page, 'Pilot')
+  await expect.poll(() => drawnAt(page, review)).toEqual(south)
+
+  // The right click on "Review", then "More".
+  const body = await onPage(page, south)
+  await page.mouse.click(body.x, body.y, { button: 'right' })
+  const more = await openUnder(page, 'More')
+  const [first, second] = await rowsFit(more, titles)
+  expect(first).toEqual(ROW_FITS)
+  // The longer title may take a second line at the largest text, as a long name does in every menu: it is whole on its lines.
+  expect({ ...second, oneLine: true }).toEqual(ROW_FITS)
+  for (let presses = 0; presses < 3 && (await shapeMenu(page).count()) > 0; presses++) await page.keyboard.press('Escape')
+  await expect(shapeMenu(page)).toHaveCount(0)
+
+  // The list of commands, each title typed out: the title is whole in its row, and the line under the list says the explanation of the row whole.
+  for (const title of titles) {
+    await pressChord(page, 'Mod+K', 'windows')
+    await expect(page.locator('.palette__field input')).toBeFocused()
+    await page.keyboard.type(title)
+    const row = page.locator('.palette__row.is-active')
+    await expect(row).toContainText(title)
+    const whole = (part: HTMLElement): boolean => part.scrollWidth <= part.clientWidth + 1 && part.scrollHeight <= part.clientHeight + 1 && part.getBoundingClientRect().width > 0
+    expect(await row.locator('.palette__title').evaluate(whole)).toBe(true)
+    const about = page.locator('.palette__about')
+    await expect(about).toHaveText(await row.locator('.palette__hint').getAttribute('title') ?? '')
+    expect(await about.evaluate(whole)).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.palette__field input')).toHaveCount(0)
+  }
   expect(errors).toEqual([])
 })
