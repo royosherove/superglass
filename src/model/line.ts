@@ -22,36 +22,17 @@ const UNSAFE_TEXT = /[\u0000-\u0008\u000b-\u001f\u007f-\u0084\u0086-\u009f\u2060
  * The tag block (U+E0000 to U+E007F): a second, unseen copy of the plain letters, in which a whole sentence fits
  * a name. Each mark is two units, the first always U+DB40 and the second U+DC00 to U+DC7F, so a run of firsts
  * and the run of seconds after it go together: no two halves are left to meet as a mark once what stood between
- * them is gone. A run is taken at its first unit alone (the look behind): a run with no second half after it is
- * walked once and never again from each unit inside it, so the work stays in step with the length of the text.
+ * them is gone. A run is read once, from its first unit: a run with no second half after it stays, and the work
+ * is in step with the length of the text.
  *
  * Three signs are written with it and stay, by their exact letters alone: the flags of England, Scotland and
  * Wales, each the black flag (U+1F3F4), the tag letters of its region and the mark that ends them (U+E007F).
  */
 const tagOf = (letter: string): string => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))
 const FLAGS = ['gbeng', 'gbsct', 'gbwls'].map((region) => `${String.fromCodePoint(0x1f3f4)}${Array.from(region, tagOf).join('')}${String.fromCodePoint(0xe007f)}`)
-const TAG_MARKS = new RegExp(`(${FLAGS.join('|')})|(?<!\\udb40)\\udb40+[\\udc00-\\udc7f]+`, 'g')
-
-/**
- * A text without the marks of the tag block, the three flags kept: asked by every cleaner, so that the block is
- * written in one place. What stays of a match is named as its first group and not answered by a function: a
- * call for every run costs memory in step with the runs, which a text as long as a file may be does not have.
- */
-export const withoutTagMarks = (text: string): string => text.replace(TAG_MARKS, '$1')
 
 /** The ends of a line that are written as a line feed: a carriage return, with its line feed or alone, and the next-line control. */
 const LINE_ENDS = /\r\n?|\u0085/g
-
-/**
- * Text as a file keeps it, before it is measured: line breaks written one way, the characters with no place in
- * diagram text and the marks of the tag block taken out, and for a single line (`name`, `line`) every run of
- * line breaks and tabs made one space. Exported so that whatever lets a person type keeps what it writes inside what a file keeps: text that
- * comes back from here unchanged is never "repaired" on the way in (its length is the caller's to hold).
- */
-export function cleanText(value: string, mode: 'label' | 'name' | 'line'): string {
-  const out = withoutTagMarks(value.replace(LINE_ENDS, '\n').replace(UNSAFE_TEXT, ''))
-  return mode === 'label' ? out : out.replace(/[\n\t]+/g, ' ')
-}
 
 /**
  * The marks that turn the direction of the text after them: taken out, so that a sentence with a name in it is
@@ -64,8 +45,189 @@ const DIRECTION_MARKS = new RegExp(`[${mark(0x202a)}-${mark(0x202e)}${mark(0x206
 /** The two separators that end a line and a paragraph without a line feed (U+2028, U+2029). */
 const SEPARATORS = new RegExp(`[${mark(0x2028)}${mark(0x2029)}]`, 'g')
 
+/** What a cleaning does with a text: which units go, which are written as a line feed, and whether the tag block goes and a run of line breaks and tabs becomes one space. */
+interface Cleaning {
+  readonly dropped?: RegExp
+  readonly lineEnds?: RegExp
+  readonly tagBlock?: boolean
+  readonly oneBlank?: boolean
+}
+
+const KEPT = 0
+const DROPPED = 1
+const LINE_END = 2
+const RETURN = 3
+const TAG_FIRST = 4
+const TAG_SECOND = 5
+const FLAG_START = 6
+const BLANK = 7
+const TAG_FIRST_UNIT = 0xdb40
+const LINE_FEED = 0x0a
+const TAB = 0x09
+const SPACE = 0x20
+
+/** What a cleaning does with each unit there is, read once from its expressions so that every set of marks is written in one place. */
+function unitsOf(cleaning: Cleaning): Uint8Array {
+  const by = new Uint8Array(0x10000)
+  for (let unit = 0; unit < by.length; unit += 1) {
+    const written = String.fromCharCode(unit)
+    if (cleaning.oneBlank && (unit === LINE_FEED || unit === TAB)) by[unit] = BLANK
+    else if (cleaning.lineEnds && written.search(cleaning.lineEnds) === 0) by[unit] = cleaning.oneBlank ? BLANK : unit === 0x0d ? RETURN : LINE_END
+    else if (cleaning.dropped && written.search(cleaning.dropped) === 0) by[unit] = DROPPED
+  }
+  if (cleaning.tagBlock) {
+    by[TAG_FIRST_UNIT] = TAG_FIRST
+    by.fill(TAG_SECOND, 0xdc00, 0xdc80)
+    by[FLAGS[0].charCodeAt(0)] = FLAG_START
+  }
+  return by
+}
+
+/** Where one of the three flags that starts at `at` ends, the units that go between its units left out; -1 where none starts there. */
+function flagEnd(text: string, at: number, by: Uint8Array): number {
+  for (const flag of FLAGS) {
+    let next = at
+    let found = 0
+    while (found < flag.length) {
+      while (next < text.length && by[text.charCodeAt(next)] === DROPPED) next += 1
+      if (next >= text.length || text.charCodeAt(next) !== flag.charCodeAt(found)) break
+      next += 1
+      found += 1
+    }
+    if (found === flag.length) return next
+  }
+  return -1
+}
+
+/** The units that a walk holds before they become a part of the answer: one block for every walk, since a walk ends before the next begins. */
+const BLOCK = 0x4000
+const block: number[] = new Array<number>(BLOCK).fill(0)
+
+/** The first `count` units of the block as a text. */
+const partOf = (count: number): string => String.fromCharCode.apply(undefined, count === BLOCK ? block : block.slice(0, count))
+
+/**
+ * A text cleaned in one walk over its units. What is kept is written into a block of a fixed size and each full
+ * block becomes one part of the answer, so the memory is the text, the parts and the answer joined from them:
+ * three times the text at the most, whatever the text is made of. (An expression that replaces costs memory in
+ * step with its matches and with the pieces between them, which a text as long as a file may be does not have.)
+ *
+ * The tag block as its rule says: a run of first halves is counted and not written until the unit after it is
+ * read. A second half there takes the run and the second halves after it; any other unit lets the run stay.
+ * A run of line breaks and tabs that becomes one space is a run of what is written: marks that go do not part it.
+ */
+function walked(text: string, by: Uint8Array): string {
+  const parts: string[] = []
+  let filled = 0
+  let firsts = 0
+  let secondsGo = false
+  let blank = false
+  const length = text.length
+  for (let at = 0; at < length; at += 1) {
+    let unit = text.charCodeAt(at)
+    const what = by[unit]
+    if (what !== KEPT) {
+      if (what === DROPPED) continue
+      if (what === TAG_FIRST) {
+        firsts += 1
+        secondsGo = false
+        continue
+      }
+      if (what === TAG_SECOND && (firsts > 0 || secondsGo)) {
+        firsts = 0
+        secondsGo = true
+        continue
+      }
+    }
+    secondsGo = false
+    if (firsts > 0) {
+      for (; firsts > 0; firsts -= 1) {
+        block[filled] = TAG_FIRST_UNIT
+        filled += 1
+        if (filled === BLOCK) {
+          parts.push(partOf(BLOCK))
+          filled = 0
+        }
+      }
+      blank = false
+    }
+    if (what === BLANK) {
+      if (blank) continue
+      blank = true
+      unit = SPACE
+    } else {
+      blank = false
+      if (what === LINE_END) unit = LINE_FEED
+      else if (what === RETURN) {
+        unit = LINE_FEED
+        if (text.charCodeAt(at + 1) === LINE_FEED) at += 1
+      } else if (what === FLAG_START) {
+        // A whole flag is written as it stands; its last unit is written as every other unit is, below.
+        const last = flagEnd(text, at, by) - 1
+        for (; at < last; at += 1) {
+          if (by[text.charCodeAt(at)] === DROPPED) continue
+          block[filled] = text.charCodeAt(at)
+          filled += 1
+          if (filled === BLOCK) {
+            parts.push(partOf(BLOCK))
+            filled = 0
+          }
+        }
+        if (last >= 0) unit = text.charCodeAt(last)
+      }
+    }
+    block[filled] = unit
+    filled += 1
+    if (filled === BLOCK) {
+      parts.push(partOf(BLOCK))
+      filled = 0
+    }
+  }
+  for (; firsts > 0; firsts -= 1) {
+    block[filled] = TAG_FIRST_UNIT
+    filled += 1
+    if (filled === BLOCK) {
+      parts.push(partOf(BLOCK))
+      filled = 0
+    }
+  }
+  parts.push(partOf(filled))
+  return parts.length === 1 ? parts[0] : parts.join('')
+}
+
+/** A cleaning as a function of the text. A text that holds nothing that the cleaning touches is answered as it is, by one search. */
+function cleanerOf(cleaning: Cleaning): (text: string) => string {
+  const touched = new RegExp(
+    [cleaning.dropped?.source, cleaning.lineEnds?.source, cleaning.tagBlock ? '\\udb40' : undefined, cleaning.oneBlank ? '[\\n\\t]' : undefined].filter((source) => source !== undefined).join('|'),
+  )
+  let by: Uint8Array | undefined
+  return (text) => (text.search(touched) < 0 ? text : walked(text, (by ??= unitsOf(cleaning))))
+}
+
+/**
+ * A text without the marks of the tag block, the three flags kept: asked by every cleaner, so that the block is
+ * written in one place.
+ */
+export const withoutTagMarks = cleanerOf({ tagBlock: true })
+
+const AS_A_LABEL = cleanerOf({ lineEnds: LINE_ENDS, dropped: UNSAFE_TEXT, tagBlock: true })
+const AS_A_LINE = cleanerOf({ lineEnds: LINE_ENDS, dropped: UNSAFE_TEXT, tagBlock: true, oneBlank: true })
+
+/**
+ * Text as a file keeps it, before it is measured: line breaks written one way, the characters with no place in
+ * diagram text and the marks of the tag block taken out, and for a single line (`name`, `line`) every run of
+ * line breaks and tabs made one space. Exported so that whatever lets a person type keeps what it writes inside what a file keeps: text that
+ * comes back from here unchanged is never "repaired" on the way in (its length is the caller's to hold).
+ */
+export function cleanText(value: string, mode: 'label' | 'name' | 'line'): string {
+  return mode === 'label' ? AS_A_LABEL(value) : AS_A_LINE(value)
+}
+
 /** A text of a file with each separator of lines or of paragraphs written as the line break that it is. */
-export const withLineBreaks = (raw: string): string => raw.replace(SEPARATORS, '\n')
+export const withLineBreaks = cleanerOf({ lineEnds: SEPARATORS })
+
+const AS_ONE_LINE = cleanerOf({ lineEnds: new RegExp(`${LINE_ENDS.source}|${SEPARATORS.source}`), dropped: UNSAFE_TEXT, tagBlock: true, oneBlank: true })
+const WITHOUT_DIRECTION = cleanerOf({ dropped: DIRECTION_MARKS, tagBlock: true })
 
 /**
  * A text of a file as one line: cleaned as the validator cleans a line, a separator of lines or of paragraphs
@@ -73,7 +235,7 @@ export const withLineBreaks = (raw: string): string => raw.replace(SEPARATORS, '
  * direction mark stood), trimmed.
  */
 export function oneLine(raw: string): string {
-  return withoutTagMarks(cleanText(withLineBreaks(raw), 'line').replace(DIRECTION_MARKS, '')).trim()
+  return WITHOUT_DIRECTION(AS_ONE_LINE(raw)).trim()
 }
 
 /**

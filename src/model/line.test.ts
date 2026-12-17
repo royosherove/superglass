@@ -1,11 +1,24 @@
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
-import { cleanText, cutTo, cutToBytes, oneLine } from './line'
+import { cleanText, cutTo, cutToBytes, oneLine, withLineBreaks, withoutTagMarks } from './line'
 import { regionFlag as flagOf, tagLetters as tags } from './testing/tagBlock'
 
 const marks = (from: number, to = from): string => Array.from({ length: to - from + 1 }, (_, at) => String.fromCodePoint(from + at)).join('')
 const MODES = ['label', 'name', 'line'] as const
 const BLACK_FLAG = marks(0x1f3f4)
+
+/** Whole numbers from 0 up to `below` that are the same in every run. */
+function seeded(seed: number): (below: number) => number {
+  let state = seed
+  return (below) => {
+    state = (state + 0x6d2b79f5) | 0
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state)
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
+    return Math.floor((((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296) * below)
+  }
+}
 
 describe('a text as one line', () => {
   it('reads a separator of lines or of paragraphs as a line break: a run of them with line breaks and tabs is one blank', () => {
@@ -127,6 +140,22 @@ describe('the work of the cleaning', () => {
     ['a tag letter and a plain letter by turns', of(`${tags('a')}x`), label, Math.floor(UNITS / 3) + 1],
     ['black flags alone', of(BLACK_FLAG), label, UNITS],
     ['flags cut short', of(`${BLACK_FLAG}${tags('gbeng')}`), label, 2 * Math.ceil(UNITS / 12)],
+    // The last flag is cut after its third tag letter: its black flag stays.
+    ['whole flags', of(flagOf('gbeng')), label, UNITS - 6],
+    ['carriage returns alone', of(marks(0x0d)), label, UNITS],
+    ['carriage returns and line feeds by turns', of(marks(0x0d) + marks(0x0a)), label, UNITS / 2],
+    ['the next-line control alone', of(marks(0x85)), label, UNITS],
+    ['a carriage return and a letter by turns', of(`${marks(0x0d)}x`), label, UNITS],
+    ['a control and a letter by turns', of(`${marks(0x7f)}x`), label, UNITS / 2],
+    ['a carriage return and a letter by turns, as a name', of(`${marks(0x0d)}x`), (text) => cleanText(text, 'name'), UNITS],
+    ['line feeds and tabs by turns, as a name', of(marks(0x0a) + marks(0x09)), (text) => cleanText(text, 'name'), 1],
+    // The blank at the head goes with the trim.
+    ['a tab and a letter by turns, as one line', of(`${marks(0x09)}x`), oneLine, UNITS - 1],
+    ['separators of lines alone, as one line', of(marks(0x2028)), oneLine, 0],
+    ['a separator of paragraphs and a letter by turns, as one line', of(`${marks(0x2029)}x`), oneLine, UNITS - 1],
+    ['a direction mark and a letter by turns, as one line', of(`${marks(0x202e)}x`), oneLine, UNITS / 2],
+    ['a separator of lines and a letter by turns, its line breaks written', of(`${marks(0x2028)}x`), withLineBreaks, UNITS],
+    ['a tag letter and a plain letter by turns, the tag block alone taken', of(`${tags('a')}x`), withoutTagMarks, Math.floor(UNITS / 3) + 1],
   ]
 
   it.each(WORST)('cleans 1,000,000 units of %s', (_name, text, clean, left) => {
@@ -137,6 +166,79 @@ describe('the work of the cleaning', () => {
   itByTheClock.each(WORST)('cleans 1,000,000 units of %s within 2,000 ms', (_name, text, clean) => {
     expect(quickestOf(3, () => clean(text), steadyMs)).toBeLessThan(2_000)
   })
+
+  it('cleans 32,000,000 units of each make that cost the most in a process whose heap is 384 MB', () => {
+    // A process of its own: the bound is on its memory, and a cleaning that costs memory by the match ends on it.
+    const script = [
+      `const { cleanText, oneLine } = await import(process.argv[1])`,
+      `const of = (...codes) => String.fromCharCode(...codes).repeat(32_000_000 / codes.length)`,
+      `const left = [cleanText(of(0x0d), 'label'), cleanText(of(0x09, 0x78), 'name'), oneLine(of(0x202e, 0x78)), oneLine(of(0x2028, 0x78))].map((text) => text.length)`,
+      `process.stdout.write(left.join(' '))`,
+    ].join('\n')
+    const line = fileURLToPath(new URL('./line.ts', import.meta.url))
+    // The process has a bound of time of its own: the wait for it is one synchronous call, which the bound of the row cannot cut.
+    const cleaned = spawnSync(process.execPath, ['--max-old-space-size=384', '--experimental-strip-types', '--input-type=module', '-e', script, line], { env: {}, encoding: 'utf8', timeout: 60_000 })
+    expect({ status: cleaned.status, stdout: cleaned.stdout }).toEqual({ status: 0, stdout: '32000000 32000000 16000000 31999999' })
+  }, 120_000)
+})
+
+describe('the cleaning in one walk, held against one replace after another', () => {
+  // oxlint-disable-next-line no-control-regex -- the characters with no place in a text, as the replaces took them
+  const UNSAFE = /[\u0000-\u0008\u000b-\u001f\u007f-\u0084\u0086-\u009f\u2060-\u2064\u206a-\u206f\ufeff\ufffe\uffff]/g
+  const FLAGS = ['gbeng', 'gbsct', 'gbwls'].map(flagOf)
+  const TAG_MARKS = new RegExp(`(${FLAGS.join('|')})|(?<!\\udb40)\\udb40+[\\udc00-\\udc7f]+`, 'g')
+  const DIRECTION = new RegExp(`[${marks(0x202a, 0x202e)}${marks(0x2066, 0x2069)}${marks(0x200e, 0x200f)}${marks(0x061c)}]`, 'g')
+  const SEPARATORS = new RegExp(`[${marks(0x2028, 0x2029)}]`, 'g')
+  const tagsGone = (text: string): string => text.replace(TAG_MARKS, '$1')
+  const breaksWritten = (text: string): string => text.replace(SEPARATORS, '\n')
+  const cleaned = (text: string, mode: (typeof MODES)[number]): string => {
+    const out = tagsGone(text.replace(/\r\n?|\u0085/g, '\n').replace(UNSAFE, ''))
+    return mode === 'label' ? out : out.replace(/[\n\t]+/g, ' ')
+  }
+  const asOneLine = (text: string): string => tagsGone(cleaned(breaksWritten(text), 'line').replace(DIRECTION, '')).trim()
+
+  const PARTS = [
+    ...[0x0d, 0x0d, 0x0a, 0x0a, 0x85, 0x09, 0x09, 0x2028, 0x2029].map((code) => marks(code)),
+    marks(0x0d) + marks(0x0a),
+    ...[0x00, 0x07, 0x1b, 0x7f, 0x9f, 0x2060, 0x2064, 0x206a, 0xfeff, 0xfffe].map((code) => marks(code)),
+    ...[0x202a, 0x202d, 0x202e, 0x2066, 0x200e, 0x200f, 0x061c, 0x200d, 0xfe0f, 0x180e, 0x2800].map((code) => marks(code)),
+    ...tags('A').split(''),
+    tags('A')[0],
+    marks(0xe007f),
+    marks(0xe007f)[1],
+    ...BLACK_FLAG.split(''),
+    BLACK_FLAG,
+    ...FLAGS,
+    ...FLAGS,
+    `${BLACK_FLAG}${tags('gb')}`,
+    tags('eng'),
+    tags('sct'),
+    'x',
+    'x',
+    ' ',
+    'A b',
+    marks(0x05d0),
+    '$1',
+    '$&',
+  ]
+
+  it('answers 1,000,000 texts by chance of line ends, tabs, controls, direction marks, separators, tag letters and flags as the replaces do', () => {
+    const next = seeded(20261217)
+    const otherwise: string[] = []
+    for (let made = 0; made < 1_000_000; made += 1) {
+      // One text in ten thousand is longer than the block that the walk writes into.
+      const text = Array.from({ length: next(25) }, () => PARTS[next(PARTS.length)])
+        .join('')
+        .repeat(made % 10_000 === 0 ? 1_500 : 1)
+      const same =
+        MODES.every((mode) => cleanText(text, mode) === cleaned(text, mode)) &&
+        oneLine(text) === asOneLine(text) &&
+        withLineBreaks(text) === breaksWritten(text) &&
+        withoutTagMarks(text) === tagsGone(text)
+      if (!same && otherwise.length < 3) otherwise.push(Array.from({ length: Math.min(text.length, 80) }, (_, at) => text.charCodeAt(at).toString(16)).join(' '))
+    }
+    expect(otherwise).toEqual([])
+  }, 120_000)
 })
 
 describe('the tag block, cleaned as its rule says in plain steps', () => {
@@ -188,17 +290,6 @@ describe('the tag block, cleaned as its rule says in plain steps', () => {
         for (let place = 0, rest = number; place < length; place += 1, rest = Math.floor(rest / units.length)) text += units[rest % units.length]
         yield text
       }
-    }
-  }
-
-  /** Whole numbers from 0 up to `below` that are the same in every run. */
-  function seeded(seed: number): (below: number) => number {
-    let state = seed
-    return (below) => {
-      state = (state + 0x6d2b79f5) | 0
-      let mixed = Math.imul(state ^ (state >>> 15), 1 | state)
-      mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
-      return Math.floor((((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296) * below)
     }
   }
 
