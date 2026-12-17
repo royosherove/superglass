@@ -223,10 +223,10 @@ function isIges(head: Uint8Array): boolean {
 const PARTS_MARK = new RegExp(`"${marksPattern('parts')}"\\s*:\\s*"shape/1"`)
 
 /** The sure marks of text: a JSON by what its head holds, an XML by its first element, a STEP file by its first words. */
-function sureText(text: string): Told | undefined {
+function sureText(text: string, own: ReturnType<typeof headKind>): Told | undefined {
   if (text.startsWith('{')) {
     if (PARTS_MARK.test(text)) return 'parts'
-    if (headKind(text) === 'diagram') return 'diagram'
+    if (own === 'diagram') return 'diagram'
     return /"asset"\s*:/.test(text) && /"version"\s*:/.test(text) ? 'gltf' : undefined
   }
   if (text.startsWith('<')) return toldByElement(text)
@@ -278,7 +278,7 @@ function isText(head: Uint8Array): boolean {
 /**
  * What the first bytes tell, each step asked only where the one before told nothing: a signature; a zip; an IGES
  * file; a file that is never read, by its bytes with its name; the sure marks of text; the head of a format, in
- * the order of the list; the head of a file that is never read; the ending of a format whose name tells, where
+ * the order of the list (none where the head is of a recorded run or of a trace); the head of a file that is never read; the ending of a format whose name tells, where
  * the head is text; the weak guesses of text. So a diagram or an SVG that carries the ending of a format stays
  * what it is, and a text that only begins with the word of an STL is the format that its name says.
  */
@@ -289,12 +289,16 @@ function toldByBytes(head: Uint8Array, size: number, lower: string, lists: Lists
   if (isIges(head)) return 'iges'
   const text = textOfHead(head)
   const whole = size <= head.length
+  // What the reader of traces tells of a JSON head, asked once: a drawing, a recorded run, a trace or none of them.
+  const own = text.startsWith('{') ? headKind(text) : 'unknown'
+  // A recorded run and a trace are the app's own: no format is asked of them, by its head or by its ending, whatever they quote and however they are named.
+  const formats = own === 'run' || own === 'trace' ? [] : lists.formats
   return (
     neverReadByBytes(head, lower, lists.neverRead) ??
-    sureText(text) ??
-    firstOf(lists.formats, (row) => row.head?.(text, whole)) ??
+    sureText(text, own) ??
+    firstOf(formats, (row) => row.head?.(text, whole)) ??
     firstOf(lists.neverRead, (row) => row.head?.(text)) ??
-    (isText(head) ? byEnding(lower, lists.formats) : undefined) ??
+    (isText(head) ? byEnding(lower, formats) : undefined) ??
     weakText(text, whole)
   )
 }

@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Lists } from '../drop/tell'
-import { FORMATS } from '../import/formats'
+import { drawio } from '../import/drawio/format'
 import type { ImportFormat } from '../import/format'
 import type { Imported, ImportListener } from '../import/result'
 import { formatRow } from '../import/testing/rows'
-import { neverReadSays, openedSays, refusedSays } from '../import/words'
+import { neverReadSays, openedSays, refusedSays, tookTooLongSays } from '../import/words'
 import { createDocument } from '../model/defaults'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
-import { barGoes, useConverting, waits } from './converting'
+import { barGoes, READ_BOUND, useConverting, waits } from './converting'
 import { openedFilesOf, showPicked } from './files'
 import { readerNotLoaded } from './notify'
 
@@ -49,7 +49,7 @@ beforeEach(() => {
 describe('File, Open diagram with a file of another diagram tool', () => {
   it('offers the formats of the list in the row of kinds: their names, and their endings under the type of each', () => {
     const easel = formatRow('easel', { name: 'Easel', type: 'application/json', endings: ['.easel'], alsoOffered: ['.json'] })
-    expect(openedFilesOf([...FORMATS, chart, easel])).toMatchObject({
+    expect(openedFilesOf([drawio, chart, easel])).toMatchObject({
       types: [{ description: 'Diagrams (Superglass, draw.io, Chart, Easel)', accept: { 'application/json': ['.json', '.easel'], 'application/xml': ['.drawio', '.dio', '.xml'], 'text/plain': ['.chart'] } }],
     })
     expect(openedFilesOf([chart, easel]).accept.split(',').slice(-3)).toEqual(['.chart', '.easel', '.json'])
@@ -132,5 +132,73 @@ describe('File, Open diagram with a file of another diagram tool', () => {
     await pick(text(long))
     expect(said()).toHaveLength(2)
     for (const sentence of said()) expect(sentence.length).toBeLessThan(500)
+  })
+})
+
+describe('File, Open diagram with a file whose reading does not end', () => {
+  it('waits for the reading no longer than its bound: one sentence, the bar goes, the next file is opened, and the answer that comes late opens nothing', async () => {
+    let passes: (() => void) | undefined
+    vi.spyOn(waits, 'rest').mockImplementation((ms) => new Promise((resolve) => void (ms === READ_BOUND && (passes = resolve))))
+    let answers: (answer: Imported) => void = () => undefined
+    let reports: ImportListener | undefined
+    read = (_bytes, _name, options) => {
+      reports = options?.progress
+      return new Promise((resolve) => (answers = resolve))
+    }
+    const slow = pick(text('slow.chart'))
+    await vi.waitFor(() => expect(passes).toBeDefined())
+    expect(useConverting.getState().busy).toBe('slow.chart')
+    passes?.()
+    expect(await slow).toBe(false)
+    expect(said()).toEqual([tookTooLongSays('slow.chart', 'opened')])
+    expect(useConverting.getState()).toMatchObject({ bar: null, busy: null })
+    expect(useDoc.getState().doc.id).toBe(open)
+
+    read = async () => made()
+    expect(await pick(text('seq.chart'))).toBe(true)
+    const stands = useDoc.getState().doc.id
+    await reports?.({ read: 1, of: 2, shapes: 1, connectors: 0 })
+    answers(made('Late'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect([useDoc.getState().doc.id, useDoc.getState().doc.name]).toEqual([stands, 'Seq'])
+    expect(said()).toHaveLength(2)
+    expect(useConverting.getState().bar?.label ?? '').not.toContain('slow.chart')
+  })
+})
+
+describe('File, Open diagram with a reader whose answer is outside its type', () => {
+  const failing = { parts: 1, shapes: 1, connectors: 0 }
+  Object.defineProperty(failing, 'parts', {
+    get: () => {
+      throw new Error('a count that fails')
+    },
+  })
+
+  it.each([
+    ['no counts', { doc: createDocument('Seq'), leftOut: [], laidOut: true }],
+    ['a count that fails when it is asked', { ...made(), counts: failing }],
+    ['what was left out is no list', { ...made(), leftOut: 'links' }],
+    ['a thing that was left out is none', { ...made(), leftOut: [null] }],
+    ['a refusal that is none', { refused: null }],
+    ['a refusal of no kind', { refused: {} }],
+  ])('says the file as damaged, in the words of the app alone, and opens nothing: %s', async (_what, answer) => {
+    read = async () => answer as unknown as Imported
+    expect(await pick(text('seq.chart'))).toBe(false)
+    expect(said()).toEqual(['“seq.chart” is a Chart diagram, but the file is damaged or incomplete, so nothing was opened.'])
+    expect(useConverting.getState()).toMatchObject({ bar: null, busy: null })
+    expect(useDoc.getState().doc.id).toBe(open)
+  })
+
+  it('holds how far the bar is between nought and the whole, whatever the reader reports', async () => {
+    const values: Array<number | null | undefined> = []
+    read = async (_bytes, _name, options) => {
+      for (const [so, of] of [[-5, 10], [-20, -10], [1, 2], [0, Number.POSITIVE_INFINITY], [Number.NaN, 2]]) {
+        await options?.progress?.({ read: so, of, shapes: 0, connectors: 0 })
+        values.push(useConverting.getState().bar?.value)
+      }
+      return made()
+    }
+    expect(await pick(text('seq.chart'))).toBe(true)
+    expect(values).toEqual([0, 1, 0.5, 0, null])
   })
 })

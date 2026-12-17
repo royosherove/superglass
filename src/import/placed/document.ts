@@ -69,12 +69,13 @@ function nameOf(fileName: string): string | undefined {
   return cutTo(cleanText(withoutEnding(fileName), 'name'), IMPORT_LIMITS.name).trim() || undefined
 }
 
-/** Cuts every label to the characters that a diagram keeps of one, at a whole letter, and of all the labels of a file together: a later one is empty. */
+/** Cleans every label as a label of the model is and cuts it to the characters that a diagram keeps of one, at a whole letter, and of all the labels of a file together: a later one is empty. */
 function labelsWithin(tally: Tally): (label: string) => string {
   let room: number = IMPORT_LIMITS.labelCharactersInAll
   return (label) => {
-    const kept = cutTo(label, Math.min(IMPORT_LIMITS.labelCharacters, room))
-    if (kept.length < label.length) leaveOut(tally, 'notRead')
+    const clean = cleanText(label, 'label')
+    const kept = cutTo(clean, Math.min(IMPORT_LIMITS.labelCharacters, room))
+    if (kept.length < clean.length) leaveOut(tally, 'notRead')
     room -= kept.length
     return kept
   }
@@ -85,8 +86,9 @@ function layersOf(given: Placed['layers'], tally: Tally): Layer[] {
   const named = given?.length ? given : [{ name: '' }]
   leaveOut(tally, 'merged', named.length - IMPORT_LIMITS.layers)
   return named.slice(0, IMPORT_LIMITS.layers).map(({ name, hidden, locked }, at) => {
-    const kept = cutTo(name, IMPORT_LIMITS.name).trim()
-    if (kept.length < name.trim().length) leaveOut(tally, 'notRead')
+    const clean = cleanText(name, 'name').trim()
+    const kept = cutTo(clean, IMPORT_LIMITS.name).trim()
+    if (kept.length < clean.length) leaveOut(tally, 'notRead')
     return { ...createLayer(kept || `Layer ${at + 1}`, at, `l${at + 1}`), visible: !hidden, locked: Boolean(locked) }
   })
 }

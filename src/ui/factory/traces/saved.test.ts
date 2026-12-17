@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { factoryGraph, useRun } from '../../../factory'
 import { headKind, sayFigures } from '../../../factory/traces'
 import { drawing, sample } from '../../../factory/traces/testkit'
+import { anyFileOf } from '../../../import/firstWords'
+import { FORMATS } from '../../../import/formats'
 import type { FactoryRun } from '../../../model/types'
 import { DocumentError, serializeRun } from '../../../model/validate'
 import { TECH } from '../../../name.mjs'
@@ -213,7 +215,8 @@ describe('a recorded run saved from Superglass, opened again', () => {
 describe('Mod+O on a file that is no diagram', () => {
   const notADiagram = new DocumentError('not a diagram', 'not-a-diagram')
   const notJson = new DocumentError('not JSON', 'not-json')
-  const INSTEAD = `Open a file saved from Superglass (its name ends in ${TECH.drawing.read.join(' or ')}), or a draw.io file.`
+  // The formats of other diagram tools are said from the list of the app: src/persistence/notify.test.ts holds their wording.
+  const INSTEAD = `Open a file saved from Superglass (its name ends in ${TECH.drawing.read.join(' or ')}), or ${anyFileOf(FORMATS)}.`
   const DOOR = 'To open it as a recorded run: File, Open a recorded run.'
 
   it('in AI factory, a file of JSON lines is told the way to open it as a recorded run; Basic is told what it always was', () => {

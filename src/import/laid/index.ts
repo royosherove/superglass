@@ -4,6 +4,7 @@ import { createDocument, createEdge, createLayer, createNode } from '../../model
 import { DEFAULT_FACTORY_DOC } from '../../model/factory'
 import { markNotMeantToRun } from '../../model/notMeantToRun'
 import { footprintBounds } from '../../model/geometry'
+import { cleanText, cutTo } from '../../model/line'
 import type { ArchDocument, EdgeStyle, ID, NodeItem } from '../../model/types'
 import { IMPORT_LIMITS } from '../limits'
 import type { LeftOut, Refused } from '../result'
@@ -17,14 +18,7 @@ export type { Drawn, End }
 /** What of the look of a line a drawing may say: nothing else of a style is carried. */
 const LINE_LOOKS = ['arrowStart', 'arrowEnd', 'dash', 'width'] as const satisfies ReadonlyArray<keyof EdgeStyle>
 
-/** Text of so many characters at the most, never cut through the middle of one sign. */
-function cutTo(text: string, most: number): string {
-  if (text.length <= most) return text
-  const last = text.charCodeAt(most - 1)
-  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? most - 1 : most)
-}
-
-/** The name of a diagram of a file: the file's own name without its folders and its ending, on one line, as long as a name may be. Nothing: the app's name for a new diagram. */
+/** The name of a diagram of a file: the file's own name without its folders and its ending, on one line, cleaned as a name of the model is, as long as a name may be. Nothing: the app's name for a new diagram. */
 function nameOf(fileName: string): string | undefined {
   // No name of a real file is this long: what is walked is bounded whatever is handed in.
   const path = fileName.slice(-4 * IMPORT_LIMITS.name)
@@ -35,7 +29,7 @@ function nameOf(fileName: string): string | undefined {
     const code = sign.codePointAt(0) as number
     line += code < 32 || code === 127 ? ' ' : sign
   }
-  return cutTo(line.replace(/\s+/g, ' ').trim(), IMPORT_LIMITS.name).trim() || undefined
+  return cutTo(cleanText(line, 'name').replace(/\s+/g, ' ').trim(), IMPORT_LIMITS.name).trim() || undefined
 }
 
 const placeIn = (value: unknown, below: number): boolean => Number.isInteger(value) && (value as number) >= 0 && (value as number) < below
@@ -105,7 +99,7 @@ function longerSide(doc: ArchDocument): number {
  * longer side is kept, and a drawing that fits neither way is refused as too wide. A label longer than a diagram
  * keeps is cut.
  *
- * `leftOut`: what the app does not take of the drawing. Today it takes all of it: a connector may end on a zone.
+ * `leftOut`: what the app does not take of the drawing: the labels that were cut. A connector may end on a zone.
  */
 export function laidOut(fileName: string, drawn: Drawn): { doc: ArchDocument; leftOut: LeftOut[] } | { refused: Refused } {
   const refused = refusal(drawn)
@@ -118,7 +112,17 @@ export function laidOut(fileName: string, drawn: Drawn): { doc: ArchDocument; le
   doc.factory = { scenarios: [], kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }
   markNotMeantToRun(doc.factory, true)
 
-  const labelOf = (text: string): string => cutTo(text, IMPORT_LIMITS.labelCharacters)
+  // Every label is cleaned as a label of the model is and cut at a whole letter: to what a diagram keeps of one, and
+  // to what it keeps of all the labels of a file together, shapes first: a later one is empty. Each cut is counted.
+  let room: number = IMPORT_LIMITS.labelCharactersInAll
+  let cut = 0
+  const labelOf = (text: string): string => {
+    const clean = cleanText(text, 'label')
+    const kept = cutTo(clean, Math.min(IMPORT_LIMITS.labelCharacters, room))
+    if (kept.length < clean.length) cut += 1
+    room -= kept.length
+    return kept
+  }
   const shapes = drawn.shapes.map(({ kind, label }) => ({ kind, label: labelOf(label) }))
   const sizes = shapes.map(({ kind, label }) => laidSize(kind, label))
   const seats = seated(drawn, sizes, doc.settings.gridSize)
@@ -155,5 +159,5 @@ export function laidOut(fileName: string, drawn: Drawn): { doc: ArchDocument; le
     if (error instanceof ZonesTooDeep) return { refused: { kind: 'tooDeep' } }
     throw error
   }
-  return { doc, leftOut: [] }
+  return { doc, leftOut: cut > 0 ? [{ kind: 'notRead', count: cut }] : [] }
 }

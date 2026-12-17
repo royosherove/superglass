@@ -112,11 +112,34 @@ describe('what a diagram keeps of the words of a drawing', () => {
     expect(readBack(out.doc)).toBe(0)
   })
 
+  it('keeps a million characters of all the labels of a drawing together, shapes first: a later label is empty, and each cut is counted', () => {
+    const full = 'x'.repeat(IMPORT_LIMITS.labelCharacters)
+    const whole = IMPORT_LIMITS.labelCharactersInAll / IMPORT_LIMITS.labelCharacters
+    const out = laidOut('plan.mmd', { shapes: [box('A'), box('B')], zones: [], connectors: Array.from({ length: whole + 5 }, () => ({ ...joins(0, 1), label: full })), direction: 'right' })
+    if ('refused' in out) throw new Error(out.refused.kind)
+    const labels = Object.values(out.doc.edges).map((edge) => edge.label.length)
+    expect(labels.reduce((sum, length) => sum + length, 0) + 2).toBe(IMPORT_LIMITS.labelCharactersInAll)
+    expect(labels.slice(-5)).toEqual([0, 0, 0, 0, 0])
+    expect(out.leftOut).toEqual([{ kind: 'notRead', count: 6 }])
+    expect(readBack(out.doc)).toBe(0)
+  })
+
+  it('hands on a label with none of the marks that a label of the model loses, uncounted', () => {
+    const marked = `North${String.fromCodePoint(0x1b, 0x9b, 0xe0041)}wind`
+    const out = laidOut('plan.mmd', { shapes: [box(marked), box('B')], zones: [{ label: marked }], connectors: [{ ...joins(0, 1), label: marked }], direction: 'right' })
+    if ('refused' in out) throw new Error(out.refused.kind)
+    expect([out.doc.nodes.n1.label, out.doc.nodes.z1.label, out.doc.edges.e1.label]).toEqual(['Northwind', 'Northwind', 'Northwind'])
+    expect(out.leftOut).toEqual([])
+    expect(readBack(out.doc)).toBe(0)
+  })
+
   it.each([
     ['the folders of a path', ['', 'srv', 'drawings', 'plan.mmd'].join('/'), 'plan'],
     ['the folders of a path of another system', ['srv', 'drawings', 'plan.mmd'].join(String.fromCodePoint(92)), 'plan'],
     ['line breaks and signs that are not drawn', ['our', 'plan', 'of', 'today'].join(String.fromCodePoint(10, 0, 9, 127)) + '.d2', 'our plan of today'],
     ['more characters than a name may have', `${'n'.repeat(300)}.gv`, 'n'.repeat(IMPORT_LIMITS.name)],
+    ['a control after DEL and a tag letter, which a name of the model loses', `North${String.fromCodePoint(0x9b, 0xe0041)}wind.mmd`, 'Northwind'],
+    ['half a letter where the name is cut', `${'n'.repeat(IMPORT_LIMITS.name - 1)}${String.fromCodePoint(0x1f600)}.gv`, 'n'.repeat(IMPORT_LIMITS.name - 1)],
     ['a name of an ending alone', '.puml', 'Untitled diagram'],
     ['no name', '', 'Untitled diagram'],
   ])('names the diagram without %s', (_, fileName, name) => {

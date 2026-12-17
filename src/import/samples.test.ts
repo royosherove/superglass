@@ -107,6 +107,8 @@ describe('the rows of both lists, as the file of a stranger meets them', () => {
     expect(askedThrice(asks, ['a to b', 'b to a'])).toEqual({ unsteady: ['sticky.head', 'sticky.head (cut)'], answers: 42 })
   })
 
+  // The two rows by the clock are skipped where CI is set. They run in the check before a landing, which has a bound
+  // around it. headsAsSource.test.ts holds the patterns of the same rows as source, and runs everywhere.
   itByTheClock('answer every worst head within a few thousandths of a second: no head, zip, type, bytes or name of a list walks back over a stranger\'s letters', () => {
     expect(slowAsks(asksOf(ALL), 5)).toEqual([])
   })

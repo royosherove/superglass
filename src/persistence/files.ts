@@ -7,8 +7,8 @@ import { saidAlone, whileConverting } from '../drop/words'
 import { convertingBegins as convertingBeginsOf } from '../import/firstWords'
 import type { ImportFormat } from '../import/format'
 import { FORMATS } from '../import/formats'
-import type { Imported, Importer, ImportListener, Refused } from '../import/result'
-import { convertingSays, keptSays, leftOutSaid, neverReadSays, openedSays, refusedSays } from '../import/words'
+import type { Importer, ImportListener, Refused } from '../import/result'
+import { convertingSays, keptSays, leftOutSaid, neverReadSays, openedSays, refusedSays, tookTooLongSays } from '../import/words'
 import { HEAD } from '../factory/traces'
 import { fileEndsRead } from '../model/fileEnds'
 import type { ArchDocument } from '../model/types'
@@ -386,20 +386,35 @@ async function showDrawio(file: File): Promise<boolean | null> {
 
 /**
  * How the reading of a file of another diagram tool ended. `opened`: its diagram stands. `refused`: it was not
- * opened, and a sentence has said why. `kept`: it was not opened and the drop that brought it keeps it as the
- * file it is: the sentence about "it" that follows the sentence of its file shape, where there is one.
+ * opened, and a sentence has said why. `busy`: another file was being converted, and one sentence has said that
+ * nothing else is opened or added. `tooLong`: its reading did not end in time, and a sentence has said so. On
+ * either of the two the drop that brought it ends. `kept`: it was not opened and the drop that brought it keeps it as the
+ * file it is: the sentence about "it" that follows the sentence of its file shape, where there is one. `unkept`:
+ * the sentence of its refusal, which is said instead where the store then does not take the file.
  */
-export type ImportEnded = 'opened' | 'refused' | { kept: string | undefined }
+export type ImportEnded = 'opened' | 'refused' | 'busy' | 'tooLong' | { kept: string | undefined; unkept?: string }
+
+/** What the door shows of a file that its reader read: why it is not opened, or its diagram with the sentence of the opened file. */
+type Read = { refused: Refused } | { doc: ArchDocument; says: { message: string; tone: 'success' | 'info' } }
+
+/** How far a reading is, from 0 to 1, whatever numbers its reader reports. */
+const share = (read: number, of: number): number => Math.min(1, Math.max(0, read / of)) || 0
 
 /**
  * What the reader makes of a file's bytes. A file that grew past the bound of its format since its size was asked
- * is refused before the reader sees a byte; a reader that fails, or whose diagram is none, is said as a damaged file.
+ * is refused before the reader sees a byte. A reader that fails, whose diagram is none, or whose answer is not what
+ * an answer holds, so that its sentence cannot be made, is said as a damaged file.
  */
-async function readBy(importer: Importer, format: ImportFormat, bytes: Uint8Array, fileName: string, progress: ImportListener): Promise<Imported> {
+async function readBy(importer: Importer, format: ImportFormat, bytes: Uint8Array, fileName: string, progress: ImportListener): Promise<Read> {
   if (bytes.length > format.fileBytes) return { refused: { kind: 'tooLarge' } }
   try {
     const read = await importer.read(bytes, fileName, { progress })
-    return 'refused' in read ? read : { ...read, doc: parseDocument(read.doc).doc }
+    if ('refused' in read) {
+      if (typeof read.refused.kind !== 'string') throw new TypeError('A refusal names no kind.')
+      return read
+    }
+    const whole = leftOutSaid(read.leftOut).length === 0 && !(read.counts.parts > 1)
+    return { doc: parseDocument(read.doc).doc, says: { message: openedSays(format, fileName, read, importer), tone: whole ? 'success' : 'info' } }
   } catch (error) {
     logRefusal(fileName, error)
     return { refused: { kind: 'damaged' } }
@@ -409,16 +424,18 @@ async function readBy(importer: Importer, format: ImportFormat, bytes: Uint8Arra
 /**
  * Opens a file of another diagram tool as a new diagram with unsaved changes, by the reader of its format: the
  * reader is loaded when the first such file comes, and the same bar says the file and how far the reading is.
- * From here to the end of the reading no other file is opened. A file over the bound of its format is refused
- * before the reader is loaded and before a byte of it is read. `keeps`: a drop brought the file and keeps it as
+ * From here to the end of the reading no other file is opened, and the reading is waited for no longer than its
+ * bound: past it one sentence says so, and what the reader answers later opens nothing. A file over the bound of
+ * its format is refused before the reader is loaded and before a byte of it is read. `keeps`: a drop brought the file and keeps it as
  * the file it is where it is not opened: its sentence is handed back and nothing is said here, but that the
  * reader could not be loaded.
  */
 export async function showImported(file: File, format: ImportFormat & Required<Pick<ImportFormat, 'load'>>, keeps = false): Promise<ImportEnded> {
-  if (refusedWhileReading()) return 'refused'
+  if (refusedWhileReading()) return 'busy'
   const notOpened = (refused: Refused, importer?: Importer): ImportEnded => {
-    if (keeps) return { kept: format.quietWhenKept ? undefined : keptSays(format, file.size, refused, importer) }
-    notify(refusedSays(format, { name: file.name, bytes: file.size }, refused, 'opened', importer), 'error')
+    const unkept = refusedSays(format, { name: file.name, bytes: file.size }, refused, 'opened', importer)
+    if (keeps) return format.quietWhenKept ? { kept: undefined } : { kept: keptSays(format, file.size, refused, importer), unkept }
+    notify(unkept, 'error')
     return 'refused'
   }
   if (file.size > format.fileBytes) return notOpened({ kind: 'tooLarge' })
@@ -436,11 +453,14 @@ export async function showImported(file: File, format: ImportFormat & Required<P
     const { importer } = part
     // The last report comes when the file is read: what is left is the stage's, which says nothing of how far it is.
     const progress: ImportListener = ({ read, of, ...counts }) =>
-      bar.tell(read < of ? { label: convertingSays(format, file.name, counts), value: read / of } : { label: convertingSays(format, file.name, 'drawing'), value: null })
-    const read = await readBy(importer, format, new Uint8Array(await file.arrayBuffer()), file.name, progress)
+      bar.tell(read < of ? { label: convertingSays(format, file.name, counts), value: share(read, of) } : { label: convertingSays(format, file.name, 'drawing'), value: null })
+    const read = await bar.read(file.arrayBuffer().then((bytes) => readBy(importer, format, new Uint8Array(bytes), file.name, progress)))
+    if (!read) {
+      notify(tookTooLongSays(file.name, 'opened'), 'error')
+      return 'tooLong'
+    }
     if ('refused' in read) return notOpened(read.refused, importer)
-    const whole = leftOutSaid(read.leftOut).length === 0 && !(read.counts.parts > 1)
-    showMade([read.doc], () => ({ message: openedSays(format, file.name, read, importer), tone: whole ? 'success' : 'info' }))
+    showMade([read.doc], () => read.says)
     opened = true
     return 'opened'
   } finally {

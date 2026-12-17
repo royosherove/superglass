@@ -5,7 +5,7 @@ import type { Tally } from './leftOut'
 import { IMPORT_LIMITS } from './limits'
 import type { Importer, Refused } from './result'
 import { formatRow } from './testing/rows'
-import { convertingSays, DRY_RUN_MADE_NOTHING, keptSays, leftOutLine, leftOutSaid, leftOutSays, neverReadKept, neverReadSays, notChangedSays, openedSays, readSays, refusedSays } from './words'
+import { convertingSays, DRY_RUN_MADE_NOTHING, keptSays, leftOutLine, leftOutSaid, leftOutSays, neverReadKept, neverReadSays, notChangedSays, openedSays, readSays, refusedSays, tookTooLongSays } from './words'
 
 const MB = 1024 * 1024
 /** Two formats of the test's own: one that is laid out, one that says its places and takes "an". */
@@ -218,5 +218,12 @@ describe('what a reader hands that its type forbids', () => {
     expect(readSays(chart, 'plan.chart', { counts: { parts: 1, shapes: 2.9, connectors: Number.NaN } })).toBe('Read “plan.chart”: 1 graph, 2 shapes, 0 connectors.')
     const huge = refusedSays(chart, file, { kind: 'tooMany', shapes: Number.MAX_VALUE, connectors: Number.POSITIVE_INFINITY, most: 1000 }, 'opened')
     expect(huge).toBe('“plan.chart” holds 9,007,199,254,740,991 shapes and zones together and 9,007,199,254,740,991 connectors, and 1,000 of either is the most that is opened, so nothing was opened.')
+  })
+})
+
+describe('the sentence of a file whose reading did not end in time', () => {
+  it('says the file and that nothing was opened, as the sentence of a refusal ends', () => {
+    expect(tookTooLongSays('plan.chart', 'opened')).toBe('“plan.chart” took too long to read, so nothing was opened.')
+    expect(tookTooLongSays('', 'made')).toBe('This file took too long to read, so nothing was made.')
   })
 })

@@ -27,9 +27,9 @@ async function taken(files: FileLike[], read: (file: FileLike) => ImportEnded = 
   const told = new Map(files.flatMap((one) => (WORDS[one.name.split('.').pop() ?? ''] ? [[one, WORDS[one.name.split('.').pop() ?? ''] as Told] as const] : [])))
   const options = { flat, told, lists: LISTS, beside: files }
   const reader = vi.fn(async (one: FileLike, _format: ImportFormat, _keeps: boolean) => read(one))
-  const { plan, ended, said } = await takeImports(files, options, async (planned) => planDrop(planned, options), reader)
+  const { plan, ended, said, unkept } = await takeImports(files, options, async (planned) => planDrop(planned, options), reader)
   const shapes = plan === 'done' ? [] : withFileShapes(plan, files).pictures.map(({ file: one, as }) => `${one.name} as ${as}`)
-  return { plan, ended, said, told, shapes, asked: reader.mock.calls.map(([one, format, keeps]) => `${one.name} by ${format.word}${keeps ? ', kept where it is not opened' : ''}`) }
+  return { plan, ended, said, unkept, told, shapes, asked: reader.mock.calls.map(([one, format, keeps]) => `${one.name} by ${format.word}${keeps ? ', kept where it is not opened' : ''}`) }
 }
 
 describe('the files of other diagram tools in one drop', () => {
@@ -101,5 +101,31 @@ describe('the files of other diagram tools in one drop', () => {
     const reader = vi.fn(async (): Promise<ImportEnded> => 'opened')
     const answer = await takeImports([plan], options, async (planned) => planDrop(planned, options), reader)
     expect([answer.ended, answer.plan !== 'done' && answer.plan.document, reader.mock.calls.length]).toEqual(['planned', plan, 0])
+  })
+})
+
+describe('a drop whose import took too long to read', () => {
+  it('ends there, plain text or not: nothing of the drop is kept or added, and no other file of it is read', async () => {
+    const { ended, said, asked, told } = await taken([file('seq.chart'), file('next.chart'), file('photo.png')], () => 'tooLong')
+    expect([ended, said.size, asked]).toEqual(['refused', 0, ['seq.chart by chart, kept where it is not opened']])
+    expect([...told.values()]).not.toContain('import-kept')
+  })
+})
+
+describe('a drop whose import met a file that was being converted', () => {
+  it('ends there: nothing of the drop is kept or added, and no other file of it is read', async () => {
+    const { ended, said, asked, told } = await taken([file('seq.chart'), file('next.chart'), file('photo.png')], () => 'busy')
+    expect([ended, said.size, asked]).toEqual(['refused', 0, ['seq.chart by chart, kept where it is not opened']])
+    expect([...told.values()]).not.toContain('import-kept')
+  })
+})
+
+describe('a kept import that the store may not take', () => {
+  it('brings the sentence of its refusal beside the sentence of the kept file, and a file that was not read brings none', async () => {
+    const seq = file('seq.chart')
+    const files = [seq, ...Array.from({ length: IMPORT_LIMITS.readOfADrop }, (_, at) => file(`more${at}.chart`))]
+    const { said, unkept } = await taken(files, () => ({ kept: KEPT, unkept: 'It is not a Chart diagram, so nothing was opened.' }))
+    expect([said.get(seq), unkept.get(seq)]).toEqual([KEPT, 'It is not a Chart diagram, so nothing was opened.'])
+    expect([said.get(files[files.length - 1]), unkept.has(files[files.length - 1]), unkept.size]).toEqual([PAST_THE_READ, false, IMPORT_LIMITS.readOfADrop])
   })
 })

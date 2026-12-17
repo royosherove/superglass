@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { constants, createReadStream, fstatSync } from 'node:fs'
 import type { Stats } from 'node:fs'
 import { lstat, mkdir, open, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
+import type { FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as later } from 'node:timers/promises'
 import { isatty } from 'node:tty'
@@ -81,6 +82,48 @@ function comesAsItIsWritten(found: Stats): boolean {
   return own.dev === found.dev && own.ino === found.ino
 }
 
+/** What `openPlain` fails with where the path holds something that is no plain file: `found` says what. */
+export class NotAPlainFile extends Error {
+  found: Stats
+
+  constructor(found: Stats) {
+    super('No plain file stands at the path.')
+    this.found = found
+  }
+}
+
+/**
+ * Opens a plain file to read it, without waiting in the system: an ordinary open of a pipe that has no writer
+ * does not come back until one comes. What stands at the path is asked of the open file, not of an earlier look:
+ * a name that holds something else since that look is refused here and nothing of it is read.
+ *
+ * @throws NotAPlainFile for a pipe, a folder, a socket or a device, and what the system says where nothing opens
+ */
+export async function openPlain(file: string): Promise<FileHandle> {
+  const handle = await open(file, constants.O_RDONLY | constants.O_NONBLOCK)
+  try {
+    const found = await handle.stat()
+    if (!found.isFile()) throw new NotAPlainFile(found)
+    return handle
+  } catch (failure) {
+    await handle.close()
+    throw failure
+  }
+}
+
+/** The refusal of what stands at a path and is not read as a file: said by its kind. */
+function notAFile(file: string, found: Stats, taken: Taken): CliError {
+  const kind = found.isDirectory() ? 'folder' : found.isFIFO() ? 'pipe' : found.isSocket() ? 'socket' : 'device'
+  return new CliError(`${pathSaid(file)} is a ${kind}, not ${taken.what}.`, EXIT.notFound)
+}
+
+/** A file that the look called a plain one, opened: what holds a pipe, a socket or a device by the time it is opened is refused by its kind. */
+function openedPlain(file: string, taken: Taken): Promise<FileHandle> {
+  return openPlain(file).catch((failure: unknown) => {
+    throw failure instanceof NotAPlainFile ? notAFile(file, failure.found, taken) : failure
+  })
+}
+
 /** How often a pipe that is read for a time is asked for what came, in thousandths of a second, and for how many bytes at once. */
 const PIPE_ASKED_EVERY = 10
 const PIPE_CHUNK = 64 * 1024
@@ -122,18 +165,26 @@ async function* throughPipe(file: string, what: string, most: number): AsyncGene
  * look does not bound the read: a pipe has no size to look at, a file may grow after the look, and of some
  * files the system says no size. So whatever is read comes through the one reader that counts its bytes
  * (`upTo`: as text or as bytes), and no further than the bound. A pipe with a name is read as it is written;
- * where the reader names a time (`Taken.pipeWithin`), for no longer than that.
+ * where the reader names a time (`Taken.pipeWithin`), for no longer than that. A plain file is opened without
+ * waiting and asked again what it is (`openPlain`).
  */
 async function readOf<Read>(file: string, taken: Taken, upTo: (chunks: AsyncIterable<Buffer>, most: number) => Promise<Read>): Promise<Read> {
   try {
     const found = await stat(file)
-    if (found.isDirectory()) throw new CliError(`${pathSaid(file)} is a folder, not ${taken.what}.`, EXIT.notFound)
+    if (found.isDirectory()) throw notAFile(file, found, taken)
     if (!comesAsItIsWritten(found)) {
-      if (!found.isFile()) throw new CliError(`${pathSaid(file)} is a ${found.isSocket() ? 'socket' : 'device'}, not ${taken.what}.`, EXIT.notFound)
+      if (!found.isFile()) throw notAFile(file, found, taken)
       if (found.size > taken.most) throw tooLarge(pathSaid(file), taken, found.size)
     }
-    const chunks = found.isFIFO() && taken.pipeWithin !== undefined ? throughPipe(file, taken.what, taken.pipeWithin) : createReadStream(file)
-    return await within(upTo(chunks, taken.most), pathSaid(file), taken)
+    const asWritten = (): AsyncIterable<Buffer> => (found.isFIFO() && taken.pipeWithin !== undefined ? throughPipe(file, taken.what, taken.pipeWithin) : createReadStream(file))
+    const plain = found.isFile() ? await openedPlain(file, taken) : undefined
+    try {
+      // A plain file is read through the file that was opened and asked, never through its name a second time.
+      const chunks = plain === undefined ? asWritten() : createReadStream(file, { fd: plain })
+      return await within(upTo(chunks, taken.most), pathSaid(file), taken)
+    } finally {
+      await plain?.close()
+    }
   } catch (error) {
     if (error instanceof CliError) throw error
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new CliError(`There is no file at ${pathSaid(file)}.`, EXIT.notFound)

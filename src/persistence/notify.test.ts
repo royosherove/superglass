@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FORMATS } from '../import/formats'
+import { drawio } from '../import/drawio/format'
 import { formatRow } from '../import/testing/rows'
 import { DocumentError } from '../model/validate'
 import { notOpened, readerNotLoaded } from './notify'
@@ -50,7 +50,7 @@ describe('the advice for a file that is no diagram', () => {
       // The sentence and the refusal that it answers are of the same loading: the advice knows a refusal by its class.
       const [{ notOpened: said }, { DocumentError: Refused }] = await Promise.all([import('./notify'), import('../model/validate')])
       for (const kind of ['not-a-diagram', 'empty'] as const) {
-        expect(said({ name: 'package.json' }, new Refused('This cannot be read.', kind))).toContain(` Open a file saved from ${declared.NAME.display} (its name ends in .kit.json or .quib.json or .zed.json), or a draw.io file.`)
+        expect(said({ name: 'package.json' }, new Refused('This cannot be read.', kind), '', [drawio])).toContain(` Open a file saved from ${declared.NAME.display} (its name ends in .kit.json or .quib.json or .zed.json), or a draw.io file.`)
       }
     }
   })
@@ -66,7 +66,7 @@ describe('the formats of other diagram tools in what is said of a file', () => {
     [[formatRow('chart')], 'a draw.io or Chart file'],
     [[formatRow('chart'), formatRow('easel', { name: 'Easel' })], 'a draw.io, Chart or Easel file'],
   ])('offers a file that is no diagram every format of a list beside draw.io: %#', (more, offered) => {
-    const sentence = notOpened({ name: 'package.json' }, new DocumentError('This cannot be read.', 'not-json'), '', [...FORMATS, ...more])
+    const sentence = notOpened({ name: 'package.json' }, new DocumentError('This cannot be read.', 'not-json'), '', [drawio, ...more])
     expect(sentence.endsWith(`, or ${offered}.`), sentence).toBe(true)
   })
 })

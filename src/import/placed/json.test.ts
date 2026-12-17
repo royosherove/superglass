@@ -81,6 +81,25 @@ describe('a JSON that is read within its bounds', () => {
     expect(read(filled(IMPORT_LIMITS.jsonParsedBytes + 1))).toEqual({ refused: { kind: 'tooLarge' } })
     expect(asked).not.toHaveBeenCalled()
   })
+
+  it('refuses a file of cut values alone as too large once what it keeps of them passes the bound, and walks no cut after that', () => {
+    // 1,500,000 cuts keep 12 bytes each: the bound of 8 MB is passed after about 700,000 of them.
+    const cuts = 1_500_000
+    const json = bytesOf(`{${`${QUOTE}files${QUOTE}:{},`.repeat(cuts - 1)}${QUOTE}files${QUOTE}:{}}`)
+    const whole = Uint8Array.prototype.subarray
+    let kept = 0
+    Uint8Array.prototype.subarray = function counted(this: Uint8Array, ...at: [number?, number?]) {
+      kept += 1
+      return whole.apply(this, at)
+    } as typeof whole
+    try {
+      expect(boundedJson(json, TOP_FILES)).toEqual({ refused: { kind: 'tooLarge' } })
+    } finally {
+      Uint8Array.prototype.subarray = whole
+    }
+    expect(kept).toBeLessThan(cuts / 2 + 1)
+    expect(kept).toBeGreaterThan(IMPORT_LIMITS.jsonParsedBytes / 16)
+  })
 })
 
 describe('a value that is cut out of a JSON', () => {

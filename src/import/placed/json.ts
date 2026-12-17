@@ -110,6 +110,8 @@ function kept(json: Uint8Array, cuts: readonly JsonCut[]): { parts: Uint8Array[]
           parts.push(NULL)
           bytes += NULL.length
           from = weight.end
+          // Every cut keeps its key and the word null: a file of cuts alone is past the bound long before its end.
+          if (bytes > IMPORT_LIMITS.jsonParsedBytes) return { refused: { kind: 'tooLarge' } }
         } else {
           if (depth + weight.deepest > IMPORT_LIMITS.depth) return { refused: { kind: 'tooDeep' } }
           if ((opened += weight.opened) > IMPORT_LIMITS.jsonBrackets) return { refused: { kind: 'tooManyValues' } }

@@ -85,9 +85,9 @@ export const STANDARD_INPUT = 'standard input'
 /** The endings a path that comes from a language model may have. */
 export const IMPORT_ENDINGS = ['.json', '.jsonl', '.ndjson'] as const
 
-/** A path as it was given, on one line: what a refusal of a path says, and never anything of the file there. */
+/** A path as it was given, on one line and cleaned as a name out of a trace is (`flatName`): what a refusal of a path says, and never anything of the file there. */
 function asGiven(path: string): string {
-  const flat = path.replace(/\s+/g, ' ').trim()
+  const flat = flatName(path)
   return flat.length > 400 ? `${flat.slice(0, 400)}…` : flat
 }
 

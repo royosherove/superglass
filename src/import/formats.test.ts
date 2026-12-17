@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { GENERAL_ENDINGS, isOwnEnding } from './door'
 import type { ImportFormat } from './format'
 import { FORMATS, byEnding, formatOf, isImport, type ImportWord } from './formats'
+import { NEVER_READ } from './neverRead'
 
 const ROWS: readonly ImportFormat[] = FORMATS
 
@@ -19,6 +21,10 @@ function faultsOf(row: ImportFormat): string[] {
 }
 
 describe('the list of the formats of other diagram tools', () => {
+  it('names the words of the list, in their order', () => {
+    expect(ROWS.map((row) => row.word)).toEqual(['drawio'])
+  })
+
   it('names its rows by words that stay literals: a word that is no row is no ImportWord', () => {
     const row: ImportWord = 'drawio'
     // @ts-expect-error 'unknown' is the word of a file that nothing tells: never a row of the list.
@@ -73,5 +79,19 @@ describe('the list of the formats of other diagram tools', () => {
     expect(drawio.load).toBeUndefined()
     expect(drawio.head).toBeUndefined()
     expect(drawio.zip).toBeUndefined()
+  })
+})
+
+describe('what the files of a row end in, in the list, among the files that are never read and in every folder that waits for its line', () => {
+  /** Every row that a folder lays, by the name of its folder. */
+  const LAID = import.meta.glob<Record<string, ImportFormat>>('./*/format.ts', { eager: true })
+  const waiting = Object.entries(LAID).map(([path, rows]) => rows[path.split('/')[1]])
+  const notOwn = (row: { endings: readonly string[] }): string[] => row.endings.filter((ending) => !isOwnEnding(ending))
+
+  it('is the row\'s own: no ending is empty, without a dot before it, or one that any text of a machine has', () => {
+    expect(waiting.length).toBeGreaterThanOrEqual(FORMATS.length)
+    for (const row of [...FORMATS, ...NEVER_READ, ...waiting]) expect(notOwn(row), row.word).toEqual([])
+    expect(notOwn({ endings: ['.chart', ...GENERAL_ENDINGS, '.TXT', '', '.', 'up'] })).toEqual([...GENERAL_ENDINGS, '.TXT', '', '.', 'up'])
+    for (const general of ['.md', '.markdown', '.txt', '.text', '.json', '.xml', '.yaml', '.yml', '.csv', '.html', '.htm', '.log', '.ini', '.conf', '.env']) expect(GENERAL_ENDINGS, general).toContain(general)
   })
 })

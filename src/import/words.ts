@@ -134,6 +134,9 @@ const notReadSays = (who: string, { why, advice }: Why, ending: string): string 
 export const refusedSays = (format: ImportFormat, file: { name: string; bytes: number }, refused: Refused, nothing: Nothing, importer?: Pick<Importer, 'refusals'>): string =>
   notReadSays(saidAlone(file.name, 'This file'), whyOf(format, file.bytes, refused, importer), NOTHING[nothing])
 
+/** The sentence of a file whose reading did not end in time: the door that waited for it says it. */
+export const tookTooLongSays = (fileName: string, nothing: Nothing): string => notReadSays(saidAlone(fileName, 'This file'), { why: 'took too long to read' }, NOTHING[nothing])
+
 /** The same of a file that a drop keeps as the file it is: a sentence about "it", which follows the sentence of its file shape. */
 export const keptSays = (format: ImportFormat, bytes: number, refused: Refused, importer?: Pick<Importer, 'refusals'>): string =>
   notReadSays('It', whyOf(format, bytes, refused, importer), KEPT)

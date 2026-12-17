@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { diagramFile } from '../server'
 import { arrow, box, drawn, file as pages, page } from '../src/drawio/testing/file'
+import { drawio } from '../src/import/drawio/format'
 import type { ImportSample } from '../src/import/format'
 import { FORMATS } from '../src/import/formats'
 import { readsSaid } from '../src/import/door'
@@ -195,7 +196,7 @@ describe('superglass new --from: a format that is read by a reader of the list',
 describe('superglass new --from: a file of which nothing is made', () => {
   it('a file that is told and never read says its sentence; a file that nothing tells says what is read, with the endings (exit 4)', async () => {
     expect(await refused(await fileOf('anything', 'plan.cht'))).toEqual([EXIT.refused, sentence('“plan.cht” is a chart of the old kind, which is not read, so nothing was made: save it as a .chart file and open that.')])
-    const reads = `${NAME.display} reads draw.io files (.drawio, .dio) and Chart files (.chart)`
+    const reads = `${NAME.display} reads ${readsSaid()}`
     for (const [name, text] of [['notes.txt', 'some words'], ['plan.json', '{"superglass":1}'], ['empty.chart', '']] as const) {
       const [exit, err] = await refused(await fileOf(text, name))
       expect(exit).toBe(EXIT.refused)
@@ -331,7 +332,8 @@ describe('superglass new --help: --from among what a diagram is made from', () =
     const help = (await said(file, ['--help'])).out
     expect(help).toContain(`${NAME.command} new [<name>] --from <file> [--dry-run] [options]`)
     const told = help.replace(/\s+/g, ' ')
-    expect(readsSaid()).toBe('draw.io files (.drawio, .dio) and Chart files (.chart)')
+    expect(readsSaid({ formats: [drawio, chart], neverRead: [] })).toBe('draw.io files (.drawio, .dio) and Chart files (.chart)')
+    expect(readsSaid()).toBe(readsSaid({ formats: [...FORMATS, chart], neverRead: [] }))
     expect(told).toContain(`--from <file> make a new diagram from a file of another diagram tool: ${readsSaid()}. What the file is is told from its first bytes, and from the end of its name where they tell nothing; text from a pipe is told by its first lines alone.`)
     expect(told).toContain(`This is not --from-ops (a batch of operations) and not "${NAME.command} scenario --from" (the JSON of a scenario)`)
     expect(told).toContain('With --from-drawio: make nothing, and say what the file holds and what would be left out. With --from: the same')

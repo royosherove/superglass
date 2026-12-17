@@ -4,6 +4,9 @@ import { registerShapeTheme } from '../art/registry'
 import { DRAWIO_LIMITS } from '../drawio/limits'
 import { TELL_BYTES } from '../drop/tell'
 import { FILE_LIMITS } from '../files/limits'
+import { drawio } from '../import/drawio/format'
+import { anyFileOf } from '../import/firstWords'
+import { FORMATS } from '../import/formats'
 import { LIMITS, mostFileBytes, parseDocument, serializeDocument } from '../model/validate'
 import { TECH } from '../name.mjs'
 import { useDoc } from '../store/docStore'
@@ -13,7 +16,7 @@ import { keeping } from '../ui/chrome/keeping'
 import { keepingFacts } from '../ui/chrome/useKeeping'
 import { barGoes, LOAD_BOUND, useConverting, waits } from './converting'
 import { openDocumentFromText } from './documents'
-import { openDocumentFromFile, pickFile, pickSaveLocation, saveDocumentToFile } from './files'
+import { openDocumentFromFile, openedFilesOf, pickFile, pickSaveLocation, saveDocumentToFile } from './files'
 import type { FileSort } from './files'
 import { initPersistence, openFromFile, reopenPrevious, saveToFile, shutdownPersistence, startNewDocument, useKeeping } from './index'
 import { repairList } from './notify'
@@ -746,16 +749,18 @@ describe('opening a file', () => {
     })
   })
 
-  it('asks Open for one kind of file, a diagram or a draw.io file, and Save for a diagram alone, under one ending', async () => {
+  it('asks Open for one kind of file, a diagram or a file of a format of the list, and Save for a diagram alone, under one ending', async () => {
     const { save, open } = installPickers({ save: diskFile(`Welcome example${WRITTEN}`).handle, open: diskFile(`Payments${WRITTEN}`, serializeDocument(diagram('Payments'))).handle })
     edit()
     expect(await saveDocumentToFile()).toBe('saved')
     expect(await openDocumentFromFile()).toBe(true)
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ types: [{ description: 'Superglass diagram', accept: { 'application/json': ['.json'] } }] }))
-    expect(open).toHaveBeenCalledWith(expect.objectContaining({ types: [{ description: 'Diagrams (Superglass, draw.io)', accept: { 'application/json': ['.json'], 'application/xml': ['.drawio', '.dio', '.xml'] } }] }))
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ types: openedFilesOf(FORMATS).types }))
+    expect(openedFilesOf([drawio]).types).toEqual([{ description: 'Diagrams (Superglass, draw.io)', accept: { 'application/json': ['.json'], 'application/xml': ['.drawio', '.dio', '.xml'] } }])
   })
 
-  const OPEN_INSTEAD = `Open a file saved from Superglass (its name ends in ${TECH.drawing.read.join(' or ')}), or a draw.io file.`
+  /** The advice of a file that is no diagram: the endings of a diagram, and a file of any format of the app's list. */
+  const OPEN_INSTEAD = `Open a file saved from Superglass (its name ends in ${TECH.drawing.read.join(' or ')}), or ${anyFileOf(FORMATS)}.`
   const half = (): string => {
     const text = serializeDocument(diagram('Cut short'))
     return text.slice(0, Math.floor(text.length / 2))
@@ -876,7 +881,8 @@ describe('opening a file', () => {
     expect(await openDocumentFromFile()).toBe(true)
     expect(click).toHaveBeenCalledTimes(1)
     const input = click.mock.contexts[0] as HTMLInputElement
-    expect(input.accept).toBe(['.json', ...TECH.drawing.read, 'application/json', '.drawio', '.dio', '.xml'].join(','))
+    expect(input.accept).toBe(openedFilesOf(FORMATS).accept)
+    expect(openedFilesOf([drawio]).accept).toBe(['.json', ...TECH.drawing.read, 'application/json', '.drawio', '.dio', '.xml'].join(','))
     expect(openDocument().name).toBe('Picked')
     // The input was only there for the dialog.
     expect(document.querySelectorAll('input[type=file]')).toHaveLength(0)

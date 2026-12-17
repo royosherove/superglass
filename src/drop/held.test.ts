@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { drawio } from '../import/drawio/format'
 import { formatRow } from '../import/testing/rows'
 import { heldHint } from './held'
 
@@ -70,15 +71,16 @@ describe('the hint while files are held that are not all pictures, SVG or a diag
         },
       }),
     ]
+    // A list of the row's own that claims no type: its one row, draw.io, names none.
+    const today = (types: readonly string[]): string => heldHint(types, false, [drawio])
     for (const types of [['model/stl'], ['model/step'], ['model/stl', 'model/obj'], [''], ['', ''], ['image/png', 'application/pdf'], ['application/json'], []]) {
-      expect(heldHint(types, false, greedy)).toBe(heldHint(types))
+      expect(heldHint(types, false, greedy)).toBe(today(types))
     }
     for (const types of [['application/pdf'], ['text/plain', 'video/mp4'], ['text/vnd.graphviz'], ['text/markdown']]) {
-      expect(heldHint(types, false, [formatRow('graph', { heldAs: (type) => type === 'text/vnd.graph' })])).toBe(heldHint(types))
-      expect(heldHint(types, false, failing)).toBe(heldHint(types))
+      expect(heldHint(types, false, [formatRow('graph', { heldAs: (type) => type === 'text/vnd.graph' })])).toBe(today(types))
+      expect(heldHint(types, false, failing)).toBe(today(types))
     }
-    // The list of today claims no type: its one row, draw.io, names none.
-    expect(heldHint(['application/xml'])).toBe('Drop to add this file as a shape that holds it')
+    expect(today(['application/xml'])).toBe('Drop to add this file as a shape that holds it')
   })
 
   it('promises nothing: no sentence speaks of a next version or says "yet"', () => {

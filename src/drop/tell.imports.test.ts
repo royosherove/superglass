@@ -55,6 +55,18 @@ describe('a format of the list is told by its head, and by its ending where the 
     expect([told(solid, 'plan.txt'), told(corners, 'plan.txt')]).toEqual(['stl', 'obj'])
   })
 
+  it('is never told of a recorded run or of a trace, by its head or by its ending: they are told as with no format in the list', () => {
+    /** A format that its head tells by a key and a word anywhere in it, and its ending. */
+    const marked = formatRow('marked', { head: (said) => said.includes('"kind": "marked"') })
+    const run = text('{"format":"superglass-run","source":"recorded","kind": "marked"}')
+    const trace = text('{"resourceSpans": [{"attributes": {"kind": "marked"}}]}')
+    for (const record of [run, trace]) {
+      for (const name of ['day.json', 'day', 'day.marked']) expect(told(record, name, among([marked]))).toBe(told(record, name, among([])))
+    }
+    expect(told(text('{"kind": "marked", "shapes": []}'), 'day.json', among([marked]))).toBe('marked')
+    expect(told(text('a to b'), 'day.marked', among([marked]))).toBe('marked')
+  })
+
   it('is told AFTER the sure marks of text: a diagram, an SVG, a glTF and a STEP file that carry its ending stay what they are', () => {
     expect(told(text('{"format":"superglass","version":7,"nodes":{}}'), 'plan.chart')).toBe('diagram')
     expect(told(text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>'), 'plan.chart')).toBe('svg')

@@ -12,6 +12,7 @@ import { IMPORT_WORDS } from '../src/api/traces'
 import { arrow, box, drawn, file as pages, page } from '../src/drawio/testing/file'
 import type { Lists } from '../src/drop/tell'
 import { endsSaid, namesSaid, readsSaid } from '../src/import/door'
+import { drawio } from '../src/import/drawio/format'
 import type { ImportSample } from '../src/import/format'
 import { FORMATS } from '../src/import/formats'
 import { chart, CHART_BYTES, CHART_REFUSALS, chartImporter, chartOf, oldChart } from '../src/import/testing/chart'
@@ -108,8 +109,9 @@ describe('create_diagram with "fromFile": what the tool says of the key', () => 
     expect(FROM_FILE.key).toContain(`The path must end in ${endsSaid()};`)
     expect(FROM_FILE.key).toContain(`${readsSaid()}.`)
     expect(FROM_FILE.tool).toContain(`(${namesSaid()})`)
-    expect(FROM_FILE.ending()).toBe('The file of "fromFile" must end in .drawio or .dio.')
-    expect(FROM_FILE.ending(OWN)).toBe('The file of "fromFile" must end in .drawio, .dio, .chart or .cht.')
+    expect(FROM_FILE.ending({ formats: [drawio], neverRead: [] })).toBe('The file of "fromFile" must end in .drawio or .dio.')
+    expect(FROM_FILE.ending({ formats: [drawio, chart], neverRead: [oldChart] })).toBe('The file of "fromFile" must end in .drawio, .dio, .chart or .cht.')
+    expect(FROM_FILE.ending()).toBe(`The file of "fromFile" must end in ${endsSaid()}.`)
     for (const never of ['.xml', '.json']) expect(`${FROM_FILE.key}${FROM_FILE.ending()}`).not.toContain(never)
   })
 

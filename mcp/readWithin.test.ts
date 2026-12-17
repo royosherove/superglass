@@ -14,7 +14,7 @@ import { arrow, box, drawn } from '../src/drawio/testing/file'
 import { notChangedSays, readSays, refusedSays } from '../src/drawio/words'
 import { sayTooLarge, TRACE_LIMITS } from '../src/factory/traces'
 import { Backend } from './backend'
-import { bytesWithin, createMcpServer, importSource, PAST_BOUND } from './server'
+import { bytesWithin, createMcpServer, FROM_DRAWIO, importSource, PAST_BOUND } from './server'
 
 /**
  * A file that a tool was given a path to is read within its bound: `bytesWithin` by itself, and through the two
@@ -237,25 +237,18 @@ describe('run_scenario with "import" by a path: the file is read within the boun
 describe('a file whose size the system says as 0, through each tool', () => {
   const PAGEMAP = '/proc/self/pagemap'
 
-  it.skipIf(!existsSync(PAGEMAP))(`on Linux alone, where ${PAGEMAP} is there (skipped elsewhere): it is read within its bound: no more than the bound and one byte, the tool answers within five seconds, and the memory of the process stays within twice the bound`, async () => {
+  it.skipIf(!existsSync(PAGEMAP))(`on Linux alone, where ${PAGEMAP} is there (skipped elsewhere): a link to it under the name of a drawing or of a trace is refused by the ending of the file that it leads to, and that file is never opened`, async () => {
     const tools = [
-      { tool: 'create_diagram', name: 'x.drawio', most: DRAWIO_LIMITS.fileBytes, args: { name: 'Linked', fromDrawio: { path: 'linked/x.drawio' } } },
-      { tool: 'run_scenario', name: 'x.json', most: TRACE_LIMITS.text, args: { id: 'desk', import: { path: 'linked/x.json' } } },
+      { tool: 'create_diagram', name: 'x.drawio', ending: FROM_DRAWIO.ending, args: { name: 'Linked', fromDrawio: { path: 'linked/x.drawio' } } },
+      { tool: 'run_scenario', name: 'x.json', ending: IMPORT_WORDS.ending, args: { id: 'desk', import: { path: 'linked/x.json' } } },
     ]
     await mkdir(path.join(dir, 'linked'), { recursive: true })
-    for (const { tool, name, most, args } of tools) {
+    for (const { tool, name, ending, args } of tools) {
       const link = path.join(dir, 'linked', name)
       await symlink(PAGEMAP, link)
-      // The row's own bound: a read of the link past twice the bound fails here, and so does asking for it whole.
-      disk.ceiling.set(link, 2 * most)
-      const before = process.memoryUsage().rss
-      const said = await refusal(tool, args)
-      expect(process.memoryUsage().rss - before, name).toBeLessThanOrEqual(2 * most)
-      // That file hands out its bytes eight at a time: the one byte past the bound is not handed out, and the file cannot be read.
-      expect(said, name).toBe(IMPORT_WORDS.unreadable(`linked/${name}`))
-      const read = readOf(link)
-      expect(read.came, name).toBeLessThanOrEqual(most + 1)
-      expect({ whole: read.whole, open: read.open }, name).toEqual({ whole: false, open: 0 })
+      expect(await refusal(tool, args), name).toBe(ending)
+      expect(readOf(link), name).toEqual({ came: 0, whole: false, open: 0 })
     }
-  }, 5_000)
+    expect([...disk.handles.keys()].filter((file) => file.endsWith('/pagemap'))).toEqual([])
+  })
 })

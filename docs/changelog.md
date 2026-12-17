@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The MCP tools that read a file at a path (`create_diagram` with `fromFile` or `fromDrawio`, `run_scenario`
+  with `import`) refuse a link that leads to a file of another ending than the one they ask for. A link to a
+  file that ends as they ask is read.
 - `superglass new --from <file>` makes a diagram from a file of another diagram tool, and so does
   `create_diagram` of the MCP server with `fromFile`. What the file is is told from its first bytes. Both
   read a draw.io file today; more formats follow.

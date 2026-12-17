@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { lstat, mkdir, mkdtemp, open, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -11,7 +11,7 @@ import type { ArchClient, CheckedDiagram, FetchedDiagram } from '../cli/client'
 import { findPack, listPacks, selectCatalogue } from '../cli/commands/catalogue'
 import { firstBytes } from '../cli/commands/newFromFile'
 import { INTERFACES, interfaceRefused, isNone, scenarioActions } from '../cli/commands/view'
-import { writeOutput } from '../cli/files'
+import { NotAPlainFile, openPlain, writeOutput } from '../cli/files'
 import { bytes as sizeOf, counts, keptSaid, noSuchStep } from '../cli/format'
 import { ADDED_AS_TAB, toldATab } from '../cli/newDiagram'
 import { openOnce } from '../cli/openOnce'
@@ -2129,17 +2129,34 @@ function pathToRead(workspace: string, wanted: string, kind: ReadAtPath, home: s
 }
 
 /**
- * The file at a path that a tool was given, and its size, which is asked before a byte is read. No refusal quotes
- * the file or passes on what the system said of it: one fixed sentence each, with the path as it was given.
+ * The file at a path that a tool was given, and its size, which is asked before a byte is read. A link is held by
+ * where it leads: the real path must end as the kind ends too, and the real path is what is read, so a name of
+ * the kind never stands for a file of another. A second name of one file (a hard link) is no link: it cannot be
+ * told from the file and is read. No refusal quotes the file or passes on what the system said of it: one fixed
+ * sentence each, with the path as it was given.
  *
- * @throws Error as `pathToRead`, and for a path where no file is and for a folder
+ * @returns `file`: the real path, which is read; `name`: the name that was given, which a sentence says
+ * @throws Error as `pathToRead`, for a path where no file is, for a folder, and the sentence of the kind's
+ * ending for a link to a file that ends otherwise
  */
-async function fileToRead(workspace: string, wanted: string, kind: ReadAtPath, home: string): Promise<{ file: string; size: number }> {
-  const file = pathToRead(workspace, wanted, kind, home)
-  const found = await stat(file).catch(() => null)
+async function fileToRead(workspace: string, wanted: string, kind: ReadAtPath, home: string): Promise<{ file: string; name: string; size: number }> {
+  const given = pathToRead(workspace, wanted, kind, home)
+  const found = await stat(given).catch(() => null)
   if (found?.isDirectory()) throw new Error(IMPORT_WORDS.folder(wanted))
   if (!found?.isFile()) throw new Error(IMPORT_WORDS.noFile(wanted))
-  return { file, size: found.size }
+  const file = await realpath(given).catch(() => null)
+  if (file === null) throw new Error(IMPORT_WORDS.noFile(wanted))
+  if (!kind.ends(file)) throw new Error(kind.ending)
+  return { file, name: path.basename(given), size: found.size }
+}
+
+/**
+ * The refusal of a file that could not be opened or read, with the path as it was given: where the path holds
+ * no plain file by the time it is opened, that no file is there, as the look says of such a path; of any other,
+ * that it cannot be read.
+ */
+const notRead = (wanted: string) => (failure: unknown): never => {
+  throw new Error(failure instanceof NotAPlainFile ? IMPORT_WORDS.noFile(wanted) : IMPORT_WORDS.unreadable(wanted))
 }
 
 /** What `bytesWithin` says of a file that holds more than its bound. */
@@ -2153,12 +2170,13 @@ const READ_AT_ONCE = 64 * 1024
  * read: a file may grow after it was asked, and of some files the system says no size. So the bytes are counted
  * as they come: no read asks for more than is left of the bound and one byte, and once that byte came the file
  * is past its bound and nothing of it is handed on. The file is closed whatever came. A file at its bound is
- * held twice for a moment, as the reads that came and as the bytes joined.
+ * held twice for a moment, as the reads that came and as the bytes joined. The file is opened without waiting
+ * and must be a plain one by then (`openPlain`).
  *
- * @throws what the system says where the file cannot be opened or read: the caller says its own sentence
+ * @throws what the system says where the file cannot be opened or read, and `NotAPlainFile`: the caller says its own sentence
  */
 export async function bytesWithin(file: string, most: number): Promise<Buffer | typeof PAST_BOUND> {
-  const handle = await open(file, 'r')
+  const handle = await openPlain(file)
   try {
     const held: Buffer[] = []
     for (let count = 0; ; ) {
@@ -2200,12 +2218,11 @@ export async function importSource(workspace: string, given: { path?: string; te
     return { text: given.text, name: given.name }
   }
   if (given.text !== undefined || given.name !== undefined) throw new Error(IMPORT_WORDS.give)
-  const { file, size } = await fileToRead(workspace, given.path, TRACE_AT_PATH, home)
+  const { file, name, size } = await fileToRead(workspace, given.path, TRACE_AT_PATH, home)
   if (size > TRACE_LIMITS.text) throw new Error(sayTooLarge())
-  const bytes = await bytesWithin(file, TRACE_LIMITS.text).catch(() => null)
-  if (bytes === null) throw new Error(IMPORT_WORDS.unreadable(given.path))
+  const bytes = await bytesWithin(file, TRACE_LIMITS.text).catch(notRead(given.path))
   if (bytes === PAST_BOUND) throw new Error(sayTooLarge())
-  return { text: bytes.toString('utf8'), name: traceFileName(file) }
+  return { text: bytes.toString('utf8'), name: traceFileName(name) }
 }
 
 /** Said of a field that builds a diagram and was sent beside a key that makes the diagram from a file: by the names that were given. */
@@ -2269,13 +2286,11 @@ const DRAWIO_AT_PATH: ReadAtPath = {
  * reader refuses, each in one fixed sentence
  */
 export async function drawioSource(workspace: string, wanted: string, home: string = homedir(), page?: string | number): Promise<MadeFromAFile> {
-  const { file, size } = await fileToRead(workspace, wanted, DRAWIO_AT_PATH, home)
-  const name = path.basename(file)
+  const { file, name, size } = await fileToRead(workspace, wanted, DRAWIO_AT_PATH, home)
   const said = cutName(name, LONGEST_SHOWN)
   const tooLarge = tooLargeFor(size)
   if (tooLarge) throw new Error(refusedSays(said, tooLarge, 'made'))
-  const bytes = await bytesWithin(file, DRAWIO_LIMITS.fileBytes).catch(() => null)
-  if (bytes === null) throw new Error(IMPORT_WORDS.unreadable(wanted))
+  const bytes = await bytesWithin(file, DRAWIO_LIMITS.fileBytes).catch(notRead(wanted))
   if (bytes === PAST_BOUND) throw new Error(refusedSays(said, { kind: 'tooLarge' }, 'made'))
   return drawioRead(bytes, name, said, page)
 }
@@ -2337,21 +2352,17 @@ export const FROM_FILE = Object.freeze({
  * list and one that its reader refuses, each in one fixed sentence
  */
 export async function fileSource(workspace: string, wanted: string, home: string = homedir(), lists: Lists = LISTS): Promise<MadeFromAFile> {
-  const { file, size } = await fileToRead(workspace, wanted, { ends: (asked) => endsAsListed(asked, lists), ending: FROM_FILE.ending(lists) }, home)
-  const name = path.basename(file)
+  const { file, name, size } = await fileToRead(workspace, wanted, { ends: (asked) => endsAsListed(asked, lists), ending: FROM_FILE.ending(lists) }, home)
   const said = cutName(name, LONGEST_SHOWN)
   const tooLarge = (row: ImportFormat): Error => new Error(tooLargeSays(row, { name: said, bytes: Math.max(size, row.fileBytes + 1) }))
-  const unreadable = (): Error => new Error(IMPORT_WORDS.unreadable(wanted))
   const largest = largestOf(lists)
   if (size > largest.fileBytes) throw tooLarge(largest)
-  const head = await firstBytes(file, TELL_BYTES).catch(() => null)
-  if (head === null) throw unreadable()
+  const head = await firstBytes(file, TELL_BYTES).catch(notRead(wanted))
   const road = roadOf(head, size, name, lists)
   if (road.to !== 'reader') throw new Error(notMadeSays(road, { name: said, bytes: size }, lists))
   const { format } = road
   if (size > format.fileBytes) throw tooLarge(format)
-  const bytes = await bytesWithin(file, format.fileBytes).catch(() => null)
-  if (bytes === null) throw unreadable()
+  const bytes = await bytesWithin(file, format.fileBytes).catch(notRead(wanted))
   if (bytes === PAST_BOUND) throw tooLarge(format)
   if (format.load === undefined) return drawioRead(bytes, name, said)
   const read = await readByRow(format, format.load, bytes, name, said)

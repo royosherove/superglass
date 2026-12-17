@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Lists } from '../drop/tell'
+import { LISTS, type Lists } from '../drop/tell'
 import { NAME } from '../name.mjs'
 import { endsAsListed, endsSaid, largestOf, namesSaid, notMadeSays, readByRow, readsSaid, roadOf, tooLargeSays } from './door'
 import { drawio } from './drawio/format'
@@ -12,8 +12,10 @@ const OWN: Lists = { formats: [drawio, chart], neverRead: [oldChart] }
 const road = (text: string, name: string, lists: Lists = OWN) => roadOf(bytesOf(text), text.length, name, lists)
 
 describe('the lists as a sentence says them', () => {
-  it('says the formats with their endings, their names alone, and what a path may end in; the list of the app is draw.io alone', () => {
-    expect([readsSaid(), namesSaid(), endsSaid()]).toEqual(['draw.io files (.drawio, .dio)', 'draw.io', '.drawio or .dio'])
+  it('says the formats with their endings, their names alone, and what a path may end in; the lists of the app where none is given', () => {
+    const alone: Lists = { formats: [drawio], neverRead: [] }
+    expect([readsSaid(alone), namesSaid(alone), endsSaid(alone)]).toEqual(['draw.io files (.drawio, .dio)', 'draw.io', '.drawio or .dio'])
+    expect([readsSaid(), namesSaid(), endsSaid()]).toEqual([readsSaid(LISTS), namesSaid(LISTS), endsSaid(LISTS)])
     expect(readsSaid(OWN)).toBe('draw.io files (.drawio, .dio) and Chart files (.chart)')
     expect(endsSaid(OWN)).toBe('.drawio, .dio, .chart or .cht')
     const three: Lists = { formats: [drawio, chart, formatRow('plot', { name: 'Plot' })], neverRead: [] }
@@ -47,8 +49,8 @@ describe('the road of a file, by the one teller', () => {
     expect(road('anything', 'plan.cht')).toEqual({ to: 'neverRead', row: oldChart })
   })
 
-  it('goes nowhere where nothing of the lists is told: with the row whose ending the name has, or with none', () => {
-    expect(road('some words', 'plan.drawio')).toEqual({ to: 'nowhere', named: drawio })
+  it('goes nowhere where the bytes tell another kind of file or the name ends as no row: with the row whose ending the name has, or with none', () => {
+    expect(road('<svg xmlns="http://www.w3.org/2000/svg"></svg>', 'plan.drawio')).toEqual({ to: 'nowhere', named: drawio })
     expect(road('some words', 'notes.txt')).toEqual({ to: 'nowhere', named: undefined })
     expect(road('', 'plan.chart')).toEqual({ to: 'nowhere', named: chart })
   })

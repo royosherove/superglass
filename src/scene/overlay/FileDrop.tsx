@@ -30,7 +30,7 @@ import { ConvertingBar } from './ConvertingBar'
 import { cascade, describeDrag, dragHint, firstOfDrop, flatFallbackMessage, formatTold, leftOutMessage, noDiagramsOf, planDrop, skippedMessage, stoppedMessage, withFileShapes, withRest } from './dropFiles'
 import type { DragContent, DropPlan, DroppedPicture } from './dropFiles'
 import { takeImports } from './dropImports'
-import type { ReadFormat } from './dropImports'
+import type { ImportsTaken, ReadFormat } from './dropImports'
 import { dropSpotAt, followHeldFiles, keepDropSpot } from './dropSpot'
 import { dropUnderWay } from './dropUnderWay'
 import type { UnderWay } from './dropUnderWay'
@@ -196,7 +196,7 @@ interface Added {
  * Adds the dropped shapes in a row from the drop point, in the order they were given: SVGs as shapes, files of
  * parts as figures, 3D models as shapes that stand, pictures as image shapes (`flat`: an SVG among them, kept
  * light), any other file as a file shape. What was added is said in one sentence (takenSaid.ts), but for a shape
- * whose plate says it is not as it was drawn. `kept`: why a file of another diagram tool is kept as a file. `stands`: told when a file has become its shape or was told why it does not:
+ * whose plate says it is not as it was drawn. `imports`: why a file of another diagram tool is kept as a file, and what is said of it where the store does not take it. `stands`: told when a file has become its shape or was told why it does not:
  * the first is the one at the drop point. `drop`: asked before each file whether Esc has ended the drop.
  */
 async function addPictures(
@@ -204,7 +204,7 @@ async function addPictures(
   client: { x: number; y: number } | undefined,
   flat: boolean,
   told: ReadonlyMap<File, Told>,
-  kept: ReadonlyMap<File, string>,
+  imports: Pick<ImportsTaken<File>, 'said' | 'unkept'>,
   stands: () => void,
   drop: UnderWay,
 ): Promise<Added> {
@@ -251,7 +251,11 @@ async function addPictures(
       if (id) {
         added.push(id)
         // A shape that is offered as a picture instead is named by the plate of that offer already.
-        if (standingOffer()?.shape !== id) taken.push(takenOf(file, id, told.get(file), model?.said ?? kept.get(file)))
+        if (standingOffer()?.shape !== id) taken.push(takenOf(file, id, told.get(file), model?.said ?? imports.said.get(file)))
+      } else {
+        // The store has said why it does not take the file: what its reader made of it is said after that.
+        const refusal = imports.unkept.get(file)
+        if (refusal) notify(refusal, 'error')
       }
     } catch (err) {
       console.error(`Could not add ${file.name}`, err)
@@ -365,7 +369,7 @@ async function receive(dropped: File[], client: { x: number; y: number } | undef
     // A layer that takes no shapes takes nothing of the drop: it says why itself, once, and that is all that is said.
     if (!layerForNewShapes()) return
     const drop = dropUnderWay(plan.pictures.length)
-    ended = await addPictures(plan.pictures, client, flat, told, imports.said, stands, drop).finally(drop.ends)
+    ended = await addPictures(plan.pictures, client, flat, told, imports, stands, drop).finally(drop.ends)
   }
   const note = skippedMessage(plan)
   // A refusal: said as an error, which stays until it is read.

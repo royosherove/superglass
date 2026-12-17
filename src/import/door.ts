@@ -22,8 +22,26 @@ export const readsSaid = (lists: Lists = LISTS): string => listed(lists.formats.
 /** The formats that are read, by their names alone. */
 export const namesSaid = (lists: Lists = LISTS): string => listed(lists.formats.map((row) => row.name), 'and')
 
-/** What a path may end in that an agent names: the endings of the formats, and of the files that are told and never read, so that their sentence is said. */
-const pathEndings = (lists: Lists): readonly string[] => [...lists.formats, ...lists.neverRead].flatMap((row) => row.endings)
+/**
+ * THE GENERAL ENDINGS OF A TEXT FILE: what any folder of a machine holds many of, written by no one diagram tool.
+ * Notes and logs; data; pages; settings and keys. A file of such an ending is never one that a door reads by its
+ * name, whatever a row of the lists holds.
+ */
+export const GENERAL_ENDINGS: readonly string[] = [
+  '.md', '.markdown', '.txt', '.text', '.log',
+  '.json', '.jsonl', '.ndjson', '.xml', '.yaml', '.yml', '.toml', '.csv', '.tsv',
+  '.html', '.htm',
+  '.ini', '.cfg', '.conf', '.env', '.pem', '.key',
+]
+
+/** Whether an ending is a format's own: a dot, something after it, and no general ending of text. Only such an ending opens a path or lets a name tell a format. */
+export const isOwnEnding = (ending: string): boolean => ending.length > 1 && ending.startsWith('.') && !GENERAL_ENDINGS.includes(ending.toLowerCase())
+
+/** The endings of a row that are its own. */
+const ownEndings = (row: { endings: readonly string[] }): readonly string[] => row.endings.filter(isOwnEnding)
+
+/** What a path may end in that an agent names: the own endings of the formats, and of the files that are told and never read, so that their sentence is said. */
+const pathEndings = (lists: Lists): readonly string[] => [...lists.formats, ...lists.neverRead].flatMap(ownEndings)
 
 /** Those endings as a sentence lists them: ".drawio or .dio". */
 export const endsSaid = (lists: Lists = LISTS): string => listed(pathEndings(lists), 'or')
@@ -49,15 +67,23 @@ export const tooLargeSays = (format: ImportFormat, file: Said): string => refuse
  */
 export type Road = { to: 'reader'; format: ImportFormat } | { to: 'neverRead'; row: NeverRead } | { to: 'nowhere'; named?: ImportFormat }
 
-/** THE ROAD OF A FILE, by the one teller: its first bytes speak before its name, so a head of one format under the ending of another is read as the head says. */
+/**
+ * THE ROAD OF A FILE, by the one teller: its first bytes speak before its name, so a head of one format under the
+ * ending of another is read as the head says. A file of which the teller knows nothing goes by its name to the
+ * one row that ends so, whether or not that row's name tells its format elsewhere: a first element may begin
+ * after the bytes that the teller is handed.
+ */
 export function roadOf(head: Uint8Array, size: number, name: string, lists: Lists = LISTS): Road {
-  const told = tell(head.subarray(0, TELL_BYTES), size, name, lists)
-  const format = lists.formats.find((row) => row.word === told)
+  const lower = name.toLowerCase()
+  // A name that ends as any text does, or in nothing, tells no format: the teller is handed the bytes alone.
+  const told = tell(head.subarray(0, TELL_BYTES), size, isOwnEnding(lower.slice(lower.lastIndexOf('.'))) ? name : '', lists)
+  const named = lists.formats.filter((one) => ownEndings(one).some((ending) => lower.endsWith(ending)))
+  // Whoever hands a door a path names a diagram file: where the bytes tell nothing, the one row of that name reads it, and its reader says where it is none.
+  const format = lists.formats.find((row) => row.word === told) ?? (told === 'unknown' && named.length === 1 ? named[0] : undefined)
   if (format !== undefined) return { to: 'reader', format }
   const row = lists.neverRead.find((one) => one.word === told)
   if (row !== undefined) return { to: 'neverRead', row }
-  const lower = name.toLowerCase()
-  return { to: 'nowhere', named: lists.formats.find((one) => one.endings.some((ending) => lower.endsWith(ending))) }
+  return { to: 'nowhere', named: named[0] }
 }
 
 /**

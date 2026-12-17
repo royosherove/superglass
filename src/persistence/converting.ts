@@ -35,6 +35,9 @@ export const FRAME_BOUND = 250
 /** The thousandths of a second that the part of the page that reads the file is waited for at the most: past them the file is told that the part could not be loaded, and the next file is taken. */
 export const LOAD_BOUND = 15_000
 
+/** The thousandths of a second that the reading of a file is waited for at the most: past them the file is told that it took too long to read, and the next file is taken. */
+export const READ_BOUND = 60_000
+
 /** What the bar waits for: a drawn frame, a rest of so many thousandths of a second, and the time in them. */
 export interface Waits {
   frame: () => Promise<void>
@@ -61,6 +64,8 @@ export const waits: Waits = {
 export interface Conversion {
   /** What `part` answers: the part of the page that reads the file, as it is being loaded. Null where it has not answered after `LOAD_BOUND`. */
   loaded: <Part>(part: Promise<Part>) => Promise<Part | null>
+  /** What `reading` answers: what the reader made of the file. Null where it has not answered after `READ_BOUND`: what it answers later is heard by nobody. */
+  read: <Read>(reading: Promise<Read>) => Promise<Read | null>
   /** The bar shows `bar`, and one frame is drawn before the answer, so that each report is seen. A report that comes after the end draws nothing. */
   tell: (bar: Bar) => Promise<void>
   /**
@@ -94,9 +99,12 @@ export function convert(fileName: string, words: string, by: Waits = waits): Con
   let seen: number | null = null
   /** Whether the reading is over: the bar is told nothing more. */
   let ended = false
+  /** What is waited for, or null once so many thousandths of a second have passed. */
+  const within = <Answer>(ms: number, answer: Promise<Answer>): Promise<Answer | null> => Promise.race([answer, by.rest(ms).then(() => null)])
   set({ bar: { label: words, value: null }, said: words, busy: fileName })
   return {
-    loaded: (part) => Promise.race([part, by.rest(LOAD_BOUND).then(() => null)]),
+    loaded: (part) => within(LOAD_BOUND, part),
+    read: (reading) => within(READ_BOUND, reading),
     tell: async (bar) => {
       if (ended) return
       set({ bar })

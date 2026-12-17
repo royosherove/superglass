@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { convert, FRAME_BOUND, LOAD_BOUND, SHOWN_AT_LEAST, useConverting, waits } from './converting'
+import { convert, FRAME_BOUND, LOAD_BOUND, READ_BOUND, SHOWN_AT_LEAST, useConverting, waits } from './converting'
 import type { Waits } from './converting'
 
 /** Waits that a row hands in: each is counted and answers at once; the time is what the row says it is. */
@@ -229,5 +229,28 @@ describe('the frame that a report waits for in a page', () => {
     expect(useConverting.getState().bar).toEqual({ label: 'Converting “plan.drawio”', value: 0 })
     await expect(bar.ends(true)).resolves.toBeUndefined()
     expect(useConverting.getState()).toEqual({ bar: null, said: '', busy: null })
+  })
+})
+
+describe('the reading of a file that is being converted', () => {
+  it('is waited for no longer than its bound, four times the bound of the loading: an answer that has not come by then counts as none, and what comes later is heard by nobody', async () => {
+    const own = handedIn()
+    let passed: () => void = () => undefined
+    own.rest = (ms) => {
+      own.asked.push(`rest ${ms}`)
+      return new Promise((resolve) => (passed = resolve))
+    }
+    const bar = convert('plan.drawio', FIRST, own)
+    expect(await bar.read(Promise.resolve('the diagram'))).toBe('the diagram')
+    await expect(bar.read(Promise.reject(new Error('no such file')))).rejects.toThrow('no such file')
+    let answers: (answer: string) => void = () => undefined
+    const late = bar.read(new Promise<string>((resolve) => (answers = resolve)))
+    passed()
+    expect(await late).toBeNull()
+    answers('too late')
+    expect(own.asked).toEqual([`rest ${READ_BOUND}`, `rest ${READ_BOUND}`, `rest ${READ_BOUND}`])
+    expect([READ_BOUND, LOAD_BOUND]).toEqual([60_000, 15_000])
+    // The state is the door's to end: the bar stands until it does.
+    expect(state()).toEqual({ bar: { label: FIRST, value: null }, said: FIRST, busy: 'plan.drawio' })
   })
 })

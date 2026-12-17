@@ -242,6 +242,14 @@ describe('a drawing that a diagram cannot hold as it is written', () => {
     expect([nodes[0].label, doc.name, doc.layers[0].name].every(wellFormed)).toBe(true)
   })
 
+  it('hands on a label of a shape and of a connector and the name of a layer with none of the marks that a text of the model loses, uncounted, and the parser repairs nothing of it', () => {
+    const { nodes, doc, leftOut } = opened(drawing([box(withMarksThatGo('North', 'wind'), 0, 0), box('B', 300, 0)], [line(0, 1, { label: withMarksThatGo('to the', ' ledger') })], { layers: [{ name: withMarksThatGo('Ground', ' floor') }] }))
+    expect([nodes[0].label, doc.edges.e1.label, doc.layers[0].name]).toEqual(['Northwind', 'to the ledger', 'Ground floor'])
+    expect(leftOut).toEqual([])
+    const back = parseDocument(JSON.parse(JSON.stringify(doc)))
+    expect([back.repairs, back.warnings]).toEqual([0, []])
+  })
+
   it('names the diagram with none of the marks that a name of the model loses, and the parser repairs nothing of it', () => {
     const { doc } = opened(drawing([box('A', 0, 0)]), `${withMarksThatGo('North', 'wind')}.file`)
     expect(doc.name).toBe('Northwind')
