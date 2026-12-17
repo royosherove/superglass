@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { importsOf } from '../../testing/imports'
+import { endsAsListed, endsSaid } from '../door'
 import { IMPORT_LIMITS } from '../limits'
 import { gliffy } from './format'
 import { importer } from './index'
@@ -54,5 +55,22 @@ describe("Gliffy's row of the list of formats", () => {
     expect(answer.counts).toEqual({ parts: 1, shapes: sample.shapes, connectors: sample.connectors })
     expect(answer.laidOut).toBe(false)
     expect(Object.values(answer.doc.nodes).some((node) => node.label.includes(sample.word))).toBe(true)
+  })
+})
+
+describe('what an agent may name of a Gliffy file', () => {
+  it('is a path that ends in the ending of the format alone: no general ending is offered or tells', () => {
+    expect(gliffy.endings).toEqual(['.gliffy'])
+    expect(gliffy).not.toHaveProperty('alsoOffered')
+    expect(gliffy).not.toHaveProperty('toldAlso')
+    expect(endsSaid({ formats: [gliffy], neverRead: [] })).toBe('.gliffy')
+  })
+
+  it.each(['plan.json', 'plan.xml', 'plan.txt', 'plan.md', 'plan.yaml', 'plan', 'plan.gliffy.json', '.gliffy', 'gliffy'])('is not "%s"', (path) => {
+    expect(endsAsListed(path, { formats: [gliffy], neverRead: [] })).toBe(false)
+  })
+
+  it.each(['plan.gliffy', '/srv/drawings/Plan.GLIFFY'])('is "%s"', (path) => {
+    expect(endsAsListed(path, { formats: [gliffy], neverRead: [] })).toBe(true)
   })
 })

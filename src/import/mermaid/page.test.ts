@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import { onOneLine, partUnder, read, tableRowsOf } from '../../testing/pages'
+import { IMPORT_LIMITS } from '../limits'
+import { mermaid } from './format'
+import { MERMAID_LIMITS } from './limits'
+
+const counted = (figure: number): string => figure.toLocaleString('en-US')
+const megabytes = `${MERMAID_LIMITS.fileBytes / IMPORT_LIMITS.megabyte} MB`
+const ofEach = counted(IMPORT_LIMITS.laidOfEach)
+const figuresIn = (words: string): string[] => words.match(/\b[0-9][0-9,]*\b/g) ?? []
+
+/** The cells of Mermaid's row of the first table of a text. */
+const rowOf = (text: string): string[] => tableRowsOf(text).find(([name]) => name === mermaid.name) ?? []
+
+const listed = partUnder(read('docs/import.md'), 'Formats that open')
+/** Mermaid's own section of the page: from its heading to the next heading of a format, or to the end. */
+const section = onOneLine(listed.slice(listed.indexOf(`\n### ${mermaid.name}\n`)).split('\n### ')[1] ?? '')
+
+describe('what the pages say of a Mermaid file', () => {
+  it('docs/import.md says in its table that the app lays the diagram out, and the bounds as the limits hold them', () => {
+    const [, , layout, most] = rowOf(listed)
+    expect(layout).toBe('Laid out by Superglass')
+    expect(most).toBe(`${megabytes}, with ${ofEach} shapes and ${ofEach} connectors`)
+  })
+
+  it('docs/import.md says in its section which files open, that the app lays them out, what is left out, and no figure', () => {
+    expect(section).toContain('A Mermaid flowchart opens: a file that begins with `flowchart` or `graph`.')
+    expect(section).toContain('so Superglass lays the diagram out, in its own colours.')
+    expect(section).toContain('Styles, classes, `click` links, icons and pictures are left out.')
+    expect(section).toContain('Other kinds of Mermaid diagram do not open.')
+    expect(figuresIn(section.replaceAll('C4', ''))).toEqual([])
+  })
+
+  it('SECURITY.md says the same bounds, and that nothing of a front block, a directive, a click or a style is read, followed or run', () => {
+    const [, said] = rowOf(partUnder(read('SECURITY.md'), 'What Superglass reads from a file of another diagram tool'))
+    expect(said).toContain(`A file of ${megabytes} at the most, with ${ofEach} shapes and ${ofEach} connectors at the most.`)
+    expect(said).toContain('A front block, a directive, a `click` and a style are skipped: nothing in them is read, followed or run.')
+    expect(figuresIn(said)).toEqual([megabytes.split(' ')[0], ofEach, ofEach])
+  })
+})

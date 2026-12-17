@@ -375,17 +375,20 @@ Notes on a few of them:
   `ops` beside it ("With "fromDrawio" the diagram is made from the file alone, and "layers" does not go with
   it: send "name", and "id" where you want one, and change the diagram afterwards with apply_ops.").
 - **`create_diagram` with `fromFile`** makes the diagram from a file of another diagram tool on the MCP
-  server's own computer: draw.io files today. Give its path, ending in `.drawio` or `.dio` (a relative path is
-  taken from the workspace folder), with `name` and no `layers` or `ops`. What the file is is told from its
-  first bytes, and from the end of its name where they tell nothing. A draw.io file is converted as
-  `fromDrawio` converts it, and a file with several pages makes a diagram for each page; for one page alone,
-  or for a draw.io file that ends in `.xml`, use `fromDrawio`. The file is read once, no further than the most
+  server's own computer: draw.io files, Mermaid files, DOT files, PlantUML files, D2 files, Excalidraw files
+  and Gliffy files. Give its path, ending in `.drawio`, `.dio`, `.mmd`, `.mermaid`, `.gv`, `.dot`, `.puml`,
+  `.plantuml`, `.d2`, `.excalidraw` or `.gliffy` (a relative path is taken from the workspace folder), with
+  `name` and no `layers` or `ops`. What the file is is told from its first bytes, and from the end of its name
+  where they tell nothing. A draw.io file is converted as `fromDrawio` converts it, and a file with several
+  pages makes a diagram for each page; for one page alone, or for a draw.io file that ends in `.xml`, use
+  `fromDrawio`. A Mermaid flowchart is laid out by Superglass. The file is read once, no further than the most
   that its format reads, and is not changed. The answer says how many shapes and connectors were made and what
-  was left out, and names the file; it holds no word from inside the file.
-  A path with another ending is refused ("The file of "fromFile" must end in .drawio or .dio."), and so is
-  `layers` or `ops` beside it ("With "fromFile" the diagram is made from the file alone, and "layers" does not go with
-  it: send "name", and "id" where you want one, and change the diagram afterwards with apply_ops."), and so are
-  both keys in one call ("Send either "fromDrawio" or "fromFile", not both.").
+  was left out, and names the file; it holds no word from inside the file. A path with another ending is
+  refused ("The file of "fromFile" must end in .drawio, .dio, .mmd, .mermaid, .gv, .dot, .puml, .plantuml,
+  .d2, .excalidraw or .gliffy."), and so is `layers` or `ops` beside it ("With "fromFile" the diagram is made
+  from the file alone, and "layers" does not go with it: send "name", and "id" where you want one, and change
+  the diagram afterwards with apply_ops."), and so are both keys in one call ("Send either "fromDrawio" or
+  "fromFile", not both.").
 - **`diagram`** on the drawing tools means a sub-diagram (`g1`): the diagram a shape explodes into.
 - **Sub-agents.** Changes to one diagram are applied one after another and never lose each other, so a lead
   agent can create the shapes and their sub-diagrams, then give each sub-agent one sub-diagram id to fill

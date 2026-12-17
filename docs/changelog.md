@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- A Gliffy file (`.gliffy`) opens as a new diagram: drop it on the drawing, choose it under File, Open
+  diagram, run `superglass new --from`, or let an agent call `create_diagram` with `fromFile`. Shapes,
+  layers and connectors stand where the file puts them. The message says what was left out.
+- An Excalidraw drawing (`.excalidraw`) opens as a new diagram: drop it on the drawing, pick it with
+  "Open diagram" in the File menu, run `superglass new --from`, or let an agent call `create_diagram` with
+  `fromFile`. [Open a file from another diagram tool](import.md) says what you get and what is left out.
+- A D2 file (`.d2`) opens as a new diagram: pick it with File, Open diagram, drop it on the drawing, run
+  `superglass new --from`, or let your agent call `create_diagram` with `fromFile`. Superglass lays the
+  diagram out, and the message says what was left out.
+- A PlantUML file (`.puml`, `.plantuml`) opens as a new diagram, laid out by Superglass: drop it
+  on the drawing, pick it in File, Open diagram, run `superglass new --from`, or let an agent call
+  `create_diagram` with `fromFile`. Component, deployment, use case, class, object and entity relationship
+  diagrams open. A sequence diagram and a file that draws with included macros (a C4 file) are not opened.
+- A DOT file of Graphviz (`.gv`, `.dot`) opens as a new diagram: from File, Open diagram, by a drop on the
+  drawing, with `superglass new --from` (also from a pipe) and with `fromFile` of `create_diagram`.
+  Superglass lays the graph out, and clusters become zones.
+- A Mermaid flowchart (`.mmd`, `.mermaid`) opens as a new diagram: drop the file on the drawing, choose
+  "Open diagram" in the File menu, run `superglass new --from`, or let an agent call `create_diagram` with
+  `fromFile`. Superglass lays the diagram out, and the message says what was left out.
 - The MCP tools that read a file at a path (`create_diagram` with `fromFile` or `fromDrawio`, `run_scenario`
   with `import`) refuse a link that leads to a file of another ending than the one they ask for. A link to a
   file that ends as they ask is read.

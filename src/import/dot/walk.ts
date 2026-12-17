@@ -20,8 +20,9 @@ export interface DotEdge {
   look: EdgeLook
   headed: boolean
 }
-/** A cluster: what its attributes say, and the cluster around it, which is always an earlier one. */
+/** A cluster: its name, what its attributes say, and the cluster around it, which is always an earlier one. */
 export interface DotZone {
+  name: string
   look: GraphLook
   zone?: number
 }
@@ -32,6 +33,10 @@ export interface Walked {
   edges: DotEdge[]
   /** What the graph says of itself. */
   graph: GraphLook
+  /** The name of the graph; empty where it has none. */
+  name: string
+  /** A `digraph`: its edges have a direction. */
+  directed: boolean
   /** How many graphs the text holds. */
   parts: number
   tally: Tally
@@ -243,7 +248,7 @@ export function walk(text: string): Walk {
         if (zone === undefined) {
           zone = clusters.size
           clusters.set(name, zone)
-          if (zone < most) zones.push({ look: scope.graph, zone: parent.zone })
+          if (zone < most) zones.push({ name, look: scope.graph, zone: parent.zone })
         }
         scope.graph = zones.at(zone)?.look ?? scope.graph
         scope.zone = zone
@@ -369,7 +374,8 @@ export function walk(text: string): Walk {
       if (refused) return refused
       const shapes = names.size + clusters.size
       if (shapes > most || connectors > most) return { kind: 'tooMany', shapes, connectors, most }
-      return { nodes, zones, edges, graph, parts, tally }
+      const named = first ? scanner(text, first.name).next() : null
+      return { nodes, zones, edges, graph, name: named?.is === 'id' ? named.text : '', directed: !!first?.directed, parts, tally }
     },
   }
 }

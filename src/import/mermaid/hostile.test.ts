@@ -111,4 +111,19 @@ describe('a text that asks for more than is read', () => {
     const ratio = quickestOf(5, () => walk(long), steadyMs) / quickestOf(5, () => walk(short), steadyMs)
     expect(ratio).toBeLessThan(10)
   })
+
+  /** One shape whose Markdown string holds so many signs: marks of Markdown and beginnings of entity codes, none of which ends. */
+  const marked = (signs: number): string => flowchart([`A["\`${'*_#1 '.repeat(Math.floor(signs / 5))}\`"]`])
+
+  it('reads a label of a megabyte of marks and of codes that never end to its end: one shape, nothing left out', () => {
+    const walked = walk(marked(IMPORT_LIMITS.megabyte - 64))
+    expect('drawn' in walked && [walked.drawn.shapes.length, leftOutOf(walked.tally)]).toEqual([1, []])
+  })
+
+  itByTheClock('reads such a label in time that grows with its signs: four times the signs take far less than sixteen times as long', () => {
+    const short = marked(IMPORT_LIMITS.megabyte / 4)
+    const long = marked(IMPORT_LIMITS.megabyte - 64)
+    const ratio = quickestOf(5, () => walk(long), steadyMs) / quickestOf(5, () => walk(short), steadyMs)
+    expect(ratio).toBeLessThan(10)
+  })
 })

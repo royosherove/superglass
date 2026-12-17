@@ -1,3 +1,6 @@
+/** What the name of a library of shapes ends in: such a file is told by its name too, so that its reader can say what it is. */
+export const LIBRARY_ENDINGS = ['.excalidrawlib'] as const
+
 const KEY = '"type"'
 const TYPE = '"excalidraw'
 

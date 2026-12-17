@@ -130,16 +130,70 @@ describe('a flowchart, read into shapes, zones and connectors', () => {
     expect(left).toEqual({ styles: 2 })
   })
 
-  it('takes the label of the details of a node and counts its shape, over lines too', () => {
+  it('takes the label and the shape of the details of a node, over lines too, and counts a shape that the app does not have', () => {
     const { drawn, left } = read(flowchart(['A@{ shape: cyl, label: "The store" } --> B@{', '  shape: doc', '  label: Plain words', '}']))
-    expect(drawn.shapes).toEqual([{ kind: 'box', label: 'The store' }, { kind: 'box', label: 'Plain words' }])
+    expect(drawn.shapes).toEqual([{ kind: 'cylinder', label: 'The store' }, { kind: 'box', label: 'Plain words' }])
     expect(ends(drawn)).toEqual(['The store > Plain words'])
-    expect(left).toEqual({ otherShapes: 2 })
+    expect(left).toEqual({ otherShapes: 1 })
+  })
+
+  it.each([
+    ['rect', 'box'],
+    ['rounded', 'roundedBox'],
+    ['stadium', 'roundedBox'],
+    ['diamond', 'diamond'],
+    ['circle', 'ellipse'],
+    ['hex', 'hexagon'],
+    ['lean-r', 'parallelogram'],
+    ['lean-l', 'parallelogram'],
+    ['cyl', 'cylinder'],
+    ['h-cyl', 'pipe'],
+    ['cloud', 'cloud'],
+    ['person', 'person'],
+    ['text', 'text'],
+  ])('a node whose details name the shape %s is a %s, in quotes too, and nothing is counted', (shape, kind) => {
+    const { drawn, left } = read(flowchart([`A@{ shape: ${shape}, label: "the words" }`, `B@{ shape: "${shape}" }`]))
+    expect(drawn.shapes).toEqual([{ kind, label: 'the words' }, { kind, label: 'B' }])
+    expect(left).toEqual({})
+  })
+
+  it('makes a node whose details name any other shape a plain box, counted, also where the id had a kind before', () => {
+    const { drawn, left } = read(flowchart(['A{Decide}', 'A@{ shape: bow-rect }', 'B@{ shape: __proto__ }', 'C@{ shape: }']))
+    expect(drawn.shapes).toEqual([{ kind: 'box', label: 'Decide' }, { kind: 'box', label: 'B' }, { kind: 'box', label: 'C' }]) // prettier-ignore
+    expect(left).toEqual({ otherShapes: 3 })
   })
 
   it('breaks a line at a written break and at a break tag, and keeps the words of other tags', () => {
     const { drawn } = read(flowchart([`A["one${tag('br')}two${tag('br/')}three"]`, 'B[four\\nfive]', `C[${tag('b')}bold${tag('/b')} words]`]))
     expect(labels(drawn)).toEqual(['one\ntwo\nthree', 'four\nfive', 'bold words'])
+  })
+
+  it('reads a Markdown string over its lines: the marks of bold and italic go and the words stay; a mark alone or inside a word stays', () => {
+    const { drawn, left } = read(flowchart(['A["`**Bold** and _italic_ *words*', '  second __line__ of snake_case and 2 * 3`"]', 'B["**no** Markdown string"]']))
+    expect(labels(drawn)).toEqual(['Bold and italic words\nsecond line of snake_case and 2 * 3', '**no** Markdown string'])
+    expect(left).toEqual({})
+  })
+
+  it('reads an entity code of a label as the sign that it names, from a fixed list and by number; a decoded sign opens no tag', () => {
+    const heart = String.fromCodePoint(9829)
+    const { drawn } = read(flowchart(['A["say #quot;yes#quot; #amp; #35;1 #lt;b#gt; #apos;#9829;#apos; a#nbsp;b"]', 'B["&amp; &lt;i&gt;"]']))
+    expect(labels(drawn)).toEqual([`say "yes" & #1 <b> '${heart}' a b`, '& <i>'])
+  })
+
+  it.each(['#abc;', '#;', '#12345678;', '#1114112;', '#55296;', '#12', '# 35;', '#quot'])('leaves %s as it is written: it is no entity code', (written) => {
+    const { drawn } = read(flowchart([`A["one ${written} two"]`]))
+    expect(labels(drawn)).toEqual([`one ${written} two`])
+  })
+
+  it('keeps of an entity code that names a sign that no label holds nothing', () => {
+    const { drawn } = read(flowchart(['A["one#0;two#27;three"]']))
+    expect(labels(drawn)).toEqual(['onetwothree'])
+  })
+
+  it('keeps letters of every script and a sign past the first plane as they are written', () => {
+    const words = [0x47, 0x72, 0xf6, 0xdf, 0x65, 0x20, 0x5bf8, 0x6cd5, 0x20, 0x1f680].map((code) => String.fromCodePoint(code)).join('')
+    const { drawn } = read(flowchart([`A["${words}"]`, `B[${words}]`]))
+    expect(labels(drawn)).toEqual([words, words])
   })
 
   it('makes a subgraph a zone under its title, with the shapes that are first named in it; one stands in another', () => {

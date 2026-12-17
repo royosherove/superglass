@@ -1,4 +1,4 @@
-import { labelOf } from '../../drawio/label'
+import { labelOf, wordsOfHtml } from '../../drawio/label'
 import { leaveOut } from '../leftOut'
 import type { Tally } from '../leftOut'
 
@@ -33,6 +33,38 @@ function withoutLinks(words: string, said: Tally): string {
   return kept.join('')
 }
 
+/** Whether nothing stands at a side of a mark of Markdown: the edge of the words, a blank or a line end. */
+const isGap = (sign: string | undefined): boolean => sign === undefined || sign === ' ' || sign === '\t' || sign === '\n' || sign === '\r'
+
+/**
+ * The words of a Markdown string without its marks of bold and italic: a run of `*` or of `_` at the edge of a
+ * word goes and the words stay. A run that stands alone (`2 * 3`), and a `_` inside a word, are no marks.
+ */
+function withoutMarks(words: string): string {
+  const kept: string[] = []
+  let from = 0
+  let at = 0
+  while (at < words.length) {
+    const sign = words[at]
+    if (sign !== '*' && sign !== '_') {
+      at++
+      continue
+    }
+    let after = at
+    while (words[after] === sign) after++
+    const before = isGap(words[at - 1])
+    const behind = isGap(words[after])
+    if (before === behind && (before || sign === '_')) {
+      at = after
+      continue
+    }
+    kept.push(words.slice(from, at))
+    from = at = after
+  }
+  kept.push(words.slice(from))
+  return kept.join('')
+}
+
 /** Counts the pictures and the links that the tags of the words ask for. The tags themselves are taken off with the label's other tags. */
 function countTags(words: string, said: Tally): void {
   for (let at = words.indexOf('<'); at >= 0; at = words.indexOf('<', at + 1)) {
@@ -42,13 +74,49 @@ function countTags(words: string, said: Tally): void {
   }
 }
 
+/** The signs that an entity code names by a word: `#quot;`. */
+const NAMED: ReadonlyMap<string, string> = new Map([['quot', '"'], ['amp', '&'], ['lt', '<'], ['gt', '>'], ['apos', "'"], ['nbsp', ' ']]) // prettier-ignore
+/** The most signs between the `#` and the `;` of an entity code. */
+const CODE_SIGNS = 7
+const LAST_CODE_POINT = 0x10ffff
+
+/** The sign that an entity code names: a word of the fixed list, or the number of a code point. Null: it is no code. */
+function signOf(code: string): string | null {
+  const named = NAMED.get(code)
+  if (named !== undefined) return named
+  if (code === '') return null
+  let point = 0
+  for (const digit of code) {
+    if (digit < '0' || digit > '9') return null
+    point = point * 10 + Number(digit)
+  }
+  return point > LAST_CODE_POINT || (point >= 0xd800 && point <= 0xdfff) ? null : String.fromCodePoint(point)
+}
+
+/** The words with each entity code as the sign that it names (`#quot;`, `#35;`). A `#` that begins no code stays as it is written. */
+function decoded(words: string): string {
+  const kept: string[] = []
+  let from = 0
+  for (let at = words.indexOf('#'); at >= 0; at = words.indexOf('#', at + 1)) {
+    const length = words.slice(at + 1, at + 2 + CODE_SIGNS).indexOf(';')
+    const sign = length < 0 ? null : signOf(words.slice(at + 1, at + 1 + length))
+    if (sign === null) continue
+    kept.push(words.slice(from, at), sign)
+    from = at + length + 2
+    at = from - 1
+  }
+  kept.push(words.slice(from))
+  return kept.join('')
+}
+
 /**
  * The label of the words of a node, a link or a subgraph: text, never markup. An icon, a picture and a link are
- * counted and gone, a tag is taken off and its words kept, a written line break breaks the line.
+ * counted and gone, a tag is taken off and its words kept, a written line break breaks the line, and the marks of
+ * a Markdown string go. An entity code is read last, so the sign that it names is a letter of the label.
  */
 export function labelOfWords(written: string, said: Tally): string {
   const markdown = written.length > 1 && written.startsWith(TICK) && written.endsWith(TICK)
-  const words = withoutIcons(markdown ? withoutLinks(written.slice(1, -1), said) : written, said)
+  const words = withoutIcons(markdown ? withoutMarks(withoutLinks(written.slice(1, -1), said)) : written, said)
   countTags(words, said)
-  return labelOf(words.split(LINE_BREAK_WRITTEN).join('\n'), true)
+  return labelOf(decoded(wordsOfHtml(words.split(LINE_BREAK_WRITTEN).join('\n'))), false)
 }

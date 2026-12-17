@@ -6,6 +6,8 @@ export interface GraphHead {
   strict: boolean
   /** A `digraph`: its edges have a direction. */
   directed: boolean
+  /** The place where its name begins, or its opening brace where it has none. */
+  name: number
   /** The place after the opening brace. */
   body: number
 }
@@ -35,10 +37,11 @@ export function graphHead(text: string, from = 0): GraphHead | null {
   if (word !== 'graph' && word !== 'digraph') return null
   at = pastBlanks(text, to)
   if (at < 0) return null
-  const named = nameEnd(text, at)
+  const name = at
+  const named = nameEnd(text, name)
   if (named < 0) return null
   at = pastBlanks(text, named)
-  return text[at] === '{' ? { strict, directed: word === 'digraph', body: at + 1 } : null
+  return text[at] === '{' ? { strict, directed: word === 'digraph', name, body: at + 1 } : null
 }
 
 /** Whether the first bytes of a file, as text, begin a DOT graph for sure. */

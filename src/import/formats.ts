@@ -1,8 +1,14 @@
 import { drawio } from './drawio/format'
 import type { ImportFormat } from './format'
+import { mermaid } from './mermaid/format'
+import { dot } from './dot/format'
+import { plantuml } from './plantuml/format'
+import { d2 } from './d2/format'
+import { excalidraw } from './excalidraw/format'
+import { gliffy } from './gliffy/format'
 
 /** Every format of another diagram tool whose files open as a diagram. A format adds its import above and its word here. */
-export const FORMATS = [drawio] as const satisfies readonly ImportFormat[]
+export const FORMATS = [drawio, mermaid, dot, plantuml, d2, excalidraw, gliffy] as const satisfies readonly ImportFormat[]
 
 /** The word of a row of the list: a union of the words as they are written. */
 export type ImportWord = (typeof FORMATS)[number]['word']

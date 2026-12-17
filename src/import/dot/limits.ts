@@ -6,4 +6,6 @@ export const DOT_LIMITS = {
   fileBytes: 8 * IMPORT_LIMITS.megabyte,
   /** Characters of a label that are kept, counted after its escapes are written out. */
   labelCharacters: IMPORT_LIMITS.labelCharacters,
+  /** How many signs of a label are read for each character that may be kept: its braces, ports and tags are no words, and neither is an escape that stands for nothing. */
+  labelRead: 10,
 } as const

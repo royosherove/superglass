@@ -1,5 +1,5 @@
 import type { ImportFormat } from '../format'
-import { isExcalidraw } from './head'
+import { isExcalidraw, LIBRARY_ENDINGS } from './head'
 import { EXCALIDRAW_LIMITS } from './limits'
 
 /** Excalidraw's row of the list. A library of shapes is told by its ending too, so that its reader can say what it is. */
@@ -11,7 +11,7 @@ export const excalidraw = {
   counted: 'shapes and zones together',
   endings: ['.excalidraw'],
   nameTells: true,
-  toldAlso: ['.excalidrawlib'],
+  toldAlso: LIBRARY_ENDINGS,
   type: 'application/json',
   head: isExcalidraw,
   fileBytes: EXCALIDRAW_LIMITS.fileBytes,

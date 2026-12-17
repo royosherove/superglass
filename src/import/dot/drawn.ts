@@ -1,9 +1,11 @@
 import { labelOf } from '../../drawio/label'
+import { cutTo } from '../../model/line'
 import { leaveOut, leftOutOf } from '../leftOut'
 import { IMPORT_LIMITS } from '../limits'
 import type { LeftOut, Refused } from '../result'
 import type { Drawn } from '../laid'
 import { DOT_LIMITS } from './limits'
+import { fieldsSaid, said, wordsSaid, type Fills } from './labels'
 import { headsOf, kindOf } from './looks'
 import { walk, type Walk, type Walked } from './walk'
 
@@ -14,27 +16,11 @@ export interface Read {
   leftOut: LeftOut[]
 }
 
-/** The line breaks of a label and its backslash; every other escape stays as it is written. */
-const ESCAPES: ReadonlyMap<string, string> = new Map([
-  ['n', '\n'],
-  ['l', '\n'],
-  ['r', '\n'],
-  ['\\', '\\'],
-])
+/** What is read of a label, beside its words: whether it stands between angle brackets, and the keys beside it that are not carried. */
+type Labelled = { angled?: boolean; link?: boolean; asides?: number }
 
-/** The first `most` characters of what a label says, its escapes written out while it is cut and never before; `cut`: it says more. */
-function said(raw: string, most: number): { text: string; cut: boolean } {
-  let out = ''
-  let from = 0
-  for (let at = raw.indexOf('\\'); at >= 0 && at + 1 < raw.length && out.length + at - from < most; at = raw.indexOf('\\', at + 2)) {
-    const as = ESCAPES.get(raw[at + 1])
-    if (as === undefined) continue
-    out += raw.slice(from, at) + as
-    from = at + 2
-  }
-  const rest = most - out.length
-  return { text: out + raw.slice(from, from + rest), cut: raw.length - from > rest }
-}
+/** A name as an escape of a label writes it out: no more of it than a label keeps, to a whole letter. */
+const named = (name: string): string => cutTo(name, DOT_LIMITS.labelCharacters)
 
 /**
  * The drawing that a graph is: every node a shape of its kind, every cluster a zone, every edge a connector. An
@@ -43,25 +29,23 @@ function said(raw: string, most: number): { text: string; cut: boolean } {
 export function drawnOf(walked: Walked): Read | Refused {
   const tally = new Map(walked.tally)
   let left = IMPORT_LIMITS.labelCharactersInAll
-  const label = (raw: string): string => {
-    const { text, cut } = said(raw, Math.min(DOT_LIMITS.labelCharacters, left))
+  /** What a label says as a diagram keeps it, and counts the keys beside it that are not carried. `fields`: it is a record's. */
+  const label = (raw: string, look: Labelled, fills: Fills, fields = false): string => {
+    if (look.link) leaveOut(tally, 'links')
+    leaveOut(tally, 'notRead', look.asides ?? 0)
+    const most = Math.min(DOT_LIMITS.labelCharacters, left)
+    const { text, cut } = look.angled ? wordsSaid(raw, most) : fields ? fieldsSaid(raw, most, fills) : said(raw, most, fills)
     if (cut) leaveOut(tally, 'notRead')
     const clean = labelOf(text.trim(), false)
     left -= clean.length
     return clean
   }
-  /** Counts what a label and the keys beside it do not bring along, and answers the label where it is plain text. */
-  const plain = (look: { label?: string; angled?: boolean; link?: boolean; asides?: number }): string | undefined => {
-    if (look.link) leaveOut(tally, 'links')
-    leaveOut(tally, 'notRead', look.asides ?? 0)
-    return look.angled ? undefined : look.label
-  }
+  const graphName = named(walked.name)
 
-  const zones = walked.zones.map((zone) => {
-    const title = plain(zone.look)
-    if (zone.look.angled) leaveOut(tally, 'notRead')
-    return { label: label(title ?? ''), ...(zone.zone === undefined ? {} : { zone: zone.zone }) }
-  })
+  const zones = walked.zones.map((zone) => ({
+    label: label(zone.look.label ?? '', zone.look, new Map([['G', named(zone.name)]])),
+    ...(zone.zone === undefined ? {} : { zone: zone.zone }),
+  }))
 
   const shapes: Array<Drawn['shapes'][number]> = []
   const shapeOf = walked.nodes.map((node) => {
@@ -69,13 +53,19 @@ export function drawnOf(walked: Walked): Read | Refused {
       leaveOut(tally, 'hidden')
       return -1
     }
-    const { kind, named, leftOut } = kindOf(node.look)
+    const { kind, fields, leftOut } = kindOf(node.look)
     if (leftOut) leaveOut(tally, leftOut)
     if (node.look.picture) leaveOut(tally, 'pictures')
     if (node.look.bold) leaveOut(tally, 'styles')
     if (node.look.placed) tally.set('places', 1)
-    const written = plain(node.look)
-    shapes.push({ kind, label: label(named ? node.name : (written ?? node.name)), ...(node.zone === undefined ? {} : { zone: node.zone }) })
+    const fills = new Map([
+      ['N', named(node.name)],
+      ['G', graphName],
+    ])
+    const says = label(node.look.label ?? node.name, node.look, fills, fields)
+    /** A record or a table that gives no word stands under the name of its node, so that its box can be told from the others. */
+    const wordless = says === '' && leftOut === 'tables'
+    shapes.push({ kind, label: wordless ? label(node.name, {}, fills) : says, ...(node.zone === undefined ? {} : { zone: node.zone }) })
     return shapes.length - 1
   })
 
@@ -89,12 +79,19 @@ export function drawnOf(walked: Walked): Read | Refused {
     }
     const { plain: plainHead, ...heads } = headsOf(edge.look, edge.headed)
     if (plainHead || edge.look.bold) leaveOut(tally, 'styles')
-    if (edge.look.angled) leaveOut(tally, 'notRead')
-    const written = plain(edge.look)
+    const tail = named(walked.nodes[edge.from].name)
+    const head = named(walked.nodes[edge.to].name)
+    const fills = new Map([
+      ['E', tail + (walked.directed ? '->' : '--') + head],
+      ['T', tail],
+      ['H', head],
+      ['G', graphName],
+    ])
+    const says = label(edge.look.label ?? '', edge.look, fills)
     connectors.push({
       from: { shape: from },
       to: { shape: to },
-      ...(written ? { label: label(written) } : {}),
+      ...(says ? { label: says } : {}),
       style: { ...heads, ...(edge.look.dash ? { dash: edge.look.dash } : {}) },
     })
   }

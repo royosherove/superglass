@@ -156,6 +156,13 @@ describe('a PlantUML file of components, as a drawing with no places', () => {
     expect(leftOutOfFile(file)).toEqual({ styles: 5 })
   })
 
+  it('makes each further end of an entity relationship diagram plain, at either side of a line, and counts each link once', () => {
+    const arrows = ['|o--', '||--', '}o--', '}|--', '--o|', '--||', '--o{', '--|{', '}|..|{']
+    const file = diagramOf('entity a', 'entity b', ...arrows.map((arrow) => `a ${arrow} b`))
+    expect(drawnOf(file).connectors.map((one) => `${one.style?.arrowStart} ${one.style?.arrowEnd} ${one.style?.dash}`)).toEqual(arrows.map((arrow) => `none none ${arrow.includes('..') ? 'dashed' : 'solid'}`))
+    expect(leftOutOfFile(file)).toEqual({ styles: arrows.length })
+  })
+
   it('does not carry a direction word, the length of an arrow or a figure beside an end', () => {
     const drawn = drawnOf(diagramOf('component a', 'component b', 'a -up-> b', 'a -ri- b', 'a ------> b', 'a "1" --> "many" b : holds', '"a" --> "b"'))
     expect(drawn.shapes).toHaveLength(2)
@@ -180,6 +187,20 @@ describe('a PlantUML file of components, as a drawing with no places', () => {
     expect(leftOutOfFile(file)).toEqual({ pictures: 2, links: 2 })
   })
 
+  it('drops the marks of text of a label and keeps its words, marks in angle brackets and pairs of signs, and counts the label once', () => {
+    const file = diagramOf('component "<b>Order</b> <color:red>desk</color>" as a', 'component "**Bold** //slanted// __under__ --struck-- ~~waved~~" as b', 'a --> b : <size:18><i>sends</I></size>', 'component Plain')
+    expect(labels(file)).toEqual(['Order desk', 'Bold slanted under struck waved', 'Plain'])
+    expect(drawnOf(file).connectors.map((one) => one.label)).toEqual(['sends'])
+    expect(leftOutOfFile(file)).toEqual({ styles: 3 })
+  })
+
+  it('keeps `<<service>>` in a label, a mark that never closes, the two slashes of an address, also between a pair, and a sign of comparison', () => {
+    const file = diagramOf('component "Api <<service>>" as a', 'component "<<b>> **open" as b', 'component "read http://127.0.0.1:9 and //there" as c', 'component "a < b > c <bold> <b" as d', 'component "<color:red" as e', 'component "//see http://127.0.0.1:9/a//" as f')
+    expect(labels(file).slice(0, 5)).toEqual(['Api <<service>>', '<<b>> **open', 'read http://127.0.0.1:9 and //there', 'a < b > c <bold> <b', '<color:red'])
+    expect(labels(file)[5]).toBe('see http://127.0.0.1:9/a')
+    expect(leftOutOfFile(file)).toEqual({ styles: 1 })
+  })
+
   it('skips the lines of looks, over several lines too, and counts none of them', () => {
     const file = diagramOf('title Orders', 'title', 'two lines', 'end title', 'skinparam monochrome true', 'skinparam component {', 'BackgroundColor red', '}', 'hide stereotype', 'scale 2', 'legend right', 'component NotThis', 'endlegend', 'header', 'x', 'endheader', '<style>', 'component { }', '</style>', 'sprite $s [2x2/16] {', 'FF', '}', 'caption c', 'component Only')
     expect(labels(file)).toEqual(['Only'])
@@ -197,6 +218,13 @@ describe('a PlantUML file of components, as a drawing with no places', () => {
     const file = diagramOf('class Order {', '+id: int', 'component Hidden', '{static} count()', '}', 'entity Line {', '}', 'component After')
     expect(labels(file)).toEqual(['Order', 'Line', 'After'])
     expect(leftOutOfFile(file)).toEqual({ members: 2 })
+  })
+
+  it('reads a class, an abstract class, an enum, an entity and an object with a body as one box each, and counts each body', () => {
+    const file = diagramOf('class Order {', '+id: int', '}', 'abstract class Shape {', '{abstract} area()', '}', 'enum Colour {', 'RED', '}', 'entity Line {', '* id', '--', 'name', '}', 'object first {', 'id = 1', '}', 'abstract Thing {', '}', 'Order --> Line')
+    expect(labels(file)).toEqual(['Order', 'Shape', 'Colour', 'Line', 'first', 'Thing'])
+    expect(new Set(kinds(file))).toEqual(new Set(['box']))
+    expect(leftOutOfFile(file)).toEqual({ members: 6 })
   })
 
   it('counts a note and reads none of its lines; a link to a note is part of it', () => {

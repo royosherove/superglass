@@ -78,23 +78,23 @@ describe('a DOT graph as a drawing', () => {
     expect(read.leftOut).toEqual([{ kind: 'otherShapes', count: 3 }])
   })
 
-  it('makes a box under the name of the node of a record, and counts it', () => {
+  it('makes a box of a record with each field on a line, and counts it', () => {
     const read = opened(digraph(node('r', { shape: 'record', label: '{left|<f0> middle|right}' }), node('m', { shape: 'Mrecord', label: 'a|b' })))
     expect(read.drawn.shapes).toEqual([
-      { kind: 'box', label: 'r' },
-      { kind: 'roundedBox', label: 'm' },
+      { kind: 'box', label: 'left\nmiddle\nright' },
+      { kind: 'roundedBox', label: 'a\nb' },
     ])
     expect(read.leftOut).toEqual([{ kind: 'tables', count: 2 }])
   })
 
-  it('reads a file past a node whose label stands between angle brackets: that node is under its name', () => {
+  it('reads a file past a node whose label stands between angle brackets: that node says the words of its table', () => {
     const read = opened(digraph(node('t', { shape: 'none', label: '<<table><tr><td port="p">one</td><td>two</td></tr></table>>' }), node('second'), node('third', { label: 'Third' }), edge(['t', 'second', 'third'])))
     expect(read.drawn.shapes).toEqual([
-      { kind: 'box', label: 't' },
+      { kind: 'box', label: 'one two' },
       { kind: 'ellipse', label: 'second' },
       { kind: 'ellipse', label: 'Third' },
     ])
-    expect(joinsOf(read)).toEqual(['t>second', 'second>Third'])
+    expect(joinsOf(read)).toEqual(['one two>second', 'second>Third'])
     expect(read.leftOut).toEqual([{ kind: 'tables', count: 1 }])
   })
 
@@ -190,9 +190,9 @@ describe('a DOT graph as a drawing', () => {
     expect(read.leftOut).toEqual([{ kind: 'notRead', count: 3 }])
   })
 
-  it('breaks the line of a label at its three escapes and leaves the other escapes as they are written', () => {
-    const read = opened('digraph { a [label="one\\ntwo\\lthree\\rfour\\l"]; b [label="\\N of \\G \\\\ end"]; c [label="say \\"hi\\"" + " twice"] }')
-    expect(labelsOf(read)).toEqual(['one\ntwo\nthree\nfour', '\\N of \\G \\ end', 'say "hi" twice'])
+  it('breaks the line of a label at its three escapes, writes out the name of the node and of the graph, and leaves the other escapes as they are written', () => {
+    const read = opened('digraph plan { a [label="one\\ntwo\\lthree\\rfour\\l"]; b [label="\\N of \\G \\\\ end \\q \\E"]; c [label="say \\"hi\\"" + " twice"] }')
+    expect(labelsOf(read)).toEqual(['one\ntwo\nthree\nfour', 'b of plan \\ end \\q \\E', 'say "hi" twice'])
   })
 
   it('reads the three comments, keywords in any letter case, a quoted keyword as a name, and statements with and without a semicolon', () => {

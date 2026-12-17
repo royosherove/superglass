@@ -26,6 +26,9 @@ export const SEQUENCES: ReadonlySet<string> = new Set(['sequence_diagram', 'sequ
 /** The shape word of a picture: a plain box. Its address is never kept, and no key inside it is a shape. */
 export const PICTURE = 'image'
 
+/** The shape word of a shape that is its words alone: what a key with a block string is where it says no shape. */
+export const TEXT = 'text'
+
 /** The arrowhead words that are drawn as they are. Every other word is an arrow. */
 export const HEAD_OF: ReadonlyMap<string, ArrowHead> = new Map<string, ArrowHead>([
   ['triangle', 'arrow'],

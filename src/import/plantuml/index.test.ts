@@ -147,7 +147,7 @@ describe('the reader of a PlantUML file', () => {
 
 describe("PlantUML's row of the list of formats", () => {
   it('says the endings, the bound of a file and the reader, which is loaded when it is asked for', async () => {
-    expect(plantuml).toMatchObject({ word: 'plantuml', name: 'PlantUML', endings: ['.puml', '.plantuml', '.pu', '.iuml'], nameTells: true, plainText: true, type: 'text/plain' })
+    expect(plantuml).toMatchObject({ word: 'plantuml', name: 'PlantUML', endings: ['.puml', '.plantuml'], alsoOffered: ['.pu', '.iuml'], nameTells: true, plainText: true, type: 'text/plain' })
     expect(plantuml.fileBytes).toBe(2 * 1024 * 1024)
     expect((await plantuml.load()).importer).toBe(importer)
     expect(sample.name.endsWith(plantuml.endings[0])).toBe(true)

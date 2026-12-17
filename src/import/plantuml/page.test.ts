@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest'
+import { onOneLine, partUnder, read, tableRowsOf } from '../../testing/pages'
+import { IMPORT_LIMITS } from '../limits'
+import { plantuml } from './format'
+import { PLANTUML_LIMITS } from './limits'
+import { REFUSALS } from './words'
+
+const counted = (figure: number): string => figure.toLocaleString('en-US')
+const figuresIn = (words: string): string[] => words.match(/\b[0-9][0-9,]*\b/g) ?? []
+
+const MEGABYTES = String(PLANTUML_LIMITS.fileBytes / IMPORT_LIMITS.megabyte)
+const OF_EACH = counted(IMPORT_LIMITS.laidOfEach)
+
+/** The row of this format in the first table under a heading of a page: its cells after the name. */
+const rowOf = (path: string, heading: string): string[] => (tableRowsOf(partUnder(read(path), heading)).find(([name]) => name === plantuml.name) ?? []).slice(1)
+
+/** What docs/import.md says under the heading of this format, on one line. */
+const section = onOneLine(read('docs/import.md').split(`\n### ${plantuml.name}\n`)[1]?.split('\n#')[0] ?? '')
+
+describe('what the pages say of a PlantUML file, against the bounds of its reader', () => {
+  it('docs/import.md says the largest file and the most shapes and connectors that open, and that the drawing is laid out here', () => {
+    const [, layout, most] = rowOf('docs/import.md', 'Formats that open')
+    expect(layout).toBe('Laid out by Superglass')
+    expect(most).toBe(`${MEGABYTES} MB, with ${OF_EACH} shapes and ${OF_EACH} connectors`)
+  })
+
+  it('SECURITY.md says the bounds of a file in the figures of the reader and no other figure, and that nothing of the file is run, included or asked', () => {
+    const [said] = rowOf('SECURITY.md', 'What Superglass reads from a file of another diagram tool')
+    expect(said).toContain(`A file of up to ${MEGABYTES} MB and ${counted(PLANTUML_LIMITS.lines)} lines is read as text`)
+    expect(said).toContain(`Up to ${OF_EACH} shapes and zones together and ${OF_EACH} connectors open`)
+    expect(figuresIn(said).sort()).toEqual([MEGABYTES, counted(PLANTUML_LIMITS.lines), OF_EACH, OF_EACH].sort())
+    expect(said).toContain('No line of the preprocessor is run, no file that it names is included, and no address is asked.')
+  })
+
+  it('the section of docs/import.md says which diagrams open, and of each kind that is refused what its own sentence says: not yet, or not', () => {
+    for (const kind of ['component', 'deployment', 'use case', 'class', 'object', 'entity relationship']) expect(section).toContain(kind)
+    expect(section).toContain('State and activity diagrams are not opened yet.')
+    expect([REFUSALS.state.why, REFUSALS.activity.why].every((why) => why.endsWith('does not open yet'))).toBe(true)
+    expect(section).toContain('Sequence diagrams are not opened, and neither is a file that draws with included macros')
+    expect(REFUSALS.sequence.why.endsWith('does not open')).toBe(true)
+    expect(REFUSALS.macros.why).toContain('included files or macros')
+    expect(figuresIn(section)).toEqual([])
+  })
+})

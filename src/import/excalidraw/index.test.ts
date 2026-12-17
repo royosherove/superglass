@@ -265,6 +265,17 @@ describe('what an Excalidraw file cannot do', () => {
     expect(importer.refusals?.library.why).toBe('is a library of Excalidraw shapes, not a drawing')
   })
 
+  it('refuses a file with no type as a library where its name ends as one, in any letter case, and as no Excalidraw drawing under another name', async () => {
+    const library = bytesOf(JSON.stringify({ version: 1, library: [[box('a', 0, 0)]] }))
+    const answers = await Promise.all(['kit.excalidrawlib', 'KIT.EXCALIDRAWLIB', 'kit.excalidraw', 'excalidrawlib.json'].map((name) => importer.read(library, name)))
+    expect(answers).toEqual([{ refused: { kind: 'own', key: 'library' } }, { refused: { kind: 'own', key: 'library' } }, { refused: { kind: 'notThis' } }, { refused: { kind: 'notThis' } }])
+  })
+
+  it('reads a drawing by its type under a name that ends as a library ends, and refuses a list under that name as no drawing', async () => {
+    const answers = await Promise.all([scene([box('a', 0, 0)]), '[1, 2]'].map((written) => importer.read(bytesOf(written), 'kit.excalidrawlib')))
+    expect(answers.map((answer) => ('refused' in answer ? answer.refused.kind : answer.counts.shapes))).toEqual([1, 'notThis'])
+  })
+
   it('refuses half a file and a drawing with no list of elements as damaged, bytes that are no text as such, and an empty drawing as nothing drawn', async () => {
     const whole = scene([box('a', 0, 0)])
     const noText = new Uint8Array([...bytesOf('{"type":"excalidraw","elements":[],"x":"'), 0xff, 0xfe, ...bytesOf('"}')])
