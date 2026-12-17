@@ -70,11 +70,11 @@ export interface ToolsDone {
 /** What `--connect` did, for `--json`: no agent (with the line that says why, where no home folder is known), or the agent, what was done for the skill, the command that says how its tools are added, and (`mcp`) what was done for the tools of each agent that was written to or left. */
 export type Connected = { agent: null; said?: string } | { agent: SkillAgent; name: string; skill: 'installed' | 'updated' | 'there' | 'refused'; dir: string; files?: number; said?: string; tools: string; mcp?: ToolsDone[] }
 
-/** What `--set-up` did for one thing that it named: set up, refused by the write or the program, or not offered (with the line that says why). */
+/** What `--set-up` did for one thing that it named: set up, there already as the agent's own program said (nothing changed), refused by the write or the program, or not offered (with the line that says why). */
 export interface SetUpDone {
   agent: string
   part: Part
-  did: 'setUp' | 'refused' | 'notOffered'
+  did: 'setUp' | 'there' | 'refused' | 'notOffered'
   said?: string
 }
 
@@ -344,15 +344,15 @@ function keepNoes(home: string, things: readonly Numbered[], picked: readonly Nu
  * ended before the other things are done; after every other end nothing is kept, and the number comes again.
  * Where it could not be kept, one more line says so and names the file.
  */
-async function addByClaude({ id, name }: Found, { program, where }: Starts, { io }: OfferAsked): Promise<{ lines: string[]; wrote: boolean }> {
+async function addByClaude({ id, name }: Found, { program, where }: Starts, { io }: OfferAsked): Promise<{ lines: string[]; wrote: boolean; there?: true }> {
   io.err(say.claudeStarts(name, ADD_WITHIN_MS))
   const end = await addToClaude({ shown: program, where, env: io.env, script: cliScript() })
   const kept = (end.is !== 'added' && end.is !== 'alreadyThere') || keepOfClaude(io.home, end.is)
-  return { lines: [say.claudeEnded(name, id, end, ADD_WITHIN_MS), ...(kept ? [] : [say.claudeNotKept(settingsFile(io.home))])], wrote: end.is === 'added' }
+  return { lines: [say.claudeEnded(name, id, end, ADD_WITHIN_MS), ...(kept ? [] : [say.claudeNotKept(settingsFile(io.home))])], wrote: end.is === 'added', ...(end.is === 'alreadyThere' ? { there: true as const } : {}) }
 }
 
-/** Sets one numbered thing up by the writer of today, which looks again right before its write, or by the agent's own command: the lines to say, and whether it was set up. */
-async function setUp(thing: Numbered, asked: OfferAsked): Promise<{ lines: string[]; wrote: boolean }> {
+/** Sets one numbered thing up by the writer of today, which looks again right before its write, or by the agent's own command: the lines to say, whether it was set up, and (`there`) that the agent said it has it already. */
+async function setUp(thing: Numbered, asked: OfferAsked): Promise<{ lines: string[]; wrote: boolean; there?: true }> {
   if ('starts' in thing) return addByClaude(thing.agent, thing.starts, asked)
   if (thing.part === 'tools') {
     const { line, tools } = await addTools(thing.agent, thing.agent.there, asked)
@@ -377,9 +377,10 @@ async function listedOf({ io }: OfferAsked, all: readonly Found[], ask: boolean)
  * other. Ctrl-C while they are written is heard and held until the thing in hand is whole, and then stops the
  * rest: nothing is left half written. The lines to say, the things that were set up, and whether it was stopped.
  */
-async function setUpAll(chosen: readonly Numbered[], asked: OfferAsked): Promise<{ lines: string[]; written: Numbered[]; refused: Numbered[]; stopped: boolean }> {
+async function setUpAll(chosen: readonly Numbered[], asked: OfferAsked): Promise<{ lines: string[]; written: Numbered[]; there: Numbered[]; refused: Numbered[]; stopped: boolean }> {
   const lines: string[] = []
   const written: Numbered[] = []
+  const there: Numbered[] = []
   const refused: Numbered[] = []
   let stopped = false
   const stop = (): void => {
@@ -391,13 +392,13 @@ async function setUpAll(chosen: readonly Numbered[], asked: OfferAsked): Promise
       if (stopped) break
       const done = await setUp(thing, asked)
       lines.push(...done.lines)
-      ;(done.wrote ? written : refused).push(thing)
+      ;(done.wrote ? written : done.there ? there : refused).push(thing)
     }
   } finally {
     process.off('SIGINT', stop)
   }
   if (written.length > 0) lines.push(say.newSession([...new Set(written.map(({ agent }) => agent.name))], written.length))
-  return { lines, written, refused, stopped }
+  return { lines, written, there, refused, stopped }
 }
 
 /**
@@ -462,7 +463,7 @@ async function fromNamed(asked: OfferAsked, all: readonly Found[], wanted: SetUp
   const set = await setUpAll(chosen, asked)
   keepNoes(asked.io.home, [], set.written)
   const partOf = (thing: Numbered): { agent: string; part: Part } => ({ agent: thing.agent.id, part: thing.part })
-  done.push(...set.written.map((thing) => ({ ...partOf(thing), did: 'setUp' as const })), ...set.refused.map((thing) => ({ ...partOf(thing), did: 'refused' as const })))
+  done.push(...set.written.map((thing) => ({ ...partOf(thing), did: 'setUp' as const })), ...set.there.map((thing) => ({ ...partOf(thing), did: 'there' as const })), ...set.refused.map((thing) => ({ ...partOf(thing), did: 'refused' as const })))
   return { asked: false, lines: [...lines, ...set.lines], setUp: done }
 }
 

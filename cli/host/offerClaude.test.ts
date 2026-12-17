@@ -249,6 +249,16 @@ describe.skipIf(process.platform === 'win32')('the tools (MCP) of Claude Code at
     expect(starts(bin)).toHaveLength(1)
   })
 
+  it('with --set-up and --json, a program that says that the server already exists is said as there, not as refused; one that added them, as set up', async () => {
+    for (const [way, did] of [['already', 'there'], ['added', 'setUp']] as const) {
+      const own = await withSkill()
+      const { bin } = await claudeOn(own, way)
+      const ran = await start(own, claude, bin, ['--set-up', 'claude:tools', '--json'], false)
+      expect(ran.json().setUp).toEqual([{ agent: 'claude', part: 'tools', did }])
+      expect(starts(bin)).toHaveLength(1)
+    }
+  })
+
   it('a program that says that the server already exists: one line says that Claude Code has a server of that name and that nothing changed; it is kept as a state of its own, and the next list shows it with "--", no number and never the word added', async () => {
     const own = await person()
     const { bin } = await claudeOn(own, 'already')

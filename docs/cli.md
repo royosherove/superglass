@@ -889,7 +889,7 @@ Otherwise it exits as its report does: 0 when the app is whole, 1 when a needed 
 prints `{ url, workspace, app, started, opened, report }`, with `pid` and `log` where a server was started,
 `connect` (`{ agent, name, skill, dir, files, tools, mcp }`: what `--connect` did for the skill and, in `mcp`,
 for the tools of each agent; or `{ agent: null }` where no agent was found, with the line in `said` where no home
-folder is known) with `--connect`, `setUp` (for each thing that was named: `{ agent, part, did, said }`, where `did` is `setUp`, `refused` or `notOffered`) with `--set-up`, `offer` without either (for each agent found: what is there of the skill and of the
+folder is known) with `--connect`, `setUp` (for each thing that was named: `{ agent, part, did, said }`, where `did` is `setUp`, `there` (Claude Code said that it has the server already, and nothing changed), `refused` or `notOffered`) with `--set-up`, `offer` without either (for each agent found: what is there of the skill and of the
 tools, and what a yes would write and where; nothing is written; not there where no home folder is known), `ownDiagrams` (how many) where the folder has diagrams in `./diagrams`, `otherHome` (`{ folder, diagrams }`)
 where the folder of an earlier name in your home holds diagrams beside the one that is open, and `asked` (the
 workspace that was asked for) where the app on the port shows another.
