@@ -74,16 +74,16 @@ describe('the shape Identity', () => {
     expect(runScenario(withIt, {}, '2026-01-01T00:00:00.000Z').stations.who).toBeUndefined()
   })
 
-  it('has a picture of its own in each of the seven icon sets, and is its outline in its colour in Classic shapes', () => {
+  it('has a picture of its own in each of the eight icon sets, and is its outline in its colour in Classic shapes', () => {
     const sets = shapeThemes().map((set) => set.id).filter((set) => set !== 'classic')
-    expect(sets).toHaveLength(7)
+    expect(sets).toHaveLength(8)
     expect(wearsPictureOf('identity')).toBeUndefined()
     for (const set of sets) {
       expect(conceptLook(identity(), set), set).toMatchObject({ kind: 'art', art: `${set}/identity` })
       const file = readFileSync(new URL(`../../builtin/${set}/iconSet/identity.svg`, import.meta.url), 'utf8')
       expect(packArtwork(`${set}/identity`), set).toEqual(parseArtwork(file).artwork)
     }
-    expect(new Set(sets.map((set) => JSON.stringify(packArtwork(`${set}/identity`)))).size).toBe(7)
+    expect(new Set(sets.map((set) => JSON.stringify(packArtwork(`${set}/identity`)))).size).toBe(8)
     const classic = conceptLook(identity(), 'classic')
     expect({ kind: classic.kind, art: classic.art, fill: classic.style.fill }).toEqual({ kind: 'roundedBox', art: undefined, fill: FILL })
   })

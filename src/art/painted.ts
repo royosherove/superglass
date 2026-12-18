@@ -16,6 +16,10 @@ import { tileLine } from './tile'
  * colours whatever its fill. A shape that asks for its icon in one colour or as an outline (`style.iconMode`,
  * src/look/iconMode.ts) is painted in its fill and ONE ink: "mono" on a picture that has a mark is that repaint
  * with nothing left as the file draws it.
+ *
+ * A painter that draws on a canvas says which: a line that the file marks as lying on the canvas (`line`, ./parse.ts)
+ * is drawn in the ink that reads there (`inkFor`), so the outline of a picture drawn in dark ink is not lost on a
+ * dark canvas. A picture with no such line is the same object on every canvas.
  */
 
 /** What a repainted artwork was made from, and the colours it was made in. */
@@ -30,6 +34,21 @@ const KEPT_PER_SOURCE = 64
 
 const kept = new WeakMap<Artwork, Map<string, Artwork>>()
 const paints = new WeakMap<Artwork, Paint>()
+
+/** The pictures whose lines on the canvas were turned to an ink, by the picture they were made from and that ink. */
+const inInk = new WeakMap<Artwork, Map<Color, Artwork>>()
+
+/** A picture as it stands on `canvas`: its lines that lie on the canvas in the ink of that canvas. The same canvas gives the same object. */
+function onCanvas(source: Artwork, canvas: Color): Artwork {
+  const ink = inkFor(canvas)
+  const turns = (e: ArtElement): boolean => e.line === 'canvas' && e.stroke !== null && e.stroke !== ink
+  if (!source.elements.some(turns)) return source
+  let ofSource = inInk.get(source)
+  if (!ofSource) inInk.set(source, (ofSource = new Map()))
+  let turned = ofSource.get(ink)
+  if (!turned) ofSource.set(ink, (turned = { ...source, elements: source.elements.map((e) => (turns(e) ? { ...e, stroke: ink } : e)) }))
+  return turned
+}
 
 /** A colour as the artwork format writes it: "#rrggbb", lower case. */
 function written(colour: Color): Color {
@@ -96,9 +115,11 @@ function paintedIn(source: Artwork, mark: ArtMark | null, mode: IconMode | undef
 /**
  * The artwork a shape is PAINTED with: its own (`artworkFor`), repainted in its fill and its mark's colour
  * where it has a mark colour and a mark. The same shape colours give the same object while it is kept.
+ * `canvas`: what the picture is drawn on; without one it is painted as the file draws it.
  */
-export function paintedArtwork(node: Pick<NodeItem, 'kind' | 'art' | 'artSvg' | 'concept' | 'style'>): Artwork | null {
-  const source = artworkFor(node)
+export function paintedArtwork(node: Pick<NodeItem, 'kind' | 'art' | 'artSvg' | 'concept' | 'style'>, canvas?: Color): Artwork | null {
+  const own = artworkFor(node)
+  const source = own && canvas !== undefined ? onCanvas(own, canvas) : own
   const mode = node.style.iconMode
   if (!source || (node.style.markColor === undefined && mode === undefined)) return source
   const mark = markOf(node, source)

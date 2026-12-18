@@ -10,7 +10,7 @@ import { DRAWABLE, filesHeldBy, MORE_IN_ICON_TILES } from './testing/setSizes'
 import { wearsPictureOf } from './wears'
 
 /**
- * The check an icon set passes at the door: the seven
+ * The check an icon set passes at the door: the eight
  * sets the app ships pass the very check an added set passes, and every fault is a sentence that names the
  * concept and says what is allowed.
  */
@@ -50,11 +50,11 @@ describe('the files a built-in folder holds', () => {
   })
 })
 
-describe('the seven sets the app ships', () => {
+describe('the eight sets the app ships', () => {
   const sets = shapeThemes().filter((theme) => theme.id !== 'classic')
 
   it('pass the check an added set passes: Icon tiles with the files of a built-in folder and those it holds more, every other set with the files of a built-in folder', () => {
-    expect(sets.map((theme) => theme.id)).toEqual(['tiles', 'notation', 'schematic', 'slate', 'pictograms', 'factory-floor', 'silhouettes'])
+    expect(sets.map((theme) => theme.id)).toEqual(['tiles', 'notation', 'schematic', 'slate', 'pictograms', 'factory-floor', 'silhouettes', 'hand-drawn'])
     for (const theme of sets) {
       const pictures = filesOfSet(theme.id)
       expect(Object.keys(pictures), theme.id).toHaveLength(filesHeldBy(theme.id))

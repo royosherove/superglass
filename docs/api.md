@@ -331,7 +331,7 @@ everyday words that stand for a concept of the catalogue (`api` for `service`) a
 
 **Shape themes.** A document is drawn in one shape theme (`settings.shapeTheme`; the outline names it): the set of
 pictures its concept shapes are drawn with. `tiles` is what new diagrams start with; `notation`, `schematic` and `slate`
-(three sober sets, each with a grammar of its own), `pictograms`, `silhouettes` and `factory-floor` are the other
+(three sober sets, each with a grammar of its own), `pictograms`, `silhouettes`, `factory-floor` and `hand-drawn` are the other
 picture themes, and `classic` is the plain basic shapes (boxes, clouds, cylinders). A concept a theme has a picture for becomes an artwork shape (kind `art`, its name underneath, its
 footprint following the picture), so **sizes differ between themes**. `size`, `fill` and `picture` in the catalogue
 are those of one theme: the one new diagrams start with, or `GET /api/catalogue?theme=classic`, or the theme of a
@@ -1263,6 +1263,63 @@ same operation. Where a shape, a list or `reverse` was sent, the result says the
 { "op": "removeLoop", "loop": "h1" }
 ```
 
+### setSankey
+
+Makes a Sankey from `links`. Each link is `{ "from": …, "to": …, "value": … }`: an amount that flows from one
+bar to another. Every name gets a bar (a shape of kind `box`), every link gets a band (a connector that carries
+the amount), and the bars and bands are sized and placed by the amounts. You set no width and no position.
+
+| Field | Meaning |
+| --- | --- |
+| `links` | 1 to 2,000 links. `from` and `to` are names of bars; `value` is a number from 0 to 1e15. A link may also say `label` and `color`, which are kept on its band as on any connector. |
+| `unit` | What is counted, said beside every amount: `"$"`, `"TWh"`, `"%"`. One line, 12 characters at the most. |
+| `style` | `"ribbons"` (the default), `"paper"`, `"outline"` or `"labelled"`. |
+| `theme` | Its colours: `"drawing"` (the default), `"pastel"`, `"meaning"` or `"one"`. |
+| `fall` | How far each column stands lower than the one before it in 3D, 0 to 200. Left out: 0, flat. |
+| `at` | `{ "x", "z" }`: the top left corner of its frame. Left out: under everything the diagram holds. |
+| `size` | `{ "width", "depth" }`: its frame along the flow and across it, each 80 to 40,000. Left out: room for its columns and its fullest column. |
+| `layer` | The layer of its bars. Left out: the ground layer. |
+| `id` | An id of your own. Left out: `sk1`, `sk2` … |
+
+```json
+{ "op": "setSankey", "unit": "$", "links": [
+  { "from": "Salary", "to": "Budget", "value": 80 },
+  { "from": "Other", "to": "Budget", "value": 20 },
+  { "from": "Budget", "to": "Rent", "value": 30 },
+  { "from": "Budget", "to": "Food", "value": 15 }
+] }
+```
+
+The result says what was made: `Made the Sankey sk1: 5 bars, 4 bands, 3 columns. "Budget" takes in $100 and
+sends on $45.` Its `id` is the Sankey and `ids` are the new bars.
+
+A link that cannot be taken (no amount, an amount below 0, a bar to itself) is left out, the rest is done, and
+a warning names each such link by its place and the reason: `"links[1].value" must be between 0 and
+1000000000000000, not -5.` The operation is refused when no link can be taken, and when there are more than
+2,000.
+
+With `sankey` (the id of a Sankey, one of its bars by id or label, or one of its bands by id) the links are
+laid onto that Sankey instead: a pair of bars that already has a band gets the new amount, a new pair gets a
+band, a new name gets a bar, and nothing is removed. Here `from` and `to` may also be ids of bars. If two bars
+of the Sankey have the same name, a link that uses the name is left out and the warning asks for the id. Beside
+`sankey` only `links` and `layer` are taken.
+
+```json
+{ "op": "setSankey", "sankey": "sk1", "links": [{ "from": "Budget", "to": "Rent", "value": 35 }] }
+```
+
+A bar is an ordinary shape and a band an ordinary connector: `updateShape` renames or recolours a bar, and
+`removeConnector` removes a band.
+
+### removeSankey
+
+`sankey` (as in `setSankey`). Removes the Sankey with its bars and every connector at them. With
+`keepShapes: true` the bars stay as shapes and the bands become plain connectors.
+
+```json
+{ "op": "removeSankey", "sankey": "sk1", "keepShapes": true }
+```
+
 ### setSettings
 
 Document settings (no `diagram`): `background` (a colour, or `blueprint`, `paper`, `graphite`, `white`,
@@ -1281,7 +1338,7 @@ is the row "While a step is lit" of the Design tab ("Look of the diagram"), and 
 automatically while a step is lit", "Step the rest back further while a step is lit" and "Step the rest back less
 while a step is lit".
 
-`shapeTheme` (`tiles`, `notation`, `schematic`, `slate`, `pictograms`, `silhouettes`, `factory-floor`, `classic`) switches the pictures the whole
+`shapeTheme` (`tiles`, `notation`, `schematic`, `slate`, `pictograms`, `silhouettes`, `factory-floor`, `hand-drawn`, `classic`) switches the pictures the whole
 document is drawn with, exactly as the app's own theme switch does: every shape made from a concept, in every
 diagram of the document, is restyled (kind, picture, default size and colours; what was changed by hand is kept,
 and sizes keep the factor they were scaled by); positions, labels, connectors and layers stay. Shapes added

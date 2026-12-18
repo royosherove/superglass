@@ -174,7 +174,7 @@ export function packFacts(): PackFacts[] {
 }
 
 /** The sets whose folder holds GRAMMAR.md beside the set's page: a script writes their pictures by rules, and the rules are said there. */
-const WITH_GRAMMAR: ReadonlySet<string> = new Set(['notation', 'schematic', 'slate'])
+const WITH_GRAMMAR: ReadonlySet<string> = new Set(['notation', 'schematic', 'slate', 'hand-drawn'])
 
 /** The most pictures that a set's page shows: one row of them. */
 const PICTURES_SHOWN = 8

@@ -204,7 +204,7 @@ describe('a set comes and goes: the way out, and the news', () => {
     const giveBack = registerShapeTheme(LOOK, DRAWN)
     expect(told).toBe(1)
     expect(shapeThemesVersion()).toBe(before.version + 1)
-    // After the seven and before Classic, which stays last.
+    // After the sets of the app and before Classic, which stays last.
     expect(shapeThemes().map((theme) => theme.id)).toEqual([...before.themes.slice(0, -1), LOOK.id, 'classic'])
     expect(packArtIds().filter((id) => id.startsWith('x-look/'))).toEqual(['x-look/always-on-agent', 'x-look/task-board'])
     expect(packArtwork('x-look/task-board')?.bodyFill).toBe('#0b3d92')
@@ -313,11 +313,11 @@ describe('a set from outside at rest: given back while the app runs, what it sai
   })
 })
 
-describe('the seven sets come in through the same call', () => {
-  it('and the list is to the letter what it was: the seven in the manifests\' order, Classic last', () => {
-    expect(shapeThemes().map((theme) => theme.id)).toEqual(['tiles', 'notation', 'schematic', 'slate', 'pictograms', 'factory-floor', 'silhouettes', 'classic'])
+describe('the eight sets come in through the same call', () => {
+  it('and the list is to the letter what it was: the eight in the manifests\' order, Classic last', () => {
+    expect(shapeThemes().map((theme) => theme.id)).toEqual(['tiles', 'notation', 'schematic', 'slate', 'pictograms', 'factory-floor', 'silhouettes', 'hand-drawn', 'classic'])
     expect(shapeThemes().map((theme) => theme.name)).toEqual([
-      'Icon tiles', 'Notation', 'Schematic', 'Slate', 'Pictograms', 'Factory floor', 'Silhouettes', 'Classic shapes',
+      'Icon tiles', 'Notation', 'Schematic', 'Slate', 'Pictograms', 'Factory floor', 'Silhouettes', 'Hand-drawn', 'Classic shapes',
     ])
     // Icon tiles holds more files than every other set; four of a set's are never shown (AWS's own picture is drawn in their place).
     const ids = packArtIds()

@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { difference } from '../../scripts/themes/slate-measure.mjs'
+import { FREEHAND_ART } from '../art/freehandArt'
 import { parseArtwork } from '../art/parse'
 import { CLASSIC_THEME, packArtwork, shapeThemes } from '../art/registry'
 import signs from '../art/signs.json'
 import { wearsPictureOf } from '../art/wears'
 import { CLAUDE_PLATFORM_DRAWN, NAMED_SERVICES } from '../testing/namedServices'
-import { contrast, resolveTextColor } from './colors'
+import { contrast, mix, resolveTextColor } from './colors'
 import { conceptById, conceptLook, createDocument, createNode, SHIPPED_PACKS } from './defaults'
 import { resolveNodeFactory } from './factory'
 
@@ -20,6 +21,8 @@ const aNew = (id: string) => createNode({ concept: id, layerId: DRAWING.layers[0
 const runOf = (id: string) => resolveNodeFactory(DRAWING, aNew(id))
 const packOf = (id: string) => SHIPPED_PACKS.find((pack) => pack.shapes.some((shape) => shape.id === id))
 const SETS = shapeThemes().filter((theme) => theme.id !== CLASSIC_THEME)
+/** The sets whose pictures are the Pictograms drawn again by the pen, each fill made pale: such a set has no line in the table, its files are held in src/art/handDrawn.test.ts. */
+const DRAWN_AGAIN: readonly string[] = ['hand-drawn']
 /** Words of a picture's file with their colour turned to the own colour of a shape. */
 const inColourOf = (id: string, words: string) => words.replace(/#[0-9a-f]{6}/, `${conceptById(id)?.style?.fill}`)
 /** The file of Claude Code as the table turns it: its words to the own colour of Claude Platform, the frame's words to the own colour of Claude Code. */
@@ -40,7 +43,7 @@ describe('a named service that has a shape of its own', () => {
       expect(packArtwork(`${set}/claude-platform`), set).toEqual(parseArtwork(file).artwork)
     }
     expect(conceptById('claude-platform')?.glyph).toBe(signs['claude-code'].glyph)
-    expect(CLAUDE_PLATFORM_DRAWN.map(({ set }) => set).sort()).toEqual(SETS.map((set) => set.id).sort())
+    expect([...CLAUDE_PLATFORM_DRAWN.map(({ set }) => set), ...DRAWN_AGAIN].sort()).toEqual(SETS.map((set) => set.id).sort())
   })
 
   it('a part that turns never takes the colour of the body: in the picture of Claude Platform every turned part but the body itself stands 1.3 to 1 or more apart from the body, or is another colour to the eye', () => {
@@ -72,7 +75,10 @@ describe('a named service that has a shape of its own', () => {
     const fill = conceptById(id)?.style?.fill
     for (const set of SETS) {
       expect(conceptLook(conceptById(id)!, set.id), set.id).toMatchObject({ kind: 'art', art: `${set.id}/${id}` })
-      expect(JSON.stringify(packArtwork(`${set.id}/${id}`)), set.id).toContain(fill)
+      // A set that is drawn again by the pen holds the colour pale where it has a file of its own for the shape.
+      const colours = DRAWN_AGAIN.includes(set.id) ? [fill, mix(fill!, '#ffffff', FREEHAND_ART.pale)] : [fill]
+      const picture = JSON.stringify(packArtwork(`${set.id}/${id}`))
+      expect(colours.filter((colour) => picture.includes(colour!)), set.id).toHaveLength(1)
       expect(packArtwork(`${set.id}/${id}`), set.id).not.toEqual(packArtwork(`${set.id}/${wearsPictureOf(id)}`))
     }
 

@@ -23,7 +23,7 @@ import { parseDocument, serializeDocument } from './validate'
  * tables, two open table formats, and the files and recordings that fill them. A platform is a cylinder in the colour of its brand and its tables
  * wear that colour. The five tables of a platform are plain rounded boxes with their names inside, in every icon set, three of them wider than the
  * outline's own box because their names are long; Icon tiles draws each of the
- * eleven others with a tile of its own, told apart by its sign, and the six other sets show the picture of the built-in shape it is most like.
+ * eleven others with a tile of its own, told apart by its sign, and the seven other sets show the picture of the built-in shape it is most like.
  * No picture is a maker's: every sign says what the thing does.
  *
  * Eight general shapes stand in front of them in the catalogue, for what a drawing of data has whoever made it: Data lake, a zone to put files and tables in, and Data catalog,
@@ -212,8 +212,8 @@ describe('how a shape of the pack "Data platforms" is drawn', () => {
     }
   })
 
-  it('wears, in each of the six other sets, that set’s picture of the built-in shape it is most like', () => {
-    expect(others).toHaveLength(6)
+  it('wears, in each of the seven other sets, that set’s picture of the built-in shape it is most like', () => {
+    expect(others).toHaveLength(7)
     for (const { id, wears } of DRAWN) {
       expect(wearsPictureOf(id), id).toBe(wears)
       for (const set of others) {

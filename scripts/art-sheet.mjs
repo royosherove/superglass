@@ -21,7 +21,7 @@ if (!folder || !out) {
   process.exit(2)
 }
 const only = opt('--only')?.split(',')
-const { parse, relief, svg, defaults, close } = await loadArt()
+const { parse, relief, svg, painted, defaults, close } = await loadArt()
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 const shade = (hex, k) => {
@@ -77,11 +77,14 @@ for (const group of defaults.CONCEPT_GROUPS) {
   if (items.length) groups.push({ group, items })
 }
 
-const flat = (art, scale = 1) => svg.artSvg(art, { size: Math.max(art.width, art.depth) * scale })
-const cell = ({ concept, artwork }) =>
-  `<figure>${flat(artwork)}${artwork.label === 'face' ? '' : `<figcaption>${esc(concept.label || concept.name)}</figcaption>`}<small>${esc(concept.id)}</small></figure>`
-const section = (cls) =>
-  groups.map((g) => `<h2>${esc(g.group)} <span>${g.items.length}</span></h2><div class="row ${cls}">${g.items.map(cell).join('')}</div>`).join('')
+/** The two canvases of the sheet. A picture is painted for the one it stands on, as every painter of the app paints it. */
+const CANVAS = { navy: '#0f2440', paper: '#f3f5f9' }
+const on = (art, canvas) => painted.paintedArtwork({ kind: 'art', artSvg: parse.serializeArtwork(art), style: {} }, canvas)
+const flat = (art, canvas, scale = 1) => svg.artSvg(on(art, canvas), { size: Math.max(art.width, art.depth) * scale })
+const cell = ({ concept, artwork }, canvas) =>
+  `<figure>${flat(artwork, canvas)}${artwork.label === 'face' ? '' : `<figcaption>${esc(concept.label || concept.name)}</figcaption>`}<small>${esc(concept.id)}</small></figure>`
+const section = (canvas) =>
+  groups.map((g) => `<h2>${esc(g.group)} <span>${g.items.length}</span></h2><div class="row">${g.items.map((item) => cell(item, canvas)).join('')}</div>`).join('')
 
 const html = `<!doctype html><meta charset="utf-8"><title>${esc(opt('--title') ?? path.basename(folder))}</title>
 <style>
@@ -89,7 +92,7 @@ const html = `<!doctype html><meta charset="utf-8"><title>${esc(opt('--title') ?
   h1{margin:0;padding:18px 28px;font-size:22px;background:#0a1628;color:#e8eefb}
   .halves{display:grid;grid-template-columns:1fr 1fr}
   .half{padding:8px 28px 28px}
-  .navy{background:#0f2440;color:#e8eefb}.paper{background:#f3f5f9;color:#13223a}
+  .navy{background:${CANVAS.navy};color:#e8eefb}.paper{background:${CANVAS.paper};color:#13223a}
   h2{font-size:15px;margin:22px 0 8px;border-bottom:1px solid rgba(128,128,128,.35);padding-bottom:4px}
   h2 span{font-weight:400;opacity:.6}
   .row{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:flex-end}
@@ -100,9 +103,9 @@ const html = `<!doctype html><meta charset="utf-8"><title>${esc(opt('--title') ?
   .strip h2{flex-basis:100%;margin:0 0 6px}
 </style>
 <h1>${esc(opt('--title') ?? path.basename(folder))} · ${count} concepts, as the app draws them</h1>
-<div class="halves"><div class="half navy">${section('')}</div><div class="half paper">${section('')}</div></div>
-<div class="strip paper"><h2>At 40%, no captions</h2>${groups.flatMap((g) => g.items).map((i) => flat(i.artwork, 0.4)).join('')}</div>
-<div class="strip navy"><h2>At 40%, no captions</h2>${groups.flatMap((g) => g.items).map((i) => flat(i.artwork, 0.4)).join('')}</div>
+<div class="halves"><div class="half navy">${section(CANVAS.navy)}</div><div class="half paper">${section(CANVAS.paper)}</div></div>
+<div class="strip paper"><h2>At 40%, no captions</h2>${groups.flatMap((g) => g.items).map((i) => flat(i.artwork, CANVAS.paper, 0.4)).join('')}</div>
+<div class="strip navy"><h2>At 40%, no captions</h2>${groups.flatMap((g) => g.items).map((i) => flat(i.artwork, CANVAS.navy, 0.4)).join('')}</div>
 <div class="strip paper"><h2>Standing in 3D (relief preview)</h2>${groups.flatMap((g) => g.items).map((i) => reliefSvg(i.artwork, i.concept.label || i.concept.name)).join('')}</div>`
 
 const htmlFile = out.replace(/\.png$/i, '') + '.html'

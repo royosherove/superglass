@@ -222,6 +222,10 @@ removePhase diagram: refused
 removePhase into: refused
 removePhase op: refused
 removePhase phase: refused
+removeSankey diagram: refused
+removeSankey keepShapes: refused
+removeSankey op: refused
+removeSankey sankey: refused
 removeScenario diagram: refused
 removeScenario op: refused
 removeScenario scenario: refused
@@ -322,6 +326,27 @@ setPhase index: refused
 setPhase name: kept
 setPhase op: refused
 setPhase phase: refused
+setSankey at (a name): refused
+setSankey at.x: refused
+setSankey at.z: refused
+setSankey diagram: refused
+setSankey fall: refused
+setSankey id: refused
+setSankey layer: refused
+setSankey links[] (a name): refused
+setSankey links[].color: refused
+setSankey links[].from: kept
+setSankey links[].label: kept
+setSankey links[].to: kept
+setSankey links[].value: refused
+setSankey op: refused
+setSankey sankey: refused
+setSankey size (a name): refused
+setSankey size.depth: refused
+setSankey size.width: refused
+setSankey style: refused
+setSankey theme: refused
+setSankey unit: refused
 setScenario about: kept
 setScenario addStep (a name): refused
 setScenario addStep.at (a name): refused

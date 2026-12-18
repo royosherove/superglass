@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Vec2 } from '../model/types'
-import { FREEHAND, freehandLine, freehandSides, type LineLook } from './line'
+import { calmOfBox, FREEHAND, freehandLine, freehandSides, type LineLook } from './line'
 import { chance, seedOf, type Next } from './seed'
 
 const LENGTHS = [1, 2, 5, 12, 19.2, 50, 160, 161, 350, 1_000, 10_000, 100_000]
@@ -112,11 +112,12 @@ describe('a line by hand', () => {
     }
   })
 
-  it('bows to one side by 0.004 of its length and never by more than 1.4', () => {
+  it('bows to one side by 0.016 of its length and never by more than 2.56, the push of the pen', () => {
+    expect(FREEHAND.bowMost).toBe(FREEHAND.amp)
     for (const [length, bow] of [
-      [100, 0.4],
-      [350, 1.4],
-      [100_000, 1.4],
+      [100, 1.6],
+      [350, 2.56],
+      [100_000, 2.56],
     ]) {
       const out = lineOf('n1|side|0|0', length, { passes: 2, calm: 0 })
       const across = [1, 2, 5, 6].map((at) => placed(out, at >> 2, at & 3, ORIGIN, { x: length, z: 0 }).across)
@@ -127,7 +128,7 @@ describe('a line by hand', () => {
     expect(sides).toEqual(new Set([1, -1]))
   })
 
-  it('pushes its second pass by 0.6 of the push of the first', () => {
+  it('pushes its second pass as far as the first, by numbers of its own', () => {
     let first = 0
     let second = 0
     for (let seed = 0; seed < 400; seed++) {
@@ -138,8 +139,10 @@ describe('a line by hand', () => {
     }
     expect(first).toBeLessThanOrEqual(FREEHAND.amp)
     expect(first).toBeGreaterThan(FREEHAND.amp * 0.95)
-    expect(second).toBeLessThanOrEqual(FREEHAND.amp * FREEHAND.second)
-    expect(second).toBeGreaterThan(FREEHAND.amp * FREEHAND.second * 0.95)
+    expect(second).toBeLessThanOrEqual(FREEHAND.amp)
+    expect(second).toBeGreaterThan(FREEHAND.amp * 0.95)
+    const both = lineOf('n1|side|0|0', 100, { passes: 2 })
+    expect(placed(both, 1, 1, ORIGIN, { x: 100, z: 0 }).across).not.toBeCloseTo(placed(both, 0, 1, ORIGIN, { x: 100, z: 0 }).across, 3)
   })
 
   it('pushes a short line by a twelfth of its length at the most, and a long one less than a line of 160', () => {
@@ -153,11 +156,11 @@ describe('a line by hand', () => {
       }
     }
     expect(pushOf(6)).toBeCloseTo(0.5, 12)
-    expect(pushOf(640)).toBeCloseTo(0.8, 12)
+    expect(pushOf(640)).toBeCloseTo(1.28, 12)
     expect(pushOf(100_000)).toBeCloseTo(FREEHAND.amp * FREEHAND.gainLeast, 12)
   })
 
-  it('has no control point further than 3 from the clean line, for lengths from 1 to 100,000', () => {
+  it('has no control point further than 5.2 from the clean line, its bow and its push together, for lengths from 1 to 100,000', () => {
     let furthest = 0
     for (const length of LENGTHS) {
       for (const slant of SLANTS) {
@@ -168,8 +171,8 @@ describe('a line by hand', () => {
         }
       }
     }
-    expect(furthest).toBeLessThanOrEqual(3)
-    expect(furthest).toBeGreaterThan(1)
+    expect(furthest).toBeLessThanOrEqual(5.2)
+    expect(furthest).toBeGreaterThan(3)
   })
 
   it('starts and ends beside its two ends where it is a free stroke', () => {
@@ -257,7 +260,7 @@ describe('the sides of a ring by hand', () => {
     })
   })
 
-  it('runs every side past both its corners by 0.2 of its push at the least and 1.2 at the most', () => {
+  it('runs every side past both its corners by a tenth of its push at the least and 0.6 at the most', () => {
     for (let seed = 0; seed < 100; seed++) {
       const out: number[] = []
       freehandSides(`n${seed}|side|0`, BOX, 2, 1, out)
@@ -266,7 +269,7 @@ describe('the sides of a ring by hand', () => {
         const a = BOX[k]
         const b = BOX[(k + 1) % 4]
         const length = k % 2 === 0 ? 120 : 80
-        const push = pushOf(length) * (cubic < 4 ? 1 : FREEHAND.second)
+        const push = pushOf(length)
         const before = -placed(out, cubic, 0, a, b).along
         const after = placed(out, cubic, 3, a, b).along - length
         for (const run of [before, after]) {
@@ -278,17 +281,19 @@ describe('the sides of a ring by hand', () => {
   })
 
   it('gives a ring twice as large the same side of the bow and the same shares along each line', () => {
-    const twice = BOX.map((p) => ({ x: p.x * 2, z: p.z * 2 }))
+    // 80 by 52 and 160 by 104: neither is small enough to be drawn calmer, and no side is long enough to bow by the most there is
+    const once = BOX.map((p) => ({ x: (p.x * 2) / 3, z: p.z * 0.65 }))
+    const twice = once.map((p) => ({ x: p.x * 2, z: p.z * 2 }))
     for (const calm of [0, 1]) {
       const small: number[] = []
       const large: number[] = []
-      freehandSides('n1|side|0', BOX, 2, calm, small)
+      freehandSides('n1|side|0', once, 2, calm, small)
       freehandSides('n1|side|0', twice, 2, calm, large)
       for (let cubic = 0; cubic < 8; cubic++) {
         const k = cubic % 4
-        const length = k % 2 === 0 ? 120 : 80
+        const length = k % 2 === 0 ? 80 : 52
         for (const control of [1, 2]) {
-          const s = placed(small, cubic, control, BOX[k], BOX[(k + 1) % 4])
+          const s = placed(small, cubic, control, once[k], once[(k + 1) % 4])
           const l = placed(large, cubic, control, twice[k], twice[(k + 1) % 4])
           expect(l.along / (length * 2)).toBeCloseTo(s.along / length, 12)
           if (calm === 0) expect(Math.sign(l.across)).toBe(Math.sign(s.across))
@@ -322,5 +327,65 @@ describe('the sides of a ring by hand', () => {
     const third: number[] = []
     freehandLine(chance(seedOf('n1|side|0|2')), BOX[1].x, BOX[1].z, BOX[2].x, BOX[2].z, { passes: 1, over: true }, third)
     expect(out.slice(8, 16)).toEqual(third)
+  })
+})
+
+describe('a small shape is drawn calmer', () => {
+  /** The corners of a box round the origin. */
+  const boxOf = (width: number, depth: number): Vec2[] => [
+    { x: -width / 2, z: -depth / 2 },
+    { x: width / 2, z: -depth / 2 },
+    { x: width / 2, z: depth / 2 },
+    { x: -width / 2, z: depth / 2 },
+  ]
+
+  /** The most that the sides by hand of a box stand off its clean outline, both passes, each cubic read at 17 places. */
+  function mostOff(text: string, width: number, depth: number): number {
+    const ring = boxOf(width, depth)
+    const out: number[] = []
+    freehandSides(text, ring, 2, 1, out)
+    let most = 0
+    for (let cubic = 0; cubic < out.length / 8; cubic++) {
+      const [x0, z0, x1, z1, x2, z2, x3, z3] = out.slice(cubic * 8, cubic * 8 + 8)
+      for (let k = 0; k <= 16; k++) {
+        const t = k / 16
+        const u = 1 - t
+        const x = u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3
+        const z = u * u * u * z0 + 3 * u * u * t * z1 + 3 * u * t * t * z2 + t * t * t * z3
+        // off the outline of a box round the origin: inside it the nearest side, outside it the nearest side or corner
+        const [dx, dz] = [Math.abs(x) - width / 2, Math.abs(z) - depth / 2]
+        const off = dx <= 0 && dz <= 0 ? Math.min(-dx, -dz) : Math.sqrt(Math.max(dx, 0) ** 2 + Math.max(dz, 0) ** 2)
+        most = Math.max(most, off)
+      }
+    }
+    return most
+  }
+
+  it('keeps all of its push from a shorter side of 51.2 on, and a share of it by the shorter side below', () => {
+    expect(calmOfBox(160, 64)).toBe(1)
+    expect(calmOfBox(51.2, 600)).toBeCloseTo(1, 12)
+    expect(calmOfBox(40, 24)).toBeCloseTo(24 / 51.2, 12)
+    expect(calmOfBox(16, 16)).toBeCloseTo(16 / 51.2, 12)
+    expect(calmOfBox(0, 16)).toBe(0)
+  })
+
+  it.each([
+    [40, 24],
+    [16, 16],
+    [400, 20],
+  ])('the sides of a box of %i by %i stand off it by a tenth of its shorter side at the most, over 300 seeds', (width, depth) => {
+    let most = 0
+    for (let seed = 0; seed < 300; seed++) most = Math.max(most, mostOff(`n${seed}|side|0`, width, depth))
+    expect(most).toBeLessThanOrEqual(Math.min(width, depth) / 10)
+    expect(most).toBeGreaterThan(Math.min(width, depth) / 50)
+  })
+
+  it('a box whose shorter side is 51.2 or more is drawn as before: the sides of a ring are the lines of its sides', () => {
+    const ring = boxOf(160, 64)
+    const out: number[] = []
+    freehandSides('n1|side|0', ring, 1, 1, out)
+    const side: number[] = []
+    freehandLine(chance(seedOf('n1|side|0|0')), ring[0].x, ring[0].z, ring[1].x, ring[1].z, { passes: 1, over: true }, side)
+    expect(out.slice(0, 8)).toEqual(side)
   })
 })

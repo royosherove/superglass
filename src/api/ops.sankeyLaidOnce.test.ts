@@ -1,0 +1,44 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { sankeyLayout } from '../geometry/sankeyLayout'
+import { budget } from '../model/testing/sankeys'
+import { applyOps } from './ops'
+
+/**
+ * How often a batch asks the layout of a Sankey: once at its end for a Sankey that it touched, however many of
+ * its operations lay links between bars that stand. Counted by the calls, never by a clock.
+ */
+
+vi.mock('../geometry/sankeyLayout', async (original) => {
+  const actual = await original<typeof import('../geometry/sankeyLayout')>()
+  return { ...actual, sankeyLayout: vi.fn(actual.sankeyLayout) }
+})
+
+const asked = vi.mocked(sankeyLayout)
+
+beforeEach(() => {
+  asked.mockClear()
+})
+
+describe('the layout of a Sankey in a batch', () => {
+  it('is asked once for 500 operations that lay links between the bars of one Sankey', () => {
+    const start = budget()
+    const ops = Array.from({ length: 500 }, (_, at) => ({
+      op: 'setSankey',
+      sankey: 'sk1',
+      links: [{ from: 'Budget', to: 'Rent', value: at + 1 }, { from: 'Salary', to: 'Savings', value: at + 1, label: `Step ${at}`, color: 'green' }],
+    }))
+    asked.mockClear()
+    const { doc } = applyOps(start, ops)
+    expect(asked).toHaveBeenCalledTimes(1)
+    expect(doc.edges['e-Budget-Rent'].value).toBe(500)
+    expect(Object.values(doc.edges).find((edge) => edge.source.nodeId === 'Salary' && edge.target.nodeId === 'Savings')).toMatchObject({ value: 500, label: 'Step 499', sankey: 'sk1' })
+  })
+
+  it('is asked once more for each operation that adds a bar, which the layout places', () => {
+    const start = budget()
+    const ops = Array.from({ length: 5 }, (_, at) => ({ op: 'setSankey', sankey: 'sk1', links: [{ from: 'Budget', to: `New ${at}`, value: 1 }] }))
+    asked.mockClear()
+    applyOps(start, ops)
+    expect(asked).toHaveBeenCalledTimes(6)
+  })
+})

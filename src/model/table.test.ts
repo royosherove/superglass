@@ -41,16 +41,16 @@ describe('the shape Table', () => {
     expect(run).toEqual(resolveNodeFactory(drawn, drawn.nodes.store))
   })
 
-  it('has a picture of its own in each of the seven icon sets, and is its outline in its colour in Classic shapes', () => {
+  it('has a picture of its own in each of the eight icon sets, and is its outline in its colour in Classic shapes', () => {
     const sets = shapeThemes().map((set) => set.id).filter((set) => set !== 'classic')
-    expect(sets).toHaveLength(7)
+    expect(sets).toHaveLength(8)
     expect(wearsPictureOf('table')).toBeUndefined()
     for (const set of sets) {
       expect(conceptLook(table(), set), set).toMatchObject({ kind: 'art', art: `${set}/table` })
       const file = readFileSync(new URL(`../../builtin/${set}/iconSet/table.svg`, import.meta.url), 'utf8')
       expect(packArtwork(`${set}/table`), set).toEqual(parseArtwork(file).artwork)
     }
-    expect(new Set(sets.map((set) => JSON.stringify(packArtwork(`${set}/table`)))).size).toBe(7)
+    expect(new Set(sets.map((set) => JSON.stringify(packArtwork(`${set}/table`)))).size).toBe(8)
     const classic = conceptLook(table(), 'classic')
     expect({ kind: classic.kind, art: classic.art, fill: classic.style.fill }).toEqual({ kind: 'box', art: undefined, fill: FILL })
   })

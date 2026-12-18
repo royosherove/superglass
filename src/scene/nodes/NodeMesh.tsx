@@ -140,7 +140,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   // A shape made of artwork is drawn from its artwork: the relief, and the outline that goes with it. One
   // whose artwork cannot be found is drawn, picked and outlined as the plain block of its footprint.
   useOfficialArt() // an official picture that comes after its square is drawn the moment it is there
-  const art = kind === 'art' ? paintedArtwork(node) : null
+  const art = kind === 'art' ? paintedArtwork(node, background) : null
   const { art: artId, artSvg } = node
   const relief = useMemo(() => (art ? artworkParts(art, size, style.fill) : null), [art, size, style.fill])
   const footprint = useMemo(() => (art ? nodeFootprint({ kind, size, art: artId, artSvg }) : null), [art, kind, size, artId, artSvg])

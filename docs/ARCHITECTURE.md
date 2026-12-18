@@ -1696,8 +1696,10 @@ including `custom:explode`, the "this shape has a diagram inside" mark.
 A shape can be made of **artwork**: a small picture in a strict subset of SVG (the format is documented at the
 top of `src/art/parse.ts`: a root `<svg viewBox="0 0 W D">` whose direct children are simple filled and stroked
 elements, back to front; `data-role="body"` marks what takes the shape's fill colour, `data-raise` how high an
-element stands, `data-height` on the root how tall the base is). From above (the 2D view and every export) the
-artwork is drawn exactly as the SVG; in 3D every filled element is a slab standing on the shape's base, each
+element stands, `data-line="canvas"` a line that lies on the canvas beside the picture, `data-height` on the root
+how tall the base is). From above (the 2D view and every export) the artwork is drawn exactly as the SVG, but for
+a line marked `canvas`, which every painter draws in the ink that reads on its canvas (`paintedArtwork`); in 3D
+every filled element is a slab standing on the shape's base, each
 later one a step taller, so the picture becomes a layered relief, like a game token. Stroke-only elements are
 fine marks lying on top. The shape's name is a caption below it (`KINDS.art.labelPlacement === 'below'`).
 
@@ -1746,7 +1748,8 @@ fine marks lying on top. The shape's name is a caption below it (`KINDS.art.labe
   `slate-glyph.mjs`, and measures with, `slate-measure.mjs` and `schematic-squint.mjs`;
   no generator reads `scripts/themes/glyphs.json`),
   `pictograms`, `factory-floor`,
-  `silhouettes`, and `classic`. A zone concept never becomes a picture. The size
+  `silhouettes`, `hand-drawn` (the Pictograms drawn again by the pen of `src/freehand`: `scripts/themes/hand-drawn.mjs`
+  writes it whole), and `classic`. A zone concept never becomes a picture. The size
   of a name carries over in proportion on a switch, like the size of the shape (names under pictures are set
   at 17, names inside basic shapes at 15), so switching there and back gives the same document. For tests,
   register a theme at run time: `registerShapeTheme({ id, name, description }, { '<concept id>': svgText })`

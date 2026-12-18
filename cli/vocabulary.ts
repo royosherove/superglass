@@ -5,6 +5,8 @@ import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_DIRECTIONS, LAYOUT_STRATEGIES, LAYOUT_S
 import { LIGHTS_BESIDE, LOOKS_WORN, SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
 import { LINE_MEANINGS, meaningReads } from '../src/model/lineMeaning'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
+import { SANKEY_LIMITS } from '../src/model/sankey'
+import { SANKEY_STYLES, SANKEY_THEMES } from '../src/model/sankeyStyle'
 import { READY_STATES, STATE_MAX_LENGTH } from '../src/model/shapeState'
 import { LIMITS } from '../src/model/validate'
 import { PARTS_MARK } from '../src/solid/words'
@@ -162,6 +164,20 @@ export const OPS: readonly OpDoc[] = [
     example: { op: 'removeLoop', loop: 'h1' },
   },
   {
+    op: 'setSankey',
+    does: 'make a Sankey from links: a bar for each name and a band for each amount that flows from one bar to another; or, with "sankey", lay links onto the Sankey that it names',
+    fields: ['sankey', 'links', 'unit', 'style', 'theme', 'fall', 'at', 'size', 'layer', 'id'],
+    signature: `links! [{from!, to! (the name of a bar, or its id; a name that no bar of this Sankey wears makes a bar), value! (the amount, 0 or more), label, color}] (1 to ${SANKEY_LIMITS.bands}; a link that cannot be taken is left out with a warning and the rest is done), sankey (its id, a bar of it by id or label, or a band by id; with it the links are laid onto that Sankey: a pair of bars that has a band gets the amount, a new pair a band, a new name a bar, nothing is removed, and of the other fields only layer is taken), unit (what is counted, like "$" or "TWh": one line, ${SANKEY_LIMITS.unit} characters at the most), style: ${[...SANKEY_STYLES.keys()].join('|')}, theme (its colours): ${[...SANKEY_THEMES.keys()].join('|')}, fall: 0..${SANKEY_LIMITS.fall} (how far each column stands lower than the one before it in 3D; left out: flat), at {x, z} (the top left corner of its frame; left out: under what the diagram holds), size {width, depth} (its frame along the flow and across it, each ${SANKEY_LIMITS.frameLeast}..${SANKEY_LIMITS.frameMost}), layer (of its new bars), id`,
+    example: { op: 'setSankey', links: [{ from: 'Salary', to: 'Budget', value: 80 }, { from: 'Budget', to: 'Rent', value: 30 }], unit: '$' },
+  },
+  {
+    op: 'removeSankey',
+    does: 'remove a Sankey with its bars and every connector at them; with keepShapes its bars stay as shapes and its bands as plain connectors',
+    fields: ['sankey', 'keepShapes'],
+    signature: 'sankey! (its id, a bar of it by id or label, or a band by id), keepShapes: true',
+    example: { op: 'removeSankey', sankey: 'sk1' },
+  },
+  {
     op: 'setSettings',
     does: 'document settings (takes no "diagram")',
     // One setting a line: two changes of different settings then touch different lines.
@@ -190,7 +206,7 @@ export const OPS: readonly OpDoc[] = [
       'gridSize',
       'snapToGrid',
       'labelMode: flat|billboard',
-      'shapeTheme: tiles|notation|schematic|slate|pictograms|silhouettes|factory-floor|classic (the pictures concept shapes are drawn with; switching restyles them all)',
+      'shapeTheme: tiles|notation|schematic|slate|pictograms|silhouettes|factory-floor|hand-drawn|classic (the pictures concept shapes are drawn with; switching restyles them all)',
       'palette: dark|neon|none (the whole drawing in a dark or a neon look: ordinary colours in every diagram, counted in the answer; a shape added or pasted while the look stands comes in the look; set it again to take in a block, or shapes copied in an older version of the app; none brings back every colour that the look turned and nobody changed since)',
       'dimLevel: auto|0.1 to 0.9 (how far the rest steps back while a step of a scenario is lit: auto reckons it from the background so that names can still be read; 0.1 the rest nearly gone, 0.9 almost as drawn; 0.25 is what every drawing had before)',
       'connectorFontSize: 1 to 1000 (the size of the label of every connector that says none of its own; null goes back to 13)',

@@ -89,9 +89,10 @@ describe('the one point a breakpoint’s sign stands over, so that it does not m
     // takes its sign with it. Paint on a slab stands a hair over the slab. The sets named here have a foot that
     // stands further off across the ground, each so far at the most: a picture's outline is reckoned by rays from
     // its middle and cuts a thin part of theirs short, and Classic draws a cloud and a person inside their boxes.
+    // A picture by hand wobbles a little past the outline that it draws again.
     // A shape that stays plain is drawn as Classic draws it in every set.
     const near = { across: 0.5, up: 1.5 }
-    const further: Record<string, number> = { pictograms: 0.6, 'factory-floor': 0.9, classic: 1.4, silhouettes: 2.8 }
+    const further: Record<string, number> = { pictograms: 0.6, 'factory-floor': 0.9, classic: 1.4, 'hand-drawn': 2.3, silhouettes: 2.8 }
     const off: string[] = []
     for (const theme of shapeThemes()) {
       for (const concept of CONCEPTS) {

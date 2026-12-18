@@ -1517,8 +1517,8 @@ const THE_MARKS_OWN_WORDS = 'the words a person says for a drawing that is not m
 const UNDER_WHAT_LED_FOR_THE_MARK = 'steps aside for the row under it: what led before the command of the mark came leads, in Basic too'
 const THE_PICTURES_MARK: FirstRows[] = [
   // WHERE THE COMMANDS OF A SHAPE'S COLOURS LIE TOO (they came first): “dra” and “draw” are the lesson on drawing, as they were, and under it the two that came,
-  // in the order they came: “Colours as drawn”, then this command. (One shape selected: the rows of nothing selected are the colours' own.)
-  ...(['dra', 'draw'] as const).flatMap((typed) => inStates(['B1'], typed, ['help.tutorial.drawing', 'shape.coloursAsDrawn', 'factory.runsAsFactory'], UNDER_WHAT_LED_FOR_THE_MARK, { greyed: ['shape.coloursAsDrawn'] })),
+  // in the order they came: “Colours as drawn”, then this command, then the icon set “Hand-drawn”, whose title says “drawn”. (One shape selected: the rows of nothing selected are the colours' own.)
+  ...(['dra', 'draw'] as const).flatMap((typed) => inStates(['B1'], typed, ['help.tutorial.drawing', 'shape.coloursAsDrawn', 'factory.runsAsFactory', 'theme.hand-drawn'], UNDER_WHAT_LED_FOR_THE_MARK, { greyed: ['shape.coloursAsDrawn'] })),
   ...(['B0', ...OTHER_VIEWS] as const).map((state): FirstRows => ({ typed: 'architecture', state, first: [c('database'), 'factory.runsAsFactory'], rule: 'also asked; steps aside for the row under it: the shape of an architecture leads' })),
   { typed: 'not a factory', state: 'B0', first: ['factory.runsAsFactory', 'build.status.none'], greyed: ['build.status.none'], rule: THE_MARKS_OWN_WORDS },
   { typed: 'not a factory', state: 'SIM', first: ['factory.runsAsFactory', 'scenario.fromHere'], greyed: ['scenario.fromHere'], rule: THE_MARKS_OWN_WORDS },

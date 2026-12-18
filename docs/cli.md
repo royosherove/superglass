@@ -172,7 +172,7 @@ is asked for most once a diagram exists:
 # change everything that matches a rule, in one step (it says how many matched)
 echo '[{"op":"updateWhere","shapes":{"concept":"database"},"set":{"style":{"fill":"teal"}}}]' | superglass apply checkout -
 echo '[{"op":"updateWhere","connectors":{"to":{"concept":"queue"}},"set":{"style":{"dash":"dashed"}}}]' | superglass apply checkout - --dry-run
-# the pictures the whole diagram is drawn with: tiles, notation, schematic, slate, pictograms, silhouettes, factory-floor, classic
+# the pictures the whole diagram is drawn with: tiles, notation, schematic, slate, pictograms, silhouettes, factory-floor, hand-drawn, classic
 echo '[{"op":"setSettings","shapeTheme":"classic"}]' | superglass apply checkout -
 # turn a shape into another concept; move a connector end to another shape, or along its side
 echo '[{"op":"updateShape","shape":"Sessions","concept":"rag-db"},{"op":"updateConnector","connector":"e4","to":"Billing DB","toSide":"n","toOffset":-0.5}]' | superglass apply checkout -

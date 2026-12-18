@@ -1,5 +1,6 @@
 import { useEffect, useReducer } from 'react'
 import { ICON_SET, NEXT_ICON_SET } from '../../commands/defs/themeWords'
+import { DRAWS_BY_HAND, drawsByHand } from '../../freehand/words'
 import { BACKGROUNDS, conceptById } from '../../model/defaults'
 import { isInsideSubDiagram } from '../../model/diagrams'
 import { shapeThemeOf } from '../../model/themes'
@@ -98,6 +99,7 @@ export function WholeDocumentNote() {
  */
 function ShapeTheme() {
   const themeId = useDoc((s) => shapeThemeOf(s.doc))
+  const byHand = useDoc((s) => drawsByHand(s.doc.settings.shapeTheme))
   const background = useDoc((s) => s.doc.settings.background)
   // Themes can be added while the app runs (`registerShapeTheme`), and the registry has no way to say so. They
   // are few, so the list is simply read on every render, and once more whenever the field is about to be used.
@@ -130,7 +132,7 @@ function ShapeTheme() {
         label={`A few shapes in ${theme?.name ?? 'this theme'}`}
         name={(node) => conceptById(node.concept)?.name ?? node.label}
       />
-      <p className="insp-note">Changes how concept shapes are drawn. Your diagram stays as it is.</p>
+      <p className="insp-note">{byHand ? DRAWS_BY_HAND : 'Changes how concept shapes are drawn. Your diagram stays as it is.'}</p>
     </>
   )
 }

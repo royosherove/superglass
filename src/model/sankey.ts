@@ -536,6 +536,9 @@ const SAID_SHORT_FROM = 10_000
 
 const MONEY_SIGN = /^\p{Sc}$/u
 
+/** Whether a unit is one sign of money, which stands before its number. */
+export const isMoneySign = (unit: string): boolean => MONEY_SIGN.test(unit)
+
 /**
  * An amount as a person reads it: up to two decimals; from 10,000 on with one decimal and a letter (12.3k,
  * 4.5M, 2.1B); a money sign before the number, any other unit after it with a space. What is no amount reads 0.
@@ -551,5 +554,5 @@ export function amountSaid(amount: number, unit?: string): string {
     }
   }
   if (unit === undefined) return said
-  return MONEY_SIGN.test(unit) ? `${unit}${said}` : `${said} ${unit}`
+  return isMoneySign(unit) ? `${unit}${said}` : `${said} ${unit}`
 }

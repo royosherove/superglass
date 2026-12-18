@@ -1209,6 +1209,14 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     inBasicToo: true,
     why: '"or node" is the whole name of the shape OR node of an attack tree, and "or" and "node" alone lead with what they led with, so the shape stands behind while either word is typed alone. With the name typed whole, the Rounded box, which led for "node" before the shape came, steps aside for it and stands right under it, in Basic too.',
   },
+  {
+    aside: 'theme.hand-drawn',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['draw'],
+    inBasicToo: true,
+    why: 'The icon set "Hand-drawn" says "drawn" in its title: it took the first row for "dra" and "draw" from the rows that led before it came (the lesson on drawing; in Simulate the reset of the run), and Enter redrew every shape of the drawing. Those rows lead again and the set stands under them, behind the commands that came before it. "drawn" whole stays the word of "Colours as drawn"; "hand", "hand drawn" and the name of the set find the set.',
+  },
 ]
 
 /**

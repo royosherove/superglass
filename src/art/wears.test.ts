@@ -202,7 +202,7 @@ describe('a concept that not every set has drawn yet', () => {
   })
 
   it('is drawn, in a set that has not drawn it, with that set\'s picture of the concept it is most like, under its own id; one that has a sign of its own is drawn as its own tile', () => {
-    expect(SETS).toHaveLength(7)
+    expect(SETS).toHaveLength(8)
     const drawn = new Set(packArtIds())
     for (const set of SETS) {
       for (const concept of WEARERS) {

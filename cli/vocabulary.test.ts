@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyOps, createFromOps, OP_NAMES } from '../src/api'
+import type { OpName } from '../src/api'
 import { OPS, opsReference } from './vocabulary'
 
 /**
@@ -40,6 +41,12 @@ function fixture() {
   ]).doc
 }
 
+/** What stands in the drawing only for the example of one operation: a Sankey for the operation that removes one (a layout of the whole drawing would move its bars). */
+const STANDS_FIRST: Partial<Record<OpName, object[]>> = { removeSankey: [{ op: 'setSankey', links: [{ from: 'Income', to: 'Spent', value: 5 }] }] }
+
+/** The drawing that the example of an operation is applied to. */
+const drawingFor = (op: OpName) => applyOps(fixture(), STANDS_FIRST[op] ?? []).doc
+
 describe('the operation vocabulary', () => {
   it('describes every operation there is, once, in the order of the API', () => {
     expect(OPS.map((doc) => doc.op)).toEqual([...OP_NAMES])
@@ -47,7 +54,7 @@ describe('the operation vocabulary', () => {
 
   it.each(OPS.map((doc) => [doc.op, doc] as const))('%s: the example applies', (_name, doc) => {
     expect(doc.example.op).toBe(doc.op)
-    const applied = applyOps(fixture(), [doc.example])
+    const applied = applyOps(drawingFor(doc.op), [doc.example])
     expect(applied.results).toHaveLength(1)
     expect(applied.results[0].op).toBe(doc.op)
     expect(applied.warnings).toEqual([])
@@ -57,7 +64,7 @@ describe('the operation vocabulary', () => {
     // An unknown field makes applyOps name every field it does know, which is the list to compare with.
     let message = ''
     try {
-      applyOps(fixture(), [{ ...doc.example, zzProbe: 1 }])
+      applyOps(drawingFor(doc.op), [{ ...doc.example, zzProbe: 1 }])
     } catch (error) {
       message = error instanceof Error ? error.message : String(error)
     }

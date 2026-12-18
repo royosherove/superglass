@@ -62,7 +62,7 @@ function Silhouette({ node, background, size }: PictureProps) {
 export function ShapePicture({ node, background, size }: PictureProps) {
   useOfficialArt() // an official picture that comes after its square is drawn the moment it is there
   if (node.kind !== 'art') return <Silhouette node={node} background={background} size={size} />
-  const art = paintedArtwork(node)
+  const art = paintedArtwork(node, background)
   return art ? <ArtImage art={art} fill={node.style.fill} size={size} /> : null
 }
 

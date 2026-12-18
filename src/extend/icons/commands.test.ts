@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerShapeTheme, shapeThemes } from '../../art'
+import { SHIPPED_SETS } from '../../art/shippedSets'
 import { refreshThemeCommands, registerAllCommands } from '../../commands/defs'
 import { resetApp } from '../../commands/defs/testkit'
 import { paletteRows } from '../../commands/palette/model'
@@ -23,6 +24,9 @@ vi.mock('../../scene/interaction', () => ({ cancelActiveGesture: vi.fn(() => fal
  * The commands follow an added set: the set's
  * command is there the moment it is added and gone the moment it goes; every other set is as it was.
  */
+
+/** The last of the sets that the app ships: an added set stands right after it. */
+const LAST_SHIPPED = SHIPPED_SETS[SHIPPED_SETS.length - 1].id
 
 let blueprint: Extension
 
@@ -58,9 +62,9 @@ describe('the command of a set that is added', () => {
     taken.giveBack()
   })
 
-  it('is listed by the palette after the seven and before Classic shapes, as the registry lists the set', () => {
+  it('is listed by the palette after the shipped sets and before Classic shapes, as the registry lists the set', () => {
     const taken = take(blueprint)
-    expect(shapeThemes().map((theme) => theme.id).slice(-3)).toEqual(['silhouettes', 'x-blueprint', 'classic'])
+    expect(shapeThemes().map((theme) => theme.id).slice(-3)).toEqual([LAST_SHIPPED, 'x-blueprint', 'classic'])
     const rows = paletteRows(allCommands(), 'shape theme blueprint').filter((row): row is PaletteItem => row.type === 'command')
     expect(rows[0]?.command.id).toBe('theme.x-blueprint')
     taken.giveBack()
@@ -68,7 +72,7 @@ describe('the command of a set that is added', () => {
 
   it('is stepped through by "Next icon set"', () => {
     const taken = take(blueprint)
-    useDoc.getState().setShapeTheme('silhouettes')
+    useDoc.getState().setShapeTheme(LAST_SHIPPED)
     runCommand('theme.next')
     expect(useDoc.getState().doc.settings.shapeTheme).toBe('x-blueprint')
     runCommand('theme.next')

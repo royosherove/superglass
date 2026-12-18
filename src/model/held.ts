@@ -94,7 +94,7 @@ const SANKEYS_OF_A_DIAGRAM = { of: 'Sankeys', limit: SANKEY_LIMITS.sankeys } as 
 const SANKEYS_IN_ALL = { of: 'Sankeys in all', limit: SANKEY_LIMITS.sankeysOfDocument } as const
 
 /** The bound of the Sankeys that a change grew a document past: those of one diagram first, then those of the whole document. */
-function grewPastSankeys(before: ArchDocument, after: ArchDocument): typeof SANKEYS_OF_A_DIAGRAM | typeof SANKEYS_IN_ALL | undefined {
+export function grewPastSankeys(before: ArchDocument, after: ArchDocument): typeof SANKEYS_OF_A_DIAGRAM | typeof SANKEYS_IN_ALL | undefined {
   if (HOLD_SANKEYS.every((table) => before[table] === after[table])) return undefined
   const sum = (held: Map<ID, number>): number => [...held.values()].reduce((all, one) => all + one, 0)
   const is = heldInEach(after, sankeysHeld)

@@ -37,6 +37,8 @@ const TOKEN =
   '<circle cx="48" cy="32" r="10" fill="#ffd23f"/></svg>'
 
 registerShapeTheme({ id: 'panel-test', name: 'Panel pictures', description: 'A token for Slack.' }, { slack: TOKEN })
+// A stand-in of the shipped sets: Panel pictures says that its lines are drawn by hand. No set of the build says it yet.
+vi.mock('../../art/shippedSets', async (original) => ({ ...(await original<typeof import('../../art/shippedSets')>()), FREEHAND_SETS: new Set(['panel-test']) }))
 
 function sample(): ArchDocument {
   const doc = createDocument('Panel test')
@@ -1049,6 +1051,18 @@ describe('Inspector', () => {
       const strip = panel().querySelector<HTMLElement>('.insp-strip')!
       expect(pictures(strip).map((el) => el.tagName.toLowerCase())).toEqual(['svg', 'svg', 'svg', 'svg', 'svg'])
       expect([...list('Icon set').keys()]).toContain('Panel pictures')
+    })
+
+    it('says under the field that pictures and lines are drawn by hand while the drawing is in a set that draws them so', () => {
+      const BY_HAND = 'Draws pictures and lines by hand. Your diagram stays as it is.'
+      const EXACT = 'Changes how concept shapes are drawn. Your diagram stays as it is.'
+      expect(panel().textContent).not.toContain(BY_HAND)
+      act(() => useDoc.getState().setShapeTheme('panel-test'))
+      expect(panel().textContent).toContain(BY_HAND)
+      expect(panel().textContent).not.toContain(EXACT)
+      act(() => useDoc.getState().undo())
+      expect(panel().textContent).toContain(EXACT)
+      expect(panel().textContent).not.toContain(BY_HAND)
     })
 
     it('draws the diagram in the chosen theme, and one undo brings the shapes back', () => {

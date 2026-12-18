@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { contrast, isDark, mix } from '../model/colors'
-import { createNode } from '../model/defaults'
+import { contrast, INK_DARK, INK_LIGHT, isDark, mix } from '../model/colors'
+import { BACKGROUNDS, createNode } from '../model/defaults'
 import type { NodeItem, NodeStyle } from '../model/types'
 import { flattenElement } from './flatten'
 import { markOf } from './mark'
@@ -329,5 +329,37 @@ describe('the store of repainted artworks', () => {
     expect(again).not.toBe(second)
     expect(again).toEqual(second)
     expect(paintOf(again)).toEqual(paintOf(second))
+  })
+})
+
+describe('a line that lies on the canvas', () => {
+  const MARKED =
+    '<svg viewBox="0 0 100 80"><rect x="10" y="10" width="80" height="60" fill="#b0e9c2" stroke="#16181d" stroke-width="2" data-role="body" data-line="canvas"/>' +
+    '<line x1="30" y1="40" x2="70" y2="40" stroke="#16181d" stroke-width="2"/></svg>'
+  const own = (artSvg: string): NodeItem => createNode({ kind: 'art', artSvg, layerId: 'l' })
+  const lines = (art: Artwork | null): Array<string | null> => art!.elements.map((e) => e.stroke)
+
+  it('is drawn in the light ink on a dark canvas, and a line on the fill stays as the file draws it', () => {
+    for (const { color } of BACKGROUNDS.filter((b) => isDark(b.color))) expect(lines(paintedArtwork(own(MARKED), color)), color).toEqual([INK_LIGHT, INK_DARK])
+  })
+
+  it('is the file\'s own on a light canvas and where no canvas is said: the very picture', () => {
+    const node = own(MARKED)
+    for (const { color } of BACKGROUNDS.filter((b) => !isDark(b.color))) expect(paintedArtwork(node, color), color).toBe(artworkFor(node))
+    expect(paintedArtwork(node)).toBe(artworkFor(node))
+  })
+
+  it('gives the same picture for the same canvas, so nothing is built twice', () => {
+    const node = own(MARKED)
+    expect(paintedArtwork(node, '#0f2440')).toBe(paintedArtwork(node, '#0f2440'))
+  })
+
+  it('changes no picture that marks no line: every picture of every set but the one by hand is the same object on every canvas', () => {
+    const others = PICTURES.filter((node) => !node.art!.startsWith('hand-drawn/'))
+    expect(others.length).toBeGreaterThan(1000)
+    for (const node of others) {
+      const asDrawn = paintedArtwork(node)
+      for (const { color } of BACKGROUNDS) expect(paintedArtwork(node, color), `${node.art} on ${color}`).toBe(asDrawn)
+    }
   })
 })

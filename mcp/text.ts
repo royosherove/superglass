@@ -11,6 +11,7 @@ import { yourPacksSaid } from '../src/api/copiedPackPage'
 import { idToCopy, show, showId } from '../src/api/fields'
 import { packForTools, setForTools } from '../src/api/packPage'
 import { drawnAs, idInOverview, ZONE_MARK_MEANS } from '../src/api/zoneConcepts'
+import { BY_HAND_IN_A_LIST, drawsByHand } from '../src/freehand/words'
 
 /**
  * What the tools answer, as text for a language model: short, exact, and with the ids it will need next.
@@ -103,7 +104,7 @@ export function cfnTypesLine(count: number): string {
 export function themeText(catalogue: Pick<Catalogue, 'theme' | 'themes'>, of?: string): string {
   return [
     `Shape theme: ${catalogue.theme}${of ? ` (the theme of ${showId(of)})` : ' (the one new diagrams start with)'}. Concepts are drawn, and sized above, as this theme draws them: "picture" means an artwork shape with its name underneath.`,
-    `Themes (change with the operation { "op": "setSettings", "shapeTheme": … }; it restyles every concept shape, nothing else): ${catalogue.themes.map((theme) => `${theme.id} (${theme.name})`).join(', ')}.`,
+    `Themes (change with the operation { "op": "setSettings", "shapeTheme": … }; it restyles every concept shape, nothing else): ${catalogue.themes.map((theme) => `${theme.id} (${theme.name}${drawsByHand(theme.id) ? `; ${BY_HAND_IN_A_LIST}` : ''})`).join(', ')}.`,
   ].join('\n')
 }
 

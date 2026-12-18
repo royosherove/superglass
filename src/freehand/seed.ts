@@ -29,3 +29,12 @@ export function chance(seed: number): Next {
 export function within(next: Next, x: number): number {
   return (next() * 2 - 1) * x
 }
+
+/**
+ * A wave between -1 and 1 with straight flanks: nought at 0, 1 at 1, nought at 2, -1 at 3, and so on every 4.
+ * It reads a number that a generator gave once more, as another number: no number more is taken.
+ */
+export function wave(x: number): number {
+  const along = x - 4 * Math.floor((x + 1) / 4)
+  return along <= 1 ? along : 2 - along
+}

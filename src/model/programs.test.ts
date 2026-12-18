@@ -16,7 +16,7 @@ import { parseDocument, serializeDocument } from './validate'
 /**
  * The ten shapes of the pack "Files and programs" (builtin/programs): what runs on one computer and the files it
  * reads and writes. The six that run have one colour and the four that are read another; Icon tiles draws each
- * with a tile of its own, told apart by outline and sign, and the six other sets show the picture of the
+ * with a tile of its own, told apart by outline and sign, and the seven other sets show the picture of the
  * built-in shape it is most like. A file and a variable take no part when a diagram runs; the six that run are
  * plain steps. No name and no hint says a maker or a product.
  */
@@ -122,8 +122,8 @@ describe('how a shape of the pack "Files and programs" is drawn', () => {
     }
   })
 
-  it('wears, in each of the six other sets, that set’s picture of the built-in shape it is most like', () => {
-    expect(others).toHaveLength(6)
+  it('wears, in each of the seven other sets, that set’s picture of the built-in shape it is most like', () => {
+    expect(others).toHaveLength(7)
     for (const { id, wears } of SHAPES) {
       expect(wearsPictureOf(id), id).toBe(wears)
       for (const set of others) {

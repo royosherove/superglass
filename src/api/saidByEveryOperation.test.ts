@@ -80,6 +80,7 @@ const PLAIN: ArchDocument = (() => {
     { op: 'addShape', id: 'z', label: 'Zone', kind: 'zone' },
     { op: 'connect', id: 'ab', from: 'a', to: 'b', label: 'hands on' },
     { op: 'addLoop', id: 'hab', home: 'a', end: 'b', outLabel: 'asks', backLabel: 'answers' },
+    { op: 'setSankey', id: 'flows', links: [{ from: 'In', to: 'Out', value: 2 }] },
     { op: 'wrapShapes', shapes: ['e', 'f'], label: 'E and F' },
     { op: 'createSubDiagram', shape: 'c', name: 'Inside C' },
     { op: 'addShape', id: 'deep', label: 'Deep', diagram: 'Inside C' },

@@ -152,6 +152,11 @@ export function resultLine(result: OpResult): string {
       return said(result) ?? `updated loop ${result.id}`
     case 'removeLoop':
       return said(result) ?? `removed loop ${result.id}`
+    // A Sankey's operation says what it made, laid or removed in its own sentence, by the id of the Sankey.
+    case 'setSankey':
+      return said(result) ?? `${result.created === false ? 'changed' : 'made'} Sankey ${result.id}`
+    case 'removeSankey':
+      return said(result) ?? `removed Sankey ${result.id}`
     case 'setSettings':
       return 'changed the settings'
     case 'rename':

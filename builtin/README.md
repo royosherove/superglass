@@ -99,6 +99,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 - [Pictograms](pictograms/README.md) (`pictograms`, icon set): Every concept is its own bold little picture.
 - [Factory floor](factory-floor/README.md) (`factory-floor`, icon set): The concepts as equipment on a factory floor: robots, operators, machines and stations.
 - [Silhouettes](silhouettes/README.md) (`silhouettes`, icon set): Each family has an outline of its own; the name sits on the shape.
+- [Hand-drawn](hand-drawn/README.md) (`hand-drawn`, icon set): Hand-drawn pictures for concept shapes.
 
 Microsoft, Azure and the names of the Azure services are trademarks of the Microsoft group of companies. The shapes in this pack are Superglass's own drawings,
 not Microsoft's icons. Superglass is not affiliated with Microsoft or endorsed by it.
@@ -283,6 +284,9 @@ Three sets are written whole by a generator and never by hand: `notation`, `sche
 its grammar in words, the `GRAMMAR.md` in its pack: Notation's generator writes it at every run, Schematic's
 prints it (`node scripts/themes/schematic.mjs --style > builtin/schematic/GRAMMAR.md`), and Slate's is written
 by hand.
+
+`hand-drawn` is written whole by a script too (`node scripts/themes/hand-drawn.mjs`; a second run changes
+nothing): it draws each picture of `pictograms` again with the app's pen. Its `GRAMMAR.md` is written by hand.
 
 ## Adding a set
 

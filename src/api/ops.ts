@@ -32,8 +32,11 @@ import { planTurn, shapeOfTurn, turnedSays, whileLaidSays, whileLays, whileLeft,
 import type { LoopStep } from '../factory/build'
 import { adoptPatches, expand, expandPreset, FACTORY_PRESETS, inForce, offerOf, offersFor } from '../factory/simulate'
 import { nameNow } from '../factory/words/callWaits'
+import { LINES_ANSWERED, linesTurned } from '../freehand/words'
 import { copyOffsetAmong } from '../geometry/copyBeside'
 import { getRoutes } from '../geometry/routing'
+import { sankeyLaid, sankeysForgotten } from '../geometry/sankeyLaid'
+import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { withSankeysSettled } from '../geometry/sankeySettle'
 import { glyphIds, hasGlyph } from '../glyphs'
 import { keepFont, keepIconMode, lookLinesAtEnd, present, readFont, readIconMode, sayCameInLook, sayFontWraps } from '../look/fields'
@@ -71,11 +74,17 @@ import { layCopies, shiftOnto, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
 import { blocksOf, group, groupsOf, groupWordByShape, groupWordsOf, settleGroups, ungroup, whyNoGroup } from '../model/group'
-import { grewPastInAll, heldInAll } from '../model/held'
+import { grewPastInAll, grewPastSankeys, heldInAll, holdsNoMore } from '../model/held'
 import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopsOf, isHomeLoopWide, patchedHomeLoop, putHomeLoop, whyNoHomeLoop, whyNoMember, withMember, withoutLostHomeLoops, withoutMember } from '../model/homeLoop'
 import type { HomeLoopCounts, HomeLoopTrip, LeftMember } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
+import { SANKEY_LIMITS, createSankey, isSankeyUnit, readSankeys, sankeysOf, withoutSankeys } from '../model/sankey'
+import type { SankeysRead } from '../model/sankey'
+import { barKey, sankeyMade, sankeyMerged, withSankeyParts } from '../model/sankeyMade'
+import type { SankeyMadeRead } from '../model/sankeyMade'
+import { SANKEY_STYLES, SANKEY_THEMES } from '../model/sankeyStyle'
+import type { SankeyTableRow } from '../model/sankeyTable'
 import { markStartView, startViewOf } from '../model/startView'
 import { emptyName, lookWritten } from '../model/shapeDiffers'
 import { READY_STATES, STATE_MAX_LENGTH, stateOf } from '../model/shapeState'
@@ -88,7 +97,7 @@ import type { TextSizeBound } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import { cleanText, count as counted, FACTORY_LIMITS, isFactName, isOutcomeName, isUsableId as fileKeepsId, LIMITS, writtenTooLong } from '../model/validate'
 import type { TooManyInAll } from '../model/validate'
-import { connectorTest, matchShapes, nameKey as normal, SHAPE_KINDS, shapeTest } from '../model/shapeFilter'
+import { connectorTest, matchShapes, nameKey as normal, SHAPE_KINDS, shapesMatcher, shapeTest } from '../model/shapeFilter'
 import type { ColorInput, ConnectorFilter, LayerRef, ShapeFilter, ShapeRef, StrictLookups } from '../model/shapeFilter'
 import type { Rect2 } from '../model/geometry'
 import type {
@@ -96,6 +105,7 @@ import type {
   ArchDocument,
   ArrowHead,
   CameraPose,
+  Color,
   DashStyle,
   DiagramContent,
   Doer,
@@ -125,6 +135,7 @@ import type {
   Projection,
   SavedView,
   Scenario,
+  Sankey,
   ScenarioChange,
   ScenarioCheck,
   ScenarioClock,
@@ -163,6 +174,8 @@ import { noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong } from './layoutShapes'
 import type { Count } from './layoutShapes'
 import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from './layoutStrategies'
 import { farEndSaid, isLoop } from './loopSaid'
+import { diagramFull, linkFitsSeveral, linkNoObject, linkNotTaken, linkNoValue, linksLeftOut, linkToItself, MOST_LINKS_SAID, NO_UNIT, noLinkLaid, noLinks, noSankeyCalled, noSankeyRef, SANKEY_NOT_MADE, sankeyLinksLaid, sankeyMadeSaid, sankeyRemoved, sankeyRemovedBarsKept, SIZE_NEEDS_BOTH, TOO_MANY_BANDS, tooManyLinks } from './sankeySaid'
+import type { BarSaid, LinksLeftOut } from './sankeySaid'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
 import { SIDES_WORK_AT_MOST, sidesNotChosen } from './reroute'
@@ -591,6 +604,60 @@ export interface RemoveHomeLoopOp extends Targeted {
   loop: HomeLoopRef
 }
 
+/** A Sankey: its id, the id or the label of one of its bars, or the id of one of its bands. */
+export type SankeyRef = string
+
+/** One amount that flows from one bar of a Sankey to another. */
+export interface SankeyLink {
+  /** The bar that the amount leaves and the bar that it reaches: the name of a bar of this Sankey, or its id. A name that no bar of it wears makes a bar. */
+  from: string
+  to: string
+  /** The amount: a number from 0 to 1e15. */
+  value: number
+  /** What the band says, and its colour: kept on the band as a connector keeps its label and the colour of its line (`style.color`). */
+  label?: string
+  color?: ColorInput
+}
+
+/**
+ * Makes a Sankey from links: a bar (a shape of kind "box") for each name, a band (a connector that carries an
+ * amount) for each link, and the record of the Sankey. Nobody sets a width or a place: the bars and the bands
+ * lie as the amounts say. With `sankey` the links are laid onto the Sankey that it names instead: a pair of bars
+ * that has a band gets the amount, a new pair gets a band, a new name gets a bar, and nothing is removed; of the
+ * other fields only `layer` is taken beside it. A link that cannot be taken is left out and named in a warning,
+ * and the rest is done.
+ */
+export interface SetSankeyOp extends Targeted {
+  op: 'setSankey'
+  /** The Sankey to lay the links onto. Left out: a new one. */
+  sankey?: SankeyRef
+  /** 1 to 2,000 links. */
+  links: SankeyLink[]
+  /** What is counted, beside every amount: "$", "TWh", "%". One line of 12 characters at the most. */
+  unit?: string
+  /** How it is drawn: "ribbons" (the usual one), "paper", "outline" or "labelled". */
+  style?: string
+  /** Its colours: "drawing" (the usual one), "pastel", "meaning" or "one". */
+  theme?: string
+  /** How far each column stands lower than the one before it in 3D: 0 (flat, the usual one) to 200. */
+  fall?: number
+  /** The corner of its frame toward the top left of the page. Left out: under everything that the diagram holds. */
+  at?: Vec2
+  /** Its frame: `width` along the flow and `depth` across it, each 80 to 40,000. Left out: room for its columns and its fullest column. */
+  size?: { width: number; depth: number }
+  /** The layer of its new bars. Left out: the ground layer, or the layer of the first bar of the Sankey that `sankey` names. */
+  layer?: LayerRef
+  /** The id of a new Sankey. Left out: the first of sk1, sk2 … that is free. */
+  id?: ID
+}
+
+/** Removes a Sankey with its bars and every connector at them; with `keepShapes` the bars stay as shapes and the bands as plain connectors. */
+export interface RemoveSankeyOp extends Targeted {
+  op: 'removeSankey'
+  sankey: SankeyRef
+  keepShapes?: boolean
+}
+
 /** Document settings. They belong to the whole document, so this op takes no `diagram`. */
 export interface SetSettingsOp {
   op: 'setSettings'
@@ -605,7 +672,7 @@ export interface SetSettingsOp {
   labelMode?: LabelMode
   /**
    * The shape theme: which set of pictures concept shapes are drawn with (`tiles`, `notation`, `schematic`,
-   * `slate`, `pictograms`, `silhouettes`, `factory-floor`, or `classic` for the plain basic shapes). Switching restyles every concept shape of the
+   * `slate`, `pictograms`, `silhouettes`, `factory-floor`, `hand-drawn`, or `classic` for the plain basic shapes). Switching restyles every concept shape of the
    * document, as the app's own theme switch does; positions, labels and connectors stay.
    */
   shapeTheme?: string
@@ -1135,6 +1202,8 @@ export type Op =
   | AddHomeLoopOp
   | UpdateHomeLoopOp
   | RemoveHomeLoopOp
+  | SetSankeyOp
+  | RemoveSankeyOp
   | SetSettingsOp
   | RenameOp
   | CreateSubDiagramOp
@@ -1174,7 +1243,7 @@ export interface OpResult {
   position?: Vec2
   /** addShape and updateShape of a shape of parts: the size the shape keeps, which is the base its figure stands on. */
   size?: Size3
-  /** createSubDiagram: false when the shape already had a diagram. setScenario, setWorkKind, setDecision, setPhase: false when it was there and was changed. */
+  /** createSubDiagram: false when the shape already had a diagram. setScenario, setWorkKind, setDecision, setPhase, setSankey: false when it was there and was changed. */
   created?: boolean
   /** removeShape / removeLayer: connectors that went with the shapes. removePhase with "into": the connectors that were in no other phase and were deleted. */
   removedConnectors?: ID[]
@@ -1226,6 +1295,8 @@ export interface OpResult {
    * and connectors were copied, where to, and the first of their new ids. setPhase and removePhase: always,
    * the phase by its id and its name, and what came of the things that named a removed one (src/api/phases.ts).
    * layout: only with "shapes": how many shapes were arranged, or that they were left where they are.
+   * setSankey and removeSankey: always, the Sankey by its id and how much it holds (src/api/sankeySaid.ts; `id` is
+   * the Sankey; `ids` the bars that setSankey made or that removeSankey took away).
    */
   say?: string
 }
@@ -1266,6 +1337,8 @@ export const OP_NAMES: readonly OpName[] = [
   'addLoop',
   'updateLoop',
   'removeLoop',
+  'setSankey',
+  'removeSankey',
   'setSettings',
   'rename',
   'createSubDiagram',
@@ -1425,6 +1498,7 @@ class Ids {
       for (const id of Object.keys(content.nodes)) this.taken.add(id)
       for (const id of Object.keys(content.edges)) this.taken.add(id)
       for (const loop of homeLoopsOf(content)) this.taken.add(loop.id)
+      for (const sankey of sankeysOf(content)) this.taken.add(sankey.id)
       // The word of a group too: a new group must not wear the word of one that stands.
       for (const word of groupWordsOf(content)) this.taken.add(word)
       for (const view of content.views) this.taken.add(view.id)
@@ -1447,7 +1521,7 @@ class Ids {
     // Start after the highest number in use, so the id of something that was removed is not handed out again
     // while its neighbours are still around.
     for (const id of this.taken) {
-      const match = /^([a-z])(\d{1,9})$/.exec(id)
+      const match = /^([a-z]|sk)(\d{1,9})$/.exec(id)
       if (match) this.next[match[1]] = Math.max(this.next[match[1]] ?? 1, Number(match[2]) + 1)
     }
   }
@@ -1460,7 +1534,7 @@ class Ids {
     this.taken.add(id)
   }
 
-  make(prefix: 'n' | 'e' | 'l' | 'h' | 'g' | 'v' | 's' | 'w' | 'm' | 'x' | 'p' | 'u'): ID {
+  make(prefix: 'n' | 'e' | 'l' | 'h' | 'g' | 'v' | 's' | 'w' | 'm' | 'x' | 'p' | 'u' | 'sk'): ID {
     let n = this.next[prefix] ?? 1
     while (this.taken.has(`${prefix}${n}`)) n++
     this.next[prefix] = n + 1
@@ -1645,6 +1719,11 @@ function resolveLayer(c: Context, scope: Scope, reference: unknown, field: strin
   )
 }
 
+/** The layer that a new thing stands on where an operation names none: the ground layer of the diagram. */
+function groundLayerOf(content: DiagramContent): Layer {
+  return content.layers.find((layer) => layer.id === content.groundLayerId) ?? content.layers[0]
+}
+
 /** The shapes named by `shape` or `shapes` (one of the two), without repeats. */
 function shapesOf(c: Context, f: Fields, scope: Scope): NodeItem[] {
   const one = f.peek('shape')
@@ -1722,7 +1801,7 @@ const REMOVED_ID_STAYS =
  *
  * @param also a second rule that an id of the caller must pass, refused in the same sentence
  */
-function idFor(c: Context, f: Fields, prefix: 'n' | 'e' | 'l' | 'h' | 'u', also: (id: ID) => boolean = () => true): ID {
+function idFor(c: Context, f: Fields, prefix: 'n' | 'e' | 'l' | 'h' | 'u' | 'sk', also: (id: ID) => boolean = () => true): ID {
   const written = f.text('id')
   if (written === undefined) return c.ids.make(prefix)
   if (!isUsableId(written) || !also(written)) {
@@ -2073,11 +2152,11 @@ function mergeFactory(item: { factory?: object }, patch: FactoryPatch): void {
   else delete item.factory
 }
 
-function readPoint(c: Context, value: unknown, name: string): Vec2 {
+function readPoint(c: Context, value: unknown, name: string, farthest = WORLD): Vec2 {
   if (!isRecord(value)) return c.fail(`"${name}" must be { "x": number, "z": number }, not ${show(value)}.`)
   const f = new Fields(value, c.fail, `${name}.`)
-  const x = f.number('x', -WORLD, WORLD)
-  const z = f.number('z', -WORLD, WORLD)
+  const x = f.number('x', -farthest, farthest)
+  const z = f.number('z', -farthest, farthest)
   f.finish()
   if (x === undefined || z === undefined) return c.fail(`"${name}" needs both "x" and "z" (z runs down the page in the 2D view).`)
   return { x, z }
@@ -2613,10 +2692,7 @@ const addShape: Handler = (c, f, scope) => {
   const concept = conceptName === undefined ? undefined : findConcept(c.fail, conceptName)
   const label = f.text('label', { max: LABEL_MAX, kept: 'label' })
   const layerReference = f.peek('layer')
-  const layer =
-    layerReference === undefined
-      ? (scope.content.layers.find((l) => l.id === scope.content.groundLayerId) ?? scope.content.layers[0])
-      : resolveLayer(c, scope, layerReference, 'layer')
+  const layer = layerReference === undefined ? groundLayerOf(scope.content) : resolveLayer(c, scope, layerReference, 'layer')
   const placing = f.peek('position')
   const position = placing === undefined || placing === 'auto' ? null : readPoint(c, placing, 'position')
   const zoneReference = f.peek('in')
@@ -3902,6 +3978,216 @@ const removeLoop: Handler = (c, f, scope) => {
   return { op: 'removeLoop', id: loop.id, say: homeLoopRemoved(loop.id, sayShape(nodes[loop.home]), sayShape(nodes[loop.end])) }
 }
 
+/* ------------------------------------------------------------------ Sankey */
+
+/** How far under what a diagram holds a new Sankey stands that is told no place. */
+const SANKEY_STANDS_UNDER = 80
+
+/** A link of `setSankey` that the operation takes: a row for the maker (an end is the id of a bar that stands, or the name of a new one), its place in the list, and the label and the colour of its band where it says them. */
+interface LinkSent extends SankeyTableRow {
+  path: string
+  label?: string
+  color?: Color
+}
+
+/** Thrown where one link cannot be taken: that link is left out and the rest is done. */
+class LinkRefused extends Error {}
+
+const refuseLink: Fail = (message) => {
+  throw new LinkRefused(message)
+}
+
+/**
+ * One link as it was sent, read whole. An end is read among the bars of the Sankey as every operation reads a
+ * shape (`named`: the id, then the label to the letter, then the name); the maker is handed the id of the bar
+ * that it means, or the name of a new bar. Refused where a field of it breaks its bound, where an end is the
+ * name of several bars and where both ends are one bar.
+ */
+function linkRead(raw: unknown, path: string, named: (reference: string) => readonly NodeItem[]): LinkSent {
+  if (!isRecord(raw)) return refuseLink(linkNoObject(path, show(raw)))
+  const f = new Fields(raw, refuseLink, `${path}.`)
+  const [from, to] = (['from', 'to'] as const).map((end) => {
+    const name = f.requiredText(end, 'the name of a bar, or its id', { max: LABEL_MAX, kept: 'label' }).trim()
+    const bars = named(name)
+    if (bars.length > 1) refuseLink(linkFitsSeveral(f.path(end), show(name), bars.map((bar) => bar.id)))
+    // The id of the bar that is there, or the name of a new one, whose key says whether two ends are one new bar.
+    return bars.length === 1 ? { said: bars[0].id, is: bars[0] } : { said: name, is: barKey(name) }
+  })
+  const value = f.number('value', 0, SANKEY_LIMITS.amount) ?? refuseLink(linkNoValue(f.path('value')))
+  const label = f.text('label', { max: LABEL_MAX, kept: 'label' })
+  const color = f.color('color', { names: LINE_COLORS })
+  f.finish()
+  if (from.is === to.is) refuseLink(linkToItself(path))
+  return { path, from: from.said, to: to.said, value, ...(label !== undefined && { label }), ...(color !== undefined && { color }) }
+}
+
+/**
+ * The links of `setSankey` that can be taken, in the order sent, read against the bars of the Sankey that they
+ * are laid onto. A link that cannot be taken is left out with a warning. Refused where `links` is no list of 1
+ * to 2,000 links and where none of them can be taken.
+ */
+function linksSent(c: Context, f: Fields, bars: readonly NodeItem[]): LinkSent[] {
+  const sent = f.peek('links')
+  if (!Array.isArray(sent) || sent.length === 0) return c.fail(noLinks(show(sent)))
+  if (sent.length > SANKEY_LIMITS.bands) return c.fail(tooManyLinks(sent.length))
+  const named = shapesMatcher(bars)
+  const links: LinkSent[] = []
+  const left: LinksLeftOut = { count: 0, said: [] }
+  sent.forEach((raw: unknown, at) => {
+    try {
+      links.push(linkRead(raw, `links[${at}]`, named))
+    } catch (error) {
+      if (!(error instanceof LinkRefused)) throw error
+      if (left.count++ < MOST_LINKS_SAID) left.said.push(error.message)
+    }
+  })
+  if (links.length === 0) return c.fail(noLinkLaid(left))
+  if (left.count > 0) c.warn(linksLeftOut(left, sent.length))
+  return links
+}
+
+/** The Sankey that an operation names in `field`: by its id, by the id or the label of one of its bars, or by the id of one of its bands. */
+function resolveSankey(c: Context, scope: Scope, read: SankeysRead, reference: unknown, field: string): Sankey {
+  if (typeof reference !== 'string' || reference.trim() === '') return c.fail(noSankeyRef(field, show(reference)))
+  const labelled = matchShapes(scope.content, reference)
+  const found = read.sankeyOf(reference) ?? (labelled.length === 1 ? read.sankeyOfBar(labelled[0].id) : undefined)
+  if (found) return found
+  const there = sankeysOf(scope.content).map((sankey) => sankey.id)
+  return c.fail(noSankeyCalled(field, show(reference), scope.where, there, (sankey) => read.barsOf(sankey).length))
+}
+
+/** What `setSankey` says of a new Sankey beside its links and its layer, each within the bound of the record: what it leaves out, the maker chooses. */
+function newSankeySent(c: Context, f: Fields): Partial<Pick<Sankey, 'unit' | 'style' | 'theme' | 'fall' | 'at' | 'along' | 'across'>> {
+  const unit = f.peek('unit')
+  if (unit !== undefined && !isSankeyUnit(unit)) return c.fail(NO_UNIT)
+  const style = f.oneOf('style', [...SANKEY_STYLES.keys()])
+  const theme = f.oneOf('theme', [...SANKEY_THEMES.keys()])
+  const fall = f.number('fall', 0, SANKEY_LIMITS.fall)
+  const placed = f.peek('at')
+  const at = placed === undefined ? undefined : readPoint(c, placed, 'at', SANKEY_LIMITS.at)
+  const size = f.object('size')
+  const [along, across] = (['width', 'depth'] as const).map((length) => size?.number(length, SANKEY_LIMITS.frameLeast, SANKEY_LIMITS.frameMost))
+  size?.finish()
+  if (size && (along === undefined || across === undefined)) return c.fail(SIZE_NEEDS_BOTH)
+  return present({ unit, style, theme, fall, at, along, across }) ?? {}
+}
+
+/** Where a new Sankey stands that is told no place: under everything that the diagram holds, at its left edge, and never past where a frame may stand; in an empty diagram at the middle of the page. */
+function freeCorner(content: DiagramContent): Vec2 {
+  const held = footprintUnion(Object.values(content.nodes))
+  const within = (value: number): number => Math.max(-SANKEY_LIMITS.at, Math.min(SANKEY_LIMITS.at, value))
+  return held ? { x: within(held.minX), z: within(held.maxZ + SANKEY_STANDS_UNDER) } : { x: 0, z: 0 }
+}
+
+/** Why the maker made no Sankey of links that the operation had read. */
+function sankeyNotMade(scope: Scope, links: readonly LinkSent[], refused: Exclude<SankeyMadeRead, { ok: true }>): string {
+  if (refused.why === 'rows') return TOO_MANY_BANDS
+  if (refused.why === 'full') return diagramFull(scope.where)
+  return refused.why === 'row' ? linkNotTaken(links[refused.row - 1].path) : SANKEY_NOT_MADE
+}
+
+/**
+ * Lays the label and the colour that links say on their bands (`laidBands`: the bands of the Sankey in the
+ * order made): of two bands of one pair on the one made first, which is the one that takes the amount of a link. An end of a link is the id of a bar that `stood` before the
+ * links were laid, or the name of one of the bars `made` of them, as the maker keys a name.
+ */
+function layLinkLooks(laidBands: readonly EdgeItem[], links: readonly LinkSent[], stood: readonly NodeItem[], made: readonly NodeItem[]): void {
+  const said = links.filter((link) => link.label !== undefined || link.color !== undefined)
+  if (said.length === 0) return
+  const there = new Set(stood.map((bar) => bar.id))
+  const madeOf = new Map(made.map((bar) => [barKey(bar.label), bar.id]))
+  const barOf = (end: string): ID | undefined => (there.has(end) ? end : madeOf.get(barKey(end)))
+  const bands = new Map<string, EdgeItem>()
+  const pair = (from: ID | undefined, to: ID | undefined): string => JSON.stringify([from, to])
+  for (const band of laidBands) if (!bands.has(pair(band.source.nodeId, band.target.nodeId))) bands.set(pair(band.source.nodeId, band.target.nodeId), band)
+  for (const link of said) {
+    const band = bands.get(pair(barOf(link.from), barOf(link.to)))
+    if (!band) continue
+    if (link.label !== undefined) band.label = link.label
+    if (link.color !== undefined) band.style = { ...band.style, color: link.color }
+  }
+}
+
+/** The bar of a Sankey through which the most flows, the first of equals in the order made, with what it takes in and sends on. */
+function fullestBar(laid: SankeyLaid): BarSaid | undefined {
+  let most: BarSaid | undefined
+  for (const bar of laid.bars) {
+    const place = laid.layout.bars.get(bar.id)
+    if (place && (!most || Math.max(place.in, place.out) > Math.max(most.in, most.out))) most = { bar, in: place.in, out: place.out }
+  }
+  return most
+}
+
+/**
+ * Lays a diagram that a door of the model answered into the working copy of a batch, which is changed in place:
+ * every table of the answer, and a key that the answer no longer has is taken away (a diagram has Sankeys or no
+ * key for them).
+ */
+function layInto<T extends DiagramContent>(content: T, next: T): void {
+  for (const key of Object.keys(content)) if (!Object.hasOwn(next, key)) Reflect.deleteProperty(content, key)
+  Object.assign(content, next)
+}
+
+const setSankey: Handler = (c, f, scope) => {
+  const { content } = scope
+  const named = f.peek('sankey')
+  const read = readSankeys(content)
+  const was = named === undefined ? undefined : resolveSankey(c, scope, read, named, 'sankey')
+  const bars = was ? read.barsOf(was.id) : []
+  const links = linksSent(c, f, bars)
+  const layerSent = f.peek('layer')
+  const layer = layerSent === undefined ? (bars[0]?.layerId ?? groundLayerOf(content).id) : resolveLayer(c, scope, layerSent, 'layer').id
+  // Beside `sankey` nothing else is read: the Sankey that stands keeps its record.
+  const said = was ? undefined : { ...newSankeySent(c, f), id: idFor(c, f, 'sk') }
+  f.finish()
+
+  const ask = { rows: links, layer, newId: (prefix: 'n' | 'e') => c.ids.make(prefix), drawing: c.doc.settings }
+  const made = was ? sankeyMerged(content, was.id, ask) : sankeyMade(content, { ...ask, at: said?.at ?? freeCorner(content), unit: said?.unit })
+  if (!made.ok) return c.fail(sankeyNotMade(scope, links, made))
+  // The maker deals an id of the diagram and its usual look and frame: what the operation says is laid on its record through the model's door.
+  const sankey = said ? createSankey(content, { ...made.sankey, ...said }) : made.sankey
+  if (!sankey) return c.fail(SANKEY_NOT_MADE)
+  const next = withSankeyParts(content, {
+    sankey,
+    bars: made.bars.map((bar) => joinsLook(bar, c.doc.settings)),
+    bands: made.bands.map((band) => ({ ...band, sankey: sankey.id })),
+    changed: made.changed,
+  })
+  const ids = made.bars.map((bar) => bar.id)
+  if (was) {
+    // A Sankey that stands is not laid out here: the batch lays it out once, at its end. Its bands are those that stood and then the new ones, as the tables hold them now.
+    layLinkLooks([...read.bandsOf(was.id), ...made.bands].map((band) => next.edges[band.id]), links, bars, made.bars)
+    layInto(content, next)
+    return { op: 'setSankey', id: sankey.id, created: false, ids, say: sankeyLinksLaid(sankey.id, { bars: made.bars.length, bands: made.bands.length, changed: made.changed.length }) }
+  }
+  // The layout of a new one is read once for its sentence, of tables that nothing has asked with yet, and forgotten: a batch changes its tables in place.
+  const laid = sankeyLaid(next, sankey.id)
+  sankeysForgotten(next)
+  if (!laid) return c.fail(SANKEY_NOT_MADE)
+  layLinkLooks(laid.bands, links, bars, made.bars)
+  layInto(content, next)
+  const columns = new Set([...laid.layout.bars.values()].map((place) => place.column)).size
+  return { op: 'setSankey', id: sankey.id, created: true, ids, say: sankeyMadeSaid(sankey, { bars: laid.bars.length, bands: laid.bands.length, columns }, fullestBar(laid)) }
+}
+
+const removeSankey: Handler = (c, f, scope) => {
+  const { content } = scope
+  const read = readSankeys(content)
+  const sankey = resolveSankey(c, scope, read, f.peek('sankey'), 'sankey')
+  const keeps = f.boolean('keepShapes') ?? false
+  f.finish()
+  const bars = read.barsOf(sankey.id).map((bar) => bar.id)
+  const bands = new Set(read.bandsOf(sankey.id).map((band) => band.id))
+  // The record goes and its bands are plain connectors; then, unless they are kept, the bars go as shapes go, with every connector at them.
+  layInto(content, withoutSankeys(content, [sankey.id]))
+  if (keeps) return { op: 'removeSankey', id: sankey.id, say: sankeyRemovedBarsKept(sankey.id, bars.length, bands.size) }
+  const went = dropShapes(c, scope, new Set(bars))
+  const others = (went.removedConnectors ?? []).filter((connector) => !bands.has(connector)).length
+  const removed = sankeyRemoved(sankey.id, bars.length, bands.size, others)
+  const letGo = letGoOfWays(c.doc).say
+  return { op: 'removeSankey', id: sankey.id, ids: bars, ...went, say: letGo ? `${removed} ${letGo}` : removed }
+}
+
 /** The level of the step back as a caller writes it: a share within the model's bounds, or the word for "reckon it". */
 function dimLevelAsked(c: Context, f: Fields): number | typeof DIM_AUTO | undefined {
   const asked = f.peek('dimLevel')
@@ -3931,6 +4217,7 @@ function shapeTextStays(asked: number | null, size: number, met: TextSizeBound):
 const setSettings: Handler = (c, f, scope) => {
   if (scope.diagramId !== null) c.fail('settings belong to the whole document, not to one sub-diagram: remove "diagram".')
   const settings = c.doc.settings
+  const drawnIn = { shapeTheme: settings.shapeTheme }
   const background = f.color('background', { names: BACKGROUNDS })
   const layerSpacing = f.number('layerSpacing', 0, 2000)
   const showLayerPlanes = f.boolean('showLayerPlanes')
@@ -4006,7 +4293,10 @@ const setSettings: Handler = (c, f, scope) => {
   else if (dimLevel !== undefined) settings.dimLevel = dimLevel
   if (connectorFontSize === null) delete settings.connectorFontSize
   else if (connectorFontSize !== undefined) settings.connectorFontSize = connectorFontSize
-  if (palette === undefined) return { op: 'setSettings' }
+  // A set that draws lines by hand, or the way back from one: painting writes nothing, so the answer says what the file cannot.
+  const lines = linesTurned(drawnIn, settings)
+  const drawn = lines ? LINES_ANSWERED[lines] : undefined
+  if (palette === undefined) return { op: 'setSettings', ...(drawn && { say: drawn }) }
   // Last, on the drawing as the fields above left it: a background of this operation stands in place of the ground of the look.
   // What the batch wrote up to here is a hand's, settled before the look is laid; the hand begins again on what the look leaves.
   const turn = applyLook(handWins(began(c.hand, c.doc), c.doc), palette, keptOf(settings), background)
@@ -4016,7 +4306,8 @@ const setSettings: Handler = (c, f, scope) => {
   c.doc.edges = turn.doc.edges
   if (turn.doc.diagrams) c.doc.diagrams = turn.doc.diagrams
   beginsAgain(c.hand, c.doc)
-  return { op: 'setSettings', say: lookLaidSays(palette, turn.count, canvas, leftToTheme(turn.count, shapeThemeOf(c.doc))) }
+  const look = lookLaidSays(palette, turn.count, canvas, leftToTheme(turn.count, shapeThemeOf(c.doc)))
+  return { op: 'setSettings', say: drawn ? `${drawn} ${look}` : look }
 }
 
 const rename: Handler = (c, f, scope) => {
@@ -6243,6 +6534,8 @@ const HANDLERS: Record<OpName, Handler> = {
   addLoop,
   updateLoop,
   removeLoop,
+  setSankey,
+  removeSankey,
   setSettings,
   rename,
   createSubDiagram,
@@ -6586,6 +6879,9 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   // Nor is a file read that holds more shapes or connectors in all than so many: a batch may not grow a drawing past that.
   const tooMany = grewPastInAll(doc, left)
   if (tooMany) throw new OpError(0, 'batch', batchHoldsTooMany(tooMany))
+  // Nor does a file keep more Sankeys than so many, in one diagram or in all: a batch may not leave more than stood before it.
+  const tooManySankeys = grewPastSankeys(doc, left)
+  if (tooManySankeys) throw new OpError(0, 'batch', holdsNoMore(tooManySankeys))
   // And a decision keeps the name that each thing it is about has now, as it does after every edit on the page.
   // A Sankey follows last, so that its places win: its bars and bands lie as its amounts say.
   const after = withSankeysSettled(start, followDecisions(start, left))

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../../../server/app'
 import type { RunningServer } from '../../../server/app'
 import { isShapeTheme } from '../../art/registry'
+import { SHIPPED_SETS } from '../../art/shippedSets'
 import { DRAWABLE } from '../../art/testing/setSizes'
 import blueprint from './examples/blueprint.superglass-ext.json'
 
@@ -60,7 +61,7 @@ describe('icon sets in the server\'s process', () => {
 
     // Added by the person: the next request finds the set.
     expect((await call('POST', `/api/extensions/${SET}/state`, { accepted: true })).body.what).toBe('accepted')
-    expect(await themes()).toEqual(['tiles', 'notation', 'schematic', 'slate', 'pictograms', 'factory-floor', 'silhouettes', SET, 'classic'])
+    expect(await themes()).toEqual([...SHIPPED_SETS.map((set) => set.id), SET, 'classic'])
 
     const set = await ops({ op: 'setSettings', shapeTheme: SET }, { op: 'addShape', concept: 'queue', id: 'q' })
     expect(set.status).toBe(200)

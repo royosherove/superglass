@@ -6,7 +6,9 @@ import type { Color } from '../model/types'
  * An artwork is a strict subset of SVG: a root <svg viewBox="0 0 W D"> whose direct children are simple filled
  * and stroked elements, listed back to front. From above (the 2D view and every export) it is drawn exactly as
  * the SVG; in 3D each filled element is extruded and the elements stand at increasing heights, so the artwork
- * becomes a layered relief. Elements marked data-role="body" take the shape's fill colour.
+ * becomes a layered relief. Elements marked data-role="body" take the shape's fill colour. An element marked
+ * data-line="canvas" says that its line lies on the canvas beside the picture: a painter that knows its canvas
+ * draws that line in the ink that reads there.
  *
  * This file reads that format. It is deliberately not a general SVG parser: it keeps only what the format
  * allows and reports the rest, which also makes it safe to feed with files from anywhere.
@@ -42,6 +44,11 @@ export interface ArtElement {
   role: ArtRole
   /** Explicit height step in 3D (data-raise), or null to go by drawing order. */
   raise: number | null
+  /**
+   * Said of a line that lies on the canvas beside the picture, not on a fill of it (data-line="canvas"): the ink of
+   * the canvas paints it (./painted.ts). A build that does not know the word says so and draws the line as written.
+   */
+  line?: 'canvas'
 }
 
 export interface Artwork {
@@ -84,6 +91,7 @@ const PRESENTATION = new Set([
   'opacity',
   'data-role',
   'data-raise',
+  'data-line',
 ])
 
 /** Attributes that carry no meaning for us and are dropped without comment. */
@@ -349,6 +357,7 @@ export function readArtwork(text: string): ParsedArtwork {
       raise,
     }
     if (element.fill === null && element.stroke === null) continue // draws nothing
+    if (element.stroke && attrs['data-line'] === 'canvas') element.line = 'canvas'
     elements.push(element)
   }
   for (const tag of refused) problems.push(`<${tag.slice(0, 30)}> is not part of the artwork format and was ignored.`)
@@ -390,6 +399,7 @@ export function serializeArtwork(art: Artwork): string {
     if (rounded(e.opacity) < 1) parts.push(`opacity="${f(e.opacity)}"`)
     if (e.role !== 'detail') parts.push(`data-role="${e.role}"`)
     if (e.raise !== null) parts.push(`data-raise="${e.raise}"`)
+    if (e.stroke && e.line === 'canvas') parts.push('data-line="canvas"')
     return `  <${e.tag} ${parts.join(' ')}/>`
   })
   const height = (art.height !== undefined ? ` data-height="${f(art.height)}"` : '') + (art.label === 'face' ? ' data-label="face"' : '')

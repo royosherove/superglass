@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A new icon set, Hand-drawn: concept shapes as pale pictures with wobbly pen lines. It is in the list wherever
+  you choose an icon set.
+- An agent makes a Sankey diagram in one operation. `setSankey` takes links (`from`, `to`, `value`) and lays a
+  bar for each name and a band for each amount; `removeSankey` removes one. See
+  [setSankey](api.md#setsankey).
 - Threat modelling has a Trust boundary: a dashed red frame around what is trusted alike. Frames can stand
   inside one another. Type trust after "/" to add one. Or select a zone you already have, choose Change
   shape and pick Trust boundary: the zone keeps its name, its size and every arrow to it.

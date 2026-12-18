@@ -227,6 +227,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
         'Pictograms pictograms/',
         'Factory floor factory-floor/',
         'Silhouettes silhouettes/',
+        'Hand-drawn hand-drawn/',
       ])
       await expect(dialog(page).locator('.k-dialog__foot button')).toHaveText(['Done'])
       expect(asked).toEqual([])

@@ -481,3 +481,35 @@ describe('the bounds and the guards', () => {
     }
   })
 })
+
+describe('a line that lies on the canvas', () => {
+  const BODY = '<rect x="10" y="10" width="80" height="60" fill="#2fc55e" stroke="#1b7237" stroke-width="2" data-role="body"/>'
+  const LINE = 'stroke="#1b7237" stroke-width="2"'
+  const lies = (inside: string, second: boolean): string[] => freehandArtwork(made(inside), 'row', CLEAN, second)!.elements.map((e) => e.line ?? 'fill')
+
+  it('is marked on the outline of a body and on its second pass, and not on what is drawn on the fill', () => {
+    const drawnOn = `<circle cx="50" cy="40" r="8" fill="#ffffff" ${LINE} data-role="accent"/><line x1="30" y1="60" x2="70" y2="60" ${LINE}/>`
+    expect(lies(BODY + drawnOn, true)).toEqual(['canvas', 'canvas', 'fill', 'fill'])
+  })
+
+  it('is marked on a part that stands beside the body, and not on a body that stands on another', () => {
+    const beside = `<circle cx="95" cy="5" r="4" fill="#ffffff" ${LINE} data-role="accent"/>`
+    const onIt = `<rect x="30" y="30" width="20" height="20" fill="#ffc533" ${LINE} data-role="body"/>`
+    expect(lies(BODY + beside + onIt, false)).toEqual(['canvas', 'canvas', 'fill'])
+  })
+
+  it('is marked on a line in a hole of the body: the canvas shows there', () => {
+    const holed = `<path d="M10 10L90 10L90 70L10 70ZM40 30L60 30L60 50L40 50Z" fill="#2fc55e" fill-rule="evenodd" ${LINE} data-role="body"/>`
+    expect(lies(`${holed}<line x1="45" y1="40" x2="55" y2="40" ${LINE}/>`, false)).toEqual(['canvas', 'canvas'])
+  })
+
+  it('is written into the picture and read back from it', () => {
+    const text = serializeArtwork(freehandArtwork(made(BODY), 'row', CLEAN)!)
+    expect(text.match(/ data-line="canvas"/g)).toHaveLength(2)
+    expect(serializeArtwork(read(text))).toBe(text)
+  })
+
+  it('is said of no element without a line', () => {
+    expect(read('<svg viewBox="0 0 100 80"><rect x="10" y="10" width="80" height="60" fill="#2fc55e" data-role="body" data-line="canvas"/></svg>').elements[0].line).toBeUndefined()
+  })
+})

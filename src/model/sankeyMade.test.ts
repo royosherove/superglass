@@ -253,11 +253,16 @@ describe('rows laid onto a Sankey that is there', () => {
       expect(read.bands).toMatchObject([{ target: { nodeId: 'n1' } }])
     })
 
-    it('what is no name of its bars is looked up as the id of one of them', () => {
+    it('the id of one of its bars is looked up before a name', () => {
       const read = partsOf(merged(two(), 'sk2', [['Rent2', 'Tax', 4]]))
       expect(read.bars).toEqual([])
       expect(read.bands).toMatchObject([{ source: { nodeId: 'Rent2' }, target: { nodeId: 'Tax' } }])
       expect(merged(two(), 'sk2', [['Rent2', 'rent', 4]])).toEqual({ ok: false, why: 'row', row: 1, fault: 'itself' })
+      // The bar Office wears the id of the bar Tax as its name: "Tax" is the bar Tax all the same.
+      const worn = two()
+      worn.nodes.Tax.label = 'Levy'
+      worn.nodes.Office.label = 'Tax'
+      expect(partsOf(merged(worn, 'sk2', [['Tax', 'Rent2', 4]])).bands).toMatchObject([{ source: { nodeId: 'Tax' }, target: { nodeId: 'Rent2' } }])
     })
   })
 

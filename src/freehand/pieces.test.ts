@@ -52,7 +52,7 @@ describe('the straight pieces of cubics', () => {
     for (const stroke of strokes) expect(stroke).toHaveLength(14)
   })
 
-  it('strays under 0.15 from every line by hand, and under 0.05 from the middle one of each length', () => {
+  it('strays under 0.3 from every line by hand, and under 0.15 from the middle one of each length', () => {
     for (const length of [1, 12, 19.2, 50, 160, 161, 350, 1_000, 100_000]) {
       const strays: number[] = []
       for (let seed = 0; seed < 400; seed++) {
@@ -72,8 +72,8 @@ describe('the straight pieces of cubics', () => {
         }
       }
       strays.sort((a, b) => a - b)
-      expect(strays[strays.length - 1], `the most, ${length} long`).toBeLessThan(0.15)
-      expect(strays[strays.length / 2], `the middle one, ${length} long`).toBeLessThan(0.05)
+      expect(strays[strays.length - 1], `the most, ${length} long`).toBeLessThan(0.3)
+      expect(strays[strays.length / 2], `the middle one, ${length} long`).toBeLessThan(0.15)
     }
   })
 

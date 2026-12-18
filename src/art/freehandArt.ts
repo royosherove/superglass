@@ -6,7 +6,9 @@ import type { ArtElement, Artwork } from './parse'
 /**
  * A picture of ours drawn again by hand: an artwork in, an artwork out. Every fill turns pale and keeps its
  * rings (so a hole stays a hole), every line turns to ink, and the outline of a body is gone over twice, as a
- * hand goes over a line. What comes out is a picture like any other: the format of ./parse.ts, nothing more.
+ * hand goes over a line. A line that lies on the canvas beside the picture, not on a fill of it, is marked so
+ * (`line`), and a painter draws it in the ink of its canvas. What comes out is a picture like any other: the
+ * format of ./parse.ts, nothing more.
  *
  * Pure, and the pen is handed in: this file knows how a picture is taken apart and put together, not how a
  * line wobbles. It imports no colour helper either (the one formula it needs is `pale` below), so a script
@@ -43,6 +45,8 @@ export const FREEHAND_ART_BOUNDS = {
   legs: 24,
   /** A point of an open line this near the line between its neighbours goes. */
   near: 0.5,
+  /** Points of one element that are asked where they lie. */
+  asked: 128,
 } as const
 
 const SCALE = 10 ** FREEHAND_ART.digits
@@ -189,6 +193,36 @@ function legsOf(run: readonly Vec2[]): Vec2[] {
   return legs.length - 1 > FREEHAND_ART_BOUNDS.legs ? [run[0], run[run.length - 1]] : legs
 }
 
+type Rings = ReturnType<typeof flattenElement>
+
+/** Whether P lies in the fill of an element by its rings: inside an odd count of them, so a hole is outside. */
+function inFill(rings: Rings, x: number, y: number): boolean {
+  let within = false
+  for (const { points } of rings) {
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+      const a = points[i]
+      const b = points[j]
+      if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) within = !within
+    }
+  }
+  return within
+}
+
+/**
+ * Whether the line along `rings` lies on the canvas: at least half of the points asked lie on no fill that is
+ * drawn `under` it. The outline of a body does, eyes on a face do not, and a body that stands on another does not.
+ */
+function liesOnCanvas(rings: Rings, under: readonly Rings[]): boolean {
+  const points = rings.flatMap((ring) => ring.points)
+  const count = Math.min(points.length, FREEHAND_ART_BOUNDS.asked)
+  let beside = 0
+  for (let i = 0; i < count; i++) {
+    const p = points[Math.floor((i * points.length) / count)]
+    if (!under.some((fill) => inFill(fill, p.x, p.y))) beside++
+  }
+  return count > 0 && beside * 2 >= count
+}
+
 interface Drawn {
   /** Path data of the element by hand, or null where it is left exact. */
   d: string | null
@@ -262,6 +296,8 @@ function lineByHand(e: ArtElement, seed: string, pen: ArtPen, calm: number): Dra
  * Element by element, in the source's order:
  * - An element with a fill stays one path with all its rings and its fill rule. Its fill is the source's, made
  *   pale; its line, where it had one, is the ink at the width it had; its role and its raise are kept.
+ * - A line that lies on the canvas says so (`line`), and so does the second pass of such a body. Where a line
+ *   lies is read from the source's exact outlines, never from the pen's.
  * - The line of a body is gone over once more where `second` holds: a path with a line and no fill, right
  *   after the body. Where the picture would then hold too many elements, the second passes are one path at
  *   its end, or none.
@@ -280,12 +316,16 @@ export function freehandArtwork(source: Artwork, seedText: string, pen: ArtPen, 
 
   const elements: ArtElement[] = []
   const overs: Array<{ after: ArtElement; d: string; width: number }> = []
+  const under: Rings[] = []
   read.artwork.elements.forEach((e, index) => {
     const body = e.role === 'body'
     const calm = body ? FREEHAND_ART.bodyCalm : FREEHAND_ART.restCalm
     const seed = `${seedText}|${index}`
     const drawn = e.fill ? fillByHand(e, seed, pen, calm, second && body && e.stroke !== null) : lineByHand(e, seed, pen, calm)
     if (!drawn) return // it draws nothing in the source either
+    const rings = flattenElement(e.tag, e.geometry)
+    const beside = e.stroke !== null && liesOnCanvas(rings, under)
+    if (e.fill) under.push(rings)
     const element: ArtElement = {
       ...e,
       tag: drawn.d === null ? e.tag : 'path',
@@ -295,6 +335,8 @@ export function freehandArtwork(source: Artwork, seedText: string, pen: ArtPen, 
       lineCap: 'round',
       lineJoin: e.stroke ? 'bevel' : 'round',
     }
+    if (beside) element.line = 'canvas'
+    else delete element.line
     elements.push(element)
     if (drawn.over) overs.push({ after: element, d: drawn.over, width: e.strokeWidth })
   })
@@ -302,7 +344,7 @@ export function freehandArtwork(source: Artwork, seedText: string, pen: ArtPen, 
   const bodyFill = elements.find((e) => e.role === 'body' && e.fill)?.fill
   if (!bodyFill) return null
 
-  const over = (d: string, width: number): ArtElement => ({
+  const over = (d: string, width: number, beside: boolean): ArtElement => ({
     tag: 'path',
     geometry: { d },
     fill: null,
@@ -314,17 +356,19 @@ export function freehandArtwork(source: Artwork, seedText: string, pen: ArtPen, 
     opacity: 1,
     role: 'detail',
     raise: null,
+    ...(beside ? { line: 'canvas' as const } : {}),
   })
   let all = elements
   if (elements.length + overs.length <= FREEHAND_ART_BOUNDS.elements) {
     all = elements.flatMap((e) => {
       const mine = overs.find((o) => o.after === e)
-      return mine ? [e, over(mine.d, mine.width)] : [e]
+      return mine ? [e, over(mine.d, mine.width, e.line === 'canvas')] : [e]
     })
   } else if (elements.length < FREEHAND_ART_BOUNDS.elements) {
     let d = ''
     for (const o of overs) if (d.length + o.d.length <= ART_LIMITS.pathData) d += o.d
-    if (d) all = [...elements, over(d, overs[0].width)]
+    // One path has one ink: the light one only where every body it goes over stands on the canvas.
+    if (d) all = [...elements, over(d, overs[0].width, overs.every((o) => o.after.line === 'canvas'))]
   }
 
   const picture: Artwork = { width: read.artwork.width, depth: read.artwork.depth, elements: all, bodyFill, label: read.artwork.label }

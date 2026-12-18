@@ -4,7 +4,7 @@ import { buildRelief, paintedArtwork } from '../../../art'
 import { selectionColor } from '../../../model/colors'
 import { layerElevation } from '../../../model/layers'
 import { shapeThemeOf } from '../../../model/themes'
-import type { NodeItem, Vec2 } from '../../../model/types'
+import type { Color, NodeItem, Vec2 } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { previewNode } from '../create'
@@ -67,8 +67,8 @@ interface Mark {
  * picture's own colours with its fine marks on top, so that the ghost of a concept is recognisably that
  * concept in the diagram's theme.
  */
-function partsOf(node: NodeItem, outline: readonly Vec2[]): { slabs: Slab[]; marks: Mark[] } {
-  const art = node.kind === 'art' ? paintedArtwork(node) : null
+function partsOf(node: NodeItem, outline: readonly Vec2[], canvas: Color): { slabs: Slab[]; marks: Mark[] } {
+  const art = node.kind === 'art' ? paintedArtwork(node, canvas) : null
   if (!art) {
     const block = slabGeometry([{ outer: outline, holes: [] }], node.size.height)
     return { slabs: [{ geometry: block, color: node.style.fill, opacity: 1 }], marks: [] }
@@ -112,7 +112,7 @@ function useImageFootprint(src: string | undefined): Footprint | undefined {
 function Ghost({ node }: { node: NodeItem }) {
   const background = useDoc((s) => s.doc.settings.background)
   const outline = useMemo(() => outlineOf(node), [node])
-  const { slabs, marks } = useMemo(() => partsOf(node, outline), [node, outline])
+  const { slabs, marks } = useMemo(() => partsOf(node, outline, background), [node, outline, background])
   useEffect(
     () => () => {
       for (const slab of slabs) slab.geometry.dispose()

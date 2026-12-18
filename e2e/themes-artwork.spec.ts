@@ -25,7 +25,7 @@ test.describe('shape themes and picture shapes', () => {
     // The registry says which themes there are (a new set of icons is a new pack under builtin/): the
     // five this test has always counted on are named, and Shift+T goes round every one the registry holds, once.
     const themes = await page.evaluate(() => (window.__app.art.shapeThemes() as Array<{ id: string }>).map((t) => t.id))
-    for (const id of ['tiles', 'notation', 'schematic', 'slate', 'pictograms', 'factory-floor', 'silhouettes', 'classic']) expect(themes).toContain(id)
+    for (const id of ['tiles', 'notation', 'schematic', 'slate', 'pictograms', 'factory-floor', 'silhouettes', 'hand-drawn', 'classic']) expect(themes).toContain(id)
     const seen = [start.theme]
     for (let i = 1; i < themes.length; i++) {
       await page.keyboard.press('Shift+T')

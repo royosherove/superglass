@@ -98,7 +98,7 @@ interface Lines {
 const { sankeys: MOST_IN_A_DIAGRAM } = SANKEY_LIMITS
 
 /** Two names are one bar where they differ only in capitals or blanks. */
-const barKey = (name: string): string => withSingleSpaces(name).trim().toLowerCase()
+export const barKey = (name: string): string => withSingleSpaces(name).trim().toLowerCase()
 
 /** A name as a bar wears it: cleaned and cut as a label is. */
 const nameOf = (said: string): string => cutTo(cleanText(said, 'label').trim(), LIMITS.label)
@@ -110,8 +110,8 @@ function amountFault(value: number): SankeyRowFault | undefined {
 }
 
 /**
- * The rows walked over the bars and the bands of a Sankey. An end of a row is a bar of this Sankey of that name
- * (the one made first of two), else the bar of this Sankey with that id, else a new bar: a bar of another
+ * The rows walked over the bars and the bands of a Sankey. An end of a row is the bar of this Sankey with that
+ * id, else a bar of this Sankey of that name (the one made first of two), else a new bar: a bar of another
  * Sankey and a shape that is no bar are never taken.
  */
 function walked(nodes: Held['nodes'], bars: readonly NodeItem[], bands: readonly Band[], rows: readonly SankeyTableRow[]): Walk | Refusal {
@@ -135,7 +135,7 @@ function walked(nodes: Held['nodes'], bars: readonly NodeItem[], bands: readonly
     if (!named.has(barKey(bar.label))) named.set(barKey(bar.label), bar)
   }
   const endOf = (name: string): number => {
-    let end = named.get(barKey(name)) ?? byId.get(name)
+    let end = byId.get(name) ?? named.get(barKey(name))
     if (!end) named.set(barKey(name), (end = { name }))
     return numberOf(end)
   }
@@ -190,11 +190,19 @@ function huesDealt(worn: readonly string[], count: number): Color[] {
   return dealt
 }
 
-/** The parts of a walk: each new bar where the layout places it, in the hue dealt to it, and a band for each new pair. */
+/**
+ * The parts of a walk: each new bar where the layout places it, in the hue dealt to it, and a band for each new
+ * pair. The layout is asked only where a bar is new: rows between bars that stand need no place.
+ */
 function partsOf(sankey: Sankey, walk: Walk, lines: Lines, ask: SankeyRowsAsk): SankeyParts {
-  const layout = sankeyLayout({ ...lines, along: sankey.along, across: sankey.across })
-  const places: Vec2[] = []
-  for (const [bar, place] of layout.bars) places[Number(bar)] = place
+  let places: Vec2[] | undefined
+  const placeOf = (at: number): Vec2 => {
+    if (!places) {
+      places = []
+      for (const [bar, place] of sankeyLayout({ ...lines, along: sankey.along, across: sankey.across }).bars) places[Number(bar)] = place
+    }
+    return places[at]
+  }
   const there = walk.ends.filter(isThere)
   const fills = huesDealt(
     there.map((bar) => bar.style.fill),
@@ -203,7 +211,7 @@ function partsOf(sankey: Sankey, walk: Walk, lines: Lines, ask: SankeyRowsAsk): 
   const bars: NodeItem[] = []
   const ids = walk.ends.map((end, at) => {
     if (isThere(end)) return end.id
-    const bar = createNode({ id: ask.newId('n'), kind: 'box', layerId: ask.layer, label: end.name, x: sankey.at.x + places[at].x, z: sankey.at.z + places[at].z, style: { fill: fills[bars.length] }, drawing: ask.drawing })
+    const bar = createNode({ id: ask.newId('n'), kind: 'box', layerId: ask.layer, label: end.name, x: sankey.at.x + placeOf(at).x, z: sankey.at.z + placeOf(at).z, style: { fill: fills[bars.length] }, drawing: ask.drawing })
     bars.push(bar)
     return bar.id
   })

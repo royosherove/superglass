@@ -394,7 +394,7 @@ Options
   --kinds                only the shape kinds
   --theme <theme>        sizes as this shape theme draws the concepts: tiles (the default for new
                          diagrams), notation, schematic, slate, pictograms, silhouettes,
-                         factory-floor, or classic (plain basic shapes). A diagram's theme is
+                         factory-floor, hand-drawn, or classic (plain basic shapes). A diagram's theme is
                          in the first lines of "${NAME.command} outline"; a concept a theme has a picture
                          for is listed with the shape "picture".
   --packs                the packs of shapes that come with the app, and its icon sets: each folder

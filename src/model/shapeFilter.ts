@@ -99,14 +99,54 @@ export function sameName(a: string, b: string): boolean {
   return nameKey(a) === nameKey(b)
 }
 
-/** Shapes of a diagram that an id-or-label reference could mean. */
-export function matchShapes(content: DiagramContent, reference: string): NodeItem[] {
-  if (Object.hasOwn(content.nodes, reference)) return [content.nodes[reference]]
-  const nodes = Object.values(content.nodes)
-  const exact = nodes.filter((n) => n.label === reference)
+/** Where the shapes that a reference could mean are looked up: by an id, by a label to the letter, by a name as `nameKey` makes one. */
+interface ShapeLookups {
+  byId(id: string): NodeItem | undefined
+  labelled(label: string): NodeItem[]
+  named(name: string): NodeItem[]
+}
+
+/** Shapes that an id-or-label reference could mean: the shape of that id, else those that wear it as their label to the letter, else those of that name. */
+function referredTo(reference: string, { byId, labelled, named }: ShapeLookups): NodeItem[] {
+  const shape = byId(reference)
+  if (shape) return [shape]
+  const exact = labelled(reference)
   if (exact.length > 0) return exact
   const wanted = nameKey(reference)
-  return wanted ? nodes.filter((n) => nameKey(n.label) === wanted) : []
+  return wanted ? named(wanted) : []
+}
+
+/** Shapes of a diagram that an id-or-label reference could mean. */
+export function matchShapes(content: DiagramContent, reference: string): NodeItem[] {
+  let nodes: NodeItem[] | undefined
+  const all = (): NodeItem[] => (nodes ??= Object.values(content.nodes))
+  return referredTo(reference, {
+    byId: (id) => (Object.hasOwn(content.nodes, id) ? content.nodes[id] : undefined),
+    labelled: (label) => all().filter((n) => n.label === label),
+    named: (name) => all().filter((n) => nameKey(n.label) === name),
+  })
+}
+
+/**
+ * The same asking for many references among shapes that stay as they are (the bars of one Sankey for every end
+ * of its links): the ids, the labels and the names are listed once, so an asking walks no shape.
+ */
+export function shapesMatcher(shapes: readonly NodeItem[]): (reference: string) => NodeItem[] {
+  const byId = new Map<ID, NodeItem>()
+  const labelled = new Map<string, NodeItem[]>()
+  const named = new Map<string, NodeItem[]>()
+  const listed = (lists: Map<string, NodeItem[]>, key: string, shape: NodeItem): void => {
+    const list = lists.get(key)
+    if (list) list.push(shape)
+    else lists.set(key, [shape])
+  }
+  for (const shape of shapes) {
+    byId.set(shape.id, shape)
+    listed(labelled, shape.label, shape)
+    listed(named, nameKey(shape.label), shape)
+  }
+  const lookups: ShapeLookups = { byId: (id) => byId.get(id), labelled: (label) => labelled.get(label) ?? [], named: (name) => named.get(name) ?? [] }
+  return (reference) => referredTo(reference, lookups)
 }
 
 /**

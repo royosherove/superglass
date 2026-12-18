@@ -1,5 +1,6 @@
 import { isOutsideSet, shapeThemes, subscribeShapeThemes } from '../../art'
 import type { ShapeTheme } from '../../art'
+import { BY_HAND_WORDS, drawsByHand, LINES_SAID, linesTurned } from '../../freehand/words'
 import { shapeThemeOf } from '../../model/themes'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -86,9 +87,11 @@ function switchTo(theme: ShapeTheme): void {
     return
   }
   const back = `Undo${keyHint('edit.undo')} brings back ${previous?.name ?? 'the set it had'}.`
-  // Only shapes from the concept library have a look per theme; a diagram of plain boxes stays as it is.
-  const unchanged = reskinned(before, after) === 0 ? ' No shape here changes with it.' : ''
-  say(`${ICON_SET}: ${theme.name}.${unchanged} ${back}`)
+  // A set that draws lines by hand changes every line; otherwise only shapes from the concept library have a
+  // look per theme, and a diagram of plain boxes stays as it is.
+  const lines = linesTurned(before.settings, after.settings)
+  const changed = lines ? ` ${LINES_SAID[lines]}` : reskinned(before, after) === 0 ? ' No shape here changes with it.' : ''
+  say(`${ICON_SET}: ${theme.name}.${changed} ${back}`)
 }
 
 function themeCommand(theme: ShapeTheme): CommandDef {
@@ -96,7 +99,7 @@ function themeCommand(theme: ShapeTheme): CommandDef {
     id: commandId(theme),
     title: `${ICON_SET}: ${theme.name}`,
     group: 'View',
-    keywords: `${theme.id.replaceAll('-', ' ')} icons pictures artwork art skin reskin restyle look style pack set concepts factory switch change ${OLD_WORDS}`,
+    keywords: `${theme.id.replaceAll('-', ' ')} ${drawsByHand(theme.id) ? `${BY_HAND_WORDS} ` : ''}icons pictures artwork art skin reskin restyle look style pack set concepts factory switch change ${OLD_WORDS}`,
     run: () => switchTo(theme),
     checked: () => shapeThemeOf(currentDoc()) === theme.id,
     meta: { names: [OLD_NAME], ...(theme.description ? { hint: theme.description } : {}) },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chance, seedOf, within } from './seed'
+import { chance, seedOf, wave, within } from './seed'
 
 /** The first numbers of the generator that a text seeds. */
 function numbersOf(text: string, count: number): number[] {
@@ -73,5 +73,21 @@ describe('a number within a reach', () => {
     expect(within(() => 0, 2)).toBe(-2)
     expect(Math.abs(within(() => 0.5, 2))).toBe(0)
     expect(within(() => 0.75, 2)).toBe(1)
+  })
+})
+
+describe('a wave with straight flanks', () => {
+  it('is nought at 0, 1 at 1, nought at 2 and -1 at 3, and so on every 4, before nought too', () => {
+    expect([0, 1, 2, 3, 4, 5, 7].map(wave)).toEqual([0, 1, 0, -1, 0, 1, -1])
+    expect([0.5, 1.25, 2.5, 3.5, -1, -0.5].map(wave)).toEqual([0.5, 0.75, -0.5, -0.5, -1, -0.5])
+  })
+
+  it('reads a number from 0 to under 1 as evenly from -1 to 1, however often it turns', () => {
+    for (const turns of [1, 7]) {
+      const read = Array.from({ length: 2_800 }, (_, at) => wave((at / 2_800) * 4 * turns))
+      // a quarter of the numbers in the upper quarter of the reach and a quarter in the lower, but for those on a flank's end
+      expect(Math.abs(read.filter((value) => value > 0.5).length - 700)).toBeLessThanOrEqual(2 * turns)
+      expect(Math.abs(read.filter((value) => value < -0.5).length - 700)).toBeLessThanOrEqual(2 * turns)
+    }
   })
 })

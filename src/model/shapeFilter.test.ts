@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode, swatch } from './defaults'
-import { connectorTest, matchShapes, nameKey, sameName, shapeTest } from './shapeFilter'
+import { connectorTest, matchShapes, nameKey, sameName, shapesMatcher, shapeTest } from './shapeFilter'
 import type { ConnectorFilter, ShapeFilter, StrictLookups } from './shapeFilter'
 import type { ArchDocument, DiagramContent, NodeItem } from './types'
 
@@ -308,5 +308,17 @@ describe('names, as a filter compares them', () => {
     expect(found('LONELY')).toEqual(['lonely', 'twin'])
     expect(found('  ')).toEqual([])
     expect(found('Nobody')).toEqual([])
+  })
+
+  it('answer many askings among one list of shapes as each asking of a diagram is answered', () => {
+    const doc = small()
+    doc.nodes.twin = createNode({ id: 'twin', kind: 'box', label: 'lonely', layerId: 'l1', x: 3000, z: 0 })
+    doc.nodes.worn = createNode({ id: 'worn', kind: 'box', label: 'twin', layerId: 'l1', x: 4000, z: 0 })
+    const among = shapesMatcher(Object.values(doc.nodes))
+    for (const reference of ['lonely', 'Lonely', 'LONELY', 'twin', 'Twin', 'worn', '  ', 'Nobody', 'constructor', '__proto__']) {
+      expect(among(reference), reference).toEqual(matchShapes(doc, reference))
+    }
+    expect(among('twin').map((node) => node.id)).toEqual(['twin'])
+    expect(among('Twin').map((node) => node.id)).toEqual(['worn'])
   })
 })

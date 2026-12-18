@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { registerShapeTheme, shapeThemes } from '../../../art/registry'
+import { SHIPPED_SETS } from '../../../art/shippedSets'
 import type { Extension } from '../../../extend/format'
 import { setKnown } from '../../../extend/known'
 import { ThemeSwitcher } from '../../rail/ThemeSwitcher'
@@ -51,16 +52,19 @@ describe('the sets a chooser lists', () => {
     expect(awaySet('no-such-theme')).toBeNull()
   })
 
+  /** The name of the last set that ships: a set of a person stands after it. */
+  const LAST_SHIPPED = SHIPPED_SETS[SHIPPED_SETS.length - 1].name
+
   it('name a drawing\'s own set while it is away, as one row more before Classic shapes', () => {
     expect(awaySet('x-look')).toMatchObject({ id: 'x-look', name: 'x-look (not in this app)' })
-    expect(chooserSets('x-look').map((theme) => theme.name).slice(-3)).toEqual(['Silhouettes', 'x-look (not in this app)', 'Classic shapes'])
+    expect(chooserSets('x-look').map((theme) => theme.name).slice(-3)).toEqual([LAST_SHIPPED, 'x-look (not in this app)', 'Classic shapes'])
     setKnown([{ id: 'x-look', extension: kept(true, false) }])
     expect(awaySet('x-look')?.name).toBe('Look (switched off)')
     setKnown([{ id: 'x-look', extension: kept(false, true) }])
     expect(awaySet('x-look')?.name).toBe('Look (offered, not added yet)')
     const giveBack = registerShapeTheme(LOOK, {})
     expect(awaySet('x-look')).toBeNull()
-    expect(chooserSets('x-look').map((theme) => theme.name).slice(-3)).toEqual(['Silhouettes', 'Look', 'Classic shapes'])
+    expect(chooserSets('x-look').map((theme) => theme.name).slice(-3)).toEqual([LAST_SHIPPED, 'Look', 'Classic shapes'])
     giveBack()
   })
 })

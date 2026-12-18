@@ -121,8 +121,8 @@ describe('who paints a shape\'s picture', () => {
     'src/export/glb.ts',
   ]
 
-  it.each(PAINTERS)('%s asks for the repainted artwork: no painter knows of a second colour', (file) => {
-    expect(readFileSync(file, 'utf8')).toContain('paintedArtwork(node)')
+  it.each(PAINTERS)('%s asks for the repainted artwork on its canvas: no painter knows of a second colour or of the ink of a line', (file) => {
+    expect(readFileSync(file, 'utf8')).toMatch(/paintedArtwork\(node, [\w.]+\)/)
   })
 })
 

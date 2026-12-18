@@ -15,15 +15,15 @@ const WEIGHS: ReadonlyArray<readonly [ShapeKind, number]> = [
   ['diamond', 8],
   ['parallelogram', 8],
   ['hexagon', 12],
-  ['roundedBox', 26],
-  ['ellipse', 26],
-  ['cloud', 26],
-  ['cylinder', 26],
-  ['pipe', 26],
-  ['person', 26],
-  ['actor', 26],
-  ['zone', 26],
-  ['image', 26],
+  ['roundedBox', 50],
+  ['ellipse', 50],
+  ['cloud', 50],
+  ['cylinder', 50],
+  ['pipe', 50],
+  ['person', 50],
+  ['actor', 50],
+  ['zone', 50],
+  ['image', 50],
   ['note', 0],
   ['text', 0],
   ['art', 0],
@@ -86,25 +86,25 @@ describe('what a drawing weighs in the budget of lines by hand', () => {
     expect(FREEHAND_FULL).toBe(40_000)
   })
 
-  it('the largest file, 20,000 rounded boxes with 40,000 connectors, weighs 840,000', () => {
-    expect(freehandLoad({ nodes: shapes(20_000, 'roundedBox'), edges: connectors(40_000) })).toBe(840_000)
+  it('the largest file, 20,000 rounded boxes with 40,000 connectors, weighs 1,320,000', () => {
+    expect(freehandLoad({ nodes: shapes(20_000, 'roundedBox'), edges: connectors(40_000) })).toBe(1_320_000)
   })
 
   it('asked again with the same two tables, the load is not reckoned again', () => {
     const nodes = counted(shapes(50, 'cloud'))
     const edges = counted(connectors(20))
     const first = freehandLoad({ nodes: nodes.table, edges: edges.table })
-    expect([first, nodes.walks(), edges.walks()]).toEqual([1_460, 1, 1])
-    for (let again = 0; again < 5; again++) expect(freehandLoad({ nodes: nodes.table, edges: edges.table })).toBe(1_460)
+    expect([first, nodes.walks(), edges.walks()]).toEqual([2_660, 1, 1])
+    for (let again = 0; again < 5; again++) expect(freehandLoad({ nodes: nodes.table, edges: edges.table })).toBe(2_660)
     expect([nodes.walks(), edges.walks()]).toEqual([1, 1])
   })
 
   it('the same shapes with another table of connectors are reckoned anew, and so is a copy of the same shapes', () => {
     const nodes = shapes(50, 'cloud')
-    expect(freehandLoad({ nodes, edges: connectors(20) })).toBe(1_460)
-    expect(freehandLoad({ nodes, edges: connectors(21) })).toBe(1_468)
-    expect(freehandLoad({ nodes: { ...nodes, more: { id: 'more', kind: 'box' } as NodeItem }, edges: connectors(21) })).toBe(1_476)
-    expect(freehandLoad({ nodes, edges: {} })).toBe(1_300)
+    expect(freehandLoad({ nodes, edges: connectors(20) })).toBe(2_660)
+    expect(freehandLoad({ nodes, edges: connectors(21) })).toBe(2_668)
+    expect(freehandLoad({ nodes: { ...nodes, more: { id: 'more', kind: 'box' } as NodeItem }, edges: connectors(21) })).toBe(2_676)
+    expect(freehandLoad({ nodes, edges: {} })).toBe(2_500)
   })
 })
 
@@ -176,7 +176,7 @@ describe('with shipped sets that say that their lines are drawn by hand', () => 
     [0, 2],
     [FREEHAND_FULL, 2],
     [FREEHAND_FULL + 1, 1],
-    [840_000, 1],
+    [1_320_000, 1],
     [Number.POSITIVE_INFINITY, 1],
     [Number.NaN, 1],
   ])('a load of %d gets %i passes and no fill lines', async (load, passes) => {

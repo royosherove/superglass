@@ -310,7 +310,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   // A picture that is not handed to a browser (src/art/imageText.ts), or that a room of this page gave up (src/art/drawn.ts), is left out: its slab stands at the shape's size.
   const picture = node.kind === 'image' ? drawnHere(node.imageSrc, tell) : undefined
   // Artwork brings its own lines: the shape's border does not apply to it.
-  const art = node.kind === 'art' ? paintedArtwork(node) : null
+  const art = node.kind === 'art' ? paintedArtwork(node, inkBackground) : null
   // A zone that says a dash is a frame of dashes with no line of its own (geometry/zoneWall.ts).
   const dashes = isZone && style.dash ? zoneDashes(width, depth, style.strokeWidth, style.dash) : undefined
   // A shape with a body of its own brings `solid`, the picture of its front (flat/solid.ts): no block is drawn under it.
