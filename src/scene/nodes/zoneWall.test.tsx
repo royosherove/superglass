@@ -56,6 +56,7 @@ function diagram(): ArchDocument {
   add({ id: 'yard', kind: 'zone', layerId, x: 120, z: -20, label: 'Acme’s files', size: { width: 200, depth: 120 } })
   add({ id: 'strong', kind: 'zone', layerId, x: 1000, label: 'Strong wash', style: { opacity: 0.5 } })
   add({ id: 'bare', kind: 'zone', layerId, x: 2000, label: 'No line', style: { strokeWidth: 0 } })
+  add({ id: 'frame', kind: 'zone', layerId, x: 3000, label: 'Dashed', style: { fill: '#e5383b', opacity: 0.05, dash: 'dashed' } })
   doc.layers.push(createLayer('Another layer', 1, 'l_other'))
   return doc
 }
@@ -73,7 +74,7 @@ function partOf(id: string, mesh: Mesh): BodyPart | null {
   const { kind, size, style } = node(id)
   const widths = [style.strokeWidth, Math.max(style.strokeWidth + SELECTED_EXTRA_STROKE, SELECTED_MIN_STROKE), Math.max(style.strokeWidth, HOVER_STROKE)]
   for (const width of widths) {
-    const built = nodeParts(kind, size, width)
+    const built = nodeParts(kind, size, width, undefined, style.dash)
     const part = PARTS.find((name) => built[name] === mesh.geometry)
     if (part) return part
   }
@@ -266,6 +267,12 @@ describe('a zone is painted as a walled enclosure', () => {
     expect(painted('runtime')).toEqual(atRest('runtime', 0))
     expect(painted('yard')).toEqual(atRest('yard', 1))
     expect(painted('yard').map((part) => round(part.order))).toEqual([-0.99, -0.49, -0.99])
+  })
+
+  it('a zone that says a dash: its floor as it was and, where the wall would be, its dashes flat in the zone’s own colour at the line’s strength, from both sides; no part writes depth', () => {
+    mount(['frame'])
+    const [floor] = atRest('frame')
+    expect(painted('frame')).toEqual([floor, { ...floor, part: 'trim', material: 'MeshBasicMaterial', opacity: ZONE_WALL.line, side: DoubleSide }])
   })
 
   it('a wash of 0.5 makes the wall stronger by as much: 0.72, and still see-through', () => {

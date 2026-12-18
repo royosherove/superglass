@@ -3,11 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { goesRoundItsPair, layoutHomeLoops } from '../../geometry/homeLoopLayout'
 import { getRoutes } from '../../geometry/routing'
 import { drawingOf, passing } from '../../geometry/testing/homeLoops'
+import { settledInto } from '../../geometry/testing/sankeys'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
-import { boxAround, sheetRect } from '../../model/geometry'
+import { boxAround, contentBounds, sheetRect } from '../../model/geometry'
 import type { Box3 } from '../../model/geometry'
 import { layerHeights } from '../../model/layerRoom'
 import { layerElevation } from '../../model/layers'
+import { budget } from '../../model/testing/sankeys'
 import type { ArchDocument } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { shapesShownIn } from '../../store/selectors'
@@ -30,6 +32,7 @@ import {
 } from './bounds'
 import { keepLayerNames } from './sheets/nameTabs'
 import { layerSheet } from './sheets/sheetBox'
+import { wordsBox } from '../sankey/labelPlace'
 import { fitSheetsToOwnShapes } from './sheets/sheetFit'
 
 // The layout of the loops is counted, and answers what it always answers.
@@ -121,6 +124,19 @@ describe('each layer sheet around its own shapes: a wide ground under a narrow u
 })
 
 describe('what to frame', () => {
+  it('everything visible holds the words beside the bars of a Sankey, which reach past its bars', () => {
+    const doc = settledInto(budget())
+    const words = wordsBox(doc)!
+    const bars = contentBounds(doc)
+    expect(words.min.x).toBeLessThan(bars.min.x)
+    expect(words.max.x).toBeGreaterThan(bars.max.x)
+    for (const spatial of [false, true]) {
+      const fit = fitBox(doc, undefined, spatial)
+      expect(fit.min.x).toBeLessThanOrEqual(words.min.x)
+      expect(fit.max.x).toBeGreaterThanOrEqual(words.max.x)
+    }
+  })
+
   it('2D: everything visible', () => {
     const box = fitBox(twoLayers(), undefined, false)
     expect(box.min.x).toBe(-80)

@@ -9,7 +9,7 @@ import { COVER_LIMITS } from '../../model/cover'
 import { TODAY_LIMITS, TODAY_NUMBERS, type Today } from '../../model/today'
 import { asTextSizeField } from '../../model/textSize'
 import { flattenToRoot } from '../../model/diagrams'
-import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, NodeRef, NodeStyle, RunSummary, ScenarioStep, ShapeKind, SubDiagram } from '../../model/types'
+import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, NodeRef, NodeStyle, RunSummary, Sankey, ScenarioStep, ShapeKind, SubDiagram } from '../../model/types'
 import { EXPLAIN_LIMITS, pictureOf } from '../../model/explanationRead'
 import { DOCUMENT_FORMAT, LIMITS, parseDocument, serializeDocument } from '../../model/validate'
 import { isCopiedShapeId } from '../../packs/id'
@@ -91,8 +91,10 @@ type CompleteStyle = CompleteFields<Omit<NodeStyle, KeptName>> & { [K in KeptNam
 /**
  * A connector that leaves nothing out but what a loop says of itself (`logic`): only a connector from a shape to
  * itself says one, and the fixture's connectors join two shapes. validate.loopLogic.test.ts holds that field.
+ * Nor does it say that it goes back (`back`): only a band that closes a ring of its Sankey says so, and a
+ * diagram of the fixture has one connector. src/model/validate.sankey.test.ts holds that field.
  */
-type CompleteConnector = CompleteFields<Omit<EdgeItem, 'logic'>> & { logic?: never }
+type CompleteConnector = CompleteFields<Omit<EdgeItem, 'logic' | 'back'>> & { logic?: never; back?: never }
 
 /**
  * A diagram (the document's main one too) that leaves nothing out but, where it cannot hold one, its loops: a
@@ -103,10 +105,10 @@ type CompleteConnector = CompleteFields<Omit<EdgeItem, 'logic'>> & { logic?: nev
  * drawn before a trip could be hidden: validate.homeLoops.hidden.test.ts holds that field. And it says no text
  * (`outLabel`, `backLabel`): validate.homeLoops.labels.test.ts holds those two. And it says no width (`wide`):
  * validate.homeLoops.wide.test.ts holds that one. And no point bends a side of it (`outBends`, `backBends`):
- * validate.homeLoops.bends.test.ts holds those two. Nor does it hold the record of a Sankey (`sankeys`): its
- * connectors say what a band says, and src/model/sankey.test.ts holds the record.
+ * validate.homeLoops.bends.test.ts holds those two. A diagram holds the record of a Sankey only where a connector
+ * is a band of it: the fixture's main diagram and the first of its inner ones do.
  */
-type CompleteDiagram<T extends DiagramContent> = CompleteFields<Omit<T, 'loops' | 'sankeys'>> & { sankeys?: never } & { loops?: Record<ID, Required<Omit<HomeLoop, 'out' | 'back' | 'wide' | 'outBends' | 'backBends' | 'hidden' | 'outLabel' | 'backLabel'>> & { out?: never; back?: never; wide?: never; outBends?: never; backBends?: never; hidden?: never; outLabel?: never; backLabel?: never }> }
+type CompleteDiagram<T extends DiagramContent> = CompleteFields<Omit<T, 'loops' | 'sankeys'>> & { sankeys?: Record<ID, Required<Sankey>> } & { loops?: Record<ID, Required<Omit<HomeLoop, 'out' | 'back' | 'wide' | 'outBends' | 'backBends' | 'hidden' | 'outLabel' | 'backLabel'>> & { out?: never; back?: never; wide?: never; outBends?: never; backBends?: never; hidden?: never; outLabel?: never; backLabel?: never }> }
 
 /**
  * A layer that leaves nothing out. Its sheet has a number or is outline only, never both (`Layer.outlineOnly`),
@@ -478,8 +480,10 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       until: 'p_scale',
       value: 12.5,
       sankey: 'sk_ab',
-      back: true,
     },
+  },
+  sankeys: {
+    sk_ab: { id: 'sk_ab', at: { x: -40, z: -20.5 }, along: 320, across: 240, unit: 'TWh', style: 'paper', theme: 'pastel', fall: 40, columns: { n_b: 1 } },
   },
   loops: {
     h_ab: { id: 'h_ab', home: 'n_a', end: 'n_b', color: '#41e0ff' },
@@ -677,8 +681,10 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
           until: 'p_scale',
           value: 3.5,
           sankey: 'sk_ab',
-          back: true,
         },
+      },
+      sankeys: {
+        sk_ab: { id: 'sk_ab', at: { x: 12, z: 0 }, along: 80, across: 40000, unit: '%', style: 'ribbons', theme: 'drawing', fall: 0, columns: { n_a: 63 } },
       },
       loops: {
         h_ab: { id: 'h_ab', home: 'n_c', end: 'n_a', color: '#ff8fb1' },
@@ -965,7 +971,7 @@ export function problems(doc: ArchDocument): string[] {
   }
 
   // Nothing but "diagrams" is optional at the top: a parsed document never says which diagram is open.
-  if (!plain(doc, 'document', ['format', 'version', 'id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'settings', 'views'], ['loops', 'diagrams', 'factory', 'explanations', 'files', 'phases', 'decisions', 'cover', 'factoryFolder'])) {
+  if (!plain(doc, 'document', ['format', 'version', 'id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'settings', 'views'], ['loops', 'sankeys', 'diagrams', 'factory', 'explanations', 'files', 'phases', 'decisions', 'cover', 'factoryFolder'])) {
     return found
   }
   check(doc.format === DOCUMENT_FORMAT, 'format')
@@ -975,7 +981,7 @@ export function problems(doc: ArchDocument): string[] {
 
   // The diagrams that shapes may explode into: any diagram of the document, from any diagram of the document.
   const diagramIds = new Set(typeof doc.diagrams === 'object' && doc.diagrams !== null ? Object.keys(doc.diagrams) : [])
-  const totals = { shapes: 0, connectors: 0 }
+  const totals = { shapes: 0, connectors: 0, sankeys: 0 }
   // The phases a shape or a connector may name (model/phases.ts): the one it comes in with, the one it is gone from.
   const phaseIds = new Set<unknown>(Array.isArray(doc.phases) ? doc.phases.map((phase) => phase?.id) : [])
   const phased = (item: Raw, w: string) => {
@@ -1456,7 +1462,7 @@ export function problems(doc: ArchDocument): string[] {
         check(edge.id === key && id(key), `${w} id`)
         // What a band of a Sankey says: an amount, the id of its Sankey, and true where it goes back.
         if ('value' in edge) check(num(edge.value, 0, 1e15), `${w} amount`)
-        if ('sankey' in edge) check(id(edge.sankey), `${w} Sankey`)
+        if ('sankey' in edge) check(id(edge.sankey) && Object.hasOwn(d.sankeys ?? {}, String(edge.sankey)) && 'value' in edge && edge.source?.nodeId !== edge.target?.nodeId, `${w} Sankey`)
         if ('back' in edge) check(edge.back === true, `${w} goes back`)
         explains(edge, w)
         phased(edge, w)
@@ -1513,6 +1519,33 @@ export function problems(doc: ArchDocument): string[] {
           for (const point of edge.waypoints ?? []) {
             if (plain(point, `${w} bend point`, ['x', 'z'])) check(num(point.x, -1e6, 1e6) && num(point.z, -1e6, 1e6), `${w} bend point values`)
           }
+        }
+      }
+    }
+
+    // Sankeys, only where the diagram has one: each under its own id with every value within its bound, a band
+    // for each, and a column only for a shape at an end of one of its bands.
+    if ('sankeys' in d && plain(d.sankeys, `${of}Sankeys`, [], Object.keys(d.sankeys ?? {}))) {
+      const count = Object.keys(d.sankeys).length
+      check(count >= 1 && count <= 200, `${of}Sankey count`)
+      totals.sankeys += count
+      for (const [key, sankey] of Object.entries(d.sankeys)) {
+        const w = `${of}Sankey ${key}`
+        if (!plain(sankey, w, ['id', 'at', 'along', 'across'], ['unit', 'style', 'theme', 'fall', 'columns'])) continue
+        check(sankey.id === key && id(key), `${w} id`)
+        const corner: unknown = sankey.at
+        if (plain(corner, `${w} corner`, ['x', 'z'])) check(num(corner.x, -100_000, 100_000) && num(corner.z, -100_000, 100_000), `${w} corner`)
+        check(num(sankey.along, 80, 40_000) && num(sankey.across, 80, 40_000), `${w} frame`)
+        if ('unit' in sankey) check(line(sankey.unit, 12) && sankey.unit !== '', `${w} unit`)
+        for (const word of [sankey.style, sankey.theme]) check(word === undefined || (typeof word === 'string' && /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(word)), `${w} word`)
+        if ('fall' in sankey) check(num(sankey.fall, 0, 200), `${w} fall`)
+        const bands = Object.values(d.edges ?? {}).filter((edge) => edge?.sankey === key)
+        check(bands.length >= 1 && bands.length <= 2000, `${w} bands`)
+        const columns: unknown = sankey.columns
+        if ('columns' in sankey && plain(columns, `${w} columns`, [], Object.keys(sankey.columns ?? {}))) {
+          const bars = new Set(bands.flatMap((band) => [band.source?.nodeId, band.target?.nodeId]))
+          check(Object.keys(columns).length >= 1, `${w} columns are none`)
+          for (const [shape, column] of Object.entries(columns)) check(bars.has(shape) && whole(column, 0, 63), `${w} column of ${shape}`)
         }
       }
     }
@@ -1607,7 +1640,7 @@ export function problems(doc: ArchDocument): string[] {
     check(Object.keys(doc.diagrams).length <= 1000, 'diagram count')
     for (const [key, diagram] of Object.entries(doc.diagrams)) {
       const w = `diagram ${key}`
-      if (!plain(diagram, w, ['id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'views'], ['loops'])) continue
+      if (!plain(diagram, w, ['id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'views'], ['loops', 'sankeys'])) continue
       check(diagram.id === key && id(key), `${w} id`)
       check(name(diagram.name), `${w} name`)
       content(diagram, `${w}: `)
@@ -1697,6 +1730,7 @@ export function problems(doc: ArchDocument): string[] {
   }
   check(totals.shapes <= 20_000, 'shapes in the whole document')
   check(totals.connectors <= 40_000, 'connectors in the whole document')
+  check(totals.sankeys <= 2000, 'Sankeys in the whole document')
   if ('factory' in doc) factoryPart(doc.factory)
   return found
 }

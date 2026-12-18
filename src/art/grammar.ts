@@ -6,6 +6,7 @@ import type { ConceptSpec } from '../model/defaults'
 import { framedTile, TILE_FRAMES } from './frames'
 import type { TileFrame } from './frames'
 import { officialPictureOf } from './official/loader'
+import { packPictureId } from './registry'
 import type { ShapeThemeMaker } from './registry'
 import { SIGN_GLYPHS } from './signGlyphs'
 import signs from './signs.json'
@@ -98,11 +99,11 @@ export function hasOfficialPicture(conceptId: string): boolean {
 
 /**
  * The concepts a set can draw, in the catalogue's order: every concept but a zone (it stays a region in every
- * set), a shape that stays plain (it is its outline in every set) and one that has its maker's own picture
- * (AWS's icon is drawn for it in every set).
+ * set), a shape that stays plain (it is its outline in every set), one that has its maker's own picture
+ * (AWS's icon is drawn for it in every set) and one that its pack draws (that picture is its look in every set).
  */
 export function drawableConcepts(): ConceptSpec[] {
-  return CONCEPTS.filter((concept) => concept.kind !== 'zone' && !concept.plain && !hasOfficialPicture(concept.id))
+  return CONCEPTS.filter((concept) => concept.kind !== 'zone' && !concept.plain && !hasOfficialPicture(concept.id) && packPictureId(concept.id) === null)
 }
 
 /**

@@ -1,3 +1,4 @@
+import { OWN_PICTURE } from '../model/packFacts'
 import type { GoesWithFact, PackFacts, SetFacts, ShapeFacts } from '../model/packFacts'
 import { MAKERS_PAGE } from '../model/productFacts'
 import { asSentence } from '../model/shapeWords'
@@ -40,7 +41,7 @@ const aSet = (check: string): string =>
   `An icon set changes how the shapes of a diagram look. A diagram has one set at a time. Switching it redraws every shape and keeps every name, line and place. A shape's size can change with its picture: ${check} afterwards.`
 
 /** How every set draws the shapes that no set has a picture of. */
-const IN_EVERY_SET = `No set has a picture of a zone: a zone looks the same in every set. A shape that its pack's page calls a plain outline is drawn as that outline, with its name. A shape that stands for an AWS service, or for a part of one, is drawn with AWS's own icon of that service`
+const IN_EVERY_SET = `No set has a picture of a zone: a zone looks the same in every set. A shape that its pack's page calls a plain outline is drawn as that outline, with its name, and one that the page calls ${OWN_PICTURE} as that picture. A shape that stands for an AWS service, or for a part of one, is drawn with AWS's own icon of that service`
 
 /** The files of a set's folder that are never shown, one for each shape that is drawn with AWS's icon: nothing where the folder holds none. */
 const neverShown = (files: number): string => (files === 0 ? '' : `: the ${counted(files, 'file')} that \`${PICTURES}\` holds for such shapes ${files === 1 ? 'is' : 'are'} never shown`)
@@ -105,13 +106,19 @@ const items = (list: readonly string[]): string[] => list.flatMap((item) => wrap
 /** The parts of a page, a blank line between two: a part with no line is left out. */
 const asPage = (parts: readonly string[][]): string => `${parts.filter((lines) => lines.length > 0).map((lines) => lines.join('\n')).join('\n\n')}\n`
 
-/** How the icon sets draw the pack's shapes, where no set has a picture of any: each says `plain` or is a zone. Nothing for any other pack. */
+/** How the icon sets draw the pack's shapes, where no set has a picture of any: each says `plain`, is drawn by its pack or is a zone. Nothing for any other pack. */
 function drawnAlike(shapes: readonly ShapeFacts[]): string[] {
   const zones = shapes.filter((shape) => shape.zone).length
-  const plain = shapes.filter((shape) => shape.plain && !shape.zone).length
-  if (plain === 0 || plain + zones < shapes.length) return []
-  if (zones === 0) return [`In every ${ICON_SET} these ${plain} are plain outlines with their names.`]
-  return [`These ${shapes.length} look the same in every ${ICON_SET}: ${plain} are plain outlines with their names, and no set has a picture of ${zones === 1 ? 'the zone' : `the ${zones} zones`}.`]
+  const own = shapes.filter((shape) => !shape.zone && shape.outline === OWN_PICTURE).length
+  const plain = shapes.filter((shape) => !shape.zone && shape.plain && shape.outline !== OWN_PICTURE).length
+  if (plain + own === 0 || plain + own + zones < shapes.length) return []
+  const said = [
+    ...(plain > 0 ? [`${plain} are plain outlines with their names`] : []),
+    ...(own > 0 ? [own === 1 ? "1 is the pack's own picture" : `${own} are the pack's own pictures`] : []),
+    ...(zones > 0 ? [`no set has a picture of ${zones === 1 ? 'the zone' : `the ${zones} zones`}`] : []),
+  ]
+  if (said.length === 1) return [`In every ${ICON_SET} these ${said[0]}.`]
+  return [`These ${shapes.length} look the same in every ${ICON_SET}: ${said.slice(0, -1).join(', ')}, and ${said.at(-1)}.`]
 }
 
 /**

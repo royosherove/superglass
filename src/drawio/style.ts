@@ -54,10 +54,19 @@ export interface Style {
   solid?: number
   /** It says a width of its line, or how see-through it is, that is not kept as it is said. */
   lineCut: boolean
-  /** Its line is a curve, which a connector carries. */
+  /** It says that its line is a curve, which a connector carries. The route that a style names says none: a file draws each with straight pieces unless it says a curve too. */
   curved: boolean
   /** It is a line that is drawn as a body in its fill, with its line as the rim. */
   filledLine: boolean
+  /**
+   * How far down the side of its shape a connector leaves the one (`exitY`) and meets the other (`entryY`): a
+   * share of the height, from 0 at the top to 1 at the foot, where the style says one in plain digits: else
+   * undefined. Read where the ends of connectors are put in their order along a shape, and nowhere else.
+   */
+  leaves?: number
+  meets?: number
+  /** It says where an end stands on its shape in a way that is not taken: counted where that is read. */
+  standCut: boolean
 }
 
 /** The heads of a connector where the file names none: none at its start, and at its end an arrow, which a diagram draws as its own. */
@@ -83,6 +92,7 @@ export const NO_STYLE: Style = {
   lineCut: false,
   curved: false,
   filledLine: false,
+  standCut: false,
 }
 
 /** The values by which a style says that a look is off. */
@@ -121,9 +131,8 @@ const WHOLLY_SOLID = 100
 /** The least solid that a line is drawn: what a file hides more could not be found on the stage. */
 const LEAST_SOLID = 0.2
 
-/** The shape that names a line drawn as a body in its fill, and the route of a connector that fans out of its shape and is drawn as a curve. */
+/** The shape that names a line drawn as a body in its fill. */
 const FILLED_LINE = 'filledEdge'
-const FAN_OUT = 'entityRelationEdgeStyle'
 
 /** Writes into a style what it keeps of the width of its line and of how see-through it is, as each is said last. */
 function keepLine(style: Style, width: string, opacity: string): void {
@@ -133,6 +142,17 @@ function keepLine(style: Style, width: string, opacity: string): void {
   if (wide > 0) style.lineWidth = Math.min(wide, WIDEST_LINE)
   if (seen) style.solid = Math.max(Math.round(share * 100) / 100, LEAST_SOLID)
   style.lineCut = (width !== '' && !(wide > 0 && wide <= WIDEST_LINE)) || (opacity !== '' && !(seen && share >= LEAST_SOLID))
+}
+
+/** Writes into a style where the ends of a connector stand on their shapes, as each is said last. */
+function keepStand(style: Style, leaves: string, meets: string): void {
+  const share = (value: string): number | undefined => {
+    const said = plainNumberOf(value)
+    return said <= 1 ? said : undefined
+  }
+  style.leaves = share(leaves)
+  style.meets = share(meets)
+  style.standCut = (leaves !== '' && style.leaves === undefined) || (meets !== '' && style.meets === undefined)
 }
 
 /** The bits of `fontStyle`. */
@@ -215,7 +235,8 @@ export function styleOf(text: string, whole: boolean): Style {
   let rotation = ''
   let lineWidth = ''
   let opacity = ''
-  let fansOut = false
+  let leaves = ''
+  let meets = ''
   /** A colour in the form that a diagram takes; else none, and counted where the style names one in another form. */
   const colour = (value: string): string => {
     if (!whole) return ''
@@ -251,9 +272,10 @@ export function styleOf(text: string, whole: boolean): Style {
     else if (key === 'locked') style.locked = value === '1'
     else if (key === 'dashed') style.dashed = value === '1'
     else if (key === 'curved') style.curved = value === '1'
-    else if (key === 'edgeStyle') fansOut = value === FAN_OUT
     else if (key === 'strokeWidth') lineWidth = value
     else if (key === 'opacity') opacity = value
+    else if (key === 'exitY') leaves = value
+    else if (key === 'entryY') meets = value
     else if (key === 'fillColor') {
       style.fill = colour(value)
       noFill = value === NONE
@@ -275,9 +297,9 @@ export function styleOf(text: string, whole: boolean): Style {
   const quarter = whole ? quarterOf(rotation) : undefined
   if (quarter !== undefined) style.rotated = quarter
   else if (!OFF.includes(rotation)) style.looksNotCarried = true
-  // Neither is kept of a style that is not whole.
+  // None of them is kept of a style that is not whole.
   if (whole && (lineWidth || opacity)) keepLine(style, lineWidth, opacity)
-  style.curved ||= fansOut
+  if (whole && (leaves || meets)) keepStand(style, leaves, meets)
   style.filledLine = shape === FILLED_LINE
   style.outline = outlineOf(shape || word, picture)
   style.bare = noFill && style.noLine

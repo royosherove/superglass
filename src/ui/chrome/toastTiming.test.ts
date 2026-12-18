@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_READING_MS, MIN_READING_MS, overflow, readingTime, wasPushedOut, wasTakenBack } from './toastTiming'
+import { messageLife } from '../../store/uiStore'
+import { MAX_READING_MS, MIN_READING_MS, OFFER_READING_MS, overflow, readingTime, wasPushedOut, wasTakenBack } from './toastTiming'
 
 describe('readingTime', () => {
   it('gives a short message the minimum, well over the three seconds it used to get', () => {
     expect(readingTime('Copied.', 'info')).toBe(MIN_READING_MS)
     expect(readingTime('Copied.', 'success')).toBe(4000)
+  })
+
+  it('gives a message that offers a command twelve seconds at the least, as long as the store keeps it', () => {
+    expect(readingTime('Made a Sankey from 8 rows.', 'info', true)).toBe(OFFER_READING_MS)
+    expect(OFFER_READING_MS).toBe(messageLife('Made a Sankey from 8 rows.', 'info', true))
+    expect(readingTime('x'.repeat(1000), 'info', true)).toBe(MAX_READING_MS)
+    expect(readingTime('Made a Sankey from 8 rows.', 'info')).toBe(MIN_READING_MS)
   })
 
   it('grows with the length of the message', () => {

@@ -1,5 +1,5 @@
-import { contrast, inkFor, mix } from './colors'
-import { SANKEY_EDGE_TOWARD_INK, SANKEY_PUSH, SANKEY_READS, SANKEY_THEMES, sankeyStyleOf, sankeyThemeDrawn } from './sankeyStyle'
+import { contrast, inkFor, isDark, mix, parseHex, toHex } from './colors'
+import { SANKEY_EDGE_TOWARD_INK, SANKEY_ON_DARK, SANKEY_PUSH, SANKEY_READS, SANKEY_THEMES, sankeyStyleOf, sankeyThemeDrawn } from './sankeyStyle'
 import type { SankeyStyle } from './sankeyStyle'
 import type { Color } from './types'
 
@@ -11,11 +11,16 @@ import type { Color } from './types'
  * Each colour is made to read as what it is: a bar as a line, a pale bar and a band as a wash, the edge as a
  * line, the words as words (`SANKEY_READS`). A colour that falls short goes toward the ink of the canvas in
  * even steps and stops at the first step that reads.
+ *
+ * A BAND IS SEEN THROUGH ITS STRENGTH OVER THE CANVAS. On a light canvas that makes a pale wash of its hue. On
+ * a dark canvas it would make the hue dark and tint it with the canvas, so there a band is drawn stronger
+ * (`bandStrengthOn`) and in its hue less the share of the canvas that shows through: as seen it is the hue of
+ * its bar, a little darker, and nothing of the canvas.
  */
 export interface SankeyColours {
   /** The faces of the bar. */
   bar: Color
-  /** A band, before it is thinned by the strength of its style. */
+  /** A band, before it is thinned by the strength at which it is drawn on the canvas (`bandStrengthOn`). */
   band: Color
   /** The line round a pale bar and along a band whose style has one. */
   edge: Color
@@ -39,8 +44,30 @@ export function bandSeen(band: string, canvas: string, strength: number): Color 
   return mix(canvas, band, strength)
 }
 
+/** Whether a band keeps a hue against this canvas: a dark canvas, and a band that is not drawn in the ink. */
+function keepsHue(style: Pick<SankeyStyle, 'bandFrom'>, canvas: string): boolean {
+  return isDark(canvas) && style.bandFrom !== 'ink'
+}
+
+/** How strong a band is drawn on a canvas: as its style says, and stronger where its hue needs it on a dark canvas. */
+export function bandStrengthOn(style: Pick<SankeyStyle, 'bandStrength' | 'bandFrom'>, canvas: string): number {
+  return keepsHue(style, canvas) ? Math.max(style.bandStrength, SANKEY_ON_DARK.strength) : style.bandStrength
+}
+
+/**
+ * The colour that, drawn at a strength over the canvas, is seen as that share of a hue and nothing of the
+ * canvas: the hue less what shows through of the canvas. Where the canvas shows more of a colour than the hue
+ * has, none of that colour is drawn.
+ */
+function clearOfCanvas(hue: string, canvas: string, strength: number): Color {
+  const through = (1 - strength) / strength
+  const from = parseHex(hue)
+  const under = parseHex(canvas)
+  return toHex({ r: from.r - under.r * through, g: from.g - under.g * through, b: from.b - under.b * through })
+}
+
 /** The first of the even steps from a colour to the ink that reads; the ink where none does. */
-function pushed(colour: string, ink: Color, reads: (at: Color) => boolean): Color {
+export function pushed(colour: string, ink: Color, reads: (at: Color) => boolean): Color {
   for (let step = 0; step < SANKEY_PUSH.steps; step++) {
     const at = mix(colour, ink, step / SANKEY_PUSH.steps)
     if (reads(at)) return at
@@ -54,9 +81,11 @@ export function sankeyColoursOf(theme: unknown, style: Pick<SankeyStyle, 'bandSt
   const table = SANKEY_THEMES.get(sankeyThemeDrawn(theme))
   const against = (least: number) => (at: Color) => contrast(at, canvas) >= least
   const hue = table?.pale ? mix(canvas, fill, table.hueLeft ?? 1) : fill
+  const strength = bandStrengthOn(style, canvas)
+  const drawn = (band: Color): Color => (keepsHue(style, canvas) ? clearOfCanvas(band, canvas, strength) : band)
   return {
     bar: pushed(hue, ink, against(table?.pale ? SANKEY_READS.wash : SANKEY_READS.bar)),
-    band: pushed(style.bandFrom === 'ink' ? ink : hue, ink, (at) => contrast(bandSeen(at, canvas, style.bandStrength), canvas) >= SANKEY_READS.wash),
+    band: drawn(pushed(style.bandFrom === 'ink' ? ink : hue, ink, (at) => contrast(bandSeen(drawn(at), canvas, strength), canvas) >= SANKEY_READS.wash)),
     edge: style.edge === 'ink' ? ink : pushed(mix(fill, ink, SANKEY_EDGE_TOWARD_INK), ink, against(SANKEY_READS.bar)),
     words: ink,
   }

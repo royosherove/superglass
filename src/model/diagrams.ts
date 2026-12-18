@@ -1,5 +1,6 @@
 import { createLayer } from './defaults'
 import { newId } from './ids'
+import { sankeysCarried } from './sankey'
 import { asDrawn } from './stageGaps'
 import type { ArchDocument, DiagramContent, DiagramFrame, ID, NodeItem, SubDiagram } from './types'
 
@@ -33,11 +34,12 @@ export function diagramDepth(doc: ArchDocument): number {
 }
 
 /**
- * Just the content fields of a diagram, sharing the same objects (no copying). `loops` is always among them, also
- * when the diagram has none: laid over another diagram's content it must take that diagram's loops away.
+ * Just the content fields of a diagram, sharing the same objects (no copying). `loops` and `sankeys` are always
+ * among them, also when the diagram has none: laid over another diagram's content it must take that diagram's
+ * loops and Sankeys away.
  */
 export function contentOf(d: DiagramContent): DiagramContent {
-  return { layers: d.layers, groundLayerId: d.groundLayerId, nodes: d.nodes, edges: d.edges, loops: d.loops, views: d.views }
+  return { layers: d.layers, groundLayerId: d.groundLayerId, nodes: d.nodes, edges: d.edges, loops: d.loops, ...sankeysCarried(d), views: d.views }
 }
 
 /** A new, empty sub-diagram with a single layer. */

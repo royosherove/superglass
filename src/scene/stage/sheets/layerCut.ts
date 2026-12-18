@@ -1,5 +1,6 @@
 import type { ArchDocument, ID } from '../../../model/types'
 import { getDoc, useDoc } from '../../../store/docStore'
+import { layerOutOfFocus } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
 import type { UIState } from '../../../store/uiStore'
 import { layersAboveCut, setLayerCut, setLayersAside } from '../../layerDive'
@@ -178,7 +179,7 @@ export function beginHold(layerId: ID): void {
   // The cut first: a layer above a pinned cut that became active before it was held would take the pin with it.
   ui.holdLayerCut(layerId)
   if (ui.activeLayerId !== layerId) ui.setActiveLayer(layerId)
-  if (ui.focusLayerIds.length > 0 && !ui.focusLayerIds.includes(layerId)) ui.setFocusLayers([layerId])
+  if (layerOutOfFocus(ui, layerId)) ui.setFocusLayers([layerId])
 }
 
 /** The hold is over. Kept (`pin`), the cut stays where it is; else the pinned cut, if there is one, is back. */

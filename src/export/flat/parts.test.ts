@@ -3,10 +3,10 @@ import { createDocument, createEdge, createLayer, createNode } from '../../model
 import { homeLoopsOf, patchedHomeLoop, putHomeLoop } from '../../model/homeLoop'
 import type { ArchDocument, EdgeItem, NodeItem, Vec3 } from '../../model/types'
 import { buildFlatDiagram, shapeExtent } from './build'
-import { distanceToPolyline } from './connectors'
+import { distanceToPolyline, polylineLength } from './connectors'
 import { homeLoopBox, homeLoopHeadPath } from './homeLoops'
 import { clipPolyline, readableParts, typicalNameSize } from './parts'
-import { pathBox } from './path'
+import { flatten, pathBox } from './path'
 import type { FlatConnector, FlatDiagram } from './types'
 
 // These tests are about cutting a diagram into parts, not about routing: connectors run straight from centre
@@ -336,6 +336,26 @@ describe('readableParts', () => {
       // The wall's band is cut with its zone: it runs along the cut frame's own edge.
       expect(cut.parts.map((part) => part.role)).toEqual(['wall', 'body'])
       expect(Math.max(...cut.parts[0].path.flatMap((c) => ('x' in c ? [c.x] : [])))).toBeCloseTo(cut.width / 2, 6)
+    }
+  })
+
+  it('cuts a dashed zone with its dashes: the floor and one line of whole dashes round the cut frame', () => {
+    const doc = grid(12, 1)
+    const zone = createNode({ id: 'zone', layerId: 'x', kind: 'zone', x: 2200, z: 0, size: { width: 4800, depth: 300 }, label: 'Everything', style: { dash: 'dashed' } })
+    doc.nodes.zone = { ...zone, layerId: doc.layers[0].id }
+    const parts = readableParts(buildFlatDiagram(doc), ROOM, MIN_SCALE)
+    expect(parts.length).toBeGreaterThan(1)
+    for (const part of parts) {
+      const cut = shapesOf(part).find((s) => s.id === 'zone')!
+      expect(cut.width).toBeLessThan(4800)
+      expect(cut.parts.map((one) => one.role)).toEqual(['body', 'dashes'])
+      const [floor, frame] = cut.parts
+      expect(pathBox(floor.path)!.maxX).toBeCloseTo(cut.width / 2, 6)
+      expect(pathBox(frame.path)!.maxX).toBeCloseTo(cut.width / 2 - frame.strokeWidth / 2, 6)
+      // The dashes close round the frame that is drawn, not round the whole zone's.
+      const [points] = flatten(frame.path, 64)
+      const turns = polylineLength([...points, points[0]]) / (frame.dash![0] + frame.dash![1])
+      expect(Math.abs(turns - Math.round(turns))).toBeLessThan(0.01)
     }
   })
 

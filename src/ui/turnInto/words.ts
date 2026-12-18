@@ -22,8 +22,10 @@ export function nowLine(kind: string | null): string {
   return kind === null ? 'Now: shapes of several sorts' : `Now: ${kind}`
 }
 
-/** Under the title where the list is the basic shapes alone: one of the selected shapes is a zone, a text, a note or a picture. */
-export const OUTLINES_ONLY = 'A zone, a text, a note and a picture change to a basic shape only.'
+/** Under the title where the list is the basic shapes alone: one of the selected shapes is a text, a note or a picture, or a zone stands beside another sort. */
+export const OUTLINES_ONLY = 'A text, a note and a picture change to a basic shape only. So does a zone selected with another shape.'
+/** Under the title where every selected shape is a zone: the list is the ready-made zones, then the basic shapes. */
+export const ZONES_TOO = 'A zone changes to another zone or to a basic shape.'
 
 /**
  * How a change of shape counts, as the message says it: for every phase, where a later phase may `still` draw

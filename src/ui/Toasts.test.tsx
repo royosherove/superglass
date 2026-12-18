@@ -7,7 +7,7 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { untoast } from '../commands/context'
 import { PRESENTING } from '../commands/present'
-import { allCommands, runCommand } from '../commands/registry'
+import { allCommands, registerCommands, runCommand } from '../commands/registry'
 import { closedWithChanges } from '../docTabs/words'
 import { sayNoRoom, sayTogether } from '../persistence/replace'
 import { bridge } from '../scene/bridge'
@@ -924,5 +924,29 @@ describe('the pop-ups and the place line of the simple UI', () => {
   it('names an open dialog, at the head of the list of what a message never lies under, by the one selector that says who has the voice: one string in two files, held here to the letter (the list stays one literal in single quotes, which the stage’s room reads)', () => {
     const line = /^const NEVER_UNDER = '([^']+)'$/m.exec(readFileSync('src/ui/Toasts.tsx', 'utf8'))
     expect(line?.[1].startsWith(`${OPEN_DIALOG}, `)).toBe(true)
+  })
+})
+
+describe('a message that offers a command', () => {
+  const offer = (): HTMLButtonElement | null => document.querySelector<HTMLButtonElement>('.chrome-toast-offer')
+
+  it('has the button of that command beside it, which is no part of the message: it says the command, a press runs it once, and it is gone when the command cannot run', () => {
+    let can = true
+    const run = vi.fn()
+    registerCommands([{ id: 'test.instead', title: 'Do it instead', group: 'Edit', run, enabled: () => can }])
+    act(() => useUI.getState().toast('Made it.', 'info', { action: 'test.instead' }))
+    expect([offer()?.textContent, offer()?.getAttribute('data-command'), offer()?.closest('.chrome-toast')]).toEqual(['Do it instead', 'test.instead', null])
+    expect(document.querySelector('.chrome-toast')?.compareDocumentPosition(offer() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    act(() => offer()?.click())
+    expect(run).toHaveBeenCalledTimes(1)
+    can = false
+    act(() => useUI.getState().toast('Something else.'))
+    expect(offer()).toBeNull()
+    expect(messages()).toEqual(['Made it.', 'Something else.'])
+  })
+
+  it('leaves a message that offers none as it was: no such button', () => {
+    act(() => useUI.getState().toast('Opened "Payments".'))
+    expect(offer()).toBeNull()
   })
 })

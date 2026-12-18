@@ -269,11 +269,13 @@ describe('parseDocument survives a wrong value in any place', () => {
         // So are the colour of its text and of the plate under it: a connector that says none has the colour of its line and of the page.
         // The place of an end on the shape inside is optional as a whole; the shape inside itself is not counted here: every
         // end of this document keeps a place on it, which names nothing once the shape is not said, and that is reported.
-        // And what a band of a Sankey says: a connector that says none of it is a plain connector.
-        '|(diagrams\\.\\w+\\.)?edges\\.\\w+\\.(id|labelAlong|means|headsSaid|value|sankey|back|style\\.(fontSize|textColor|textBackground|glow|colorDrawn)|flow(\\.\\w+)?|waypoints|(source|target)\\.(offset|rise|insideAt))' +
-        // The main diagram's connector, which nothing points at. (The one inside the first shape is what the
-        // scenario's step travels and one of its changes names: with it gone, they go, and that is said.)
-        '|edges\\.\\w+' +
+        // Not what a band of a Sankey says: with its amount gone the band's amount is 0, with its Sankey gone the Sankey
+        // has no band, and each is said. Of the record of a Sankey, what it may leave out.
+        '|(diagrams\\.\\w+\\.)?sankeys\\.\\w+\\.(id|unit|style|theme|fall|columns(\\.\\w+)?)' +
+        '|(diagrams\\.\\w+\\.)?edges\\.\\w+\\.(id|labelAlong|means|headsSaid|style\\.(fontSize|textColor|textBackground|glow|colorDrawn)|flow(\\.\\w+)?|waypoints|(source|target)\\.(offset|rise|insideAt))' +
+        // No connector may go without a repair: each of the fixture's two is the one band of a Sankey, and a Sankey
+        // without a band is removed, which is said. (The one inside the first shape is also what the scenario's
+        // step travels and one of its changes names.)
         // Loops are written only where a diagram has one: all of them may go, and any one, and the id a loop
         // repeats under its key.
         '|(diagrams\\.\\w+\\.)?loops(\\.\\w+(\\.id)?)?' +

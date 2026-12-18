@@ -1,9 +1,12 @@
 import type { BufferGeometry } from 'three'
 import { describe, expect, it } from 'vitest'
-import type { Size3, Vec2 } from '../model/types'
+import { READS } from '../look/palette'
+import { contrast, inkFor, mix, parseHex } from '../model/colors'
+import { BACKGROUNDS, KINDS, PALETTE } from '../model/defaults'
+import type { Color, Size3, Vec2 } from '../model/types'
 import { bodyOutlines, nodeParts } from './shapes3d'
 import type { NodeParts } from './shapes3d'
-import { ZONE_DASH_FRAME, ZONE_LINE_DASH, ZONE_WALL, zoneDashTop, zoneLineDashes, zoneWalled } from './zoneWall'
+import { ZONE_DASH_FRAME, ZONE_LINE_DASH, ZONE_WALL, zoneDashPaint, zoneDashTop, zoneLineDashes, zoneWalled } from './zoneWall'
 
 /** A zone's outline in dashes: where the outline is cut (zoneWall.ts) and what the parts of the zone are then (shapes3d.ts). */
 
@@ -230,5 +233,41 @@ describe('what a dashed zone costs', () => {
       expect(dashed.triangles / solid.triangles).toBeLessThanOrEqual(1.5)
       expect(dashed.bytes / solid.bytes).toBeLessThanOrEqual(1.5)
     }
+  })
+})
+
+describe('the paint of a walled zone’s dashes', () => {
+  const TRUST_RED: Color = '#e5383b'
+  const TRUST_WASH = 0.05
+  const kindsWash = KINDS.zone.style.opacity!
+  /** A trust boundary over its faint wash, a zone with no colour of its own, and a zone in each swatch. */
+  const FRAMES: Array<[name: string, fill: Color, wash: number]> = [
+    ['a trust boundary', TRUST_RED, TRUST_WASH],
+    ['a zone with no colour of its own', KINDS.zone.style.fill!, kindsWash],
+    ...PALETTE.map(({ name, color }): [string, Color, number] => [name, color, kindsWash]),
+  ]
+  /** The dashes as they are seen: their paint over the zone's own floor on the canvas. */
+  const seen = (fill: Color, wash: number, canvas: Color): Color => {
+    const { color, strength } = zoneDashPaint(fill, wash, canvas)
+    return mix(mix(canvas, fill, wash), color, strength)
+  }
+
+  it.each(BACKGROUNDS.map(({ name, color }) => [name, color] as const))('on %s the dashes of every frame, as seen over its floor, read as a line against the canvas', (_name, canvas) => {
+    expect(FRAMES.filter(([, fill, wash]) => contrast(seen(fill, wash, canvas), canvas) < READS.line).map(([name]) => name)).toEqual([])
+  })
+
+  it('is the zone’s own colour at the strength of a line where that reads: a trust boundary’s red on every canvas', () => {
+    expect(BACKGROUNDS.map(({ color }) => zoneDashPaint(TRUST_RED, TRUST_WASH, color))).toEqual(BACKGROUNDS.map(() => ({ color: TRUST_RED, strength: ZONE_WALL.line })))
+  })
+
+  it('a colour that does not read on a canvas goes toward the ink of that canvas and keeps its hue', () => {
+    const yellow = PALETTE.find((swatch) => swatch.id === 'yellow')!.color
+    const [dark, light] = ['#0f2440', '#ffffff']
+    expect(zoneDashPaint(yellow, kindsWash, dark).color).toBe(yellow)
+    const { color } = zoneDashPaint(yellow, kindsWash, light)
+    expect(contrast(color, light)).toBeGreaterThan(contrast(yellow, light))
+    expect(color).not.toBe(inkFor(light))
+    const { r, g, b } = parseHex(color)
+    expect(Math.min(r, g)).toBeGreaterThan(b * 2)
   })
 })

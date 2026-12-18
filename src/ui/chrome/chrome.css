@@ -1038,6 +1038,19 @@ body:has(.k-popover) .chrome-toasts[data-interface='factory']:not([data-dialog-o
   max-width: 100%;
 }
 
+/* A message that offers a command: the command's button stands beside it, on its line, and takes a press. */
+.chrome-toast-kept[data-offers] {
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.chrome-toast-offer {
+  flex: none;
+  box-shadow: var(--shadow-pop);
+  pointer-events: auto;
+  animation: chrome-toast-in var(--dur) var(--ease) both;
+}
+
 /*
  * As high and as wide as a message of one line is high. What is seen is its face, on the same surface as the
  * message: the face grows to the right for the moment it says "Copied", and the button's box does not, so the

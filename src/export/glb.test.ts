@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { artworkFromText, buildRelief } from '../art'
 import ROBOT from '../art/testing/robot.svg?raw'
 import { BASIC_KINDS, createDocument, createEdge, createLayer, createNode } from '../model/defaults'
-import { ZONE_WALL, zoneWallStrength } from '../geometry/zoneWall'
+import { ZONE_WALL, zoneDashPaint, zoneWallStrength } from '../geometry/zoneWall'
 import { chooseZoneWalls, resetZoneWalls } from '../ui/settings/zoneWallChoices'
 import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument } from '../model/types'
@@ -235,6 +235,40 @@ describe('buildModel', () => {
     expect(wall.opacity).toBeCloseTo(0.38, 5)
     expect([line.transparent, line.opacity]).toEqual([true, ZONE_WALL.line])
     expect(line.color.getHexString()).not.toBe(wall.color.getHexString())
+    dispose()
+  })
+
+  it('writes a zone that says a dash as its floor and its low dashes, in the zone’s own colour as strong as a line, with no wall and no line', () => {
+    const top = (doc: ArchDocument) => {
+      const { root, dispose } = buildModel(doc)
+      const zone = named(root, 'Backend shape') as THREE.Mesh
+      zone.geometry.computeBoundingBox()
+      const read = { materials: zone.material as THREE.MeshStandardMaterial[], top: zone.geometry.boundingBox!.max.y }
+      dispose()
+      return read
+    }
+    const doc = sampleDocument()
+    const solid = top(doc)
+    doc.nodes.n_zone.style.dash = 'dashed'
+    const dashed = top(doc)
+    expect([solid.materials.length, dashed.materials.length]).toEqual([3, 2])
+    const [, dashes] = dashed.materials
+    expect(dashes.color.getHexString()).toBe(new THREE.Color(doc.nodes.n_zone.style.fill).getHexString())
+    expect([dashes.transparent, dashes.opacity]).toEqual([true, ZONE_WALL.line])
+    // A kerb, a quarter of the wall over the floor.
+    expect(dashed.top).toBeLessThan(solid.top / 2)
+  })
+
+  it('writes the dashes of a zone on a canvas where its own colour does not read in the paint of the stage: nearer the ink', () => {
+    const doc = sampleDocument()
+    doc.settings.background = '#f3f5f9'
+    const { fill, opacity } = doc.nodes.n_zone.style
+    doc.nodes.n_zone.style.dash = 'dashed'
+    const { root, dispose } = buildModel(doc)
+    const [, dashes] = (named(root, 'Backend shape') as THREE.Mesh).material as THREE.MeshStandardMaterial[]
+    const paint = zoneDashPaint(fill, opacity, doc.settings.background)
+    expect([dashes.color.getHexString(), dashes.opacity]).toEqual([new THREE.Color(paint.color).getHexString(), paint.strength])
+    expect(paint.color).not.toBe(fill)
     dispose()
   })
 

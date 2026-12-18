@@ -3,6 +3,8 @@ import { shapesNamed } from '../api/testing/large'
 import { createEdge, createLayer } from './defaults'
 import { newSubDiagram } from './diagrams'
 import { countedOnce, grewPastABound, grewPastInAll, heldInAll, holdsNoMore } from './held'
+import { SANKEY_LIMITS, withSankey } from './sankey'
+import { sankeyRecord } from './testing/sankeys'
 import type { ArchDocument, ID, SavedView } from './types'
 import { LIMITS } from './validate'
 
@@ -28,6 +30,15 @@ const oneMore = (doc: ArchDocument): ArchDocument => ({ ...doc, nodes: { ...doc.
 function listing(doc: ArchDocument, layers: number, views = 0): ArchDocument {
   const view = (at: number): SavedView => ({ id: `v${at}`, name: `View ${at}`, pose: { position: [0, 10, 10], target: [0, 0, 0], projection: 'perspective', zoom: 1 } })
   return { ...doc, layers: Array.from({ length: layers }, (_, at) => doc.layers[at] ?? createLayer(`Layer ${at}`, at, `l${at}`)), views: Array.from({ length: views }, (_, at) => view(at)) }
+}
+
+/** The drawing with so many Sankeys in its main diagram, and so many in a diagram inside its first shape where `inside` says a number. */
+function withSankeys(doc: ArchDocument, count: number, inside?: number): ArchDocument {
+  const records = <T extends Pick<ArchDocument, 'sankeys'>>(held: T, most: number): T => Array.from({ length: most }, (_, at) => sankeyRecord(`sk${at + 1}`)).reduce(withSankey, held)
+  const main = records(doc, count)
+  if (inside === undefined) return main
+  const within = withInside(main, 2)
+  return { ...within, diagrams: { g1: records(within.diagrams!.g1, inside) } }
 }
 
 describe('what a whole drawing holds', () => {
@@ -115,11 +126,39 @@ describe('a change that grew a drawing past what a file holds', () => {
     expect(grewPastABound(past, oneMore(past))).toBeUndefined()
   })
 
+  it('refuses one Sankey more than a diagram holds, in the main diagram and in one inside a shape', () => {
+    const full = withSankeys(drawing(2), SANKEY_LIMITS.sankeys, SANKEY_LIMITS.sankeys)
+    expect(grewPastABound(withSankeys(drawing(2), SANKEY_LIMITS.sankeys - 1), withSankeys(drawing(2), SANKEY_LIMITS.sankeys))).toBeUndefined()
+    expect(grewPastABound(full, withSankeys(drawing(2), SANKEY_LIMITS.sankeys + 1, SANKEY_LIMITS.sankeys))).toEqual({ of: 'Sankeys', limit: 200 })
+    expect(grewPastABound(full, withSankeys(drawing(2), SANKEY_LIMITS.sankeys, SANKEY_LIMITS.sankeys + 1))).toEqual({ of: 'Sankeys', limit: 200 })
+  })
+
+  it('lets a diagram that lay past its Sankeys be changed in every way that adds none', () => {
+    const past = withSankeys(drawing(2), SANKEY_LIMITS.sankeys + 5)
+    expect(grewPastABound(past, oneMore(past))).toBeUndefined()
+    expect(grewPastABound(past, withSankeys(drawing(2), SANKEY_LIMITS.sankeys + 4))).toBeUndefined()
+    expect(grewPastABound(past, withSankeys(drawing(2), SANKEY_LIMITS.sankeys + 6))).toEqual({ of: 'Sankeys', limit: 200 })
+  })
+
+  it('refuses one Sankey more than a whole document holds', () => {
+    const each = SANKEY_LIMITS.sankeys
+    const doc = withSankeys(drawing(12), 0)
+    const shapes = Object.keys(doc.nodes)
+    const diagrams = Object.fromEntries(Array.from({ length: SANKEY_LIMITS.sankeysOfDocument / each }, (_, at) => [`g${at}`, withSankeys({ ...newSubDiagram('Inside', `g${at}`) } as unknown as ArchDocument, each)]))
+    const nodes = Object.fromEntries(shapes.map((id, at) => [id, at < 10 ? { ...doc.nodes[id], explodesTo: `g${at}` } : doc.nodes[id]]))
+    const full = { ...doc, nodes, diagrams } as ArchDocument
+    expect(grewPastABound(doc, full)).toBeUndefined()
+    expect(grewPastABound(full, withSankeys(full, 1))).toEqual({ of: 'Sankeys in all', limit: 2_000 })
+    expect(grewPastABound(withSankeys(full, 1), withSankeys(full, 1))).toBeUndefined()
+  })
+
   it('says each in one sentence that names the bound and what to do', () => {
     expect(holdsNoMore({ of: 'shapes', limit: LIMITS.nodes })).toBe('This drawing holds 20,000 shapes at the most, so nothing was changed. Remove some first, or put part of it into another drawing.')
     expect(holdsNoMore({ of: 'connectors', limit: LIMITS.edges })).toBe('This drawing holds 40,000 connectors at the most, so nothing was changed. Remove some first, or put part of it into another drawing.')
     expect(holdsNoMore({ of: 'diagrams inside shapes', limit: LIMITS.diagrams })).toBe('This drawing holds 1,000 diagrams inside shapes at the most, so nothing was changed. Remove some first.')
     expect(holdsNoMore({ of: 'layers', limit: LIMITS.layers })).toBe('A diagram holds 200 layers at the most, so nothing was changed. Remove or merge some first.')
     expect(holdsNoMore({ of: 'saved views', limit: LIMITS.views })).toBe('A diagram holds 200 saved views at the most, so nothing was changed. Remove some first.')
+    expect(holdsNoMore({ of: 'Sankeys', limit: SANKEY_LIMITS.sankeys })).toBe('A diagram holds 200 Sankeys at the most, so nothing was changed. Remove some first.')
+    expect(holdsNoMore({ of: 'Sankeys in all', limit: SANKEY_LIMITS.sankeysOfDocument })).toBe('This drawing holds 2,000 Sankeys in all at the most, so nothing was changed. Remove some first.')
   })
 })

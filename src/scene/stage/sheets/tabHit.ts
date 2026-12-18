@@ -1,6 +1,7 @@
 import { Raycaster } from 'three'
 import type { ID, Vec3 } from '../../../model/types'
 import { getDoc } from '../../../store/docStore'
+import { layerOutOfFocus } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
 import type { UIState } from '../../../store/uiStore'
 import { takeLayerInHand } from '../../../ui/layers/keyTakes'
@@ -180,7 +181,7 @@ export function showAndActivate(layerId: ID): void {
   if (!layer.visible) toggleLayerVisible(layerId)
   const ui = useUI.getState()
   ui.setActiveLayer(layerId)
-  if (ui.focusLayerIds.length > 0 && !ui.focusLayerIds.includes(layerId)) ui.setFocusLayers([layerId])
+  if (layerOutOfFocus(ui, layerId)) ui.setFocusLayers([layerId])
   // In hand for Backspace and Delete, until anything else happens (ui/layers/keyTakes.ts).
   takeLayerInHand(layerId)
 }

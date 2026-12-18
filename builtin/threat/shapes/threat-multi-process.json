@@ -1,0 +1,11 @@
+{
+  "name": "Multi-process",
+  "hint": "Several processes drawn as one, in a data flow diagram: its own diagram can stand inside it",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#45b6ff", "fontSize": 15, "bold": true },
+  "size": { "width": 120, "depth": 120 },
+  "words": "dfd subprocess",
+  "run": { "role": "none" },
+  "order": 4622
+}

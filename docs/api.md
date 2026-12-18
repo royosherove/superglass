@@ -766,7 +766,8 @@ where the shape has one, else the ink that reads on its fill, and one of AWS's i
 is taken off, and a warning says which; `get_diagram` says it back as `icon mono`; `dash`, `"dashed"` or
 `"dotted"` for the outline in dashes or in dots: a zone is then a frame of dashes with no wall, in 2D and in
 3D, and any other shape keeps the word and draws its solid outline; `"solid"` takes the word off; an exported
-SVG, PDF, PPTX or 3D model draws a solid line; `get_diagram` says it back as `dashed` or `dotted`),
+SVG, PDF, PPTX or 3D model keeps the dashes, a PPTX in PowerPoint's own dash pattern; `get_diagram` says it
+back as `dashed` or `dotted`),
 `lift` (height of its base above the layer), `rotation` (degrees, clockwise from above), `flow` (data-flow
 behaviour: `role` `auto | source | process | sink`, `rate` packets per second, `delay` seconds, `routing`
 `random | all | roundRobin`), `mark` (how what leaves the shape is drawn from there on, through every later shape,
@@ -2837,7 +2838,7 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   that a new layer gets at its place in the stack.
 - A shape line: `id "label" [concept, kind] at x,z`, then only what differs from a fresh shape of its sort:
   `size WxDxH`, `fill #rrggbb`, `outline colour`, `outline width`, `text colour`, `text size`, `bold` or
-  `not bold`, `italic` and `opacity` where one was set, `lift`, `rotated`, `locked`, `state "<word>"` for a shape that has a state, `in group <group id>` (a
+  `not bold`, `italic` and `opacity` where one was set, `dashed` or `dotted` for an outline in dashes or in dots, `lift`, `rotated`, `locked`, `state "<word>"` for a shape that has a state, `in group <group id>` (a
   shape that is in a group says so on its line: `in group u1`), `explodes into <sub-diagram id>`,
   `marks what leaves it (#rrggbb, icon <glyph>, form <form>)` for a shape with a mark,
   `data flow (role source, rate 2)` with the fields of the shape's own data flow that were set and are not the
@@ -2903,6 +2904,8 @@ brackets after it.
 | a layer | `colour` (`color`) | `addLayer` and `updateLayer` |
 | a loop | `colour` (`color`) | `addLoop` and `updateLoop` |
 | a saved view | `camera at` (`position`), `looks at` (`target`), `orthographic` (`projection`), `zoom` | `saveView` |
+
+A line that says `dashed` or `dotted`, of a shape or of a connector, has that word as the `dash` of its `style`.
 
 The settings on the line `Settings:`, and what to send to `setSettings` for each:
 

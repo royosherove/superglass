@@ -101,7 +101,7 @@ function hear(toast: Toast, at: number, speaks: boolean, logged: boolean): void 
   if (toast.id <= lastHeard) return
   lastHeard = toast.id
   const past = useDoc.getState().past
-  act(heard(now(), { id: toast.id, asSaid: toast.message, shown: inSimpleWords(toast.message), tone: toast.tone, at, speaks, turn: turnNow(), stepped: past !== pastNoted, past, undoKey: shortcutLabel(UNDO), saysAnew, logged, own: resaying }))
+  act(heard(now(), { id: toast.id, asSaid: toast.message, shown: inSimpleWords(toast.message), tone: toast.tone, at, speaks, turn: turnNow(), stepped: past !== pastNoted, past, undoKey: shortcutLabel(UNDO), saysAnew, logged, own: resaying, ...(toast.action !== undefined && { action: toast.action }) }))
 }
 
 /** The list "Said earlier" is opened, or closed: closing it tells the model that what it showed was read. */

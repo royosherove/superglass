@@ -34,6 +34,7 @@ import { adoptPatches, expand, expandPreset, FACTORY_PRESETS, inForce, offerOf, 
 import { nameNow } from '../factory/words/callWaits'
 import { copyOffsetAmong } from '../geometry/copyBeside'
 import { getRoutes } from '../geometry/routing'
+import { withSankeysSettled } from '../geometry/sankeySettle'
 import { glyphIds, hasGlyph } from '../glyphs'
 import { keepFont, keepIconMode, lookLinesAtEnd, present, readFont, readIconMode, sayCameInLook, sayFontWraps } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
@@ -6586,7 +6587,8 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const tooMany = grewPastInAll(doc, left)
   if (tooMany) throw new OpError(0, 'batch', batchHoldsTooMany(tooMany))
   // And a decision keeps the name that each thing it is about has now, as it does after every edit on the page.
-  const after = followDecisions(start, left)
+  // A Sankey follows last, so that its places win: its bars and bands lie as its amounts say.
+  const after = withSankeysSettled(start, followDecisions(start, left))
   // Nor is a file read that is longer than so many characters: a batch may not leave a drawing that is written longer.
   const tooLong = writtenTooLong(after)
   if (tooLong) throw new OpError(0, 'batch', batchTooLong(tooLong))

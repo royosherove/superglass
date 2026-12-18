@@ -1,6 +1,6 @@
 import { conceptById, KINDS } from '../model/defaults'
 import { cutTo, oneLine } from '../model/line'
-import type { ShapeKind } from '../model/types'
+import type { ShapeKind, Vec2 } from '../model/types'
 import type { Tally } from './kinds'
 import { DRAWIO_LIMITS } from './limits'
 import { wordsUnseen } from './looks'
@@ -42,6 +42,8 @@ export interface Placed {
   layers: FileLayer[]
   /** The place among the layers of the one that a cell lies on: the first where the file does not say. */
   layerOf: (cell: Cell | undefined) => number
+  /** The corner that the points of a connector that lies on a cell are added to, as the places of its shapes are: that of the page where the file does not say, or the cell has too many parents. */
+  cornerOf: (cell: Cell | undefined) => Vec2
 }
 
 /** Where a cell stands: the corner that its children add their places to, how many parents a child of it has, which layer it lies on, and whether it is left out. */
@@ -136,7 +138,18 @@ export function shapesOf(reading: Reading): Placed {
   const { tally, first } = reading
   /** Where each cell stands; null while its parents are placed, which a ring of parents meets. */
   const stands = new Map<Cell, Stand | null>()
-  const placed: Placed = { shapes: [], made: new Map(), leftOut: new Set(), labels: new Map(), layers: [], layerOf: (cell) => (cell && stands.get(cell)?.layer) || 0 }
+  const placed: Placed = {
+    shapes: [],
+    made: new Map(),
+    leftOut: new Set(),
+    labels: new Map(),
+    layers: [],
+    layerOf: (cell) => (cell && stands.get(cell)?.layer) || 0,
+    cornerOf: (cell) => {
+      const above = cell && stands.get(cell)
+      return above && above.deep <= DRAWIO_LIMITS.parents ? above : GROUND
+    },
+  }
   const parentOf = (cell: Cell): Cell | undefined => (cell.parent ? reading.byId.get(cell.parent) : undefined)
   const holding = holders(reading)
 

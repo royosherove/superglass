@@ -5,6 +5,7 @@ import { getRoutes, routeEdge } from '../../../geometry/routing'
 import { footprintBounds } from '../../../model/geometry'
 import type { Rect2 } from '../../../model/geometry'
 import { isLoop } from '../../../model/loopLogic'
+import { readSankeys } from '../../../model/sankey'
 import { connectorTextSize } from '../../../model/textSize'
 import type { AnchorSide, ArchDocument, EdgeEnd, EdgeItem, ID, Vec3 } from '../../../model/types'
 import { cutsBetween, drawnConnectors, planLegs } from './crossings'
@@ -478,10 +479,12 @@ function mended(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, careful?
  * The plan of one press for the connectors `ids` of the open diagram (the ones a person can reach).
  * `whole`: they were pointed at, and are given up whatever comes of it; otherwise the careful way.
  * A loop among them is passed over: it stands on one shape, so there is no pair of sides to choose for it, and
- * the dot it leaves by or the bend points it has are a person's own. The drawing is still read with it in it.
+ * the dot it leaves by or the bend points it has are a person's own. The band of a Sankey is passed over too: it
+ * lies where its Sankey lays it, whatever its sides say. The drawing is still read with them in it.
  */
 export function planTidy(doc: ArchDocument, ids: readonly ID[], whole: boolean, weights: TidyWeights = TIDY_WEIGHTS): TidyPlan {
-  const set = [...new Set(ids)].filter((id) => !!doc.edges[id] && !isLoop(doc.edges[id])).sort()
+  const { isBand } = readSankeys(doc)
+  const set = [...new Set(ids)].filter((id) => !!doc.edges[id] && !isLoop(doc.edges[id]) && !isBand(doc.edges[id])).sort()
   const ground = groundOf(doc, weights)
   const before = read(doc, ground)
 

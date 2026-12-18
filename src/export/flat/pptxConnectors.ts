@@ -1,16 +1,15 @@
-import type { ArrowHead, DashStyle } from '../../model/types'
+import type { ArrowHead } from '../../model/types'
 import { barFace, distance, endDirections, headSize, polylineLength, shortenPolyline, simplifyPolyline } from './connectors'
 import type { BarWay } from './connectors'
 import { piecesOf } from './halfShown'
 import type { Pt } from './path'
 import { freeformPoints } from './pptxShapes'
-import { addText, FIXED_LINES_SPARE, fontPoints, FREEFORM, hex, linePoints, percent, POINTS_PER_INCH, round, singleLine, textStyle, tightBox } from './pptxSlide'
+import { addText, DASH_TYPE, FIXED_LINES_SPARE, fontPoints, FREEFORM, hex, linePoints, percent, POINTS_PER_INCH, round, singleLine, textStyle, tightBox } from './pptxSlide'
 import type { LineProps, Mapping, Slide } from './pptxSlide'
 import type { FlatConnector, FlatHomeLoop, FlatLabel, FlatSign } from './types'
 
 /** Connectors, loops, the signs of connectors that say a logic and the connectors' labels on a diagram slide. */
 
-const DASH_TYPE: Record<DashStyle, NonNullable<LineProps['dashType']>> = { solid: 'solid', dashed: 'dash', dotted: 'sysDot' }
 /** PowerPoint's own line ends. It has none that is a bar: a bar is a short line of its own (`addBars` below). */
 const HEAD_TYPE: Record<ArrowHead, NonNullable<LineProps['endArrowType']>> = { none: 'none', arrow: 'triangle', dot: 'oval', bar: 'none' }
 /** True for an end that PowerPoint draws itself, on the short line that carries it. */

@@ -61,6 +61,12 @@ export const SANKEY_THEMES: ReadonlyMap<SankeyThemeWord, SankeyTheme> = new Map<
   ['one', { pale: false, deals: { all: 'teal' } }],
 ])
 
+/**
+ * On a dark canvas a band that wears a hue is drawn at least this strong: weaker, more than half of what is
+ * seen is the dark canvas, and orange is seen as brown.
+ */
+export const SANKEY_ON_DARK = { strength: 0.7 } as const
+
 /** How far the edge of a bar or a band stands from its fill toward the ink before it is made to read. */
 export const SANKEY_EDGE_TOWARD_INK = 0.35
 
@@ -80,6 +86,12 @@ export const SANKEY_PICTURE = {
   thinBand: 1,
   /** How far the words stand from their bar. */
   wordsAway: 6,
+  /**
+   * The words beside a bar: how high a letter is, a line as a share of that, from how many letter heights of
+   * bar on the name stands over the amount, how long a name may be before it is cut, and how far the plate
+   * under the words that lie over bands reaches past them.
+   */
+  words: { size: 14, line: 1.2, twoLinesFrom: 2.4, cutAt: 200, platePad: 3 },
   /** How thick the dashed outline of a picked band is. */
   pickedOutline: 2,
 } as const

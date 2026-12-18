@@ -1489,7 +1489,8 @@ const A_BREAKPOINT: FirstRows[] = [
   // Basic's data flow pauses at a breakpoint too: its own words find it there, greyed with nothing selected and none set.
   ...each('BASIC', A_GREYED_ROW_STAYS, { breakpoint: 'debug.breakpoint', break: 'debug.breakpoint', 'clear breakpoints': 'debug.breakpoints.clearAll', 'next breakpoint': 'debug.toBreakpoint' }, true),
   // A word of its second line alone takes no row of main's there: “here” is Approval gate and the start view, as it was.
-  { typed: 'here', state: 'BASIC', first: ['layer.hideHere', c('approval-gate'), 'view.startView'], listed: ['debug.breakpoint'], rule: HIDE_HERE_IS_ITS_TITLE },
+  // “What can be reached from here” ends in the same word: it stands behind the row whose whole title is asked for, greyed while no shape is selected.
+  { typed: 'here', state: 'BASIC', first: ['layer.hideHere', 'view.reachFrom', c('approval-gate')], greyed: ['view.reachFrom'], listed: ['view.startView', 'debug.breakpoint'], rule: HIDE_HERE_IS_ITS_TITLE },
   // THE TWO ROWS OF MAIN THE BREAKPOINT TURNS IN BASIC: its titles begin with “Set” and “Clear” and are the shortest that do, and Basic's list has no rule that holds a row back.
   // “Set start point” and “Set end point” came after: the row that led leads, and the two stand right under it (several that step aside for the row under
   // it), in Build as in Basic, with a shape selected too.
@@ -2801,6 +2802,17 @@ const DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE: readonly FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'datase', [c('aws-res-file-cache-s3-linked-datasets'), c('dataset')], DATA_PLATFORM_STEPS_ASIDE),
 ]
 
+/**
+ * THE TWO NODES OF AN ATTACK TREE (the pack "Threat modelling") LEAD FOR THEIR WHOLE NAMES. "and" and "node" alone lead with what they led with, and so
+ * does "or": each node stands behind while either word is typed alone (`THREAT` of ./stepsAside.ts). With "and node" or "or node" typed whole the row
+ * that stood first for the two words before the nodes came steps aside for the node and stands right under it.
+ */
+const A_NODE_LEADS_WHOLE = 'leads for its whole name, and the row that stood first for those two words before it came stands right under it'
+const THE_NODES_OF_AN_ATTACK_TREE: readonly FirstRows[] = [
+  ...inStates(['B0', 'BASIC'], 'and node', [c('threat-and'), 'insert.connected.north'], A_NODE_LEADS_WHOLE, { greyed: ['insert.connected.north'] }),
+  ...inStates(['B0', 'BASIC'], 'or node', [c('threat-or'), 'insert.roundedBox'], A_NODE_LEADS_WHOLE),
+]
+
 export const FIRST_ROWS: readonly FirstRows[] = [
   ...ALL_LAYERS_PUT_BACK,
   ...HIDING_A_LAYER_HERE,
@@ -2821,6 +2833,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...A_QUESTIONS_OPENING_WORDS,
   ...A_SHAPE_CONNECTED_TO_ITSELF,
   ...A_TABLE_AMONG_THE_SHAPES, ...MEASURES_UNDER_A_COMMAND, ...PROGRAMS_UNDER_A_COMMAND, ...DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE,
+  ...THE_NODES_OF_AN_ATTACK_TREE,
   ...BASIC,
   ...EVERYDAY_WORDS,
   ...FILES_FOR_A_MESSAGE,

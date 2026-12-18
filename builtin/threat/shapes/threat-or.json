@@ -1,0 +1,11 @@
+{
+  "name": "OR node",
+  "label": "OR",
+  "hint": "A goal of an attack tree that any one way under it reaches",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#2fc55e", "fontSize": 15, "bold": true },
+  "size": { "width": 150, "depth": 90 },
+  "run": { "role": "none" },
+  "order": 4664
+}

@@ -6,7 +6,7 @@ import type { FlowPacket } from '../../sim/engine'
 import type { FlowTopology } from '../../sim/topology'
 import { createConnectorFade, FAINTEST } from './flowFade'
 import type { ConnectorFade } from './flowFade'
-import { routeTable, sampleBetween, sampleRoute } from './routeTable'
+import { routeTable, sampleBetween, sampleRoute, shiftAcross } from './routeTable'
 import type { RouteTable } from './routeTable'
 
 /**
@@ -219,12 +219,28 @@ function unit(value: number): number {
 /**
  * Writes where fraction `t` of a route is into `point`: by true distance, by distance in plan (`flat`, when the
  * view is the flat one from above), or by a distance `plan` of the way from the first to the second, which is
- * a place on the route like the other two.
+ * a place on the route like the other two. On the band of a Sankey the point is then moved `aside`: that share
+ * of the way from the middle line of the band to its edge (`placeAcross`); 0 leaves it on the line.
  */
-function locate(table: RouteTable, flat: RouteTable | null, plan: number, t: number): void {
+function locate(table: RouteTable, flat: RouteTable | null, plan: number, t: number, aside: number): void {
   if (!flat) sampleRoute(table, t, point, 0)
   else if (plan >= 1) sampleRoute(flat, t, point, 0)
   else sampleBetween(table, plan, t, point, 0)
+  if (aside !== 0) shiftAcross(table, t, aside, point, 0)
+}
+
+/** The numbers 1, 2, 3 … times this, each less its whole part, fall evenly between 0 and 1, however many they are. */
+const GOLDEN_SHARE = (Math.sqrt(5) - 1) / 2
+
+/**
+ * Where a dot rides across its band, as a share of the way from the middle line to an edge (below nought,
+ * toward the other edge). The side comes from the dot's own number and nothing else, so a dot has its place in
+ * every frame and in every replay, and dots sent one after another lie well apart: the stream is as wide as
+ * the band. The centre of a dot stays its radius inside the edge; on a band no wider than a dot it rides the
+ * middle.
+ */
+function placeAcross(id: number, radius: number, reach: number): number {
+  return radius < reach ? (((id * GOLDEN_SHARE) % 1) * 2 - 1) * (1 - radius / reach) : 0
 }
 
 /**
@@ -268,6 +284,8 @@ export function writePackets(
   let uniform = true
   let fromY = 0
   let climb = 0
+  // Half the width of the band of a Sankey that the connector is; 0 for any other connector.
+  let halfWidth = 0
 
   for (const packet of packets) {
     if (spheres >= capacity) break
@@ -278,6 +296,7 @@ export function writePackets(
       table = route ? routeTable(route) : null
       flat = table && plan > 0 ? table.plan : null
       length = table ? table.length : 0
+      halfWidth = table ? table.reach : 0
       unitsPerSecond = (topology.edges.get(edgeId)?.speed ?? 0) * topology.speed
       if (table && flat) {
         // Seen from above the trip is as long as the line in plan, and takes the same time: it looks slower.
@@ -306,7 +325,8 @@ export function writePackets(
       continue
     }
 
-    locate(table, flat, plan, packet.t)
+    const aside = halfWidth > 0 ? placeAcross(packet.id, packet.size, halfWidth) : 0
+    locate(table, flat, plan, packet.t, aside)
     let strength = fromStrength
     let shrink = fromScale
     if (!uniform) {
@@ -326,7 +346,8 @@ export function writePackets(
     }
 
     let size = packet.size
-    if (view) {
+    // A dot of a band is a fixed amount at a fixed size: grown, a thin band would read as a wide stream.
+    if (view && halfWidth === 0) {
       const depth = view.flat
         ? 1
         : Math.max(1, (point[0] - eyeX) * forwardX + (point[1] - eyeY) * forwardY + (point[2] - eyeZ) * forwardZ)
@@ -398,7 +419,7 @@ export function writePackets(
       // The trail comes out of the shape with the packet: no dots before the start of the connector.
       if (behind > travelled) break
       const fade = 1 - k / (trail + 1)
-      locate(table, flat, plan, packet.t + (backwards * behind) / length)
+      locate(table, flat, plan, packet.t + (backwards * behind) / length, aside)
       g = glows * 4
       glowCenters[g] = point[0]
       glowCenters[g + 1] = point[1] + lift

@@ -83,6 +83,20 @@ describe('describeChanges', () => {
     ])
   })
 
+  it('says that the outline of a shape was turned to dashes or dots, or back to a solid line, and counts the shapes where many changed', () => {
+    const dash = (to: 'solid' | 'dashed' | 'dotted'): Op[] => [{ op: 'updateShape', shape: 'Web app', style: { dash: to } }]
+    const dashed = applyOps(base(), dash('dashed')).doc
+    expect(changes(dash('dashed'))).toEqual(['changed the outline style of n1 "Web app" to dashed'])
+    expect(changes(dash('dotted'), dashed)).toEqual(['changed the outline style of n1 "Web app" to dotted'])
+    expect(changes(dash('solid'), dashed)).toEqual(['changed the outline style of n1 "Web app" to solid'])
+    expect(changes(dash('dashed'), dashed)).toEqual([])
+    expect(changes(dash('solid'))).toEqual([])
+    const many = applyOps(base(), Array.from({ length: 9 }, (_, at): Op => ({ op: 'addShape', label: `Step ${at}` }))).doc
+    const all = (to: 'solid' | 'dashed'): Op[] => [{ op: 'updateWhere', shapes: {}, set: { style: { dash: to } } }]
+    expect(changes(all('dashed'), many)).toEqual(['changed the outline style of 12 shapes to dashed'])
+    expect(changes(all('solid'), applyOps(many, all('dashed')).doc)).toEqual(['changed the outline style of 12 shapes to solid'])
+  })
+
   it('says a label that a person dragged along its line; one whose text was emptied is said as the label’s change alone', () => {
     const from = base()
     const placed = (share: number | undefined, label = 'calls'): ArchDocument => {

@@ -4,6 +4,8 @@ import type { ArchDocument, DiagramContent, ID } from '../model/types'
 import { readingsOf } from './crossings'
 import type { Reading } from './crossings'
 import { crossingRows } from './rules/crossing'
+import { skipsRows } from './rules/skips'
+import { storeRows } from './rules/store'
 
 /**
  * The list of what a threat model shows: what was read as a trust boundary, and one row for each thing that
@@ -31,7 +33,7 @@ export interface ThreatRow {
 /** One diagram of a document as a rule reads it. */
 export interface Drawing {
   diagramId: ID | null
-  content: Pick<DiagramContent, 'nodes' | 'edges'>
+  content: Pick<DiagramContent, 'nodes' | 'edges' | 'layers'>
   reading: Reading
 }
 
@@ -56,7 +58,7 @@ export interface ThreatCheck {
 export const ROWS_BOUND = 100
 
 /** Every rule of the list, in the order in which the rows of one diagram are listed. */
-const RULES: readonly ((drawing: Drawing) => ThreatRow[])[] = [crossingRows]
+const RULES: readonly ((drawing: Drawing) => ThreatRow[])[] = [crossingRows, skipsRows, storeRows]
 
 const LEVELS: readonly ThreatRow['level'][] = ['warning', 'hint']
 

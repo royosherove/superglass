@@ -1,8 +1,9 @@
 import { mix } from '../../model/colors'
 import type { ArchDocument, Color, NodeItem } from '../../model/types'
+import { layerOutOfFocus } from '../../store/selectors'
 import { zonesRound } from '../handles/underPointer'
 import { DIMMED_OPACITY } from '../nodes/constants'
-import { layerOutOfFocus, sheetSurface } from '../stage/sheets/surface'
+import { sheetSurface } from '../stage/sheets/surface'
 import type { SheetsUI } from '../stage/sheets/surface'
 
 /**

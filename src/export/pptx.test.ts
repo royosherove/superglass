@@ -1580,3 +1580,40 @@ describe('the text of a connector in colours of its own, on a slide', () => {
     expect(label).toContain('<a:srgbClr val="FFEE66"/>')
   })
 })
+
+describe('a zone that says a dash, on a slide', () => {
+  const zones = (count: number, dash?: 'dashed' | 'dotted') =>
+    docWith(Array.from({ length: count }, (_, k) => createNode({ id: `zone${k}`, layerId: 'layer', kind: 'zone', x: (k % 50) * 400, z: Math.floor(k / 50) * 300, size: { width: 300, depth: 200 }, label: `Zone ${k}`, ...(dash && { style: { dash } }) })))
+  const diagramOf = async (doc: ArchDocument) => {
+    for (const node of Object.values(doc.nodes)) node.layerId = doc.layers[0].id
+    return (await deckOf(doc)).slides[1]
+  }
+
+  it.each([
+    ['dashed', 'dash'],
+    ['dotted', 'sysDot'],
+  ] as const)('%s: is its floor with no line and, over it, a frame with no fill in the dashes of PowerPoint (%s), as strong as a line', async (dash, preset) => {
+    const slide = await diagramOf(zones(1, dash))
+    expect(objects(slide).map((o) => o.name).filter((name) => name.startsWith('Zone 0'))).toEqual(['Zone 0', 'Zone 0 (dashes)'])
+    const floor = named(slide, 'Zone 0').xml
+    expect(floor).not.toContain('<a:prstDash')
+    expect(/<a:ln[^>]*>\s*<a:solidFill>/.test(floor)).toBe(false)
+    const frame = named(slide, 'Zone 0 (dashes)').xml
+    expect(frame).toContain(`<a:prstDash val="${preset}"/>`)
+    expect(frame).toContain('<a:custGeom>')
+    expect(/<a:ln[^>]*>\s*<a:solidFill><a:srgbClr val="[0-9A-F]{6}"><a:alpha val="90000"\/><\/a:srgbClr><\/a:solidFill>/.test(frame)).toBe(true)
+    expect(/<\/a:custGeom>\s*<a:noFill\/>/.test(frame)).toBe(true)
+  })
+
+  it('leaves a solid zone with its band and its solid line', async () => {
+    const slide = await diagramOf(zones(1))
+    expect(objects(slide).map((o) => o.name).filter((name) => name.startsWith('Zone 0'))).toEqual(['Zone 0 (wall)', 'Zone 0'])
+    expect(named(slide, 'Zone 0').xml).toContain('<a:ln')
+    expect(slide).not.toContain('<a:prstDash val="dash"/>')
+  })
+
+  it('writes 2,000 dashed zones in fewer letters than one and a half times the same zones solid', async () => {
+    const solid = (await diagramOf(zones(2000))).length
+    expect((await diagramOf(zones(2000, 'dashed'))).length).toBeLessThan(solid * 1.5)
+  })
+})

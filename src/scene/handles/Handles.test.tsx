@@ -212,6 +212,19 @@ describe('the handles of the picked loop', () => {
     expect(onStage().length).toBeGreaterThan(0)
   })
 
+  it('a selected shape that stands back while another stands out has no handles, and has them again when that ends', () => {
+    openLoop()
+    act(() => useUI.getState().select({ nodeIds: ['a'] }))
+    frame()
+    const own = onStage()
+    act(() => useUI.getState().setStandOut({ nodeIds: ['b'], edgeIds: [] }))
+    frame()
+    expect(onStage()).toEqual([])
+    act(() => useUI.getState().setStandOut(null))
+    frame()
+    expect(onStage()).toEqual(own)
+  })
+
   it('it has none in front of a room, none where its layer is locked, and none where nothing of it is drawn', () => {
     openLoop()
     act(() => useUI.setState({ presenting: true }))

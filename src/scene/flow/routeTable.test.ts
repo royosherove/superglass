@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { RoutedEdge } from '../../geometry/routeTypes'
+import { bandBetween, bandPoint } from '../../geometry/sankeyBand'
 import type { Vec3 } from '../../model/types'
 import { straightRoute } from '../../sim/testkit'
-import { buildRouteTable, routeTable, sampleBetween, sampleRoute } from './routeTable'
+import { buildRouteTable, routeTable, sampleBetween, sampleRoute, shiftAcross } from './routeTable'
+import { bandRouteBetween } from './testkit'
 
 /** An L-shaped route: 100 units along X, then 100 units along Z. */
 function corner(): RoutedEdge {
@@ -194,5 +196,81 @@ describe('route tables', () => {
     const out = new Float32Array(3)
     sampleRoute(table, 0.5, out, 0)
     expect(out[0]).toBeCloseTo(5e5, -1)
+  })
+})
+
+describe('the table of a band of a Sankey', () => {
+  /** A band 40 wide that runs 240 along the flow and 120 across it, on one height. */
+  const from = { x: 0, y: 3, z: 0 }
+  const to = { x: 240, y: 3, z: 120 }
+  const table = buildRouteTable(bandRouteBetween('band', from, to, 40))
+  const step = (i: number) => [table.across![i * 2], table.across![i * 2 + 1]]
+
+  it('carries the step from the middle line to the edge of the band at each of its points: half the width, square to the line', () => {
+    expect(table.reach).toBe(20)
+    expect(table.across).toHaveLength((table.segments + 1) * 2)
+    // The band leaves its bar level and lands level: there the edge lies straight across the flow.
+    expect(step(0)[0]).toBeCloseTo(0, 3)
+    expect(step(0)[1]).toBeCloseTo(20, 3)
+    expect(step(table.segments)[0]).toBeCloseTo(0, 3)
+    expect(step(table.segments)[1]).toBeCloseTo(20, 3)
+    for (let i = 0; i <= table.segments; i++) expect(Math.hypot(...step(i))).toBeCloseTo(20, 3)
+    // Midway it slants toward +z, so the edge toward +z lies back along the flow.
+    const [x, z] = step(table.segments / 2)
+    expect(x).toBeLessThan(-5)
+    expect(z).toBeLessThan(19)
+  })
+
+  it('moves a point to its share of the width, where the band itself has that share', () => {
+    const band = bandBetween(from, to, 40)
+    const out = new Float32Array(4)
+    for (const t of [0, 0.2, 0.5, 0.77, 1]) {
+      for (const share of [-1, -0.4, 0, 0.6, 1]) {
+        sampleRoute(table, t, out, 1)
+        shiftAcross(table, t, share, out, 1)
+        const there = bandPoint(band, t, share)
+        expect(Math.hypot(out[1] - there.x, out[3] - there.z), `at ${t}, share ${share}`).toBeLessThan(0.25)
+        expect(out[2]).toBe(3)
+        expect(out[0]).toBe(0)
+      }
+    }
+  })
+
+  it('goes the simple way with a band that would fold: straight across the flow all along', () => {
+    const tight = { x: 60, y: 3, z: 200 }
+    expect(bandBetween(from, tight, 80).simple).toBe(true)
+    const folded = buildRouteTable(bandRouteBetween('band', from, tight, 80))
+    for (let i = 0; i <= folded.segments; i++) expect([folded.across![i * 2], folded.across![i * 2 + 1]]).toEqual([0, 40])
+  })
+
+  it('has one step for every tilt: a band that steps down is, share for share, the flat band seen from above', () => {
+    const down = buildRouteTable(bandRouteBetween('band', { x: 0, y: 83, z: 0 }, to, 40))
+    const tilted = new Float32Array(3)
+    const between = new Float32Array(3)
+    const above = new Float32Array(3)
+    for (const t of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+      sampleRoute(down, t, tilted, 0)
+      sampleBetween(down, 0.5, t, between, 0)
+      sampleRoute(down.plan!, t, above, 0)
+      expect(Math.hypot(between[0] - tilted[0], between[2] - tilted[2]), `halfway at ${t}`).toBeLessThan(0.25)
+      expect(Math.hypot(above[0] - tilted[0], above[2] - tilted[2]), `from above at ${t}`).toBeLessThan(0.25)
+    }
+    expect(down.plan!.across).toBeNull()
+  })
+
+  it('is carried by no other route, which is asked for the same points as ever', () => {
+    let asked = 0
+    const plain = corner()
+    const built = buildRouteTable({ ...plain, pointAt: (t) => (asked++, plain.pointAt(t)) })
+    expect(built.across).toBeNull()
+    expect(built.reach).toBe(0)
+    expect(asked).toBe(built.segments + 1)
+  })
+
+  it.each([0, -4, Number.NaN, Number.POSITIVE_INFINITY])('is not carried by a route whose reach is %s', (reach) => {
+    const built = buildRouteTable({ ...bandRouteBetween('band', from, to, 40), reach })
+    expect(built.across).toBeNull()
+    expect(built.reach).toBe(0)
+    expect(built.segments).toBeGreaterThan(0)
   })
 })

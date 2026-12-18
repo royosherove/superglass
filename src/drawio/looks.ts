@@ -41,15 +41,19 @@ function wordsOf({ kind, concept, cell: { style } }: Shape): Kept {
 }
 
 /**
- * The colour of a connector, which is that of its line, or of its body where the file draws it filled and names a
- * fill: kept unless it is a colour of ink, where it is read on the canvas as a line, and as words where the
- * connector has a label. A connector has one colour: the rim of a filled one is not kept.
+ * The colour of a connector: that of its body where the file draws it filled and its fill is kept, else that of
+ * its line, which is the rim of a filled one. Each is kept unless it is a colour of ink, where it is read on the
+ * canvas as a line, and as words where the connector has a label. A connector has one colour. `unseen`: none is
+ * kept, and one that the file names does not read.
  */
 function lineOf(style: Style, labelled: boolean): Kept {
-  const said = (style.filledLine && style.fill) || style.line
-  if (!said || isInk(said)) return NOT_KEPT
-  const seen = reads(said, CANVAS, labelled ? 'words' : 'line')
-  return { colour: seen ? said : '', unseen: !seen }
+  let unseen = false
+  for (const said of [style.filledLine ? style.fill : '', style.line]) {
+    if (!said || isInk(said)) continue
+    if (reads(said, CANVAS, labelled ? 'words' : 'line')) return { colour: said, unseen: false }
+    unseen = true
+  }
+  return { colour: '', unseen }
 }
 
 /** A shape whose words the file draws in a colour that a person could not read on what they stand on: counted, and drawn in the app's ink. */

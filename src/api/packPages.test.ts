@@ -2,13 +2,13 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { anchorsOf } from '../../scripts/name-guard.mjs'
-import { defaultShapeTheme, isOfficialArt, packArtIds, packArtwork, registerPackPictures, themeArtId } from '../art/registry'
+import { defaultShapeTheme, isOfficialArt, packArtIds, packArtwork, packPictureId, registerPackPictures, themeArtId } from '../art/registry'
 import { KEPT, picturesShownBy } from '../art/testing/setSizes'
 import { wearsPictureOf } from '../art/wears'
 import { CONCEPTS } from '../model/defaults'
 import type { ConceptSpec } from '../model/defaults'
 import { GOES_WITH } from '../model/goesWith'
-import { packFacts, setFacts, shapesShown } from '../model/packFacts'
+import { OWN_PICTURE, packFacts, setFacts, shapesShown } from '../model/packFacts'
 import type { PackFacts, SetFacts, ShapeFacts } from '../model/packFacts'
 import { asText, packForTools, packPage, packsList, setForTools, setPage, WRITES_THE_PAGES } from './packPage'
 
@@ -222,7 +222,7 @@ describe('what a page says of a pack, from the files that ship', () => {
 
   it('says once that every shape takes no part in a run where each that is no zone says so, and names no zone of the pack apart: nobody expects a zone to work', () => {
     const page = packPage(pack('threat'))
-    expect(pack('threat').shapes.filter((one) => one.zone).map((one) => one.takesNoPart)).toEqual([true])
+    expect(pack('threat').shapes.filter((one) => one.zone).map((one) => one.takesNoPart)).toEqual([true, true])
     expect(page).toContain('\nEvery shape here takes no part when a diagram runs.\n')
     expect(page).not.toContain('Takes no part when a diagram runs.')
   })
@@ -240,10 +240,11 @@ describe('what a page says of a pack, from the files that ship', () => {
 describe('what a page says of an icon set, from the files that ship', () => {
   const set = (id: string): SetFacts => SETS.find((one) => one.id === id) as SetFacts
   const drawn = new Set(packArtIds())
-  /** The ways a set draws a shape, each true or false: its own picture, a worn one or a tile made from the shape's file, a region, an outline, AWS's icon. */
+  /** The ways a set draws a shape, each true or false: its own picture, a worn one or a tile made from the shape's file, a region, an outline, the picture of the shape's pack, AWS's icon. */
   const ways = (one: SetFacts, shape: ConceptSpec): boolean[] => {
     const own = drawn.has(`${one.id}/${shape.id}`)
-    return [own, !own && wearsPictureOf(shape.id) !== undefined, shape.kind === 'zone', shape.kind !== 'zone' && shape.plain === true, isOfficialArt(themeArtId(one.id, shape.id))]
+    const ofItsPack = shape.kind !== 'zone' && packPictureId(shape.id) !== null
+    return [own, !own && wearsPictureOf(shape.id) !== undefined, shape.kind === 'zone', shape.kind !== 'zone' && shape.plain === true && !ofItsPack, ofItsPack, isOfficialArt(themeArtId(one.id, shape.id))]
   }
 
   it('counts the shapes that a set draws with a picture of its own as the registry lists them', () => {
@@ -251,7 +252,7 @@ describe('what a page says of an icon set, from the files that ship', () => {
     expect(SETS.every((one) => one.pictures > 0)).toBe(true)
   })
 
-  it('draws every shape of the catalogue in one of the six ways that a set’s page says: its own picture, a tile made from the shape’s file, a worn picture, a region, an outline or AWS’s icon', () => {
+  it('draws every shape of the catalogue in one of the seven ways that a set’s page says: its own picture, a tile made from the shape’s file, a worn picture, a region, an outline, the picture of the shape’s pack or AWS’s icon', () => {
     for (const one of SETS) {
       expect(CONCEPTS.filter((shape) => ways(one, shape).filter(Boolean).length !== 1).map((shape) => `${one.id}/${shape.id}`)).toEqual([])
       const worn = CONCEPTS.filter((shape) => ways(one, shape)[1]).length
@@ -433,6 +434,16 @@ Two shapes to try a pack with.
     expect(page).toContain('- These 3 look the same in every [icon set](../README.md#an-icon-set): 2 are plain outlines with their names, and no set has a picture of the zone.')
   })
 
+  it('says of a pack whose shapes are plain, drawn by the pack or a zone how many are which, and nothing where a set draws one of them', () => {
+    const drawn = planners(2).map((one) => ({ ...one, outline: OWN_PICTURE }))
+    const plain = planners(4).slice(2).map((one) => ({ ...one, plain: true }))
+    const alike = (shapes: ShapeFacts[]): string[] => packForTools({ ...hello, shapes }, 'Add one.').split('\n\n').filter((part) => part.includes('icon set'))
+    expect(alike([...plain, ...drawn, room])).toEqual(["These 5 look the same in every icon set: 2 are plain outlines with their names, 2 are the pack's own pictures, and no set has a picture of the zone."])
+    expect(alike([...plain, drawn[0]])).toEqual(["These 3 look the same in every icon set: 2 are plain outlines with their names, and 1 is the pack's own picture."])
+    expect(alike(drawn)).toEqual(["In every icon set these 2 are the pack's own pictures."])
+    expect(alike([...drawn, ...planners(3).slice(2)])).toEqual([])
+  })
+
   it('says once over the shapes what every shape shares, and at no shape then', () => {
     const page = packPage({ ...hello, shapes: planners(3), groups: ['Agents'] })
     expect(page).toContain('\n## Shapes\n\nEvery shape here has the same outline: cloud. Every shape here starts work when a diagram runs.\n\n- **One** (`one`): Breaks a goal into steps.\n  - Also found in the app by: plan.\n')
@@ -535,8 +546,8 @@ shape's size can change with its picture: run \`superglass check <diagram>\` aft
 
 - It has a picture of its own for 3 shapes, one file a shape: \`iconSet/<shape id>.svg\`.
 - No set has a picture of a zone: a zone looks the same in every set. A shape that its pack's page calls a plain outline is drawn as that outline, with its
-  name. A shape that stands for an AWS service, or for a part of one, is drawn with AWS's own icon of that service: the 4 files that \`iconSet/\` holds for such
-  shapes are never shown.
+  name, and one that the page calls its own picture as that picture. A shape that stands for an AWS service, or for a part of one, is drawn with AWS's own icon
+  of that service: the 4 files that \`iconSet/\` holds for such shapes are never shown.
 - Every other shape is drawn with the set's picture of the shape most like it. By pack: 2 of Hello pack, 1 of Agents.
 
 What a shape means is on the page of its pack: [The packs](../README.md#the-packs).
@@ -681,7 +692,7 @@ An icon set changes how the shapes of a diagram look. A diagram has one set at a
 What it draws
 
 - It has a picture of its own for 3 shapes.
-- No set has a picture of a zone: a zone looks the same in every set. A shape that its pack's page calls a plain outline is drawn as that outline, with its name. A shape that stands for an AWS service, or for a part of one, is drawn with AWS's own icon of that service.
+- No set has a picture of a zone: a zone looks the same in every set. A shape that its pack's page calls a plain outline is drawn as that outline, with its name, and one that the page calls its own picture as that picture. A shape that stands for an AWS service, or for a part of one, is drawn with AWS's own icon of that service.
 - Every other shape is drawn with the set's picture of the shape most like it. By pack: 2 of Hello pack.
 
 What a shape means is on the page of its pack: ask for the list.`)

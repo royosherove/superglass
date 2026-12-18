@@ -27,6 +27,11 @@ function isRegion(entry: LibraryEntry): boolean {
   return conceptById(entry.id)?.kind === 'zone'
 }
 
+/** Every concept that is drawn as a region, as the Library lists them: what a zone can change to (ui/turnInto). */
+export function regionsOffered(themeId: string): LibraryEntry[] {
+  return libraryEntries(CONCEPTS, CONCEPT_GROUPS, themeId).filter(isRegion)
+}
+
 /**
  * Every concept and every basic shape that can hold a diagram: all but zones (the basic one and each concept
  * that is drawn as one), text, note and picture. The basic shapes come last, or first in Basic. `leftOut`:

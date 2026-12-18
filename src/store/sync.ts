@@ -2,7 +2,7 @@ import { scenariosOf } from '../model/factory'
 import { homeLoopResponds, homeLoopsOf } from '../model/homeLoop'
 import type { ArchDocument, EdgeItem, ID } from '../model/types'
 import { useDoc } from './docStore'
-import { isLayerInert, isNodeShown } from './selectors'
+import { isLayerInert, isNodeShown, layerInert } from './selectors'
 import { useUI } from './uiStore'
 import type { EditingTarget, UIState } from './uiStore'
 
@@ -58,7 +58,7 @@ function diagramKey(doc: ArchDocument): string {
 const inertIn =
   (ui: Pick<UIState, 'focusLayerIds' | 'ghostLayerIds'>) =>
   (layerId: ID): boolean =>
-    (ui.focusLayerIds.length > 0 && !ui.focusLayerIds.includes(layerId)) || ui.ghostLayerIds.includes(layerId)
+    layerInert(ui, layerId)
 
 /**
  * Keeps UI state consistent with the document after any change (including undo/redo and loading a file):
@@ -206,7 +206,7 @@ export function startStoreSync(): () => void {
     if (otherDocument) {
       remembered.clear()
       // Another document: its own first scenario, not one that happens to share an id with the last one's. Nor a loop that does.
-      patchUI({ scenarioId: null, pickedHomeLoopId: null })
+      patchUI({ scenarioId: null, pickedHomeLoopId: null, standOut: null })
     }
     // A different diagram came onto the stage (a shape was exploded, or its diagram closed): nothing that was
     // selected, hovered, edited or focused belongs to it. How its own layers were left is put back.
@@ -231,6 +231,7 @@ export function startStoreSync(): () => void {
         editing: null,
         renamingDiagram: false,
         focusLayerIds: [],
+        standOut: null,
         ghostLayerIds: [],
         pinnedLayerId: null,
         shownNodeIds: null,

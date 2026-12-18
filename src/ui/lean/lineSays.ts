@@ -62,6 +62,8 @@ export interface Standing {
   undo: unknown
   /** It was given "Undo", whether or not the button still stands: an undo or a redo takes it. */
   gaveUndo: boolean
+  /** The id of the command that the saying offers, a button beside it while that command can run; absent where it offers none. */
+  action?: string
 }
 
 /** A saying that a pop-up showed, as far as the hearer knows: it may come to the right at a crossing to the line. */
@@ -127,6 +129,8 @@ export interface Heard {
   past: unknown
   /** The label of Undo's key as the registry prints it now. */
   undoKey: string | undefined
+  /** The id of the command that the message offers, where it offers one. */
+  action?: string
   /** Whether a message says anew what one that is up said (persistence's own answer). */
   saysAnew: (message: string, up: string) => boolean
   /** The pop-ups' list was on the page, to say it to a screen reader. */
@@ -224,7 +228,7 @@ export function heard(was: Said, h: Heard): Step {
   if (stands && stands.key !== key) replaced(said, deeds)
   else if (stands && stands.id !== h.id) deeds.forget.push(stands.id)
   const undo = h.tone !== 'error' && h.stepped && namesUndo(h.asSaid, h.undoKey) ? h.past : null
-  return [capped({ ...said, standing: { key, id: h.id, turn: h.turn, order, undo, gaveUndo: undo !== null } }), deeds]
+  return [capped({ ...said, standing: { key, id: h.id, turn: h.turn, order, undo, gaveUndo: undo !== null, ...(h.action !== undefined && { action: h.action }) } }), deeds]
 }
 
 /** The turn of the last hearings has ended: a plain saying of it that does not stand never stood in sight, and is not read. */

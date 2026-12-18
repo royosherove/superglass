@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { contentOf } from '../model/diagrams'
+import { threatsByTrust } from '../samples/bikeShare/threatsByTrust'
 import { checkThreatModel, ROWS_BOUND } from './check'
 import { made } from './testing'
 import type { Made } from './testing'
@@ -53,6 +54,14 @@ describe('the check of a threat model', () => {
       ['inside', '"clerk" to "key" crosses "vault" and does not say how it travels.'],
     ])
     expect(unlisted).toBe(0)
+  })
+
+  it('lists the rows of every rule: the example of trust storeys', () => {
+    expect(checkThreatModel(threatsByTrust()).rows.map((row) => [row.level, row.code])).toEqual([
+      ['warning', 'level-skipped'],
+      ['hint', 'crossing-words'],
+      ['hint', 'store-outside-unmarked'],
+    ])
   })
 
   it('a drawing with no trust boundary has no row', () => {

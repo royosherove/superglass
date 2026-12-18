@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { lookGround, LOOKS } from '../look/palette'
-import { contrast, inkFor, isHexColor, mix } from './colors'
+import { contrast, inkFor, isDark, isHexColor, mix, parseHex } from './colors'
 import { BACKGROUNDS, PALETTE, swatch } from './defaults'
-import { bandSeen, sankeyColours, sankeyColoursOf } from './sankeyColours'
-import { SANKEY_PUSH, SANKEY_READS, SANKEY_STYLES, SANKEY_THEMES } from './sankeyStyle'
+import { bandSeen, bandStrengthOn, sankeyColours, sankeyColoursOf } from './sankeyColours'
+import { SANKEY_HUES, SANKEY_ON_DARK, SANKEY_PUSH, SANKEY_READS, SANKEY_STYLES, SANKEY_THEMES, sankeyStyleOf } from './sankeyStyle'
 
 /** The five canvases and the grounds of the looks. */
 const CANVASES: [string, string][] = [...BACKGROUNDS.map((one): [string, string] => [one.name, one.color]), ...LOOKS.map((look): [string, string] => [look, lookGround(look)])]
@@ -29,7 +29,7 @@ describe('the colours of a Sankey as drawn', () => {
           expect(contrast(drawn.bar, canvas), `the bar of ${said}`).toBeGreaterThanOrEqual(theme === 'pastel' ? SANKEY_READS.wash : SANKEY_READS.bar)
           expect(contrast(drawn.edge, canvas), `the edge of ${said}`).toBeGreaterThanOrEqual(SANKEY_READS.bar)
           expect(contrast(drawn.words, canvas), `the words of ${said}`).toBeGreaterThanOrEqual(SANKEY_READS.words)
-          expect(contrast(bandSeen(drawn.band, canvas, style.bandStrength), canvas), `the band of ${said}`).toBeGreaterThanOrEqual(SANKEY_READS.wash)
+          expect(contrast(bandSeen(drawn.band, canvas, bandStrengthOn(style, canvas)), canvas), `the band of ${said}`).toBeGreaterThanOrEqual(SANKEY_READS.wash)
         }
       }
     }
@@ -88,6 +88,41 @@ describe('the colours of a Sankey as drawn', () => {
     const asked = Object.freeze({ theme: 'pastel', style: 'ribbons', fill: '#FFD23F', canvas: '#FFF' })
     sankeyColours(asked)
     expect(asked).toEqual({ theme: 'pastel', style: 'ribbons', fill: '#FFD23F', canvas: '#FFF' })
+  })
+
+  it('has dark and light canvases to hold a band on', () => {
+    expect(CANVASES.filter(([, canvas]) => isDark(canvas)).length).toBeGreaterThanOrEqual(3)
+    expect(CANVASES.filter(([, canvas]) => !isDark(canvas)).length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('shows a band on a dark canvas as the hue of its bar and nothing of the canvas, for the nine hues', () => {
+    const style = sankeyStyleOf('ribbons')
+    expect(SANKEY_HUES).toHaveLength(9)
+    for (const [name, canvas] of CANVASES.filter(([, one]) => isDark(one))) {
+      const strength = bandStrengthOn(style, canvas)
+      for (const hue of SANKEY_HUES) {
+        const seen = parseHex(bandSeen(sankeyColours({ fill: hue, canvas }).band, canvas, strength))
+        const bar = parseHex(hue)
+        for (const channel of ['r', 'g', 'b'] as const) expect(Math.abs(seen[channel] - bar[channel] * strength), `${channel} of ${hue} on ${name}`).toBeLessThanOrEqual(1)
+      }
+    }
+  })
+
+  it('draws a band on a dark canvas strong enough for its hue, and never weaker than its style', () => {
+    for (const [, canvas] of CANVASES.filter(([, one]) => isDark(one))) {
+      for (const style of SANKEY_STYLES.values()) {
+        const hueless = style.bandFrom === 'ink'
+        expect(bandStrengthOn(style, canvas)).toBe(hueless ? style.bandStrength : Math.max(style.bandStrength, SANKEY_ON_DARK.strength))
+      }
+    }
+  })
+
+  it('draws a band on a light canvas as strong as its style says and in its hue as it is', () => {
+    const blue = swatch('blue')
+    for (const [, canvas] of CANVASES.filter(([, one]) => !isDark(one))) {
+      for (const style of SANKEY_STYLES.values()) expect(bandStrengthOn(style, canvas)).toBe(style.bandStrength)
+      expect(sankeyColours({ fill: blue, canvas }).band).toBe(blue)
+    }
   })
 
   it('sees a band of full strength as it is and a band of none as the canvas', () => {

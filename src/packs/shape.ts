@@ -4,7 +4,7 @@ import { cutTo, jsonOf, oneLine } from '../model/line'
 import { RUN_FIELDS } from '../model/runRow'
 import type { OutcomesRule, RunSaid } from '../model/runRow'
 import { SIM_FIELDS } from '../model/simRow'
-import type { Color, NodeSim, Size3 } from '../model/types'
+import type { Color, NodeSim, ShapeDash, Size3 } from '../model/types'
 import { NAME } from '../name.mjs'
 
 /**
@@ -55,7 +55,7 @@ export interface ShapeSaid<Kind extends string, Group extends string> {
   /** The name under a new shape: the file's `label`, or its name where it gives none. */
   label: string
   hint: string
-  style?: { fill?: Color; opacity?: number; strokeWidth?: number; fontSize?: number; bold?: boolean }
+  style?: { fill?: Color; stroke?: Color; dash?: ShapeDash; opacity?: number; strokeWidth?: number; fontSize?: number; bold?: boolean }
   size?: Partial<Size3>
   /** The settings of its data flow in which it differs from any other shape. */
   sim?: Partial<NodeSim>
@@ -92,10 +92,14 @@ const SHAPE_ID = /^[a-z0-9][a-z0-9-]*$/
 const SAID: readonly string[] = ['name', 'hint', 'kind', 'group', 'like', 'label', 'style', 'size', 'sim', 'glyph', 'words', 'run', 'order']
 /** The numbers a style can say, each from its least to its most: the bounds the validator holds a drawing's style to. */
 const STYLE_NUMBERS = { opacity: [0, 1], strokeWidth: [0, 100], fontSize: [1, 1000] } as const
-const STYLE: readonly string[] = ['fill', ...Object.keys(STYLE_NUMBERS), 'bold']
+/** The colours a style can say: what fills the shape and what its line is drawn in. */
+const STYLE_COLOURS = ['fill', 'stroke'] as const
+/** The dashes a style can say for the line of a zone. A solid line is said by leaving the word out. */
+const STYLE_DASHES: readonly ShapeDash[] = ['dashed', 'dotted']
+const STYLE: readonly string[] = [...STYLE_COLOURS, 'dash', ...Object.keys(STYLE_NUMBERS), 'bold']
 const AWS: readonly string[] = ['category', 'short']
 const SIDES = ['width', 'depth', 'height'] as const
-const FILL = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
+const COLOUR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
 const MOST_WORDS = 120
 /**
  * How many sentences of one kind the reader writes of one file: the door shows this many and counts the rest
@@ -163,10 +167,16 @@ function styleOf(raw: Raw, faults: string[], left: string[]): ShapeSaid<string, 
   const value = objectOf(raw, 'style', '{ "fill": "#8e47ff" }', faults)
   if (value === undefined) return undefined
   const style: NonNullable<ShapeSaid<string, string>['style']> = {}
-  const fill = own(value, 'fill')
+  const dash = own(value, 'dash')
   const bold = own(value, 'bold')
-  if (typeof fill === 'string' && FILL.test(fill)) style.fill = fill
-  else if (fill !== undefined) faults.push(`"style.fill" must be a colour like "#8e47ff"; it is ${describe(fill)}.`)
+  for (const key of STYLE_COLOURS) {
+    const said = own(value, key)
+    if (typeof said === 'string' && COLOUR.test(said)) style[key] = said
+    else if (said !== undefined) faults.push(`"style.${key}" must be a colour like "#8e47ff"; it is ${describe(said)}.`)
+  }
+  const dashes = STYLE_DASHES.find((one) => one === dash)
+  if (dashes !== undefined) style.dash = dashes
+  else if (dash !== undefined) faults.push(`"style.dash" must be "dashed" or "dotted"; it is ${describe(dash)}.`)
   for (const key of Object.keys(STYLE_NUMBERS) as (keyof typeof STYLE_NUMBERS)[]) {
     const [least, most] = STYLE_NUMBERS[key]
     const said = own(value, key)

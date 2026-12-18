@@ -354,7 +354,7 @@ describe('the colours and the lines of a draw.io file', () => {
     expect(lost.leftOut).toEqual([{ kind: 'styles', count: 6 }])
   })
 
-  it('draws a connector as a curve where the file draws one, by the key curved or by the route that fans out; any other is the line with elbows that a new connector has', async () => {
+  it('draws a connector as a curve where the file says curved=1, as it says it last; any other is the line with elbows that a new connector has, also the route that fans out of its shape, which the file draws with straight pieces', async () => {
     const { edges, leftOut } = await lines(
       '',
       'curved=1;',
@@ -365,13 +365,17 @@ describe('the colours and the lines of a draw.io file', () => {
       'edgeStyle=orthogonalEdgeStyle;',
       'edgeStyle=elbowEdgeStyle;elbow=vertical;',
       'curved=1;curved=0;',
+      'edgeStyle=entityRelationEdgeStyle;curved=1;',
+      'curved=1;edgeStyle=entityRelationEdgeStyle;',
+      'edgeStyle=entityRelationEdgeStyle;curved=1;curved=0;',
+      'curved=0;edgeStyle=entityRelationEdgeStyle;',
     )
     expect(USUAL.routing).toBe('orthogonal')
-    expect(edges.map((edge) => edge.routing)).toEqual(['orthogonal', 'curved', 'curved', 'curved', 'orthogonal', 'orthogonal', 'orthogonal', 'orthogonal', 'orthogonal'])
+    expect(edges.map((edge) => edge.routing)).toEqual(['orthogonal', 'curved', 'orthogonal', 'curved', 'orthogonal', 'orthogonal', 'orthogonal', 'orthogonal', 'orthogonal', 'curved', 'curved', 'orthogonal', 'orthogonal'])
     expect(leftOut).toEqual([])
   })
 
-  it('gives a connector that the file draws filled the colour of its body, which is its fill, and not that of its rim; the fill of any other connector is not its colour, and a body is kept by the rule of a line', async () => {
+  it('gives a connector that the file draws filled the colour of its body, which is its fill, and where the fill is not kept that of its rim, by the rule of a line; the fill of any other connector is not its colour, and a filled one is counted only where neither is kept and one of the two does not read', async () => {
     const { edges, leftOut } = await lines(
       'shape=filledEdge;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=30;',
       'shape=filledEdge;strokeColor=#82b366;',
@@ -379,10 +383,16 @@ describe('the colours and the lines of a draw.io file', () => {
       'fillColor=#d5e8d4;strokeColor=#82b366;',
       'shape=filledEdge;fillColor=#ffffff;strokeColor=#82b366;',
       'shape=filledEdge;fillColor=#0b0f1a;strokeColor=#82b366;',
+      'shape=filledEdge;fillColor=#000000;strokeColor=#00ff00;',
+      'shape=filledEdge;fillColor=#808080;',
+      'shape=filledEdge;fillColor=#808080;strokeColor=#000000;',
+      'shape=filledEdge;fillColor=#0b0f1a;',
+      'shape=filledEdge;fillColor=#0b0f1a;strokeColor=#000000;',
+      'shape=filledEdge;fillColor=#ffffff;strokeColor=#0b0f1a;',
     )
-    expect(edges.map((edge) => edge.style.color)).toEqual(['#d5e8d4', '#82b366', '#82b366', '#82b366', 'auto', 'auto'])
+    expect(edges.map((edge) => edge.style.color)).toEqual(['#d5e8d4', '#82b366', '#82b366', '#82b366', '#82b366', '#82b366', '#00ff00', 'auto', 'auto', 'auto', 'auto', 'auto'])
     expect(edges[0].style.width).toBe(30)
-    expect(leftOut).toEqual([{ kind: 'styles', count: 1 }])
+    expect(leftOut).toEqual([{ kind: 'styles', count: 3 }])
   })
 
   it('keeps no width and no see-through of a style that lost a reference of XML, and counts the style as not read alone', async () => {

@@ -1,0 +1,13 @@
+{
+  "name": "Trust boundary line",
+  "label": "Boundary",
+  "hint": "A trust boundary drawn as a line that flows cross, in a process flow diagram",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#e5383b" },
+  "size": { "width": 40, "depth": 260 },
+  "words": "pfd divider",
+  "run": { "role": "none" },
+  "order": 4628
+}

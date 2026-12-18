@@ -57,7 +57,8 @@ async function wayOut(): Promise<LetGo | undefined> {
 
 /**
  * Escape, in order of what the person most likely wants out of: the drag or armed shape in progress, then a
- * tool other than Select, then adding to the selection, then the selection, then "show only", then a pinned
+ * tool other than Select, then adding to the selection, then the selection, then what stands out for a while
+ * (the rest of the drawing is whole again), then "show only", then a pinned
  * cut (the layers above one layer taken off the stage: every layer is shown again), and when none of those is
  * in the way, the diagram that is open inside a shape, which collapses back into it. One press does one of
  * these, never two. (Dialogs and the inline text editor take Escape themselves before it gets here, and
@@ -100,6 +101,11 @@ function cancel(): LetGo | undefined | Promise<LetGo | undefined> {
     leftByCollapse = null
     ui.clearSelection()
     return 'selection'
+  }
+  // What stands out for a while ends before "show only" does: it was asked for last, over whatever is shown.
+  if (ui.standOut !== null) {
+    ui.setStandOut(null)
+    return 'shown'
   }
   // A layer that the person hid themselves stays through this rung and the next: Escape lets go of one thing,
   // and they hid the layer to work under it. "Show everything" and the list on the stage bring it back.

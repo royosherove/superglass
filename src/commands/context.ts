@@ -44,10 +44,10 @@ export function keyHint(commandId: string): string {
  * Shows a toast, unless the very same message is already on screen: a held key or an impatient second press
  * should not stack copies of one sentence.
  */
-export function toast(message: string, tone?: 'info' | 'success' | 'error'): void {
+export function toast(message: string, tone?: 'info' | 'success' | 'error', action?: string): void {
   const ui = useUI.getState()
   if (ui.toasts.some((t) => t.message === message)) return
-  ui.toast(message, tone)
+  ui.toast(message, tone, action === undefined ? undefined : { action })
 }
 
 /** Who is told the words of a message that is taken back: the page, which may still show one the store has let go of (src/ui/Toasts.tsx). */

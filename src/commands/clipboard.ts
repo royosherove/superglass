@@ -1,15 +1,19 @@
 import { artworkShapeFromFile } from '../art/importSvg'
 import { saidName } from '../drop/words'
-import { copyTurned } from '../look/joins'
+import { copyTurned, joinsLook } from '../look/joins'
 import { shiftOnto } from '../model/copy'
 import { KINDS } from '../model/defaults'
 import { keepExplanations } from '../model/explanation'
 import { isMark, marksRead } from '../model/formatMarks'
+import { newId } from '../model/ids'
 import { isNodeEditable, layerElevation } from '../model/layers'
+import { SANKEY_LIMITS } from '../model/sankey'
+import { sankeyMade, withSankeyParts } from '../model/sankeyMade'
+import { readSankeyTable, SANKEY_TABLE_LIMITS } from '../model/sankeyTable'
 import type { ArchDocument, ID, Vec2 } from '../model/types'
 import { openFromFile, openFromText } from '../persistence'
 import { keepCarriedFiles } from '../remote/files'
-import { stagePoint } from '../scene/bridge'
+import { bridge, stagePoint } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
 import type { Fragment } from '../store/docStore'
 import { stands } from '../store/stands'
@@ -25,6 +29,7 @@ import {
   keepShown,
   keyHint,
   layerForNewShapes,
+  phaseForNew,
   pointerOnStage,
   revealNodes,
   selectedNodes,
@@ -32,6 +37,7 @@ import {
   transact,
 } from './context'
 import { copyOffset, pasteOffset } from './copyBeside'
+import { drawingFullOfSankeys, madeFromRows, tableTooLong } from './defs/sankeyWords'
 import { buildFragment, fragmentBounds, parseFragment, planPaste, retargetFragment, serializeFragment, withArrivingExplanations } from './fragment'
 import type { ClipboardFragment, LayerLook } from './fragment'
 import { addImageFromFile } from './images'
@@ -266,6 +272,107 @@ function addTextShape(raw: string): boolean {
   return true
 }
 
+/* ----------------------------------------------------------- a table, pasted */
+
+const { sankeys: MOST_SANKEYS } = SANKEY_LIMITS
+/** How many lines of a text past a bound are read to tell whether it is a table at all. */
+const HEAD_LINES = 20
+
+/** True where a text past a bound begins as a table does: only then is a person told why it became no Sankey. */
+function beginsAsTable(text: string): boolean {
+  const head = text.slice(0, SANKEY_TABLE_LIMITS.characters).split(/\r\n?|\n/, HEAD_LINES + 1)
+  return readSankeyTable(head.slice(0, HEAD_LINES).join('\n')).ok
+}
+
+/** The command that the message of a pasted Sankey offers. */
+export const PASTE_AS_TEXT = 'edit.pasteAsText'
+
+/** The text that the last paste made a Sankey from, with the drawing as it stood before that paste and after it. */
+let madeSankey: { text: string; before: ArchDocument; made: ArchDocument } | null = null
+
+/**
+ * A pasted table of from, to and amount becomes a Sankey on the layer for new shapes: its frame stands in the
+ * next free spot, its bars come in the look of the drawing and with the phase in hand, and the store settles
+ * their sizes and the sides of the bands in the one step that lays them. The bars and the bands are selected,
+ * the view takes the whole Sankey in, and a toast says how many rows it was made from and offers to paste the
+ * text as text instead; a row is named by its line, never by its words.
+ *
+ * A table past a bound (too long, or a drawing that is full of Sankeys) is a text shape, and a toast says why.
+ * @returns null where the text is to be a text shape; else whether the paste was answered, as `pasteText` says
+ */
+function addSankeyFromTable(text: string): boolean | null {
+  const read = readSankeyTable(text)
+  if (!read.ok) {
+    const past = read.why === 'long' ? 'characters' : read.why === 'rows' ? 'rows' : null
+    if (past && beginsAsTable(text)) toast(tableTooLong(SANKEY_TABLE_LIMITS[past], past))
+    return null
+  }
+  const layer = layerForNewShapes()
+  if (!layer) return false
+  const drawing = currentDoc()
+  const ask = { rows: read.rows, layer: layer.id, newId, drawing: drawing.settings, ...(read.unit !== undefined && { unit: read.unit }) }
+  // The maker is asked twice: once for the room of the frame, then for the Sankey at the free spot of that room.
+  const room = sankeyMade(drawing, { ...ask, at: { x: 0, z: 0 } })
+  if (!room.ok) {
+    if (room.why === 'full') toast(drawingFullOfSankeys(MOST_SANKEYS))
+    return null
+  }
+  const { along, across } = room.sankey
+  const middle = freeDropPoint(layer.id, { width: along, depth: across })
+  const made = sankeyMade(drawing, { ...ask, at: { x: middle.x - along / 2, z: middle.z - across / 2 } })
+  if (!made.ok) return null
+  const phase = phaseForNew()
+  const inPhase = phase === undefined ? {} : { phase }
+  const bars = made.bars.map((bar) => joinsLook({ ...bar, ...inPhase }, drawing.settings))
+  const bands = made.bands.map((band) => ({ ...band, ...inPhase }))
+  const laid = withSankeyParts(drawing, { ...made, bars, bands })
+  useDoc.getState().apply((draft) => void Object.assign(draft, laid))
+  // A drawing that holds no more shapes took none and said so: the paste is answered.
+  if (currentDoc() === drawing) return true
+  const created = { nodeIds: bars.map((bar) => bar.id), edgeIds: bands.map((band) => band.id) }
+  selectCreated(created)
+  // A Sankey is wider than the view of one shape: the camera takes all of it in, in the room that no bar of the page covers.
+  bridge.camera?.fit(created.nodeIds, { least: true })
+  madeSankey = { text, before: drawing, made: currentDoc() }
+  toast(madeFromRows(read.lines, read.leftOut.map((row) => row.line)), undefined, PASTE_AS_TEXT)
+  return true
+}
+
+/* ------------------------------------------ a pasted Sankey, as text instead */
+
+/** True while the drawing stands as the paste of a Sankey left it, or as it stood before that paste (after its Undo). */
+export function canPasteAsText(): boolean {
+  const drawing = currentDoc()
+  return madeSankey !== null && (drawing === madeSankey.made || drawing === madeSankey.before)
+}
+
+/**
+ * Takes the Sankey that the last paste made away and lays the same text as the text shape that a paste makes of
+ * a text that is no table: at the same place and cut as that paste would. With the paste it is one step: Undo
+ * after it leaves the drawing as it stood before the paste. Where the text shape cannot be laid, the Sankey
+ * stays. The message of the Sankey leaves.
+ * @returns whether the text shape took the place of the Sankey
+ */
+export function pasteAsTextInstead(): boolean {
+  if (!madeSankey || !canPasteAsText()) return false
+  const { text, made } = madeSankey
+  const stood = currentDoc() === made
+  if (stood) useDoc.getState().undo()
+  const ground = currentDoc()
+  // The history did not step back (a drag is held): nothing is changed.
+  if (ground === made) return false
+  addTextShape(text)
+  if (currentDoc() === ground) {
+    // No text shape was laid (the layer in hand takes none now): the Sankey that this press took away stands again.
+    if (stood) useDoc.getState().redo()
+    return false
+  }
+  madeSankey = null
+  const said = useUI.getState().toasts.find((one) => one.action === PASTE_AS_TEXT)
+  if (said) useUI.getState().dismissToast(said.id)
+  return true
+}
+
 /* -------------------------------------------------- a whole diagram, pasted */
 
 /** True when the text is a Superglass document (the content of a saved file), as opposed to a piece of one. */
@@ -330,7 +437,8 @@ function addArtworkFromText(text: string): Promise<ID | null> {
  * Pastes what is on the clipboard: shapes when the text is a fragment, an artwork shape when it is the source
  * of an SVG picture (even when a bitmap of the same picture came with it), a picture when one came along (it
  * wins over plain text: copying an image in a browser often puts its address alongside as text), a whole
- * diagram when the text is one, and otherwise a text shape holding the text.
+ * diagram when the text is one, a Sankey when the text is a table of from, to and amount, and otherwise a text
+ * shape holding the text.
  * @returns false when there was nothing to paste or nowhere to put it
  */
 export function pasteText(text: string, picture: Blob | null = null): boolean {
@@ -345,7 +453,7 @@ export function pasteText(text: string, picture: Blob | null = null): boolean {
     return true
   }
   if (isDocumentText(text)) return openPastedDocument(text)
-  return addTextShape(text)
+  return addSankeyFromTable(text) ?? addTextShape(text)
 }
 
 /* --------------------------------------------------------------- duplicate */

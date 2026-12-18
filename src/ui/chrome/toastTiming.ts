@@ -22,14 +22,16 @@ export const MAX_SHOWN = 4
  * purpose (replaced by a newer one, or dismissed), so it goes at once instead of staying to be read.
  */
 export const STORE_SHORTEST_MS = 3200
+/** The least time of a message that offers a command: as long as the store keeps it (`messageLife`). */
+export const OFFER_READING_MS = 12000
 
 /**
  * How long the message stays, in milliseconds; null for one that stays until it is dismissed. Errors do: they
  * say that something went wrong, sometimes that work is at risk, and must not slip by unread.
  */
-export function readingTime(message: string, tone: ToastTone): number | null {
+export function readingTime(message: string, tone: ToastTone, offers = false): number | null {
   if (tone === 'error') return null
-  return Math.min(MAX_READING_MS, Math.max(MIN_READING_MS, message.trim().length * MS_PER_CHARACTER))
+  return Math.min(MAX_READING_MS, Math.max(offers ? OFFER_READING_MS : MIN_READING_MS, message.trim().length * MS_PER_CHARACTER))
 }
 
 /**

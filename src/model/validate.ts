@@ -74,7 +74,8 @@ import { MARK_THENS, MARK_WAYS, MOVIE_LIMITS, MOVIE_MODES, MOVIE_SHAPES, MOVIE_S
 import type { CameraMark, MarkAt, MarkFrame, MarkOrbit, MarkView, Movie, MovieAngle, PlaysRun, PlaysStory } from './movie'
 import { canBeLater, cleanPhases, readItemPhases, readPhases } from './phases'
 import type { FieldReader } from './phases'
-import { isAmount, SANKEY_LIMITS } from './sankey'
+import { framesNamed, isAmount, isSankeyUnit, isSankeyWord, readSankeys, SANKEY_LIMITS, sankeysMadeTrue, shapesNamed } from './sankey'
+import type { SankeyRepair } from './sankey'
 import { emptyName, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, LOOK_LETS_IN, lookWritten, readDiffers, unknownInPlace } from './shapeDiffers'
 import type { DifferFields } from './shapeDiffers'
 import { isState, STATE_MAX_LENGTH, stateOf } from './shapeState'
@@ -82,7 +83,7 @@ import { isCopiedShapeId } from '../packs/id'
 import { keepFirstStartView, startViewOf } from './startView'
 import { STEP_REF_LISTS, type StepRefList } from './stepFields'
 import { asTextSizeField, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD } from './textSize'
-import type { AnchorSide, ArchDocument, AutoColor, CameraPose, Color, DiagramContent, DocSettings, EdgeEnd, EdgeFactory, EdgeFlow, EdgeItem, EdgeRef, EdgeStyle, Explanation, FactoryDoc, FactoryRun, HomeLoop, HomeLoopBendPoint, ID, InsidePlace, KindChoice, LaterShape, Layer, NodeFactory, NodeItem, NodeRef, NodeSim, NodeStyle, Phase, RecordedFacts, RunItem, RunMark, RunSpan, RunSummary, RunTotals, SavedView, Scenario, ScenarioChange, ScenarioCheck, ScenarioClock, ScenarioStart, ScenarioStep, ShapeKind, SimSettings, Size3, StationTotals, StepHop, StepLight, StepLook, SubDiagram, TimeSplit, Vec2, WhatIf, WorkKind, WorkMark } from './types'
+import type { AnchorSide, ArchDocument, AutoColor, CameraPose, Color, DiagramContent, DocSettings, EdgeEnd, EdgeFactory, EdgeFlow, EdgeItem, EdgeRef, EdgeStyle, Explanation, FactoryDoc, FactoryRun, HomeLoop, HomeLoopBendPoint, ID, InsidePlace, KindChoice, LaterShape, Layer, NodeFactory, NodeItem, NodeRef, NodeSim, NodeStyle, Phase, RecordedFacts, RunItem, RunMark, RunSpan, RunSummary, RunTotals, Sankey, SavedView, Scenario, ScenarioChange, ScenarioCheck, ScenarioClock, ScenarioStart, ScenarioStep, ShapeKind, SimSettings, Size3, StationTotals, StepHop, StepLight, StepLook, SubDiagram, TimeSplit, Vec2, WhatIf, WorkKind, WorkMark } from './types'
 import { laidOutByLetters, laidOutCounts, type WrittenCounts } from './writtenLength'
 
 /**
@@ -835,6 +836,8 @@ const NODES: CollectionSpec = { key: 'nodes', one: 'shape', many: 'shapes', pref
 const EDGES: CollectionSpec = { key: 'edges', one: 'connector', many: 'connectors', prefix: 'e', limit: LIMITS.edges, keyed: true }
 // What people call loops (model/homeLoop.ts), never the connectors from a shape to itself. Too many never refuse a drawing.
 const HOME_LOOPS: CollectionSpec = { key: 'loops', one: 'loop', many: 'loops', prefix: 'h', limit: LIMITS.loops, keyed: true, cut: 'first', per: 'diagram' }
+// The records of Sankeys (model/sankey.ts). Too many never refuse a drawing.
+const SANKEYS: CollectionSpec = { key: 'sankeys', one: 'Sankey', many: 'Sankeys', prefix: 'sk', limit: SANKEY_LIMITS.sankeys, keyed: true, cut: 'first', per: 'diagram' }
 const VIEWS: CollectionSpec = { key: 'views', one: 'saved view', many: 'saved views', prefix: 'v', limit: LIMITS.views, keyed: false }
 // The AI factory parts (docs/design/ai-factory-core.md, 2.5). A built-in scenario is never in a document, so its
 // id is not one a scenario of the document may have.
@@ -1021,42 +1024,54 @@ function checkTotals(main: Raw, inside: Collected['items']): void {
   throw new DocumentError(`This diagram has ${count(past.found)} ${past.of}${counting}, more than the ${count(past.limit)} ${NAME.display} can open.`, 'too-large')
 }
 
+/** What a whole document keeps of a collection that every diagram has one of. */
+interface Share {
+  /** The part of one diagram's collection that is read. */
+  read: (written: unknown) => unknown
+  /** How many more of them the document keeps. */
+  room: number
+}
+
 /**
- * How much of each diagram's `loops` is read, so that a whole document keeps no more loops than
- * `LIMITS.loopsInAll`. They are counted as written across the main diagram and every diagram inside a shape before
- * any is read, as shapes and connectors are (`checkTotals`); but too many loops never refuse a drawing: the first
- * are kept, in the order the diagrams are read, each diagram to its own limit.
+ * How much of each diagram's loops, or of its Sankeys, is read, so that a whole document keeps no more of them
+ * than `inAll`. They are counted as written across the main diagram and every diagram inside a shape before any
+ * is read, as shapes and connectors are (`checkTotals`); but too many of them never refuse a drawing: the first
+ * are kept, in the order the diagrams are read, each diagram to its own limit. `sizeIn` says how many of a
+ * diagram's collection count, where not all that is written does.
  */
-function loopsToRead(report: Report, main: Raw, inside: Collected['items']): (written: unknown) => unknown {
-  // Each diagram's `loops` is listed once here: of a record of millions of entries the listing is the whole cost.
+function sharedOut(report: Report, main: Raw, inside: Collected['items'], spec: CollectionSpec, inAll: number, sizeIn: (diagram: Raw, written: unknown) => number = (_, written) => sizeOf(written)): Share {
+  // Each diagram's collection is listed once here: of a record of millions of entries the listing is the whole cost.
   const sizes = new Map<unknown, number>()
-  const mostOf = (written: unknown) => Math.min(sizes.get(written) ?? sizeOf(written), HOME_LOOPS.limit)
+  const mostOf = (written: unknown) => Math.min(sizes.get(written) ?? sizeOf(written), spec.limit)
   let found = 0
   let wanted = 0
   for (const raw of [main, ...inside.map((item) => item.raw)]) {
-    const written = own(raw, HOME_LOOPS.key)
-    const size = sizeOf(written)
+    const written = own(raw, spec.key)
+    const size = sizeIn(raw, written)
     sizes.set(written, size)
     found += size
     wanted += mostOf(written)
   }
-  let room = LIMITS.loopsInAll
-  if (wanted > room) {
+  if (wanted > inAll) {
     report.add(
-      `There were ${count(found)} loops in this diagram, counting the diagrams inside its shapes, more than the ${count(room)} ${NAME.display} keeps in all; kept the first ${count(room)}.`,
+      `There were ${count(found)} ${spec.many} in this diagram, counting the diagrams inside its shapes, more than the ${count(inAll)} ${NAME.display} keeps in all; kept the first ${count(inAll)}.`,
     )
   }
-  return (written) => {
-    const most = mostOf(written)
-    const read = Math.min(most, room)
-    room -= read
-    if (read === most) return written
-    // Past the room nothing of it is read, and nothing of it is listed again.
-    if (read === 0) return undefined
-    if (Array.isArray(written)) return written.slice(0, read)
-    const record = written as Raw
-    return Object.fromEntries(Object.keys(record).slice(0, read).map((key) => [key, record[key]]))
+  const share: Share = {
+    room: inAll,
+    read: (written) => {
+      const most = mostOf(written)
+      const read = Math.min(most, share.room)
+      share.room -= read
+      if (read === most) return written
+      // Past the room nothing of it is read, and nothing of it is listed again.
+      if (read === 0) return undefined
+      if (Array.isArray(written)) return written.slice(0, read)
+      const record = written as Raw
+      return Object.fromEntries(Object.keys(record).slice(0, read).map((key) => [key, record[key]]))
+    },
   }
+  return share
 }
 
 /**
@@ -1824,14 +1839,16 @@ export function documentAnswered(doc: ArchDocument): ArchDocument {
  * written or not at all, for half a value is a wrong value. An amount is a number within its bound, never a
  * text read as one and never a number below nought without its sign; the Sankey is named by an id as every id of
  * a file is (`isUsableId`); that the band goes back is said by true alone, and false says what no word says.
+ * Of a connector that names a Sankey and says no amount that can be used, the Sankeys' reader says the one
+ * sentence (`buildSankeys`).
  */
 function readBand(r: Reader, edge: EdgeItem): void {
-  const amount = r.peek('value')
-  if (isAmount(amount)) edge.value = asWritten(amount)
-  else if (amount !== undefined) r.warn(`"value" was ${describe(amount)}, not a number from 0 to ${SANKEY_LIMITS.amount}; ignored.`)
   const sankey = r.peek('sankey')
   if (typeof sankey === 'string' && isUsableId(sankey)) edge.sankey = sankey
   else if (sankey !== undefined) r.warn(`"sankey" was ${describe(sankey)}, not the id of a Sankey; ignored.`)
+  const amount = r.peek('value')
+  if (isAmount(amount)) edge.value = asWritten(amount)
+  else if (amount !== undefined && edge.sankey === undefined) r.warn(`"value" was ${describe(amount)}, not a number from 0 to ${SANKEY_LIMITS.amount}; ignored.`)
   const back = r.peek('back')
   if (back === true) edge.back = true
   else if (back !== undefined && back !== false) r.warn(`"back" was ${describe(back)}, not true; ignored.`)
@@ -3570,8 +3587,11 @@ interface Whole {
   explanations: FoundExplanations
   /** The shapes and connectors of each diagram read so far (null: the main one), for what the scenarios point at. */
   drawn: Map<ID | null, Drawn>
-  /** The part of one diagram's `loops` that is read: the diagrams share what a document keeps (`loopsToRead`). */
-  loops: (written: unknown) => unknown
+  /** What the document keeps of its diagrams' loops and of their Sankeys (`sharedOut`). */
+  loops: Share
+  sankeys: Share
+  /** How many more entries of the "columns" of Sankeys the document lists (`sankeyColumns`). */
+  sankeyColumns: { room: number }
   /** True for a document that came as a text, which is a saved file; false for one handed over as an object (`SIDES_KEY`). */
   saved: boolean
 }
@@ -3619,8 +3639,162 @@ function buildDrawing(report: Report, r: Reader, diagramId: ID | null, whole: Wh
     },
   })
   // Asked without `need`: a drawing with no loops says nothing of them, and none is filled in.
-  const loops = buildHomeLoops(report, whole.loops(r.peek('loops')), nodes, foundNodes.resolve)
-  return { layers, groundLayerId, nodes, edges, ...(Object.keys(loops).length > 0 ? { loops } : {}) }
+  const loops = buildHomeLoops(report, whole.loops.read(r.peek('loops')), nodes, foundNodes.resolve)
+  // Nor of Sankeys: the bands are connectors, and the rules of a Sankey may turn some of them.
+  const made = buildSankeys(report, whole, r.peek('sankeys'), nodes, edges)
+  return { layers, groundLayerId, nodes, edges: made.edges, ...(Object.keys(loops).length > 0 ? { loops } : {}), ...(made.sankeys ? { sankeys: made.sankeys } : {}) }
+}
+
+/** What a Sankey counts, as written or not at all: a unit cut short is another unit. */
+const sankeyUnit: Coerce<string> = (value) => (isSankeyUnit(value) ? { ok: true, value } : { ok: false, note: `was ${describe(value)}, not one line of 1 to ${SANKEY_LIMITS.unit} characters` })
+
+/** The word of a style or of colours, as written: one that this build does not know is kept, and what is no word is none. */
+const sankeyWord: Coerce<string> = (value) => (isSankeyWord(value) ? { ok: true, value } : { ok: false, note: `was ${describe(value)}, not a word of letters and digits` })
+
+/** What a Sankey says of columns: those that can be used, and how many entries named no shape that its connectors join (null: not counted). */
+interface SankeyColumns {
+  columns?: Record<ID, number>
+  ofNoBar: number | null
+}
+
+/**
+ * The columns that somebody set for the bars of a Sankey, by the ids of their shapes: whole numbers from 0, one
+ * past the last column standing in the last. A Sankey has no bar but the shapes that its connectors join
+ * (`joined`), so no more entries are asked than there are such shapes, however many are written. The rest is
+ * counted from a list of the keys, the one walk of all that is written: a document lists no more entries than
+ * it may hold shapes (`listed`), which a drawing made by the app never reaches, and past them the rest is left
+ * out without a count. What is no column is left out: one sentence for each kind, however many entries it is
+ * said of. Whether a joined shape is a bar is asked later.
+ */
+function sankeyColumns(r: Reader, joined: ReadonlyMap<ID, unknown>, listed: { room: number }): SankeyColumns {
+  const written = r.peek('columns')
+  if (written === undefined) return { ofNoBar: 0 }
+  if (!isRecord(written)) {
+    r.warn(`"columns" was ${describe(written)}, not columns by the ids of shapes; ignored.`)
+    return { ofNoBar: 0 }
+  }
+  const shapes = listed.room > 0 ? Object.keys(written) : null
+  if (shapes) listed.room -= shapes.length
+  // In the order written where that is no more work than asking each joined shape.
+  const asked = shapes && shapes.length <= joined.size ? shapes.filter((shape) => joined.has(shape)) : [...joined.keys()].filter((shape) => Object.hasOwn(written, shape))
+  const columns = new Map<ID, number>()
+  let wrong = 0
+  let past = 0
+  for (const shape of asked) {
+    const column = written[shape]
+    if (typeof column !== 'number' || !Number.isInteger(column) || column < 0) {
+      wrong++
+      continue
+    }
+    if (column >= SANKEY_LIMITS.columns) past++
+    columns.set(shape, asWritten(Math.min(column, SANKEY_LIMITS.columns - 1)))
+  }
+  const entries = (n: number) => `${count(n)} ${n === 1 ? 'entry' : 'entries'}`
+  if (wrong > 0) r.warn(`${entries(wrong)} of "columns" did not give the id of a shape a whole number from 0; left out.`)
+  if (past > 0) r.warn(`${entries(past)} of "columns" said a column past the last, ${SANKEY_LIMITS.columns - 1}; used the last.`)
+  return { ...(columns.size > 0 ? { columns: Object.fromEntries(columns) } : {}), ofNoBar: shapes ? shapes.length - asked.length : null }
+}
+
+const connectors = (n: number) => `${count(n)} ${n === 1 ? 'connector' : 'connectors'}`
+
+/** What is said of each repair of the Sankeys' rules (`SankeyRepair`): `within` names the diagram, as `Report.within` does. */
+const SANKEY_REPAIRS: { [R in SankeyRepair['repair']]: (repair: Extract<SankeyRepair, { repair: R }>, within: string) => string } = {
+  'no two shapes': ({ connector }, within) => `Connector ${quote(connector)}${within} named a Sankey, and a band joins two different shapes; made it a plain connector.`,
+  'no amount': ({ connector }, within) => `Connector ${quote(connector)}${within} is a band of a Sankey and said no amount from 0 to ${SANKEY_LIMITS.amount}; its amount is 0.`,
+  'made anew': () => `A Sankey of this drawing was saved without its settings, as an older ${NAME.display} saves it. It kept every amount; its unit, style, colours, fall, columns and frame are the usual ones again.`,
+  'no Sankey': ({ connectors: n }, within) => `${capitalised(connectors(n))}${within} named a Sankey that this drawing does not keep; made ${n === 1 ? 'it a plain connector' : 'them plain connectors'}.`,
+  'bar of another': ({ sankey, connectors: n }, within) => `Sankey ${quote(sankey)}${within}: ${connectors(n)} of it reached a bar of a Sankey made before it; made ${n === 1 ? 'it a plain connector' : 'them plain connectors'}.`,
+  'too many bands': ({ sankey, connectors: n }, within) =>
+    `Sankey ${quote(sankey)}${within} had more than the ${count(SANKEY_LIMITS.bands)} bands that a Sankey keeps; the first stay bands, and ${connectors(n)} became ${n === 1 ? 'a plain connector' : 'plain connectors'}.`,
+  'no bar': ({ sankey, columns }, within) => `Sankey ${quote(sankey)}${within}: ${count(columns)} of its "columns" named a shape that is no bar of it; left out.`,
+  'no ring': ({ connector }, within) => `Connector ${quote(connector)}${within} said that it goes back and closes no ring of its Sankey; left "back" out.`,
+  'no band': ({ sankey }, within) => `Sankey ${quote(sankey)}${within} had no band; removed it.`,
+}
+
+/** The sentence of one repair. That a Sankey was made anew is said once for a whole document, however many were. */
+function saySankeyRepair<R extends SankeyRepair>(report: Report, repair: R): void {
+  const said = (SANKEY_REPAIRS[repair.repair] as (repair: R, within: string) => string)(repair, report.within)
+  if (repair.repair === 'made anew') report.once('a Sankey made anew', said)
+  else report.add(said)
+}
+
+/**
+ * The Sankeys of a diagram as written that have a band to hope for: a record that no connector names (`named`)
+ * is left out here, so that it takes no room of the Sankeys that a diagram and a document keep. What is no
+ * record, and a key that is no id, goes on and is said as in every collection. The very collection where none
+ * is left out; `left` is told the id of each that is, where it has one.
+ */
+function sankeysWithABand(written: unknown, named: (id: string) => boolean, left: (id: string | null) => void = () => {}): unknown {
+  const stays = (id: string | null, item: unknown): boolean => {
+    if (!isRecord(item) || (id !== null && (POLLUTING_KEYS.has(id) || named(id)))) return true
+    left(id)
+    return false
+  }
+  if (Array.isArray(written)) {
+    const kept = written.filter((item) => stays(isRecord(item) ? idText(own(item, 'id')) : null, item))
+    return kept.length === written.length ? written : kept
+  }
+  if (!isRecord(written)) return written
+  const keys = Object.keys(written)
+  const kept = keys.filter((key) => stays(key, written[key]))
+  return kept.length === keys.length ? written : Object.fromEntries(kept.map((key) => [key, written[key]]))
+}
+
+/** How many Sankeys of a diagram as written count toward what a document keeps: those that a connector as written names. */
+function sankeysNamedIn(diagram: Raw, written: unknown): number {
+  if (sizeOf(written) === 0) return 0
+  const named = new Set<unknown>()
+  const edges = own(diagram, 'edges')
+  for (const edge of typeof edges === 'object' && edges !== null ? Object.values(edges) : []) if (isRecord(edge)) named.add(own(edge, 'sankey'))
+  return sizeOf(sankeysWithABand(written, (id) => named.has(id)))
+}
+
+/**
+ * The Sankeys of one diagram and its connectors as the rules of a Sankey leave them (model/sankey.ts). A record
+ * that no connector names is removed before any is counted, with one sentence for all of them. A record
+ * is read one known field at a time, each within its bound: a number of its frame that cannot be used is taken
+ * from the box round the shapes that its connectors join, and a unit, a word, a fall or a column that cannot be
+ * used is left out, so that the record stays. Then the rules: `sankeysMadeTrue` says what it put right, and
+ * each repair is one sentence here. Nothing of it refuses a drawing.
+ */
+function buildSankeys(report: Report, whole: Pick<Whole, 'sankeys' | 'sankeyColumns'>, value: unknown, nodes: Record<ID, NodeItem>, edges: Record<ID, EdgeItem>): Pick<DiagramContent, 'edges' | 'sankeys'> {
+  const share = whole.sankeys
+  const joined = shapesNamed({ nodes, edges })
+  const frameOf = framesNamed({ nodes, edges }, joined)
+  const idle: Array<string | null> = []
+  const written = sankeysWithABand(value, (id) => joined(id).size > 0, (id) => idle.push(id))
+  if (idle.length === 1 && idle[0] !== null) saySankeyRepair(report, { repair: 'no band', sankey: idle[0] })
+  else if (idle.length > 0) report.add(`${count(idle.length)} Sankeys${report.within} had no band; removed them.`)
+  const records = new Map<ID, Sankey>()
+  /** By the Sankey, how many of its "columns" are left out for a shape that is no bar of it: said once for each. */
+  const columnsOfNoBar = new Map<ID, number>()
+  for (const item of collect(report, share.read(written), SANKEYS).items) {
+    const r = new Reader(report, `Sankey ${quote(item.id)}${report.within}`, 'a Sankey', item.raw)
+    r.peek('id')
+    const frame = frameOf(item.id)
+    const corner = r.child('at', 'the corner of a Sankey')
+    const at = { x: corner.required('x', number(-SANKEY_LIMITS.at, SANKEY_LIMITS.at), frame.at.x), z: corner.required('z', number(-SANKEY_LIMITS.at, SANKEY_LIMITS.at), frame.at.z) }
+    corner.finish()
+    const along = r.required('along', number(SANKEY_LIMITS.frameLeast, SANKEY_LIMITS.frameMost), frame.along)
+    const across = r.required('across', number(SANKEY_LIMITS.frameLeast, SANKEY_LIMITS.frameMost), frame.across)
+    const unit = r.optional('unit', sankeyUnit)
+    const style = r.optional('style', sankeyWord)
+    const theme = r.optional('theme', sankeyWord)
+    const fall = r.optional('fall', number(0, SANKEY_LIMITS.fall))
+    const { columns, ofNoBar } = sankeyColumns(r, joined(item.id), whole.sankeyColumns)
+    if (ofNoBar === null) report.once('columns of Sankeys not counted', `The Sankeys of this drawing had more entries of "columns" than a drawing has shapes; past the first ${count(LIMITS.nodes)}, those of shapes that are no bars were left out without a count.`)
+    else if (ofNoBar > 0) columnsOfNoBar.set(item.id, ofNoBar)
+    records.set(item.id, { id: item.id, at, along, across, ...(unit === undefined ? {} : { unit }), ...(style === undefined ? {} : { style }), ...(theme === undefined ? {} : { theme }), ...(fall === undefined ? {} : { fall }), ...(columns ? { columns } : {}) })
+    r.finish()
+  }
+  const made = sankeysMadeTrue({ nodes, edges, ...(records.size > 0 ? { sankeys: Object.fromEntries(records) } : {}) }, share.room)
+  for (const repair of made.repairs) {
+    if (repair.repair === 'made anew') share.room--
+    if (repair.repair === 'no bar') columnsOfNoBar.set(repair.sankey, repair.columns + (columnsOfNoBar.get(repair.sankey) ?? 0))
+    else saySankeyRepair(report, repair)
+  }
+  for (const [sankey, columns] of columnsOfNoBar) if (Object.hasOwn(made.sankeys ?? {}, sankey)) saySankeyRepair(report, { repair: 'no bar', sankey, columns })
+  return { edges: made.edges, ...(made.sankeys ? { sankeys: made.sankeys } : {}) }
 }
 
 function buildViews(report: Report, r: Reader): SavedView[] {
@@ -3851,8 +4025,9 @@ function parse(input: unknown): ParsedDocument {
   const decisions = readDecisions(top.peek('decisions'), (note) => top.warn(note))
   const cover = readCover(top.peek('cover'), (note) => top.warn(note))
   const factoryFolder = readFactoryFolder(top.peek('factoryFolder'), (note) => top.warn(note))
-  const loops = loopsToRead(report, raw, foundDiagrams.items)
-  const whole: Whole = { resolveDiagram: foundDiagrams.resolve, artworks: new ArtworkTexts(), files, kinds, explanations, drawn: new Map(), loops, saved: typeof input === 'string' }
+  const loops = sharedOut(report, raw, foundDiagrams.items, HOME_LOOPS, LIMITS.loopsInAll)
+  const sankeys = sharedOut(report, raw, foundDiagrams.items, SANKEYS, SANKEY_LIMITS.sankeysOfDocument, sankeysNamedIn)
+  const whole: Whole = { resolveDiagram: foundDiagrams.resolve, artworks: new ArtworkTexts(), files, kinds, explanations, drawn: new Map(), loops, sankeys, sankeyColumns: { room: LIMITS.nodes }, saved: typeof input === 'string' }
   const drawing = buildDrawing(report, top, null, whole)
   const settings = buildSettings(report, top)
   const views = buildViews(report, top)
@@ -4431,6 +4606,7 @@ const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'd
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back'])
+const SANKEY_KEYS = keysOf<Sankey>()(['id', 'at', 'along', 'across', 'unit', 'style', 'theme', 'fall', 'columns'])
 const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'wide', 'outBends', 'backBends', 'outLabel', 'backLabel', 'hidden'])
 const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'rise', 'inside', 'insideAt'])
 const INSIDE_PLACE_KEYS = keysOf<InsidePlace>()(['side', 'offset'])
@@ -4681,6 +4857,11 @@ function orderContent(out: DiagramContent): void {
   const loops = isRecord(out.nodes) && isRecord(out.loops) ? homeLoopsOf(out) : []
   if (loops.length > 0) out.loops = Object.fromEntries(loops.map((loop) => [loop.id, orderedKeeping(withPointsOfTheRule(loop), HOME_LOOP_KEYS)]))
   else delete out.loops
+  // And a Sankey only where one has a band: a record without one is what the reader removes.
+  const read = readSankeys(out)
+  const sankeys = read.sankeys.filter((sankey) => read.bandsOf(sankey.id).length > 0)
+  if (sankeys.length > 0) out.sankeys = Object.fromEntries(sankeys.map((sankey) => [sankey.id, { ...ordered(sankey, SANKEY_KEYS), at: ordered(sankey.at, VEC2_KEYS) }]))
+  else delete out.sankeys
 }
 
 /** A loop as a file says it: on each side the points that the one rule of the points keeps, and no key for a side of which none stands. */

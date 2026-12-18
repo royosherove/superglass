@@ -6,7 +6,7 @@
  */
 import type { ArchDocument } from '../model/types'
 import { XmlWalk } from '../solid/model/xml'
-import { connectorsOf } from './connectors'
+import { connectorsOf, leftOutFree } from './connectors'
 import { documentOf, pageNameOf } from './draw'
 import { emptyTally, leftOutOf } from './kinds'
 import type { LeftOut } from './kinds'
@@ -61,7 +61,9 @@ function pageOf(reading: Reading, fileName: string): Made | Refused {
   if (Math.max(reading.others, reading.connectors) > DRAWIO_LIMITS.ofEach) return { kind: 'tooMany', shapes: reading.others, connectors: reading.connectors }
   const placed = shapesOf(reading)
   if (placed.shapes.length === 0) return { kind: 'nothingDrawn' }
-  const connectors = connectorsOf(reading, placed)
+  const { joined: connectors, free } = connectorsOf(reading, placed)
+  // No page is told as a Sankey yet, where a connector with a free end gets a shape there.
+  leftOutFree(free, reading, placed)
   const counts = { shapes: placed.shapes.length, connectors: connectors.length }
   return { number: reading.number, written: reading.name, doc: documentOf(fileName, placed, connectors), counts, leftOut: leftOutOf(reading.tally) }
 }

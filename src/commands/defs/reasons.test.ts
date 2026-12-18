@@ -32,6 +32,7 @@ import { copyInFront } from '../../ui/linked/opened'
 import { flagsOf } from '../../store/flags'
 import { breakpointsNow, useRunDebug } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
+import { isBoundary } from '../../threats/boundaries'
 import { hiddenHomeLoopTrip, homeLoopsOf, homeLoopWide } from '../../model/homeLoop'
 import { told } from '../../tutorials/running'
 import { NO_PHASES } from '../../ui/phases/words'
@@ -48,6 +49,7 @@ import { factoryViewParts } from '../../ui/factory/slots'
 import { tickedIds } from '../../ui/layers/ticks'
 import { useVisited } from '../../ui/visited/store'
 import { sources } from '../../ui/workMark/sources'
+import { canPasteAsText } from '../clipboard'
 import { reachableEdges, reachableNodes } from '../context'
 import { commandUnavailable } from '../meta'
 import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
@@ -57,7 +59,9 @@ import { registerViewCommands } from './factory'
 import { ONE_ZONE_FIRST } from './crossesWords'
 import { NO_END, PICK_LOOP_FIRST, PLAIN_ALREADY, SELECT_FIRST } from './homeLoopWords'
 import { registerAllCommands } from './index'
+import { NO_PASTED_SANKEY } from './sankeyWords'
 import { doc, edge, node, resetApp, select, stageSelects, ui } from './testkit'
+import { ADD_A_BOUNDARY_FIRST } from './threatsWords'
 
 vi.mock('../../export', () => ({ quickExport: vi.fn(async () => {}), copyImageToClipboard: vi.fn(async () => {}) }))
 vi.mock('../../persistence', () => ({
@@ -140,6 +144,7 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   // "Play all the work from the start" is offered from the first paint, and says why it cannot run.
   [new RegExp(`^${NO_LOAD_TO_PLAY}$`), () => !hasLoad(openScenario())],
   [/^There is nothing to redo$/, () => useDoc.getState().future.length === 0],
+  [new RegExp(`^${NO_PASTED_SANKEY}$`), () => !canPasteAsText()],
   // "Put the shapes back as before the lanes" (src/ui/lanes/commands.ts): greyed while no places are kept for the open diagram.
   [new RegExp(`^${BACK_NOTHING}$`), () => placesFor(memoryId(doc(), stageScope())) === null],
   [/^Select a shape or a connector first$/, () => shapes().length === 0 && connectors().length === 0],
@@ -300,6 +305,9 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^The selected shape holds no picture$/, () => editable().length === 1 && !editable()[0].imageSrc],
   [/^Not every selected shape holds a picture$/, () => editable().length > 1 && editable().some((n) => !n.imageSrc)],
   [/^Select one shape first$/, () => !(shapes().length === 1 && connectors().length === 0)],
+  // The reach of a shape in a threat model (defs/threatReach.ts): of one shape that is no zone, in a drawing that holds a trust boundary.
+  [/^Select one shape that is no zone first$/, () => shapes().length === 1 && connectors().length === 0 && shapes()[0].kind === 'zone'],
+  [/^For a drawing with a trust boundary$/, () => shapes().length === 1 && connectors().length === 0 && shapes()[0].kind !== 'zone' && !Object.values(doc().nodes).some(isBoundary)],
   // The shapes a person brought in as files (defs/custom.ts). No state of this test drops an SVG or keeps a shape.
   [/^For an SVG that just lost something as it became a shape$/, () => true],
   [/^Select one drawing, figure, picture or file of your own that is not kept yet$/, () => !(shapes().length === 1 && connectors().length === 0 && Boolean(shapes()[0].kind === 'art' ? shapes()[0].artSvg || shapes()[0].parts : shapes()[0].kind === 'image' && (shapes()[0].imageSrc || shapes()[0].file)))],
@@ -310,6 +318,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^This connector has nothing to say$/, () => shapes().length === 0 && connectors().length === 1 && !connectors()[0].explainedBy],
   // "Select the flows that cross this boundary" (./crosses.ts): one zone and nothing else.
   [new RegExp(`^${ONE_ZONE_FIRST}$`), () => connectors().length > 0 || shapes().length !== 1 || shapes()[0].kind !== 'zone'],
+  // "Show the flows that cross a boundary" (./threats.ts): the drawing holds a trust boundary.
+  [new RegExp(`^${ADD_A_BOUNDARY_FIRST}$`), () => !Object.values(doc().nodes).some(isBoundary)],
   // "Add a loop" (./homeLoop.ts): one or two shapes that the keyboard reaches and nothing else, zones among them or not; with one, a shape to go to.
   [new RegExp(`^${SELECT_FIRST}$`), () => connectors().length > 0 || ![1, 2].includes(shapes().length) || shapes().some((shape) => !reachableNodes().some((reached) => reached.id === shape.id))],
   [

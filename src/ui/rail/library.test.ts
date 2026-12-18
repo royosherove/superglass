@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CLASSIC_THEME, packArtwork, registerShapeTheme } from '../../art'
+import { registerPackPictures, shapeThemes } from '../../art/registry'
 import ROBOT from '../../art/testing/robot.svg?raw'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, KINDS, layCopiedConcepts } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
@@ -563,6 +564,18 @@ describe('in a shape theme', () => {
     expect(hasArtwork(themed)).toBe(true)
     expect(hasArtwork(fixture)).toBe(false)
     expect(hasArtwork([])).toBe(false)
+  })
+
+  it('lays out no grid for a picture that a pack draws of its own shape: Classic shapes stays a list with such a shape in it', () => {
+    const takeBack = registerPackPictures('made-up', new Map([['service', '<svg viewBox="0 0 120 80"><rect x="2" y="2" width="116" height="76" fill="#825cf6" data-role="body"/></svg>']]))
+    try {
+      const classic = libraryEntries(CONCEPTS, CONCEPT_GROUPS, CLASSIC_THEME)
+      expect(classic.filter((entry) => entry.art !== undefined).map((entry) => [entry.id, entry.art])).toContainEqual(['service', 'made-up/service'])
+      expect(hasArtwork(classic)).toBe(false)
+      expect(hasArtwork(libraryEntries(CONCEPTS, CONCEPT_GROUPS, shapeThemes()[0].id))).toBe(true)
+    } finally {
+      takeBack()
+    }
   })
 
   it('changes the pictures and nothing else: the same concepts, names, order and search results', () => {

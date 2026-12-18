@@ -361,6 +361,7 @@ export const SHAPE_STYLE_WORDS: Array<[keyof NodeStyle, string]> = [
   ['fill', 'fill'],
   ['stroke', 'outline colour'],
   ['strokeWidth', 'outline width'],
+  ['dash', 'outline style'],
   ['textColor', 'text colour'],
   ['markColor', 'mark colour'],
   ['fontSize', 'text size'],
@@ -370,6 +371,9 @@ export const SHAPE_STYLE_WORDS: Array<[keyof NodeStyle, string]> = [
   ['iconMode', 'icon mode'],
   ['opacity', 'opacity'],
 ]
+
+/** What the line of a look of a shape ends with where the look was taken away and "to none" would say it wrongly: an outline with no dash is a solid line. */
+const SHAPE_STYLE_AWAY: Partial<Record<keyof NodeStyle, string>> = { dash: 'to solid' }
 
 export const CONNECTOR_STYLE_WORDS: Array<[keyof EdgeStyle, string]> = [
   ['color', 'colour'],
@@ -487,7 +491,7 @@ function shapeLines(before: DiagramContent, after: DiagramContent): string[] {
   )
   for (const [key, word] of SHAPE_STYLE_WORDS) {
     const changed = kept.filter((p) => !same(p.old.style[key], p.now.style[key])).map((p) => ({ item: p.now, to: p.now.style[key] }))
-    lines.push(...styleLines(changed, word, shapeName, 'shape'))
+    lines.push(...styleLines(changed, word, shapeName, 'shape', SHAPE_STYLE_AWAY[key]))
   }
   lines.push(
     ...listed(

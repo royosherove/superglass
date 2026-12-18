@@ -464,3 +464,23 @@ describe('diagrams with nothing in them', () => {
     expect(after.links.map((l) => [l.from, l.to])).toEqual(before.links.map((l) => [l.from, l.to]))
   })
 })
+
+describe('a zone that says a dash, in a PDF', () => {
+  const zoneDoc = (dash?: 'dashed') => {
+    const doc = createDocument('Zones')
+    doc.nodes.zone = createNode({ id: 'zone', layerId: doc.layers[0].id, kind: 'zone', size: { width: 300, depth: 200 }, ...(dash && { style: { dash } }) })
+    return doc
+  }
+  /** Every dash pattern that the page sets: `[a b] phase d`. */
+  const patterns = (content: string) => content.match(/\[[\d. ]+\] [\d.]+ d\n/g) ?? []
+
+  it('draws the dashes of the SVG: one pattern of a dash and its gap, where a solid zone sets none', async () => {
+    expect(patterns((await pdfOf(zoneDoc())).content)).toEqual([])
+    // The page may set the pattern more than once, and take it off again with an empty one.
+    const set = new Set(patterns((await pdfOf(zoneDoc('dashed'))).content).filter((one) => !one.startsWith('[]')))
+    expect(set.size).toBe(1)
+    const [pattern = ''] = set
+    const [ink, gap] = pattern.slice(1, pattern.indexOf(']')).split(' ').map(Number)
+    expect(ink / gap).toBeCloseTo(5 / 3, 1)
+  })
+})

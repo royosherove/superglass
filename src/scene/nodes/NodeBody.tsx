@@ -3,7 +3,7 @@ import type { RefObject } from 'react'
 import { DoubleSide, FrontSide } from 'three'
 import type { Material, Mesh, MeshStandardMaterial } from 'three'
 import { nodeParts, releaseNodeParts, retainNodeParts } from '../../geometry/shapes3d'
-import { isWalled, ZONE_WALL, zoneWallOrders, zoneWallStrength } from '../../geometry/zoneWall'
+import { isWalled, ZONE_WALL, zoneDashPaint, zoneWallOrders, zoneWallStrength } from '../../geometry/zoneWall'
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
 import { mix } from '../../model/colors'
 import type { Color, ShapeDash, ShapeKind, Size3 } from '../../model/types'
@@ -24,6 +24,8 @@ export interface NodeBodyProps {
   strokeWidth: number
   /** A zone's line in dashes (`style.dash`). Absent: a solid line. */
   dash?: ShapeDash
+  /** The drawing's background: what the dashes of a zone are read against. */
+  canvas: Color
   /** When set, the border is drawn in this colour instead, flat and exact (hover / selection). */
   highlight: Color | null
   /** Opacity of the border and details: 1, or less when the shape is dimmed. */
@@ -52,7 +54,7 @@ const ROUGHNESS = 1
  * against, and a busy shape is lit most of the time.
  */
 export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
-  const { kind, size, fill, fillOpacity, wash, stroke, strokeWidth, dash, highlight, inkOpacity, shadow, pulse, rank = 0 } = props
+  const { kind, size, fill, fillOpacity, wash, stroke, strokeWidth, dash, canvas, highlight, inkOpacity, shadow, pulse, rank = 0 } = props
   const { width, depth, height } = size
   const walls = useZoneWallsInUse()
   const parts = useMemo(() => nodeParts(kind, { width, depth, height }, strokeWidth, walls, dash), [kind, width, depth, height, strokeWidth, walls, dash])
@@ -83,7 +85,9 @@ export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
   const lineStrength = wall ? ZONE_WALL.line : 1
   // With walls not shown a dashed zone's line lies ON its slab, where a solid one's is a part of the slab's surface: it is drawn a step nearer.
   const lineLaidOn = kind === 'zone' && !wall && dash !== undefined
-  const trimStrength = wall ? wall.strength : 1
+  // A walled zone that says a dash has its dashes where the wall would be: painted as its line, not as a wall.
+  const dashes = useMemo(() => (isWalled(kind, walls) && dash ? zoneDashPaint(fill, wash, canvas) : null), [kind, walls, dash, fill, wash, canvas])
+  const trimStrength = dashes?.strength ?? wall?.strength ?? 1
   usePresencePaint((shown, marks) => {
     paintOpacity(fillMaterial.current, fillOpacity * shown)
     // A border in the hover or the selection colour is one of the shape's marks: it stays as strong as it is
@@ -128,7 +132,12 @@ export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
       {parts.trim && (
         <mesh ref={trimMesh} geometry={parts.trim} renderOrder={wall?.wall ?? 0} castShadow={castsShadow} receiveShadow raycast={noRaycast}>
           {/* A wall is seen from both sides, in ONE draw: its faces have one colour and none writes depth, so which is blended first cannot be seen. */}
-          <meshStandardMaterial ref={setTrim} color={wall ? fill : stroke} side={wall ? DoubleSide : FrontSide} forceSinglePass={wall !== null} roughness={ROUGHNESS} metalness={0} />
+          {dashes ? (
+            // Dashes are a line: flat and exact, so a face in the shade reads as the top does.
+            <meshBasicMaterial ref={setTrim} color={dashes.color} toneMapped={false} side={DoubleSide} forceSinglePass />
+          ) : (
+            <meshStandardMaterial ref={setTrim} color={wall ? fill : stroke} side={wall ? DoubleSide : FrontSide} forceSinglePass={wall !== null} roughness={ROUGHNESS} metalness={0} />
+          )}
         </mesh>
       )}
     </>

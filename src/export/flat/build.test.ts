@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildRelief, packArtwork, parseArtwork } from '../../art'
 import { footprintOutline, nodeFootprint, outlineExit, pointInOutline } from '../../geometry/outline'
+import { bodyOutlines } from '../../geometry/shapes3d'
+import { ZONE_DASH_FRAME, ZONE_LINE_DASH, ZONE_WALL, zoneDashPaint, zoneLineDashes } from '../../geometry/zoneWall'
 import { INK_DARK, INK_LIGHT, mix } from '../../model/colors'
 import { createDocument, createEdge, createLayer, createNode, KINDS } from '../../model/defaults'
 import { contentOf } from '../../model/diagrams'
@@ -13,6 +15,7 @@ import { renderSvg } from '../svg'
 import { fitText, measureText, MIN_FIT } from '../text'
 import { buildFlatDiagram, connectorBox, DEFAULT_PADDING, isolateLayer, shapeExtent, standsUpright } from './build'
 import { polylineLength } from './connectors'
+import { flatten, pathBox } from './path'
 import { labelBox, symbolSilhouette } from './symbols'
 import { artworkDocument, nestedDocument, ROBOT_ART, TEST_THEME, TILE_ART, TURNS, turnedDocument } from './testDiagrams'
 
@@ -1207,5 +1210,72 @@ describe('the name of a rotated shape', () => {
     expect(name.minX).toBeLessThan(body.minX)
     expect([whole.minX, whole.maxX].map((v) => Number(v.toFixed(6)))).toEqual([name.minX - half, name.maxX + half].map((v) => Number(v.toFixed(6))))
     expect([whole.minY, whole.maxY].map((v) => Number(v.toFixed(6)))).toEqual([body.minY, name.maxZ + half].map((v) => Number(v.toFixed(6))))
+  })
+})
+
+describe('a zone that says a dash', () => {
+  const SIZE = { width: 600, depth: 300 }
+  const shapesOf = (nodes: NodeItem[], background?: string) => {
+    const doc = createDocument()
+    if (background) doc.settings.background = background
+    docWith(nodes.map((node) => ({ ...node, layerId: doc.layers[0].id })), [], doc)
+    return Object.fromEntries(buildFlatDiagram(doc).layers.flatMap((layer) => layer.shapes).map((shape) => [shape.id, shape]))
+  }
+  /** How many dashes the stage lays round a zone of `SIZE` whose frame is `wide` wide. */
+  const dashesOnStage = (wide: number, dash: 'dashed' | 'dotted') => {
+    const { gaps } = zoneLineDashes(bodyOutlines('zone', SIZE.width, SIZE.depth)[0], wide, dash)
+    return gaps.filter((gap, k) => gap && !gaps[(k + 1) % gaps.length]).length
+  }
+  const around = (path: Parameters<typeof flatten>[0]) => {
+    const [points] = flatten(path, 64)
+    return polylineLength([...points, points[0]])
+  }
+
+  it.each(['dashed', 'dotted'] as const)('%s: its floor with no line and, over it, one line of the stage’s dashes in the zone’s own colour; no wall', (dash) => {
+    const node = createNode({ id: 'zone', layerId: 'x', kind: 'zone', size: SIZE, style: { dash } })
+    expect(node.style.dash).toBe(dash)
+    const { zone } = shapesOf([node])
+    expect(zone.parts.map((part) => part.role)).toEqual(['body', 'dashes'])
+    const [floor, frame] = zone.parts
+    expect([zone.stroke, zone.strokeWidth, zone.dash]).toEqual([null, 0, dash])
+    expect([floor.fill, floor.stroke, floor.strokeWidth, floor.dash]).toEqual([node.style.fill, null, 0, null])
+    // As wide as the stage paints the dashes of the usual walls, and as strong: a line's strength.
+    expect([frame.fill, frame.stroke, frame.strokeWidth, frame.strokeOpacity]).toEqual([null, node.style.fill, ZONE_DASH_FRAME.thick, ZONE_WALL.line])
+    // The line runs along the middle of the dashes: their outer edge is the zone's outline.
+    expect(pathBox(frame.path)).toEqual({ minX: -297, minY: -147, maxX: 297, maxY: 147 })
+    // As many dashes as the stage lays, stretched until they close, a dash to its gap as on the stage.
+    const [ink, gap] = frame.dash!
+    expect(((ink + gap) * dashesOnStage(ZONE_DASH_FRAME.thick, dash)) / around(frame.path)).toBeCloseTo(1, 3)
+    expect(ink / gap).toBeCloseTo(ZONE_LINE_DASH[dash].ink / ZONE_LINE_DASH[dash].gap, 6)
+  })
+
+  it('draws its dashes as wide as its own line where that is wider than the usual frame', () => {
+    const { zone } = shapesOf([createNode({ id: 'zone', layerId: 'x', kind: 'zone', size: SIZE, style: { dash: 'dashed', strokeWidth: 10 } })])
+    const frame = zone.parts[1]
+    expect(frame.strokeWidth).toBe(10)
+    expect(pathBox(frame.path)).toEqual({ minX: -295, minY: -145, maxX: 295, maxY: 145 })
+    const [ink, gap] = frame.dash!
+    expect(((ink + gap) * dashesOnStage(10, 'dashed')) / around(frame.path)).toBeCloseTo(1, 3)
+  })
+
+  it('on a canvas where the zone’s own colour does not read as a line, the dashes are in the paint of the stage: nearer the ink', () => {
+    const paper = '#f3f5f9'
+    const node = createNode({ id: 'zone', layerId: 'x', kind: 'zone', size: SIZE, style: { dash: 'dashed' } })
+    const [, frame] = shapesOf([node], paper).zone.parts
+    const paint = zoneDashPaint(node.style.fill, node.style.opacity, paper)
+    expect([frame.stroke, frame.strokeOpacity]).toEqual([paint.color, paint.strength])
+    expect(frame.stroke).not.toBe(node.style.fill)
+  })
+
+  it('leaves a solid zone as it was, and a box that says a dash with its solid outline', () => {
+    const { zone, box } = shapesOf([createNode({ id: 'zone', layerId: 'x', kind: 'zone', size: SIZE }), createNode({ id: 'box', layerId: 'x', kind: 'box', x: 900, style: { dash: 'dashed' } })])
+    expect(zone.parts.map((part) => [part.role, part.dash, part.strokeOpacity])).toEqual([
+      ['wall', null, undefined],
+      ['body', null, undefined],
+    ])
+    expect([zone.parts[1].stroke, zone.dash]).toEqual([zone.stroke, undefined])
+    expect(zone.stroke).not.toBeNull()
+    expect(box.parts.map((part) => [part.role, part.dash, part.stroke])).toEqual([['body', null, box.stroke]])
+    expect([box.stroke === null, box.dash]).toEqual([false, undefined])
   })
 })

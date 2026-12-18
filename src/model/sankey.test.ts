@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { sourcesOf } from '../testing/imports'
 import { createDocument, createEdge } from './defaults'
-import { SANKEY_LIMITS, amountSaid, bandsOf, barAmounts, barsOf, createSankey, isBand, patchedSankey, readSankeys, sankeyOf, sankeysOf, withSankey, withoutSankeys } from './sankey'
+import { contentOf } from './diagrams'
+import { SANKEY_LIMITS, amountSaid, bandsOf, barAmounts, barsOf, createSankey, framesNamed, isBand, patchedSankey, readSankeys, sankeyOf, sankeysHeld, sankeysMadeTrue, sankeysOf, withSankey, withoutSankeys } from './sankey'
+import type { Link } from './testing/sankeys'
 import { band, budget, sankeyRecord, withSankeyOf } from './testing/sankeys'
 import type { ArchDocument, EdgeItem, Sankey } from './types'
 
@@ -190,6 +192,134 @@ describe('the one door that writes the key', () => {
 
 })
 
+describe('the Sankeys of a diagram for another file', () => {
+  it('are carried with the content of a diagram, and taken away where it has none', () => {
+    const [banded, bare] = [budget(), createDocument('Bare')]
+    expect(sankeysOf({ ...bare, ...contentOf(banded) })).toEqual([sankeyRecord()])
+    expect(sankeysOf({ ...banded, ...contentOf(bare) })).toEqual([])
+  })
+
+  it('are counted as the file counts them, a record that is none with them', () => {
+    expect(sankeysHeld(createDocument('Bare'))).toBe(0)
+    expect(sankeysHeld({ sankeys: { sk1: sankeyRecord(), sk2: { ...sankeyRecord('sk2'), along: 1 } } })).toBe(2)
+  })
+})
+
+describe('the frame of a Sankey that says none', () => {
+  it('is the box round the shapes that the connectors naming it join', () => {
+    const doc = budget()
+    doc.nodes.Salary.position = { x: -200, z: -100 }
+    doc.nodes.Fun.position = { x: 300, z: 250 }
+    expect(framesNamed(doc)('sk1')).toEqual({ at: { x: -280, z: -140 }, along: 660, across: 430 })
+  })
+
+  it('is held to the bounds of a frame, and is the least frame at the middle of the page where no connector names it', () => {
+    const doc = budget()
+    for (const shape of Object.values(doc.nodes)) shape.size = { ...shape.size, width: 10, depth: 10 }
+    doc.nodes.Salary.position = { x: -900_000, z: 0 }
+    doc.nodes.Fun.position = { x: 900_000, z: 0 }
+    expect(framesNamed(doc)('sk1')).toEqual({ at: { x: -SANKEY_LIMITS.at, z: -5 }, along: SANKEY_LIMITS.frameMost, across: SANKEY_LIMITS.frameLeast })
+    expect(framesNamed(doc)('sk2')).toEqual({ at: { x: 0, z: 0 }, along: SANKEY_LIMITS.frameLeast, across: SANKEY_LIMITS.frameLeast })
+  })
+})
+
+describe('a diagram held to the rules of a Sankey', () => {
+  /** So many bands in a chain, the last of them from the end of the chain back to its start where `ring` says so. */
+  const chain = (bands: number, ring: boolean): Link[] => [...Array.from({ length: bands - 1 }, (_, at): Link => [`s${at}`, `s${at + 1}`, 1]), ring ? [`s${bands - 1}`, 's0', 1] : [`s${bands - 1}`, `s${bands}`, 1]]
+
+  it('hands back the very connectors and no repair where every rule holds', () => {
+    const doc = budget()
+    const made = sankeysMadeTrue(doc, 10)
+    expect(made.edges).toBe(doc.edges)
+    expect(made).toEqual({ edges: doc.edges, sankeys: doc.sankeys, repairs: [] })
+    const bare = createDocument('Bare')
+    expect(sankeysMadeTrue(bare, 10)).toEqual({ edges: bare.edges, repairs: [] })
+  })
+
+  it('does not change the diagram that it is handed, and finds nothing to put right in what it made', () => {
+    const doc = budget()
+    doc.sankeys = { ...doc.sankeys, sk9: sankeyRecord('sk9'), sk1: { ...sankeyRecord(), columns: { Nowhere: 1 } } }
+    doc.edges.round = { ...createEdge({ id: 'round', source: 'Rent', target: 'Rent' }), value: 1, sankey: 'sk1' }
+    doc.edges.other = band('sk5', ['Rent', 'Far', 2], 'other')
+    doc.nodes.Far = { ...doc.nodes.Rent, id: 'Far' }
+    doc.edges['e-Budget-Fun'] = { ...doc.edges['e-Budget-Fun'], back: true }
+    delete doc.edges['e-Budget-Food'].value
+    const before = JSON.stringify(doc)
+    const made = sankeysMadeTrue(doc, 10)
+    expect(JSON.stringify(doc)).toBe(before)
+    expect(made.repairs).toEqual([
+      { repair: 'no amount', connector: 'e-Budget-Food' },
+      { repair: 'no two shapes', connector: 'round' },
+      { repair: 'made anew', sankey: 'sk5' },
+      { repair: 'bar of another', sankey: 'sk5', connectors: 1 },
+      { repair: 'no bar', sankey: 'sk1', columns: 1 },
+      { repair: 'no ring', connector: 'e-Budget-Fun' },
+      { repair: 'no band', sankey: 'sk9' },
+      { repair: 'no band', sankey: 'sk5' },
+    ])
+    expect(sankeysMadeTrue({ ...doc, ...made, sankeys: made.sankeys }, 10).repairs).toEqual([])
+  })
+
+  it('makes no record anew where the document has no room for one', () => {
+    const doc = budget()
+    delete doc.sankeys
+    expect(sankeysMadeTrue(doc, 0).repairs).toEqual([{ repair: 'no Sankey', connectors: 8 }])
+    expect(sankeysMadeTrue(doc, 1).repairs).toEqual([{ repair: 'made anew', sankey: 'sk1' }])
+  })
+
+  it('leaves out what stands in the place of a record and is none', () => {
+    const doc = budget()
+    doc.sankeys = { ...doc.sankeys, sk2: { ...sankeyRecord('sk2'), along: 1 }, sk3: sankeyRecord('sk4') }
+    expect(Object.keys(sankeysMadeTrue(doc, 10).sankeys ?? {})).toEqual(['sk1'])
+  })
+
+  it.each([
+    ['closes a ring', true, []],
+    ['closes none', false, [{ repair: 'no ring', connector: 'last' }]],
+  ])('finds whether the last band of a chain of 2,000 %s without going one call deeper for each band', (_, ring, repairs) => {
+    const links = chain(SANKEY_LIMITS.bands, ring)
+    const doc = withSankeyOf(createDocument('Chain'), links.slice(0, -1))
+    doc.nodes.s2000 = { ...doc.nodes.s0, id: 's2000' }
+    doc.edges.last = { ...band('sk1', links[links.length - 1], 'last'), back: true }
+    expect(sankeysMadeTrue(doc, 10).repairs).toEqual(repairs)
+  })
+
+  it('keeps the mark of every band of a ring that says it goes back, and of none beside the ring', () => {
+    const doc = withSankeyOf(createDocument('Rings'), [
+      ['a', 'b', 1],
+      ['b', 'c', 1],
+      ['c', 'a', 1],
+      ['c', 'd', 1],
+      ['d', 'e', 1],
+    ])
+    for (const edge of Object.values(doc.edges)) edge.back = true
+    expect(sankeysMadeTrue(doc, 10).repairs).toEqual([
+      { repair: 'no ring', connector: 'e-c-d' },
+      { repair: 'no ring', connector: 'e-d-e' },
+    ])
+  })
+
+  it('walks the connectors a few times in all, however many Sankeys share them', () => {
+    /** The diagram of so many Sankeys of so many bands each, and how often an entry of its connectors was read. */
+    const counted = (sankeys: number, bands: number) => {
+      const doc = createDocument('Counted')
+      for (let at = 1; at <= sankeys; at++) withSankeyOf(doc, Array.from({ length: bands }, (_, link): Link => [`s${at}-${link}`, `s${at}-${link + 1}`, 1]), `sk${at}`)
+      let reads = 0
+      const edges = new Proxy(doc.edges, {
+        get(table, key, receiver) {
+          reads++
+          return Reflect.get(table, key, receiver)
+        },
+      })
+      expect(sankeysMadeTrue({ nodes: doc.nodes, edges, sankeys: doc.sankeys }, 10).repairs).toEqual([])
+      return reads
+    }
+    const connectors = 20_000
+    expect(counted(200, 100)).toBeLessThanOrEqual(3 * connectors)
+    expect(counted(200, 100)).toBe(counted(10, 2_000))
+  })
+})
+
 describe('the amounts of the bars of a Sankey', () => {
   it('are what comes in, what goes out and the larger of the two', () => {
     const amounts = barAmounts(budget(), 'sk1')
@@ -232,10 +362,10 @@ describe('an amount as it is said', () => {
 })
 
 describe('the key of the file', () => {
-  it('is read as a property in model/sankey.ts alone: everything else asks there', () => {
-    const reads = /\.sankeys\b|\[['"]sankeys['"]\]/
+  it('is read as a property in model/sankey.ts and by the reader and the writer of a file alone: everything else asks there', () => {
+    const reads = /(?<!SANKEY_LIMITS)\.sankeys\b|\[['"]sankeys['"]\]/
     const walked = ['src', 'server', 'cli', 'mcp', 'e2e'].flatMap(sourcesOf).filter((file) => !file.includes('/testing/'))
     expect(walked.length).toBeGreaterThan(1000)
-    expect(walked.filter((file) => reads.test(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')))).toEqual(['src/model/sankey.ts'])
+    expect(walked.filter((file) => reads.test(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')))).toEqual(['src/model/sankey.ts', 'src/model/validate.ts'])
   })
 })

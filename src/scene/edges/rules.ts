@@ -1,6 +1,5 @@
 import { layerById } from '../../model/layers'
 import type { ArchDocument, EdgeItem, ID } from '../../model/types'
-import { useLayerInert, useLayerOutOfFocus } from '../../store/selectors'
 import { presenceOpacity } from '../layerDive'
 
 /**
@@ -16,7 +15,8 @@ import { presenceOpacity } from '../layerDive'
  * WEAKER of its two ends. It is dimmed when either layer is out of focus, as faint as the fainter of the two
  * while the camera dives through them, not there at all while either is waiting to be revealed (a riser down
  * into a layer that has not appeared yet would give it away), and deaf to the pointer when either is inert.
- * What looks faint cannot be picked.
+ * What looks faint cannot be picked. Whether a connector is faint, by its layers or because other things stand
+ * out for a while, is asked of the one reader (`useLineFaint`, `useLineInert` of store/selectors.ts).
  */
 
 /** The layers of a connector's two ends. */
@@ -40,20 +40,6 @@ export function edgeReachable(doc: ArchDocument, edge: EdgeItem): boolean {
   const target = layerById(doc, layers.target)
   if (!source?.visible || !target?.visible) return false
   return !source.locked || !target.locked
-}
-
-/** True when either end of the connector is on a layer that is out of focus: it is drawn dimmed. */
-export function useEdgeOutOfFocus(layers: EdgeLayers): boolean {
-  const source = useLayerOutOfFocus(layers.source)
-  const target = useLayerOutOfFocus(layers.target)
-  return source || target
-}
-
-/** True when either end of the connector is on a layer that ignores the pointer (out of focus, or a ghost). */
-export function useEdgeInert(layers: EdgeLayers): boolean {
-  const source = useLayerInert(layers.source)
-  const target = useLayerInert(layers.target)
-  return source || target
 }
 
 /**

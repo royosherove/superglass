@@ -12,7 +12,7 @@ import { sankeyLayout, type SankeyLayout } from './sankeyLayout'
  * connectors and the Sankeys of a diagram), so another object that holds the same three tables is answered from
  * memory. A diagram that holds no Sankeys is answered at once: nothing of it is read. A table that is changed
  * in place is still the table that was asked with: whoever changes a diagram makes its tables anew, as the
- * store and the operations do.
+ * store does, or says that they may have changed (`sankeysForgotten`), as the step after every edit does.
  */
 
 /** The three tables of a diagram that say its Sankeys. */
@@ -92,8 +92,27 @@ export function sankeyLaid(content: Tables, id: ID): SankeyLaid | undefined {
   return laid
 }
 
+/** Every Sankey of a diagram as it lies, in the order made. None where the diagram holds none: nothing of it is read. */
+export function sankeysLaid(content: Tables): readonly SankeyLaid[] {
+  const { sankeys } = memoryOf(content)?.read ?? { sankeys: [] }
+  return sankeys.flatMap((sankey) => sankeyLaid(content, sankey.id) ?? [])
+}
+
+/** Whether two diagrams hold the very same shapes, connectors and Sankeys: what lies in one lies so in the other. */
+export function sameSankeyTables(one: Tables, other: Tables): boolean {
+  const held = ({ nodes, edges, sankeys }: Tables): readonly unknown[] => [nodes, edges, sankeys]
+  const others = held(other)
+  return held(one).every((table, at) => table === others[at])
+}
+
+/** Forgets what is remembered for the tables of a diagram. Whoever cannot know that they were left as they were since somebody asked with them says so, and is then answered for the tables as they are now. */
+export function sankeysForgotten(content: Tables): void {
+  const { sankeys } = content
+  if (typeof sankeys === 'object' && sankeys !== null) remembered.delete(sankeys)
+}
+
 /** A number to a hundredth, and never the nought with a minus sign. */
-const hundredth = (value: number): number => Math.round(value * 100) / 100 + 0
+export const hundredth = (value: number): number => Math.round(value * 100) / 100 + 0
 
 /** Where along the side of a bar a slot has its middle: -1 at the north end of the side, 0 at its middle, 1 at its south end. */
 function alongSide(slot: number, bar: { z: number; length: number }): number {

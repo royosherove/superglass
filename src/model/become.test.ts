@@ -45,6 +45,24 @@ describe('a shape becomes a ready-made shape', () => {
     expect(node.size.depth).toBe(made('queue').size.depth)
   })
 
+  it('lays the dashes and the line colour of a Trust boundary on a zone, keeps the name and the size a person gave it, and takes both off again where it becomes another ready-made zone', () => {
+    const zone = createNode({ layerId: 'layer', kind: 'zone' })
+    zone.label = 'Company network'
+    zone.size.width = 640
+    becomeConcept(theme, zone, spec('threat-trust-boundary'))
+    expect(zone).toMatchObject({ kind: 'zone', concept: 'threat-trust-boundary', label: 'Company network', size: { width: 640 }, style: { stroke: '#e5383b', dash: 'dashed', fill: '#e5383b', opacity: 0.05 } })
+    becomeConcept(theme, zone, spec('boundary'))
+    expect(zone.style).toEqual(made('boundary').style)
+    expect('dash' in zone.style).toBe(false)
+    expect([zone.concept, zone.label, zone.size.width]).toEqual(['boundary', 'Company network', 640])
+  })
+
+  it('keeps dashes that a person laid on a zone where the zone becomes another sort', () => {
+    const zone = createNode({ layerId: 'layer', kind: 'zone', style: { dash: 'dotted' } })
+    becomeConcept(theme, zone, spec('boundary'))
+    expect(zone.style.dash).toBe('dotted')
+  })
+
   it('leaves the place, the layer, the id and what is set for a run as they were', () => {
     const node = made('claude-code')
     node.position = { x: 120, z: -40 }

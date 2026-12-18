@@ -20,7 +20,7 @@ describe('the sheet of the messages, for a press', () => {
     expect(pointer('none')).toEqual(['.chrome-toasts', '.chrome-toast'])
   })
 
-  it('gives a press to the button that copies a message and to its cross, and to nothing else of it', () => {
-    expect(pointer('auto')).toEqual(['.chrome-toast-copy', '.chrome-toast__close'])
+  it('gives a press to the button that copies a message, to its cross and to the button of the command that it offers, and to nothing else of it', () => {
+    expect(pointer('auto')).toEqual(['.chrome-toast-offer', '.chrome-toast-copy', '.chrome-toast__close'])
   })
 })

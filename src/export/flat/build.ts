@@ -6,7 +6,7 @@ import { bodyPicture } from './solid'
 import { nodeFootprint, pointInOutline } from '../../geometry/outline'
 import { exactRoutes } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
-import { zoneWallStrength } from '../../geometry/zoneWall'
+import { zoneDashPaint, zoneWallStrength } from '../../geometry/zoneWall'
 import { edgeTextColors, inkFor, isHexColor, luminance, mix, parseHex, resolveEdgeColor, resolveStroke, resolveTextColor, toHex } from '../../model/colors'
 import { KINDS, nodeLabelPlacement } from '../../model/defaults'
 import type { LabelPlacement } from '../../model/defaults'
@@ -41,7 +41,7 @@ import { growBox, pathBox, rotatePoint, unionBox } from './path'
 import type { Box, Pt } from './path'
 import { pictureBox, pictureSize } from './pictureSize'
 import { soundEdge, soundNode } from './sound'
-import { insideMark, labelBox, symbolParts, symbolSilhouette, WALL_ROLE } from './symbols'
+import { DASHES_ROLE, insideMark, labelBox, symbolParts, symbolSilhouette, WALL_ROLE, zoneDashes } from './symbols'
 import type { LabelBox, Tone } from './symbols'
 import type { FlatBounds, FlatConnector, FlatDiagram, FlatImage, FlatInside, FlatLabel, FlatLayer, FlatPart, FlatShape } from './types'
 import { xmlSafe } from './xml'
@@ -311,8 +311,10 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   const picture = node.kind === 'image' ? drawnHere(node.imageSrc, tell) : undefined
   // Artwork brings its own lines: the shape's border does not apply to it.
   const art = node.kind === 'art' ? paintedArtwork(node) : null
+  // A zone that says a dash is a frame of dashes with no line of its own (geometry/zoneWall.ts).
+  const dashes = isZone && style.dash ? zoneDashes(width, depth, style.strokeWidth, style.dash) : undefined
   // A shape with a body of its own brings `solid`, the picture of its front (flat/solid.ts): no block is drawn under it.
-  const strokeWidth = node.kind === 'text' || art || solid ? 0 : style.strokeWidth
+  const strokeWidth = node.kind === 'text' || art || solid || dashes ? 0 : style.strokeWidth
   const stroke = strokeWidth > 0 ? resolveStroke(node, inkBackground) : null
   const { opacity } = style
   // A link to a diagram that is not there (any more) is no diagram inside.
@@ -325,20 +327,24 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   const parts: FlatPart[] = []
   // An image shape keeps its slab under the picture: the card that shows around a fitted picture and through
   // the transparent parts of one.
-  for (const part of art || solid ? [] : symbolParts(node.kind, width, depth)) {
+  for (const part of art || solid ? [] : symbolParts(node.kind, width, depth, dashes)) {
     const fill = toneColor(part.tone, style.fill)
     if (!fill && !stroke) continue
     // A zone's wall is a band as strong as the stage paints the wall, with no line of its own: the line is the floor's.
     const wall = part.role === WALL_ROLE
+    // A zone's dashes are one line, as wide as the stage paints them and in the stage's paint.
+    const frame = part.role === DASHES_ROLE ? dashes : undefined
+    const paint = frame && zoneDashPaint(style.fill, opacity, inkBackground)
     parts.push({
       role: part.role,
       path: part.path,
-      fill,
-      stroke: wall ? null : stroke,
-      strokeWidth: wall ? 0 : strokeWidth,
-      // Every outline is a solid line, a zone's too: that is how the stage draws them.
-      dash: null,
+      fill: frame ? null : fill,
+      stroke: paint ? paint.color : wall ? null : stroke,
+      strokeWidth: frame ? frame.wide : wall ? 0 : strokeWidth,
+      // Every outline is a solid line, as the stage draws them.
+      dash: frame ? frame.pattern : null,
       ...(wall && { fillOpacity: zoneWallStrength(opacity) }),
+      ...(paint && { strokeOpacity: paint.strength }),
     })
   }
 
@@ -357,6 +363,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
     strokeWidth,
     opacity: isZone ? 1 : opacity,
     fillOpacity: isZone ? opacity : 1,
+    ...(dashes && { dash: dashes.dash }),
     parts,
     image: picture ? buildPicture(node, picture) : solid,
     art,

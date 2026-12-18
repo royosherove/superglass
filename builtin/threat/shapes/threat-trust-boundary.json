@@ -1,0 +1,11 @@
+{
+  "name": "Trust boundary",
+  "label": "Trust boundary",
+  "hint": "A zone of trust, in a data flow diagram: what stands inside it is trusted alike",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": { "fill": "#e5383b", "opacity": 0.05, "stroke": "#e5383b", "dash": "dashed" },
+  "words": "dmz perimeter privilege",
+  "run": { "role": "none" },
+  "order": 4626
+}

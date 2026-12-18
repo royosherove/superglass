@@ -213,6 +213,12 @@ describe('the cleaning of the rows', () => {
     expect(tableOf(lines('a, b, 3', 'a, b, 4')).rows).toEqual([row('a', 'b', 7)])
   })
 
+  it('says how many lines were read as rows: two rows of one pair are two, a heading and a row left out are none', () => {
+    expect(tableOf(lines('a, b, 3', 'a, b, 4')).lines).toBe(2)
+    expect(tableOf(lines('from, to, amount', 'a, b, 3', 'b, c, 4', 'A, B, 2.5')).lines).toBe(3)
+    expect(tableOf(lines('sankey', 'a,b,3', 'b,c,many', 'a,b,4')).lines).toBe(2)
+  })
+
   it('leaves out the row that would add a pair past the largest amount', () => {
     const read = tableOf(lines('sankey', 'a,b,9e14', 'a,b,9e14', 'b,c,1'))
     expect(read.rows).toEqual([row('a', 'b', 9e14), row('b', 'c', 1)])
@@ -403,6 +409,44 @@ describe('an amount as a person types it', () => {
     'NaN',
   ])('refuses %j as no number', (typed) => {
     expect(readAmount(typed)).toEqual({ ok: false, fault: 'number' })
+  })
+
+  it.each([
+    ['45', 45, undefined],
+    ['62704', 62704, undefined],
+    ['1,250', 1250, undefined],
+    ['45.5', 45.5, undefined],
+    ['1e3', 1000, undefined],
+    ['1.2M', 1_200_000, undefined],
+    ['$45', 45, '$'],
+    ['80 TWh', 80, 'TWh'],
+    ['45%', 45, '%'],
+    ['200 g', 200, 'g'],
+    ['12 m2', 12, 'm2'],
+    ['12 st', 12, 'st'],
+    ['0 oz', 0, 'oz'],
+    ['5pm', null, undefined],
+    ['5 PM', null, undefined],
+    ['9 a.m.', null, undefined],
+    ['3rd', null, undefined],
+    ['21st', null, undefined],
+    ['0x10', null, undefined],
+    ['1e', null, undefined],
+  ])('reads the cell %j as the amount %j with the unit %j: a time of day, a place in an order and a number of code are none', (typed, value, unit) => {
+    expect(readAmount(typed)).toEqual(value === null ? { ok: false, fault: 'number' } : { ok: true, value, ...(unit !== undefined && { unit }) })
+  })
+
+  it.each(['11TH', '2nd', '4th', '0b101', '0o17', '0XFF', '5E', '7 am'])('refuses %j as no amount', (typed) => {
+    expect(readAmount(typed)).toEqual({ ok: false, fault: 'number' })
+  })
+
+  it.each(['pm', 'AM', 'p.m.'])('writes plain numbers where the unit %j says a time of day', (unit) => {
+    expect(writeSankeyTable([row('a', 'b', 5)], unit)).toBe(tabbed('a', 'b', 5))
+  })
+
+  it('reads everyday rows whose third cell is a time or a place in an order as no table', () => {
+    expect(readSankeyTable(lines('Ada, Gym, 5pm', 'Bo, Pool, 7pm'))).toEqual({ ok: false, why: 'row', line: 2, fault: 'number' })
+    expect(readSankeyTable(lines('Ada, Lee, 1st', 'Bo, Kim, 2nd'))).toEqual({ ok: false, why: 'row', line: 2, fault: 'number' })
   })
 
   it('tells an amount below nought from no number, and never reads it as what it would be above', () => {

@@ -2,7 +2,7 @@ import { ARROW_HEADS, DASHES, ICON_MODES, SHAPE_FONTS } from '../../model/choice
 import { isHexColor, parseHex, toHex } from '../../model/colors'
 import { DEFAULT_EDGE_STYLE, DEFAULT_NODE_STYLE, KINDS } from '../../model/defaults'
 import { HOME_LOOP_COLORS } from '../../model/homeLoop'
-import type { AutoColor, Color, EdgeItem, NodeItem, ShapeKind } from '../../model/types'
+import type { AutoColor, Color, DashStyle, EdgeItem, NodeItem, ShapeKind } from '../../model/types'
 
 /**
  * Copies of a shape or connector in which every number is finite and in range and every colour is a colour.
@@ -49,6 +49,8 @@ export function soundNode(node: NodeItem): NodeItem {
       fill: color(style.fill, spec.style.fill ?? DEFAULT_NODE_STYLE.fill),
       stroke: autoColor(style.stroke),
       strokeWidth: number(style.strokeWidth, DEFAULT_NODE_STYLE.strokeWidth, 0, 200),
+      // A solid outline is no dash, as in the file: a word that is no dash is no word.
+      ...(DASHES.includes(style.dash as DashStyle) && (style.dash as DashStyle) !== 'solid' && { dash: style.dash }),
       textColor: autoColor(style.textColor),
       ...(style.markColor !== undefined && { markColor: autoColor(style.markColor) }),
       ...(style.iconMode !== undefined && ICON_MODES.includes(style.iconMode) && { iconMode: style.iconMode }),

@@ -1,0 +1,89 @@
+import { Suspense, useLayoutEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
+import type { Group } from 'three'
+import { sankeyLaid } from '../../geometry/sankeyLaid'
+import { sankeyColours } from '../../model/sankeyColours'
+import { SANKEY_PICTURE } from '../../model/sankeyStyle'
+import type { Color, ID, NodeStyle } from '../../model/types'
+import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
+import { registerSmallName } from '../names'
+import { FlatText } from '../nodes/NodeLabel'
+import { noRaycast } from '../stage/sheets/noRaycast'
+import { barWords, type BarWords } from './labelPlace'
+
+const { size: SIZE, platePad: PAD } = SANKEY_PICTURE.words
+
+const FLAT: [number, number, number] = [-Math.PI / 2, 0, 0]
+
+/** The plate under words that lie over bands: a piece of the canvas, so that the words read on any band. */
+function Plate({ words, canvas }: { words: BarWords; canvas: Color }) {
+  const { min, max } = words.box
+  return (
+    <mesh name={`sankey-plate:${words.id}`} position={[(min.x + max.x) / 2, min.y, (min.z + max.z) / 2]} rotation={FLAT} raycast={noRaycast}>
+      <planeGeometry args={[max.x - min.x + PAD * 2, max.z - min.z + PAD * 2]} />
+      <meshBasicMaterial color={canvas} toneMapped={false} />
+    </mesh>
+  )
+}
+
+/**
+ * The words of one bar, handed over to the readable names (../names) in the place of the name that the bar
+ * does not draw: where the words are too small to read on the screen, the name of the bar is drawn once more
+ * at a size that reads, and the words step back for it.
+ */
+function BarWordsHandedOver({ id, children }: { id: ID; children: ReactNode }) {
+  const group = useRef<Group>(null)
+  const on = useUI((s) => s.names)
+  useLayoutEffect(() => {
+    const object = group.current
+    if (!object || !on) return
+    const takeBack = registerSmallName(id, { object, drawnAt: SIZE, lies: true, strength: 1 })
+    return () => {
+      object.visible = true
+      takeBack()
+    }
+  }, [id, on])
+  return (
+    <group ref={group} name={`sankey-words-of:${id}`}>
+      {children}
+    </group>
+  )
+}
+
+/**
+ * The words beside the bars of one Sankey, `sankey-words:<id>`: the name of each bar over its amount, lying
+ * level where ./labelPlace.ts puts them, the same in the flat and in the tilted view (there each line turns
+ * to be read from the far side). They take no press. Words that have no room in a crowded column are drawn
+ * while their bar is pointed at or picked.
+ */
+export function SankeyLabels({ id }: { id: ID }) {
+  const doc = useDoc((s) => s.doc)
+  const in3d = useUI((s) => s.viewMode === '3d')
+  const pointed = useUI((s) => s.hoveredNodeId)
+  const picked = useUI((s) => s.selection.nodeIds)
+  const laid = sankeyLaid(doc, id)
+  if (!laid) return null
+  const canvas = doc.settings.background
+  const drawn = barWords(doc, id).filter((words) => words.fits || words.id === pointed || picked.includes(words.id))
+  return (
+    <group name={`sankey-words:${id}`}>
+      <Suspense fallback={null}>
+        {drawn.map((words) => {
+          const bar = doc.nodes[words.id]
+          const color = sankeyColours({ theme: laid.sankey.theme, style: laid.sankey.style, fill: bar.style.fill, canvas }).words
+          return (
+            <BarWordsHandedOver key={words.id} id={words.id}>
+              {words.plate && <Plate words={words} canvas={canvas} />}
+              {words.lines.map((line, nth) => {
+                // The places are measured in the usual font, so the words are set in it whatever the font of the bar.
+                const style: NodeStyle = { ...bar.style, bold: line.bold, italic: false, font: undefined }
+                return <FlatText key={nth} position={[line.x, words.box.min.y, line.z]} turn={in3d ? 0 : null} text={line.text} style={style} fontSize={SIZE} color={color} opacity={1} maxWidth={Infinity} anchorX="left" anchorY="middle" pickable={false} />
+              })}
+            </BarWordsHandedOver>
+          )
+        })}
+      </Suspense>
+    </group>
+  )
+}

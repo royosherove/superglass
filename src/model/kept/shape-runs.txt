@@ -393,10 +393,16 @@ edelbyte-table {"by":"system","takes":0.02,"varies":0.3}
 edelbyte-lake-table {"by":"system","takes":0.02,"varies":0.3}
 threat-external-entity {"role":"none","takes":0.2,"varies":0.3}
 threat-process {"role":"none","takes":0.2,"varies":0.3}
+threat-multi-process {"role":"none","takes":0.2,"varies":0.3}
+threat-data-store {"role":"none","takes":0.2,"varies":0.3}
+threat-trust-boundary {"role":"none","takes":0.2,"varies":0.3}
+threat-trust-line {"role":"none","takes":0.2,"varies":0.3}
 threat-asset {"role":"none","takes":0.2,"varies":0.3}
 threat-control {"role":"none","takes":0.2,"varies":0.3}
 threat-actor {"role":"none","takes":0.2,"varies":0.3}
 threat-legend {"role":"none","takes":0.2,"varies":0.3}
+threat-and {"role":"none","takes":0.2,"varies":0.3}
+threat-or {"role":"none","takes":0.2,"varies":0.3}
 threat-step {"role":"none","takes":0.2,"varies":0.3}
 aws-bedrock-agents {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
 aws-bedrock-knowledge-bases {"by":"system","takes":0.3,"varies":0.3}

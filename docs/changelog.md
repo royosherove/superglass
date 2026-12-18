@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- Threat modelling has a Trust boundary: a dashed red frame around what is trusted alike. Frames can stand
+  inside one another. Type trust after "/" to add one. Or select a zone you already have, choose Change
+  shape and pick Trust boundary: the zone keeps its name, its size and every arrow to it.
+- Copy three columns from a spreadsheet (from, to, amount) and paste them onto a drawing: a Sankey diagram
+  appears, with a bar for each name and a band for each row, as wide as its amount. Press Play in Basic to
+  watch the amounts flow. Undo takes it away, and the message offers to paste it as text instead.
+- A filled connector of a draw.io file whose fill is black, white, grey or too dark to read opens in the colour
+  of its outline.
+- Threat modelling has a new shape, the Trust boundary line: a dashed red line that stands between two
+  columns of a process flow diagram. Arrows go straight across it instead of round it. Type boundary line
+  after "/", or find it in the Library.
+- The Threat modelling pack has four more shapes, each drawn as its notation draws it: Data store (two lines
+  with its name between them), Multi-process (a circle with a second ring), and the AND node and the OR node
+  of an attack tree. Find them in the Library under Threat modelling, or type "and node", "or node",
+  "multi-process" or "threat model data store" after "/".
+- In a drawing with a trust boundary you can ask what a shape can reach. Right-click a shape, choose More, then
+  "What can be reached from here" or "What can reach this"; both are in the list of commands too. The shapes
+  and connectors that can be reached along the lines stand out and the rest goes faint. The shape you asked
+  about is outlined in red, and one sentence says how many shapes in how many steps, how deep it gets and how
+  many checks stopped it. Esc brings the drawing back.
+- In a drawing with a trust boundary, the command Show the flows that cross a boundary makes those flows and
+  the shapes at their ends stand out and leaves the rest of the drawing faint. One sentence counts them: how
+  many fall into more trust, how many climb out and which skips a level. Esc shows everything again.
 - The two arrows that step to the phase before and the phase after are larger, 36 by 36 pixels at the
   usual text size, and stay in place as you step, so you can press one again without moving the pointer.
   At the first or the last phase the arrow with nowhere to go is greyed.
@@ -12,7 +35,7 @@
 - A shape that a draw.io file turns by 90, 180 or 270 degrees opens turned the same way.
 - A zone's outline can be dashed or dotted. An agent or a diagram file says `"style": { "dash": "dashed" }` on
   the zone, `"dotted"` for dots and `"solid"` to take it off. A dashed zone has no wall: its frame is
-  the dashes alone, in 2D and in 3D. An exported SVG, PDF, PPTX or 3D model still draws a solid line.
+  the dashes alone, in 2D and in 3D. An exported SVG, PDF, PPTX or 3D model keeps the dashes.
 - A new pack, Threat modelling, has seven shapes for threat models: External entity, Process, three small
   marks (asset, security control, threat actor), a legend and Attack step. Find it in the Library under its
   name, or type threat, asset or attack after "/". It stays off the left bar until you tick it in the Library.

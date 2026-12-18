@@ -1,4 +1,5 @@
 import { CROSSING } from '../../commands/defs/crossesWords'
+import { REACH } from '../../commands/defs/threatReachWords'
 import { ADD_HOME_LOOP, HIDE_LOOP_PART, twoShapesAlone } from '../../commands/defs/homeLoop'
 import { LOOP_COLOURS, REVERSE_LOOP } from '../../commands/defs/homeLoopChange'
 import { ADD_POINT, PLAIN_SHAPE } from '../../commands/defs/homeLoopShape'
@@ -256,8 +257,9 @@ function shapeMenu(at: Point): MenuItem[] {
     [...present([ofRegistry(WORK_MARK, at)]), ...breakpointRows(at)],
   ])
   const more = grouped([
-    // The flows that cross a zone, selected and counted: the command's row, in the command's words, while one zone alone is selected.
-    present([ofRegistry(CROSSING, at)]).filter((row) => !row.disabled),
+    // What a threat model is asked of the selection, each row in its command's words and only while it can answer: the flows that
+    // cross one zone, selected and counted; what can be reached from one shape, and what can reach it.
+    present([ofRegistry(CROSSING, at), ofRegistry(REACH.from, at), ofRegistry(REACH.to, at)]).filter((row) => !row.disabled),
     [command('edit.cut', 'Cut', at), ...present([ofRegistry('file.copyImage.selection', at)])],
     [
       // What usually goes with this shape (ui/suggest), then a sandbox, a runtime or another zone drawn round the

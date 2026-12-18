@@ -31,8 +31,13 @@ function adopt(node: NodeItem, from: NodeItem, to: NodeItem): void {
     if (node.size[key] === from.size[key]) node.size[key] = to.size[key]
   }
   const style = node.style as unknown as Record<string, unknown>
+  const was = from.style as unknown as Record<string, unknown>
   for (const [key, value] of Object.entries(to.style)) {
-    if (style[key] === (from.style as unknown as Record<string, unknown>)[key]) style[key] = value
+    if (style[key] === was[key]) style[key] = value
+  }
+  // A word that the old sort alone says (the dashes of a Trust boundary) goes with it, where it is still as that sort laid it.
+  for (const key of Object.keys(was)) {
+    if (!(key in to.style) && style[key] === was[key]) delete style[key]
   }
   if (node.label === from.label) node.label = to.label
 }

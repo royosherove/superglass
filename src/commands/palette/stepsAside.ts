@@ -1191,6 +1191,24 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     inBasicToo: true,
     why: '"data warehouse" is the whole name of the shape Data warehouse, and "warehouse" alone leads with what it led with, so the shape stands behind while either word is typed alone. With the name typed whole, AWS Redshift, which led for those two words before the shape came, steps aside for it and stands right under it, in Basic too.',
   },
+  {
+    aside: 'insert.connected.north',
+    for: 'insert.concept.threat-and',
+    when: 'whether or not the other can run',
+    from: 'and node',
+    upTo: ['and node'],
+    inBasicToo: true,
+    why: '"and node" is the whole name of the shape AND node of an attack tree, and "and" and "node" alone lead with what they led with, so the shape stands behind while either word is typed alone. With the name typed whole, the command that adds a shape and connects it, which stood first for those two words before the shape came, steps aside for it and stands right under it, in Basic too.',
+  },
+  {
+    aside: 'insert.roundedBox',
+    for: 'insert.concept.threat-or',
+    when: 'whether or not the other can run',
+    from: 'or node',
+    upTo: ['or node'],
+    inBasicToo: true,
+    why: '"or node" is the whole name of the shape OR node of an attack tree, and "or" and "node" alone lead with what they led with, so the shape stands behind while either word is typed alone. With the name typed whole, the Rounded box, which led for "node" before the shape came, steps aside for it and stands right under it, in Basic too.',
+  },
 ]
 
 /**
@@ -1329,18 +1347,28 @@ const DATA_PLATFORMS: ReadonlyArray<readonly [shape: string, ownWords: readonly 
 ]
 
 /**
- * The seven shapes of the pack "Threat modelling" (builtin/threat), each with the words that are its own: "threat", the pack's word, for the three
+ * The thirteen shapes of the pack "Threat modelling" (builtin/threat), each with the words that are its own: "threat", the pack's word, for the three
  * whose names begin with it; "asset" and "attack", which name the Asset mark and the Attack step and led with a service of a cloud maker; and the
  * everyday words that found nothing before the shapes came. "process", "external", "entity", "control", "security", "actor", "mark", "legend" and
- * "step" lead with what they led with. IN THE PACK'S OWN ORDER, as the shapes of the pack "Network".
+ * "step" lead with what they led with, and so do "data", "store", "data store", "multi", "and", "or" and "node": the Data store, the AND node and
+ * the OR node have no word of their own (two pairs of `STEPS_ASIDE` let "and node" and "or node" typed whole lead with them); and so do
+ * "boundary" and "line", words of the names of the Trust boundary and the Trust boundary line; "trust" is the word of those two, whose names begin
+ * with it. IN THE PACK'S OWN
+ * ORDER, as the shapes of the pack "Network".
  */
 const THREAT: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
   ['external-entity', ['interactor', 'modelling']],
   ['process', ['threat', 'dfd']],
+  ['multi-process', ['subprocess']],
+  ['data-store', []],
+  ['trust-boundary', ['trust', 'dmz', 'perimeter', 'privilege']],
+  ['trust-line', ['trust', 'pfd', 'divider']],
   ['asset', ['asset']],
   ['control', ['countermeasure', 'safeguard']],
   ['actor', ['threat', 'attacker', 'adversary']],
   ['legend', ['threat']],
+  ['and', []],
+  ['or', []],
   ['step', ['attack']],
 ]
 
@@ -1629,7 +1657,7 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     ([shape, words]): StandsBehind => ({
       commands: [`insert.concept.threat-${shape}`],
       words,
-      why: 'The names and the hints of the seven shapes of the pack "Threat modelling" begin with letters and hold words that led with other rows before the pack came: "ex" and "external" with External system, "proc" and "process" with older shapes, "mar" with a command, "security c" with Security scan, "leg" and "th" with older rows. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once its whole name, the word that names it or an everyday word of its own is typed whole.',
+      why: 'The names and the hints of the thirteen shapes of the pack "Threat modelling" begin with letters and hold words that led with other rows before the pack came: "ex" and "external" with External system, "proc" and "process" with older shapes, "mar" with a command, "security c" with Security scan, "leg" and "th" with older rows, "data" with Database, "data store" with the Cylinder, "store" with Save, "and" with Traces, "or" with MCP server, "no" with Note, "node" with the Rounded box. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once its whole name, the word that names it or an everyday word of its own is typed whole.',
     }),
   ),
 ]

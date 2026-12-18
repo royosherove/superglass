@@ -36,6 +36,7 @@ import { SceneOverlay } from './SceneOverlay'
 import { Stage } from './Stage'
 import { StageFrameReader } from './StageFrameReader'
 import { RoomPass } from './stageRoom/RoomPass'
+import { SankeyView } from './sankey/SankeyView'
 import { StartEndFlags } from './startEnd/StartEndFlags'
 import { noteGraphicsRestored, stageName, stagePixelRatio } from './stageSurface'
 
@@ -44,6 +45,7 @@ import { noteGraphicsRestored, stageName, stagePixelRatio } from './stageSurface
  *   Stage            camera rig + controls, lights, background, view cube
  *   LayerSheets      the translucent sheet + grid + name tab of every layer
  *   EdgesView        connectors (line, arrowheads, label)
+ *   SankeyView       the bands of every Sankey (its bars are shapes)
  *   NodesView        nodes (shape, outline, label)
  *   PacketsView      data-flow packets travelling along connectors (the Basic interface)
  *   RunView          the work of a run, what shapes show, callouts and the caption (the AI factory interface)
@@ -269,6 +271,7 @@ export function SceneCanvas() {
           <LayerSheets />
           <Lanes />
           <EdgesView />
+          <SankeyView />
           <HomeLoopsView />
           <InsideLayer />
           <NodesView />

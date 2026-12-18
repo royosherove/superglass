@@ -61,6 +61,16 @@ describe('soundNode / soundEdge', () => {
     Object.assign(edge.style, { color: 'blue', dash: 'wavy', arrowStart: 'star', arrowEnd: 'dot' })
     expect(soundEdge(edge).style).toMatchObject({ color: 'auto', dash: 'solid', arrowStart: 'none', arrowEnd: 'dot' })
   })
+
+  it('keeps the dash of a shape where it is dashed or dotted, and no other word', () => {
+    const styleWith = (dash: unknown) => {
+      const node = createNode({ id: 'a', layerId: 'l', kind: 'zone' })
+      Object.assign(node.style, { dash })
+      return soundNode(node).style
+    }
+    expect([styleWith('dashed').dash, styleWith('dotted').dash]).toEqual(['dashed', 'dotted'])
+    for (const word of ['solid', 'wavy', String.fromCodePoint(95, 95, 112, 114, 111, 116, 111, 95, 95), 5, null, ['dashed']]) expect(Object.hasOwn(styleWith(word), 'dash')).toBe(false)
+  })
 })
 
 /** A document full of values that should never be there. */

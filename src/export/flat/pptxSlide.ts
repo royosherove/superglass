@@ -1,5 +1,5 @@
 import type PptxGenJS from 'pptxgenjs'
-import type { Color } from '../../model/types'
+import type { Color, DashStyle } from '../../model/types'
 import { MONO_DECK_FACE } from '../monoWords'
 import { flatten, rotatePoint } from './path'
 import type { PathCommand } from './path'
@@ -20,6 +20,9 @@ export type TextOptions = PptxGenJS.TextPropsOptions
 
 /** Freeform geometry: supported by pptxgenjs (`points`), missing from its list of shape names. */
 export const FREEFORM = 'custGeom' as ShapeName
+
+/** PowerPoint's own dashes for a line that says a dash: a connector's, and the frame of a zone. It draws no pattern but its own. */
+export const DASH_TYPE: Record<DashStyle, NonNullable<LineProps['dashType']>> = { solid: 'solid', dashed: 'dash', dotted: 'sysDot' }
 
 export interface Mapping {
   /** Inches per diagram unit. */

@@ -34,12 +34,12 @@ export interface RowLeftOut {
 }
 
 /**
- * What a text was read as. A table: its rows (two rows of one pair added), the unit where every row says the
- * same one, the rows left out, how many rows had cells after the third, and whether the text itself says that
+ * What a text was read as. A table: its rows (two rows of one pair added), how many lines were read as rows (two
+ * rows of one pair are two lines), the unit where every row says the same one, the rows left out, how many rows had cells after the third, and whether the text itself says that
  * it is a Sankey. Or no table: too `long`, too many `rows`, no `separator`, too `few` rows, or a `row` that fails.
  */
 export type SankeyTableRead =
-  | { ok: true; rows: SankeyTableRow[]; unit?: string; leftOut: RowLeftOut[]; moreCells: number; sure: boolean }
+  | { ok: true; rows: SankeyTableRow[]; lines: number; unit?: string; leftOut: RowLeftOut[]; moreCells: number; sure: boolean }
   | { ok: false; why: 'long' | 'rows' | 'separator' | 'few' }
   | { ok: false; why: 'row'; line: number; fault: RowFault }
 
@@ -172,11 +172,27 @@ function leadOf(typed: string): { below: boolean; money?: string; end: number } 
   }
 }
 
-/** One short word that can stand after a number as its unit: "TWh", "%", "m2". */
+/** The words that make a time of day of the number before them, whatever their capitals: no unit of an amount. */
+const TIMES_OF_DAY: ReadonlySet<string> = new Set(['am', 'pm', 'a.m.', 'p.m.'])
+/** The endings of a place in an order, right behind its digits: "1st", "3rd". */
+const ORDER_ENDINGS: ReadonlySet<string> = new Set(['st', 'nd', 'rd', 'th'])
+/** How the rest of a number begins that code writes in another base, right behind a lone nought: "0x10", "0b101", "0o17". */
+const IN_ANOTHER_BASE = /^(?:x[0-9a-f]|b[01]|o[0-7])/i
+
+/** One short word that can stand after a number as its unit: "TWh", "%", "m2". A time of day ("pm") is none. */
 function isUnitWord(word: string): boolean {
-  if (word.length === 0 || word.length > MOST_UNIT || !BEGINS_A_UNIT.test(word)) return false
+  if (word.length === 0 || word.length > MOST_UNIT || !BEGINS_A_UNIT.test(word) || TIMES_OF_DAY.has(word.toLowerCase())) return false
   for (let at = 0; at < word.length; at += 1) if (isBlank(word.charCodeAt(at))) return false
   return true
+}
+
+/**
+ * Whether a unit word right behind the digits makes of them something that is no amount: a place in an order
+ * ("3rd"), a number of code in another base ("0x10") or a power of ten that has no digits ("1e").
+ */
+function endsNoAmount(digits: string, word: string): boolean {
+  const small = word.toLowerCase()
+  return ORDER_ENDINGS.has(small) || small === 'e' || (digits === '0' && IN_ANOTHER_BASE.test(word))
 }
 
 const NO_NUMBER: AmountRead = { ok: false, fault: 'number' }
@@ -185,7 +201,8 @@ const NO_NUMBER: AmountRead = { ok: false, fault: 'number' }
  * An amount as a person types it into a band or a cell: "45", "45.5", "1,250", "1.2M", "$45", "80 TWh", "45%".
  * A money sign before the number or one short word after it is its unit; `k`, `M` and `B` right after the
  * digits multiply. A number below nought is told as such and never read as the number above nought. The
- * decimals stand behind a full stop: one amount has no table that says otherwise.
+ * decimals stand behind a full stop: one amount has no table that says otherwise. A time of day ("5pm"), a
+ * place in an order ("3rd") and a number as code writes it ("0x10") are no amounts; a bare whole number is one.
  */
 export function readAmount(text: string): AmountRead {
   return amountIn(text, WITH_POINT)
@@ -201,8 +218,10 @@ function amountIn(text: string, writing: Writing): AmountRead {
   const after = number.end + 1
   const multiplies = zeros !== undefined && (after === typed.length || isBlank(typed.charCodeAt(after)))
   const end = multiplies ? after : number.end
-  const word = typed.slice(afterBlanks(typed, end))
+  const wordAt = afterBlanks(typed, end)
+  const word = typed.slice(wordAt)
   if (word !== '' && (lead.money !== undefined || !isUnitWord(word))) return NO_NUMBER
+  if (wordAt === end && endsNoAmount(number.digits, word)) return NO_NUMBER
   const value = Number(`${number.digits}e${number.power + (multiplies ? zeros : 0)}`)
   if (lead.below && value > 0) return { ok: false, fault: 'below' }
   if (!(value <= SANKEY_LIMITS.amount)) return { ok: false, fault: 'large' }
@@ -453,7 +472,7 @@ export function readSankeyTable(text: string): SankeyTableRead {
   }
   if (read < (sure ? 1 : 2)) return { ok: false, why: 'few' }
   const [unit] = units
-  return { ok: true, rows: gathered.rows, ...(units.size === 1 && unit !== undefined ? { unit } : {}), leftOut, moreCells, sure }
+  return { ok: true, rows: gathered.rows, lines: read, ...(units.size === 1 && unit !== undefined ? { unit } : {}), leftOut, moreCells, sure }
 }
 
 /** A name on one line; in quotes where it begins with one, so that it is read back as it is. */

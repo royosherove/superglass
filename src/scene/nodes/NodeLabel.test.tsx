@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { withSankey } from '../../model/sankey'
+import { band, sankeyRecord } from '../../model/testing/sankeys'
+import { useDoc } from '../../store/docStore'
 import { labelFont } from '../fonts'
 import { closeStage, mount, openStage, shape, state } from './ringStage.testkit'
 import { wordsComingSince } from './wordsComing'
@@ -86,6 +89,17 @@ describe("a shape's name and its font", () => {
     await fontComes(REGULAR)
     expect(nameOf('person')).toEqual(['Reviewer'])
     expect(placeHolders()).toBe(0)
+  })
+
+  it('draws no name of its own for a bar of a Sankey, whose words lie beside it, and draws the name of every other shape', async () => {
+    mount(['box', 'cylinder', 'diamond'], false)
+    await fontComes(BOLD)
+    expect(nameOf('box')).toEqual(['Queue'])
+    const one = band('sk1', ['box', 'cylinder', 5])
+    act(() => useDoc.setState((s) => ({ doc: withSankey({ ...s.doc, edges: { ...s.doc.edges, [one.id]: one } }, sankeyRecord()) })))
+    expect(nameOf('box')).toEqual([])
+    expect(nameOf('cylinder')).toEqual([])
+    expect(nameOf('diamond')).toHaveLength(1)
   })
 
   it('shows its words at once, with no place-holder, in a font that a text on the stage has read', async () => {

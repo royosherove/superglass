@@ -14,7 +14,7 @@ import { shapeName } from '../wrap/words'
 import { changeShapeTo } from './change'
 import { offerFor } from './own'
 import { listShown } from './secondPress'
-import { dialogTitle, LIST, nowLine, OUTLINES_ONLY } from './words'
+import { dialogTitle, LIST, nowLine, OUTLINES_ONLY, ZONES_TOO } from './words'
 import './turnInto.css'
 
 const close = (): void => useUI.getState().openDialog(null)
@@ -56,7 +56,7 @@ export default function TurnIntoBody({ typedAhead }: { typedAhead: TypedAhead })
   const theme = shapeThemeOf(doc)
   // What the shapes were when the dialog opened: the list does not turn round under the pointer for a live change.
   const [opened] = useState(nodes)
-  const { entries, own, outlinesOnly } = useMemo(() => offerFor(opened, theme, basic), [opened, theme, basic])
+  const { entries, own, outlinesOnly, zones } = useMemo(() => offerFor(opened, theme, basic), [opened, theme, basic])
   const now = entryOf(entries, own, theme)
   // Where what the shapes are is no row of the list (several sorts, a picture) nothing is chosen: no row is framed, and Enter takes none.
   const chosen = now ? own : null
@@ -91,13 +91,13 @@ export default function TurnIntoBody({ typedAhead }: { typedAhead: TypedAhead })
             {nowLine(now ? chosenName(now) : null)}
           </p>
         )}
-        {outlinesOnly && (
+        {(outlinesOnly || zones) && (
           <p className="turn-into__now" data-turn-into-only="">
-            {OUTLINES_ONLY}
+            {zones ? ZONES_TOO : OUTLINES_ONLY}
           </p>
         )}
         {/* Without the shape theme a search stays inside the list: AWS's services are ready-made shapes too. */}
-        <KindChooser entries={entries} theme={outlinesOnly ? undefined : theme} chosen={chosen} inItsSection typedAhead={typedAhead} onChoose={choose} grid={familyLayout(theme) === 'grid'} label={LIST} />
+        <KindChooser entries={entries} theme={outlinesOnly || zones ? undefined : theme} chosen={chosen} inItsSection typedAhead={typedAhead} onChoose={choose} grid={familyLayout(theme) === 'grid'} label={LIST} />
       </div>
     </Dialog>
   )

@@ -1,0 +1,12 @@
+{
+  "name": "Threat model data store",
+  "label": "Data store",
+  "hint": "Where data rests, in a data flow diagram: two lines with its name between them",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#dfe5ee", "fontSize": 15, "bold": true },
+  "size": { "width": 170, "depth": 60 },
+  "words": "dfd",
+  "run": { "role": "none" },
+  "order": 4624
+}

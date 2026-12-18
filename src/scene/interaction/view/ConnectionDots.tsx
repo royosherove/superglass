@@ -6,7 +6,7 @@ import { isNodeEditable } from '../../../model/layers'
 import type { ID } from '../../../model/types'
 import { getDoc, useDoc } from '../../../store/docStore'
 import { withShapesOnStage } from '../../../store/shapeOnStage'
-import { useLayerInert, useNodeShown } from '../../../store/selectors'
+import { useNodeShown, useShapeInert } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
 import { dotHover, dotPointerDown, loopUnderPointer } from '../controller'
 import { DOT_RADIUS_PX, DOT_SIDES } from '../dots'
@@ -135,9 +135,9 @@ function Dot({ nodeId, side, hot, color, halo }: DotProps) {
 
 function ShapeDots({ nodeId }: { nodeId: ID }) {
   const layerId = useDoc((s) => s.doc.nodes[nodeId]?.layerId)
-  // Dots invite a connection, and a shape on a layer that is out of focus or ghosted by the dive takes none:
-  // a selected shape loses its dots the moment its layer steps back.
-  const inert = useLayerInert(layerId ?? '')
+  // Dots invite a connection, and a shape that is faint or on a layer ghosted by the dive takes none:
+  // a selected shape loses its dots the moment it steps back.
+  const inert = useShapeInert(nodeId, layerId ?? '')
   const editable = useDoc((s) => {
     const node = s.doc.nodes[nodeId]
     return !!node && isNodeEditable(s.doc, node)

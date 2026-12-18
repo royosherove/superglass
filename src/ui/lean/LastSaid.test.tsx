@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pasteText } from '../../commands/clipboard'
 import { toast, untoast } from '../../commands/context'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp, select } from '../../commands/defs/testkit'
@@ -147,6 +148,22 @@ describe('what was last said, at the right of the place line', () => {
     expect(saying()?.querySelector('button')).not.toBeNull()
     act(() => useDoc.getState().updateNode('c', { label: 'Changed' }))
     expect([saying()?.querySelector('button'), saying()?.querySelector('.lean-said__words')?.textContent?.startsWith('Deleted Route')]).toEqual([null, true])
+  })
+
+  it('carries the command that a saying offers as its one button while that command can run: a press runs it and the saying leaves; the button is gone when the command cannot run, and the saying stays', () => {
+    const TABLE = ['Salary,Budget,80', 'Budget,Rent,30'].join('\n')
+    const said = () => saying()?.querySelector('.lean-said__words')?.textContent ?? null
+    const texts = () => Object.values(useDoc.getState().doc.nodes).filter((one) => one.kind === 'text')
+    draw()
+    act(() => void pasteText(TABLE))
+    const offer = saying()?.querySelector<HTMLElement>('button')
+    expect([said(), offer?.textContent, offer?.getAttribute('data-command'), getCommand('edit.pasteAsText')?.title]).toEqual(['Made a Sankey from 2 rows.', 'Paste as text instead', 'edit.pasteAsText', 'Paste as text instead'])
+    press(offer!)
+    expect([texts().map((one) => one.label), said()]).toEqual([[TABLE], null])
+    act(() => void pasteText(TABLE))
+    expect(saying()?.querySelector('button')?.textContent).toBe('Paste as text instead')
+    act(() => useDoc.getState().updateNode('c', { label: 'Changed' }))
+    expect([saying()?.querySelector('button'), said()]).toEqual([null, 'Made a Sankey from 2 rows.'])
   })
 
   it('leaves off, beside its own “Undo”, the last sentence that only names the way back: the button says it; the claim is of the words printed, the row and the rest of the pointer keep the saying whole, and where the button goes the saying says its way back again', () => {

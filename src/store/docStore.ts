@@ -1,4 +1,5 @@
 import { clampOffset, isCompassSide } from '../geometry/outline'
+import { withSankeysSettled } from '../geometry/sankeySettle'
 import { clamp, END_RISE_BOUNDS } from '../model/geometry'
 import { current, freeze, produce } from 'immer'
 import { create } from 'zustand'
@@ -762,7 +763,9 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
   apply: (recipe, opts) => {
     const prev = get().doc
     const made = opts?.fromPhaseOn ? freeze(editFromPhase(prev, get().phaseForNew, (drawn) => produce(drawn, recipe)).doc, true) : produce(prev, recipe)
-    const next = followDecisions(prev, handWins(prev, withoutUnshown(settleGroups(prev, withoutLostHomeLoops(prev, withoutLostInsides(prev, withoutStrayChanges(withoutRemoved(prev, made)))))), opts?.laysLook ? [{ before: prev, after: made }] : undefined))
+    const stepped = followDecisions(prev, handWins(prev, withoutUnshown(settleGroups(prev, withoutLostHomeLoops(prev, withoutLostInsides(prev, withoutStrayChanges(withoutRemoved(prev, made)))))), opts?.laysLook ? [{ before: prev, after: made }] : undefined))
+    // A Sankey follows last, so that its places win. Not while a drag is held: it follows once when the drag is let go (`commit`).
+    const next = gestureBase ? stepped : withSankeysSettled(prev, stepped)
     if (next === prev) return
     // A drawing with more of a thing than its file may hold could not be opened again: such a change is not done.
     const past = grewPastABound(prev, next, sizeOfTable)
@@ -789,16 +792,18 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   commit: () => {
     const base = gestureBase
+    const held = get().doc
+    // The drag is let go: the Sankeys follow what it left, once, from the drawing as it stood when the drag began.
+    const doc = base && base !== held ? withSankeysSettled(base, held) : held
     // A gesture that ends with the document saying what it said at `begin()` ends as a cancelled one: no undo
     // step, the steps to redo wait, and the "unsaved changes" mark is what it was.
-    if (base && sameInEveryValue(base, get().doc)) return get().cancel()
+    if (base && sameInEveryValue(base, doc)) return get().cancel()
     gestureBase = null
     previewOf = null
-    const doc = get().doc
     if (!base || base === doc) return
     const left = withoutLayersLeftEmpty(base, doc)
     set((s) => ({
-      ...(left && { doc: left, revision: s.revision + 1 }),
+      ...((left || doc !== held) && { doc: left ?? doc, revision: s.revision + 1 }),
       past: [...s.past, base, ...(left ? [doc] : [])].slice(-HISTORY_LIMIT),
       future: [],
     }))
@@ -866,7 +871,8 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     gestureBase = null
     previewOf = null
     created = null
-    set((s) => ({ doc: freeze(doc, true), past: [], future: [], revision: s.revision + 1, dirty: false }))
+    // A drawing that is taken in is settled once here: its file is read without the layout of a Sankey.
+    set((s) => ({ doc: freeze(withSankeysSettled(undefined, doc), true), past: [], future: [], revision: s.revision + 1, dirty: false }))
   },
 
   newDocument: (name) => get().setDocument(createDocument(name)),

@@ -30,7 +30,9 @@ import { withReasons } from './reasons'
 import { roomLightCommands } from './roomLight'
 import { selectCommands } from './select'
 import { styleCommands } from './style'
+import { threatCommands } from './threats'
 import { toolCommands } from './tools'
+import { threatReachCommands } from './threatReach'
 import { viewCommands } from './view'
 import { awsBarCommands } from '../../ui/aws/bar/commands'
 import { standsForCommands } from '../../ui/aws/standsFor/commands'
@@ -148,6 +150,7 @@ export function commandDefs(): CommandDef[] {
     ...viewCommands(),
     // The canvas's own: the view a drawing opens with.
     ...canvasCommands(),
+    ...threatCommands(),
     // The modes of the window: "Full screen". Presenting is in the factory's block.
     ...modeCommands(),
     ...diagramCommands(),
@@ -166,6 +169,8 @@ export function commandDefs(): CommandDef[] {
     ...roadmapCommands(),
     // "What is this shape?": the card that says what a shape is, opened with the keyboard in it.
     ...whatIsCommands(),
+    // The reach of a shape in a threat model. After the card of a shape: its title begins with the same word and led the list before.
+    ...threatReachCommands(),
     // A mark for what leaves a shape: one colour all the way, to see where it came from.
     ...workMarkCommands(),
     ...agentCommands(),

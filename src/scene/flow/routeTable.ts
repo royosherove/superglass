@@ -1,4 +1,5 @@
 import type { RoutedEdge } from '../../geometry/routeTypes'
+import { bandBetween, bandPoint } from '../../geometry/sankeyBand'
 
 /**
  * A route sampled once into a flat table, evenly spaced along its length.
@@ -27,6 +28,15 @@ export interface RouteTable {
    * covered up to it), for `sampleBetween`. Null when `plan` is.
    */
   planReach: Float64Array | null
+  /**
+   * For the band of a Sankey alone (a route that says its `reach`): the step in x and z, for each sample point,
+   * from the middle line to the edge of the band toward +z, as the band is drawn (`geometry/sankeyBand.ts`).
+   * The way of a band is measured as seen from above, so its step at a share of the way is the same whichever
+   * table places the point there: this table carries it and its plan table does not. Null for any other route.
+   */
+  across: Float32Array | null
+  /** Half the width of the band, in world units; 0 where `across` is null. */
+  reach: number
 }
 
 /** World units between samples: well under the radius of a rounded corner, so packets hug the drawn line. */
@@ -35,24 +45,49 @@ const MAX_SEGMENTS = 4096
 
 const NO_POINTS = new Float32Array(0)
 
+/** The table of a route that carries nothing: it has a hole in it or cannot be evaluated. */
+function unsampled(length: number): RouteTable {
+  return { length, segments: 0, points: NO_POINTS, plan: null, planReach: null, across: null, reach: 0 }
+}
+
+/**
+ * The steps across a band for the sample points of its table (see `RouteTable.across`), or null for a route
+ * that is no band of some width. The band is the one between the two ends of the route, twice its reach wide.
+ */
+function bandSteps(route: RoutedEdge, segments: number): Float32Array | null {
+  const reach = route.reach ?? 0
+  if (!(reach > 0) || !Number.isFinite(reach)) return null
+  const band = bandBetween(route.points[0], route.points[route.points.length - 1], reach * 2)
+  const steps = new Float32Array((segments + 1) * 2)
+  for (let i = 0; i <= segments; i++) {
+    const middle = bandPoint(band, i / segments, 0)
+    const edge = bandPoint(band, i / segments, 1)
+    steps[i * 2] = edge.x - middle.x
+    steps[i * 2 + 1] = edge.z - middle.z
+  }
+  return steps
+}
+
 export function buildRouteTable(route: RoutedEdge): RouteTable {
   const length = Number.isFinite(route.length) ? Math.max(0, route.length) : 0
   const segments = Math.max(1, Math.min(MAX_SEGMENTS, Math.ceil(length / STEP)))
   const points = new Float32Array((segments + 1) * 3)
+  let across: Float32Array | null
   try {
     for (let i = 0; i <= segments; i++) {
       const p = route.pointAt(i / segments)
       if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) {
         // A route with a hole in it cannot carry a packet anywhere sensible: draw none on it.
-        return { length, segments: 0, points: NO_POINTS, plan: null, planReach: null }
+        return unsampled(length)
       }
       points[i * 3] = p.x
       points[i * 3 + 1] = p.y
       points[i * 3 + 2] = p.z
     }
+    across = bandSteps(route, segments)
   } catch {
     // Same for a route that cannot be evaluated: one bad connector must not stop the frame loop.
-    return { length, segments: 0, points: NO_POINTS, plan: null, planReach: null }
+    return unsampled(length)
   }
   // Ground covered, seen from straight above, up to each sample.
   const reach = new Float64Array(segments + 1)
@@ -61,7 +96,7 @@ export function buildRouteTable(route: RoutedEdge): RouteTable {
     reach[i] = reach[i - 1] + Math.hypot(points[a] - points[a - 3], points[a + 2] - points[a - 1])
   }
   const plan = planTable(points, segments, reach)
-  return { length, segments, points, plan, planReach: plan ? reach : null }
+  return { length, segments, points, plan, planReach: plan ? reach : null, across, reach: across ? route.reach! : 0 }
 }
 
 /** A route shorter than this seen from above is a point there: nothing to space evenly. */
@@ -91,7 +126,7 @@ function planTable(points: Float32Array, segments: number, covered: Float64Array
     out[k * 3 + 1] = points[a + 1] + (points[a + 4] - points[a + 1]) * f
     out[k * 3 + 2] = points[a + 2] + (points[a + 5] - points[a + 2]) * f
   }
-  return { length, segments: steps, points: out, plan: null, planReach: null }
+  return { length, segments: steps, points: out, plan: null, planReach: null, across: null, reach: 0 }
 }
 
 /** Routes are immutable and replaced whenever the document changes, so a table lives exactly as long as its route. */
@@ -152,4 +187,19 @@ export function sampleBetween(table: RouteTable, share: number, t: number, out: 
   out[offset] = points[a] + (points[a + 3] - points[a]) * f
   out[offset + 1] = points[a + 1] + (points[a + 4] - points[a + 1]) * f
   out[offset + 2] = points[a + 2] + (points[a + 5] - points[a + 2]) * f
+}
+
+/**
+ * Moves the point in `out[offset .. offset + 2]`, which stands at fraction `t` (0..1, clamped) of the middle
+ * line of a band, across the band: by `share` of the way from the middle line to its edge toward +z (below
+ * nought, toward the other edge). Its height stays. The table must be a band's: `across` is not null.
+ */
+export function shiftAcross(table: RouteTable, t: number, share: number, out: Float32Array, offset: number): void {
+  const u = (t <= 0 ? 0 : t >= 1 ? 1 : t) * table.segments
+  const i = Math.min(table.segments - 1, Math.floor(u))
+  const f = u - i
+  const a = i * 2
+  const steps = table.across!
+  out[offset] += (steps[a] + (steps[a + 2] - steps[a]) * f) * share
+  out[offset + 2] += (steps[a + 1] + (steps[a + 3] - steps[a + 1]) * f) * share
 }

@@ -1,8 +1,10 @@
 import { artworkFor, buildRelief } from '../art'
 import type { Artwork, Relief } from '../art'
+import { linesPass } from '../model/crossed'
 import { endAttachY, footprintBounds, nodeBaseY, nodeTopY, unrotateLocal } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
+import { SANKEY_PICTURE } from '../model/sankeyStyle'
 import type { AnchorSide, ArchDocument, EdgeEnd, EdgeItem, ID, NodeItem, Vec2, Vec3 } from '../model/types'
 import { intoName, nameBox, nameOnStage, outOfName } from '../scene/nodes/labelLayout'
 import type { StageName } from '../scene/nodes/labelLayout'
@@ -36,6 +38,8 @@ import {
 } from './path'
 import type { Obstacles, OrthogonalOptions, PlanEnd } from './path'
 import type { RoutedEdge } from './routeTypes'
+import { bandBetween, bandPieces } from './sankeyBand'
+import { sankeyLaid } from './sankeyLaid'
 
 /**
  * The connector router: how every connector runs through space.
@@ -68,6 +72,10 @@ import type { RoutedEdge } from './routeTypes'
  * aside (`offLines`), so two connectors never read as one. Nor do one that arrives on a side of a shape and
  * one that leaves by it: orthogonal routes whose ends would share the middle of a side that way stand a lane
  * apart on it (`apartOnSides`), off the lanes that connectors between the same two shapes have there.
+ *
+ * The band of a Sankey is none of this (`bandRoute`): its route is the middle line of the band, from its slot
+ * on one bar to its slot on the other, as its Sankey is laid out. It has no sides to choose, goes round
+ * nothing, has no straight piece at an end and no lane, and reads no bend points.
  *
  * Pure and deterministic: no three.js, and the same document always gives the same routes. Nothing in a
  * route is ever NaN, whatever the document holds.
@@ -546,8 +554,8 @@ function orthogonalEnd(shape: Shape, side: PlanSide, along: Along = null, other:
 /** What a connector's route depends on besides its own two shapes. */
 interface Surroundings {
   /**
-   * The shapes of a layer that a connector should not run through. Zones are not among them: a connector
-   * has to cross a zone's border to reach what is inside. The list is the same object for as long as the
+   * The shapes of a layer that a connector should not run through. The shapes that lines pass are not among
+   * them (`linesPass`): a connector has to cross a zone's border to reach what is inside. The list is the same object for as long as the
    * document's shapes are (an edit to a connector changes none of them), and is made when a connector of
    * that layer first asks for it: a layer no connector runs on costs nothing.
    */
@@ -574,7 +582,7 @@ function layerShapes(nodes: ArchDocument['nodes']): LayerShapes {
   if (!known) {
     const byLayer = new Map<ID, NodeItem[]>()
     for (const node of Object.values(nodes)) {
-      if (node.kind === 'zone') continue
+      if (linesPass(node)) continue
       const list = byLayer.get(node.layerId)
       if (list) list.push(node)
       else byLayer.set(node.layerId, [node])
@@ -1870,6 +1878,7 @@ function toRoute(edge: EdgeItem, built: Built): RoutedEdge {
   const corners = built.points.map(clean)
   const points = corners.length >= 2 ? corners : [path.samples[0], path.samples[path.samples.length - 1]]
   const total = path.length
+  const said = labelShare(edge)
   return {
     id: edge.id,
     points,
@@ -1878,16 +1887,75 @@ function toRoute(edge: EdgeItem, built: Built): RoutedEdge {
     length: Math.max(total, 1e-6),
     pointAt: (t) => pointAtDistance(path, t * total),
     tangentAt: (t) => tangentAtDistance(path, t * total),
-    // Where a person put the label along the line (`EdgeItem.labelAlong`, a share of its length), else the
-    // place chosen here: the middle of the longest leg, or the middle of the line.
-    labelAt: clean(
-      typeof edge.labelAlong === 'number' && edge.labelAlong >= 0 && edge.labelAlong <= 1
-        ? pointAtDistance(path, edge.labelAlong * total)
-        : (built.labelAt ?? pointAtDistance(path, total / 2)),
-    ),
+    // Where a person put the label along the line, else the place chosen here: the middle of the longest leg,
+    // or the middle of the line.
+    labelAt: clean(said === null ? (built.labelAt ?? pointAtDistance(path, total / 2)) : pointAtDistance(path, said * total)),
     sourceSide: built.sourceSide,
     targetSide: built.targetSide,
   }
+}
+
+/** Where a person put the label along the line (`EdgeItem.labelAlong`, a share of its way), and null where they put it nowhere. */
+function labelShare(edge: EdgeItem): number | null {
+  return typeof edge.labelAlong === 'number' && edge.labelAlong >= 0 && edge.labelAlong <= 1 ? edge.labelAlong : null
+}
+
+/* ----------------------------------------------------------------------- the band of a Sankey */
+
+/** The route of a band as it was last worked out, and what it was worked out from. */
+interface BandRouted {
+  from: Vec3
+  to: Vec3
+  width: number
+  route: RoutedEdge
+}
+
+const bandsRouted = new WeakMap<EdgeItem, BandRouted>()
+
+function samePoint(p: Vec3, q: Vec3): boolean {
+  return p.x === q.x && p.y === q.y && p.z === q.z
+}
+
+/**
+ * The route of a connector that is the band of a Sankey, and null for every other connector. A connector is
+ * one where it names a Sankey whose layout has a place for it, between the two shapes that the document's
+ * connector of its id joins: so a copy that only tries other sides or another kind of line is the band too.
+ *
+ * The route is the middle line of the band (`./sankeyBand.ts`) between the middles of its two slots as the
+ * Sankey is laid out (`./sankeyLaid.ts`), each end as far above the base of its bar as a band lies. Its length
+ * and the shares of its way are the middle line's own, as seen from above, so a band that steps down is as
+ * long as the same band on the flat. It stays the very route for as long as the connector, its two ends and
+ * its width do. A drawing whose connectors name no Sankey is asked nothing here.
+ */
+function bandRoute(doc: ArchDocument, edge: EdgeItem): RoutedEdge | null {
+  if (typeof edge.sankey !== 'string') return null
+  const laid = sankeyLaid(doc, edge.sankey)
+  const place = laid?.layout.bands.get(edge.id)
+  const own = doc.edges[edge.id]
+  if (!laid || !place || own?.source.nodeId !== edge.source.nodeId || own.target.nodeId !== edge.target.nodeId) return null
+  const { at } = laid.sankey
+  const end = (slot: Vec2, bar: ID): Vec3 => clean({ x: at.x + slot.x, y: finite(nodeBaseY(doc, doc.nodes[bar])) + SANKEY_PICTURE.bandAbove, z: at.z + slot.z })
+  const from = end(place.from, edge.source.nodeId)
+  const to = end(place.to, edge.target.nodeId)
+  const known = bandsRouted.get(edge)
+  if (known && known.width === place.width && samePoint(known.from, from) && samePoint(known.to, to)) return known.route
+  const { middle, width } = bandBetween(from, to, place.width)
+  const pieces = bandPieces(middle.length)
+  const route: RoutedEdge = {
+    id: edge.id,
+    points: [middle.from, middle.to],
+    samples: Array.from({ length: pieces + 1 }, (_, piece) => middle.pointAt(piece / pieces)),
+    // Never exactly zero, as for every route.
+    length: Math.max(middle.length, 1e-6),
+    pointAt: middle.pointAt,
+    tangentAt: middle.tangentAt,
+    labelAt: middle.pointAt(labelShare(edge) ?? 0.5),
+    sourceSide: 'e',
+    targetSide: 'w',
+    reach: width / 2,
+  }
+  bandsRouted.set(edge, { from, to, width: place.width, route })
+  return route
 }
 
 /* ------------------------------------------------------------------- off each other's lines */
@@ -2742,7 +2810,8 @@ function sameCorners(p: readonly Vec2[] | null, q: readonly Vec2[] | null, withi
 /**
  * Routes for every edge whose two end nodes exist, memoised per document object
  * (documents are immutable snapshots, so a new edit yields a new document and a fresh map).
- * Unchanged connectors keep the very same route object from one document to the next. For the document that
+ * Unchanged connectors keep the very same route object from one document to the next. The bands of Sankeys
+ * come first in the map, then the other connectors in the document's order. For the document that
  * a drag of shapes holds as its step, see `dragOfShapes`; what leaves the page asks `exactRoutes`.
  *
  * `whileWorking`, where one is handed, is asked before each connector of each walk: for an asker that must not
@@ -2779,8 +2848,15 @@ function routesOf(doc: ArchDocument, from: ArchDocument | null, whileWorking?: (
       }
     })
   const groupSizes = new Map<string, number>()
+  /** The bands of Sankeys: each lies where its Sankey is laid out, so it asks about no shape, shares no side and lays no line for the others to keep off. */
+  const bands = new Map<ID, RoutedEdge>()
   for (const edge of Object.values(doc.edges)) {
     ask?.()
+    const band = bandRoute(doc, edge)
+    if (band) {
+      bands.set(edge.id, band)
+      continue
+    }
     const before = from && routesBefore ? (entries.get(edge) ?? entries.get(from.edges[edge.id] ?? edge)) : undefined
     const entry = entryFor(doc, edge, elevations, around, from)
     if (!entry) continue
@@ -2826,7 +2902,7 @@ function routesOf(doc: ArchDocument, from: ArchDocument | null, whileWorking?: (
   }
   const asides = apartOnSides(routed, lanes)
 
-  const routes = new Map<ID, RoutedEdge>()
+  const routes = new Map(bands)
   const runs: Runs = new Map()
   routed.forEach(({ edge, entry }, i) => {
     ask?.()
@@ -2894,10 +2970,12 @@ export function exactRoutes(doc: ArchDocument, whileWorking?: () => void): Map<I
 /**
  * Computes the route for one edge, or null when either end node is missing.
  * For an edge that is in the document this is its entry in `getRoutes(doc)`, lane and all; any other edge
- * (a connector being previewed, say) is routed on its own.
+ * (a connector being previewed, say) is routed on its own, and as the band of a Sankey where it is one (`bandRoute`).
  */
 export function routeEdge(doc: ArchDocument, edge: EdgeItem): RoutedEdge | null {
   if (doc.edges[edge.id] === edge) return getRoutes(doc).get(edge.id) ?? null
+  const band = bandRoute(doc, edge)
+  if (band) return band
   const a = doc.nodes[edge.source.nodeId]
   const b = doc.nodes[edge.target.nodeId]
   if (!a || !b) return null

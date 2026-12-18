@@ -6,6 +6,7 @@ import { homeLoopsOf } from '../../model/homeLoop'
 import type { HomeLoopTrip } from '../../model/homeLoop'
 import type { Color, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { useLoopFaint } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import type { HitPlate } from '../edges/EdgeHit'
 import { EdgeLabel } from '../edges/EdgeLabel'
@@ -13,7 +14,6 @@ import { DEPTH_SLOTS, DEPTH_STEP } from '../edges/EdgeMesh'
 import type { EdgeFade } from '../edges/fade'
 import { hitPlate } from '../edges/hitTest'
 import { DIMMED_OPACITY } from '../edges/look'
-import { useEdgeOutOfFocus } from '../edges/rules'
 import { plateFor } from '../edges/screen'
 import { tintOn } from '../edges/tint'
 import { interaction } from '../interaction'
@@ -105,8 +105,8 @@ function HomeLoopLabel({ id, trip, text, asDrawn, color, background, fontSize, f
   // The layers of the two shapes of its loop: the text is as faint as a line between them.
   const [source, target] = [asDrawn.home.layerId, asDrawn.end.layerId]
   const layers = useMemo(() => ({ source, target }), [source, target])
-  const outOfFocus = useEdgeOutOfFocus(layers)
-  const fade = useMemo<EdgeFade>(() => ({ layers, opacity: outOfFocus ? DIMMED_OPACITY : 1 }), [layers, outOfFocus])
+  const faint = useLoopFaint(layers)
+  const fade = useMemo<EdgeFade>(() => ({ layers, opacity: faint ? DIMMED_OPACITY : 1 }), [layers, faint])
   const at = useMemo(() => homeLoopLabelPlace(asDrawn, trip, { halfWidth, halfHeight }), [asDrawn, trip, halfWidth, halfHeight])
   const place = useMemo(() => (flat ? { x: at.x, y: at.y + OVER_THE_LINE, z: at.z } : at), [at, flat])
   const plate = useMemo<HitPlate>(() => ({ centre: place, halfWidth, halfHeight, flat }), [place, halfWidth, halfHeight, flat])

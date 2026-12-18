@@ -16,7 +16,7 @@ import { forgetRecentConcepts, rememberConcept } from '../rail/recent'
 import { TURN_INTO } from './commands'
 import { DOUBLE_CLICK_MS } from './secondPress'
 import { TurnIntoDialog } from './TurnIntoDialog'
-import { changedToast, OUTLINES_ONLY } from './words'
+import { changedToast, OUTLINES_ONLY, ZONES_TOO } from './words'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -514,7 +514,30 @@ describe('the dialog of "Change shape…": the shapes the bar\'s old list of out
     expect(toasts()).toEqual([])
   })
 
-  it.each(['zone', 'text', 'note'] as const)('for a %s lists the basic outlines alone with its own chosen, says so, and makes it a box in one undo step', async (kind) => {
+  it('for a zone lists the ready-made zones and then the basic outlines with its own chosen, says so, and makes it a Trust boundary in one undo step: the line to it and the words on that line stay', async () => {
+    act(() => void useDoc.getState().addNode({ id: 'zone', layerId: 'base', kind: 'zone', x: 0, z: 600 }))
+    const line = { ...createEdge({ id: 'az', source: 'a', target: 'zone' }), label: 'signs in' }
+    act(() => useDoc.getState().setDocument({ ...useDoc.getState().doc, edges: { ...useDoc.getState().doc.edges, az: line } }))
+    await open(['zone'])
+    expect(sections().at(-1)).toBe('Basic shapes')
+    expect(sections().length).toBeGreaterThan(1)
+    expect(lit()?.getAttribute('data-pick')).toBe('kind:zone')
+    expect($('[data-turn-into-only]')?.textContent).toBe(ZONES_TOO)
+    // A search stays inside the list: a ready-made shape that is no zone and a service of AWS are not found.
+    type('lambda')
+    expect(sections()).toEqual([])
+    type('')
+    const before = steps()
+    act(() => $('[data-turn-into] [data-pick="threat-trust-boundary"]')!.click())
+    expect(node('zone')).toMatchObject({ kind: 'zone', concept: 'threat-trust-boundary', label: 'Trust boundary', style: { dash: 'dashed', stroke: '#e5383b' } })
+    expect(useDoc.getState().doc.edges.az).toEqual(line)
+    expect(steps()).toBe(before + 1)
+    act(() => useDoc.getState().undo())
+    expect(node('zone')).toMatchObject({ kind: 'zone', label: 'Zone' })
+    expect(node('zone').concept).toBeUndefined()
+  })
+
+  it.each(['text', 'note'] as const)('for a %s lists the basic outlines alone with its own chosen, says so, and makes it a box in one undo step', async (kind) => {
     act(() => void useDoc.getState().addNode({ id: kind, layerId: 'base', kind, x: 0, z: 600 }))
     await open([kind])
     expect(sections()).toEqual(['Basic shapes'])

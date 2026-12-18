@@ -1,3 +1,4 @@
+import { PALETTE } from '../model/defaults'
 import type { Swatch } from '../model/defaults'
 import type { Color, ID } from '../model/types'
 import { MARK_COLOURS } from './colours'
@@ -53,9 +54,12 @@ export function autoList(darkCanvas: boolean): readonly Swatch[] {
   return darkCanvas ? AUTO_ON_DARK : AUTO_ON_LIGHT
 }
 
-/** The everyday name of a colour that Auto gave, for a person who cannot see it; its code where Auto has no such colour. */
+/**
+ * The everyday name of a colour that a starting point wears as Auto's, for a person who cannot see it: a colour
+ * of Auto's lists, or a swatch of the palette (the fill of a bar of a Sankey); its code where it is neither.
+ */
 export function autoColourName(colour: Color): string {
-  return [...AUTO_ON_DARK, ...AUTO_ON_LIGHT].find((each) => each.color === colour)?.name ?? colour
+  return [...AUTO_ON_DARK, ...AUTO_ON_LIGHT, ...PALETTE].find((each) => each.color === colour)?.name ?? colour
 }
 
 /** The place of the colour that the fewest wear, the first of the list among equals. */
@@ -71,7 +75,9 @@ function fewestWorn(worn: readonly number[]): number {
  * diagram, by shape. `list`: the colours of the diagram's canvas (`autoList`). A starting point with a mark by
  * hand counts as one and keeps its mark: it is not in the answer. `comesIn`: the colours that data from
  * outside the diagram wears, by the starting point at which it comes in: such a starting point counts as one
- * too and is not in the answer. With fewer than two starting points the answer is empty.
+ * too and is not in the answer. `own`: the colour that a starting point brings itself (a bar of a Sankey: its
+ * fill): it wears that one as Auto's colour, behind a mark by hand and what comes in. With fewer than two
+ * starting points the answer holds those that brought a colour and no other.
  *
  * Each starting point takes the colour of the list that the fewest wear, the first among equals: while a
  * colour is worn by nobody, that is the first such. One pass over the starting points, six counters: its cost
@@ -82,6 +88,7 @@ export function autoColours(
   marks: ReadonlyMap<ID, Color>,
   list: readonly Swatch[],
   comesIn: ReadonlyMap<ID, ReadonlyArray<{ color: Color }>> = new Map(),
+  own: ReadonlyMap<ID, Color> = new Map(),
 ): Map<ID, Color> {
   const placeOf = new Map(list.map(({ color }, place) => [color.toLowerCase(), place]))
   const worn = list.map(() => 0)
@@ -91,14 +98,22 @@ export function autoColours(
   }
   for (const colour of marks.values()) wear(colour)
   for (const brought of comesIn.values()) for (const { color } of brought) wear(color)
+  for (const [id, colour] of own) if (!marks.has(id) && !comesIn.has(id)) wear(colour)
+  const theirOwn = new Map<ID, Color>()
   const given = new Map<ID, Color>()
   let count = 0
   for (const id of starts) {
     count++
     if (marks.has(id) || comesIn.has(id)) continue
-    const place = fewestWorn(worn)
-    worn[place]++
-    given.set(id, list[place].color)
+    const its = own.get(id)
+    if (its === undefined) {
+      const place = fewestWorn(worn)
+      worn[place]++
+      given.set(id, list[place].color)
+    } else {
+      theirOwn.set(id, its)
+      given.set(id, its)
+    }
   }
-  return count < FEWEST_STARTS ? new Map() : given
+  return count < FEWEST_STARTS ? theirOwn : given
 }

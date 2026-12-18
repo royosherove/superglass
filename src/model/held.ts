@@ -1,5 +1,6 @@
 import { flattenToRoot, subDiagramsOf } from './diagrams'
-import type { ArchDocument, ID } from './types'
+import { SANKEY_LIMITS, sankeysHeld } from './sankey'
+import type { ArchDocument, DiagramContent, ID } from './types'
 import { count, LIMITS, tooManyInAll } from './validate'
 import type { TooManyInAll } from './validate'
 
@@ -60,15 +61,18 @@ const LISTS = [
 type List = (typeof LISTS)[number]
 
 /**
- * How long that list is in each diagram of a document as its file will hold it: the main one under '', one
+ * How many of a thing each diagram of a document holds as its file will hold it: the main one under '', one
  * inside a shape under its id.
  */
-function lengthsOf(doc: ArchDocument, list: List['list']): Map<ID, number> {
+function heldInEach(doc: ArchDocument, sizeOf: (content: DiagramContent) => number): Map<ID, number> {
   const file = flattenToRoot(doc)
-  const lengths = new Map([['', file[list].length]])
-  for (const [id, inside] of Object.entries(subDiagramsOf(file))) lengths.set(id, inside[list].length)
-  return lengths
+  const held = new Map([['', sizeOf(file)]])
+  for (const [id, inside] of Object.entries(subDiagramsOf(file))) held.set(id, sizeOf(inside))
+  return held
 }
+
+/** How long that list is in each diagram of a document. */
+const lengthsOf = (doc: ArchDocument, list: List['list']): Map<ID, number> => heldInEach(doc, (content) => content[list].length)
 
 /** The tables of a document in which a list of a diagram stands: a change that left each the object it was grew no list. */
 const HOLD_LISTS = ['layers', 'views', 'diagrams', 'trail'] as const
@@ -83,19 +87,39 @@ function grewPastAList(before: ArchDocument, after: ArchDocument): List | undefi
   })
 }
 
+/** The tables of a document in which a Sankey stands: a change that left each the object it was made no Sankey. */
+const HOLD_SANKEYS = ['sankeys', 'diagrams', 'trail'] as const
+
+const SANKEYS_OF_A_DIAGRAM = { of: 'Sankeys', limit: SANKEY_LIMITS.sankeys } as const
+const SANKEYS_IN_ALL = { of: 'Sankeys in all', limit: SANKEY_LIMITS.sankeysOfDocument } as const
+
+/** The bound of the Sankeys that a change grew a document past: those of one diagram first, then those of the whole document. */
+function grewPastSankeys(before: ArchDocument, after: ArchDocument): typeof SANKEYS_OF_A_DIAGRAM | typeof SANKEYS_IN_ALL | undefined {
+  if (HOLD_SANKEYS.every((table) => before[table] === after[table])) return undefined
+  const sum = (held: Map<ID, number>): number => [...held.values()].reduce((all, one) => all + one, 0)
+  const is = heldInEach(after, sankeysHeld)
+  const past = [...is].filter(([, held]) => held > SANKEYS_OF_A_DIAGRAM.limit)
+  // What stood before is asked only for a document that is past a bound now.
+  if (past.length === 0 && sum(is) <= SANKEYS_IN_ALL.limit) return undefined
+  const was = heldInEach(before, sankeysHeld)
+  if (past.some(([id, held]) => held > (was.get(id) ?? 0))) return SANKEYS_OF_A_DIAGRAM
+  return sum(is) > Math.max(SANKEYS_IN_ALL.limit, sum(was)) ? SANKEYS_IN_ALL : undefined
+}
+
 /** A thing of which a change left more than the reader of a file takes. */
 export interface PastABound {
-  of: TooManyInAll['of'] | 'diagrams inside shapes' | List['of']
+  of: TooManyInAll['of'] | 'diagrams inside shapes' | List['of'] | 'Sankeys' | 'Sankeys in all'
   /** The most of them that the reader of a file takes. */
   limit: number
 }
 
 /** The tables of a document that hold what is counted here: a change that left each the object it was added nothing. */
-const TABLES = ['nodes', 'edges', 'diagrams', 'trail', 'layers', 'views'] as const
+const TABLES = ['nodes', 'edges', 'diagrams', 'trail', 'layers', 'views', 'sankeys'] as const
 
 /**
  * The first bound of the reader of a file that a change grew a document past: its shapes and connectors in all,
- * then the diagrams inside its shapes, then the layers and the saved views of one diagram. Nothing where the
+ * then the diagrams inside its shapes, then the layers and the saved views of one diagram, then its Sankeys and
+ * those of the whole document. Nothing where the
  * change added nothing past a bound, so removing is never refused by it. A change that left every counted table
  * the object it was costs nothing; any other lists the keys of each table of shapes and of connectors of what it
  * left, or asks `sizeOf` for them.
@@ -107,7 +131,8 @@ export function grewPastABound(before: ArchDocument, after: ArchDocument, sizeOf
   const inside = (doc: ArchDocument): number => Object.keys(subDiagramsOf(doc)).length
   if (inside(after) > Math.max(LIMITS.diagrams, inside(before))) return { of: 'diagrams inside shapes', limit: LIMITS.diagrams }
   const list = grewPastAList(before, after)
-  return list && { of: list.of, limit: list.limit }
+  if (list) return { of: list.of, limit: list.limit }
+  return grewPastSankeys(before, after)
 }
 
 /** Who holds no more of a thing, and what a person can do about it. */
@@ -117,6 +142,8 @@ const SAID: Record<PastABound['of'], { holder: string; way: string }> = {
   'diagrams inside shapes': { holder: 'This drawing', way: 'Remove some first.' },
   layers: { holder: 'A diagram', way: 'Remove or merge some first.' },
   'saved views': { holder: 'A diagram', way: 'Remove some first.' },
+  Sankeys: { holder: 'A diagram', way: 'Remove some first.' },
+  'Sankeys in all': { holder: 'This drawing', way: 'Remove some first.' },
 }
 
 /** Said to a person whose change was not done because it would leave more of a thing than a file may hold. */

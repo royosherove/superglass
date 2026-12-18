@@ -49,6 +49,31 @@ describe('how long the store holds a toast', () => {
     expect(STORE_SHORTEST_MS).toBe(3200)
   })
 
+  it('a message that is said to stay is let go by no timer: it goes when it is dismissed, and one said beside it keeps its own time', async () => {
+    vi.useFakeTimers()
+    const ui = await load()
+    const said = (): string[] => ui().toasts.map((toast) => toast.message)
+    ui().toast('Three shapes stand out.', 'info', { stays: true })
+    ui().toast('Saved.')
+    vi.advanceTimersByTime(3199)
+    expect(said()).toEqual(['Three shapes stand out.', 'Saved.'])
+    vi.advanceTimersByTime(1)
+    expect(said()).toEqual(['Three shapes stand out.'])
+    vi.advanceTimersByTime(600_000)
+    expect(said()).toEqual(['Three shapes stand out.'])
+    ui().dismissToast(ui().toasts[0].id)
+    expect(said()).toEqual([])
+  })
+
+  it('a message that stays and is said again as a plain one has the time of a plain one again', async () => {
+    vi.useFakeTimers()
+    const ui = await load()
+    ui().toast('Three shapes stand out.', 'info', { stays: true })
+    ui().toast('Three shapes stand out.')
+    vi.advanceTimersByTime(3200)
+    expect(ui().toasts).toEqual([])
+  })
+
   it('a longer one stays 50 ms more for every character beyond 60, and 12 s at the most', async () => {
     vi.useFakeTimers()
     expect(await life(text(61))).toBe(3250)

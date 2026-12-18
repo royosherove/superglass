@@ -377,3 +377,13 @@ describe('what the place line says at its right, and what “Said earlier” kee
     expect(line.number).toBe(1)
   })
 })
+
+describe('a saying that offers a command', () => {
+  it('stands with the id of that command, and a saying that offers none stands with none', () => {
+    const line = new Line()
+    line.say('Made a Sankey from 8 rows.', 'info', { action: 'edit.pasteAsText' })
+    expect(line.said.standing?.action).toBe('edit.pasteAsText')
+    line.say('Copied.')
+    expect(line.said.standing !== null && 'action' in line.said.standing).toBe(false)
+  })
+})

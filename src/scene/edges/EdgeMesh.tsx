@@ -8,7 +8,7 @@ import { edgeTextColors, resolveEdgeColor, selectionColor } from '../../model/co
 import { connectorTextSize } from '../../model/textSize'
 import type { Color, EdgeItem, ID, Vec2 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
-import { useEdgeShown } from '../../store/selectors'
+import { useEdgeShown, useLineFaint, useLineInert } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { ConnectorHalo } from '../look/ConnectorHalo'
 import { HaloWithinBound } from '../look/WithinBound'
@@ -27,7 +27,6 @@ import { halfShownHandlers, useHalfShownPointed } from './halfShownPointer'
 import type { HalfView } from './layout'
 import { departingPresence, useEdgeReveal } from './live'
 import { DIMMED_OPACITY, EDGE_LABEL, GHOST_IN_3D, edgeLook, estimateLabel, leastLinePx, ownWidth, strokeWidth, tieInk } from './look'
-import { useEdgeInert, useEdgeOutOfFocus } from './rules'
 import type { EdgeLayers } from './rules'
 import { edgeAsItLeft, edgeEmphasis, edgeGlow, edgeSpot, edgeTie, edgeTint, forgetEdgeLeft, noteEdgeLeft, noteLineGlows, runOnStage } from './run'
 import type { EdgeAsItLeft } from './run'
@@ -185,8 +184,8 @@ function ShownEdge({
   const halfPointer = useMemo(() => (awayId === null ? undefined : halfShownHandlers(id, awayId)), [id, awayId])
   const editing = useUI((s) => s.editing?.type === 'edge' && s.editing.id === id)
   const layers = useMemo<EdgeLayers>(() => ({ source: sourceLayerId, target: targetLayerId }), [sourceLayerId, targetLayerId])
-  const outOfFocus = useEdgeOutOfFocus(layers)
-  const inert = useEdgeInert(layers)
+  const faint = useLineFaint(id, layers)
+  const inert = useLineInert(id, layers)
 
   // What the connector is drawn with, frame by frame while it is part of the diagram. When it is taken out of
   // the document that is what it leaves as: the contract has no colour and no place for a connector that is
@@ -210,11 +209,11 @@ function ShownEdge({
   const fade = useMemo<EdgeFade>(
     () => ({
       layers,
-      opacity: outOfFocus ? DIMMED_OPACITY : ghost ? (flat ? DIMMED_OPACITY : GHOST_IN_3D) : 1,
+      opacity: faint ? DIMMED_OPACITY : ghost ? (flat ? DIMMED_OPACITY : GHOST_IN_3D) : 1,
       presence: departing ? () => departingPresence(id) : undefined,
       emphasis: departing ? () => edgeAsItLeft(id)?.emphasis ?? edgeEmphasis(id) : () => edgeEmphasis(id),
     }),
-    [layers, outOfFocus, ghost, flat, departing, id],
+    [layers, faint, ghost, flat, departing, id],
   )
   // A connector of which one end is shown is never the selection's mark: what is selected is not read for it.
   const picked = selected && !plain && half === undefined

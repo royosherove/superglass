@@ -190,7 +190,7 @@ export function takeIn(
   for (const toast of fresh) {
     if (next.some((s) => s.toast.id === toast.id)) continue
     const keys = presenting && saysPresentingKeys(toast)
-    const time = keys ? PRESENTING_KEYS_MS : readingTime(toast.message, toast.tone)
+    const time = keys ? PRESENTING_KEYS_MS : readingTime(toast.message, toast.tone, toast.action !== undefined)
     // When the store raised it: what its own clock for the message counts from. It is read from now.
     const saidAt = times?.raised.get(toast.id) ?? now
     const up = next.find((s) => !s.leaving && sameMessage(s.toast, toast))

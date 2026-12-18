@@ -1,8 +1,9 @@
 import { cornerRadius, footprintOutline, hexagonInset, outlineExit, parallelogramSkew, personIcon } from '../../geometry/outline'
-import { zoneWallThick } from '../../geometry/zoneWall'
+import { bodyOutlines } from '../../geometry/shapes3d'
+import { ZONE_LINE_DASH, zoneDashThick, zoneLineDashes, zoneWallThick } from '../../geometry/zoneWall'
 import { KINDS } from '../../model/defaults'
 import type { LabelPlacement } from '../../model/defaults'
-import type { ShapeKind, Vec2 } from '../../model/types'
+import type { ShapeDash, ShapeKind, Vec2 } from '../../model/types'
 import { arc, ellipse, flatten, polygon, roundedRect } from './path'
 import type { PathCommand, Pt } from './path'
 
@@ -27,6 +28,41 @@ export interface SymbolPart {
 
 /** The part of a zone that is its wall seen from above: a band inside the outline (geometry/zoneWall.ts). */
 export const WALL_ROLE = 'wall'
+
+/** The frame of a zone that says a dash, seen from above: ONE line in the zone's own colour along the middle of its dashes, over the floor. Nothing is filled. */
+export const DASHES_ROLE = 'dashes'
+
+/** The dashes of a zone's frame as an export draws them: the usual frame's, whatever size of walls the person who exports has chosen for their own stage. */
+export interface ZoneDashes {
+  dash: ShapeDash
+  /** How wide the dashes are. */
+  wide: number
+  /** The middle of the dashes, once round the zone: half their width inside its outline. */
+  path: PathCommand[]
+  /** How long a dash and the gap after it are along `path`. Null where the stage lays no gap: a solid line. */
+  pattern: [number, number] | null
+}
+
+/**
+ * The dashes of a zone `width` by `depth` whose own line is `lineWidth` wide. As many as the stage lays round
+ * the zone (geometry/zoneWall.ts), as wide, a dash to its gap as there, stretched until they close round the
+ * middle line. A stroke with a pattern and not a piece for each dash: a dashed zone is written shorter than a solid one.
+ */
+export function zoneDashes(width: number, depth: number, lineWidth: number, dash: ShapeDash): ZoneDashes {
+  const wide = zoneDashThick({ width, depth, height: 0 }, lineWidth)
+  const path = roundedRect(Math.max(0.5, width / 2) - wide / 2, Math.max(0.5, depth / 2) - wide / 2, cornerRadius('zone', width, depth) - wide / 2)
+  const { gaps } = zoneLineDashes(bodyOutlines('zone', width, depth)[0], wide, dash)
+  const count = gaps.filter((gap, k) => gap && !gaps[(k + 1) % gaps.length]).length
+  if (count === 0) return { dash, wide, path, pattern: null }
+  const [middle] = flatten(path, MIDDLE_STEPS)
+  const period = middle.reduce((sum, p, k) => sum + Math.hypot(middle[(k + 1) % middle.length].x - p.x, middle[(k + 1) % middle.length].y - p.y), 0) / count
+  const { ink, gap } = ZONE_LINE_DASH[dash]
+  const inked = (period * ink) / (ink + gap)
+  return { dash, wide, path, pattern: [inked, period - inked] }
+}
+
+/** Straight pieces for each corner of a frame's middle line when its length is measured: the last dash ends within a hundredth of a unit of the first. */
+const MIDDLE_STEPS = 32
 
 const toPt = (p: Vec2): Pt => ({ x: p.x, y: p.z })
 
@@ -120,8 +156,8 @@ export function actorFigure(width: number, depth: number): Figure {
   return { head: { cx: 0, cy: -hd + r, r }, body }
 }
 
-/** The outlines a kind is drawn with, back to front. `text` has none; `image` has only its frame. */
-export function symbolParts(kind: ShapeKind, width: number, depth: number): SymbolPart[] {
+/** The outlines a kind is drawn with, back to front. `text` has none; `image` has only its frame. A zone with `dashes` is its floor and that frame. */
+export function symbolParts(kind: ShapeKind, width: number, depth: number, dashes?: ZoneDashes): SymbolPart[] {
   const hw = Math.max(0.5, width / 2)
   const hd = Math.max(0.5, depth / 2)
   switch (kind) {
@@ -135,11 +171,11 @@ export function symbolParts(kind: ShapeKind, width: number, depth: number): Symb
       // Under the floor and its line, the wall seen from above: a band as wide as the USUAL wall, whatever
       // size of walls the person who exports has chosen for their own stage.
       const radius = cornerRadius(kind, width, depth)
+      const body: SymbolPart = { role: 'body', path: roundedRect(hw, hd, radius), tone: 'fill' }
+      // A zone that says a dash has no wall: over its floor the dashes alone, as on the stage.
+      if (dashes) return [body, { role: DASHES_ROLE, path: dashes.path, tone: 'fill' }]
       const thick = zoneWallThick({ width, depth, height: 0 })
-      return [
-        { role: WALL_ROLE, path: [...roundedRect(hw, hd, radius), ...woundBack(roundedRect(hw - thick, hd - thick, radius - thick))], tone: 'fill' },
-        { role: 'body', path: roundedRect(hw, hd, radius), tone: 'fill' },
-      ]
+      return [{ role: WALL_ROLE, path: [...roundedRect(hw, hd, radius), ...woundBack(roundedRect(hw - thick, hd - thick, radius - thick))], tone: 'fill' }, body]
     }
     case 'image':
       return [{ role: 'frame', path: roundedRect(hw, hd, cornerRadius(kind, width, depth)), tone: 'fill' }]

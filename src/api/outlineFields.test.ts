@@ -27,6 +27,7 @@ const SHAPE_LOOK: Record<string, unknown> = {
   fill: '#112233',
   stroke: '#445566',
   strokeWidth: 5,
+  dash: 'dashed',
   textColor: '#778899',
   markColor: '#aabbcc',
   fontSize: 31,
@@ -38,12 +39,17 @@ const SHAPE_LOOK: Record<string, unknown> = {
 }
 const CONNECTOR_LOOK: Record<string, unknown> = { color: '#123456', width: 7, dash: 'dashed', arrowStart: 'dot', arrowEnd: 'bar', opacity: 0.4, fontSize: 21, textColor: '#aabbcc', textBackground: '#113355' }
 
-/** The looks whose line says something other than the word of the list, each with what the line says. */
-const WORDED_OTHERWISE: Record<string, string> = {
-  iconMode: 'the word "icon" and the value: icon mono',
-  dash: 'the value alone: dashed',
-  arrowStart: 'the end by its name: dot at its start',
-  arrowEnd: 'the end by its name: bar at its end',
+/** The looks whose line says something other than the word of the list, each with what the line says after the colon: of a shape, of a connector. */
+const WORDED_OTHERWISE: Record<'shape' | 'connector', Record<string, string>> = {
+  shape: {
+    dash: 'the value alone: dashed',
+    iconMode: 'the word "icon" and the value: icon mono',
+  },
+  connector: {
+    dash: 'the value alone: dashed',
+    arrowStart: 'the end by its name: dot at its start',
+    arrowEnd: 'the end by its name: bar at its end',
+  },
 }
 
 /** Where a page sends the fields of each line, as the last cell of a row of its table says it. */
@@ -83,10 +89,17 @@ function saidBy(line: string, words: ReadonlyArray<readonly [string, string]>): 
   return words.filter(([, word]) => parts.some((part) => part === word || part === `not ${word}` || part.startsWith(`${word} `))).map(([field, word]) => [field, word])
 }
 
+/** The sentence of a page for the one look that a line of a shape and of a connector says by its value alone. */
+const DASH_SAID = 'A line that says `dashed` or `dotted`, of a shape or of a connector, has that word as the `dash` of its `style`.'
+
+/** The part of a page under a heading, up to the next heading of its rank. */
+function partOf(file: string, heading: string): string {
+  return read(file).split(/^(?=## )/m).find((candidate) => candidate.startsWith(`${heading}\n`)) ?? ''
+}
+
 /** The rows of the tables in a part of a page, each as its cells: those of the looks have three, those of the settings two. */
 function rowsOf(file: string, heading: string, cells: number): string[][] {
-  const part = read(file).split(/^(?=## )/m).find((candidate) => candidate.startsWith(`${heading}\n`)) ?? ''
-  return part
+  return partOf(file, heading)
     .split('\n')
     .filter((line) => line.startsWith('| ') && line.includes('`'))
     .map((line) => line.split('|').slice(1, -1).map((cell) => cell.trim()))
@@ -122,11 +135,17 @@ describe('the field of each look that the outline says', () => {
   const ofConnector = saidBy(lines.connector, CONNECTOR_STYLE_WORDS)
 
   it('an outline says ten looks of a shape and six of a connector in the words of the lists of what changed', () => {
-    const every = [...SHAPE_STYLE_WORDS, ...CONNECTOR_STYLE_WORDS].map(([field]) => field as string)
-    expect(every.filter((field) => !(field in SHAPE_LOOK) && !(field in CONNECTOR_LOOK))).toEqual([])
+    const fields = (words: ReadonlyArray<readonly [string, string]>): string[] => words.map(([field]) => field)
+    expect(fields(SHAPE_STYLE_WORDS).filter((field) => !(field in SHAPE_LOOK))).toEqual([])
+    expect(fields(CONNECTOR_STYLE_WORDS).filter((field) => !(field in CONNECTOR_LOOK))).toEqual([])
     expect([ofShape.length, ofConnector.length]).toEqual([10, 6])
-    const said = new Set([...ofShape, ...ofConnector].map(([field]) => field))
-    expect(every.filter((field) => !said.has(field))).toEqual(Object.keys(WORDED_OTHERWISE))
+    // Every other look of the two lists is said in other words, and its line says those.
+    const notSaid = (words: ReadonlyArray<readonly [string, string]>, said: Pair[]): string[] => fields(words).filter((field) => !said.some(([saidField]) => saidField === field))
+    const notInLine = (line: string, worded: Record<string, string>): string[] => Object.values(worded).filter((says) => !line.includes(says.split(': ')[1]))
+    expect(notSaid(SHAPE_STYLE_WORDS, ofShape)).toEqual(Object.keys(WORDED_OTHERWISE.shape))
+    expect(notSaid(CONNECTOR_STYLE_WORDS, ofConnector)).toEqual(Object.keys(WORDED_OTHERWISE.connector))
+    expect(notInLine(lines.shapes, WORDED_OTHERWISE.shape)).toEqual([])
+    expect(notInLine(lines.connector, WORDED_OTHERWISE.connector)).toEqual([])
   })
 
   it.each(PAGES)('%s names the field of each of them, in the order of the lists', (file, heading) => {
@@ -185,5 +204,10 @@ describe('the field of each look that the outline says', () => {
     expect(other.filter(([field, word]) => !description.includes(`${word} is ${field}`))).toEqual([])
     const own = [...new Set([...ofShape, ...ofConnector].filter(([field, word]) => field === word).map(([, word]) => word))]
     expect(description).toContain(`(${own.join(', ')})`)
+    expect(description).toContain(DASH_SAID.replaceAll('`', ''))
+  })
+
+  it.each(PAGES)('%s says which field a line of a shape or of a connector that says dashed or dotted has', (file, heading) => {
+    expect(partOf(file, heading)).toContain(DASH_SAID)
   })
 })

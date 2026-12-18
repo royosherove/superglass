@@ -161,7 +161,7 @@ function madeForADrawing(text: string): Array<{ call: string; laid: boolean }> {
 const LAID_ELSEWHERE: Array<{ file: string; call: string; by?: Array<[file: string, words: string]>; why: string }> = [
   { file: 'src/api/ops.ts', call: 'style: present(withoutMarkColour(style))', by: [['src/api/ops.ts', 'node.style = joinsLook(node, c.doc.settings).style']], why: 'the operation lays its own style on the shape first' },
   { file: 'src/model/wrap.ts', call: "kind: as.kind ?? 'roundedBox'", by: [['src/api/ops.ts', 'joinsLook(wrapShape('], ['src/store/docStore.ts', 'shape: joinsLook(wrap.plan.shape, ']], why: 'the model reads no look: the operation and the step of the store lay the shape of a wrap' },
-  { file: 'src/model/sankeyMade.ts', call: "kind: 'box', layerId: ask.layer", why: 'the model reads no look: a new bar of a Sankey wears the hue that its dealer deals, and the door that lays the made Sankey into a drawing lays its bars into the look' },
+  { file: 'src/model/sankeyMade.ts', call: "kind: 'box', layerId: ask.layer", by: [['src/commands/clipboard.ts', 'made.bars.map((bar) => joinsLook(']], why: 'the model reads no look: a new bar of a Sankey wears the hue that its dealer deals, and the door that lays the made Sankey into a drawing lays its bars into the look' },
   { file: 'src/model/block.ts', call: 'label: block.name', why: 'the holder of a block is unwrapped in the step that inserts it: it never stands in a drawing' },
   { file: 'src/scene/interaction/create.ts', call: "layerId: ''", why: 'the shape that is shown in hand before the drop: it is never laid into a drawing' },
 ]

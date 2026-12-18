@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { parseArtwork } from '../art'
 import { sideAnchor, standingOutline } from '../geometry/outline'
+import { ZONE_WALL } from '../geometry/zoneWall'
 import { setCover } from '../model/cover'
 import { createDocument, createEdge, createLayer, createNode, KINDS } from '../model/defaults'
 import { factoryOf } from '../model/factory'
@@ -854,5 +855,38 @@ describe('the SVG of a drawing that has a cover and numbers of today', () => {
     doc.factory = { ...factoryOf(doc), today: { perDay: 3, from: 'Thistledown' } }
     const { svg } = renderSvg(doc)
     expect(['Zebrawood', 'Quillfeather', 'Marblewick', 'Thistledown'].filter((word) => svg.includes(word))).toEqual([])
+  })
+})
+
+describe('a zone that says a dash', () => {
+  const zones = (count: number, dash?: 'dashed' | 'dotted') => {
+    const doc = createDocument('Zones')
+    for (let k = 0; k < count; k++) {
+      const id = `zone${k}`
+      doc.nodes[id] = createNode({ id, layerId: doc.layers[0].id, kind: 'zone', x: (k % 50) * 400, z: Math.floor(k / 50) * 300, size: { width: 300, depth: 200 }, label: `Zone ${k}`, ...(dash && { style: { dash } }) })
+    }
+    return doc
+  }
+
+  it.each(['dashed', 'dotted'] as const)('%s: is its floor with no line and one line of dashes over it, in the zone’s own colour, with no band', (dash) => {
+    const paths = [...parse(renderSvg(zones(1, dash)).svg).querySelectorAll('[data-id="zone0"] path')]
+    expect(paths).toHaveLength(2)
+    const [floor, frame] = paths
+    expect(floor.hasAttribute('stroke')).toBe(false)
+    expect([frame.getAttribute('fill'), frame.getAttribute('stroke'), frame.getAttribute('stroke-width')]).toEqual(['none', floor.getAttribute('fill'), '6'])
+    expect(Number(frame.getAttribute('stroke-opacity'))).toBeCloseTo(ZONE_WALL.line, 6)
+    const [ink, gap] = frame.getAttribute('stroke-dasharray')!.split(' ').map(Number)
+    expect(ink / gap).toBeCloseTo(dash === 'dashed' ? 5 / 3 : 1.3 / 2, 1)
+  })
+
+  it('leaves a solid zone with its band and its solid line', () => {
+    const [wall, floor] = [...parse(renderSvg(zones(1)).svg).querySelectorAll('[data-id="zone0"] path')]
+    expect([wall.hasAttribute('stroke'), floor.hasAttribute('stroke'), floor.hasAttribute('stroke-dasharray'), floor.hasAttribute('stroke-opacity')]).toEqual([false, true, false, false])
+  })
+
+  it('writes 2,000 dashed zones in fewer letters than one and a half times the same zones solid', () => {
+    const solid = renderSvg(zones(2000)).svg.length
+    expect(renderSvg(zones(2000, 'dashed')).svg.length).toBeLessThan(solid * 1.5)
+    expect(renderSvg(zones(2000, 'dotted')).svg.length).toBeLessThan(solid * 1.5)
   })
 })

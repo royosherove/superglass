@@ -202,7 +202,7 @@ test('"Put in…" offers three services what it offered before the pack came, an
 
   const { first, more, zone } = await putIn(page, services, 'Private subnet')
   expect(first).toEqual(['Boundary', 'Tenant', 'Stage', MORE])
-  expect(more.slice(-NAMES.length - 5)).toEqual([...NAMES, 'Site', 'Rack', 'VLAN', 'Data lake', 'Zone'])
+  expect(more.slice(-NAMES.length - 7)).toEqual([...NAMES, 'Site', 'Rack', 'VLAN', 'Data lake', 'Trust boundary', 'Legend', 'Zone'])
   expect(await laid(page, zone)).toMatchObject({ concept: 'cloud-private-subnet', label: 'Private subnet', kind: 'zone', fill: '#3d6dff' })
   for (const service of services) expect(await holds(page, zone, service), service).toBe(true)
   expect(errors).toEqual([])

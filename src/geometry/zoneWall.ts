@@ -1,5 +1,8 @@
+import { READS } from '../look/palette'
+import { contrast, inkFor, mix } from '../model/colors'
 import { DEFAULT_NODE_STYLE, KINDS } from '../model/defaults'
-import type { ShapeDash, ShapeKind, Size3, Vec2 } from '../model/types'
+import { pushed } from '../model/sankeyColours'
+import type { Color, ShapeDash, ShapeKind, Size3, Vec2 } from '../model/types'
 import { pointInOutline } from './outline'
 import type { BodyPart } from './shapes3d'
 
@@ -100,7 +103,7 @@ export const ZONE_LINE_DASH = {
 
 /**
  * A zone that says a dash is a dashed frame and nothing else: it has no wall and no line. Each dash is a low
- * solid of its own with a gap to the next, in the wall's colour and strength, standing on the outline over the
+ * solid of its own with a gap to the next, painted as `zoneDashPaint` says, standing on the outline over the
  * zone's floor. With walls not shown the frame is the line it was, where a dash is, laid on the slab.
  */
 export const ZONE_DASH_FRAME = {
@@ -203,6 +206,23 @@ export function zoneLineDashes(outline: readonly Vec2[], wide: number, dash: Sha
 export function zoneWallStrength(wash: number): number {
   const kindsWash = KINDS.zone.style.opacity ?? DEFAULT_NODE_STYLE.opacity
   return Math.min(ZONE_WALL.faceMost, ZONE_WALL.face + Math.max(0, wash - kindsWash))
+}
+
+/** What the dashes of a walled zone are painted with. */
+export interface ZoneDashPaint {
+  color: Color
+  strength: number
+}
+
+/**
+ * The paint of the dashes of a walled zone on a canvas. The dashes are the zone's line: they are as strong as a
+ * line, in the zone's own colour. Where they would not read as a line against the canvas, seen over the zone's
+ * floor of that `wash`, the colour goes toward the ink of the canvas until they do.
+ */
+export function zoneDashPaint(fill: Color, wash: number, canvas: Color): ZoneDashPaint {
+  const strength = ZONE_WALL.line
+  const floor = mix(canvas, fill, Math.max(0, Math.min(1, wash)))
+  return { color: pushed(fill, inkFor(canvas), (at) => contrast(mix(floor, at, strength), canvas) >= READS.line), strength }
 }
 
 /**

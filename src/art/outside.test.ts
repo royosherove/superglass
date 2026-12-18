@@ -22,6 +22,7 @@ import {
   shapeThemes,
   shapeThemesVersion,
   subscribeShapeThemes,
+  packPictureId,
   themeArtId,
 } from './registry'
 import { picturesShownBy, picturesShownByAll } from './testing/setSizes'
@@ -131,9 +132,15 @@ describe('a drawing in a set from outside that is not there when it is read', ()
     giveBack()
   })
 
-  it('stands in for every concept of the catalogue that is not a zone and does not stay plain, and for nothing that is no concept', () => {
+  it('stands in for every concept of the catalogue that is not a zone, does not stay plain and is not drawn by its pack, and for nothing that is no concept', () => {
     for (const concept of CONCEPTS) {
       const id = themeArtId('x-nowhere', concept.id)
+      const ofItsPack = packPictureId(concept.id)
+      if (concept.kind !== 'zone' && ofItsPack !== null) {
+        // A shape that its pack draws is that picture in every set, whether or not its file says plain: no set stands in for it.
+        expect([id, conceptLook(concept, 'x-nowhere').art], concept.id).toEqual([null, ofItsPack])
+        continue
+      }
       if (concept.kind === 'zone' || concept.plain) {
         // A zone stays a region in every set, and a shape that stays plain its outline: no set draws one.
         expect(conceptLook(concept, 'x-nowhere').kind, concept.id).toBe(concept.kind)

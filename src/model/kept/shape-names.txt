@@ -741,3 +741,9 @@ Security control mark	threat-control
 Threat actor mark	threat-actor
 Threat model legend	threat-legend
 Attack step	threat-step
+Multi-process	threat-multi-process
+Threat model data store	threat-data-store
+AND node	threat-and
+OR node	threat-or
+Trust boundary line	threat-trust-line
+Trust boundary	threat-trust-boundary

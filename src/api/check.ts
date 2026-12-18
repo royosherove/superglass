@@ -4,6 +4,7 @@ import { loopPlaces } from '../geometry/loops'
 import { exactRoutes, routeEdge, ROUTE_METRICS } from '../geometry/routing'
 import { planLength, runsRound, selfCrossings, turningCorners, turnsBack } from '../geometry/selfCross'
 import { KINDS, nodeLabelPlacement } from '../model/defaults'
+import { linesPass } from '../model/crossed'
 import { allNodes, flattenToRoot } from '../model/diagrams'
 import { homeLoopsOf } from '../model/homeLoop'
 import { footprintBounds, pointInFootprint } from '../model/geometry'
@@ -445,7 +446,7 @@ function checkOpen(doc: ArchDocument, diagram: ID | undefined): Finding[] {
     const path = edge.routing === 'curved' ? route.samples : route.points
     legs.set(edge.id, legsOf(route.points))
     const crossed = solid.filter((node) => {
-      if (node.id === from.id || node.id === to.id) return false
+      if (node.id === from.id || node.id === to.id || linesPass(node)) return false
       const body = shrink(bodyOf(node), SLACK + 2)
       for (let i = 1; i < path.length; i++) if (segmentHits(path[i - 1], path[i], body)) return true
       return false

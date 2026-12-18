@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createNode } from '../../model/defaults'
+import { conceptById, createNode, SHIPPED_PACKS } from '../../model/defaults'
 import { offered } from '../wrap/chooser'
 import { isBasic } from '../wrap/chooser'
 import { offerFor, ownChoice, sharedChoice } from './own'
@@ -28,7 +28,27 @@ describe('what the list offers for the selected shapes', () => {
     expect(isBasic(offerFor([made('claude-code')], THEME, true).entries[0])).toBe(true)
   })
 
-  it.each(['zone', 'text', 'note'] as const)('for a %s is the basic outlines alone, its own chosen', (kind) => {
+  it('for a zone is every ready-made zone, the Trust boundary among them, then the basic outlines, its own chosen', () => {
+    const offer = offerFor([outline('zone')], THEME, false)
+    expect([offer.zones, offer.outlinesOnly, offer.own]).toEqual([true, false, { kind: 'zone' }])
+    const zones = offer.entries.filter((entry) => !isBasic(entry)).map((entry) => entry.id)
+    expect(zones.map((id) => conceptById(id)?.kind)).toEqual(zones.map(() => 'zone'))
+    expect(zones).toEqual(expect.arrayContaining(['threat-trust-boundary', 'threat-legend', 'boundary', 'tenant']))
+    expect(offer.entries.filter(isBasic).map((entry) => entry.kind)).toEqual(kinds([made('claude-code')]))
+    expect(offerFor([made('threat-trust-boundary'), made('threat-trust-boundary')], THEME, false)).toMatchObject({ zones: true, own: { concept: 'threat-trust-boundary' } })
+  })
+
+  it('for a service and a database has every shape of the pack Threat modelling that is no zone, the Process and the Data store among them', () => {
+    const ofThePack = SHIPPED_PACKS.find((pack) => pack.id === 'threat')!.shapes.filter((shape) => shape.kind !== 'zone').map((shape) => shape.id)
+    expect(ofThePack).toEqual(expect.arrayContaining(['threat-process', 'threat-data-store']))
+    for (const from of ['service', 'database']) {
+      const offer = offerFor([made(from)], THEME, false)
+      expect(offer.entries.map((entry) => entry.id), from).toEqual(expect.arrayContaining(ofThePack))
+      expect([offer.zones, offer.outlinesOnly], from).toEqual([false, false])
+    }
+  })
+
+  it.each(['text', 'note'] as const)('for a %s is the basic outlines alone, its own chosen', (kind) => {
     const offer = offerFor([outline(kind)], THEME, false)
     expect(offer.outlinesOnly).toBe(true)
     expect(offer.entries.every(isBasic)).toBe(true)
@@ -38,7 +58,7 @@ describe('what the list offers for the selected shapes', () => {
 
   it('for a picture, and for a zone beside a shape, is the basic outlines alone too', () => {
     expect(offerFor([outline('image')], THEME, false)).toMatchObject({ outlinesOnly: true, own: { kind: 'image' } })
-    expect(offerFor([made('queue'), outline('zone')], THEME, false)).toMatchObject({ outlinesOnly: true, own: null })
+    expect(offerFor([made('queue'), outline('zone')], THEME, false)).toMatchObject({ outlinesOnly: true, zones: false, own: null })
   })
 })
 

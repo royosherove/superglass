@@ -12,7 +12,7 @@ import { exactRoutes } from '../geometry/routing'
 import type { RoutedEdge } from '../geometry/routeTypes'
 import { artworkParts, kindHasBody, nodeParts, topFaceInset } from '../geometry/shapes3d'
 import type { ArtworkParts, NodeParts } from '../geometry/shapes3d'
-import { ZONE_WALL, zoneWallStrength } from '../geometry/zoneWall'
+import { ZONE_WALL, ZONE_WALLS_USUAL, zoneDashPaint, zoneWallStrength } from '../geometry/zoneWall'
 import { edgeTextColors, inkFor, isDark, mix, resolveStroke, resolveTextColor } from '../model/colors'
 import { KINDS } from '../model/defaults'
 import { openDiagramName } from '../model/diagrams'
@@ -554,16 +554,18 @@ function hasTriangles(geometry: THREE.BufferGeometry | null): geometry is THREE.
 
 /** The body of a shape: one mesh whose primitives are the fill, the border and the details, as the stage paints them. */
 function buildBody(kit: Kit, node: NodeItem, name: string): THREE.Mesh | null {
-  const parts = nodeParts(node.kind, node.size, Math.max(0, node.style.strokeWidth))
+  const parts = nodeParts(node.kind, node.size, Math.max(0, node.style.strokeWidth), ZONE_WALLS_USUAL, node.style.dash)
   const stroke = resolveStroke(node, kit.background)
   // Border and details keep their full strength on a see-through shape. A zone's are the line on its wall's top
   // and the wall itself, in the zone's own colour: see-through, at the stage's strengths (zoneWall.ts), the wall
   // from both sides as on the stage (a viewer that leaves out back faces would show a wall seen from within as gone).
+  // A zone that says a dash has its dashes where the wall is, in the stage's paint, and no line.
   const zone = node.kind === 'zone'
+  const dashes = zone && node.style.dash ? zoneDashPaint(node.style.fill, node.style.opacity, kit.background) : null
   const painted: Array<[THREE.BufferGeometry | null, THREE.Material]> = [
     [parts.fill, kit.solid(node.style.fill, node.style.opacity)],
     [parts.rim, kit.solid(stroke, zone ? ZONE_WALL.line : 1)],
-    [parts.trim, zone ? kit.solid(node.style.fill, zoneWallStrength(node.style.opacity), true) : kit.solid(stroke)],
+    [parts.trim, dashes ? kit.solid(dashes.color, dashes.strength, true) : zone ? kit.solid(node.style.fill, zoneWallStrength(node.style.opacity), true) : kit.solid(stroke)],
   ]
   const present = painted.filter(([geometry]) => hasTriangles(geometry))
   let body = kit.bodies.get(parts)

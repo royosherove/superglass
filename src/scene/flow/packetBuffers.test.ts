@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RoutedEdge } from '../../geometry/routeTypes'
+import { bandBetween, bandPoint } from '../../geometry/sankeyBand'
 import type { FlowPacket } from '../../sim/engine'
 import type { Vec3 } from '../../model/types'
 import { straightRoute } from '../../sim/testkit'
@@ -7,6 +8,8 @@ import { assembleTopology } from '../../sim/topology'
 import { createPacketBuffers, linearColor, MAX_TRAIL, packetCapacity, trailLength, writePackets } from './packetBuffers'
 import type { PacketLook } from './packetBuffers'
 import { itByTheClock } from '../../testing/time'
+import { routeTable } from './routeTable'
+import { bandRouteBetween } from './testkit'
 
 const topology = assembleTopology(
   [{ id: 'a' }, { id: 'b' }],
@@ -503,5 +506,141 @@ describe('writePackets, while some colours are shown alone', () => {
     }
     writePackets(crowd, routes, topology, { ...dark, shows }, buffers)
     expect(asked).toBe(crowd.length)
+  })
+})
+
+describe('writePackets, on the band of a Sankey', () => {
+  /** A band 80 wide, straight along the flow on one height: its edges lie at z = -40 and z = 40. */
+  const wide = new Map<string, RoutedEdge>([['ab', bandRouteBetween('ab', { x: 0, y: 3, z: 0 }, { x: 240, y: 3, z: 0 }, 80)]])
+  /** A dot of a run of a Sankey: radius 3. */
+  const dot = (id: number, patch: Partial<FlowPacket> = {}) => packet({ id, size: 3, ...patch })
+  const hundreds = Array.from({ length: 200 }, (_, i) => dot(i + 1))
+  /** Where the dots stand across the flow, in the order given. */
+  function across(dots: FlowPacket[], routes: Map<string, RoutedEdge> = wide, look: PacketLook = dark): number[] {
+    const buffers = createPacketBuffers(256)
+    const counts = writePackets(dots, routes, topology, look, buffers)
+    return Array.from({ length: counts.spheres }, (_, i) => sphere(buffers, i).z)
+  }
+  /** `table.<key>` behind a stand-in that counts the numbers read from it, for as long as `run` takes. */
+  function readsOf(route: RoutedEdge, key: 'points' | 'across', run: () => void): number {
+    const table = routeTable(route)
+    const real = table[key]!
+    let reads = 0
+    table[key] = new Proxy(real, {
+      get: (target, at) => {
+        if (typeof at === 'string' && /^[0-9]+$/.test(at)) reads++
+        return Reflect.get(target, at)
+      },
+    })
+    try {
+      run()
+    } finally {
+      table[key] = real
+    }
+    return reads
+  }
+
+  it('spreads the dots over the whole width, each wholly on the band', () => {
+    const places = across(hundreds)
+    expect(places).toHaveLength(200)
+    // The centre of a dot stays its radius inside the edge.
+    for (const z of places) expect(Math.abs(z)).toBeLessThanOrEqual(37)
+    expect(Math.min(...places)).toBeLessThan(-36)
+    expect(Math.max(...places)).toBeGreaterThan(36)
+    // Evenly: of 200 dots every tenth of the width holds its 20, give or take a few.
+    const tenths = new Array<number>(10).fill(0)
+    for (const z of places) tenths[Math.min(9, Math.floor(((z + 37) / 74) * 10))]++
+    for (const held of tenths) {
+      expect(held).toBeGreaterThanOrEqual(16)
+      expect(held).toBeLessThanOrEqual(24)
+    }
+  })
+
+  it('puts the same dot at the same place again: in the next frame, in a replay, and whoever else is on the way', () => {
+    const [alone] = across([dot(7)])
+    expect(alone).not.toBe(0)
+    expect(across([dot(7)])).toEqual([alone])
+    expect(across([dot(3), dot(7, { color: '#00ff00' }), dot(12)])[1]).toBe(alone)
+    expect(across([dot(8)])[0]).not.toBe(alone)
+  })
+
+  it('keeps a dot at its share of the width from bar to bar', () => {
+    const from = { x: 0, y: 3, z: 0 }
+    const to = { x: 240, y: 3, z: 120 }
+    const slanted = new Map<string, RoutedEdge>([['ab', bandRouteBetween('ab', from, to, 40)]])
+    const band = bandBetween(from, to, 40)
+    const buffers = createPacketBuffers(64)
+    const place = (t: number) => {
+      writePackets([dot(7, { t })], slanted, topology, dark, buffers)
+      return sphere(buffers, 0)
+    }
+    // Where it leaves the bar the band is level: the dot stands this share of the half width from the middle.
+    const share = place(0).z / 20
+    expect(Math.abs(share)).toBeGreaterThan(0.05)
+    for (const t of [0.2, 0.4, 0.5, 0.75, 1]) {
+      const there = bandPoint(band, t, share)
+      const seen = place(t)
+      expect(Math.hypot(seen.x - there.x, seen.z - there.z), `at ${t}`).toBeLessThan(0.25)
+    }
+  })
+
+  it('lays the halo and every sprite of the trail at the place across of their dot', () => {
+    const buffers = createPacketBuffers(64)
+    const counts = writePackets([dot(7)], wide, topology, dark, buffers)
+    const z = sphere(buffers, 0).z
+    expect(z).not.toBe(0)
+    expect(counts.glows).toBe(1 + MAX_TRAIL)
+    for (let i = 0; i < counts.glows; i++) expect(glow(buffers, i).z).toBe(z)
+  })
+
+  it('keeps the place across in the flat view from above and at every tilt on the way there', () => {
+    const down = new Map<string, RoutedEdge>([['ab', bandRouteBetween('ab', { x: 0, y: 83, z: 0 }, { x: 240, y: 3, z: 120 }, 40)]])
+    const seen = (plan: number) => {
+      const buffers = createPacketBuffers(64)
+      const view = { flat: true, lens: 1, eye: [0, 0, 0] as const, forward: [0, -1, 0] as const, plan }
+      writePackets([dot(7, { t: 0.3 })], down, topology, { ...dark, view }, buffers)
+      return sphere(buffers, 0)
+    }
+    const tilted = seen(0)
+    for (const plan of [0.5, 1]) {
+      expect(Math.hypot(seen(plan).x - tilted.x, seen(plan).z - tilted.z), `plan ${plan}`).toBeLessThan(0.25)
+    }
+  })
+
+  it.each([4, 6])('lets the dots of a band %s wide, no wider than a dot, ride its middle', (width) => {
+    const thin = new Map<string, RoutedEdge>([['ab', bandRouteBetween('ab', { x: 0, y: 3, z: 0 }, { x: 240, y: 3, z: 0 }, width)]])
+    expect(across(hundreds.slice(0, 20), thin)).toEqual(new Array<number>(20).fill(0))
+  })
+
+  it('draws its dots at one size, not grown where they are small on the screen as the dots of another connector are', () => {
+    const far = { ...dark, view: { flat: true, lens: 0.01, eye: [0, 0, 0] as const, forward: [0, -1, 0] as const } }
+    const radius = (routes: Map<string, RoutedEdge>) => {
+      const buffers = createPacketBuffers(64)
+      writePackets([dot(7)], routes, topology, far, buffers)
+      return sphere(buffers, 0).scale
+    }
+    expect(radius(wide)).toBeCloseTo(3)
+    expect(radius(routes)).toBeCloseTo(9)
+  })
+
+  it('reads the table of a connector that is no band as often as before: nine numbers for a dot and for each sprite of its trail, two for the heights of its ends', () => {
+    const three = [dot(1, { t: 0.4 }), dot(2), dot(3, { t: 0.6 })]
+    const buffers = createPacketBuffers(64)
+    const reads = readsOf(routes.get('ab')!, 'points', () => writePackets(three, routes, topology, dark, buffers))
+    expect(reads).toBe(2 + three.length * (1 + MAX_TRAIL) * 9)
+  })
+
+  it('asks nothing of a band whose dots are not drawn', () => {
+    const buffers = createPacketBuffers(256)
+    const hidden = { ...dark, fade: fadeTo(() => [0, 1]) }
+    let counts = { spheres: -1, unseen: -1 }
+    const reads = readsOf(wide.get('ab')!, 'across', () => {
+      counts = writePackets(hundreds, wide, topology, hidden, buffers)
+    })
+    expect(counts).toMatchObject({ spheres: 0, unseen: 200 })
+    expect(reads).toBe(0)
+    // Drawn, a dot reads its step once and each sprite of its trail once: six numbers a time.
+    const drawn = readsOf(wide.get('ab')!, 'across', () => writePackets(hundreds.slice(0, 3), wide, topology, dark, buffers))
+    expect(drawn).toBe(3 * (1 + MAX_TRAIL) * 6)
   })
 })

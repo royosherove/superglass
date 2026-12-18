@@ -4,6 +4,7 @@ import { whenSaid } from '../../model/whenSaid'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { CommandButton } from '../chrome/CommandButton'
+import { OfferedCommand } from '../chrome/OfferedCommand'
 import { readingTime } from '../chrome/toastTiming'
 import { useCommand } from '../chrome/useCommand'
 import { useWhereKept } from '../chrome/useKeeping'
@@ -14,7 +15,7 @@ import { withoutWayBack } from './lineSays'
 
 /*
  * WHAT WAS LAST SAID, at the right of the simple UI's (UI-v2's) place line: one sentence and at most one button,
- * "Undo"; before the sentence the picture of a deed done or of an error, and none before a plain saying. For
+ * "Undo" or the command that the saying offers; before the sentence the picture of a deed done or of an error, and none before a plain saying. For
  * its reading time it is a small plate, then quiet words; an error keeps its plate. It stays until the next
  * thing is said. What stands is the model's (./lineSays.ts); the one timer of the plate is this component's
  * own. The saying is read whole there: beside the button it leaves off the sentence that only names the way
@@ -102,6 +103,7 @@ export function LastSaid() {
           {undo.title}
         </CommandButton>
       )}
+      {!withUndo && standing.action !== undefined && <OfferedCommand command={standing.action} tooltipSide="bottom" />}
     </span>
   )
 }

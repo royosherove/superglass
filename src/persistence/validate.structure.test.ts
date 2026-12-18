@@ -259,12 +259,13 @@ describe('parseDocument drops what it does not know', () => {
     Object.assign(at(input, 'nodes'), { n_c: clone(FULL.nodes.n_a), n_d: clone(FULL.nodes.n_a) })
     at(input, 'nodes', 'n_c').id = 'n_c'
     at(input, 'nodes', 'n_d').id = 'n_d'
-    // Everywhere but in the collections keyed by id, where it would be one more shape, connector, loop or diagram,
-    // and in the maps by name of the AI factory parts, where it would be one more outcome, fact or shape of a run.
-    const keyed = [input, ...Object.values(at(input, 'diagrams'))].flatMap((diagram) => [at(diagram, 'nodes'), at(diagram, 'edges'), at(diagram, 'loops')])
+    // Everywhere but in the collections keyed by id, where it would be one more shape, connector, loop, Sankey or
+    // diagram, and in the maps by name of the AI factory parts and of a Sankey's columns, where it would be one
+    // more outcome, fact, shape of a run or column.
+    const keyed = [input, ...Object.values(at(input, 'diagrams'))].flatMap((diagram) => [at(diagram, 'nodes'), at(diagram, 'edges'), at(diagram, 'loops'), at(diagram, 'sankeys')])
     const named = (value: unknown): unknown[] => {
       if (typeof value !== 'object' || value === null) return []
-      const here = Object.entries(value).flatMap(([key, held]) => (['outcomes', 'facts', 'stations'].includes(key) ? [held] : []))
+      const here = Object.entries(value).flatMap(([key, held]) => (['outcomes', 'facts', 'stations', 'columns'].includes(key) ? [held] : []))
       return [...here, ...Object.values(value).flatMap(named)]
     }
     sprinkle(input, new Set([input.diagrams, input.explanations, ...keyed, ...named(input)]))
@@ -290,6 +291,8 @@ describe('parseDocument drops what it does not know', () => {
         'Ignored the unknown property "extra" on the mark of what leaves a shape.',
         'Ignored the unknown property "extra" on a connector.',
         'Ignored the unknown property "extra" on a loop.',
+        'Ignored the unknown property "extra" on a Sankey.',
+        'Ignored the unknown property "extra" on the corner of a Sankey.',
         'Ignored the unknown property "extra" on an end of a connector.',
         'Ignored the unknown property "extra" on the style of a connector.',
         'Ignored the unknown property "extra" on the data flow settings of a connector.',

@@ -392,10 +392,16 @@ edelbyte-table d9c6b60bad09424f
 edelbyte-lake-table e811fa2a060c7236
 threat-external-entity c2290067759352cb
 threat-process 4ed3c8d53bcbb8c9
+threat-multi-process 7236875e2813f952
+threat-data-store 4af148622b2a7406
+threat-trust-boundary 625711a8c33b92d4
+threat-trust-line 67607c8717bc459b
 threat-asset c5cd0d178e8d7a1b
 threat-control f6818c40a2283444
 threat-actor c2962195f46d6d69
 threat-legend e5559cc9e43ee8dd
+threat-and c710a7e24fb2e2ee
+threat-or 6d88444dbd7b1951
 threat-step 5a944b5b65e6c19f
 aws-bedrock-agents 6be37801f8d530bd
 aws-bedrock-knowledge-bases ce550ef4728e4cc8

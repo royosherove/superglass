@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { drawableConcepts } from '../art/grammar'
 import { packArtIds, packArtwork, packPictureId, registerPackPictures, shapeThemes } from '../art/registry'
 import { takePack } from '../packs/take'
 import type { PackFound } from '../packs/take'
@@ -123,6 +124,13 @@ describe("a picture of a pack's own beside a shape", () => {
     expect(packPictureId(SHAPE)).toBeNull()
     expect(packArtwork(ART)).toBeNull()
     expect(everywhere().map((theme) => conceptLook(concept(SHAPE), theme))).toEqual(before)
+  })
+
+  it('is asked of no icon set: the shape is none of the concepts that a set can draw while its pack draws it', () => {
+    const drawable = (): boolean => drawableConcepts().some((spec) => spec.id === SHAPE)
+    expect(drawable()).toBe(true)
+    withPack(PICTURE, () => expect(drawable()).toBe(false))
+    expect(drawable()).toBe(true)
   })
 
   it("is said on its pack's page in place of the outline's name", () => {

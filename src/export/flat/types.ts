@@ -1,6 +1,6 @@
 import type { Artwork } from '../../art'
 import type { LoopLogic } from '../../model/loopLogic'
-import type { ArrowHead, Color, DashStyle, ID, ShapeFont, ShapeKind } from '../../model/types'
+import type { ArrowHead, Color, DashStyle, ID, ShapeDash, ShapeFont, ShapeKind } from '../../model/types'
 import type { PathCommand, Pt } from './path'
 
 /**
@@ -59,10 +59,12 @@ export interface FlatPart {
   fill: Color | null
   stroke: Color | null
   strokeWidth: number
-  /** Dash pattern for the outline, or null for a solid line (every shape's, as on the stage: zones too). */
+  /** Dash pattern for the line, or null for a solid line (every shape's outline, as on the stage; the frame of a zone that says a dash has one). */
   dash: number[] | null
   /** How strong this part's fill is, where it is not the shape's `fillOpacity`: a zone's wall alone has one. */
   fillOpacity?: number
+  /** How strong this part's line is, where it is not whole: the dashes of a zone alone have one. */
+  strokeOpacity?: number
 }
 
 /**
@@ -189,6 +191,8 @@ export interface FlatShape {
   opacity: number
   /** 0..1, for the fill alone: a zone's translucency. 1 for every other kind. */
   fillOpacity: number
+  /** A zone's frame in dashes (`style.dash`): its part `dashes` is drawn for its line. Absent: a solid line. */
+  dash?: ShapeDash
   parts: FlatPart[]
   image: FlatImage | null
   /**

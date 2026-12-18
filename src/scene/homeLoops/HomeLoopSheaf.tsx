@@ -4,6 +4,7 @@ import { memo, useLayoutEffect, useMemo, useRef } from 'react'
 import type { RefObject } from 'react'
 import { InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, Matrix4, Quaternion, Vector3 } from 'three'
 import type { BufferGeometry, InstancedMesh, MeshBasicMaterial } from 'three'
+import { useLoopFaint } from '../../store/selectors'
 import { coneGeometry, leastLengthSeen, orientation } from '../edges/EdgeHead'
 import { DEPTH_STEP, HEAD_IN_FLIGHT_PX } from '../edges/EdgeMesh'
 import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow } from '../edges/fade'
@@ -11,7 +12,6 @@ import type { EdgeFade } from '../edges/fade'
 import { setSquareJoints, tuneLineMaterial } from '../edges/lineMaterial'
 import type { EdgeLineObject } from '../edges/lineMaterial'
 import { DIMMED_OPACITY, MIN_HEAD_PX, MIN_LINE_PX } from '../edges/look'
-import { useEdgeOutOfFocus } from '../edges/rules'
 import { pixelGrowth, worldPerPixel } from '../edges/screen'
 import { noRaycast } from '../interaction/view/screen'
 import { HOME_LOOP_LOOK, HOME_LOOP_SHADOW, SHADOW_DASHES } from './drawn'
@@ -191,8 +191,8 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
   const shadows = useRef<EdgeLineObject>(null)
   // The stage draws on demand and cannot see a change of the arrays behind its back: every one asks for a frame.
   const invalidate = useThree((s) => s.invalidate)
-  const outOfFocus = useEdgeOutOfFocus(sheaf.layers)
-  const fade = useMemo<EdgeFade>(() => ({ layers: sheaf.layers, opacity: outOfFocus ? DIMMED_OPACITY : 1 }), [sheaf.layers, outOfFocus])
+  const faint = useLoopFaint(sheaf.layers)
+  const fade = useMemo<EdgeFade>(() => ({ layers: sheaf.layers, opacity: faint ? DIMMED_OPACITY : 1 }), [sheaf.layers, faint])
   const depthBias = -DEPTH_STEP * (1 + sheaf.slot)
   const room = roomOf({ points })
   // The library makes the line's geometry anew whenever its points are another list: so it does when the arrays are.

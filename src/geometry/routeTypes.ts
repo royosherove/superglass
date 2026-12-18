@@ -18,4 +18,9 @@ export interface RoutedEdge {
   /** The sides actually used ('auto' resolved by the router). */
   sourceSide: Exclude<AnchorSide, 'auto'>
   targetSide: Exclude<AnchorSide, 'auto'>
+  /**
+   * For the band of a Sankey, whose route is the middle line of the band: how far the band reaches to each
+   * side of that line, half its width. No other route says it.
+   */
+  reach?: number
 }

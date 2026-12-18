@@ -20,7 +20,7 @@ import { bodyParts, namesModel } from '../../solid/body'
 import { PictureOf } from '../../remote/files'
 import { useDoc } from '../../store/docStore'
 import { useShapeOnStage } from '../../store/shapeOnStage'
-import { useLayerOutOfFocus, useNodeShown } from '../../store/selectors'
+import { useNodeShown, useShapeFaint } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { interaction } from '../interaction'
 import { presenceOpacity } from '../layerDive'
@@ -30,6 +30,7 @@ import { HaloWithinBound } from '../look/WithinBound'
 import { nodeThroughSheets } from '../stage/sheets/floorView'
 import { nodeRise } from '../layerMotion/motion'
 import { easeOut, easeOutBack, nodeArrival } from '../liveChanges'
+import { START_COLOR } from '../reach/startMark'
 import { shapesMoved } from '../shapesMoved'
 import {
   ARRIVE_FROM,
@@ -254,10 +255,12 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
     step()
   })
 
-  const dim = flags.outOfFocus ? DIMMED_OPACITY : 1
+  const dim = flags.faint ? DIMMED_OPACITY : 1
   const { selected, hovered } = flags
-  const highlight = selected ? selectionColor(background) : hovered ? hoverColor(background) : null
-  const strokeWidth = selected
+  // The shape that a view starts at is outlined as a selected one is, in the colour of the start; a selection of a person's own comes first.
+  const outlinedWhole = selected || flags.start
+  const highlight = selected ? selectionColor(background) : flags.start ? START_COLOR : hovered ? hoverColor(background) : null
+  const strokeWidth = outlinedWhole
     ? Math.max(style.strokeWidth + SELECTED_EXTRA_STROKE, SELECTED_MIN_STROKE)
     : hovered
       ? Math.max(style.strokeWidth, HOVER_STROKE)
@@ -296,6 +299,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             stroke={stroke}
             strokeWidth={strokeWidth}
             dash={style.dash}
+            canvas={background}
             highlight={highlight}
             inkOpacity={dim}
             shadow={!flags.inert}
@@ -353,7 +357,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             <ShapeHalo style={style} kind={kind} size={outlined} color={shapeHaloInk(node, background)} footprint={footprint} relief={relief?.relief} top={standing} opacity={dim} />
           </HaloWithinBound>
         )}
-        {highlight && <NodeHighlight kind={kind} size={outlined} color={highlight} selected={selected} footprint={footprint} relief={relief?.relief} top={standing} />}
+        {highlight && <NodeHighlight kind={kind} size={outlined} color={highlight} selected={outlinedWhole} footprint={footprint} relief={relief?.relief} top={standing} />}
         <NodeRing {...ringed} tint={ring} />
         {factory && <NodeRing {...ringed} lit tint={spot} />}
         <WorkRing {...ringed} wear={work} />
@@ -404,7 +408,7 @@ export const NodeMesh = memo(function NodeMesh({ id }: { id: ID }) {
  * there: it cannot be pointed at, hovered or selected.
  */
 export const LeavingNodeMesh = memo(function LeavingNodeMesh({ node, doc, leaving }: { node: NodeItem; doc: ArchDocument; leaving: Leaving }) {
-  const outOfFocus = useLayerOutOfFocus(node.layerId)
+  const faint = useShapeFaint(node.id, node.layerId)
   const setting = useMemo(
     () => ({
       elevation: layerElevation(doc, node.layerId),
@@ -415,6 +419,6 @@ export const LeavingNodeMesh = memo(function LeavingNodeMesh({ node, doc, leavin
     }),
     [doc, node],
   )
-  const flags = useMemo(() => ({ ...IDLE_FLAGS, outOfFocus }), [outOfFocus])
+  const flags = useMemo(() => ({ ...IDLE_FLAGS, faint }), [faint])
   return <NodeView node={node} setting={setting} flags={flags} leaving={leaving} />
 })

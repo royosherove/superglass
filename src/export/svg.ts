@@ -308,6 +308,7 @@ function partSvg(part: FlatPart, fillOpacity = 1, opacity = 1): string {
     'fill-opacity': part.fill && fillOpacity < 1 ? fillOpacity : null,
     stroke: part.stroke,
     'stroke-width': part.stroke ? part.strokeWidth : null,
+    'stroke-opacity': part.stroke && (part.strokeOpacity ?? 1) < 1 ? part.strokeOpacity : null,
     'stroke-linejoin': part.stroke ? 'round' : null,
     'stroke-dasharray': part.stroke && part.dash ? part.dash.map((n) => fmt(n)).join(' ') : null,
     opacity: opacity < 1 ? opacity : null,

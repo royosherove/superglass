@@ -392,10 +392,16 @@ edelbyte-table
 edelbyte-lake-table
 threat-external-entity
 threat-process
+threat-multi-process
+threat-data-store
+threat-trust-boundary
+threat-trust-line
 threat-asset
 threat-control
 threat-actor
 threat-legend
+threat-and
+threat-or
 threat-step
 aws-bedrock-agents
 aws-bedrock-knowledge-bases

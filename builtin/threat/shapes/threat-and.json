@@ -1,0 +1,11 @@
+{
+  "name": "AND node",
+  "label": "AND",
+  "hint": "A goal of an attack tree that needs every way under it",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#8fb0ff", "fontSize": 15, "bold": true },
+  "size": { "width": 150, "depth": 90 },
+  "run": { "role": "none" },
+  "order": 4662
+}

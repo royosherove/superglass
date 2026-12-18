@@ -4,8 +4,10 @@ import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, use
 import type { ReactElement, ReactNode, RefObject } from 'react'
 import { Shape, ShapeGeometry, Vector3 } from 'three'
 import type { Camera, Group, Material, MeshBasicMaterial, Object3D } from 'three'
+import { sankeyLaid } from '../../geometry/sankeyLaid'
 import type { LabelPlacement } from '../../model/defaults'
 import type { Color, ID, NodeStyle, ShapeKind, Size3 } from '../../model/types'
+import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { stageFrame } from '../factory/frame'
 import { labelFont } from '../fonts'
@@ -191,7 +193,7 @@ interface FlatTextProps extends LabelTextProps {
  * in the 3D view the block turns half round about its own middle whenever the camera is over there: it stays
  * where it lies and always reads the right way up (see labelView.ts).
  */
-function FlatText({ position, turn, onSync, ...text }: FlatTextProps) {
+export function FlatText({ position, turn, onSync, ...text }: FlatTextProps) {
   const turner = useRef<Group>(null)
   const bounds = useRef<BlockBounds | null>(null)
   const turned = useRef(false)
@@ -567,10 +569,12 @@ function StandingText(props: NodeLabelProps) {
  * floating over its shape it would cover the picture it names.
  */
 export const NodeLabel = memo(function NodeLabel(props: NodeLabelProps) {
-  const { kind, placement, in3d, billboard } = props
+  const { kind, placement, in3d, billboard, nodeId } = props
   const low = useLowView() && in3d
+  // A bar of a Sankey is too slim to carry its name: its words lie beside it (../sankey/SankeyLabels.tsx).
+  const bar = useDoc((s) => nodeId !== undefined && (sankeyLaid(s.doc, nodeId)?.bars.some((one) => one.id === nodeId) ?? false))
   const label = displayText(props.label, props.style.font)
-  if (label === '') return null
+  if (label === '' || bar) return null
   const shown = { ...props, label }
   const upright = low || (in3d && billboard)
   // Free text is its label, and a zone's title belongs to its corner: neither has a body to float above.

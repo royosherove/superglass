@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { PALETTE } from '../model/defaults'
 import { AUTO_ON_DARK, AUTO_ON_LIGHT, autoColourName, autoColours, autoList } from './auto'
 import { MARK_COLOURS } from './colours'
 
@@ -85,5 +86,35 @@ describe('Auto, the colour of a starting point that nobody set', () => {
   it('names each colour of both lists by its everyday name, and a colour of neither by its code', () => {
     for (const { name, color } of [...AUTO_ON_DARK, ...AUTO_ON_LIGHT]) expect(autoColourName(color)).toBe(name)
     expect(autoColourName('#123456')).toBe('#123456')
+  })
+
+  it('names a swatch of the palette, the fill of a bar of a Sankey, by its everyday name', () => {
+    for (const { name, color } of PALETTE) expect(autoColourName(color)).toBe(name)
+  })
+})
+
+describe('a starting point that brings a colour of its own', () => {
+  /** What these starting points wear as Auto's colour where some bring their own, on a light canvas. */
+  const withOwn = (starts: string[], own: Record<string, string>, marks: Record<string, string> = {}, comesIn: Record<string, string> = {}) =>
+    Object.fromEntries(autoColours(starts, new Map(Object.entries(marks)), AUTO_ON_LIGHT, new Map(Object.entries(comesIn).map(([id, color]) => [id, [{ color }]])), new Map(Object.entries(own))))
+
+  it('wears its own colour among others, and the others take the colours of the list in its order', () => {
+    expect(withOwn(['a', 'b', 'c'], { b: '#ff6b63' })).toEqual({ a: FIRST, b: '#ff6b63', c: SECOND })
+  })
+
+  it('wears its own colour where it is the only starting point, and Auto still gives a lone other none', () => {
+    expect(withOwn(['a'], { a: '#ff6b63' })).toEqual({ a: '#ff6b63' })
+    expect(withOwn(['a'], {})).toEqual({})
+  })
+
+  it('keeps its mark by hand, or what comes in from outside, before its own colour', () => {
+    expect(withOwn(['a', 'b'], { a: '#ff6b63', b: '#2fc55e' }, { a: SIXTH })).toEqual({ b: '#2fc55e' })
+    expect(withOwn(['a', 'b'], { a: '#ff6b63', b: '#2fc55e' }, {}, { a: SIXTH })).toEqual({ b: '#2fc55e' })
+  })
+
+  it('has its colour passed over by Auto where it is one of the list', () => {
+    expect(withOwn(['a', 'b', 'c'], { c: FIRST })).toEqual({ a: SECOND, b: THIRD, c: FIRST })
+    // A colour of its own that a mark by hand hides is worn by nobody.
+    expect(withOwn(['a', 'b', 'c'], { c: FIRST }, { c: SIXTH })).toEqual({ a: FIRST, b: SECOND })
   })
 })

@@ -152,6 +152,7 @@ const WAYS: AgentWayTable['ways'] = {
   'edit.cut': { op: 'copyShapes' },
   'edit.copy': { op: 'copyShapes' },
   'edit.paste': { op: 'copyShapes' },
+  'edit.pasteAsText': { op: 'addShape' },
   'edit.duplicate': { op: 'copyShapes' },
   'edit.text': { op: 'updateShape' },
   'edit.drop': { op: 'addShape' },
@@ -480,6 +481,11 @@ const WAYS: AgentWayTable['ways'] = {
   'view.saved.9': { view: 'view' },
   'view.showOnlySelection': { view: 'showOnly' },
   'view.showAll': { view: 'showAll' },
+  // A person sees the flows that cross a trust boundary stand out; an agent picks them out by selecting them: no action makes a set stand out.
+  'threats.crossings': { view: 'select' },
+  // What a shape reaches is shown to a person; an agent picks the same shapes and flows out by selecting them.
+  'view.reachFrom': { view: 'select' },
+  'view.reachTo': { view: 'select' },
   // A saved view and the start view are written in the drawing: "start" marks the view that a drawing opens with.
   'view.saveView': { op: 'saveView' },
   'view.startView': { op: 'saveView' },

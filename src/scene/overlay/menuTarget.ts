@@ -5,7 +5,7 @@ import { pressPicks } from '../../model/group'
 import { isLayerLocked, visibleEdges } from '../../model/layers'
 import type { ArchDocument, EdgeItem, ID, NodeItem, Selection } from '../../model/types'
 import { useDoc } from '../../store/docStore'
-import { isEdgeShown, isLayerInert, isNodeShown } from '../../store/selectors'
+import { isLayerInert, isLineAtHand, isShapeAtHand } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { bridge, pointerRay, worldToScreen } from '../bridge'
 import { pickDropTarget } from '../handles/dropTarget'
@@ -85,18 +85,19 @@ export function edgeNear(
  * What is at a point of the stage, worked out from the document instead of read from the scene's hover state.
  * A finger never hovers, so for a long press the scene has nothing to say: the shape the pointer's ray passes
  * through first (its outline, standing as tall as it is drawn), else the connector running under the finger.
- * Only what would answer a mouse counts: not a locked or faded layer, nothing "show only" has put out of sight.
+ * Only what would answer a mouse counts: not a locked or faded layer, nothing "show only" has put out of sight,
+ * nothing that stands back while other things stand out.
  */
 export function pointedAt(at: Point): Pointed {
   const { doc } = useDoc.getState()
   const answers = (layerId: ID) => !isLayerLocked(doc, layerId) && !isLayerInert(layerId)
   const ray = pointerRay(at.x, at.y)
-  const node = ray && pickDropTarget(doc, ray, (n) => answers(n.layerId) && isNodeShown(n.id))
+  const node = ray && pickDropTarget(doc, ray, (n) => answers(n.layerId) && isShapeAtHand(n.id))
   if (node) return { nodeId: node.id, edgeId: null, onSceneObject: true }
   const edgeId = edgeNear(doc, worldToScreen, at, FINGER_REACH, (edge) => {
     const from = doc.nodes[edge.source.nodeId]
     const to = doc.nodes[edge.target.nodeId]
-    return isEdgeShown(edge) && !!from && !!to && answers(from.layerId) && answers(to.layerId)
+    return isLineAtHand(edge) && !!from && !!to && answers(from.layerId) && answers(to.layerId)
   })
   return { nodeId: null, edgeId, onSceneObject: edgeId !== null }
 }

@@ -29,6 +29,14 @@ export interface PlacingSpec {
 /** 2d: flat, top-down, Miro-style. 3d: free camera, layers stacked in space. */
 export type ViewMode = '2d' | '3d'
 
+/** The shapes and connectors that stand out for a while (`UIState.standOut`). */
+export interface StandOut {
+  nodeIds: ReadonlySet<ID>
+  edgeIds: ReadonlySet<ID>
+  /** The shape that the view which chose them starts at, where it has one: it wears a mark of its own (src/scene/reach). */
+  start?: ID
+}
+
 /** Camera presets for the 3D view (3ds Max-style viewports). */
 export type ViewPreset = 'top' | 'front' | 'side' | 'iso'
 
@@ -40,6 +48,8 @@ export interface Toast {
   id: number
   message: string
   tone: 'info' | 'success' | 'error'
+  /** The id of the one command that the message offers: a button beside it for as long as that command can run. */
+  action?: string
 }
 
 /** What the side panel shows. 'view' is the open AI factory view's own tab (Build has none: it shows Design). */
@@ -127,6 +137,13 @@ export interface UIState {
    * `store/sync.ts`.
    */
   focusLayerIds: ID[]
+  /**
+   * The shapes and connectors that stand out for a while; null while none do. Everything else on the stage is
+   * drawn faint and ignores the pointer, as what is on a layer out of focus: asked of the reader of "faint" in
+   * `store/selectors.ts`, never read here by what draws. A way of looking: in no document, no saved file and no
+   * undo step. Escape ends it, and so does another diagram that comes onto the stage (`store/sync.ts`).
+   */
+  standOut: StandOut | null
   /**
    * Layers an agent set aside on this page (the view action `focusLayers.hide`): off the stage exactly as a layer
    * above the cut is (scene/layerDive.ts), in no document, no saved file and no undo step. "Show everything" ends it.
@@ -303,6 +320,8 @@ export interface UIState {
   setProjection: (projection: Projection) => void
   /** Replaces the set of layers in focus (an empty list turns focus off). */
   setFocusLayers: (ids: readonly ID[]) => void
+  /** Lets these shapes and connectors stand out and everything else go faint; null ends it. */
+  setStandOut: (chosen: { nodeIds: readonly ID[]; edgeIds: readonly ID[]; start?: ID } | null) => void
   /**
    * Replaces the set of layers set aside on this page (an empty list brings them all back, whoever hid them).
    * `byPerson`: those of them that the person hid themselves; the others are taken for an agent's.
@@ -326,7 +345,11 @@ export interface UIState {
   togglePanel: (panel: 'layers' | 'inspector') => void
   openDialog: (dialog: DialogId | null) => void
   setExporting: (on: boolean) => void
-  toast: (message: string, tone?: Toast['tone']) => void
+  /**
+   * Says a message. One that `stays` says a state that lasts: no timer lets go of it, and whoever said it takes it
+   * back (`dismissToast`). `action` is the id of the one command that the message offers.
+   */
+  toast: (message: string, tone?: Toast['tone'], more?: { stays?: boolean; action?: string }) => void
   dismissToast: (id: number) => void
 }
 
@@ -427,10 +450,11 @@ export const toastsRunningOut = new Set<number>()
 
 /**
  * How long a message of these words stays, in milliseconds: 3.2 s up to 60 characters, 50 ms more for every
- * character beyond, 12 s at the most, and an error at least 6 s.
+ * character beyond, 12 s at the most, and an error at least 6 s. One that offers a command stays the 12 s
+ * however short it is: a person reads it, looks at what was made and only then decides.
  */
-export function messageLife(message: string, tone: Toast['tone'] = 'info'): number {
-  return Math.max(tone === 'error' ? 6000 : 3200, Math.min(12000, 200 + 50 * message.trim().length))
+export function messageLife(message: string, tone: Toast['tone'] = 'info', offers = false): number {
+  return Math.max(offers ? 12000 : 0, tone === 'error' ? 6000 : 3200, Math.min(12000, 200 + 50 * message.trim().length))
 }
 
 /** The view this browser kept: one of the five, or an added view's id (it gives way to Build when no such view comes: src/ui/factory/lifecycle.ts). */
@@ -478,6 +502,7 @@ export function freshSession() {
     viewMode: '2d',
     projection: 'perspective',
     focusLayerIds: [],
+    standOut: null,
     asideLayerIds: [],
     asidePerson: { of: [], ids: [] },
     dive: true,
@@ -681,6 +706,11 @@ export const useUI = create<UIState>()((set, get) => ({
   setViewMode: (viewMode) => set({ viewMode }),
   setProjection: (projection) => set({ projection }),
   setFocusLayers: (ids) => set({ focusLayerIds: uniq(ids) }),
+  setStandOut: (chosen) => {
+    if (chosen === null && get().standOut === null) return
+    const start = chosen?.start === undefined ? null : { start: chosen.start }
+    set({ standOut: chosen && { nodeIds: new Set(chosen.nodeIds), edgeIds: new Set(chosen.edgeIds), ...start } })
+  },
   setLayersAside: (ids, byPerson = []) =>
     set((s) => {
       if (ids.length === 0 && s.asideLayerIds.length === 0) return s
@@ -730,13 +760,15 @@ export const useUI = create<UIState>()((set, get) => ({
   openDialog: (dialog) => set({ dialog }),
   setExporting: (exporting) => set({ exporting }),
 
-  toast: (message, tone = 'info') => {
-    const life = messageLife(message, tone)
+  toast: (message, tone = 'info', more = {}) => {
+    const { stays = false, action } = more
+    const life = messageLife(message, tone, action !== undefined)
     // The same thing said again while it is still up is not said twice: it stays up for as long again.
     const up = get().toasts.find((t) => t.message === message && t.tone === tone)
     const id = up ? up.id : ++toastSeq
-    if (!up) set((s) => ({ toasts: [...s.toasts.slice(-3), { id, message, tone }] }))
+    if (!up) set((s) => ({ toasts: [...s.toasts.slice(-3), { id, message, tone, ...(action !== undefined && { action }) }] }))
     clearTimeout(toastTimers.get(id))
+    if (stays) return
     toastTimers.set(
       id,
       setTimeout(() => {

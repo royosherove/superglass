@@ -1,4 +1,4 @@
-import { cleanText } from './line'
+import { cleanText, oneLine } from './line'
 import type { DiagramContent, EdgeItem, ID, NodeItem, Sankey } from './types'
 
 /**
@@ -64,7 +64,13 @@ const isLine = (value: unknown): value is string => typeof value === 'string' &&
 const WORD = new RegExp(`^[A-Za-z][A-Za-z0-9]{0,${SANKEY_LIMITS.word - 1}}$`)
 
 /** The word of a style or of colours: a letter, then letters and digits. One that this build does not know is a word too. */
-const isWord = (value: unknown): value is string => typeof value === 'string' && WORD.test(value)
+export const isSankeyWord = (value: unknown): value is string => typeof value === 'string' && WORD.test(value)
+
+/**
+ * What a Sankey counts: one line that is not empty, as a file gives it back, of no more characters than a unit
+ * has and without a mark that turns the line: it stands beside a number.
+ */
+export const isSankeyUnit = (value: unknown): value is string => isLine(value) && oneLine(value) === value && value.length <= SANKEY_LIMITS.unit
 
 /** A column that somebody set for each of some shapes: a whole number from 0 for each, and never an empty record. */
 function isColumns(value: unknown): value is Record<ID, number> {
@@ -87,12 +93,22 @@ export function isSankey(value: unknown): value is Sankey {
     isWithin(at.z, -SANKEY_LIMITS.at, SANKEY_LIMITS.at) &&
     isWithin(along, SANKEY_LIMITS.frameLeast, SANKEY_LIMITS.frameMost) &&
     isWithin(across, SANKEY_LIMITS.frameLeast, SANKEY_LIMITS.frameMost) &&
-    (unit === undefined || (isLine(unit) && unit.length <= SANKEY_LIMITS.unit)) &&
-    (style === undefined || isWord(style)) &&
-    (theme === undefined || isWord(theme)) &&
+    (unit === undefined || isSankeyUnit(unit)) &&
+    (style === undefined || isSankeyWord(style)) &&
+    (theme === undefined || isSankeyWord(theme)) &&
     (fall === undefined || isWithin(fall, 0, SANKEY_LIMITS.fall)) &&
     (columns === undefined || isColumns(columns))
   )
+}
+
+/** The records of a diagram that are Sankeys, each under its own id and every value within its bound, in the order made: of too many, the first. */
+function recordsOf(content: Pick<Held, 'sankeys'>): Sankey[] {
+  const sankeys: Sankey[] = []
+  for (const [id, held] of Object.entries(content.sankeys ?? {})) {
+    if (sankeys.length === SANKEY_LIMITS.sankeys) break
+    if (isSankey(held) && held.id === id) sankeys.push(held)
+  }
+  return sankeys
 }
 
 /** One reading of a diagram: its Sankeys, and which of its connectors and shapes belong to which. */
@@ -101,6 +117,8 @@ export interface SankeysRead {
   readonly sankeys: readonly Sankey[]
   /** The Sankey with this id, or the one that this shape is a bar of or this connector a band of. */
   sankeyOf(id: ID): Sankey | undefined
+  /** The Sankey that this shape is a bar of. */
+  sankeyOfBar(shape: ID): Sankey | undefined
   /** The bands of a Sankey in the order made. */
   bandsOf(sankey: ID): readonly Band[]
   /** The bars of a Sankey, the shapes at the ends of its bands, in the order made. */
@@ -119,11 +137,7 @@ export interface SankeysRead {
  * throws on what memory holds in the place of a record, a shape or a connector.
  */
 export function readSankeys(content: Held): SankeysRead {
-  const sankeys: Sankey[] = []
-  for (const [id, held] of Object.entries(content.sankeys ?? {})) {
-    if (sankeys.length === SANKEY_LIMITS.sankeys) break
-    if (isSankey(held) && held.id === id) sankeys.push(held)
-  }
+  const sankeys = recordsOf(content)
   const byId = new Map(sankeys.map((sankey) => [sankey.id, sankey]))
   const nodes = content.nodes ?? {}
   const bands = new Map<ID, Band[]>(sankeys.map((sankey) => [sankey.id, []]))
@@ -154,6 +168,7 @@ export function readSankeys(content: Held): SankeysRead {
   return {
     sankeys,
     sankeyOf: (id) => byId.get(id) ?? ofBar.get(id) ?? (Object.hasOwn(edges, id) ? ofBand.get(edges[id]) : undefined),
+    sankeyOfBar: (shape) => ofBar.get(shape),
     bandsOf: (sankey) => bands.get(sankey) ?? [],
     barsOf: (sankey) => Object.entries(nodes).flatMap(([id, node]) => (ofBar.get(id)?.id === sankey ? [node] : [])),
     isBand: (edge): edge is Band => ofBand.has(edge),
@@ -253,6 +268,239 @@ export function withoutSankeys<T extends Pick<DiagramContent, 'edges' | 'sankeys
   const { sankeys: _gone, ...rest } = content
   const edges = Object.fromEntries(Object.entries(content.edges).map(([id, edge]) => [id, typeof edge?.sankey === 'string' && gone.has(edge.sankey) ? asPlainConnector(edge) : edge]))
   return { ...rest, edges, ...(kept.length > 0 ? { sankeys: Object.fromEntries(kept) } : {}) } as T
+}
+
+/** The Sankeys of a diagram to lay over another diagram: the key is there also where it has none, so that it takes the other's away. */
+export function sankeysCarried(content: Pick<DiagramContent, 'sankeys'>): Pick<DiagramContent, 'sankeys'> {
+  return { sankeys: content.sankeys }
+}
+
+/** How many records of Sankeys a diagram holds, as its file counts them: no connector is walked. */
+export function sankeysHeld(content: Pick<DiagramContent, 'sankeys'>): number {
+  return Object.keys(content.sankeys ?? {}).length
+}
+
+/** Where a Sankey stands and how much room it has: its corner, its length along the flow and its room across it. */
+export type SankeyFrame = Pick<Sankey, 'at' | 'along' | 'across'>
+
+const within = (value: number, least: number, most: number): number => Math.min(most, Math.max(least, Math.round(value * 100) / 100))
+
+/** The frame that is the box round these shapes, held to the bounds of a frame; round no shape, the least frame at the middle of the page. */
+function frameAround(shapes: Iterable<NodeItem>): SankeyFrame {
+  let [west, north, east, south] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const { position, size } of shapes) {
+    west = Math.min(west, position.x - size.width / 2)
+    east = Math.max(east, position.x + size.width / 2)
+    north = Math.min(north, position.z - size.depth / 2)
+    south = Math.max(south, position.z + size.depth / 2)
+  }
+  if (west > east) [west, north, east, south] = [0, 0, 0, 0]
+  const { at, frameLeast, frameMost } = SANKEY_LIMITS
+  return { at: { x: within(west, -at, at), z: within(north, -at, at) }, along: within(east - west, frameLeast, frameMost), across: within(south - north, frameLeast, frameMost) }
+}
+
+const NO_SHAPES: ReadonlyMap<ID, NodeItem> = new Map()
+
+/**
+ * The shapes that the connectors naming a Sankey join, by their ids: its bars are among them, and a Sankey that
+ * has none has no band. The connectors are walked once, at the first question.
+ */
+export function shapesNamed(content: Held): (sankey: ID) => ReadonlyMap<ID, NodeItem> {
+  let joined: Map<ID, Map<ID, NodeItem>> | undefined
+  const walked = (): Map<ID, Map<ID, NodeItem>> => {
+    const found = new Map<ID, Map<ID, NodeItem>>()
+    const nodes = content.nodes ?? {}
+    for (const edge of Object.values(content.edges ?? {})) {
+      if (!isObject(edge) || typeof edge.sankey !== 'string') continue
+      let shapes = found.get(edge.sankey)
+      if (!shapes) found.set(edge.sankey, (shapes = new Map()))
+      for (const end of [edge.source?.nodeId, edge.target?.nodeId]) if (Object.hasOwn(nodes, end)) shapes.set(end, nodes[end])
+    }
+    return found
+  }
+  return (sankey) => (joined ??= walked()).get(sankey) ?? NO_SHAPES
+}
+
+/**
+ * The frame of a Sankey that says none of its own: the box round the shapes that the connectors naming it join
+ * (`joined`, for whoever asked `shapesNamed` already).
+ */
+export function framesNamed(content: Held, joined = shapesNamed(content)): (sankey: ID) => SankeyFrame {
+  return (sankey) => frameAround(joined(sankey).values())
+}
+
+/**
+ * For each bar of a Sankey the number of its ring: two bars have one number where each reaches the other along
+ * the bands. One pass over the bands, however long a chain of them is.
+ */
+function ringsOf(bands: readonly Band[]): Map<ID, number> {
+  const next = new Map<ID, ID[]>()
+  const reached = (bar: ID): ID[] => {
+    let bars = next.get(bar)
+    if (!bars) next.set(bar, (bars = []))
+    return bars
+  }
+  for (const { source, target } of bands) {
+    reached(source.nodeId).push(target.nodeId)
+    reached(target.nodeId)
+  }
+  const met = new Map<ID, number>()
+  const least = new Map<ID, number>()
+  const ring = new Map<ID, number>()
+  const open: ID[] = []
+  const meet = (bar: ID): [bar: ID, tried: number] => {
+    met.set(bar, met.size)
+    least.set(bar, met.size - 1)
+    open.push(bar)
+    return [bar, 0]
+  }
+  for (const start of next.keys()) {
+    if (met.has(start)) continue
+    const walk = [meet(start)]
+    while (walk.length > 0) {
+      const at = walk[walk.length - 1]
+      const [bar] = at
+      const to = reached(bar)[at[1]++]
+      if (to !== undefined) {
+        if (!met.has(to)) walk.push(meet(to))
+        else if (!ring.has(to)) least.set(bar, Math.min(least.get(bar)!, met.get(to)!))
+        continue
+      }
+      walk.pop()
+      if (least.get(bar) === met.get(bar)) {
+        let member: ID
+        do ring.set((member = open.pop()!), met.get(bar)!)
+        while (member !== bar)
+      }
+      const under = walk[walk.length - 1]
+      if (under) least.set(under[0], Math.min(least.get(under[0])!, least.get(bar)!))
+    }
+  }
+  return ring
+}
+
+/** One thing that `sankeysMadeTrue` put right, by the ids of what it touched: the words for a person are the reader's. */
+export type SankeyRepair =
+  /** A connector that named a Sankey and did not join two different shapes of the diagram: a plain connector. */
+  | { repair: 'no two shapes'; connector: ID }
+  /** A connector that named a Sankey and said no amount: a band of amount 0. */
+  | { repair: 'no amount'; connector: ID }
+  /** A Sankey that connectors named and no record said: its record, made anew round its bars with the usual choices. */
+  | { repair: 'made anew'; sankey: ID }
+  /** Connectors that named a Sankey for whose record there is no room: plain connectors. */
+  | { repair: 'no Sankey'; connectors: number }
+  /** Connectors of a Sankey at a bar of a Sankey made before it: plain connectors. */
+  | { repair: 'bar of another'; sankey: ID; connectors: number }
+  /** Connectors of a Sankey past the bands that one Sankey keeps: plain connectors. */
+  | { repair: 'too many bands'; sankey: ID; connectors: number }
+  /** Columns that a Sankey said for shapes that are no bars of it: left out. */
+  | { repair: 'no bar'; sankey: ID; columns: number }
+  /** A band that said it goes back and closes no ring: it says so no more. */
+  | { repair: 'no ring'; connector: ID }
+  /** A Sankey without a band: removed. */
+  | { repair: 'no band'; sankey: ID }
+
+/** A diagram's connectors and Sankeys as the rules leave them, and what was put right on the way. */
+export interface SankeysMadeTrue {
+  /** The very table where no connector changed. */
+  edges: Record<ID, EdgeItem>
+  /** No key where no Sankey is left. */
+  sankeys?: Record<ID, Sankey>
+  repairs: SankeyRepair[]
+}
+
+/**
+ * The connectors and the Sankeys of a diagram held to the rules, for a diagram that comes from a file: every
+ * connector that names a Sankey is a band of it or a plain connector, every Sankey that is named has a record
+ * while the diagram and the document (`room`: how many more it keeps) have room for one, and every record has a
+ * band, columns for its own bars alone and a band that goes back only where it closes a ring. `readSankeys`
+ * stays the one judge of what a band is: this makes the diagram say what it answers. What stands in the place
+ * of a record and is none is left out; the diagram is not changed, and a second pass finds nothing to put right.
+ */
+export function sankeysMadeTrue(content: Pick<DiagramContent, 'nodes' | 'edges' | 'sankeys'>, room: number): SankeysMadeTrue {
+  const repairs: SankeyRepair[] = []
+  const turned = new Map<ID, EdgeItem>()
+  const records = new Map(recordsOf(content).map((sankey) => [sankey.id, sankey]))
+  // Every connector that names a Sankey, with the amount that a band cannot be without.
+  const naming: ID[] = []
+  const named = new Set<ID>()
+  for (const id of Object.keys(content.edges)) {
+    const edge = content.edges[id]
+    if (typeof edge.sankey !== 'string') continue
+    const [from, to] = [edge.source.nodeId, edge.target.nodeId]
+    if (from === to || !Object.hasOwn(content.nodes, from) || !Object.hasOwn(content.nodes, to)) {
+      turned.set(id, asPlainConnector(edge))
+      repairs.push({ repair: 'no two shapes', connector: id })
+      continue
+    }
+    if (!isAmount(edge.value)) {
+      turned.set(id, { ...edge, value: 0 })
+      repairs.push({ repair: 'no amount', connector: id })
+    }
+    naming.push(id)
+    named.add(edge.sankey)
+  }
+  const edgeNow = (id: ID): EdgeItem => turned.get(id) ?? content.edges[id]
+  const said = (): Record<ID, EdgeItem> => (turned.size === 0 ? content.edges : Object.fromEntries(Object.keys(content.edges).map((id) => [id, edgeNow(id)])))
+  // No band and no record: what was turned above is all there is to put right.
+  if (naming.length === 0 && records.size === 0) return { edges: said(), repairs }
+  // A Sankey that is named and has no record is made anew, while there is room for one more.
+  const frameOf = framesNamed({ nodes: content.nodes, edges: said() })
+  for (const id of named) {
+    if (records.has(id) || records.size >= SANKEY_LIMITS.sankeys || room <= 0) continue
+    const anew = formed({ id, ...frameOf(id), ...SANKEY_USUAL })
+    if (!anew) continue
+    records.set(id, anew)
+    repairs.push({ repair: 'made anew', sankey: id })
+    room--
+  }
+  // What the one judge takes for a band is a band; every other connector that names a Sankey is a plain one.
+  const read = readSankeys({ nodes: content.nodes, edges: said(), sankeys: Object.fromEntries(records) })
+  const order = new Map(read.sankeys.map((sankey, index) => [sankey.id, index]))
+  const lost = { 'no Sankey': 0, 'bar of another': new Map<ID, number>(), 'too many bands': new Map<ID, number>() }
+  for (const id of naming) {
+    const edge = edgeNow(id)
+    if (read.isBand(edge)) continue
+    turned.set(id, asPlainConnector(edge))
+    const mine = order.get(edge.sankey!)
+    if (mine === undefined) {
+      lost['no Sankey']++
+      continue
+    }
+    const before = [edge.source.nodeId, edge.target.nodeId].some((bar) => {
+      const holder = read.sankeyOfBar(bar)
+      return holder !== undefined && order.get(holder.id)! < mine
+    })
+    const why = lost[before ? 'bar of another' : 'too many bands']
+    why.set(edge.sankey!, (why.get(edge.sankey!) ?? 0) + 1)
+  }
+  if (lost['no Sankey'] > 0) repairs.push({ repair: 'no Sankey', connectors: lost['no Sankey'] })
+  for (const repair of ['bar of another', 'too many bands'] as const) for (const [sankey, connectors] of lost[repair]) repairs.push({ repair, sankey, connectors })
+  for (const sankey of read.sankeys) {
+    const bands = read.bandsOf(sankey.id)
+    if (bands.length === 0) {
+      records.delete(sankey.id)
+      repairs.push({ repair: 'no band', sankey: sankey.id })
+      continue
+    }
+    const bars = new Set(bands.flatMap((band) => [band.source.nodeId, band.target.nodeId]))
+    const columns = Object.entries(sankey.columns ?? {})
+    const own = columns.filter(([shape]) => bars.has(shape))
+    if (own.length < columns.length) {
+      const { columns: _columns, ...rest } = sankey
+      records.set(sankey.id, own.length > 0 ? { ...rest, columns: Object.fromEntries(own) } : rest)
+      repairs.push({ repair: 'no bar', sankey: sankey.id, columns: columns.length - own.length })
+    }
+    if (!bands.some((band) => band.back)) continue
+    const rings = ringsOf(bands)
+    for (const band of bands) {
+      if (!band.back || rings.get(band.source.nodeId) === rings.get(band.target.nodeId)) continue
+      const { back: _back, ...forward } = band
+      turned.set(band.id, forward)
+      repairs.push({ repair: 'no ring', connector: band.id })
+    }
+  }
+  return { edges: said(), ...(records.size > 0 ? { sankeys: Object.fromEntries(records) } : {}), repairs }
 }
 
 /**

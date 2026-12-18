@@ -7,6 +7,7 @@ import type { MovedRoute } from '../geometry/routing'
 import { halfShownEdges } from '../model/halfShown'
 import type { EdgeEnd, HalfShownEdge } from '../model/halfShown'
 import { layerElevation, visibleEdges } from '../model/layers'
+import { isBand, readSankeys } from '../model/sankey'
 import type { EdgeItem, ID, Vec2 } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { withShapesOnStage } from '../store/shapeOnStage'
@@ -57,6 +58,9 @@ import { useRim } from './inside/rimState'
  * bare (a capture, or presenting), so that no connector is drawn as the mark of a selection or of the pointer;
  * and which interface is open, because in AI factory a thin line stays thinner than a heavier one however far
  * the view is zoomed out (edges/look.ts).
+ *
+ * A band of a Sankey is a connector that is not drawn here, whole, with one end shown or leaving: it is drawn
+ * as a band with the other bands of its Sankey (sankey/SankeyView.tsx).
  */
 /**
  * What a connector with one end shown is handed (edges/layout.ts), for each sheet such connectors are seen on and
@@ -141,13 +145,15 @@ export function EdgesView() {
   const moved = dragOfShapes.moved(withShapesOnStage(doc))
   const [handed] = useState(() => new Map<ID, Handed>())
   for (const id of handed.keys()) if (!doc.edges[id]) handed.delete(id)
-  const departing = useDepartingEdges(doc)
+  const departing = useDepartingEdges(doc).filter((gone) => !isBand(gone.doc, gone.edge))
 
   // The connectors of which one end is seen: those into a layer whose eye is closed come after the whole ones,
   // those into a layer that a way of looking has taken away are among them already.
   const away = useLayersAway(doc)
-  const halfShown = new Map(halfShownEdges(doc, (layer) => layer.visible && !away.has(layer.id)).map((half) => [half.edge.id, half]))
-  const whole = visibleEdges(doc)
+  const sankeys = readSankeys(doc)
+  const lines = <T extends { edge: EdgeItem }>(found: readonly T[]): T[] => found.filter((one) => !sankeys.isBand(one.edge))
+  const halfShown = new Map(lines(halfShownEdges(doc, (layer) => layer.visible && !away.has(layer.id))).map((half) => [half.edge.id, half]))
+  const whole = visibleEdges(doc).filter((edge) => !sankeys.isBand(edge))
   const wholeIds = new Set(whole.map((edge) => edge.id))
   const drawn = [...whole, ...[...halfShown.values()].map((half) => half.edge).filter((edge) => !wholeIds.has(edge.id))]
 

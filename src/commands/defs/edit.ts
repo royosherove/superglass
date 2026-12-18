@@ -14,7 +14,8 @@ import { leftEmptyBy } from '../../ui/layers/leftEmpty'
 import { shownAlone } from '../../ui/layers/tickedOps'
 import { FROM_EVERY_PHASE, staysBeforeSays, undoPutsBack } from '../../ui/phases/words'
 import { applyBurst } from '../burst'
-import { copyFromMenu, cutFromMenu, duplicateSelection, pasteFromMenu } from '../clipboard'
+import { canPasteAsText, copyFromMenu, cutFromMenu, duplicateSelection, PASTE_AS_TEXT, pasteAsTextInstead, pasteFromMenu } from '../clipboard'
+import { NO_PASTED_SANKEY } from './sankeyWords'
 import { currentDoc, editableSelection, keyHint, phaseForNew, selectedNodes, toast } from '../context'
 import { commandUnavailable } from '../meta'
 import type { CommandDef } from '../meta'
@@ -314,6 +315,15 @@ export function editCommands(): CommandDef[] {
       keywords: 'clipboard insert image text',
       passthrough: true,
       run: pasteFromMenu,
+    },
+    {
+      id: PASTE_AS_TEXT,
+      title: 'Paste as text instead',
+      group: 'Edit',
+      keywords: 'sankey table',
+      run: () => void pasteAsTextInstead(),
+      enabled: canPasteAsText,
+      meta: { unavailable: NO_PASTED_SANKEY },
     },
     {
       id: 'edit.duplicate',

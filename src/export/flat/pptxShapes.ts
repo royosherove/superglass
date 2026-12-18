@@ -9,6 +9,7 @@ import { artPictureKey } from './pictures'
 import {
   addLinkedShape,
   addLinkedText,
+  DASH_TYPE,
   FIXED_LINES_SPARE,
   footprint,
   frameOf,
@@ -25,7 +26,7 @@ import {
   tightBox,
 } from './pptxSlide'
 import type { LineProps, Mapping, ShapeName, Slide, SlideLink, TextOptions } from './pptxSlide'
-import { canCapRadius, LABEL_PAD, WALL_ROLE, ZONE_TITLE_INSET } from './symbols'
+import { canCapRadius, DASHES_ROLE, LABEL_PAD, WALL_ROLE, ZONE_TITLE_INSET } from './symbols'
 import type { FlatImage, FlatInside, FlatLabel, FlatPart, FlatShape } from './types'
 
 /**
@@ -100,7 +101,7 @@ function addPresetBody(slide: Slide, shape: FlatShape, label: FlatLabel | null, 
       return addBody(slide, 'roundRect', { ...base, rectRadius: adjust(cornerRadius(kind, width, height)) }, label, m, link)
     case 'zone':
       addZoneWall(slide, shape, m, link)
-      return addBody(
+      addBody(
         slide,
         'roundRect',
         { ...base, rectRadius: adjust(cornerRadius(kind, width, height)), margin: insets(ZONE_TITLE_INSET, ZONE_TITLE_INSET * 0.75, ZONE_TITLE_INSET, 0, m) },
@@ -108,6 +109,7 @@ function addPresetBody(slide: Slide, shape: FlatShape, label: FlatLabel | null, 
         m,
         link,
       )
+      return addZoneDashes(slide, shape, m, link)
     case 'diamond':
       return addBody(slide, 'diamond', { ...base, margin: 0 }, label, m, link)
     case 'ellipse':
@@ -160,6 +162,21 @@ function addZoneWall(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink
     objectName: `${singleLine(shape.name)} (${wall.role})`,
     fill: fillOf(shape, wall.fill, wall.fillOpacity),
     points: freeformPoints(wall.path, { x: box.minX, y: box.minY }, m),
+  }
+  addLinkedShape(slide, FREEFORM, options, link)
+}
+
+/** The frame of a zone that says a dash, over the zone's floor: one freeform with no fill whose line is in PowerPoint's own dashes, as wide and as strong as the stage paints the dashes. */
+function addZoneDashes(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink | null): void {
+  const frame = shape.parts.find((part) => part.role === DASHES_ROLE)
+  if (!frame?.stroke || !shape.dash) return
+  const box = tightBox(frame.path)
+  const transparency = percent(1 - shape.opacity * (frame.strokeOpacity ?? 1))
+  const options: PptxGenJS.ShapeProps = {
+    ...frameOf(shape, box, m),
+    objectName: `${singleLine(shape.name)} (${frame.role})`,
+    line: { color: hex(frame.stroke), width: linePoints(frame.strokeWidth, m), dashType: DASH_TYPE[shape.dash], ...(transparency && { transparency }) },
+    points: freeformPoints(frame.path, { x: box.minX, y: box.minY }, m),
   }
   addLinkedShape(slide, FREEFORM, options, link)
 }

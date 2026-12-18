@@ -1,5 +1,6 @@
 import { layerById } from '../../../model/layers'
 import type { ArchDocument, Color, ID } from '../../../model/types'
+import { layerOutOfFocus } from '../../../store/selectors'
 import type { UIState } from '../../../store/uiStore'
 import { pageIsFilm } from '../cubeShown'
 import { sheetColors } from './palette'
@@ -13,11 +14,6 @@ export type SheetsUI = Pick<UIState, 'viewMode' | 'activeLayerId' | 'focusLayerI
  */
 export function sheetsEdited(ui: Pick<SheetsUI, 'exporting' | 'presenting' | 'showUI'>): boolean {
   return !ui.exporting && !ui.presenting && !pageIsFilm(ui)
-}
-
-/** Other layers are in focus and this one is not: its sheet and what stands on it are drawn fainter. */
-export function layerOutOfFocus(ui: Pick<SheetsUI, 'focusLayerIds'>, layerId: ID): boolean {
-  return ui.focusLayerIds.length > 0 && !ui.focusLayerIds.includes(layerId)
 }
 
 /**

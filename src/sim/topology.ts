@@ -5,6 +5,8 @@ import { DEFAULT_EDGE_FLOW, DEFAULT_NODE_SIM, DEFAULT_SETTINGS, resolveEdgeFlow,
 import { visibleEdges } from '../model/layers'
 import type { ArchDocument, Color, EdgeItem, ID, NodeRole, NodeRouting, ShapeKind } from '../model/types'
 import { autoColours, autoList } from '../workMark/auto'
+import { bandsInRun, barsInRun } from './sankeyRun'
+import type { BandPlaying } from './sankeyRun'
 
 /**
  * The flow graph the simulation runs on: the visible, flow-enabled connectors and the shapes they touch,
@@ -107,6 +109,8 @@ export interface FlowNodeSpec {
   routing?: NodeRouting
   /** The colour of the shape's mark for what leaves it, where it has one. */
   mark?: Color
+  /** The colour that what starts at the shape wears where nobody marked it: the fill of a bar of a Sankey. */
+  own?: Color
   /** Only used to pick which shape starts a closed loop that nothing feeds. */
   kind?: ShapeKind
   x?: number
@@ -227,7 +231,12 @@ export function assembleTopology(
       const brought = broughtIn.get(id)
       if (brought && brought.length > 0 && !marks.has(id)) comesIn.set(id, brought)
     }
-    for (const [id, colour] of autoColours(sources, marks, autoList(darkCanvas), comesIn)) nodes.get(id)!.auto = colour
+    const own = new Map<ID, Color>()
+    for (const id of sources) {
+      const colour = specs.get(id)!.own
+      if (colour !== undefined) own.set(id, colour)
+    }
+    for (const [id, colour] of autoColours(sources, marks, autoList(darkCanvas), comesIn, own)) nodes.get(id)!.auto = colour
   }
 
   return {
@@ -394,6 +403,10 @@ export const EMPTY_TOPOLOGY: FlowTopology = assembleTopology([], [])
  * `carries` can rule further connectors out for reasons the document does not hold: the stage is showing only
  * some of the shapes, or the connector is still drawing itself (see `runtime.ts`). `comesIn`: what comes into
  * the diagram from outside (comesIn.ts).
+ *
+ * A band of a Sankey plays by its amount and a bar by what leaves it, in the place of the flow they store
+ * (./sankeyRun.ts). A drawing in which a band plays is assembled twice: the pace of a Sankey needs to know
+ * where the other dots start before its bars have a rate, and the first graph, in which no bar sends, says so.
  */
 export function buildTopology(
   doc: ArchDocument,
@@ -403,11 +416,14 @@ export function buildTopology(
 ): FlowTopology {
   const edgeSpecs: FlowEdgeSpec[] = []
   const touched = new Set<ID>()
+  const bands = bandsInRun(doc)
+  const playing: BandPlaying[] = []
   for (const edge of visibleEdges(doc)) {
     const flow = resolveEdgeFlow(edge)
     const route = routes.get(edge.id)
     if (!flow.enabled || !route || (carries && !carries(edge))) continue
     const color = resolvePacketColor(edge, doc)
+    const band = bands.get(edge.id)
     edgeSpecs.push({
       id: edge.id,
       from: edge.source.nodeId,
@@ -419,7 +435,9 @@ export function buildTopology(
       // The packet colour is the one a person set where it is the connector's own value, not the line's colour.
       ownColor: color === edge.flow?.color,
       size: flow.size,
+      ...band?.plays,
     })
+    if (band) playing.push({ sankey: band.sankey, from: edge.source.nodeId, to: edge.target.nodeId, amount: band.amount, length: route.length })
     touched.add(edge.source.nodeId)
     touched.add(edge.target.nodeId)
   }
@@ -441,5 +459,10 @@ export function buildTopology(
       z: node.position.z,
     })
   }
-  return assembleTopology(nodeSpecs, edgeSpecs, doc.settings.sim, isDark(doc.settings.background), comesIn)
+  const assembled = (bars?: ReadonlyMap<ID, Partial<FlowNodeSpec>>): FlowTopology =>
+    assembleTopology(bars ? nodeSpecs.map((spec) => ({ ...spec, ...bars.get(spec.id) })) : nodeSpecs, edgeSpecs, doc.settings.sim, isDark(doc.settings.background), comesIn)
+  if (playing.length === 0) return assembled()
+  const silent = new Map<ID, Partial<FlowNodeSpec>>()
+  for (const { from, to } of playing) for (const bar of [from, to]) silent.set(bar, { rate: 0 })
+  return assembled(barsInRun(doc, playing, assembled(silent)))
 }

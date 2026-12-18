@@ -70,6 +70,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { beginLayerMotion, layerMotionFrame, resetLayerMotion, TRAVEL_MS } from '../layerMotion/motion'
 import { smallName } from '../names'
+import { START_COLOR } from '../reach/startMark'
 import { shapesMoved } from '../shapesMoved'
 import { DIMMED_OPACITY, ORDER, PULSE_BUMP, PULSE_GLOW, PULSE_RISE_MOST } from './constants'
 import { NOTHING_TYPED, useNameTyped } from './nameTyped'
@@ -390,6 +391,42 @@ describe('a shape that has stepped back because something else is lit', () => {
     emphasis.clear()
     frame()
     expect(Object.values(opacities('box')).flat().every((opacity) => opacity === 1)).toBe(true)
+  })
+
+  it('wears the marks of a selected shape in the colour of the start where a view starts at it: the outline, the glow and the recoloured border', () => {
+    /** The colours that a shape is painted with: all of them, or those of its glow alone. */
+    const colours = (id: string, glowAlone = false): string[] => {
+      const found: string[] = []
+      shape(id).traverse((object) => {
+        const colour = (materialOf(object) as (Material & { color?: THREE.Color }) | undefined)?.color
+        if (colour && (!glowAlone || object.renderOrder === ORDER.glow)) found.push(`#${colour.getHexString()}`)
+      })
+      return found
+    }
+    mount(['box', 'robot'])
+    try {
+      act(() => useUI.getState().setStandOut({ nodeIds: ['box'], edgeIds: [], start: 'box' }))
+      frame()
+      expect(Object.keys(opacities('box'))).toEqual(expect.arrayContaining(['border, highlighted', 'glow', 'outline']))
+      expect(colours('box', true)).toEqual([START_COLOR])
+      expect(colours('box').filter((colour) => colour === START_COLOR), 'the glow and the border').toHaveLength(2)
+      // What stands back wears none.
+      expect(opacities('robot').outline).toBeUndefined()
+      expect(colours('robot')).not.toContain(START_COLOR)
+      // A selection of a person's own comes first.
+      act(() => useUI.setState({ selection: { nodeIds: ['box'], edgeIds: [] } }))
+      frame()
+      expect(colours('box')).not.toContain(START_COLOR)
+      act(() => useUI.setState({ selection: { nodeIds: [], edgeIds: [] } }))
+      frame()
+      expect(colours('box', true)).toEqual([START_COLOR])
+    } finally {
+      act(() => useUI.getState().setStandOut(null))
+    }
+    // The end of the view takes the marks off.
+    frame()
+    expect(opacities('box').outline).toBeUndefined()
+    expect(colours('box')).not.toContain(START_COLOR)
   })
 
   it('pulses as the flow says, exactly as a shape that stands forward does', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getRoutes } from '../geometry/routing'
+import { counted } from '../geometry/testing/sankeys'
 import { createLayer } from '../model/defaults'
 import { resolveEdgeFactory } from '../model/factory'
 import type { ArchDocument, LinkRole } from '../model/types'
@@ -338,6 +339,20 @@ describe('buildTopology', () => {
     const topo = buildTopology(doc, straightRoutes(doc))
     expect([...topo.nodes.keys()]).toEqual(['a', 'b', 'c'])
     expect(topo.sources).toEqual(['a', 'c'])
+  })
+})
+
+describe('the cost of a drawing with no Sankey', () => {
+  it('reads the shapes and the connectors of such a drawing as often as before a Sankey could play', () => {
+    const doc = docOf(
+      [{ id: 'a' }, { id: 'b', x: 300 }, { id: 'c', x: 600 }, { id: 'alone', x: 900 }],
+      [{ id: 'ab', source: 'a', target: 'b' }, { id: 'bc', source: 'b', target: 'c' }],
+    )
+    const routes = straightRoutes(doc)
+    const [nodes, edges] = [counted(doc.nodes), counted(doc.edges)]
+    buildTopology({ ...doc, nodes: nodes.table, edges: edges.table }, routes)
+    // Measured before the run read a Sankey: every run of the app builds its graph on this road.
+    expect([nodes.reads(), edges.reads()]).toEqual([13, 5])
   })
 })
 

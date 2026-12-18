@@ -1,4 +1,5 @@
 import { CLASSIC_THEME } from '../../art'
+import { packPictureId } from '../../art/registry'
 import { arrivalOf, leadsOnlyTypedWhole, leavesEverydayWords } from '../../model/arrivals'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, conceptLook, KINDS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
@@ -139,9 +140,12 @@ export function withInstalled<Found extends { entries: LibraryEntry[]; best: num
   return { ...found, entries: [...found.entries, ...theirs.entries], best }
 }
 
-/** True when the theme draws at least one of the entries with artwork: the library then shows pictures in a grid. */
+/**
+ * True when the theme draws at least one of the entries with artwork: the library then shows pictures in a grid. A picture that a pack draws of its
+ * own shape is the same in every theme and is none of the theme's: Classic shapes stays a list with such a shape in it.
+ */
 export function hasArtwork(entries: readonly LibraryEntry[]): boolean {
-  return entries.some((entry) => entry.art !== undefined)
+  return entries.some((entry) => entry.art !== undefined && entry.art !== packPictureId(entry.id))
 }
 
 /** The sections that have entries, in the order they appear. */

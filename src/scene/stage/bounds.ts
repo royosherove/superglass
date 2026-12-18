@@ -7,6 +7,7 @@ import type { Box3, Rect2 } from '../../model/geometry'
 import { layerElevation, visibleEdges, visibleNodes } from '../../model/layers'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { nameOnStage } from '../nodes/labelLayout'
+import { wordsBox } from '../sankey/labelPlace'
 import { nameTabsOnStage } from './sheets/nameTabs'
 import { layerSheet, stackSheet } from './sheets/sheetBox'
 
@@ -238,8 +239,8 @@ function withLines(box: Box3, doc: ArchDocument, shown: ReadonlySet<ID> | null =
 }
 
 /**
- * What "fit" should frame: the given nodes, or everything visible (shapes with the names under them,
- * connectors and loops). `withSheets` says it is the 3D view: it adds the layer sheets with the reach of their
+ * What "fit" should frame: the given nodes, or everything visible (shapes with the names under them, the words
+ * beside the bars of a Sankey, connectors and loops). `withSheets` says it is the 3D view: it adds the layer sheets with the reach of their
  * names past the south edge (past the north one when the view is `fromNorth`), which are part of the picture there
  * while the tabs are on the stage: with the sheets switched on, and without them while the names stay
  * (./sheets/nameTabs.ts).
@@ -270,6 +271,8 @@ export function fitBox(
   let box = contentBounds(doc)
   const captions = captionsLieFlat(doc, withSheets) ? visibleCaptionsBox(doc) : null
   if (captions) box = boxAround([box, captions])
+  const words = wordsBox(doc)
+  if (words) box = boxAround([box, words])
   box = withLines(box, doc)
   const sheets = withSheets && nameTabsOnStage(doc) ? sheetsBox(doc, fromNorth) : null
   return sheets ? boxAround([box, sheets]) : box

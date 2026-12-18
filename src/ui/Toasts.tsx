@@ -16,6 +16,7 @@ import { toastsRunningOut, useUI } from '../store/uiStore'
 import type { Toast } from '../store/uiStore'
 import { onBarPlacedAnew } from './chrome/barPlaced'
 import { handOver, lineSpeaks, openSaidEarlier, pressedAway, useLineSpeaks } from './chrome/leanStands'
+import { OfferedCommand } from './chrome/OfferedCommand'
 import { StageStatus } from './chrome/StageStatus'
 import { ToastCopy } from './chrome/ToastCopy'
 import { broughtBack, capped, dueAt, forgotten, leftToRead, letGo, noStoreTimes, noteStoreChange, sameMessage, takeIn } from './chrome/toastList'
@@ -508,11 +509,12 @@ export function Toasts() {
               {until === null && <X className="chrome-toast__close" size={14} strokeWidth={1.75} aria-hidden="true" />}
             </button>
           )
-          // One that goes by itself has no button: nothing of it takes a press.
-          if (until !== null) return message
-          // One that stays (every error does) has the button that copies its words beside it, for as long as it is up.
+          // One that goes by itself and offers no command has no button: nothing of it takes a press.
+          if (until !== null && toast.action === undefined) return message
+          // One that offers a command has that command's button beside it; one that stays (every error does) has
+          // the button that copies its words, for as long as it is up.
           return (
-            <div key={toast.id} className="chrome-toast-kept">
+            <div key={toast.id} className="chrome-toast-kept" data-offers={toast.action === undefined ? undefined : ''}>
               {/* An error interrupts; everything else is read when the screen reader gets to it. */}
               {toast.tone === 'error' ? (
                 <div role="alert" className="chrome-toast-alert">
@@ -521,7 +523,8 @@ export function Toasts() {
               ) : (
                 message
               )}
-              {!leaving && <ToastCopy text={toast.message} />}
+              {!leaving && toast.action !== undefined && <OfferedCommand command={toast.action} tooltipSide="top" className="chrome-toast-offer" />}
+              {!leaving && until === null && <ToastCopy text={toast.message} />}
             </div>
           )
         })}

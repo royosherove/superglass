@@ -5,7 +5,7 @@ import { distance, distanceToPolyline, pointAlong, polylineLength } from './conn
 import { homeLoopBox, homeLoopHeadPath } from './homeLoops'
 import { growBox, pathBox, unionBox } from './path'
 import type { Box, Pt } from './path'
-import { insideMark, symbolParts, ZONE_TITLE_INSET } from './symbols'
+import { DASHES_ROLE, insideMark, symbolParts, ZONE_TITLE_INSET, zoneDashes } from './symbols'
 import type { FlatBounds, FlatConnector, FlatDiagram, FlatHomeLoop, FlatLabel, FlatShape } from './types'
 
 /**
@@ -92,8 +92,11 @@ function zoneInPart(zone: FlatShape, content: Box, frame: Box): FlatShape | null
   const height = cut.maxY - cut.minY
   if (width < MIN_ZONE || height < MIN_ZONE) return null
 
-  const outlines = symbolParts('zone', width, height)
-  const parts = zone.parts.map((part, index) => ({ ...part, path: (outlines[index] ?? outlines[0]).path }))
+  // The dashes of a zone go round what is left of it: as wide as they were, where the cut zone has room, and closing anew.
+  const line = zone.parts.find((part) => part.role === DASHES_ROLE)
+  const dashes = zone.dash && line ? zoneDashes(width, height, line.strokeWidth, zone.dash) : undefined
+  const outlines = symbolParts('zone', width, height, dashes)
+  const parts = zone.parts.map((part, index) => ({ ...part, path: (outlines[index] ?? outlines[0]).path, ...(part === line && dashes && { strokeWidth: dashes.wide, dash: dashes.pattern }) }))
   let label = zone.label
   if (label) {
     // The title stays in the corner of what is left of the zone, wrapped to its new width.

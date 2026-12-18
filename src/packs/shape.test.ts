@@ -23,7 +23,7 @@ function faultsOf(file: unknown, id = 'router', lists = LISTS): string[] {
 
 describe("reading a shape's file", () => {
   it("reads a shape whole, under the id its file's name gives", () => {
-    const look = { label: 'Route', style: { fill: '#8e47ff', opacity: 0.5, strokeWidth: 2, fontSize: 13, bold: false }, size: { width: 150, depth: 84, height: 30 }, glyph: 'bot' }
+    const look = { label: 'Route', style: { fill: '#8e47ff', stroke: '#e5383b', dash: 'dotted', opacity: 0.5, strokeWidth: 2, fontSize: 13, bold: false }, size: { width: 150, depth: 84, height: 30 }, glyph: 'bot' }
     const more = { words: 'dispatcher switchboard', sim: { role: 'source', delay: 0.4 }, run: { by: 'code', takes: 0.1, workers: 2, joins: true, as: 'Tools' } }
     expect(taken({ ...ROUTER, ...look, ...more, order: 730 })).toEqual({
       ok: true,
@@ -60,6 +60,9 @@ describe("a shape's file with a fault gives no shape and says why", () => {
     ['a hint that is no text', { ...ROUTER, hint: 5 }, '"hint" must be a text; it is 5.'],
     ['a label that is no text', { ...ROUTER, label: ['Route'] }, '"label" must be a text; it is a list.'],
     ['a colour that is none', { ...ROUTER, style: { fill: 'red' } }, '"style.fill" must be a colour like "#8e47ff"; it is "red".'],
+    ['a line colour that is none', { ...ROUTER, style: { stroke: 'auto' } }, '"style.stroke" must be a colour like "#8e47ff"; it is "auto".'],
+    ['dashes of a sort that no outline has', { ...ROUTER, style: { dash: 'solid' } }, '"style.dash" must be "dashed" or "dotted"; it is "solid".'],
+    ['dashes that are no word', { ...ROUTER, style: { dash: [4, 2] } }, '"style.dash" must be "dashed" or "dotted"; it is a list.'],
     ['an opacity above 1', { ...ROUTER, style: { opacity: 2 } }, '"style.opacity" must be a number from 0 to 1; it is 2.'],
     ['a line wider than any shape has', { ...ROUTER, style: { strokeWidth: 101 } }, '"style.strokeWidth" must be a number from 0 to 100; it is 101.'],
     ['letters of no size', { ...ROUTER, style: { fontSize: 0 } }, '"style.fontSize" must be a number from 1 to 1000; it is 0.'],
@@ -92,8 +95,8 @@ describe("a shape's file with a fault gives no shape and says why", () => {
 
 describe("what a shape's file says that the app does not know is left, said, and the shape taken", () => {
   it('a property the app does not know', () => {
-    const read = taken({ ...ROUTER, icon: 'router.svg', style: { fill: '#8e47ff', stroke: '#000000' }, size: { width: 150, radius: 4 } })
-    expect(read.left).toEqual(['Ignored the unknown property "icon".', 'Ignored the unknown property "style.stroke".', 'Ignored the unknown property "size.radius".'])
+    const read = taken({ ...ROUTER, icon: 'router.svg', style: { fill: '#8e47ff', shadow: '#000000' }, size: { width: 150, radius: 4 } })
+    expect(read.left).toEqual(['Ignored the unknown property "icon".', 'Ignored the unknown property "style.shadow".', 'Ignored the unknown property "size.radius".'])
     expect(read.shape).toEqual({ id: 'router', ...ROUTER, label: 'Router', style: { fill: '#8e47ff' }, size: { width: 150 } })
   })
 

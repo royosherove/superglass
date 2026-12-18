@@ -11,6 +11,12 @@ import { holdsAPlaceholder, withValues } from './placeholders'
 import { NO_STYLE, styleOf } from './style'
 import type { Style } from './style'
 
+/** A point of a geometry by the numbers of the file: NaN where one is no number. A number that is not written is 0. */
+export interface Point {
+  x: number
+  y: number
+}
+
 /** A cell of the file as it was read. */
 export interface Cell {
   /** The id that other cells name it by: empty where the file gives none that is kept. */
@@ -32,6 +38,9 @@ export interface Cell {
   height: number
   /** Its geometry holds a list of points. */
   bends: boolean
+  /** The points that its geometry names as where its start and its end lie, which a connector has for an end that is tied to no shape: null where it names none. */
+  sourceAt: Point | null
+  targetAt: Point | null
 }
 
 /** A stretch of the bytes of a file: from one byte up to another, which is not of it. */
@@ -55,6 +64,8 @@ const newCell = (): Cell => ({
   width: Number.NaN,
   height: Number.NaN,
   bends: false,
+  sourceAt: null,
+  targetAt: null,
 })
 
 /** Where an open element lies: what its attributes and the elements in it are read as. */
@@ -67,6 +78,13 @@ const CELL = 5
 const GEOMETRY = 6
 const NOT_READ = 7
 const WRAPPER = 8
+const POINT = 9
+
+/** What a geometry names a point of its own as, where the point is an end of a connector, by the end of the cell that it is. */
+const ENDS = [
+  ['sourcePoint', 'sourceAt'],
+  ['targetPoint', 'targetAt'],
+] as const
 
 const CELL_ELEMENT = 'mxCell'
 
@@ -161,6 +179,9 @@ export class Reading implements XmlListener {
   private readonly places = new Uint8Array(XML_LIMITS.depth)
   private depth = 0
   private cell = newCell()
+  /** The point in hand of the geometry of that cell, and which end of the cell it is: null where it is none. */
+  private point: Point = { x: 0, y: 0 }
+  private end: (typeof ENDS)[number][1] | null = null
   /** The label of the cell in hand as it was read. */
   private label = NOTHING_READ
   /** The characters that the labels of the cells to come may still keep: none once a label was cut to them. */
@@ -210,6 +231,7 @@ export class Reading implements XmlListener {
     if (place === CELL) this.ofCell(name, value)
     else if (place === WRAPPER) this.ofWrapper(name, value)
     else if (place === GEOMETRY) this.ofGeometry(name, value)
+    else if (place === POINT) this.ofPoint(name, value)
     else if (place === PAGE && is(name, 'name')) this.name = readOf(value, DRAWIO_LIMITS.labelBytes).text
     return true
   }
@@ -224,6 +246,8 @@ export class Reading implements XmlListener {
     if (place === CELL) {
       if (this.keep(this.cell) && (this.detailed || this.holdsMoreThanShown())) this.tally.links++
     } else if (place === WRAPPER && !this.celled && this.tally.notRead === this.countedBefore) this.tally.notRead++
+    // A point that is an end of its cell is kept: of two for one end the last holds, so a cell holds two at the most.
+    else if (place === POINT && this.end) this.cell[this.end] = this.point
     return true
   }
 
@@ -342,7 +366,10 @@ export class Reading implements XmlListener {
         return is(name, 'mxGeometry') ? GEOMETRY : this.notRead()
       case GEOMETRY:
         if (is(name, 'Array')) this.cell.bends = true
-        return NOT_READ
+        if (!is(name, 'mxPoint')) return NOT_READ
+        this.point = { x: 0, y: 0 }
+        this.end = null
+        return POINT
       default:
         return NOT_READ
     }
@@ -448,6 +475,13 @@ export class Reading implements XmlListener {
     else if (is(name, 'y')) cell.y = numberOf(value)
     else if (is(name, 'width')) cell.width = numberOf(value)
     else if (is(name, 'height')) cell.height = numberOf(value)
+  }
+
+  /** An attribute of a point of a geometry: its numbers, and which end of its connector it is. A point of the list of bends is not read. */
+  private ofPoint(name: Held, value: Held): void {
+    if (is(name, 'x')) this.point.x = numberOf(value)
+    else if (is(name, 'y')) this.point.y = numberOf(value)
+    else if (is(name, 'as')) this.end = ENDS.find(([said]) => is(value, said))?.[1] ?? null
   }
 
   /** A style as far as it was read: one that is not whole is read up to its last whole key, and counted. */

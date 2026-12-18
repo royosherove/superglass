@@ -13,7 +13,8 @@ import { resetDive } from '../../layerDive'
 import { LayerSheets } from '../../LayerSheets'
 import { stageView } from '../viewState'
 import { floorTone } from './palette'
-import { layerOutOfFocus, sheetsEdited, sheetSurface, surfacesKey } from './surface'
+import { layerOutOfFocus } from '../../../store/selectors'
+import { sheetsEdited, sheetSurface, surfacesKey } from './surface'
 import type { SheetsUI } from './surface'
 
 /*

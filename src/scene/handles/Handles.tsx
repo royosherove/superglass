@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import type * as THREE from 'three'
 import { homeLoopsOf } from '../../model/homeLoop'
 import { useDoc } from '../../store/docStore'
-import { isLayerInert, isNodeShown } from '../../store/selectors'
+import { isLayerInert, isShapeAtHand } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { useGroupHeld } from '../../ui/groups/heldNow'
 import { clearHandleCursors } from './cursor'
@@ -78,6 +78,8 @@ export function Handles() {
   useUI((s) => s.ghostLayerIds)
   // Likewise for "show only": what it takes off the stage loses its handles, and gets them back when shown again.
   useUI((s) => s.shownNodeIds)
+  // And for what stands out for a while: a selected shape that stands back has no handles until that ends.
+  useUI((s) => s.standOut)
 
   const targets = resolveHandleTargets(doc, {
     tool,
@@ -89,7 +91,7 @@ export function Handles() {
     viewMode,
     gizmo,
     layerInert: isLayerInert,
-    shown: isNodeShown,
+    shown: isShapeAtHand,
     ownDrag,
     wholeGroup,
     pickedLoopId: homeLoopsOf(doc).some((one) => one.id === pickedLoop && homeLoopReacts(doc, one)) ? pickedLoop : null,

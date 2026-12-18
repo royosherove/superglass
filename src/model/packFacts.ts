@@ -111,9 +111,12 @@ function wordsOf(name: string): string[] {
   return name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word !== '')
 }
 
+/** What a page says in place of the outline of a shape that its pack draws itself. */
+export const OWN_PICTURE = 'its own picture'
+
 /** What a page says of a shape's outline: the outline's name in small letters, or that its pack draws the shape itself. */
 export function outlineWord(shape: Pick<ConceptSpec, 'id' | 'kind'>): string {
-  return packPictureId(shape.id) !== null ? 'its own picture' : KINDS[shape.kind].name.toLowerCase()
+  return packPictureId(shape.id) !== null ? OWN_PICTURE : KINDS[shape.kind].name.toLowerCase()
 }
 
 function shapeFacts(shape: ConceptSpec, packWords: readonly string[], doc: ArchDocument): ShapeFacts {
