@@ -10,6 +10,8 @@ export {
   isOutsideSet,
   isShapeTheme,
   loadOfficialArt,
+  OFFICIAL_ART_FAILED,
+  officialArtOf,
   officialArtReady,
   officialArtSettled,
   officialArtVersion,

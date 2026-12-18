@@ -1,5 +1,5 @@
 import { wrapLines } from '../nodes/labelText'
-import { NAME_AIR, nameBlock, namePlaces, TITLE_IN } from './nameRules'
+import { NAME_AIR, nameBlock, namePlaces, titleBeginsAt } from './nameRules'
 import type { NameAsk, NamePlace } from './nameRules'
 
 /*
@@ -16,7 +16,7 @@ export function roomBeforeMark(ask: NameAsk): number {
   const { mark, corners } = ask
   if (!mark || !corners || namePlaces(ask).some(({ place }) => place === 'corner')) return Number.POSITIVE_INFINITY
   // The corner's box begins on a whole pixel: up to half a pixel east of where its zone's corner is seen.
-  return Math.floor(mark.box.x - NAME_AIR - (corners[0].x + TITLE_IN) - 0.5)
+  return Math.floor(mark.box.x - NAME_AIR - titleBeginsAt(corners[0], ask.picture) - 0.5)
 }
 
 /**

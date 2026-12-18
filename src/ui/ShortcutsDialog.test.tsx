@@ -8,7 +8,7 @@ import { splitDefs } from '../commands/meta'
 import { registerCommands, setSingleKeysEnabled, unregisterCommands } from '../commands/registry'
 import { LETTERS_RUN_SHORTCUTS } from '../factory/words/leanLines'
 import { startShell } from '../store/shellChoice'
-import { chooseTypedLetters } from '../store/typedLetters'
+import { chooseTypedLetters, typedLetters } from '../store/typedLetters'
 import { useUI } from '../store/uiStore'
 import { FROM_PATH_TITLE } from './factory/shellWords'
 import { ShortcutsDialog } from './ShortcutsDialog'
@@ -236,9 +236,11 @@ describe('the note under the filter', () => {
       })
       const met = atEveryPlace((letterDoes, where) => {
         reopen()
-        expect(note(), where).toEqual([letterDoes === 'name' ? `A letter starts a shape’s name. “${LETTERS_RUN_SHORTCUTS}” turns the letters back into shortcuts. ` : EVERY_COMMAND, 'K'])
+        const turnsBack = `“${LETTERS_RUN_SHORTCUTS}” turns the letters back into shortcuts. `
+        const says = letterDoes === 'name' ? `A letter starts a shape’s name. ${turnsBack}` : letterDoes === 'find' ? `A letter opens “Go to”. ${turnsBack}` : EVERY_COMMAND
+        expect(note(), where).toEqual([says, 'K'])
       })
-      expect(new Set(met)).toEqual(new Set(['name', 'shortcut']))
+      expect(new Set(met)).toEqual(new Set(['name', 'find', 'shortcut']))
       act(() => setSingleKeysEnabled(false))
       atEveryPlace((_, where) => {
         reopen()
@@ -348,14 +350,15 @@ describe('the sheet where a typed letter starts the name of a shape', () => {
     act(() => startShell('lean'))
     const met = atEveryPlace((letterDoes, where) => {
       reopen()
-      expect(tools(), where).toEqual(letterDoes === 'name' ? [] : ON_ITS_LETTER)
-      if (letterDoes !== 'name') return
+      expect(tools(), where).toEqual(letterDoes === 'shortcut' ? ON_ITS_LETTER : [])
+      if (letterDoes === 'shortcut') return
+      const chosen = typedLetters()
       act(() => chooseTypedLetters('shortcuts'))
       expect(tools(), `the letters given back: ${where}`).toEqual(ON_ITS_LETTER)
-      act(() => chooseTypedLetters('shape'))
+      act(() => chooseTypedLetters(chosen))
       expect(tools(), `and taken again: ${where}`).toEqual([])
     })
-    expect(new Set(met)).toEqual(new Set(['name', 'shortcut']))
+    expect(new Set(met)).toEqual(new Set(['name', 'find', 'shortcut']))
   })
 
   it('draws every row in the advanced UI, whatever the place', () => {

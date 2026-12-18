@@ -1198,6 +1198,8 @@ describe('the lens, the panel and the dock', () => {
       expect(printed()).toBeUndefined()
       chooseTypedLetters('shortcuts')
       expect(printed()).toBe('Y')
+      chooseTypedLetters('find')
+      expect(printed()).toBeUndefined()
       resetTypedLetters()
       setSingleKeysEnabled(false)
       expect(printed()).toBeUndefined()

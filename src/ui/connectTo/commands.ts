@@ -68,8 +68,8 @@ function anyShape(): boolean {
   return false
 }
 
-/** True where a shape of the open diagram is on the stage: it can be gone to, in hand or not (a locked, a dimmed or a faded layer). */
-function anyOnStage(): boolean {
+/** True where a shape of the open diagram is on the stage: it can be gone to, in hand or not (a locked, a dimmed or a faded layer). Asked by the command below and by a letter that finds a shape (src/ui/lean/leanCommands.ts). */
+export function anyOnStage(): boolean {
   const doc = currentDoc()
   const kept = keptFromHand(doc)
   return Object.values(doc.nodes).some((node) => !offStage(kept(node)))

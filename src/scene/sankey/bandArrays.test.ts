@@ -8,9 +8,11 @@ import { nodeBaseY } from '../../model/geometry'
 import { sankeyColours } from '../../model/sankeyColours'
 import { SANKEY_PICTURE } from '../../model/sankeyStyle'
 import { createDocument, swatch } from '../../model/defaults'
-import { budget, sankeyRecord, withSankeyOf, type Link } from '../../model/testing/sankeys'
-import type { ArchDocument, ID } from '../../model/types'
-import { BAND_ROOM, bandArrays, bandsDrawn, bandsLit, gapsDrawn, paintOrder, type BandArrays, type BandDrawn, type GapDrawn } from './bandArrays'
+import { SANKEY_LIMITS, withSankey } from '../../model/sankey'
+import { BUDGET, budget, sankeyRecord, withSankeyOf, type Link } from '../../model/testing/sankeys'
+import type { ArchDocument, ID, Sankey, SankeyHand } from '../../model/types'
+import { Rng } from '../../sim/rng'
+import { BAND_ROOM, bandArrays, bandsDrawn, bandsLit, drawnThin, gapsDrawn, paintOrder, type BandArrays, type BandDrawn, type GapDrawn } from './bandArrays'
 import { uneven } from './testing/thin'
 
 /** The budget that the layout was checked against by hand, its bars and bands where the layout puts them. */
@@ -162,11 +164,17 @@ describe('what is written', () => {
   })
 })
 
-/** A Sankey of these links, settled, each column `fall` lower than the one before it. */
-function stairs(links: readonly Link[], fall = 40): ArchDocument {
+/** A settled drawing with these bars of its Sankey by hand: each stands that far from where it lay, and the record says so. */
+function byHand(doc: ArchDocument, hand: Record<ID, SankeyHand>): ArchDocument {
+  const bars = Object.entries(hand).map(([id, { x = 0, z = 0 }]) => [id, { ...doc.nodes[id], position: { x: doc.nodes[id].position.x + x, z: doc.nodes[id].position.z + z } }])
+  return settledInto(withSankey({ ...doc, nodes: { ...doc.nodes, ...Object.fromEntries(bars) } }, { ...sankeyLaid(doc, 'sk1')!.sankey, hand }))
+}
+
+/** A Sankey of these links, settled, each column `fall` lower than the one before it; its record says `more` beside, and the bars of its `hand` stand by hand. */
+function stairs(links: readonly Link[], fall = 40, { hand, ...more }: Partial<Sankey> = {}): ArchDocument {
   const doc = withSankeyOf(createDocument('Stairs'), links)
-  doc.sankeys = { sk1: { ...sankeyRecord(), fall } }
-  return settledInto(doc)
+  doc.sankeys = { sk1: { ...sankeyRecord(), fall, ...more } }
+  return hand ? byHand(settledInto(doc), hand) : settledInto(doc)
 }
 
 /** Two bars that each feed two others: of the four wide bands two cross. */
@@ -187,6 +195,12 @@ const RING: readonly Link[] = [
   ['a', 'b', 10],
   ['b', 'c', 10],
   ['c', 'a', 4],
+]
+/** Three columns, and a band from a second bar of the first column to the last, over the middle one. */
+const OVER: readonly Link[] = [
+  ['a', 'b', 100],
+  ['b', 'c', 100],
+  ['d', 'c', 20],
 ]
 
 interface Point {
@@ -298,6 +312,166 @@ describe('a Sankey that steps down', () => {
     const gaps = gapsDrawn(doc, 'sk1')
     expect(gapsDrawn({ ...doc, name: 'Renamed' }, 'sk1')).toBe(gaps)
     expect(gapsDrawn({ ...doc, nodes: { ...doc.nodes, a: { ...doc.nodes.a, lift: 100 } } }, 'sk1')).not.toBe(gaps)
+  })
+})
+
+/** Where the face of a bar stands along the flow, as its Sankey is laid: the one toward the last column (1) or toward the first (-1). */
+function faceOf(doc: ArchDocument, id: ID, side: -1 | 1): number {
+  const laid = sankeyLaid(doc, 'sk1')!
+  return laid.sankey.at.x + laid.layout.bars.get(id)!.x + (side * laid.thickness) / 2
+}
+
+/** Holds that every band of a drawing but one lies where it lies in another drawing, gap by gap. */
+function expectTheOthersAsIn(plain: ArchDocument, doc: ArchDocument, but: ID) {
+  const others = (of: ArchDocument) => gapsDrawn(of, 'sk1').flatMap((gap) => gap.bands.filter((band) => band.id !== but).map((band): [ID, Point[]] => [band.id, pointsIn(gap, band.id)]))
+  const [were, are] = [others(plain), others(doc)]
+  expect(are.map(([id]) => id)).toEqual(were.map(([id]) => id))
+  are.forEach(([, points], band) => points.forEach((point, nth) => near([point.x, point.y, point.z], [were[band][1][nth].x, were[band][1][nth].y, were[band][1][nth].z])))
+}
+
+/** Holds that these points of a band run from the face of the bar it leaves to the face of the bar it reaches, at each as high as a band hangs there, and never against that fall between. */
+function expectBetweenItsBars(doc: ArchDocument, points: readonly Point[], [from, to]: [ID, ID]) {
+  const along = [...points].sort((a, b) => a.x - b.x)
+  const [leaves, reaches] = [along[0], along[along.length - 1]]
+  near([leaves.x, leaves.y], [faceOf(doc, from, 1), hangsAt(doc, from)])
+  near([reaches.x, reaches.y], [faceOf(doc, to, -1), hangsAt(doc, to)])
+  const down = Math.sign(leaves.y - reaches.y)
+  along.slice(1).forEach((point, nth) => expect((along[nth].y - point.y) * down).toBeGreaterThan(-1e-3))
+}
+
+describe('a bar that stands by hand on a staircase', () => {
+  it.each<[string, Record<ID, SankeyHand>, [ID, ID]]>([
+    ['a bar that is not the last of its column', { Rent: { x: -220, z: -60 } }, ['Budget', 'Rent']],
+    ['the last bar of the last column', { Spending: { x: -120 } }, ['Budget', 'Spending']],
+    ['the last bar of the first column', { Other: { x: 80, z: 30 } }, ['Other', 'Budget']],
+    ['a height by hand', { Rent: { height: 150 } }, ['Budget', 'Rent']],
+    ['a place and a height by hand', { Rent: { x: -220, z: -60, height: 150 } }, ['Budget', 'Rent']],
+  ])('%s: its band leaves and reaches the faces of its own two bars as high as a band hangs there, and no other band moves', (_, hand, [from, to]) => {
+    const [plain, doc] = [stairs(BUDGET, 70), stairs(BUDGET, 70, { hand })]
+    expect([...sankeyLaid(doc, 'sk1')!.hand.values()].every((bar) => bar.followed)).toBe(true)
+    const band = `e-${from}-${to}`
+    const gap = gapsDrawn(doc, 'sk1')[from === 'Budget' ? 1 : 0]
+    expectBetweenItsBars(doc, pointsIn(gap, band), [from, to])
+    expectTheOthersAsIn(plain, doc, band)
+    expect(gapsDrawn(doc, 'sk1').map(({ at }) => [at.x, at.z])).toEqual(gapsDrawn(plain, 'sk1').map(({ at }) => [at.x, at.z]))
+  })
+
+  it('a band whose first bar stands short of the middle column still lies level over that column, on its step', () => {
+    const [plain, doc] = [stairs(OVER), stairs(OVER, 40, { hand: { d: { x: 60 } } })]
+    const [first, second] = gapsDrawn(doc, 'sk1')
+    const [before, after] = [pointsIn(first, 'e-d-c'), pointsIn(second, 'e-d-c')]
+    expectBetweenItsBars(doc, [...before, ...after], ['d', 'c'])
+    expect(before[BAND_ROOM.points - 1].y).toBeCloseTo(hangsAt(doc, 'b'), 2)
+    expect(after[0].y).toBeCloseTo(hangsAt(doc, 'b'), 2)
+    expectTheOthersAsIn(plain, doc, 'e-d-c')
+  })
+
+  it('a band over three columns whose first bar stands past the middle one falls once, from that bar to the last', () => {
+    const plain = stairs(OVER)
+    const lines = sankeyLaid(plain, 'sk1')!.columnLines
+    const doc = stairs(OVER, 40, { hand: { d: { x: lines.get(1)! - lines.get(0)! + 40 } } })
+    expect(sankeyLaid(doc, 'sk1')!.hand.get('d')).toMatchObject({ followed: true })
+    expect(faceOf(doc, 'd', -1)).toBeGreaterThan(faceOf(doc, 'b', 1))
+    const [first, second] = gapsDrawn(doc, 'sk1')
+    // Nothing of it lies before the middle column: its room in the first gap has no area.
+    expect(new Set(pointsIn(first, 'e-d-c').map((point) => [point.x, point.y, point.z].map((value) => value.toFixed(3)).join())).size).toBeLessThanOrEqual(2)
+    expectBetweenItsBars(doc, pointsIn(second, 'e-d-c'), ['d', 'c'])
+    expect(hangsAt(doc, 'd') - hangsAt(doc, 'c')).toBe(80)
+    expectTheOthersAsIn(plain, doc, 'e-d-c')
+  })
+
+  /** A bar more in the first column and one more in the last, made after the others. */
+  const MORE: readonly Link[] = [
+    ['e', 'b', 50],
+    ['b', 'f', 50],
+  ]
+
+  it('a band whose two bars both stand by hand, over a column: it and the bands beside it each run between the faces of their own two bars', () => {
+    const doc = stairs([...PASSING, ...MORE], 40, { hand: { a: { x: 40, z: 20 }, c: { x: -40 } } })
+    const [first, second] = gapsDrawn(doc, 'sk1')
+    expectBetweenItsBars(doc, [...pointsIn(first, 'e-a-c'), ...pointsIn(second, 'e-a-c')], ['a', 'c'])
+    expect(pointsIn(second, 'e-a-c')[0].y).toBeCloseTo(hangsAt(doc, 'b'), 2)
+    expectBetweenItsBars(doc, pointsIn(first, 'e-a-b'), ['a', 'b'])
+    expectBetweenItsBars(doc, pointsIn(second, 'e-b-c'), ['b', 'c'])
+  })
+
+  it('a band that goes back to a bar by hand climbs to it between the faces of its own two bars that look at each other', () => {
+    const doc = stairs([...RING, ...MORE], 40, { hand: { a: { x: 60 } } })
+    expect(doc.edges['e-c-a'].back).toBe(true)
+    const [high, low] = [hangsAt(doc, 'a'), hangsAt(doc, 'c')]
+    const points = gapsDrawn(doc, 'sk1').flatMap((gap) => pointsIn(gap, 'e-c-a'))
+    for (const point of points) {
+      if (point.x <= faceOf(doc, 'a', 1)) expect(point.y).toBeCloseTo(high, 2)
+      if (point.x >= faceOf(doc, 'c', -1)) expect(point.y).toBeCloseTo(low, 2)
+      expect(point.y).toBeGreaterThan(low - 0.01)
+      expect(point.y).toBeLessThan(high + 0.01)
+    }
+    // Half way between those two faces it is half way up.
+    const middle = (faceOf(doc, 'a', 1) + faceOf(doc, 'c', -1)) / 2
+    const nearest = points.reduce((best, point) => (Math.abs(point.x - middle) < Math.abs(best.x - middle) ? point : best))
+    expect(Math.abs(nearest.y - (high + low) / 2)).toBeLessThan(Math.abs(nearest.x - middle) + 1)
+  })
+
+  it('2,000 bands, the last bar of the middle column by hand: two falls are new, for its two bands, and only their two rooms are written', () => {
+    const links = Array.from({ length: 1_000 }, (_, at): Link[] => [
+      ['from', `m${at}`, 1],
+      [`m${at}`, 'to', 1],
+    ]).flat()
+    const [plain, doc] = [stairs(links, 40, { across: 40_000 }), stairs(links, 40, { across: 40_000, hand: { m999: { x: 60 } } })]
+    expect(bandsDrawn(doc, 'sk1').some(drawnThin)).toBe(false)
+    const falls = (of: ArchDocument): number => new Set(bandsDrawn(of, 'sk1').flatMap((band) => band.falls ?? [])).size
+    expect([falls(plain), falls(doc)]).toEqual([2, 4])
+    const held = gapsDrawn(plain, 'sk1').map((gap) => bandArrays(gap.bands, undefined, gap.at))
+    expect(held.map(({ rooms }) => rooms)).toEqual([1_000, 1_000])
+    const written = gapsDrawn(doc, 'sk1').map((gap, nth) => bandArrays(gap.bands, held[nth].arrays, gap.at))
+    expect(written.map(({ rooms, corners }) => [rooms, corners])).toEqual([
+      [1, false],
+      [1, false],
+    ])
+  })
+})
+
+/** A Sankey of a seed: three to nine bars and up to fourteen bands between them, some against the way of the others, on a staircase or flat. */
+function seeded(seed: number): ArchDocument {
+  const rng = new Rng(seed)
+  const upTo = (most: number): number => Math.floor(rng.range(0, most + 1))
+  const bars = 3 + upTo(6)
+  const links = new Map<string, Link>([['0 1', ['b0', 'b1', 5]]])
+  for (let more = upTo(13); more > 0; more--) {
+    const [from, to] = [upTo(bars - 1), upTo(bars - 1)]
+    if (from !== to && !links.has(`${to} ${from}`)) links.set(`${from} ${to}`, [`b${from}`, `b${to}`, upTo(60)])
+  }
+  return stairs([...links.values()], [0, 25, 40, 70][upTo(3)])
+}
+
+/** Every number of the meshes of these drawings as one word: where each gap stands, and its points, colours and corners. */
+function numbersOf(docs: readonly ArchDocument[]): string {
+  let [one, other] = [0x811c9dc5, 0x9e3779b9]
+  const take = (numbers: Float64Array | Float32Array | Uint32Array) => {
+    for (const byte of new Uint8Array(numbers.buffer, numbers.byteOffset, numbers.byteLength)) {
+      one = Math.imul(one ^ byte, 0x01000193)
+      other = Math.imul((other << 5) ^ (other >>> 27) ^ byte, 0x85ebca6b)
+    }
+  }
+  for (const doc of docs) {
+    for (const gap of gapsDrawn(doc, 'sk1')) {
+      const { points, colours, corners } = bandArrays(gap.bands, undefined, gap.at).arrays
+      for (const numbers of [new Float64Array([gap.at.x, gap.at.y, gap.at.z]), points, colours, corners]) take(numbers)
+    }
+  }
+  return [one, other].map((half) => (half >>> 0).toString(16).padStart(8, '0')).join('')
+}
+
+describe('a Sankey with no bar by hand', () => {
+  it('is drawn to the last digit as before a bar could stand by hand: the Sankeys of these rows and 300 of a seed', () => {
+    // The last three lie in the shortest frame there is: their columns stand face to face, and nearer.
+    const short = (columns: number): ArchDocument => settledInto(withSankey(chain(columns, 40), { ...sankeyRecord(), along: SANKEY_LIMITS.frameLeast, fall: 40 }))
+    const rows = [settledBudget(), uneven(), stairs(BUDGET, 70), stairs(CROSSING), stairs(CROSSING, 0), stairs(PASSING), stairs(PASSING, 0), stairs(RING), stairs(OVER), stairs(PASSING, 40, { along: SANKEY_LIMITS.frameLeast }), short(5), short(10)]
+    const seeds = Array.from({ length: 300 }, (_, seed) => seeded(seed + 1))
+    // The seeds are no easy ones: this many step down, have a band that passes over a column, and have one that goes back.
+    const having = (holds: (doc: ArchDocument) => boolean): number => seeds.filter(holds).length
+    expect([having((doc) => gapsDrawn(doc, 'sk1').length > 1), having((doc) => gapsDrawn(doc, 'sk1').some((gap) => gap.bands.some((band) => band.part))), having((doc) => Object.values(doc.edges).some((band) => band.back))]).toEqual([171, 157, 57])
+    expect([numbersOf(rows), numbersOf(seeds)]).toEqual(['3ebe5da9d3dfcaf6', '032130ccc0415d2c'])
   })
 })
 

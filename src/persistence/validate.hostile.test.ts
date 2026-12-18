@@ -270,9 +270,10 @@ describe('parseDocument survives a wrong value in any place', () => {
         // The place of an end on the shape inside is optional as a whole; the shape inside itself is not counted here: every
         // end of this document keeps a place on it, which names nothing once the shape is not said, and that is reported.
         // Not what a band of a Sankey says: with its amount gone the band's amount is 0, with its Sankey gone the Sankey
-        // has no band, and each is said. Of the record of a Sankey, what it may leave out.
-        '|(diagrams\\.\\w+\\.)?sankeys\\.\\w+\\.(id|unit|style|theme|fall|columns(\\.\\w+)?)' +
-        '|(diagrams\\.\\w+\\.)?edges\\.\\w+\\.(id|labelAlong|means|headsSaid|style\\.(fontSize|textColor|textBackground|glow|colorDrawn)|flow(\\.\\w+)?|waypoints|(source|target)\\.(offset|rise|insideAt))' +
+        // has no band, and each is said. Its bend may go: a band that says none has none. Of the record of a Sankey,
+        // what it may leave out.
+        '|(diagrams\\.\\w+\\.)?sankeys\\.\\w+\\.(id|unit|style|theme|fall|columns(\\.\\w+)?|hand(\\.\\w+){0,2})' +
+        '|(diagrams\\.\\w+\\.)?edges\\.\\w+\\.(id|labelAlong|means|headsSaid|style\\.(fontSize|textColor|textBackground|glow|colorDrawn)|flow(\\.\\w+)?|waypoints|bow|(source|target)\\.(offset|rise|insideAt))' +
         // No connector may go without a repair: each of the fixture's two is the one band of a Sankey, and a Sankey
         // without a band is removed, which is said. (The one inside the first shape is also what the scenario's
         // step travels and one of its changes names.)

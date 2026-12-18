@@ -483,10 +483,11 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       until: 'p_scale',
       value: 12.5,
       sankey: 'sk_ab',
+      bow: -37.5,
     },
   },
   sankeys: {
-    sk_ab: { id: 'sk_ab', at: { x: -40, z: -20.5 }, along: 320, across: 240, unit: 'TWh', style: 'paper', theme: 'pastel', fall: 40, columns: { n_b: 1 } },
+    sk_ab: { id: 'sk_ab', at: { x: -40, z: -20.5 }, along: 320, across: 240, unit: 'TWh', style: 'paper', theme: 'pastel', fall: 40, columns: { n_b: 1 }, hand: { n_b: { x: 12.5, z: -7.25, height: 60 } } },
   },
   loops: {
     h_ab: { id: 'h_ab', home: 'n_a', end: 'n_b', color: '#41e0ff' },
@@ -690,10 +691,11 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
           until: 'p_scale',
           value: 3.5,
           sankey: 'sk_ab',
+          bow: 40000,
         },
       },
       sankeys: {
-        sk_ab: { id: 'sk_ab', at: { x: 12, z: 0 }, along: 80, across: 40000, unit: '%', style: 'ribbons', theme: 'drawing', fall: 0, columns: { n_a: 63 } },
+        sk_ab: { id: 'sk_ab', at: { x: 12, z: 0 }, along: 80, across: 40000, unit: '%', style: 'ribbons', theme: 'drawing', fall: 0, columns: { n_a: 63 }, hand: { n_a: { x: -40000, z: 40000, height: 100000 } } },
       },
       loops: {
         h_ab: { id: 'h_ab', home: 'n_c', end: 'n_a', color: '#ff8fb1' },
@@ -1470,12 +1472,13 @@ export function problems(doc: ArchDocument): string[] {
       totals.connectors += Object.keys(d.edges).length
       for (const [key, edge] of Object.entries(d.edges)) {
         const w = `${of}connector ${key}`
-        if (!plain(edge, w, ['id', 'source', 'target', 'routing', 'label', 'style'], ['labelAlong', 'logic', 'means', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back'], true)) continue
+        if (!plain(edge, w, ['id', 'source', 'target', 'routing', 'label', 'style'], ['labelAlong', 'logic', 'means', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'], true)) continue
         check(edge.id === key && id(key), `${w} id`)
-        // What a band of a Sankey says: an amount, the id of its Sankey, and true where it goes back.
+        // What a band of a Sankey says: an amount, the id of its Sankey, true where it goes back, and a bend where it has one.
         if ('value' in edge) check(num(edge.value, 0, 1e15), `${w} amount`)
         if ('sankey' in edge) check(id(edge.sankey) && Object.hasOwn(d.sankeys ?? {}, String(edge.sankey)) && 'value' in edge && edge.source?.nodeId !== edge.target?.nodeId, `${w} Sankey`)
         if ('back' in edge) check(edge.back === true, `${w} goes back`)
+        if ('bow' in edge) check(num(edge.bow, -40000, 40000) && edge.bow !== 0 && 'sankey' in edge, `${w} bend`)
         explains(edge, w)
         phased(edge, w)
         for (const end of [edge.source, edge.target]) {
@@ -1536,14 +1539,14 @@ export function problems(doc: ArchDocument): string[] {
     }
 
     // Sankeys, only where the diagram has one: each under its own id with every value within its bound, a band
-    // for each, and a column only for a shape at an end of one of its bands.
+    // for each, and a column and a place by hand only for a shape at an end of one of its bands.
     if ('sankeys' in d && plain(d.sankeys, `${of}Sankeys`, [], Object.keys(d.sankeys ?? {}))) {
       const count = Object.keys(d.sankeys).length
       check(count >= 1 && count <= 200, `${of}Sankey count`)
       totals.sankeys += count
       for (const [key, sankey] of Object.entries(d.sankeys)) {
         const w = `${of}Sankey ${key}`
-        if (!plain(sankey, w, ['id', 'at', 'along', 'across'], ['unit', 'style', 'theme', 'fall', 'columns'])) continue
+        if (!plain(sankey, w, ['id', 'at', 'along', 'across'], ['unit', 'style', 'theme', 'fall', 'columns', 'hand'])) continue
         check(sankey.id === key && id(key), `${w} id`)
         const corner: unknown = sankey.at
         if (plain(corner, `${w} corner`, ['x', 'z'])) check(num(corner.x, -100_000, 100_000) && num(corner.z, -100_000, 100_000), `${w} corner`)
@@ -1553,11 +1556,23 @@ export function problems(doc: ArchDocument): string[] {
         if ('fall' in sankey) check(num(sankey.fall, 0, 200), `${w} fall`)
         const bands = Object.values(d.edges ?? {}).filter((edge) => edge?.sankey === key)
         check(bands.length >= 1 && bands.length <= 2000, `${w} bands`)
+        const bars = new Set(bands.flatMap((band) => [band.source?.nodeId, band.target?.nodeId]))
         const columns: unknown = sankey.columns
         if ('columns' in sankey && plain(columns, `${w} columns`, [], Object.keys(sankey.columns ?? {}))) {
-          const bars = new Set(bands.flatMap((band) => [band.source?.nodeId, band.target?.nodeId]))
           check(Object.keys(columns).length >= 1, `${w} columns are none`)
           for (const [shape, column] of Object.entries(columns)) check(bars.has(shape) && whole(column, 0, 63), `${w} column of ${shape}`)
+        }
+        // A bar by hand: never an empty record or entry, never nought along or across the flow.
+        const hand: unknown = sankey.hand
+        if ('hand' in sankey && plain(hand, `${w} hand`, [], Object.keys(sankey.hand ?? {}))) {
+          check(Object.keys(hand).length >= 1, `${w} hand is none`)
+          for (const [shape, one] of Object.entries(hand)) {
+            const h = `${w} hand of ${shape}`
+            if (!plain(one, h, [], ['x', 'z', 'height'])) continue
+            check(bars.has(shape) && Object.keys(one).length >= 1, h)
+            for (const step of [one.x, one.z]) check(step === undefined || (step !== 0 && num(step, -40_000, 40_000)), `${h} place`)
+            check(one.height === undefined || num(one.height, 2, 100_000), `${h} height`)
+          }
         }
       }
     }

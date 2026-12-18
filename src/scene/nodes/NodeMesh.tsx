@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Group } from 'three'
 import { paintedArtwork } from '../../art'
 import { useOfficialArt } from '../../art/official/useOfficialArt'
@@ -24,7 +24,9 @@ import { useDoc } from '../../store/docStore'
 import { useShapeOnStage } from '../../store/shapeOnStage'
 import { useNodeShown, useShapeFaint } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
-import { useCornerMark } from '../cornerMarks/CornerMarks'
+import { useCornerMark, ZoneSign } from '../cornerMarks/CornerMarks'
+import type { TellMark } from '../cornerMarks/CornerMarks'
+import { signOnStage } from '../cornerMarks/zoneSignRules'
 import { interaction } from '../interaction'
 import { presenceOpacity } from '../layerDive'
 import { shapeHaloInk, wearsHalo } from '../look/haloOfShape'
@@ -166,6 +168,10 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   const tellMark = useCornerMark(marksOf(node)[0], kind, size, footprint, standing)
   // The room that wraps the name: the shape's as it stands on the stage, for the name stays level.
   const stands = useMemo(() => standingSize(node), [node])
+  // A zone that wears a picture before its title lays it among the marks and tells it how the zone stands.
+  const sign = signOnStage(node)
+  const tellSign = useRef<TellMark | null>(null)
+  const hearSign = useCallback((tell: TellMark | null) => void (tellSign.current = tell), [])
   // Artwork may carry its name on its face instead of as a caption underneath.
   const placement = nodeLabelPlacement(node)
   const face = useMemo(
@@ -281,7 +287,10 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
       lineFlash.current?.(pulse)
     }
     // Its mark moves, turns, grows and fades with it.
-    tellMark({ x, y: height, z, turn: -nodeRotationY(node), growth: scale, solid: shown * look.emphasis * dim })
+    const solid = shown * look.emphasis * dim
+    tellMark({ x, y: height, z, turn: -nodeRotationY(node), growth: scale, solid })
+    // The picture before the title lies level, as the title does, however the zone is turned.
+    tellSign.current?.({ x, y: height, z, turn: 0, growth: scale, solid })
     return changed
   }
   useFrame(({ invalidate }) => {
@@ -378,8 +387,10 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             face={face && standingFaceSpot(node, face)}
             nodeId={leaving ? undefined : id}
             lit={factory ? named : undefined}
+            signWidth={sign?.side}
           />
         </group>
+        {sign && <ZoneSign sign={sign} size={stands} in3d={in3d} billboard={billboardLabels} onTell={hearSign} />}
         {node.explodesTo && (
           <NodeBadge
             nodeId={id}

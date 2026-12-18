@@ -29,6 +29,10 @@ import { barHue } from './barHue'
  * column lies level over it and is cut there: each gap holds its part. The points of a gap are counted from
  * the middle of the gap, where its mesh stands, so the card paints the far gaps before the near ones. A
  * Sankey whose bars all stand at one height is one gap that holds every band whole.
+ *
+ * A BAR THAT STANDS BY HAND, or is as high as a hand set it, moves the bands of no other bar: the line of its
+ * column stays where the layout lays it. Its own bands fall between the faces of their own two bars (`fallsOf`),
+ * so they leave the one surface of their gap.
  */
 
 /** The room of one band: its pieces, its points (two for each cut across it) and its corners (two triangles a piece). */
@@ -40,7 +44,7 @@ const NUMBERS = BAND_ROOM.points * 3
 const COLOUR = 4
 const COLOURS = BAND_ROOM.points * COLOUR
 
-/** The fall of a band between two columns: the face of the column it leaves and the face of the one it reaches, toward the last column, each with the height of the band there. */
+/** The fall of a band between two columns: the face it leaves and the face it reaches, toward the last column, each with the height of the band there. A face is that of the band's own bar at its two ends, and that of the line of a column between them. */
 export interface BandFall {
   /** The gap, counted from the first column. */
   gap: number
@@ -142,16 +146,19 @@ function columnsOf({ layout }: SankeyLaid, band: SankeyLaid['bands'][number]): {
   return { first: Math.min(from, to), last: Math.max(from, to), forward: from <= to }
 }
 
-/** Where each column of a laid Sankey stands along the flow in the drawing: the middle of its bars. */
-function columnsAlong({ sankey, layout }: SankeyLaid): number[] {
+/** Where the line of each column of a laid Sankey stands along the flow in the drawing: where the layout lays the middle of its bars, wherever one of them stands by hand. */
+function columnsAlong({ sankey, columnLines }: SankeyLaid): number[] {
   const along: number[] = []
-  for (const place of layout.bars.values()) along[place.column] = sankey.at.x + place.x
+  for (const [column, line] of columnLines) along[column] = sankey.at.x + line
   return along
 }
 
 /**
- * The falls of a band between its two ends, the columns standing at `along`: over the columns it passes it
- * stands by even steps between the heights of its ends, so on a staircase of even steps it lies on every step.
+ * The falls of a band between its two ends, the lines of the columns standing at `along`. It falls from the
+ * face of its own bar in its first column to the face of its own bar in its last, each where that bar stands.
+ * Over a column between the two it lies level, by even steps between the heights of its ends, so on a
+ * staircase of even steps it lies on every step. A column that one of its bars stands past by hand is not
+ * passed: the band is there as high as at that bar, and its fall beside that column has no run.
  * Two bands that fall alike through a gap are handed the very same fall.
  */
 function fallsOf(laid: SankeyLaid, along: readonly number[], band: SankeyLaid['bands'][number], ends: { from: Vec3; to: Vec3 }, fallen: Map<string, BandFall>): BandFall[] {
@@ -159,10 +166,26 @@ function fallsOf(laid: SankeyLaid, along: readonly number[], band: SankeyLaid['b
   const high = forward ? ends.from.y : ends.to.y
   const low = forward ? ends.to.y : ends.from.y
   if (first === last || high === low) return []
-  const heightAt = (column: number): number => (column === first ? high : column === last ? low : high + ((low - high) * (column - first)) / (last - first))
+  const half = laid.thickness / 2
+  /** Where a bar of the band stands along the flow: on the line of its column, or where it stands by hand. */
+  const standsAt = (bar: ID, column: number): number => {
+    const place = laid.layout.bars.get(bar)
+    return place ? laid.sankey.at.x + place.x : along[column]
+  }
+  const [near, far] = forward ? [band.source.nodeId, band.target.nodeId] : [band.target.nodeId, band.source.nodeId]
+  const leaves = { x: standsAt(near, first) + half, y: high }
+  const reaches = { x: standsAt(far, last) - half, y: low }
+  /** The level stretch of the band at a column: where it comes to it and where it goes on from it. A bar stands past a column where it stands past the near face of that column and past the face of its own. */
+  const levelAt = (column: number): { comes: BandFall['to']; goes: BandFall['from'] } => {
+    const [west, east] = [along[column] - half, along[column] + half]
+    if (column === first || (column !== last && leaves.x > Math.max(west, along[first] + half))) return { comes: leaves, goes: leaves }
+    if (column === last || reaches.x < Math.min(east, along[last] - half)) return { comes: reaches, goes: reaches }
+    const y = high + ((low - high) * (column - first)) / (last - first)
+    return { comes: { x: west, y }, goes: { x: east, y } }
+  }
   const falls: BandFall[] = []
   for (let gap = first; gap < last; gap++) {
-    const fall: BandFall = { gap, from: { x: along[gap] + laid.thickness / 2, y: heightAt(gap) }, to: { x: along[gap + 1] - laid.thickness / 2, y: heightAt(gap + 1) } }
+    const fall: BandFall = { gap, from: levelAt(gap).goes, to: levelAt(gap + 1).comes }
     const says = JSON.stringify(fall)
     const same = fallen.get(says)
     if (!same) fallen.set(says, fall)

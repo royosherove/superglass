@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
 import { SANKEY_PICTURE } from '../model/sankeyStyle'
 import { BUDGET, budget, withSankeyOf, type Link } from '../model/testing/sankeys'
-import type { ArchDocument } from '../model/types'
-import { hundredth, sankeyLaid, settledOf } from './sankeyLaid'
+import type { ArchDocument, ID, SankeyHand, Vec2 } from '../model/types'
+import { countingItems } from '../testing/countingItems'
+import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
+import { BY_HAND, hundredth, sankeyLaid, sankeysForgotten, settledOf } from './sankeyLaid'
 import { chain, counted, settledInto, withBand } from './testing/sankeys'
 
 /** The budget with its frame of 600 by 400 at a corner that is not the middle of the page. */
@@ -218,5 +220,173 @@ describe('the heights of the bars of a Sankey', () => {
       expect(heights[0]).toBe(Math.min(fall * 63, SANKEY_PICTURE.staircaseMost))
       expect(heights[63]).toBe(0)
     }
+  })
+})
+
+/** The document with these bars of its Sankey by hand. The record is a new one. */
+function byHand<T extends ArchDocument>(doc: T, hand: Record<ID, SankeyHand>, id: ID = 'sk1'): T {
+  return { ...doc, sankeys: { ...doc.sankeys, [id]: { ...doc.sankeys![id], hand } } }
+}
+
+/** The document with a shape this much further across the flow. The table of shapes is a new one. */
+function across<T extends ArchDocument>(doc: T, shape: ID, by: number): T {
+  const { position } = doc.nodes[shape]
+  return { ...doc, nodes: { ...doc.nodes, [shape]: { ...doc.nodes[shape], position: { x: position.x, z: position.z + by } } } }
+}
+
+/** Which bars of a Sankey say a place by hand, each with whether it is followed. */
+const followed = (doc: ArchDocument): Array<[ID, boolean]> => [...sankeyLaid(doc, 'sk1')!.hand].map(([bar, { followed }]) => [bar, followed])
+
+describe('a bar that the record of a Sankey says by hand', () => {
+  it('without one the layout names no bar by hand, and each column has its line along the flow', () => {
+    const laid = sankeyLaid(budget(), 'sk1')!
+    expect(laid.hand.size).toBe(0)
+    expect([...laid.columnLines]).toEqual([
+      [0, 8],
+      [1, 300],
+      [2, 592],
+    ])
+  })
+
+  it('stands as far from its laid place as the record says, and the ends of its bands with it', () => {
+    const plain = sankeyLaid(budget(), 'sk1')!
+    const doc = byHand(budget(), { Budget: { x: 90, z: 70 } })
+    const laid = sankeyLaid(doc, 'sk1')!
+    const moved = ({ x, z }: Vec2): Vec2 => ({ x: x + 90, z: z + 70 })
+    const was = plain.layout.bars.get('Budget')!
+    expect(laid.layout.bars.get('Budget')).toEqual({ ...was, ...moved(was) })
+    for (const [bar, place] of plain.layout.bars) if (bar !== 'Budget') expect(laid.layout.bars.get(bar)).toEqual(place)
+    for (const [band, place] of plain.layout.bands) {
+      expect(laid.layout.bands.get(band)).toEqual({ ...place, from: band.startsWith('e-Budget-') ? moved(place.from) : place.from, to: band.endsWith('-Budget') ? moved(place.to) : place.to })
+    }
+    expect([...laid.hand]).toEqual([['Budget', { laid: { x: was.x, z: was.z }, followed: true }]])
+    expect(laid.columnLines).toEqual(plain.columnLines)
+    expect(settledOf(doc, 'sk1')!.bars.get('Budget')).toEqual({ ...settledOf(budget(), 'sk1')!.bars.get('Budget')!, position: { x: 390, z: 270 } })
+  })
+
+  it('keeps the order of a column where its bars are laid: a bar by hand past its neighbours moves no other bar, in a second pass too', () => {
+    const doc = settledInto(budget())
+    const plain = settledOf(doc, 'sk1')!
+    // Food stands 300 further across, past Travel and Savings, as a hand left it there.
+    const held = byHand(across(doc, 'Food', 300), { Food: { z: 300 } })
+    const settled = settledOf(held, 'sk1')!
+    for (const [bar, lies] of plain.bars) expect(settled.bars.get(bar)).toEqual(bar === 'Food' ? { ...lies, position: { x: lies.position.x, z: lies.position.z + 300 } } : lies)
+    expect(settledOf(settledInto(held), 'sk1')).toEqual(settled)
+  })
+
+  it('is followed where its band keeps 24 of room along the flow, and not where it keeps less: the entry stays', () => {
+    expect(BY_HAND.clear).toBe(24)
+    // The east face of Budget lies at 308 and the west face of Rent at 584: 276 apart.
+    const rentAt = (x: number) => sankeyLaid(byHand(budget(), { Rent: { x, z: 40 } }), 'sk1')!
+    const plain = sankeyLaid(budget(), 'sk1')!
+    const rent = plain.layout.bars.get('Rent')!
+    expect(rentAt(-252).layout.bars.get('Rent')).toMatchObject({ x: 340, z: rent.z + 40 })
+    const near = rentAt(-252.01)
+    expect([...near.hand]).toEqual([['Rent', { laid: { x: 592, z: rent.z }, followed: false }]])
+    expect(near.layout).toEqual(plain.layout)
+    expect(near.sankey.hand).toEqual({ Rent: { x: -252.01, z: 40 } })
+  })
+
+  it('a place that is not followed changes no order either: the bar is read where it stands', () => {
+    const doc = settledInto(budget())
+    // 260 toward Budget leaves 16; were its 300 across still taken off, Food would be read above Rent.
+    expect(settledOf(byHand(doc, { Food: { x: -260, z: 300 } }), 'sk1')).toEqual(settledOf(doc, 'sk1'))
+  })
+
+  it('of two bars of a band only the one that was put toward the other loses its place, and then its other bands are asked again', () => {
+    // n0, n1 and n2 stand at 8, 300 and 592: each band has 276 of room.
+    expect(followed(byHand(chain(3, 0), { n0: { x: 250 }, n1: { x: 260 }, n2: { z: 15 } }))).toEqual([
+      // n1 leaves 16 before n2, which was not moved toward it: n1 alone goes back. Then n0 leaves 26 before n1.
+      ['n0', true],
+      ['n1', false],
+      ['n2', true],
+    ])
+    expect(followed(byHand(chain(3, 0), { n0: { x: 260 }, n1: { x: 260 }, n2: { x: -10 } }))).toEqual([
+      // n1 and n2 were put toward each other: both go back. Then n0 leaves 16 before n1 and goes back too.
+      ['n0', false],
+      ['n1', false],
+      ['n2', false],
+    ])
+    // Both moved the same way keep their room.
+    expect(followed(byHand(chain(3, 0), { n0: { x: 400 }, n1: { x: 400 }, n2: { x: 400 } })).every(([, stands]) => stands)).toBe(true)
+  })
+
+  it('a Sankey that is laid tighter than 24 is not made tighter, and a bar may be put away from its neighbour', () => {
+    const narrow = chain(5, 0)
+    narrow.sankeys = { sk1: { ...narrow.sankeys!.sk1, along: 80 } }
+    const tight = (hand: Record<ID, SankeyHand>): ArchDocument => byHand(narrow, hand)
+    // Five columns in a frame of 80: the columns stand 16 apart, as thick as a bar.
+    expect([...sankeyLaid(narrow, 'sk1')!.columnLines.values()]).toEqual([8, 24, 40, 56, 72])
+    expect(followed(tight({ n4: { x: 100 }, n0: { x: -100 } }))).toEqual([
+      ['n0', true],
+      ['n4', true],
+    ])
+    expect(followed(tight({ n3: { x: 5 } }))).toEqual([['n3', false]])
+    expect(followed(tight({ n3: { x: -5 } }))).toEqual([['n3', false]])
+  })
+
+  it('a band that goes back is not asked: it runs against the flow as it is laid', () => {
+    const ring = withBand(chain(3, 0), ['n2', 'n0', 5])
+    ring.edges['e-n2-n0'].back = true
+    expect(followed(byHand(ring, { n2: { x: 50 }, n0: { x: -50 } }))).toEqual([
+      ['n0', true],
+      ['n2', true],
+    ])
+  })
+
+  it('is as high as the record says, whatever its column, and a height alone moves nothing', () => {
+    const doc = chain(3, 40)
+    const plain = settledOf(doc, 'sk1')!
+    const tall = byHand(doc, { n0: { height: 2 }, n2: { height: 100_000 }, n1: { x: 300, height: 55.5 } })
+    const settled = settledOf(tall, 'sk1')!
+    expect([...settled.bars.values()].map((bar) => bar.size.height)).toEqual([2, 55.5, 100_000])
+    expect([...plain.bars.values()].map((bar) => bar.size.height)).toEqual([108, 68, 28])
+    // n1 would stand past n2: its place is not followed, and its height is.
+    expect(followed(tall)).toEqual([['n1', false]])
+    for (const [bar, lies] of plain.bars) expect(settled.bars.get(bar)!.position).toEqual(lies.position)
+  })
+
+  it('an entry of a shape that is no bar of the Sankey is not read as a bar', () => {
+    const laid = sankeyLaid(byHand(budget(), { Nowhere: { x: 50 }, toString: { x: 50 } }), 'sk1')!
+    expect(laid.hand.size).toBe(0)
+    expect(laid.layout).toEqual(sankeyLaid(budget(), 'sk1')!.layout)
+  })
+
+  /** One bar that feeds so many bars, each of which feeds one last bar: twice as many bands, in three columns. */
+  function fan(middles: number): ArchDocument {
+    const links = Array.from({ length: middles }, (_, at): Link[] => [
+      ['from', `m${at}`, 1],
+      [`m${at}`, 'to', 1],
+    ]).flat()
+    return withSankeyOf(createDocument('Fan'), links)
+  }
+
+  /** Every bar of a fan by hand: each middle bar is put too near the last, and the first too near the middle bars once they went back. */
+  const allByHand = (doc: ArchDocument): ArchDocument => byHand(doc, Object.fromEntries(Object.keys(doc.nodes).map((bar) => [bar, { x: bar === 'to' ? 5 : 270, z: 3 }])))
+
+  /** How often laying a Sankey reads a field of one of its connectors. */
+  function readsOfConnectors(doc: ArchDocument): number {
+    let reads = 0
+    const laid = sankeyLaid({ nodes: doc.nodes, edges: countingItems(doc.edges, () => reads++), sankeys: doc.sankeys }, 'sk1')!
+    expect(laid.bands).toHaveLength(Object.keys(doc.edges).length)
+    return reads
+  }
+
+  it('2,000 bands with every bar by hand: each band is read a few times more than without, however many lose their place', () => {
+    const [plain, half, whole] = [fan(1_000), allByHand(fan(500)), allByHand(fan(1_000))].map(readsOfConnectors)
+    expect(followed(allByHand(fan(1_000))).filter(([, stands]) => stands)).toEqual([['to', true]])
+    expect(whole).toBeLessThanOrEqual(2 * half)
+    expect(whole).toBeLessThanOrEqual(4 * plain)
+  })
+
+  // The quickest of a dozen runs on each side, and a bound of 12: laid twice, asked and moved is three to four times; an answer that grew by the square of the bands is a thousand.
+  itByTheClock('2,000 bands with every bar by hand take under 12 times as long to lay as without', () => {
+    const [plain, whole] = [fan(1_000), allByHand(fan(1_000))]
+    const lay = (doc: ArchDocument) => () => {
+      sankeysForgotten(doc)
+      return sankeyLaid(doc, 'sk1')
+    }
+    const [ofPlain, ofWhole] = [quickestOf(12, lay(plain), steadyMs), quickestOf(12, lay(whole), steadyMs)]
+    expect(ofWhole / ofPlain, `${ofWhole.toFixed(1)} ms against ${ofPlain.toFixed(1)} ms`).toBeLessThan(12)
   })
 })

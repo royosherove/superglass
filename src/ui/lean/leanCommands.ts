@@ -1,9 +1,11 @@
+import { flushSync } from 'react-dom'
 import { toast } from '../../commands/context'
 import { stripHidden } from '../../commands/defs/factory'
 import { FIND_A_COMMAND } from '../../commands/defs/help'
 import { forgetCommandMeta, splitDefs } from '../../commands/meta'
 import type { CommandDef } from '../../commands/meta'
-import { getCommand, layShapesDoor, registerCommands, shortcutLabel, singleKeysEnabled, unregisterCommands } from '../../commands/registry'
+import { runWithName } from '../../commands/palette/typedName'
+import { getCommand, layFindDoor, layShapesDoor, registerCommands, shortcutLabel, singleKeysEnabled, unregisterCommands } from '../../commands/registry'
 import {
   CLASSIC_BARS_SAYS,
   classicBarsAre,
@@ -11,6 +13,7 @@ import {
   LETTERS_RUN_SHORTCUTS,
   LETTERS_START_A_NAME,
   lettersDoNothing,
+  lettersOpenGoTo,
   lettersRunShortcuts,
   noLongerKept,
   staysOpen,
@@ -23,6 +26,8 @@ import { chooseTypedLetters, typedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
 import { classicBarsHere, placeNow, setClassicBars } from '../chrome/leanPlace'
 import { openShapes, placeLineStands } from '../chrome/leanStands'
+import { anyOnStage, BY_NAME } from '../connectTo/commands'
+import { BY_NAME_DIALOG } from '../connectTo/words'
 import { layLettersSay } from '../settings/typedLettersSay'
 import { sheetPage, sidePanelOnScreen } from '../sidePanel/away'
 import { pageName, panelName, placeName } from './moreRows'
@@ -61,7 +66,22 @@ function lettersSay(): string {
   const find = shortcutLabel(FIND_A_COMMAND)
   const single = getCommand('help.singleKeys')
   if (single && !singleKeysEnabled()) return lettersDoNothing(find, single.title)
-  return typedLetters() === 'shape' ? LETTERS_START_A_NAME : lettersRunShortcuts(find)
+  const letters = typedLetters()
+  if (letters === 'shape') return LETTERS_START_A_NAME
+  return letters === 'find' ? lettersOpenGoTo(BY_NAME_DIALOG, find) : lettersRunShortcuts(find)
+}
+
+/**
+ * The door of a letter typed on the drawing where letters find a shape: “Go to” opens with the letter in its
+ * field, and the answer says whether anything opened. The dialog is drawn before the door answers, round the
+ * whole call (the name is laid once the command has run): its field holds the letter and the keyboard is the
+ * dialog's, so the next key of a fast hand is the field's. Where no shape of the open diagram can be gone to, the
+ * letter opens the list of shapes as where letters add: no key is dead, and nothing is said at each letter.
+ */
+function goToByLetter(letter: string): boolean {
+  if (!anyOnStage()) return openShapes(letter)
+  flushSync(() => runWithName(BY_NAME, letter))
+  return useUI.getState().dialog === 'shapeByName'
 }
 
 function defs(): CommandDef[] {
@@ -134,7 +154,7 @@ function defs(): CommandDef[] {
       group: 'View',
       keywords: 'keys typing',
       run: () => {
-        chooseTypedLetters(typedLetters() === 'shape' ? 'shortcuts' : 'shape')
+        chooseTypedLetters(typedLetters() === 'shortcuts' ? 'shape' : 'shortcuts')
         toast(lettersSay())
       },
       checked: () => typedLetters() === 'shortcuts',
@@ -154,9 +174,10 @@ function follow(): void {
   }
 }
 
-/** Started once, as the folder's file loads: the commands follow the choice of interface from then on, a letter typed on the drawing has the door of the list of shapes, and the line "Typed letters" of Settings has who says what a letter does. */
+/** Started once, as the folder's file loads: the commands follow the choice of interface from then on, a letter typed on the drawing has the door of the list of shapes and the door of “Go to”, and the line "Typing on the drawing" of Settings has who says what a letter does. */
 export function startLeanCommands(): void {
   layShapesDoor(openShapes)
+  layFindDoor(goToByLetter)
   layLettersSay(lettersSay)
   follow()
   onShellChange(follow)

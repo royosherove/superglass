@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { KINDS } from '../../model/defaults'
+import { FREEHAND_FULL, freehandLoad, freehandPlan, freehandSet } from '../../freehand/on'
+import { createDocument, KINDS } from '../../model/defaults'
 import type { EdgeItem, NodeItem } from '../../model/types'
 import { parseDocument } from '../../model/validate'
 import { IMPORT_LIMITS } from '../limits'
@@ -8,17 +10,18 @@ import { importer } from './index'
 import { EXCALIDRAW_LIMITS } from './limits'
 import { arrow, box, bytesOf, frame, scene, shape, text } from './testing/file'
 import type { Element } from './testing/file'
+import { sample } from './testing/sample'
 
 afterEach(() => vi.restoreAllMocks())
 
 const read = (written: string, name = 'plan.excalidraw'): ReturnType<typeof importer.read> => importer.read(bytesOf(written), name)
 
 /** The diagram of a file that is opened: its shapes, its lines, and the count of each kind that was left out. */
-async function opened(written: string): Promise<{ nodes: NodeItem[]; edges: EdgeItem[]; left: Record<string, number>; said: string }> {
+async function opened(written: string): Promise<{ nodes: NodeItem[]; edges: EdgeItem[]; left: Record<string, number>; said: string; set: string }> {
   const answer = await read(written)
   if ('refused' in answer) throw new Error(`refused: ${answer.refused.kind}`)
   expect(parseDocument(JSON.parse(JSON.stringify(answer.doc))).warnings).toEqual([])
-  return { nodes: Object.values(answer.doc.nodes), edges: Object.values(answer.doc.edges), left: Object.fromEntries(answer.leftOut.map(({ kind, count }) => [kind, count])), said: JSON.stringify(answer) }
+  return { nodes: Object.values(answer.doc.nodes), edges: Object.values(answer.doc.edges), left: Object.fromEntries(answer.leftOut.map(({ kind, count }) => [kind, count])), said: JSON.stringify(answer), set: answer.doc.settings.shapeTheme }
 }
 
 const drawn = (...elements: Element[]): ReturnType<typeof opened> => opened(scene(elements))
@@ -298,5 +301,124 @@ describe('what an Excalidraw file cannot do', () => {
       ['links', '1 link', '3 links'],
       ['merged', '1 group inside a group, merged into it', '3 groups inside groups, merged into them'],
     ])
+  })
+})
+
+/** The set whose lines are drawn by hand, and the set of a new diagram. */
+const BY_HAND = freehandSet()
+const USUAL = createDocument().settings.shapeTheme
+
+/** The same elements, each with that roughness. */
+const withRoughness = (roughness: unknown, ...elements: Element[]): Element[] => elements.map((element) => ({ ...element, roughness }))
+const rough = (...elements: Element[]): Element[] => withRoughness(1, ...elements)
+const ruled = (...elements: Element[]): Element[] => withRoughness(0, ...elements)
+
+/** Two boxes and an arrow whose roughness is that text of the file, written as it stands. */
+const saying = (roughness: string): string => scene(withRoughness('WRITTEN', box('a', 0, 0), box('b', 300, 0), arrow('ab', 'a', 'b'))).split('"WRITTEN"').join(roughness)
+
+/** The answer to a file as text, the same at every reading: the ids that are made anew each time are numbered. */
+async function steadyOf(written: string): Promise<string> {
+  const answer = await read(written)
+  if ('refused' in answer) throw new Error(`refused: ${answer.refused.kind}`)
+  const fresh = [answer.doc.id, ...answer.doc.layers.map((layer) => layer.id)]
+  return fresh.reduce((text, id, at) => text.split(id).join(`fresh${at}`), JSON.stringify(answer))
+}
+
+/** That text as one print. */
+const printOf = async (written: string): Promise<string> => createHash('sha256').update(await steadyOf(written)).digest('hex')
+
+/** One of everything that the reader reads: every kind of shape, a zone by a frame and one by what it holds, a group, arrows of every way, and what is left out. */
+const EVERYTHING: Element[] = [
+  frame('f', 'Stage one', -100, -100, 900, 500),
+  box('around', 0, 0, { width: 500, height: 300 }),
+  box('in', 100, 100, { groupIds: ['inner', 'outer'] }),
+  box('soft', 300, 100, { roundness: { type: 3 }, groupIds: ['outer'], angle: Math.PI / 2 }),
+  shape('ellipse', 'e', 1000, 0),
+  shape('diamond', 'd', 1300, 0, { link: 'https://one.example/d' }),
+  shape('stickynote', 's', 1600, 0),
+  shape('image', 'p', 1000, 300),
+  shape('embeddable', 'w', 1300, 300),
+  text('label', 'Billing', { containerId: 'e' }),
+  text('loose', 'A remark', { x: 1600, y: 300 }),
+  arrow('ed', 'e', 'd', { strokeStyle: 'dashed', elbowed: true }),
+  arrow('ds', 'd', 's', { startArrowhead: 'bar', endArrowhead: 'crowfoot_many', roundness: { type: 2 } }),
+  arrow('near', 'p', null, { x: 1160, y: 340, points: [[0, 0], [135, 0]] }),
+  arrow('far', 'p', null, { x: 1160, y: 340, points: [[0, 0], [70, 900]] }),
+  text('then', 'then', { containerId: 'ed' }),
+  shape('line', 'l', 0, 600, { points: [[0, 0], [90, 0]] }),
+  shape('freedraw', 'h', 0, 700, { points: [[0, 0], [1, 1]] }),
+]
+
+describe('which icon set a drawing opens in', () => {
+  it('opens a drawing whose shapes and arrows are all rough in the set whose lines are drawn by hand', async () => {
+    const { set } = await drawn(...rough(box('a', 0, 0), box('b', 300, 0), arrow('ab', 'a', 'b')))
+    expect([BY_HAND === null, set]).toEqual([false, BY_HAND])
+  })
+
+  it.each([
+    ['the sample of the reader', JSON.parse(new TextDecoder().decode(sample.bytes)).elements as Element[], '1538a00b7d6c36c301f9d831d8d9b06f159c07001cfdf854991dd07d44f507b2'],
+    ['one of everything', EVERYTHING, 'f2b3b53e9ee36271eda5cb1921580db65059fe9bbe31e6b75bf0fbe81fa7d462'],
+  ])('opens %s, ruled, as it opened before a roughness was read', async (_name, elements, print) => {
+    expect(await printOf(scene(ruled(...elements)))).toBe(print)
+  })
+
+  it('writes nothing of an element into the diagram: a rough drawing differs from the same drawing ruled by its set alone', async () => {
+    const [byHand, exact] = await Promise.all([rough(...EVERYTHING), ruled(...EVERYTHING)].map((elements) => steadyOf(scene(elements))))
+    expect([byHand === exact, byHand.includes('roughness')]).toEqual([false, false])
+    expect(byHand.split(`"shapeTheme":"${BY_HAND}"`).join(`"shapeTheme":"${USUAL}"`)).toBe(exact)
+  })
+
+  it.each(['1', '0.5', '2', '1e308', '1.7976931348623157e308', '"rough"', '"0"', '{}', '{"valueOf":0}', '[0]', 'true', 'false', 'null'])('counts an element whose roughness is written as %s as rough', async (written) => {
+    expect((await opened(saying(written))).set).toBe(BY_HAND)
+  })
+
+  it.each(['0', '-0', '0.49', '0.49999999999999994', '5e-324', '-1', '-1e308', '1e999', '-1e999'])('counts an element whose roughness is written as %s as ruled', async (written) => {
+    expect((await opened(saying(written))).set).toBe(USUAL)
+  })
+
+  it('refuses a file that writes a roughness that is no value of a file, as damaged', async () => {
+    expect(await Promise.all(['NaN', 'Infinity', 'undefined', '0x1', '1e'].map((written) => refused(saying(written))))).toEqual(Array.from({ length: 5 }, () => ({ kind: 'damaged' })))
+  })
+
+  it('counts every element as rough in a file that writes no roughness', async () => {
+    expect((await drawn(box('a', 0, 0), box('b', 300, 0), arrow('ab', 'a', 'b'))).set).toBe(BY_HAND)
+  })
+
+  it('opens a drawing that is rough by exactly half as before, and one that is rough by one element more in the set by hand', async () => {
+    const half = [...rough(box('a', 0, 0), arrow('ab', 'a', 'b')), ...ruled(box('b', 300, 0), box('c', 600, 0))]
+    expect([(await drawn(...half)).set, (await drawn(...half, ...rough(shape('ellipse', 'd', 900, 0)))).set]).toEqual([USUAL, BY_HAND])
+  })
+
+  it('gives a frame no say: two rough boxes in two ruled frames open in the set by hand, and frames alone open as before', async () => {
+    const frames = ruled(frame('f', 'One', 0, 0, 400, 300), frame('g', 'Two', 1000, 0, 400, 300))
+    expect([(await drawn(...frames, ...rough(box('a', 100, 100), box('b', 1100, 100)))).set, (await drawn(...withRoughness(2, frame('f', 'One', 0, 0, 400, 300)))).set]).toEqual([BY_HAND, USUAL])
+  })
+
+  it('gives no say to what becomes no shape and no arrow: a label, a text with no words, a line, a drawing by hand, a deleted element', async () => {
+    const silent = rough(text('t', 'Billing', { containerId: 'a' }), text('none', ' ', { x: 900 }), shape('line', 'l', 0, 200), shape('freedraw', 'h', 0, 300), box('gone', 600, 0, { isDeleted: true }), shape('laser', 'x', 0, 400))
+    expect((await drawn(...ruled(box('a', 0, 0), box('b', 300, 0)), ...rough(arrow('ab', 'a', 'b')), ...silent)).set).toBe(USUAL)
+  })
+
+  it('counts an arrow that ends on no shape, a picture and a loose text as it counts a box', async () => {
+    const counted = rough(arrow('far', null, null, { x: 0, y: 900, points: [[0, 0], [70, 300]] }), shape('image', 'p', 300, 0), text('t', 'A remark', { x: 600 }))
+    expect((await drawn(...ruled(box('a', 0, 0), box('b', 0, 300)), ...counted)).set).toBe(BY_HAND)
+  })
+
+  it('reads a roughness of hostile text as no number, and keeps none of it', async () => {
+    const marks = String.fromCodePoint(0x202e, 0x3c, 0x73, 0x76, 0x67, 0x3e, 0x0, 0xfeff)
+    const long = String.fromCodePoint(0x5a).repeat(100_000)
+    const key = String.fromCodePoint(0x5f, 0x5f, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x5f, 0x5f)
+    const answers = await Promise.all([marks, long, JSON.parse(`{"${key}":{"roughness":0},"constructor":0}`)].map((roughness) => drawn(...withRoughness(roughness, box('a', 0, 0), box('b', 300, 0)))))
+    expect(answers.map(({ set, said }) => [set, said.includes('svg'), said.includes(long.slice(0, 9)), said.includes('constructor')])).toEqual(Array.from({ length: 3 }, () => [BY_HAND, false, false, false]))
+  })
+
+  it('opens a file of the most shapes and the most arrows, all rough, in the set by hand, under the plan that its weight gives any drawing', async () => {
+    const most = IMPORT_LIMITS.ofEach
+    const shapes = Array.from({ length: most }, (_, at) => shape('ellipse', `s${at}`, (at % 40) * 4000, Math.floor(at / 40) * 3000))
+    const arrows = Array.from({ length: most }, (_, at) => arrow(`a${at}`, `s${at}`, `s${(at + 41) % most}`))
+    const answer = await read(scene(withRoughness(2, ...shapes, ...arrows)))
+    if ('refused' in answer) throw new Error(`refused: ${answer.refused.kind}`)
+    const load = freehandLoad(answer.doc)
+    expect([answer.doc.settings.shapeTheme, load.all > FREEHAND_FULL, freehandPlan(answer.doc.settings, load)]).toEqual([BY_HAND, true, { passes: 1, every: false, hatch: false }])
   })
 })

@@ -178,6 +178,29 @@ describe('a first row and the numbers of rows', () => {
   })
 })
 
+describe('a name that holds half of a pair of surrogates', () => {
+  const HALF = of(0xd800)
+  const AMPERSAND = of(0x26)
+  const cell = (words: string): string => tag('td', words)
+  const NAMES = [
+    { from: 'n', to: 'b', value: 1 },
+    { from: 'c', to: 'd', value: 2 },
+  ]
+
+  it.each([
+    ['said by a mark of tags', tag('table', tag('tr', cell(`n${AMPERSAND}#xD800;`) + cell('b') + cell('1')) + tag('tr', cell('c') + cell('d') + cell('2')))],
+    ['said by a mark of JSON', `[["n${of(0x5c)}ud800", "b", 1], ["c", "d", 2]]`],
+    ['between commas', `n${HALF},b,1\nc,d,2`],
+  ])('%s is read without the half', (_how, text) => {
+    expect(tableOf(text).rows).toEqual(NAMES)
+  })
+
+  it('keeps a whole pair in a name', () => {
+    const pair = of(0x1f600)
+    expect(tableOf(`n${pair},b,1\nc,d,2`).rows[0].from).toBe(`n${pair}`)
+  })
+})
+
 describe('a row that is no row of the table', () => {
   const total = (...cells: string[]): Cells[] => [...cellsIn(), cells]
 
@@ -190,6 +213,14 @@ describe('a row that is no row of the table', () => {
     const read = tableOf(text)
     expect(read.rows).toEqual(BUDGET_ROWS)
     expect(read.leftOut).toEqual([{ line, fault: 'total' }])
+  })
+
+  it.each([
+    ['between box lines', ['│ a │ b │ 1 │', '│ c │ d │ 2 │', '│ **Total** │ │ 3 │']],
+    ['between commas', ['a,b,1', 'c,d,2', '__Total__,,3']],
+  ])('leaves a row of totals in strong letters %s out as a total', (_form, written) => {
+    const read = tableOf(written.join('\n'))
+    expect([read.rows.length, read.leftOut]).toEqual([2, [{ line: 3, fault: 'total' }]])
   })
 
   it('keeps a bar that is named Total where the row names two bars', () => {

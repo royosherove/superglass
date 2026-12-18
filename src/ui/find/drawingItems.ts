@@ -5,6 +5,7 @@ import { rowSays } from '../../find/words'
 import type { RowSays } from '../../find/words'
 import { layerById } from '../../model/layers'
 import type { ArchDocument, ID } from '../../model/types'
+import { isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { keptFromHand } from '../connectTo/reach'
 import { outOfReach } from '../connectTo/words'
@@ -58,8 +59,8 @@ export function reachOf(doc: ArchDocument): Reach {
  * room, where a going selects nothing; and never a shape of a hidden layer, or one that a person's "Show only" left out.
  */
 export function leftOutByThePhase(kept: Obstacle | null, id: ID): boolean {
-  const { shownBy, shownNodeIds, presenting } = useUI.getState()
-  return kept === 'away' && shownBy === 'phase' && !presenting && shownNodeIds !== null && !shownNodeIds.includes(id)
+  const { shownBy, presenting } = useUI.getState()
+  return kept === 'away' && shownBy === 'phase' && !presenting && !isNodeShown(id)
 }
 
 /** Whether an item cannot be gone to: it is not on the stage (a hidden layer, left out by "Show only"), but for what the phase in hand leaves out. */

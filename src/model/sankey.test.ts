@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { sourcesOf } from '../testing/imports'
 import { createDocument, createEdge } from './defaults'
 import { contentOf } from './diagrams'
-import { SANKEY_LIMITS, amountSaid, bandsOf, barAmounts, barsOf, createSankey, framesNamed, isBand, patchedSankey, readSankeys, sankeyOf, sankeysHeld, sankeysMadeTrue, sankeysOf, withSankey, withoutSankeys } from './sankey'
+import { SANKEY_LIMITS, amountSaid, asPlainConnector, bandsOf, barAmounts, barsOf, createSankey, framesNamed, isBand, isBandBow, patchedSankey, readSankeys, sankeyOf, sankeysHeld, sankeysMadeTrue, sankeysOf, withSankey, withoutSankeys } from './sankey'
 import type { Link } from './testing/sankeys'
 import { band, budget, sankeyRecord, withSankeyOf } from './testing/sankeys'
 import type { ArchDocument, EdgeItem, Sankey } from './types'
@@ -153,6 +153,37 @@ describe('a patched Sankey', () => {
     const doc = budget()
     expect(patchedSankey(doc, 'sk1', { ...patch, style: 'paper' })).toBeNull()
     expect(doc.sankeys?.sk1).toEqual(sankeyRecord())
+  })
+
+  it('keeps the bars by hand of the record, which no patch sets', () => {
+    const hand = { Rent: { x: 90, z: 70 }, Food: { height: 60 } }
+    const doc = withSankey(budget(), { ...sankeyRecord(), hand })
+    expect(patchedSankey(doc, 'sk1', { fall: 40, columns: { Rent: 2 } })).toEqual({ ...sankeyRecord(), fall: 40, columns: { Rent: 2 }, hand })
+    expect(patchedSankey(doc, 'sk1', { fall: 0 })).toBe(doc.sankeys?.sk1)
+  })
+
+  it.each<[string, unknown]>([
+    ['no entry', {}],
+    ['an entry that says nothing', { Rent: {} }],
+    ['nought along the flow', { Rent: { x: 0, z: 5 } }],
+    ['a place past its bound', { Rent: { z: SANKEY_LIMITS.hand + 1 } }],
+    ['a height under the least', { Rent: { height: 1 } }],
+    ['a key that is none of a bar by hand', { Rent: { x: 5, bow: 2 } }],
+    ['what is no number', { Rent: { x: Number.NaN } }],
+    ['a list', [{ x: 5 }]],
+  ])('a record whose "hand" holds %s is no Sankey of the diagram', (_why, hand) => {
+    const doc = budget()
+    doc.sankeys = { sk1: { ...sankeyRecord(), hand: hand as never } }
+    expect(sankeysOf(doc)).toEqual([])
+  })
+
+  it('a new Sankey says its bars by hand without nought and without an empty entry, and none where a value breaks its bound', () => {
+    const frame = { at: { x: 0, z: 0 }, along: 600, across: 400 }
+    const made = createSankey(createDocument('New'), { id: 'sk1', ...frame, hand: { a: { z: 0, x: 5, height: 60 }, b: { x: 0 }, c: {} } })
+    expect(made?.hand).toEqual({ a: { x: 5, height: 60 } })
+    expect(Object.keys(made!.hand!.a)).toEqual(['x', 'height'])
+    expect(createSankey(createDocument('New'), { id: 'sk1', ...frame, hand: { a: { x: 0 } } })).not.toHaveProperty('hand')
+    expect(createSankey(createDocument('New'), { id: 'sk1', ...frame, hand: { a: { x: 50_000 } } })).toBeNull()
   })
 
   it('is the record itself where the patch says what stands, and none where there is no such Sankey', () => {
@@ -367,5 +398,43 @@ describe('the key of the file', () => {
     const walked = ['src', 'server', 'cli', 'mcp', 'e2e'].flatMap(sourcesOf).filter((file) => !file.includes('/testing/'))
     expect(walked.length).toBeGreaterThan(1000)
     expect(walked.filter((file) => reads.test(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')))).toEqual(['src/model/sankey.ts', 'src/model/validate.ts'])
+  })
+})
+
+describe('the bend of a band', () => {
+  const FARTHEST = SANKEY_LIMITS.frameMost
+
+  it('reaches as far as the longest frame, each way', () => {
+    expect([FARTHEST, -FARTHEST, 40, -0.5, Number.MIN_VALUE].map(isBandBow)).toEqual([true, true, true, true, true])
+  })
+
+  it.each<[string, unknown]>([
+    ['nought', 0],
+    ['nought below nought', -0],
+    ['a number past the bound', FARTHEST + 0.01],
+    ['a number past the bound the other way', -FARTHEST - 0.01],
+    ['no number', Number.NaN],
+    ['a number without end', Number.POSITIVE_INFINITY],
+    ['a number without end the other way', Number.NEGATIVE_INFINITY],
+    ['a text', '40'],
+    ['a number of another kind', 40n],
+    ['a list', [40]],
+    ['nothing', null],
+    ['left out', undefined],
+  ])('%s is no bend', (_what, value) => {
+    expect(isBandBow(value)).toBe(false)
+  })
+
+  it('a band that is made a plain connector says no bend, and keeps its amount', () => {
+    const bent: EdgeItem = { ...band('sk1', ['Salary', 'Budget', 80]), back: true, bow: 40 }
+    const { sankey: _sankey, ...plain } = band('sk1', ['Salary', 'Budget', 80])
+    expect(asPlainConnector(bent)).toEqual(plain)
+    expect(bent.bow).toBe(40)
+  })
+
+  it('the bands of a Sankey that is taken away say no bend', () => {
+    const doc = budget()
+    for (const edge of Object.values(doc.edges)) edge.bow = 40
+    expect(Object.values(withoutSankeys(contentOf(doc), ['sk1']).edges).filter((edge) => 'bow' in edge)).toEqual([])
   })
 })

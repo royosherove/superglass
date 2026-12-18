@@ -3,6 +3,7 @@ import { resolveEdgeFlow, resolveNodeSim } from '../model/defaults'
 import { diagramAsDocument, flattenToRoot, subDiagramsOf } from '../model/diagrams'
 import { footprintBounds } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
+import { readSankeys } from '../model/sankey'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, NodeItem, Vec2 } from '../model/types'
 import { nameBox, nameOnStage } from '../scene/nodes/labelLayout'
 
@@ -25,6 +26,15 @@ export interface DiagramView {
   diagramId: ID | null
   name: string
   doc: ArchDocument
+}
+
+/**
+ * Which shapes of a diagram its Sankeys place: their bars. A bar stands where its Sankey lays it, to a
+ * hundredth, and its name lies beside it, so it is asked for no grid and for no room for a name on its face.
+ */
+export function placedBySankey(content: Pick<DiagramContent, 'nodes' | 'edges' | 'sankeys'>): (node: NodeItem) => boolean {
+  const read = readSankeys(content)
+  return (node) => read.sankeyOfBar(node.id) !== undefined
 }
 
 /** The root diagram and every sub-diagram of a document, the root first. */

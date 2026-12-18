@@ -9,7 +9,8 @@ import { framingIsAutomatic, roomBesideOver } from './Rig'
  * and a mark that is under the dialog or off the stage is on something nobody sees. The move is the camera's
  * least one (`fit` with `least`), into the part of the stage the dialog leaves free (`freeBeside`): a shape
  * that is in view there moves nothing. While the framing is the automatic one the rest of the drawing comes
- * with it, once, and goes back when the dialog has gone; a view a person placed stays where the mark left it.
+ * with it, once, and goes back when the dialog has gone. A view a person placed is kept before the first mark
+ * moves it and comes back when the dialog goes with nothing chosen; a choice leaves it where the mark brought it.
  */
 
 /**
@@ -19,6 +20,25 @@ import { framingIsAutomatic, roomBesideOver } from './Rig'
  * row, so each row it stops on is shown.
  */
 export const MARK_RESTS = 250
+
+/**
+ * What the marks of the dialog that hangs over the stage do with a view a person placed: nothing so far;
+ * `kept`, the camera keeps it to give it back (`CameraApi.keepView`); `left`, it stays wherever it is taken.
+ */
+let placedView: 'asItWas' | 'kept' | 'left' = 'asItWas'
+
+/**
+ * Keeps the view a person placed before the dialog's first mark moves it. Once for a dialog: where the camera
+ * cannot keep it now (a move of the person's still runs, the playback holds the camera) or the person takes
+ * the camera meanwhile, no later mark keeps one, which would be a view that a mark left.
+ */
+function keepPlacedView(): void {
+  if (placedView !== 'asItWas' || framingIsAutomatic()) return
+  const taken = (): void => {
+    placedView = 'left'
+  }
+  placedView = bridge.camera?.keepView?.(taken) ? 'kept' : 'left'
+}
 
 /** Brings a shape into the part of the stage that `hung`, a dialog of the page, leaves free. Nothing where there is no dialog or no stage. */
 export function showBeside(id: ID, hung: Element | null): void {
@@ -31,8 +51,20 @@ export function showBeside(id: ID, hung: Element | null): void {
  * @returns what calls it off: the mark has gone on, or the dialog has closed
  */
 export function showBesideSoon(id: ID, hung: () => Element | null): () => void {
-  const rested = setTimeout(() => showBeside(id, hung()), MARK_RESTS)
+  const rested = setTimeout(() => {
+    keepPlacedView()
+    showBeside(id, hung())
+  }, MARK_RESTS)
   return () => clearTimeout(rested)
+}
+
+/**
+ * A shape was chosen in the dialog, which says so before it closes: the view stays where the mark brought it,
+ * the person's from here, and is not given back when the dialog has gone.
+ */
+export function viewStays(): void {
+  if (placedView === 'kept') bridge.camera?.forgetKeptView?.()
+  placedView = 'left'
 }
 
 /**
@@ -44,5 +76,13 @@ export function restBeside(id: ID, hung: Element | null): void {
   if (!framingIsAutomatic()) showBeside(id, hung)
 }
 
-/** The dialog has gone: the room the automatic framing made beside it is given back (`roomBesideOver` of the rig). */
-export const besideOver = roomBesideOver
+/**
+ * The dialog has gone. With nothing chosen, the view a person placed comes back by the camera's own way home,
+ * which is no move where no mark moved it; the room the automatic framing made beside the dialog is given back
+ * (`roomBesideOver` of the rig).
+ */
+export function besideOver(): void {
+  if (placedView === 'kept') void bridge.camera?.giveViewBack?.()
+  placedView = 'asItWas'
+  roomBesideOver()
+}

@@ -831,7 +831,7 @@ its kind's; `form`, `dot | diamond | triangle`, in place of the usual tile. In B
 colour; where data starts at two or more shapes, a starting shape with no `mark` colours its dots by itself and the
 file says nothing of it), `locked`, `state` (a short word of your own on where the shape stands, 24 characters
 at the most: `planned`, `built`, `tested`, `open`, `closed` or any other; one line: where a line break, a tab or a
-control character was sent, a warning says the state that is kept. It is kept in the file, read by rules and by show-only, said in the outline, and drawn as a small mark at the bottom left of the shape: on the stage and in a picture of it wherever the shape is not too small on the screen (zoomed far out the mark is left out), and in SVG and PDF; slides and the 3D model file do not carry it), `accountId` (for an account zone, a shape whose concept is `cloud-account` or `aws-account`: the id of the account that the zone stands for, as text in quotes such as `"123456789012"`, 40 characters at the most. A number is refused, since an id may begin with 0, and so is an id on a shape of another concept: give the concept with it. It is one line, as a state is. It is kept in the file, said in the outline and drawn as a second line under the name of the zone: on the stage, in a picture of it, and in SVG, PDF and slides. An id that is too long for the row of the zone's title ends in "…"), `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`,
+control character was sent, a warning says the state that is kept. It is kept in the file, read by rules and by show-only, said in the outline, and drawn as a small mark at the bottom left of the shape: on the stage and in a picture of it wherever the shape is not too small on the screen (zoomed far out the mark is left out), and in SVG, PDF, slides and the 3D model file), `accountId` (for an account zone, a shape whose concept is `cloud-account` or `aws-account`: the id of the account that the zone stands for, as text in quotes such as `"123456789012"`, 40 characters at the most. A number is refused, since an id may begin with 0, and so is an id on a shape of another concept: give the concept with it. It is one line, as a state is. It is kept in the file, said in the outline and drawn as a second line under the name of the zone: on the stage, in a picture of it, and in SVG, PDF and slides. An id that is too long for the row of the zone's title ends in "…"), `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`,
 `phase`, `until` (below), `id`.
 
 `phase` and `until` say the [phases](phases.md) of the shape: the phase it comes in with and the phase it is gone
@@ -1436,8 +1436,9 @@ colour swatch whose "Auto" is the usual colour.
 connectors of one colour, width and dash between the same two zones, or the same two shapes, draw together, run
 side by side and part again. `false` draws every connector alone again and leaves no key in the file. Nothing
 is written on a connector, and the answer says what is drawn now. Where `true` turns it on and no bundle is
-drawn, the answer says "Bundling is on." and then why in one sentence: for example that no connector is curved,
-that the connectors keep bend points, or that two zones stand too close together. A connector whose line in
+drawn, the answer says "Bundling is on.", then "Nothing else changed in the file." where the operation asked
+for nothing else, and ends with why in one sentence: for example that no connector is curved, that the
+connectors keep bend points, or that two zones stand too close together. A connector whose line in
 the bundle would pass over a shape, on any layer, or whose text would land on a shape, stays out of the bundle.
 In the app it is the command "Bundle curved connectors" in the list of commands, which says the same sentence.
 `check` reads a bundled connector as it is drawn: `through` follows its line along the bundle and `label`
@@ -1695,6 +1696,9 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   layout arranges move as one and keep their arrangement, where they stand in one zone or in none; with `shapes`,
   a shape of the group that the list does not name stays where it is. A group with a locked shape stays where it
   is.
+- The bars of a Sankey are left where the Sankey lays them, whichever strategy is asked and with `force` too, and
+  so is a group that holds a bar. The other shapes are arranged clear of the frame of the Sankey, and a warning
+  counts what was left: `left the bars of Sankeys where their Sankeys lay them (bars: 5, Sankeys: 1).`
 - Connectors of shapes that moved start again from automatic sides (as their bend points are dropped; a connector
   from such a shape to itself too gives up its sides and its bend points, which the app's own arrangement carries), and
   those whose automatic route would cross a shape, run along an unrelated connector, or come round a corner into

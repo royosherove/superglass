@@ -9,10 +9,13 @@ import { allSlots } from '../definition/needs'
 import { NeedsBody } from '../definition/NeedsPart'
 import { foldTitle } from '../decisions/words'
 import { SECTION } from '../explain/words'
+import { hasSheet } from '../sankeySheet/rows'
+import { BarAmounts } from '../sankeySheet/SankeySheet'
+import { AMOUNTS } from '../sankeySheet/words'
 import { AboutBody, DecisionsBody, ExplainBody, FileBody, FlowBody, InsideBody, LinkedBody, RunBody } from './partBodies'
 import type { BodyProps } from './partBodies'
-import { PART, PART_TITLE } from './partNames'
-import type { PartId } from './partNames'
+import { drawnBy, PART, PART_TITLE } from './partNames'
+import type { PartId, PartView } from './partNames'
 import { Geometry, Placement, ShapeColours, ShapeIdentity } from './shapeBodies'
 
 /**
@@ -21,7 +24,8 @@ import { Geometry, Placement, ShapeColours, ShapeIdentity } from './shapeBodies'
  * fields are, and draws its own frame round them (sections that fold; tabs), each part's fields through `PartBody`
  * (PartBody.tsx). So a field that is added to a part, or a part that is added here, is in both views or in
  * neither (shapeParts.test.tsx holds the two equal), but for the row "State" under the name, which the right bar
- * alone has.
+ * alone has, and for a part that names its one view (`only`): the amounts of a bar of a Sankey, which the dialog
+ * alone draws.
  */
 
 /** What both views know of the selection the parts are about. */
@@ -43,6 +47,8 @@ export interface ShapePart {
   shows: (selection: PartSelection, doc: ArchDocument) => boolean
   /** Its fields with no frame: no title, no fold, no panel round them (shapeBodies.tsx; partBodies.tsx where they stand in another folder). */
   Body: ComponentType<BodyProps>
+  /** The one view that draws it, where the other does not. */
+  only?: PartView
 }
 
 /** Shapes alone are selected. */
@@ -75,17 +81,19 @@ export const SHAPE_PARTS: readonly ShapePart[] = [
   { id: PART.placement, title: PART_TITLE.placement, shows: alone, Body: Placement },
   // AI factory has no trace of the data flow, as Basic has none of a run.
   { id: PART.flow, title: PART_TITLE.flow, shows: (selection) => alone(selection) && !selection.factory, Body: FlowBody },
+  // A sheet is the size of the dialog: the right bar keeps to what it showed of a bar.
+  { id: PART.amounts, title: AMOUNTS, shows: (selection, doc) => single(selection) && hasSheet(doc, { of: 'bar', id: selection.ids[0] }), Body: BarAmounts, only: 'dialog' },
 ]
 
-/** The parts that are there for the selection, by id, in the list's order; none where no shape is selected. */
-export function partsShown(selection: PartSelection, doc: ArchDocument): PartId[] {
+/** The parts that a view draws for the selection, by id, in the list's order; none where no shape is selected. */
+export function partsShown(selection: PartSelection, doc: ArchDocument, view: PartView = 'bar'): PartId[] {
   if (selection.nodes.length === 0) return []
-  return SHAPE_PARTS.filter((part) => part.shows(selection, doc)).map((part) => part.id)
+  return SHAPE_PARTS.filter((part) => drawnBy(view, part.only) && part.shows(selection, doc)).map((part) => part.id)
 }
 
 /** The same for a component, which is drawn again only when a part comes or goes. */
-export function usePartsShown(selection: PartSelection): ReadonlySet<PartId> {
-  const said = useDoc((s) => partsShown(selection, s.doc).join(' '))
+export function usePartsShown(selection: PartSelection, view: PartView = 'bar'): ReadonlySet<PartId> {
+  const said = useDoc((s) => partsShown(selection, s.doc, view).join(' '))
   return new Set(SHAPE_PARTS.map((part) => part.id).filter((id) => said.split(' ').includes(id)))
 }
 

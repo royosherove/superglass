@@ -8,7 +8,7 @@ import { BUILT_IN_SCENARIOS, hasLoad, isTour, resolveEdgeFactory, resolveNodeFac
 import { footprintBounds } from '../model/geometry'
 import type { ArchDocument, DiagramContent, FactoryRun, ID, LinkRole, NodeItem, Scenario, ScenarioStep } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
-import { captionCrossings, everyDiagram, explodingProblems, missedBends, obstructedConnectors, overlappingShapes, plannedRoute, slantedConnectors } from './quality'
+import { captionCrossings, everyDiagram, explodingProblems, missedBends, obstructedConnectors, overlappingShapes, placedBySankey, plannedRoute, slantedConnectors } from './quality'
 import type { DiagramView, PlanRoute } from './quality'
 
 /**
@@ -72,8 +72,9 @@ const turnedAsItMay = (node: NodeItem): boolean => node.rotation === 0 || (node.
 
 function onTheGrid(doc: ArchDocument): string[] {
   const out: string[] = []
+  const bar = placedBySankey(doc)
   for (const node of Object.values(doc.nodes)) {
-    if (offGrid(node.position.x, 20) || offGrid(node.position.z, 20)) out.push(`${node.id} is off the grid of 20.`)
+    if (!bar(node) && (offGrid(node.position.x, 20) || offGrid(node.position.z, 20))) out.push(`${node.id} is off the grid of 20.`)
     if (!turnedAsItMay(node) || node.lift !== 0) out.push(`${node.id} is turned or lifted.`)
   }
   for (const edge of Object.values(doc.edges)) {

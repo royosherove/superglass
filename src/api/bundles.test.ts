@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { getRoutes, laysCable } from '../geometry/routing'
 import { createDocument } from '../model/defaults'
@@ -158,5 +159,10 @@ describe('setSettings "bundles": curved connectors that look alike run side by s
     expect(describeChanges(off, on)).toEqual(['curved connectors are now bundled'])
     expect(describeChanges(on, off)).toEqual(['curved connectors are no longer bundled'])
     expect(describeChanges(on, after(on, { bundles: true }))).toEqual([])
+  })
+
+  it('the page of the API says the answer of a turn on that draws no bundle as it is given: the two sentences by their words, then why', () => {
+    const page = readFileSync(new URL('../../docs/api.md', import.meta.url), 'utf8').replace(/\s+/g, ' ')
+    expect(page).toContain(`the answer says "${ON_ONLY}", then "${ALONE}" where the operation asked for nothing else, and ends with why in one sentence`)
   })
 })

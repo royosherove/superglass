@@ -4,8 +4,9 @@ import { leanInUse } from './shellChoice'
 
 /**
  * What a typed letter does on the drawing in the simple UI (UI-v2), as this browser keeps a person's
- * choice of it: it starts the name of a shape (`shape`), or it runs its shortcut (`shortcuts`). The plain word is
- * kept under one key of the simple UI's own, and nothing at the default. It is theirs and not the drawing's: no
+ * choice of it: it starts the name of a shape to add (`shape`), it starts the name of a shape of the drawing to go
+ * to (`find`), or it runs its shortcut (`shortcuts`). The plain word is kept under one key of the simple UI's own,
+ * and nothing at the default; a word that is none of the three reads as the default. It is theirs and not the drawing's: no
  * file, no export, no agent and nothing of the page's API reads or sets it.
  *
  * Nothing is read as this file loads: the browser is read when the choice is first asked while the simple UI is
@@ -17,7 +18,7 @@ import { leanInUse } from './shellChoice'
  */
 
 const KEY = browserKey('lean.letters')
-const CHOICES = ['shape', 'shortcuts'] as const
+const CHOICES = ['shape', 'find', 'shortcuts'] as const
 export type TypedLetters = (typeof CHOICES)[number]
 const DEFAULT: TypedLetters = 'shape'
 /** Under which key that sentence is kept as said. */

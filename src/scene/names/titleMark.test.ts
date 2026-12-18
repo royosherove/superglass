@@ -43,6 +43,21 @@ const widthOf = (line: string): number => line.length * 6
 /** The block that lines take on the stage. */
 const blockOf = (lines: readonly string[]) => nameBlock(lines.map(widthOf), SIZE)
 
+describe('the readable title of a zone that wears a picture before it', () => {
+  const cornerOf = (ask: NameAsk) => namePlaces(ask).find(({ place }) => place === 'corner')?.box
+
+  it('begins in its corner past the picture as it is seen, and at its other places where it did', () => {
+    const [bare, signed] = [title(), title({ picture: 22 })]
+    expect(cornerOf(signed)).toEqual({ ...cornerOf(bare), x: cornerOf(bare)!.x + 22 })
+    expect(namePlaces(signed).filter(({ place }) => place !== 'corner')).toEqual(namePlaces(bare).filter(({ place }) => place !== 'corner'))
+  })
+
+  it('has that much less room before the mark of a zone that opens a diagram', () => {
+    expect(roomBeforeMark(title(worn()))).toBe(70)
+    expect(roomBeforeMark(title({ picture: 22, ...worn() }))).toBe(48)
+  })
+})
+
 describe('the readable title of a zone that wears a mark', () => {
   it('does not stand in its corner where its box would reach the mark: it takes the next of its places', () => {
     expect(placesOf(title(worn()))).toEqual(['above', 'south-west'])

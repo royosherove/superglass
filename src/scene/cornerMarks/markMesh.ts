@@ -14,6 +14,7 @@ import {
   Vector3,
 } from 'three'
 import type { Camera } from 'three'
+import type { Artwork } from '../../art/parse'
 import { FORMS } from '../../cornerMark/forms'
 import type { FormName } from '../../cornerMark/forms'
 import { INK_DARK, INK_LIGHT } from '../../model/colors'
@@ -22,9 +23,9 @@ import { createCellBook } from '../factory/atlasCells'
 import { stageFrame } from '../factory/frame'
 import { GLYPH_GONE_PIXELS } from '../factory/itemBuffers'
 import { noRaycast } from '../nodes/constants'
-import { CELL_PIXELS, PLATE_SHARE, paintMark } from './markPaint'
-import { MARK_LEAST_PIXELS, markMiddle, markSeen } from './markRules'
-import type { MarkSeat, MarkSeen, MarkStands } from './markRules'
+import { CELL_PIXELS, PLATE_SHARE, paintMark, paintPicture } from './markPaint'
+import { MARK_LEAST_PIXELS, markMiddle, markSeen, WEAR } from './markRules'
+import type { MarkSeat, MarkSeen, MarkStands, Wear } from './markRules'
 import { MARKS_NAME } from './named'
 import { createMarkSlots, SEAT_AT, SHOWN_AT, SIZE_AT, SLOT_FLOATS, STANDS_AT } from './slots'
 import type { MarkSlot } from './slots'
@@ -32,7 +33,8 @@ import type { MarkSlot } from './slots'
 /**
  * Every mark of a stage as ONE object of the scene and ONE draw: an instanced square a mark, lying flat on the
  * top face of its shape, all showing the one painted picture of the forms. Twenty thousand marks cost the
- * scene what one costs.
+ * scene what one costs. The picture that a zone wears before its title is one of them: a cell printed from
+ * the picture's own paths and shown in its own colours, which stands up where the title of its zone does.
  *
  * A mark is part of its shape: it is hidden by what stands before it, it is in every picture that is taken of
  * the stage, and it takes no press. The graphics card puts each mark where its shape says it stands and keeps
@@ -40,17 +42,19 @@ import type { MarkSlot } from './slots'
  * camera moves.
  */
 
-/** The picture of the forms: this many cells across and down. */
+/** The picture of the forms and of the pictures that zones wear: this many cells across and down. */
 const COLUMNS = 4
 const ROWS = 2
 /** The form shown for a mark that finds no cell of its own: the one of a word that is not a ready one. */
 const SPARE: FormName = 'other'
+/** The key of the cell of a picture that a zone wears: no form is named so. */
+const pictureKey = (artwork: string): string => `picture ${artwork}`
 
 const VERTEX = /* glsl */ `
   attribute vec4 stands; // where its shape stands (x, y, z) and how it is turned, in radians, clockwise seen from above
   attribute vec4 seat;   // the point of the shape's own frame the mark is tucked into (x, y, z) and its cell of the picture
   attribute vec4 size;   // toward which side that corner lies (x, z), how wide the mark is and how wide it may grow, in units
-  attribute vec2 shown;  // how many times its size the shape is drawn, and how solid it is
+  attribute vec3 shown;  // how many times its size the shape is drawn, how solid it is, and what is shown: a mark (0), a picture lying (1) or standing (2)
   uniform vec2 resolution;   // of the drawing buffer, in pixels
   uniform float pixelRatio;  // pixels of the drawing buffer for one pixel of the stage
   uniform vec2 leastPixels;  // the room of a mark at which it is gone, and at which it is drawn in full, in pixels of the stage
@@ -58,6 +62,7 @@ const VERTEX = /* glsl */ `
   uniform vec2 atlas;        // columns, rows
   varying vec2 vUv;
   varying float vSolid;
+  varying float vOwn;
 
   vec3 onStage(vec2 local) {
     float c = cos(stands.w);
@@ -78,7 +83,11 @@ const VERTEX = /* glsl */ `
     float reach = 0.5 * size.z * across / natural;
     vec2 middle = seat.xz - size.xy * reach;
     // The picture's upper edge lies to the north.
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(onStage(middle + vec2(position.x, -position.y) * reach * cellReach), 1.0);
+    vec4 lying = modelViewMatrix * vec4(onStage(middle + vec2(position.x, -position.y) * reach * cellReach), 1.0);
+    // A picture that stands faces the camera, its lower left corner where it would lie tucked: as a title that stands.
+    vec4 standing = viewCorner + vec4((vec2(1.0) + position.xy * cellReach) * reach * shown.x * scale, 0.0, 0.0);
+    gl_Position = projectionMatrix * (shown.z > 1.5 ? standing : lying);
+    vOwn = step(0.5, shown.z);
     vec2 inCell = vec2(position.x * 0.5 + 0.5, 0.5 - position.y * 0.5);
     vUv = vec2((mod(seat.w, atlas.x) + inCell.x) / atlas.x, 1.0 - (floor(seat.w / atlas.x) + inCell.y) / atlas.y);
     // Where the corner has no room for a mark that can be read, there is none: it fades over one pixel.
@@ -92,13 +101,20 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 ink;
   varying vec2 vUv;
   varying float vSolid;
+  varying float vOwn;
+
+  // A colour as a picture's file writes it, as light.
+  vec3 asLight(vec3 written) {
+    return mix(written / 12.92, pow((written + 0.055) / 1.055, vec3(2.4)), step(0.04045, written));
+  }
 
   void main() {
     if (vSolid <= 0.0) discard;
     // The picture is uploaded with its white and black already multiplied by their alpha: the smoothed edge of the plate picks up no dark fringe.
     vec4 texel = texture2D(map, vUv);
     if (texel.a < 0.003) discard;
-    gl_FragColor = vec4(mix(ink, plate, texel.r / texel.a), texel.a * vSolid);
+    // A mark has the two tones of the stage. A picture keeps the colours it was printed in.
+    gl_FragColor = vec4(vOwn > 0.5 ? asLight(texel.rgb / texel.a) : mix(ink, plate, texel.r / texel.a), texel.a * vSolid);
     #include <colorspace_fragment>
   }
 `
@@ -106,9 +122,20 @@ const FRAGMENT = /* glsl */ `
 /** Drawn after the pieces of a shape that lie on its face: its name and its picture. */
 const MARKS_ORDER = 1
 
-/** One mark as it is seen by a camera: where its middle is in the frame the shapes stand in, how wide in pixels of the stage, how strongly drawn and how solid its shape is. */
+/**
+ * One mark as it is seen by a camera: where its middle is in the frame the shapes stand in, how wide in pixels
+ * of the stage, how strongly drawn, how solid its shape is and what it shows. A picture that stands is said
+ * where it would lie.
+ */
 export interface MarkDrawn extends MarkSeen, Vec3 {
   solid: number
+  wear: Wear
+}
+
+/** A picture that a zone wears: its id among the pictures the app ships, and its paths. */
+export interface MarkPicture {
+  artwork: string
+  art: Artwork
 }
 
 export interface MarkMesh {
@@ -119,6 +146,11 @@ export interface MarkMesh {
   give: (slot: MarkSlot) => void
   /** Says which form the mark of a slot shows and where it sits on its shape. */
   seat: (slot: MarkSlot, form: FormName, seat: MarkSeat) => void
+  /**
+   * Says that a slot shows a picture in the picture's own colours, where it sits, and whether it stands up to
+   * face the camera. A picture that finds no cell is not drawn: no other is shown in its place.
+   */
+  picture: (slot: MarkSlot, picture: MarkPicture, seat: MarkSeat, standing: boolean) => void
   /** Says how the shape of a slot stands at this moment. */
   stand: (slot: MarkSlot, stands: MarkStands) => void
   /** Paints the picture again: what a canvas holds can be emptied with the graphics context. */
@@ -140,13 +172,19 @@ export function createMarkMesh(): MarkMesh {
   texture.generateMipmaps = true
   texture.minFilter = LinearMipmapLinearFilter
   texture.magFilter = LinearFilter
-  const paint = (form: string, cell: number): void => {
+  /** The pictures that have a cell, by the key of the cell. */
+  const pictures = new Map<string, Artwork>()
+  const paint = (key: string, cell: number): void => {
     const context = canvas.getContext('2d')
     if (!context) return
-    paintMark(context, FORMS[form as FormName], (cell % COLUMNS) * CELL_PIXELS, Math.floor(cell / COLUMNS) * CELL_PIXELS)
+    const x = (cell % COLUMNS) * CELL_PIXELS
+    const y = Math.floor(cell / COLUMNS) * CELL_PIXELS
+    const art = pictures.get(key)
+    if (art) paintPicture(context, art, x, y)
+    else paintMark(context, FORMS[key as FormName], x, y)
     texture.needsUpdate = true
   }
-  const book = createCellBook(Object.keys(FORMS).length, paint, SPARE)
+  const book = createCellBook(COLUMNS * ROWS, paint, SPARE)
 
   const geometry = new InstancedBufferGeometry()
   geometry.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3))
@@ -168,7 +206,7 @@ export function createMarkMesh(): MarkMesh {
     geometry.setAttribute('stands', new InterleavedBufferAttribute(all, 4, STANDS_AT))
     geometry.setAttribute('seat', new InterleavedBufferAttribute(all, 4, SEAT_AT))
     geometry.setAttribute('size', new InterleavedBufferAttribute(all, 4, SIZE_AT))
-    geometry.setAttribute('shown', new InterleavedBufferAttribute(all, 2, SHOWN_AT))
+    geometry.setAttribute('shown', new InterleavedBufferAttribute(all, 3, SHOWN_AT))
     return all
   }
   let interleaved = bind()
@@ -236,6 +274,14 @@ export function createMarkMesh(): MarkMesh {
       slots.seat(slot, seat, book.cellOf(form))
       send()
     },
+    picture(slot, { artwork, art }, seat, standing) {
+      const key = pictureKey(artwork)
+      pictures.set(key, art)
+      const cell = book.cellOf(key)
+      // The first cell is the spare form's: a picture that was given it has none of its own, and has no room to be drawn in.
+      slots.seat(slot, cell === 0 ? { ...seat, room: 0 } : seat, cell, standing ? WEAR.standing : WEAR.lying)
+      send()
+    },
     stand(slot, stands) {
       slots.stand(slot, stands)
       send()
@@ -250,12 +296,12 @@ export function createMarkMesh(): MarkMesh {
       const lens = projection[11] === -1
       const drawn: MarkDrawn[] = []
       for (let at = 0; at < slots.taken; at++) {
-        const { seat, stands } = slots.held(at)
+        const { seat, stands, wear } = slots.held(at)
         const tucked = markMiddle(seat, stands, 0)
         const depth = -corner.set(tucked.x, tucked.y, tucked.z).applyMatrix4(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z
         const pixelsPerUnit = ((projection[5] * height * 0.5) / (lens ? Math.max(1, depth) : 1)) * stands.growth * scale
         const seen = markSeen(seat, pixelsPerUnit)
-        drawn.push({ ...markMiddle(seat, stands, pixelsPerUnit > 0 ? seen.across / pixelsPerUnit : 0), ...seen, solid: stands.solid })
+        drawn.push({ ...markMiddle(seat, stands, pixelsPerUnit > 0 ? seen.across / pixelsPerUnit : 0), ...seen, solid: stands.solid, wear })
       }
       return drawn
     },

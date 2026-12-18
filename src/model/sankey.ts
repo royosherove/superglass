@@ -1,5 +1,5 @@
 import { cleanText, oneLine } from './line'
-import type { DiagramContent, EdgeItem, ID, NodeItem, Sankey } from './types'
+import type { DiagramContent, EdgeItem, ID, NodeItem, Sankey, SankeyHand } from './types'
 
 /**
  * The rules of a Sankey, and the only door to the Sankeys of a diagram: its bars are shapes, its bands are
@@ -33,6 +33,11 @@ export const SANKEY_LIMITS = {
   word: 40,
   /** The most that each column stands lower than the one before it. */
   fall: 200,
+  /** How far from its laid place a bar stands by hand at the most, along the flow and across it, each way. */
+  hand: 40_000,
+  /** The least and the most of a bar's height by hand: the bounds of any shape's height. */
+  handHeightLeast: 2,
+  handHeightMost: 100_000,
 } as const
 
 /** What a new Sankey says where it is told nothing. A record always says the three, so that another usual choice changes no drawing that is there. */
@@ -79,6 +84,51 @@ function isColumns(value: unknown): value is Record<ID, number> {
   return columns.length > 0 && columns.every((column) => Number.isInteger(column) && isWithin(column, 0, SANKEY_LIMITS.columns - 1))
 }
 
+/** The keys of a bar by hand. */
+const HAND_KEYS: ReadonlySet<string> = new Set<keyof SankeyHand>(['x', 'z', 'height'])
+
+/** How far a bar stands by hand along the flow or across it: a number within the bound and not nought, which says nothing. */
+const isHandStep = (value: unknown): value is number => value !== 0 && isWithin(value, -SANKEY_LIMITS.hand, SANKEY_LIMITS.hand)
+
+/** A bar by hand as it is kept: an object of its own keys alone that says at least one of them, each within its bound. */
+function isSankeyHand(value: unknown): value is SankeyHand {
+  if (!isObject(value)) return false
+  const keys = Object.keys(value)
+  const { x, z, height } = value
+  return (
+    keys.length > 0 &&
+    keys.every((key) => HAND_KEYS.has(key)) &&
+    (x === undefined || isHandStep(x)) &&
+    (z === undefined || isHandStep(z)) &&
+    (height === undefined || isWithin(height, SANKEY_LIMITS.handHeightLeast, SANKEY_LIMITS.handHeightMost))
+  )
+}
+
+/**
+ * A bar by hand as it is kept, from what is said of it: its own keys in one order, and no key for nought along
+ * or across. Undefined where it then says nothing; null where a value breaks its bound.
+ */
+export function sankeyHandOf({ x, z, height }: { [key in keyof SankeyHand]?: unknown }): SankeyHand | null | undefined {
+  const hand = { ...(x !== undefined && x !== 0 && { x }), ...(z !== undefined && z !== 0 && { z }), ...(height !== undefined && { height }) }
+  if (Object.keys(hand).length === 0) return undefined
+  return isSankeyHand(hand) ? hand : null
+}
+
+/** The bars by hand of a Sankey: one that is kept for each of some shapes, and never an empty record. */
+function isHand(value: unknown): value is Record<ID, SankeyHand> {
+  if (!isObject(value)) return false
+  const bars = Object.values(value)
+  return bars.length > 0 && bars.every(isSankeyHand)
+}
+
+/**
+ * The bend of a band: how far its middle is pulled across the flow, each way no farther than the longest frame
+ * reaches. Nought says nothing and is no bend.
+ */
+export function isBandBow(value: unknown): value is number {
+  return value !== 0 && isWithin(value, -SANKEY_LIMITS.frameMost, SANKEY_LIMITS.frameMost)
+}
+
 /** The amount of a band: a number from 0 to the bound. A number below nought is none, never its size without the sign. */
 export function isAmount(value: unknown): value is number {
   return isWithin(value, 0, SANKEY_LIMITS.amount)
@@ -87,7 +137,7 @@ export function isAmount(value: unknown): value is number {
 /** Whether what memory holds is the record of a Sankey, every value within its bound. */
 export function isSankey(value: unknown): value is Sankey {
   if (!isObject(value) || !isLine(value.id) || !isObject(value.at)) return false
-  const { at, along, across, unit, style, theme, fall, columns } = value
+  const { at, along, across, unit, style, theme, fall, columns, hand } = value
   return (
     isWithin(at.x, -SANKEY_LIMITS.at, SANKEY_LIMITS.at) &&
     isWithin(at.z, -SANKEY_LIMITS.at, SANKEY_LIMITS.at) &&
@@ -97,7 +147,8 @@ export function isSankey(value: unknown): value is Sankey {
     (style === undefined || isSankeyWord(style)) &&
     (theme === undefined || isSankeyWord(theme)) &&
     (fall === undefined || isWithin(fall, 0, SANKEY_LIMITS.fall)) &&
-    (columns === undefined || isColumns(columns))
+    (columns === undefined || isColumns(columns)) &&
+    (hand === undefined || isHand(hand))
   )
 }
 
@@ -200,16 +251,32 @@ export function isBand(content: Held, edge: EdgeItem): edge is Band {
   return readSankeys(content).isBand(edge)
 }
 
-/** The record with its keys in one order, no key for what it leaves out and no columns where none is set; null where a value breaks its bound. */
+/** The bars by hand of a record, each as it is kept (`sankeyHandOf`): undefined where none is left, null where one breaks a bound. */
+function handsFormed(said: unknown): Record<ID, SankeyHand> | null | undefined {
+  if (said === undefined) return undefined
+  if (!isObject(said)) return null
+  const hands: Array<[ID, SankeyHand]> = []
+  for (const [bar, entry] of Object.entries(said)) {
+    const hand = isObject(entry) ? sankeyHandOf(entry) : null
+    if (hand === null) return null
+    if (hand) hands.push([bar, hand])
+  }
+  return hands.length > 0 ? Object.fromEntries(hands) : undefined
+}
+
+/** The record with its keys in one order, no key for what it leaves out, no columns where none is set and no bar by hand where none stands so; null where a value breaks its bound. */
 function formed(said: Sankey): Sankey | null {
   const { unit, style, theme, fall } = said
   const columns = isObject(said.columns) && Object.keys(said.columns).length === 0 ? undefined : said.columns
+  const hand = handsFormed(said.hand)
+  if (hand === null) return null
   const sankey: Sankey = { id: said.id, at: said.at, along: said.along, across: said.across }
   if (unit !== undefined) sankey.unit = unit
   if (style !== undefined) sankey.style = style
   if (theme !== undefined) sankey.theme = theme
   if (fall !== undefined) sankey.fall = fall
   if (columns !== undefined) sankey.columns = columns
+  if (hand !== undefined) sankey.hand = hand
   return isSankey(sankey) ? { ...sankey, at: { x: sankey.at.x, z: sankey.at.z } } : null
 }
 
@@ -249,9 +316,9 @@ export function withSankey<T extends Pick<DiagramContent, 'sankeys'>>(content: T
   return { ...content, sankeys: { ...content.sankeys, [sankey.id]: sankey } }
 }
 
-/** A connector that is no band: without the Sankey that it named and without the mark that it goes back. Its amount stays, read by nothing. */
+/** A connector that is no band: without the Sankey that it named, the mark that it goes back and its bend. Its amount stays, read by nothing. */
 export function asPlainConnector(edge: EdgeItem): EdgeItem {
-  const { sankey: _sankey, back: _back, ...plain } = edge
+  const { sankey: _sankey, back: _back, bow: _bow, ...plain } = edge
   return plain
 }
 
@@ -395,6 +462,8 @@ export type SankeyRepair =
   | { repair: 'too many bands'; sankey: ID; connectors: number }
   /** Columns that a Sankey said for shapes that are no bars of it: left out. */
   | { repair: 'no bar'; sankey: ID; columns: number }
+  /** Places by hand that a Sankey said for shapes that are no bars of it: left out. */
+  | { repair: 'no bar by hand'; sankey: ID; entries: number }
   /** A band that said it goes back and closes no ring: it says so no more. */
   | { repair: 'no ring'; connector: ID }
   /** A Sankey without a band: removed. */
@@ -409,11 +478,18 @@ export interface SankeysMadeTrue {
   repairs: SankeyRepair[]
 }
 
+/** Of what a Sankey says by the ids of shapes, the entries of its bars (none: no record) and how many it leaves out. */
+function ofBarsAlone<T>(said: Record<ID, T> | undefined, bars: ReadonlySet<ID>): { own?: Record<ID, T>; left: number } {
+  const entries = Object.entries(said ?? {})
+  const own = entries.filter(([shape]) => bars.has(shape))
+  return { ...(own.length > 0 && { own: Object.fromEntries(own) }), left: entries.length - own.length }
+}
+
 /**
  * The connectors and the Sankeys of a diagram held to the rules, for a diagram that comes from a file: every
  * connector that names a Sankey is a band of it or a plain connector, every Sankey that is named has a record
  * while the diagram and the document (`room`: how many more it keeps) have room for one, and every record has a
- * band, columns for its own bars alone and a band that goes back only where it closes a ring. `readSankeys`
+ * band, columns and places by hand for its own bars alone and a band that goes back only where it closes a ring. `readSankeys`
  * stays the one judge of what a band is: this makes the diagram say what it answers. What stands in the place
  * of a record and is none is left out; the diagram is not changed, and a second pass finds nothing to put right.
  */
@@ -484,12 +560,13 @@ export function sankeysMadeTrue(content: Pick<DiagramContent, 'nodes' | 'edges' 
       continue
     }
     const bars = new Set(bands.flatMap((band) => [band.source.nodeId, band.target.nodeId]))
-    const columns = Object.entries(sankey.columns ?? {})
-    const own = columns.filter(([shape]) => bars.has(shape))
-    if (own.length < columns.length) {
-      const { columns: _columns, ...rest } = sankey
-      records.set(sankey.id, own.length > 0 ? { ...rest, columns: Object.fromEntries(own) } : rest)
-      repairs.push({ repair: 'no bar', sankey: sankey.id, columns: columns.length - own.length })
+    const columns = ofBarsAlone(sankey.columns, bars)
+    const hand = ofBarsAlone(sankey.hand, bars)
+    if (columns.left > 0 || hand.left > 0) {
+      const { columns: _columns, hand: _hand, ...rest } = sankey
+      records.set(sankey.id, { ...rest, ...(columns.own && { columns: columns.own }), ...(hand.own && { hand: hand.own }) })
+      if (columns.left > 0) repairs.push({ repair: 'no bar', sankey: sankey.id, columns: columns.left })
+      if (hand.left > 0) repairs.push({ repair: 'no bar by hand', sankey: sankey.id, entries: hand.left })
     }
     if (!bands.some((band) => band.back)) continue
     const rings = ringsOf(bands)

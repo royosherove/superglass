@@ -112,6 +112,14 @@ export function lowView(): boolean {
   return low
 }
 
+/**
+ * True where what has no body to float above (free text, the title of a zone and the picture before it) stands
+ * up and faces the camera: in the 3D view, while the view is low or the names of the diagram face the camera.
+ */
+export function standsUp(low: boolean, in3d: boolean, billboard: boolean): boolean {
+  return in3d && (low || billboard)
+}
+
 /** True while the camera is near level or below the sheets: `lowView`, for a component. */
 export function useLowView(): boolean {
   return useSyncExternalStore(subscribe, lowView)

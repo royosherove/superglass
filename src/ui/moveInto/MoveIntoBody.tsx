@@ -2,7 +2,7 @@ import { Search } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import type { ID } from '../../model/types'
-import { besideOver, showBesideSoon } from '../../scene/stage/marked'
+import { besideOver, showBesideSoon, viewStays } from '../../scene/stage/marked'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { choiceList } from '../connectTo/choices'
@@ -59,6 +59,7 @@ export default function MoveIntoBody({ typedAhead }: { typedAhead?: TypedAhead }
 
   const choose = (id: ID): void => {
     if (!list.rows.some((row) => row.id === id && !row.disabled)) return
+    viewStays()
     close()
     moveShapesInto(going, id)
   }

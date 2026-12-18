@@ -1,3 +1,4 @@
+import { freehandSet } from '../../freehand/on'
 import { leaveOut, leftOutOf } from '../leftOut'
 import { placedDocument } from '../placed/document'
 import { boundedJson } from '../placed/json'
@@ -17,7 +18,8 @@ const isLibrary = (type: string, fileName: string): boolean => type.startsWith('
 
 /**
  * An Excalidraw file as a diagram: every shape where the file says it stands, the whole drawing moved round the
- * middle, in the app's own colours. The bytes are held within their bounds before the parser is asked, and the
+ * middle, in the app's own colours, and a drawing that is rough by more than half in the set whose lines are
+ * drawn by hand. The bytes are held within their bounds before the parser is asked, and the
  * pictures of the file and its handwriting are never parsed. Nothing that the file says is run or fetched, and
  * no address of it is kept. A file of the same maker that is no drawing is refused as the library that it is.
  */
@@ -39,6 +41,8 @@ async function read(bytes: Uint8Array, fileName: string, { progress }: { progres
   const made = placedDocument(fileName, drawing.placed)
   if ('refused' in made) return made
   for (const { kind, count } of made.leftOut) leaveOut(drawing.tally, kind, count)
+  const byHand = drawing.rough ? freehandSet() : null
+  if (byHand !== null) made.doc.settings.shapeTheme = byHand
   const counts = { parts: 1, shapes: Object.keys(made.doc.nodes).length, connectors: Object.keys(made.doc.edges).length }
   if (tell) await tell(bytes.length, soFar(counts.shapes, counts.connectors), true)
   return { doc: made.doc, counts, leftOut: leftOutOf(drawing.tally), laidOut: false }

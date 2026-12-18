@@ -27,6 +27,7 @@ import {
   isHeldBack,
   isSingleKey,
   keyWord,
+  layFindDoor,
   layShapesDoor,
   liveChord,
   onCommandsChanged,
@@ -1109,10 +1110,18 @@ describe('Option in a text field on a Mac', () => {
   })
 })
 
-describe('a letter typed on the drawing where letters start the name of a shape: the simple UI', () => {
+/** What a letter opens in the simple UI: the choice that gives the letters to it, the door that the registry asks for it, and the door of the other. */
+const LETTER_DOORS = [
+  ['adds a shape: the door of the list of shapes', 'shape', layShapesDoor, layFindDoor],
+  ['finds a shape: the door of the dialog that goes to one', 'find', layFindDoor, layShapesDoor],
+] as const
+
+describe.each(LETTER_DOORS)('a letter typed on the drawing where it %s, in the simple UI', (_opens, letters, layDoor, layOtherDoor) => {
   let ran: string[] = []
-  /** What the door of the list of shapes was handed, press by press. */
+  /** What the door of the choice was handed, press by press. */
   let opened: Array<string | undefined> = []
+  /** How often the door of the other choice was asked. */
+  let otherAsked = 0
   let uninstall = () => {}
   const defs: Command[] = [
     { id: 't.box', title: 'Box', group: 'Tools', keys: ['R'], run: () => void ran.push('box') },
@@ -1135,9 +1144,12 @@ describe('a letter typed on the drawing where letters start the name of a shape:
     typeLatinLetter()
     ran = []
     opened = []
+    otherAsked = 0
     startShell('lean')
+    chooseTypedLetters(letters)
     useUI.setState({ appMode: 'factory', factoryView: 'build', diagramTransition: null, dialog: null, presenting: false, gesture: null })
-    layShapesDoor((text) => opened.push(text) > 0)
+    layDoor((text) => opened.push(text) > 0)
+    layOtherDoor(() => (otherAsked += 1) > 0)
     registerCommands(defs)
     uninstall = installHotkeys(window)
   })
@@ -1145,7 +1157,8 @@ describe('a letter typed on the drawing where letters start the name of a shape:
   afterEach(() => {
     uninstall()
     unregisterCommands(defs.map((def) => def.id))
-    layShapesDoor(null)
+    layDoor(null)
+    layOtherDoor(null)
     resetTypedLetters()
     setSingleKeysEnabled(true)
     startShell('full')
@@ -1153,14 +1166,14 @@ describe('a letter typed on the drawing where letters start the name of a shape:
     document.body.replaceChildren()
   })
 
-  it('opens the list of shapes with the letter as the first text of its field, cancels the press so that the field never gets the letter twice, and runs no shortcut; in Basic and where a run is read too', () => {
+  it('hands its door the letter as the first text of the field, cancels the press so that the field never gets the letter twice, runs no shortcut and never asks the other door; in Basic and where a run is read too', () => {
     const inBuild = r()
     useUI.setState({ factoryView: 'observe' })
     const inObserve = r()
     useUI.setState({ appMode: 'basic' })
     const inBasic = r()
     expect(opened).toEqual(['r', 'r', 'r'])
-    expect(ran).toEqual([])
+    expect([ran, otherAsked]).toEqual([[], 0])
     expect([inBuild.defaultPrevented, inObserve.defaultPrevented, inBasic.defaultPrevented]).toEqual([true, true, true])
   })
 
@@ -1222,18 +1235,18 @@ describe('a letter typed on the drawing where letters start the name of a shape:
     expect([opened, ran]).toEqual([[], []])
   })
 
-  /** What stands in the way of the list, each laid before the one press. */
+  /** What stands in the way of what a letter opens, each laid before the one press. */
   const IN_THE_WAY: ReadonlyArray<readonly [string, KeyboardEventInit, () => void]> = [
     ['at a held key that repeats', { repeat: true }, () => {}],
     ['while a press of the pointer is down on the stage', {}, () => useUI.setState({ gesture: 'move' })],
     ['while another panel of the kit is open', {}, () => document.body.appendChild(document.createElement('div')).setAttribute('data-k-layer', '1')],
-    ['where the list has no door: the interface is hidden', {}, () => layShapesDoor(null)],
+    ['where its door is not laid: the interface is hidden', {}, () => layDoor(null)],
   ]
 
   it.each(IN_THE_WAY)('opens nothing and runs no shortcut %s', (_when, init, lay) => {
     lay()
     r(init)
-    expect([opened, ran]).toEqual([[], []])
+    expect([opened, ran, otherAsked]).toEqual([[], [], 0])
   })
 
   it('runs the shortcut of today where a person gave the letters back to the shortcuts, and in the advanced UI', () => {
@@ -1292,13 +1305,13 @@ describe('a single letter is shown as a shortcut only where a press of it runs i
     useUI.setState({ appMode: 'factory', factoryView: 'build', diagramTransition: null, dialog: null, presenting: false, gesture: null })
   })
 
-  it('shows the other key of a command, or none, where a typed letter starts a name; a digit, a sign, Space, a named key and Shift with a letter as everywhere', () => {
+  it('shows the other key of a command, or none, where a typed letter starts a name, of a shape to add or of one to go to; a digit, a sign, Space, a named key and Shift with a letter as everywhere', () => {
     const met = atEveryPlace((letterDoes, where) => {
-      const names = letterDoes === 'name'
+      const names = letterDoes === 'name' || letterDoes === 'find'
       expect(shown(), where).toEqual(SHOWN.map((def) => (names && def.id in WHERE_LETTERS_NAME ? WHERE_LETTERS_NAME[def.id] : def.keys![0])))
       expect(shortcutLabel('t.shown.chat'), where).toBe(formatChord(names ? 'Mod+J' : 'J'))
     })
-    expect(new Set(met)).toEqual(new Set(['name', 'shortcut']))
+    expect(new Set(met)).toEqual(new Set(['name', 'find', 'shortcut']))
   })
 
   it('shows every first key in the advanced UI, and with single-key shortcuts off what stays without them, whatever the place and the choice', () => {
@@ -1314,7 +1327,7 @@ describe('a single letter is shown as a shortcut only where a press of it runs i
     const letters = ['V', 'j', FAR_LETTER]
     const others = ['Shift+V', 'Mod+J', 'Alt+J', 'Ctrl+J', '3', '/', 'Shift+/', 'Space', 'Enter', 'F2']
     atEveryPlace((letterDoes, where) => {
-      const names = letterDoes === 'name'
+      const names = letterDoes === 'name' || letterDoes === 'find'
       for (const chord of letters) expect([chordStartsName(chord), chordRuns(chord)], `${chord}: ${where}`).toEqual([names, !names])
       for (const chord of others) expect([chordStartsName(chord), chordRuns(chord)], `${chord}: ${where}`).toEqual([false, true])
       for (const chord of [...letters, ...others]) expect(chordRuns(chord, false), `${chord} with single keys off: ${where}`).toBe(!isSingleKey(chord))
@@ -1327,6 +1340,7 @@ describe('a single letter is shown as a shortcut only where a press of it runs i
 
   it('shows a letter exactly where a press of it runs the command', () => {
     layShapesDoor(() => true)
+    layFindDoor(() => true)
     const uninstall = installHotkeys(window)
     atEveryPlace((_, where) => {
       ran = []
@@ -1334,9 +1348,10 @@ describe('a single letter is shown as a shortcut only where a press of it runs i
       expect(ran.length === 1, where).toBe(liveChord('t.shown.tool') === 'V')
     })
     uninstall()
+    layFindDoor(null)
   })
 
-  it('tells whoever listens to the registry the moment the choice of typed letters changes, and shows the letter again at once', () => {
+  it('tells whoever listens to the registry the moment the choice of typed letters changes, and shows the letter again at once; no letter is shown while letters find a shape', () => {
     let told = 0
     const stop = onCommandsChanged(() => void told++)
     expect(letterShown()).toBe(false)
@@ -1344,6 +1359,8 @@ describe('a single letter is shown as a shortcut only where a press of it runs i
     expect([told, letterShown()]).toEqual([1, true])
     chooseTypedLetters('shape')
     expect([told, letterShown()]).toEqual([2, false])
+    chooseTypedLetters('find')
+    expect([told, letterShown()]).toEqual([3, false])
     stop()
 
     function letterShown(): boolean {

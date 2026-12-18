@@ -4,7 +4,7 @@ import type { UiAction, UiFactoryLens, UiFactoryView, UiFollow } from '../src/ap
 import { fileTooLong } from '../src/api/tooLongSaid'
 import { variableValue } from '../src/api/variables.mjs'
 import { partWhileMarked } from '../src/factory/picture'
-import { loadOfficialArt, officialArtReady } from '../src/art'
+import { OFFICIAL_ART_FAILED, officialArtOf } from '../src/art'
 import { documentFileName, exportFileName, nameAsOf } from '../src/export/download'
 import { bottleneckDocument, inLineAt } from '../src/factory/bottleneck'
 import { readFactory, readRun, simulate } from '../src/factory/engine'
@@ -292,6 +292,9 @@ function logNotStarted(log: (line: string) => void, what: string, failure: unkno
 
 /** How often an export that is being made asks whether its asker has gone, in milliseconds. */
 const ASKER_ASKED_EVERY_MS = 250
+
+/** What whoever asked is told of a file that could not be made: its format, then why in one sentence of the app. */
+const exportFailed = (format: ExportFormat, reason: string): ExportError => new ExportError(`The ${format} export failed: ${reason}`, 500)
 
 /** What an export ends with once nobody waits for it: said to a connection that is closed, so nobody reads it. */
 const askerGone = (): ExportError => new ExportError('The export was stopped: nobody is waiting for it any more.', 499)
@@ -1216,9 +1219,11 @@ export class Exporter {
     // No list of the workspace's diagrams is at hand here, so a link to one of them is said by its file.
     const named = documentAsDrawn(doc, null)
     // Nothing is drawn with an official picture's square that lacks its sign: here the pictures are a file beside this one.
-    // The icons of the services always, and every other set that a shape or the sign of a zone of this drawing is drawn with.
-    await loadOfficialArt()
-    await officialArtReady(doc)
+    // The sets that a shape or the sign of a zone of this drawing is drawn with, and no other: a set that does not load
+    // fails this file alone, and a drawing that needs none of it is made.
+    await officialArtOf(doc).catch(() => {
+      throw exportFailed(format, OFFICIAL_ART_FAILED)
+    })
     if (format === 'svg') {
       const { heldBySvg, loadSvgFonts, picturesCounted, renderSvg, shapesOfSvg, solidPictures } = await import('../src/export/svg')
       drawnWithinBound('svg', heldBySvg(named, { layerIds }), 'holds')
@@ -1378,7 +1383,7 @@ export class Exporter {
         if (error instanceof ExportError) throw error
         // Playwright prefixes page errors with the call that failed; the app's own sentence is what matters.
         const reason = firstLine(error).replace(/^page\.evaluate:\s*/, '').replace(/^Error:\s*/, '')
-        throw new ExportError(`The ${format} export failed: ${reason}`, 500)
+        throw exportFailed(format, reason)
       } finally {
         clearTimeout(timer)
       }

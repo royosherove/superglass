@@ -19,12 +19,18 @@ afterEach(() => {
 })
 
 describe('the second line of the switch of single-key shortcuts', () => {
-  it('says that a letter opens the list of shapes where a typed letter starts a name, before its advice; elsewhere the advice alone', () => {
+  it('says what a letter opens before its advice: the list of shapes where a typed letter adds a shape, “Go to” where it finds one; elsewhere the advice alone', () => {
     startShell('lean')
     const met = atEveryPlace((letterDoes, where) =>
-      expect(commandHint(SWITCH), where).toBe(letterDoes === 'name' ? 'On. A letter opens the list of shapes. Turn off if you dictate or keys get pressed by accident' : ON),
+      expect(commandHint(SWITCH), where).toBe(
+        letterDoes === 'name'
+          ? 'On. A letter opens the list of shapes. Turn off if you dictate or keys get pressed by accident'
+          : letterDoes === 'find'
+            ? 'On. A letter opens “Go to”. Turn off if you dictate or keys get pressed by accident'
+            : ON,
+      ),
     )
-    expect(new Set(met)).toEqual(new Set(['name', 'shortcut']))
+    expect(new Set(met)).toEqual(new Set(['name', 'find', 'shortcut']))
   })
 
   it('is as it was with the switch off, and in the advanced UI', () => {

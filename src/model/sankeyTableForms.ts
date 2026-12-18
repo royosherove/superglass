@@ -77,7 +77,7 @@ export const columnNamed = (said: string): Column | undefined => COLUMN_OF.get(s
 const EMPHASIS = ['**', '__', '*', '_', '`'] as const
 
 /** A cell without the marks that make its words strong, as an answer writes them between pipes: a total is often written so. */
-function withoutEmphasis(cell: string): string {
+export function withoutEmphasis(cell: string): string {
   const mark = EMPHASIS.find((pair) => cell.length > 2 * pair.length && cell.startsWith(pair) && cell.endsWith(pair))
   return mark === undefined ? cell : cell.slice(mark.length, -mark.length).trim()
 }

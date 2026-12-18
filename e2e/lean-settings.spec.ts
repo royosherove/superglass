@@ -1,14 +1,15 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { LETTERS_START_A_NAME, lettersDoNothing, lettersRunShortcuts } from '../src/factory/words/leanLines.ts'
+import { LETTERS_START_A_NAME, lettersDoNothing, lettersOpenGoTo, lettersRunShortcuts } from '../src/factory/words/leanLines.ts'
+import { BY_NAME_DIALOG } from '../src/ui/connectTo/words.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { DONE, RESET } from '../src/ui/settings/words.ts'
 import { appIsUp, chordOf, openApp, settled, ui } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
 /*
- * The line "Typed letters" of Settings, which the simple UI alone has on the tab "Mouse": what a letter typed on
- * the drawing does, as two choices with one sentence under them. It is the choice that the command of the typed
+ * The line "Typing on the drawing" of Settings, which the simple UI alone has on the tab "Mouse": what a letter
+ * typed on the drawing does, as three choices with one sentence under them. It is the choice that the command of the typed
  * letters turns. By real keys and a real pointer, at 1280 by 720 unless a case says another size.
  */
 
@@ -23,7 +24,7 @@ const OPEN_SETTINGS = 'file.settings'
 const TEXT_LARGER = 'settings.textLarger'
 /** What the browser keeps: the choice of the letters, that the sentence about them was said once, and the switch of single-key shortcuts. */
 const KEPT = { letters: 'superglass.lean.letters', said: 'superglass.lean.lettersSaid', singleKeys: 'superglass.singleKeys' }
-const [FIND_A_SHAPE, RUN_SHORTCUTS] = ['Find a shape', 'Run shortcuts']
+const [ADDS_A_SHAPE, FINDS_A_SHAPE, RUNS_SHORTCUTS] = ['Adds a shape', 'Finds a shape', 'Runs shortcuts']
 const SCROLLING = 'Scrolling on the diagram'
 /** The lines of “Mouse” over and under the line: the fold that ends the mouse's rows, and the heading that opens the card's. */
 const [ALWAYS_THE_SAME, CARD_OF_A_SHAPE] = ['Always the same', 'Card of a shape']
@@ -58,7 +59,7 @@ async function openSettings(page: Page): Promise<void> {
   await settled(page)
 }
 
-/** How the line stands in the dialog: whether its heading and both choices are on one line inside the dialog, which of its words are cut, and whether all of it is above the foot. */
+/** How the line stands in the dialog: whether its heading and its three choices are on one line inside the dialog, which of its words are cut, and whether all of it is above the foot. */
 const stands = (page: Page) =>
   line(page).evaluate((part) => {
     const box = (one: Element) => one.getBoundingClientRect()
@@ -75,25 +76,30 @@ const stands = (page: Page) =>
   })
 const footTop = (page: Page): Promise<number> => dialog(page).locator('.k-dialog__foot').evaluate((foot) => Math.round(foot.getBoundingClientRect().top))
 
-test('in the simple UI Settings opens on “Mouse” with the line “Typed letters” over “Card of a shape”, in sight, “Find a shape” chosen and the sentence of the command under it; “Run shortcuts” holds at once, is the one word the browser keeps, ticks the command and stays after a reload; the command turns the line back; “Reset to defaults” brings “Find a shape” back and forgets nothing else', async ({ page }) => {
+test('in the simple UI Settings opens on “Mouse” with the line “Typing on the drawing” over “Card of a shape”, in sight, “Adds a shape” chosen and the sentence of the command under it; “Finds a shape” holds at once, is kept as its own word and leaves the command unticked; “Runs shortcuts” holds at once, is the one word the browser keeps, ticks the command and stays after a reload; the command turns the line back; “Reset to defaults” brings “Find a shape” back and forgets nothing else', async ({ page }) => {
   await page.addInitScript((said) => window.localStorage.setItem(said, 'on'), KEPT.said)
   await cardWhereItUsuallyAppears(page)
   await openApp(page, SIMPLE)
   const find = await findKey(page)
   await openSettings(page)
   expect(await partsShown(page)).toEqual(['pointer', 'typedLetters', 'cardStay'])
-  await expect(line(page).getByRole('heading', { name: 'Typed letters', exact: true })).toBeVisible()
+  await expect(line(page).getByRole('heading', { name: 'Typing on the drawing', exact: true })).toBeVisible()
   // In sight as the dialog opens: the rows of the tab are no higher than their panel, so nothing scrolls, and the whole line is above the foot.
   expect(await dialog(page).locator('[role="tabpanel"]:not([hidden])').evaluate((panel) => panel.scrollHeight <= panel.clientHeight)).toBe(true)
   expect(await stands(page)).toEqual({ onOneLine: true, cut: [], aboveFoot: true })
   await expect(dialog(page).getByRole('button', { name: CARD_OF_A_SHAPE, exact: true })).toBeInViewport({ ratio: 1 })
-  await expect(choice(page, FIND_A_SHAPE)).toHaveAttribute('aria-checked', 'true')
+  await expect(choice(page, ADDS_A_SHAPE)).toHaveAttribute('aria-checked', 'true')
   // The sentence comes with the simple UI's own files.
   await expect(sentence(page)).toHaveText(LETTERS_START_A_NAME)
 
   const keptAsItOpens = await keptKeys(page)
-  await choice(page, RUN_SHORTCUTS).click()
-  await expect(choice(page, RUN_SHORTCUTS)).toHaveAttribute('aria-checked', 'true')
+  await choice(page, FINDS_A_SHAPE).click()
+  await expect(choice(page, FINDS_A_SHAPE)).toHaveAttribute('aria-checked', 'true')
+  await expect(sentence(page)).toHaveText(lettersOpenGoTo(BY_NAME_DIALOG, find))
+  await expect.poll(() => kept(page, KEPT.letters)).toBe('find')
+  expect(await ticked(page, LETTERS)).toBe(false)
+  await choice(page, RUNS_SHORTCUTS).click()
+  await expect(choice(page, RUNS_SHORTCUTS)).toHaveAttribute('aria-checked', 'true')
   await expect(sentence(page)).toHaveText(lettersRunShortcuts(find))
   await expect.poll(async () => (await keptKeys(page)).filter((key) => !keptAsItOpens.includes(key))).toEqual([KEPT.letters])
   await dialog(page).getByRole('button', { name: DONE, exact: true }).click()
@@ -109,38 +115,38 @@ test('in the simple UI Settings opens on “Mouse” with the line “Typed lett
   await page.reload()
   await appIsUp(page)
   await openSettings(page)
-  await expect(choice(page, RUN_SHORTCUTS)).toHaveAttribute('aria-checked', 'true')
+  await expect(choice(page, RUNS_SHORTCUTS)).toHaveAttribute('aria-checked', 'true')
   await page.keyboard.press('Escape')
   await expect(dialog(page)).toHaveCount(0)
 
   expect(await run(page, LETTERS)).toBe(true)
   await openSettings(page)
-  await expect(choice(page, FIND_A_SHAPE)).toHaveAttribute('aria-checked', 'true')
+  await expect(choice(page, ADDS_A_SHAPE)).toHaveAttribute('aria-checked', 'true')
   await expect(reset(page)).toHaveAttribute('aria-disabled', 'true')
 
-  await choice(page, RUN_SHORTCUTS).click()
+  await choice(page, RUNS_SHORTCUTS).click()
   await expect(reset(page)).not.toHaveAttribute('aria-disabled', 'true')
   await reset(page).click()
-  await expect(choice(page, FIND_A_SHAPE)).toHaveAttribute('aria-checked', 'true')
+  await expect(choice(page, ADDS_A_SHAPE)).toHaveAttribute('aria-checked', 'true')
   await expect(sentence(page)).toHaveText(LETTERS_START_A_NAME)
   expect([await kept(page, KEPT.letters), await kept(page, KEPT.said)]).toEqual([null, 'on'])
 })
 
-test('with single-key shortcuts off both choices are greyed with the one that was made still shown, a press changes nothing, Tab passes them by and the sentence says how to turn the shortcuts on; “Reset to defaults” brings the mouse back and leaves single-key shortcuts off', async ({ page }) => {
+test('with single-key shortcuts off all three choices are greyed with the one that was made still shown, a press changes nothing, Tab passes them by and the sentence says how to turn the shortcuts on; “Reset to defaults” brings the mouse back and leaves single-key shortcuts off', async ({ page }) => {
   await cardWhereItUsuallyAppears(page)
   await openApp(page, SIMPLE)
   const find = await findKey(page)
   expect(await run(page, SINGLE_KEYS)).toBe(true)
   expect(await kept(page, KEPT.singleKeys)).toBe('off')
   await openSettings(page)
-  for (const name of [FIND_A_SHAPE, RUN_SHORTCUTS]) await expect(choice(page, name)).toBeDisabled()
-  await expect(choice(page, FIND_A_SHAPE)).toHaveAttribute('aria-checked', 'true')
+  for (const name of [ADDS_A_SHAPE, FINDS_A_SHAPE, RUNS_SHORTCUTS]) await expect(choice(page, name)).toBeDisabled()
+  await expect(choice(page, ADDS_A_SHAPE)).toHaveAttribute('aria-checked', 'true')
   await expect(sentence(page)).toHaveText(lettersDoNothing(find, await titleOf(page, SINGLE_KEYS)))
 
   // A real pointer on the greyed choice.
-  const other = (await choice(page, RUN_SHORTCUTS).boundingBox())!
+  const other = (await choice(page, RUNS_SHORTCUTS).boundingBox())!
   await page.mouse.click(other.x + other.width / 2, other.y + other.height / 2)
-  await expect(choice(page, FIND_A_SHAPE)).toHaveAttribute('aria-checked', 'true')
+  await expect(choice(page, ADDS_A_SHAPE)).toHaveAttribute('aria-checked', 'true')
   expect(await kept(page, KEPT.letters)).toBeNull()
 
   // Tab from the line above, the fold that ends the rows of the mouse, goes on to the heading under the line.
@@ -159,25 +165,25 @@ test('with single-key shortcuts off both choices are greyed with the one that wa
   await reset(page).click()
   await expect(reset(page)).toHaveAttribute('aria-disabled', 'true')
   await expect(scrolling).toHaveText(scrollingDid)
-  for (const name of [FIND_A_SHAPE, RUN_SHORTCUTS]) await expect(choice(page, name)).toBeDisabled()
+  for (const name of [ADDS_A_SHAPE, FINDS_A_SHAPE, RUNS_SHORTCUTS]) await expect(choice(page, name)).toBeDisabled()
   expect([await ticked(page, SINGLE_KEYS), await kept(page, KEPT.singleKeys)]).toEqual([false, 'off'])
 })
 
-test('in the advanced UI “Mouse” has its two parts and no “Typed letters”; in a browser that keeps “Run shortcuts” its “Reset to defaults” is greyed and the kept word is still kept after the dialog closes', async ({ page }) => {
+test('in the advanced UI “Mouse” has its two parts and no “Typing on the drawing”; in a browser that keeps “Runs shortcuts” its “Reset to defaults” is greyed and the kept word is still kept after the dialog closes', async ({ page }) => {
   await page.addInitScript((letters) => window.localStorage.setItem(letters, 'shortcuts'), KEPT.letters)
   await cardWhereItUsuallyAppears(page)
   await openApp(page, ADVANCED)
   await openSettings(page)
   expect(await partsShown(page)).toEqual(['pointer', 'cardStay'])
   await expect(line(page)).toHaveCount(0)
-  await expect(dialog(page).getByText('Typed letters')).toHaveCount(0)
+  await expect(dialog(page).getByText('Typing on the drawing')).toHaveCount(0)
   await expect(reset(page)).toHaveAttribute('aria-disabled', 'true')
   await dialog(page).getByRole('button', { name: DONE, exact: true }).click()
   await expect(dialog(page)).toHaveCount(0)
   expect(await kept(page, KEPT.letters)).toBe('shortcuts')
 })
 
-test('at the largest text in a window of 1024 by 640 the line is reached by Tab and by a scroll, its heading and both choices stand on one line inside the dialog, no word of them or of the sentence is cut in any of its three states, and the foot stands where it stood', async ({ page }) => {
+test('at the largest text in a window of 1024 by 640 the line is reached by Tab and by a scroll, its heading and its three choices stand on one line inside the dialog, no word of them or of the sentence is cut in any of its four states, and the foot stands where it stood', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 640 })
   await openApp(page, SIMPLE)
   const largest = TEXT_STEPS[TEXT_STEPS.length - 1].step
@@ -186,28 +192,35 @@ test('at the largest text in a window of 1024 by 640 the line is reached by Tab 
   const find = await findKey(page)
   await openSettings(page)
 
-  // By Tab: the keyboard comes to the chosen one of the two.
-  for (let tabs = 0; tabs < 40 && !(await choice(page, FIND_A_SHAPE).evaluate((one) => one === document.activeElement)); tabs++) await page.keyboard.press('Tab')
-  await expect(choice(page, FIND_A_SHAPE)).toBeFocused()
-  await expect(choice(page, FIND_A_SHAPE)).toBeInViewport({ ratio: 0.9 })
+  // By Tab: the keyboard comes to the chosen one of the three.
+  for (let tabs = 0; tabs < 40 && !(await choice(page, ADDS_A_SHAPE).evaluate((one) => one === document.activeElement)); tabs++) await page.keyboard.press('Tab')
+  await expect(choice(page, ADDS_A_SHAPE)).toBeFocused()
+  await expect(choice(page, ADDS_A_SHAPE)).toBeInViewport({ ratio: 0.9 })
   await expect(sentence(page)).toHaveText(LETTERS_START_A_NAME)
   // The sentence under the choices by a scroll.
   await line(page).scrollIntoViewIfNeeded()
   await settled(page)
-  expect(await stands(page), FIND_A_SHAPE).toEqual({ onOneLine: true, cut: [], aboveFoot: true })
+  expect(await stands(page), ADDS_A_SHAPE).toEqual({ onOneLine: true, cut: [], aboveFoot: true })
   // Where the foot stands once the dialog has come to rest (it is still opening right after the key that opens it).
   const foot = await footTop(page)
 
-  // The arrow key goes to the other choice and makes it.
+  // The arrow key goes to the next choice and makes it: the one that finds, then the one of the shortcuts.
   await page.keyboard.press('ArrowRight')
-  await expect(choice(page, RUN_SHORTCUTS)).toHaveAttribute('aria-checked', 'true')
+  await expect(choice(page, FINDS_A_SHAPE)).toHaveAttribute('aria-checked', 'true')
+  await expect(sentence(page)).toHaveText(lettersOpenGoTo(BY_NAME_DIALOG, find))
+  await line(page).scrollIntoViewIfNeeded()
+  await settled(page)
+  expect(await stands(page), FINDS_A_SHAPE).toEqual({ onOneLine: true, cut: [], aboveFoot: true })
+  expect(await footTop(page)).toBe(foot)
+  await page.keyboard.press('ArrowRight')
+  await expect(choice(page, RUNS_SHORTCUTS)).toHaveAttribute('aria-checked', 'true')
   await expect(sentence(page)).toHaveText(lettersRunShortcuts(find))
   await line(page).scrollIntoViewIfNeeded()
   await settled(page)
-  expect(await stands(page), RUN_SHORTCUTS).toEqual({ onOneLine: true, cut: [], aboveFoot: true })
+  expect(await stands(page), RUNS_SHORTCUTS).toEqual({ onOneLine: true, cut: [], aboveFoot: true })
   expect(await footTop(page)).toBe(foot)
 
-  // Greyed, with the longest of the three sentences: reached by a scroll alone.
+  // Greyed, with the longest of the four sentences: reached by a scroll alone.
   await page.keyboard.press('Escape')
   await expect(dialog(page)).toHaveCount(0)
   expect(await run(page, SINGLE_KEYS)).toBe(true)

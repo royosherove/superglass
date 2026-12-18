@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { artworkFromText, buildRelief } from '../art'
 import ROBOT from '../art/testing/robot.svg?raw'
 import { BASIC_KINDS, createDocument, createEdge, createLayer, createNode } from '../model/defaults'
@@ -9,6 +9,7 @@ import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument } from '../model/types'
 import { buildGlb, buildModel, GLB_SCALE, slicePath, sweepTube } from './glb'
 import type { LabelPainter, LabelSpec } from './glb'
+import { readGlb, withFileReader } from './testing/glbFile'
 
 /** Two layers, a few kinds, an in-layer connector and a cross-layer one. */
 function sampleDocument(): ArchDocument {
@@ -734,50 +735,8 @@ describe('buildModel with artwork shapes', () => {
 
 /* ------------------------------------------------------------------ the file */
 
-interface Gltf {
-  asset: { version: string }
-  scenes: Array<{ nodes: number[]; name?: string }>
-  nodes: Array<{ name?: string; mesh?: number; children?: number[]; translation?: number[]; scale?: number[]; matrix?: number[] }>
-  meshes: Array<{ primitives: Array<{ material?: number; mode?: number; indices?: number; attributes: Record<string, number> }> }>
-  accessors: Array<{ bufferView?: number; count: number }>
-  materials: Array<{ name?: string; alphaMode?: string; doubleSided?: boolean; pbrMetallicRoughness?: { baseColorFactor?: number[] } }>
-  buffers: Array<{ byteLength: number }>
-}
-
-function readGlb(bytes: Uint8Array): { json: Gltf; binaryLength: number; declaredLength: number } {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  expect(String.fromCharCode(...bytes.subarray(0, 4))).toBe('glTF')
-  expect(view.getUint32(4, true)).toBe(2)
-  const declaredLength = view.getUint32(8, true)
-  const jsonLength = view.getUint32(12, true)
-  expect(String.fromCharCode(...bytes.subarray(16, 20))).toBe('JSON')
-  const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength))) as Gltf
-  const binaryLength = view.getUint32(20 + jsonLength, true)
-  expect(String.fromCharCode(...bytes.subarray(24 + jsonLength, 27 + jsonLength))).toBe('BIN')
-  return { json, binaryLength, declaredLength }
-}
-
 describe('buildGlb', () => {
-  const realFileReader = (globalThis as { FileReader?: unknown }).FileReader
-
-  beforeAll(() => {
-    // three's exporter assembles the file with FileReader, which Node does not have.
-    class NodeFileReader {
-      result: ArrayBuffer | null = null
-      onloadend: (() => void) | null = null
-      readAsArrayBuffer(blob: Blob): void {
-        void blob.arrayBuffer().then((buffer) => {
-          this.result = buffer
-          this.onloadend?.()
-        })
-      }
-    }
-    ;(globalThis as { FileReader?: unknown }).FileReader = NodeFileReader
-  })
-
-  afterAll(() => {
-    ;(globalThis as { FileReader?: unknown }).FileReader = realFileReader
-  })
+  withFileReader()
 
   it('writes a binary glTF 2.0 file with named nodes, shared materials and no scaled nodes', async () => {
     const blob = await buildGlb(sampleDocument())

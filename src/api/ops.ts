@@ -176,7 +176,7 @@ import type { ConnectorNoted } from './connectorRead'
 import { oneLine, quoted, saidApart, sayShape, withShapesSaid } from './labelSaid'
 import type { Fail, Roads } from './fields'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
-import { layoutDiagram, pastAFile, ZONE_PADDING, ZONE_TITLE, ZONES_DEEP_AT_MOST, ZonesTooDeep } from './layout'
+import { barsLeftSaid, layoutDiagram, pastAFile, sankeysStanding, ZONE_PADDING, ZONE_TITLE, ZONES_DEEP_AT_MOST, ZonesTooDeep } from './layout'
 import { noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong, zoneFinder } from './layoutShapes'
 import type { Count } from './layoutShapes'
 import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from './layoutStrategies'
@@ -5909,12 +5909,14 @@ function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<
   if (zones.length > 0) c.warn(`left ${zones.length} ${zones.length === 1 ? 'zone' : 'zones'} of "shapes" out (${listed(zones.map(nameShape))}): arranging shapes moves and resizes no zone.`)
   const onLayers = new Set(shapes.map((node) => node.layerId))
   const layers = scope.content.layers.filter((layer) => onLayers.has(layer.id))
-  // A shape can move that a layout of layers moves: one that is not locked.
-  const free = shapes.filter((node) => !node.locked)
-  const locked = shapes.filter((node) => node.locked).map((node) => node.id)
+  // A shape can move that a layout of layers moves: one that is not locked and is no bar of a Sankey.
+  const sankeys = sankeysStanding(scope.content)
+  const free = shapes.filter((node) => !node.locked && !sankeys.isBar(node.id))
+  const bars = sankeys.barsAmong(shapes.map((node) => node.id))
+  const stays = { locked: shapes.filter((node) => node.locked).map((node) => node.id), ...(bars && { bars }) }
   if (free.length < 2) {
     c.warn(free.length === 1 ? `moved nothing: only ${nameShape(free[0])} is free to move, and one shape alone is not arranged.` : NONE_FREE_TO_MOVE)
-    return { outcome: { moved: [], locked }, layers, say: left, tooLong: false }
+    return { outcome: { moved: [], ...stays }, layers, say: left, tooLong: false }
   }
   const asked = { ...options, shapes: shapes.map((node) => node.id), movable: new Set(free.map((node) => node.id)) }
   const placed = placeShapes(scope.content, asked, leftToFix, ROOM_WORK_AT_MOST, budgetOf(c))
@@ -5927,7 +5929,7 @@ function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<
   for (const edge of Object.values(scope.content.edges)) {
     if (edge.waypoints && (among.has(edge.source.nodeId) || among.has(edge.target.nodeId))) delete edge.waypoints
   }
-  return { outcome: { moved, locked }, layers, say: why ? left : `Arranged ${shapes.length} shapes.`, tooLong: !!placed.tooLong }
+  return { outcome: { moved, ...stays }, layers, say: why ? left : `Arranged ${shapes.length} shapes.`, tooLong: !!placed.tooLong }
 }
 
 /**
@@ -6021,6 +6023,7 @@ const layout: Handler = (c, f, scope) => {
   if (outcome.locked.length > 0) {
     c.warn(`left ${outcome.locked.length} locked ${outcome.locked.length === 1 ? 'shape' : 'shapes'} where ${outcome.locked.length === 1 ? 'it is' : 'they are'} (${listed(outcome.locked)}).`)
   }
+  if (outcome.bars) c.warn(barsLeftSaid(outcome.bars))
   // A search for room that ended at its bound moved nothing: no check follows it, and the answer counts no findings.
   if (named?.tooLong) return { ...answer, ids: outcome.moved, layers: layers.map((l) => l.id), rerouted: [], say: named.say }
   tellCheck(c, scope.content)

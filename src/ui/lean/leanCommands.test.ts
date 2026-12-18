@@ -11,7 +11,7 @@ import { allCommands, getCommand, isEnabled, runCommand, setSingleKeysEnabled, s
 import { CLASSIC_BARS_SAYS, KEEPING_SAYS, LETTERS_RUN_SHORTCUTS } from '../../factory/words/leanLines'
 import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
 import { startShell } from '../../store/shellChoice'
-import { resetTypedLetters, typedLetters } from '../../store/typedLetters'
+import { chooseTypedLetters, resetTypedLetters, typedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
 import { classicBarsHere } from '../chrome/leanPlace'
 import { asWhereNoFolderCame, folderHasCome } from '../chrome/leanStands'
@@ -199,7 +199,7 @@ describe('the commands of the simple UI', () => {
     expect([getCommand(BARS)!.title, commandHint(BARS) ?? '', ...said()].filter((words) => /classic/i.test(words))).toEqual([])
   })
 
-  it('holds “Typed letters run shortcuts”, in the group View, with no key and no second line: it gives the typed letters to the shortcuts, is ticked while they are theirs and says what a letter does now; run again it gives them back to the names of shapes; with single-key shortcuts off it turns the choice and says that a letter does nothing, with the way to turn them on', () => {
+  it('holds “Typed letters run shortcuts”, in the group View, with no key and no second line: it gives the typed letters to the shortcuts, is ticked while they are theirs and says what a letter does now; run again it gives them back to the names of shapes; where letters find a shape it is not ticked, gives them to the shortcuts, and run again gives them to the names of shapes to add; with single-key shortcuts off it turns the choice and says that a letter does nothing, with the way to turn them on', () => {
     startShell('lean')
     const find = shortcutLabel('help.palette')
     const ticked = () => getCommand(LETTERS)?.checked?.()
@@ -211,6 +211,13 @@ describe('the commands of the simple UI', () => {
     runCommand(LETTERS)
     expect([typedLetters(), ticked(), said()]).toEqual(['shape', false, ['Type on the drawing and the list of shapes opens with what you typed. Shift with a letter is still a shortcut.']])
 
+    chooseTypedLetters('find')
+    expect([typedLetters(), ticked()]).toEqual(['find', false])
+    runCommand(LETTERS)
+    expect([typedLetters(), ticked(), said().length]).toEqual(['shortcuts', true, 1])
+    runCommand(LETTERS)
+    expect([typedLetters(), ticked(), said().length]).toEqual(['shape', false, 1])
+
     setSingleKeysEnabled(false)
     runCommand(LETTERS)
     expect([typedLetters(), said()]).toEqual(['shortcuts', [`Single-key shortcuts are off, so a typed letter does nothing. To turn them on, press ${shortcutLabel('help.palette')} and choose “${getCommand('help.singleKeys')?.title}”.`]])
@@ -218,7 +225,7 @@ describe('the commands of the simple UI', () => {
     resetTypedLetters()
   })
 
-  it('says the sentence of the line “Typed letters” of Settings from the moment the folder starts: after each run of the command the line says what the command said, with the letters given to the shortcuts, given back, and with single-key shortcuts off', () => {
+  it('says the sentence of the line “Typing on the drawing” of Settings from the moment the folder starts: after each run of the command the line says what the command said, with the letters given to the shortcuts, given back, and with single-key shortcuts off; where letters find a shape it says that “Go to” opens with what is typed, and the key of the list that adds a shape by its name', () => {
     startShell('lean')
     const root = createRoot(document.body.appendChild(document.createElement('div')))
     takeBack.push(() => {
@@ -237,6 +244,9 @@ describe('the commands of the simple UI', () => {
     seen.push(afterARun())
     for (const [line, command] of seen) expect([line]).toEqual(command)
     expect(new Set(seen.map(([line]) => line)).size).toBe(3)
+    setSingleKeysEnabled(true)
+    act(() => chooseTypedLetters('find'))
+    expect(document.body.textContent).toBe(`Type on the drawing and “Go to” opens with what you typed. ${shortcutLabel('help.palette')} adds a shape by its name.`)
   })
 
   it('leaves the registry without any of them while the classic UI is in use (a guard)', () => {

@@ -21,7 +21,7 @@ describe('the tabs of Settings', () => {
 
   it('are "Mouse" with the mouse, the typed letters and the card of a shape; "Look" with the text size first, then the heading "Text sizes in this drawing" with the text size on lines and on shapes behind it, the drawing look, the marker, the zone walls, the flags, and the heading "In the 3D view" with the names of the layers, what a layer sheet fits and the arch of a loop behind it; "Agent" with the connections, the agent’s voice and the style guide; "Icon packs" with no part of the list', () => {
     expect(SETTINGS_TABS.map((tab) => [tab.title, ...tab.lines.map(said)])).toEqual([
-      ['Mouse', 'Mouse and track pad', 'Typed letters', 'Card of a shape'],
+      ['Mouse', 'Mouse and track pad', 'Typing on the drawing', 'Card of a shape'],
       [
         'Look',
         'Interface text size',

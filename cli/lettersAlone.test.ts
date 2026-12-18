@@ -135,6 +135,7 @@ const WALKED: Record<string, ReadonlyArray<readonly string[]>> = {
   explode: [['<file>', '<shape>'], ['<file>', 'no such shape']],
   layout: [['<file>']],
   apply: [['<file>', '<operations>']],
+  sankey: [['<file>', '<table>'], ['<file>', '<table>', '--layer', 'no such layer']],
   factory: [['<file>'], ['<file>', '--scenario', 'no such scenario']],
   scenarios: [['<file>']],
   scenario: [['<file>', '<scenario>'], ['<file>', 'no such scenario']],
@@ -189,7 +190,9 @@ describe('the commands, on a drawing whose every text holds marks that no person
     drawing.nodes[shape].factory = { ...drawing.nodes[shape].factory, facts: { [`Kept${UNSEEN}`]: `yes${UNSEEN}`, [`Refused${CONTROL}${UNSEEN}`]: 'no' } }
     const operations = path.join(folder, 'operations.json')
     await writeFile(operations, JSON.stringify([{ op: 'updateShape', shape: 'no such shape', label: 'Renamed' }]))
-    const words = { '<file>': file, '<folder>': folder, '<shape>': shape, '<other shape>': other, '<connector>': Object.keys(drawing.edges)[0], '<layer>': drawing.layers[0].id, '<scenario>': drawing.factory.scenarios[0].id, '<operations>': operations }
+    const table = path.join(folder, 'table.csv')
+    await writeFile(table, 'Tea,Sales,40\nSales,Shop,40')
+    const words = { '<file>': file, '<folder>': folder, '<shape>': shape, '<other shape>': other, '<connector>': Object.keys(drawing.edges)[0], '<layer>': drawing.layers[0].id, '<scenario>': drawing.factory.scenarios[0].id, '<operations>': operations, '<table>': table }
     hostile = { folder, file, text: JSON.stringify(drawing), words }
   })
 

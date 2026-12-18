@@ -1,6 +1,6 @@
 import { describeFactory } from '../api/factoryText'
 import { fileTooLong, notWritten, readerRefuses } from '../api/tooLongSaid'
-import { officialArtReady } from '../art'
+import { officialArtOf, officialArtReady } from '../art'
 import type { DrawnAs } from '../art'
 import { hearingWhatIsLeftOut } from '../art/drawn'
 import type { Hears } from '../art/drawn'
@@ -899,9 +899,12 @@ function whatOf(options: ExportOptions): ExportWhat {
   return options.what
 }
 
-/** How an export draws: the SVG, the PDF and the deck of a diagram are its flat drawing; every other picture is one of the stage. */
+/** The files of a diagram that write the sign of a zone: its flat drawing as an SVG, a PDF and a deck, and its 3D model. */
+const WRITES_SIGNS: ReadonlySet<ExportFormat> = new Set(['svg', 'pdf', 'pptx', 'glb'])
+
+/** How an export draws: the files of a diagram that write the sign of a zone wait for its picture as the flat drawing does; every other picture is one of the stage. */
 function drawnAs(what: ExportWhat, format: ExportFormat): DrawnAs {
-  return what === 'diagram' && (format === 'svg' || format === 'pdf' || format === 'pptx') ? 'flat' : 'stage'
+  return what === 'diagram' && WRITES_SIGNS.has(format) ? 'flat' : 'stage'
 }
 
 /**
@@ -929,7 +932,12 @@ export async function exportDiagram(
   // Nothing that draws is made with an official picture's square that lacks its sign: the pictures the document's
   // shapes name are waited for, in every diagram of it (a deck and a story draw shapes the stage has not drawn),
   // and the picture of a zone's sign by the files that write one.
-  if (format !== 'json' && format !== 'md') await officialArtReady(useDoc.getState().doc, drawnAs(what, format))
+  if (format === 'glb' && what === 'diagram') {
+    // A 3D model writes the sign of a zone where its picture has come and is made without it where it has
+    // not: the picture is asked for only where the text is written, and a set that cannot be had fails nothing.
+    await officialArtReady(useDoc.getState().doc, 'stage')
+    if (options.labels !== false) await officialArtOf(useDoc.getState().doc, 'flat').catch(() => undefined)
+  } else if (format !== 'json' && format !== 'md') await officialArtReady(useDoc.getState().doc, drawnAs(what, format))
   // Read the document only once the stage has settled: while a shape explodes, "the open diagram" is changing.
   await whenDiagramIsSteady(signal)
   // What puts a story or the results on the stage remembers the stage as it finds it, to put it back so. A

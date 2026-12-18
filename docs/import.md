@@ -84,9 +84,10 @@ and is not read as D2.
 
 An Excalidraw drawing opens with its boxes, ellipses, diamonds, sticky notes, text, frames and arrows where
 they stood. A frame becomes a zone, and so does a box with other shapes inside it. An arrow that is not
-attached but ends at one shape is connected to that shape. Colours and the hand-drawn look are not kept, and
-a picture becomes a plain box. Lines, drawings by hand and arrows that end on no shape are left out, and the
-message says how many.
+attached but ends at one shape is connected to that shape. Colours are not kept, and a picture becomes a
+plain box. Where more than half of its shapes and arrows have rough lines, the drawing opens in the icon set
+Hand-drawn, which draws lines by hand; a drawing with clean lines opens in the usual icon set. Lines, drawings
+by hand and arrows that end on no shape are left out, and the message says how many.
 
 ### Gliffy
 

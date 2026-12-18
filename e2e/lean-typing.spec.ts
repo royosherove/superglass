@@ -15,9 +15,23 @@ import { ADVANCED_WITH_SHAPES, BUILD_WITH_SHAPES, FIELD, inHand, label, LETTERS,
  * AND TYPING ON THE DRAWING: in Build and on a plain diagram a small letter opens that list with the letter in its
  * field, so a word typed with no pause is a word in the field and no shortcut runs; one command gives the letters
  * back to the shortcuts, and this browser keeps that. In the advanced UI a letter is the shortcut it was.
+ *
+ * AND WHERE LETTERS FIND A SHAPE (the browser keeps that choice of the line “Typing on the drawing” of Settings):
+ * a letter opens the dialog “Go to” with the letter in its field, and where no shape can be gone to, the list of
+ * shapes.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
+
+/** “Go to”, the dialog that a letter opens where letters find a shape, and its field. */
+const GO_TO = '[data-connect-to]'
+const GO_TO_FIELD = '[data-connect-to-search]'
+/** Before `openApp`: this browser keeps that letters find a shape, as the line of Settings writes it. */
+async function lettersFind(page: Page): Promise<void> {
+  await page.addInitScript(() => window.localStorage.setItem('superglass.lean.letters', 'find'))
+}
+/** The shapes that are selected, by their ids. */
+const selected = (page: Page): Promise<string[]> => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds as string[])
 
 /** The list of shapes opened by the keys alone: the round of the window's parts until the keyboard is on “Shape…”, then Return. */
 async function openedByKeys(page: Page): Promise<void> {
@@ -230,4 +244,62 @@ test('in the advanced UI R puts a box in the hand, to the letter of today, and n
   await expect(page.locator(LIST)).toHaveCount(0)
   await expect(page.locator(LINE)).toHaveCount(0)
   expect(await nodeCount(page)).toBe(shapes)
+})
+
+test('where letters find a shape a word typed on the drawing with no pause opens “Go to” with the word in its field: no letter is lost, no shortcut runs, no list of shapes opens and nothing is added; Return goes to the shape that the word names and selects it', async ({ page }) => {
+  await lettersFind(page)
+  await openApp(page, BUILD_WITH_SHAPES)
+  await viewAtRest(page)
+  const [before, shapes] = [await turnedByShortcuts(page), await nodeCount(page)]
+  // A shape of the drawing whose first three letters no other name holds, typed as a hand types them.
+  const [id, word] = await page.evaluate(() => {
+    const nodes = Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>
+    const begins = (node: { label: string }) => node.label.toLowerCase().slice(0, 3)
+    const one = nodes.find((node) => /^[a-z]{3}$/.test(begins(node)) && nodes.filter((other) => other.label.toLowerCase().includes(begins(node))).length === 1)!
+    return [one.id, begins(one)]
+  })
+
+  await page.keyboard.type(word)
+  await expect(page.locator(GO_TO_FIELD)).toBeFocused()
+  await expect(page.locator(GO_TO_FIELD)).toHaveValue(word)
+  await expect(page.locator(LIST)).toHaveCount(0)
+  expect([await turnedByShortcuts(page), await nodeCount(page), await selected(page)]).toEqual([before, shapes, []])
+
+  await page.keyboard.press('Enter')
+  await expect(page.locator(GO_TO)).toHaveCount(0)
+  await expect.poll(() => selected(page)).toEqual([id])
+  expect(await nodeCount(page)).toBe(shapes)
+})
+
+test('Escape in the “Go to” that a letter opened closes it with nothing selected and gives the keyboard back to the drawing; the next letter opens it again with that letter alone', async ({ page }) => {
+  await lettersFind(page)
+  await openApp(page, BUILD_WITH_SHAPES)
+  await viewAtRest(page)
+  await page.keyboard.press('q')
+  await expect(page.locator(GO_TO_FIELD)).toHaveValue('q')
+  await page.keyboard.press('Escape')
+  await expect(page.locator(GO_TO)).toHaveCount(0)
+  expect([await page.evaluate(() => document.activeElement === document.body), await selected(page)]).toEqual([true, []])
+
+  await page.keyboard.press('w')
+  await expect(page.locator(GO_TO_FIELD)).toHaveValue('w')
+  await expect(page.locator(LIST)).toHaveCount(0)
+})
+
+test('where letters find a shape and every shape is on a hidden layer, a word typed with no pause opens the list of shapes with the word in its field: “Go to” does not open and nothing is said', async ({ page }) => {
+  await lettersFind(page)
+  await openApp(page, PLAIN_WITH_SHAPES)
+  await viewAtRest(page)
+  await page.evaluate(() => {
+    const { doc, updateLayer } = window.__app.useDoc.getState()
+    for (const layer of doc.layers) updateLayer(layer.id, { visible: false })
+  })
+  const said = (): Promise<number> => page.evaluate(() => window.__app.useUI.getState().toasts.length as number)
+  const before = await said()
+
+  await page.keyboard.type('store')
+  await expect(page.locator(FIELD)).toBeFocused()
+  await expect(page.locator(FIELD)).toHaveValue('store')
+  await expect(page.locator(GO_TO)).toHaveCount(0)
+  expect(await said()).toBe(before)
 })

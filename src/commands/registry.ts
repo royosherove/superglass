@@ -2,6 +2,7 @@ import { browserKey, readItem, writeItem } from '../store/browserMemory'
 import { onTypedLettersChange } from '../store/typedLetters'
 import { useUI } from '../store/uiStore'
 import { letterDoesHere } from '../ui/chrome/leanPlace'
+import type { LetterDoes } from '../ui/chrome/leanPlace'
 import { isImeKey, typesText } from '../ui/kit/chord'
 import { keysRest } from './meta'
 import { heardWhilePresenting } from './presentKeys'
@@ -570,13 +571,19 @@ export function setSingleKeysEnabled(on: boolean): void {
   for (const l of listeners) l()
 }
 
-/** Whether a letter typed in the open place starts the name of a shape and is no shortcut: the one reading of `letterDoesHere`, for the key that is pressed, for whatever shows a key and for a sentence that says what a letter does. */
-export function lettersStartNames(singleKeysOn: boolean = singleKeys): boolean {
-  return letterDoesHere(singleKeysOn) === 'name'
+/** What a letter typed in the open place does: the one reading of `letterDoesHere`, for the key that is pressed, for whatever shows a key and for a sentence that says what a letter does. */
+export function letterDoes(singleKeysOn: boolean = singleKeys): LetterDoes {
+  return letterDoesHere(singleKeysOn)
+}
+
+/** Whether a letter typed in the open place starts a name and is no shortcut: the name of a shape to add, or of a shape of the drawing to go to. */
+function lettersStartNames(singleKeysOn: boolean = singleKeys): boolean {
+  const does = letterDoes(singleKeysOn)
+  return does === 'name' || does === 'find'
 }
 
 /**
- * True for a chord that is a letter which starts the name of a shape in the open place now: one letter of any
+ * True for a chord that is a letter which starts a name in the open place now (`lettersStartNames`): one letter of any
  * alphabet with no Shift, Ctrl, Cmd or Alt, the key that `letterTyped` gives to a name. For a row that keeps its
  * own rule of single keys (a menu's); whatever else shows a chord asks `chordRuns`.
  */
@@ -791,8 +798,8 @@ function letterTyped(e: KeyboardEvent): string | null {
 }
 
 /**
- * Whether a letter typed on the drawing now starts the name of a shape and is no shortcut: where the simple UI
- * gives the letters to the names (`letterDoesHere`), unless a dialog is open, the stage is presented or input
+ * Whether a letter typed on the drawing now starts a name and is no shortcut: where the simple UI gives the
+ * letters to the names of shapes, to add or to find (`lettersStartNames`), unless a dialog is open, the stage is presented or input
  * is held: there the key is kept by the rules of every chord.
  */
 function letterStartsName(): boolean {
@@ -814,14 +821,24 @@ export function layShapesDoor(door: ((text: string) => boolean) | null): void {
   shapesDoor = door
 }
 
+/** What opens the dialog that goes to a shape of the drawing with a first text in its field, and answers whether anything opened; none until the simple UI lays it. */
+let findDoor: ((text: string) => boolean) | null = null
+
+/** The simple UI lays the door of a letter that finds a shape as it starts, as it lays `layShapesDoor`; null takes it away. */
+export function layFindDoor(door: ((text: string) => boolean) | null): void {
+  findDoor = door
+}
+
 /**
- * Opens the list of shapes with a typed letter as the first text of its field, and answers whether it did.
+ * Opens what a typed letter opens in the open place, with the letter as the first text of its field, and answers
+ * whether it did: the list of shapes where a letter adds a shape, the dialog that goes to one where it finds.
  * Nothing opens at a held key that repeats, while a press of the pointer is down on the stage, while a panel of
- * the kit is open, and where the list has no door: the interface is hidden.
+ * the kit is open, and where that door is not laid: the interface is hidden.
  */
-function letterOpensShapes(e: KeyboardEvent, letter: string, page: Document): boolean {
+function letterOpens(e: KeyboardEvent, letter: string, page: Document): boolean {
   if (e.repeat || useUI.getState().gesture !== null || page.querySelector(OPEN_KIT_LAYER) !== null) return false
-  return shapesDoor?.(letter) ?? false
+  const door = letterDoes() === 'find' ? findDoor : shapesDoor
+  return door?.(letter) ?? false
 }
 
 /**
@@ -838,8 +855,8 @@ function letterOpensShapes(e: KeyboardEvent, letter: string, page: Document): bo
  *   control and the control does not hand the key on (`keepsKey`): this is the one rule of who has Space.
  * - While single-character shortcuts are off (`setSingleKeysEnabled`) a character on its own is no shortcut.
  * - Where the simple UI gives the letters to the names of shapes (by a person's choice), a letter
- *   typed on the drawing with nothing held is no shortcut: it opens the list of shapes with itself in the field
- *   (`letterOpensShapes`), and where that list cannot open it does nothing. In a field, in a dialog, in front of
+ *   typed on the drawing with nothing held is no shortcut: it opens the list of shapes, or where letters find
+ *   the dialog that goes to a shape, with itself in the field (`letterOpens`), and where that cannot open it does nothing. In a field, in a dialog, in front of
  *   a room and during a swap of diagrams the letter is kept by the rules below, as any key.
  * - While the stage is being presented a key runs only what ./presentKeys.ts lists (`silentBeforeARoom`). Every
  *   other chord of the app is swallowed and does nothing, the chord of a `passthrough` command too: a paste does
@@ -921,8 +938,8 @@ export function installHotkeys(target: Window = window): () => void {
 
     const letter = letterTyped(e)
     if (letter !== null && !inInput && !midWord && letterStartsName()) {
-      // Cancelled where the list opened: its field has the keyboard by now and would get the letter a second time.
-      if (letterOpensShapes(e, letter, target.document)) {
+      // Cancelled where the list or the dialog opened: its field has the keyboard by now and would get the letter a second time.
+      if (letterOpens(e, letter, target.document)) {
         e.preventDefault()
         e.stopPropagation()
       }

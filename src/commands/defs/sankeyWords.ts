@@ -48,6 +48,21 @@ export const drawingFullOfSankeys = (most: number): string => `This drawing hold
 /** Why “Paste as text instead” is greyed: the drawing does not stand as a paste that made a Sankey left it. */
 export const NO_PASTED_SANKEY = 'For a table that was just pasted as a Sankey'
 
+/** Why a pasted table whose rows read stayed a text, as a sentence begins with it. */
+const WHY_KEPT_A_TEXT = {
+  heading: 'The heading of this table names no From, To and Amount, so it',
+  two: 'Two rows are too few for a Sankey, so the table',
+} as const
+
+/** A pasted table whose rows read and that a rule of the reader kept a text: which rule, and that it was pasted as text. */
+export const tableKeptText = (why: keyof typeof WHY_KEPT_A_TEXT): string => `${WHY_KEPT_A_TEXT[why]} was pasted as text.`
+
+/** The command that the message of such a table offers. */
+export const MAKE_SANKEY_TITLE = 'Make a Sankey instead'
+
+/** Why “Make a Sankey instead” is greyed: the drawing does not stand as the paste of such a table left it. */
+export const NO_TABLE_AS_TEXT = 'For a table that was just pasted as text'
+
 /** The Sankey that “Add a Sankey” lays where the clipboard holds no table: one bar that splits into three, 100 in all. */
 export const SANKEY_STARTER = {
   from: 'Tickets',

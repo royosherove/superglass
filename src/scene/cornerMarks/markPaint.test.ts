@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import type { ArtElement, Artwork } from '../../art/parse'
 import { FORMS, PLATE_RIM } from '../../cornerMark/forms'
 import type { Form, FormName } from '../../cornerMark/forms'
-import { CELL_PIXELS, PLATE_SHARE, paintMark } from './markPaint'
-import type { MarkCanvas } from './markPaint'
+import { CELL_PIXELS, PLATE_SHARE, paintMark, paintPicture } from './markPaint'
+import type { MarkCanvas, PictureCanvas } from './markPaint'
 
 /** The picture of a mark, read from a canvas that only writes down what is painted on it. */
 
@@ -108,5 +109,78 @@ describe('a mark painted into its cell', () => {
     const [top] = FORMS.other[PLATE_RIM.length]
     expect(first[1]).toBeCloseTo(64 - (12 - ('y' in top ? top.y : 12)) * scale, 9)
     expect(first[1]).toBeLessThan(64)
+  })
+})
+
+/** What a canvas was asked to do for a picture, in order, by a canvas and outlines that only write it down. */
+function printed(art: Artwork, x = 0, y = 0): string[] {
+  const said: string[] = []
+  const outline = (data = ''): Path2D => {
+    const steps: string[] = [data]
+    const note = (name: string) => (...values: unknown[]) => void steps.push(`${name}(${values.map((value) => (typeof value === 'object' ? JSON.stringify(value) : value)).join(',')})`)
+    return { steps, moveTo: note('moveTo'), lineTo: note('lineTo'), closePath: note('closePath'), ellipse: note('ellipse'), roundRect: note('roundRect') } as unknown as Path2D
+  }
+  const stepsOf = (path: Path2D): string => (path as unknown as { steps: string[] }).steps.filter(Boolean).join(' ')
+  const canvas = {
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 0,
+    lineCap: 'butt',
+    lineJoin: 'miter',
+    globalAlpha: 1,
+    clearRect: (...box: number[]) => void said.push(`clear ${box.join(',')}`),
+    save: () => void said.push('save'),
+    restore: () => void said.push('restore'),
+    translate: (tx: number, ty: number) => void said.push(`translate ${tx},${ty}`),
+    scale: (sx: number, sy: number) => void said.push(`scale ${sx},${sy}`),
+    fill(path: Path2D, rule: string) {
+      said.push(`fill ${this.fillStyle} ${rule} at ${this.globalAlpha}: ${stepsOf(path)}`)
+    },
+    stroke(path: Path2D) {
+      said.push(`stroke ${this.strokeStyle} ${this.lineWidth} ${this.lineCap} ${this.lineJoin}: ${stepsOf(path)}`)
+    },
+  }
+  paintPicture(canvas as unknown as PictureCanvas, art, x, y, outline)
+  return said
+}
+
+const element = (more: Partial<ArtElement>): ArtElement => ({ tag: 'path', geometry: {}, fill: null, stroke: null, strokeWidth: 0, lineCap: 'butt', lineJoin: 'miter', fillRule: 'nonzero', opacity: 1, role: 'detail', raise: null, ...more })
+const picture = (elements: ArtElement[], width = 60, depth = 60): Artwork => ({ width, depth, elements, bodyFill: '#000000', label: 'below' })
+
+describe('a picture printed into its cell', () => {
+  const ROOM = CELL_PIXELS * PLATE_SHARE
+
+  it('is printed from its own path, in its own colour and by its own rule of filling, in the square that a plate takes', () => {
+    const said = printed(picture([element({ geometry: { d: 'M5 5H55V55H5Z' }, fill: '#e7157b', fillRule: 'evenodd' })]), 128, 0)
+    expect(said).toEqual(['clear 128,0,128,128', 'save', `translate ${128 + (CELL_PIXELS - ROOM) / 2},${(CELL_PIXELS - ROOM) / 2}`, `scale ${ROOM / 60},${ROOM / 60}`, 'fill #e7157b evenodd at 1: M5 5H55V55H5Z', 'restore'])
+  })
+
+  it('a picture that is wider than it is deep stands whole in the middle of that square', () => {
+    const said = printed(picture([], 120, 60))
+    expect(said.slice(2, 4)).toEqual([`translate ${(CELL_PIXELS - ROOM) / 2},${(CELL_PIXELS - ROOM) / 2 + ROOM / 4}`, `scale ${ROOM / 120},${ROOM / 120}`])
+  })
+
+  it('a line is drawn in its colour at its width, with its ends and joins, and a faint element faintly', () => {
+    const said = printed(picture([element({ tag: 'line', geometry: { x1: '1', y1: '2', x2: '3', y2: '4' }, stroke: '#232f3e', strokeWidth: 2, lineCap: 'round', lineJoin: 'bevel', opacity: 0.5 })]))
+    expect(said.slice(4, -1)).toEqual(['stroke #232f3e 2 round bevel: moveTo(1,2) lineTo(3,4)'])
+  })
+
+  it('a box, a circle, an oval and a closed and an open run of points are outlined as their file says', () => {
+    const said = printed(
+      picture([
+        element({ tag: 'rect', geometry: { x: '1', y: '2', width: '10', height: '20', rx: '3' }, fill: '#111111' }),
+        element({ tag: 'circle', geometry: { cx: '30', cy: '30', r: '5' }, fill: '#222222' }),
+        element({ tag: 'ellipse', geometry: { cx: '30', cy: '30', rx: '8', ry: '4' }, fill: '#333333' }),
+        element({ tag: 'polygon', geometry: { points: '0,0 10,0 10,10' }, fill: '#444444' }),
+        element({ tag: 'polyline', geometry: { points: '0 0 5 5' }, fill: '#555555' }),
+      ]),
+    )
+    expect(said.slice(4, -1)).toEqual([
+      'fill #111111 nonzero at 1: roundRect(1,2,10,20,[{"x":3,"y":3}])',
+      `fill #222222 nonzero at 1: ellipse(30,30,5,5,0,0,${Math.PI * 2})`,
+      `fill #333333 nonzero at 1: ellipse(30,30,8,4,0,0,${Math.PI * 2})`,
+      'fill #444444 nonzero at 1: moveTo(0,0) lineTo(10,0) lineTo(10,10) closePath()',
+      'fill #555555 nonzero at 1: moveTo(0,0) lineTo(5,5)',
+    ])
   })
 })

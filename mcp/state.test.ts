@@ -18,7 +18,7 @@ import { createMcpServer } from './server'
 
 /** What the app does with a state, typed once here: the tool, the help of the command and the pages end on it. */
 const KEPT_AND_DRAWN =
-  'kept in the file, read by rules and by show-only, said in the outline, and drawn as a small mark at the bottom left of the shape: on the stage and in a picture of it wherever the shape is not too small on the screen (zoomed far out the mark is left out), and in SVG and PDF; slides and the 3D model file do not carry it'
+  'kept in the file, read by rules and by show-only, said in the outline, and drawn as a small mark at the bottom left of the shape: on the stage and in a picture of it wherever the shape is not too small on the screen (zoomed far out the mark is left out), and in SVG, PDF, slides and the 3D model file'
 
 /** A page of docs/ as one line: where its lines break is not what it says. */
 const page = (name: string): string => readFileSync(new URL(`../docs/${name}.md`, import.meta.url), 'utf8').replace(/\s+/g, ' ')

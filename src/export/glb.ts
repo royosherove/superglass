@@ -1,26 +1,34 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { paintedArtwork } from '../art'
+import { artDataUrl, officialArtworkAtHand, paintedArtwork } from '../art'
 import { drawnApart, drawnHere, SHARP_BOX } from '../art/drawn'
+import { FORMS } from '../cornerMark/forms'
+import type { FormName } from '../cornerMark/forms'
+import { marksOf } from '../cornerMark/worn'
 import { NAME } from '../name.mjs'
 import { decodedPicture } from './decodedPicture'
+import { marksWritten } from './flat/symbols'
 import { modelMesh, solidMesh } from './glbModel'
 import { modelsInHand } from './modelsInHand'
 import type { ModelsInHand } from './modelsInHand'
 import type { Artwork } from '../art'
+import { nodeFootprint } from '../geometry/outline'
 import { exactRoutes } from '../geometry/routing'
 import type { RoutedEdge } from '../geometry/routeTypes'
 import { artworkParts, kindHasBody, nodeParts, topFaceInset } from '../geometry/shapes3d'
 import type { ArtworkParts, NodeParts } from '../geometry/shapes3d'
-import { zoneTitle } from '../geometry/zoneTitle'
+import { zoneSignSide, zoneTitle } from '../geometry/zoneTitle'
 import { ZONE_WALL, ZONE_WALLS_USUAL, zoneDashPaint, zoneWallStrength } from '../geometry/zoneWall'
-import { edgeTextColors, inkFor, isDark, mix, resolveStroke, resolveTextColor } from '../model/colors'
+import { edgeTextColors, INK_DARK, INK_LIGHT, inkFor, isDark, mix, parseHex, resolveStroke, resolveTextColor } from '../model/colors'
 import { KINDS } from '../model/defaults'
 import { openDiagramName } from '../model/diagrams'
 import { nodeRotationY } from '../model/geometry'
 import { layerElevation, visibleEdges } from '../model/layers'
+import { nodeStandingHeight } from '../model/nodeStanding'
 import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument, EdgeItem, ID, Layer, NodeItem } from '../model/types'
+import { CELL_PIXELS, paintMark, PLATE_SHARE } from '../scene/cornerMarks/markPaint'
+import { seatOnStage } from '../scene/cornerMarks/markRules'
 import { layoutEdge } from '../scene/edges/layout'
 import type { HeadPlacement } from '../scene/edges/layout'
 import { EDGE_LABEL, edgeLook, strokeWidth } from '../scene/edges/look'
@@ -57,12 +65,17 @@ import { barSeat } from '../ui/connectors/look/barFacing'
  * Size: shapes that look alike share one geometry (the stage's own cache of bodies says which do), and labels
  * that read alike share one picture, so the file grows with the variety in a diagram rather than with the
  * number of shapes in it. Colours are materials, which stay each shape's own.
+ *
+ * Marks: the mark of a shape's state and the sign of a zone are painted squares that lie where the stage and the
+ * flat files stand them. Every square of one form, and every square of one sign, is in one mesh with one
+ * material, so a drawing of two thousand shapes with states adds six meshes at the most. They are left out
+ * where the text is.
  */
 
 export interface GlbOptions {
   /** Include the translucent sheet of every visible layer. Default: as shown on the stage. */
   sheets?: boolean
-  /** Include text: shape labels, connector labels and layer names. Default true. */
+  /** Include text: shape labels, connector labels and layer names, and with them the marks of states and the signs of zones. Default true. */
   labels?: boolean
   /**
    * Draw every sheet as large as the whole stack of sheets, whatever a sheet fits on the stage: for a model that
@@ -273,6 +286,82 @@ function createLabelPainter(): LabelPainter {
   }
 }
 
+/* ------------------------------------------------------------------ marks */
+
+/** A square picture that a mark shows. */
+export type MarkPicture = TexImageSource & { width: number; height: number }
+
+/**
+ * The pictures of the marks at the corners of shapes: the mark of a state by its form, and the sign of a zone by
+ * the id of its artwork. Null where there is none: nowhere to paint (no DOM), or a picture that has not come.
+ */
+export interface MarkPictures {
+  form: (form: FormName) => MarkPicture | null
+  sign: (artwork: string) => MarkPicture | null
+}
+
+/** The side of the picture of a sign, in pixels. */
+const SIGN_PIXELS = 256
+
+/**
+ * Turns a mark as the stage's painter paints it, a white plate and a black form, into the two tones that
+ * every file writes a mark in: the light plate and the ink. `pixels` are four numbers a pixel, changed in place.
+ */
+export function inFileTones(pixels: Uint8ClampedArray): void {
+  const ink = parseHex(INK_DARK)
+  const plate = parseHex(INK_LIGHT)
+  for (let at = 0; at < pixels.length; at += 4) {
+    const light = pixels[at] / 255
+    pixels[at] = ink.r + (plate.r - ink.r) * light
+    pixels[at + 1] = ink.g + (plate.g - ink.g) * light
+    pixels[at + 2] = ink.b + (plate.b - ink.b) * light
+  }
+}
+
+/** The mark of a form as a page paints it for a file: the stage's own cell, in the tones of a file. */
+function paintedForm(form: FormName): HTMLCanvasElement | null {
+  const image = document.createElement('canvas')
+  image.width = CELL_PIXELS
+  image.height = CELL_PIXELS
+  const context = image.getContext('2d')
+  if (!context) return null
+  paintMark(context, FORMS[form], 0, 0)
+  const cell = context.getImageData(0, 0, CELL_PIXELS, CELL_PIXELS)
+  inFileTones(cell.data)
+  context.putImageData(cell, 0, 0)
+  return image
+}
+
+/** The picture of a sign as a page paints it for a file: its artwork whole in the middle of a square, exactly as its file draws it. */
+async function paintedSign(artwork: string): Promise<HTMLCanvasElement | null> {
+  const art = officialArtworkAtHand(artwork)
+  const picture = art ? await decodedPicture(artDataUrl(art, { size: SIGN_PIXELS })) : null
+  const image = document.createElement('canvas')
+  image.width = SIGN_PIXELS
+  image.height = SIGN_PIXELS
+  const context = image.getContext('2d')
+  if (!picture || !context) return null
+  const scale = SIGN_PIXELS / Math.max(picture.naturalWidth, picture.naturalHeight, 1)
+  const width = picture.naturalWidth * scale
+  const height = picture.naturalHeight * scale
+  context.drawImage(picture, (SIGN_PIXELS - width) / 2, (SIGN_PIXELS - height) / 2, width, height)
+  return image
+}
+
+/**
+ * The pictures of the marks as a page paints them. The sign of a zone is one only once its picture has come:
+ * whoever writes the file waits for it first (`officialArtReady`), and no square stands in for it.
+ */
+async function paintedMarks(doc: ArchDocument): Promise<MarkPictures> {
+  const signs = new Map<string, HTMLCanvasElement | null>()
+  for (const node of Object.values(doc.nodes)) {
+    for (const mark of marksOf(node)) {
+      if (mark.role === 'sign' && !signs.has(mark.artwork)) signs.set(mark.artwork, await paintedSign(mark.artwork))
+    }
+  }
+  return { form: paintedForm, sign: (artwork) => signs.get(artwork) ?? null }
+}
+
 /* ------------------------------------------------------------------ geometry helpers */
 
 function scaled(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
@@ -420,10 +509,19 @@ interface SharedRelief {
   materials: THREE.Material[]
 }
 
+/** The squares of everything that shows one picture: they become one mesh. Null: there is no such picture. */
+type MarkSquares = { name: string; picture: MarkPicture; squares: THREE.BufferGeometry[] } | null
+
 interface Kit {
   doc: ArchDocument
   background: string
   paint: LabelPainter | null
+  /** The pictures of the marks, where the model has them: they are left out with the text. */
+  marks: MarkPictures | null
+  /** The squares of the marks laid so far, by the picture they show. */
+  squares: Map<string, MarkSquares>
+  /** The height at which each layer stands, asked once a layer: a mark of every shape asks it. */
+  heights: Map<string, number>
   images: ReadonlyMap<string, TexImageSource & { width: number; height: number }>
   /** One material for each colour, strength and sidedness. `bothSides`: for a see-through wall, which the stage draws from within as well. */
   solid: (color: string, opacity?: number, bothSides?: boolean) => THREE.MeshStandardMaterial
@@ -446,7 +544,7 @@ interface Kit {
   owned: Array<{ dispose: () => void }>
 }
 
-function createKit(doc: ArchDocument, paint: LabelPainter | null, images: Kit['images'], models: ModelsInHand): Kit {
+function createKit(doc: ArchDocument, paint: LabelPainter | null, images: Kit['images'], models: ModelsInHand, marks: MarkPictures | null): Kit {
   const materials = new Map<string, THREE.MeshStandardMaterial>()
   const owned: Kit['owned'] = []
   /** One material a key, named as what it shows, at a strength of 0 to 1. */
@@ -467,6 +565,9 @@ function createKit(doc: ArchDocument, paint: LabelPainter | null, images: Kit['i
     doc,
     background: doc.settings.background,
     paint,
+    marks,
+    squares: new Map(),
+    heights: new Map(),
     images,
     bodies: new Map(),
     reliefs: new Map(),
@@ -699,12 +800,14 @@ function buildPicture(kit: Kit, node: NodeItem, name: string): THREE.Mesh | null
  * A shape's label, placed, wrapped and sized by the rules the stage uses (scene/nodes/labelLayout.ts).
  * `artwork` is the picture and relief of a shape made of artwork: its name is a caption below it, unless the
  * picture asks for the name on its face (`data-label="face"`), where the stage's `artFaceSpot` says it lies.
+ * `signSide` is the side of the sign that stands before a title in the corner, 0 where there is none.
  */
 function buildLabel(
   kit: Kit,
   node: NodeItem,
   name: string,
   artwork: { art: Artwork; parts: ArtworkParts } | null,
+  signSide: number,
 ): THREE.Object3D[] {
   if (!kit.paint || node.label.trim() === '') return []
   const { kind, size, style } = node
@@ -724,7 +827,7 @@ function buildLabel(
     return [label.mesh]
   }
   if (placement === 'corner') {
-    const title = zoneTitle({ width, fontSize })
+    const title = zoneTitle({ width, fontSize }, signSide)
     const label = labelMesh(kit, { ...text, fontSize, maxWidth: title.width, align: 'left' }, labelName)
     if (!label) return []
     at(
@@ -781,12 +884,97 @@ function inMetres(solid: THREE.Mesh): THREE.Mesh {
   return solid
 }
 
+/** How high a shape stands above the sheet of its layer. Overlapping shapes of the same height are stepped apart a hair, exactly as on the stage, so their tops never tie. */
+function liftOf(kit: Kit, node: NodeItem): number {
+  return node.lift + stackRank(kit.doc, node.id) * STACK_STEP
+}
+
+/** The height of a layer, asked of the drawing once for the whole file. */
+function heightOf(kit: Kit, layerId: string): number {
+  let height = kit.heights.get(layerId)
+  if (height === undefined) {
+    height = layerElevation(kit.doc, layerId)
+    kit.heights.set(layerId, height)
+  }
+  return height
+}
+
+/**
+ * Lays one square of a mark into the mesh of its picture: `side` wide, lying flat with its middle at x, y, z in
+ * the own frame of the shape, and turned and lifted with the shape. False where there is no such picture.
+ */
+function laySquare(kit: Kit, node: NodeItem, key: string, name: string, picture: () => MarkPicture | null, side: number, x: number, y: number, z: number): boolean {
+  let held = kit.squares.get(key)
+  if (held === undefined) {
+    const painted = picture()
+    held = painted ? { name, picture: painted, squares: [] } : null
+    kit.squares.set(key, held)
+  }
+  if (!held) return false
+  const square = flatQuad(side, side).translate(x, y, z).rotateY(nodeRotationY(node))
+  held.squares.push(square.translate(node.position.x, heightOf(kit, node.layerId) + liftOf(kit, node), node.position.z))
+  return true
+}
+
+/**
+ * Lays the marks that a file writes for a shape (`marksWritten`): the mark of its state where the stage seats
+ * it, and the sign of a zone before its title. Answers the side of that sign, 0 where the zone wears none.
+ * The names say the form and the sign in the app's own words, never the state as a person wrote it.
+ */
+function layMarks(kit: Kit, node: NodeItem, artwork: { parts: ArtworkParts } | null): number {
+  const { marks } = kit
+  if (!marks) return 0
+  const { width, depth, height } = node.size
+  let signSide = 0
+  for (const mark of marksWritten(node, true)) {
+    if (mark.role === 'state') {
+      const art = artwork ? { footprint: nodeFootprint(node), top: Math.max(nodeStandingHeight(node), artwork.parts.height) } : null
+      const seat = seatOnStage(mark.corner, node.kind, node.size, art)
+      if (!(seat.room > 0)) continue
+      const middleX = seat.x - (seat.towardX * seat.across) / 2
+      const middleZ = seat.z - (seat.towardZ * seat.across) / 2
+      // The plate is as wide as the seat says: its picture keeps a margin round it.
+      laySquare(kit, node, `state ${mark.form}`, `State marks: ${mark.form}`, () => marks.form(mark.form), seat.across / PLATE_SHARE, middleX, seat.y, middleZ)
+    } else {
+      const side = zoneSignSide(node.style.fontSize * LINE_HEIGHT)
+      const title = zoneTitle({ width, fontSize: node.style.fontSize }, side)
+      const laid = laySquare(kit, node, `sign ${mark.artwork}`, `Zone signs: ${mark.word}`, () => marks.sign(mark.artwork), side, -width / 2 + title.sign + side / 2, height + LIFT, -depth / 2 + title.north + side / 2)
+      if (laid) signSide = side
+    }
+  }
+  return signSide
+}
+
+/** The marks of the whole model: one mesh and one unlit material for everything that shows the same picture. Null: no shape wears one. */
+function buildMarks(kit: Kit): THREE.Group | null {
+  const group = new THREE.Group()
+  group.name = 'Marks'
+  for (const held of kit.squares.values()) {
+    if (!held) continue
+    const geometry = mergeGeometries(held.squares)
+    for (const square of held.squares) square.dispose()
+    if (!geometry) continue
+    // Unlit: the squares need no normals.
+    geometry.deleteAttribute('normal')
+    const texture = new THREE.Texture(held.picture)
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.needsUpdate = true
+    texture.name = held.name
+    const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true })
+    material.name = held.name
+    kit.owned.push(texture, material, scaled(geometry))
+    const mesh = new THREE.Mesh(geometry, material)
+    mesh.name = held.name
+    group.add(mesh)
+  }
+  return group.children.length > 0 ? group : null
+}
+
 function buildNode(kit: Kit, node: NodeItem): THREE.Group {
   const name = plainName(node.label, KINDS[node.kind].name)
   const group = new THREE.Group()
   group.name = name
-  // Overlapping shapes of the same height are stepped apart a hair, exactly as on the stage, so their tops never tie.
-  at(group, node.position.x, node.lift + stackRank(kit.doc, node.id) * STACK_STEP, node.position.z)
+  at(group, node.position.x, liftOf(kit, node), node.position.z)
   group.rotation.y = nodeRotationY(node)
   // A shape made of artwork is the relief of its picture, in the shape's own colour. One whose picture cannot
   // be found (a theme this copy of the app does not have) is the plain block of its footprint, as on the stage.
@@ -800,7 +988,7 @@ function buildNode(kit: Kit, node: NodeItem): THREE.Group {
   const picture = buildPicture(kit, node, name)
   if (picture) group.add(picture)
   // (A shape without a name, or a model without text, has none: `add()` with nothing to add is an error to three.)
-  for (const label of buildLabel(kit, node, name, artwork)) group.add(label)
+  for (const label of buildLabel(kit, node, name, artwork, layMarks(kit, node, artwork))) group.add(label)
   return group
 }
 
@@ -979,6 +1167,7 @@ function buildSheet(kit: Kit, layer: Layer, withName: boolean, ofOneSize: boolea
  * Meshes of shapes that look alike share their geometry: do not edit one in place.
  * `models`: the 3D models that the page has in hand (`modelsInHand`). A shape that stands by a model which is
  * not among them is the block of its base.
+ * `marks`: the pictures of the marks. With none, and where labels are switched off, the model has no marks.
  */
 export function buildModel(
   doc: ArchDocument,
@@ -986,9 +1175,11 @@ export function buildModel(
   paint: LabelPainter | null = null,
   images: Kit['images'] = new Map(),
   models: ModelsInHand = new Map(),
+  marks: MarkPictures | null = null,
 ): { root: THREE.Group; dispose: () => void } {
   const withBase = options.base !== false
-  const kit = createKit(doc, options.labels !== false ? paint : null, images, models)
+  const withText = options.labels !== false
+  const kit = createKit(doc, withText ? paint : null, images, models, withText ? marks : null)
   const withSheets = options.sheets ?? doc.settings.showLayerPlanes
   // "Show only": what is out of sight on the stage is left out of the model. The sheets and the base keep the
   // size they have on the stage, which reads the whole diagram and not what is shown.
@@ -1034,6 +1225,8 @@ export function buildModel(
     if (built) connectors.add(built)
   }
   if (connectors.children.length > 0) root.add(connectors)
+  const worn = buildMarks(kit)
+  if (worn) root.add(worn)
 
   return {
     root,
@@ -1078,13 +1271,8 @@ export async function loadPictures(doc: ArchDocument, shownNodeIds?: readonly ID
   return pictures
 }
 
-/** The diagram as a binary glTF file (`.glb`): shapes, labels, connectors and, if wanted, layer sheets. */
-export async function buildGlb(doc: ArchDocument, options: GlbOptions = {}): Promise<Blob> {
-  const inBrowser = typeof document !== 'undefined'
-  if (inBrowser && options.labels !== false) await loadLabelFonts()
-  const pictures = inBrowser ? await loadPictures(doc, options.shownNodeIds) : new Map<string, HTMLImageElement>()
-  const models = await modelsInHand(Object.values(doc.nodes), doc.files)
-  const { root, dispose } = buildModel(doc, options, inBrowser ? createLabelPainter() : null, pictures, models)
+/** A built model as a binary glTF file. The model is freed once the file is written. */
+export async function writeGlb({ root, dispose }: ReturnType<typeof buildModel>): Promise<Blob> {
   try {
     const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js')
     const scene = new THREE.Scene()
@@ -1096,4 +1284,15 @@ export async function buildGlb(doc: ArchDocument, options: GlbOptions = {}): Pro
   } finally {
     dispose()
   }
+}
+
+/** The diagram as a binary glTF file (`.glb`): shapes, labels, the marks of states and zones, connectors and, if wanted, layer sheets. */
+export async function buildGlb(doc: ArchDocument, options: GlbOptions = {}): Promise<Blob> {
+  const inBrowser = typeof document !== 'undefined'
+  const withText = inBrowser && options.labels !== false
+  if (withText) await loadLabelFonts()
+  const pictures = inBrowser ? await loadPictures(doc, options.shownNodeIds) : new Map<string, HTMLImageElement>()
+  const models = await modelsInHand(Object.values(doc.nodes), doc.files)
+  const marks = withText ? await paintedMarks(doc) : null
+  return writeGlb(buildModel(doc, options, inBrowser ? createLabelPainter() : null, pictures, models, marks))
 }

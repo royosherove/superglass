@@ -44,11 +44,38 @@
   height: max(20px, 1.4em);
 }
 
-/* A row: the mark, the word, and the count at the right edge. A word that is too long for the card is cut with three dots. */
+/* A row reaches into the padding of the card, so that the ring of the row that is on stands clear of the mark and of the count. */
 .states-card__row {
+  margin: 0 calc(-1 * var(--sp-1));
+}
+
+/* The button of a row fills it: the mark, the word, and the count at the right edge. A word that is too long for the card is cut with three dots. */
+.states-card__press {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--sp-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.states-card__press:hover {
+  background: var(--bg-hover);
+}
+
+/* The row that is on: a ring round it, which says it without a colour; the padding gives the ring its room, so nothing in the row moves. */
+.states-card__press[aria-pressed='true'] {
+  padding: 0 calc(var(--sp-1) - 1px);
+  border: 1px solid currentColor;
+  background: var(--bg-active);
 }
 
 /* Never under 14 pixels, and larger with a larger text. */

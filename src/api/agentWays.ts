@@ -160,6 +160,7 @@ const WAYS: AgentWayTable['ways'] = {
   'edit.copy': { op: 'copyShapes' },
   'edit.paste': { op: 'copyShapes' },
   'edit.pasteAsText': { op: 'addShape' },
+  'edit.makeSankey': { op: 'setSankey' },
   'edit.duplicate': { op: 'copyShapes' },
   'edit.text': { op: 'updateShape' },
   'edit.drop': { op: 'addShape' },

@@ -52,7 +52,7 @@ import { factoryViewParts } from '../../ui/factory/slots'
 import { tickedIds } from '../../ui/layers/ticks'
 import { useVisited } from '../../ui/visited/store'
 import { sources } from '../../ui/workMark/sources'
-import { canPasteAsText } from '../clipboard'
+import { canMakeSankey, canPasteAsText } from '../clipboard'
 import { reachableEdges, reachableNodes } from '../context'
 import { commandUnavailable } from '../meta'
 import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
@@ -62,7 +62,7 @@ import { registerViewCommands } from './factory'
 import { ONE_BOUNDARY_FIRST } from './crossesWords'
 import { NO_END, PICK_LOOP_FIRST, PLAIN_ALREADY, SELECT_FIRST } from './homeLoopWords'
 import { registerAllCommands } from './index'
-import { NO_PASTED_SANKEY, NO_SANKEY_PICKED } from './sankeyWords'
+import { NO_PASTED_SANKEY, NO_SANKEY_PICKED, NO_TABLE_AS_TEXT } from './sankeyWords'
 import { doc, edge, node, resetApp, select, stageSelects, ui } from './testkit'
 import { ADD_A_BOUNDARY_FIRST } from './threatsWords'
 
@@ -148,6 +148,7 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [new RegExp(`^${NO_LOAD_TO_PLAY}$`), () => !hasLoad(openScenario())],
   [/^There is nothing to redo$/, () => useDoc.getState().future.length === 0],
   [new RegExp(`^${NO_PASTED_SANKEY}$`), () => !canPasteAsText()],
+  [new RegExp(`^${NO_TABLE_AS_TEXT}$`), () => !canMakeSankey()],
   // The commands of a picked Sankey (./sankey.ts): no picked shape is a bar and no picked connector a band.
   [new RegExp(`^${NO_SANKEY_PICKED}$`), () => [...useUI.getState().selection.nodeIds, ...useUI.getState().selection.edgeIds].every((id) => sankeyOf(useDoc.getState().doc, id) === undefined)],
   // "Put the shapes back as before the lanes" (src/ui/lanes/commands.ts): greyed while no places are kept for the open diagram.

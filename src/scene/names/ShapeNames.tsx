@@ -29,7 +29,8 @@ import { whichBeats } from '../factory/waitRules'
 import { signPlace } from '../factory/waitSource'
 import { GHOST_THRESHOLD, layerPresence } from '../layerDive'
 import { badgeDrawn, badgeSpot as chipSpot } from '../nodes/badgeLayout'
-import { captionWidth, CORNER_INSET, cornerLabelWidth, faceLabelBox, nameTop, standingSize } from '../nodes/labelLayout'
+import { signEndsAt, signSide } from '../cornerMarks/zoneSignRules'
+import { captionWidth, cornerTitle, faceLabelBox, nameTop, standingSize } from '../nodes/labelLayout'
 import { displayText, wrapLines } from '../nodes/labelText'
 import { litNameClear } from '../nodes/ring'
 import { fontVariant } from '../nodes/textFit'
@@ -138,8 +139,9 @@ interface Named {
   degree: number
   area: number
   index: number
-  /** The size its lines and its block were made for, and what they came to. */
+  /** The size its lines and its block were made for, the width of the picture before it then, and what they came to. */
   madeFor: number
+  madeSign: number
   lines: string[]
   width: number
   height: number
@@ -403,6 +405,7 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       area: node.size.width * node.size.depth,
       index: at,
       madeFor: -1,
+      madeSign: 0,
       lines: [],
       width: 0,
       height: 0,
@@ -450,16 +453,23 @@ function readTitles(named: ReadonlyMap<ID, Named>, doc: ArchDocument, ui: Sheets
   for (const one of named.values()) if (one.zone) one.against = titleAgainst(doc, one.node, ui)
 }
 
+/** How wide the picture before the title of a zone is on the stage: 0 for every other name, and while the picture has not come. */
+const signBefore = (named: Pick<Named, 'lies' | 'node'>): number => (named.lies === 'corner' ? signSide(named.node) : 0)
+
+/** True where the block of a name was made for another size, or for a title that began elsewhere in its row. */
+const blockIsOld = (named: Named, drawnAt: number): boolean => named.madeFor !== drawnAt || named.madeSign !== signBefore(named)
+
 /** The lines of a name as the document breaks them at the size it is drawn at, and its block at the floor's size. */
 function makeBlock(named: Named, drawnAt: number): void {
   const { node } = named
   const fontSize = node.style.fontSize
   // The room of the shape as it stands wraps its name: the name stays level however the shape is rotated.
   const room = standingSize(node)
-  const wrapAt = named.lies === 'under' ? captionWidth(room) : named.lies === 'corner' ? cornerLabelWidth(room, fontSize) : faceLabelBox(node.kind, room, fontSize).maxWidth
+  const wrapAt = named.lies === 'under' ? captionWidth(room) : named.lies === 'corner' ? cornerTitle(room, fontSize, signBefore(named)).width : faceLabelBox(node.kind, room, fontSize).maxWidth
   const variant = fontVariant(named.bold, named.italic)
   const own = wrapLines(named.text, wrapAt, (text) => lineWidth(text, drawnAt, variant))
   named.madeFor = drawnAt
+  named.madeSign = signBefore(named)
   const blocks = blocksOf(named, own)
   named.drawn = { own, width: blocks.first.width, height: blocks.first.height }
   named.beforeMark = ''
@@ -1002,10 +1012,10 @@ function Names() {
       if (choiceOn && worn?.box) after.push({ id, box: worn.box, rim, hand: ui.hoveredNodeId === id || ui.selection.nodeIds.includes(id), selected: ui.selection.nodeIds.includes(id), lit: look.emphasis >= 0.999, own: theirs })
       // No small name on the stage: the shape has none, or its name is being typed.
       if (!named || !small || (ui.editing?.type === 'node' && ui.editing.id === id)) continue
-      if (named.madeFor !== small.drawnAt) makeBlock(named, small.drawnAt)
+      if (blockIsOld(named, small.drawnAt)) makeBlock(named, small.drawnAt)
       // Where today's name lies, from the shape's middle: under it, on its face, in its corner.
       const stands = standingSize(node)
-      const lying = named.lies === 'under' ? { x: 0, z: nameTop(node) } : named.lies === 'corner' ? { x: -stands.width / 2 + CORNER_INSET, z: -stands.depth / 2 + CORNER_INSET } : { x: 0, z: 0 }
+      const lying = named.lies === 'under' ? { x: 0, z: nameTop(node) } : named.lies === 'corner' ? cornerTitle(stands, node.style.fontSize, signBefore(named)) : { x: 0, z: 0 }
       const lyingY = named.lies === 'under' ? base : base + node.size.height
       const px = node.position.x + lying.x
       const pz = node.position.z + lying.z
@@ -1037,7 +1047,8 @@ function Names() {
       // choice of "Shapes show": there those names stand by the order, as when the drawing opened.
       const byTheOrder = seen.fresh || choice.back !== null
       if (byTheOrder) named.homeOnTwo = null
-      const title = { id, lies: named.lies, shape: barTopSeen(doc, id, crown) ?? box, corners: zone && corners.length === 4 ? corners : undefined }
+      // Where the stage draws a picture before the title of a zone, the readable title in that corner begins past it.
+      const title = { id, lies: named.lies, shape: barTopSeen(doc, id, crown) ?? box, corners: zone && corners.length === 4 ? corners : undefined, picture: zone ? signEndsAt(node, stands, across) : 0 }
       // A zone that opens a diagram wears its mark in the corner its title runs to: the title breaks before it.
       const chip = title.corners && node.explodesTo ? markSeen(node, lyingY) : undefined
       const mark = chip && { box: chip, drawn: named.drawn }
@@ -1455,7 +1466,7 @@ function Names() {
         giveBack(entry)
         continue
       }
-      if (entry.madeFor !== small.drawnAt) makeBlock(entry, small.drawnAt)
+      if (blockIsOld(entry, small.drawnAt)) makeBlock(entry, small.drawnAt)
       let plate = entry.plate
       if (!plate) {
         plate = entry.plate = createPlate({ order: NAME_ORDER, depthTest: false })

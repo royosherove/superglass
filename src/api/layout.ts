@@ -1,7 +1,8 @@
 import { footprintBounds, pointInFootprint } from '../model/geometry'
 import { groupsOf } from '../model/group'
 import type { Rect2 } from '../model/geometry'
-import type { DiagramContent, EdgeItem, ID, NodeItem, Vec2 } from '../model/types'
+import { readSankeys } from '../model/sankey'
+import type { DiagramContent, EdgeItem, ID, NodeItem, Sankey, Vec2 } from '../model/types'
 import { EXTENT, WORLD } from '../model/validate'
 import { DEFAULT_LAYOUT_STRATEGY } from './layoutStrategies'
 import type { LayoutDirection, LayoutStrategy } from './layoutStrategies'
@@ -49,6 +50,9 @@ import type { LayoutDirection, LayoutStrategy } from './layoutStrategies'
  * A grid reads no connector: the shapes of a layer, and those inside a zone, stand in equal cells in the order
  * of the drawing. Bands, zones as one thing and the layers that stay are those of a flow.
  *
+ * A Sankey places its own bars: a layout moves none, whichever strategy is asked. The other shapes are arranged
+ * clear of each Sankey as of one block, its frame, and a group that holds a bar stays where it is, whole.
+ *
  * Deterministic: the same diagram always gives the same result, and laying out twice changes nothing more.
  * Locked shapes are left where they are.
  */
@@ -70,11 +74,60 @@ export interface LayoutOptions {
   nodeGap?: number
 }
 
+/** The bars that a layout left where their Sankeys lay them: how many bars, of how many Sankeys. */
+export interface BarsLeft {
+  bars: number
+  sankeys: number
+}
+
 export interface LayoutOutcome {
   /** Shapes whose position (or, for zones, size) changed. */
   moved: ID[]
   /** Locked shapes that were left alone. */
   locked: ID[]
+  /** The bars of Sankeys that were left alone, where there are any. */
+  bars?: BarsLeft
+}
+
+/** What a layout says of the bars that it left: one sentence, whatever was asked. */
+export function barsLeftSaid({ bars, sankeys }: BarsLeft): string {
+  return `left the bars of Sankeys where their Sankeys lay them (bars: ${bars}, Sankeys: ${sankeys}).`
+}
+
+/** The Sankeys of a diagram as a layout asks of them: one reading answers every question. */
+export interface SankeysStanding {
+  /** Whether this shape is a bar of a Sankey. */
+  isBar: (id: ID) => boolean
+  /** The bars among these shapes, counted with their Sankeys; undefined where none of them is a bar. */
+  barsAmong: (shapes: readonly ID[]) => BarsLeft | undefined
+  /** For each Sankey with a bar among these shapes: the box round its frame and those bars. */
+  blocksOf: (shapes: readonly NodeItem[]) => Rect2[]
+}
+
+/** Reads the Sankeys of a diagram once, for a layout: which shapes are bars, and where each Sankey stands. */
+export function sankeysStanding(content: Pick<DiagramContent, 'nodes' | 'edges' | 'sankeys'>): SankeysStanding {
+  const read = readSankeys(content)
+  const sankeyOf = new Map<ID, Sankey>()
+  for (const id of Object.keys(content.nodes)) {
+    const sankey = read.sankeyOfBar(id)
+    if (sankey) sankeyOf.set(id, sankey)
+  }
+  const frameOf = ({ at, along, across }: Sankey): Rect2 => ({ minX: at.x, maxX: at.x + along, minZ: at.z, maxZ: at.z + across })
+  return {
+    isBar: (id) => sankeyOf.has(id),
+    barsAmong(shapes) {
+      const theirs = shapes.flatMap((id) => sankeyOf.get(id) ?? [])
+      return theirs.length === 0 ? undefined : { bars: theirs.length, sankeys: new Set(theirs).size }
+    },
+    blocksOf(shapes) {
+      const blocks = new Map<Sankey, Rect2[]>()
+      for (const shape of shapes) {
+        const sankey = sankeyOf.get(shape.id)
+        if (sankey) blocks.set(sankey, [...(blocks.get(sankey) ?? [frameOf(sankey)]), footprintBounds(shape)])
+      }
+      return [...blocks.values()].map(union)
+    },
+  }
 }
 
 interface Settings {
@@ -87,7 +140,7 @@ interface Settings {
   acrossLayers: ReadonlySet<ID>
   /** The group of shapes that each shape of one moves with. */
   mates: ReadonlyMap<ID, readonly ID[]>
-  /** The shapes of a group that holds a locked shape: such a group stays where it is, whole. */
+  /** The bars of Sankeys, and the shapes of a group that holds a locked shape or a bar: such a group stays where it is, whole. */
   stay: ReadonlySet<ID>
 }
 
@@ -863,12 +916,12 @@ function placedRects(plan: Plan): Rect2[] {
   return out
 }
 
-/** The group of each shape that is in one; the shapes of a group with a locked shape are `stay` instead. */
-function groupsByShape(content: DiagramContent): Pick<Settings, 'mates' | 'stay'> {
+/** The group of each shape that is in one; the bars of Sankeys and the shapes of a group with a locked shape or a bar are `stay` instead. */
+function groupsByShape(content: DiagramContent, sankeys: SankeysStanding): Pick<Settings, 'mates' | 'stay'> {
   const mates = new Map<ID, readonly ID[]>()
-  const stay = new Set<ID>()
+  const stay = new Set<ID>(Object.keys(content.nodes).filter(sankeys.isBar))
   for (const ids of groupsOf(content)) {
-    const held = ids.some((id) => content.nodes[id].locked)
+    const held = ids.some((id) => content.nodes[id].locked || sankeys.isBar(id))
     for (const id of ids) {
       if (held) stay.add(id)
       else mates.set(id, ids)
@@ -903,7 +956,7 @@ function shapesJoinedAcrossLayers(content: DiagramContent, edges: readonly EdgeI
  * @param toPartners on every layer but the first, shapes go each to their own partner (`cut` says whether
  *   that left any connector out of a layer's flow)
  */
-function arrange(content: DiagramContent, options: LayoutOptions, toPartners: boolean): { outcome: LayoutOutcome; cut: boolean } {
+function arrange(content: DiagramContent, options: LayoutOptions, toPartners: boolean, sankeys: SankeysStanding): { outcome: LayoutOutcome; cut: boolean } {
   const grid = Math.max(1, options.grid)
   const strategy = options.strategy ?? DEFAULT_LAYOUT_STRATEGY
   const read = connectorsRead(content, { strategy })
@@ -914,13 +967,14 @@ function arrange(content: DiagramContent, options: LayoutOptions, toPartners: bo
     rankGap: Math.max(0, options.rankGap ?? 120),
     nodeGap: Math.max(grid, options.nodeGap ?? 60),
     acrossLayers: shapesJoinedAcrossLayers(content, read),
-    ...groupsByShape(content),
+    ...groupsByShape(content, sankeys),
   }
   const ax = axesFor(settings.right)
   const stack = content.layers.map((l) => l.id)
   const targets = stack.filter((id) => options.layerIds.includes(id))
   if (targets.length === 0) return { outcome: { moved: [], locked: [] }, cut: false }
   const isTarget = new Set(targets)
+  const bars = sankeys.barsAmong(Object.values(content.nodes).flatMap((n) => (isTarget.has(n.layerId) ? [n.id] : [])))
 
   // How many connectors each layer has of its own, and how many join each pair of layers.
   const own = new Map<ID, number>(targets.map((id) => [id, 0]))
@@ -996,22 +1050,24 @@ function arrange(content: DiagramContent, options: LayoutOptions, toPartners: bo
     for (const [, plan] of active) shift(plan, along, across)
 
     // Shapes on the layers that stay put are in the picture too: move clear of them, across the flow, on the
-    // side the stack says (a layer above the ones in the way goes before them, one below goes after).
-    const staying = Object.values(content.nodes).filter((n) => !isTarget.has(n.layerId))
+    // side the stack says (a layer above the ones in the way goes before them, one below goes after). So is each
+    // Sankey of the layers arranged, as one block: it is of those layers, so the stack says no side for it.
+    const blocks = sankeys.blocksOf(Object.values(content.nodes).filter((n) => isTarget.has(n.layerId)))
+    const staying: Array<{ rect: Rect2; layer: ID | null }> = [
+      ...Object.values(content.nodes).filter((n) => !isTarget.has(n.layerId)).map((n) => ({ rect: footprintBounds(n), layer: n.layerId })),
+      ...blocks.map((rect) => ({ rect, layer: null })),
+    ]
     const placed = active.flatMap(([, plan]) => placedRects(plan))
-    const inTheWay = staying.filter((n) => placed.some((r) => tooClose(r, footprintBounds(n), settings.nodeGap)))
+    const inTheWay = staying.filter((one) => placed.some((r) => tooClose(r, one.rect, settings.nodeGap)))
     if (inTheWay.length > 0) {
       const all = union(placed)
       // Everything level with the arrangement along the flow has to be cleared, not only what it touches now.
-      const level = staying.filter((n) => {
-        const r = footprintBounds(n)
-        return ax.flowMin(r) < ax.flowMax(all) + settings.nodeGap && ax.flowMax(r) + settings.nodeGap > ax.flowMin(all)
-      })
-      const rects = level.map(footprintBounds)
+      const level = staying.filter(({ rect: r }) => ax.flowMin(r) < ax.flowMax(all) + settings.nodeGap && ax.flowMax(r) + settings.nodeGap > ax.flowMin(all))
+      const rects = level.map((one) => one.rect)
       const up = Math.floor((Math.min(...rects.map(ax.crossMin)) - between - ax.crossMax(all)) / grid) * grid
       const down = ceilTo(Math.max(...rects.map(ax.crossMax)) + between - ax.crossMin(all), grid)
-      const above = active.every(([id]) => level.every((n) => position(id) > position(n.layerId)))
-      const below = active.every(([id]) => level.every((n) => position(id) < position(n.layerId)))
+      const above = active.every(([id]) => level.every((one) => one.layer !== null && position(id) > position(one.layer)))
+      const below = active.every(([id]) => level.every((one) => one.layer !== null && position(id) < position(one.layer)))
       const move = above ? up : below ? down : -up <= down ? up : down
       for (const [, plan] of active) shift(plan, 0, move)
     }
@@ -1050,7 +1106,7 @@ function arrange(content: DiagramContent, options: LayoutOptions, toPartners: bo
     if (edge.waypoints && (moved.has(edge.source.nodeId) || moved.has(edge.target.nodeId))) delete edge.waypoints
   }
   // In document order, whatever order the layers were arranged in.
-  return { outcome: { moved: Object.keys(content.nodes).filter((id) => moved.has(id)), locked }, cut: [...plans.values()].some((plan) => plan.cut) }
+  return { outcome: { moved: Object.keys(content.nodes).filter((id) => moved.has(id)), locked, ...(bars && { bars }) }, cut: [...plans.values()].some((plan) => plan.cut) }
 }
 
 /** What an arrangement leaves to fix by hand, counted by whoever calls the layout: the count needs the document. */
@@ -1066,14 +1122,16 @@ export type LeftToFix = (arranged: DiagramContent, moved: readonly ID[]) => numb
  * connector has one arrangement: it is worked out once, on no copy, and nothing is counted.
  */
 export function layoutDiagram(content: DiagramContent, options: LayoutOptions, leftToFix?: LeftToFix): LayoutOutcome {
+  // The Sankeys are read once: a copy on which an arrangement is tried holds the same bars under the same ids.
+  const sankeys = sankeysStanding(content)
   if (leftToFix && PRESETS[options.strategy ?? DEFAULT_LAYOUT_STRATEGY].connectors) {
     const apart = structuredClone(content)
-    const tried = arrange(apart, options, true)
+    const tried = arrange(apart, options, true, sankeys)
     if (tried.cut) {
       const whole = structuredClone(content)
-      const kept = arrange(whole, options, false)
-      if (leftToFix(apart, tried.outcome.moved) <= leftToFix(whole, kept.outcome.moved)) return arrange(content, options, true).outcome
+      const kept = arrange(whole, options, false, sankeys)
+      if (leftToFix(apart, tried.outcome.moved) <= leftToFix(whole, kept.outcome.moved)) return arrange(content, options, true, sankeys).outcome
     }
   }
-  return arrange(content, options, false).outcome
+  return arrange(content, options, false, sankeys).outcome
 }

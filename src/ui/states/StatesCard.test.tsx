@@ -22,11 +22,15 @@ let draws = 0
 const show = (doc: ArchDocument) => act(() => useDoc.setState({ doc }))
 const card = () => host.querySelector<HTMLElement>('[data-testid="states-card"]')
 const items = () => [...host.querySelectorAll('[role="listitem"]')]
-const rows = () => items().map((row) => row.getAttribute('aria-label') ?? row.textContent)
+/** What a screen reader hears of each line: a row by the label of its button, the last line by its text. */
+const rows = () => items().map((row) => row.querySelector('button')?.getAttribute('aria-label') ?? row.textContent)
+const buttons = () => [...host.querySelectorAll<HTMLButtonElement>('.states-card__row button')]
+const pressed = () => buttons().map((button) => button.getAttribute('aria-pressed'))
+const press = (at: number) => act(() => buttons()[at].click())
 
 beforeEach(() => {
   useDoc.setState({ doc: createDocument() })
-  useUI.setState({ shownNodeIds: null })
+  useUI.setState({ shownNodeIds: null, shownBy: null, phaseHolds: null, toasts: [] })
   host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
   draws = 0
@@ -36,7 +40,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   host.remove()
-  useUI.setState({ shownNodeIds: null })
+  useUI.setState({ shownNodeIds: null, shownBy: null, phaseHolds: null, toasts: [] })
 })
 
 describe('the card States of the stage', () => {
@@ -97,9 +101,53 @@ describe('the card States of the stage', () => {
     expect(card()).toBeNull()
   })
 
-  it('has nothing to press, to type in or to come to with Tab', () => {
-    show(drawing(['planned', 'built']))
-    expect(card()?.querySelectorAll('button, a, input, select, textarea, [tabindex], [role="button"], [contenteditable]')).toHaveLength(0)
+  it('each row is a button that Tab comes to and that Enter and Space press; nothing else of the card is pressed or typed in', () => {
+    show(drawing(Array.from({ length: 11 }, (_, at) => `state ${String.fromCharCode(97 + at)}`)))
+    expect(buttons()).toHaveLength(8)
+    for (const button of buttons()) {
+      expect(button.tagName).toBe('BUTTON')
+      expect(button.type).toBe('button')
+      expect(button.disabled).toBe(false)
+      expect(button.closest('[role="listitem"]')).not.toBeNull()
+    }
+    expect(card()?.querySelectorAll('button')).toHaveLength(8)
+    expect(card()?.querySelectorAll('a, input, select, textarea, [tabindex], [role="button"], [contenteditable]')).toHaveLength(0)
+    expect(pressed()).toEqual(Array.from({ length: 8 }, () => 'false'))
+  })
+
+  it('a press on a row shows only the shapes of its state and the row says that it is pressed; every row stays to be pressed', () => {
+    const doc = drawing(['planned', 'built', 'planned'])
+    show(doc)
+    press(0)
+    expect(useUI.getState().shownNodeIds).toEqual([idOf(doc, 'Shape 1'), idOf(doc, 'Shape 3')])
+    expect(pressed()).toEqual(['true', 'false'])
+    expect(rows()).toEqual(['planned, 2 shapes', 'built, 1 shape'])
+    // Another row: that state then.
+    press(1)
+    expect(useUI.getState().shownNodeIds).toEqual([idOf(doc, 'Shape 2')])
+    expect(pressed()).toEqual(['false', 'true'])
+    expect(rows()).toEqual(['planned, 2 shapes', 'built, 1 shape'])
+    // The same row again: everything.
+    press(1)
+    expect(useUI.getState().shownNodeIds).toBeNull()
+    expect(pressed()).toEqual(['false', 'false'])
+  })
+
+  it('a row is on for whoever shows exactly the shapes of its state alone, and off when everything shows again', () => {
+    const doc = drawing(['planned', 'built', 'planned'])
+    show(doc)
+    act(() => useUI.getState().showOnly([idOf(doc, 'Shape 3'), idOf(doc, 'Shape 1')]))
+    expect(pressed()).toEqual(['true', 'false'])
+    act(() => useUI.getState().showOnly(null))
+    expect(pressed()).toEqual(['false', 'false'])
+  })
+
+  it('a part that a story shows is no press: the card counts what the stage draws, with no row on', () => {
+    const doc = drawing(['planned', 'built', 'planned'])
+    show(doc)
+    act(() => useUI.getState().showOnly([idOf(doc, 'Shape 1'), idOf(doc, 'Shape 3')], 'story'))
+    expect(rows()).toEqual(['planned, 2 shapes'])
+    expect(pressed()).toEqual(['false'])
   })
 
   it('says that it floats on the stage, so that what keeps off the cards of the stage keeps off it', () => {

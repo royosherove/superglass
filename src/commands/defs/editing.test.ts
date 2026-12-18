@@ -17,7 +17,7 @@ import { startShell } from '../../store/shellChoice'
 import { FACTORY_VIEWS, useUI } from '../../store/uiStore'
 import { asWhereNoFolderCame, folderHasCome, lineSpeaks } from '../../ui/chrome/leanStands'
 import { ONE_CONNECTOR_AT_A_TIME } from '../../ui/shapeOptions/words'
-import { BURST_PAUSE_MS } from '../burst'
+import { BURST_PAUSE_MS, endBurst } from '../burst'
 import { shortcutSections } from '../cheatsheet/model'
 import { paletteRows } from '../palette/model'
 import { allCommands, getCommand, installHotkeys, liveChord, runCommand, shortcutLabel } from '../registry'
@@ -494,6 +494,50 @@ describe('nudge', () => {
     expect(position('a')).toEqual({ x: 1, z: 0 })
     press('Shift+ArrowRight')
     expect(position('a')).toEqual({ x: 6, z: 0 })
+  })
+
+  it('keeps a bar of a Sankey where the arrows put it, and a burst of presses is one undo step', () => {
+    resetApp(budget())
+    const stood = { ...position('Rent') }
+    select(['Rent'])
+    press('ArrowLeft')
+    press('ArrowLeft')
+    expect(position('Rent')).toEqual({ x: stood.x - 40, z: stood.z })
+    expect(doc().sankeys!.sk1.hand).toEqual({ Rent: { x: -40 } })
+    useDoc.getState().undo()
+    expect(position('Rent')).toEqual(stood)
+    expect(doc().sankeys!.sk1.hand).toBeUndefined()
+  })
+
+  it.each([
+    { what: 'a bar of a Sankey', selected: ['Rent'] },
+    { what: 'a whole Sankey', selected: undefined },
+  ])('leaves no step to undo where a burst of presses brings $what back to where it began, and the next press is a step of its own', ({ selected }) => {
+    resetApp(budget())
+    select(['Fun'])
+    press('ArrowLeft')
+    endBurst()
+    const before = doc()
+    select(selected ?? Object.keys(before.nodes))
+    press('ArrowLeft')
+    press('ArrowLeft')
+    press('ArrowRight')
+    expect(useDoc.getState().past).toHaveLength(2)
+    press('ArrowRight')
+    expect(doc()).toBe(before)
+    expect(useDoc.getState().past).toHaveLength(1)
+    press('ArrowLeft')
+    expect(useDoc.getState().past).toEqual([expect.anything(), before])
+  })
+
+  it('marks the drawing as changed where a save came between the presses of a burst that ends where it began', () => {
+    resetApp(budget())
+    select(['Rent'])
+    useDoc.getState().markSaved()
+    press('ArrowLeft')
+    useDoc.getState().markSaved()
+    press('ArrowRight')
+    expect(useDoc.getState().dirty).toBe(true)
   })
 
   it('skips locked shapes and shapes on locked layers', () => {

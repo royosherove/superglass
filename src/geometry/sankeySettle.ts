@@ -1,11 +1,15 @@
-import { isSankey, readSankeys, withSankey, withoutSankeys } from '../model/sankey'
-import type { ArchDocument, DiagramContent, EdgeItem, ID, NodeItem, Sankey, Vec2 } from '../model/types'
-import { hundredth, sameSankeyTables, sankeysForgotten, sankeysLaid, settledOf, type BandSettled, type BarSettled, type SankeyLaid } from './sankeyLaid'
+import { isSankey, readSankeys, sankeyHandOf, withSankey, withoutSankeys } from '../model/sankey'
+import type { ArchDocument, DiagramContent, DocSettings, EdgeItem, ID, NodeItem, Sankey, Vec2 } from '../model/types'
+import { hundredth, sameSankeyTables, sankeyLaid, sankeysForgotten, sankeysLaid, settledOf, type BandSettled, type BarSettled, type SankeyLaid } from './sankeyLaid'
 
 /**
  * Keeps the Sankeys of a drawing true after an edit. Nobody sets the size of a bar or the slot of a band: an
  * edit changes an amount, removes a band or moves a bar, and this one step, the last of every edit, writes
  * what the layout then says (./sankeyLaid.ts) into the bars, the bands and the records.
+ *
+ * A bar stands by hand only where a hand put it: a drag that is held and the arrow keys say so (`byHand`), and
+ * one function here (`leftByHand`) then works what the record says of the bar. Every other edit that moves a
+ * bar leaves the record as it is, and the bar is laid again.
  *
  * It costs nothing where it has nothing to do. A diagram without Sankeys is not read, and neither is one whose
  * shapes, connectors and Sankeys are the very tables that stood before the edit. Only what differs is written:
@@ -26,13 +30,8 @@ function bandDiffers(band: EdgeItem, { source, target, routing, back }: BandSett
   return endDiffers(band.source, source) || endDiffers(band.target, target) || band.routing !== routing || (back === true && band.back !== true)
 }
 
-/**
- * The record of a Sankey that was carried whole, with its corner where it was carried to: every one of its
- * bars stands away from its place before the edit by one same step, and the record still says the corner that
- * it said before (`recordBefore`). Undefined in every other case, and where the corner would stand past its
- * bound: the layout then puts each bar where the record says.
- */
-function carriedWhole(before: Diagram, { sankey, bars }: SankeyLaid, recordBefore: (id: ID) => Sankey | undefined): Sankey | undefined {
+/** The one step by which every one of these bars stands away from its place in `before`; undefined where they do not stand away by one same step, or by none. */
+function oneStep(before: Diagram, bars: readonly NodeItem[]): Vec2 | undefined {
   let step: Vec2 | undefined
   for (const bar of bars) {
     const stood = Object.hasOwn(before.nodes, bar.id) ? before.nodes[bar.id] : undefined
@@ -41,11 +40,27 @@ function carriedWhole(before: Diagram, { sankey, bars }: SankeyLaid, recordBefor
     if (step && differs(step, moved)) return undefined
     step = moved
   }
-  if (!step || (step.x === 0 && step.z === 0)) return undefined
-  const was = recordBefore(sankey.id)
-  if (was?.id !== sankey.id || differs(was.at, sankey.at)) return undefined
+  return step && (step.x !== 0 || step.z !== 0) ? step : undefined
+}
+
+/** The record with its corner one step on; undefined where the corner would stand past its bound. */
+function carriedBy(sankey: Sankey, step: Vec2): Sankey | undefined {
   const record = { ...sankey, at: { x: hundredth(sankey.at.x + step.x), z: hundredth(sankey.at.z + step.z) } }
   return isSankey(record) ? record : undefined
+}
+
+/**
+ * The record of a Sankey that was carried whole, with its corner where it was carried to: every one of its
+ * bars stands away from its place before the edit by one same step, and the record still says the corner that
+ * it said before (`recordBefore`). Undefined in every other case, and where the corner would stand past its
+ * bound: the layout then puts each bar where the record says.
+ */
+function carriedWhole(before: Diagram, { sankey, bars }: SankeyLaid, recordBefore: (id: ID) => Sankey | undefined): Sankey | undefined {
+  const step = oneStep(before, bars)
+  if (!step) return undefined
+  const was = recordBefore(sankey.id)
+  if (was?.id !== sankey.id || differs(was.at, sankey.at)) return undefined
+  return carriedBy(sankey, step)
 }
 
 /** The diagram with the corner of every Sankey that was carried whole since `before` where it was carried to; `next` itself where none was. */
@@ -61,18 +76,255 @@ function withCarried<T extends Diagram>(before: Diagram, next: T): T {
   return made
 }
 
+/** How near a hand must put a bar for the layout to take it. */
+interface Reach {
+  /** A bar that is put no further than this from its laid place, along the flow and across it, is laid again. */
+  laid: number
+  /** A bar that is put no further than this from the line of its column, past a neighbour, changes places with it. */
+  lane: number
+}
+
+/** The lane of a column is this wide on each side of its line at the least. */
+const LANE_LEAST = 8
+
+/** The reach of a hand in a drawing: half the step on which a move lands (a step of the grid; one unit where nothing snaps to it), and the lane that wide at the least. */
+function reachOf({ snapToGrid, gridSize }: Pick<DocSettings, 'snapToGrid' | 'gridSize'>): Reach {
+  const laid = (snapToGrid ? Math.max(1, gridSize) : 1) / 2
+  return { laid, lane: Math.max(LANE_LEAST, laid) }
+}
+
+/** What is remembered of the drawing at the start of a gesture. */
+interface Start {
+  edges: Diagram['edges']
+  /** Its table of Sankeys: known by what it is, never read. */
+  table: object | undefined
+  /** The same drawing with a table of Sankeys of its own. */
+  own: Diagram
+  /** Its Sankeys by their ids, read once where a step asks what they said (`saidAtStart`). */
+  said?: ReadonlyMap<ID, Sankey>
+}
+
+const starts = new WeakMap<object, Start>()
+
+/**
+ * What is remembered of the drawing at the start of a gesture, and with it the drawing as the layout is asked at
+ * every step (`own`): with a table of Sankeys of its own. The layout remembers one answer for a table of Sankeys,
+ * and the drawing under the hand may still hold the very table of the start: asked with that one, each of the
+ * two would make the layout forget the other.
+ */
+function atStart(start: Diagram): Start {
+  const { nodes, edges, sankeys } = start
+  let kept = starts.get(nodes)
+  if (!kept || kept.edges !== edges || kept.table !== sankeys) starts.set(nodes, (kept = { edges, table: sankeys, own: { nodes, edges, sankeys: Object.assign({}, sankeys) } }))
+  return kept
+}
+
+/** The Sankeys of the drawing at the start of a gesture by their ids: read once for all its steps. */
+function saidAtStart(began: Start): ReadonlyMap<ID, Sankey> {
+  if (began.said) return began.said
+  const { sankeys } = readSankeys(began.own)
+  return (began.said = new Map(sankeys.map((sankey) => [sankey.id, sankey])))
+}
+
+/** The middle of a bar where the layout lays it, as the settle step writes it into the drawing. */
+function laidAt({ sankey, layout, hand }: SankeyLaid, bar: ID): Vec2 {
+  const place = hand.get(bar)?.laid ?? layout.bars.get(bar)!
+  return { x: hundredth(sankey.at.x + place.x), z: hundredth(sankey.at.z + place.z) }
+}
+
+/** Whether a bar that is put at `z` across the flow, measured from the corner of the frame, stands past the middle of a neighbour of its column as that column is laid. */
+function pastANeighbour({ layout, hand }: SankeyLaid, bar: ID, z: number): boolean {
+  const own = layout.bars.get(bar)!
+  const laidZ = (id: ID): number => hand.get(id)?.laid.z ?? layout.bars.get(id)!.z
+  const from = laidZ(bar)
+  let before = 0
+  let after = 0
+  for (const [id, place] of layout.bars) {
+    if (id === bar || place.column !== own.column) continue
+    const middle = laidZ(id)
+    if (middle < from) before++
+    if (middle < z) after++
+  }
+  return before !== after
+}
+
+/** What a hand that moved bars of one Sankey leaves of it. */
+interface LeftByHand {
+  /** The bars that the hand moved. */
+  bars: readonly ID[]
+  /** The record as the hand leaves it; null where a bar cannot be kept where it was put. */
+  record: Sankey | null
+  /** Whether the Sankey is carried: it lies as it lay at the start, its corner alone moved. */
+  carried: boolean
+}
+
+/**
+ * THE ONE WRITER OF A BAR BY HAND. From a Sankey as it lay at the start of a gesture (`laid`) and its bars
+ * where the hand has them now (`held`), what the record says once the hand lets go. It never reads what the
+ * record under the hand says: asked again at a later step of the same gesture, or with its own answer, it
+ * answers the same.
+ *
+ * - Every bar moved by one same step: the Sankey is carried, its corner moves and no bar stands by hand.
+ * - One bar alone, put in the lane of its column past the middle of a neighbour: it changes places with it.
+ *   The record no longer says the bar along or across, and the layout reads the order from where it was put.
+ * - A bar put within reach of its laid place is laid again: the record no longer says it along or across.
+ * - Every other bar that moved stands where it was put: the record says how far that is from its laid place.
+ *
+ * A height by hand stays as it is said. Undefined where no bar moved and where the drawing under the hand no
+ * longer holds the Sankey or one of its bars.
+ */
+function leftByHand(start: Diagram, held: Diagram, laid: SankeyLaid, reach: Reach): LeftByHand | undefined {
+  const { sankey } = laid
+  const bars: NodeItem[] = []
+  for (const { id } of laid.bars) {
+    if (!Object.hasOwn(held.nodes, id)) return undefined
+    bars.push(held.nodes[id])
+  }
+  const moved = bars.filter((bar) => differs(bar.position, start.nodes[bar.id].position))
+  if (moved.length === 0) return undefined
+  const ids = moved.map((bar) => bar.id)
+  const step = oneStep(start, bars)
+  if (step) return { bars: ids, record: carriedBy(sankey, step) ?? null, carried: true }
+
+  const hands = new Map(Object.entries(sankey.hand ?? {}))
+  for (const { id, position } of moved) {
+    const from = laidAt(laid, id)
+    const by = { x: hundredth(position.x - from.x), z: hundredth(position.z - from.z) }
+    const changesPlaces = moved.length === 1 && Math.abs(by.x) <= reach.lane && pastANeighbour(laid, id, position.z - sankey.at.z)
+    const isLaid = changesPlaces || (Math.abs(by.x) <= reach.laid && Math.abs(by.z) <= reach.laid)
+    const says = sankeyHandOf({ ...(!isLaid && by), height: hands.get(id)?.height })
+    if (says === null) return { bars: ids, record: null, carried: false }
+    if (says) hands.set(id, says)
+    else hands.delete(id)
+  }
+  const { hand: _before, ...rest } = sankey
+  const record: Sankey = hands.size > 0 ? { ...rest, hand: Object.fromEntries(hands) } : rest
+  return { bars: ids, record: isSankey(record) ? record : null, carried: false }
+}
+
+/** Whether two records say one corner and the same bars by hand. */
+function sameByHand(one: Sankey, other: Sankey): boolean {
+  if (differs(one.at, other.at)) return false
+  const said = one.hand ?? {}
+  const says = other.hand ?? {}
+  const bars = Object.keys(said)
+  return bars.length === Object.keys(says).length && bars.every((bar) => Object.hasOwn(says, bar) && said[bar].x === says[bar].x && said[bar].z === says[bar].z && said[bar].height === says[bar].height)
+}
+
+/** A record with the corner and the bars by hand of another: what a hand writes of a Sankey, and nothing else of it. */
+function withByHandOf(stands: Sankey, { at, hand }: Sankey): Sankey {
+  const { hand: _before, ...rest } = stands
+  return { ...rest, at, ...(hand && { hand }) }
+}
+
+/**
+ * The diagram in which no Sankey says a place or a height by hand for a shape that is no bar of it: the entry
+ * of a bar that was removed, or whose last band was, goes with it, and the last entry takes the key along.
+ * `next` itself where every entry is of a bar.
+ */
+function withBarsByHandAlone<T extends Diagram>(next: T): T {
+  let made = next
+  for (const { sankey, bars } of sankeysLaid(next)) {
+    if (!sankey.hand) continue
+    const own = new Set(bars.map((bar) => bar.id))
+    const said = Object.entries(sankey.hand)
+    const kept = said.filter(([bar]) => own.has(bar))
+    if (kept.length === said.length) continue
+    const { hand: _before, ...rest } = sankey
+    made = withSankey(made, kept.length > 0 ? { ...rest, hand: Object.fromEntries(kept) } : rest)
+  }
+  return made
+}
+
+/** What a hand leaves of one Sankey in hand, with the Sankey as it lay at the start and its record under the hand. */
+interface Left extends LeftByHand {
+  laid: SankeyLaid
+  stands: Sankey
+}
+
+/** Whether the layout follows every place by hand of the bars that were moved, and every one that it followed at the start. */
+function followedAsSet(start: SankeyLaid, now: SankeyLaid | undefined, moved: readonly ID[]): boolean {
+  if (!now) return false
+  const inHand = new Set(moved)
+  for (const [bar, place] of now.hand) if (!place.followed && (inHand.has(bar) || start.hand.get(bar)?.followed === true)) return false
+  return true
+}
+
+/**
+ * The diagram as a hand that moved bars leaves its Sankeys: `held` with the record of each Sankey of which a
+ * bar stands at another place than in `start`, as the one writer says it (`leftByHand`), and with the corner
+ * and the bars by hand of the start in every other one, so the way that a hand took to a place never shows.
+ * Only the Sankeys in hand are laid, as they lay at the start, once for all the steps of a gesture; a gesture
+ * that moved no bar lays none. A step reads the drawing under the hand once, and asks the layout once more for
+ * each Sankey of which some bars moved, all of them with one table; a Sankey that is carried is not asked.
+ *
+ * Where a bar cannot be kept where it was put (a place past the bound, one that the layout does not follow,
+ * one that ends the place by hand of another bar), the record says what it said at the start, and with
+ * `release` the bars that the hand moved stand where they stood. `held` itself where nothing differs.
+ */
+function withLeftByHand<T extends Diagram>(start: Diagram, held: T, reach: Reach, release: boolean): T {
+  if (start.nodes === held.nodes) return held
+  const began = atStart(start)
+  const asked = began.own
+  const inHand = new Map<ID, SankeyLaid>()
+  for (const [id, bar] of Object.entries(held.nodes)) {
+    const stood = Object.hasOwn(start.nodes, id) ? start.nodes[id] : undefined
+    if (!stood || stood === bar || !differs(stood.position, bar.position)) continue
+    const laid = sankeyLaid(asked, id)
+    if (laid) inHand.set(laid.sankey.id, laid)
+  }
+
+  const { sankeys: table } = held
+  if (inHand.size === 0 && table === began.table) return held
+  const under = readSankeys(held)
+  const lefts: Left[] = []
+  for (const laid of inHand.values()) {
+    const stands = under.sankeyOf(laid.sankey.id)
+    const left = stands && leftByHand(start, held, laid, reach)
+    if (stands && left) lefts.push({ ...left, laid, stands })
+  }
+  /** `held` with a record for each Sankey in hand, where the record under the hand does not say the same. */
+  const withRecords = (record: (left: Left) => Sankey): T => {
+    let made = held
+    for (const left of lefts) if (!sameByHand(left.stands, record(left))) made = withSankey(made, withByHandOf(left.stands, record(left)))
+    return made
+  }
+  const written = withRecords(({ record, laid }) => record ?? laid.sankey)
+  const back = new Set(lefts.filter(({ record, carried, laid, bars }) => !record || !followedAsSet(laid, carried ? laid : sankeyLaid(written, laid.sankey.id), bars)))
+  let made = back.size === 0 ? written : withRecords((left) => (back.has(left) ? left.laid.sankey : left.record!))
+  let nodes: Diagram['nodes'] | undefined
+  if (release) {
+    for (const { bars } of back) {
+      nodes ??= { ...held.nodes }
+      for (const bar of bars) nodes[bar] = { ...nodes[bar], position: start.nodes[bar].position }
+    }
+  }
+  // A Sankey that is not in hand says the corner and the bars by hand of the start: a hand that brought its
+  // bars back to where they stood leaves nothing of what an earlier step of the same gesture said of them.
+  if (table !== began.table) {
+    const said = saidAtStart(began)
+    const { sankeys: records } = under
+    for (const stands of records) {
+      const stood = inHand.has(stands.id) ? undefined : said.get(stands.id)
+      if (stood && stood !== stands && !sameByHand(stands, stood)) made = withSankey(made, withByHandOf(stands, stood))
+    }
+  }
+  return nodes ? { ...made, nodes } : made
+}
+
 /**
  * One diagram with its Sankeys settled: `next` itself where nothing differs. `before` is the same diagram as it
- * stood before the edit; without it nothing is taken as carried.
+ * stood before the edit; without it nothing is taken as carried. With `byHand` a hand moved the bars that stand
+ * elsewhere than before, and they stay as the one writer says (`leftByHand`).
  *
  * The layout forgets what it remembered for these tables first, so it answers for them as they are now even
  * where they were changed in place since somebody last asked with them (the operations change their copy of a
  * drawing in place). What it then works stays remembered for whoever asks after the edit.
  */
-function settled<T extends Diagram>(before: Diagram | undefined, next: T): T {
+function settled<T extends Diagram>(before: Diagram | undefined, next: T, byHand?: Reach): T {
   if (before && sameSankeyTables(before, next)) return next
   sankeysForgotten(next)
-  const asked = before ? withCarried(before, next) : next
+  const asked = withBarsByHandAlone(before ? withCarried(before, byHand ? withLeftByHand(before, next, byHand, true) : next) : next)
 
   let nodes = asked.nodes
   let edges = asked.edges
@@ -100,6 +352,20 @@ function settled<T extends Diagram>(before: Diagram | undefined, next: T): T {
   return Object.keys(edges).some((id) => without.edges[id] !== edges[id]) ? without : { ...without, edges }
 }
 
+/** Whether the tables at the top of two documents are those of one diagram: the one that is open in both. */
+const sameOpen = (prev: ArchDocument | undefined, next: ArchDocument): prev is ArchDocument => prev !== undefined && (prev.openDiagramId ?? null) === (next.openDiagramId ?? null)
+
+/**
+ * The drawing while a hand holds bars of a Sankey of the open diagram: `held` with what the record of that
+ * Sankey says of them once the hand lets go (`leftByHand`), so that the bands and the words of a bar, which ask
+ * the layout, go with it at every step. `start` is the drawing as it stood when the hand took hold. Nothing
+ * else is written: the places and the sizes follow once, at release (`withSankeysSettled` with `byHand`).
+ * `held` itself where nothing differs.
+ */
+export function withBarsInHand<T extends ArchDocument>(start: ArchDocument, held: T): T {
+  return sameOpen(start, held) ? withLeftByHand(start, held, reachOf(held.settings), false) : held
+}
+
 /**
  * The drawing with every Sankey as its layout says it, in the diagram that is open and in every other diagram
  * of the document. `prev` is the drawing before the edit; a drawing that was opened has none, and every Sankey
@@ -107,16 +373,20 @@ function settled<T extends Diagram>(before: Diagram | undefined, next: T): T {
  *
  * Into each bar: its place, its size, no turn, and its height on the staircase. Into each band: the side and
  * the place at which it leaves and arrives, its curved course, and the mark that it goes back where the layout
- * newly took it as the return of a ring. Into the record: its corner, where the whole Sankey was carried. A
- * record without a band is left out. Numbers are written to a hundredth.
+ * newly took it as the return of a ring. Into the record: its corner, where the whole Sankey was carried, and
+ * no word by hand of a shape that is no bar of it any more. A record without a band is left out. Numbers are
+ * written to a hundredth.
+ *
+ * With `byHand` the edit is a hand's: a drag that was let go, or an arrow key. A bar of the open diagram that
+ * it moved stays where it was put, and the record says so (`leftByHand`). Without it such a bar is laid again.
  *
  * `next` itself comes back where nothing differs, so a second pass changes nothing; otherwise a document of
  * its own, in which only the tables that hold a changed item are new.
  */
-export function withSankeysSettled<T extends ArchDocument>(prev: ArchDocument | undefined, next: T): T {
+export function withSankeysSettled<T extends ArchDocument>(prev: ArchDocument | undefined, next: T, byHand = false): T {
   // The tables at the top are those of the diagram that is open: they say the same diagram only while it stays open.
-  const open = prev && (prev.openDiagramId ?? null) === (next.openDiagramId ?? null) ? prev : undefined
-  let made = settled(open, next)
+  const open = sameOpen(prev, next) ? prev : undefined
+  let made = settled(open, next, byHand ? reachOf(next.settings) : undefined)
   const { trail, diagrams } = next
   if (trail && trail !== prev?.trail) {
     const frames = trail.map((frame, at) => settled(prev?.trail?.[at]?.diagramId === frame.diagramId ? prev.trail[at] : undefined, frame))

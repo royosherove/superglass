@@ -4,21 +4,51 @@ import { statesShown } from '../../cornerMark/key'
 import type { StateRow, StatesKey } from '../../cornerMark/key'
 import { marksOf } from '../../cornerMark/worn'
 import { visibleNodes } from '../../model/layers'
-import type { ArchDocument, ID } from '../../model/types'
+import type { ArchDocument, ID, NodeItem } from '../../model/types'
 
 /**
  * What the card "States" of the stage shows: the key of the states of the shapes that the stage draws, and the
  * mark of each row. The rows are those of src/cornerMark/key.ts and the mark of a row is asked of
- * src/cornerMark/worn.ts: nothing here compares a word. Its words are in ./words.ts. Pure.
+ * src/cornerMark/worn.ts: nothing here compares a word. A row is pressed to show only its shapes: which shapes
+ * those are, and which row is on. Its words are in ./words.ts. Pure.
  */
+
+/** The shapes that the stage draws among these: those on a layer that is shown; all of them where no list is given. */
+function drawnAmong(doc: ArchDocument, ids: readonly ID[] | null): NodeItem[] {
+  const among = ids && new Set(ids)
+  return visibleNodes(doc).filter((node) => !among || among.has(node.id))
+}
 
 /**
  * The key of the states that the stage shows: of the shapes on a layer that is shown, less those that "show
  * only" has taken off the stage. No row where none of them has a state.
  */
 export function statesOnStage(doc: ArchDocument, shownNodeIds: readonly ID[] | null): StatesKey {
-  const shown = shownNodeIds && new Set(shownNodeIds)
-  return statesShown(visibleNodes(doc).filter((node) => !shown || shown.has(node.id)))
+  return statesShown(drawnAmong(doc, shownNodeIds))
+}
+
+/** The shapes of a list that count in a row. Asked of the key itself: a shape is of the row where the row's word and the shape make one row of two. */
+function ofRow(row: StateRow, shapes: readonly NodeItem[]): NodeItem[] {
+  return shapes.filter((shape) => statesShown([{ state: row.word }, shape]).rows[0]?.count === 2)
+}
+
+/**
+ * The shapes that a press on a row shows alone: every shape of that state that is there. `there`: the shapes
+ * of the phase that holds the stage; null where no phase holds it: every shape on a layer that is shown.
+ */
+export function shapesOfRow(doc: ArchDocument, row: StateRow, there: readonly ID[] | null): ID[] {
+  return ofRow(row, drawnAmong(doc, there)).map((shape) => shape.id)
+}
+
+/**
+ * The row that is on: the one whose shapes are exactly the shapes that are shown alone (`alone`: null while
+ * everything shows). None where what is shown alone is a part of a state, or more than one. The row is one
+ * of the key of everything that is there (`there` as for `shapesOfRow`).
+ */
+export function rowOn(doc: ArchDocument, alone: readonly ID[] | null, there: readonly ID[] | null): StateRow | undefined {
+  if (!alone) return undefined
+  const shown = drawnAmong(doc, alone)
+  return statesOnStage(doc, there).rows.find((row) => row.count === shown.length && ofRow(row, shown).length === shown.length)
 }
 
 /** The mark of a row: the one that a shape with this state wears on the stage. */

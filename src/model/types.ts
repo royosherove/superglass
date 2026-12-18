@@ -327,6 +327,8 @@ export interface EdgeItem {
   sankey?: ID
   /** The band is the one that goes back in its ring. Never stored false. */
   back?: true
+  /** How far the middle of the band is pulled across the flow, in units of the page (./sankey.ts). Only on a band, and never stored nought. Absent: no bend. */
+  bow?: number
 }
 
 export interface Layer {
@@ -479,6 +481,19 @@ export interface HomeLoop {
 export type HomeLoopPatch = Partial<Pick<HomeLoop, 'home' | 'end' | 'color'>> & { hidden?: NonNullable<HomeLoop['hidden']> | 'none'; outLabel?: string | null; backLabel?: string | null; wide?: number | null; outBends?: readonly HomeLoopBendPoint[] | null; backBends?: readonly HomeLoopBendPoint[] | null }
 
 /**
+ * A bar of a Sankey by hand: how far it stands from the place where the layout lays it, in units of the page,
+ * and how high it is. Each is left out where the layout says it: never nought along or across, never empty.
+ */
+export interface SankeyHand {
+  /** Along the flow, toward +x. */
+  x?: number
+  /** Across the flow. */
+  z?: number
+  /** Its upright height, in the place of the height that its column has. */
+  height?: number
+}
+
+/**
  * A Sankey: a picture of amounts that flow from bar to bar. Its bars are ordinary shapes and its bands are
  * ordinary connectors that carry an amount (`EdgeItem.value`) and name it (`EdgeItem.sankey`); this record holds
  * the rest and lists no members. Read through model/sankey.ts, which holds every bound.
@@ -501,6 +516,8 @@ export interface Sankey {
   fall?: number
   /** A bar's column where somebody set it, by the id of its shape. Left out where none is set: never an empty record. */
   columns?: Record<ID, number>
+  /** Where a bar stands by hand, by the id of its shape. Left out where none does: never an empty record. */
+  hand?: Record<ID, SankeyHand>
 }
 
 /** The content of one diagram: its layers, shapes, connectors, loops, Sankeys and saved views. */

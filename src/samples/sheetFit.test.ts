@@ -69,6 +69,7 @@ describe('the layer sheets of every example', () => {
       }
     }
     // The examples in which a least sheet reaches past the one sheet: their stack is the larger box, and they are fitted to it.
-    expect(reachPast).toEqual([])
+    // The tokens of an agent run hold one column of slim bars on each layer: the least sheet of a layer is wider than its column.
+    expect(reachPast).toEqual(['agent-run-tokens'])
   })
 })

@@ -30,13 +30,14 @@ export const shapesMoved = {
    * One step of the drag: `write` puts the shapes and the bend points between them at their places, and the
    * router hears that the new drawing is the one before with those shapes moved, so the routes between them
    * move along (`dragOfShapes`). With `fromPhaseOn` the step counts from the phase in hand on (the store's
-   * word). The router is told the two drawings as the stage draws them: those are the ones it is asked for.
+   * word), and it is always a hand's (the store's word `byHand`): a bar of a Sankey stays where the drag puts
+   * it. The router is told the two drawings as the stage draws them: those are the ones it is asked for.
    */
   step(write: (draft: ArchDocument) => void, fromPhaseOn = false): void {
     const before = useDoc.getState()
     // Before the document changes: whoever hears the change asks `onlyMoved`.
     held = true
-    before.apply(write, { fromPhaseOn })
+    before.apply(write, { fromPhaseOn, byHand: true })
     const { doc } = useDoc.getState()
     if (doc === before.doc) return
     dragOfShapes.step(withShapesOnStage(doc), withShapesOnStage(before.doc))

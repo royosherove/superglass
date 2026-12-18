@@ -5,8 +5,8 @@ import { footprintBounds, rectUnion } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import type { DiagramContent, ID, NodeItem, Vec2 } from '../model/types'
 import { WORLD } from '../model/validate'
-import { CORNER_INSET } from '../scene/nodes/labelLayout'
 import { LINE_HEIGHT } from '../scene/nodes/textFit'
+import { zoneTitle } from './zoneTitle'
 
 /**
  * Where a copy goes: Duplicate lays it next to its original, never on it and never far from it.
@@ -393,8 +393,9 @@ function zonesAround(doc: DiagramContent, node: NodeItem): ID[] {
 
 function zoneThere(zone: NodeItem, home: boolean): ZoneThere {
   const edge = footprintBounds(zone)
-  // Its title is written in its north-west corner (scene/nodes/labelLayout.ts): a copy stands under that line.
-  const title = zone.label.trim() === '' ? 0 : CORNER_INSET + zone.style.fontSize * LINE_HEIGHT
+  // Its title is written in its north-west corner: a copy stands under that line.
+  const { fontSize } = zone.style
+  const title = zone.label.trim() === '' ? 0 : zoneTitle({ width: zone.size.width, fontSize }).north + fontSize * LINE_HEIGHT
   const inside = { minX: edge.minX + CLEARANCE, maxX: edge.maxX - CLEARANCE, minZ: edge.minZ + title + CLEARANCE, maxZ: edge.maxZ - CLEARANCE }
   return { edge, inside, home }
 }

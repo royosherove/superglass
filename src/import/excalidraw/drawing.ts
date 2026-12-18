@@ -31,6 +31,12 @@ const LOOSE_TEXT: Becomes = { kind: 'text', zone: false }
 const ROUND_RECTANGLE: Becomes = { kind: 'roundedBox' }
 const BY_HAND: ReadonlySet<string> = new Set(['line', 'freedraw'])
 
+/** The least roughness of a rough line: an element that says less is ruled. */
+const ROUGH_FROM = 0.5
+
+/** Whether an element is drawn rough: it says a finite roughness of the least or more, or no number at all, which the app that wrote the file draws rough. */
+const isRough = ({ roughness }: Element): boolean => typeof roughness !== 'number' || (Number.isFinite(roughness) && roughness >= ROUGH_FROM)
+
 /** The words of a text: as they were typed, before the app that wrote the file wrapped them. */
 const typed = (text: Element): string => (typeof text.originalText === 'string' ? text.originalText : wordsOf(text.text))
 
@@ -113,10 +119,13 @@ function shapeOf(element: Element, { kind, zone }: Becomes, label: string, group
  * or an arrow is its label, any other text with words a text shape; a picture and a web embed are plain boxes,
  * counted; an arrow is a line; lines and drawings by hand are counted and not drawn.
  *
+ * `rough`: more than half of what becomes a shape or an arrow is drawn rough. A frame has no say: it is ruled in
+ * a rough drawing too. Nothing of the roughness of one element is kept.
+ *
  * Refused whole: more shapes or more arrows than are opened. Both are counted to the end of the file, and none
  * past the bound is made.
  */
-export function drawingOf(elements: readonly unknown[]): { placed: Placed; tally: Tally } | { refused: Refused } {
+export function drawingOf(elements: readonly unknown[]): { placed: Placed; tally: Tally; rough: boolean } | { refused: Refused } {
   const tally: Tally = new Map()
   const found = onTheDrawing(elements, tally)
   const { labels, given } = labelsOf(found, tally)
@@ -126,16 +135,23 @@ export function drawingOf(elements: readonly unknown[]): { placed: Placed; tally
   const shapes: PlacedShape[] = []
   const shapeAt = new Map<string, number>()
   const arrows: Element[] = []
-  const counts = { shapes: 0, arrows: 0 }
+  const counts = { shapes: 0, arrows: 0, heard: 0, rough: 0 }
+  const hear = (element: Element): void => {
+    counts.heard++
+    if (isRough(element)) counts.rough++
+  }
   for (const [id, element] of found) {
     const type = wordsOf(element.type)
     const loose = type === 'text' && !given.has(id)
     const becomes = loose ? LOOSE_TEXT : type === 'rectangle' && isRound(element) ? ROUND_RECTANGLE : SHAPES.get(type)
     if (type === 'arrow') {
-      if (++counts.arrows <= most) arrows.push(element)
+      if (++counts.arrows > most) continue
+      arrows.push(element)
+      hear(element)
     } else if (becomes && !(loose && typed(element).trim() === '')) {
       if (++counts.shapes > most) continue
       if (becomes.counted) leaveOut(tally, becomes.counted)
+      if (!becomes.zone) hear(element)
       shapeAt.set(id, shapes.length)
       shapes.push(shapeOf(element, becomes, loose ? typed(element) : becomes.zone ? wordsOf(element.name) : (labels.get(id) ?? ''), groupOf(element)))
     } else if (BY_HAND.has(type)) leaveOut(tally, 'drawings')
@@ -144,5 +160,5 @@ export function drawingOf(elements: readonly unknown[]): { placed: Placed; tally
   if (counts.shapes > most || counts.arrows > most) return { refused: { kind: 'tooMany', shapes: counts.shapes, connectors: counts.arrows, most } }
 
   const connectors = arrows.map((arrow) => connectorOf(arrow, (id) => shapeAt.get(id), labels.get(arrow.id as string), tally))
-  return { placed: { shapes, connectors, centre: true }, tally }
+  return { placed: { shapes, connectors, centre: true }, tally, rough: counts.rough * 2 > counts.heard }
 }

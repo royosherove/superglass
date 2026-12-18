@@ -4,12 +4,12 @@ import type { RoutedEdge } from '../../geometry/routeTypes'
 import { nodeLabelPlacement } from '../../model/defaults'
 import { nodeBaseY, nodeStandingHeight } from '../../model/geometry'
 import type { ArchDocument, NodeItem, Vec3 } from '../../model/types'
+import { signSide } from '../cornerMarks/zoneSignRules'
 import { EDGE_LABEL } from '../edges/look'
 import {
   artFaceSpot,
   captionWidth,
-  CORNER_INSET,
-  cornerLabelWidth,
+  cornerTitle,
   faceLabelBox,
   FLOAT_GAP,
   floatingLabelWidth,
@@ -19,6 +19,7 @@ import {
   standingSize,
 } from '../nodes/labelLayout'
 import type { FaceSpot } from '../nodes/labelLayout'
+import { standsUp } from '../nodes/labelView'
 import { fitScale, fontVariant } from '../nodes/textFit'
 
 /**
@@ -148,9 +149,9 @@ export function nodeLabelFrame(doc: ArchDocument, node: NodeItem, options: NodeL
   const face = placement === 'face' ? standingArtFace(node) : null
   const in3d = options.in3d === true
   const low = in3d && options.low === true
-  const upright = low || (in3d && doc.settings.labelMode === 'billboard')
+  const upright = standsUp(low, in3d, doc.settings.labelMode === 'billboard')
   // Free text is its own label, whatever its catalogue entry says.
-  const title = kind !== 'text' && placement === 'corner'
+  const title = kind !== 'text' && placement === 'corner' ? cornerTitle(size, style.fontSize, signSide(node)) : null
   const caption = kind !== 'text' && placement === 'below'
   // Words in the monospace font are set from the left wherever they stand, as the scene sets them, and their
   // block is placed as a whole.
@@ -161,13 +162,13 @@ export function nodeLabelFrame(doc: ArchDocument, node: NodeItem, options: NodeL
     // Standing on its own spot, its foot where it lies: a title at its corner, free text in the middle.
     return {
       anchor: title
-        ? onPlane(node, -size.width / 2 + CORNER_INSET, -size.depth / 2 + CORNER_INSET, base + size.height + LABEL_LIFT)
+        ? onPlane(node, title.x, title.z, base + size.height + LABEL_LIFT)
         : { x: node.position.x, y: base + LABEL_LIFT, z: node.position.z },
       right: null,
       down: null,
       alignX: title ? 0 : 0.5,
       alignY: 1,
-      wrapWidth: title ? cornerLabelWidth(size, style.fontSize) : faceLabelBox(kind, size, style.fontSize).maxWidth,
+      wrapWidth: title ? title.width : faceLabelBox(kind, size, style.fontSize).maxWidth,
       hug: true,
       padX: PAD_X,
       padY: PAD_Y,
@@ -180,12 +181,12 @@ export function nodeLabelFrame(doc: ArchDocument, node: NodeItem, options: NodeL
 
   if (title) {
     return {
-      anchor: onPlane(node, -size.width / 2 + CORNER_INSET, -size.depth / 2 + CORNER_INSET, base + size.height + LABEL_LIFT),
+      anchor: onPlane(node, title.x, title.z, base + size.height + LABEL_LIFT),
       right,
       down,
       alignX: 0,
       alignY: 0,
-      wrapWidth: cornerLabelWidth(size, style.fontSize),
+      wrapWidth: title.width,
       // A title may run the whole width of its zone, but a frame that wide around a short one would be all frame.
       hug: true,
       padX: PAD_X,

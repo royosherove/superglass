@@ -269,8 +269,8 @@ describe('the key of a row where a typed letter starts the name of a shape', () 
   it('is the other key of the command, or none, and the letter where a letter still runs its command', () => {
     const [chatLetter, chatChord] = keysOf(CHAT)
     expect([isSingleKey(chatLetter), isSingleKey(chatChord), keysOf(SELECT).every(isSingleKey)]).toEqual([true, false, true])
-    const met = atEveryPlace((letterDoes, where) => expect(shown(), where).toEqual(letterDoes === 'name' ? [chatChord, undefined] : [chatLetter, keysOf(SELECT)[0]]))
-    expect(new Set(met)).toEqual(new Set(['name', 'shortcut']))
+    const met = atEveryPlace((letterDoes, where) => expect(shown(), where).toEqual(letterDoes !== 'shortcut' ? [chatChord, undefined] : [chatLetter, keysOf(SELECT)[0]]))
+    expect(new Set(met)).toEqual(new Set(['name', 'find', 'shortcut']))
   })
 
   it('is as it was with single-key shortcuts off, and in the advanced UI', () => {

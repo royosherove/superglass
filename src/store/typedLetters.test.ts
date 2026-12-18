@@ -9,7 +9,7 @@ import { chooseTypedLetters, resetTypedLetters, useTypedLetters } from './typedL
 
 /*
  * What a typed letter does where a drawing is made in the simple UI, as this browser keeps a person's choice of
- * it: the plain word under `superglass.lean.letters`, kept at `shortcuts` alone, read when the choice is first
+ * it: the plain word under `superglass.lean.letters`, kept at `find` and at `shortcuts`, read when the choice is first
  * asked in the simple UI and never in the classic UI.
  */
 
@@ -79,15 +79,35 @@ describe('what typed letters do in the simple UI, as this browser keeps the choi
       ['on', 'on'],
       ['off', 'off'],
       ['in capitals', 'SHORTCUTS'],
+      ['the third choice in capitals', 'FIND'],
+      ['the third choice with a space after it', 'find '],
       ['an object', '{"letters":"shortcuts"}'],
       ...ANSWERED_BY_EVERY_OBJECT.map(([place, name]): [string, string] => [`name ${place} of every object`, name]),
     ]
-    expect(noChoice.length).toBeGreaterThanOrEqual(18)
+    expect(noChoice.length).toBeGreaterThanOrEqual(20)
     for (const [title, word] of noChoice) {
       localStorage.setItem(KEY, word)
       const page = await pageIn('lean')
       expect([page.typedLetters(), localStorage.getItem(KEY)], title).toEqual(['shape', word])
     }
+  })
+
+  it('`find` is a choice of its own: kept as that word, read by a new loading of the page, and taken away by the default; the classic UI reads `shape` over it and leaves it kept', async () => {
+    const page = await pageIn('lean')
+    page.chooseTypedLetters('find')
+    expect([page.typedLetters(), localStorage.getItem(KEY)]).toEqual(['find', 'find'])
+    const again = await pageIn('lean')
+    expect(again.typedLetters()).toBe('find')
+    again.chooseTypedLetters('shortcuts')
+    again.chooseTypedLetters('find')
+    again.resetTypedLetters()
+    expect([again.typedLetters(), localStorage.getItem(KEY)]).toEqual(['shape', null])
+
+    localStorage.setItem(KEY, 'find')
+    const { read, write, remove } = counted()
+    const classic = await pageIn('full')
+    classic.chooseTypedLetters('find')
+    expect([classic.typedLetters(), ofKey(read), ofKey(write), ofKey(remove), localStorage.getItem(KEY)]).toEqual(['shape', 0, 0, 0, 'find'])
   })
 
   it('a choice holds at once, is kept as its one word, and whoever goes by it is told; the same choice again writes nothing and tells nobody', async () => {

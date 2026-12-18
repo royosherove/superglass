@@ -1,7 +1,9 @@
+import { zoneTitle } from '../../geometry/zoneTitle'
 import { footprintBounds } from '../../model/geometry'
 import type { Measures, Reach } from '../../model/putIn'
 import type { NodeItem } from '../../model/types'
-import { CORNER_INSET, cornerLabelWidth, nameOnStage } from '../../scene/nodes/labelLayout'
+import { signSide } from '../../scene/cornerMarks/zoneSignRules'
+import { nameOnStage } from '../../scene/nodes/labelLayout'
 
 /**
  * What the window measures for a plan of "Put in…" (src/model/putIn.ts): how far a shape reaches with the name
@@ -28,10 +30,9 @@ const TITLE_LINE = 1.3
 /** What stays clear under a title before the edge of a zone that stands in the zone. */
 const UNDER_TITLE = 8
 
-/** How many rows a zone's title takes: it wraps at the zone's width, less the inset either side. */
-function titleRows(zone: NodeItem): number {
+/** How many rows a zone's title takes where its lines wrap at `room`. */
+function titleRows(zone: NodeItem, room: number): number {
   const { fontSize } = zone.style
-  const room = cornerLabelWidth(zone.size, fontSize)
   return zone.label.split('\n').reduce((rows, line) => rows + Math.max(1, Math.ceil((line.length * fontSize * TITLE_GLYPH) / room)), 0)
 }
 
@@ -40,7 +41,9 @@ function titleRows(zone: NodeItem): number {
  * 40 for one row: the edge of a zone that stands in it comes no nearer, so it never runs through the title.
  */
 export function titleRoomOf(zone: NodeItem): number {
-  return CORNER_INSET + titleRows(zone) * zone.style.fontSize * TITLE_LINE + UNDER_TITLE
+  const { fontSize } = zone.style
+  const title = zoneTitle({ width: zone.size.width, fontSize }, signSide(zone))
+  return title.north + titleRows(zone, title.width) * fontSize * TITLE_LINE + UNDER_TITLE
 }
 
 /** The window's measures, as a plan takes them. */

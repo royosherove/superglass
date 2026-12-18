@@ -58,19 +58,19 @@ afterEach(() => {
 })
 
 describe('the key that a button shows', () => {
-  it('is no bare letter where a typed letter starts the name of a shape: the other key of the command or none; where letters run shortcuts it is the letter', () => {
+  it('is no bare letter where a typed letter starts the name of a shape, to add one or to go to one: the other key of the command or none; where letters run shortcuts it is the letter', () => {
     const ids = onALetter().map((command) => command.id)
     expect(ids).toEqual(expect.arrayContaining([...ON_BUTTONS, ON_ANOTHER_ALPHABET.id]))
     startShell('lean')
     const met = atEveryPlace((letterDoes, where) => {
       for (const [road, shown] of Object.entries(ROADS)) {
         for (const id of ids) {
-          const runs = letterDoes === 'name' ? keysOf(id).filter((key) => !BARE_LETTER.test(key)) : keysOf(id)
+          const runs = letterDoes === 'shortcut' ? keysOf(id) : keysOf(id).filter((key) => !BARE_LETTER.test(key))
           expect(shown(id), `${road}: ${id}, ${where}`).toBe(shownChord(runs))
         }
       }
     })
-    expect(new Set(met)).toEqual(new Set(['name', 'shortcut']))
+    expect(new Set(met)).toEqual(new Set(['name', 'find', 'shortcut']))
   })
 
   it('is the other key of the chat, with Ctrl or Cmd, where its letter starts a name, and nothing for a command whose letter is its only key', () => {

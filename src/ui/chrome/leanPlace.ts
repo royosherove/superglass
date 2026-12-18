@@ -3,6 +3,7 @@ import type { ArchDocument } from '../../model/types'
 import { browserKey, savedFields, saveJson } from '../../store/browserMemory'
 import { leanInUse } from '../../store/shellChoice'
 import { typedLetters } from '../../store/typedLetters'
+import type { TypedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
 import type { AnyView, FactoryView, UIState } from '../../store/uiStore'
 
@@ -99,20 +100,23 @@ export function nameLeads(): boolean {
   return nodeIds.length + edgeIds.length === 1
 }
 
-/** What a typed letter does: it starts the name of a shape, it runs its shortcut, or nothing. */
-export type LetterDoes = 'name' | 'shortcut' | 'nothing'
+/** What a typed letter does: it starts the name of a shape to add, it finds a shape of the drawing by its name, it runs its shortcut, or nothing. */
+export type LetterDoes = 'name' | 'find' | 'shortcut' | 'nothing'
+
+/** What a letter does in the simple UI with single-key shortcuts on, by a person's choice. */
+const BY_CHOICE: Record<TypedLetters, LetterDoes> = { shape: 'name', find: 'find', shortcuts: 'shortcut' }
 
 /**
  * What a typed letter does, in every place, by the switch of single-key shortcuts, the interface in use and a
  * person's choice (src/store/typedLetters.ts). With the switch off it does nothing, and in the classic UI it runs
- * its shortcut, whatever the choice: both are answered before the choice is asked. In the simple UI it starts the
- * name of a shape, unless the choice gives the letters to the shortcuts. No place is asked, so the interface's
- * store is not read.
+ * its shortcut, whatever the choice: both are answered before the choice is asked. In the simple UI it does what
+ * the choice gives the letters to: the name of a shape to add, the finding of a shape, or the shortcuts. No place
+ * and no drawing is asked, so the interface's store is not read.
  */
 function letterDoes(singleKeys: boolean): LetterDoes {
   if (!singleKeys) return 'nothing'
   if (!leanInUse()) return 'shortcut'
-  return typedLetters() === 'shape' ? 'name' : 'shortcut'
+  return BY_CHOICE[typedLetters()]
 }
 
 /**

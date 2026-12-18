@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { SHIPPED_SETS } from '../../art/shippedSets'
+import { freehandSet } from '../../freehand/on'
 import { onOneLine, partUnder, read, tableRowsOf } from '../../testing/pages'
 import { IMPORT_LIMITS } from '../limits'
 import { excalidraw } from './format'
@@ -26,6 +28,12 @@ describe('what the pages say of an Excalidraw file', () => {
   it('docs/import.md says in its section what opens and what is left out, and no figure', () => {
     expect(section).toContain('Lines, drawings by hand and arrows that end on no shape are left out')
     expect(figuresIn(section)).toEqual([])
+  })
+
+  it('docs/import.md says which drawing opens in the set whose lines are drawn by hand, by the name of that set, and that colours are not kept', () => {
+    const byHand = SHIPPED_SETS.find((set) => set.id === freehandSet())?.name
+    expect(section).toContain(`Where more than half of its shapes and arrows have rough lines, the drawing opens in the icon set ${byHand},`)
+    expect(section).toContain('Colours are not kept')
   })
 
   it('SECURITY.md says every bound of the reader, and no other figure', () => {

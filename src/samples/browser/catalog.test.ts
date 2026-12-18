@@ -6,7 +6,7 @@ import { BLANK, exampleCards, exampleTabs, START, tabsOf } from './catalog'
 import { cardOf, ELEVEN_KINDS } from './testkit'
 
 describe('the categories of the examples', () => {
-  it('are eleven, in the order of their tabs', () => {
+  it('are twelve, in the order of their tabs', () => {
     expect(CATEGORIES.map(({ id, name }) => [id, name])).toEqual([
       ['ai-factories', 'AI factories'],
       ['factory-specs', 'Factory specs'],
@@ -19,6 +19,7 @@ describe('the categories of the examples', () => {
       ['security', 'Security'],
       ['process', 'Process'],
       ['operations', 'Operations'],
+      ['sankey', 'Sankey'],
     ])
   })
 
@@ -87,7 +88,7 @@ describe('the tabs of the examples, by their rule', () => {
 describe('the tabs of the examples, as they are today', () => {
   const tabs = exampleTabs()
 
-  it('are “Start here” with the first example of each kind that is marked for it and the blank diagram, then AI factories, Factory specs, Loop engineering, Architecture, C4, Cloud, Network, Data, Security, Process and Operations', () => {
+  it('are “Start here” with the first example of each kind that is marked for it and the blank diagram, then AI factories, Factory specs, Loop engineering, Architecture, C4, Cloud, Network, Data, Security, Process, Operations and Sankey', () => {
     expect(tabs.map((tab) => [tab.name, tab.cards.map((card) => card.id)])).toEqual([
       ['Start here', ['agent-platform-2027', 'layered-system', 'event-pipeline', 'workflow-3d', 'release-in-steps', BLANK]],
       [
@@ -117,6 +118,7 @@ describe('the tabs of the examples, as they are today', () => {
       ['Security', ['threats-and-fixes', 'threats-in-layers', 'threats-by-trust', 'attack-tree', 'data-flows', 'ride-request']],
       ['Process', ['workflow-3d', 'dev-workflow', 'whiteboard-workflow']],
       ['Operations', ['release-in-steps']],
+      ['Sankey', ['household-budget', 'energy-balance', 'shop-funnel', 'agent-run-tokens']],
     ])
   })
 

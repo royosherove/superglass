@@ -71,6 +71,19 @@ describe('a bundle and the shapes of other layers, which lie under it in the fla
     expect(said(bundled)).toEqual(said(fourRows(false, beside)))
   })
 
+  it('a shape of another layer that lies on an end shape of a connector and under the bend of its strand keeps that connector out, and the check says what it says with bundling off', () => {
+    const bend = getRoutes(fourRows(true, undefined, true)).get('c0')!.samples.find((at) => at.z > -125 && at.z < -95)!
+    // From over a corner of the first shape of the west zone to under the bend of its strand: below the level line of the connector alone.
+    const onAnEnd = (doc: ArchDocument) => {
+      doc.layers.push(createLayer('Above', 1, 'above'))
+      doc.nodes.other = createNode({ id: 'other', layerId: 'above', kind: 'box', x: (bend.x + 70) / 2, z: -110, label: '', size: { width: bend.x - 30, depth: 30 } })
+    }
+    const bundled = fourRows(true, onAnEnd, true)
+    expect(said(bundled)).toEqual(said(fourRows(false, onAnEnd, true)))
+    expect(said(bundled)).toEqual([])
+    expect(strandsOf(bundled)).toEqual(['c1', 'c2', 'c3'])
+  })
+
   it('a shape of a hidden layer counts as one of a shown layer: the bundle is the same whether the layer is shown or not', () => {
     expect(strandsOf(fourRows(true, otherAt({ x: 440, z: 0 }, 'above', true)))).toEqual([])
   })

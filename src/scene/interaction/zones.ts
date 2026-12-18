@@ -1,5 +1,7 @@
+import { zoneTitle } from '../../geometry/zoneTitle'
 import { pointInFootprint, unrotateLocal } from '../../model/geometry'
 import { isNodeEditable } from '../../model/layers'
+import { signSide } from '../cornerMarks/zoneSignRules'
 import type { ArchDocument, EdgeItem, ID, NodeItem, Vec2 } from '../../model/types'
 
 /**
@@ -68,7 +70,6 @@ export function bendsWithin(doc: ArchDocument, nodeIds: readonly ID[]): Array<Ed
 }
 
 /* How a zone's title sits in its north-west corner, as the scene draws it (an estimate: text is not measured here). */
-const TITLE_INSET = 12
 const TITLE_LINE = 1.3
 const TITLE_GLYPH = 0.62
 /** The least room the title is given, so that even an unnamed zone has a corner to double-click and name it by. */
@@ -84,8 +85,9 @@ const TITLE_MARGIN = 10
 export function onZoneTitle(zone: NodeItem, point: Vec2): boolean {
   const local = unrotateLocal(zone, point.x - zone.position.x, point.z - zone.position.z)
   const fontSize = zone.style.fontSize
-  // The title wraps at the zone's width, less the inset either side.
-  const room = Math.max(fontSize, zone.size.width - TITLE_INSET * 2)
+  // The title begins past a picture that stands before it, and has that much less room.
+  const title = zoneTitle({ width: zone.size.width, fontSize }, signSide(zone))
+  const room = title.width
   const widths = zone.label.split('\n').map((line) => line.length * fontSize * TITLE_GLYPH)
   const width = Math.min(room, Math.max(TITLE_MIN_WIDTH, ...widths))
   const rows = widths.reduce((count, w) => count + Math.max(1, Math.ceil(w / room)), 0)
@@ -94,8 +96,8 @@ export function onZoneTitle(zone: NodeItem, point: Vec2): boolean {
   const north = -zone.size.depth / 2
   return (
     local.x >= west &&
-    local.x <= west + TITLE_INSET + width + TITLE_MARGIN &&
+    local.x <= west + title.west + width + TITLE_MARGIN &&
     local.z >= north &&
-    local.z <= north + TITLE_INSET + height + TITLE_MARGIN
+    local.z <= north + title.north + height + TITLE_MARGIN
   )
 }

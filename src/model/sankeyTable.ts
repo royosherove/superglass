@@ -11,9 +11,9 @@
  * lines, written with tags, as JSON, as arrows) is written as rows between tabs by `./sankeyTableForms.ts`
  * and read here too: one place reads a heading, an amount and a name.
  */
-import { cleanText, cutTo, withSingleSpaces } from './line'
+import { cleanText, cutTo, withoutLoneHalves, withSingleSpaces } from './line'
 import { SANKEY_LIMITS } from './sankey'
-import { cellWritten, columnNamed, isBlank, TABLE_FORMS, tagRows } from './sankeyTableForms'
+import { cellWritten, columnNamed, isBlank, TABLE_FORMS, tagRows, withoutEmphasis } from './sankeyTableForms'
 import type { Column, TableWritten } from './sankeyTableForms'
 import { LIMITS } from './validate'
 
@@ -46,14 +46,38 @@ export interface RowLeftOut {
 }
 
 /**
- * What a text was read as. A table: its rows (two rows of one pair added), how many lines were read as rows (two
- * rows of one pair are two lines), the unit where every row says the same one, the rows left out, how many rows had cells after the third, and whether the text itself says that
- * it is a Sankey. Or no table: too `long`, too many `rows`, no `separator`, too `few` rows, or a `row` that fails.
+ * A table as it was read: its rows (two rows of one pair added), how many lines were read as rows (two rows of
+ * one pair are two lines), the unit where every row says the same one, the rows left out, how many rows had
+ * cells after the third, and whether the text itself says that it is a Sankey.
+ */
+export interface SankeyTableRows {
+  ok: true
+  rows: SankeyTableRow[]
+  lines: number
+  unit?: string
+  leftOut: RowLeftOut[]
+  moreCells: number
+  sure: boolean
+}
+
+/**
+ * A table in another form that a rule of the forms keeps a text though its rows read: its `heading` names no
+ * from, to and amount, or it holds `two` rows under its heading where its form asks three. `table` is what it
+ * would be read as, the heading left out.
+ */
+export interface SankeyTableKept {
+  why: 'heading' | 'two'
+  table: SankeyTableRows
+}
+
+/**
+ * What a text was read as. A table, or no table: too `long`, too many `rows`, no `separator`, too `few` rows,
+ * or a `row` that fails; and with it, where a form `kept` a table that reads a text, that table.
  */
 export type SankeyTableRead =
-  | { ok: true; rows: SankeyTableRow[]; lines: number; unit?: string; leftOut: RowLeftOut[]; moreCells: number; sure: boolean }
-  | { ok: false; why: 'long' | 'rows' | 'separator' | 'few' }
-  | { ok: false; why: 'row'; line: number; fault: RowFault }
+  | SankeyTableRows
+  | { ok: false; why: 'long' | 'rows' | 'separator' | 'few'; kept?: SankeyTableKept }
+  | { ok: false; why: 'row'; line: number; fault: RowFault; kept?: SankeyTableKept }
 
 /** An amount as it was typed: the number and the unit written with it, or why it is none. */
 export type AmountRead = { ok: true; value: number; unit?: string } | { ok: false; fault: 'number' | 'below' | 'large' }
@@ -340,10 +364,10 @@ const A_ROW_NUMBER = /^\d{1,5}[.)]?$/
 /** The words under which a table says the sum of its rows. */
 const TOTALS: ReadonlySet<string> = new Set(['total', 'totals', 'grand total', 'subtotal', 'sum', 'overall'])
 
-/** A row of totals: one name says a total and the other is empty. */
+/** A row of totals: one name says a total, in strong letters or plain, and the other is empty. */
 function isTotal(from: string, to: string): boolean {
   if (from !== '' && to !== '') return false
-  const name = barKey(from === '' ? to : from)
+  const name = barKey(withoutEmphasis(from === '' ? to : from))
   return TOTALS.has(name.endsWith(':') ? name.slice(0, -1) : name)
 }
 
@@ -356,8 +380,9 @@ interface RowRead extends SankeyTableRow {
 function rowOf(line: string, cut: Separator, writing: Writing, columns: Columns): RowRead | LeftOutWhy {
   const read = cellsOf(line, cut, columns.cells)
   if (read === undefined || read.cells.length < columns.cells) return 'cells'
-  const from = read.cells[columns.from]
-  const to = read.cells[columns.to]
+  // A mark of tags or of JSON may say half of a pair of surrogates: no name keeps one.
+  const from = withoutLoneHalves(read.cells[columns.from])
+  const to = withoutLoneHalves(read.cells[columns.to])
   const amount = amountIn(read.cells[columns.amount], writing)
   if (!amount.ok) return amount.fault
   if (isTotal(from, to)) return 'total'
@@ -518,6 +543,9 @@ function writingOf(lines: readonly string[], rowLines: readonly number[], cut: S
   return { writing: writing ?? WITH_POINT }
 }
 
+/** The answer of a text that holds too few rows of a flow. */
+const FEW = { ok: false, why: 'few' } as const
+
 /** The fewest rows of a table: one under a line `sankey`, three in a form that is not drawn as a table, else two. */
 const fewestRows = (sure: boolean, form: Pick<TableWritten, 'drawn'> | undefined): number => (sure ? 1 : form?.drawn === false ? 3 : 2)
 
@@ -525,8 +553,12 @@ const fewestRows = (sure: boolean, form: Pick<TableWritten, 'drawn'> | undefined
  * Lines read as rows between one separator: as they were typed, or as a `form` wrote them. A form that is
  * `drawn` says by itself that it is a table: like the rows under a line `sankey`, a row of it that fails is
  * left out and told. Any other form is a table from three rows on. A heading of a form names a from, a to and
- * an amount: under any other heading its rows are no flow (that answer is never said: where no form reads,
- * the rows as they were typed answer).
+ * an amount: under any other heading its rows are no flow.
+ *
+ * Where one of those two rules alone stands between a form and a table, the answer says which and holds the
+ * table (`kept`): a drawn form under another heading whose every row reads or is a total, and two rows of a
+ * form that asks three under a heading that names the three columns. Two lines without such a heading are
+ * a sentence or a line of code as often as a table, and hold none.
  */
 function rowsRead(lines: readonly string[], form?: Pick<TableWritten, 'drawn'>): SankeyTableRead {
   const drawn = form?.drawn === true
@@ -535,7 +567,7 @@ function rowsRead(lines: readonly string[], form?: Pick<TableWritten, 'drawn'>):
   const sure = begin > 0
   const rowLines = rowLinesOf(said, begin, sure)
   if (rowLines === undefined) return { ok: false, why: 'rows' }
-  if (rowLines.length === 0) return { ok: false, why: 'few' }
+  if (rowLines.length === 0) return FEW
   const cut = separatorOf(rowLines.map((line) => said[line]))
   if (cut === undefined) return { ok: false, why: 'separator' }
   const named = columnsNamed(lines[rowLines[0]], cut)
@@ -543,7 +575,8 @@ function rowsRead(lines: readonly string[], form?: Pick<TableWritten, 'drawn'>):
   const { writing, otherAt } = writingOf(lines, rowLines, cut, columns)
   const how: RowsWritten = { cut, writing, columns }
   const heading = rowOf(lines[rowLines[0]], cut, writing, columns) === 'number' ? 1 : 0
-  if (form !== undefined && heading === 1 && named === undefined) return { ok: false, why: 'few' }
+  const strange = form !== undefined && heading === 1 && named === undefined
+  if (strange && !drawn) return FEW
   if (rowLines.length - heading > SANKEY_TABLE_LIMITS.rows) return { ok: false, why: 'rows' }
   if (otherAt !== undefined) return { ok: false, why: 'row', line: otherAt, fault: 'number' }
 
@@ -558,22 +591,31 @@ function rowsRead(lines: readonly string[], form?: Pick<TableWritten, 'drawn'>):
       read += 1
       units.add(row.unit)
       if (row.more) moreCells += 1
-    } else if (sure || drawn || row === 'total') leftOut.push({ line: line + 1, fault: row })
+    } else if (strange && row !== 'total') return FEW
+    else if (sure || drawn || row === 'total') leftOut.push({ line: line + 1, fault: row })
     else return { ok: false, why: 'row', line: line + 1, fault: row }
   }
-  if (read < fewestRows(sure, form)) return { ok: false, why: 'few' }
   const [unit] = units
-  return { ok: true, rows: gathered.rows, lines: read, ...(units.size === 1 && unit !== undefined ? { unit } : {}), leftOut, moreCells, sure }
+  const table: SankeyTableRows = { ok: true, rows: gathered.rows, lines: read, ...(units.size === 1 && unit !== undefined ? { unit } : {}), leftOut, moreCells, sure }
+  const fewest = fewestRows(sure, form)
+  if (read >= fewest) return strange ? { ...FEW, kept: { why: 'heading', table } } : table
+  return named !== undefined && read === fewest - 1 && form?.drawn === false ? { ...FEW, kept: { why: 'two', table } } : FEW
 }
 
-/** The table that the first of the `forms` reads of a text, or nothing where none reads one. */
-function readInForms(cleaned: string, forms: typeof TABLE_FORMS): Extract<SankeyTableRead, { ok: true }> | undefined {
+/**
+ * The table that the first of the `forms` reads of a text; where none reads one, the first table that a form
+ * kept a text, or nothing. Each form is asked once.
+ */
+function readInForms(cleaned: string, forms: typeof TABLE_FORMS): SankeyTableRows | SankeyTableKept | undefined {
+  let kept: SankeyTableKept | undefined
   for (const form of forms) {
     const written = form(cleaned)
-    const read = written === undefined ? undefined : rowsRead(written.lines, written)
-    if (read?.ok) return read
+    if (written === undefined) continue
+    const read = rowsRead(written.lines, written)
+    if (read.ok) return read
+    kept ??= read.kept
   }
-  return undefined
+  return kept
 }
 
 /**
@@ -588,7 +630,8 @@ function readInForms(cleaned: string, forms: typeof TABLE_FORMS): Extract<Sankey
  * one row is enough. Any other text is a table only where at least two rows read and none fails.
  *
  * A text that is no such table is tried in the other forms of a table (`TABLE_FORMS`), and the first that
- * reads answers; where none does, the answer is that of the rows between separators. A form asks more than
+ * reads answers; where none does, the answer is that of the rows between separators, with the table that a
+ * form kept a text (`SankeyTableKept`) where one did. A form asks more than
  * rows between separators do, so that a sentence, a listing or a table of something else stays a text: a
  * heading of it names a from, a to and an amount, and a form that is not drawn as a table holds three rows.
  *
@@ -600,17 +643,22 @@ export function readSankeyTable(text: string): SankeyTableRead {
   if (text.length > SANKEY_TABLE_LIMITS.characters) return { ok: false, why: 'long' }
   const cleaned = cleanText(text, 'label')
   const plain = rowsRead(cleaned.split('\n'))
-  return plain.ok ? plain : (readInForms(cleaned, TABLE_FORMS) ?? plain)
+  if (plain.ok) return plain
+  const formed = readInForms(cleaned, TABLE_FORMS)
+  if (formed === undefined) return plain
+  return 'ok' in formed ? formed : { ...plain, kept: formed }
 }
 
 /**
  * The tagged flavour of a clipboard read as a table: by the tags of a table alone (`table`, `tr`, `td`,
  * `th`). Whatever else it holds between its tags is the writing of a page and is read in no other form, so
- * no letter of a tag ever names a bar.
+ * no letter of a whole tag ever names a bar.
  */
 export function readSankeyTableOfTags(tagged: string): SankeyTableRead {
   if (tagged.length > SANKEY_TABLE_LIMITS.characters) return { ok: false, why: 'long' }
-  return readInForms(cleanText(tagged, 'label'), [tagRows]) ?? { ok: false, why: 'few' }
+  const formed = readInForms(cleanText(tagged, 'label'), [tagRows])
+  if (formed === undefined) return FEW
+  return 'ok' in formed ? formed : { ...FEW, kept: formed }
 }
 
 /** An amount with its unit where `readAmount` reads the unit back: a money sign before it, any other word after it. */

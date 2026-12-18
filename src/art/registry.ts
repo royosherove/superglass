@@ -3,6 +3,7 @@ import { signOf } from '../cornerMark/signs'
 import type { ArchDocument, NodeItem } from '../model/types'
 import {
   loadOfficialArt,
+  OFFICIAL_ART_FAILED,
   officialArtReady as officialArtAskedFor,
   officialArtVersion,
   officialArtwork,
@@ -501,8 +502,8 @@ function* shapesOf(doc: ArchDocument): Generator<NodeItem> {
 
 /**
  * How a document is about to be drawn: `flat` is the drawing from above that an SVG, a PDF, a deck and the design
- * document are built from, which writes the sign of a zone; `stage` is a picture of the stage (a PNG, a GIF, a
- * film, a 3D model), which draws none.
+ * document are built from, which writes the sign of a zone, as the 3D model does; `stage` is a picture of the
+ * stage (a PNG, a GIF, a film), which draws none.
  */
 export type DrawnAs = 'flat' | 'stage'
 
@@ -553,8 +554,17 @@ function namesAbsentOutsideSet(doc: ArchDocument): boolean {
  */
 export async function officialArtReady(doc?: ArchDocument, drawn: DrawnAs = 'flat'): Promise<void> {
   if (doc && namesAbsentOutsideSet(doc)) await setsOnTheirWay
-  if (doc) await Promise.all(laterSetsOf(doc, drawn).map((set) => loadOfficialArt(set)))
+  if (doc) await officialArtOf(doc, drawn)
   return officialArtAskedFor()
+}
+
+/**
+ * Fetches the official pictures that this document is drawn with, and waits for no other: settled when its own
+ * sets are there, rejected with the one sentence when one of them could not be fetched. For whoever draws many
+ * documents in one process (the server), where a set that another document asked for is not this one's to wait for.
+ */
+export async function officialArtOf(doc: ArchDocument, drawn: DrawnAs = 'flat'): Promise<void> {
+  await Promise.all(laterSetsOf(doc, drawn).map((set) => loadOfficialArt(set)))
 }
 
 /**
@@ -566,7 +576,7 @@ export function officialArtSettled(doc: ArchDocument): Promise<void> {
   return officialArtReady(doc).catch(() => undefined)
 }
 
-export { loadOfficialArt, officialArtVersion, officialArtwork, officialArtworkAtHand, officialConceptIds, subscribeOfficialArt }
+export { loadOfficialArt, OFFICIAL_ART_FAILED, officialArtVersion, officialArtwork, officialArtworkAtHand, officialConceptIds, subscribeOfficialArt }
 
 /**
  * A built-in artwork by id ("<theme>/<concept id>"), or null when there is none or it is not valid artwork. An

@@ -35,7 +35,7 @@ const SHAPE_STYLE = 'style {fill, stroke, strokeWidth, textColor, markColor (the
 const SHAPE_FLOW = 'flow {role: auto|source|process|sink, rate, delay, routing: random|all|roundRobin}'
 /** What the app does with the state of a shape: the end of what the help and the MCP tool say of `state`. */
 export const STATE_KEPT_AND_DRAWN =
-  'kept in the file, read by rules and by show-only, said in the outline, and drawn as a small mark at the bottom left of the shape: on the stage and in a picture of it wherever the shape is not too small on the screen (zoomed far out the mark is left out), and in SVG and PDF; slides and the 3D model file do not carry it'
+  'kept in the file, read by rules and by show-only, said in the outline, and drawn as a small mark at the bottom left of the shape: on the stage and in a picture of it wherever the shape is not too small on the screen (zoomed far out the mark is left out), and in SVG, PDF, slides and the 3D model file'
 const SHAPE_STATE = `state (a short word of your own on where the shape stands, ${STATE_MAX_LENGTH} characters at the most: ${READY_STATES.map((word) => `"${word}"`).join(', ')} or any other; ${STATE_KEPT_AND_DRAWN})`
 /** What the help and the MCP tool say of `accountId`, after "for an account zone". */
 export const ACCOUNT_ID_IS = `the id of the account that the zone stands for, as text in quotes ("123456789012", ${ACCOUNT_ID_MAX_LENGTH} characters at the most); refused on a shape whose concept is not ${accountZoneConcepts().join(' or ')}; kept in the file, said in the outline and drawn as a second line under the name of the zone`

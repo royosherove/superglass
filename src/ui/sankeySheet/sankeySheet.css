@@ -1,0 +1,108 @@
+/*
+ * The sheet of the amounts of a bar or a band of a Sankey, in the dialog of the options: a row a band. A line
+ * has one height, so the room of the lines of a long sheet that are not mounted is that height times their count.
+ */
+.sankey-sheet {
+  --sankey-sheet-line: calc(var(--control-h-sm) + var(--sp-1));
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+/* A long sheet scrolls in a box of twelve lines under its column heads; the sums stay in sight under the box. */
+.sankey-sheet__box--long {
+  max-height: calc(var(--sankey-sheet-line) * 13);
+  overflow-y: auto;
+}
+
+.sankey-sheet__rows {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+}
+
+.sankey-sheet__rows th,
+.sankey-sheet__rows td {
+  padding: 0 var(--sp-2) 0 0;
+  font-weight: 400;
+  text-align: left;
+}
+
+.sankey-sheet__rows thead th,
+.sankey-sheet__rows thead td {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: var(--sankey-sheet-line);
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.sankey-sheet__line {
+  height: var(--sankey-sheet-line);
+}
+
+/* The names take the room that is left: an amount stands beside its share, each under its head. */
+.sankey-sheet__rows tr > :first-child {
+  width: 100%;
+}
+
+.sankey-sheet__rows thead th {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sankey-sheet__rows .sankey-sheet__side {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* A name of several words takes a second line rather than losing its end. */
+.sankey-sheet__rows .sankey-sheet__name {
+  padding-left: var(--sp-3);
+  overflow-wrap: anywhere;
+}
+
+.sankey-sheet__amount {
+  width: 8em;
+}
+
+.sankey-sheet__amount > input,
+.sankey-sheet__rows .sankey-sheet__share {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.sankey-sheet__rows .sankey-sheet__share {
+  width: 5em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* Under the field that it is about, which stands at the right. */
+.sankey-sheet__rows .sankey-sheet__refusal td {
+  padding-bottom: var(--sp-1);
+  color: var(--danger);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+.sankey-sheet__rows .sankey-sheet__room td {
+  height: calc(var(--sankey-sheet-line) * var(--sankey-sheet-lines));
+  padding: 0;
+}
+
+.sankey-sheet__sums {
+  margin: 0;
+}
+
+/* In a narrow window the share goes: the name and the amount keep their room. */
+@media (max-width: 420px) {
+  .sankey-sheet__rows .sankey-sheet__share {
+    display: none;
+  }
+}

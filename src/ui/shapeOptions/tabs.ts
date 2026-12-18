@@ -27,7 +27,9 @@ interface TabRow<Part extends string> {
   title?: string
 }
 
+/** The amounts of a bar of a Sankey come first: they are what its options are opened for. */
 const TABS = [
+  { id: 'amounts', parts: [PART.amounts] },
   { id: 'needs', parts: [PART.needs] },
   { id: 'run', parts: [PART.run] },
   { id: 'about', parts: [PART.explain, PART.about], named: PART.about },
@@ -39,8 +41,9 @@ const TABS = [
   { id: 'flow', parts: [PART.flow] },
 ] as const satisfies ReadonlyArray<TabRow<PartId>>
 
-/** A connector's, in the same order: what it is in a run, what is said of it, how it looks, where it attaches. */
+/** A connector's, in the same order: the amount of a band, what it is in a run, what is said of it, how it looks, where it attaches. */
 const CONNECTOR_TABS = [
+  { id: 'amounts', parts: [CONNECTOR_PART.amounts] },
   { id: 'run', parts: [CONNECTOR_PART.run] },
   { id: 'about', parts: [CONNECTOR_PART.explain] },
   { id: 'decisions', parts: [CONNECTOR_PART.decisions] },
@@ -76,12 +79,12 @@ function tabsOver<Part extends string>(rows: ReadonlyArray<TabRow<Part> & { id: 
 
 /** The tabs that are there for the selected shapes. */
 export function tabsShown(selection: PartSelection, doc: ArchDocument): Array<ShownTab<PartId>> {
-  return tabsOver(OPTION_TABS, partsShown(selection, doc), (part) => partTitle(part, selection, doc))
+  return tabsOver(OPTION_TABS, partsShown(selection, doc, 'dialog'), (part) => partTitle(part, selection, doc))
 }
 
 /** The tabs that are there for the selected connector. */
 export function connectorTabsShown(selection: ConnectorSelection, doc: ArchDocument): Array<ShownTab<ConnectorPartId>> {
-  return tabsOver(CONNECTOR_OPTION_TABS, connectorPartsShown(selection, doc), (part) => connectorPartTitle(part, selection, doc))
+  return tabsOver(CONNECTOR_OPTION_TABS, connectorPartsShown(selection, doc, 'dialog'), (part) => connectorPartTitle(part, selection, doc))
 }
 
 /** The tab that holds a part of what a shape has. */

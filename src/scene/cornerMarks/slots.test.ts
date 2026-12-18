@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MarkSeat, MarkStands } from './markRules'
+import { WEAR } from './markRules'
 import { createMarkSlots, SLOT_FLOATS } from './slots'
 
 const SEAT: MarkSeat = { x: -70, y: 25, z: 30, towardX: -1, towardZ: 1, across: 20, room: 40 }
@@ -12,7 +13,7 @@ describe('the slots of the marks', () => {
     slots.seat(slot, SEAT, 3)
     slots.stand(slot, stands(100))
     expect(slots.taken).toBe(1)
-    expect(slots.held(slot.at)).toEqual({ seat: SEAT, stands: stands(100), cell: 3 })
+    expect(slots.held(slot.at)).toEqual({ seat: SEAT, stands: stands(100), cell: 3, wear: WEAR.mark })
   })
 
   it('a new slot is of a shape that is not there at all until the shape has spoken', () => {
@@ -90,5 +91,24 @@ describe('the slots of the marks', () => {
     expect(slots.data).not.toBe(small)
     expect(slots.data.length).toBeGreaterThanOrEqual(20_000 * SLOT_FLOATS)
     expect(slots.held(0).stands).toEqual(stands(7))
+  })
+})
+
+describe('what a slot shows', () => {
+  it('is a mark unless it is said to be a picture, lying or standing, and is read back', () => {
+    const slots = createMarkSlots()
+    const [mark, lying, standing] = [slots.take(), slots.take(), slots.take()]
+    slots.seat(mark, SEAT, 3)
+    slots.seat(lying, SEAT, 6, WEAR.lying)
+    slots.seat(standing, SEAT, 6, WEAR.standing)
+    expect([0, 1, 2].map((at) => slots.held(at).wear)).toEqual([WEAR.mark, WEAR.lying, WEAR.standing])
+  })
+
+  it('a slot that is taken again after a picture shows a mark until it is said otherwise', () => {
+    const slots = createMarkSlots()
+    const first = slots.take()
+    slots.seat(first, SEAT, 6, WEAR.standing)
+    slots.give(first)
+    expect(slots.held(slots.take().at).wear).toBe(WEAR.mark)
   })
 })

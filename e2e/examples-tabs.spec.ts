@@ -708,6 +708,30 @@ test('the card “What production sends back” stands fifth under “Loop engin
   expect(errors).toEqual([])
 })
 
+/** The cards of the tab “Sankey”, in their order, and the line of facts of each. */
+const SANKEY_CARDS = ['A household budget for a month', "A heat plant's year, with its losses", "A shop's funnel, from visit to order", 'The tokens of an agent run, on three layers']
+const SANKEY_FACTS = ['1 layer, 13 shapes', '1 layer, 9 shapes', '1 layer, 6 shapes', '3 layers, 9 shapes']
+
+test('the tab “Sankey” holds four cards; the budget opens its drawing in the flat view by itself from a stage in 3D, and the tokens of an agent run, whose card says three layers, open in 3D by themselves on the saved view of the whole', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'sample=tiny&mode=3d')
+  const cards = page.locator(`${DIALOG} .ex-card`)
+  const viewMode = () => page.evaluate(() => window.__app.useUI.getState().viewMode as string)
+  for (const [at, mode] of [[0, '2d'], [3, '3d']] as const) {
+    await page.keyboard.press('ControlOrMeta+Alt+o')
+    await tabs(page).filter({ hasText: 'Sankey' }).click()
+    await expect(cards.locator('.ex-card__name')).toHaveText(SANKEY_CARDS)
+    await expect(cards.locator('.ex-card__meta')).toHaveText(SANKEY_FACTS)
+    await cards.nth(at).click()
+    await expect(page.locator(DIALOG)).toHaveCount(0)
+    await expect.poll(() => drawingName(page)).toBe(SANKEY_CARDS[at])
+    await expect.poll(viewMode).toBe(mode)
+  }
+  await viewAtRest(page)
+  await expect.poll(() => onSavedView(page, 'Overview')).toBe(true)
+  expect(errors).toEqual([])
+})
+
 /** The cards that are the drawing of a factory folder: the line of facts of each, and the layers, shapes and lines of its drawing. */
 const FOLDER_CARDS = [
   { name: "A help desk's ticket line", facts: '4 layers, 17 shapes', layers: 4, shapes: 17, lines: 17 },

@@ -3,7 +3,9 @@ import type { DialogId } from '../../store/uiStore'
 import { keyHint, toast } from '../context'
 import type { CommandDef } from '../meta'
 import { listOpened } from '../palette/openedFor'
-import { chordThatRuns, lettersStartNames, setSingleKeysEnabled, singleKeysEnabled } from '../registry'
+import { chordThatRuns, letterDoes, setSingleKeysEnabled, singleKeysEnabled } from '../registry'
+import type { LetterDoes } from '../../ui/chrome/leanPlace'
+import { BY_NAME_DIALOG } from '../../ui/connectTo/words'
 import { tutorialCommands } from '../../ui/tutorials/commands'
 
 /** The command that opens the list of every command ("Find a command"): what names it in a sentence reads its title and its key from it. */
@@ -49,6 +51,15 @@ function toggleSingleKeys(): void {
       ? `Single-key shortcuts are on again. Keyboard shortcuts${keyHint('help.shortcuts')} lists them.`
       : `Single-key shortcuts are off: a letter, digit or symbol on its own no longer runs a command. To turn them back on, find “Use single-key shortcuts” in the list of commands${keyHint(FIND_A_COMMAND)}.`,
   )
+}
+
+/** What a typed letter opens where it is no shortcut, as a sentence names it: the list that adds a shape, or the dialog that goes to one. */
+const A_LETTER_OPENS: Partial<Record<LetterDoes, string>> = { name: 'the list of shapes', find: `“${BY_NAME_DIALOG}”` }
+
+/** The sentence of what a letter opens now, for the second line of the switch of single keys and for the sheet of keys; none where a letter runs its shortcut or does nothing. */
+export function letterOpensSays(): string | undefined {
+  const opens = A_LETTER_OPENS[letterDoes()]
+  return opens && `A letter opens ${opens}.`
 }
 
 export function helpCommands(): CommandDef[] {
@@ -101,7 +112,7 @@ export function helpCommands(): CommandDef[] {
       meta: {
         hint: () =>
           singleKeysEnabled()
-            ? `On. ${lettersStartNames() ? 'A letter opens the list of shapes. ' : ''}Turn off if you dictate or keys get pressed by accident`
+            ? `On. ${[letterOpensSays(), 'Turn off if you dictate or keys get pressed by accident'].filter(Boolean).join(' ')}`
             : 'Off: only chords and named keys run commands',
       },
     },

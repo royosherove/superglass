@@ -28,6 +28,7 @@ import {
   obstructedConnectors,
   occupiedRect,
   overlappingShapes,
+  placedBySankey,
   plannedRoute,
   routingShare,
   slantedConnectors,
@@ -182,6 +183,11 @@ function apart(a: readonly Spot[], b: readonly Spot[]): number {
 /** How far a coordinate is from the nearest lower multiple of `step` (0 when it is on the grid). */
 const offGrid = (value: number, step: number) => Math.abs(value % step)
 const nodesOf = (doc: ArchDocument): NodeItem[] => Object.values(doc.nodes)
+/** The shapes that the example itself places: all but the bars of its Sankeys. */
+const placedByTheExample = (doc: ArchDocument): ((node: NodeItem) => boolean) => {
+  const bar = placedBySankey(doc)
+  return (node) => !bar(node)
+}
 const edgesOf = (doc: ArchDocument): EdgeItem[] => Object.values(doc.edges)
 /** True for a connector Basic's data flow sends packets along: every one but those whose data flow was turned off. */
 const carriesPackets = (edge: EdgeItem): boolean => edge.flow?.enabled !== false
@@ -242,6 +248,10 @@ describe('sample registry', () => {
       'failed-run',
       'review-by-risk',
       'from-production',
+      'household-budget',
+      'energy-balance',
+      'shop-funnel',
+      'agent-run-tokens',
       'line-to-finish',
       'tiny',
       'kitchen',
@@ -287,14 +297,14 @@ describe('sample registry', () => {
     expect(loadSample(FIRST_RUN_SAMPLE)).not.toBeNull()
   })
 
-  it('says how an example opens where the stage it finds would say little: the reference, the delivery workflow in layers, the one station, the failed event, the threats in layers, the bike share in layers and what production sends back in 3D, each on its saved view of the whole, and the ten flat bike share drawings and the four examples of loop engineering in the flat view; the attack tree opens in 3D on its saved view Standing, where its layers stand one over the other; the flat delivery workflow opens in the flat view too; the ticket line and the page line, each the drawing of a factory folder, open in 3D, where the stage frames their four sheets; the trust levels on storeys open in 3D from the side', () => {
-    for (const id of [FIRST_RUN_SAMPLE, 'workflow-3d', 'abstract-one-station', 'when-an-event-fails', 'threats-in-layers', 'c4-in-layers', 'from-production']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '3d', view: 'Overview' })
-    for (const id of ['dev-workflow', 'bike-share-at-night', 'release-in-steps', 'threats-and-fixes', 'data-flows', 'ride-request', 'c4-three-levels', 'c4-deployment', 'one-server-to-two-regions', 'moving-to-the-cloud', 'stations-on-the-network', 'five-loops', 'inner-loop', 'failed-run', 'review-by-risk']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '2d' })
+  it('says how an example opens where the stage it finds would say little: the reference, the delivery workflow in layers, the one station, the failed event, the threats in layers, the bike share in layers and what production sends back in 3D, each on its saved view of the whole, and the ten flat bike share drawings and the four examples of loop engineering in the flat view; the attack tree opens in 3D on its saved view Standing, where its layers stand one over the other; the flat delivery workflow opens in the flat view too; the ticket line and the page line, each the drawing of a factory folder, open in 3D, where the stage frames their four sheets; the trust levels on storeys open in 3D from the side; of the four Sankeys, the budget, the heat plant and the funnel open in the flat view and the tokens of an agent run in 3D on its saved view of the whole', () => {
+    for (const id of [FIRST_RUN_SAMPLE, 'workflow-3d', 'abstract-one-station', 'when-an-event-fails', 'threats-in-layers', 'c4-in-layers', 'from-production', 'agent-run-tokens']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '3d', view: 'Overview' })
+    for (const id of ['dev-workflow', 'bike-share-at-night', 'release-in-steps', 'threats-and-fixes', 'data-flows', 'ride-request', 'c4-three-levels', 'c4-deployment', 'one-server-to-two-regions', 'moving-to-the-cloud', 'stations-on-the-network', 'five-loops', 'inner-loop', 'failed-run', 'review-by-risk', 'household-budget', 'energy-balance', 'shop-funnel']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '2d' })
     expect(SAMPLES.find((s) => s.id === 'attack-tree')?.opens).toEqual({ mode: '3d', view: 'Standing' })
     expect(SAMPLES.find((s) => s.id === 'threats-by-trust')?.opens).toEqual({ mode: '3d', view: 'From the side' })
     // The drawing of a factory folder is its reader's and has no saved view: the stage frames it.
     for (const id of ['open-factory-ticket-line', 'open-factory-page-line']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '3d' })
-    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'workflow-3d', 'dev-workflow', 'abstract-one-station', 'open-factory-ticket-line', 'open-factory-page-line', 'bike-share-at-night', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'threats-in-layers', 'threats-by-trust', 'attack-tree', 'data-flows', 'ride-request', 'c4-three-levels', 'c4-deployment', 'c4-in-layers', 'one-server-to-two-regions', 'moving-to-the-cloud', 'stations-on-the-network', 'five-loops', 'inner-loop', 'failed-run', 'review-by-risk', 'from-production'])
+    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'workflow-3d', 'dev-workflow', 'abstract-one-station', 'open-factory-ticket-line', 'open-factory-page-line', 'bike-share-at-night', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'threats-in-layers', 'threats-by-trust', 'attack-tree', 'data-flows', 'ride-request', 'c4-three-levels', 'c4-deployment', 'c4-in-layers', 'one-server-to-two-regions', 'moving-to-the-cloud', 'stations-on-the-network', 'five-loops', 'inner-loop', 'failed-run', 'review-by-risk', 'from-production', 'household-budget', 'energy-balance', 'shop-funnel', 'agent-run-tokens'])
     // A view an example opens on is one its document has, by that name.
     for (const sample of SAMPLES) {
       if (sample.opens?.view === undefined) continue
@@ -496,9 +506,9 @@ describe.each(diagramsOf(ALL))('diagram $title', ({ sample, diagramId }) => {
     }
   })
 
-  it('puts every shape and bend point on multiples of 10', () => {
+  it('puts every shape and bend point on multiples of 10, but for a bar of a Sankey, which stands where its Sankey lays it', () => {
     const doc = get()
-    for (const node of nodesOf(doc)) {
+    for (const node of nodesOf(doc).filter(placedByTheExample(doc))) {
       expect(offGrid(node.position.x, 10), `${node.id} x`).toBe(0)
       expect(offGrid(node.position.z, 10), `${node.id} z`).toBe(0)
     }
@@ -611,9 +621,10 @@ describe.each(TIDY)('diagram $title, is tidy', ({ sample, diagramId, theme }) =>
     let maxX = -Infinity
     let minZ = Infinity
     let maxZ = -Infinity
+    const byTheExample = placedByTheExample(doc)
     for (const node of nodesOf(doc)) {
-      expect(offGrid(node.position.x, 20), `${node.id} x`).toBe(0)
-      expect(offGrid(node.position.z, 20), `${node.id} z`).toBe(0)
+      // A bar of a Sankey stands where its Sankey lays it: it is asked for no grid, and counts for the middle.
+      expect(byTheExample(node) ? [offGrid(node.position.x, 20), offGrid(node.position.z, 20)] : [0, 0], `${node.id} x and z`).toEqual([0, 0])
       // A boundary drawn as a line may lie across, by a quarter turn; nothing else is turned.
       expect(node.concept === 'threat-trust-line' ? [0, 90] : [0], `${node.id} turned`).toContain(node.rotation)
       expect(node.lift).toBe(0)

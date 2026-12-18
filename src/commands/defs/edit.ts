@@ -15,8 +15,8 @@ import { leftEmptyBy } from '../../ui/layers/leftEmpty'
 import { shownAlone } from '../../ui/layers/tickedOps'
 import { FROM_EVERY_PHASE, staysBeforeSays, undoPutsBack } from '../../ui/phases/words'
 import { applyBurst } from '../burst'
-import { canPasteAsText, copyFromMenu, cutFromMenu, duplicateSelection, PASTE_AS_TEXT, pasteAsTextInstead, pasteFromMenu } from '../clipboard'
-import { AMOUNT_TITLE, NO_PASTED_SANKEY } from './sankeyWords'
+import { canMakeSankey, canPasteAsText, copyFromMenu, cutFromMenu, duplicateSelection, MAKE_SANKEY, makeSankeyInstead, PASTE_AS_TEXT, pasteAsTextInstead, pasteFromMenu } from '../clipboard'
+import { AMOUNT_TITLE, MAKE_SANKEY_TITLE, NO_PASTED_SANKEY, NO_TABLE_AS_TEXT } from './sankeyWords'
 import { currentDoc, editableSelection, keyHint, phaseForNew, selectedNodes, toast } from '../context'
 import { commandUnavailable } from '../meta'
 import type { CommandDef } from '../meta'
@@ -58,7 +58,8 @@ function hasSomethingToDelete(): boolean {
  * Moves the selection one step across its layer: a grid step while snapping is on, otherwise one unit.
  * Left / right / up / down are read off the screen, so the shape goes the way the arrow points whichever
  * side the 3D view looks from. Presses in quick succession are one undo step. With a later phase shown the
- * move counts from that phase on, unless it takes a zone along (`movesFromPhaseOn`).
+ * move counts from that phase on, unless it takes a zone along (`movesFromPhaseOn`). The move is a hand's, as a
+ * drag is: a bar of a Sankey stays where the arrows put it.
  */
 function nudge(direction: ScreenDirection, factor: number): void {
   const selected = editableSelection().map((shape) => shape.id)
@@ -75,7 +76,7 @@ function nudge(direction: ScreenDirection, factor: number): void {
   const moves = planMoves(doc, shiftedPositions(movable, { x: axis.x * step, z: axis.z * step }))
   const key = `nudge:${movable.map((n) => n.id).join(',')}`
   const starts = new Map([...moves.keys()].map((id) => [id, doc.nodes[id].position]))
-  if (!applyBurst(key, (draft) => applyMoves(draft, moves), fromPhaseOn)) return
+  if (!applyBurst(key, (draft) => applyMoves(draft, moves), fromPhaseOn, true)) return
   // As at the release of a drag, in this step of Undo: a bend point beside a shape that moved alone goes where
   // the line would loop back on itself, and a move from the phase in hand on leaves the file as a file is read.
   const gone = giveBackBesideMoved(starts, (recipe) => applyBurst(key, recipe))
@@ -342,6 +343,15 @@ export function editCommands(): CommandDef[] {
       run: () => void pasteAsTextInstead(),
       enabled: canPasteAsText,
       meta: { unavailable: NO_PASTED_SANKEY },
+    },
+    {
+      id: MAKE_SANKEY,
+      title: MAKE_SANKEY_TITLE,
+      group: 'Edit',
+      keywords: 'table',
+      run: () => void makeSankeyInstead(),
+      enabled: canMakeSankey,
+      meta: { unavailable: NO_TABLE_AS_TEXT },
     },
     {
       id: 'edit.duplicate',

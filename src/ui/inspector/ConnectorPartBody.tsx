@@ -19,7 +19,7 @@ interface ConnectorPartBodyProps {
  */
 export function ConnectorPartBody({ part, selection, view = 'bar' }: ConnectorPartBodyProps) {
   // Drawn again only when the part comes or goes.
-  const shown = useDoc((s) => connectorPartsShown(selection, s.doc).includes(part))
+  const shown = useDoc((s) => connectorPartsShown(selection, s.doc, view).includes(part))
   const Body = CONNECTOR_PARTS.find((each) => each.id === part)?.Body
   if (!shown || !Body) return null
   return (

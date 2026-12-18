@@ -21,12 +21,17 @@ export function shapeName(node: NodeItem): string {
 /** The shapes as a person reads them: the top layer first, on a layer row by row from the north-west. */
 export function asRead(content: Pick<DiagramContent, 'layers' | 'nodes'>, ids: readonly ID[]): NodeItem[] {
   const picked = new Set(ids)
-  const nodes = Object.values(content.nodes).filter((node) => picked.has(node.id))
-  const out: NodeItem[] = []
-  for (const layer of [...content.layers].reverse()) out.push(...readingOrder(nodes.filter((node) => node.layerId === layer.id)))
-  // A shape on a layer the diagram does not have (never, after the validator) is still named.
-  for (const node of nodes) if (!out.includes(node)) out.push(node)
-  return out
+  // One pass over the shapes: each goes to the others of its layer, as the diagram holds them.
+  const onLayer = new Map<ID, NodeItem[]>(content.layers.map((layer) => [layer.id, []]))
+  // A shape on a layer the diagram does not have (never, after the validator) is still named, once, after the others.
+  const astray = new Set<NodeItem>()
+  for (const node of Object.values(content.nodes)) {
+    if (!picked.has(node.id)) continue
+    const beside = onLayer.get(node.layerId)
+    if (beside) beside.push(node)
+    else astray.add(node)
+  }
+  return [...[...content.layers].reverse().flatMap((layer) => readingOrder(onLayer.get(layer.id) ?? [])), ...astray]
 }
 
 /** "A, B and C", "A and B", "A". */

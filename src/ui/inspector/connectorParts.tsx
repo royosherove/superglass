@@ -4,16 +4,21 @@ import type { ArchDocument, EdgeItem, ID } from '../../model/types'
 import { decisionsAboutItems } from '../decisions/about'
 import { foldTitle } from '../decisions/words'
 import { SECTION } from '../explain/words'
+import { hasSheet } from '../sankeySheet/rows'
+import { BandAmounts } from '../sankeySheet/SankeySheet'
+import { AMOUNTS } from '../sankeySheet/words'
 import { DecisionsBody, Ends, ExplainBody, Flow, LineLabel, LineLook, RunBody } from './connectorBodies'
 import type { ConnectorBodyProps } from './connectorBodies'
-import { PART_TITLE } from './partNames'
+import { drawnBy, PART_TITLE } from './partNames'
+import type { PartView } from './partNames'
 
 /**
  * EVERYTHING A CONNECTOR HAS, AS ONE LIST OF PARTS, by the form of the list of what a shape has (shapeParts.tsx).
  * The right bar and the dialog of a connector's options are two views of it: each asks the list which parts are
  * there for the selected connectors, what each is called and what its fields are, and draws its own frame round
  * them, each part's fields through `ConnectorPartBody` (ConnectorPartBody.tsx). So a field that is added to a part, or a part that is
- * added here, is in both views or in neither (connectorParts.test.tsx holds the two equal).
+ * added here, is in both views or in neither (connectorParts.test.tsx holds the two equal), but for a part that
+ * names its one view (`only`): the amounts of a band of a Sankey, which the dialog alone draws.
  */
 
 /** Each part's id, as `data-part` says it on the element round the part's fields. In the right bar's order. */
@@ -25,6 +30,7 @@ export const CONNECTOR_PART = {
   line: 'line',
   ends: 'ends',
   flow: 'flow',
+  amounts: 'amounts',
 } as const
 
 export type ConnectorPartId = keyof typeof CONNECTOR_PART
@@ -51,6 +57,8 @@ interface ConnectorPart {
   shows: (selection: ConnectorSelection, doc: ArchDocument) => boolean
   /** Its fields with no frame: no title, no fold, no panel round them (connectorBodies.tsx). */
   Body: ComponentType<ConnectorBodyProps>
+  /** The one view that draws it, where the other does not. */
+  only?: PartView
 }
 
 /** The decisions are counted for connectors alone. */
@@ -76,12 +84,14 @@ export const CONNECTOR_PARTS: readonly ConnectorPart[] = [
   { id: CONNECTOR_PART.ends, title: ENDS_TITLE, shows: alone, Body: Ends },
   // AI factory has no trace of the data flow, as Basic has none of a run.
   { id: CONNECTOR_PART.flow, title: PART_TITLE.flow, shows: (selection) => alone(selection) && !selection.factory, Body: Flow },
+  // A sheet is the size of the dialog: the right bar keeps to what it showed of a band.
+  { id: CONNECTOR_PART.amounts, title: AMOUNTS, shows: (selection, doc) => alone(selection) && selection.ids.length === 1 && hasSheet(doc, { of: 'band', id: selection.ids[0] }), Body: BandAmounts, only: 'dialog' },
 ]
 
-/** The parts that are there for the selection, by id, in the list's order; none where no connector is selected. */
-export function connectorPartsShown(selection: ConnectorSelection, doc: ArchDocument): ConnectorPartId[] {
+/** The parts that a view draws for the selection, by id, in the list's order; none where no connector is selected. */
+export function connectorPartsShown(selection: ConnectorSelection, doc: ArchDocument, view: PartView = 'bar'): ConnectorPartId[] {
   if (selection.edges.length === 0) return []
-  return CONNECTOR_PARTS.filter((part) => part.shows(selection, doc)).map((part) => part.id)
+  return CONNECTOR_PARTS.filter((part) => drawnBy(view, part.only) && part.shows(selection, doc)).map((part) => part.id)
 }
 
 /** What a part is called for this selection. */

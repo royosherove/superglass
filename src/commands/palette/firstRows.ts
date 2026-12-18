@@ -2814,14 +2814,15 @@ const THE_NODES_OF_AN_ATTACK_TREE: readonly FirstRows[] = [
 ]
 
 /**
- * “Add a Sankey” (`sankey.add`): the word of the thing is the word of its command. “Paste as text instead” is
- * found by the same word and stands under it, greyed until a table was pasted as a Sankey. The commands that change
- * a picked Sankey stand behind the two, greyed while no bar and no band of one is picked (`STANDS_BEHIND`), the
+ * “Add a Sankey” (`sankey.add`): the word of the thing is the word of its command. “Make a Sankey instead” and
+ * “Paste as text instead” are found by the same word and stand under it, the first greyed until a table was
+ * pasted as text and the second until one was pasted as a Sankey. The commands that change
+ * a picked Sankey stand behind the three, greyed while no bar and no band of one is picked (`STANDS_BEHIND`), the
  * shorter title first.
  */
 const OF_A_PICKED_SANKEY = ['sankey.style.ribbons', 'sankey.steps', 'sankey.colours.meaning', 'sankey.colours.one', 'sankey.colours.drawing']
 const A_SANKEY_BY_ITS_WORD = 'the word of a Sankey leads with the command that adds one'
-const A_SANKEY: readonly FirstRows[] = inStates(['B0', 'B1', 'BASIC'], 'sankey', ['sankey.add', 'edit.pasteAsText', ...OF_A_PICKED_SANKEY], A_SANKEY_BY_ITS_WORD, { greyed: ['edit.pasteAsText', ...OF_A_PICKED_SANKEY], whole: true })
+const A_SANKEY: readonly FirstRows[] = inStates(['B0', 'B1', 'BASIC'], 'sankey', ['sankey.add', 'edit.makeSankey', 'edit.pasteAsText', ...OF_A_PICKED_SANKEY], A_SANKEY_BY_ITS_WORD, { greyed: ['edit.makeSankey', 'edit.pasteAsText', ...OF_A_PICKED_SANKEY], whole: true })
 
 /**
  * “Bundle curved connectors” (src/commands/defs/view.ts) came to a list that answered the words it is found by. “bundle”, the first word of its

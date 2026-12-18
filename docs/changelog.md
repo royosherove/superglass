@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+- File, Browse examples has a twelfth tab, "Sankey", with four examples: a household budget for a month, a
+  heat plant's year with its losses, a shop's funnel that does not add up on purpose and is fed by a shape
+  outside the Sankey, and the tokens of an agent run on three layers, which opens in 3D. Each is made from a
+  small table of from, to and amount, as a paste of that table makes it.
+- The operation `layout` leaves the bars of a Sankey where the Sankey lays them, with `force` too, sets the
+  other shapes clear of the frame of the Sankey, and says in a warning how many bars of how many Sankeys it
+  left.
+- In the simple interface, typing on the drawing can find a shape that is already there. Open Settings and,
+  on the tab "Mouse", set "Typing on the drawing" to "Finds a shape": type a letter and "Go to" opens with
+  what you typed, the best match lit and ringed on the drawing; the arrow keys walk the matches and Enter goes
+  to the shape. "Adds a shape" is the default; "Runs shortcuts" makes a letter run its shortcut.
+- Escape in "Go to" puts the view back where you had placed it. The view follows the shape that is lit as
+  you type or walk the list; close the dialog without choosing and it returns. Enter still goes to the
+  shape. The same holds where you pick a shape to connect to, to lay a loop to, or to move a shape into.
+- `superglass sankey <diagram> <table | ->` makes a Sankey from a table of from, to and amount, given as a file
+  or on standard input. It reads every form of a table that a paste into the app reads, and says how many
+  rows it read and each line that it left out, with why. `--into <sankey>` lays the rows onto a Sankey that
+  is there, and `--replace` leaves that one with those rows alone.
+- An Excalidraw drawing that was drawn with rough lines opens in the icon set Hand-drawn, so its boxes and
+  arrows keep their pen look. This holds where more than half of its shapes and arrows are rough; a drawing
+  with clean lines opens in the usual icon set.
+- An AWS account zone shows the AWS account icon before its name on the stage, in 2D and in 3D, as it
+  already does in SVG, PDF and slides. The icon stands up with the name where names face the camera, and
+  looks the same in every icon set.
+- Drag a bar of a Sankey, or move it with the arrow keys, and it stays where you put it; its bands and its
+  name follow your hand. Drop it back on its place in its column and the Sankey lays it out with the other
+  bars. One Undo, or Esc while you drag, puts it back. In 3D the bands of a bar that you moved or made taller
+  meet it where it stands, at its own height.
+- The options of a Sankey bar or band open on a tab "Amounts": type an amount for any band right there, and
+  see the share of each band and what the bar takes in and sends on.
+- Press a row of the card "States" to show only the shapes of that state: a press on "planned" leaves the
+  planned shapes on the stage. Press another row to show that state. Press the same row again, or Esc, to
+  show everything. Each row is a button: Tab comes to it, Enter and Space press it. The row that is on has a
+  ring round it, and the status line says how many shapes show. While a row is on, the card keeps a row for
+  every state, so that you can press another. The drawing itself does not change.
+- A 3D model file (GLB) shows the state of a shape: the small mark at the shape's bottom left, the same as in
+  an SVG. An AWS account zone shows AWS's icon of an account at its top left, and its title begins after the
+  icon. Switch "Text labels" off in the export window and the marks and the icon are left out with the text.
 - File, Browse examples, Cloud has a second example: "A bike share moves to the cloud". Three curved lines
   copy a bike share's stores from its old data centre to its cloud account, and the example opens with the
   three drawn as one bundle; the dashed line of the riders runs alone. Run "Bundle curved connectors" from the
@@ -26,9 +64,15 @@
 - Paste a table onto a drawing in the form you copied it in, and it becomes a Sankey diagram. It reads rows
   with commas, tabs, semicolons or columns of spaces, a Markdown table, a table drawn with `+`, `-` and `|` or
   with box lines, an HTML table, a list of JSON objects, and rows like `Salary -> Budget: 5000` or
-  `Salary [5000] Budget`. A heading row can name the columns in any order (From, To, Amount or Source, Target,
-  Value). Row numbers, a totals row and a column of units or notes are skipped, and `5,000` or `5 000` in a
-  table cell is five thousand. The message says which lines were left out and why.
+  `Salary [5000] Budget`. Rows with arrows, with brackets, in columns of spaces or between `|` with no line
+  of dashes need three rows; fewer stay text. A heading row can name the columns in any order: From, To,
+  Amount, or Source, Target, Value. Rows with commas, tabs or semicolons are read under any other heading
+  too. A Markdown table, a drawn table, an HTML table or JSON lists under another heading (Name, City, Age)
+  are pasted as text: the message says why and offers "Make a Sankey instead", which takes the first two
+  columns as names and the third as the amount. Two rows under From, To, Amount where three are needed get
+  the same offer. One Undo takes back the paste either way. Row numbers, a totals row and a column of units
+  or notes are skipped, and `5,000` or `5 000` in a table cell is five thousand. The message says which
+  lines were left out and why.
 - The three threat model examples under "Security" use layers. "Ride without paying: an attack tree" opens
   in 3D with a layer for each row, so the tree stands with its goal on top. "A bike share's data flows, with
   trust boundaries" has what is outside the bike share on a layer above what is inside it, so the lines

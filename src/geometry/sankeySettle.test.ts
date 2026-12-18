@@ -2,26 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createNode } from '../model/defaults'
 import { SANKEY_PICTURE } from '../model/sankeyStyle'
 import { band, budget, sankeyRecord, withSankeyOf, type Link } from '../model/testing/sankeys'
-import type { ArchDocument, ID, SubDiagram, Vec2 } from '../model/types'
+import type { ArchDocument, ID, SubDiagram } from '../model/types'
 import { sankeyLaid, settledOf } from './sankeyLaid'
 import { withSankeysSettled } from './sankeySettle'
-import { chain, counted, settledInto, withBand } from './testing/sankeys'
-
-/** A drawing that was opened: every Sankey of it settled once. */
-const opened = <T extends ArchDocument>(doc: T): T => withSankeysSettled(undefined, doc)
+import { chain, counted, moved, opened, settledInto, wide, withBand } from './testing/sankeys'
 
 /** The budget as it lies once it is settled. */
 const settledBudget = (): ArchDocument => opened(budget())
 
 /** The ids of the items of a table that are not the very items of another. */
 const changed = <T>(now: Record<ID, T>, was: Record<ID, T>): ID[] => Object.keys(now).filter((id) => now[id] !== was[id])
-
-/** The drawing with these shapes moved by a step, in tables of its own. */
-function moved<T extends ArchDocument>(doc: T, ids: readonly ID[], step: Vec2): T {
-  const nodes = { ...doc.nodes }
-  for (const id of ids) nodes[id] = { ...nodes[id], position: { x: nodes[id].position.x + step.x, z: nodes[id].position.z + step.z } }
-  return { ...doc, nodes }
-}
 
 /** The drawing with the amount of one band changed, in a table of its own. */
 const withAmount = <T extends ArchDocument>(doc: T, id: ID, value: number): T => ({ ...doc, edges: { ...doc.edges, [id]: { ...doc.edges[id], value } } })
@@ -47,12 +37,6 @@ const SIDE_BY_SIDE: readonly Link[] = [
   ['T', 'Y', 200],
   ['Y', 'C', 200],
 ]
-
-/** A Sankey of so many bands: every one of 40 bars feeds each of the bars of a second column. */
-function wide(bands: number): ArchDocument {
-  const links = Array.from({ length: bands }, (_, at): Link => [`s${at % 40}`, `t${Math.floor(at / 40)}`, 1 + (at % 7)])
-  return withSankeyOf(createDocument('Wide'), links)
-}
 
 describe('what the settle step writes into a Sankey', () => {
   it('writes into each bar its place, its size, no turn and its height', () => {
@@ -163,7 +147,7 @@ describe('what an edit of a Sankey moves', () => {
   })
 })
 
-describe('a Sankey that is moved by hand', () => {
+describe('a Sankey whose bars an edit moved that is no hand\'s', () => {
   const BARS = Object.keys(budget().nodes)
 
   it('moves the corner of the record where every bar was moved by the same step', () => {
@@ -213,7 +197,7 @@ describe('a Sankey that is moved by hand', () => {
     expect(after.sankeys).toBe(was.sankeys)
   })
 
-  it('puts a bar back that was moved along the flow, and one of two that were moved apart', () => {
+  it('puts a bar back that an edit moved along the flow, and one of two that it moved apart', () => {
     const was = settledBudget()
     expect(withSankeysSettled(was, moved(was, ['Rent'], { x: 50, z: 0 }))).toEqual(was)
     expect(withSankeysSettled(was, moved(moved(was, ['Rent'], { x: 50, z: 0 }), ['Salary'], { x: -20, z: 0 }))).toEqual(was)

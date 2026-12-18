@@ -24,7 +24,7 @@ import { RESET } from './words'
  * A part of Settings that says the one interface in which it stands (`onlyIn`): in the other interface it is not
  * drawn, and the reset of its tab neither counts nor resets it. A row lays the fact on a part of the list that
  * stands in both, for its own length: on "Card of a shape", which stands on "Mouse" and keeps its choice in this
- * browser. The one part of the list that says so itself, "Typed letters", has its rows in its own file.
+ * browser. The one part of the list that says so itself, "Typing on the drawing", has its rows in its own file.
  */
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -112,7 +112,7 @@ describe('a part of Settings that stands in one interface only', () => {
   it('in the interface that it names is drawn where it stands today, lights the reset and is brought back by it', () => {
     act(() => chooseCardStay('five'))
     open('lean', 'lean')
-    expect(headings()[0]).toEqual(['Mouse and track pad', 'Typed letters', CARD_STAY_TITLE])
+    expect(headings()[0]).toEqual(['Mouse and track pad', 'Typing on the drawing', CARD_STAY_TITLE])
     expect(sections()).toEqual([3, 10, 3, 1])
     expect(greyed()).toBe(false)
     press(reset())
@@ -168,7 +168,7 @@ describe('the parts of the list that stand in both interfaces', () => {
     const advanced = headings()
     act(() => useUI.getState().openDialog(null))
     open('lean')
-    expect(headings()).toEqual([[advanced[0][0], 'Typed letters', ...advanced[0].slice(1)], ...advanced.slice(1)])
+    expect(headings()).toEqual([[advanced[0][0], 'Typing on the drawing', ...advanced[0].slice(1)], ...advanced.slice(1)])
     expect(advanced.map((tab) => tab.length)).toEqual([2, 12, 3, 0])
   })
 })

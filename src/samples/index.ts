@@ -38,6 +38,10 @@ import { fromProduction } from './loops/fromProduction'
 import { innerLoop } from './loops/innerLoop'
 import { reviewByRisk } from './loops/reviewByRisk'
 import { FACTORY_FOLDER_EXAMPLES } from './openFactory/ticketLine'
+import { householdBudget } from './sankey/budget'
+import { energyBalance } from './sankey/energy'
+import { shopFunnel } from './sankey/funnel'
+import { agentRunTokens } from './sankey/tokens'
 import { aiSoftwareFactory } from './softwareFactory'
 import { homeLoops, kitchen, loopsThroughShapes, nestedHomeLoops, playingHomeLoops, tiny, twoFlowsAndALoop } from './testing'
 import { whiteboardWorkflow } from './whiteboard'
@@ -473,6 +477,42 @@ const REGISTRY: Sample[] = [
     // Loops between two sheets say little from above: it opens in 3D, on its saved view of the whole.
     opens: { mode: '3d', view: 'Overview' },
     build: fromProduction,
+  },
+  {
+    id: 'household-budget',
+    name: 'A household budget for a month',
+    description: 'A Sankey of a month of money: two incomes come together and part into needs, wants and savings, and each band is as wide as its amount.',
+    category: 'sankey',
+    // One sheet on which every name and amount can be read in the flat view, so it opens there.
+    opens: { mode: '2d' },
+    build: householdBudget,
+  },
+  {
+    id: 'energy-balance',
+    name: "A heat plant's year, with its losses",
+    description: 'An energy balance as a Sankey: gas and biomass become heat and electricity, and what the plant and the pipes lose is a bar beside what they deliver.',
+    category: 'sankey',
+    // As the budget: one sheet that reads in the flat view.
+    opens: { mode: '2d' },
+    build: energyBalance,
+  },
+  {
+    id: 'shop-funnel',
+    name: "A shop's funnel, from visit to order",
+    description: 'A Sankey that does not add up, on purpose: at every step fewer go on than came in, and a shape outside the Sankey feeds its first bar.',
+    category: 'sankey',
+    // As the budget: one sheet that reads in the flat view.
+    opens: { mode: '2d' },
+    build: shopFunnel,
+  },
+  {
+    id: 'agent-run-tokens',
+    name: 'The tokens of an agent run, on three layers',
+    description: 'A Sankey on three layers: the steps of an agent run above, the kinds of token they use below them, and the two models that are sent them at the bottom.',
+    category: 'sankey',
+    // Three sheets one over the other say little in the flat view: it opens in 3D, on its saved view of the whole.
+    opens: { mode: '3d', view: 'Overview' },
+    build: agentRunTokens,
   },
   {
     id: 'line-to-finish',

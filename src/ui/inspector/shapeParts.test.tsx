@@ -7,6 +7,7 @@ import { addDecision } from '../../model/decisions'
 import { about, fields } from '../../model/decisions.testkit'
 import { createNode } from '../../model/defaults'
 import { READY_STATES, STATE_MAX_LENGTH } from '../../model/shapeState'
+import { budget } from '../../model/testing/sankeys'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { loadSample } from '../../samples'
 import { useDoc } from '../../store/docStore'
@@ -134,6 +135,15 @@ describe('the list of what a shape has', () => {
 
   it('has no part where no shape is selected', () => {
     expect(partsShown(selectionOf([], true), doc())).toEqual([])
+  })
+
+  it('has the amounts of one bar of a Sankey for the dialog alone: the right bar is told what it was told of a bar', () => {
+    const drawing = budget()
+    const bars = (...ids: ID[]): PartSelection => ({ nodes: ids.map((id) => drawing.nodes[id]), ids, factory: false, together: false })
+    expect(partsShown(bars('Budget'), drawing, 'dialog')).toEqual([...partsShown(bars('Budget'), drawing), PART.amounts])
+    expect(partsShown(bars('Budget'), drawing)).not.toContain(PART.amounts)
+    expect(partsShown(bars('Budget', 'Rent'), drawing, 'dialog')).not.toContain(PART.amounts)
+    expect(partsShown(selectionOf([agent()], false), doc(), 'dialog')).toEqual(partsShown(selectionOf([agent()], false), doc()))
   })
 })
 

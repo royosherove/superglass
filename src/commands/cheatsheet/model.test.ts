@@ -860,10 +860,10 @@ describe('the sheet where a typed letter starts the name of a shape', () => {
     try {
       startShell('lean')
       const met = atEveryPlace((letterDoes, where) => {
-        expect(rows(), where).toEqual(letterDoes === 'name' ? NO_LETTER : EVERY_KEY)
+        expect(rows(), where).toEqual(letterDoes === 'shortcut' ? EVERY_KEY : NO_LETTER)
         expect(rows(false), `handed single keys off: ${where}`).toEqual({ Chat: ['Mod+J'] })
       })
-      expect(new Set(met)).toEqual(new Set(['name', 'shortcut']))
+      expect(new Set(met)).toEqual(new Set(['name', 'find', 'shortcut']))
       startShell('full')
       atEveryPlace((_, where) => expect(rows(), where).toEqual(EVERY_KEY))
     } finally {

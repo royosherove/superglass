@@ -41,3 +41,39 @@ test('a pasted table of box lines becomes a Sankey of thirteen bars, a band for 
   await expect.poll(() => made(page)).toEqual({ bars, bands: BUDGET_ROWS.map((row) => [row.from, row.to, row.value]) })
   expect(await nodeCount(page)).toBe(shapes + 13)
 })
+
+/** A Markdown table of who paid whom, under a heading that names its columns in other words than the reader knows. */
+const PAID = [
+  ['Ada', 'Shop', 30],
+  ['Ada', 'Bank', 50],
+  ['Bank', 'Shop', 20],
+] as const
+const PAID_UNDER_OTHER_WORDS = [['Payer', 'Payee', 'Sum'], ['---', '---', '---'], ...PAID].map((row) => `| ${row.join(' | ')} |`).join('\n')
+const KEPT_A_TEXT = 'The heading of this table names no From, To and Amount, so it was pasted as text.'
+const OFFER = 'Make a Sankey instead'
+
+/** Where the message of the paste stands in each interface, with the address of its page and its one button. */
+const SAID_IN = [
+  ['the pop-up', 'sample=tiny&mode=2d', '.chrome-toast-offer'],
+  ['the place line of the simple interface', 'sample=tiny&mode=2d&shell=lean', '[data-testid="lean-said"] button'],
+] as const
+
+for (const [where, query, button] of SAID_IN) {
+  test(`a pasted table under a heading in other words is a text shape, ${where} says why and offers the Sankey: one press makes it of the same rows, and Undo leaves the drawing as before the paste`, async ({ page }) => {
+    await openApp(page, query)
+    const shapes = await nodeCount(page)
+    await paste(page, PAID_UNDER_OTHER_WORDS)
+    await expect(page.getByText(KEPT_A_TEXT).first()).toBeVisible()
+    expect(await nodeCount(page)).toBe(shapes + 1)
+    await expect(page.locator(button)).toHaveText(OFFER)
+
+    await page.locator(button).click()
+    await expect(page.getByText('Made a Sankey from 3 rows.').first()).toBeVisible()
+    await expect.poll(() => made(page)).toEqual({ bars: ['Ada', 'Bank', 'Shop'], bands: PAID.map((row) => [...row]) })
+    expect(await nodeCount(page)).toBe(shapes + 3)
+    await expect(page.getByRole('button', { name: OFFER })).toHaveCount(0)
+
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => nodeCount(page)).toBe(shapes)
+  })
+}

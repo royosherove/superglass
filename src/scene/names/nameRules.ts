@@ -48,7 +48,7 @@ export const NAME_CLEAR = 3
 /** The air a name keeps from what stands before it. */
 export const NAME_AIR = 2
 /** A zone's title stands this far in from the west or the east edge of its zone. */
-export const TITLE_IN = 4
+const TITLE_IN = 4
 /** The air a name needs to come while the camera moves. */
 export const NAME_AIR_MOVING = 6
 /** While the camera moves without rest the names are laid out afresh this often, in seconds. */
@@ -273,6 +273,8 @@ export interface NameAsk {
   shape: Box
   /** A zone's corners as they are seen: north-west, north-east, south-east, south-west. */
   corners?: readonly Pt[]
+  /** How far east of its north-west corner the picture before a zone's title ends as it is seen, where the stage draws one: the title in that corner begins past it. */
+  picture?: number
   /**
    * For the title of a zone that opens a diagram, which wears a mark in its north-east corner: the mark's `box`
    * as it is drawn and seen, which the title keeps the names' air from, and the block of its lines as the
@@ -358,6 +360,11 @@ export function besideSign(over: Box, room: Box): Array<{ box: Box; out: number 
   return slides
 }
 
+/** Where the title of a zone begins in its own corner, across the screen: `TITLE_IN` east of the corner as it is seen, past a picture that stands before it. */
+export function titleBeginsAt(northWest: Pt, picture = 0): number {
+  return northWest.x + TITLE_IN + picture
+}
+
 /** The place of a name at which a shape's own label is drawn: over a shape it stands up over, else on the face or under the shape, where it lies. */
 function labelPlace(ask: Pick<NameAsk, 'lies' | 'upright'>): NamePlace {
   return ask.upright ? 'over' : ask.lies === 'face' ? 'face' : 'under'
@@ -381,7 +388,7 @@ export function namePlaces(ask: NameAsk, stack = false, room: Box | null = null,
   if (ask.lies === 'corner' && ask.corners && ask.corners.length === 4) {
     const [northWest, northEast, , southWest] = ask.corners
     const away = ask.mark?.drawn ?? ask
-    const corner = { place: 'corner' as const, box: at(northWest.x + TITLE_IN, northWest.y + NAME_CLEAR) }
+    const corner = { place: 'corner' as const, box: at(titleBeginsAt(northWest, ask.picture), northWest.y + NAME_CLEAR) }
     const above = { place: 'above' as const, box: at(northWest.x - away.width / 2, northWest.y - NAME_CLEAR - away.height, away) }
     const south = { place: 'south-west' as const, box: at(southWest.x + TITLE_IN, southWest.y + NAME_CLEAR, away) }
     // The north-east corner of a zone that opens a diagram is its mark's: its title never stands there, nor in

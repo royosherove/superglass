@@ -185,6 +185,7 @@ describe('the words of the simple UI’s two lines', () => {
       classicBarsAre: expect.any(Function),
       LETTERS_RUN_SHORTCUTS: 'Typed letters run shortcuts',
       LETTERS_START_A_NAME: expect.any(String),
+      lettersOpenGoTo: expect.any(Function),
       lettersRunShortcuts: expect.any(Function),
       lettersDoNothing: expect.any(Function),
       lettersStartNames: expect.any(Function),
@@ -341,8 +342,9 @@ describe('the words of the simple UI’s two lines', () => {
     expect([words.classicBarsAre(true, 'Build'), words.classicBarsAre(false, 'Build')]).toEqual(['Advanced bars are on in Build. “Advanced bars here” in More takes them off.', 'Advanced bars are off in Build.'])
   })
 
-  it('says what a typed letter does, in each of its three states, the key of the list of commands left out where it has none', () => {
+  it('says what a typed letter does, in each of its four states, the key of the list of commands left out where it has none', () => {
     expect(words.LETTERS_START_A_NAME).toBe('Type on the drawing and the list of shapes opens with what you typed. Shift with a letter is still a shortcut.')
+    expect([words.lettersOpenGoTo('Go to', 'Ctrl+K'), words.lettersOpenGoTo('Go to', undefined)]).toEqual(['Type on the drawing and “Go to” opens with what you typed. Ctrl+K adds a shape by its name.', 'Type on the drawing and “Go to” opens with what you typed.'])
     expect([words.lettersRunShortcuts('Ctrl+K'), words.lettersRunShortcuts(undefined)]).toEqual(['A letter runs its shortcut, as in the advanced UI. Ctrl+K adds a shape by its name.', 'A letter runs its shortcut, as in the advanced UI.'])
     expect([words.lettersDoNothing('Ctrl+K', 'Use single-key shortcuts'), words.lettersDoNothing(undefined, 'Use single-key shortcuts')]).toEqual([
       'Single-key shortcuts are off, so a typed letter does nothing. To turn them on, press Ctrl+K and choose “Use single-key shortcuts”.',

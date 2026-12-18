@@ -9,23 +9,33 @@ import { openApp, settled, viewAtRest } from './helpers.ts'
  * Held, tilted: its bands are a mesh for each gap between two columns, each standing in the middle of its gap;
  * the card paints the far gap before the near one, from the usual camera and from the other side; and nothing is
  * written while the camera moves. Held, flat: from straight above the stage is the stage of the same Sankey
- * laid flat: no pixel is another colour.
+ * laid flat: no pixel is another colour. Held, with a bar by hand: its band ends at the face of that bar, as
+ * high as a band hangs there.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
 const HELPERS = ['/src/geometry/testing/sankeys.ts', '/src/model/testing/sankeys.ts', '/src/model/sankey.ts']
 
-/** Lays the budget, each column `fall` lower than the one before it, and fits the view to it. */
-async function layBudget(page: Page, fall: number): Promise<void> {
+/** How far a bar stands by hand from where the layout lays it. */
+type ByHand = Record<string, { x: number; z: number }>
+
+/** Lays the budget, each column `fall` lower than the one before it, these bars by hand, and fits the view to it. */
+async function layBudget(page: Page, fall: number, hand: ByHand = {}): Promise<void> {
   await page.evaluate(
-    async ({ paths, fall }) => {
+    async ({ paths, fall, hand }) => {
       const [{ settledInto }, { budget, sankeyRecord }, { withSankey }] = await Promise.all(paths.map((path) => import(path)))
       const { useDoc, bridge } = window.__app
-      useDoc.getState().setDocument(settledInto(withSankey(budget(), { ...sankeyRecord(), fall })))
+      let doc = settledInto(withSankey(budget(), { ...sankeyRecord(), fall }))
+      if (Object.keys(hand).length > 0) {
+        // A bar by hand stands that far from where it lay, and the record says so.
+        for (const [bar, by] of Object.entries(hand)) doc.nodes[bar].position = { x: doc.nodes[bar].position.x + by.x, z: doc.nodes[bar].position.z + by.z }
+        doc = settledInto(withSankey(doc, { ...sankeyRecord(), fall, hand }))
+      }
+      useDoc.getState().setDocument(doc)
       bridge.camera?.fit('all', { animate: false })
     },
-    { paths: HELPERS, fall },
+    { paths: HELPERS, fall, hand },
   )
   await viewAtRest(page)
   await settled(page)
@@ -117,4 +127,27 @@ test('from straight above a Sankey that steps down is the Sankey laid flat: no p
   expect((await gapsSeen(page)).gaps).toHaveLength(2)
   // A band that lay one pixel elsewhere would turn its edge by tens of steps; the card rounds a few pixels by one.
   expect(await largestStep(page, flat, await stage.screenshot())).toBeLessThanOrEqual(2)
+})
+
+test('a bar that stands by hand on a staircase is reached by its band at its own face, as high as a band hangs there', async ({ page }) => {
+  await openApp(page, 'sample=tiny&mode=3d')
+  const hand: ByHand = { Rent: { x: -220, z: -60 } }
+  await layBudget(page, 70, hand)
+  const seen = await page.evaluate(async () => {
+    const [{ bandHeightAt, sankeyLaid }, { BAND_ROOM, gapsDrawn }] = await Promise.all(['/src/geometry/sankeyLaid.ts', '/src/scene/sankey/bandArrays.ts'].map((path) => import(path)))
+    const { useDoc, bridge } = window.__app
+    const doc = useDoc.getState().doc
+    const rent = doc.nodes.Rent
+    // The second gap holds the bands that leave Budget, a room each in the order made: the last two points of a room are the end of its band.
+    const room = gapsDrawn(doc, 'sk1')[1].bands.findIndex((band: { id: string }) => band.id === 'e-Budget-Rent')
+    const mesh = bridge.store!.getState().scene.getObjectByName('sankey-bands:sk1:1')!
+    const points = mesh.geometry.attributes.position
+    const ends = [BAND_ROOM.points - 2, BAND_ROOM.points - 1].map((nth) => room * BAND_ROOM.points + nth).map((nth) => ({ x: points.getX(nth) + mesh.position.x, y: points.getY(nth) + mesh.position.y }))
+    return { hand: sankeyLaid(doc, 'sk1').sankey.hand, face: rent.position.x - rent.size.width / 2, hangs: bandHeightAt(doc, rent), ends }
+  })
+  expect(seen.hand).toEqual(hand)
+  for (const end of seen.ends) {
+    expect(end.x).toBeCloseTo(seen.face, 1)
+    expect(end.y).toBeCloseTo(seen.hangs, 1)
+  }
 })

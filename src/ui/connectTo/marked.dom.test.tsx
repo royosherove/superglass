@@ -6,14 +6,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp, select } from '../../commands/defs/testkit'
 import { installHotkeys, runCommand } from '../../commands/registry'
-import { besideOver, restBeside, showBesideSoon } from '../../scene/stage/marked'
+import { besideOver, restBeside, showBesideSoon, viewStays } from '../../scene/stage/marked'
 import { useUI } from '../../store/uiStore'
 import ConnectToBody from './ConnectToBody'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
 vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
-vi.mock('../../scene/stage/marked', () => ({ showBesideSoon: vi.fn(), restBeside: vi.fn(), besideOver: vi.fn() }))
+vi.mock('../../scene/stage/marked', () => ({ showBesideSoon: vi.fn(), restBeside: vi.fn(), besideOver: vi.fn(), viewStays: vi.fn() }))
 
 /**
  * What the dialog of "Connect this shape to…" and "Select a shape by its name…" tells the stage
@@ -99,9 +99,18 @@ describe('what the dialog of “Connect this shape to…” tells the stage', ()
     expect(besideOver).toHaveBeenCalledTimes(1)
   })
 
+  it('says that the view stays before the chosen shape comes to rest and before the dialog has gone', () => {
+    press('Enter')
+    const said = (told: unknown): number => vi.mocked(told as typeof viewStays).mock.invocationCallOrder[0]
+    expect(viewStays).toHaveBeenCalledTimes(1)
+    expect(said(viewStays)).toBeLessThan(said(restBeside))
+    expect(said(viewStays)).toBeLessThan(said(besideOver))
+  })
+
   it('says that the dialog has gone when Escape closed it, and nothing was chosen', () => {
     act(() => useUI.getState().openDialog(null))
     expect(besideOver).toHaveBeenCalledTimes(1)
     expect(restBeside).not.toHaveBeenCalled()
+    expect(viewStays).not.toHaveBeenCalled()
   })
 })

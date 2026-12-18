@@ -2,6 +2,7 @@ import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 
 import { describe, expect, it } from 'vitest'
 import { nodeStandingHeight } from '../../model/geometry'
 import { ROOM_AIR } from '../../model/layerRoom'
+import { readSankeys } from '../../model/sankey'
 import { loadSample, SAMPLES } from '../../samples'
 import { easeOutBack } from '../liveChanges'
 import { SHEET_DROP } from '../stage/sheets/solid'
@@ -69,14 +70,20 @@ describe('what is not drawn cannot be pointed at', () => {
   })
 })
 
-/** Every shape of every example as it opens, the diagrams inside them too. */
-function exampleShapes() {
+/**
+ * Every shape of every example as it opens, the diagrams inside them too: all of them, or the bars of Sankeys
+ * alone, or all but those. A Sankey steps down in 3D, so the bars of its first columns stand tall.
+ */
+function exampleShapes(which: 'all' | 'bars' | 'no bars' = 'all') {
   const shapes = SAMPLES.flatMap(({ id }) => {
     const doc = loadSample(id)!
-    return [doc, ...Object.values(doc.diagrams ?? {})].flatMap((diagram) => Object.values(diagram.nodes))
+    return [doc, ...Object.values(doc.diagrams ?? {})].flatMap((diagram) => {
+      const read = readSankeys(diagram)
+      return Object.values(diagram.nodes).map((shape) => ({ shape, bar: read.sankeyOfBar(shape.id) !== undefined }))
+    })
   })
   expect(shapes.length).toBeGreaterThan(400)
-  return shapes
+  return shapes.filter(({ bar }) => which === 'all' || bar === (which === 'bars')).map(({ shape }) => shape)
 }
 
 describe('how far a pulse swells a shape', () => {
@@ -101,11 +108,20 @@ describe('the scale a shape is drawn at while it swells, arrives or leaves', () 
   /** How far a shape has grown at the peak of its arrival's overshoot, of its own size (NodeMesh.tsx). */
   const peak = Math.max(...Array.from({ length: 1001 }, (_, i) => ARRIVE_FROM + (1 - ARRIVE_FROM) * easeOutBack(i / 1000)))
 
-  it('is the pulse times the growth, uncapped, for every shape of every example as it opens', () => {
-    for (const shape of exampleShapes()) {
+  it('is the pulse times the growth, uncapped, for every shape of every example as it opens that is no bar of a Sankey', () => {
+    for (const shape of exampleShapes('no bars')) {
       const standing = nodeStandingHeight(shape)
       for (const pulse of [0, 0.5, 1])
         for (const grow of [ARRIVE_FROM, 1, peak]) expect(swollenScale(standing, pulse, grow)).toBe((1 + pulse * PULSE_BUMP) * grow)
+    }
+  })
+
+  it('lifts the top of every bar of a Sankey of the examples by 12 and no more, the tall bars of the first columns too', () => {
+    const bars = exampleShapes('bars')
+    expect(Math.max(...bars.map(nodeStandingHeight))).toBeGreaterThan(200)
+    for (const bar of bars) {
+      const standing = nodeStandingHeight(bar)
+      for (const pulse of [0, 0.5, 1]) expect(standing * (swollenScale(standing, pulse, peak) - 1)).toBeLessThanOrEqual(PULSE_RISE_MOST + 1e-9)
     }
   })
 

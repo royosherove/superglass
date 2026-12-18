@@ -2,6 +2,7 @@
 import { Mesh, OrthographicCamera, PerspectiveCamera } from 'three'
 import type { Color, InstancedBufferGeometry, InterleavedBufferAttribute, ShaderMaterial } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Artwork } from '../../art/parse'
 import { FORMS } from '../../cornerMark/forms'
 import type { FormName } from '../../cornerMark/forms'
 import { marksOf } from '../../cornerMark/worn'
@@ -10,10 +11,11 @@ import { GLYPH_FROM_PIXELS, GLYPH_GONE_PIXELS } from '../factory/itemBuffers'
 import { noRaycast } from '../nodes/constants'
 import { createMarkMesh } from './markMesh'
 import type { MarkMesh } from './markMesh'
-import { seatOnStage } from './markRules'
+import { seatOnStage, WEAR } from './markRules'
 import type { MarkStands } from './markRules'
 import { MARKS_NAME } from './named'
-import { SLOT_FLOATS } from './slots'
+import { signSeat } from './zoneSignRules'
+import { SHOWN_AT, SIZE_AT, SLOT_FLOATS } from './slots'
 
 /**
  * The one object of the marks with no graphics card behind it: what it hands to the card, how many marks it
@@ -40,7 +42,7 @@ function drawn(): void {
 
 beforeEach(() => {
   paintings = 0
-  const context = { fillStyle: '', clearRect: () => void paintings++, beginPath() {}, moveTo() {}, lineTo() {}, arc() {}, closePath() {}, fill() {} }
+  const context = { fillStyle: '', clearRect: () => void paintings++, beginPath() {}, moveTo() {}, lineTo() {}, arc() {}, closePath() {}, fill() {}, save() {}, restore() {}, translate() {}, scale() {} }
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D)
   marks = createMarkMesh()
 })
@@ -211,5 +213,56 @@ describe('what the graphics card draws, said for whoever looks', () => {
     const [far, near] = marks.seen(eye, 600)
     expect(near.across).toBeGreaterThan(far.across)
     expect(far.across).toBe(14)
+  })
+})
+
+describe('a picture that a zone wears, among the marks', () => {
+  const art = (): Artwork => ({ width: 60, depth: 60, elements: [], bodyFill: '#e7157b', label: 'below' })
+  const SIGN = signSeat({ width: 420, depth: 240, height: 0 }, 27)
+  const shownAt = (at: number): number => handed().array[at * SLOT_FLOATS + SHOWN_AT + 2]
+  const roomAt = (at: number): number => handed().array[at * SLOT_FLOATS + SIZE_AT + 3]
+
+  it('is one more of the one object: the same mesh, the same draw, a cell of its own printed once', () => {
+    const state = marks.take()
+    marks.seat(state, 'planned', SEAT)
+    const before = paintings
+    const [one, two] = [marks.take(), marks.take()]
+    marks.picture(one, { artwork: 'account', art: art() }, SIGN, false)
+    marks.picture(two, { artwork: 'account', art: art() }, SIGN, false)
+    expect(paintings).toBe(before + 1)
+    expect(geometry().instanceCount).toBe(3)
+    expect(geometry().groups).toEqual([])
+  })
+
+  it('says to the graphics card that it lies or stands, and a mark of a state says neither', () => {
+    const [state, lying, standing] = [marks.take(), marks.take(), marks.take()]
+    marks.seat(state, 'planned', SEAT)
+    marks.picture(lying, { artwork: 'account', art: art() }, SIGN, false)
+    marks.picture(standing, { artwork: 'account', art: art() }, SIGN, true)
+    expect([0, 1, 2].map(shownAt)).toEqual([WEAR.mark, WEAR.lying, WEAR.standing])
+    expect(geometry().getAttribute('shown').itemSize).toBe(3)
+  })
+
+  it('keeps the colours it was printed in, where a mark is given the two tones of the stage', () => {
+    const { fragmentShader, vertexShader } = material()
+    expect(vertexShader).toContain('vOwn = step(0.5, shown.z)')
+    expect(fragmentShader).toContain('vOwn > 0.5 ? asLight(texel.rgb / texel.a) : mix(ink, plate, texel.r / texel.a)')
+  })
+
+  it('is painted again with the forms when the picture is asked anew', () => {
+    marks.picture(marks.take(), { artwork: 'account', art: art() }, SIGN, false)
+    const before = paintings
+    marks.repaint()
+    expect(paintings).toBe(before * 2)
+  })
+
+  it('finds no cell once every cell is taken, and then has no room to be drawn in: no form stands in for it', () => {
+    for (const name of NAMES) marks.seat(marks.take(), name, SEAT)
+    const pictures = ['one', 'two', 'three'].map((artwork) => {
+      const slot = marks.take()
+      marks.picture(slot, { artwork, art: art() }, SIGN, false)
+      return slot.at
+    })
+    expect(pictures.map(roomAt)).toEqual([SIGN.room, SIGN.room, 0])
   })
 })

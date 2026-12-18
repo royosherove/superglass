@@ -19,12 +19,16 @@ export const PART = {
   geometry: 'geometry',
   placement: 'placement',
   flow: 'flow',
+  amounts: 'amounts',
 } as const
 
 export type PartId = keyof typeof PART
 
 /** Which of the two views draws a part: the right bar, or the dialog of a shape's options. */
 export type PartView = 'bar' | 'dialog'
+
+/** Whether a view draws a part: both draw a part that names no view; a part that names one is drawn by that one alone. */
+export const drawnBy = (view: PartView, only: PartView | undefined): boolean => (only ?? view) === view
 
 /** The name and the colours stand under one title in the right bar. */
 const LOOK = 'Look'

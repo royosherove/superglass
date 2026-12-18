@@ -17,7 +17,7 @@ interface PartBodyProps {
  * draft belongs to the shapes it was typed for.
  */
 export function PartBody({ part, selection, view = 'bar' }: PartBodyProps) {
-  const shown = usePartsShown(selection).has(part)
+  const shown = usePartsShown(selection, view).has(part)
   const Body = SHAPE_PARTS.find((each) => each.id === part)?.Body
   if (!shown || !Body) return null
   return (

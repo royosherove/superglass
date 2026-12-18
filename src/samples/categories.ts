@@ -1,7 +1,8 @@
 /**
  * The kinds of example, in the order the examples browser shows their tabs: the app's own kind first, then a
  * factory as a specification, designed before any tool is chosen, then the loops that send work back, then what
- * is built, where it runs, what it holds, how it is kept safe, how work moves and how it is kept running.
+ * is built, where it runs, what it holds, how it is kept safe, how work moves and how it is kept running, and
+ * last how much flows from where to where.
  * An example has one home: its row of the registry names one of these (`SampleInfo.category`, index.ts). Every
  * kind holds at least one example, and a test fails where one has none; a kind without a card would have no tab
  * (browser/catalog.ts).
@@ -19,6 +20,7 @@ export const CATEGORIES = [
   { id: 'security', name: 'Security' },
   { id: 'process', name: 'Process', startHere: true },
   { id: 'operations', name: 'Operations', startHere: true },
+  { id: 'sankey', name: 'Sankey' },
 ] as const
 
 /** A kind of example: the id a row names, the name on its tab, and whether its first example stands on "Start here" too. */

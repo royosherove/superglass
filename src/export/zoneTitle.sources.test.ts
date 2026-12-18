@@ -20,7 +20,7 @@ const OF_A_TITLE = /title|corner|inset/i
 describe('the files of an export ask where the title of a zone begins', () => {
   it.each(FILES)('%s asks the one function', (file) => {
     const text = textOf(file)
-    expect(text).toMatch(/import \{ zoneTitle \} from '(?:\.\.\/)+geometry\/zoneTitle'/)
+    expect(text).toMatch(/import \{ (?:\w+, )*zoneTitle \} from '(?:\.\.\/)+geometry\/zoneTitle'/)
     expect(text).toMatch(/\bzoneTitle\(/)
   })
 

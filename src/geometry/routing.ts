@@ -817,7 +817,7 @@ class Field implements Obstacles {
   }
 
   private goesRound(shape: Shape): boolean {
-    return shape !== this.a && shape !== this.b && !liesOnAnEnd(shape, this.a, this.b)
+    return shape !== this.a && shape !== this.b && !overlap(shape.rect, this.a.rect) && !overlap(shape.rect, this.b.rect)
   }
 
   tight(rect: Rect2): boolean {
@@ -887,17 +887,12 @@ class Field implements Obstacles {
   }
 }
 
-/** True for a shape that overlaps one of the two end shapes of a connector: there is no going round it. */
-function liesOnAnEnd(shape: Shape, a: Shape, b: Shape): boolean {
-  return overlap(shape.rect, a.rect) || overlap(shape.rect, b.rect)
-}
-
 /**
- * True when the path passes through one of the layer's shapes that `counts`. The squares are asked along the
+ * True when the path passes through a shape of the layer, whichever it is. The squares are asked along the
  * line, piece by piece and in steps no longer than a square, and a shape is held against the piece that
  * comes near it alone: a shape that lies inside the box of the path and far from the line is never looked at.
  */
-function passesThrough(rooms: Rooms, points: readonly Vec2[], counts: (shape: Shape) => boolean): boolean {
+function passesThrough(rooms: Rooms, points: readonly Vec2[]): boolean {
   for (let i = 0; i + 1 < points.length; i++) {
     const piece = [points[i], points[i + 1]]
     const [p, q] = piece
@@ -912,7 +907,7 @@ function passesThrough(rooms: Rooms, points: readonly Vec2[], counts: (shape: Sh
       for (const shape of rooms.near(minX, minZ, maxX, maxZ)) {
         const rect = keepOut(shape)
         if (rect.minX >= maxX || rect.maxX <= minX || rect.minZ >= maxZ || rect.maxZ <= minZ) continue
-        if (counts(shape) && planPathNear(piece, rect)) return true
+        if (planPathNear(piece, rect)) return true
       }
       from = to
     }
@@ -2926,9 +2921,9 @@ const cabledRoutes = new WeakMap<Map<ID, RoutedEdge>, Map<ID, RoutedEdge>>()
  * What a cable asks of the router: the route along a laid line, and whether a strand may not be laid. A strand
  * is held against what a plain connector is: the shapes of its layer that its new stretch would pass through
  * (the router's own question). And, since nothing would lead a strand round them, against what the flat view
- * shows on each other: the shapes of every other layer under the new stretch, asked the same question, and the
- * shapes of every layer under the text where the strand moves it. So a bundle draws no line over a shape and
- * no text on one that the connectors alone would not.
+ * shows on each other: every shape of every other layer under the new stretch, also one that lies on an end
+ * shape of the connector, and the shapes of every layer under the text where the strand moves it. So a bundle
+ * draws no line over a shape and no text on one that the connectors alone would not.
  */
 function cableHands(doc: ArchDocument, whileWorking?: () => void): CableHands {
   const around = surroundingsOf(doc)
@@ -2946,7 +2941,7 @@ function cableHands(doc: ArchDocument, whileWorking?: () => void): CableHands {
         const shapes = around.layer(layer.id)
         if (shapes.length === 0) continue
         const rooms = roomsOf(shapes)
-        if (layer.id !== a.node.layerId && passesThrough(rooms, stretch, (shape) => !liesOnAnEnd(shape, a, b))) return true
+        if (layer.id !== a.node.layerId && passesThrough(rooms, stretch)) return true
         if (text && rooms.near(text.minX, text.minZ, text.maxX, text.maxZ).some((shape) => overlap(text, shape.rect))) return true
       }
       return false

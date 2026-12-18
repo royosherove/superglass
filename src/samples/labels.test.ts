@@ -4,7 +4,7 @@ import { shapeThemes } from '../art/registry'
 import { createNode, nodeLabelPlacement } from '../model/defaults'
 import type { NodeItem, ShapeKind, Size3 } from '../model/types'
 import { loadSample, SAMPLES } from './index'
-import { everyDiagram } from './quality'
+import { everyDiagram, placedBySankey } from './quality'
 
 /**
  * "Labels fit their shapes", checked with the scene's own text fitting.
@@ -109,8 +109,10 @@ describe.skipIf(!available)('labels fit their shapes at full size', () => {
   it.each(CASES)('$id, in the $theme theme', ({ id, theme }) => {
     const shrunk: string[] = []
     for (const { doc } of everyDiagram(loadSample(id, theme)!)) {
+      // A bar of a Sankey is too slim to carry its name: its words lie beside it.
+      const bar = placedBySankey(doc)
       for (const node of Object.values(doc.nodes)) {
-        if (cannotHoldItsOwnName(node, theme)) continue
+        if (cannotHoldItsOwnName(node, theme) || bar(node)) continue
         const scale = drawnAt(node)
         if (scale < 1) shrunk.push(`${node.id} "${node.label.replace(/\n/g, ' / ')}" would be drawn at ${Math.round(scale * 100)}%`)
       }

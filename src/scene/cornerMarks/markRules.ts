@@ -26,6 +26,14 @@ const GAP_SHARE = 0.12
 /** A mark is never drawn narrower than this many pixels of the stage: under that a form is a smudge, as a glyph of the work is. */
 export const MARK_LEAST_PIXELS = GLYPH_FROM_PIXELS
 
+/**
+ * What a place among the marks shows: a mark on its plate, in the two tones of the stage and kept readable; or
+ * a picture in its own colours, kept readable in the same way, that lies on the stage or stands up and faces
+ * the camera with its foot where it would lie.
+ */
+export const WEAR = { mark: 0, lying: 1, standing: 2 } as const
+export type Wear = (typeof WEAR)[keyof typeof WEAR]
+
 /** The seat of a mark, in the own frame of its shape. */
 export interface MarkSeat {
   /** The point the mark is tucked into: its outer corner lies there, and it grows away from it. */

@@ -1690,6 +1690,11 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The command that adds a Sankey has a title that begins with "Add a" and keywords that are everyday words: it led "add a", where the row that adds an extension leads, and in Story "add a s", where the row that adds a step leads. A new command takes no leading row from a typing that led before it came: it stands behind until "sankey" is typed whole, and on the way to that word it is in the list.',
   },
   {
+    commands: ['edit.makeSankey'],
+    words: ['sankey', 'sankeys'],
+    why: 'The command that makes a Sankey of a table that was pasted as text has a title that begins with "Make a": it led "make a" in Basic, where the row that creates a diagram inside leads. A new command takes no leading row from a typing that led before it came: it stands behind until "sankey" is typed whole, and there it stands under the command that adds one.',
+  },
+  {
     commands: ['sankey.style.ribbons', 'sankey.colours.drawing', 'sankey.colours.meaning', 'sankey.colours.one', 'sankey.steps'],
     words: ['sankey', 'sankeys'],
     alsoWhileItCannotRun: true,

@@ -163,8 +163,8 @@ describe('resolveMenu', () => {
     const chords = () => ['view.grid', 'view.snap', 'view.fit'].map((id) => findCommand(resolveMenu(menu('view'), lookup), id).chord)
     const firstKeys = ['G', 'Shift+G', 'F']
     startShell('lean')
-    const met = atEveryPlace((letterDoes, where) => expect(chords(), where).toEqual(letterDoes === 'name' ? [undefined, 'Shift+G', '1'] : firstKeys))
-    expect(new Set(met)).toEqual(new Set(['name', 'shortcut']))
+    const met = atEveryPlace((letterDoes, where) => expect(chords(), where).toEqual(letterDoes === 'shortcut' ? firstKeys : [undefined, 'Shift+G', '1']))
+    expect(new Set(met)).toEqual(new Set(['name', 'find', 'shortcut']))
     setSingleKeysEnabled(false)
     atEveryPlace((_, where) => expect(chords(), where).toEqual(firstKeys))
     setSingleKeysEnabled(true)

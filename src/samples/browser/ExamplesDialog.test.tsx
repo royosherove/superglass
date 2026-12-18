@@ -44,6 +44,7 @@ describe('ExamplesDialog', () => {
       ['Security', 'false'],
       ['Process', 'false'],
       ['Operations', 'false'],
+      ['Sankey', 'false'],
       ['Patterns', 'false'],
     ])
     expect(shown()).toEqual(START_HERE)

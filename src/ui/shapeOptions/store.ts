@@ -31,6 +31,9 @@ interface Left {
 /** The dialog's name in the app's one place for a dialog. */
 export const OPTIONS: DialogId = 'shapeOptions'
 
+/** The tab that an opening shows wherever it is there, whichever tab was shown last: a bar or a band of a Sankey is opened for its amounts. */
+const OPENS_FIRST: TabId = 'amounts'
+
 let lastTab: TabId | null = null
 let askedTab: TabId | null = null
 let left: Left | null = null
@@ -73,15 +76,15 @@ export function openShapeOptions(at: { tab?: TabId } = {}): void {
   ui.openDialog(OPTIONS)
 }
 
-/** The tab to show at an opening, of those that are there: the one left by a door, the one asked for, the one last shown, else the first. */
+/** The tab to show at an opening, of those that are there: the one left by a door, the one asked for, the one that opens first, the one last shown, else the first. */
 export function tabAtOpening(there: readonly TabId[]): TabId {
-  const wanted = [left?.tab ?? null, askedTab, lastTab].find((tab) => tab !== null && there.includes(tab))
+  const wanted = [left?.tab ?? null, askedTab, OPENS_FIRST, lastTab].find((tab) => tab !== null && there.includes(tab))
   return wanted ?? there[0]
 }
 
-/** A tab is shown: the next opening shows it again, unless it asks for another. */
+/** A tab is shown: the next opening shows it again, unless it asks for another. The tab that opens first comes by itself and is not remembered, so the tab last shown of another shape stands. */
 export function rememberTab(tab: TabId): void {
-  lastTab = tab
+  if (tab !== OPENS_FIRST) lastTab = tab
   askedTab = null
 }
 

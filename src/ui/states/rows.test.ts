@@ -4,9 +4,9 @@ import type { FormName } from '../../cornerMark/forms'
 import { createDocument } from '../../model/defaults'
 import { STATE_MAX_LENGTH } from '../../model/shapeState'
 import type { ArchDocument } from '../../model/types'
-import { formData, markOfRow, sameKey, statesOnStage } from './rows'
+import { formData, markOfRow, rowOn, sameKey, shapesOfRow, statesOnStage } from './rows'
 import { drawing, handed, HOSTILE, idOf, oneLineOnly } from './testkit'
-import { moreSaid, rowSaid } from './words'
+import { moreSaid, rowSaid, showingOnlySaid } from './words'
 
 describe('the key of the states that the stage shows', () => {
   it('has no row for a drawing in which no shape has a state', () => {
@@ -108,5 +108,52 @@ describe('a form as the data of a path', () => {
 
   it('draws a straight step to its point of the grid', () => {
     expect(formData([[{ x: 5.5, y: 10.2 }, { x: 18.5, y: 10.2 }, { x: 12, y: 13.804 }]])).toBe('M5.5 10.2L18.5 10.2L12 13.8Z')
+  })
+})
+
+describe('the rows of the card that are pressed', () => {
+  const doc = drawing(['planned', 'built', ' Planned', undefined, 'planned'])
+  const [planned, built] = statesOnStage(doc, null).rows
+  const ids = (...labels: string[]) => labels.map((label) => idOf(doc, label))
+
+  it('a press on a row shows every shape of that state, however the shape writes the word', () => {
+    expect(shapesOfRow(doc, planned, null)).toEqual(ids('Shape 1', 'Shape 3', 'Shape 5'))
+    expect(shapesOfRow(doc, built, null)).toEqual(ids('Shape 2'))
+  })
+
+  it('shows as many shapes as the row counts, of a word of a stranger too', () => {
+    const strange = handed(drawing(['a', 'b', 'a']), [HOSTILE, HOSTILE])
+    for (const row of statesOnStage(strange, null).rows) expect(shapesOfRow(strange, row, null), row.word).toHaveLength(row.count)
+  })
+
+  it('shows no shape of a hidden layer and, while a phase holds the stage, none that is not there', () => {
+    const hidden: ArchDocument = { ...doc, layers: doc.layers.map((layer) => ({ ...layer, visible: false })) }
+    expect(shapesOfRow(hidden, planned, null)).toEqual([])
+    expect(shapesOfRow(doc, planned, ids('Shape 2', 'Shape 5'))).toEqual(ids('Shape 5'))
+  })
+
+  it('a row is on while exactly the shapes of its state are shown alone', () => {
+    expect(rowOn(doc, ids('Shape 5', 'Shape 1', 'Shape 3'), null)).toEqual({ word: 'planned', count: 3 })
+    expect(rowOn(doc, ids('Shape 2'), null)).toEqual({ word: 'built', count: 1 })
+  })
+
+  it('no row is on while everything is shown, or a part of a state, or more than a state', () => {
+    expect(rowOn(doc, null, null)).toBeUndefined()
+    expect(rowOn(doc, ids('Shape 1', 'Shape 3'), null)).toBeUndefined()
+    expect(rowOn(doc, ids('Shape 1', 'Shape 3', 'Shape 5', 'Shape 4'), null)).toBeUndefined()
+    expect(rowOn(doc, ids('Shape 1', 'Shape 2', 'Shape 3', 'Shape 5'), null)).toBeUndefined()
+    expect(rowOn(doc, ids('Shape 4'), null)).toBeUndefined()
+  })
+
+  it('while a phase holds the stage a row is on for the shapes of its state that are there', () => {
+    const there = ids('Shape 1', 'Shape 2', 'Shape 4')
+    expect(rowOn(doc, ids('Shape 1'), there)).toEqual({ word: 'planned', count: 1 })
+    expect(rowOn(doc, there, there)).toBeUndefined()
+  })
+
+  it('says in one sentence of the status line how many shapes show, of which state, and the two ways back', () => {
+    expect(showingOnlySaid('planned', { shown: 3, total: 12 })).toBe('Showing only 3 of 12 shapes: planned. Esc or the same row again shows everything.')
+    expect(showingOnlySaid('built', { shown: 1, total: 1 })).toBe('Showing only 1 of 1 shape: built. Esc or the same row again shows everything.')
+    expect(showingOnlySaid('w'.repeat(STATE_MAX_LENGTH), { shown: 99999, total: 99999 }).length).toBeLessThanOrEqual(120)
   })
 })

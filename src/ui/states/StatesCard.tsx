@@ -9,7 +9,8 @@ import { useUI } from '../../store/uiStore'
 import { LEGEND_GAP, LEGEND_LINE } from '../factory/legendContent'
 import { cardRoom, keyWithRoom } from './room'
 import type { StageBox } from './room'
-import { formData, markOfRow, sameKey, statesOnStage } from './rows'
+import { pressRow } from './press'
+import { formData, markOfRow, rowOn, sameKey, statesOnStage } from './rows'
 import { moreSaid, rowSaid, STATES_TITLE } from './words'
 import './states.css'
 
@@ -17,7 +18,13 @@ import './states.css'
  * The card "States": the key to the marks that the shapes of the stage wear at their bottom left. One row a
  * state: its mark, the word and how many shapes have it (./rows.ts, ./words.ts). It stands at the bottom left
  * of the stage, above the row of the playback bar, only while a shape that the stage draws has a state: a
- * drawing with no state mounts nothing. It has no control: it is read, not pressed.
+ * drawing with no state mounts nothing.
+ *
+ * A row is a button: a press shows only the shapes of that state (./press.ts), a press on another row those
+ * of that one, and a press on the row that is on, or Escape, shows everything again. Which row is on is read
+ * from what a person shows alone, so the row is on for whoever shows exactly those shapes and off whenever
+ * everything shows again. While a row is on the card keeps a row for every state that is there, so that
+ * another can be pressed; any other part that is shown alone it counts as the stage draws it.
  *
  * It says that it floats on the stage (`data-stage-bar`), so whatever keeps off the cards of the stage keeps
  * off it: the names of the shapes, the bar over a selection, and the legend, which stands on top of it.
@@ -49,15 +56,22 @@ function Mark({ form }: { form: FormName }) {
   )
 }
 
-/** The key of the stage, the same object for as long as it says the same: a shape that is moved or a run that plays draws nothing here again. */
-function useStatesOnStage(): StatesKey {
+/**
+ * The key of the stage and the word of the row that is on (null: none). The key is the same object for as
+ * long as it says the same: a shape that is moved or a run that plays draws nothing here again.
+ */
+function useStatesOnStage(): { states: StatesKey; on: string | null } {
   const shownNodeIds = useUI((ui) => ui.shownNodeIds)
+  const alone = useUI((ui) => (ui.shownBy === 'person' ? ui.shownNodeIds : null))
+  const there = useUI((ui) => ui.phaseHolds?.shapes ?? null)
+  const on = useDoc(({ doc }) => rowOn(doc, alone, there)?.word ?? null)
   const last = useRef<StatesKey | null>(null)
-  return useDoc(({ doc }) => {
-    const next = statesOnStage(doc, shownNodeIds)
+  const states = useDoc(({ doc }) => {
+    const next = statesOnStage(doc, on === null ? shownNodeIds : there)
     if (!last.current || !sameKey(last.current, next)) last.current = next
     return last.current
   })
+  return { states, on }
 }
 
 /** The box of an element on the stage. */
@@ -134,7 +148,7 @@ function useLines(card: RefObject<HTMLElement | null>): number {
 }
 
 /** The card of a key that has a row. While the stage has no room for it, it is in the page with nothing in it and no size, so that it knows when the room is back. */
-function Card({ states }: { states: StatesKey }) {
+function Card({ states, on }: { states: StatesKey; on: string | null }) {
   const card = useRef<HTMLDivElement>(null)
   const shown = keyWithRoom(states, useLines(card))
   const title = useId()
@@ -149,10 +163,12 @@ function Card({ states }: { states: StatesKey }) {
         {rows.map((row) => {
           const form = markOfRow(row)
           return (
-            <div key={row.word} className="states-card__row" role="listitem" aria-label={rowSaid(row)}>
-              {form && <Mark form={form} />}
-              <span className="states-card__word">{row.word}</span>
-              <span className="states-card__count">{row.count}</span>
+            <div key={row.word} className="states-card__row" role="listitem">
+              <button type="button" className="states-card__press" aria-pressed={row.word === on} aria-label={rowSaid(row)} onClick={() => pressRow(row, row.word === on)}>
+                {form && <Mark form={form} />}
+                <span className="states-card__word">{row.word}</span>
+                <span className="states-card__count">{row.count}</span>
+              </button>
             </div>
           )
         })}
@@ -167,6 +183,6 @@ function Card({ states }: { states: StatesKey }) {
 }
 
 export function StatesCard() {
-  const states = useStatesOnStage()
-  return states.rows.length === 0 ? null : <Card states={states} />
+  const { states, on } = useStatesOnStage()
+  return states.rows.length === 0 ? null : <Card states={states} on={on} />
 }

@@ -1,5 +1,5 @@
 import { clampOffset, isCompassSide } from '../geometry/outline'
-import { withSankeysSettled } from '../geometry/sankeySettle'
+import { withBarsInHand, withSankeysSettled } from '../geometry/sankeySettle'
 import { clamp, END_RISE_BOUNDS } from '../model/geometry'
 import { current, freeze, produce } from 'immer'
 import { create } from 'zustand'
@@ -87,6 +87,10 @@ import { useUI } from './uiStore'
  * phase in hand, the recipe runs on the document itself.
  * With `laysLook` the step is the look of the whole drawing being laid: every colour that it writes is the
  * look's, and what the look keeps beside one stays (look/hand.ts).
+ * With `byHand` the step is a hand that moves shapes: a step of a drag that is held, or an arrow key. A bar of
+ * a Sankey that it moves stays where it is put (geometry/sankeySettle.ts); moved by any other step it is laid again.
+ * Outside a bracket such a step that leaves the drawing saying what it said records nothing, and with `history`
+ * off one that brings the drawing back to what the last step of the history holds takes that step back.
  * For continuous gestures (dragging, sliders) wrap the changes in `begin()` … `commit()` so the
  * whole gesture becomes a single undo step; `cancel()` restores the state from before `begin()`, the
  * "unsaved changes" mark included. A gesture that ends with the document saying what it said at `begin()`
@@ -125,7 +129,7 @@ export interface DocState {
   dirty: boolean
 
   /* history */
-  apply: (recipe: (draft: ArchDocument) => void, opts?: { history?: boolean; fromPhaseOn?: boolean; laysLook?: boolean }) => void
+  apply: (recipe: (draft: ArchDocument) => void, opts?: { history?: boolean; fromPhaseOn?: boolean; laysLook?: boolean; byHand?: boolean }) => void
   begin: () => void
   commit: () => void
   cancel: () => void
@@ -697,6 +701,16 @@ export function beforeGesture(): ArchDocument | null {
 /** The base of the open bracket while it holds a preview alone (`previewHeld`). */
 let previewOf: ArchDocument | null = null
 
+/** Whether a step of the open bracket said that a hand moves shapes (`apply` with `byHand`): the bars of a Sankey that it moved stay where they are put. */
+let handMoves = false
+
+/** The bracket is closed, however it ended: what was said of it is said no longer. */
+function bracketClosed(): void {
+  gestureBase = null
+  previewOf = null
+  handMoves = false
+}
+
 /**
  * Says that the bracket that is open holds a preview alone: places that a drag shows before its release decides
  * whether they stay. The drag says so as it opens the bracket, and takes it back as it ends it. The mark ends
@@ -785,9 +799,21 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     const prev = get().doc
     const made = opts?.fromPhaseOn ? freeze(editFromPhase(prev, get().phaseForNew, (drawn) => produce(drawn, recipe)).doc, true) : produce(prev, recipe)
     const stepped = followDecisions(prev, handWins(prev, withoutUnshown(settleGroups(prev, withoutLostHomeLoops(prev, withoutLostInsides(prev, withoutStrayChanges(withoutRemoved(prev, made)))))), opts?.laysLook ? [{ before: prev, after: made }] : undefined))
-    // A Sankey follows last, so that its places win. Not while a drag is held: it follows once when the drag is let go (`commit`).
-    const next = gestureBase ? stepped : withSankeysSettled(prev, stepped)
+    // A Sankey follows last, so that its places win. Not while a drag is held: it follows once when the drag is
+    // let go (`commit`). Until then the record alone says where the bars stand that a hand moves, from the
+    // drawing as it stood when the drag began: their bands and their words go with them.
+    if (gestureBase && opts?.byHand) handMoves = true
+    const next = gestureBase ? (handMoves ? withBarsInHand(gestureBase, stepped) : stepped) : withSankeysSettled(prev, stepped, opts?.byHand)
     if (next === prev) return
+    // A hand outside a bracket ends as a bracket does (`commit`): a step that leaves the drawing saying what it
+    // said is no step, and one that amends the step before it back to where that one began takes it back.
+    if (!gestureBase && opts?.byHand) {
+      if (sameInEveryValue(prev, next)) return
+      const { past } = get()
+      const began = opts.history === false ? past[past.length - 1] : undefined
+      // The drawing may have been saved between the presses, so it is marked as changed: a mark that says saved must never stand over a drawing that is not the saved one.
+      if (began && sameInEveryValue(began, next)) return set((s) => ({ doc: began, past: past.slice(0, -1), revision: s.revision + 1, dirty: true }))
+    }
     // A drawing with more of a thing than its file may hold could not be opened again: such a change is not done.
     const past = grewPastABound(prev, next, sizeOfTable)
     if (past) return useUI.getState().toast(holdsNoMore(past), 'error')
@@ -815,12 +841,11 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     const base = gestureBase
     const held = get().doc
     // The drag is let go: the Sankeys follow what it left, once, from the drawing as it stood when the drag began.
-    const doc = base && base !== held ? withSankeysSettled(base, held) : held
+    const doc = base && base !== held ? withSankeysSettled(base, held, handMoves) : held
     // A gesture that ends with the document saying what it said at `begin()` ends as a cancelled one: no undo
     // step, the steps to redo wait, and the "unsaved changes" mark is what it was.
     if (base && sameInEveryValue(base, doc)) return get().cancel()
-    gestureBase = null
-    previewOf = null
+    bracketClosed()
     if (!base || base === doc) return
     const left = withoutLayersLeftEmpty(base, doc)
     set((s) => ({
@@ -832,8 +857,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   cancel: () => {
     const base = gestureBase
-    gestureBase = null
-    previewOf = null
+    bracketClosed()
     if (!base || base === get().doc) return
     set((s) => ({ doc: base, revision: s.revision + 1 }))
     // Nothing changed after all, so the diagram is as saved (or as unsaved) as it was when the gesture began.
@@ -889,8 +913,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
   },
 
   setDocument: (doc) => {
-    gestureBase = null
-    previewOf = null
+    bracketClosed()
     created = null
     // A drawing that is taken in is settled once here: its file is read without the layout of a Sankey.
     set((s) => ({ doc: freeze(withSankeysSettled(undefined, doc), true), past: [], future: [], revision: s.revision + 1, dirty: false }))

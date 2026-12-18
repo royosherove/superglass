@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
-import { asPlainConnector, sankeyOf, sankeysOf, withoutSankeys, withSankey } from '../model/sankey'
+import { asPlainConnector, bandsOf, sankeyOf, sankeysOf, withoutSankeys, withSankey } from '../model/sankey'
 import { BUDGET, withSankeyOf } from '../model/testing/sankeys'
 import type { Link } from '../model/testing/sankeys'
 import type { ArchDocument, Sankey } from '../model/types'
@@ -110,10 +110,21 @@ describe('the outline of a Sankey', () => {
     expect(walksMore(1000)).toBe(ten)
   })
 
-  it.each(SAMPLES.map((sample) => sample.id))('%s, which holds no Sankey, says no word of one', (id) => {
+  /** The examples of the kind Sankey hold one each; no other example holds one. */
+  const ofTheKind = (sample: (typeof SAMPLES)[number]): boolean => sample.category === 'sankey'
+
+  it.each(SAMPLES.filter((sample) => !ofTheKind(sample)).map((sample) => sample.id))('%s, which holds no Sankey, says no word of one', (id) => {
     const text = describeDocument(loadSample(id) as ArchDocument)
     expect(text).not.toMatch(/^\s*Sankey /m)
     expect(text).not.toMatch(/, band of |, bar of /)
+  })
+
+  it.each(SAMPLES.filter(ofTheKind).map((sample) => sample.id))('%s, an example of the kind Sankey, says its one Sankey once and each of its bands', (id) => {
+    const doc = loadSample(id) as ArchDocument
+    const text = describeDocument(doc)
+    expect(sankeysOf(doc).map((sankey) => sankey.id)).toEqual(['sk1'])
+    expect(text.split('\n').filter((line) => line.startsWith('Sankey sk1: '))).toHaveLength(1)
+    expect(text.split(', band of sk1, ')).toHaveLength(bandsOf(doc, 'sk1').length + 1)
   })
 })
 

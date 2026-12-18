@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { NAME } from '../name.mjs'
 import { countingItems } from '../testing/countingItems'
+import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
 import { createDocument, createEdge, createNode } from './defaults'
 import { newSubDiagram } from './diagrams'
 import { SANKEY_LIMITS, sankeysMadeTrue, sankeysOf } from './sankey'
@@ -226,6 +227,138 @@ describe('a field of the record that cannot be used', () => {
     })
     expect(only(parseDocument(file).doc).columns).toEqual({ Rent: 2 })
     expect(asked).toBeLessThanOrEqual(Object.keys(file.nodes).length)
+  })
+})
+
+describe('the bars of a Sankey that a file says by hand', () => {
+  const WRONG = (entries: string) => `Sankey "sk1": ${entries} of "hand" did not say how far a shape stands from its place ("x", "z": within 40000 either way) or how high it is ("height": 2 to 100000); left out.`
+
+  /** The budget whose file says this under "hand", read. */
+  function readWith(hand: unknown) {
+    const file = budgetFile()
+    file.sankeys.sk1.hand = hand
+    return parseDocument(file)
+  }
+
+  it('without one the file says no "hand", and with one it is the same bytes again', () => {
+    expect(serializeDocument(budget())).not.toContain('"hand"')
+    const doc = budget()
+    doc.sankeys = { sk1: { ...sankeyRecord(), columns: { Rent: 2 }, hand: { Rent: { x: 90, z: -70.25 }, Food: { height: 60 }, Budget: { x: -0.01, z: 40_000, height: 2 } } } }
+    const text = serializeDocument(doc)
+    expect(JSON.stringify(fileOf(doc).sankeys.sk1.hand)).toBe('{"Rent":{"x":90,"z":-70.25},"Food":{"height":60},"Budget":{"x":-0.01,"z":40000,"height":2}}')
+    const read = parseDocument(text)
+    expect(read.warnings).toEqual([])
+    expect(only(read.doc)).toEqual(only(doc))
+    expect(serializeDocument(read.doc)).toBe(text)
+  })
+
+  it('writes the keys of a bar by hand in one order, however memory holds them', () => {
+    const doc = budget()
+    doc.sankeys = { sk1: { ...sankeyRecord(), hand: { Rent: { height: 60, z: 7, x: 9 } } } }
+    expect(JSON.stringify(fileOf(doc).sankeys.sk1.hand)).toBe('{"Rent":{"x":9,"z":7,"height":60}}')
+  })
+
+  it('reads each number up to its bound', () => {
+    const hand = { Rent: { x: 40_000, z: -40_000, height: 100_000 }, Food: { x: -40_000, z: 40_000, height: 2 } }
+    const read = readWith(hand)
+    expect(read.warnings).toEqual([])
+    expect(only(read.doc).hand).toEqual(hand)
+  })
+
+  it.each<[string, unknown]>([
+    ['x past the bound', { x: 40_000.01 }],
+    ['z past the bound the other way', { z: -40_000.01 }],
+    ['a height under the least', { height: 1.99 }],
+    ['a height over the most', { height: 100_000.01 }],
+    ['a height of nought', { height: 0 }],
+    ['a text', { x: '90' }],
+    ['what is no number', { z: Number.NaN }],
+    ['a number without end', { x: Number.POSITIVE_INFINITY }],
+    ['nothing in its place', null],
+    ['a list', [90, 70]],
+    ['a number alone', 90],
+  ])('an entry with %s is left out whole, and never held to a bound', (_why, entry) => {
+    const read = readWith({ Rent: entry, Food: { z: 7 } })
+    expect(read.warnings).toEqual([WRONG('1 entry')])
+    expect(only(read.doc).hand).toEqual({ Food: { z: 7 } })
+  })
+
+  it('says each kind once, however many entries it is said of, and leaves out without a word what says nothing', () => {
+    const read = readWith({ Rent: { x: 0, z: 70, height: null }, Food: {}, Travel: { x: 0, z: 0 }, Savings: { x: 1e9 }, Fun: 'here', Spending: { x: 5, bow: 4, by: 'me' }, Salary: { height: 30, kept: true } })
+    expect(read.warnings).toEqual(['Ignored the unknown property "bow" on a bar of a Sankey by hand.', 'Ignored the unknown property "by" on a bar of a Sankey by hand.', 'Ignored the unknown property "kept" on a bar of a Sankey by hand.', WRONG('2 entries')])
+    expect(only(read.doc).hand).toEqual({ Rent: { z: 70 }, Spending: { x: 5 }, Salary: { height: 30 } })
+    expect(parseDocument(serializeDocument(read.doc)).warnings).toEqual([])
+  })
+
+  it('a "hand" in which nothing can be used leaves no key', () => {
+    const read = readWith({ Rent: { x: 0 }, Food: { z: 'far' } })
+    expect(read.warnings).toEqual([WRONG('1 entry')])
+    expect(only(read.doc)).not.toHaveProperty('hand')
+  })
+
+  it('what is no record of places is left out', () => {
+    const read = readWith([{ x: 1 }])
+    expect(read.warnings).toEqual(['Sankey "sk1": "hand" was a list, not places by the ids of shapes; ignored.'])
+    expect(only(read.doc)).not.toHaveProperty('hand')
+  })
+
+  it('an entry of a shape that is no bar of the Sankey is left out: one sentence, beside the one of its columns', () => {
+    const file = budgetFile()
+    file.nodes.Aside = { ...file.nodes.Rent, id: 'Aside' }
+    file.sankeys.sk1.columns = { Rent: 2, Aside: 1 }
+    file.sankeys.sk1.hand = { Rent: { x: 9 }, Aside: { x: 9 }, Nowhere: { z: 3 } }
+    const read = parseDocument(file)
+    expect(read.warnings).toEqual(['Sankey "sk1": 1 of its "columns" named a shape that is no bar of it; left out.', 'Sankey "sk1": 2 of its "hand" named a shape that is no bar of it; left out.'])
+    expect(only(read.doc)).toEqual({ ...sankeyRecord(), columns: { Rent: 2 }, hand: { Rent: { x: 9 } } })
+    expect(parseDocument(serializeDocument(read.doc)).warnings).toEqual([])
+  })
+
+  it('an id that every object has is the id of no bar', () => {
+    const text = JSON.stringify(budgetFile()).replace('"fall":0}', '"fall":0,"hand":{"__proto__":{"x":4321},"constructor":{"z":2},"Rent":{"x":3}}}')
+    const read = parseDocument(text)
+    expect(read.warnings).toEqual(['Sankey "sk1": 2 of its "hand" named a shape that is no bar of it; left out.'])
+    expect(only(read.doc).hand).toEqual({ Rent: { x: 3 } })
+    expect(({} as Raw).x).toBeUndefined()
+    expect(Object.keys(Object.prototype)).toEqual([])
+  })
+
+  it('asks of "hand" no more entries than its connectors join shapes, however many are written', () => {
+    const file = budgetFile()
+    let asked = 0
+    const written = { ...Object.fromEntries(Array.from({ length: 4_000 }, (_, at) => [`s${at}`, { x: 1 }])), Rent: { z: 2 } }
+    file.sankeys.sk1.hand = new Proxy(written, {
+      get(target, key, receiver) {
+        asked++
+        return Reflect.get(target, key, receiver)
+      },
+    })
+    const read = parseDocument(file)
+    expect(only(read.doc).hand).toEqual({ Rent: { z: 2 } })
+    expect(read.warnings).toEqual(['Sankey "sk1": 4,000 of its "hand" named a shape that is no bar of it; left out.'])
+    expect(asked).toBeLessThanOrEqual(Object.keys(file.nodes).length)
+  })
+
+  it('lists the entries of "hand" for a count of no more of them than a drawing has shapes, apart from those of "columns"', () => {
+    const file = fileOf(manySankeys(20))
+    let listed = 0
+    for (let at = 1; at <= 20; at++) {
+      const written = { ...Object.fromEntries(Array.from({ length: 4_000 }, (_, entry) => [`s${entry}`, { x: 1 }])), [`to${at}`]: { x: 3 } }
+      file.sankeys[`sk${at}`].columns = { [`to${at}`]: 1, nowhere: 2 }
+      file.sankeys[`sk${at}`].hand = new Proxy(written, {
+        ownKeys(target) {
+          listed++
+          return Reflect.ownKeys(target)
+        },
+      })
+    }
+    const read = parseDocument(file)
+    expect(sankeysOf(read.doc).map((sankey) => sankey.hand)).toEqual(Array.from({ length: 20 }, (_, at) => ({ [`to${at + 1}`]: { x: 3 } })))
+    // 20,000 entries are five of these records; the columns of every Sankey are still counted.
+    expect(listed).toBe(5)
+    expect(read.warnings).toContain('Sankey "sk5": 4,000 of its "hand" named a shape that is no bar of it; left out.')
+    expect(read.warnings).toContain('Sankey "sk20": 1 of its "columns" named a shape that is no bar of it; left out.')
+    expect(read.warnings).toContain('The Sankeys of this drawing had more entries of "hand" than a drawing has shapes; past the first 20,000, those of shapes that are no bars were left out without a count.')
+    expect(read.warnings).toHaveLength(5 + 20 + 1)
   })
 })
 
@@ -510,5 +643,47 @@ describe('what the Sankeys of a file cost to read', () => {
     expect(twice).toBe(2 * few)
     expect(long).toBe(2 * few)
     expect(few / (50 * 20)).toBeLessThanOrEqual(READS_A_BAND)
+  })
+
+  /** A document of so many Sankeys, each of so many bands from one column of shapes to a second: the fewest shapes that so many bands join. */
+  function columns(sankeys: number, bands: number): ArchDocument {
+    const doc = createDocument('Columns')
+    const side = Math.ceil(Math.sqrt(bands))
+    for (let at = 1; at <= sankeys; at++) {
+      withSankeyOf(doc, Array.from({ length: bands }, (_, link): Link => [`s${at}-from${link % side}`, `s${at}-to${Math.floor(link / side)}`, link + 1]), `sk${at}`)
+    }
+    return doc
+  }
+
+  /** The file of such a document with a bend on every band, none the same: `asked` is told each time one is read. */
+  function bentFile(sankeys: number, bands: number, asked: () => void = () => {}): FileByHand {
+    const file = fileOf(columns(sankeys, bands))
+    Object.values(file.edges).forEach((edge, at) => {
+      const bow = at % 2 === 0 ? at + 1 : -at
+      Object.defineProperty(edge, 'bow', { enumerable: true, get: () => (asked(), bow) })
+    })
+    return file
+  }
+
+  it('40,000 connectors, each a band with a bend, are read without a word and keep every bend', { timeout: 120_000 }, () => {
+    const read = parseDocument(bentFile(20, 2_000))
+    expect(read.warnings).toEqual([])
+    expect(Object.values(read.doc.edges).filter((edge) => edge.bow !== undefined)).toHaveLength(40_000)
+  })
+
+  it('the reader asks a connector its bend once, however many connectors a file has', () => {
+    const askedOf = (sankeys: number, bands: number): number => {
+      let asked = 0
+      expect(parseDocument(bentFile(sankeys, bands, () => asked++)).warnings).toEqual([])
+      return asked
+    }
+    expect([askedOf(5, 20), askedOf(10, 20), askedOf(5, 40)]).toEqual([100, 200, 200])
+  })
+
+  itByTheClock('40,000 connectors, each a band with a bend, are read in under forty times what a tenth of them take', { timeout: 120_000 }, () => {
+    const timeOf = (file: FileByHand, runs: number): number => quickestOf(runs, () => parseDocument(file), steadyMs)
+    const tenth = timeOf(bentFile(2, 2_000), 5)
+    const ofMost = timeOf(bentFile(20, 2_000), 2)
+    expect(ofMost).toBeLessThan(Math.max(tenth, 1) * 40)
   })
 })

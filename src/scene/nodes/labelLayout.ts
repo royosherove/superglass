@@ -1,6 +1,7 @@
 import { hexagonInset, nodeFootprint, parallelogramSkew, standingOutline } from '../../geometry/outline'
 import type { CompassSide } from '../../geometry/outline'
 import { facedOnStage } from '../../geometry/stageSides'
+import { zoneTitle } from '../../geometry/zoneTitle'
 import { nodeLabelPlacement } from '../../model/defaults'
 import { rotateLocal } from '../../model/geometry'
 import type { Rect2 } from '../../model/geometry'
@@ -14,8 +15,8 @@ import { fontVariant, layoutText } from './textFit'
  *
  * The inline label editor (scene/overlay/labelFrame.ts) lays its text box over the label, so the insets and
  * gaps here must stay equal to the ones it uses: face labels 8 in from the west and east edges, captions 8
- * south of the footprint and at least 140 wide, zone titles 12 in from the north-west corner, floating
- * labels 10 above the top face.
+ * south of the footprint and at least 140 wide, floating labels 10 above the top face. The title of a zone
+ * lies where the one rule of it says (geometry/zoneTitle.ts): `cornerTitle` reads it for the stage.
  */
 
 /** Inset of a face label from the footprint's west and east edges. */
@@ -24,8 +25,8 @@ export const FACE_INSET = 8
 export const CAPTION_GAP = 8
 /** A caption is not confined to its footprint: it may run this wide before it wraps. */
 export const CAPTION_MIN_WIDTH = 140
-/** Inset of a zone's title from its north-west corner. */
-export const CORNER_INSET = 12
+/** How far a zone's title stands in from the north and the west edge of a zone that wears no sign, as the rule of it answers. */
+export const CORNER_INSET = zoneTitle({ width: 0, fontSize: 0 }).north
 /** How far above the top face a floating (camera-facing) label hovers, to the bottom of its text. */
 export const FLOAT_GAP = 10
 /** How far a flat label is raised off the surface it lies on, so the two never share a depth. */
@@ -275,9 +276,27 @@ export function nameBox(name: Pick<StageName, 'corners'>): Rect2 {
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }
 }
 
+/** The title of a zone on the stage: where its first row begins, from the middle of the zone as it stands, and the width its lines wrap at. */
+export interface CornerTitle {
+  x: number
+  z: number
+  width: number
+  /** Where a picture before the title begins, from the middle of the zone: its top is level with the top of the first row. */
+  sign: number
+}
+
+/**
+ * Where the title of a zone of this size lies and wraps: the one rule of a zone's title (geometry/zoneTitle.ts),
+ * read from the zone's middle. `signWidth`: how wide the picture before the title is, where the zone wears one.
+ */
+export function cornerTitle(size: Size3, fontSize: number, signWidth = 0): CornerTitle {
+  const title = zoneTitle({ width: size.width, fontSize }, signWidth)
+  return { x: -size.width / 2 + title.west, z: -size.depth / 2 + title.north, width: title.width, sign: -size.width / 2 + title.sign }
+}
+
 /** Wrapping width of a zone's title. */
 export function cornerLabelWidth(size: Size3, fontSize: number): number {
-  return Math.max(fontSize, size.width - CORNER_INSET * 2)
+  return cornerTitle(size, fontSize).width
 }
 
 /**

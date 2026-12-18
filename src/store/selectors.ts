@@ -190,9 +190,24 @@ export function useNodeShown(nodeId: string): boolean {
   return useUI((s) => shapeShownIn(s, nodeId))
 }
 
+/**
+ * The shapes that a list of the store names, as a set: made once for a list and kept by the list itself. Every
+ * writer of `shownNodeIds` lays another list and none changes one in place, so another list is another set.
+ */
+const namedBy = new WeakMap<readonly ID[], ReadonlySet<ID>>()
+
+function namedIn(shown: readonly ID[], id: ID): boolean {
+  let named = namedBy.get(shown)
+  if (!named) {
+    named = new Set(shown)
+    namedBy.set(shown, named)
+  }
+  return named.has(id)
+}
+
 /** The rule of the readers of a shape: "show only" is off, or names it. */
 function shapeShownIn(state: Pick<UIState, 'shownNodeIds'>, id: ID): boolean {
-  return state.shownNodeIds === null || state.shownNodeIds.includes(id)
+  return state.shownNodeIds === null || namedIn(state.shownNodeIds, id)
 }
 
 /** What the two readers below are asked about: a connector's ends, and its id where the caller has it. */
@@ -201,7 +216,7 @@ type EdgeAsked = Pick<EdgeItem, 'source' | 'target'> & { id?: ID }
 /** The rule of both readers: the shapes at both ends are on the stage, and the phase on the stage has not taken the connector away. */
 function edgeShownIn(state: Pick<UIState, 'shownNodeIds' | 'phaseHolds'>, from: ID, to: ID, id: ID | undefined): boolean {
   if (id !== undefined && state.phaseHolds?.gone.includes(id)) return false
-  return state.shownNodeIds === null || (state.shownNodeIds.includes(from) && state.shownNodeIds.includes(to))
+  return shapeShownIn(state, from) && shapeShownIn(state, to)
 }
 
 /**

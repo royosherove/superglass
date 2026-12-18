@@ -53,10 +53,10 @@ describe('single-key chords', () => {
     const keys = ['J', 'Mod+J', '3', '/', 'Shift+J', 'Space', 'Enter']
     startShell('lean')
     const met = atEveryPlace((letterDoes, where) => {
-      expect(liveChords(keys), where).toEqual(letterDoes === 'name' ? keys.slice(1) : keys)
+      expect(liveChords(keys), where).toEqual(letterDoes === 'shortcut' ? keys : keys.slice(1))
       expect(liveChords(keys, false), `handed single keys off: ${where}`).toEqual(['Mod+J', 'Space', 'Enter'])
     })
-    expect(new Set(met)).toEqual(new Set(['name', 'shortcut']))
+    expect(new Set(met)).toEqual(new Set(['name', 'find', 'shortcut']))
     startShell('full')
     atEveryPlace((_, where) => expect(liveChords(keys), where).toEqual(keys))
   })

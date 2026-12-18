@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import type { KeyboardEvent, UIEvent } from 'react'
 import { onlySelectedNode } from '../../commands/context'
 import type { ID } from '../../model/types'
-import { besideOver, restBeside, showBesideSoon } from '../../scene/stage/marked'
+import { besideOver, restBeside, showBesideSoon, viewStays } from '../../scene/stage/marked'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { Dialog, isImeKey, Kbd, TextField } from '../kit'
@@ -127,13 +127,15 @@ export default function ConnectToBody({ ask, typedAhead }: { ask: Ask; typedAhea
   )
   // Once the highlight has rested on the row, the camera brings its shape out from under this dialog, or onto
   // the stage, by its least move: none for a shape that is in view beside the dialog (scene/stage/marked.ts).
+  // A view the person placed comes back when this dialog goes with nothing chosen.
   useEffect(() => (marked ? showBesideSoon(marked, () => dialogOf(listBox.current)) : undefined), [marked])
   useEffect(() => besideOver, [])
 
   const choose = (id: ID): void => {
     if (!what || !list.rows.some((row) => row.id === id && !row.disabled)) return
-    // The chosen shape rests where its mark would have brought it, beside where this dialog hung: an Enter that
-    // follows the name at once has not waited for the mark's move.
+    // The view stays, and the chosen shape rests where its mark would have brought it, beside where this dialog
+    // hung: an Enter that follows the name at once has not waited for the mark's move.
+    viewStays()
     restBeside(id, dialogOf(listBox.current))
     close()
     what.choose(id)

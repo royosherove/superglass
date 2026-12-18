@@ -5,7 +5,7 @@ import { useDoc } from './docStore'
 
 /**
  * A Sankey in the store: after every step its bars and bands lie as its amounts say, a drag that is held waits
- * for its end, and Undo gives a step back whole.
+ * for its end, a bar stays where a hand put it, and Undo gives a step back whole.
  */
 
 const s = () => useDoc.getState()
@@ -14,11 +14,14 @@ const steps = (): number => s().past.length
 const depth = (id: ID): number => doc().nodes[id].size.depth
 const place = (id: ID): Vec2 => ({ ...doc().nodes[id].position })
 
-/** Moves shapes by a step, as a hand that drags them does. */
-const drag = (ids: readonly ID[], step: Vec2): void =>
-  s().apply((d) => {
-    for (const id of ids) d.nodes[id].position = { x: d.nodes[id].position.x + step.x, z: d.nodes[id].position.z + step.z }
-  })
+/** Moves shapes by a step: as a hand that drags them does, or with `byHand` off as a command does. */
+const drag = (ids: readonly ID[], step: Vec2, byHand = true): void =>
+  s().apply(
+    (d) => {
+      for (const id of ids) d.nodes[id].position = { x: d.nodes[id].position.x + step.x, z: d.nodes[id].position.z + step.z }
+    },
+    { byHand },
+  )
 
 beforeEach(() => s().setDocument(budget()))
 
@@ -46,9 +49,9 @@ describe('a Sankey in the store', () => {
     const before = doc()
     const stood = place('Rent')
     s().begin()
-    drag(['Rent'], { x: 40, z: 100 })
+    drag(['Rent'], { x: 0, z: 100 })
     drag(['Rent'], { x: 0, z: before.nodes.Spending.position.z - stood.z })
-    expect(place('Rent')).toEqual({ x: stood.x + 40, z: before.nodes.Spending.position.z + 100 })
+    expect(place('Rent')).toEqual({ x: stood.x, z: before.nodes.Spending.position.z + 100 })
     expect(place('Food')).toEqual(before.nodes.Food.position)
     s().commit()
     expect(place('Rent').x).toBe(stood.x)
@@ -59,14 +62,110 @@ describe('a Sankey in the store', () => {
     expect(doc()).toBe(before)
   })
 
-  it('leaves no step to undo for a drag that the Sankey puts back whole', () => {
+  it.each([
+    { what: 'a drag that puts a bar where it cannot be kept, past its neighbours', step: { x: -270, z: 300 }, byHand: true },
+    { what: 'a bracket in which a command moved a bar', step: { x: 40, z: 0 }, byHand: false },
+  ])('leaves no step to undo for $what: the Sankey puts it back whole', ({ step, byHand }) => {
     const before = doc()
     s().begin()
-    drag(['Rent'], { x: 40, z: 0 })
+    drag(['Rent'], step, byHand)
     s().commit()
     expect(doc()).toBe(before)
     expect(steps()).toBe(0)
     expect(s().inGesture()).toBe(false)
+  })
+
+  it('keeps a bar where a held drag puts it: the record says it at every step, and one Undo gives it back', () => {
+    const before = doc()
+    const stood = place('Rent')
+    s().begin()
+    drag(['Rent'], { x: -100, z: 0 })
+    expect(doc().sankeys!.sk1.hand).toEqual({ Rent: { x: -100 } })
+    drag(['Rent'], { x: -20, z: 60 })
+    expect(doc().sankeys!.sk1.hand).toEqual({ Rent: { x: -120, z: 60 } })
+    expect(doc().nodes.Food).toBe(before.nodes.Food)
+    s().commit()
+    expect(place('Rent')).toEqual({ x: stood.x - 120, z: stood.z + 60 })
+    expect(doc().sankeys!.sk1.hand).toEqual({ Rent: { x: -120, z: 60 } })
+    expect(steps()).toBe(1)
+    s().undo()
+    expect(doc()).toBe(before)
+  })
+
+  it('gives the place back where a held drag is called off, and says nothing of the next bracket', () => {
+    const before = doc()
+    s().begin()
+    drag(['Rent'], { x: -100, z: 0 })
+    s().cancel()
+    expect(doc()).toBe(before)
+    s().begin()
+    drag(['Rent'], { x: 40, z: 0 }, false)
+    expect(doc().sankeys).toBe(before.sankeys)
+    s().commit()
+    expect(doc()).toBe(before)
+  })
+
+  it.each([
+    { what: 'one bar', held: () => ['Rent'] },
+    { what: 'the whole Sankey', held: () => Object.keys(doc().nodes) },
+  ])('ends where it stood, with no step to undo, where a held drag takes $what out and back', ({ held }) => {
+    const before = doc()
+    const ids = held()
+    s().begin()
+    drag(ids, { x: 60, z: 40 })
+    expect(doc().sankeys!.sk1).not.toEqual(before.sankeys!.sk1)
+    drag(ids, { x: -60, z: -40 })
+    expect(doc().sankeys!.sk1).toEqual(before.sankeys!.sk1)
+    s().commit()
+    expect(doc()).toBe(before)
+    expect(steps()).toBe(0)
+    expect(s().dirty).toBe(false)
+    expect(s().inGesture()).toBe(false)
+  })
+
+  it('keeps a bar where a step by hand outside a bracket puts it, and lays it again after a step that is no hand\'s', () => {
+    const stood = place('Rent')
+    drag(['Rent'], { x: -20, z: 0 })
+    expect(place('Rent')).toEqual({ x: stood.x - 20, z: stood.z })
+    expect(doc().sankeys!.sk1.hand).toEqual({ Rent: { x: -20 } })
+    expect(steps()).toBe(1)
+    drag(['Rent'], { x: 60, z: 0 }, false)
+    expect(place('Rent')).toEqual({ x: stood.x - 20, z: stood.z })
+    expect(doc().sankeys!.sk1.hand).toEqual({ Rent: { x: -20 } })
+  })
+
+  it('leaves no step to undo where a step by hand outside a bracket ends where it stood', () => {
+    const before = doc()
+    drag(['Rent'], { x: 4, z: -3 })
+    expect(doc()).toBe(before)
+    expect(steps()).toBe(0)
+    expect(s().dirty).toBe(false)
+  })
+
+  it.each([
+    { what: 'one bar', held: () => ['Rent'] },
+    { what: 'the whole Sankey', held: () => Object.keys(doc().nodes) },
+  ])('takes a step by hand back where a step that amends it brings $what back to where the first began', ({ held }) => {
+    drag(['Fun'], { x: -40, z: 0 })
+    const before = doc()
+    const ids = held()
+    const amend = (step: Vec2): void =>
+      s().apply(
+        (d) => {
+          for (const id of ids) d.nodes[id].position = { x: d.nodes[id].position.x + step.x, z: d.nodes[id].position.z + step.z }
+        },
+        { byHand: true, history: false },
+      )
+    drag(ids, { x: 60, z: 0 })
+    amend({ x: 20, z: 0 })
+    expect(steps()).toBe(2)
+    amend({ x: -80, z: 0 })
+    expect(doc()).toBe(before)
+    expect(steps()).toBe(1)
+    amend({ x: 60, z: 0 })
+    expect(steps()).toBe(1)
+    s().undo()
+    expect(doc().sankeys!.sk1.hand).toBeUndefined()
   })
 
   it('carries the frame with a Sankey that is dragged whole', () => {
@@ -79,6 +178,20 @@ describe('a Sankey in the store', () => {
     expect(doc().sankeys!.sk1.at).toEqual({ x: 30, z: -40 })
     expect(place('Budget')).toEqual({ x: before.nodes.Budget.position.x + 30, z: before.nodes.Budget.position.z - 40 })
     expect(steps()).toBe(1)
+  })
+
+  it.each([
+    { what: 'the bar is removed', remove: () => s().removeNodes(['Rent']) },
+    { what: 'its last band is removed', remove: () => s().removeEdges(['e-Budget-Rent']) },
+  ])('leaves no word by hand of a bar once $what, and Undo gives the bar and the word back together', ({ remove }) => {
+    drag(['Rent'], { x: -100, z: 0 })
+    drag(['Fun'], { x: -40, z: 0 })
+    const byHand = doc()
+    expect(byHand.sankeys!.sk1.hand).toEqual({ Rent: { x: -100 }, Fun: { x: -40 } })
+    remove()
+    expect(doc().sankeys!.sk1.hand).toEqual({ Fun: { x: -40 } })
+    s().undo()
+    expect(doc()).toBe(byHand)
   })
 
   it('keeps a group that holds some of the bars, and the bars of the group follow all the same', () => {

@@ -4,7 +4,7 @@ import { useUI } from '../../store/uiStore'
 import { bridge } from '../bridge'
 import type { CameraApi } from '../bridge'
 import { stageBars } from '../factory/stageText'
-import { besideOver, MARK_RESTS, restBeside, showBeside, showBesideSoon } from './marked'
+import { besideOver, MARK_RESTS, restBeside, showBeside, showBesideSoon, viewStays } from './marked'
 import { registerRig } from './Rig'
 import type { Rig } from './Rig'
 
@@ -69,13 +69,13 @@ describe('a shape that a dialog marks is brought into view beside the dialog', (
   })
 })
 
-describe('the shape chosen in the dialog, and the dialog gone', () => {
-  /** A rig that says whose the framing is, and hears that the dialog has gone. */
-  function rig(automatic: boolean): { besideOver: ReturnType<typeof vi.fn>; forget: () => void } {
-    const heard = vi.fn()
-    return { besideOver: heard, forget: registerRig({ automatic: () => automatic, besideOver: heard } as unknown as Rig) }
-  }
+/** A rig that says whose the framing is, and hears that the dialog has gone. */
+function rig(automatic: boolean): { besideOver: ReturnType<typeof vi.fn>; forget: () => void } {
+  const heard = vi.fn()
+  return { besideOver: heard, forget: registerRig({ automatic: () => automatic, besideOver: heard } as unknown as Rig) }
+}
 
+describe('the shape chosen in the dialog, and the dialog gone', () => {
   it('rests beside where the dialog hung for a view a person placed: an Enter at once has not waited for the mark’s move', () => {
     const { forget } = rig(false)
     try {
@@ -104,5 +104,124 @@ describe('the shape chosen in the dialog, and the dialog gone', () => {
     } finally {
       forget()
     }
+  })
+})
+
+describe('a view a person placed comes back when the dialog goes with nothing chosen', () => {
+  let keepView: ReturnType<typeof vi.fn<(taken: () => void) => boolean>>
+  let giveViewBack: ReturnType<typeof vi.fn>
+  let forgetKeptView: ReturnType<typeof vi.fn>
+  let forget: () => void
+  /** The person takes the camera while the view is out, as the rig tells whoever kept it. */
+  let personTakesTheCamera: () => void
+
+  beforeEach(() => {
+    keepView = vi.fn((taken: () => void) => {
+      personTakesTheCamera = taken
+      return true
+    })
+    giveViewBack = vi.fn(() => Promise.resolve())
+    forgetKeptView = vi.fn()
+    bridge.camera = { fit, keepView, giveViewBack, forgetKeptView } as unknown as CameraApi
+    forget = rig(false).forget
+  })
+
+  afterEach(() => {
+    // The dialog of the row has gone: nothing of it is remembered for the next.
+    besideOver()
+    forget()
+  })
+
+  /** The mark comes to a row's shape and rests there. */
+  function markRests(id: string): void {
+    showBesideSoon(id, () => DIALOG)
+    vi.advanceTimersByTime(MARK_RESTS)
+  }
+
+  /** How often the camera was asked anything at all. */
+  const asked = (): number => [fit, keepView, giveViewBack, forgetKeptView].reduce((sum, ask) => sum + ask.mock.calls.length, 0)
+
+  it('keeps the view before the first mark moves it, once however many rows the mark walks', () => {
+    markRests('first')
+    markRests('second')
+    expect(keepView).toHaveBeenCalledTimes(1)
+    expect(keepView.mock.invocationCallOrder[0]).toBeLessThan(fit.mock.invocationCallOrder[0])
+    expect(fit.mock.calls.map(([ids]) => ids)).toEqual([['first'], ['second']])
+  })
+
+  it('gives the view back, by the camera’s own way home, when the dialog has gone', () => {
+    markRests('marked')
+    besideOver()
+    expect(giveViewBack.mock.calls).toEqual([[]])
+  })
+
+  it('asks the camera nothing for a dialog that goes before a mark has rested: the view was never moved', () => {
+    showBesideSoon('marked', () => DIALOG)()
+    besideOver()
+    expect(asked()).toBe(0)
+  })
+
+  it('leaves the automatic framing as it is: nothing is kept and nothing is given back', () => {
+    forget()
+    const automatic = rig(true)
+    forget = automatic.forget
+    markRests('marked')
+    besideOver()
+    expect(keepView).not.toHaveBeenCalled()
+    expect(giveViewBack).not.toHaveBeenCalled()
+    expect(automatic.besideOver).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not undo a choice: the kept view is dropped before the chosen shape comes to rest', () => {
+    markRests('chosen')
+    viewStays()
+    restBeside('chosen', DIALOG)
+    besideOver()
+    expect(forgetKeptView).toHaveBeenCalledTimes(1)
+    expect(forgetKeptView.mock.invocationCallOrder[0]).toBeLessThan(fit.mock.invocationCallOrder[1])
+    expect(giveViewBack).not.toHaveBeenCalled()
+  })
+
+  it('drops no view at a choice where it kept none, and keeps none for a mark that rests after the choice', () => {
+    viewStays()
+    markRests('late')
+    besideOver()
+    expect(keepView).not.toHaveBeenCalled()
+    expect(forgetKeptView).not.toHaveBeenCalled()
+    expect(giveViewBack).not.toHaveBeenCalled()
+  })
+
+  it('still keeps the view for a dialog that opens after a shape came to rest beside a card', () => {
+    restBeside('beside a card', DIALOG)
+    markRests('marked')
+    expect(keepView).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the view with a person who took the camera meanwhile, and keeps nothing more for this dialog', () => {
+    markRests('first')
+    personTakesTheCamera()
+    markRests('second')
+    besideOver()
+    expect(keepView).toHaveBeenCalledTimes(1)
+    expect(giveViewBack).not.toHaveBeenCalled()
+  })
+
+  it('moves as before where the camera cannot keep the view, and keeps no later one: home would be where the first mark left it', () => {
+    keepView.mockReturnValueOnce(false)
+    markRests('first')
+    markRests('second')
+    besideOver()
+    expect(keepView).toHaveBeenCalledTimes(1)
+    expect(fit).toHaveBeenCalledTimes(2)
+    expect(giveViewBack).not.toHaveBeenCalled()
+  })
+
+  it('keeps and gives back anew for a dialog that is opened again', () => {
+    markRests('marked')
+    besideOver()
+    markRests('marked')
+    besideOver()
+    expect(keepView).toHaveBeenCalledTimes(2)
+    expect(giveViewBack).toHaveBeenCalledTimes(2)
   })
 })

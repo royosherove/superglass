@@ -18,8 +18,7 @@ import { noRaycast } from './constants'
 import {
   CAPTION_GAP,
   captionWidth,
-  CORNER_INSET,
-  cornerLabelWidth,
+  cornerTitle,
   faceLabelBox,
   FLOAT_GAP,
   floatingLabelWidth,
@@ -28,7 +27,7 @@ import {
 } from './labelLayout'
 import type { FaceSpot } from './labelLayout'
 import { displayText, needsSystemFont, wordsStayWhole } from './labelText'
-import { isTurned, labelHeading, textFacing, useLowView } from './labelView'
+import { isTurned, labelHeading, standsUp, textFacing, useLowView } from './labelView'
 import { setNameStep } from './nameStep'
 import { paintOpacity, PresenceContext, usePresencePaint } from './presence'
 import { litNameClear } from './ring'
@@ -75,6 +74,8 @@ export interface NodeLabelProps {
    * nothing lights a shape (Basic).
    */
   lit?: RefObject<NameLit | null>
+  /** How wide the picture before the title of a zone is, where the zone wears one: the title begins past it. */
+  signWidth?: number
 }
 
 /** How far its shape is lit while someone presents, 0 to 1, as a name is told. */
@@ -509,6 +510,7 @@ function Caption(props: NodeLabelProps) {
 /** A zone's title, inside its north-west corner. */
 function CornerTitle(props: NodeLabelProps) {
   const { label, size, style, color, opacity } = props
+  const corner = cornerTitle(size, style.fontSize, props.signWidth)
   return handedOver(
     props,
     style.fontSize,
@@ -519,10 +521,10 @@ function CornerTitle(props: NodeLabelProps) {
       fontSize={style.fontSize}
       color={color}
       opacity={opacity}
-      maxWidth={cornerLabelWidth(size, style.fontSize)}
+      maxWidth={corner.width}
       anchorX="left"
       anchorY="top"
-      position={[-size.width / 2 + CORNER_INSET, size.height + LABEL_LIFT, -size.depth / 2 + CORNER_INSET]}
+      position={[corner.x, size.height + LABEL_LIFT, corner.z]}
       turn={turnOf(props)}
       pickable
     />,
@@ -532,29 +534,32 @@ function CornerTitle(props: NodeLabelProps) {
 /**
  * Text that belongs to the sheet rather than to a body (free text, a zone's title), standing up where it lies
  * and facing the camera. It has no shape of its own to hide behind and no colour for a tag, so it simply
- * stands on its spot.
+ * stands on its spot. Where a picture stands before a title, the foot of the picture is on the spot and the
+ * title begins past it.
  */
 function StandingText(props: NodeLabelProps) {
   const { kind, label, size, style, placement, color, opacity } = props
-  const title = placement === 'corner'
-  return handedOver(
-    props,
-    style.fontSize,
-    false,
-    <Billboard
-      position={title ? [-size.width / 2 + CORNER_INSET, size.height + LABEL_LIFT, -size.depth / 2 + CORNER_INSET] : [0, LABEL_LIFT, 0]}
-    >
-      <LabelText
+  const corner = placement === 'corner' ? cornerTitle(size, style.fontSize, props.signWidth) : null
+  const pastSign = corner ? corner.x - corner.sign : 0
+  const text = (
+    <LabelText
         text={label}
         style={style}
         fontSize={style.fontSize}
         color={color}
         opacity={opacity}
-        maxWidth={title ? cornerLabelWidth(size, style.fontSize) : faceLabelBox(kind, size, style.fontSize).maxWidth}
-        anchorX={title ? 'left' : 'center'}
+        maxWidth={corner ? corner.width : faceLabelBox(kind, size, style.fontSize).maxWidth}
+        anchorX={corner ? 'left' : 'center'}
         anchorY="bottom"
         pickable
       />
+  )
+  return handedOver(
+    props,
+    style.fontSize,
+    false,
+    <Billboard position={corner ? [corner.sign, size.height + LABEL_LIFT, corner.z] : [0, LABEL_LIFT, 0]}>
+      {pastSign > 0 ? <group position={[pastSign, 0, 0]}>{text}</group> : text}
     </Billboard>,
   )
 }
@@ -576,7 +581,7 @@ export const NodeLabel = memo(function NodeLabel(props: NodeLabelProps) {
   const label = displayText(props.label, props.style.font)
   if (label === '' || bar) return null
   const shown = { ...props, label }
-  const upright = low || (in3d && billboard)
+  const upright = standsUp(low, in3d, billboard)
   // Free text is its label, and a zone's title belongs to its corner: neither has a body to float above.
   if (kind === 'text') return upright ? <StandingText {...shown} /> : <FaceLabel {...shown} />
   if (placement === 'corner') return upright ? <StandingText {...shown} /> : <CornerTitle {...shown} />

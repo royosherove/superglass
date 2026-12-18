@@ -47,6 +47,15 @@ describe('where the card States stands', () => {
     expect(CARD.get('max-width')).toMatch(new RegExp(`^min\\(${CARD_WIDTH}px, `))
   })
 
+  it('says the row that is on by a ring round it, not by a colour alone, in a line as high as every other', () => {
+    const press = declarations(sheet('ui/states/states.css'), '.states-card__press')
+    const on = declarations(sheet('ui/states/states.css'), ".states-card__press[aria-pressed='true']")
+    expect(press.get('border')).toBe('0')
+    expect(on.get('border')).toBe('1px solid currentColor')
+    expect(press.get('height')).toBe('100%')
+    expect(press.get('box-sizing')).toBe('border-box')
+  })
+
   it('draws a mark 14 pixels wide at the least, and larger with a larger text', () => {
     for (const side of ['width', 'height']) {
       const [, least, grows] = /^max\((\d+)px, ([\d.]+)em\)$/.exec(MARK.get(side) ?? '') ?? []

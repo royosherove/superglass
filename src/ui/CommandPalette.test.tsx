@@ -388,9 +388,9 @@ describe('the key cap of a row where a typed letter starts the name of a shape',
   it('is the other key of the command, or none; where a letter runs its command it is the letter', () => {
     const met = atEveryPlace((letterDoes, where) => {
       reopen()
-      expect(shown(), where).toEqual(letterDoes === 'name' ? NO_LETTER : LETTERS)
+      expect(shown(), where).toEqual(letterDoes === 'shortcut' ? LETTERS : NO_LETTER)
     })
-    expect(new Set(met)).toEqual(new Set(['name', 'shortcut']))
+    expect(new Set(met)).toEqual(new Set(['name', 'find', 'shortcut']))
   })
 
   it('is the letter again the moment a person gives the letters back to the shortcuts, with the list open; and in the advanced UI', () => {

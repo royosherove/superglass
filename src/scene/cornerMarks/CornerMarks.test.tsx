@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useFrame } from '@react-three/fiber'
-import { act } from 'react'
+import { act, useCallback, useRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
@@ -21,9 +21,13 @@ import type { Size3 } from '../../model/types'
 import { stageFrame } from '../factory/frame'
 import { closeStage, frame, look, node, openStage, show } from '../nodes/ringStage.testkit'
 import { noteGraphicsRestored } from '../stageSurface'
-import { CornerMarks, useCornerMark } from './CornerMarks'
+import { CornerMarks, useCornerMark, ZoneSign } from './CornerMarks'
+import type { TellMark } from './CornerMarks'
 import { drawn, geometry, handed, objects, seen } from './marks.testkit'
+import { WEAR } from './markRules'
 import type { MarkStands } from './markRules'
+import { signSeat } from './zoneSignRules'
+import type { StageSign } from './zoneSignRules'
 import { SLOT_FLOATS } from './slots'
 
 const SIZE: Size3 = { width: 160, depth: 80, height: 24 }
@@ -67,7 +71,7 @@ beforeEach(async () => {
   stageFrame.pixelRatio.value = 1
   canvases = 0
   paintings = 0
-  const context = { fillStyle: '', clearRect: () => void paintings++, beginPath() {}, moveTo() {}, lineTo() {}, arc() {}, closePath() {}, fill() {} }
+  const context = { fillStyle: '', clearRect: () => void paintings++, beginPath() {}, moveTo() {}, lineTo() {}, arc() {}, closePath() {}, fill() {}, save() {}, restore() {}, translate() {}, scale() {} }
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D)
   const create = document.createElement.bind(document)
   vi.spyOn(document, 'createElement').mockImplementation((tag: string, options?: ElementCreationOptions) => {
@@ -235,5 +239,83 @@ describe('when the graphics have come back', () => {
     const before = paintings
     act(() => noteGraphicsRestored())
     expect(paintings).toBe(before * 2)
+  })
+})
+
+describe('a zone that wears a picture before its title', () => {
+  const ZONE: Size3 = { width: 420, depth: 240, height: 0 }
+  const SIGN: StageSign = { artwork: 'account', art: { width: 60, depth: 60, elements: [], bodyFill: '#e7157b', label: 'below' }, side: 27 }
+
+  interface ZoneProps {
+    sign: StageSign | null
+    state?: string
+    in3d?: boolean
+    billboard?: boolean
+  }
+
+  /** The least of a zone: its state where it has one, its picture where it wears one, and how it stands said to both in every drawing. */
+  function Zone({ sign, state: word, in3d = false, billboard = false }: ZoneProps) {
+    const tellMark = useCornerMark(marksOf({ state: word })[0], 'zone', ZONE)
+    const tellSign = useRef<TellMark | null>(null)
+    const hearSign = useCallback((tell: TellMark | null) => void (tellSign.current = tell), [])
+    useFrame(() => {
+      tellMark(standing())
+      tellSign.current?.(standing())
+    })
+    return sign && <ZoneSign sign={sign} size={ZONE} in3d={in3d} billboard={billboard} onTell={hearSign} />
+  }
+
+  function zones(...props: ZoneProps[]): void {
+    show(
+      <CornerMarks>
+        {props.map((one, at) => (
+          <Zone key={at} {...one} />
+        ))}
+      </CornerMarks>,
+    )
+    frame()
+  }
+
+  it('a stage whose zones wear none holds nothing of the marks and makes nothing for them', () => {
+    zones({ sign: null }, { sign: null })
+    expect(objects()).toEqual([])
+    expect([canvases, paintings]).toEqual([0, 0])
+  })
+
+  it('is one of the marks: one object for the pictures of two zones and the state of one, and one printing of the picture', () => {
+    zones({ sign: SIGN, state: 'planned' }, { sign: SIGN })
+    expect(objects()).toHaveLength(1)
+    expect(geometry().instanceCount).toBe(3)
+    expect(canvases).toBe(1)
+    // The spare form, the form of the state and the picture.
+    expect(paintings).toBe(3)
+  })
+
+  it('lies in the north-west corner of its zone, at its own size, as solid as the zone', () => {
+    zones({ sign: SIGN })
+    look(1)
+    const seat = signSeat(ZONE, SIGN.side)
+    expect(seen()).toHaveLength(1)
+    expect(seen()[0]).toMatchObject({ wear: WEAR.lying, across: 27, strength: 1, solid: 1 })
+    expect(seen()[0].x).toBeCloseTo(middle().x + seat.x + 13.5, 3)
+    expect(seen()[0].z).toBeCloseTo(middle().z + seat.z + 13.5, 3)
+  })
+
+  it('lies in the 3D view too while names lie, and stands up where the names of the diagram face the camera', () => {
+    zones({ sign: SIGN, in3d: true })
+    expect(seen()[0].wear).toBe(WEAR.lying)
+    zones({ sign: SIGN, in3d: true, billboard: true })
+    expect(seen()[0].wear).toBe(WEAR.standing)
+    zones({ sign: SIGN, billboard: true })
+    expect(seen()[0].wear).toBe(WEAR.lying)
+  })
+
+  it('comes when the picture of its zone comes and goes when the zone wears it no longer, and the object with the last', () => {
+    zones({ sign: null })
+    expect(objects()).toEqual([])
+    zones({ sign: SIGN })
+    expect(geometry().instanceCount).toBe(1)
+    zones({ sign: null })
+    expect(objects()).toEqual([])
   })
 })

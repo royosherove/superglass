@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { CLASSIC_THEME } from '../art/registry'
 import type { ArchDocument, NodeItem } from '../model/types'
+import { startDiagram } from './builder'
 import { KEEPS_ITS_IDS, READABLE_IDS } from './idsTestkit'
 import { loadSample, SAMPLES } from './index'
+import { layerTint } from './palette'
+import { withSankeyOf } from './sankey/kit'
 import { DRAWING_STANDARDS, FACTORY_STANDARDS, factoryProblems } from './standards'
 import type { Standard } from './standards'
 import { themesUnderTest } from './testThemes'
@@ -214,5 +217,33 @@ describe('a boundary drawn as a line', () => {
     const doc = load(WITH_LINE)
     const spoiled = OTHERS[other](doc)
     expect(standard.problems(doc)).toEqual([`${spoiled} is turned or lifted.`])
+  })
+})
+
+describe('a bar of a Sankey', () => {
+  const standard = ALL.find((one) => one.name === 'its shapes and bends are on the grid') as Standard
+  const offGrid = (node: NodeItem): boolean => node.position.x % 20 !== 0 || node.position.z % 20 !== 0
+
+  /** A Sankey of three bars, laid from a table, beside one shape that is no bar. */
+  function withSankey(): ArchDocument {
+    const d = startDiagram('A river to the sea')
+    d.layer('land', { name: 'The land', color: layerTint('green') })
+    d.shape('land', 'spring', { concept: 'email', label: 'Spring', at: [-600, 0] })
+    return withSankeyOf(d.build(), { table: 'From, To, Amount\nRiver, Lake, 9\nLake, Sea, 6', layer: 'land', middle: [0, 0] })
+  }
+
+  it('stands where its Sankey lays it, off the grid of 20, and the standard of the grid asks nothing of it', () => {
+    const doc = withSankey()
+    expect(Object.values(doc.nodes).filter(offGrid).map((node) => node.id)).toEqual(['n_river', 'n_lake', 'n_sea'])
+    expect(standard.problems(doc)).toEqual([])
+  })
+
+  it('lets nothing else pass: a shape that is no bar off the grid, and a bar that is lifted', () => {
+    const moved = withSankey()
+    moved.nodes.n_spring.position.x += 5
+    expect(standard.problems(moved)).toEqual(['n_spring is off the grid of 20.'])
+    const lifted = withSankey()
+    lifted.nodes.n_lake.lift = 20
+    expect(standard.problems(lifted)).toEqual(['n_lake is turned or lifted.'])
   })
 })

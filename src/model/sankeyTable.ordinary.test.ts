@@ -123,6 +123,23 @@ describe('an ordinary text', () => {
     expect(isTable(text)).toBe(true)
   })
 
+  /** A line of dashes between pipes: the rule under the heading of a table that an answer draws. */
+  const underARule = (text: string): boolean => text.split('\n').some((line) => /^\|[-| ]+\|$/.test(line))
+
+  it.each(titled(ORDINARY.filter((text) => !underARule(text))))('%s holds no table that a rule kept a text', (_said, text) => {
+    expect(readSankeyTable(text)).not.toHaveProperty('kept')
+  })
+
+  it('that is a table of three columns of people drawn under a rule is held as the table of its rows: its paste can offer the Sankey', () => {
+    const held = ORDINARY.filter(underARule).map((text) => readSankeyTable(text)).filter((read) => 'kept' in read)
+    expect(held).toEqual([expect.objectContaining({ ok: false, kept: expect.objectContaining({ why: 'heading' }) })])
+  })
+
+  it('of seeded lines of words holds no table that a rule kept a text: 500 texts', () => {
+    const next = seeded(4242)
+    expect(Array.from({ length: 500 }, () => readSankeyTable(linesOfWords(next))).filter((read) => 'kept' in read)).toEqual([])
+  })
+
   it('of seeded lines of words is answered as the reader of rows between separators alone answers it: 500 texts, by the hash of their answers', () => {
     const next = seeded(4242)
     const answers = Array.from({ length: 500 }, () => JSON.stringify(readSankeyTable(linesOfWords(next))))

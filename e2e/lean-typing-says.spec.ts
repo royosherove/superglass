@@ -211,6 +211,16 @@ test('where a typed letter starts a name no menu, key cap or row of the sheet of
   expect(await ticked(page)).toBe(false)
   expect(await gridKeyInMenu(page), 'the menu, the letters with the names again').toEqual([])
 
+  // Where letters find a shape no letter is shown either, and the two sentences name the dialog that a letter opens.
+  await page.evaluate(() => window.localStorage.setItem('superglass.lean.letters', 'find'))
+  await page.reload()
+  await appIsUp(page)
+  await viewAtRest(page)
+  expect(await gridKeyInMenu(page), 'the menu, where letters find').toEqual([])
+  expect((await rowInList(page, CHAT)).caps.length, 'the list of commands, where letters find: the chat shows a chord').toBeGreaterThan(1)
+  expect((await theSheet(page)).line, 'the sheet, where letters find').toBe(`A letter opens “Go to”. “${await titleOf(page, LETTERS)}” turns the letters back into shortcuts. `)
+  expect((await rowInList(page, SINGLE_KEYS)).secondLine, 'the switch of single keys, where letters find').toBe(`On. A letter opens “Go to”. ${TURN_OFF}`)
+
   // The advanced UI shows the letter, as it always did.
   await openApp(page, ADVANCED_WITH_SHAPES)
   await viewAtRest(page)

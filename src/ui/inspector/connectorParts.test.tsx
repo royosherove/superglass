@@ -3,6 +3,7 @@ import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEdge } from '../../model/defaults'
 import { LOOP_LOGICS, LOOP_WORD, NOTHING_SAID } from '../../model/loopLogic'
+import { budget } from '../../model/testing/sankeys'
 import type { ArchDocument, ID } from '../../model/types'
 import { loadSample } from '../../samples'
 import { useDoc } from '../../store/docStore'
@@ -98,6 +99,18 @@ describe.each([
     expect([...drawn].sort()).toEqual([...there].sort())
     // (The tabs stand in the dialog's order, the list in the right bar's.)
     expect([...titles].sort()).toEqual(there.filter((part) => part !== CONNECTOR_PART.label).map((part) => connectorPartTitle(part, selection, doc())).sort())
+  })
+})
+
+describe('the amount of a band of a Sankey', () => {
+  it('is a part that the list has for the dialog alone, of one band: the right bar is told what it was told of a band', () => {
+    const drawing = budget()
+    const bands = (...ids: ID[]): ConnectorSelection => ({ edges: ids.map((id) => drawing.edges[id]), ids, factory: false, together: false })
+    const one = bands('e-Salary-Budget')
+    expect(connectorPartsShown(one, drawing, 'dialog')).toEqual([...connectorPartsShown(one, drawing), CONNECTOR_PART.amounts])
+    expect(connectorPartsShown(one, drawing)).not.toContain(CONNECTOR_PART.amounts)
+    expect(connectorPartsShown(bands('e-Salary-Budget', 'e-Other-Budget'), drawing, 'dialog')).not.toContain(CONNECTOR_PART.amounts)
+    expect(connectorPartsShown(selectionOf(lines().slice(0, 1), false), doc(), 'dialog')).toEqual(connectorPartsShown(selectionOf(lines().slice(0, 1), false), doc()))
   })
 })
 

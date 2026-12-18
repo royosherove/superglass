@@ -3,7 +3,7 @@ import { onCommandsChanged } from '../../commands/registry'
 import { onTypedLettersChange } from '../../store/typedLetters'
 
 /*
- * WHAT A TYPED LETTER DOES NOW, IN ONE SENTENCE, for the line "Typed letters" of Settings (./TypedLettersPart.tsx).
+ * WHAT A TYPED LETTER DOES NOW, IN ONE SENTENCE, for the line "Typing on the drawing" of Settings (./TypedLettersPart.tsx).
  * The sentence is the simple UI's own, the one that its command says: the folder of the simple UI lays who says
  * it here as it starts, so the line, which comes with the first download, imports no file of that folder. Until
  * then there is no sentence.

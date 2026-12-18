@@ -365,7 +365,7 @@ it can be used.
   bottom left on the stage, in a picture of it and in SVG and PDF (dashes for planned, a dot for built, a dot
   with a tick for tested, an open ring for open, a dot with a bar for closed, a square on its point for any
   other word), so a word such as "(planned)" can move out of a label into `state`. Zoomed far out the mark is
-  left out, and slides and the 3D model file do not carry it. `means` is not drawn: a connector that says
+  left out. SVG, PDF, slides and the 3D model file carry it. `means` is not drawn: a connector that says
   `"trusts"` looks like any other relation (a new one is laid as a relation is, and one that gets the word
   later keeps its look), so a trust line keeps its label.
 - **The look of the whole diagram**: the shape theme. `{ "op": "setSettings", "shapeTheme": "classic" }` (or
