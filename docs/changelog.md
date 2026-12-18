@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - Settings opens on a new first tab, General. It holds Interface text size first, then Typing on the drawing
   (in the simple interface), Mouse and track pad, and Card of a shape. The keyboard starts on the text size,
