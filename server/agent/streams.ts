@@ -1,7 +1,7 @@
 import { noAnswerWords } from '../../src/api/agentAnswer'
 import type { TurnCounts } from '../../src/api/agentAnswer'
 import { TECH } from '../../src/name.mjs'
-import { brief, describeFailure, describeToolCall, diagramMade, lookOf, makesDiagram } from './activity'
+import { brief, describedByAnswer, describeFailure, describeToolCall, diagramMade, lookOf, makesDiagram } from './activity'
 import type { Activity, ActivityKind, Look } from './activity'
 import { TOOLS_NOT_STARTED } from './causes'
 import { stripAnsi } from './harnesses'
@@ -84,6 +84,8 @@ function claudeParser(sink: Sink): StreamParser {
   let endsLine = true
   let pendingBreak = false
   const calls = new Map<string, Activity>()
+  /** The line of each call once its answer is there, by id: a line may count what the answer says. */
+  const answeredAs = new Map<string, (answer: string) => Activity>()
   /** The calls that started a sub-agent in the background, by id: over when the harness says so, not when they return. */
   const background = new Set<string>()
   /** The calls that make a diagram, by id: the answer of each names the diagram it made. */
@@ -119,10 +121,14 @@ function claudeParser(sink: Sink): StreamParser {
         pendingBreak = true
         write(block.text)
       } else if (block.type === 'tool_use' && typeof block.name === 'string') {
-        const described = describeToolCall(block.name, block.input)
-        const call: Activity = fromSubAgent ? { line: `A sub-agent: ${described.line[0].toLowerCase()}${described.line.slice(1)}`, kind: described.kind } : described
+        const { name, input } = block
+        const described = describeToolCall(name, input)
+        const byWhom = (said: Activity): Activity => (fromSubAgent ? { line: `A sub-agent: ${said.line[0].toLowerCase()}${said.line.slice(1)}`, kind: said.kind } : said)
+        const call = byWhom(described)
         if (typeof block.id === 'string') {
           calls.set(block.id, call)
+          const byAnswer = describedByAnswer(name, input)
+          if (byAnswer) answeredAs.set(block.id, (answer) => byWhom(byAnswer(answer)))
           if (makesDiagram(block.name)) creating.add(block.id)
           const look = lookOf(block.name, block.input)
           if (look !== undefined) looks.set(block.id, look)
@@ -136,6 +142,8 @@ function claudeParser(sink: Sink): StreamParser {
         // A sub-agent in the background has only been launched when its call returns: it is still at work.
         if (call.kind === 'agent' && background.has(block.tool_use_id) && block.is_error !== true) continue
         calls.delete(block.tool_use_id)
+        const answered = answeredAs.get(block.tool_use_id)
+        answeredAs.delete(block.tool_use_id)
         background.delete(block.tool_use_id)
         const look = looks.get(block.tool_use_id)
         looks.delete(block.tool_use_id)
@@ -151,7 +159,8 @@ function claudeParser(sink: Sink): StreamParser {
         } else if (call.kind === 'agent') {
           step(subAgentEnded(call, 'finished'), 'agent', true)
         } else {
-          step(call.line, call.kind, true, made, look)
+          const said = answered ? answered(resultText(block.content)) : call
+          step(said.line, said.kind, true, made, look)
         }
       }
     }

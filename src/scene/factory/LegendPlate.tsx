@@ -1,17 +1,24 @@
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import type { Mesh } from 'three'
+import type { Group, Mesh } from 'three'
 import { lensReading, playhead, useRun } from '../../factory'
 import { runHidden, stageWaits } from '../../factory/stage'
+import type { ArchDocument, ID } from '../../model/types'
+import { usePartOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { legendOf, legendWaits } from '../../ui/factory/legendContent'
+import { markOfRow, statesOnStage } from '../../ui/states/rows'
+import { moreSaid, STATES_TITLE } from '../../ui/states/words'
 import { invalidate } from '../bridge'
 import { diagramAsDrawn } from '../stage/drawn'
+import { shapeRooms } from '../startEnd/standsThere'
 import { useGraphicsEpoch } from '../stageSurface'
 import { stageFrame } from './frame'
 import { createPlate, loadPlateFonts, setPlate } from './plate'
-import { newPlateHold, plateHoldDrawn, plateHoldLeast } from './plateLayout'
+import { clearCorner, cornerBox, cornersToTry, newPlateHold, plateHoldDrawn, plateHoldLeast } from './plateLayout'
+import type { PlateCorner } from './plateLayout'
 import { paintLegend } from './platePaint'
+import type { LegendStatesSpec } from './platePaint'
 import { plateMarks } from './stageMarks'
 import { legendCorner, setTextBoxes } from './stageText'
 import { signsShown } from './waitSource'
@@ -48,6 +55,15 @@ import { signsShown } from './waitSource'
  * While the pictures of a story's slides are taken it stands at the top right instead (`setLegendCorner` of
  * `stageText.ts`): a slide's band of words lies along the bottom. Each of those is a picture
  * of its own, and none keeps the size of the one before.
+ *
+ * Its last block is the key to the marks of the states ("States": a mark, the word and how many shapes), while
+ * a shape that the picture draws has a state: the rows and the words of the card of the stage (src/ui/states),
+ * which is part of the interface and in no picture. That block is of the drawing and not of a run: it is there
+ * in the Basic interface too, where it is the whole plate, and in a picture that is taken without the run.
+ * A plate with that block is not laid on a shape of a picture where another corner is clear of them
+ * (`clearCorner` of plateLayout.ts): each picture and each slide of a story takes its own corner, and a clip of
+ * a run that plays keeps the one it has when the run begins to move. A plate with no such block stands in the
+ * corner it is told, as it always has.
  */
 
 /** Over the plates, under the caption. */
@@ -90,6 +106,37 @@ function runTime(): number {
   }
 }
 
+/** What the legend says where no run is in the picture: no lens and no kind of work. */
+const NO_RUN = Object.freeze({ title: '', groups: Object.freeze([]), kinds: Object.freeze([]) })
+
+/** The block "States" of a drawing as it is drawn: the rows of the card of the stage. Null where no shape that is shown has a state. */
+function statesBlock(drawn: ArchDocument, shownNodeIds: readonly ID[] | null): LegendStatesSpec | null {
+  const { rows, more } = statesOnStage(drawn, shownNodeIds)
+  if (rows.length === 0) return null
+  return { title: STATES_TITLE, rows: rows.map((row) => ({ form: markOfRow(row), word: row.word, count: row.count })), more: more > 0 ? moreSaid(more) : null }
+}
+
+/** Whether a shape on a layer that is shown has a state: worked out once for each drawing. */
+const answered = new WeakMap<ArchDocument, boolean>()
+function anyState(drawn: ArchDocument): boolean {
+  let any = answered.get(drawn)
+  if (any === undefined) {
+    any = statesOnStage(drawn, null).rows.length > 0
+    answered.set(drawn, any)
+  }
+  return any
+}
+
+/**
+ * The plate where the stage is, in both interfaces: always in AI factory, and in Basic only while a shape on
+ * a layer that is shown has a state, so that a drawing with none makes nothing there.
+ */
+export function PicturePlate() {
+  const factory = useUI((s) => s.appMode === 'factory')
+  const stated = usePartOnStage(anyState)
+  return factory || stated ? <LegendPlate /> : null
+}
+
 export function LegendPlate() {
   const plate = useMemo(() => createPlate({ order: LEGEND_ORDER, depthTest: false }), [])
   useEffect(
@@ -128,62 +175,86 @@ export function LegendPlate() {
   /** What the plate keeps of its size through a clip, and the size it was last painted with. */
   const held = useRef(newPlateHold())
   const painted = useRef({ width: 0, height: 0 })
+  /**
+   * The group of the drawing, which the shapes of a picture are seen through; the corner the plate stands in
+   * since it was last placed in this capture; and how a plate that looks for a clear corner finds it now.
+   */
+  const root = useRef<Group>(null)
+  const get = useThree((three) => three.get)
+  const corner = useRef<PlateCorner | null>(null)
+  const seeks = useRef<(() => PlateCorner) | null>(null)
   // Every capture begins with nothing kept, also one that follows another with no drawing between them; and so
   // does every time the plate is shown to an audience.
   useLayoutEffect(() => {
     held.current = newPlateHold()
+    corner.current = null
   }, [exporting, presenting])
   const place = useCallback((): void => {
     const ui = useUI.getState()
+    const told = legendCorner()
     const { run: onStage, lensGroups } = useRun.getState()
     // Through a clip the plate keeps its size, and for an audience while the run plays; the pictures of a
     // story's slides (top right) are each their own.
-    const keeps = ui.exporting ? legendCorner() !== 'topRight' : ui.presenting && runPlays()
+    const keeps = ui.exporting ? told !== 'topRight' : ui.presenting && runPlays()
     const least = plateHoldLeast(held.current, keeps, runTime())
     painted.current = { width: 0, height: 0 }
-    // Only in a picture and for an audience; and not in a picture that is taken without the run (`hideRun`):
-    // its shapes wear no ring of the lens and no work is on it, with a run on the stage or with none.
-    // Nor in a movie's film, which says that the plate is in no corner.
-    if (!(ui.exporting || ui.presenting) || runHidden() || legendCorner() === 'none') {
+    // Only in a picture and for an audience. Nor in a movie's film, which says that the plate is in no corner.
+    seeks.current = null
+    if (!(ui.exporting || ui.presenting) || told === 'none') {
       plate.hide()
       setTextBoxes('legend', [])
       return
     }
-    const content = legendOf(ui.lens[ui.factoryView], lensReading(), lensGroups, diagramAsDrawn(), onStage)
+    const diagram = diagramAsDrawn()
+    // Nothing of a run in Basic, nor in a picture that is taken without the run (`hideRun`): its shapes wear no
+    // ring of the lens and no work is on it, with a run on the stage or with none.
+    const ofRun = ui.appMode === 'factory' && !runHidden()
+    const content = ofRun ? legendOf(ui.lens[ui.factoryView], lensReading(), lensGroups, diagram, onStage) : NO_RUN
     // The plate has no line for the ring of a shape at work: a block that lists no sign is no block here.
-    const waits = ui.waits ? legendWaits(onStage, true, waitsOnStage(), signsShown()) : null
+    const waits = ofRun && ui.waits ? legendWaits(onStage, true, waitsOnStage(), signsShown()) : null
+    const states = statesBlock(diagram, ui.shownNodeIds)
     const size = paintLegend(plate, {
       title: content.title,
       groups: content.groups,
       // After the kinds, each mark that work of the run carries: a tile of its colour, "from" and its shape's name.
-      kinds: [...content.kinds, ...plateMarks()],
+      kinds: ofRun ? [...content.kinds, ...plateMarks()] : content.kinds,
       // What the stage says of the signs on it at this frame: asked as the frame is drawn, like the looks.
       waits: waits !== null && waits.signs.length > 0 ? waits : null,
+      states,
       least,
       resolution: Math.max(1, Math.min(4, Math.ceil(stageFrame.pixelRatio.value))),
     })
     painted.current = size
     counted.current.signs = signsKey()
-    // A lens with no groups and no run: nothing to say.
+    // A lens with no groups, no run and no state: nothing to say.
     if (size.width <= 0 || size.height <= 0) {
       plate.hide()
       setTextBoxes('legend', [])
       return
     }
     setPlate(plate, { pinned: 0 })
+    const group = root.current
+    // With the key to the states, in a picture: a corner in which the plate lies on no shape, looked for in every
+    // drawing until the run moves on in this capture (a clip), and kept from then on.
+    seeks.current =
+      states !== null && ui.exporting && group
+        ? () => {
+            if (corner.current !== null && held.current.plays) return corner.current
+            const { scene, camera } = get()
+            return clearCorner(cornersToTry(told), size, stageFrame, LEGEND_INSIDE, [...shapeRooms(diagram, { scene, root: group, camera, size: stageFrame }).values()])
+          }
+        : null
+    const at = seeks.current ? seeks.current() : told
+    corner.current = at
     // The corner of the plate that is put in the same corner of the frame, and from there inwards.
-    const top = legendCorner() === 'topRight'
-    const side = top ? 1 : 0
-    plate.uniforms.anchor.value.set(side, side, 0)
-    plate.uniforms.align.value.set(side, side)
-    plate.uniforms.shiftPixels.value.set(top ? -LEGEND_INSIDE : LEGEND_INSIDE, top ? -LEGEND_INSIDE : LEGEND_INSIDE)
+    const right = at === 'bottomRight' || at === 'topRight' ? 1 : 0
+    const top = at === 'topLeft' || at === 'topRight' ? 1 : 0
+    plate.uniforms.anchor.value.set(right, top, 0)
+    plate.uniforms.align.value.set(right, top)
+    plate.uniforms.shiftPixels.value.set(right ? -LEGEND_INSIDE : LEGEND_INSIDE, top ? -LEGEND_INSIDE : LEGEND_INSIDE)
     plate.show()
-    setTextBoxes('legend', [
-      top
-        ? { x: stageFrame.width - LEGEND_INSIDE - size.width, y: LEGEND_INSIDE, width: size.width, height: size.height }
-        : { x: LEGEND_INSIDE, y: stageFrame.height - LEGEND_INSIDE - size.height, width: size.width, height: size.height },
-    ])
-  }, [plate])
+    setTextBoxes('legend', [cornerBox(at, size, stageFrame, LEGEND_INSIDE)])
+  }, [plate, get])
 
   // Before the caption is placed (which stands above this plate where the two would cross), after the frame is read.
   useFrame(place, -2)
@@ -191,6 +262,8 @@ export function LegendPlate() {
   // As the plate itself is drawn: the signs of this drawing are laid out by then (before anything see-through),
   // and where they count otherwise than the plate says, it is painted once more for this very drawing. The
   // caption was placed by the plate's size of before; one drawing more puts the two in line on the stage.
+  // A capture frames its camera as the drawing begins, after the plate was placed: a plate that would lie on a
+  // shape as this very drawing sees them is placed once more too.
   const drawn = useRef<Mesh>(null)
   useEffect(() => {
     const mesh = drawn.current
@@ -198,7 +271,7 @@ export function LegendPlate() {
     const before = mesh.onBeforeRender
     mesh.onBeforeRender = () => {
       const state = counted.current
-      if (signsKey() === state.signs) {
+      if (signsKey() === state.signs && (seeks.current === null || seeks.current() === corner.current)) {
         state.again = 0
         plateHoldDrawn(held.current, painted.current)
         return
@@ -216,5 +289,10 @@ export function LegendPlate() {
     }
   }, [place])
 
-  return <primitive ref={drawn} object={plate.mesh} />
+  return (
+    <>
+      <group ref={root} />
+      <primitive ref={drawn} object={plate.mesh} />
+    </>
+  )
 }

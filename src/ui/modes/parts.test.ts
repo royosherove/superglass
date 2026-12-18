@@ -9,7 +9,7 @@ import { leaveBuildOnlyFirst, MODES } from './words'
 
 /* Which parts of the window are on screen, asked of the store's two flags: the hidden interface and the distraction-free build. */
 
-const TAKEN: Part[] = ['topBar', 'strip', 'playbackBar', 'legend', 'welcome']
+const TAKEN: Part[] = ['topBar', 'strip', 'playbackBar', 'legend', 'states', 'welcome']
 const KEPT: Part[] = ['dock']
 const BUILD_ONLY = MODES.buildOnly.command
 
@@ -28,7 +28,7 @@ describe('which parts of the window are on screen', () => {
     for (const part of [...TAKEN, ...KEPT]) expect(partShown(part), part).toBe(true)
   })
 
-  it('takes the top bar, the strip, the playback bar, the legend and the welcome card in the distraction-free build, and keeps the dock', () => {
+  it('takes the top bar, the strip, the playback bar, the legend, the card of the states and the welcome card in the distraction-free build, and keeps the dock', () => {
     useUI.setState({ buildOnly: true })
     for (const part of TAKEN) expect(partShown(part), part).toBe(false)
     for (const part of KEPT) expect(partShown(part), part).toBe(true)

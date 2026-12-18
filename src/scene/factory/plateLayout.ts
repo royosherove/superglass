@@ -383,6 +383,39 @@ export function plateHoldDrawn(hold: PlateHold, size: { width: number; height: n
   hold.height = hold.plays ? Math.max(hold.height, size.height) : size.height
 }
 
+/* ------------------------------------------------------------------ the corner of a picture's plate */
+
+/** A corner of the frame. */
+export type PlateCorner = 'bottomLeft' | 'bottomRight' | 'topLeft' | 'topRight'
+
+/**
+ * The corners a plate may take in a picture, the one it is told first: any of the four for a plate that is told
+ * the bottom, and the two at the top for one that is told the top (a slide of a story, whose band of words
+ * lies along the bottom).
+ */
+export function cornersToTry(told: 'bottomLeft' | 'topRight'): readonly PlateCorner[] {
+  return told === 'topRight' ? ['topRight', 'topLeft'] : ['bottomLeft', 'bottomRight', 'topLeft', 'topRight']
+}
+
+/** The box of a plate of this size in a corner of the frame, `inside` pixels from the two edges of that corner. */
+export function cornerBox(corner: PlateCorner, size: { width: number; height: number }, frame: { width: number; height: number }, inside: number): Box {
+  const right = corner === 'bottomRight' || corner === 'topRight'
+  const top = corner === 'topLeft' || corner === 'topRight'
+  return { x: right ? frame.width - inside - size.width : inside, y: top ? inside : frame.height - inside - size.height, width: size.width, height: size.height }
+}
+
+/**
+ * The first of these corners in which a plate of this size lies on none of the boxes (the shapes of the
+ * picture); the first of them all where it lies on one in every corner.
+ */
+export function clearCorner(corners: readonly PlateCorner[], size: { width: number; height: number }, frame: { width: number; height: number }, inside: number, taken: readonly Box[]): PlateCorner {
+  const clear = (corner: PlateCorner): boolean => {
+    const box = cornerBox(corner, size, frame, inside)
+    return taken.every((other) => other.x >= box.x + box.width || other.x + other.width <= box.x || other.y >= box.y + box.height || other.y + other.height <= box.y)
+  }
+  return corners.find(clear) ?? corners[0]
+}
+
 /* ------------------------------------------------------------------ the ties no connector carries */
 
 /** A stub is this long on the screen, in pixels. */

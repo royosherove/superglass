@@ -2823,6 +2823,25 @@ const OF_A_PICKED_SANKEY = ['sankey.style.ribbons', 'sankey.steps', 'sankey.colo
 const A_SANKEY_BY_ITS_WORD = 'the word of a Sankey leads with the command that adds one'
 const A_SANKEY: readonly FirstRows[] = inStates(['B0', 'B1', 'BASIC'], 'sankey', ['sankey.add', 'edit.pasteAsText', ...OF_A_PICKED_SANKEY], A_SANKEY_BY_ITS_WORD, { greyed: ['edit.pasteAsText', ...OF_A_PICKED_SANKEY], whole: true })
 
+/**
+ * “Bundle curved connectors” (src/commands/defs/view.ts) came to a list that answered the words it is found by. “bundle”, the first word of its
+ * title, and the way to it lead with the command. “curved”, “zones” and the way to them and to “wires” lead with what led before it came, and the
+ * command stands right under (its pair for the row under it); “cable” leads with the shape Switch, as before (its pair for the shape). “wires” whole
+ * finds the command alone. In AI factory and in Basic.
+ */
+const BUNDLE_IS_THE_COMMANDS_OWN = 'the first word of its title, and the way to it, lead with the command'
+const UNDER_WHAT_LED_BEFORE_BUNDLING = 'steps aside for the row under it: what led before the command came leads, in Basic too'
+const THE_BUNDLING_OF_CONNECTORS: FirstRows[] = [
+  ...(['bun', 'bund', 'bundl', 'bundle'] as const).flatMap((typed) => inStates(['B0', 'BASIC'], typed, ['view.bundles'], BUNDLE_IS_THE_COMMANDS_OWN)),
+  ...(['curv', 'curve', 'curved'] as const).flatMap((typed) => inStates(['B0', 'BASIC'], typed, ['style.cycleRouting', 'view.bundles'], UNDER_WHAT_LED_BEFORE_BUNDLING, { greyed: ['style.cycleRouting'] })),
+  ...(['cabl', 'cable'] as const).flatMap((typed) => inStates(['B0', 'BASIC'], typed, [network('switch'), 'view.bundles'], 'steps aside for the shape Switch, which the word found before the command came, in Basic too')),
+  { typed: 'wir', state: 'B0', first: ['build.edit', 'view.bundles'], rule: UNDER_WHAT_LED_BEFORE_BUNDLING },
+  { typed: 'wir', state: 'BASIC', first: ['insert.block', 'view.bundles'], rule: UNDER_WHAT_LED_BEFORE_BUNDLING },
+  ...inStates(['B0', 'BASIC'], 'wire', ['insert.block', 'view.bundles'], UNDER_WHAT_LED_BEFORE_BUNDLING),
+  ...inStates(['B0', 'BASIC'], 'wires', ['view.bundles'], 'its search word finds the command alone', { whole: true }),
+  ...inStates(['B0', 'BASIC'], 'zones', [c('aws-local-zones'), 'view.bundles'], UNDER_WHAT_LED_BEFORE_BUNDLING),
+]
+
 export const FIRST_ROWS: readonly FirstRows[] = [
   ...ALL_LAYERS_PUT_BACK,
   ...HIDING_A_LAYER_HERE,
@@ -2914,6 +2933,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...THE_TEXT_OF_THE_INTERFACE,
   ...THE_WATCH_WINDOW,
   ...THE_WAY_BACK_TO_CLEARED_BREAKPOINTS,
+  ...THE_BUNDLING_OF_CONNECTORS,
   ...THE_WAY_OUT_OF_A_DIAGRAM,
   ...THE_WORDS_OF_HEARING,
   ...THE_ZONES_WALLS,

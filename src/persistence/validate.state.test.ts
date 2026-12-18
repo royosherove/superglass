@@ -78,6 +78,26 @@ describe('the state of a shape, in a file', () => {
     expect(read(`${made(0x1b)}[31mbuilt${made(0x07)}`)).toEqual({ state: '[31mbuilt', said: [expect.stringContaining(removed)] })
   })
 
+  it('a half of a pair of surrogates that stands without its other half goes and is said as a control character is; a whole pair stays and nothing is said', () => {
+    const removed = [expect.stringContaining('contained control characters, which were removed')]
+    const letter = made(0x1f600)
+    const [first, second] = letter.split('')
+    expect(read(`re${first}ady`)).toEqual({ state: 'ready', said: removed })
+    expect(read(`re${second}ady`)).toEqual({ state: 'ready', said: removed })
+    expect(read(`re${first}${made(0x200d)}${second}ady`)).toEqual({ state: `re${made(0x200d)}ady`, said: removed })
+    expect(read(`ready${first.repeat(1 << 20)}`)).toEqual({ state: 'ready', said: removed })
+    expect(read(`re${letter}ady`)).toEqual({ state: `re${letter}ady`, said: [] })
+    expect(read(first)).toEqual({ state: undefined, said: [expect.stringContaining('was empty')] })
+  })
+
+  it('a file whose state held a half of a pair is written with the state that was kept, and read again with nothing said', () => {
+    const [first] = made(0x1f600).split('')
+    expect(written(`re${first}ady`).state).toBe('ready')
+    const again = parseDocument(JSON.parse(serializeDocument(parseDocument(withState(`re${first}ady`)).doc)))
+    expect(again.doc.nodes[SHAPE].state).toBe('ready')
+    expect(again.warnings.filter((warning) => warning.includes('state"'))).toEqual([])
+  })
+
   it('the space around a state is taken off before it is measured: a state of 24 characters with blanks around it is kept whole, and nothing is said', () => {
     const word = 'x'.repeat(STATE_MAX_LENGTH)
     expect(read(`   ${word}   `)).toEqual({ state: word, said: [] })
@@ -96,8 +116,8 @@ describe('the state of a shape, in a file', () => {
     const pairs = made(0x1f600).repeat(STATE_MAX_LENGTH / 2)
     expect(read(pairs)).toEqual({ state: pairs, said: [] })
     const endsInAHalf = `${'x'.repeat(STATE_MAX_LENGTH - 1)}${made(0xd83d)}`
-    expect(read(endsInAHalf)).toEqual({ state: endsInAHalf, said: [] })
-    expect(written(endsInAHalf).state).toBe(endsInAHalf)
+    expect(read(endsInAHalf)).toEqual({ state: 'x'.repeat(STATE_MAX_LENGTH - 1), said: [expect.stringContaining('contained control characters, which were removed')] })
+    expect(written(endsInAHalf).state).toBe('x'.repeat(STATE_MAX_LENGTH - 1))
     const cutInAPair = read(`${'x'.repeat(STATE_MAX_LENGTH - 1)}${made(0x1f600)}`)
     expect(cutInAPair.state).toBe('x'.repeat(STATE_MAX_LENGTH - 1))
     expect(cutInAPair.said).toEqual([expect.stringContaining('was too long, shortened to 23 characters')])

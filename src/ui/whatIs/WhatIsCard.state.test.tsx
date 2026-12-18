@@ -157,6 +157,7 @@ describe('what the card says of a state', () => {
     ['a state with blanks around it', '  built \t', `${STATE}: built`],
     ['a state with a mark that turns the direction of the text after it', `pl${mark(0x202e)}anned`, `${STATE}: planned`],
     ['a state with a control character', `pl${mark(0x07)}anned`, `${STATE}: planned`],
+    ['a state with a half of a pair of surrogates that stands without its other half', `pl${mark(0xd83d)}anned${mark(0xde00)}`, `${STATE}: planned`],
     ['an empty state', '', ''],
     ['a state of blanks alone', ' \n\t ', ''],
     ['a state of marks of no width alone', `${mark(0x200b)}${mark(0xfeff)}${mark(0x202e)}`, ''],

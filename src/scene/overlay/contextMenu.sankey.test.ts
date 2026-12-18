@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
+import { shortcutLabel } from '../../commands/registry'
 import { SANKEY_STEPS } from '../../commands/defs/sankey'
 import { SANKEY_ADD } from '../../commands/defs/sankeyAddId'
-import { COLOUR_NAMES, COLOURS_ROW, fromNewer, SANKEY, STEPS_ROW, STYLE_NAMES, STYLE_ROW } from '../../commands/defs/sankeyWords'
+import { AMOUNT_ROW, COLOUR_NAMES, COLOURS_ROW, fromNewer, SANKEY, STEPS_ROW, STYLE_NAMES, STYLE_ROW } from '../../commands/defs/sankeyWords'
 import { doc, resetApp, select } from '../../commands/defs/testkit'
 import { BASIC_KINDS, createEdge, createNode, KINDS, swatch } from '../../model/defaults'
 import { barsOf, sankeyOf, sankeysOf } from '../../model/sankey'
@@ -171,11 +172,11 @@ describe('the row “Sankey” where members of two Sankeys are picked', () => {
 })
 
 describe('the row “Sankey” in the other menus', () => {
-  it('stands in the menu of a band before “Edit label”', () => {
+  it('stands in the menu of a band before its edits', () => {
     const menu = picked([], ['e-Mill-Bran'])
     const ids = idOutline(menu)
     expect(ids).toContain('sankey')
-    expect(ids.indexOf('sankey')).toBe(ids.indexOf('edit.text') - 1)
+    expect(ids.indexOf('sankey')).toBe(ids.indexOf('edit.amount') - 1)
     expect(outline(rowsUnder(menu, SANKEY))).toEqual([STYLE_ROW, COLOURS_ROW, STEPS_ROW])
   })
 
@@ -190,6 +191,42 @@ describe('the row “Sankey” in the other menus', () => {
   it('is not in the menu of a connector that is no band', () => {
     select([], ['e-plain'])
     expect(rowNamed(buildContextMenu({ type: 'edge', id: 'e-plain' }, AT), SANKEY)).toBeUndefined()
+  })
+})
+
+describe('the row “Amount” in the menu of a band', () => {
+  const ofBand = (): MenuItem[] => picked([], ['e-Mill-Bran'])
+
+  it.each(['basic', 'factory'] as const)('stands directly above “Edit label” in the %s interface, with the key of its command', (appMode) => {
+    useUI.setState({ appMode })
+    const menu = ofBand()
+    const ids = idOutline(menu)
+    expect(ids.slice(ids.indexOf('sankey'), ids.indexOf('edit.text') + 1)).toEqual(['sankey', 'edit.amount', 'edit.text'])
+    expect(AMOUNT_ROW).toBe('Amount')
+    expect(told(entry(menu, AMOUNT_ROW))).toEqual({ label: 'Amount', checked: undefined, disabled: false, description: undefined })
+    expect(entry(menu, AMOUNT_ROW).shortcut).toBe(shortcutLabel('edit.amount'))
+    expect(entry(menu, AMOUNT_ROW).shortcut).toBeDefined()
+  })
+
+  it('opens the amount of that band in its field in place, and changes nothing of the drawing by itself', () => {
+    const before = doc()
+    entry(ofBand(), AMOUNT_ROW).onSelect?.()
+    expect(useUI.getState().editing).toEqual({ type: 'amount', id: 'e-Mill-Bran' })
+    expect(doc()).toBe(before)
+    expect(steps()).toBe(0)
+  })
+
+  it('is not in the menu of a connector that is no band, of two bands picked together, or of a bar', () => {
+    select([], ['e-plain'])
+    expect(rowNamed(buildContextMenu({ type: 'edge', id: 'e-plain' }, AT), AMOUNT_ROW)).toBeUndefined()
+    expect(rowNamed(picked([], ['e-Mill-Bran', 'e-Mill-Flour']), AMOUNT_ROW)).toBeUndefined()
+    expect(rowNamed(picked(['Rent']), AMOUNT_ROW)).toBeUndefined()
+  })
+
+  it('leaves the menu of a connector that is no band as it was', () => {
+    select([], ['e-plain'])
+    const plain = idOutline(buildContextMenu({ type: 'edge', id: 'e-plain' }, AT))
+    expect(idOutline(ofBand()).filter((id) => id !== 'sankey' && id !== 'edit.amount')).toEqual(plain)
   })
 })
 

@@ -2,6 +2,8 @@ import { freehandHead } from '../../freehand/head'
 import type { HeadEnd } from '../../freehand/head'
 import { strokesOf } from '../../freehand/pieces'
 import { freehandRun } from '../../freehand/run'
+import { cableOf } from '../../geometry/bundles'
+import type { CableOfStrand } from '../../geometry/bundles'
 import type { StillEnds } from '../../freehand/run'
 import {
   magnitude,
@@ -334,12 +336,13 @@ function lengthOf(pieces: readonly Piece[]): number {
   return pieces.reduce((sum, [begin, finish]) => sum + (finish - begin), 0)
 }
 
-/** The pen of a line that is drawn by hand: the id of its connector is its seed, how often it goes over the line, the most pieces of the whole line where the drawing says so, and how far from its two ends the line lies still. */
+/** The pen of a line that is drawn by hand: the id of its connector is its seed, how often it goes over the line, the most pieces of the whole line where the drawing says so, how far from its two ends the line lies still, and what its cable says of a strand. */
 interface Pen {
   id: ID
   passes: 1 | 2
   most?: number
   still: StillEnds
+  cable?: CableOfStrand
 }
 
 /**
@@ -370,8 +373,8 @@ export function stillEnds(path: MeasuredPath, style: EdgeGeometryStyle, open: bo
 function drawPieces(path: MeasuredPath, pieces: readonly Piece[], pen: Pen | null): Pick<EdgeLayout, 'segments' | 'drawnLength'> {
   const segments: Vec3[] = []
   let drawnLength = 0
-  for (const [begin, finish] of pieces) drawnLength += toPairs(pen ? freehandRun(pen.id, path.samples, begin, finish, 1, pen.most, pen.still) : slicePath(path, begin, finish), segments)
-  if (pen?.passes === 2) for (const [begin, finish] of pieces) toPairs(freehandRun(pen.id, path.samples, begin, finish, 2, pen.most, pen.still), segments)
+  for (const [begin, finish] of pieces) drawnLength += toPairs(pen ? freehandRun(pen.id, path.samples, begin, finish, 1, pen.most, pen.still, pen.cable) : slicePath(path, begin, finish), segments)
+  if (pen?.passes === 2) for (const [begin, finish] of pieces) toPairs(freehandRun(pen.id, path.samples, begin, finish, 2, pen.most, pen.still, pen.cable), segments)
   return { segments, drawnLength }
 }
 
@@ -491,7 +494,7 @@ export function layoutEdge(route: RoutedEdge, style: EdgeGeometryStyle, options:
   const open = options.byHand !== undefined && plain && options.openHeads === true
   const start = placeHead(path, style.arrowStart, lineWidth, true, dotted, route.id, open)
   const end = placeHead(path, style.arrowEnd, lineWidth, false, dotted, route.id, open)
-  const pen: Pen | null = options.byHand ? { id: route.id, passes: plain ? options.byHand : 1, most: options.pieces, still: [stillBefore(start), stillBefore(end)] } : null
+  const pen: Pen | null = options.byHand ? { id: route.id, passes: plain ? options.byHand : 1, most: options.pieces, still: [stillBefore(start), stillBefore(end)], cable: cableOf(route) } : null
   const from = start.trim
   /** Where the line stops once the connector is all there. */
   const to = path.length - end.trim

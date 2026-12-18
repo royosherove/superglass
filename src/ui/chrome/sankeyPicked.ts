@@ -1,19 +1,22 @@
 import { nameInMarks } from '../../api/labelSaid'
 import { inAll, thinBands } from '../../api/sankeyRead'
 import { pickedBand, pickedBar, pickedSankey, shareSaid } from '../../commands/defs/sankeyWords'
-import { canonicalChord, formatChord, keyWord, liveChord } from '../../commands/registry'
+import { canonicalChord, formatChord, keyWord, liveChord, shortcutLabel } from '../../commands/registry'
 import { sameSankeyTables, sankeyLaid } from '../../geometry/sankeyLaid'
 import type { SankeyLaid } from '../../geometry/sankeyLaid'
+import { canEnter } from '../../model/diagrams'
 import { IN_A_SENTENCE } from '../../model/labelCut'
 import { amountSaid } from '../../model/sankey'
-import type { DiagramContent, ID } from '../../model/types'
+import type { ArchDocument, DiagramContent, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { holdsDiagram, LOCKED_SHAPE } from './hints'
 
 /**
  * What the status line and a screen reader say of a picked band, of a picked bar and of a whole picked Sankey:
  * the amounts that the picture shows as widths. The sentences are in src/commands/defs/sankeyWords.ts; here is
- * who is picked and what it carries.
+ * who is picked and what it carries. After the amounts of a bar the line says what it says of every shape that
+ * is locked or holds a diagram (`barStood`).
  *
  * A pick asks the laid Sankey once (`sankeyLaid`, which the stage has asked before): `sankeyPickNow` keeps its
  * answer for as long as the pick and the drawing stand, so the bar and the announcer read one answer, and while
@@ -31,6 +34,9 @@ export interface Picked {
 
 /** The command that changes the amount of a picked band. */
 export const AMOUNT_COMMAND = 'edit.amount'
+
+/** The command that opens the diagram inside a shape. */
+const OPEN_COMMAND = 'diagram.open'
 
 /** The most letters of a sentence of the status line. */
 const LINE_MOST = 120
@@ -73,7 +79,37 @@ function bandSays(laid: SankeyLaid, id: ID, key: string | undefined): string | n
   return fitted((most) => pickedBand(named(from, most), named(to, most), amount, share, key))
 }
 
-function barSays(laid: SankeyLaid, id: ID): string | null {
+const NOTHING_STOOD: readonly string[] = []
+
+/**
+ * What the line says of a bar because it is a shape: that it is locked, else the way into the diagram inside
+ * it, in the sentences of ./hints.ts. Nothing of any other bar. `open` is the key that opens the diagram.
+ */
+export function barStood(doc: ArchDocument, id: ID, open: string | undefined): readonly string[] {
+  if (doc.nodes[id]?.locked === true) return LOCKED_SHAPE
+  return canEnter(doc, id) ? holdsDiagram(open) : NOTHING_STOOD
+}
+
+/**
+ * The amounts of a bar, and after them what stood: all of it where the line has room. Else its first sentence
+ * alone, which says the state, with the name of the bar cut shorter; then the same without the last sentence
+ * of the amounts; and where even that is too long, the amounts alone.
+ */
+function withStood(amounts: (most: number, apartSaid?: boolean) => string, stood: readonly string[]): string {
+  if (stood.length === 0) return fitted(amounts)
+  const tries = [
+    () => `${amounts(IN_A_SENTENCE)} ${stood.join(' ')}`,
+    () => fitted((most) => `${amounts(most)} ${stood[0]}`),
+    () => fitted((most) => `${amounts(most, false)} ${stood[0]}`),
+  ]
+  for (const one of tries) {
+    const said = one()
+    if (said.length <= LINE_MOST) return said
+  }
+  return fitted(amounts)
+}
+
+function barSays(laid: SankeyLaid, id: ID, stood: readonly string[]): string | null {
   const bar = laid.bars.find((one) => one.id === id)
   if (!bar) return null
   let takesIn = 0
@@ -82,7 +118,7 @@ function barSays(laid: SankeyLaid, id: ID): string | null {
     if (band.target.nodeId === id) takesIn += band.value
     if (band.source.nodeId === id) sendsOn += band.value
   }
-  return fitted((most) => pickedBar(named(bar.label, most), takesIn, sendsOn, amountIn(laid)))
+  return withStood((most, apartSaid) => pickedBar(named(bar.label, most), takesIn, sendsOn, amountIn(laid), apartSaid), stood)
 }
 
 /** Whether the pick is the Sankey whole: every one of its bars, and nothing that is not a bar or a band of it. */
@@ -95,20 +131,21 @@ function isWhole(laid: SankeyLaid, { nodeIds, edgeIds }: Picked): boolean {
 /**
  * The sentence of what is picked in a diagram: of one band, of one bar, or of a whole Sankey (two things or
  * more: every bar of one Sankey, with or without its bands). Null for every other pick: the line then says
- * what it says of a shape and of a connector. `key`: `amountKey`. `laidOf` is asked once.
+ * what it says of a shape and of a connector. `key`: `amountKey`. `laidOf` is asked once. `stood` is said
+ * after the amounts of one bar: `barStood`.
  */
-export function sankeyPickSays(content: Tables, pick: Picked, key: string | undefined, laidOf: typeof sankeyLaid = sankeyLaid): string | null {
+export function sankeyPickSays(content: Tables, pick: Picked, key: string | undefined, laidOf: typeof sankeyLaid = sankeyLaid, stood: readonly string[] = NOTHING_STOOD): string | null {
   const first = pick.nodeIds[0] ?? pick.edgeIds[0]
   if (first === undefined) return null
   const laid = laidOf(content, first)
   if (!laid) return null
-  if (pick.nodeIds.length + pick.edgeIds.length === 1) return pick.edgeIds.length === 1 ? bandSays(laid, first, key) : barSays(laid, first)
+  if (pick.nodeIds.length + pick.edgeIds.length === 1) return pick.edgeIds.length === 1 ? bandSays(laid, first, key) : barSays(laid, first, stood)
   if (!isWhole(laid, pick)) return null
   return pickedSankey(laid.bars.length, laid.bands.length, amountIn(laid)(inAll(laid)), thinBands(laid).length)
 }
 
-/** The last answer of `sankeyPickNow`, with the drawing, the pick and the key that it was asked with. */
-let last: { tables: Tables; selection: Picked; key: string | undefined; says: string | null } | null = null
+/** The last answer of `sankeyPickNow`, with the drawing, the pick, the key and what stood that it was asked with. */
+let last: { tables: Tables; selection: Picked; key: string | undefined; stood: string; says: string | null } | null = null
 
 /**
  * `sankeyPickSays` of the open diagram and the selection of the stores. Asked again with the same drawing and
@@ -116,13 +153,15 @@ let last: { tables: Tables; selection: Picked; key: string | undefined; says: st
  * what was said of the pick stands until the hand lets go.
  */
 export function sankeyPickNow(laidOf: typeof sankeyLaid = sankeyLaid): string | null {
-  const tables: Tables = useDoc.getState().doc
+  const { doc } = useDoc.getState()
   const { selection, gesture } = useUI.getState()
   const key = amountKey()
+  const oneShape = selection.nodeIds.length === 1 && selection.edgeIds.length === 0
+  const stood = oneShape ? barStood(doc, selection.nodeIds[0], shortcutLabel(OPEN_COMMAND)) : NOTHING_STOOD
   if (last !== null && last.selection === selection) {
-    const stands = sameSankeyTables(last.tables, tables) && last.key === key
+    const stands = sameSankeyTables(last.tables, doc) && last.key === key && last.stood === stood.join(' ')
     if (stands || gesture !== null) return last.says
   }
-  last = { tables, selection, key, says: sankeyPickSays(tables, selection, key, laidOf) }
+  last = { tables: doc, selection, key, stood: stood.join(' '), says: sankeyPickSays(doc, selection, key, laidOf, stood) }
   return last.says
 }

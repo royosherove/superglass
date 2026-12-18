@@ -1,3 +1,4 @@
+import { laysCable } from '../../geometry/routing'
 import { BACKGROUNDS } from '../../model/defaults'
 import type { ID } from '../../model/types'
 import { bridge } from '../../scene/bridge'
@@ -20,6 +21,7 @@ import type { CommandDef } from '../meta'
 import { shortcutLabel } from '../registry'
 import { shellSwitchCommands } from '../shellSwitch'
 import { windowBackCommands } from '../windowBack'
+import { BUNDLE_HINT, BUNDLE_TITLE, NOTHING_TO_BUNDLE } from './bundleWords'
 import { themeCommands } from './themes'
 
 /** Screen pixels one press of an arrow key pans the view. */
@@ -358,6 +360,19 @@ export function viewCommands(): CommandDef[] {
       () => settings().showShadows,
       (on) => update({ showShadows: on }),
       'Shapes cast soft shadows in the 3D view',
+    ),
+    settingCommand(
+      'view.bundles',
+      BUNDLE_TITLE,
+      'bundle cable curved wires group',
+      undefined,
+      () => settings().bundles === true,
+      (on) => {
+        update({ bundles: on ? true : undefined })
+        // The stage routes this drawing for its next frame: asked here first, the routes are worked out once.
+        if (on && !laysCable(currentDoc())) toast(NOTHING_TO_BUNDLE)
+      },
+      BUNDLE_HINT,
     ),
     settingCommand(
       'view.labels',

@@ -33,6 +33,15 @@ function drawing(states: readonly (string | undefined)[], theme: string = CLASSI
   return doc
 }
 
+/** Shapes in rows of `across` on the first layer, each with the state at its place: a drawing as wide as that many shapes. */
+function drawingOf(across: number, states: readonly string[]): ArchDocument {
+  const doc = createDocument('Block')
+  states.forEach((state, at) => {
+    doc.nodes[`s${at}`] = { ...createNode({ id: `s${at}`, layerId: doc.layers[0].id, label: `S${at}`, x: (at % across) * 230, z: Math.floor(at / across) * 150 }), state }
+  })
+  return doc
+}
+
 const keyed = (doc: ArchDocument, padding?: number): FlatDiagram => buildFlatDiagram(doc, { states: true, padding })
 
 /** The key of a page that has one. */
@@ -131,12 +140,56 @@ describe('the key of the states under a drawing', () => {
     })
   })
 
-  it('shows eight rows and says how many states more the page shows', () => {
-    const key = keyOf(keyed(drawing(twelveOfOnesOwn)))
+  it('shows eight rows and says how many states more the page shows: one under another where the drawing is one shape wide', () => {
+    const key = keyOf(keyed(drawingOf(1, twelveOfOnesOwn)))
     expect(key.rows).toHaveLength(8)
     expect(key.more?.text).toBe('and 4 more')
     // The title, eight rows and the line under them, each as high as the others.
     expect(key.height / 10).toBeCloseTo(key.rows[1].label.y - key.rows[0].label.y)
+    expect(new Set(key.rows.map((row) => row.label.x)).size).toBe(1)
+    expect(key.more?.x).toBe(key.rows[0].label.x)
+  })
+
+  it('lays the rows side by side under a wide drawing: one line of them under the title, the line that says how many more at its end', () => {
+    const page = keyed(drawing(twelveOfOnesOwn))
+    const key = keyOf(page)
+    const line = key.rows[0].label.y
+    expect(key.rows.map((row) => row.label.y)).toEqual(key.rows.map(() => line))
+    expect(key.more?.y).toBe(line)
+    // From left to right in the order of the rows, each mark before its own words and after the words of the row before.
+    const lefts = [...key.rows.map((row) => row.label.x), key.more?.x ?? 0]
+    expect(lefts).toEqual(lefts.toSorted((a, b) => a - b))
+    key.rows.slice(1).forEach((row, at) => {
+      const before = key.rows[at].label
+      expect(Math.min(...row.parts[0].path.flatMap((step) => ('x' in step ? [step.x] : [])))).toBeGreaterThan(before.x + before.width)
+    })
+    // The title and one line: the page is two lines higher than its drawing, not ten.
+    expect(key.height).toBeCloseTo(2 * (line - key.title.y))
+    expect(key.x + key.width).toBeLessThanOrEqual(page.bounds.x + page.bounds.width - DEFAULT_PADDING)
+    expect(page.bounds.width).toBe(buildFlatDiagram(drawing(twelveOfOnesOwn)).bounds.width)
+  })
+
+  it('lays as many columns as the width of the drawing holds, the rows down each column and then right', () => {
+    const states = ['planned', 'built', 'tested', 'open', 'closed']
+    const page = keyed(drawingOf(2, states))
+    const key = keyOf(page)
+    const labels = key.rows.map((row) => row.label)
+    const [first, second, third, fourth, fifth] = labels
+    // Five rows on two lines: two down the first column, two down the next, the last alone in a third.
+    expect([second.x, fourth.x]).toEqual([first.x, third.x])
+    expect(third.x).toBeGreaterThan(first.x)
+    expect(fifth.x - third.x).toBeCloseTo(third.x - first.x)
+    expect([third.y, fifth.y, fourth.y]).toEqual([first.y, first.y, second.y])
+    expect(key.height).toBeCloseTo(3 * (second.y - first.y))
+    // The columns are as wide as the widest row. Four of them lie in the page, which is as wide as its drawing, and five would not.
+    const room = page.bounds.width - 2 * DEFAULT_PADDING
+    const column = first.x - key.x + Math.max(...labels.map((label) => label.width))
+    const between = third.x - first.x - column
+    expect(page.bounds.width).toBe(buildFlatDiagram(drawingOf(2, states)).bounds.width)
+    expect(between).toBeGreaterThan(0)
+    expect(4 * column + 3 * between).toBeLessThanOrEqual(room)
+    expect(5 * column + 4 * between).toBeGreaterThan(room)
+    expect(key.x + key.width).toBeLessThanOrEqual(page.bounds.x + page.bounds.width - DEFAULT_PADDING)
   })
 
   it('counts the shapes whose mark the page draws: a shape too small for a mark has no part in the key', () => {

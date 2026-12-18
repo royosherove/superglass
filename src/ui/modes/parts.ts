@@ -33,6 +33,8 @@ const IN_BUILD_ONLY = {
   // Gone from the stage: not mounted.
   playbackBar: false,
   legend: false,
+  // The key to the marks of the states (src/ui/states): the marks stay on the shapes.
+  states: false,
   welcome: false,
   // The button at the window's right edge that brings the side panel back (src/ui/sidePanel): the mode's promise
   // is a bare stage, and Shift+Q and the right-click menu's "Properties" bring the properties there.

@@ -32,6 +32,7 @@ import { Lanes } from './lanes/Lanes'
 import { LayerSheets } from './LayerSheets'
 import { Miniature } from './miniature/Miniature'
 import { NodesView } from './NodesView'
+import { PicturePlate } from './factory/LegendPlate'
 import { RunView } from './factory/RunView'
 import { PacketsView } from './PacketsView'
 import { SceneOverlay } from './SceneOverlay'
@@ -52,6 +53,7 @@ import { noteGraphicsRestored, stageName, stagePixelRatio } from './stageSurface
  *   CornerMarks      the marks that shapes wear at a corner (a state), all of them one object: nothing where no shape wears one
  *   PacketsView      data-flow packets travelling along connectors (the Basic interface)
  *   RunView          the work of a run, what shapes show, callouts and the caption (the AI factory interface)
+ *   PicturePlate     the legend of a picture and of an audience, with the key to the states (both interfaces)
  *   InteractionLayer in-scene editor visuals (guides, placement ghost, connection dots) + selection handles
  *   InteractionOverlay / SceneOverlay   HTML drawn over the canvas (marquee; label editor, context menu, hints)
  *
@@ -282,6 +284,7 @@ export function SceneCanvas() {
           </CornerMarks>
           <PacketsView />
           <RunView />
+          <PicturePlate />
           <BreakMarks />
           <HereMarker />
           <PeekMark />

@@ -161,7 +161,7 @@ Options
 
 Examples
   ${PRODUCT_NAME.command} extension contract view
-  ${PRODUCT_NAME.command} extension try costs${TECH.extension.written} --diagram "Ticket to merged pull request"
+  ${PRODUCT_NAME.command} extension try costs${TECH.extension.written} --diagram ticket-line
   ${PRODUCT_NAME.command} extension add costs${TECH.extension.written}
   ${PRODUCT_NAME.command} extension off x-costs`
 }

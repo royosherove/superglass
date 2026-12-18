@@ -1,6 +1,6 @@
 import { rotateLocal } from '../model/geometry'
 import type { DiagramContent, ID, NodeItem, Vec2 } from '../model/types'
-import { STEPS_OF_A_CROSSING, STEPS_TO_ASK_A_LINE, STEPS_TO_LOOK, STEPS_TO_MEET_A_LINE, stepsOf } from './bound'
+import { LINES_A_CROSSING_ORDERS, STEPS_OF_A_CROSSING, STEPS_TO_ASK_A_LINE, STEPS_TO_LOOK, STEPS_TO_MEET_A_LINE, stepsOf } from './bound'
 import type { Steps } from './bound'
 import { LARGEST_SIDE, sideFor, squareKey } from './boundaries'
 import { isTreeNode } from './tree'
@@ -12,8 +12,10 @@ import { isTreeNode } from './tree'
  *
  * What it costs: the lines of a drawing are gathered once into a grid of the plan, and each flow looks into
  * the squares that the stretch between its two ends passes, so a drawing twice as large takes about twice
- * the work. Every square that is looked into, every line that is met there and every line that is asked is
- * counted before the work is done, and a reading that passes its bound stops (`Steps`).
+ * the work. For a flow, every square is counted before it is looked into, every line of a square before its
+ * list is walked, every line before it is asked, and the lines that the flow crosses before they are put in
+ * order. Where the lines are gathered, the squares of one line are listed first, `MOST_SQUARES` at the most,
+ * and counted after. A reading that passes its bound stops (`Steps`).
  */
 
 /** The concept of the pack's trust boundary drawn as a line. */
@@ -113,6 +115,12 @@ interface Layer {
 }
 
 const finite = ({ x, z }: Vec2): boolean => Number.isFinite(x) && Number.isFinite(z)
+
+/** What the lines that one flow crosses count: each as a crossing, and where they are many, more by as much as putting them in order takes more comparisons a line. */
+function stepsToKeep(crossed: number): number {
+  const ordered = Math.log2(LINES_A_CROSSING_ORDERS)
+  return Math.ceil((crossed * STEPS_OF_A_CROSSING * Math.max(ordered, Math.log2(crossed))) / ordered)
+}
 
 /**
  * The squares, as keys, that the stretch from one place to another passes, a column after the other; with
@@ -223,7 +231,7 @@ export function boundaryLinesOf(content: Pick<DiagramContent, 'nodes'>, steps: S
         if (list) walk(list)
       }
       if (met.length === 0) return NO_LINE
-      steps.take(STEPS_OF_A_CROSSING * met.length)
+      steps.take(stepsToKeep(met.length))
       // Two lines that are met at one place: in the order of the file.
       return met.sort((a, b) => a.at - b.at || a.line - b.line).map(({ line, from: began }) => ({ line: kept[line].id, from: began }))
     },

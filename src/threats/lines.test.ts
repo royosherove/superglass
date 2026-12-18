@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { ArchDocument } from '../model/types'
-import { NotRead, STEPS_BOUND, STEPS_OF_A_CROSSING, STEPS_TO_ASK_A_LINE, STEPS_TO_LOOK, STEPS_TO_MEET_A_LINE, stepsOf } from './bound'
+import { LINES_A_CROSSING_ORDERS, NotRead, STEPS_BOUND, STEPS_OF_A_CROSSING, STEPS_TO_ASK_A_LINE, STEPS_TO_LOOK, STEPS_TO_MEET_A_LINE, stepsOf } from './bound'
 import { readingOf } from './crossings'
 import { BOUNDARY_LINE, boundaryLinesOf, flowsOverLine, isBoundaryLine } from './lines'
-import { fiftyLinesCrossed, lineIn, linesAlong, linesOverAField, overLineAskedAlone, overLineGathered, rowWithLines, seededWithLines } from './linesTesting'
+import { fiftyLinesCrossed, lineIn, linesAlong, linesOverAField, linesSideBySide, overLineAskedAlone, overLineGathered, rowWithLines, seededWithLines } from './linesTesting'
 import { made } from './testing'
 import type { Made } from './testing'
 import { TREE_STEP } from './tree'
@@ -246,6 +246,15 @@ describe('what the boundary lines of a drawing cost to read', () => {
     expect(crossings).toBe(20)
     expect(steps).toBeGreaterThanOrEqual(20 * (STEPS_TO_ASK_A_LINE + STEPS_OF_A_CROSSING))
     expect(() => read(d.doc, steps - 1)).toThrow(NotRead)
+  })
+
+  it('counts the lines that one flow crosses by what putting them in order costs: up to 1,024 as any crossing, 4,096 as a fifth more each, and 19,000 lines are read with 70 flows over them all and not with 100', () => {
+    /** The steps of one flow over so many lines side by side, less the steps of the same flow a hair past their ends: the same squares, meetings and askings, and no crossing. */
+    const ordering = (lines: number): number => read(linesSideBySide(lines, 1, 49)).steps - read(linesSideBySide(lines, 1, 51)).steps
+    expect(ordering(LINES_A_CROSSING_ORDERS)).toBe(LINES_A_CROSSING_ORDERS * STEPS_OF_A_CROSSING)
+    expect(ordering(4_096)).toBe(4_096 * STEPS_OF_A_CROSSING * 1.2)
+    expect(read(linesSideBySide(19_000, 70, 49)).crossings).toBe(70 * 19_000)
+    expect(() => read(linesSideBySide(19_000, 100, 49))).toThrow(NotRead)
   })
 
   /** The steps of the command over one line of a drawing, and how many flows it answers. */

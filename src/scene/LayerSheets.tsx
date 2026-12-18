@@ -24,6 +24,7 @@ import { followCut } from './stage/sheets/layerCut'
 import { LayerSheet } from './stage/sheets/LayerSheet'
 import { nameColumns } from './stage/sheets/namePlate'
 import { followActiveLayer, onLayerInHand } from './stage/sheets/pulse'
+import { sheetTone } from './stage/sheets/palette'
 import { layerSheet } from './stage/sheets/sheetBox'
 import { sheetsEdited } from './stage/sheets/surface'
 import { endStepBack, isSteppingBack, keepStepBackFor, startStepBack } from './stage/sheets/stepBack'
@@ -236,6 +237,7 @@ export function LayerSheets() {
             background={background}
             gridColor={gridColor}
             gridStyle={gridStyle}
+            sheet={sheetTone(background, active.color, editing, active.solid, active.outlineOnly)}
             elevation={activeElevation}
             floor={floor}
             hasSheet={active.visible && showSheets}

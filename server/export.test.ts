@@ -27,7 +27,7 @@ async function whyNot(): Promise<string | null> {
     return null
   } catch (error) {
     const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0]
-    return `headless Chromium cannot start (${reason}); install it with "npx playwright install chromium"`
+    return `headless Chromium cannot start (${reason}); install it with "npx playwright-core install chromium"`
   }
 }
 

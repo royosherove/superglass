@@ -1,6 +1,7 @@
 import { STYLE_CHANGED, STYLE_TOOL } from '../../src/api/agentStyle'
 import { kindWord } from '../../src/api/extensions'
 import { NULL_TAKES_OFF } from '../../src/api/ops'
+import { removedBySankeySentence } from '../../src/api/sankeySaid'
 import { showWhole } from '../../src/api/fields'
 import { BREAKPOINT_VERBS, factoryAsked, FACTORY_VIEW_NAMES, presentsAlone, readSlide, slideAsked } from '../../src/api/view'
 import type { UiBreakpointVerb } from '../../src/api/view'
@@ -182,8 +183,40 @@ export function isArch3dTool(name: string): boolean {
   return toolName(name) !== name
 }
 
-/** A batch of operations in words: "Added 3 shapes and 2 connectors, changed 1 shape and tidied the layout". */
-export function describeOps(ops: unknown): Activity {
+/** What went with a `setSankey` that leaves a Sankey with its new links alone. */
+interface LeftOut {
+  shapes: number
+  connectors: number
+}
+
+/**
+ * How the line begins that says where the diagram stands, in earnest or tried: the tool writes it after the
+ * lines of the operations of a batch (`appliedText` of mcp/text.ts; activity.sankey.test.ts holds the two together).
+ */
+const DIAGRAM_STANDS = /^.{1,200} is (?:now|still) at revision \d+[:.] /
+
+/**
+ * What the answer of a batch says that the "replace" of its operation `index` took away. Undefined where there
+ * is no answer, where the answer has no one whole line of that operation, or where the line is no sentence of
+ * a Sankey that was changed: then nobody knows what went. A line is whole where the line after it is the line
+ * of the next operation or the line where the diagram stands: an answer that was cut short, with or without a
+ * word about the cut after it, has neither there.
+ */
+function leftOutBy(answer: string | undefined, index: number): LeftOut | undefined {
+  const mark = `${index + 1}. `
+  const lines = (answer ?? '').split('\n')
+  const found = lines.flatMap((line, at) => (line.startsWith(mark) ? [at] : []))
+  const next = found.length === 1 ? lines[found[0] + 1] : undefined
+  const whole = next !== undefined && (next.startsWith(`${index + 2}. `) || DIAGRAM_STANDS.test(next))
+  const gone = whole ? removedBySankeySentence(lines[found[0]].slice(mark.length)) : undefined
+  return gone && { shapes: gone.bars, connectors: gone.bands + gone.others }
+}
+
+/**
+ * A batch of operations in words: "Added 3 shapes and 2 connectors, changed 1 shape and tidied the layout".
+ * `answer` is what the tool answered for the batch, where the line is made after it.
+ */
+export function describeOps(ops: unknown, answer?: string): Activity {
   const list = Array.isArray(ops) ? ops.filter(isRecord) : []
   const count = (name: string): number => list.filter((op) => op.op === name).length
   const added: string[] = []
@@ -253,7 +286,20 @@ export function describeOps(ops: unknown): Activity {
   // Made or changed: the operation is the same for both, so the line says neither. One that adds a what-if
   // ("addWhatIf") leaves the rest of its scenario as it was: it wrote a what-if, not the scenario.
   const whatIfs = list.filter((op) => op.op === 'setScenario' && isRecord(op.addWhatIf)).length
-  const wrote = [...(count('setScenario') > whatIfs ? [plural(count('setScenario') - whatIfs, 'scenario')] : []), ...(whatIfs > 0 ? [plural(whatIfs, 'what-if')] : []), ...(count('setMovie') > 0 ? [plural(count('setMovie'), 'movie')] : []), ...(count('setDecision') > 0 ? [plural(count('setDecision'), 'decision')] : []), ...(count('setPhase') > 0 ? [plural(count('setPhase'), 'phase')] : []), ...(count('setSankey') > 0 ? [plural(count('setSankey'), 'Sankey')] : [])]
+  // A setSankey with "replace" takes away what its links leave out. The line says a removal: counted where the
+  // answer says what went, in fixed words where nobody knows; one that took nothing away wrote a Sankey.
+  const replaced = (Array.isArray(ops) ? ops : []).flatMap((op, index) => (isRecord(op) && op.op === 'setSankey' && op.replace === true ? [leftOutBy(answer, index)] : []))
+  const took = replaced.filter((gone) => gone !== undefined && gone.shapes + gone.connectors > 0) as LeftOut[]
+  const unknown = replaced.filter((gone) => gone === undefined).length
+  const leftOut: string[] = []
+  if (took.length > 0) {
+    const [shapes, connectors] = [took.reduce((sum, gone) => sum + gone.shapes, 0), took.reduce((sum, gone) => sum + gone.connectors, 0)]
+    const what = [...(shapes > 0 ? [plural(shapes, 'shape')] : []), ...(connectors > 0 ? [plural(connectors, 'connector')] : [])]
+    leftOut.push(`removed ${what.join(' and ')} that the new links of ${plural(took.length, 'Sankey')} leave out`)
+  }
+  if (unknown > 0) leftOut.push(`removed what the new links of ${plural(unknown, 'Sankey')} leave out`)
+  const sankeysWritten = count('setSankey') - took.length - unknown
+  const wrote = [...(count('setScenario') > whatIfs ? [plural(count('setScenario') - whatIfs, 'scenario')] : []), ...(whatIfs > 0 ? [plural(whatIfs, 'what-if')] : []), ...(count('setMovie') > 0 ? [plural(count('setMovie'), 'movie')] : []), ...(count('setDecision') > 0 ? [plural(count('setDecision'), 'decision')] : []), ...(count('setPhase') > 0 ? [plural(count('setPhase'), 'phase')] : []), ...(sankeysWritten > 0 ? [plural(sankeysWritten, 'Sankey')] : [])]
   if (wrote.length > 0) other.push(`wrote ${listed(wrote)}`)
   // "Write the what-if into the drawing", the app's command: said here in the words the command line has for it.
   if (count('adoptWhatIf') > 0) other.push(count('adoptWhatIf') === 1 ? 'wrote a what-if into the drawing' : `wrote ${count('adoptWhatIf')} what-ifs into the drawing`)
@@ -278,10 +324,11 @@ export function describeOps(ops: unknown): Activity {
     ...(added.length > 0 ? [`added ${listed(added)}`] : []),
     ...(changed.length > 0 ? [`changed ${listed(changed)}`] : []),
     ...(removed.length > 0 ? [`removed ${listed(removed)}`] : []),
+    ...leftOut,
     ...other,
   ]
   if (parts.length === 0) return { line: 'Changed the diagram', kind: 'change' }
-  const kind: ActivityKind = added.length > 0 ? 'add' : removed.length > 0 && changed.length === 0 && other.length === 0 ? 'remove' : 'change'
+  const kind: ActivityKind = added.length > 0 ? 'add' : removed.length + leftOut.length > 0 && changed.length === 0 && other.length === 0 ? 'remove' : 'change'
   return { line: sentenceOf(parts), kind }
 }
 
@@ -547,8 +594,9 @@ export function answeredWithoutLooking(count: number): string {
 /**
  * The line for one tool call. `name` is the tool's name as the harness reports it; `input` its arguments.
  * Tools of the Superglass MCP server get a sentence of their own; anything else is named as it is.
+ * `answer` is what the tool answered, where the line is made after it.
  */
-export function describeToolCall(name: string, input: unknown): Activity {
+export function describeToolCall(name: string, input: unknown, answer?: string): Activity {
   const args: Input = isRecord(input) ? input : {}
   const tool = toolName(name)
   const dry = args.dryRun === true
@@ -582,7 +630,7 @@ export function describeToolCall(name: string, input: unknown): Activity {
       return { line: sentenceOf([`added ${plural(count, 'connector')}`, ...explanationsSaid(asOps(args.connections, 'connect')), ...(args.layout === true ? ['tidied the layout'] : [])]), kind: 'add' }
     }
     case 'apply_ops': {
-      const described = describeOps(args.ops)
+      const described = describeOps(args.ops, answer)
       return dry ? { line: `Tried without changing anything: ${described.line[0].toLowerCase()}${described.line.slice(1)}`, kind: 'read' } : described
     }
     case 'update_where': {
@@ -673,6 +721,14 @@ export function describeToolCall(name: string, input: unknown): Activity {
   if (tool === 'WebSearch') return { line: said(args.query) ? `Searched the web for "${brief(args.query, 80)}"` : 'Searched the web', kind: 'read' }
   // A tool this file does not know (a new Superglass tool, or one of a harness from the config file): its name, in words.
   return { line: `Used ${brief(tool.replace(/[_-]+/g, ' '), 50)}`, kind: 'other' }
+}
+
+/**
+ * The line of a call made anew once the tool has answered, for the calls whose line counts what the answer
+ * says (a batch of operations); undefined for every other call, whose line is the one made of the call.
+ */
+export function describedByAnswer(name: string, input: unknown): ((answer: string) => Activity) | undefined {
+  return toolName(name) === 'apply_ops' ? (answer) => describeToolCall(name, input, answer) : undefined
 }
 
 /** The line for a tool call that failed, with the reason the tool gave. */

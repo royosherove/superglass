@@ -24,6 +24,13 @@ export const STEPS_TO_LOOK = 10
 export const STEPS_OF_A_CROSSING = 25
 
 /**
+ * Putting the boundary lines that one flow crosses in the order in which it meets them takes about as many
+ * comparisons a line as the binary logarithm of their number, each two steps and a half. Up to so many lines
+ * that is what a crossing counts; past it, a crossing counts more by as much as the logarithm is more.
+ */
+export const LINES_A_CROSSING_ORDERS = 1024
+
+/**
  * The most steps of one reading, over the main diagram and every diagram inside a shape: about a second of
  * work with what is not counted. A drawing of 1,000 trust boundaries in twenty chains of fifty, 18,000 shapes
  * and 40,000 flows that each cross fifty boundaries takes 54 million and is read.

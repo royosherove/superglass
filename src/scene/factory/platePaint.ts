@@ -1,7 +1,10 @@
 import type { Tone } from '../../model/factory'
+import { FORM_GRID, FORMS, PLATE_RADIUS } from '../../cornerMark/forms'
+import type { FormName } from '../../cornerMark/forms'
 import { TONE_COLORS } from '../../model/factory'
-import { inkFor } from '../../model/colors'
+import { INK_DARK, INK_LIGHT, inkFor } from '../../model/colors'
 import type { Color, MarkForm } from '../../model/types'
+import { formData } from '../../ui/states/rows'
 import { DIAMOND_REACH, GLYPH_HALF, TRIANGLE_HALF_BASE, TRIANGLE_MIDDLE_DOWN } from '../../workMark/forms'
 import { strokeGlyph } from './itemMeshes'
 import { beginPaint, plateFont } from './plate'
@@ -281,9 +284,14 @@ export interface LegendSpec {
    */
   waits?: LegendWaitsSpec | null
   /**
-   * The plate is never smaller than this, and what it says stands at its top: while a clip of a run that plays is
-   * recorded it keeps the size it has had (`PlateHold` of plateLayout.ts), and what has gone leaves its rows
-   * blank. Absent or null: as large as what it says.
+   * The key to the marks of the states, the last block: it stands at the foot of the plate, so that it keeps
+   * its place in a clip while the blocks of the run above it come and go. Absent or null: no block.
+   */
+  states?: LegendStatesSpec | null
+  /**
+   * The plate is never smaller than this, and what it says of a run stands at its top: while a clip of a run that
+   * plays is recorded it keeps the size it has had (`PlateHold` of plateLayout.ts), and what has gone leaves its
+   * rows blank. Absent or null: as large as what it says.
    */
   least?: { width: number; height: number } | null
   resolution: number
@@ -302,6 +310,16 @@ export interface LegendWaitsSpec {
   shown: string | null
   /** "Reviewers sets the pace: 403 wait, closed until Mon 09:00."; null while nothing waits. Never folded away. */
   says: string | null
+}
+
+/** The legend's key to the marks of the states, as the plate paints it: what the card of the stage shows (src/ui/states). */
+export interface LegendStatesSpec {
+  /** The name of the block: its first line. */
+  title: string
+  /** One line each: the mark that a shape with this state wears (none: no mark), the word and how many shapes have it. */
+  rows: ReadonlyArray<{ form: FormName | undefined; word: string; count: number }>
+  /** "and 4 more": the states that have no row. Null when every state has one. */
+  more: string | null
 }
 
 /** The words beside a sample of the first line: the chapter's, and the other word for it in brackets. */
@@ -328,6 +346,8 @@ const LEGEND_SIGN = 13
 const LEGEND_TIE = 24
 /** The glyph of a cause, beside its word. */
 const LEGEND_GLYPH = 12
+/** The mark of a state beside its word: as small as a shape ever wears it. */
+const LEGEND_MARK = 14
 /**
  * The sentence takes this many lines at the most; it is never left out. The stage's longest is two sentences,
  * the cause and where a shape that is not on the stage is ("Monthly budget has spent its whole budget of $500:
@@ -421,24 +441,41 @@ function paintSignSample(paint: CanvasRenderingContext2D, sign: LegendWaitsSpec[
   paint.restore()
 }
 
+/** The mark of a state as a shape wears it, its left edge at `x`, centred on `cy`: the light plate and its form in ink. */
+function paintStateMark(paint: CanvasRenderingContext2D, form: FormName, x: number, cy: number): void {
+  paint.save()
+  paint.translate(x, cy - LEGEND_MARK / 2)
+  paint.scale(LEGEND_MARK / FORM_GRID, LEGEND_MARK / FORM_GRID)
+  paint.fillStyle = INK_LIGHT
+  paint.beginPath()
+  paint.arc(FORM_GRID / 2, FORM_GRID / 2, PLATE_RADIUS, 0, Math.PI * 2)
+  paint.fill()
+  paint.fillStyle = INK_DARK
+  paint.fill(new Path2D(formData(FORMS[form])))
+  paint.restore()
+}
+
 /**
  * Paints the legend of a picture (docs/design/ai-factory-spec.md, 2.7 and 6.5): the lens's name and a line for
  * each of its groups when it has groups, under a rule the kinds of work of the run, and under another the block
- * of what work waits for (ai-factory-toc.md, T2.5), with the sentence only the plate has. The same dark panel
- * as the caption, which it stands beside in a picture. Answers the size it painted, in pixels of the stage;
- * nothing to paint (no groups, no kinds and no block) is a size of nothing.
+ * of what work waits for (ai-factory-toc.md, T2.5), with the sentence only the plate has; at its foot, under a
+ * rule of its own, the key to the marks of the states. The same dark panel as the caption, which it stands
+ * beside in a picture. Answers the size it painted, in pixels of the stage; nothing to paint (no groups, no
+ * kinds and no block) is a size of nothing.
  */
 export function paintLegend(plate: Plate, spec: LegendSpec): CalloutSize {
   const groups = spec.groups
   const kinds = spec.kinds
   const waits = spec.waits ?? null
-  if (groups.length === 0 && kinds.length === 0 && !waits) return { width: 0, height: 0 }
+  const states = spec.states ?? null
+  if (groups.length === 0 && kinds.length === 0 && !waits && !states) return { width: 0, height: 0 }
   const waitsKey = waits
     ? `${waits.signs.map((sign) => `${sign.sign}:${sign.name}:${sign.also ?? ''}:${sign.glyph ?? ''}`).join(',')}|${waits.causes.map((cause) => `${cause.glyph}:${cause.word}`).join(',')}|${waits.shown ?? ''}|${waits.says ?? ''}`
     : '-'
+  const statesKey = states ? `${states.title}:${states.rows.map((row) => `${row.form ?? ''}:${row.word}:${row.count}`).join(',')}:${states.more ?? ''}` : '-'
   const key = `legend|${spec.title}|${groups.map((group) => `${group.name}:${group.color ?? ''}:${group.count}:${group.lit === false ? 0 : 1}`).join(',')}|${kinds
     .map((kind) => `${kind.name}:${kind.color}:${kind.glyph}:${kind.form ?? ''}`)
-    .join(',')}|${waitsKey}|${spec.least ? `${spec.least.width}x${spec.least.height}` : ''}|${spec.resolution}`
+    .join(',')}|${waitsKey}|${statesKey}|${spec.least ? `${spec.least.width}x${spec.least.height}` : ''}|${spec.resolution}`
   const size = plate.uniforms.size.value
   if (plate.painted === key) return { width: size.x, height: size.y }
   const context = plate.canvas.getContext('2d')
@@ -524,6 +561,29 @@ export function paintLegend(plate: Plate, spec: LegendSpec): CalloutSize {
   if (says.length > 1) wide = Math.max(wide, room)
   const waitRows = signs.rows + causes.rows + (shown !== '' ? 1 : 0) + says.length
   const waitRule = waitRows > 0 && (rows.length > 0 || kindRows > 0)
+  // The states: the name of the block, then a mark, a word and a count on each line, and the line of those that have none.
+  const stateRows: Array<{ form: FormName | undefined; word: string; count: string }> = []
+  let statesTitle = ''
+  let statesMore = ''
+  if (states) {
+    context.font = plateFont(700, LEGEND_FONT)
+    statesTitle = fitted(states.title, room)
+    wide = Math.max(wide, measure(statesTitle))
+    for (const row of states.rows) {
+      context.font = plateFont(700, LEGEND_FONT)
+      const count = String(row.count)
+      const countWide = measure(count)
+      context.font = plateFont(500, LEGEND_FONT)
+      const word = fitted(row.word, room - LEGEND_MARK - LEGEND_GAP * 2 - countWide)
+      wide = Math.max(wide, LEGEND_MARK + LEGEND_GAP + measure(word) + LEGEND_GAP + countWide)
+      stateRows.push({ form: row.form, word, count })
+    }
+    context.font = plateFont(500, LEGEND_FONT)
+    statesMore = states.more ? fitted(states.more, room) : ''
+    wide = Math.max(wide, measure(statesMore))
+  }
+  const statesLines = states ? 1 + stateRows.length + (statesMore !== '' ? 1 : 0) : 0
+  const statesRule = statesLines > 0 && (rows.length > 0 || kindRows > 0 || waitRows > 0)
   const least = spec.least ?? null
   const width = Math.min(LEGEND_WIDEST, Math.max(Math.ceil(wide + LEGEND_PAD_X * 2), least ? Math.ceil(least.width) : 0))
   const height = Math.max(
@@ -532,7 +592,9 @@ export function paintLegend(plate: Plate, spec: LegendSpec): CalloutSize {
       (rule ? LEGEND_RULE * 2 + 1 : 0) +
       kindRows * LEGEND_LINE +
       (waitRule ? LEGEND_RULE * 2 + 1 : 0) +
-      waitRows * LEGEND_LINE,
+      waitRows * LEGEND_LINE +
+      (statesRule ? LEGEND_RULE * 2 + 1 : 0) +
+      statesLines * LEGEND_LINE,
     least ? Math.ceil(least.height) : 0,
   )
   const paint = beginPaint(plate, width, height, spec.resolution)
@@ -654,6 +716,35 @@ export function paintLegend(plate: Plate, spec: LegendSpec): CalloutSize {
   for (const line of says) {
     paint.fillText(line, left, top + baseline)
     top += LEGEND_LINE
+  }
+  if (statesLines === 0) return { width, height }
+  // From the foot of the plate upwards: where the plate keeps a size larger than what it says, the blank is above this block.
+  top = height - LEGEND_PAD_Y - statesLines * LEGEND_LINE
+  if (statesRule) {
+    paint.fillStyle = PANEL_EDGE
+    paint.fillRect(left, top - LEGEND_RULE - 1, width - LEGEND_PAD_X * 2, 1)
+  }
+  paint.font = plateFont(700, LEGEND_FONT)
+  paint.fillStyle = PANEL_INK
+  paint.fillText(statesTitle, left, top + baseline)
+  top += LEGEND_LINE
+  for (const row of stateRows) {
+    if (row.form) paintStateMark(paint, row.form, left, top + LEGEND_LINE / 2)
+    paint.textAlign = 'left'
+    paint.font = plateFont(500, LEGEND_FONT)
+    paint.fillStyle = PANEL_INK
+    paint.fillText(row.word, left + LEGEND_MARK + LEGEND_GAP, top + baseline)
+    paint.textAlign = 'right'
+    paint.font = plateFont(700, LEGEND_FONT)
+    paint.fillStyle = PANEL_MUTED
+    paint.fillText(row.count, right, top + baseline)
+    top += LEGEND_LINE
+  }
+  if (statesMore !== '') {
+    paint.textAlign = 'left'
+    paint.font = plateFont(500, LEGEND_FONT)
+    paint.fillStyle = PANEL_MUTED
+    paint.fillText(statesMore, left, top + baseline)
   }
   return { width, height }
 }

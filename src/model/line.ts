@@ -50,7 +50,8 @@ const SEPARATORS = new RegExp(`[${mark(0x2028)}${mark(0x2029)}]`, 'g')
  * goes and a run of line breaks and tabs becomes one space. For words that are read as a sentence: which units
  * are each a space, a run of them one space (`blanks`), and whether a run of them that holds a line feed is
  * one line feed (`lineFeedsStay`: else a line feed is what `blanks` says of it). A unit that ends a line is a
- * line end, whatever `blanks` says of it.
+ * line end, whatever `blanks` says of it. `loneHalves`: half of a pair of surrogates goes where its other half
+ * is not the unit beside it, the units that go left out; the first half of a tag mark with no second is one.
  *
  * Each expression is asked of one unit at a time, and of a whole text by its source alone. So each is single
  * units with `|` between them (a class in brackets, an escape, a letter that means itself) and has no flag but
@@ -64,6 +65,7 @@ export interface Cleaning {
   readonly oneBlank?: boolean
   readonly blanks?: RegExp
   readonly lineFeedsStay?: boolean
+  readonly loneHalves?: boolean
 }
 
 const KEPT = 0
@@ -81,6 +83,13 @@ const TAB = 0x09
 const SPACE = 0x20
 /** What a run of blanks has written so far: nothing (no run), a space or a line feed. */
 const NO_RUN = 0
+/** The bits that tell half of a pair of surrogates among the units, a first half or a second, and a second half alone. */
+const HALF_BITS = 0xf800
+const HALF = 0xd800
+const SECOND_HALF_BITS = 0xfc00
+const SECOND_HALF = 0xdc00
+/** Half of a pair of surrogates whose other half is not the unit beside it, as an expression with no flag says it. */
+const LONE_HALF = String.raw`[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]`
 
 /** What a cleaning does with each unit there is, read once from its expressions so that every set of marks is written in one place. */
 function unitsOf(cleaning: Cleaning): Uint8Array {
@@ -121,6 +130,13 @@ function flagEnd(text: string, at: number, by: Uint8Array): number {
 const BLOCK = 0x4000
 const block: number[] = new Array<number>(BLOCK).fill(0)
 
+/** True where the unit that stays next after `at` is the second half of a pair of surrogates. */
+function secondHalfFollows(text: string, at: number, by: Uint8Array): boolean {
+  let next = at + 1
+  while (next < text.length && by[text.charCodeAt(next)] === DROPPED) next += 1
+  return (text.charCodeAt(next) & SECOND_HALF_BITS) === SECOND_HALF
+}
+
 /** The first `count` units of the block as a text. */
 const partOf = (count: number): string => String.fromCharCode.apply(undefined, count === BLOCK ? block : block.slice(0, count))
 
@@ -134,19 +150,29 @@ const partOf = (count: number): string => String.fromCharCode.apply(undefined, c
  * read. A second half there takes the run and the second halves after it; any other unit lets the run stay.
  * A run of blanks that becomes one space or one line feed is a run of what is written: marks that go do not
  * part it. A block is made a part only when the next unit needs its room, so the unit written last is in it.
+ *
+ * Where `halvesGo`, half of a pair of surrogates is read before every other rule: a first half stays where the
+ * unit that stays next is a second half, and a second half where the unit that stayed last is such a first half.
  */
-function walked(text: string, by: Uint8Array): string {
+function walked(text: string, by: Uint8Array, halvesGo: boolean): string {
   const parts: string[] = []
   let filled = 0
   let firsts = 0
   let secondsGo = false
   let run = NO_RUN
+  let awaitsSecond = false
   const length = text.length
   for (let at = 0; at < length; at += 1) {
     let unit = text.charCodeAt(at)
     const what = by[unit]
+    if (what === DROPPED) continue
+    if (halvesGo && (unit & HALF_BITS) === HALF) {
+      const first = unit < SECOND_HALF
+      const whole: boolean = first ? secondHalfFollows(text, at, by) : awaitsSecond
+      awaitsSecond = first && whole
+      if (!whole) continue
+    }
     if (what !== KEPT) {
-      if (what === DROPPED) continue
       if (what === TAG_FIRST) {
         firsts += 1
         secondsGo = false
@@ -201,7 +227,10 @@ function walked(text: string, by: Uint8Array): string {
           block[filled] = text.charCodeAt(at)
           filled += 1
         }
-        if (last >= 0) unit = text.charCodeAt(last)
+        if (last >= 0) {
+          unit = text.charCodeAt(last)
+          awaitsSecond = false
+        }
       }
     }
     if (filled === BLOCK) {
@@ -274,6 +303,7 @@ function touchedBy(cleaning: Cleaning): RegExp {
       cleaning.dropped?.source,
       cleaning.lineEnds?.source,
       cleaning.tagBlock ? '\\udb40' : undefined,
+      cleaning.loneHalves ? LONE_HALF : undefined,
       cleaning.oneBlank ? '[\\n\\t]' : undefined,
       blanks === undefined ? undefined : `(?![ ${feed ?? ''}])(?:${blanks})`,
       blanks === undefined ? undefined : ` (?:${second})`,
@@ -294,7 +324,7 @@ export function cleanerOf(cleaning: Cleaning): (text: string) => string {
   readOneUnitAtATime(cleaning)
   const touched = touchedBy(cleaning)
   let by: Uint8Array | undefined
-  return (text) => (text.search(touched) < 0 ? text : walked(text, (by ??= unitsOf(cleaning))))
+  return (text) => (text.search(touched) < 0 ? text : walked(text, (by ??= unitsOf(cleaning)), cleaning.loneHalves === true))
 }
 
 /**
@@ -302,6 +332,12 @@ export function cleanerOf(cleaning: Cleaning): (text: string) => string {
  * written in one place.
  */
 export const withoutTagMarks = cleanerOf({ tagBlock: true })
+
+/**
+ * A text without half of a pair of surrogates whose other half is not beside it: such a half is no character,
+ * and a writer of XML leaves it out. A text of whole letters is answered as it is.
+ */
+export const withoutLoneHalves = cleanerOf({ loneHalves: true })
 
 const AS_A_LABEL = cleanerOf({ lineEnds: LINE_ENDS, dropped: UNSAFE_TEXT, tagBlock: true })
 const AS_A_LINE = cleanerOf({ lineEnds: LINE_ENDS, dropped: UNSAFE_TEXT, tagBlock: true, oneBlank: true })

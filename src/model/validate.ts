@@ -80,6 +80,7 @@ import type { SankeyRepair } from './sankey'
 import { emptyName, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, LOOK_LETS_IN, lookWritten, readDiffers, unknownInPlace } from './shapeDiffers'
 import type { DifferFields } from './shapeDiffers'
 import { isState, STATE_MAX_LENGTH, stateOf } from './shapeState'
+import { ACCOUNT_ID_MAX_LENGTH, accountIdOf, isAccountId } from './accountId'
 import { isCopiedShapeId } from '../packs/id'
 import { keepFirstStartView, startViewOf } from './startView'
 import { STEP_REF_LISTS, type StepRefList } from './stepFields'
@@ -544,20 +545,29 @@ function text(maxLength: number, mode: 'label' | 'name' | 'line'): Coerce<string
 }
 
 /**
- * The state of a shape: text on one line. The space around it is taken off before it is measured, and a state
- * that says nothing is left out as an empty one. Only a state that is over its bound is cut, as a label is.
+ * A short text of a shape on one line, as `kept` keeps it (undefined where it says nothing). What `kept` takes
+ * off its two ends is taken off before it is measured, and a text that says nothing is left out as an empty one.
+ * Only a text that is over `most` characters is cut, as a label is.
  */
-const stateText: Coerce<string> = (value) => {
-  const read = text(Number.MAX_SAFE_INTEGER, 'line')(value)
-  if (!read.ok) return read
-  const whole = stateOf(read.value)
-  if (whole === undefined) return { ok: false, note: 'was empty' }
-  if (whole.length <= STATE_MAX_LENGTH) return { ok: true, value: whole, note: read.note }
-  const first = cutTo(whole, STATE_MAX_LENGTH)
-  const kept = stateOf(first)
-  if (kept === undefined) return { ok: false, note: `was too long, and its first ${characters(first.length)} show nothing` }
-  return { ok: true, value: kept, note: `was too long, shortened to ${characters(kept.length)}` }
+function keptShort(kept: (written: string) => string | undefined, most: number): Coerce<string> {
+  return (value) => {
+    const read = text(Number.MAX_SAFE_INTEGER, 'line')(value)
+    if (!read.ok) return read
+    const whole = kept(read.value)
+    if (whole === undefined) return { ok: false, note: 'was empty' }
+    if (whole.length <= most) return { ok: true, value: whole, note: read.note ?? (whole === read.value.trim() ? undefined : CLEANED_SAYS) }
+    const first = cutTo(whole, most)
+    const cut = kept(first)
+    if (cut === undefined) return { ok: false, note: `was too long, and its first ${characters(first.length)} show nothing` }
+    return { ok: true, value: cut, note: `was too long, shortened to ${characters(cut.length)}` }
+  }
 }
+
+/** The state of a shape: a word of 24 characters at the most. */
+const stateText = keptShort(stateOf, STATE_MAX_LENGTH)
+
+/** The account id of a shape: 40 characters at the most. */
+const accountIdText = keptShort(accountIdOf, ACCOUNT_ID_MAX_LENGTH)
 
 /**
  * The state that a shape of a file names, read as a file's is and with no word: for whoever reads a shape that
@@ -566,6 +576,12 @@ const stateText: Coerce<string> = (value) => {
 export function readState(value: unknown): string | undefined {
   const read = stateText(value)
   return read.ok && isState(read.value) ? read.value : undefined
+}
+
+/** The account id that a shape of a file names, read as `readState` reads a state. */
+export function readAccountId(value: unknown): string | undefined {
+  const read = accountIdText(value)
+  return read.ok && isAccountId(read.value) ? read.value : undefined
 }
 
 /** For a property that a file can only turn on: true, and nothing else is read as it. */
@@ -1553,6 +1569,8 @@ function buildNode(
   if (locked !== undefined) node.locked = locked
   const state = r.optional('state', stateText)
   if (isState(state)) node.state = state
+  const accountId = r.optional('accountId', accountIdText)
+  if (isAccountId(accountId)) node.accountId = accountId
   const groupId = r.optional('groupId', anId)
   if (groupId !== undefined) node.groupId = groupId
   // A shape may explode into any diagram of the document, its own included. One that is not there is no diagram.
@@ -4625,7 +4643,7 @@ const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 
 const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly'])
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start'])
 const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoom'])
-const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
+const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
 const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn'])

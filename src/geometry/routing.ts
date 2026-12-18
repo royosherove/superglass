@@ -2839,15 +2839,16 @@ function sameCorners(p: readonly Vec2[] | null, q: readonly Vec2[] | null, withi
  * come first in the map, then the other connectors in the document's order. For the document that
  * a drag of shapes holds as its step, see `dragOfShapes`; what leaves the page asks `exactRoutes`.
  *
- * `whileWorking`, where one is handed, is asked before each connector of each walk: for an asker that must not
- * work past a bound. What it throws ends the routing, and nothing that was worked out on the way is kept.
+ * `whileWorking`, where one is handed, is asked before each connector of each walk, and of the laying of the
+ * cables: for an asker that must not work past a bound. What it throws ends the routing, and nothing that was
+ * worked out on the way is kept.
  *
  * Where the drawing says `settings.bundles` and lays a cable, the answer is the router's Map with the strands
  * of the cables in the places of their connectors (`./bundles.ts`); for every other drawing it is the router's
  * own Map.
  */
 export function getRoutes(doc: ArchDocument, whileWorking?: () => void): Map<ID, RoutedEdge> {
-  return cabled(doc, ownRoutes(doc, whileWorking))
+  return cabled(doc, ownRoutes(doc, whileWorking), whileWorking)
 }
 
 /** True where the drawing lays a cable: what it draws is then not the router's own routes. */
@@ -2856,11 +2857,11 @@ export function laysCable(doc: ArchDocument): boolean {
 }
 
 /** The router's Map with the cables of the drawing laid: the same answer for the same Map, and the Map itself where no cable is laid. */
-function cabled(doc: ArchDocument, routes: Map<ID, RoutedEdge>): Map<ID, RoutedEdge> {
+function cabled(doc: ArchDocument, routes: Map<ID, RoutedEdge>, whileWorking?: () => void): Map<ID, RoutedEdge> {
   if (doc.settings.bundles !== true) return routes
   let laid = cabledRoutes.get(routes)
   if (!laid) {
-    laid = withCables(doc, routes, cableHands(doc))
+    laid = withCables(doc, routes, cableHands(doc, whileWorking))
     cabledRoutes.set(routes, laid)
   }
   return laid
@@ -2869,11 +2870,14 @@ function cabled(doc: ArchDocument, routes: Map<ID, RoutedEdge>): Map<ID, RoutedE
 const cabledRoutes = new WeakMap<Map<ID, RoutedEdge>, Map<ID, RoutedEdge>>()
 
 /** What a cable asks of the router: whether a new stretch of a connector's line passes through a shape, and the route along a laid line. */
-function cableHands(doc: ArchDocument): CableHands {
+function cableHands(doc: ArchDocument, whileWorking?: () => void): CableHands {
+  const around = surroundingsOf(doc)
   return {
+    around,
+    whileWorking,
     blocks(edge, stretch) {
       const entry = entries.get(edge)
-      return !entry || fieldOf(surroundingsOf(doc), entry.source.shape, entry.target.shape, newTrace()).blocks(stretch)
+      return !entry || fieldOf(around, entry.source.shape, entry.target.shape, newTrace()).blocks(stretch)
     },
     along: (edge, was, samples, labelAt) => ({
       ...toRoute(edge, { points: was.points, samples, labelAt, sourceSide: was.sourceSide, targetSide: was.targetSide, heading: was.tangentAt(0) }),

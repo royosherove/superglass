@@ -1,5 +1,6 @@
 import { conceptById } from '../model/defaults'
-import { DRAWIO_LIMITS } from './limits'
+import { rowsOf } from './label'
+import { DRAWIO_LIMITS, withinPlace } from './limits'
 import { SIZE_OF_A_FILE } from './looks'
 import type { Cell, Reading } from './read'
 import type { Placed, Shape } from './shapes'
@@ -68,9 +69,9 @@ function stackedLegend(lane: Shape, under: ReadonlyMap<Cell, Shape[]>, marks: Re
     const id = ids.get(row)
     if (!id) continue
     become(id, chip, reading)
-    // The words of the row stand in what the id leaves of it.
+    // The words of the row stand in what the id leaves of it, within the world.
     const width = least(row.width - id.width)
-    row.x += ((id.x < row.x ? 1 : -1) * (row.width - width)) / 2
+    row.x = withinPlace(row.x + ((id.x < row.x ? 1 : -1) * (row.width - width)) / 2)
     row.width = width
   }
   become(lane, LEGEND, reading)
@@ -91,7 +92,7 @@ function rowsOfTable(table: readonly string[][]): { name: string; rows: Row[] } 
 /**
  * A LEGEND THAT IS WRITTEN AS A TABLE IN ONE TEXT: the text is the Legend, under the name that stands over its
  * columns, and each row of the table is a chip of its id and a text of its words, made here, one under another in
- * the place of the text. A table with no row of an id and words, with more rows than a legend has, or on a page
+ * the place of the text, within the world. A table with no row of an id and words, with more rows than a legend has, or on a page
  * with no room for its shapes stays the text that it was.
  */
 function tableLegend(shape: Shape, table: readonly string[][], placed: Placed, marks: ReadonlyMap<string, string>, partOf: (part: Cell, legend: Cell) => void): void {
@@ -105,9 +106,9 @@ function tableLegend(shape: Shape, table: readonly string[][], placed: Placed, m
   const right = shape.x + shape.width / 2 - GAP
   const part = (words: string, sides: Pick<Shape, 'x' | 'width' | 'depth'>, z: number, what: Pick<Shape, 'kind' | 'concept'>): void => {
     const cell: Cell = { ...shape.cell, id: '', value: words, style: OF_WORDS }
-    delete cell.rows
+    delete cell.table
     partOf(cell, shape.cell)
-    const made: Shape = { cell, row: 0, ...what, ...sides, z }
+    const made: Shape = { cell, row: 0, ...what, ...sides, x: withinPlace(sides.x), z: withinPlace(z) }
     made.row = placed.shapes.push(made)
   }
   const chipSides = { width: least(Math.min(CHIP.width, shape.width / 4)), depth: least(Math.min(CHIP.depth, slot - GAP)) }
@@ -128,8 +129,8 @@ function tableLegend(shape: Shape, table: readonly string[][], placed: Placed, m
 /**
  * THE LEGEND TABLES OF A PAGE THAT IS A THREAT MODEL each become ONE Legend of the pack with a chip and a text for
  * each row, in both builds in which a file draws one: a swimlane of stacked rows that each hold an id, and a table
- * in one text. The words of such a table are those that the reader of a label laid, cut where it says that the
- * cells begin (`label.ts`), within its bounds; `DRAWIO_LIMITS` says how many rows a legend has. `partOf`: a chip
+ * in one text. The words of such a table are those that the reader of a label laid, cut here, for a text that may
+ * be a legend alone, where it says that the cells begin (`label.ts`), within its bounds; `DRAWIO_LIMITS` says how many rows a legend has. `partOf`: a chip
  * or a text that is made here lies where its legend lies. One pass over the shapes of the page.
  */
 export function legendsOf(placed: Placed, reading: Reading, partOf: (part: Cell, legend: Cell) => void): void {
@@ -147,8 +148,8 @@ export function legendsOf(placed: Placed, reading: Reading, partOf: (part: Cell,
   // The shapes as they stand now: a legend of a table adds its chips and its texts after them.
   for (const shape of [...placed.shapes]) {
     if (shape.concept) continue
-    const { rows, style } = shape.cell
+    const { table, style } = shape.cell
     if (style.outline === 'zone' && style.stacked) stackedLegend(shape, under, marks, reading)
-    else if (rows && shape.kind !== 'zone' && markIdOf(shape) === '') tableLegend(shape, rows, placed, marks, partOf)
+    else if (table && shape.kind !== 'zone' && markIdOf(shape) === '') tableLegend(shape, rowsOf(table), placed, marks, partOf)
   }
 }

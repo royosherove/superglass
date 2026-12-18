@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { luminance } from '../../../model/colors'
+import { luminance, mix } from '../../../model/colors'
 import { BACKGROUNDS, LAYER_COLORS } from '../../../model/defaults'
 import type { Color } from '../../../model/types'
-import { ACTIVE, ACTIVE_BEFORE, GRID_CONTRAST_FLOOR, gridColors, gridColourReads, INACTIVE, OUTLINE, sheetColors } from './palette'
+import { sourcesOf } from '../../../testing/imports'
+import { ACTIVE, ACTIVE_BEFORE, floorTone, GRID_CONTRAST_FLOOR, gridColors, gridColourReads, INACTIVE, OUTLINE, sheetColors, sheetTone } from './palette'
 
 /** WCAG contrast ratio of two colours. */
 function contrast(a: string, b: string): number {
@@ -173,6 +177,36 @@ describe('a sheet that is outline only', () => {
     expect(OUTLINE.dash * 0.15).toBeGreaterThanOrEqual(10)
     expect(OUTLINE.gap * 0.15).toBeGreaterThanOrEqual(6)
     expect(OUTLINE.dash).toBeGreaterThan(OUTLINE.gap)
+  })
+})
+
+describe('the grid on the stage', () => {
+  const ROOT = fileURLToPath(new URL('../../../..', import.meta.url))
+  const text = (file: string): string => readFileSync(resolve(ROOT, file), 'utf8')
+  const MODEL = 'src/model/gridLook.ts'
+  const PLANE = 'src/scene/stage/sheets/GridPlane.tsx'
+
+  it('has one table of its colours, in the model: no other source says a strength of its marks or lays its ink', () => {
+    const sources = sourcesOf('src').filter((file) => !file.includes('/testing/'))
+    expect(sources.filter((file) => /\b(dotMinor|dotMajor|minor|major)\s*:\s*[\d.]/.test(text(file)))).toEqual([MODEL])
+    expect(sources.filter((file) => /uColor\.value\.set\(/.test(text(file)))).toEqual([PLANE])
+  })
+
+  it('asks that one function for the flat view and for the 3D view, and reckons no ink of its own', () => {
+    const plane = text(PLANE)
+    expect(plane.match(/gridColors\(background, gridColor/g)).toHaveLength(2)
+    expect(plane).toMatch(/stageView\.flat >= 0\.5 \? looks\.flat : looks\.risen/)
+    expect(plane).not.toMatch(/inkFor|isDark|INK_|#[0-9a-f]{3,6}\b/i)
+    expect(text('src/scene/stage/sheets/palette.ts')).toMatch(/export \{[^}]*\bgridColors\b[^}]*\} from '..\/..\/..\/model\/gridLook'/)
+  })
+
+  it('reads the sheet in hand as the stage draws it: the canvas under the wash of the layer, the bare canvas where the sheet is outline only', () => {
+    const [canvas, tint] = ['#808080', LAYER_COLORS[0]]
+    const { fill, fillOpacity } = sheetColors(canvas, tint, true, false)
+    expect(sheetTone(canvas, tint, true)).toBe(mix(canvas, fill, fillOpacity))
+    expect(sheetTone(canvas, tint, true)).not.toBe(canvas)
+    expect(sheetTone(canvas, tint, true, 1)).toBe(floorTone(canvas, tint, true))
+    expect(sheetTone(canvas, tint, true, 0, true)).toBe(canvas)
   })
 })
 

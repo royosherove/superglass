@@ -12,6 +12,7 @@ import { exactRoutes } from '../geometry/routing'
 import type { RoutedEdge } from '../geometry/routeTypes'
 import { artworkParts, kindHasBody, nodeParts, topFaceInset } from '../geometry/shapes3d'
 import type { ArtworkParts, NodeParts } from '../geometry/shapes3d'
+import { zoneTitle } from '../geometry/zoneTitle'
 import { ZONE_WALL, ZONE_WALLS_USUAL, zoneDashPaint, zoneWallStrength } from '../geometry/zoneWall'
 import { edgeTextColors, inkFor, isDark, mix, resolveStroke, resolveTextColor } from '../model/colors'
 import { KINDS } from '../model/defaults'
@@ -28,8 +29,6 @@ import {
   artFaceSpot,
   CAPTION_GAP,
   captionWidth,
-  CORNER_INSET,
-  cornerLabelWidth,
   faceLabelBox,
   FLOAT_GAP,
   floatingLabelWidth,
@@ -725,13 +724,14 @@ function buildLabel(
     return [label.mesh]
   }
   if (placement === 'corner') {
-    const label = labelMesh(kit, { ...text, fontSize, maxWidth: cornerLabelWidth(size, fontSize), align: 'left' }, labelName)
+    const title = zoneTitle({ width, fontSize })
+    const label = labelMesh(kit, { ...text, fontSize, maxWidth: title.width, align: 'left' }, labelName)
     if (!label) return []
     at(
       label.mesh,
-      -width / 2 + CORNER_INSET - label.padX + label.width / 2,
+      -width / 2 + title.west - label.padX + label.width / 2,
       height + LIFT,
-      -depth / 2 + CORNER_INSET - label.padY + label.depth / 2,
+      -depth / 2 + title.north - label.padY + label.depth / 2,
     )
     return [label.mesh]
   }

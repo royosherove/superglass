@@ -72,6 +72,19 @@ describe('what the lines of connectors by hand cost', () => {
     expect(trimmed).toEqual({ counted: 6, taken: 2, generators: 2 })
   })
 
+  it('is the knots of the cable on the trunk of a strand and its own beside it: 64 of each at the most a pass', () => {
+    const cable = { seed: 'c0', lane: 0, turned: false }
+    const short = costOf(() => freehandRun('c1', levelWay(900), 0, 900, 1, undefined, undefined, { ...cable, from: 300, to: 600 }).length - 1)
+    // Its own knots 0 to 3 and 6 to 9, and the knots 0 to 4 of the cable: the four on a trunk of 300 and the next, where the strand leaves it.
+    expect(short).toEqual({ counted: 54, taken: 13, generators: 13 })
+    for (const pass of [1, 2] as const) {
+      const long = costOf(() => freehandRun('c1', levelWay(10_000_000), 0, 10_000_000, pass, undefined, undefined, { ...cable, from: 1_000, to: 9_999_000 }).length - 1)
+      expect(long.counted).toBe(384)
+      expect(long.generators).toBeLessThanOrEqual(128)
+      expect(long.taken).toBe(long.generators)
+    }
+  })
+
   it('is no number for a way that comes back clean', () => {
     expect(costOf(() => freehandRun('c1', [{ x: 0, y: 0, z: 0 }], 0, 10, 1).length)).toEqual({ counted: 1, taken: 0, generators: 0 })
     expect(costOf(() => freehandRun('c1', levelWay(300), Number.NaN, 10, 1).length)).toEqual({ counted: 2, taken: 0, generators: 0 })

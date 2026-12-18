@@ -3,11 +3,13 @@ import { CLASSIC_THEME } from '../../art/registry'
 import { CUBIC, FREEHAND } from '../../freehand/line'
 import { FREEHAND_FULL } from '../../freehand/on'
 import { strokesOf } from '../../freehand/pieces'
+import { CABLE } from '../../geometry/bundles'
 import { exactRoutes } from '../../geometry/routing'
 import { INK_DARK, INK_LIGHT } from '../../model/colors'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
 import type { ArchDocument, EdgeStyle, Vec3 } from '../../model/types'
 import { layoutEdge } from '../../scene/edges/layout'
+import { CABLE_STRANDS, cableDrawing } from '../../testing/cableDrawing'
 import { renderSvg } from '../svg'
 import { buildFlatDiagram } from './build'
 import { distanceToPolyline, headSize, shortenPolyline } from './connectors'
@@ -360,5 +362,34 @@ describe('the arrowhead of a connector in the flat drawing, under a set that dra
     expect(headByHand({ ...connector, byHand: { ...pen, way: [...pen.way.slice(0, -1), { ...last, y: last.y + 5 }] } }, 'end')).toBeNull()
     expect(headByHand({ ...connector, byHand: { ...pen, way: [{ ...pen.way[0], x: Number.NaN }, ...pen.way.slice(1)] } }, 'end')).toBeNull()
     expect(headByHand({ ...connector, byHand: { ...pen, way: [last] } }, 'end')).toBeNull()
+  })
+})
+
+describe('the strands of a cable in the flat drawing, under a set that draws lines by hand', () => {
+  it('writes each strand as the stage draws it, and on the trunk the three of the made-up drawing one lane apart', () => {
+    const doc = cableDrawing(true)
+    doc.settings.shapeTheme = QUILL
+    const svg = renderSvg(doc).svg
+    // The trunk of this drawing lies between 300 and 460 along x: across it is y in the file.
+    const onTrunk = CABLE_STRANDS.map((id) => {
+      const { strokes } = lineOf(svg, id)
+      expect(strokes).toHaveLength(2)
+      const stage = stageLine(doc, id, 2)
+      const inner = strokes.flatMap((stroke) => stroke.slice(1, -1))
+      expect(Math.max(...inner.map((p) => Math.min(...stage.map((q) => Math.hypot(p.x - q.x, p.y - q.y)))))).toBeLessThan(0.01)
+      return strokes.map((stroke) => stroke.filter((p) => p.x > 301 && p.x < 459))
+    })
+    const lanes = onTrunk.toSorted((p, q) => p[0][0].y - q[0][0].y)
+    for (let lane = 1; lane < lanes.length; lane++) {
+      lanes[lane].forEach((stroke, pass) => {
+        expect(stroke.length).toBeGreaterThan(6)
+        for (const p of stroke) {
+          const beside = lanes[lane - 1][pass].find((q) => Math.abs(q.x - p.x) < 0.011)
+          expect(beside).toBeDefined()
+          // To the two decimals of the file.
+          expect(Math.abs(p.y - beside!.y - CABLE.lane)).toBeLessThan(0.021)
+        }
+      })
+    }
   })
 })

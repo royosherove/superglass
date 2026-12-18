@@ -1217,6 +1217,22 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     inBasicToo: true,
     why: 'The icon set "Hand-drawn" says "drawn" in its title: it took the first row for "dra" and "draw" from the rows that led before it came (the lesson on drawing; in Simulate the reset of the run), and Enter redrew every shape of the drawing. Those rows lead again and the set stands under them, behind the commands that came before it. "drawn" whole stays the word of "Colours as drawn"; "hand", "hand drawn" and the name of the set find the set.',
   },
+  {
+    aside: 'view.bundles',
+    for: 'insert.concept.net-switch',
+    when: 'whether or not the other can run',
+    upTo: ['cable'],
+    inBasicToo: true,
+    why: '"cable" finds the shape Switch, by what it is for, and the shape led for the word before the command "Bundle curved connectors" came, in Basic too. The command has the word among its search words: it steps aside for the shape and stands right under it.',
+  },
+  {
+    aside: 'view.bundles',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['curved', 'wires', 'zones'],
+    inBasicToo: true,
+    why: 'The command "Bundle curved connectors" says "curved" in its title, "zones" in its second line and "wires" among its search words: it took the first row for "curved" and "zones", and on the way to all three, from the rows that led before it came (the command that turns the path of a connector for "curved", shapes for the others), and Enter turned the bundling where it had made a path curved. Those rows lead again and the command stands under them. "wires" whole finds the command alone. "bundle", and the way to it, is the command\'s own.',
+  },
 ]
 
 /**

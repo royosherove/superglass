@@ -182,7 +182,7 @@ describe('what the server tells a model', () => {
     const add = await toolNamed('add_shapes')
     const { items: shape } = add.inputSchema.properties.shapes as { items: { properties: Record<string, { enum?: string[] }> } }
     expect(shape.properties.kind.enum).toEqual(catalogue().kinds.map((kind) => kind.kind))
-    expect(Object.keys(shape.properties)).toEqual(['concept', 'kind', 'label', 'explanation', 'layer', 'position', 'in', 'parts', 'size', 'style', 'factory', 'mark', 'state', 'id'])
+    expect(Object.keys(shape.properties)).toEqual(['concept', 'kind', 'label', 'explanation', 'layer', 'position', 'in', 'parts', 'size', 'style', 'factory', 'mark', 'state', 'accountId', 'id'])
   })
 })
 

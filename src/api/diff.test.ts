@@ -57,6 +57,15 @@ describe('describeChanges', () => {
     expect(changes([{ op: 'connect', from: 'Web app', to: 'Orders DB', label: 'reads' }])).toEqual(['added connector e3 "reads" from n1 "Web app" to n3 "Orders DB"'])
   })
 
+  it('says a state that a drawing holds past every reader with no half of a pair of surrogates that stands without its other half', () => {
+    const now = base()
+    const [first] = String.fromCodePoint(0x1f600).split('')
+    Object.values(now.nodes).find((node) => node.label === 'API')!.state = `pl${first}anned`
+    const [said] = describeChanges(base(), now)
+    expect(said.startsWith('set the state of n2 "API" to ')).toBe(true)
+    expect(said).not.toContain(first)
+  })
+
   it('says that the state of a shape was set or taken off, and counts the shapes where many changed', () => {
     expect(changes([{ op: 'updateShape', shape: 'API', state: 'planned' }])).toEqual(['set the state of n2 "API" to "planned"'])
     const planned = applyOps(base(), [{ op: 'updateShape', shapes: 'all', state: 'planned' }]).doc

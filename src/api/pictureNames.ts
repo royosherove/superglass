@@ -1,7 +1,7 @@
 import { FIT_MARGIN } from '../geometry/fitMargin'
 import { exactRoutes } from '../geometry/routing'
 import { nodeLabelPlacement } from '../model/defaults'
-import { diagramAsDocument, flattenToRoot } from '../model/diagrams'
+import { contentOf, diagramAsDocument, flattenToRoot } from '../model/diagrams'
 import { footprintBounds } from '../model/geometry'
 import { visibleEdges, visibleNodes } from '../model/layers'
 import type { ArchDocument, ID, NodeItem } from '../model/types'
@@ -17,11 +17,15 @@ import { show } from './fields'
  * rule, never a copy (the crossings are named in src/layering.test.ts).
  */
 
-/** A view of a document with the given diagram as its open content, on objects of its own (routes are cached per object). */
+/**
+ * A view of a document with the given diagram as its open content, on objects of its own (routes are cached per
+ * object). That one diagram is copied and nothing else: no walk through the view looks into the diagrams inside
+ * its shapes, and what the document holds beside its diagrams is read and never changed.
+ */
 export function opened(doc: ArchDocument, diagramId: ID | null): ArchDocument | null {
   const flat = flattenToRoot(doc)
   const view = diagramId === null ? flat : diagramAsDocument(flat, diagramId)
-  return view ? structuredClone(view) : null
+  return view ? { ...view, ...structuredClone(contentOf(view)), diagrams: undefined } : null
 }
 
 /** The size of the picture `screenshot_diagram` and `superglass screenshot` take unless one is given. */
@@ -47,7 +51,11 @@ function faceNamed(view: ArchDocument): NodeItem[] {
  */
 export function smallNames(doc: ArchDocument, diagramId: ID | null, picture: { width: number; height: number }): NodeItem[] {
   const view = opened(doc, diagramId)
-  if (!view) return []
+  return view ? smallNamesIn(view, picture) : []
+}
+
+/** `smallNames` of the diagram that is the open content of `view`: whoever has routed that view already asks here, and its routes are not worked out again. */
+export function smallNamesIn(view: ArchDocument, picture: { width: number; height: number }): NodeItem[] {
   const inFrame = visibleNodes(view)
   if (inFrame.length === 0) return []
   const bounds = inFrame.map(footprintBounds)

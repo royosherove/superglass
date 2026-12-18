@@ -106,6 +106,21 @@ export function linesAlong(lines: number, squares: number, flows: number, { besi
   return d.doc
 }
 
+/**
+ * So many lines of 100 down the plan, one apart, a shape west of them all and a shape east of them, and so
+ * many flows from the one to the other. The two shapes stand `down` the plan by so much: up to 50 a flow
+ * crosses every line, and further down it passes their ends and crosses none.
+ */
+export function linesSideBySide(lines: number, flows: number, down: number): ArchDocument {
+  const d = made()
+  for (let at = 0; at < lines; at++) lineIn(d, `l${at}`, 'ground', at, 0, { width: 1, depth: 100 })
+  d.shape('west', 'ground', -10, down)
+  d.shape('east', 'ground', lines + 10, down)
+  // Ids of their own: the pair of shapes has more than one flow.
+  for (let at = 0; at < flows; at++) d.doc.edges[`f${at}`] = createEdge({ id: `f${at}`, source: 'west', target: 'east' })
+  return d.doc
+}
+
 /** Fifty lines of 100,000 down the plan, ten apart, 9,000 shapes on each side of them all and 40,000 flows from one side to the other: each crosses all fifty. */
 export function fiftyLinesCrossed(): ArchDocument {
   const d = made()

@@ -119,6 +119,13 @@ function markOf(node: NodeItem): string {
   return node.mark ? markSaid(node.mark) : ''
 }
 
+/** What became of the account id of a shape: set where it had none, changed where it had another, taken off. */
+function accountIdTurned(old: NodeItem, now: NodeItem): string {
+  if (now.accountId === undefined) return `took the account id off ${shapeName(now)}`
+  if (old.accountId === undefined) return `set the account id of ${shapeName(now)} to ${quotedWhole(now.accountId)}`
+  return `changed the account id of ${shapeName(now)} from ${quotedWhole(old.accountId)} to ${quotedWhole(now.accountId)}`
+}
+
 /** One line each for a few, one counted line for many. */
 function listed<T>(items: T[], one: (item: T) => string, many: (items: T[]) => string, upTo = LIST_UP_TO): string[] {
   if (items.length === 0) return []
@@ -336,8 +343,10 @@ function settingsLines(before: ArchDocument, after: ArchDocument, lookWas: unkno
   if (a.showShadows !== b.showShadows) lines.push(`shadows are now ${onOff(b.showShadows)}`)
   if (a.showGrid !== b.showGrid) lines.push(`the grid is now ${b.showGrid ? 'shown' : 'hidden'}`)
   if (!same(a.gridColor, b.gridColor)) lines.push(b.gridColor === undefined ? 'the grid is in its usual colour again' : `the grid colour is now ${isHexColor(b.gridColor) ? b.gridColor.trim() : show(b.gridColor)}`)
-  if (!same(a.gridStyle, b.gridStyle)) lines.push(`the grid is now drawn as ${gridStyleOf(b.gridStyle)}`)
+  // A word that this build draws as lines is lines: said where what is drawn changed.
+  if (gridStyleOf(a.gridStyle) !== gridStyleOf(b.gridStyle)) lines.push(`the grid is now drawn as ${gridStyleOf(b.gridStyle)}`)
   if (a.showLayerPlanes !== b.showLayerPlanes) lines.push(`layer sheets are now ${b.showLayerPlanes ? 'shown' : 'hidden'}`)
+  if ((a.bundles === true) !== (b.bundles === true)) lines.push(`curved connectors are ${b.bundles === true ? 'now' : 'no longer'} bundled`)
   if (a.snapToGrid !== b.snapToGrid) lines.push(`snapping to the grid is now ${onOff(b.snapToGrid)}`)
   if (!same(a.sim, b.sim)) lines.push('changed the data flow settings of the document')
   return lines
@@ -519,6 +528,11 @@ function shapeLines(before: DiagramContent, after: DiagramContent, sankeys: Sank
       kept.filter((p) => p.old.state !== p.now.state),
       (p) => (p.now.state === undefined ? `took the state off ${shapeName(p.now)}` : `set the state of ${shapeName(p.now)} to ${quotedWhole(p.now.state)}`),
       (all) => `changed the state of ${all.length} shapes`,
+    ),
+    ...listed(
+      kept.filter((p) => p.old.accountId !== p.now.accountId),
+      (p) => accountIdTurned(p.old, p.now),
+      (all) => `${all.every((p) => p.old.accountId === undefined) ? 'set the account id of' : all.every((p) => p.now.accountId === undefined) ? 'took the account id off' : 'changed the account id of'} ${all.length} shapes`,
     ),
     ...listed(
       kept.filter((p) => markOf(p.old) !== markOf(p.now)),

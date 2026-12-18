@@ -34,6 +34,7 @@ import { VoiceOnStage } from './ui/voice/VoiceOnStage'
 import { HearingDialog } from './ui/voice/hearing/HearingDialog'
 import { ModesOnStage } from './ui/modes/mount'
 import { usePartsShown, useTakenByMode } from './ui/modes/parts'
+import { StatesCard } from './ui/states/StatesCard'
 import { SelectionToolbar } from './ui/SelectionToolbar'
 import { ShortcutsDialog } from './ui/ShortcutsDialog'
 import { SidePanel } from './ui/SidePanel'
@@ -347,6 +348,12 @@ export default function App() {
               <Boundary name="View controls">
                 <ViewBar />
               </Boundary>
+              {/* The key to the marks of the states (bottom left): in every view, and only while a shape on the stage has a state. */}
+              {shown('states') && (
+                <Boundary name="States">
+                  <StatesCard />
+                </Boundary>
+              )}
               {factory ? (
                 <>
                   {shown('playbackBar') && (

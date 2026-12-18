@@ -20,6 +20,7 @@ addLoop out: refused
 addLoop outLabel: kept
 addLoop out[]: refused
 addLoop wide: refused
+addShape accountId: kept
 addShape artSvg: refused
 addShape concept: refused
 addShape diagram: refused
@@ -110,6 +111,7 @@ alignShapes diagram: refused
 alignShapes how: refused
 alignShapes op: refused
 alignShapes shapes[]: refused
+connect back: refused
 connect diagram: refused
 connect explanation: kept
 connect factory.carries: refused
@@ -153,6 +155,7 @@ connect toInside: refused
 connect toOffset: refused
 connect toSide: refused
 connect until: refused
+connect value: refused
 connect waypoints: refused
 connect waypoints[] (a name): refused
 connect waypoints[].x: refused
@@ -329,10 +332,14 @@ setPhase phase: refused
 setSankey at (a name): refused
 setSankey at.x: refused
 setSankey at.z: refused
+setSankey at: refused
+setSankey columns (a name): refused
+setSankey columns: refused
 setSankey diagram: refused
 setSankey fall: refused
 setSankey id: refused
 setSankey layer: refused
+setSankey links: refused
 setSankey links[] (a name): refused
 setSankey links[].color: refused
 setSankey links[].from: kept
@@ -340,10 +347,14 @@ setSankey links[].label: kept
 setSankey links[].to: kept
 setSankey links[].value: refused
 setSankey op: refused
+setSankey order: refused
+setSankey order[]: refused
+setSankey replace: refused
 setSankey sankey: refused
 setSankey size (a name): refused
 setSankey size.depth: refused
 setSankey size.width: refused
+setSankey size: refused
 setSankey style: refused
 setSankey theme: refused
 setSankey unit: refused
@@ -656,6 +667,7 @@ setScenario whatIfs[].changes[].until: refused
 setScenario whatIfs[].id: refused
 setScenario whatIfs[].name: kept
 setSettings background: refused
+setSettings bundles: refused
 setSettings connectorFontSize: refused
 setSettings diagram: refused
 setSettings dimLevel: refused
@@ -689,6 +701,7 @@ ungroupShapes shapes: refused
 unwrapShape diagram: refused
 unwrapShape op: refused
 unwrapShape shape: refused
+updateConnector back: refused
 updateConnector connector: refused
 updateConnector diagram: refused
 updateConnector explanation: kept
@@ -733,6 +746,7 @@ updateConnector toInside: refused
 updateConnector toOffset: refused
 updateConnector toSide: refused
 updateConnector until: refused
+updateConnector value: refused
 updateConnector waypoints: refused
 updateConnector waypoints[] (a name): refused
 updateConnector waypoints[].x: refused
@@ -765,6 +779,7 @@ updateLoop out: refused
 updateLoop outLabel: kept
 updateLoop reverse: refused
 updateLoop wide: refused
+updateShape accountId: kept
 updateShape artSvg: refused
 updateShape concept: refused
 updateShape diagram: refused
@@ -851,6 +866,7 @@ updateWhere diagram: refused
 updateWhere everywhere: refused
 updateWhere op: refused
 updateWhere set (a name): refused
+updateWhere set.accountId: kept
 updateWhere set.concept: refused
 updateWhere set.factory (a name): refused
 updateWhere set.factory.budget: refused

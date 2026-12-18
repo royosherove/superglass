@@ -108,7 +108,7 @@ const ONE_ROW_UP_TO = 12
  * counts how deep its zones stand before it makes a unit. Measured: the command line still arranges zones 1,999 deep, twenty times this, and
  * no drawing of a person comes near it.
  */
-const ZONES_DEEP_AT_MOST = 100
+export const ZONES_DEEP_AT_MOST = 100
 
 /** What an arrangement ends with where the zones of the drawing stand deeper inside one another than `ZONES_DEEP_AT_MOST`. Its message says so in plain words. */
 export class ZonesTooDeep extends Error {

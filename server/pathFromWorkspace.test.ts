@@ -166,7 +166,7 @@ describe('an export whose browser cannot be started', () => {
     const refused: unknown = await exporter.export(createDocument('Drawn'), 'png').catch((error: unknown) => error)
     await exporter.close()
     expect(refused).toBeInstanceOf(Error)
-    expect((refused as Error).message).toMatch(/^This export needs headless Chromium, which could not be started \(browserType\.launch: Executable doesn't exist at [\w.-]+\)\. Install it with /)
+    expect((refused as Error).message).toMatch(/^This export needs headless Chromium, which could not be started \(browserType\.launch: Executable doesn't exist at [\w.-]+\)\. "superglass doctor" gives the line that adds it\. SVG, PowerPoint and JSON exports work without it\.$/)
     expect((refused as Error).message).not.toContain(ODD)
   })
 })

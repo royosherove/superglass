@@ -14,10 +14,13 @@ const stage = vi.hoisted(() => ({
   signs: null as { shown: number; of: number } | null,
   /** The run's time at the playhead, in seconds. */
   time: 0,
+  /** The room each shape takes in the frame, by shape. */
+  shapes: new Map<string, { x: number; y: number; width: number; height: number }>(),
 }))
 // The scene's own "draw a frame": counted here, so that a test can say when the plate asked for one.
 vi.mock('../bridge', async (original) => ({ ...(await original<typeof import('../bridge')>()), invalidate: vi.fn() }))
 vi.mock('./waitSource', () => ({ signsShown: () => stage.signs }))
+vi.mock('../startEnd/standsThere', () => ({ shapeRooms: () => stage.shapes }))
 vi.mock('../../factory/stage', () => ({
   stageWaits: () => {
     if (stage.fails) throw new Error('no contract')
@@ -32,12 +35,14 @@ vi.mock('../../factory', async () => {
 
 import { useRun } from '../../factory'
 import { createDocument } from '../../model/defaults'
+import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { drawing, idOf } from '../../ui/states/testkit'
 import { invalidate } from '../bridge'
 import { noteGraphicsRestored } from '../stageSurface'
 import { stageFrame } from './frame'
-import { LegendPlate } from './LegendPlate'
+import { LegendPlate, PicturePlate } from './LegendPlate'
 import { newPlateHold, plateHoldDrawn, plateHoldLeast } from './plateLayout'
 import { setLegendCorner, textBoxesOf } from './stageText'
 
@@ -66,12 +71,22 @@ let root: ReconcilerRoot<HTMLCanvasElement>
 let store: RootStore
 let time = 0
 let printed: string[] = []
+/** How far down the plate each word was printed, the last time it was. */
+const printedAt = new Map<string, number>()
+/** How many outlines were filled: the marks of the states are the only ones that no sign is. */
+let filled = 0
 
-/** A 2D context that measures six pixels a letter, notes the words printed and takes every other call. */
+/** A 2D context that measures six pixels a letter, notes the words printed and the outlines filled, and takes every other call. */
 function standIn(): CanvasRenderingContext2D {
   const own: Record<string, unknown> = {
     measureText: (text: string) => ({ width: text.length * 6, actualBoundingBoxAscent: 8 }),
-    fillText: (text: string) => printed.push(text),
+    fillText: (text: string, _x: number, y: number) => {
+      printed.push(text)
+      printedAt.set(text, y)
+    },
+    fill: (outline?: unknown) => {
+      if (outline !== undefined) filled += 1
+    },
   }
   return new Proxy(own, {
     get: (target, name: string) => (name in target ? target[name] : () => {}),
@@ -108,10 +123,10 @@ function size(): { width: number; height: number } {
   return { width: uniforms.size.value.x, height: uniforms.size.value.y }
 }
 
-async function mount(): Promise<void> {
-  act(() => useDoc.getState().setDocument(createDocument('legend')))
+async function mount(doc: ArchDocument = createDocument('legend'), plate = <LegendPlate />): Promise<void> {
+  act(() => useDoc.getState().setDocument(doc))
   act(() => {
-    store = root.render(<LegendPlate />)
+    store = root.render(plate)
   })
   // The fonts are "loaded" at once, and the plate forgets what it painted before them.
   await act(async () => {
@@ -156,6 +171,7 @@ describe('the legend\'s plate with what work waits for', () => {
     stage.hidden = false
     stage.signs = null
     stage.time = 0
+    stage.shapes = new Map()
     const context = standIn()
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => context as never)
     Object.defineProperty(document, 'fonts', { configurable: true, value: { load: () => Promise.resolve([]) } })
@@ -481,6 +497,191 @@ describe('the legend\'s plate with what work waits for', () => {
     setLegendCorner('bottomLeft')
     expect(await paintedAnew()).toEqual(expect.arrayContaining(SIGNS))
     expect(plateMesh().visible).toBe(true)
+  })
+
+  describe('with the key to the states of the shapes', () => {
+    /** Two planned shapes, a built one and one with no state. */
+    const stated = (): ArchDocument => drawing(['planned', 'built', undefined, 'planned'])
+    /** What the block says of them: its name, then each word with how many shapes have it. */
+    const KEY = ['States', 'planned', '2', 'built', '1']
+    /** The plate with nothing but that block: its padding and three rows. */
+    const KEY_HEIGHT = 8 * 2 + 3 * ROW
+
+    beforeEach(() => {
+      filled = 0
+    })
+
+    afterEach(() => {
+      act(() => {
+        useUI.getState().setAppMode('factory')
+        useUI.setState({ shownNodeIds: null })
+      })
+      setLegendCorner('bottomLeft')
+    })
+
+    it('is not there for a drawing with no state: nothing is made in Basic, and the legend of a run says what it said', async () => {
+      act(() => useUI.getState().setAppMode('basic'))
+      await mount(drawing([undefined, undefined]), <PicturePlate />)
+      expect(state().scene.children).toEqual([])
+      act(() => useUI.getState().setAppMode('factory'))
+      const words = await paintedAnew()
+      expect(words.slice(0, 5)).toEqual([...SIGNS, 'closed', 'every place taken'])
+      expect(words.slice(5).join(' ')).toBe(SAYS)
+    })
+
+    it('is the whole plate in a picture of Basic, and not on the stage a person works on: a mark, the word and how many', async () => {
+      act(() => useUI.getState().setAppMode('basic'))
+      useUI.getState().setPresenting(false)
+      await mount(stated(), <PicturePlate />)
+      expect(plateMesh().visible).toBe(false)
+      act(() => useUI.getState().setExporting(true))
+      expect(await paintedAnew()).toEqual(KEY)
+      expect(filled).toBe(2)
+      const { width, height } = size()
+      expect(height).toBe(KEY_HEIGHT)
+      expect(textBoxesOf('legend')).toEqual([{ x: 16, y: 600 - 16 - height, width, height }])
+    })
+
+    it('is the last block under the legend of a run, and the whole plate of a picture that is taken without the run', async () => {
+      await mount(stated(), <PicturePlate />)
+      const words = await paintedAnew()
+      expect(words.slice(0, 3)).toEqual(SIGNS)
+      expect(words.slice(-KEY.length)).toEqual(KEY)
+      stage.hidden = true
+      expect(await paintedAnew()).toEqual(KEY)
+      expect(size().height).toBe(KEY_HEIGHT)
+    })
+
+    it('has eight rows, and one line that counts the states that have none', async () => {
+      act(() => useUI.getState().setAppMode('basic'))
+      const words = Array.from({ length: 11 }, (_, at) => `stage ${String.fromCharCode(97 + at)}`)
+      await mount(drawing(words), <PicturePlate />)
+      filled = 0
+      expect(await paintedAnew()).toEqual(['States', ...words.slice(0, 8).flatMap((word) => [word, '1']), 'and 3 more'])
+      expect(filled).toBe(8)
+    })
+
+    it('counts the shapes that the picture draws: not those of a hidden layer, nor those that are not shown', async () => {
+      act(() => useUI.getState().setAppMode('basic'))
+      const doc = stated()
+      await mount(doc, <PicturePlate />)
+      act(() => useUI.setState({ shownNodeIds: [idOf(doc, 'Shape 2'), idOf(doc, 'Shape 3')] }))
+      expect(await paintedAnew()).toEqual(['States', 'built', '1'])
+      act(() => useUI.setState({ shownNodeIds: [idOf(doc, 'Shape 3')] }))
+      expect(await paintedAnew()).toEqual([])
+      expect(plateMesh().visible).toBe(false)
+      act(() => useUI.setState({ shownNodeIds: null }))
+      // No shape with a state is on a layer that is shown: Basic has no plate at all.
+      act(() => useDoc.getState().setDocument({ ...doc, layers: doc.layers.map((layer) => ({ ...layer, visible: false })) }))
+      expect(await paintedAnew()).toEqual([])
+      expect(state().scene.children).toEqual([])
+    })
+
+    it('goes where the plate goes: to the top right in a slide of a story, and into no corner of a film of a movie', async () => {
+      act(() => useUI.getState().setAppMode('basic'))
+      useUI.getState().setPresenting(false)
+      useUI.getState().setExporting(true)
+      setLegendCorner('topRight')
+      await mount(stated(), <PicturePlate />)
+      expect(await paintedAnew()).toEqual(KEY)
+      const { width, height } = size()
+      expect(textBoxesOf('legend')).toEqual([{ x: 800 - 16 - width, y: 16, width, height }])
+      setLegendCorner('none')
+      expect(await paintedAnew()).toEqual([])
+      expect(plateMesh().visible).toBe(false)
+    })
+
+    it('is not laid on a shape of a picture where another corner is clear, keeps its corner once the run of a clip moves, and stands where it is told for an audience', async () => {
+      act(() => useUI.getState().setAppMode('basic'))
+      useUI.getState().setPresenting(false)
+      const under = new Map([['a shape', { x: 100, y: 540, width: 60, height: 40 }]])
+      stage.shapes = under
+      stage.time = 1500
+      await mount(stated(), <PicturePlate />)
+      act(() => useUI.getState().setExporting(true))
+      await paintedAnew()
+      const { width, height } = size()
+      const atLeft = [{ x: 16, y: 600 - 16 - height, width, height }]
+      const atRight = [{ x: 800 - 16 - width, y: 600 - 16 - height, width, height }]
+      expect(textBoxesOf('legend')).toEqual(atRight)
+      // Another drawing of the same moment, framed so that the corner is clear: the plate is where it is told.
+      stage.shapes = new Map()
+      frame()
+      expect(textBoxesOf('legend')).toEqual(atLeft)
+      stage.shapes = under
+      frame()
+      expect(textBoxesOf('legend')).toEqual(atRight)
+      // A capture frames its camera as the drawing begins, after the plate was placed: it is placed once more for that drawing.
+      stage.shapes = new Map()
+      draw()
+      expect(textBoxesOf('legend')).toEqual(atLeft)
+      stage.shapes = under
+      draw()
+      expect(textBoxesOf('legend')).toEqual(atRight)
+      // The run moves on, so this is a clip: the plate keeps its corner, also when the shape has gone from under the other.
+      stage.time = 1500.8
+      stage.shapes = new Map()
+      frame()
+      expect(textBoxesOf('legend')).toEqual(atRight)
+      // The next picture looks anew.
+      act(() => useUI.getState().setExporting(false))
+      frame()
+      act(() => useUI.getState().setExporting(true))
+      frame()
+      expect(textBoxesOf('legend')).toEqual(atLeft)
+      act(() => useUI.getState().setExporting(false))
+      stage.shapes = under
+      act(() => useUI.getState().setPresenting(true))
+      frame()
+      expect(textBoxesOf('legend')).toEqual(atLeft)
+    })
+
+    it('takes a corner of its own in each slide of a story, at the top', async () => {
+      act(() => useUI.getState().setAppMode('basic'))
+      useUI.getState().setPresenting(false)
+      useUI.getState().setExporting(true)
+      setLegendCorner('topRight')
+      stage.shapes = new Map([['a shape', { x: 700, y: 30, width: 60, height: 40 }]])
+      await mount(stated(), <PicturePlate />)
+      await paintedAnew()
+      const { width, height } = size()
+      expect(textBoxesOf('legend')).toEqual([{ x: 16, y: 16, width, height }])
+      stage.shapes = new Map()
+      frame()
+      expect(textBoxesOf('legend')).toEqual([{ x: 800 - 16 - width, y: 16, width, height }])
+    })
+
+    it('leaves a plate that has no such block in the corner it is told, whatever lies there', async () => {
+      useUI.getState().setPresenting(false)
+      useUI.getState().setExporting(true)
+      stage.shapes = new Map([['a shape', { x: 100, y: 540, width: 60, height: 40 }]])
+      await mount(drawing([undefined, undefined]), <PicturePlate />)
+      await paintedAnew()
+      const { width, height } = size()
+      expect(textBoxesOf('legend')).toEqual([{ x: 16, y: 600 - 16 - height, width, height }])
+    })
+
+    it('keeps its place at the foot of the plate through a clip of a run that plays: the blank that the signs leave is above it', async () => {
+      useUI.getState().setPresenting(false)
+      await mount(stated(), <PicturePlate />)
+      /** How far above the foot of the plate the name of the block is printed. */
+      const aboveFoot = (): number => size().height - printedAt.get('States')!
+      stage.time = 1500
+      act(() => useUI.getState().setExporting(true))
+      frame()
+      draw()
+      const tall = size()
+      const before = aboveFoot()
+      // The run moves on and the signs go: the plate is as large as it was, and the block has not moved.
+      stage.time = 1500.8
+      stage.waits = { any: false, causes: [], shown: null, says: null, seen: SEEN }
+      printed = []
+      frame()
+      draw()
+      expect(printed).toEqual([...SIGNS, ...KEY])
+      expect(size()).toEqual(tall)
+      expect(aboveFoot()).toBe(before)
+    })
   })
 })
 

@@ -152,9 +152,10 @@ export function zoneContents(doc: Drawing, zone: NodeItem): NodeItem[] {
  * @param told a count of the work, for a caller that bounds it. A zone that moves is asked about every shape of
  *   its diagram: the count is told that many units the moment the zone joins the moves, before the zone is
  *   asked, and what the count throws ends the plan.
+ * @param stays shapes that go along with no zone, by id: they move only where `positions` names them.
  * @returns how far each shape travels, by id
  */
-export function planMoves(doc: Drawing, positions: Positions, told?: (units: number) => void): Map<ID, Vec2> {
+export function planMoves(doc: Drawing, positions: Positions, told?: (units: number) => void, stays?: ReadonlySet<ID>): Map<ID, Vec2> {
   const moves = new Map<ID, Vec2>()
   const all = told ? Object.keys(doc.nodes).length : 0
   const join = (node: NodeItem, delta: Vec2): void => {
@@ -174,7 +175,7 @@ export function planMoves(doc: Drawing, positions: Positions, told?: (units: num
     const delta = moves.get(queue[i])
     if (!zone || !delta || zone.kind !== 'zone') continue
     for (const inside of zoneContents(doc, zone)) {
-      if (moves.has(inside.id) || positions[inside.id] || !isNodeEditable(doc, inside)) continue
+      if (moves.has(inside.id) || positions[inside.id] || stays?.has(inside.id) || !isNodeEditable(doc, inside)) continue
       join(inside, delta)
       queue.push(inside.id)
     }
@@ -193,15 +194,21 @@ export function bendsThatTravel(edge: Pick<EdgeItem, 'source' | 'target' | 'wayp
   return a && b && a.x === b.x && a.z === b.z ? { points: edge.waypoints, by: a } : null
 }
 
+/** The bend points that travel under these moves, connector by connector: one walk of the connectors. */
+export function bendsUnder(edges: DiagramContent['edges'], moves: ReadonlyMap<ID, Vec2>): Array<{ points: Vec2[]; by: Vec2 }> {
+  return Object.values(edges).flatMap((edge) => bendsThatTravel(edge, moves) ?? [])
+}
+
 /**
  * Applies planned moves to a document draft.
  *
  * Everything it writes is written to three decimals, as a drag writes it. A move is planned as a distance, and a
  * position plus a distance is not the number that was asked for: 320 + (2.59 - 320) is 2.589999999999975. So what
  * the arrange maths decided ("2.59") is what the document gets, for the shapes that were sent somewhere and for
- * the ones a zone carries along.
+ * the ones a zone carries along. `travelling` is the bend points that travel, for a caller that walked the
+ * connectors already (`bendsUnder`).
  */
-export function applyMoves(draft: Pick<DiagramContent, 'nodes' | 'edges'>, moves: ReadonlyMap<ID, Vec2>): void {
+export function applyMoves(draft: Pick<DiagramContent, 'nodes' | 'edges'>, moves: ReadonlyMap<ID, Vec2>, travelling = bendsUnder(draft.edges, moves)): void {
   if (moves.size === 0) return
   for (const [id, delta] of moves) {
     const node = draft.nodes[id]
@@ -209,9 +216,7 @@ export function applyMoves(draft: Pick<DiagramContent, 'nodes' | 'edges'>, moves
     node.position.x = tidy(node.position.x + delta.x)
     node.position.z = tidy(node.position.z + delta.z)
   }
-  for (const edge of Object.values(draft.edges)) {
-    const bends = bendsThatTravel(edge, moves)
-    if (!bends) continue
+  for (const bends of travelling) {
     for (const point of bends.points) {
       point.x = tidy(point.x + bends.by.x)
       point.z = tidy(point.z + bends.by.z)

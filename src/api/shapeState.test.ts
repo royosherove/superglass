@@ -131,6 +131,25 @@ describe('the state of a shape, set by an operation', () => {
     expect(set.warnings).toEqual([`ops[0] (updateWhere): "set.state" is kept as "in review": ${why}`])
   })
 
+  it('no operation keeps a half of a pair of surrogates that stands without its other half, and each says so as of a control character; a whole pair is kept and nothing is said', () => {
+    const why = 'a state is one line of text, so a line break or a tab in it becomes a blank and a control character is taken out.'
+    const letter = made(0x1f600)
+    const [first, second] = letter.split('')
+    const added = applyOps(start(), [{ op: 'addShape', id: 'n', label: 'Scan', state: `re${first}ady` }])
+    expect(states(added.doc).n).toBe('ready')
+    expect(added.warnings).toEqual([`ops[0] (addShape): "state" is kept as "ready": ${why}`])
+    const updated = applyOps(start(), [{ op: 'updateShape', shapes: ['a', 'b'], state: `re${second}ady` }])
+    expect(states(updated.doc)).toMatchObject({ a: 'ready', b: 'ready' })
+    expect(updated.warnings).toEqual([`ops[0] (updateShape): "state" is kept as "ready": ${why}`])
+    const set = applyOps(start(), [{ op: 'updateWhere', shapes: {}, set: { state: `re${first}${made(0x200d)}${second}ady` } }])
+    expect(states(set.doc).a).toBe(`re${made(0x200d)}ady`)
+    expect(set.warnings).toEqual([`ops[0] (updateWhere): "set.state" is kept as ${JSON.stringify(`re${made(0x200d)}ady`)}: ${why}`])
+    const whole = applyOps(start(), [{ op: 'updateShape', shape: 'a', state: `re${letter}ady` }])
+    expect(states(whole.doc).a).toBe(`re${letter}ady`)
+    expect(whole.warnings).toEqual([])
+    expect(refusal(start(), [{ op: 'updateShape', shape: 'a', state: first }])).toContain('"state" must not be empty')
+  })
+
   it('says it once for an operation that works on every diagram of the document, and again for the next operation', () => {
     const outer = applyOps(start(), [{ op: 'createSubDiagram', shape: 'a', name: 'Inside' }]).doc
     const inner = applyOps(outer, [{ op: 'addShape', diagram: Object.keys(outer.diagrams ?? {})[0], label: 'Step' }]).doc
@@ -167,16 +186,17 @@ describe('the state of a shape, set by an operation', () => {
     }
   })
 
-  it('a state of 24 characters that ends in the first half of a pair is the same word at every door, and a file that is read again says nothing', () => {
-    const sent = `${'x'.repeat(STATE_MAX_LENGTH - 1)}${made(0xd83d)}`
+  it('a state of 24 characters that ends in the first half of a pair is the same word at every door, without the half, and a file that is read again says nothing', () => {
+    const kept = 'x'.repeat(STATE_MAX_LENGTH - 1)
+    const sent = `${kept}${made(0xd83d)}`
     const added = applyOps(start(), [{ op: 'addShape', id: 'n', label: 'Scan', state: sent }])
     const updated = applyOps(start(), [{ op: 'updateShape', shape: 'a', state: sent }])
     const set = applyOps(start(), [{ op: 'updateWhere', shapes: { label: 'Lint' }, set: { state: sent } }])
     const file = parseDocument(JSON.parse(serializeDocument(updated.doc)))
-    expect([states(added.doc).n, states(updated.doc).a, states(set.doc).a, states(file.doc).a]).toEqual([sent, sent, sent, sent])
-    expect([added.warnings, updated.warnings, set.warnings, file.warnings]).toEqual([[], [], [], []])
+    expect([states(added.doc).n, states(updated.doc).a, states(set.doc).a, states(file.doc).a]).toEqual([kept, kept, kept, kept])
+    expect([added.warnings.length, updated.warnings.length, set.warnings.length, file.warnings]).toEqual([1, 1, 1, []])
     expect(parseDocument(JSON.parse(serializeDocument(file.doc))).warnings).toEqual([])
-    const picked = applyOps(file.doc, [{ op: 'updateWhere', shapes: { state: sent }, set: { locked: true } }]).doc
+    const picked = applyOps(file.doc, [{ op: 'updateWhere', shapes: { state: kept }, set: { locked: true } }]).doc
     expect(Object.values(picked.nodes).filter((node) => node.locked).map((node) => node.id)).toEqual(['a'])
   })
 

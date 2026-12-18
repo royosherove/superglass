@@ -7,14 +7,19 @@ import { sourcesOf } from '../../testing/imports'
 
 /*
  * Which mark a shape wears, with which form, is said in one place (src/cornerMark/worn.ts). Held by the
- * sources of this folder: a file here that read the state of a shape, named a ready word or compared a form
- * with a text would answer that question a second time.
+ * sources of the folders that draw a mark, this one for the stage and the card "States" of the interface: a
+ * file there that read the state of a shape, named a ready word or compared a form with a text would answer
+ * that question a second time.
  */
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url))
 const textOf = (file: string): string => readFileSync(resolve(ROOT, file), 'utf8')
 
-const FOLDER = 'src/scene/cornerMarks'
+/** The folders that draw a mark, each with how many source files it has at the least and the file that asks the one place. */
+const FOLDERS: [folder: string, files: number, asks: string][] = [
+  ['src/scene/cornerMarks', 5, 'CornerMarks.tsx'],
+  ['src/ui/states', 2, 'rows.ts'],
+]
 const THE_ONE_PLACE = '../../cornerMark/worn'
 
 const TEXT = String.raw`['"\`]`
@@ -31,15 +36,15 @@ function answersAt(text: string): number[] {
   return [...new Set(lines)].sort((a, b) => a - b)
 }
 
-describe('the one place that says which mark a shape wears, held by the sources of the marks of the stage', () => {
-  it('no file of the folder reads a state, names a ready word or compares a form with a text', () => {
-    const files = sourcesOf(FOLDER)
-    expect(files.length).toBeGreaterThanOrEqual(5)
+describe('the one place that says which mark a shape wears, held by the sources of the folders that draw a mark', () => {
+  it.each(FOLDERS)('no file of %s reads a state, names a ready word or compares a form with a text', (folder, least) => {
+    const files = sourcesOf(folder)
+    expect(files.length).toBeGreaterThanOrEqual(least)
     expect(files.flatMap((file) => answersAt(textOf(file)).map((line) => `${file}:${line}`))).toEqual([])
   })
 
-  it('a shape hands the folder the mark that the one place gave it', () => {
-    expect(sourcesOf(FOLDER).filter((file) => textOf(file).includes(`from '${THE_ONE_PLACE}'`))).toContain(`${FOLDER}/CornerMarks.tsx`)
+  it.each(FOLDERS)('%s is handed its marks by the one place', (folder, _least, asks) => {
+    expect(sourcesOf(folder).filter((file) => textOf(file).includes(`from '${THE_ONE_PLACE}'`))).toContain(`${folder}/${asks}`)
   })
 
   it.each([

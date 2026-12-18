@@ -455,3 +455,90 @@ describe('a line by hand that lies still before an end', () => {
     expect(freehandRun('a', WAY, 0, 400, 1, undefined, still)).toEqual(freehandRun('a', WAY, 0, 400, 1))
   })
 })
+
+describe('a strand by hand on the trunk of its cable', () => {
+  const SEED = 'c-first'
+  /** On a trunk the second pass stands a third as far off the first as beside it: half a unit at the most. */
+  const NEAR = 1 / 3
+  /** A level strand along x on the line z, with what its cable says of it. The trunk lies between x = 150 and x = 450. */
+  function strand(id: string, fromX: number, toX: number, z: number): { id: string; way: Vec3[]; cable: { seed: string; lane: number; turned: boolean; from: number; to: number } } {
+    const turned = toX < fromX
+    const from = Math.abs((turned ? 450 : 150) - fromX)
+    return { id, way: [{ x: fromX, y: 0, z }, { x: toX, y: 0, z }], cable: { seed: SEED, lane: z / 4, turned, from, to: from + 300 } }
+  }
+  const FIRST = strand('c-first', 0, 600, 0)
+  const SECOND = strand('c-second', -50, 700, 4)
+  const BACK = strand('c-back', 650, 0, 8)
+  const STRANDS = [FIRST, SECOND, BACK]
+
+  /** How far the line of a strand stands off its way at a place x, toward +z. */
+  function offAt({ id, way, cable }: typeof FIRST, x: number, pass: 1 | 2 = 1): number {
+    const station = Math.abs(x - way[0].x)
+    return freehandRun(id, way, station, station + 1, pass, undefined, undefined, cable)[0].z - way[0].z
+  }
+
+  it('has the push of the knots of its cable, counted from where the trunk begins: the same for every strand at the same place', () => {
+    for (const pass of [1, 2] as const) {
+      expect(offAt(FIRST, 150, pass)).toBeCloseTo(knot(SEED, 0, pass, NEAR), 9)
+      expect(offAt(FIRST, 250, pass)).toBeCloseTo(knot(SEED, 1, pass, NEAR), 9)
+      expect(offAt(FIRST, 400, pass)).toBeCloseTo(knot(SEED, 2, pass, NEAR) + (knot(SEED, 3, pass, NEAR) - knot(SEED, 2, pass, NEAR)) * eased(0.5), 9)
+      for (let x = 150; x <= 450; x += 12.5) expect(offAt(SECOND, x, pass)).toBeCloseTo(offAt(FIRST, x, pass), 9)
+    }
+    // The pen does push there: the row holds something.
+    expect(Math.max(...[150, 250, 350, 450].map((x) => Math.abs(offAt(FIRST, x))))).toBeGreaterThan(0.3)
+  })
+
+  it('is pushed to the side of its neighbours where it runs against the trunk', () => {
+    for (const pass of [1, 2] as const) for (let x = 150; x <= 450; x += 12.5) expect(offAt(BACK, x, pass)).toBeCloseTo(offAt(FIRST, x, pass), 9)
+  })
+
+  it('is the line of its connector alone, to the bit, up to 40 before the trunk and from 40 after it', () => {
+    for (const { id, way, cable } of STRANDS) {
+      const length = Math.abs(way[1].x - way[0].x)
+      for (const pass of [1, 2] as const) {
+        for (const [from, to] of [[0, cable.from - 40], [cable.to + 40, length]]) {
+          expect(freehandRun(id, way, from, to, pass, undefined, undefined, cable)).toEqual(freehandRun(id, way, from, to, pass))
+        }
+      }
+    }
+    // And on the trunk it is another line than the connector's own.
+    expect(offAt(SECOND, 300)).not.toBeCloseTo(freehandRun(SECOND.id, SECOND.way, 350, 351, 1)[0].z - 4, 3)
+  })
+
+  it('comes from its own push to that of its cable, and back, without a step and without a kink', () => {
+    for (const strand of STRANDS) {
+      for (const [from, to] of [[90, 170], [430, 510]]) {
+        const offs: number[] = []
+        for (let x = from; x <= to; x += 0.25) offs.push(offAt(strand, x))
+        const steps = offs.slice(1).map((off, i) => off - offs[i])
+        // The steepest that the ease of 40 can be between two pushes 6 apart, beside the ease between two knots.
+        expect(Math.max(...steps.map(Math.abs))).toBeLessThan(0.08)
+        expect(Math.max(...steps.slice(1).map((step, i) => Math.abs(step - steps[i])))).toBeLessThan(0.004)
+      }
+    }
+  })
+
+  it('has its second pass within half a unit of its first on the trunk', () => {
+    const apart = (strand: typeof FIRST, x: number): number => Math.abs(offAt(strand, x, 2) - offAt(strand, x, 1))
+    for (const strand of STRANDS) {
+      const onTrunk = Array.from({ length: 121 }, (_, i) => apart(strand, 150 + i * 2.5))
+      expect(Math.max(...onTrunk)).toBeLessThanOrEqual(0.5 + 1e-9)
+      // One line gone over twice still: somewhere the two passes stand apart.
+      expect(Math.max(...onTrunk)).toBeGreaterThan(0.05)
+    }
+  })
+
+  it('never stands further off its way than runAmp', () => {
+    for (const strand of STRANDS) for (const pass of [1, 2] as const) for (let x = 2.5; x < 600; x += 2.5) expect(Math.abs(offAt(strand, x, pass))).toBeLessThanOrEqual(runAmp)
+  })
+
+  it.each([
+    ['has no length', { from: 200, to: 200 }],
+    ['ends before it begins', { from: 300, to: 200 }],
+    ['has a number that is not finite', { from: Number.NaN, to: 400 }],
+    ['has no end', { from: 200, to: Number.POSITIVE_INFINITY }],
+  ])('is the line of its connector alone where the trunk %s', (_, trunk) => {
+    const whole = freehandRun(FIRST.id, FIRST.way, 0, 600, 1, undefined, undefined, { ...FIRST.cable, ...trunk })
+    expect(whole).toEqual(freehandRun(FIRST.id, FIRST.way, 0, 600, 1))
+  })
+})

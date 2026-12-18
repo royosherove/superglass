@@ -350,6 +350,20 @@ describe('shape edits', () => {
     }
   })
 
+  it('keeps no half of a pair of surrogates that stands without its other half in a state, as a saved drawing reads it again; a whole pair is kept', () => {
+    const letter = String.fromCodePoint(0x1f600)
+    const [first, second] = letter.split('')
+    setNodeState(['a'], `re${first}ady`)
+    expect(doc().nodes.a.state).toBe('ready')
+    setNodeState(['b'], `${second}re${letter}ady${first}`)
+    expect(doc().nodes.b.state).toBe(`re${letter}ady`)
+    const file = parseDocument(JSON.parse(serializeDocument(doc())))
+    expect([file.doc.nodes.a.state, file.doc.nodes.b.state]).toEqual(['ready', `re${letter}ady`])
+    expect(file.warnings).toEqual([])
+    setNodeState(['c'], first)
+    expect('state' in doc().nodes.c).toBe(false)
+  })
+
   it('files no undo step where no shape changes: the same word again, or none for shapes that have none', () => {
     setNodeState(['a', 'b'], 'built')
     expect(pastLength()).toBe(1)
@@ -379,8 +393,8 @@ describe('shape edits', () => {
     }
   })
 
-  it('writes a state of 24 characters that ends in the first half of a pair as a saved drawing reads it again, and no longer text', () => {
-    const longest = `${'x'.repeat(STATE_MAX_LENGTH - 1)}${String.fromCharCode(0xd83d)}`
+  it('writes a state of 24 characters that ends in a pair of surrogates as a saved drawing reads it again, and no longer text', () => {
+    const longest = `${'x'.repeat(STATE_MAX_LENGTH - 2)}${String.fromCodePoint(0x1f600)}`
     setNodeState(['a'], longest)
     expect(doc().nodes.a.state).toBe(longest)
     const file = parseDocument(JSON.parse(serializeDocument(doc())))

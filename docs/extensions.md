@@ -82,7 +82,7 @@ What is built in cannot be switched off or taken out ("Build is built in and can
     superglass extension list
     superglass extension show x-costs
     superglass extension contract view
-    superglass extension try costs.superglass-ext.json --diagram "Ticket to merged pull request"
+    superglass extension try costs.superglass-ext.json --diagram ticket-line
     superglass extension add costs.superglass-ext.json
     superglass extension off x-costs
     superglass extension on x-costs

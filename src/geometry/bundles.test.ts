@@ -1,35 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { checkDocument } from '../api/check'
 import { renderSvg } from '../export/svg'
-import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
+import { createLayer, createNode } from '../model/defaults'
 import { reversedEdge, reversedInPlace } from '../model/reverse'
 import type { ArchDocument, EdgeItem } from '../model/types'
-import { CABLE_STRANDS, cableDrawing } from '../testing/cableDrawing'
-import { CABLE, withCables } from './bundles'
+import { CABLE_STRANDS, cableDrawing, cableRows as rows } from '../testing/cableDrawing'
+import { CABLE, cableOf, withCables } from './bundles'
 import type { CableHands } from './bundles'
 import { dragOfShapes, getRoutes, laysCable } from './routing'
-
-/**
- * Two zones `way` apart with `count` shapes each, a row of one against a row of the other, 100 apart down the
- * zones, and a curved connector `c<i>` from each shape `w<i>` of the first zone to its like `e<i>` in the second.
- * `change` may turn the drawing before it is routed.
- */
-function rows(count: number, way: number, change?: (doc: ArchDocument) => void): ArchDocument {
-  const doc = createDocument('Rows')
-  const layerId = doc.layers[0].id
-  const depth = count * 100 + 60
-  doc.nodes.west = createNode({ id: 'west', layerId, kind: 'zone', x: 0, z: 0, label: '', size: { width: 280, depth } })
-  doc.nodes.east = createNode({ id: 'east', layerId, kind: 'zone', x: way + 280, z: 0, label: '', size: { width: 280, depth } })
-  for (let i = 0; i < count; i++) {
-    const z = (i - (count - 1) / 2) * 100
-    doc.nodes[`w${i}`] = createNode({ id: `w${i}`, layerId, kind: 'box', x: 0, z, label: '', size: { width: 120, depth: 60 } })
-    doc.nodes[`e${i}`] = createNode({ id: `e${i}`, layerId, kind: 'box', x: way + 280, z, label: '', size: { width: 120, depth: 60 } })
-    doc.edges[`c${i}`] = createEdge({ id: `c${i}`, source: `w${i}`, target: `e${i}`, routing: 'curved' })
-  }
-  doc.settings.bundles = true
-  change?.(doc)
-  return doc
-}
 
 /** The same drawing without the setting: what the router alone draws. */
 function alone(doc: ArchDocument): ArchDocument {
@@ -170,7 +148,7 @@ describe('what is a strand and what is not', () => {
   it('a curve that the router led round a shape, and the band of a Sankey, stay as they are', () => {
     const doc = rows(4, 600)
     const own = getRoutes(alone(doc))
-    const hands: CableHands = { blocks: () => false, along: (_edge, was, samples) => ({ ...was, samples }) }
+    const hands: CableHands = { blocks: () => false, along: (_edge, was, samples) => ({ ...was, samples }), around: {} }
     const round = new Map(own).set('c0', { ...own.get('c0')!, points: [own.get('c0')!.points[0], { x: 300, y: 0, z: -200 }, own.get('c0')!.points[1]] })
     const band = new Map(own).set('c0', { ...own.get('c0')!, reach: 6 })
     for (const routes of [round, band]) {
@@ -279,5 +257,56 @@ describe('where no cable is laid', () => {
     for (const id of ['c1', 'c2', 'c3']) expect(getRoutes(doc).get(id)!.samples).toEqual(getRoutes(free).get(id)!.samples)
     expect(strandsOf(rows(3, 600))).toHaveLength(3)
     expect(strandsOf(rows(3, 600, inTheWay(3)))).toEqual([])
+  })
+})
+
+describe('what a strand says of its cable', () => {
+  /** How far along a line, as seen from above, its sample of a number lies. */
+  const aboveAt = (samples: readonly { x: number; z: number }[], sample: number): number => samples.slice(1, sample + 1).reduce((sum, p, i) => sum + Math.hypot(p.x - samples[i].x, p.z - samples[i].z), 0)
+
+  it('names the cable by the least id of its connectors, the lane of the strand, whether it runs against the trunk, and where the trunk lies along it', () => {
+    const routes = getRoutes(cableDrawing(true))
+    const said = CABLE_STRANDS.map((id) => cableOf(routes.get(id)!))
+    expect(said.map((cable) => cable?.seed)).toEqual(['like1', 'like1', 'like1'])
+    // The first area is the one with the lesser id, East: the trunk runs from it, and the lanes are counted across it.
+    expect(said.map((cable) => cable?.lane)).toEqual([2, 1, 0])
+    expect(said.map((cable) => cable?.turned)).toEqual([true, true, false])
+    // The trunk of this drawing lies between 300 and 460: there a strand has the two samples of its lane.
+    CABLE_STRANDS.forEach((id, i) => {
+      const { samples } = routes.get(id)!
+      const first = samples.findIndex((p) => p.x > 299 && p.x < 461)
+      expect(said[i]?.from).toBeCloseTo(aboveAt(samples, first), 6)
+      expect(said[i]?.to).toBeCloseTo(aboveAt(samples, first + 1), 6)
+      // Every strand has the whole trunk: about the 160 between the two fans.
+      expect(said[i]!.to - said[i]!.from).toBeCloseTo(said[0]!.to - said[0]!.from, 6)
+      expect(Math.abs(said[i]!.to - said[i]!.from - 160)).toBeLessThan(1)
+    })
+  })
+
+  it('says one seed and the lanes 11 to 0 of a cable of twelve, in the order of the gates across the trunk', () => {
+    const routes = getRoutes(rows(12, 2000))
+    const said = Array.from({ length: 12 }, (_, i) => cableOf(routes.get(`c${i}`)!))
+    expect(new Set(said.map((cable) => cable?.seed))).toEqual(new Set(['c0']))
+    expect(said.map((cable) => cable?.lane)).toEqual([11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0])
+  })
+
+  it('says nothing of a connector in no cable, of the route that the router led for a strand, or of a drawing without the setting', () => {
+    const doc = cableDrawing(true)
+    const routes = getRoutes(doc)
+    expect(cableOf(routes.get('unlike')!)).toBeUndefined()
+    expect(cableOf(routes.get('square')!)).toBeUndefined()
+    for (const route of getRoutes(alone(doc)).values()) expect(cableOf(route)).toBeUndefined()
+  })
+
+  it('says the same of the same strand again, and anew where a strand with a lesser id joins the cable', () => {
+    const routes = getRoutes(rows(4, 600))
+    expect(cableOf(getRoutes(rows(4, 600)).get('c1')!)).toEqual(cableOf(routes.get('c1')!))
+    const lesser = (doc: ArchDocument): void => {
+      const { c3, ...rest } = doc.edges
+      doc.edges = { ...rest, a3: { ...c3, id: 'a3' } }
+    }
+    const renamed = getRoutes(rows(4, 600, lesser))
+    expect(cableOf(renamed.get('c1')!)?.seed).toBe('a3')
+    expect(cableOf(routes.get('c1')!)?.seed).toBe('c0')
   })
 })

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { keyWord, registerCommands, unregisterCommands } from '../../commands/registry'
+import { keyWord, registerCommands, shortcutLabel, unregisterCommands } from '../../commands/registry'
 import { sankeyLaid } from '../../geometry/sankeyLaid'
-import { createDocument } from '../../model/defaults'
+import { createDocument, createNode } from '../../model/defaults'
 import { patchedSankey, withSankey } from '../../model/sankey'
 import { BUDGET, budget, withSankeyOf } from '../../model/testing/sankeys'
 import type { Link } from '../../model/testing/sankeys'
@@ -9,7 +9,8 @@ import { markOf } from '../../model/testing/unseenMarks'
 import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { AMOUNT_COMMAND, amountKey, sankeyPickNow, sankeyPickSays } from './sankeyPicked'
+import { holdsDiagram, LOCKED_SHAPE } from './hints'
+import { AMOUNT_COMMAND, amountKey, barStood, sankeyPickNow, sankeyPickSays } from './sankeyPicked'
 
 /** The budget counted in a unit. */
 function budgetIn(unit: string, links: readonly Link[] = BUDGET): ArchDocument {
@@ -24,6 +25,9 @@ const whole = (doc: ArchDocument) => sankeyPickSays(doc, picked(Object.keys(doc.
 
 /** The budget without what goes to Fun and to Spending: Budget takes in 100 and sends on 80. */
 const KEEPS_20 = BUDGET.filter(([, to]) => to !== 'Fun' && to !== 'Spending')
+
+/** The command that opens the diagram inside a shape. */
+const OPEN = 'diagram.open'
 
 describe('what the status line says of a picked band, bar and Sankey', () => {
   it('says a picked band by its two bars, its amount and its share of what the bar it reaches takes in', () => {
@@ -201,5 +205,94 @@ describe('how often a pick asks the laid Sankey', () => {
       expect(amountKey()).toBe(keyWord('Enter'))
       expect(sankeyPickNow()).toBe(`“Salary” to “Budget”: $80, 80% of what “Budget” takes in. ${keyWord('Enter')} changes the amount.`)
     })
+
+    it('says after the amounts of a picked bar that it is locked, and says them alone again when it is unlocked', () => {
+      useDoc.getState().setDocument(budgetIn('$', KEEPS_20))
+      useUI.getState().select({ nodeIds: ['Budget'] })
+      expect(sankeyPickNow()).toBe('“Budget”: takes in $100, sends on $80. $20 goes no further.')
+      useDoc.getState().updateNodes(['Budget'], { locked: true })
+      expect(sankeyPickNow()).toBe('“Budget”: takes in $100, sends on $80. $20 goes no further. This shape is locked: it stays where it is.')
+      useDoc.getState().updateNodes(['Budget'], { locked: false })
+      expect(sankeyPickNow()).toBe('“Budget”: takes in $100, sends on $80. $20 goes no further.')
+    })
+
+    it('says after the amounts of a picked bar the way into the diagram inside it, by the key that opens it now, and of a locked one the lock', () => {
+      useDoc.getState().setDocument(budgetIn('$', KEEPS_20))
+      useUI.getState().select({ nodeIds: ['Rent'] })
+      useDoc.getState().createSubDiagram('Rent')
+      expect(sankeyPickNow()).toBe('“Rent”: takes in $30. Open the diagram inside it from the View menu. Drag to move it, press Enter for its options.')
+      registerCommands([{ id: OPEN, title: 'Open the diagram inside', group: 'View', keys: ['Mod+Enter'], run: () => {} }])
+      try {
+        expect(sankeyPickNow()).toBe(`“Rent”: takes in $30. Press ${shortcutLabel(OPEN)} to open the diagram inside it. Drag to move it, press Enter for its options.`)
+        useDoc.getState().updateNodes(['Rent'], { locked: true })
+        expect(sankeyPickNow()).toBe(`“Rent”: takes in $30. ${LOCKED_SHAPE.join(' ')}`)
+      } finally {
+        unregisterCommands([OPEN])
+      }
+    })
+
+    it('says nothing after the amounts of a band whose bars are locked, and nothing new of a locked shape that is no bar', () => {
+      useDoc.getState().setDocument(budgetIn('$', KEEPS_20))
+      useDoc.getState().updateNodes(['Salary', 'Budget'], { locked: true })
+      useUI.getState().select({ edgeIds: ['e-Salary-Budget'] })
+      expect(sankeyPickNow()).toBe('“Salary” to “Budget”: $80, 80% of what “Budget” takes in.')
+      const plain = createDocument('Plain')
+      plain.nodes.Plain = { ...createNode({ id: 'Plain', layerId: plain.layers[0].id, x: 0, z: 0, label: 'Plain' }), locked: true }
+      useDoc.getState().setDocument(plain)
+      useUI.getState().select({ nodeIds: ['Plain'] })
+      expect(sankeyPickNow()).toBeNull()
+    })
+  })
+})
+
+describe('what the status line says after the amounts of a picked bar', () => {
+  const doc = budgetIn('$', KEEPS_20)
+  const after = (drawing: ArchDocument, id: ID, stood: readonly string[]) => sankeyPickSays(drawing, picked([id]), undefined, sankeyLaid, stood)
+  /** A bar that takes in 1.2M and sends on 1M of a unit of twelve letters, the most that a unit has. */
+  const wordy = budgetIn('megawatt hrs', [
+    ['Salary', 'Budget', 1_234_567],
+    ['Budget', 'Rent', 1_000_000],
+  ])
+
+  it('says what stood, whole where the line has room and else its first sentence', () => {
+    expect(after(doc, 'Rent', LOCKED_SHAPE)).toBe('“Rent”: takes in $30. This shape is locked: it stays where it is. Unlock it from the Edit menu to move or resize it.')
+    expect(after(doc, 'Budget', LOCKED_SHAPE)).toBe('“Budget”: takes in $100, sends on $80. $20 goes no further. This shape is locked: it stays where it is.')
+    expect(after(doc, 'Budget', holdsDiagram('Ctrl+Enter'))).toBe('“Budget”: takes in $100, sends on $80. $20 goes no further. Press Ctrl+Enter to open the diagram inside it.')
+    expect(after(doc, 'Budget', [])).toBe(bar(doc, 'Budget'))
+  })
+
+  it('says it of one bar alone: a band and a whole Sankey read as without it', () => {
+    expect(sankeyPickSays(doc, picked([], ['e-Salary-Budget']), undefined, sankeyLaid, LOCKED_SHAPE)).toBe(band(doc, 'e-Salary-Budget'))
+    expect(sankeyPickSays(doc, picked(Object.keys(doc.nodes)), undefined, sankeyLaid, LOCKED_SHAPE)).toBe(whole(doc))
+  })
+
+  it('cuts the name of the bar shorter before it leaves anything of the amounts out', () => {
+    const long = 'Household budget of the whole year and of the next one'
+    const named = budgetIn('$', KEEPS_20.map(([from, to, amount]): Link => [from === 'Budget' ? long : from, to === 'Budget' ? long : to, amount]))
+    expect(after(named, long, LOCKED_SHAPE)).toBe('“Household bu…”: takes in $100, sends on $80. $20 goes no further. This shape is locked: it stays where it is.')
+  })
+
+  it('then leaves out the last sentence of the amounts, which is the two amounts apart', () => {
+    expect(bar(wordy, 'Budget')).toBe('“Budget”: takes in 1.2M megawatt hrs, sends on 1M megawatt hrs. 234.6k megawatt hrs goes no further.')
+    expect(after(wordy, 'Budget', LOCKED_SHAPE)).toBe('“Budget”: takes in 1.2M megawatt hrs, sends on 1M megawatt hrs. This shape is locked: it stays where it is.')
+  })
+
+  it('says the amounts alone where the first sentence of what stood finds no room at all', () => {
+    expect(after(wordy, 'Budget', ['A sentence of sixty letters that no shape of the app says now.'])).toBe(bar(wordy, 'Budget'))
+  })
+
+  it('keeps every line within 120 letters', () => {
+    for (const stood of [LOCKED_SHAPE, holdsDiagram('Ctrl+Enter'), holdsDiagram(undefined)]) {
+      for (const [drawing, id] of [[doc, 'Budget'], [doc, 'Rent'], [wordy, 'Budget'], [wordy, 'Salary']] as const) expect(after(drawing, id, stood)!.length).toBeLessThanOrEqual(120)
+    }
+  })
+
+  it('reads what stood from the shape: the lock before the diagram, the diagram only where it can be opened, and nothing of a plain bar', () => {
+    expect(barStood(doc, 'Budget', 'Ctrl+Enter')).toEqual([])
+    const locked: ArchDocument = { ...doc, nodes: { ...doc.nodes, Budget: { ...doc.nodes.Budget, locked: true, explodesTo: 'inner' } } }
+    expect(barStood(locked, 'Budget', 'Ctrl+Enter')).toBe(LOCKED_SHAPE)
+    // A shape that names a diagram which the drawing does not hold has no way in.
+    const stray: ArchDocument = { ...doc, nodes: { ...doc.nodes, Budget: { ...doc.nodes.Budget, explodesTo: 'gone' } } }
+    expect(barStood(stray, 'Budget', 'Ctrl+Enter')).toEqual([])
   })
 })

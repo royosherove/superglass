@@ -1,4 +1,4 @@
-import { cleanText } from './line'
+import { cleanText, withoutLoneHalves } from './line'
 
 /**
  * The state of a shape (`NodeItem.state`): a short word of a person or an agent on where the shape stands. Any
@@ -20,14 +20,15 @@ export const READY_STATES = ['planned', 'built', 'tested', 'open', 'closed'] as 
  * byte-order mark, a soft hyphen, a filler, a mark of direction, a selector of a variant, a tag), by the
  * property with which Unicode names what is drawn as nothing.
  */
-const SAYS_NOTHING = /^[\s\p{Default_Ignorable_Code_Point}]*$/u
+export const SAYS_NOTHING = /^[\s\p{Default_Ignorable_Code_Point}]*$/u
 
 /**
- * A text as a drawing keeps it as a state: on one line, as a name is cleaned, with no space around it. A text
- * that says nothing is no state. It is not cut: how long a state may be is held by whoever takes it.
+ * A text as a drawing keeps it as a state: on one line, as a name is cleaned, with no half of a pair of
+ * surrogates whose other half is not beside it, and with no space around it. A text that says nothing is no
+ * state. It is not cut: how long a state may be is held by whoever takes it.
  */
 export function stateOf(written: string): string | undefined {
-  const state = cleanText(written, 'name').trim()
+  const state = withoutLoneHalves(cleanText(written, 'name')).trim()
   return SAYS_NOTHING.test(state) ? undefined : state
 }
 

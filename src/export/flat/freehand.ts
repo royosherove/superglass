@@ -199,7 +199,7 @@ export function connectorLineByHand(connector: Pick<FlatConnector, 'id' | 'dash'
   if (stretch === null) return null
   const path: PathCommand[] = []
   for (const pass of connector.dash === 'solid' && pen.passes === 2 ? ([1, 2] as const) : ([1] as const)) {
-    const drawn = planPolyline(freehandRun(connector.id, pen.way, stretch[0], stretch[1], pass, pen.pieces, pen.still))
+    const drawn = planPolyline(freehandRun(connector.id, pen.way, stretch[0], stretch[1], pass, pen.pieces, pen.still, pen.cable))
     if (drawn.length < 2) return null
     // One command at a time: a stroke may hold more commands than a call takes arguments.
     for (const command of polygon(drawn, false)) path.push(command)

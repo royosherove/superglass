@@ -1,6 +1,7 @@
 /**
- * What the two operations of a Sankey answer and refuse with (`setSankey`, `removeSankey` of src/api/ops.ts):
- * every sentence in one place.
+ * What the operations answer and refuse with where they make or change a Sankey or a band (`setSankey`,
+ * `removeSankey`, and `value` and `back` of `connect` and `updateConnector` in src/api/ops.ts): every sentence
+ * in one place.
  *
  * A link is a stranger's text. A sentence here says a name, and a unit that is no sign of money, only as
  * `sayShape` says a label (cut, in quotes that it cannot close, a mark that is not seen written out by its
@@ -9,6 +10,7 @@
  * operations gave, which shows what was sent cut and in quotes.
  */
 import { SANKEY_LIMITS, amountSaid, isMoneySign } from '../model/sankey'
+import { sankeyStyleDrawn } from '../model/sankeyStyle'
 import type { ID, NodeItem, Sankey } from '../model/types'
 import { quoted, sayShape } from './labelSaid'
 
@@ -56,11 +58,117 @@ export function sankeyMadeSaid(sankey: Sankey, held: { bars: number; bands: numb
   return most ? `${first} ${throughSaid(most, sankey.unit)}` : first
 }
 
-/** `setSankey` laid links onto one: what was added and how many amounts changed, or that nothing did. */
-export function sankeyLinksLaid(sankey: ID, laid: { bars: number; bands: number; changed: number }): string {
+/** What a sentence needs of a shape to name it. */
+type Named = Pick<NodeItem, 'id' | 'label'>
+
+/** `setSankey` laid links onto a Sankey that stands: what was added and how many amounts changed, each as a part of the sentence of the change. */
+export function linksLaidSaid(laid: { bars: number; bands: number; changed: number }): string[] {
   const added = [...(laid.bars > 0 ? [counted(laid.bars, 'bar')] : []), ...(laid.bands > 0 ? [counted(laid.bands, 'band')] : [])]
-  const parts = [...(added.length > 0 ? [`${added.join(' and ')} added`] : []), ...(laid.changed > 0 ? [`${counted(laid.changed, 'amount')} changed`] : [])]
-  return parts.length > 0 ? `Changed the Sankey ${sankey}: ${parts.join(', ')}.` : `The Sankey ${sankey} is as it was: every link says what its band carries.`
+  return [...(added.length > 0 ? [`${added.join(' and ')} added`] : []), ...(laid.changed > 0 ? [`${counted(laid.changed, 'amount')} changed`] : [])]
+}
+
+/** `replace` took away the bands that no link names, the bars that were left without a band, and the `others`: the connectors at those bars that were no bands of the Sankey. */
+export function unnamedRemovedSaid(gone: { bands: number; bars: number; others: number }): string[] {
+  const what = [...(gone.bands > 0 ? [counted(gone.bands, 'band')] : []), ...(gone.bars > 0 ? [counted(gone.bars, 'bar')] : [])]
+  if (what.length === 0) return []
+  return [`${what.join(' and ')} removed${gone.others > 0 ? ` with ${counted(gone.others, 'other connector')} at ${gone.bars === 1 ? 'it' : 'them'}` : ''}`]
+}
+
+/** What the record of a Sankey says now that it did not say before, each value as the record holds it. A unit is a stranger's text: said as `amountWith` says one. */
+export function recordSaid(was: Sankey, now: Sankey): string[] {
+  const said: string[] = []
+  if (now.unit !== was.unit) said.push(now.unit === undefined ? 'no unit' : `unit ${isMoneySign(now.unit) ? now.unit : quoted(now.unit)}`)
+  if (now.style !== was.style) said.push(`style ${now.style}`)
+  if (now.theme !== was.theme) said.push(`theme ${now.theme}`)
+  if (now.fall !== was.fall) said.push(`fall ${now.fall}`)
+  if (now.at.x !== was.at.x || now.at.z !== was.at.z) said.push(`at (${now.at.x}, ${now.at.z})`)
+  if (now.along !== was.along || now.across !== was.across) said.push(`size ${now.along} by ${now.across}`)
+  return said
+}
+
+/** The bars that were given a column, and the bars that stand in the column of their flows again. */
+export function columnsSaid(given: number, freed: number): string[] {
+  return [...(given > 0 ? [`${counted(given, 'bar')} given a column`] : []), ...(freed > 0 ? [`${counted(freed, 'bar')} back in the column of ${freed === 1 ? 'its' : 'their'} flows`] : [])]
+}
+
+/** How many bars stand elsewhere in their column: after a search of every column, or in the one column whose bars an order named. */
+export function orderSaid(moved: number, column: number | undefined): string[] {
+  if (moved === 0) return []
+  const stand = `${counted(moved, 'bar')} ${moved === 1 ? 'stands' : 'stand'} elsewhere`
+  return [column === undefined ? `order tidied, ${stand}` : `${stand} in column ${column}`]
+}
+
+/** A theme replaced colours that were set by hand on bars: how many, said where the app says it after the same colours are chosen there. */
+export function setByHandReplacedSaid(own: number): string[] {
+  return own > 0 ? [`${counted(own, 'colour')} set by hand ${own === 1 ? 'was' : 'were'} replaced.`] : []
+}
+
+/**
+ * What an operation says beside the change where the record now holds a style that this build does not draw
+ * yet: it is drawn as another, and the word is kept. `was`: the record before, where the Sankey stood.
+ */
+export function wordsKeptSaid(was: Sankey | undefined, now: Sankey): string[] {
+  const drawn = sankeyStyleDrawn(now.style)
+  return now.style !== undefined && now.style !== was?.style && drawn !== now.style ? [`This build draws the style "${now.style}" as "${drawn}"; the word is kept.`] : []
+}
+
+/** `setSankey` changed a Sankey that stands: the `parts` of what changed, or that nothing did; `linksAlone` where the operation sent links and nothing else. */
+export function sankeyChangedSaid(sankey: ID, parts: readonly string[], linksAlone: boolean): string {
+  if (parts.length > 0) return `Changed the Sankey ${sankey}: ${parts.join(', ')}.`
+  return `The Sankey ${sankey} is as it was: ${linksAlone ? 'every link says what its band carries' : 'it holds all of that already'}.`
+}
+
+/** How `sankeyChangedSaid` begins where something changed, and where nothing did. */
+const CHANGED_HEAD = /^Changed the Sankey [\w.:-]+: /
+const AS_IT_WAS_HEAD = /^The Sankey [\w.:-]+ is as it was: /
+/** The clause of `unnamedRemovedSaid`, whole. A count has seven digits at the most: no drawing holds more. */
+const UNNAMED_REMOVED = /^(?:(\d{1,7}) bands?)?(?: and )?(?:(\d{1,7}) bars?)? removed(?: with (\d{1,7}) other connectors? at (?:it|them))?$/
+const COUNT = '\\d{1,7}'
+const NUMBER = '-?\\d+(?:\\.\\d+)?(?:e[+-]?\\d+)?'
+/**
+ * Every other part of the sentence of a changed Sankey, whole, as `linksLaidSaid`, `recordSaid`, `columnsSaid`,
+ * `backsOpenedSaid` and `orderSaid` write them. A place and a tidied order are two parts each, and `unit ` is
+ * where a unit in quotes begins.
+ */
+const OTHER_PART = new RegExp(
+  `^(?:${[
+    `(?:${COUNT} bars?(?: and ${COUNT} bands?)?|${COUNT} bands?) added`,
+    `${COUNT} amounts? changed`,
+    'no unit',
+    'unit [^\\s",]{0,12}',
+    'style [a-z]+',
+    'theme [a-z]+',
+    `fall ${NUMBER}`,
+    `at \\(${NUMBER}`,
+    `${NUMBER}\\)`,
+    `size ${NUMBER} by ${NUMBER}`,
+    `${COUNT} bars? given a column`,
+    `${COUNT} bars? back in the column of (?:its|their) flows`,
+    `${COUNT} bands? (?:goes|go) back no more`,
+    'order tidied',
+    `${COUNT} bars? stands? elsewhere(?: in column ${COUNT})?`,
+  ].join('|')})$`,
+)
+
+/**
+ * What the sentence of a `setSankey` on a Sankey that stands says that `replace` took away: the counts that
+ * `unnamedRemovedSaid` was given, each nought where the sentence says no removal. Undefined for any other
+ * sentence. A text that somebody else wrote stands in quotes after the counts: nothing from the first quote on is read.
+ * The sentence is read as whole: an answer says it without its last full stop, so whoever hands one in knows that it ended.
+ * Undefined too where a part of it is none that the makers of this file write: a sentence that was cut and joined to other text.
+ */
+export function removedBySankeySentence(sentence: string): { bands: number; bars: number; others: number } | undefined {
+  const nothing = { bands: 0, bars: 0, others: 0 }
+  if (AS_IT_WAS_HEAD.test(sentence)) return nothing
+  const head = CHANGED_HEAD.exec(sentence)
+  if (!head) return undefined
+  const parts = sentence.slice(head[0].length).split('"')[0].split('. ')[0].replace(/\.$/, '').split(', ')
+  const removed = parts.filter((part) => part.includes('removed'))
+  if (!parts.every((part) => removed.includes(part) || OTHER_PART.test(part))) return undefined
+  if (removed.length === 0) return nothing
+  const counts = removed.length === 1 ? UNNAMED_REMOVED.exec(removed[0]) : null
+  if (!counts || (counts[1] === undefined && counts[2] === undefined)) return undefined
+  return { bands: Number(counts[1] ?? 0), bars: Number(counts[2] ?? 0), others: Number(counts[3] ?? 0) }
 }
 
 /** `removeSankey` that keeps the bars. */
@@ -117,6 +225,10 @@ export const linksLeftOut = (left: LinksLeftOut, of: number): string => `left ou
 /** Every link was left out: refused whole. */
 export const noLinkLaid = (left: LinksLeftOut): string => `none of the ${counted(left.count, 'link')} can be laid. ${leftOutSaid(left)}`
 
+/** With `replace` a link cannot be taken: refused whole, since what no link names is removed. */
+export const replaceNeedsEveryLink = (left: LinksLeftOut, of: number): string =>
+  `"replace" leaves the Sankey with the links of the operation alone, and ${left.count} of ${counted(of, 'link')} cannot be laid: nothing was changed. ${leftOutSaid(left)}`
+
 /** The links would leave the Sankey with more bands than it holds. */
 export const TOO_MANY_BANDS = `with these links the Sankey would hold more than ${SANKEY_LIMITS.bands} bands. Send fewer links, or make a second Sankey.`
 
@@ -134,3 +246,104 @@ export const linkNotTaken = (path: string): string => `"${path}" cannot be laid 
 
 /** The maker made no Sankey, and no link is at fault. */
 export const SANKEY_NOT_MADE = 'no Sankey can be made of these links.'
+
+/** Beside `sankey` an operation sent nothing to lay. */
+export const NOTHING_TO_LAY = 'beside "sankey" send "links", or what changes the Sankey: "unit", "style", "theme", "fall", "at", "size", "columns" or "order".'
+
+/** `id` beside `sankey`: an id is given to a new Sankey alone. */
+export const keepsItsId = (sankey: ID): string => `"id" names a new Sankey, and the Sankey ${sankey} keeps its id: leave "id" out, or leave "sankey" out to make a new one.`
+
+/** A field that changes a Sankey that stands, sent of a new one. */
+export const onlyBesideSankey = (field: string): string => `"${field}" changes a Sankey that stands: name that Sankey in "sankey", or leave "${field}" out of a new one.`
+
+/** `replace` without links. */
+export const REPLACE_NEEDS_LINKS = '"replace" needs "links": the Sankey is then left with those links alone.'
+
+/** The record cannot hold what an operation laid on it, each value within its own bound. */
+export const RECORD_NOT_LAID = 'the Sankey cannot hold that.'
+
+const LAST_COLUMN = SANKEY_LIMITS.columns - 1
+
+/** `columns` is no object. Nothing of what was sent is shown. */
+export const NO_COLUMNS = `"columns" must be an object like { "Rent": 2 }: a bar of this Sankey by its id or its label, and its column from 0 to ${LAST_COLUMN} or null. Null for all gives every bar back to its flows.`
+
+/** A column that is none. `bar` and `column` are what was sent, as `show` says them. */
+export const noColumn = (bar: string, column: string): string => `"columns" gives ${bar} ${column}: a column is a whole number from 0 to ${LAST_COLUMN}, or null for the column of its flows.`
+
+/** `columns` or `order` names what is no bar of the Sankey. `shown` is what was sent, as `show` says it. */
+export const noBarCalled = (path: string, shown: string, sankey: ID): string => `"${path}" ${shown} is no bar of the Sankey ${sankey}.`
+
+/** `columns` or `order` names one bar twice: its id. */
+export const barNamedTwice = (field: string, bar: ID): string => `"${field}" names the bar ${bar} twice.`
+
+/** `order` is neither the word nor a list of names. Nothing of what was sent is shown. */
+export const NO_ORDER = '"order" must be "tidy", or a list of bars of one column from the top, each by its id or its label.'
+
+/** `order` names more bars than the Sankey has. */
+export const orderNamesTooMany = (count: number, sankey: ID, bars: number): string => `"order" names ${counted(count, 'bar')}, and the Sankey ${sankey} has ${bars}.`
+
+/** `order` names bars of two columns: one bar of each, by its id. */
+export function orderOfSeveralColumns(one: { bar: ID; column: number }, other: { bar: ID; column: number }): string {
+  return `"order" names bars of several columns (${one.bar} stands in column ${one.column}, ${other.bar} in column ${other.column}): name bars of one column, from the top.`
+}
+
+/** Why a connector with an amount is no band: both its ends are one shape, neither end is a bar, one end is no bar of the Sankey of the other, or its ends are bars of two Sankeys. */
+export type NoBand =
+  | { is: 'itself'; shape: Named }
+  | { is: 'neither'; from: Named; to: Named }
+  | { is: 'outside'; shape: Named; sankey: ID }
+  | { is: 'two'; from: Named; to: Named; of: readonly [ID, ID] }
+
+function noBandSaid(why: NoBand): string {
+  if (why.is === 'itself') return `both ends are ${sayShape(why.shape)}`
+  if (why.is === 'neither') return `neither ${sayShape(why.from)} nor ${sayShape(why.to)} is a bar of one`
+  if (why.is === 'outside') return `${sayShape(why.shape)} is no bar of the Sankey ${why.sankey}`
+  return `${sayShape(why.from)} is a bar of ${why.of[0]} and ${sayShape(why.to)} of ${why.of[1]}`
+}
+
+/** `value` on a connector that does not join two bars of one Sankey, with the way to add a bar. */
+export const valueNeedsBars = (why: NoBand): string =>
+  `"value" makes a band, and a band joins two bars of one Sankey: ${noBandSaid(why)}. To add a bar, send { "op": "setSankey", "sankey": …, "links": [${A_LINK}] }.`
+
+/** The Sankey holds as many bands as a Sankey holds. */
+export const bandsFull = (sankey: ID): string => `the Sankey ${sankey} holds ${SANKEY_LIMITS.bands} bands, which is the most: no connector more can be a band of it.`
+
+/** `back` on a new connector that carries no amount. */
+export const BACK_NEEDS_VALUE = '"back" marks a band of a Sankey: send "value" with it.'
+
+/** `back` on a connector that is no band. */
+export const backNeedsBand = (connector: ID): string => `"back" marks a band of a Sankey, and ${connector} is none: send "value" with it.`
+
+/** `back` on a band that closes no ring: the bar that it leaves and the bar that it reaches. */
+export const closesNoRing = (from: Named, to: Named): string => `"back" marks the band that goes back in a ring, and this one closes none: no band leads from ${sayShape(to)} back to ${sayShape(from)}.`
+
+/** `connect` made a band: the second sentence of its answer. */
+export function bandMadeSaid(sankey: Sankey, amount: number, back: boolean): string {
+  const carries = `carries ${amountWith(amount, sankey.unit)}`
+  return back ? `It is a band of the Sankey ${sankey.id}, ${carries} and goes back.` : `It is a band of the Sankey ${sankey.id} and ${carries}.`
+}
+
+/** `updateConnector` gave a band another amount. */
+export const bandCarriesSaid = (connector: ID, sankey: Sankey, now: number, was: number): string => `The band ${connector} carries ${amountWith(now, sankey.unit)} now, not ${amountWith(was, sankey.unit)}.`
+
+/** `updateConnector` made a connector between two bars a band. */
+export const connectorIsBandSaid = (connector: ID, sankey: Sankey, amount: number): string => `The connector ${connector} is a band of the Sankey ${sankey.id} now and carries ${amountWith(amount, sankey.unit)}.`
+
+/** `updateConnector` made a band a plain connector: what it carried, and how many bands the Sankey keeps; with none it goes when the batch ends. */
+export function bandIsPlainSaid(connector: ID, sankey: Sankey, amount: number, left: number): string {
+  const keeps = left > 0 ? `keeps ${counted(left, 'band')}` : 'has no band left and is gone'
+  return `The connector ${connector} is a plain connector now: it carried ${amountWith(amount, sankey.unit)} for the Sankey ${sankey.id}, which ${keeps}.`
+}
+
+/** Bands of a Sankey that went back and close no ring any more, since `replace` took a band of their ring away: a part of what changed. */
+export function backsOpenedSaid(bands: number): string[] {
+  return bands > 0 ? [`${counted(bands, 'band')} ${bands === 1 ? 'goes' : 'go'} back no more`] : []
+}
+
+/** Columns that a Sankey kept for shapes that are no bars of it any more, since their last band is a plain connector now. */
+export function columnsLetGoSaid(sankey: ID, columns: number): string[] {
+  return columns > 0 ? [`The Sankey ${sankey} keeps no column for ${counted(columns, 'shape')} that ${columns === 1 ? 'is no bar' : 'are no bars'} of it any more.`] : []
+}
+
+/** `updateConnector` marked a band as the one that goes back, or took the mark off. */
+export const goesBackSaid = (connector: ID, back: boolean): string => `The band ${connector} goes back ${back ? 'now' : 'no more'}.`

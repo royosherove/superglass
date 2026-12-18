@@ -221,7 +221,7 @@ describe('the key of the states on a slide', () => {
     expect(named(all, 'Key: built, form').geometry).toBe('custGeom')
   })
 
-  it('lays the key under the drawing at the left, inside the slide, each row under the one before', async () => {
+  it('lays the key under the drawing at the left, inside the slide, its rows side by side under a drawing that is wide', async () => {
     const [all] = await slidesOf(twoLayers())
     const shapes = ['A', 'B', 'C'].map((name) => named(all, name))
     const key = ofKey(all)
@@ -229,13 +229,16 @@ describe('the key of the states on a slide', () => {
     for (const laid of key) {
       expect(laid.y).toBeGreaterThan(foot)
       expect(laid.y + laid.height).toBeLessThanOrEqual(7.5 * EMU)
-      expect(laid.x).toBeLessThan(middle(shapes[0]).x)
     }
     const title = named(all, 'Key: States')
     const planned = named(all, 'Key: planned (1)')
     const built = named(all, 'Key: built (2)')
+    expect(title.x).toBeLessThan(middle(shapes[0]).x)
+    expect(named(all, 'Key: planned').x).toBeLessThan(middle(shapes[0]).x)
     expect(middle(planned).y).toBeGreaterThan(middle(title).y)
-    expect(middle(built).y).toBeGreaterThan(middle(planned).y)
+    // The second row stands on the line of the first, after its words.
+    expect(Math.abs(middle(built).y - middle(planned).y)).toBeLessThan(NEAR)
+    expect(named(all, 'Key: built').x).toBeGreaterThan(planned.x)
     // The mark of a row stands before its words, on their line.
     expect(named(all, 'Key: built').x + named(all, 'Key: built').width).toBeLessThanOrEqual(built.x)
     expect(Math.abs(middle(named(all, 'Key: built')).y - middle(built).y)).toBeLessThan(NEAR)

@@ -20,7 +20,7 @@ import type { Opening } from '../cli/openOnce'
 import { pathSaid } from '../cli/pathSaid'
 import { packageVersion } from '../cli/paths'
 import { isReadAsInstructions } from '../cli/readAsInstructions'
-import { OPS_RULES, opsAsked, STATE_KEPT_AND_DRAWN } from '../cli/vocabulary'
+import { ACCOUNT_ID_IS, OPS_RULES, opsAsked, STATE_KEPT_AND_DRAWN } from '../cli/vocabulary'
 import { expandHome, forgivingId } from '../cli/where'
 import { EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
@@ -43,6 +43,8 @@ import { documentAnswered } from '../src/model/validate'
 import { catalogue, FACTORY_LENS_IDS, FACTORY_PARTS, FACTORY_VIEW_IDS, isTooLongToSearch, listKinds, LONGEST_SEARCH, MAX_OPS, OP_NAMES, PICTURE_SIZE, pictureNames, SEARCH_TOO_LONG } from '../src/api'
 import type { UiAction, UiFactoryLens } from '../src/api'
 import { MOST_STYLE, STYLE_ADDRESS, STYLE_TOOL } from '../src/api/agentStyle'
+import { MAIN_DIAGRAM } from '../src/api/asked'
+import { NOT_REACHED } from '../src/api/checkBound'
 import { PICTURE_IS_NO_INSTRUCTION, PICTURES_A_MESSAGE } from '../src/api/chatPictures.mjs'
 import type { ServedPictures } from '../src/api/chatPictures.mjs'
 import { DRAWING_IS_NO_INSTRUCTION, PICTURE_DECIDES_THE_ARROWS } from '../src/api/drawingSays'
@@ -311,7 +313,9 @@ export function pictureLines(name: string, asked: PictureAsked, size: PictureSiz
     if (namesShownLying(exportOptions.labelMode, picture, fetched.document)) lines.push(LYING_NAMES_ARE_SMALL)
   }
   const findings = checked.findings.filter((finding) => (finding.diagram ?? null) === (shown?.diagram ?? null))
-  lines.push(findings.length === 0 ? 'The check finds nothing wrong with how it is drawn.' : `The check finds:\n${findings.slice(0, 12).map((finding) => `- ${finding.message}`).join('\n')}${findings.length > 12 ? `\n- and ${findings.length - 12} more (check_diagram lists them all).` : ''}`)
+  // A check of the whole drawing that stopped at its bound says nothing of the diagrams after the stop: no finding there is not "nothing wrong".
+  const notReached = checked.notChecked.some((row) => row.diagram === (shown?.diagram ?? null))
+  lines.push(notReached ? `${NOT_REACHED} check_diagram with "diagram": ${show(shown?.diagram ?? MAIN_DIAGRAM)} checks it alone.` : findings.length === 0 ? 'The check finds nothing wrong with how it is drawn.' : `The check finds:\n${findings.slice(0, 12).map((finding) => `- ${finding.message}`).join('\n')}${findings.length > 12 ? `\n- and ${findings.length - 12} more (check_diagram lists them all).` : ''}`)
   if (checked.findings.length > findings.length) lines.push(`${checked.findings.length - findings.length} more in other diagrams: check_diagram.`)
   // The names in THIS picture: small ones drawn again beside their shapes (flat), or standing on plates (3D). No finding: said with the picture.
   const plain = (words: string): string => words.replace(/\s+/g, ' ').trim().toLowerCase()
@@ -430,6 +434,7 @@ const shapeSchema = z.looseObject({
     .string()
     .optional()
     .describe(`Where the shape stands, in a short word of your own, ${STATE_MAX_LENGTH} characters at the most: ${READY_STATES.map((word) => `"${word}"`).join(', ')} or any other; ${STATE_KEPT_AND_DRAWN}.`),
+  accountId: z.string().optional().describe(`For an account zone: ${ACCOUNT_ID_IS}.`),
   id: z.string().optional().describe('Choose the id instead of getting the next free one (n1, n2…). Rarely needed.'),
 })
 
@@ -860,7 +865,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .describe('The rule for connectors.'),
         set: z
           .looseObject({})
-          .describe('What to change on everything that matches. Shapes: style {fill, stroke, strokeWidth, dash, textColor, markColor, fontSize, bold, italic, opacity, font, iconMode}, size {width, depth, height}, concept (becomes that concept, as the shape theme draws it), kind, layer, lift, rotation, flow, locked, state (a short word on where the shape stands; null takes it off), factory (run properties: { "workers": 6 }; null for a field goes back to the default), mark ({ color, glyph, form }: how what leaves the shape is drawn from there on; null takes the mark away). Connectors: style {color, width, dash, arrowStart, arrowEnd (null gives that arrowhead back to the app), opacity, fontSize, textColor, textBackground}, routing, label, means (what the connector says of its two shapes, such as "trusts"; null takes it off), fromSide, toSide, fromOffset, toOffset, flow, factory (what it is in a run: { "role": "call", "times": 8 }).'),
+          .describe('What to change on everything that matches. Shapes: style {fill, stroke, strokeWidth, dash, textColor, markColor, fontSize, bold, italic, opacity, font, iconMode}, size {width, depth, height}, concept (becomes that concept, as the shape theme draws it), kind, layer, lift, rotation, flow, locked, state (a short word on where the shape stands; null takes it off), accountId (the id of an account zone, as text in quotes; null takes it off), factory (run properties: { "workers": 6 }; null for a field goes back to the default), mark ({ color, glyph, form }: how what leaves the shape is drawn from there on; null takes the mark away). Connectors: style {color, width, dash, arrowStart, arrowEnd (null gives that arrowhead back to the app), opacity, fontSize, textColor, textBackground}, routing, label, means (what the connector says of its two shapes, such as "trusts"; null takes it off), fromSide, toSide, fromOffset, toOffset, flow, factory (what it is in a run: { "role": "call", "times": 8 }).'),
         everywhere: z.boolean().optional().describe('true: in the main diagram and every diagram inside a shape, not just one. Default false.'),
         dryRun: z.boolean().optional().describe('true: say what would match, without changing anything. Default false.'),
         diagram: insideOf,

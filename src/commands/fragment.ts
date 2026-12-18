@@ -44,7 +44,7 @@ import type {
   Vec2,
 } from '../model/types'
 import { isLoop, isLoopLogic } from '../model/loopLogic'
-import { DOCUMENT_FORMAT, isEmbeddedImage, parseDocument, readLater, readState } from '../model/validate'
+import { DOCUMENT_FORMAT, isEmbeddedImage, parseDocument, readAccountId, readLater, readState } from '../model/validate'
 import type { Fragment } from '../store/docStore'
 
 /**
@@ -391,6 +391,9 @@ function parseNode(raw: unknown, theme: string): NodeItem | null {
   // The state of the shape travels with it, read as a file's is and with no word: a copied text brings no state that a file would not.
   const state = readState(raw.state)
   if (state !== undefined) node.state = state
+  // So does the account id of an account zone.
+  const accountId = readAccountId(raw.accountId)
+  if (accountId !== undefined) node.accountId = accountId
   // A person's word on where a run starts and ends (src/startEnd) travels with the shape: true or false, nothing else.
   if (typeof raw.startPoint === 'boolean') node.startPoint = raw.startPoint
   if (typeof raw.endPoint === 'boolean') node.endPoint = raw.endPoint

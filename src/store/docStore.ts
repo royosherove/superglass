@@ -113,7 +113,7 @@ export type SettingsPatch = Partial<Omit<DocSettings, 'sim' | 'shapeFontSize' | 
 export type SankeyLook = Pick<SankeyPatch, 'style' | 'theme' | 'fall'>
 
 /** The settings that `updateSettings` takes off the drawing where a patch says undefined for them. */
-const TAKEN_OFF = ['connectorFontSize', 'gridColor', 'gridStyle'] as const
+const TAKEN_OFF = ['connectorFontSize', 'gridColor', 'gridStyle', 'bundles'] as const
 
 export interface DocState {
   doc: ArchDocument

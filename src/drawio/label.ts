@@ -1,4 +1,4 @@
-import { cleanText, oneLine } from '../model/line'
+import { cleanText, withLineBreaks } from '../model/line'
 import { DRAWIO_LIMITS } from './limits'
 
 /** What a reference in an HTML label is read as: the five of XML and the blank that does not break. */
@@ -175,14 +175,17 @@ export function labelOf(value: string, html: boolean, table?: TableRead): string
   return cleanText(words, 'label')
 }
 
+/** Words of a label on one line, cleaned as a label is: every end of a line in them is a blank, a separator of lines too. */
+const onOneLine = (words: string): string => cleanText(withLineBreaks(words), 'line').trim()
+
 /**
  * The words of the cells of the table rows of a label, a list for each row: each cell from where it begins up to
- * the next, the last to the end of the label, cleaned as a label is and on one line. Words before the first cell
- * are a row of their own. None of a label with no cell, and none of one with more cells than are told apart.
+ * the next, the last to the end of the label, cleaned as a label is and on one line, so that a cell keeps what a
+ * label keeps. Words before the first cell are a row of their own. None of a label with no cell, and none of one with more cells than are told apart.
  */
 export function rowsOf({ words, starts }: TableRead): string[][] {
   if (starts.length === 0 || starts.length > DRAWIO_LIMITS.tableCells) return []
-  const piece = (from: number, to?: number): string => oneLine(labelOf(words.slice(from, to), false))
+  const piece = (from: number, to?: number): string => onOneLine(words.slice(from, to))
   const before = piece(0, starts[0].from)
   const rows: string[][] = before ? [[before]] : []
   starts.forEach(({ row, from }, at) => {

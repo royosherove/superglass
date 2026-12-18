@@ -95,11 +95,14 @@ export const DRAWIO_LIMITS = {
   name: LIMITS.name,
   /** Cells of the table rows of one label whose words are told apart: the label of a table with more is its words alone. */
   tableCells: 240,
-  /** Rows of a legend, the row of its heads among them: a table with more stays what it was. */
+  /** Rows of a legend beside its name, the row of its heads among them: a table with more stays what it was. */
   legendRows: 30,
   /** Letters of the id of a row of a legend: a first cell with more is words of its row. */
   legendId: 12,
 } as const
+
+/** A place along one axis, held within how far from the middle a shape may stand. */
+export const withinPlace = (value: number): number => Math.max(-DRAWIO_LIMITS.place, Math.min(DRAWIO_LIMITS.place, value))
 
 /** The looks that are not carried and that a person would miss: a shape or a connector whose style sets one of them is counted. */
 export const LOOKS_NOT_CARRIED = ['gradientColor', 'shadow', 'sketch', 'flipH', 'flipV'] as const

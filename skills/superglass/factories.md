@@ -39,10 +39,11 @@ Six rules:
 | Run properties of shapes and connectors | `superglass apply` with `factory` in `addShape`, `updateShape`, `connect`, `updateConnector`, `updateWhere` | `add_shapes`, `connect_shapes`, `update_where`, `apply_ops` |
 | The scenarios | `superglass scenarios <diagram>`, `superglass scenario <diagram> <name>` | `get_diagram {id}` (the outline lists them) |
 | Write or change a scenario, its load and its what-ifs | `superglass scenario <diagram> <name> --from <file\|->` | `set_scenario {id, scenario, steps, starts, addWhatIf, …}` |
+| Change one step, or take one what-if away, and leave the rest (a step by its number or its id, `st4`) | `superglass scenario <diagram> <name> --add-step <words> [--at <shape> \| --hop "<A -> B>"] [--after <step>]`, `--set-step <step> [--say <words>] [--after <step>]`, `--remove-step <steps>`, `--remove-what-if <name>`; with `--dry-run` nothing changes | `set_scenario {id, scenario, addStep: {say, at \| hop, after?}}`, `{setStep: {step, say?, after?}}`, `{removeSteps: [steps]}`, `{removeWhatIf: name}` |
 | Remove one | `superglass scenario <diagram> <name> --remove` | `remove_scenario {id, scenario}` |
-| Run one | `superglass run <diagram> [<scenario>] [--part lead\|load] [--what-if <name>] [--compare no-what-if\|as-drawn\|<what-if>\|<kept run>] [--trace lead\|<n>\|slowest\|costliest\|failed] [--plays] [--at <seconds>\|worst] [--prove] [--seed <n>] [--lucks <n>] [--as-drawn] [--keep <name>]` | `run_scenario {id, scenario?, part?, whatIf?, compare?, trace?, plays?, at?, prove?, seed?, lucks?, asDrawn?, keep?}` |
+| Run one | `superglass run <diagram> [<scenario>] [--part lead\|load] [--what-if <name>] [--compare no-what-if\|as-drawn\|<what-if>\|<kept run>] [--trace lead\|<n>\|slowest\|costliest\|failed] [--plays] [--at <seconds>\|worst] [--prove] [--seed <n>] [--lucks <n>] [--as-drawn] [--keep <name>] [--phase <name>]` (`--phase`: the drawing as of one phase; not with `--keep`) | `run_scenario {id, scenario?, part?, whatIf?, compare?, trace?, plays?, at?, prove?, seed?, lucks?, asDrawn?, keep?, phase?}` |
 | The bottleneck, the things to try on it, what waits at a moment, the trials | `superglass run <diagram> <scenario> --plays [--at <seconds>\|worst] [--prove]` | `run_scenario {id, scenario, plays: true, at?, prove?}` |
-| Show it to the user in the app | `superglass view <diagram> scenario <name> [--view build\|story\|simulate\|observe\|bottleneck\|movie\|phases] [--part] [--what-if] [--lens] [--work] [--pick] [--play \| --beat <n>] [--present]` | `show_scenario {id, scenario, view?, part?, whatIf?, lens?, work?, pick?, play?, beat?, present?, slide?, interface?}` |
+| Show it to the user in the app | `superglass view <diagram> scenario <name> [--view build\|story\|simulate\|observe\|bottleneck\|movie\|phases] [--part] [--what-if] [--lens] [--work] [--pick] [--play \| --beat <n>] [--present]` | `show_scenario {id, scenario?, view?, part?, whatIf?, lens?, work?, pick?, play?, beat?, present?, slide?, interface?}` |
 | A picture of the work on the stage | `superglass screenshot <diagram> --scenario <name> [--part] [--what-if] [--lens] [--work] [--beat <n> \| --time <s>] --out <file.png>` | `screenshot_diagram {id, scenario, part?, whatIf?, lens?, work?, beat? \| time?}` |
 | The story, the results, a trace, the factory or the bottleneck as text | `superglass export <diagram> --what story\|results\|trace\|factory\|bottleneck --format md --out <file>` | `export_diagram {id, format: "md", what, options?}` |
 | The design document of the whole drawing as text (every scenario run as the document runs it; no option of a run) | `superglass export <diagram> --what document --format md --out <file>` | `export_diagram {id, format: "md", what: "document"}` |
@@ -50,11 +51,15 @@ Six rules:
 
 **Run properties of a shape** (`factory`; all optional, times in seconds, money in dollars, shares 0 to 1):
 `role` (`source`, `work`, `wait`, `none`), `by` (`agent`, `code`, `person`, `system`), `workers` (at once; 0 =
-no limit), `takes`, `varies`, `hours` (`always`, `office`, `closed`: it does no work), `outcomes`
+no limit), `takes`, `varies` (how much that time varies, 0 to 1), `hours` (`always`, `office`, `closed`: it does no work), `outcomes`
 (`{ "passed": 0.9, "failed": 0.1 }`), `laps` (most visits of the same work), `makes` (a kind of work), `every`
-(a source: seconds between arrivals), `cost`, `costPerHour`, `tokens`, `holds`, `patience`, `gathers`, `joins`,
-`sends` (`one`, `all`), `fails`, `resumes`, `flaws` (the share of visits that leave the work flawed with nobody
-knowing), `catches` (the chance that flawed work is caught here), `budget`, `facts` (`{ "model": "…" }`: said,
+(a source: seconds between arrivals), `cost`, `costPerHour`, `tokens`, `holds` (the most work that may wait there:
+one more is turned away; 0 = no limit), `patience` (the longest a piece of work waits before it leaves as timed
+out; 0 = for ever), `gathers` (this many are passed on as one), `joins` (`true`: waits for every part of a split
+piece of work), `sends` (`one`, `all`), `fails` (the share of visits that crash), `resumes` (`true`: after a crash
+the visit carries on where it was; else it starts again), `flaws` (the share of visits that leave the work flawed with nobody
+knowing), `catches` (the chance that flawed work is caught here), `budget` (the most money the zone it stands in may spend
+in a run; 0 = no limit), `facts` (`{ "model": "…" }`: said,
 not simulated). A shape made from a concept already has usual numbers (an agent: one at once, 10 minutes,
 $0.90; a reviewer: a person in office hours, approved 80%): set only what differs. `null` puts a field back to
 its usual value.
@@ -66,7 +71,8 @@ connected to a person or a channel and that is a call, the answer of `connect` s
 `connect` draws it that way (a call thinner, uses dashed with a dot, a relation dotted). Also `on` (the outcome
 that sends work this way: `"failed"`), `share` (a call: the share of visits that make it, 0 to 1; a hand-off:
 its weight among the hand-offs for the same outcome, 0 to 100), `times` (a call: how often a visit makes it),
-`carries`, `only` (a hand-off: taken only by work of this kind), `parks`.
+`carries` (the kind of work that travels there), `only` (a hand-off: taken only by work of this kind), `parks` (a
+call: the caller lets go of its worker while it waits for the answer).
 
 **An outcome is written by its name**, in `outcomes` and in `on`; the texts say it in words. The standard
 ones: `done`, `passed`, `approved`, `kept`, `allowed`; `changed` ("sent back with changes"), `objected`,
@@ -76,17 +82,21 @@ ones: `done`, `passed`, `approved`, `kept`, `allowed`; `changed` ("sent back wit
 own.
 
 **A scenario** is a situation. Its **lead** is the first piece of work it sends: one piece of work, told step
-by step along `steps`, which takes the typical time at every shape. Its **load** is everything else it sends:
-the rest of what `starts` lists (`{ "at": "Ticket", "count": 20 }`) and, with `"load": "stream"`, what the
+by step along `steps`, which takes the typical time at every shape. Its **load** is everything it sends, the lead among
+them: all that `starts` lists (`{ "at": "Ticket", "count": 20 }`) and, with `"load": "stream"`, what the
 sources send for as long as the run lasts. A scenario also has `changes` (the situation: what is different
 from the drawing, such as a fault), `whatIfs` (named changes to try), `expects` (what should hold at the end)
-and a `clock` (`day`, `hour`, `lasts`, `seed`). One whose steps are all captions and that lists nothing is a
+and a `clock` (`day`: 0 Monday to 6 Sunday, `hour`: 0 to 24, `lasts`: seconds, 0 until the work has ended, `seed`).
+An expectation is `{ "measure", "is": "under" | "over", "value", "say" }`, with `"at"` for one shape; the measures:
+`done`, `failed`, `dropped`, `open`, `leadTime`, `leadTimeSlow`, `waiting`, `line`, `busy`, `cost`, `costPerDone`,
+`tokens`, `peopleTime`, `touches`, `laps`, `longestWait`, `doneShare`, `escaped`. One whose steps are all captions and that lists nothing is a
 **tour**: it tells the drawing and sends nothing. Every diagram has one scenario built in, "A working day": a
 stream for eight hours.
 
 ## Worked example: a ticket becomes a merged pull request
 
-Paths are from this skill's folder; with a server running, leave `--dir` out and the app shows every step.
+The two example files are in this skill's folder (`superglass skill path` prints it). With `--dir` the commands work
+on files and no app shows them; with a server that a person started, leave `--dir` out and the app shows every step.
 The figures below are those of one run of this example: they are simulated, and yours are the ones to quote.
 
 **1. Draw the line, and give two shapes numbers.** `examples/ticket-line.ops.json`: the coding agent runs two at
@@ -196,7 +206,8 @@ Scenario "Ticket to merged pull request" (s1): 20 at once
 ```
 
 **3. Run both parts.** `--part lead` runs the one ticket the story follows, alone; `--part load` runs
-everything the scenario sends, the lead among them: all twenty.
+everything the scenario sends, the lead among them: all twenty. A run that names no scenario takes the diagram's
+first one, else the built-in "A working day".
 
 ```bash
 superglass run ticket-line --part lead --dir ./diagrams
@@ -269,7 +280,8 @@ echo '{ "whatIfs": [
 superglass run ticket-line --what-if "A second reviewer" --dir ./diagrams   # exit 4: an expectation is not met
 ```
 
-The scenario now lists `What if "A second reviewer" (w1)` with `Reviewer: 2 at once (drawn: 1)` and
+A what-if with no name takes the name of the ready-made change that is its first. The scenario now lists
+`What if "A second reviewer" (w1)` with `Reviewer: 2 at once (drawn: 1)` and
 `What if "A quicker review" (w2)` with `Reviewer: takes 10 min (drawn: 30 min)`. A run with a what-if is
 compared with no what-if unless `--compare` says otherwise:
 
@@ -349,7 +361,8 @@ part."
 **What is left to fix, and marking a finding as intended.** `superglass factory` (`get_factory`) lists the findings
 as the app does: under `To fix` what will not run and what is worth fixing ("Will not run", "Worth fixing"),
 and after them, under `Ideas`, what is only an idea; with nothing in the first two it says `Nothing to fix.`
-Make a fix with the operation it stands for. Here "Send it to a person: Reviewer" is a connector that takes
+Make a fix with the operation it stands for; under a finding about a step that is a call alone, a line gives its
+fixes as operations (`ops` in `--json`): send that line. Here "Send it to a person: Reviewer" is a connector that takes
 what the agent gave up on, the outcome by its name (`gaveUp`: `superglass factory --json` has it as the finding's
 `outcome`). `--dry-run` tries it and changes nothing; without it `superglass factory` then says `Nothing to fix.`
 For the list alone: `superglass factory <diagram> --only findings` (`get_factory` with `"only": "findings"`), and
@@ -357,8 +370,8 @@ with `--scenario <name>` the drawing's findings and that scenario's. **A drawing
 factory** (an architecture drawing) is marked with ONE operation, `{ "op": "setFactory", "picture": true }`:
 the findings about running it rest, what a story cannot do is still said, and no load is worked out
 (`"picture": false` takes the mark off). Do not set `intended.<code>` facts one by one for such a drawing.
-A finding is never a reason to turn a connector that a picture of the person shows: leave it and tell the person
-what the finding says.
+Do not reverse a connector to quiet a finding when the person drew it that way, in a picture they gave you or in
+their own drawing: leave it and tell them what the finding says.
 
 ```bash
 echo '[{ "op": "connect", "from": "Coding agent", "to": "Reviewer", "factory": { "on": "gaveUp" } }]' | superglass apply ticket-line - --dry-run --dir ./diagrams
@@ -380,6 +393,15 @@ Marked as intended
 …
 ```
 
+**The operations** (`superglass apply`, `apply_ops`). `setScenario` takes `scenario` (its name or id) and the fields
+of `set_scenario`; `removeScenario` (`scenario`!) removes one; `adoptWhatIf` (`scenario`!, `whatIf`!) writes a
+what-if into the drawing and removes it. `setWorkKind` (`id`!, `name`, `color`, `glyph`:
+`{ "op": "setWorkKind", "id": "tax-form", "name": "tax form", "color": "yellow", "glyph": "file-text" }`) adds a
+kind of work of the document's own, or changes it; `removeWorkKind` (`id`!) removes one, and what named it goes
+back to its default. `setFactory` sets the office hours, in which a shape with `"hours": "office"` works:
+`{ "op": "setFactory", "office": { "from": 8, "to": 18, "weekends": false } }` (hours of the day, 0 to 24); until
+it is set they are 9 to 17 with no weekends. All of these but `setScenario` refuse `"diagram"`.
+
 **Showing it to the user.** `show_scenario` (`superglass view <diagram> scenario <name>`) takes the tab of whoever
 has the diagram open to a scenario and a view, and changes nothing in the diagram: `part` (`lead` or `load`),
 `whatIf` (its name; `none` takes it off), `lens` (what the shapes show and what is lit: `none`, `setup`, `by`,
@@ -387,8 +409,8 @@ has the diagram open to a scenario and a view, and changes nothing in the diagra
 `work` (the piece of work to follow: `lead`, a number, `slowest`, `costliest`, `failed`), `pick` (what is
 written on a shape: it is selected and brought into view), `play`, `beat` (a step, 1 the first), `present`, `slide`
 and `interface` (a presentation that the person walks: `reference.md`, "The view: showing, not changing").
-It needs the server and someone who has the diagram open; it then answers `Done in the tab that has
-"ticket-line" open.` and names the piece of work that is followed (`get_view`, or `superglass view <diagram>`,
+It needs the server and someone who has the diagram open; the command then answers `Done in the tab that has
+"ticket-line" open.` (the tool: `Done in the tab that has the diagram open.`) and names the piece of work that is followed (`get_view`, or `superglass view <diagram>`,
 says all of it in words: the view, the part, the what-if, the lens, the run's headline, what is followed):
 
 ```bash

@@ -10,6 +10,13 @@ describe('stateSaid: a state as it is set into other words', () => {
     expect(stateSaid(made(0x202e))).toBe('')
   })
 
+  it('says no half of a pair of surrogates that stands without its other half', () => {
+    const [first, second] = made(0x1f600).split('')
+    expect(stateSaid(`re${first}ady`)).toBe('ready')
+    expect(stateSaid(`${second} ready ${first}`)).toBe('ready')
+    expect(stateSaid(`${second}${first}`)).toBe('')
+  })
+
   it('cuts where a state ends, never through a letter of two halves', () => {
     expect(stateSaid('x'.repeat(STATE_MAX_LENGTH + 9))).toBe('x'.repeat(STATE_MAX_LENGTH))
     expect(stateSaid(`${'y'.repeat(STATE_MAX_LENGTH - 1)}${made(0x1f600)}`)).toBe('y'.repeat(STATE_MAX_LENGTH - 1))

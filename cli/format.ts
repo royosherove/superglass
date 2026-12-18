@@ -157,8 +157,9 @@ export function resultLine(result: OpResult): string {
       return said(result) ?? `${result.created === false ? 'changed' : 'made'} Sankey ${result.id}`
     case 'removeSankey':
       return said(result) ?? `removed Sankey ${result.id}`
+    // The settings say in a sentence what the file cannot: what is drawn now, a colour that is kept and not shown.
     case 'setSettings':
-      return 'changed the settings'
+      return `changed the settings${said(result) ? `; ${said(result)}` : ''}`
     case 'rename':
       return result.id ? `renamed sub-diagram ${result.id}` : 'renamed the document'
     case 'createSubDiagram':

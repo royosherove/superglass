@@ -73,6 +73,8 @@ describe('the skill that ships', () => {
     expect(frontMatter).toMatch(/^description: .{80,}$/m)
     // Focused: the long material lives in reference.md.
     expect(skill.split('\n').length).toBeLessThanOrEqual(200)
+    // A line stays short enough to read: what is looked up stands in reference.md.
+    expect(Math.max(...skill.split('\n').map((line) => line.split(/\s+/).filter(Boolean).length))).toBeLessThanOrEqual(150)
     expect(skill).toContain('reference.md')
   })
 

@@ -302,7 +302,7 @@ ${RUN_HELP}
   --camera <name>        pictures and video: iso (default), top, front, side, or a saved view's name or id
 ${CAMERA_IS_OF_THE_3D_VIEW}
   --width <px>           pictures and video: size in pixels (pictures default to 3200 x 2000, video
-  --height <px>          to 1920 x 1080)
+  --height <px>          to 1920 x 1080, a gif to 960 x 540)
   --scale <n>            pictures: a multiple of the 1600 x 1000 stage instead of a size (default 2)
   --background <colour>  document (default), transparent, or #rrggbb
   --theme <dark|light>   pictures: the app theme, which shows in label inks on a transparent background

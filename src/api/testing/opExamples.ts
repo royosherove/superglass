@@ -28,13 +28,16 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
     { id: 'd', label: 'D', factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, style: {}, flow: {}, mark: { color: '#cc79a7' }, position: { x: 1, z: 1 }, size: {} },
     // No label: the figure's name is the shape's label.
     { id: 'p', parts: FIGURE },
+    // An account zone: the one shape that takes an account id.
+    { id: 'acct', concept: 'cloud-account', label: 'Account' },
   ],
   updateShape: [
     { shape: 'a', phase: 'Scale' }, { shape: 'b', until: 'Scale' },
     { shape: 'a', label: 'Again', factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, style: {}, flow: {}, mark: { color: '#cc79a7' }, position: { x: 1, z: 1 }, size: {} },
     { shape: 'g', parts: FIGURE },
+    { shape: 'c', concept: 'cloud-account' },
   ],
-  updateWhere: [{ shapes: { label: 'A', among: ['a', 'b'], not: { among: ['b'], not: { among: ['c'] } } }, set: { phase: 'Scale', locked: true, factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, flow: {}, mark: { color: '#cc79a7' }, size: {}, style: {} } }],
+  updateWhere: [{ shapes: { label: 'A', among: ['a', 'b'], not: { among: ['b'], not: { among: ['c'] } } }, set: { phase: 'Scale', locked: true, concept: 'cloud-account', factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, flow: {}, mark: { color: '#cc79a7' }, size: {}, style: {} } }],
   removeShape: [{ shape: 'a' }],
   moveToLayer: [{ shapes: ['a'], layer: 'top' }],
   connect: [{ from: 'b', to: 'a', phase: 'Scale' }, { id: 'ba', from: 'b', to: 'a', label: 'back', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
@@ -46,6 +49,7 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
   setSankey: [
     { id: 'made', links: [{ from: 'Well', to: 'Tank', value: 2, label: 'through', color: '#cc79a7' }], unit: 'kg', style: 'paper', theme: 'pastel', fall: 0, at: { x: 1, z: 1 }, size: { width: 400, depth: 300 }, layer: 'top' },
     { sankey: 'flows', links: [{ from: 'In', to: 'Out', value: 3 }], layer: 'top' },
+    { sankey: 'flows', columns: { Out: 1 }, order: ['In'] },
   ],
   removeSankey: [{ sankey: 'flows', keepShapes: true }],
   setSettings: [{ showGrid: true, sim: {} }],

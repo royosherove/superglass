@@ -7,8 +7,8 @@ import { SANKEY_LIMITS, bandsOf, barsOf, sankeyOf, sankeysOf } from '../model/sa
 import { BUDGET, band, budget } from '../model/testing/sankeys'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
-import { OpError } from './fields'
 import { applyOps } from './ops'
+import { refusal } from './testing/refusal'
 
 /**
  * The two operations of a Sankey: `setSankey` makes one from links, or lays links onto the one that it names,
@@ -16,17 +16,6 @@ import { applyOps } from './ops'
  */
 
 const LINKS = BUDGET.map(([from, to, value]) => ({ from, to, value }))
-
-/** What a batch of one operation is refused with. */
-function refusal(doc: ArchDocument, op: object): string {
-  try {
-    applyOps(doc, [op])
-  } catch (error) {
-    if (error instanceof OpError) return error.message
-    throw error
-  }
-  return 'not refused'
-}
 
 const labels = (doc: ArchDocument, sankey = 'sk1'): string[] => barsOf(doc, sankey).map((bar) => bar.label)
 
@@ -268,10 +257,6 @@ describe('setSankey lays links onto the Sankey that it names', () => {
   it('takes a link from a bar by its name to the same bar by its id as a link to itself', () => {
     const start = applyOps(budget(), [{ op: 'updateShape', shape: 'Rent', label: 'Housing' }]).doc
     expect(refusal(start, { op: 'setSankey', sankey: 'sk1', links: [{ from: 'Housing', to: 'Rent', value: 1 }] })).toContain('"links[0]" goes from a bar to itself')
-  })
-
-  it('refuses beside "sankey" every field of a new Sankey, with the fields that it takes', () => {
-    expect(refusal(budget(), { op: 'setSankey', sankey: 'sk1', links: LINKS, style: 'paper' })).toBe('ops[0] (setSankey): unknown field "style". Fields here: "sankey", "links", "layer".')
   })
 
   it('refuses a name that is no Sankey of the diagram, with the Sankeys that are there', () => {

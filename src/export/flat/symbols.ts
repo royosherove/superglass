@@ -4,6 +4,7 @@ import { marksOf } from '../../cornerMark/worn'
 import type { Corner, WornMark } from '../../cornerMark/worn'
 import { cornerRadius, footprintOutline, hexagonInset, outlineExit, parallelogramSkew, personIcon } from '../../geometry/outline'
 import { bodyOutlines } from '../../geometry/shapes3d'
+import { zoneTitle } from '../../geometry/zoneTitle'
 import { ZONE_LINE_DASH, zoneDashThick, zoneLineDashes, zoneWallThick } from '../../geometry/zoneWall'
 import { INK_DARK, INK_LIGHT } from '../../model/colors'
 import { KINDS } from '../../model/defaults'
@@ -393,8 +394,6 @@ export const LABEL_PAD = 8
 export const CAPTION_GAP = 8
 /** A caption is not confined to its footprint: it may run this wide before it wraps. */
 export const CAPTION_MIN_WIDTH = 140
-/** Inset of a zone's title from its north-west corner. */
-export const ZONE_TITLE_INSET = 12
 
 /** Where a kind's label goes by default: its `labelPlacement` in model/defaults.ts (face / below / corner). */
 export function labelPlacementOf(kind: ShapeKind): LabelPlacement {
@@ -413,10 +412,11 @@ export function labelBox(kind: ShapeKind, width: number, depth: number, fontSize
     return { x: 0, y: hd + CAPTION_GAP, width: Math.max(width, CAPTION_MIN_WIDTH), height: Infinity, align: 'middle', valign: 'top' }
   }
   if (placement === 'corner') {
+    const title = zoneTitle({ width, fontSize })
     return {
-      x: -hw + ZONE_TITLE_INSET,
-      y: -hd + ZONE_TITLE_INSET,
-      width: Math.max(fontSize, width - 2 * ZONE_TITLE_INSET),
+      x: -hw + title.west,
+      y: -hd + title.north,
+      width: title.width,
       height: Infinity,
       align: 'start',
       valign: 'top',

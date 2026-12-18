@@ -187,11 +187,11 @@ describe('a picture export where the package that starts Chromium is not there',
     return { status: answer.status, error: ((await answer.json()) as { error: string }).error }
   }
 
-  it('says in the repository what it always said: the two lines that install it', async () => {
+  it('says in the repository the two lines that install it, the second as doctor gives it', async () => {
     const { status, error } = await exported(false)
     expect(status).toBe(503)
     expect(error).toMatch(/^This export needs headless Chromium, and Playwright is not installed \(/)
-    expect(error).toContain('Install it with "npm install playwright-core" and "npx playwright install chromium".')
+    expect(error).toContain('Install it with "npm install playwright-core" and "npx playwright-core install chromium".')
   })
 
   it('says in a release what still exports and where the page says how pictures are had, and no line that needs npm', async () => {

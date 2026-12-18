@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { Rect2 } from '../../../model/geometry'
 import { gridStyleOf } from '../../../model/gridLook'
@@ -8,6 +8,7 @@ import { useUI } from '../../../store/uiStore'
 import { presenceOpacity } from '../../layerDive'
 import { stageView } from '../viewState'
 import { gridShader, gridUniforms } from './gridMaterial'
+import type { GridUniforms } from './gridMaterial'
 import { noRaycast } from './noRaycast'
 import { gridColors } from './palette'
 
@@ -27,6 +28,8 @@ export interface GridPlaneProps {
   /** The colour and the style that the drawing says for its grid, where it says them. */
   gridColor?: Color
   gridStyle?: string
+  /** The surface of the sheet that the grid lies on in the 3D view, as one colour, where it lies on a sheet. */
+  sheet?: Color
   /** Height of its layer: where the grid lies in the 3D view. */
   elevation: number
   /** Height of the lowest visible layer: in the 2D view the grid lies under everything, like a whiteboard. */
@@ -48,23 +51,35 @@ export interface GridPlaneProps {
  * A grid of the stage: confined to `rect` in the 3D view, endless in the 2D view, and something in between while
  * the view is switching. It fades to a ghost with its layer when the camera dives through it.
  */
-export function GridPlane({ layerId, rect, step, background, gridColor, gridStyle, elevation, floor, hasSheet, ground = false }: GridPlaneProps) {
+export function GridPlane({ layerId, rect, step, background, gridColor, gridStyle, sheet, elevation, floor, hasSheet, ground = false }: GridPlaneProps) {
   const mesh = useRef<THREE.Mesh>(null)
   const material = useRef<THREE.ShaderMaterial>(null)
   const shader = useMemo(() => gridShader(), [])
+  const dots = gridStyleOf(gridStyle) === 'dots'
+  // The flat view's whiteboard is the bare canvas; in the 3D view the grid may lie on a sheet and reach past it.
+  const looks = useMemo(() => {
+    const flat = gridColors(background, gridColor)
+    return { flat, risen: sheet ? gridColors(background, gridColor, sheet) : flat }
+  }, [background, gridColor, sheet])
+  /** Lays the ink and the strengths of the view that the stage is nearer to. */
+  const layLook = useCallback(
+    (u: GridUniforms) => {
+      const colors = stageView.flat >= 0.5 ? looks.flat : looks.risen
+      u.uColor.value.set(colors.ink)
+      u.uMinor.value = dots ? colors.dotMinor : colors.minor
+      u.uMajor.value = dots ? colors.dotMajor : colors.major
+    },
+    [looks, dots],
+  )
 
   useLayoutEffect(() => {
     if (!material.current) return
-    const colors = gridColors(background, gridColor)
-    const dots = gridStyleOf(gridStyle) === 'dots'
     const u = gridUniforms(material.current)
-    u.uColor.value.set(colors.ink)
-    u.uMinor.value = dots ? colors.dotMinor : colors.minor
-    u.uMajor.value = dots ? colors.dotMajor : colors.major
+    layLook(u)
     u.uDots.value = dots ? 1 : 0
     u.uStep.value = Math.max(step, 1)
     u.uRect.value.set(rect.minX, rect.minZ, rect.maxX, rect.maxZ)
-  }, [background, gridColor, gridStyle, step, rect])
+  }, [layLook, dots, step, rect])
 
   useFrame(() => {
     const plane = mesh.current
@@ -76,6 +91,7 @@ export function GridPlane({ layerId, rect, step, background, gridColor, gridStyl
     plane.visible = opacity > 0.003
     if (!plane.visible) return
     const u = gridUniforms(material.current)
+    layLook(u)
     u.uOpacity.value = opacity
     u.uConfine.value = 1 - flat
 

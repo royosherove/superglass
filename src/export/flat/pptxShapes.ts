@@ -1,5 +1,6 @@
 import type PptxGenJS from 'pptxgenjs'
 import { cornerRadius, hexagonInset, parallelogramSkew } from '../../geometry/outline'
+import { zoneTitle } from '../../geometry/zoneTitle'
 import type { Color, ID } from '../../model/types'
 import { artBox } from './build'
 import { insideTitle } from './deck'
@@ -27,7 +28,7 @@ import {
   tightBox,
 } from './pptxSlide'
 import type { LineProps, Mapping, Seat, ShapeName, Slide, SlideLink, TextOptions } from './pptxSlide'
-import { canCapRadius, DASHES_ROLE, LABEL_PAD, WALL_ROLE, ZONE_TITLE_INSET } from './symbols'
+import { canCapRadius, DASHES_ROLE, LABEL_PAD, WALL_ROLE } from './symbols'
 import type { FlatImage, FlatKey, FlatLabel, FlatPart, FlatShape } from './types'
 
 /**
@@ -103,17 +104,19 @@ function addPresetBody(slide: Slide, shape: FlatShape, label: FlatLabel | null, 
       return addBody(slide, 'rect', base, label, m, link)
     case 'roundedBox':
       return addBody(slide, 'roundRect', { ...base, rectRadius: adjust(cornerRadius(kind, width, height)) }, label, m, link)
-    case 'zone':
+    case 'zone': {
+      const title = zoneTitle({ width, fontSize: label?.fontSize ?? 0 })
       addZoneWall(slide, shape, m, link)
       addBody(
         slide,
         'roundRect',
-        { ...base, rectRadius: adjust(cornerRadius(kind, width, height)), margin: insets(ZONE_TITLE_INSET, ZONE_TITLE_INSET * 0.75, ZONE_TITLE_INSET, 0, m) },
+        { ...base, rectRadius: adjust(cornerRadius(kind, width, height)), margin: insets(title.west, title.north * 0.75, title.east, 0, m) },
         label,
         m,
         link,
       )
       return addZoneDashes(slide, shape, m, link)
+    }
     case 'diamond':
       return addBody(slide, 'diamond', { ...base, margin: 0 }, label, m, link)
     case 'ellipse':

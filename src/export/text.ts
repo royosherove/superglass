@@ -80,17 +80,24 @@ export function labelFontCovers(text: string): boolean {
   return true
 }
 
+/** What one character adds to the width of a line in the label font, in 1/1000 em. */
+function advanceOf(cp: number, bold: boolean): number {
+  const known = glyphWidth(cp, bold)
+  if (known !== null) return known
+  if (cp < 0x20 || isZeroWidth(cp)) return 0
+  return isWide(cp) ? WIDE_WIDTH : FALLBACK_WIDTH
+}
+
+/** The width of a line whose characters add up to `units` 1/1000 em. */
+function widthOfUnits(units: number, fontSize: number, italic: boolean): number {
+  return (units / 1000) * fontSize * (italic ? ITALIC_WIDTH_FACTOR : 1)
+}
+
 /** Width of a line from the label font's advance widths (no kerning). Works anywhere. */
 export function measureTextFromTable(text: string, fontSize: number, bold = false, italic = false): number {
   let units = 0
-  for (const ch of text) {
-    const cp = ch.codePointAt(0) as number
-    const known = glyphWidth(cp, bold)
-    if (known !== null) units += known
-    else if (cp < 0x20 || isZeroWidth(cp)) units += 0
-    else units += isWide(cp) ? WIDE_WIDTH : FALLBACK_WIDTH
-  }
-  return (units / 1000) * fontSize * (italic ? ITALIC_WIDTH_FACTOR : 1)
+  for (const ch of text) units += advanceOf(ch.codePointAt(0) as number, bold)
+  return widthOfUnits(units, fontSize, italic)
 }
 
 /* ----------------------------------------------------------------- canvas */
@@ -190,31 +197,44 @@ export function keepsWordsWhole(place: LabelPlacement | 'line', text: string): b
   return place !== 'face' || wordsStayWhole(text)
 }
 
-/** A line may also break after one of these, inside a word ("front-end" can wrap after the hyphen). */
-const BREAK_AFTER = /[-|\u2010\u2012-\u2014]/
+/** A line may also break after one of these, inside a word ("front-end" can wrap after the hyphen): as a pattern says them in a class. */
+const BREAK_AFTER = '-|\\u2010\\u2012-\\u2014'
+/** The parts of a word that a line may be broken between: each ends with one of `BREAK_AFTER`, but the last. */
+const PARTS_OF_A_WORD = new RegExp(`[^${BREAK_AFTER}]*[${BREAK_AFTER}]|[^${BREAK_AFTER}]+`, 'g')
+
+/** A stretch of a paragraph that stays on one line where it has room; `spaced` where a blank stands before it. */
+interface Piece {
+  text: string
+  spaced: boolean
+  /** Where each letter of the text begins and where the last one ends, once a line has had to cut it: see `letterStarts`. */
+  starts?: number[]
+}
+
+/** Where each letter of a piece begins in its text, and where the last one ends: found once, whatever the sizes it is cut at. */
+function letterStarts(piece: Piece): readonly number[] {
+  if (!piece.starts) {
+    piece.starts = [0]
+    for (const letter of piece.text) piece.starts.push(piece.starts[piece.starts.length - 1] + letter.length)
+  }
+  return piece.starts
+}
 
 /** The pieces a paragraph may be broken between: words, and the parts of a word that end in a hyphen. */
-function breakablePieces(paragraph: string): Array<{ text: string; spaced: boolean }> {
-  const pieces: Array<{ text: string; spaced: boolean }> = []
-  for (const word of paragraph.split(/[ \t]+/).filter(Boolean)) {
-    let piece = ''
-    let first = true
-    const flush = () => {
-      if (!piece) return
-      pieces.push({ text: piece, spaced: first })
-      piece = ''
-      first = false
-    }
-    for (const ch of word) {
-      piece += ch
-      if (BREAK_AFTER.test(ch)) flush()
-    }
-    flush()
+function breakablePieces(paragraph: string): Piece[] {
+  const pieces: Piece[] = []
+  for (const word of paragraph.split(/[ \t]+/)) {
+    for (const [index, text] of (word.match(PARTS_OF_A_WORD) ?? []).entries()) pieces.push({ text, spaced: index === 0 })
   }
   return pieces
 }
 
+/** The paragraphs of a text as their pieces. They are the same at every size, so a text is taken apart once. */
+function paragraphsOf(text: string): Piece[][] {
+  return text.replace(/\r\n?/g, '\n').split('\n').map(breakablePieces)
+}
+
 interface Wrapped {
+  /** The lines, or the first of them where the wrap was told that those are too many. */
   lines: string[]
   /** How many words are wider than a whole line: a word that stays whole counts once, a word that is cut once for every time it is split. */
   wideWords: number
@@ -226,7 +246,7 @@ const WALKED_LETTERS = 200
 /**
  * How many letters of a word that is too wide for a line stand on its next line, counted from the letter at
  * `from`: all that are left where they fit together, else those before the first beginning that does not fit,
- * and one at the least.
+ * and one at the least. `starts` says where each letter of `word` begins (`letterStarts`).
  *
  * A word of up to `WALKED_LETTERS` letters is walked: the whole rest is measured, then a beginning for every
  * letter more. A longer word is searched: beginnings of two, four, eight letters until one does not fit, then
@@ -234,15 +254,16 @@ const WALKED_LETTERS = 200
  * line and never the whole rest, and it finds the line of the walk wherever no text is narrower than its
  * beginning.
  */
-function lettersOnNextLine(letters: readonly string[], from: number, fits: (text: string) => boolean): number {
-  const left = letters.length - from
-  const beginning = (count: number) => letters.slice(from, from + count).join('')
+function lettersOnNextLine(word: string, starts: readonly number[], from: number, fits: (text: string) => boolean): number {
+  const count = starts.length - 1
+  const left = count - from
+  const beginning = (length: number) => word.slice(starts[from], starts[from + length])
   if (left <= 1) return left
-  if (letters.length <= WALKED_LETTERS) {
+  if (count <= WALKED_LETTERS) {
     if (fits(beginning(left))) return left
-    let count = 1
-    while (count < left - 1 && fits(beginning(count + 1))) count++
-    return count
+    let fitting = 1
+    while (fitting < left - 1 && fits(beginning(fitting + 1))) fitting++
+    return fitting
   }
   let fitting = 1
   let tooWide = 2
@@ -262,18 +283,57 @@ function lettersOnNextLine(letters: readonly string[], from: number, fits: (text
   return fitting
 }
 
-function wrap(text: string, maxWidth: number, fontSize: number, bold: boolean, options: WrapOptions): Wrapped {
+/**
+ * Whether a line is no wider than `limit`, for the lines of one wrap.
+ *
+ * Where the table of the label font is what measures (the default measure where there is no canvas), a line is
+ * read no further than the first character that takes it past the limit, and a line that begins with the last
+ * one that fitted goes on from that one's width: a line that grows word by word has each character looked up
+ * once. The widths add up in the same order as in `measureTextFromTable`, so the answer is the same.
+ */
+function fitter(measure: TextMeasurer, fontSize: number, bold: boolean, italic: boolean, limit: number): (line: string) => boolean {
+  if (measure !== measureText || measuringContext() !== null) return (line) => measure(line, fontSize, bold, italic) <= limit
+  let fitted = ''
+  let fittedUnits = 0
+  return (line) => {
+    // The characters after the last line that fitted are read by themselves, unless that line ends in the first half of a pair.
+    const last = fitted.charCodeAt(fitted.length - 1)
+    const goesOn = line.startsWith(fitted) && !(last >= 0xd800 && last <= 0xdbff)
+    let units = goesOn ? fittedUnits : 0
+    for (let at = goesOn ? fitted.length : 0; at < line.length; ) {
+      const cp = line.codePointAt(at) as number
+      at += cp > 0xffff ? 2 : 1
+      units += advanceOf(cp, bold)
+      if (widthOfUnits(units, fontSize, italic) > limit) return false
+    }
+    if (!(widthOfUnits(units, fontSize, italic) <= limit)) return false
+    fitted = line
+    fittedUnits = units
+    return true
+  }
+}
+
+/**
+ * The lines of a text, given as its paragraphs, at a width. With `tooMany`, the wrap ends at the first count
+ * of lines that it says yes to, and the rest of the text is not measured: a caller that has no use for a block
+ * of that many lines spends only the lines it asked about.
+ */
+function wrap(paragraphs: readonly Piece[][], maxWidth: number, fontSize: number, bold: boolean, options: WrapOptions, tooMany?: (lines: number) => boolean): Wrapped {
   const measure = options.measure ?? measureText
   const italic = options.italic ?? false
   const limit = Number.isFinite(maxWidth) && maxWidth > 0 ? maxWidth : Infinity
-  const fits = (s: string) => measure(s, fontSize, bold, italic) <= limit
+  const fits = fitter(measure, fontSize, bold, italic, limit)
   const lines: string[] = []
   let wideWords = 0
+  /** Lays a line down; true where the lines are now too many, and the wrap ends. */
+  const ends = (line: string) => {
+    lines.push(line)
+    return tooMany?.(lines.length) === true
+  }
 
-  for (const paragraph of text.replace(/\r\n?/g, '\n').split('\n')) {
-    const pieces = breakablePieces(paragraph)
+  for (const pieces of paragraphs) {
     if (pieces.length === 0) {
-      lines.push('')
+      if (ends('')) return { lines, wideWords }
       continue
     }
     let line = ''
@@ -283,26 +343,27 @@ function wrap(text: string, maxWidth: number, fontSize: number, bold: boolean, o
         line = candidate
         continue
       }
-      if (line) lines.push(line)
+      if (line && ends(line)) return { lines, wideWords }
       // The piece starts a new line; when it is too wide even alone, peel off as many characters as fit,
       // unless words stay whole: then it is a line by itself, since nothing fits beside it.
       const alone = line === ''
       line = piece.text
-      const letters = Array.from(piece.text)
+      const starts = letterStarts(piece)
+      const count = starts.length - 1
       // A piece that stood alone is known not to fit; one that only had no room beside others is measured.
-      const wide = letters.length > 1 && (alone || !fits(piece.text))
+      const wide = count > 1 && (alone || !fits(piece.text))
       if (wide) wideWords++
-      if (options.wholeWords && letters.length <= WHOLE_WORD_LETTERS) continue
+      if (options.wholeWords && count <= WHOLE_WORD_LETTERS) continue
       if (wide) {
         let from = 0
-        for (let count = lettersOnNextLine(letters, from, fits); count < letters.length - from; count = lettersOnNextLine(letters, from, fits)) {
-          lines.push(letters.slice(from, from + count).join(''))
-          from += count
+        for (let next = lettersOnNextLine(piece.text, starts, from, fits); next < count - from; next = lettersOnNextLine(piece.text, starts, from, fits)) {
+          if (ends(piece.text.slice(starts[from], starts[from + next]))) return { lines, wideWords }
+          from += next
         }
-        line = letters.slice(from).join('')
+        line = piece.text.slice(starts[from])
       }
     }
-    lines.push(line)
+    if (ends(line)) break
   }
   return { lines, wideWords }
 }
@@ -315,7 +376,7 @@ function wrap(text: string, maxWidth: number, fontSize: number, bold: boolean, o
  * a positive finite number disables wrapping.
  */
 export function wrapText(text: string, maxWidth: number, fontSize: number, bold = false, options: WrapOptions = {}): string[] {
-  return wrap(text, maxWidth, fontSize, bold, options).lines
+  return wrap(paragraphsOf(text), maxWidth, fontSize, bold, options).lines
 }
 
 /** A label lying on a shape is never shrunk below this fraction of the font size the shape asks for. */
@@ -334,20 +395,25 @@ export interface FittedText {
  * word has room across, the way the app fits a label onto the top of a shape (scene/nodes/textFit.ts: same
  * steps, same floor). Where no size gives every word room, whole words stand at the floor, and words that are
  * cut at the largest size at which the block is low enough. An infinite `maxHeight` means "never shrink".
+ *
+ * The text is taken apart into its words once for all sizes, and a size at which the block is too tall is left
+ * at the first line too many: a text that is far too long for its shape is wrapped whole once, at the floor.
  */
 export function fitText(text: string, fontSize: number, maxWidth: number, maxHeight: number, bold = false, options: WrapOptions = {}): FittedText {
-  if (!Number.isFinite(maxHeight)) return { fontSize, lines: wrap(text, maxWidth, fontSize, bold, options).lines }
+  const paragraphs = paragraphsOf(text)
+  if (!Number.isFinite(maxHeight)) return { fontSize, lines: wrap(paragraphs, maxWidth, fontSize, bold, options).lines }
   let withCutWords: FittedText | null = null
   for (let scale = 1; scale > MIN_FIT - 1e-6; scale -= FIT_STEP) {
     const size = fontSize * scale
-    const { lines, wideWords } = wrap(text, maxWidth, size, bold, options)
-    if (lines.length * LINE_HEIGHT * size > maxHeight + 1e-6) continue
+    const tooTall = (count: number) => count * LINE_HEIGHT * size > maxHeight + 1e-6
+    const { lines, wideWords } = wrap(paragraphs, maxWidth, size, bold, options, tooTall)
+    if (tooTall(lines.length)) continue
     if (wideWords === 0) return { fontSize: size, lines }
     if (!options.wholeWords) withCutWords ??= { fontSize: size, lines }
   }
   if (withCutWords) return withCutWords
   const size = fontSize * MIN_FIT
-  return { fontSize: size, lines: wrap(text, maxWidth, size, bold, options).lines }
+  return { fontSize: size, lines: wrap(paragraphs, maxWidth, size, bold, options).lines }
 }
 
 /** Width of the widest line. */

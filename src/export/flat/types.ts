@@ -1,6 +1,7 @@
 import type { Artwork } from '../../art'
 import type { WornMark } from '../../cornerMark/worn'
 import type { StillEnds } from '../../freehand/run'
+import type { CableOfStrand } from '../../geometry/bundles'
 import type { LoopLogic } from '../../model/loopLogic'
 import type { ArrowHead, Color, DashStyle, ID, ShapeDash, ShapeFont, ShapeKind, Vec3 } from '../../model/types'
 import type { PathCommand, Pt } from './path'
@@ -48,7 +49,8 @@ export interface FlatKeyRow {
 /**
  * The key of the states that a page shows: its title, a row for each state and, where the page shows more
  * states than the key has rows, a line that says how many more. It lies under the drawing at the left, inside
- * the bounds of the page, and no pen draws it by hand.
+ * the bounds of the page, its rows side by side in as many columns as the width of the drawing holds, and no
+ * pen draws it by hand.
  */
 export interface FlatKey {
   /** The box of the key, in plan coordinates. */
@@ -295,8 +297,9 @@ export interface FlatConnector {
    * `heads`: its arrowheads are the pen's too, and a writer asks `headByHand` for each. `pieces`: the most pieces
    * that the pen cuts the whole line into, where the drawing allows fewer than the pen's own most. `still`: how
    * far from the two ends of the route the line has no push, as on the stage: before a head that is laid solid.
+   * `cable`: what its cable says of a strand, by which the pen draws the strands of a cable side by side.
    */
-  byHand?: { way: readonly Vec3[]; passes: 1 | 2; pieces?: number; heads?: true; still?: StillEnds }
+  byHand?: { way: readonly Vec3[]; passes: 1 | 2; pieces?: number; heads?: true; still?: StillEnds; cable?: CableOfStrand }
   /**
    * The connector runs between two layers and has no line seen from above (one shape stands over the other):
    * `points` is a short line at the shape of the upper layer, and `label` ends in the name of the other layer

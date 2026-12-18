@@ -1,3 +1,4 @@
+import { zoneTitle } from '../../geometry/zoneTitle'
 import type { ID } from '../../model/types'
 import { blockWidth, wrapText } from '../text'
 import { connectorBox, DEFAULT_PADDING, shapeExtent } from './build'
@@ -7,7 +8,7 @@ import { ownKeyUnder } from './key'
 import { growBox, pathBox, unionBox } from './path'
 import type { Box, Pt } from './path'
 import { FREEHAND_ROLE } from './freehand'
-import { DASHES_ROLE, insideMark, roomForMarks, seatedMark, symbolParts, ZONE_TITLE_INSET, zoneDashes } from './symbols'
+import { DASHES_ROLE, insideMark, roomForMarks, seatedMark, symbolParts, zoneDashes } from './symbols'
 import type { FlatBounds, FlatConnector, FlatDiagram, FlatHomeLoop, FlatLabel, FlatShape } from './types'
 
 /**
@@ -104,12 +105,13 @@ function zoneInPart(zone: FlatShape, content: Box, frame: Box): FlatShape | null
   let label = zone.label
   if (label) {
     // The title stays in the corner of what is left of the zone, wrapped to its new width.
-    const maxWidth = Math.max(label.fontSize, width - 2 * ZONE_TITLE_INSET)
+    const title = zoneTitle({ width, fontSize: label.fontSize })
+    const maxWidth = title.width
     const lines = wrapText(label.text, maxWidth, label.fontSize, label.bold, { italic: label.italic, wholeWords: label.wholeWords })
     label = {
       ...label,
-      x: -width / 2 + ZONE_TITLE_INSET,
-      y: -height / 2 + ZONE_TITLE_INSET,
+      x: -width / 2 + title.west,
+      y: -height / 2 + title.north,
       maxWidth,
       lines,
       width: blockWidth(lines, label.fontSize, label.bold, label.italic),

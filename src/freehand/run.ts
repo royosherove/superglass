@@ -1,3 +1,4 @@
+import type { CableOfStrand } from '../geometry/bundles'
 import type { Vec3 } from '../model/types'
 import { FREEHAND } from './line'
 import { chance, seedOf, wave } from './seed'
@@ -19,6 +20,15 @@ const HAIR = 1e-9
 
 /** Two stations that are nearer than this are one: who hands a station in may have summed the lengths of the way another way. */
 const SAME_STATION = 1e-9
+
+/** A strand comes from its own push to that of its cable over this far before its trunk, and back over as far after it. */
+const JOIN = 40
+
+/**
+ * The most the second pass stands off the first on the trunk of a cable, as a share of `FREEHAND.runAmp`: half
+ * a unit. Two lanes leave 1.5 beside the width of a strand, so a gap of a unit shows between two neighbours.
+ */
+const TRUNK_APART = 1 / 6
 
 /** A way as a line by hand needs it: no sample twice, and of every stretch its place along the way and its side. */
 interface MeasuredWay {
@@ -72,42 +82,73 @@ function measure(points: readonly Vec3[]): MeasuredWay {
 
 /**
  * The push of a knot, by the one number of its seed. The second pass goes over the first: its knot stands off
- * the knot of the first by what the same number says once more, half the push at the most and less on a way
- * shorter than a step, and to the other side where it would leave the reach of the push.
+ * the knot of the first by what the same number says once more, `apart` of the push at the most and less on a
+ * way shorter than a step, and to the other side where it would leave the reach of the push.
  */
-function pushOfKnot(number: number, pass: 1 | 2, wayAbove: number): number {
+function pushOfKnot(number: number, pass: 1 | 2, wayAbove: number, apart: number): number {
   const first = (number * 2 - 1) * FREEHAND.runAmp
   if (pass === 1) return first
   const short = Math.min(1, wayAbove / FREEHAND.runStep)
-  const off = FREEHAND.runAmp * FREEHAND.runApart * wave(number * 4 * FREEHAND.runApartTurns) * short
+  const off = FREEHAND.runAmp * apart * wave(number * 4 * FREEHAND.runApartTurns) * short
   return Math.abs(first + off) > FREEHAND.runAmp ? first - off : first + off
 }
 
 /**
- * The push at a place along a way as seen from above. A knot stands at every step and has a push of its own,
- * by the seed of its number alone, so a place has the same push whoever asks; a knot is made when a place
- * between it and its neighbour is asked, and once. Both passes have their knots at the same places. The push
- * rises from nought at `calmFrom` and is nought again at `calmTo`, two places along the way as seen from above.
+ * The push of the knots of a seed at a place along a way as seen from above, before anything calms it. A knot
+ * stands at every step and has a push of its own, by the seed of its number alone, so a place has the same push
+ * whoever asks; a knot is made when a place between it and its neighbour is asked, and once. Both passes have
+ * their knots at the same places, the second off the first by `apart` of the push at the most. Before the way
+ * the push of its first knot holds.
  */
-function pushAlong(id: string, pass: 1 | 2, wayAbove: number, calmFrom: number, calmTo: number): (above: number) => number {
+function knotsAlong(id: string, pass: 1 | 2, wayAbove: number, apart: number): (above: number) => number {
   const step = Math.max(FREEHAND.runStep, wayAbove / MOST_KNOTS)
   const made = new Map<number, number>()
   const knot = (k: number): number => {
     let push = made.get(k)
     if (push === undefined) {
-      push = pushOfKnot(chance(seedOf(`${id}|run|${k}`))(), pass, wayAbove)
+      push = pushOfKnot(chance(seedOf(`${id}|run|${k}`))(), pass, wayAbove, apart)
       made.set(k, push)
     }
     return push
   }
   return (above) => {
-    const rise = eased(Math.min(above - calmFrom, calmTo - above) / FREEHAND.runRise)
-    if (rise === 0) return 0
     const steps = above / step
     const k = Math.min(MOST_KNOTS - 1, Math.max(0, Math.floor(steps)))
     const share = eased(steps - k)
     const held = share === 0 || k === MOST_KNOTS - 1
-    return (held ? knot(k) : knot(k) + (knot(k + 1) - knot(k)) * share) * rise
+    return held ? knot(k) : knot(k) + (knot(k + 1) - knot(k)) * share
+  }
+}
+
+/**
+ * The push of a strand at a place along it: on the trunk that of the knots of its cable, which are counted along
+ * the trunk from the first area and are one line's for every strand, its two passes `TRUNK_APART` apart at the
+ * most; beside the trunk the strand's `own`. The two meet over `JOIN` before the trunk and after it, as two
+ * knots do. A strand that runs against the trunk has the other side at its left hand, so the number is turned
+ * for it and every strand is pushed to one side.
+ */
+function pushOnCable(cable: CableOfStrand, pass: 1 | 2, own: (above: number) => number): (above: number) => number {
+  const trunk = knotsAlong(cable.seed, pass, cable.to - cable.from, TRUNK_APART)
+  return (above) => {
+    const joined = eased(1 + Math.min(above - cable.from, cable.to - above) / JOIN)
+    if (joined === 0) return own(above)
+    const shared = cable.turned ? -trunk(cable.to - above) : trunk(above - cable.from)
+    return joined === 1 ? shared : own(above) + (shared - own(above)) * joined
+  }
+}
+
+/**
+ * The push at a place along a way as seen from above: that of the knots of the connector, and for a strand of
+ * a cable with a trunk that of its cable there. It rises from nought at `calmFrom` and is nought again at
+ * `calmTo`, two places along the way as seen from above.
+ */
+function pushAlong(id: string, pass: 1 | 2, wayAbove: number, calmFrom: number, calmTo: number, cable: CableOfStrand | undefined): (above: number) => number {
+  const own = knotsAlong(id, pass, wayAbove, FREEHAND.runApart)
+  const trunk = cable ? cable.to - cable.from : 0
+  const push = cable && trunk > 0 && Number.isFinite(trunk) ? pushOnCable(cable, pass, own) : own
+  return (above) => {
+    const rise = eased(Math.min(above - calmFrom, calmTo - above) / FREEHAND.runRise)
+    return rise === 0 ? 0 : push(above) * rise
   }
 }
 
@@ -153,11 +194,16 @@ const NO_STILL_END: StillEnds = [0, 0]
  * `most` is how many pieces the whole way may be cut into beyond its samples, where the drawing allows fewer
  * than the pen's own most (src/freehand/on.ts): the piece then widens, and the knots and their pushes stay.
  *
+ * `cable` is what its cable says of a way that is a strand (src/geometry/bundles.ts): on the trunk the push is
+ * the cable's, the same for every strand, so that the strands lie side by side as the route lays them; further
+ * than `JOIN` from the trunk every point is the point of the connector alone.
+ *
  * A way of under two points, or a number that is not finite: the way as it was handed in, whole. `to` at or
  * before `from`: no point. A station that is a hair off a sample is read as that sample. A length of `still`
- * that is no number or under nought is nought.
+ * that is no number or under nought is nought. A trunk without a length, or with a number that is not finite:
+ * the line of the connector alone.
  */
-export function freehandRun(id: string, way: readonly Vec3[], from: number, to: number, pass: 1 | 2, most = MOST_PIECES, still: StillEnds = NO_STILL_END): Vec3[] {
+export function freehandRun(id: string, way: readonly Vec3[], from: number, to: number, pass: 1 | 2, most = MOST_PIECES, still: StillEnds = NO_STILL_END, cable?: CableOfStrand): Vec3[] {
   const clean = (): Vec3[] => way.map((point) => ({ x: point.x, y: point.y, z: point.z }))
   const finite = [from, to].every(Number.isFinite) && way.every((point) => [point.x, point.y, point.z].every(Number.isFinite))
   if (way.length < 2 || !finite) return clean()
@@ -169,7 +215,7 @@ export function freehandRun(id: string, way: readonly Vec3[], from: number, to: 
   if (!(hi - lo > SAME_STATION)) return []
 
   const [stillFirst, stillLast] = still.map((reach) => (reach > 0 ? reach : 0))
-  const pushAt = pushAlong(id, pass, above[above.length - 1], aboveAt(measured, stillFirst), aboveAt(measured, length - stillLast))
+  const pushAt = pushAlong(id, pass, above[above.length - 1], aboveAt(measured, stillFirst), aboveAt(measured, length - stillLast), cable)
   const piece = Math.max(FREEHAND.runPiece, length / (most >= 1 ? Math.min(most, MOST_PIECES) : MOST_PIECES))
   const atSample = (sample: number): Vec3 => {
     const [sideX, sideZ] = sideAtSample(measured, sample)

@@ -1,0 +1,172 @@
+import { useId, useLayoutEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
+import { FORM_GRID, FORMS, PLATE_RADIUS } from '../../cornerMark/forms'
+import type { FormName } from '../../cornerMark/forms'
+import type { StatesKey } from '../../cornerMark/key'
+import { INK_DARK, INK_LIGHT } from '../../model/colors'
+import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
+import { LEGEND_GAP, LEGEND_LINE } from '../factory/legendContent'
+import { cardRoom, keyWithRoom } from './room'
+import type { StageBox } from './room'
+import { formData, markOfRow, sameKey, statesOnStage } from './rows'
+import { moreSaid, rowSaid, STATES_TITLE } from './words'
+import './states.css'
+
+/**
+ * The card "States": the key to the marks that the shapes of the stage wear at their bottom left. One row a
+ * state: its mark, the word and how many shapes have it (./rows.ts, ./words.ts). It stands at the bottom left
+ * of the stage, above the row of the playback bar, only while a shape that the stage draws has a state: a
+ * drawing with no state mounts nothing. It has no control: it is read, not pressed.
+ *
+ * It says that it floats on the stage (`data-stage-bar`), so whatever keeps off the cards of the stage keeps
+ * off it: the names of the shapes, the bar over a selection, and the legend, which stands on top of it.
+ *
+ * Its lower edge never moves. Where the card of the open view reaches far down its column (a low window), the
+ * card shows the rows that have room under it, with the legend's title line kept above them, and counts the
+ * other states in its last line; where not even one row and that line have room it is away, and back when
+ * they have (./room.ts).
+ */
+
+/**
+ * The card of the open view (src/ui/factory/StageCard.tsx): it stands at the top of this card's column and is the
+ * one thing this card ends under. It reads nothing of the stage itself, and whatever does read the bars of the
+ * stage for its own place keeps off this card by itself: so no two of them answer each other.
+ */
+const VIEW_CARD = '[data-testid="stage-card"]'
+/** The legend, where the open view has one: the line of its title is kept free above the card. */
+const LEGEND = '.factory-legend'
+
+const MIDDLE = FORM_GRID / 2
+
+/** The mark of a row as a shape wears it on the stage: the light plate and the form in ink, in the same two tones on every theme. */
+function Mark({ form }: { form: FormName }) {
+  return (
+    <svg className="states-card__mark" viewBox={`0 0 ${FORM_GRID} ${FORM_GRID}`} aria-hidden="true" data-form={form}>
+      <circle className="states-card__plate" cx={MIDDLE} cy={MIDDLE} r={PLATE_RADIUS} fill={INK_LIGHT} />
+      <path className="states-card__form" d={formData(FORMS[form])} fill={INK_DARK} />
+    </svg>
+  )
+}
+
+/** The key of the stage, the same object for as long as it says the same: a shape that is moved or a run that plays draws nothing here again. */
+function useStatesOnStage(): StatesKey {
+  const shownNodeIds = useUI((ui) => ui.shownNodeIds)
+  const last = useRef<StatesKey | null>(null)
+  return useDoc(({ doc }) => {
+    const next = statesOnStage(doc, shownNodeIds)
+    if (!last.current || !sameKey(last.current, next)) last.current = next
+    return last.current
+  })
+}
+
+/** The box of an element on the stage. */
+function boxIn(stage: DOMRect, el: Element): StageBox {
+  const box = el.getBoundingClientRect()
+  return { left: box.left - stage.left, top: box.top - stage.top, right: box.right - stage.left, bottom: box.bottom - stage.top }
+}
+
+/**
+ * How many lines the card has room for under its title: measured before the first paint, and again whenever
+ * the stage or the card of the open view changes its size, and when anything comes onto the stage or goes.
+ * Every line while nothing is measured (a page that lays nothing out).
+ */
+function useLines(card: RefObject<HTMLElement | null>): number {
+  const [lines, setLines] = useState(Number.POSITIVE_INFINITY)
+  useLayoutEffect(() => {
+    const el = card.current
+    const overlay = el?.parentElement
+    if (!el || !overlay) return
+    const watched = new Set<Element>()
+    let resize: ResizeObserver | null = null
+    // How high a line is, and what the card is taller than its lines (its title, its padding and its hairlines): as last laid out, for while the card is away.
+    let line = 0
+    let round = 0
+
+    const measure = () => {
+      const stage = overlay.getBoundingClientRect()
+      if (stage.height === 0) return
+      const own = boxIn(stage, el)
+      const list = el.querySelector('[role="list"]')
+      if (list?.firstElementChild) {
+        line = list.firstElementChild.getBoundingClientRect().height
+        round = own.bottom - own.top - list.getBoundingClientRect().height
+      }
+      if (line === 0) return
+      const others = [...overlay.querySelectorAll(VIEW_CARD)]
+      if (resize) {
+        for (const other of [overlay, ...others]) {
+          if (watched.has(other)) continue
+          watched.add(other)
+          resize.observe(other)
+        }
+        for (const other of [...watched]) {
+          if (other.isConnected) continue
+          watched.delete(other)
+          resize.unobserve(other)
+        }
+      }
+      const kept = overlay.querySelector(LEGEND) ? LEGEND_LINE + LEGEND_GAP : 0
+      const room = cardRoom(own.bottom, own.left, others.map((other) => boxIn(stage, other)), kept)
+      setLines(Math.floor((room - round) / line))
+    }
+
+    // Whatever comes onto the stage or leaves it: measured once, in the next frame, however many came and went.
+    let frame = 0
+    const soon = () => {
+      if (frame !== 0 || typeof requestAnimationFrame !== 'function') return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        measure()
+      })
+    }
+    if (typeof ResizeObserver !== 'undefined') resize = new ResizeObserver(measure)
+    const comings = typeof MutationObserver !== 'undefined' ? new MutationObserver(soon) : null
+    comings?.observe(overlay, { childList: true, subtree: true })
+    measure()
+    return () => {
+      if (frame !== 0) cancelAnimationFrame(frame)
+      resize?.disconnect()
+      comings?.disconnect()
+    }
+  }, [card])
+  return lines
+}
+
+/** The card of a key that has a row. While the stage has no room for it, it is in the page with nothing in it and no size, so that it knows when the room is back. */
+function Card({ states }: { states: StatesKey }) {
+  const card = useRef<HTMLDivElement>(null)
+  const shown = keyWithRoom(states, useLines(card))
+  const title = useId()
+  if (!shown) return <div ref={card} className="states-card" data-away="" />
+  const { rows, more } = shown
+  return (
+    <div ref={card} className="states-card" data-stage-bar="" data-testid="states-card">
+      <p className="states-card__title" id={title}>
+        {STATES_TITLE}
+      </p>
+      <div className="states-card__rows" role="list" aria-labelledby={title}>
+        {rows.map((row) => {
+          const form = markOfRow(row)
+          return (
+            <div key={row.word} className="states-card__row" role="listitem" aria-label={rowSaid(row)}>
+              {form && <Mark form={form} />}
+              <span className="states-card__word">{row.word}</span>
+              <span className="states-card__count">{row.count}</span>
+            </div>
+          )
+        })}
+        {more > 0 && (
+          <div className="states-card__more" role="listitem">
+            {moreSaid(more)}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function StatesCard() {
+  const states = useStatesOnStage()
+  return states.rows.length === 0 ? null : <Card states={states} />
+}

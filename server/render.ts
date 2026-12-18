@@ -21,6 +21,7 @@ import { hasLoad, isTour } from '../src/model/factory'
 import { docAsOf, thereIn } from '../src/model/phases'
 import type { ArchDocument, CameraPose, FactoryRun, Phase, Projection, SavedView, Scenario, WhatIf } from '../src/model/types'
 import { serializeDocument, writtenTooLong } from '../src/model/validate'
+import { NAME } from '../src/name.mjs'
 import { withStoredPictures } from './files'
 import { withoutKeys } from './agent/harnesses'
 import { logWithinSpan } from './logSpan'
@@ -1256,7 +1257,7 @@ export class Exporter {
         throw new ExportError(
           `This export needs headless Chromium, and Playwright is not installed (${byLastName(firstLine(error))}). ` +
             // A release carries no package that starts Chromium and no npm to add one with: there the page says how pictures are had.
-            (isRelease() ? `SVG, PowerPoint and JSON exports work without it. ${PICTURES_IN_A_RELEASE}` : 'Install it with "npm install playwright-core" and "npx playwright install chromium".'),
+            (isRelease() ? `SVG, PowerPoint and JSON exports work without it. ${PICTURES_IN_A_RELEASE}` : `Install it with "npm install playwright-core" and "${addChromiumLine(false)}".`),
           503,
         )
       }
@@ -1267,7 +1268,8 @@ export class Exporter {
         logNotStarted(this.log, 'the browser could not be started', error)
         throw new ExportError(
           `This export needs headless Chromium, which could not be started (${byLastName(firstLine(error))}). ` +
-            `Install it with "${isRelease() ? addChromiumLine(true) : 'npx playwright install chromium'}". SVG, PowerPoint and JSON exports work without it.`,
+            // The line that adds Chromium names where this copy stands on the disk, which an answer of the server never says: doctor prints it.
+            `"${NAME.command} doctor" gives the line that adds it. SVG, PowerPoint and JSON exports work without it.`,
           503,
         )
       }

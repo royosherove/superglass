@@ -37,6 +37,7 @@ import { copyOffsetAmong } from '../geometry/copyBeside'
 import { getRoutes } from '../geometry/routing'
 import { sankeyLaid, sankeysForgotten } from '../geometry/sankeyLaid'
 import type { SankeyLaid } from '../geometry/sankeyLaid'
+import { sankeyOrder } from '../geometry/sankeyOrder'
 import { withSankeysSettled } from '../geometry/sankeySettle'
 import { glyphIds, hasGlyph } from '../glyphs'
 import { keepFont, keepIconMode, lookLinesAtEnd, present, readFont, readIconMode, sayCameInLook, sayFontWraps } from '../look/fields'
@@ -55,7 +56,8 @@ import { followDecisions } from '../model/decisionsFollow'
 import { contentOf, flattenToRoot, newSubDiagram, subDiagramNameFor } from '../model/diagrams'
 import { DIM_AUTO, DIM_LEVEL } from '../model/dimSetting'
 import { adoptChanges, BUILT_IN_SCENARIOS, connectDefaults, createWhatIf, DEFAULT_FACTORY_DOC, defaultLinkRole, edgeLookForRole, headsAsMade, kindsOf, relookDefaults, resolveEdgeFactory, resolveNodeFactory, scenarioIdFromOutside, WORK_KINDS, withoutRefs } from '../model/factory'
-import { footprintBounds, footprintUnion, pointInFootprint } from '../model/geometry'
+import { DEG2RAD, footprintBounds, footprintUnion, pointInFootprint, rotateLocal } from '../model/geometry'
+import { ACCOUNT_ID_MAX_LENGTH, accountIdOf, accountZoneConcepts, isAccountZone } from '../model/accountId'
 import { PatternWork } from '../model/labelPattern'
 import { layerHeights } from '../model/layerRoom'
 import { forgetHeadsSaid, HEAD_FIELDS, headFieldsSaid, noteHeadsSaid, saidHeads } from '../model/headsSaid'
@@ -65,7 +67,7 @@ import type { LineMeaning } from '../model/lineMeaning'
 import { LOOP_LOGIC_KINDS, loopLogicOf } from '../model/loopLogic'
 import type { LoopLogic } from '../model/loopLogic'
 import { applyLayerMerge, isNodeEditable, planLayerMerge } from '../model/layers'
-import { alignPositions, applyMoves, bendsThatTravel, canChange, distributePositions, fixedBlocksStay, oneDistanceABlock, planMoves, tidy } from '../model/lineUp'
+import { alignPositions, applyMoves, bendsThatTravel, bendsUnder, canChange, distributePositions, fixedBlocksStay, oneDistanceABlock, planMoves, tidy } from '../model/lineUp'
 import type { AlignEdge, Axis } from '../model/lineUp'
 import { dropEmptyLayers, layersLeftEmpty, leftEmptySentence, thingsOnLayers, type Stack } from '../model/layersLeft'
 import { keepSheet } from '../model/layerSheet'
@@ -73,14 +75,16 @@ import { applyWrap, planWrap, wrapShape } from '../model/wrap'
 import { layCopies, shiftOnto, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
+import { gridColourReads } from '../model/gridLook'
 import { blocksOf, group, groupsOf, groupWordByShape, groupWordsOf, settleGroups, ungroup, whyNoGroup } from '../model/group'
 import { grewPastInAll, grewPastSankeys, heldInAll, holdsNoMore } from '../model/held'
 import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopsOf, isHomeLoopWide, patchedHomeLoop, putHomeLoop, whyNoHomeLoop, whyNoMember, withMember, withoutLostHomeLoops, withoutMember } from '../model/homeLoop'
 import type { HomeLoopCounts, HomeLoopTrip, LeftMember } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
-import { SANKEY_LIMITS, createSankey, isSankeyUnit, readSankeys, sankeysOf, withoutSankeys } from '../model/sankey'
-import type { SankeysRead } from '../model/sankey'
+import { SANKEY_LIMITS, asPlainConnector, createSankey, isSankeyUnit, patchedSankey, readSankeys, sankeysMadeTrue, sankeysOf, withSankey, withoutSankeys } from '../model/sankey'
+import type { Band, SankeyPatch, SankeysRead } from '../model/sankey'
+import { themeDealt } from '../model/sankeyColours'
 import { barKey, sankeyMade, sankeyMerged, withSankeyParts } from '../model/sankeyMade'
 import type { SankeyMadeRead } from '../model/sankeyMade'
 import { SANKEY_STYLES, SANKEY_THEMES } from '../model/sankeyStyle'
@@ -108,6 +112,7 @@ import type {
   Color,
   DashStyle,
   DiagramContent,
+  DocSettings,
   Doer,
   EdgeFactory,
   EdgeFlow,
@@ -170,12 +175,66 @@ import type { ConnectorNoted } from './connectorRead'
 import { oneLine, quoted, saidApart, sayShape, withShapesSaid } from './labelSaid'
 import type { Fail, Roads } from './fields'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
-import { layoutDiagram, pastAFile, ZONE_PADDING, ZONE_TITLE, ZonesTooDeep } from './layout'
-import { noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong } from './layoutShapes'
+import { layoutDiagram, pastAFile, ZONE_PADDING, ZONE_TITLE, ZONES_DEEP_AT_MOST, ZonesTooDeep } from './layout'
+import { noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong, zoneFinder } from './layoutShapes'
 import type { Count } from './layoutShapes'
 import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from './layoutStrategies'
 import { farEndSaid, isLoop } from './loopSaid'
-import { diagramFull, linkFitsSeveral, linkNoObject, linkNotTaken, linkNoValue, linksLeftOut, linkToItself, MOST_LINKS_SAID, NO_UNIT, noLinkLaid, noLinks, noSankeyCalled, noSankeyRef, SANKEY_NOT_MADE, sankeyLinksLaid, sankeyMadeSaid, sankeyRemoved, sankeyRemovedBarsKept, SIZE_NEEDS_BOTH, TOO_MANY_BANDS, tooManyLinks } from './sankeySaid'
+import {
+  BACK_NEEDS_VALUE,
+  backNeedsBand,
+  backsOpenedSaid,
+  bandCarriesSaid,
+  bandIsPlainSaid,
+  bandMadeSaid,
+  bandsFull,
+  barNamedTwice,
+  closesNoRing,
+  columnsLetGoSaid,
+  columnsSaid,
+  connectorIsBandSaid,
+  diagramFull,
+  goesBackSaid,
+  keepsItsId,
+  linkFitsSeveral,
+  linkNoObject,
+  linkNotTaken,
+  linkNoValue,
+  linksLaidSaid,
+  linksLeftOut,
+  linkToItself,
+  MOST_LINKS_SAID,
+  NO_COLUMNS,
+  NO_ORDER,
+  NO_UNIT,
+  noBarCalled,
+  noColumn,
+  noLinkLaid,
+  noLinks,
+  noSankeyCalled,
+  noSankeyRef,
+  onlyBesideSankey,
+  NOTHING_TO_LAY,
+  orderNamesTooMany,
+  orderOfSeveralColumns,
+  orderSaid,
+  RECORD_NOT_LAID,
+  recordSaid,
+  setByHandReplacedSaid,
+  REPLACE_NEEDS_LINKS,
+  replaceNeedsEveryLink,
+  SANKEY_NOT_MADE,
+  sankeyChangedSaid,
+  sankeyMadeSaid,
+  sankeyRemoved,
+  sankeyRemovedBarsKept,
+  SIZE_NEEDS_BOTH,
+  TOO_MANY_BANDS,
+  tooManyLinks,
+  unnamedRemovedSaid,
+  valueNeedsBars,
+  wordsKeptSaid,
+} from './sankeySaid'
 import type { BarSaid, LinksLeftOut } from './sankeySaid'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
@@ -366,7 +425,7 @@ export interface AddShapeOp extends Targeted {
   layer?: LayerRef
   /** Centre of the shape on its layer, or `"auto"` (default): the next free spot. */
   position?: 'auto' | Vec2
-  /** A zone (its id or label) to put the shape inside: it goes on the zone's layer, in the zone, which grows to hold it. */
+  /** A zone (its id or label) to put the shape inside: it goes on the zone's layer, in the zone, which grows to hold it, as do the zones around it. */
   in?: ShapeRef
   size?: Partial<Size3>
   style?: ShapeStyleInput
@@ -383,6 +442,8 @@ export interface AddShapeOp extends Targeted {
   locked?: boolean
   /** Where the shape stands, in a short word of your own: "planned", "built", "tested". */
   state?: string
+  /** The id of the account that an account zone stands for, as text: "123456789012". Only with a concept that is an account zone. */
+  accountId?: string
   /** For kind `image`: the picture as a base64 `data:image/…` URL. */
   image?: string
   /**
@@ -443,9 +504,11 @@ export interface UpdateShapeOp extends Targeted {
   locked?: boolean
   /** Where the shape stands, in a short word of your own; null takes the state off. */
   state?: string | null
+  /** The id of the account that an account zone stands for, as text; null takes the id off. Only on a shape whose concept is an account zone. */
+  accountId?: string | null
   /** Move it to this layer. */
   layer?: LayerRef
-  /** Move it into this zone (its id or label); null moves it out of the zone it is in, to the next free spot. */
+  /** Move it into this zone (its id or label): a zone takes along what stands in it. null moves it out of the zone it is in, to the next free spot. */
   in?: ShapeRef | null
 }
 
@@ -501,6 +564,10 @@ export interface ConnectOp extends Targeted {
   logic?: LoopLogic | null
   /** What the connector says of its two shapes: "trusts" says that `from` trusts `to`; null says nothing. */
   means?: LineMeaning | null
+  /** An amount, 0 to 1e15: the connector is a band of the Sankey of which `from` and `to` are two bars, as wide as its amount. Between other shapes it is refused: `setSankey` adds a bar. */
+  value?: number
+  /** Only with `value`: true marks the band as the one that goes back in its ring. */
+  back?: boolean
   id?: ID
 }
 
@@ -526,6 +593,10 @@ export interface UpdateConnectorOp extends Targeted {
   factory?: ConnectorFactoryInput | null
   /** Bend points; null or an empty list removes them. */
   waypoints?: Vec2[] | null
+  /** The amount of a band of a Sankey, 0 to 1e15; on a connector between two bars of one Sankey it makes the connector a band of it; null makes a band a plain connector. */
+  value?: number | null
+  /** true marks a band as the one that goes back in its ring; false or null takes the mark off. */
+  back?: boolean | null
   /**
    * The shape inside its start's shape that it comes out of, and inside its end's shape that it goes in at, as in
    * connect; null takes what an end says off. An end that is given another shape (`from`, `to`) says what the
@@ -623,19 +694,21 @@ export interface SankeyLink {
 /**
  * Makes a Sankey from links: a bar (a shape of kind "box") for each name, a band (a connector that carries an
  * amount) for each link, and the record of the Sankey. Nobody sets a width or a place: the bars and the bands
- * lie as the amounts say. With `sankey` the links are laid onto the Sankey that it names instead: a pair of bars
- * that has a band gets the amount, a new pair gets a band, a new name gets a bar, and nothing is removed; of the
- * other fields only `layer` is taken beside it. A link that cannot be taken is left out and named in a warning,
- * and the rest is done.
+ * lie as the amounts say. With `sankey` the Sankey that it names is changed instead: its links are laid onto it
+ * (a pair of bars that has a band gets the amount, a new pair gets a band, a new name gets a bar, and nothing is
+ * removed unless `replace` says so), and every other field but `id` is laid on what stands. A link that cannot
+ * be taken is left out and named in a warning, and the rest is done.
  */
 export interface SetSankeyOp extends Targeted {
   op: 'setSankey'
-  /** The Sankey to lay the links onto. Left out: a new one. */
+  /** The Sankey to change. Left out: a new one. */
   sankey?: SankeyRef
-  /** 1 to 2,000 links. */
-  links: SankeyLink[]
-  /** What is counted, beside every amount: "$", "TWh", "%". One line of 12 characters at the most. */
-  unit?: string
+  /** 1 to 2,000 links. Beside `sankey` they may be left out where another field changes the Sankey. */
+  links?: SankeyLink[]
+  /** Only beside `sankey` and `links`: true leaves the Sankey with these links alone. A band between a pair of bars that no link names is removed, and a bar that is left without a band goes with every connector at it. */
+  replace?: boolean
+  /** What is counted, beside every amount: "$", "TWh", "%". One line of 12 characters at the most. Beside `sankey`, null says plain numbers again. */
+  unit?: string | null
   /** How it is drawn: "ribbons" (the usual one), "paper", "outline" or "labelled". */
   style?: string
   /** Its colours: "drawing" (the usual one), "pastel", "meaning" or "one". */
@@ -646,6 +719,10 @@ export interface SetSankeyOp extends Targeted {
   at?: Vec2
   /** Its frame: `width` along the flow and `depth` across it, each 80 to 40,000. Left out: room for its columns and its fullest column. */
   size?: { width: number; depth: number }
+  /** Only beside `sankey`: the column of a bar, by its id or its label: a whole number from 0 to 63, or null for the column that its flows give it. Null for all gives every bar back to its flows. */
+  columns?: Record<string, number | null> | null
+  /** Only beside `sankey`: "tidy" searches every column for an order with few crossings; a list of bars of one column (ids or labels) gives those bars, from the top, the places that they hold among them. */
+  order?: 'tidy' | string[]
   /** The layer of its new bars. Left out: the ground layer, or the layer of the first bar of the Sankey that `sankey` names. */
   layer?: LayerRef
   /** The id of a new Sankey. Left out: the first of sk1, sk2 … that is free. */
@@ -672,8 +749,10 @@ export interface SetSettingsOp {
   snapToGrid?: boolean
   /** The colour of the grid, written as # and three or six hex digits; null goes back to the usual colour, which is reckoned from the canvas colour. A colour that does not read on the canvas is kept, and the grid is drawn in the usual one. */
   gridColor?: Color | null
-  /** How the grid is drawn: `"lines"`, or `"dots"` for a dot where the lines would cross; null goes back to lines. */
+  /** How the grid is drawn: `"dots"` for a dot where the lines would cross; `"lines"` and null go back to lines, which a drawing says by no key. */
   gridStyle?: GridStyle | null
+  /** True: three or more curved connectors of one colour, width and dash between the same two zones or shapes run side by side; false: every connector is drawn alone. Nothing is written on a connector. */
+  bundles?: boolean
   labelMode?: LabelMode
   /**
    * The shape theme: which set of pictures concept shapes are drawn with (`tiles`, `notation`, `schematic`,
@@ -706,7 +785,7 @@ export interface SetSettingsOp {
  * Changes every shape, or every connector, that matches a rule, in one step: "make every database teal",
  * "turn the agents on the Workers layer into ephemeral agents", "dash every connector into a queue".
  * Give `shapes` or `connectors` (one of the two) and `set`: for shapes what `updateShape` takes for several
- * shapes (kind, concept, size, style, lift, rotation, flow, factory, mark, locked, state, layer), for connectors what
+ * shapes (kind, concept, size, style, lift, rotation, flow, factory, mark, locked, state, accountId, layer), for connectors what
  * `updateConnector` takes (label, means, routing, fromSide, toSide, fromOffset, toOffset, style, flow, factory).
  * The result says how many matched (`matched`) and which (`ids`); nothing matching is not an error.
  */
@@ -1403,7 +1482,7 @@ export const MAX_OPS = 10_000
  * check of a drawing that it asks what that check holds against what and the routes that it works out
  * (`checkWork`), and where it chooses the sides of connectors the steps that the router's searches took for the
  * routes worked out there, as they are worked out (`SIDE_STEP_WORK`). The first layout of a batch always runs
- * where no `alignShapes` before it used the budget up (`MOVED_SHAPE_WORK`),
+ * where no `alignShapes` and no growing of zones around a zone (`growAround`) before it used the budget up (`MOVED_SHAPE_WORK`),
  * and a layout that began is carried out, unless its places are ones a drawing file cannot hold
  * (`pastWhatAFileHolds`): each choosing of sides alone ends at a bound of its own (`SIDES_WORK_AT_MOST`). One layout of a tidy drawing of 4,000 shapes, the dearest found that
  * somebody would send, tells 24 million (three checks of 8 million each): the budget stands four times over it.
@@ -1418,10 +1497,50 @@ export const TOO_MUCH_ARRANGING = 'this batch asks for more arranging than one b
 /**
  * What `alignShapes` tells the same budget for each shape that it moves: a place written and an id answered, in
  * the unit of one shape that a moving zone is asked about. Its recipe tells the shapes of the diagram for each
- * zone that moves (`planMoves`). So lining up counts with the layouts of its batch: no `alignShapes` begins at
+ * zone that moves (`planMoves`). A shape put in a zone that stands in a zone tells it the same way for what gives
+ * way (`growAround`), there weighed by `GIVE_WAY_WEIGHT`, and the shapes of the diagram once; its search for a free spot tells one unit for each spot
+ * that it tries. So lining up counts with the layouts of its batch: no `alignShapes` begins at
  * or past the budget, and one whose own work would pass what is left is refused before it moves anything.
  */
 const MOVED_SHAPE_WORK = 10
+
+/**
+ * How much heavier than its count the budget takes what `growAround` asks of the zones that give way. Each of them
+ * is asked about every shape of the diagram, and such a question takes several times as long as a unit of a
+ * search for room. By this weight one batch asks 20 million of them at the most: a zone that grows once beside
+ * 3,000 zones (9 million) or 300 times beside 50 zones and 500 shapes is carried out, and a batch that keeps
+ * growing a zone beside thousands of zones is refused.
+ */
+const GIVE_WAY_WEIGHT = 5
+
+/**
+ * What `growAround` tells that budget for each connector that it looks at, for the bend points that travel. An
+ * operation walks the connectors of the diagram once, at the first zone around that gives way, and keeps those
+ * with bend points by the shape that each leaves; at every zone that gives way it then looks only at the kept
+ * ones that leave a shape that moves. Settled by the clock: a batch that keeps growing the innermost of a
+ * hundred zones in a drawing of 40,000 connectors is carried out for 200 operations and refused within seconds
+ * at 300, and 500 operations six zones deep beside 2,000 connectors are carried out.
+ */
+const CONNECTOR_WALK_WORK = 10
+
+/**
+ * What an operation on a Sankey that stands tells the same budget for each shape and each connector of its
+ * diagram, once for each time that it reads them: once for the amount or the mark "back" of a connector, twice
+ * more where the amount is taken off a band, twice for `setSankey` beside "sankey" that says more than links,
+ * once more for "columns", once more for "theme", twice more for "order" and three times more where the
+ * order is found by a search.
+ * Settled by the clock: a batch of such operations on a Sankey of 2,000 bands, or beside 19,000 shapes, is
+ * refused within seconds, and 10,000 amounts set on a Sankey of 200 bands are carried out. Links laid without
+ * more tell nothing, as before.
+ */
+const SANKEY_READ_WORK = 10
+
+/**
+ * What `replace` tells that budget besides: for each link that it lays, for each bar and each band that its
+ * links make, and for each band, bar and other connector that it takes away. One replace that lays 1,999 links
+ * to new bars tells 29 million and is carried out.
+ */
+const REPLACE_WORK = { link: 600, made: 7_000, gone: 150 }
 
 /** Said by an `alignShapes` that passes the budget with nothing told before it in its batch: no smaller batch would carry it out. */
 export const TOO_MUCH_LINING_UP = 'this one operation asks for more arranging than one batch may do: too many zones would move, each with the shapes inside it. Nothing is moved.'
@@ -1555,6 +1674,8 @@ interface Context {
   ids: Ids
   /** Shapes this batch put in the next free spot: a diagram that holds any of them is a first draft, not an arrangement someone made. */
   placedForYou: Set<ID>
+  /** The zones that this batch said reach out of a zone that does not grow, each with that zone: a pair is said once a batch. */
+  reachesOutSaid: Set<string>
   /** Scenarios this batch made or changed: checked against the drawing as the batch leaves it. */
   scenariosSet: Set<ID>
   /** Connectors this batch made, or changed in what decides how a run reads them: what such a one is in a run is said as the batch leaves the drawing (connectorRead.ts). */
@@ -1563,7 +1684,7 @@ interface Context {
   unexplained: Map<ID, Explanation>
   /** How many explanations this batch has written so far: no batch writes more than a drawing holds. */
   written: { explanations: number }
-  /** What the layouts and the lining up of this batch have told of their work so far: a layout or an `alignShapes` begins only while it is under `BATCH_LAYOUT_WORK_AT_MOST`. */
+  /** What the layouts, the lining up and the growing of zones around a zone of this batch have told of their work so far: a layout or an `alignShapes` begins only while it is under `BATCH_LAYOUT_WORK_AT_MOST`. */
   arranging: { work: number }
   /** The connectors that loop over themselves, as the layouts found them since the last operation that was no layout. */
   loopsFound: LoopsKept['found']
@@ -2337,22 +2458,295 @@ function zoneOf(content: DiagramContent, node: NodeItem): NodeItem | undefined {
     .sort((a, b) => a.size.width * a.size.depth - b.size.width * b.size.depth)[0]
 }
 
+/** The frame that a zone needs to hold a rectangle with its room around it, on the grid: an edge moves out only where the rectangle needs it. */
+function roomAround(frame: Rect2, held: Rect2, grid: number): Rect2 {
+  return {
+    minX: Math.min(frame.minX, Math.floor((held.minX - ZONE_PADDING) / grid) * grid),
+    maxX: Math.max(frame.maxX, ceilTo(held.maxX + ZONE_PADDING, grid)),
+    minZ: Math.min(frame.minZ, Math.floor((held.minZ - ZONE_PADDING - ZONE_TITLE) / grid) * grid),
+    maxZ: Math.max(frame.maxZ, ceilTo(held.maxZ + ZONE_PADDING, grid)),
+  }
+}
+
+/** Ends a sentence that refuses to put a shape in a zone: the drawing stays as it was. */
+const NOTHING_IS_CHANGED = 'so nothing is changed.'
+
+const outsideAPlace = (at: Vec2): boolean => Math.abs(at.x) > WORLD || Math.abs(at.z) > WORLD
+
+/**
+ * Refuses to put a shape in the zone `named` where a zone would get a frame that a drawing file cannot hold: a
+ * side longer than a side may be, or a middle further out than a place may be. One sentence says which, and names the zone.
+ */
+function frameAFileHolds(c: Context, named: NodeItem, zone: NodeItem, frame: Rect2): void {
+  const which = zone === named ? 'it' : nameShape(zone)
+  if (frame.maxX - frame.minX > EXTENT || frame.maxZ - frame.minZ > EXTENT) c.fail(`"in" ${nameShape(named)}: ${which} would have to grow larger than a side may be (${EXTENT}), ${NOTHING_IS_CHANGED}`)
+  if (outsideAPlace({ x: (frame.minX + frame.maxX) / 2, z: (frame.minZ + frame.maxZ) / 2 })) c.fail(`"in" ${nameShape(named)}: ${which} would have to grow to a place outside what a position may be (${-WORLD} to ${WORLD}), ${NOTHING_IS_CHANGED}`)
+}
+
+/** Refuses to put a shape in the zone `named` where these moves would set a shape or a bend point at a place that a drawing file cannot hold. `making` says what the moves are for, `travelling` the bend points that travel where the connectors were walked already. */
+function movesAFileHolds(c: Context, content: DiagramContent, named: NodeItem, moves: ReadonlyMap<ID, Vec2>, making: string, travelling?: ReturnType<typeof bendsUnder>): void {
+  if (moves.size === 0) return
+  const outside = setOutside(content, moves, travelling)
+  if (outside) c.fail(`"in" ${nameShape(named)}: ${making} would set ${outside} outside what a position may be (${-WORLD} to ${WORLD}), ${NOTHING_IS_CHANGED}`)
+}
+
+/** Whether a zone stands upright to an operation that puts a shape in it: not turned, or turned all the way round. */
+const zoneUpright = (zone: NodeItem): boolean => zone.rotation % 360 === 0
+
+/** The frame of a zone that stands upright, to the digit of one that is not turned. */
+const uprightFrame = (zone: NodeItem): Rect2 => footprintBounds(zone.rotation === 0 ? zone : { ...zone, rotation: 0 })
+
+/** What putting shapes in a zone changed that the operation did not name: the zones around that grew and the shapes that gave way, by id. */
+interface MadeRoom {
+  grew: Set<ID>
+  gave: Set<ID>
+}
+
+const noRoomMade = (): MadeRoom => ({ grew: new Set(), gave: new Set() })
+
+/** The one line of an answer that says so, by counts and with no name; null where nothing grew and nothing gave way. */
+function madeRoomSaid({ grew, gave }: MadeRoom): string | null {
+  const said = [
+    ...(grew.size > 0 ? [`${counted(grew.size)} ${grew.size === 1 ? 'zone' : 'zones'} around the zone grew`] : []),
+    ...(gave.size > 0 ? [`${counted(gave.size)} ${gave.size === 1 ? 'shape' : 'shapes'} moved out of the way`] : []),
+  ]
+  return said.length > 0 ? `Made room: ${said.join(' and ')}.` : null
+}
+
+const sameFrame = (a: Rect2, b: Rect2): boolean => a.minX === b.minX && a.maxX === b.maxX && a.minZ === b.minZ && a.maxZ === b.maxZ
+
+const lieOnEachOther = (a: Rect2, b: Rect2): boolean => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ
+
+/** The connectors of a diagram that have bend points, by the shape that each leaves: one walk of the connectors, told to the budget before it begins. */
+function bentBySource(edges: DiagramContent['edges'], told: Count): Map<ID, EdgeItem[]> {
+  told(CONNECTOR_WALK_WORK * Object.keys(edges).length)
+  const bent = new Map<ID, EdgeItem[]>()
+  for (const id in edges) {
+    const edge = edges[id]
+    if (!edge.waypoints?.length) continue
+    const leaving = bent.get(edge.source.nodeId)
+    if (leaving) leaving.push(edge)
+    else bent.set(edge.source.nodeId, [edge])
+  }
+  return bent
+}
+
+/** The bend points that travel under these moves, asked of the kept connectors that leave a shape that moves alone: each is told to the budget before it is asked. */
+function bendsOfMoved(bent: ReadonlyMap<ID, readonly EdgeItem[]>, moves: ReadonlyMap<ID, Vec2>, told: Count): ReturnType<typeof bendsUnder> {
+  const travelling: ReturnType<typeof bendsUnder> = []
+  for (const id of moves.keys()) {
+    const leaving = bent.get(id)
+    if (!leaving) continue
+    told(CONNECTOR_WALK_WORK * leaving.length)
+    for (const edge of leaving) {
+      const travel = bendsThatTravel(edge, moves)
+      if (travel) travelling.push(travel)
+    }
+  }
+  return travelling
+}
+
+function setFrame(zone: NodeItem, frame: Rect2): void {
+  zone.position = { x: (frame.minX + frame.maxX) / 2 + 0, z: (frame.minZ + frame.maxZ) / 2 + 0 }
+  zone.size = { ...zone.size, width: frame.maxX - frame.minX, depth: frame.maxZ - frame.minZ }
+}
+
+/**
+ * The zones around a zone, the nearest first: each is the smallest larger zone of the layer that holds the middle
+ * of the one before, the answer of `zoneFinder`. The larger zones are walked once by rising area, those of one
+ * area as they come in the drawing, each held against one middle: so many frames are read as there are larger
+ * zones, however deep the zone stands. Refused where the shape that is being placed is one of them, and where
+ * the zone stands deeper than a layout arranges.
+ */
+function zonesAround(c: Context, content: DiagramContent, zone: NodeItem, placed: NodeItem): NodeItem[] {
+  const area = (one: NodeItem): number => one.size.width * one.size.depth
+  const larger = Object.values(content.nodes)
+    .filter((one) => one.kind === 'zone' && one.layerId === zone.layerId && area(one) > area(zone) && Number.isFinite(area(one)))
+    .sort((a, b) => area(a) - area(b))
+  const around: NodeItem[] = []
+  let inner = zone
+  for (const next of larger) {
+    if (!(area(next) > area(inner)) || !pointInFootprint(next, inner.position)) continue
+    if (next === placed) c.fail(`"in" ${nameShape(zone)} stands inside ${nameShape(placed)}: a zone cannot be put into a zone that it holds. Take it out first with "in": null.`)
+    around.push(next)
+    if (around.length >= ZONES_DEEP_AT_MOST) c.fail(`"in" ${nameShape(zone)}: ${new ZonesTooDeep().message} Take zones out of one another first.`)
+    inner = next
+  }
+  return around
+}
+
+/**
+ * After a zone that stands in other zones grew: each zone around it in turn, the nearest first, once. What stands
+ * beside the zone that grew, in the same zone, and began at or beyond an edge that moved goes as far as that edge
+ * went, with all that stands in it (the moves of `alignShapes`). Then the zone around moves out the edges that
+ * were pushed, and is the zone that grew for the next one. It ends at the first zone that moves no edge, at a
+ * turned zone and at a zone that may not change (locked, or on a locked or hidden layer), and tells the budget of arranging of the batch (`told`) what it holds against what. One warning names a
+ * zone that reaches out of such a zone, once a batch for the two, and the shapes that may not move on which a zone now lies. Where a zone
+ * around would get a frame, or a shape beside a place, that a drawing file cannot hold, the operation is refused.
+ * The zone that grew first and what it `holds` go along with no zone that gives way, though the zone now reaches
+ * over the edge of one: a shape that was put in the zone lies in it when the operation is over. A shape that gave
+ * way gives way once: where its move took it onto a zone that gives way after it, that zone does not carry it.
+ */
+function growAround(c: Context, content: DiagramContent, grown: { zone: NodeItem; from: Rect2; to: Rect2; holds: ReadonlySet<ID> }, around: readonly NodeItem[], beside: ReadonlyMap<ID, NodeItem[]>, grid: number, told: Count, room: MadeRoom): void {
+  const wrong: string[] = []
+  const named = grown.zone
+  let bent: Map<ID, EdgeItem[]> | undefined
+  // What goes along with no zone that gives way: what the zone named holds, and each shape once it gave way itself.
+  const wentAlready = new Set(grown.holds)
+  let { zone: inner, from, to } = grown
+  for (const outer of around) {
+    const stays =
+      !zoneUpright(outer)
+        ? 'a turned zone, which does not grow: make it larger or turn it back.'
+        : isNodeEditable(content, outer)
+          ? null
+          : 'a zone that may not change (locked, or on a locked or hidden layer), which does not grow: make it larger or unlock it first.'
+    if (stays) {
+      const corners = [to.minX, to.maxX].flatMap((x) => [to.minZ, to.maxZ].map((z) => ({ x, z })))
+      const pair = `${inner.id} ${outer.id}`
+      if (!corners.every((corner) => pointInFootprint(outer, corner)) && !c.reachesOutSaid.has(pair)) {
+        c.reachesOutSaid.add(pair)
+        wrong.push(`${nameShape(inner)} grew and now reaches out of ${nameShape(outer)}, ${stays}`)
+      }
+      break
+    }
+    const by = { x: [to.minX - from.minX, to.maxX - from.maxX], z: [to.minZ - from.minZ, to.maxZ - from.maxZ] }
+    const positions: Record<ID, Vec2> = {}
+    for (const other of beside.get(outer.id) ?? []) {
+      if (other === inner) continue
+      const stood = footprintBounds(other)
+      const x = (stood.maxX <= from.minX ? by.x[0] : 0) + (stood.minX >= from.maxX ? by.x[1] : 0)
+      const z = (stood.maxZ <= from.minZ ? by.z[0] : 0) + (stood.minZ >= from.maxZ ? by.z[1] : 0)
+      if (x !== 0 || z !== 0) positions[other.id] = { x: other.position.x + x, z: other.position.z + z }
+    }
+    let gives = false
+    for (const _id in positions) {
+      gives = true
+      break
+    }
+    const moves = gives ? planMoves(content, positions, (units) => told(GIVE_WAY_WEIGHT * units), wentAlready) : new Map<ID, Vec2>()
+    told(MOVED_SHAPE_WORK * moves.size)
+    // The connectors are walked at the first zone that gives way, for all of them: what travels is asked whether a file holds it, then moved.
+    const travelling = moves.size > 0 ? bendsOfMoved((bent ??= bentBySource(content.edges, told)), moves, told) : []
+    movesAFileHolds(c, content, named, moves, `making room around ${nameShape(inner)}`, travelling)
+    applyMoves(content, moves, travelling)
+    for (const id of moves.keys()) {
+      room.gave.add(id)
+      wentAlready.add(id)
+    }
+    const reach = { ...to }
+    const stayed: NodeItem[] = []
+    for (const id of Object.keys(positions)) {
+      const now = footprintBounds(content.nodes[id])
+      const went = moves.get(id)
+      if (!went) {
+        if (lieOnEachOther(now, to)) stayed.push(content.nodes[id])
+        continue
+      }
+      if (went.x < 0) reach.minX = Math.min(reach.minX, now.minX)
+      if (went.x > 0) reach.maxX = Math.max(reach.maxX, now.maxX)
+      if (went.z < 0) reach.minZ = Math.min(reach.minZ, now.minZ)
+      if (went.z > 0) reach.maxZ = Math.max(reach.maxZ, now.maxZ)
+    }
+    if (stayed.length > 0) wrong.push(`${nameShape(inner)} grew and now lies on ${listed(stayed.map(nameShape))}, which may not move (locked, or on a locked or hidden layer).`)
+    const frame = uprightFrame(outer)
+    const need = roomAround(frame, reach, grid)
+    // Only the edges that were pushed: an edge that a person drew close to a shape stays where it is.
+    const next: Rect2 = {
+      minX: by.x[0] < 0 ? need.minX : frame.minX,
+      maxX: by.x[1] > 0 ? need.maxX : frame.maxX,
+      minZ: by.z[0] < 0 ? need.minZ : frame.minZ,
+      maxZ: by.z[1] > 0 ? need.maxZ : frame.maxZ,
+    }
+    if (sameFrame(next, frame)) break
+    frameAFileHolds(c, named, outer, next)
+    setFrame(outer, next)
+    room.grew.add(outer.id)
+    inner = outer
+    from = frame
+    to = next
+  }
+  if (wrong.length > 0) c.warn(wrong.join(' '))
+}
+
+/**
+ * The first spot of a turned zone that `free` takes for a shape that stands upright: the rows of an upright zone
+ * (from the corner under the title, a margin between spots) laid in the axes of the zone itself, each spot one
+ * at which the whole shape lies in the zone. Where the margin leaves the shape no room along an axis, the row or
+ * the column is the middle of the zone: a zone that holds the shape at all has a spot. A place is written to
+ * three decimals, as a drag writes it. Null where no spot is free.
+ */
+function spotInTurned(zone: NodeItem, shape: { width: number; depth: number }, free: (p: Vec2) => boolean): Vec2 | null {
+  const [cos, sin] = [Math.abs(Math.cos(zone.rotation * DEG2RAD)), Math.abs(Math.sin(zone.rotation * DEG2RAD))]
+  // How far the shape reaches from its middle along each axis of the zone, and how far its middle may stand from the middle of the zone.
+  const reach = { x: (cos * shape.width + sin * shape.depth) / 2, z: (sin * shape.width + cos * shape.depth) / 2 }
+  const room = { x: zone.size.width / 2 - reach.x, z: zone.size.depth / 2 - reach.z }
+  const first = { x: Math.min(ZONE_PADDING - room.x, 0), z: Math.min(ZONE_PADDING + ZONE_TITLE - room.z, 0) }
+  for (let z = first.z; z <= room.z; z += 2 * reach.z + ZONE_PADDING) {
+    for (let x = first.x; x <= room.x; x += 2 * reach.x + ZONE_PADDING) {
+      const by = rotateLocal(zone, x, z)
+      const p = { x: tidy(zone.position.x + by.x), z: tidy(zone.position.z + by.z) }
+      if (free(p)) return p
+    }
+  }
+  return null
+}
+
 /**
  * Puts a shape inside a zone: on the zone's layer, at the place given or else in the next free spot inside it
- * (rows from the top-left, under the title), and widens the zone when the shape does not fit. Being inside is
+ * (rows from the top-left, under the title, clear of the shapes and the smaller zones that stand there), and
+ * widens the zone when the shape does not fit. Where the zone stands in a zone, the zones around it grow with it
+ * and what stands beside it inside them gives way (`growAround`): there, what stands wholly beyond an edge of the
+ * zone holds no spot. A zone that is put in a zone takes along what stands in it, as a drag does. Being inside is
  * geometry, the rule the app uses when a zone is dragged and the layout uses to keep a zone's shapes together.
+ * No size and no place is written that a drawing file cannot hold: the operation is refused instead. The search
+ * for a free spot ends: it tells the budget of arranging of the batch each spot that it tries, its rows end where
+ * the zone could not grow to them, and a size or a place that is no number is refused before it. `room` takes
+ * the zones around that grew and the shapes that gave way, for the answer of the operation.
  */
-function placeInZone(content: DiagramContent, zone: NodeItem, node: NodeItem, at: Vec2 | null, grid: number): void {
+function placeInZone(c: Context, content: DiagramContent, zone: NodeItem, node: NodeItem, at: Vec2 | null, grid: number, room: MadeRoom): void {
   node.layerId = zone.layerId
-  const frame = footprintBounds(zone)
+  const upright = zoneUpright(zone)
+  const frame = upright ? uprightFrame(zone) : footprintBounds(zone)
+  if (![frame.minX, frame.maxX, frame.minZ, frame.maxZ].every(Number.isFinite)) c.fail(`"in" ${nameShape(zone)}: a size or a place of it is not a number, ${NOTHING_IS_CHANGED}`)
+  const budget = lineUpBudget(c)
+  // Who stands in whom is made anew where it is asked, so a zone that this batch added is found. It tells the
+  // budget of arranging what it holds against what from the moment the zones around begin to grow.
+  let told: Count | undefined
+  const finder = (): ((asked: NodeItem) => NodeItem | null) => zoneFinder(content, (units) => told?.(units))
+  // A zone of the drawing that is put in a zone may hold the zone named, and takes along what stands in it: for it
+  // the zones around and who stands in whom are read at once, before anything moves. For any other shape they are
+  // read only where the zone named must grow: where nothing grows, nothing around is walked.
+  const zoneOfDrawing = node.kind === 'zone' && content.nodes[node.id] === node
+  let around = zoneOfDrawing ? zonesAround(c, content, zone, node) : undefined
+  let standsIn = zoneOfDrawing ? finder() : undefined
+  // What goes with such a zone: all that stands in it. Each zone of it tells the budget the shapes of the diagram.
+  const carried = zoneOfDrawing ? planMoves(content, { [node.id]: { x: node.position.x + 1, z: node.position.z } }, budget) : new Map<ID, Vec2>()
+  const stood = { ...node.position }
   const own = footprintBounds({ ...node, position: { x: 0, z: 0 } })
   const width = own.maxX - own.minX
   const depth = own.maxZ - own.minZ
-  if (at) node.position = at
-  else {
-    const taken = Object.values(content.nodes)
-      .filter((n) => n !== node && n !== zone && n.layerId === zone.layerId && !(n.kind === 'zone' && pointInFootprint(n, zone.position)))
-      .map(footprintBounds)
+  if (!Number.isFinite(width) || !Number.isFinite(depth)) c.fail(`"in" ${nameShape(zone)}: a size of the shape is not a number, ${NOTHING_IS_CHANGED}`)
+  const noSpot = (): string => `"in" ${nameShape(zone)}: the next free spot in it lies outside what a position may be (${-WORLD} to ${WORLD}), ${NOTHING_IS_CHANGED}`
+  // A turned zone does not grow: a shape lies in it only where its whole frame does, to a millionth.
+  const turned = `"in" ${nameShape(zone)}: the zone is turned and does not grow`
+  const half = { x: width / 2 - 1e-6, z: depth / 2 - 1e-6 }
+  const liesInZone = (p: Vec2): boolean => upright || [-half.x, half.x].every((x) => [-half.z, half.z].every((z) => pointInFootprint(zone, { x: p.x + x, z: p.z + z })))
+  if (at) {
+    if (!liesInZone(at)) c.fail(`${turned}, and at that position the shape would not lie in it: give a position inside it, make the zone larger or turn it back, ${NOTHING_IS_CHANGED}`)
+    node.position = at
+  } else {
+    // What a spot is held against: the shapes of the layer, but for the larger zones that hold the middle of the
+    // zone named. Where there is such a zone the zone named stands in a zone, and only what lies on it counts.
+    const area = zone.size.width * zone.size.depth
+    let inAZone = around !== undefined && around.length > 0
+    const stand: Rect2[] = []
+    for (const n of Object.values(content.nodes)) {
+      if (n === node || n === zone || carried.has(n.id) || n.layerId !== zone.layerId) continue
+      if (n.kind === 'zone' && n.size.width * n.size.depth > area && pointInFootprint(n, zone.position)) inAZone = true
+      else stand.push(footprintBounds(n))
+    }
+    const taken = inAZone ? stand.filter((stands) => lieOnEachOther(stands, frame)) : stand
     const margin = 20
     const clear = (p: Vec2): boolean => {
       const r: Rect2 = { minX: p.x - width / 2, maxX: p.x + width / 2, minZ: p.z - depth / 2, maxZ: p.z + depth / 2 }
@@ -2362,26 +2756,64 @@ function placeInZone(content: DiagramContent, zone: NodeItem, node: NodeItem, at
     const stepZ = ceilTo(depth + ZONE_PADDING, grid)
     const origin = { x: ceilTo(frame.minX + ZONE_PADDING + width / 2, grid), z: ceilTo(frame.minZ + ZONE_PADDING + ZONE_TITLE + depth / 2, grid) }
     const columns = Math.max(1, Math.floor((frame.maxX - frame.minX - ZONE_PADDING) / stepX))
-    search: for (let row = 0; ; row++) {
-      for (let column = 0; column < columns; column++) {
-        const p = { x: origin.x + column * stepX, z: origin.z + row * stepZ }
-        if (!clear(p)) continue
-        node.position = p
-        break search
+    const tried = lineUpBudget(c, () => `"in" ${nameShape(zone)}: looking for a free spot in it asks for more arranging than one batch may do. Give the shape a "position".`)
+    if (upright) {
+      search: for (let row = 0; ; row++) {
+        const z = origin.z + row * stepZ
+        // A row holds no spot where the zone could not grow to it.
+        frameAFileHolds(c, zone, zone, { ...frame, maxZ: Math.max(frame.maxZ, ceilTo(z + depth / 2 + ZONE_PADDING, grid)) })
+        if (z > WORLD) c.fail(noSpot())
+        for (let column = 0; column < columns; column++) {
+          tried(1)
+          const p = { x: origin.x + column * stepX, z }
+          if (!clear(p)) continue
+          node.position = p
+          break search
+        }
       }
+    } else {
+      const spot = spotInTurned(zone, { width, depth }, (p) => (tried(1), clear(p) && liesInZone(p)))
+      if (!spot) c.fail(`${turned}, and no free spot of its rows holds the shape whole: give the shape a "position" inside it, make the zone larger or turn it back, ${NOTHING_IS_CHANGED}`)
+      node.position = spot
     }
   }
-  // Room for the shape, with the zone's margin around it. A turned zone is left alone: its outline is not a rectangle on the grid.
-  if (zone.rotation !== 0) return
-  const need: Rect2 = {
-    minX: Math.min(frame.minX, Math.floor((node.position.x - width / 2 - ZONE_PADDING) / grid) * grid),
-    maxX: Math.max(frame.maxX, ceilTo(node.position.x + width / 2 + ZONE_PADDING, grid)),
-    minZ: Math.min(frame.minZ, Math.floor((node.position.z - depth / 2 - ZONE_PADDING - ZONE_TITLE) / grid) * grid),
-    maxZ: Math.max(frame.maxZ, ceilTo(node.position.z + depth / 2 + ZONE_PADDING, grid)),
+  if (outsideAPlace(node.position)) c.fail(noSpot())
+  if (carried.size > 1) {
+    const to = node.position
+    node.position = stood
+    budget(MOVED_SHAPE_WORK * carried.size)
+    const moves = new Map([...carried.keys()].map((id) => [id, { x: to.x - stood.x, z: to.z - stood.z }]))
+    movesAFileHolds(c, content, zone, moves, 'taking along what stands in the shape')
+    applyMoves(content, moves)
+    node.position = to
   }
-  if (need.minX === frame.minX && need.maxX === frame.maxX && need.minZ === frame.minZ && need.maxZ === frame.maxZ) return
-  zone.position = { x: (need.minX + need.maxX) / 2 + 0, z: (need.minZ + need.maxZ) / 2 + 0 }
-  zone.size = { ...zone.size, width: need.maxX - need.minX, depth: need.maxZ - need.minZ }
+  // Room for the shape, with the zone's margin around it. A turned zone is left alone: its outline is not a rectangle on the grid.
+  if (!upright) return
+  const need = roomAround(frame, { minX: node.position.x - width / 2, maxX: node.position.x + width / 2, minZ: node.position.z - depth / 2, maxZ: node.position.z + depth / 2 }, grid)
+  if (sameFrame(need, frame)) return
+  frameAFileHolds(c, zone, zone, need)
+  around ??= zonesAround(c, content, zone, node)
+  if (around.length === 0) return setFrame(zone, need)
+  standsIn ??= finder()
+  // Which shapes stand directly in each zone around: one walk, asked before an edge moves. The shape that is placed
+  // is none of them, and a shape whose middle lies in the zone named stands in it or deeper: it is not asked. Nor
+  // is the zone named or a zone around it: each grows in its turn and gives way to none.
+  told = budget
+  const nodes = Object.values(content.nodes)
+  told(nodes.length)
+  const beside = new Map<ID, NodeItem[]>(around.map((outer) => [outer.id, []]))
+  const grows = new Set<NodeItem>([zone, ...around])
+  // What the zone named holds before it grows, by the rule of what a zone carries: with the shape that is placed
+  // and what that takes along, it stays with the zone named whatever gives way.
+  const holds = new Set<ID>([zone.id, node.id, ...carried.keys()])
+  const areaOfZone = zone.size.width * zone.size.depth
+  for (const other of nodes) {
+    if (other.layerId === zone.layerId && other.size.width * other.size.depth < areaOfZone && pointInFootprint(zone, other.position)) holds.add(other.id)
+    if (other === node || grows.has(other) || carried.has(other.id) || (other.kind !== 'zone' && pointInFootprint(zone, other.position))) continue
+    beside.get(standsIn(other)?.id ?? '')?.push(other)
+  }
+  setFrame(zone, need)
+  growAround(c, content, { zone, from: frame, to: need, holds }, around, beside, grid, told, room)
 }
 
 /* --------------------------------------------------------------------- ops */
@@ -2714,6 +3146,7 @@ const addShape: Handler = (c, f, scope) => {
   const mark = readMark(c, f.object('mark'))
   const locked = f.boolean('locked')
   const state = readState(c, f, 'leave "state" out')
+  const accountId = readAccountId(c, f, 'leave "accountId" out')
   const explain = readExplained(c, f, scope)
   const image = f.text('image', { max: Number.MAX_SAFE_INTEGER })
   if (image !== undefined && !IMAGE_URL.test(image)) c.fail('"image" must be a picture as a base64 data URL ("data:image/png;base64,…").')
@@ -2746,10 +3179,15 @@ const addShape: Handler = (c, f, scope) => {
   if (file !== undefined) node.file = file
   if (locked) node.locked = true
   if (state !== undefined) node.state = state
+  if (accountId !== undefined) {
+    if (!isAccountZone(node)) c.fail(`"${f.path('accountId')}" is the id of an account zone: give ${byAccountConcept(f)} with it, or leave "${f.path('accountId')}" out.`)
+    node.accountId = accountId
+  }
   if (factory) mergeFactory(node, factory)
   if (mark) layMark(c, node, mark)
   const grid = Math.max(1, c.doc.settings.gridSize)
-  if (zone) placeInZone(scope.content, zone, node, position, grid)
+  const room = noRoomMade()
+  if (zone) placeInZone(c, scope.content, zone, node, position, grid, room)
   else node.position = position ?? freeSpot(scope.content, node, grid)
   if (position === null) c.placedForYou.add(id)
   // Read once for a run of addShape; each new shape joins it below. An id starts with a letter, so a new shape stands after every shape that was there.
@@ -2768,7 +3206,9 @@ const addShape: Handler = (c, f, scope) => {
   const built = builtParts(node)
   // A concept alone made the shape a zone: the answer says so, and the field that draws a plain shape.
   const zoneByConcept = kind === undefined && image === undefined && concept !== undefined && isDrawnAsZone(concept) && node.kind === 'zone'
-  return { op: 'addShape', id, position: { ...node.position }, ...(built && { size: built.size, say: built.note }), ...(zoneByConcept && { say: DREW_A_ZONE }) }
+  const said = zoneByConcept ? DREW_A_ZONE : built?.note
+  const roomSaid = madeRoomSaid(room)
+  return { op: 'addShape', id, position: { ...node.position }, ...(built && { size: built.size, say: built.note }), ...(zoneByConcept && { say: DREW_A_ZONE }), ...(roomSaid && { say: said ? `${said}${zoneByConcept ? '.' : ''} ${roomSaid}` : roomSaid }) }
 }
 
 /** Refuses a glyph this build cannot draw, with the nearest one that it can. */
@@ -2824,20 +3264,20 @@ function layMark(c: Context, node: NodeItem, change: MarkChange): void {
  * written. For whoever says in a line what an update did (server/agent/activity.ts).
  */
 export const NULL_TAKES_OFF: Readonly<Record<'updateShape' | 'updateConnector', readonly string[]>> = {
-  updateShape: ['concept', 'factory', 'mark', 'state', 'in', 'phase', 'until'],
-  updateConnector: ['fromOffset', 'toOffset', 'factory', 'fromInside', 'toInside', 'labelAlong', 'means', 'waypoints', 'phase', 'until'],
+  updateShape: ['concept', 'factory', 'mark', 'state', 'accountId', 'in', 'phase', 'until'],
+  updateConnector: ['fromOffset', 'toOffset', 'factory', 'fromInside', 'toInside', 'labelAlong', 'means', 'waypoints', 'value', 'back', 'phase', 'until'],
 }
 
 /** The fields that change the look or the place of any number of shapes at once (updateShape, updateWhere). */
-const SHAPE_CHANGE_FIELDS = 'kind, concept, size, style, lift, rotation, flow, factory, mark, locked, state, layer, phase, until'
+const SHAPE_CHANGE_FIELDS = 'kind, concept, size, style, lift, rotation, flow, factory, mark, locked, state, accountId, layer, phase, until'
 
-/** What the operations of a batch said of a state that they keep as another text, each with its operation's index: a batch has one list of warnings. */
-const SAID_OF_STATES = new WeakMap<string[], Set<string>>()
+/** What the operations of a batch said of a state or an account id that they keep as another text, each with its operation's index: a batch has one list of warnings. */
+const SAID_OF_KEPT = new WeakMap<string[], Set<string>>()
 
-/** True the first time an operation says these words of a state, and never again in its batch. */
-function firstSaidOfState(c: Context, said: string): boolean {
-  const before = SAID_OF_STATES.get(c.warnings) ?? new Set<string>()
-  SAID_OF_STATES.set(c.warnings, before)
+/** True the first time an operation says these words of a text that it keeps as another, and never again in its batch. */
+function firstSaidOfKept(c: Context, said: string): boolean {
+  const before = SAID_OF_KEPT.get(c.warnings) ?? new Set<string>()
+  SAID_OF_KEPT.set(c.warnings, before)
   const mine = `${c.index} ${said}`
   if (before.has(mine)) return false
   before.add(mine)
@@ -2856,9 +3296,34 @@ function readState(c: Context, f: Fields, orElse: string): string | undefined {
   if (state === undefined) return c.fail(`"${f.path('state')}" must not be empty: give a short word such as "${READY_STATES[0]}", or ${orElse}.`)
   if (state !== sent.trim()) {
     const said = `"${f.path('state')}" is kept as ${show(state)}: a state is one line of text, so a line break or a tab in it becomes a blank and a control character is taken out.`
-    if (firstSaidOfState(c, said)) c.warn(said)
+    if (firstSaidOfKept(c, said)) c.warn(said)
   }
   return state
+}
+
+/**
+ * The account id of a zone as it was sent, kept as a drawing's file keeps it: one line, with no space around it.
+ * Text alone: the digits of a number are not read, since an id may begin with 0. Where what is kept is another
+ * text than the one sent, the space around it apart, the operation says so once. `orElse` ends the refusal of
+ * an empty one.
+ */
+function readAccountId(c: Context, f: Fields, orElse: string): string | undefined {
+  const field = f.path('accountId')
+  if (typeof f.peek('accountId') === 'number') return c.fail(`"${field}" must be text in quotes, as in "123456789012": a number loses a zero at its start.`)
+  const sent = f.text('accountId', { max: ACCOUNT_ID_MAX_LENGTH, asWritten: true })
+  if (sent === undefined) return undefined
+  const id = accountIdOf(sent)
+  if (id === undefined) return c.fail(`"${field}" must not be empty: give the id of the account, such as "123456789012", or ${orElse}.`)
+  if (id !== sent.trim()) {
+    const said = `"${field}" is kept as ${show(id)}: an account id is one line of text, so a line break or a tab in it becomes a blank and a control character or a mark of direction is taken out.`
+    if (firstSaidOfKept(c, said)) c.warn(said)
+  }
+  return id
+}
+
+/** How a shape becomes an account zone, for the cure of a refusal: the field of the concept with the concepts that make one. */
+function byAccountConcept(f: Fields): string {
+  return `"${f.path('concept')}": ${accountZoneConcepts().map((id) => `"${id}"`).join(' or ')}`
 }
 
 /** Reads those fields and returns what they do to one shape, or null when none of them was given. `on` gives the shapes it is for. */
@@ -2879,12 +3344,20 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
   const locked = f.boolean('locked')
   const clearState = f.isNull('state')
   const state = readState(c, f, 'null to take the state off')
+  const clearAccountId = f.isNull('accountId')
+  const accountId = readAccountId(c, f, 'null to take the id off')
   const layerReference = f.peek('layer')
   const layer = layerReference === undefined ? undefined : resolveLayer(c, scope, layerReference, 'layer')
   if (kind === 'art') c.fail('a shape becomes artwork through its concept (the shape theme draws it), not through "kind": give "concept" instead.')
   // What of this change can make a zone of a shape, for the words of a refusal: the kind where it says so, else the concept.
   const zoneBy = kind === 'zone' ? `"${f.path('kind')}" "zone"` : `"${f.path('concept')}" ${show(conceptName)}`
-  const given = [kind, concept, size, style, lift, rotation, sim, factory, mark, locked, state, layer].some((value) => value !== undefined) || clearConcept || clearFactory || clearMark || clearState
+  const given = [kind, concept, size, style, lift, rotation, sim, factory, mark, locked, state, accountId, layer].some((value) => value !== undefined) || clearConcept || clearFactory || clearMark || clearState || clearAccountId
+  // What a shape that is no account zone is told of an id: with it, how many more of the operation's shapes are none.
+  const noAccountZone = (node: NodeItem): string => {
+    const more = on().filter((each) => each !== node && !isAccountZone(each)).length
+    const none = more === 0 ? `${nameShape(node)} is none: make it one` : `${nameShape(node)} and ${more} more of these shapes are none: make them account zones`
+    return `"${f.path('accountId')}" is the id of an account zone, and ${none} with ${byAccountConcept(f)}, in this operation or an earlier one.`
+  }
   if (!given) return null
   return (node) => {
     const wasOfficial = hasOfficialArt(node)
@@ -2922,6 +3395,11 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     else if (locked === false) delete node.locked
     if (clearState) delete node.state
     else if (state !== undefined) node.state = state
+    if (clearAccountId) delete node.accountId
+    else if (accountId !== undefined) {
+      if (!isAccountZone(node)) c.fail(noAccountZone(node))
+      node.accountId = accountId
+    }
     if (layer) node.layerId = layer.id
   }
 }
@@ -3031,6 +3509,7 @@ const updateShape: Handler = (c, f, scope) => {
   const parts = keptParts(c, sentFigure, { kind: f.peek('kind'), concept: f.peek('concept'), artSvg: sentSvg }, nodes)
 
   const grid = Math.max(1, c.doc.settings.gridSize)
+  const room = noRoomMade()
   for (const node of nodes) {
     if (label !== undefined) node.label = label
     // Before the rest of the change: a "size" written in the same operation wins over the picture's.
@@ -3040,10 +3519,11 @@ const updateShape: Handler = (c, f, scope) => {
     if (label !== undefined || change) sayColumns(c, node)
     // A figure stands on its base: reckoned again where its parts or its size came.
     if (parts !== undefined || sized) standOnBase(node)
-    if (x !== undefined) node.position.x = x
-    if (z !== undefined) node.position.z = z
+    // A shape that goes into a zone is placed there from where it stands, so that what stands in it goes along.
+    if (x !== undefined && !zone) node.position.x = x
+    if (z !== undefined && !zone) node.position.z = z
     if (x !== undefined || z !== undefined) warnMovedBefore(c, node)
-    if (zone) placeInZone(scope.content, zone, node, x !== undefined && z !== undefined ? { x, z } : null, grid)
+    if (zone) placeInZone(c, scope.content, zone, node, x !== undefined && z !== undefined ? { x, z } : null, grid, room)
     else if (leaveZone && zoneOf(scope.content, node)) {
       // Off to one side first, so that the search for a free spot does not count the shape's own place as taken.
       node.position = { x: WORLD, z: WORLD }
@@ -3053,7 +3533,10 @@ const updateShape: Handler = (c, f, scope) => {
   explain?.(nodes.map((node) => node.id), [])
   phases?.(nodes.map((node) => node.id), [])
   const built = nodes.length === 1 && (parts !== undefined || sized) ? builtParts(nodes[0]) : null
-  return nodes.length === 1 && !every ? { op: 'updateShape', id: nodes[0].id, ...(built && { size: built.size, say: built.note }) } : { op: 'updateShape', ids: nodes.map((n) => n.id) }
+  const roomSaid = madeRoomSaid(room)
+  return nodes.length === 1 && !every
+    ? { op: 'updateShape', id: nodes[0].id, ...(built && { size: built.size, say: built.note }), ...(roomSaid && { say: built?.note ? `${built.note} ${roomSaid}` : roomSaid }) }
+    : { op: 'updateShape', ids: nodes.map((n) => n.id), ...(roomSaid && { say: roomSaid }) }
 }
 
 /**
@@ -3645,12 +4128,17 @@ const connect: Handler = (c, f, scope) => {
   const explain = readExplained(c, f, scope)
   const logic = readLogic(f)
   const means = readMeans(c, f, false)
+  const amount = f.number('value', 0, SANKEY_LIMITS.amount)
+  const back = f.boolean('back') ?? false
   if (from.id === to.id && from.kind === 'zone') c.fail(`"from" and "to" are the same zone (${nameShape(from)}). ${NO_LOOP_ON_A_ZONE}`)
   if (logic && from.id !== to.id) c.fail(logicNeedsALoop(`"from" and "to" are two shapes (${nameShape(from)} and ${nameShape(to)})`, 'Name one shape as both, or leave "logic" out.'))
   const id = idFor(c, f, 'e')
   const ways = readWays(c, f, { source: from, target: to })
   const phases = readPhases(c, f, scope)
   f.finish()
+  if (back && amount === undefined) c.fail(BACK_NEEDS_VALUE)
+  if (amount !== undefined) tellSankeyWork(c, scope.content, 1)
+  const sankey = amount === undefined ? undefined : sankeyForBand(c, readSankeys(scope.content), from, to, back)
   const twin = Object.values(scope.content.edges).find((e) => e.source.nodeId === from.id && e.target.nodeId === to.id)
   if (twin) {
     c.warn(
@@ -3662,6 +4150,7 @@ const connect: Handler = (c, f, scope) => {
   const edge = createEdge({ source: from.id, target: to.id, id, label, labelAlong: along === undefined ? undefined : tidyAlong(along), routing, sourceSide, targetSide, sourceOffset, targetOffset, style, flow, waypoints })
   if (factory) mergeFactory(edge, factory)
   if (means) edge.means = means
+  if (sankey) Object.assign(edge, { value: amount, sankey: sankey.id, ...(back && { back: true }) })
   // The diagram as it was read before this connector: what the others were then (see below).
   const before = c.interface === 'factory' ? asItStands(scope.content) : undefined
   scope.content.edges[id] = edge
@@ -3690,7 +4179,9 @@ const connect: Handler = (c, f, scope) => {
   // A loop always says that it is one: an agent that named one shape twice by mistake reads what it drew.
   const head = told.say ?? `${connectedHead(scope, edge)}.`
   // What the choice laid says what the loop is in a run: the clause about a relation is for a loop of which nothing else is said.
-  const say = !isLoop(edge) ? told.say : round === '' ? loopSays(c, scope, edge, head) : `${head} ${round}`
+  const ofTheConnector = !isLoop(edge) ? told.say : round === '' ? loopSays(c, scope, edge, head) : `${head} ${round}`
+  // A band says that it is one, after what the connector says of itself.
+  const say = sankey && amount !== undefined ? `${ofTheConnector ?? head} ${bandMadeSaid(sankey, amount, back)}` : ofTheConnector
   if (c.interface === 'factory') c.connectorsNoted.push({ index: c.index, content: scope.content, edge, head })
   return { op: 'connect', id, ...alongWritten(edge, along !== undefined), ...(say === undefined ? {} : { say }) }
 }
@@ -3712,6 +4203,7 @@ const updateConnector: Handler = (c, f, scope) => {
   const explain = readExplained(c, f, scope)
   const logic = readLogic(f)
   const ways = readWays(c, f, { source: from ?? scope.content.nodes[edge.source.nodeId], target: to ?? scope.content.nodes[edge.target.nodeId] }, edge)
+  const band: BandAsked = { plain: f.isNull('value'), amount: f.number('value', 0, SANKEY_LIMITS.amount), back: f.isNull('back') ? false : f.boolean('back') }
   const phases = readPhases(c, f, scope)
   f.finish()
   // What the connector is and says before an end moves: only a loop says a logic.
@@ -3760,6 +4252,8 @@ const updateConnector: Handler = (c, f, scope) => {
     edge.waypoints = waypoints
     warnBendsNotDrawn(c, scope, edge)
   }
+  // What the operation says of a band is laid on the connector between the shapes that it joins now.
+  const ofTheBand = band.plain || band.amount !== undefined || band.back !== undefined ? changeBand(c, scope, edge, band) : []
   explain?.([], [edge.id])
   phases?.([], [edge.id])
   const ofARun = reverse ? turnRound(c, scope, edge) : ''
@@ -3767,7 +4261,8 @@ const updateConnector: Handler = (c, f, scope) => {
   const ofTheLoop = told === undefined || called === undefined ? told : round === '' ? loopSays(c, scope, edge, told) : `${told} ${round}`
   const ofTheRest = ofTheLoop === undefined ? undefined : `${ofTheLoop}${ofARun === '' ? '' : ` ${ofARun}`}`
   // The heads are read last: a turn of this operation may lay the look of the connector anew.
-  const say = change && change.headsBack.length > 0 ? `${ofTheRest ?? `${updatedHead(scope, edge, called)}.`} ${headsBackSays(edge, change.headsBack, chosen)}` : ofTheRest
+  const ofTheConnector = change && change.headsBack.length > 0 ? `${ofTheRest ?? `${updatedHead(scope, edge, called)}.`} ${headsBackSays(edge, change.headsBack, chosen)}` : ofTheRest
+  const say = ofTheBand.length > 0 ? [...(ofTheConnector === undefined ? [] : [ofTheConnector]), ...ofTheBand].join(' ') : ofTheConnector
   // A turn says what the connector is now itself: nothing is noted where it did.
   if (c.interface === 'factory' && ofARun === '' && readBy(edge) !== readBefore) c.connectorsNoted.push({ index: c.index, content: scope.content, edge, head: say ?? `${updatedHead(scope, edge, called)}.` })
   return { op: 'updateConnector', id: edge.id, ...alongWritten(edge, along !== undefined || reverse === true), ...(say === undefined ? {} : { say }) }
@@ -4029,9 +4524,10 @@ function linkRead(raw: unknown, path: string, named: (reference: string) => read
 /**
  * The links of `setSankey` that can be taken, in the order sent, read against the bars of the Sankey that they
  * are laid onto. A link that cannot be taken is left out with a warning. Refused where `links` is no list of 1
- * to 2,000 links and where none of them can be taken.
+ * to 2,000 links and where none of them can be taken; and, with `everyLink`, where one of them cannot: the
+ * operation then takes away what its links do not name, and a link that is left out would take its band along.
  */
-function linksSent(c: Context, f: Fields, bars: readonly NodeItem[]): LinkSent[] {
+function linksSent(c: Context, f: Fields, bars: readonly NodeItem[], everyLink = false): LinkSent[] {
   const sent = f.peek('links')
   if (!Array.isArray(sent) || sent.length === 0) return c.fail(noLinks(show(sent)))
   if (sent.length > SANKEY_LIMITS.bands) return c.fail(tooManyLinks(sent.length))
@@ -4047,6 +4543,7 @@ function linksSent(c: Context, f: Fields, bars: readonly NodeItem[]): LinkSent[]
     }
   })
   if (links.length === 0) return c.fail(noLinkLaid(left))
+  if (left.count > 0 && everyLink) return c.fail(replaceNeedsEveryLink(left, sent.length))
   if (left.count > 0) c.warn(linksLeftOut(left, sent.length))
   return links
 }
@@ -4061,8 +4558,8 @@ function resolveSankey(c: Context, scope: Scope, read: SankeysRead, reference: u
   return c.fail(noSankeyCalled(field, show(reference), scope.where, there, (sankey) => read.barsOf(sankey).length))
 }
 
-/** What `setSankey` says of a new Sankey beside its links and its layer, each within the bound of the record: what it leaves out, the maker chooses. */
-function newSankeySent(c: Context, f: Fields): Partial<Pick<Sankey, 'unit' | 'style' | 'theme' | 'fall' | 'at' | 'along' | 'across'>> {
+/** What `setSankey` says of the record of a Sankey beside its links and its layer, each within the bound of the record: what it leaves out of a new one, the maker chooses, and what it leaves out of one that stands, stays. */
+function recordSent(c: Context, f: Fields): Partial<Pick<Sankey, 'unit' | 'style' | 'theme' | 'fall' | 'at' | 'along' | 'across'>> {
   const unit = f.peek('unit')
   if (unit !== undefined && !isSankeyUnit(unit)) return c.fail(NO_UNIT)
   const style = f.oneOf('style', [...SANKEY_STYLES.keys()])
@@ -4091,22 +4588,30 @@ function sankeyNotMade(scope: Scope, links: readonly LinkSent[], refused: Exclud
   return refused.why === 'row' ? linkNotTaken(links[refused.row - 1].path) : SANKEY_NOT_MADE
 }
 
+/** Two bars as one key: the bar that a band leaves and the bar that it reaches. */
+const pairKey = (from: ID | undefined, to: ID | undefined): string => JSON.stringify([from, to])
+
 /**
- * Lays the label and the colour that links say on their bands (`laidBands`: the bands of the Sankey in the
- * order made): of two bands of one pair on the one made first, which is the one that takes the amount of a link. An end of a link is the id of a bar that `stood` before the
- * links were laid, or the name of one of the bars `made` of them, as the maker keys a name.
+ * The bar that an end of a link means once the links are laid: the id of a bar that `stood` before, or the
+ * name of one of the bars `made` of the links, as the maker keys a name.
  */
-function layLinkLooks(laidBands: readonly EdgeItem[], links: readonly LinkSent[], stood: readonly NodeItem[], made: readonly NodeItem[]): void {
-  const said = links.filter((link) => link.label !== undefined || link.color !== undefined)
-  if (said.length === 0) return
+function barOfEnd(stood: readonly NodeItem[], made: readonly NodeItem[]): (end: string) => ID | undefined {
   const there = new Set(stood.map((bar) => bar.id))
   const madeOf = new Map(made.map((bar) => [barKey(bar.label), bar.id]))
-  const barOf = (end: string): ID | undefined => (there.has(end) ? end : madeOf.get(barKey(end)))
+  return (end) => (there.has(end) ? end : madeOf.get(barKey(end)))
+}
+
+/**
+ * Lays the label and the colour that links say on their bands (`laidBands`: the bands of the Sankey in the
+ * order made): of two bands of one pair on the one made first, which is the one that takes the amount of a link.
+ */
+function layLinkLooks(laidBands: readonly EdgeItem[], links: readonly LinkSent[], barOf: (end: string) => ID | undefined): void {
+  const said = links.filter((link) => link.label !== undefined || link.color !== undefined)
+  if (said.length === 0) return
   const bands = new Map<string, EdgeItem>()
-  const pair = (from: ID | undefined, to: ID | undefined): string => JSON.stringify([from, to])
-  for (const band of laidBands) if (!bands.has(pair(band.source.nodeId, band.target.nodeId))) bands.set(pair(band.source.nodeId, band.target.nodeId), band)
+  for (const band of laidBands) if (!bands.has(pairKey(band.source.nodeId, band.target.nodeId))) bands.set(pairKey(band.source.nodeId, band.target.nodeId), band)
   for (const link of said) {
-    const band = bands.get(pair(barOf(link.from), barOf(link.to)))
+    const band = bands.get(pairKey(barOf(link.from), barOf(link.to)))
     if (!band) continue
     if (link.label !== undefined) band.label = link.label
     if (link.color !== undefined) band.style = { ...band.style, color: link.color }
@@ -4124,55 +4629,410 @@ function fullestBar(laid: SankeyLaid): BarSaid | undefined {
 }
 
 /**
- * Lays a diagram that a door of the model answered into the working copy of a batch, which is changed in place:
- * every table of the answer, and a key that the answer no longer has is taken away (a diagram has Sankeys or no
- * key for them).
+ * Lays what a door of the model answered into the working copy of a batch, which is changed in place: every
+ * key of the answer, and a key that the answer no longer has is taken away (a diagram has Sankeys or no key
+ * for them; a plain connector names no Sankey).
  */
-function layInto<T extends DiagramContent>(content: T, next: T): void {
+function layInto<T extends object>(content: T, next: T): void {
   for (const key of Object.keys(content)) if (!Object.hasOwn(next, key)) Reflect.deleteProperty(content, key)
   Object.assign(content, next)
 }
 
-const setSankey: Handler = (c, f, scope) => {
+/**
+ * `bars` of a Sankey as drawn in no look, in the order made, each with the fill that the theme `to` deals where
+ * `from` stood, by the rule that deals them where the same colours are chosen in the app; a bar whose fill
+ * stays is the very bar. `own`: how many of the fills that went were colours set by hand.
+ */
+function barsDealt(bars: readonly NodeItem[], from: unknown, to: unknown): { bars: NodeItem[]; own: number } {
+  const dealt = themeDealt(from, to, bars.map((bar) => bar.style.fill))
+  return { bars: bars.map((bar, at) => (dealt.fills[at] === bar.style.fill ? bar : { ...bar, style: { ...bar.style, fill: dealt.fills[at] } })), own: dealt.own }
+}
+
+/**
+ * Deals the bars of a Sankey that stands the fills of another theme: a bar is taken out of the look of the
+ * drawing for the rule and laid into it again. Answers how many colours set by hand went.
+ */
+function dealTheme(c: Context, content: DiagramContent, bars: readonly NodeItem[], from: unknown, to: unknown): number {
+  const plain = bars.map((bar) => shapeOutOfLook(bar, c.doc.settings))
+  const dealt = barsDealt(plain, from, to)
+  bars.forEach((bar, at) => {
+    if (dealt.bars[at] === plain[at]) return
+    bar.style = shapeIntoLook(dealt.bars[at], c.doc.settings).style
+    laidIntoLook(c.hand, content, bar, c.doc.settings)
+  })
+  return dealt.own
+}
+
+function makeSankey(c: Context, f: Fields, scope: Scope): OpResult {
   const { content } = scope
-  const named = f.peek('sankey')
-  const read = readSankeys(content)
-  const was = named === undefined ? undefined : resolveSankey(c, scope, read, named, 'sankey')
-  const bars = was ? read.barsOf(was.id) : []
-  const links = linksSent(c, f, bars)
+  const links = linksSent(c, f, [])
   const layerSent = f.peek('layer')
-  const layer = layerSent === undefined ? (bars[0]?.layerId ?? groundLayerOf(content).id) : resolveLayer(c, scope, layerSent, 'layer').id
-  // Beside `sankey` nothing else is read: the Sankey that stands keeps its record.
-  const said = was ? undefined : { ...newSankeySent(c, f), id: idFor(c, f, 'sk') }
+  const layer = layerSent === undefined ? groundLayerOf(content).id : resolveLayer(c, scope, layerSent, 'layer').id
+  const said = { ...recordSent(c, f), id: idFor(c, f, 'sk') }
+  // What changes a Sankey that stands is refused of a new one by its name, with the way.
+  const ofOneThatStands = { replace: f.boolean('replace') === true, columns: f.peek('columns') !== undefined, order: f.peek('order') !== undefined }
+  for (const field of ['replace', 'columns', 'order'] as const) if (ofOneThatStands[field]) c.fail(onlyBesideSankey(field))
   f.finish()
 
-  const ask = { rows: links, layer, newId: (prefix: 'n' | 'e') => c.ids.make(prefix), drawing: c.doc.settings }
-  const made = was ? sankeyMerged(content, was.id, ask) : sankeyMade(content, { ...ask, at: said?.at ?? freeCorner(content), unit: said?.unit })
+  const made = sankeyMade(content, { rows: links, layer, newId: (prefix: 'n' | 'e') => c.ids.make(prefix), drawing: c.doc.settings, at: said.at ?? freeCorner(content), unit: said.unit })
   if (!made.ok) return c.fail(sankeyNotMade(scope, links, made))
   // The maker deals an id of the diagram and its usual look and frame: what the operation says is laid on its record through the model's door.
-  const sankey = said ? createSankey(content, { ...made.sankey, ...said }) : made.sankey
+  const sankey = createSankey(content, { ...made.sankey, ...said })
   if (!sankey) return c.fail(SANKEY_NOT_MADE)
   const next = withSankeyParts(content, {
     sankey,
-    bars: made.bars.map((bar) => joinsLook(bar, c.doc.settings)),
+    bars: barsDealt(made.bars, undefined, sankey.theme).bars.map((bar) => joinsLook(bar, c.doc.settings)),
     bands: made.bands.map((band) => ({ ...band, sankey: sankey.id })),
     changed: made.changed,
   })
-  const ids = made.bars.map((bar) => bar.id)
-  if (was) {
-    // A Sankey that stands is not laid out here: the batch lays it out once, at its end. Its bands are those that stood and then the new ones, as the tables hold them now.
-    layLinkLooks([...read.bandsOf(was.id), ...made.bands].map((band) => next.edges[band.id]), links, bars, made.bars)
-    layInto(content, next)
-    return { op: 'setSankey', id: sankey.id, created: false, ids, say: sankeyLinksLaid(sankey.id, { bars: made.bars.length, bands: made.bands.length, changed: made.changed.length }) }
-  }
   // The layout of a new one is read once for its sentence, of tables that nothing has asked with yet, and forgotten: a batch changes its tables in place.
   const laid = sankeyLaid(next, sankey.id)
   sankeysForgotten(next)
   if (!laid) return c.fail(SANKEY_NOT_MADE)
-  layLinkLooks(laid.bands, links, bars, made.bars)
+  layLinkLooks(laid.bands, links, barOfEnd([], made.bars))
   layInto(content, next)
   const columns = new Set([...laid.layout.bars.values()].map((place) => place.column)).size
-  return { op: 'setSankey', id: sankey.id, created: true, ids, say: sankeyMadeSaid(sankey, { bars: laid.bars.length, bands: laid.bands.length, columns }, fullestBar(laid)) }
+  const say = [sankeyMadeSaid(sankey, { bars: laid.bars.length, bands: laid.bands.length, columns }, fullestBar(laid)), ...wordsKeptSaid(undefined, sankey)].join(' ')
+  return { op: 'setSankey', id: sankey.id, created: true, ids: made.bars.map((bar) => bar.id), say }
+}
+
+/** What `replace` took away: the bands, the bars, and the other connectors and the loops that went with the bars. */
+interface UnnamedGone {
+  bands: ID[]
+  bars: ID[]
+  went: Pick<OpResult, 'removedConnectors' | 'removedLoops'>
+}
+
+/**
+ * Takes away of a Sankey what the links of an operation do not name: every band between a pair of bars that no
+ * link names and, of several bands of one pair, all but the one made first; then every bar that is left
+ * without a band, as `removeSankey` takes a bar away: with every connector at it.
+ */
+function dropUnnamed(c: Context, scope: Scope, sankey: ID, links: readonly LinkSent[], barOf: (end: string) => ID | undefined): UnnamedGone {
+  const { content } = scope
+  const read = readSankeys(content)
+  const named = new Set(links.map((link) => pairKey(barOf(link.from), barOf(link.to))))
+  const kept = new Set<string>()
+  const bands: ID[] = []
+  for (const band of read.bandsOf(sankey)) {
+    const pair = pairKey(band.source.nodeId, band.target.nodeId)
+    if (named.has(pair) && !kept.has(pair)) {
+      kept.add(pair)
+      continue
+    }
+    delete content.edges[band.id]
+    bands.push(band.id)
+  }
+  forgetInScenarios(c, scope.diagramId, [], bands)
+  const stays = new Set(readSankeys(content).barsOf(sankey).map((bar) => bar.id))
+  const bars = read.barsOf(sankey).flatMap((bar) => (stays.has(bar.id) ? [] : [bar.id]))
+  return { bands, bars, went: dropShapes(c, scope, new Set(bars)) }
+}
+
+/**
+ * Tells the budget of arranging of the batch so many readings of the shapes and the connectors of a diagram
+ * (`SANKEY_READ_WORK`) and what an operation did `besides`, and refuses the operation once the batch passed it.
+ */
+function tellSankeyWork(c: Context, content: DiagramContent, readings: number, besides = 0): void {
+  c.arranging.work += readings * SANKEY_READ_WORK * (Object.keys(content.nodes).length + Object.keys(content.edges).length) + besides
+  if (c.arranging.work > BATCH_LAYOUT_WORK_AT_MOST) c.fail(TOO_MUCH_ARRANGING)
+}
+
+/**
+ * After an operation took bands of a Sankey away or made one a plain connector, the Sankey says of its bars and
+ * bands what a drawing's file keeps of them, by the reader's own rules (`sankeysMadeTrue`): a column of a shape
+ * that is no bar of it any more goes, and a band that went back and closes no ring any more goes forward.
+ * Such a band goes forward whichever Sankey of the diagram it is of: what the operation took off one Sankey can
+ * make a connector a band of another again. Answers how many columns went and which bands go forward now.
+ */
+function sankeyKeptTrue(content: DiagramContent, sankey: ID): { columns: number; forward: ID[] } {
+  const kept = { columns: 0, forward: [] as ID[] }
+  const { repairs, ...made } = sankeysMadeTrue(content, 0)
+  for (const repair of repairs) {
+    if (repair.repair === 'no bar' && repair.sankey === sankey) {
+      const record = sankeysOf({ nodes: content.nodes, ...made }).find((one) => one.id === sankey)
+      if (record) layInto(content, withSankey(content, record))
+      kept.columns += repair.columns
+    } else if (repair.repair === 'no ring') {
+      delete content.edges[repair.connector].back
+      kept.forward.push(repair.connector)
+    }
+  }
+  return kept
+}
+
+/**
+ * The columns of a Sankey as an operation leaves them: those that stand at its bars, and over them a column
+ * for each bar that `asked` names by its id or its label, or none where it says null; with null for all, none.
+ * Null where no bar is left with a column. Refused where a key names no bar or several, where two keys name
+ * one bar, and where a value is no column.
+ */
+function columnsLaid(c: Context, sankey: Sankey, bars: readonly NodeItem[], asked: Record<string, unknown> | null): Record<ID, number> | null {
+  const stands = new Set(bars.map((bar) => bar.id))
+  const columns = Object.fromEntries(Object.entries((asked && sankey.columns) ?? {}).filter(([bar]) => stands.has(bar)))
+  const named = shapesMatcher(bars)
+  const seen = new Set<ID>()
+  for (const [key, column] of Object.entries(asked ?? {})) {
+    const found = named(key)
+    if (found.length === 0) return c.fail(noBarCalled('columns', show(key), sankey.id))
+    if (found.length > 1) return c.fail(linkFitsSeveral('columns', show(key), found.map((bar) => bar.id)))
+    const [{ id }] = found
+    if (seen.has(id)) return c.fail(barNamedTwice('columns', id))
+    seen.add(id)
+    if (column === null) delete columns[id]
+    else if (typeof column === 'number' && Number.isInteger(column) && column >= 0 && column < SANKEY_LIMITS.columns) columns[id] = column
+    else return c.fail(noColumn(show(key), show(column)))
+  }
+  return Object.keys(columns).length > 0 ? columns : null
+}
+
+/** How many bars of a Sankey have another column by hand than before, and how many that had one have none now; a bar that went is not counted. */
+function columnsChanged(was: Sankey, now: Sankey, bars: readonly NodeItem[]): { given: number; freed: number } {
+  const [before, after] = [was.columns ?? {}, now.columns ?? {}]
+  const given = Object.keys(after).filter((bar) => before[bar] !== after[bar]).length
+  const freed = bars.filter((bar) => Object.hasOwn(before, bar.id) && !Object.hasOwn(after, bar.id)).length
+  return { given, freed }
+}
+
+/** The order that `setSankey` asks for: the word for a search, or the names of bars of one column from the top. */
+type OrderSent = 'tidy' | readonly string[]
+
+function orderSent(c: Context, f: Fields): OrderSent | undefined {
+  const sent = f.peek('order')
+  if (sent === undefined || sent === 'tidy') return sent
+  if (!Array.isArray(sent) || sent.length === 0 || !sent.every((one) => typeof one === 'string')) return c.fail(NO_ORDER)
+  return sent
+}
+
+/** The bars that an order names, in the order said: each a bar of the Sankey by its id or its label, none twice, all of one column. */
+function barsOrdered(c: Context, laid: SankeyLaid, names: readonly string[]): ID[] {
+  if (names.length > laid.bars.length) return c.fail(orderNamesTooMany(names.length, laid.sankey.id, laid.bars.length))
+  const named = shapesMatcher(laid.bars)
+  const ordered = new Set<ID>()
+  names.forEach((name, at) => {
+    const found = named(name)
+    if (found.length === 0) c.fail(noBarCalled(`order[${at}]`, show(name), laid.sankey.id))
+    if (found.length > 1) c.fail(linkFitsSeveral(`order[${at}]`, show(name), found.map((bar) => bar.id)))
+    if (ordered.has(found[0].id)) c.fail(barNamedTwice('order', found[0].id))
+    ordered.add(found[0].id)
+  })
+  const [first] = ordered
+  const columnOf = (bar: ID): number => laid.layout.bars.get(bar)?.column ?? 0
+  const elsewhere = [...ordered].find((bar) => columnOf(bar) !== columnOf(first))
+  if (elsewhere !== undefined) c.fail(orderOfSeveralColumns({ bar: first, column: columnOf(first) }, { bar: elsewhere, column: columnOf(elsewhere) }))
+  return [...ordered]
+}
+
+/**
+ * Lays an order on the bars of a Sankey. The order of a column is where its bars stand, so the bars of a column
+ * whose order changes are given, in the new order, the places across the flow at which the layout has that
+ * column now; the batch settles the Sankey at its end. "tidy" searches every column for an order with few
+ * crossings; names give the bars named, from the top, the places that they hold among them. Answers how many
+ * bars stand elsewhere, and the column where the order names bars.
+ */
+function layOrder(c: Context, content: DiagramContent, sankey: ID, order: OrderSent): { moved: number; column?: number } {
+  // The tables of a batch are changed in place: the layout is read once of what they hold now, and forgotten.
+  sankeysForgotten(content)
+  const laid = sankeyLaid(content, sankey)
+  sankeysForgotten(content)
+  if (!laid) return { moved: 0 }
+  const places = laid.layout.bars
+  const stacks = new Map<number, ID[]>()
+  for (const [bar, place] of [...places].sort(([, one], [, other]) => one.z - other.z)) {
+    const stack = stacks.get(place.column)
+    if (stack) stack.push(bar)
+    else stacks.set(place.column, [bar])
+  }
+  let moved = 0
+  const lay = (stack: readonly ID[], next: readonly ID[]): void => {
+    const elsewhere = next.filter((bar, at) => bar !== stack[at]).length
+    if (elsewhere === 0) return
+    moved += elsewhere
+    // Every bar of the column is placed, not only those that move: a drawing that was never settled has them all at one place.
+    next.forEach((bar, at) => {
+      const { position } = content.nodes[bar]
+      content.nodes[bar].position = { x: position.x, z: laid.sankey.at.z + (places.get(stack[at])?.z ?? 0) }
+    })
+  }
+  if (order === 'tidy') {
+    const columns = [...stacks.values()]
+    const bands = laid.bands.map((band) => ({ from: band.source.nodeId, to: band.target.nodeId, value: band.value, ...(laid.layout.bands.get(band.id)?.back && { back: true as const }) }))
+    sankeyOrder(columns, bands).forEach((next, at) => lay(columns[at], next))
+    return { moved }
+  }
+  const ordered = barsOrdered(c, laid, order)
+  const column = places.get(ordered[0])?.column ?? 0
+  const stack = stacks.get(column) ?? []
+  // The places that the bars named hold among them, from the top, go to those bars in the order said.
+  const named = new Set(ordered)
+  let next = 0
+  lay(
+    stack,
+    stack.map((bar) => (named.has(bar) ? ordered[next++] : bar)),
+  )
+  return { moved, column }
+}
+
+/**
+ * `setSankey` on a Sankey that stands. Its links are laid first, then what `replace` takes away, then the
+ * record with its columns, then the order: each reads what the one before it left. The Sankey is not laid out
+ * here: the batch lays it out once, at its end.
+ */
+function changeSankey(c: Context, f: Fields, scope: Scope, read: SankeysRead, was: Sankey): OpResult {
+  const { content } = scope
+  const bars = read.barsOf(was.id)
+  const replace = f.boolean('replace') ?? false
+  const links = f.peek('links') === undefined ? [] : linksSent(c, f, bars, replace)
+  if (replace && links.length === 0) return c.fail(REPLACE_NEEDS_LINKS)
+  const layerSent = f.peek('layer')
+  const layer = layerSent === undefined ? (bars[0]?.layerId ?? groundLayerOf(content).id) : resolveLayer(c, scope, layerSent, 'layer').id
+  const record: SankeyPatch = { ...recordSent(c, f), ...(f.isNull('unit') && { unit: null }) }
+  const columnsAsked = f.isNull('columns') ? null : f.peek('columns')
+  if (columnsAsked !== undefined && columnsAsked !== null && !isRecord(columnsAsked)) return c.fail(NO_COLUMNS)
+  const order = orderSent(c, f)
+  if (f.peek('id') !== undefined) return c.fail(keepsItsId(was.id))
+  f.finish()
+  const linksAlone = !replace && Object.keys(record).length === 0 && columnsAsked === undefined && order === undefined
+  if (links.length === 0 && linksAlone) return c.fail(NOTHING_TO_LAY)
+  if (!linksAlone) tellSankeyWork(c, content, 2 + (columnsAsked === undefined ? 0 : 1) + (record.theme === undefined ? 0 : 1) + (order === undefined ? 0 : order === 'tidy' ? 3 : 2), replace ? links.length * REPLACE_WORK.link : 0)
+
+  const parts: string[] = []
+  const result: Pick<OpResult, 'ids' | 'removedShapes' | 'removedConnectors' | 'removedLoops'> = { ids: [] }
+  if (links.length > 0) {
+    const made = sankeyMerged(content, was.id, { rows: links, layer, newId: (prefix: 'n' | 'e') => c.ids.make(prefix), drawing: c.doc.settings })
+    if (!made.ok) return c.fail(sankeyNotMade(scope, links, made))
+    const next = withSankeyParts(content, { sankey: made.sankey, bars: made.bars.map((bar) => joinsLook(bar, c.doc.settings)), bands: made.bands, changed: made.changed })
+    const barOf = barOfEnd(bars, made.bars)
+    // Its bands are those that stood and then the new ones, as the tables hold them now.
+    layLinkLooks([...read.bandsOf(was.id), ...made.bands].map((band) => next.edges[band.id]), links, barOf)
+    layInto(content, next)
+    result.ids = made.bars.map((bar) => bar.id)
+    parts.push(...linksLaidSaid({ bars: made.bars.length, bands: made.bands.length, changed: made.changed.length }))
+    if (replace) {
+      const gone = dropUnnamed(c, scope, was.id, links, barOf)
+      parts.push(...unnamedRemovedSaid({ bands: gone.bands.length, bars: gone.bars.length, others: gone.went.removedConnectors?.length ?? 0 }))
+      if (gone.bars.length > 0) result.removedShapes = gone.bars
+      if (gone.bands.length > 0) Object.assign(result, gone.went, { removedConnectors: [...gone.bands, ...(gone.went.removedConnectors ?? [])] })
+      tellSankeyWork(c, content, 0, (made.bars.length + made.bands.length) * REPLACE_WORK.made + (gone.bands.length + gone.bars.length + (gone.went.removedConnectors?.length ?? 0)) * REPLACE_WORK.gone)
+    }
+  }
+  // A column is said of a bar that stands now, a bar that the links made among them; and no column is kept for a bar that went.
+  const barsNow = columnsAsked !== undefined || result.removedShapes ? readSankeys(content).barsOf(was.id) : bars
+  const columns = columnsAsked !== undefined || result.removedShapes ? columnsLaid(c, was, barsNow, columnsAsked === undefined ? {} : columnsAsked) : undefined
+  const patch: SankeyPatch = { ...record, ...(columns !== undefined && { columns }) }
+  const now = Object.keys(patch).length > 0 ? (patchedSankey(content, was.id, patch) ?? c.fail(RECORD_NOT_LAID)) : was
+  if (now !== was) {
+    layInto(content, withSankey(content, now))
+    const { given, freed } = columnsChanged(was, now, barsNow)
+    parts.push(...recordSaid(was, now), ...columnsSaid(given, freed))
+  }
+  // Another theme deals every bar that stands now, a bar that the links made among them.
+  const own = now.theme === was.theme ? 0 : dealTheme(c, content, readSankeys(content).barsOf(was.id), was.theme, now.theme)
+  // A band that went back closes no ring any more where `replace` took a band of its ring away.
+  if (result.removedConnectors) parts.push(...backsOpenedSaid(sankeyKeptTrue(content, was.id).forward.length))
+  if (order !== undefined) {
+    const stood = layOrder(c, content, was.id, order)
+    parts.push(...orderSaid(stood.moved, stood.column))
+  }
+  const letGo = result.removedShapes ? letGoOfWays(c.doc).say : undefined
+  const say = [sankeyChangedSaid(was.id, parts, links.length > 0 && linksAlone), ...setByHandReplacedSaid(own), ...wordsKeptSaid(was, now), ...(letGo ? [letGo] : [])].join(' ')
+  return { op: 'setSankey', id: was.id, created: false, ...result, say }
+}
+
+const setSankey: Handler = (c, f, scope) => {
+  const named = f.peek('sankey')
+  if (named === undefined) return makeSankey(c, f, scope)
+  const read = readSankeys(scope.content)
+  return changeSankey(c, f, scope, read, resolveSankey(c, scope, read, named, 'sankey'))
+}
+
+/** What an operation of a connector says of a band: its amount, that it is a plain connector again, and whether it goes back. */
+interface BandAsked {
+  amount?: number
+  plain: boolean
+  back?: boolean
+}
+
+/** Whether a band from one bar to another closes a ring: bands of the Sankey lead from the bar that it reaches back to the bar that it leaves. */
+function leadsBack(bands: readonly Band[], from: ID, to: ID): boolean {
+  const reached = new Map<ID, ID[]>()
+  for (const band of bands) {
+    const ends = reached.get(band.source.nodeId)
+    if (ends) ends.push(band.target.nodeId)
+    else reached.set(band.source.nodeId, [band.target.nodeId])
+  }
+  const seen = new Set<ID>([to])
+  const open = [to]
+  for (let bar = open.pop(); bar !== undefined; bar = open.pop()) {
+    if (bar === from) return true
+    for (const next of reached.get(bar) ?? []) {
+      if (seen.has(next)) continue
+      seen.add(next)
+      open.push(next)
+    }
+  }
+  return false
+}
+
+/**
+ * The Sankey of which a connector between two shapes is a band: both are bars of it. Refused where they are
+ * not two bars of one Sankey, where that Sankey holds no band more, and, for a band that is to go `back`,
+ * where it closes no ring.
+ */
+function sankeyForBand(c: Context, read: SankeysRead, from: NodeItem, to: NodeItem, back: boolean): Sankey {
+  if (from.id === to.id) return c.fail(valueNeedsBars({ is: 'itself', shape: from }))
+  const [one, other] = [read.sankeyOfBar(from.id), read.sankeyOfBar(to.id)]
+  const either = one ?? other
+  if (!either) return c.fail(valueNeedsBars({ is: 'neither', from, to }))
+  if (!one || !other) return c.fail(valueNeedsBars({ is: 'outside', shape: one ? to : from, sankey: either.id }))
+  if (one !== other) return c.fail(valueNeedsBars({ is: 'two', from, to, of: [one.id, other.id] }))
+  if (read.bandsOf(one.id).length >= SANKEY_LIMITS.bands) return c.fail(bandsFull(one.id))
+  if (back && !leadsBack(read.bandsOf(one.id), from.id, to.id)) return c.fail(closesNoRing(from, to))
+  return one
+}
+
+/**
+ * Lays what `updateConnector` says of a band on a connector: null for its amount makes it a plain connector
+ * that says no amount; an amount is the amount of a band, and makes a connector between two bars of one Sankey
+ * a band of it; `back` marks a band of a ring, or takes the mark off. Answers what it did, a sentence each.
+ */
+function changeBand(c: Context, scope: Scope, edge: EdgeItem, asked: BandAsked): string[] {
+  tellSankeyWork(c, scope.content, 1)
+  const { nodes } = scope.content
+  const [from, to] = [nodes[edge.source.nodeId], nodes[edge.target.nodeId]]
+  const read = readSankeys(scope.content)
+  const said: string[] = []
+  const carried = read.isBand(edge) ? edge.value : undefined
+  let sankey = carried === undefined ? undefined : read.sankeyOf(edge.id)
+  if (asked.plain) {
+    if (sankey && carried !== undefined) said.push(bandIsPlainSaid(edge.id, sankey, carried, read.bandsOf(sankey.id).length - 1))
+    layInto(edge, asPlainConnector(edge))
+    delete edge.value
+    if (sankey) {
+      // Making the Sankey say what a file keeps reads the diagram twice more.
+      tellSankeyWork(c, scope.content, 2)
+      const kept = sankeyKeptTrue(scope.content, sankey.id)
+      said.push(...columnsLetGoSaid(sankey.id, kept.columns), ...kept.forward.map((band) => goesBackSaid(band, false)))
+    }
+    sankey = undefined
+  } else if (asked.amount !== undefined && sankey && carried !== undefined) {
+    if (carried !== asked.amount) said.push(bandCarriesSaid(edge.id, sankey, asked.amount, carried))
+    edge.value = asked.amount
+  } else if (asked.amount !== undefined) {
+    sankey = sankeyForBand(c, read, from, to, false)
+    Object.assign(edge, { value: asked.amount, sankey: sankey.id })
+    said.push(connectorIsBandSaid(edge.id, sankey, asked.amount))
+  }
+  if (asked.back === true) {
+    if (!sankey) return c.fail(backNeedsBand(edge.id))
+    if (!leadsBack(read.bandsOf(sankey.id), from.id, to.id)) return c.fail(closesNoRing(from, to))
+    if (!edge.back) said.push(goesBackSaid(edge.id, true))
+    edge.back = true
+  } else if (asked.back === false && edge.back) {
+    delete edge.back
+    said.push(goesBackSaid(edge.id, false))
+  }
+  return said
 }
 
 const removeSankey: Handler = (c, f, scope) => {
@@ -4219,6 +5079,34 @@ function shapeTextStays(asked: number | null, size: number, met: TextSizeBound):
   return `"shapeFontSize" ${asked === null ? `null goes back to ${size}, which` : size} would make some text on a shape too ${small ? 'small' : 'large'} to keep its proportions. Nothing was changed. Send a number ${small ? 'larger' : 'smaller'} than ${size}.`
 }
 
+/** What `setSettings` answers where it is told `bundles`: the file gains or loses one key, so the answer says what is drawn. `alone`: where nothing else was asked. `onAlready`, `offAlready`: where the drawing said so before, and nothing turns. */
+const BUNDLES_ANSWERED = {
+  on: 'Curved connectors are now bundled: three or more of one colour, width and dash between the same two zones or shapes run side by side.',
+  alone: 'Nothing else changed in the file.',
+  off: 'Bundling is off. Every connector is drawn alone again.',
+  onAlready: 'Curved connectors are bundled already.',
+  offAlready: 'Bundling is off already.',
+}
+
+/** The sentence of the answer for `bundles` as asked of a drawing that `was` bundled or not: none where the operation does not name it, and that it is so already where nothing turns. No cable is counted, which would route the whole drawing inside the operation. */
+function bundlesSaid(f: Fields, bundles: boolean | undefined, was: boolean): string | undefined {
+  if (bundles === undefined) return undefined
+  if (bundles === was) return bundles ? BUNDLES_ANSWERED.onAlready : BUNDLES_ANSWERED.offAlready
+  if (!bundles) return BUNDLES_ANSWERED.off
+  const alone = Object.keys(f.source()).every((key) => key === 'op' || key === 'bundles')
+  return alone ? `${BUNDLES_ANSWERED.on} ${BUNDLES_ANSWERED.alone}` : BUNDLES_ANSWERED.on
+}
+
+/** What `setSettings` answers where it lays a colour of the grid that the stage does not draw: the drawing keeps it and shows the usual grid. */
+function gridColourSaid(settings: DocSettings, laid: Color | null | undefined): string | undefined {
+  return laid && !gridColourReads(settings.background, laid) ? `The grid colour ${laid} is kept, but it is too close to the canvas colour to show, so the usual grid is drawn.` : undefined
+}
+
+/** The sentences of one answer, in their order: undefined where there is none. */
+function sentences(...said: Array<string | undefined>): string | undefined {
+  return said.filter((one) => one !== undefined).join(' ') || undefined
+}
+
 const setSettings: Handler = (c, f, scope) => {
   if (scope.diagramId !== null) c.fail('settings belong to the whole document, not to one sub-diagram: remove "diagram".')
   const settings = c.doc.settings
@@ -4232,6 +5120,7 @@ const setSettings: Handler = (c, f, scope) => {
   const snapToGrid = f.boolean('snapToGrid')
   const gridColor = f.isNull('gridColor') ? null : f.hexColor('gridColor')
   const gridStyle = f.isNull('gridStyle') ? null : f.oneOf('gridStyle', GRID_STYLES)
+  const bundles = f.boolean('bundles')
   const labelMode = f.oneOf('labelMode', LABEL_MODES)
   const shapeTheme = f.text('shapeTheme')
   if (shapeTheme !== undefined && !isShapeTheme(shapeTheme)) {
@@ -4262,8 +5151,13 @@ const setSettings: Handler = (c, f, scope) => {
   if (snapToGrid !== undefined) settings.snapToGrid = snapToGrid
   if (gridColor === null) delete settings.gridColor
   else if (gridColor !== undefined) settings.gridColor = gridColor
-  if (gridStyle === null) delete settings.gridStyle
+  // Lines is the usual grid: the drawing says it by no key, as the row of the Design tab leaves it.
+  if (gridStyle === null || gridStyle === 'lines') delete settings.gridStyle
   else if (gridStyle !== undefined) settings.gridStyle = gridStyle
+  // The drawing says it or does not: false is never written.
+  const bundling = bundlesSaid(f, bundles, settings.bundles === true)
+  if (bundles) settings.bundles = true
+  else if (bundles === false) delete settings.bundles
   if (labelMode !== undefined) settings.labelMode = labelMode
   if (shapeTheme !== undefined) {
     // The app's own theme switch: every concept shape of the document, in every diagram, is restyled.
@@ -4306,8 +5200,11 @@ const setSettings: Handler = (c, f, scope) => {
   else if (connectorFontSize !== undefined) settings.connectorFontSize = connectorFontSize
   // A set that draws lines by hand, or the way back from one: painting writes nothing, so the answer says what the file cannot.
   const lines = linesTurned(drawnIn, settings)
-  const drawn = lines ? LINES_ANSWERED[lines] : undefined
-  if (palette === undefined) return { op: 'setSettings', ...(drawn && { say: drawn }) }
+  const drawn = sentences(lines ? LINES_ANSWERED[lines] : undefined, bundling)
+  if (palette === undefined) {
+    const say = sentences(drawn, gridColourSaid(settings, gridColor))
+    return { op: 'setSettings', ...(say && { say }) }
+  }
   // Last, on the drawing as the fields above left it: a background of this operation stands in place of the ground of the look.
   // What the batch wrote up to here is a hand's, settled before the look is laid; the hand begins again on what the look leaves.
   const turn = applyLook(handWins(began(c.hand, c.doc), c.doc), palette, keptOf(settings), background)
@@ -4318,7 +5215,7 @@ const setSettings: Handler = (c, f, scope) => {
   if (turn.doc.diagrams) c.doc.diagrams = turn.doc.diagrams
   beginsAgain(c.hand, c.doc)
   const look = lookLaidSays(palette, turn.count, canvas, leftToTheme(turn.count, shapeThemeOf(c.doc)))
-  return { op: 'setSettings', say: drawn ? `${drawn} ${look}` : look }
+  return { op: 'setSettings', say: sentences(drawn, look, gridColourSaid(c.doc.settings, gridColor)) }
 }
 
 const rename: Handler = (c, f, scope) => {
@@ -5078,12 +5975,15 @@ const LINE_UP: Record<AlignWay, { axis: Axis; edge?: AlignEdge }> = {
 /** How many moved shapes are said one by one where they stand elsewhere from a later phase on; the rest are counted. */
 const MOVED_BEFORE_SHOWN = 3
 
-/** The count of one `alignShapes`: it tells the budget of the batch, and refuses the operation the moment that budget is passed. */
-function lineUpBudget(c: Context): Count {
+/**
+ * The count of one `alignShapes`: it tells the budget of the batch, and refuses the operation the moment that budget is passed.
+ * `saidAlone` makes the sentence of an operation that passes it with nothing told before it in its batch.
+ */
+function lineUpBudget(c: Context, saidAlone: () => string = () => TOO_MUCH_LINING_UP): Count {
   const alone = c.arranging.work === 0
   return (units) => {
     c.arranging.work += units
-    if (c.arranging.work > BATCH_LAYOUT_WORK_AT_MOST) c.fail(alone ? TOO_MUCH_LINING_UP : TOO_MUCH_ARRANGING)
+    if (c.arranging.work > BATCH_LAYOUT_WORK_AT_MOST) c.fail(alone ? saidAlone() : TOO_MUCH_ARRANGING)
   }
 }
 
@@ -5144,14 +6044,11 @@ function carriedSaid(lined: readonly NodeItem[], carried: number): string {
   return `, and the ${counted(carried)} ${carried === 1 ? 'shape' : 'shapes'} inside ${one ? 'the zone' : 'the zones'} moved with ${one ? 'it' : 'them'}`
 }
 
-/** What these moves would set at a place that a drawing file cannot hold, in words: the shapes, and the bend points that travel with them. Null where nothing. */
-function setOutside(content: DiagramContent, moves: ReadonlyMap<ID, Vec2>): string | null {
+/** What these moves would set at a place that a drawing file cannot hold, in words: the shapes, and the bend points that travel with them (`travelling`). Null where nothing. */
+function setOutside(content: DiagramContent, moves: ReadonlyMap<ID, Vec2>, travelling = bendsUnder(content.edges, moves)): string | null {
   const outside = (at: Vec2, by: Vec2): boolean => Math.abs(tidy(at.x + by.x)) > WORLD || Math.abs(tidy(at.z + by.z)) > WORLD
   const shapes = [...moves].filter(([id, by]) => outside(content.nodes[id].position, by)).length
-  const bends = Object.values(content.edges).flatMap((edge) => {
-    const travel = bendsThatTravel(edge, moves)
-    return travel ? travel.points.filter((point) => outside(point, travel.by)) : []
-  }).length
+  const bends = travelling.flatMap((travel) => travel.points.filter((point) => outside(point, travel.by))).length
   const said = [
     ...(shapes > 0 ? [`${counted(shapes)} ${shapes === 1 ? 'shape' : 'shapes'}`] : []),
     ...(bends > 0 ? [`${counted(bends)} bend ${bends === 1 ? 'point' : 'points'}`] : []),
@@ -6808,6 +7705,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const warnings: string[] = []
   const results: OpResult[] = []
   const placedForYou = new Set<ID>()
+  const reachesOutSaid = new Set<string>()
   const scenariosSet = new Set<ID>()
   const connectorsNoted: ConnectorNoted[] = []
   const unexplained = new Map<ID, Explanation>()
@@ -6843,7 +7741,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     // a meaning, a data flow, a turn, a logic, a way through, a rule over many, a layout).
     const restyle = restylesAConnector(name, raw as Record<string, unknown>)
     if (!restyle) headsRead.clear()
-    const c: Context = { doc: work, ids, placedForYou, scenariosSet, connectorsNoted, unexplained, written, arranging, loopsFound, laidOnOriginals, hand, loopCounts, labelled, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+    const c: Context = { doc: work, ids, placedForYou, reachesOutSaid, scenariosSet, connectorsNoted, unexplained, written, arranging, loopsFound, laidOnOriginals, hand, loopCounts, labelled, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
     const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : name === 'updateWhere' ? UPDATE_WHERE_ROADS : ROADS)
     f.peek('op')
     const stood = takesNothingOffALayer(name, f.source()) ? undefined : thingsStanding(work)

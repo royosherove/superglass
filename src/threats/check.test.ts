@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { contentOf } from '../model/diagrams'
 import { threatsByTrust } from '../samples/bikeShare/threatsByTrust'
-import { checkThreatModel, ROWS_BOUND } from './check'
-import { lineIn } from './linesTesting'
+import { checkOf, checkThreatModel, ROWS_BOUND } from './check'
+import { readingOf } from './crossings'
+import { isBoundaryLine } from './lines'
+import { lineIn, linesSideBySide } from './linesTesting'
+import { BOUNDARIES_NAMED } from './rules/crossing'
 import { STORE_CONCEPTS } from './rules/store'
 import { made } from './testing'
 import type { Made } from './testing'
@@ -196,6 +199,27 @@ describe('a trust boundary drawn as a line in the check', () => {
     expect(check.crossings.map((crossing) => crossing.sentence)).toEqual(['"west" to "east" says nothing: across "edge".'])
     expect(check.rows.map((row) => [row.code, row.sentence, row.flows, row.boundaries])).toEqual([['crossing-unsaid', '"west" to "east" crosses "edge" and does not say how it travels.', ['west>east'], ['edge']]])
     expect(threatCheckLines(check).slice(0, 2)).toEqual(['Read from the drawing: 1 trust boundary, 2 shapes, 1 flow. 1 flow crosses a boundary.', 'Read as trust boundaries: "edge".'])
+  })
+
+  it('makes the name of a boundary only where a sentence says it: of 1,000 lines that one flow crosses, six for the flow and six for its row', () => {
+    const doc = linesSideBySide(1_000, 1, 0)
+    let named = 0
+    for (const line of Object.values(doc.nodes).filter(isBoundaryLine)) {
+      const { label } = line
+      Object.defineProperty(line, 'label', {
+        get() {
+          named += 1
+          return label
+        },
+      })
+    }
+    const check = checkOf([{ diagramId: null, content: doc, reading: readingOf(doc) }])
+    const six = '"l0", "l1", "l2", "l3", "l4", "l5" and 994 more'
+    expect(check.crossings.map((crossing) => crossing.sentence)).toEqual([`"west" to "east" says nothing: across ${six}.`])
+    expect(check.rows.map((row) => row.sentence)).toEqual([`"west" to "east" crosses ${six} and does not say how it travels.`])
+    expect(check.rows[0].boundariesUnlisted).toBe(1_000 - ROWS_BOUND)
+    // Beside the two sentences, the boundaries that were read are named, to the bound of that list.
+    expect(named).toBe(ROWS_BOUND + 2 * BOUNDARIES_NAMED)
   })
 
   it('has no inside: a data store beside it that is reached over it has no row of a store reached from outside', () => {

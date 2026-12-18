@@ -17,7 +17,7 @@ import type { RoutedEdge } from './routeTypes'
  */
 
 /** The numbers of the lay. */
-export const CABLE = {
+export const CABLE = Object.freeze({
   /** The fewest strands that make a cable, and the most that one holds: the first in the document's order. */
   least: 3,
   most: 12,
@@ -32,12 +32,12 @@ export const CABLE = {
    */
   apart: 120,
   /** The stretch from a gate into a lane: this many times as long as the gates lie apart across the trunk, within these bounds. */
-  fan: { ofSpread: 1.5, least: 40, ofWay: 1 / 3 },
+  fan: Object.freeze({ ofSpread: 1.5, least: 40, ofWay: 1 / 3 }),
   /** What is looked at: the first curved connectors of a drawing, a layer of no more zones, zones no deeper inside each other. */
   candidates: 2000,
   zonesOfLayer: 200,
   deep: 8,
-}
+})
 
 /** What the router hands in, so that each of its concepts keeps its one place. */
 export interface CableHands {
@@ -45,6 +45,10 @@ export interface CableHands {
   blocks(edge: EdgeItem, stretch: readonly Vec2[]): boolean
   /** The route of `edge` along `samples`: of `was` it keeps the id, the sides and the corner points. `labelAt`: where its text stands unless a person put it elsewhere. */
   along(edge: EdgeItem, was: RoutedEdge, samples: Vec3[], labelAt: Vec3): RoutedEdge
+  /** What `blocks` reads beside the connector and the stretch: for the same object it is asked once a strand. */
+  around: object
+  /** Asked before each connector looked at and before each strand laid, for an asker that must not work past a bound: what it throws ends the laying. */
+  whileWorking?(): void
   /** Counted where one is handed: the connectors looked at, the curved ones among them, and the zones asked about. */
   tally?: { looks: number; candidates: number; zones: number }
 }
@@ -70,50 +74,67 @@ interface Strand {
   second: Gate
 }
 
-/** The zones of each layer, as the contents that `zoneOfNode` is asked with, and the zones over each node asked about so far. */
-interface Zones {
-  byLayer: Map<ID, DiagramContent>
-  count: Map<ID, number>
-  over: Map<ID, readonly NodeItem[] | null>
+/** The zones of one layer: the content that `zoneOfNode` is asked with, and the zones over each node asked about so far, by the node's own object. */
+interface LayerZones {
+  list: readonly NodeItem[]
+  content: DiagramContent
+  over: WeakMap<NodeItem, readonly NodeItem[] | null>
 }
 
-const zonesOfNodes = new WeakMap<Record<ID, NodeItem>, Zones>()
+type Zones = Map<ID, LayerZones>
 
+const zonesOfNodes = new WeakMap<Record<ID, NodeItem>, Zones>()
+/** The zones last made for a drawing with these layers: a step of a drag is a new record of shapes with the same layers. */
+const zonesOfLayers = new WeakMap<ArchDocument['layers'], Zones>()
+
+/**
+ * The zones of a drawing by their layer. A layer whose zones are the very objects they were when a drawing with
+ * the same layers was last asked keeps what it knew: a shape that stands still while others are dragged is
+ * asked for its zones once, and a shape that moved is another object and is asked again. So whoever changes a
+ * shape or a zone hands in a new object for it, as every step of the store does: one that is changed in place
+ * keeps the zones it had.
+ */
 function zonesOf(doc: ArchDocument): Zones {
   let zones = zonesOfNodes.get(doc.nodes)
   if (!zones) {
-    const lists = new Map<ID, Record<ID, NodeItem>>()
-    const count = new Map<ID, number>()
+    const lists = new Map<ID, NodeItem[]>()
     for (const node of Object.values(doc.nodes)) {
       if (node.kind !== 'zone') continue
-      let list = lists.get(node.layerId)
-      if (!list) lists.set(node.layerId, (list = {}))
-      list[node.id] = node
-      count.set(node.layerId, (count.get(node.layerId) ?? 0) + 1)
+      const list = lists.get(node.layerId)
+      if (list) list.push(node)
+      else lists.set(node.layerId, [node])
     }
-    const byLayer = new Map<ID, DiagramContent>()
-    for (const [layer, nodes] of lists) byLayer.set(layer, { layers: doc.layers, groundLayerId: doc.groundLayerId, nodes, edges: {}, views: [] })
-    zones = { byLayer, count, over: new Map() }
+    const before = zonesOfLayers.get(doc.layers)
+    zones = new Map()
+    for (const [layer, list] of lists) {
+      const was = before?.get(layer)
+      const kept = was && was.content.groundLayerId === doc.groundLayerId && was.list.length === list.length && was.list.every((zone, i) => zone === list[i])
+      const nodes = Object.fromEntries(list.map((zone) => [zone.id, zone]))
+      zones.set(layer, kept ? was : { list, content: { layers: doc.layers, groundLayerId: doc.groundLayerId, nodes, edges: {}, views: [] }, over: new WeakMap() })
+    }
     zonesOfNodes.set(doc.nodes, zones)
+    zonesOfLayers.set(doc.layers, zones)
   }
   return zones
 }
 
+const NO_ZONES: readonly NodeItem[] = []
+
 /** The zones over a node, the nearest first. Null where they lie deeper inside each other than is looked at. */
 function zonesOver(zones: Zones, node: NodeItem, tally: CableHands['tally']): readonly NodeItem[] | null {
-  const known = zones.over.get(node.id)
+  const layer = zones.get(node.layerId)
+  if (!layer) return NO_ZONES
+  const known = layer.over.get(node)
   if (known !== undefined) return known
-  const content = zones.byLayer.get(node.layerId)
-  const each = zones.count.get(node.layerId) ?? 0
   let chain: NodeItem[] | null = []
-  for (let at = node; content && chain; ) {
-    if (tally) tally.zones += each
-    const zone = zoneOfNode(content, at)
+  for (let at = node; chain; ) {
+    if (tally) tally.zones += layer.list.length
+    const zone = zoneOfNode(layer.content, at)
     if (!zone) break
     if (chain.length >= CABLE.deep) chain = null
     else chain.push((at = zone))
   }
-  zones.over.set(node.id, chain)
+  layer.over.set(node, chain)
   return chain
 }
 
@@ -177,14 +198,38 @@ function gateOf(route: RoutedEdge, fromTarget: boolean, room: Rect2): Gate | nul
   return away && { at, point: { x: point.x, z: point.z }, away }
 }
 
-/** What a strand was last laid as, by the router's route it was laid from: the same lay answers the same object. */
+/**
+ * What a strand was last laid as, by the router's route it was laid from: the same lay answers the same object.
+ * `blockedIn`: whether its new stretch passes through a shape, by the surroundings that were asked.
+ */
 interface Laid {
   key: string
   stretch: readonly Vec2[]
   strand: RoutedEdge
+  blockedIn: WeakMap<object, boolean>
 }
 
 const laidByRoute = new WeakMap<RoutedEdge, Laid>()
+
+/** What a cable says of one of its strands, for whoever draws the strands of a cable alike. */
+export interface CableOfStrand {
+  /** The same for every strand of the cable: the least id of the connectors that it is laid for. */
+  seed: ID
+  /** The lane of the strand, counted across the trunk from nought. */
+  lane: number
+  /** True where the strand runs against the trunk: from the second area to the first. */
+  turned: boolean
+  /** Where the trunk begins and where it ends along the strand, as seen from above, from its first sample. */
+  from: number
+  to: number
+}
+
+const cableByStrand = new WeakMap<RoutedEdge, CableOfStrand>()
+
+/** The cable of a route that is a strand as it was last laid; nothing for every other route. */
+export function cableOf(route: RoutedEdge): CableOfStrand | undefined {
+  return cableByStrand.get(route)
+}
 
 function lengthOf(points: readonly Vec2[], from: number, to: number): number {
   let length = 0
@@ -247,6 +292,7 @@ export function withCables(doc: ArchDocument, routes: Map<ID, RoutedEdge>, hands
   const pairs = new Map<string, Map<string, Strand[]>>()
   let candidates = 0
   for (const edge of Object.values(doc.edges)) {
+    hands.whileWorking?.()
     if (tally) tally.looks++
     if (edge.routing !== 'curved') continue
     if (candidates >= CABLE.candidates) break
@@ -261,7 +307,7 @@ export function withCables(doc: ArchDocument, routes: Map<ID, RoutedEdge>, hands
     const b = doc.nodes[edge.target.nodeId]
     if (!a || !b || a.layerId !== b.layerId) continue
     zones ??= zonesOf(doc)
-    if ((zones.count.get(a.layerId) ?? 0) > CABLE.zonesOfLayer) continue
+    if ((zones.get(a.layerId)?.list.length ?? 0) > CABLE.zonesOfLayer) continue
     const overA = zonesOver(zones, a, tally)
     const overB = zonesOver(zones, b, tally)
     if (!overA || !overB) continue
@@ -332,11 +378,13 @@ function layCable(strands: readonly Strand[], hands: CableHands): RoutedEdge[] {
   // The lanes in the order of the gates across the trunk at the first area: the same whichever way a strand runs.
   const order = [...strands].sort((p, q) => aside(p.first.point, from) - aside(q.first.point, from) || (p.edge.id < q.edge.id ? -1 : 1))
   const gap = Math.max(CABLE.lane, strands[0].edge.style.width + CABLE.overWidth)
+  const seed = strands.reduce((least, { edge }) => (edge.id < least ? edge.id : least), strands[0].edge.id)
   const laid: RoutedEdge[] = []
   order.forEach((strand, lane) => {
+    hands.whileWorking?.()
     const off = (lane - (order.length - 1) / 2) * gap
     const { edge, route } = strand
-    const key = [strand.turned, strand.first.at, strand.second.at, trunkFrom.x, trunkFrom.z, trunkTo.x, trunkTo.z, off, edge.labelAlong, edge.id].join(' ')
+    const key = [strand.turned, strand.first.at, strand.second.at, trunkFrom.x, trunkFrom.z, trunkTo.x, trunkTo.z, off, edge.labelAlong, edge.id, lane, seed].join(' ')
     let known = laidByRoute.get(route)
     if (known?.key !== key) {
       const laneFrom: Vec2 = { x: trunkFrom.x + across.x * off, z: trunkFrom.z + across.z * off }
@@ -368,10 +416,14 @@ function layCable(strands: readonly Strand[], hands: CableHands): RoutedEdge[] {
       if (!samples.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z))) return
       const labelShare = nearestShare(plan, labelPlace)
       const labelAt: Vec3 = { x: labelPlace.x, y: start.y + (end.y - start.y) * labelShare, z: labelPlace.z }
-      known = { key, stretch, strand: hands.along(edge, route, samples, labelAt) }
+      known = { key, stretch, strand: hands.along(edge, route, samples, labelAt), blockedIn: new WeakMap() }
       laidByRoute.set(route, known)
+      const [before, after] = strand.turned ? [ownOther, own] : [own, ownOther]
+      cableByStrand.set(known.strand, { seed, lane, turned: strand.turned, from: before, to: total - after })
     }
-    if (hands.blocks(edge, known.stretch)) return
+    let blocked = known.blockedIn.get(hands.around)
+    if (blocked === undefined) known.blockedIn.set(hands.around, (blocked = hands.blocks(edge, known.stretch)))
+    if (blocked) return
     laid.push(known.strand)
   })
   return laid

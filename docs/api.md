@@ -584,6 +584,7 @@ is never passed over.
 | `loop` | a connector loops over itself: it doubles back on itself, crosses itself (two of its legs cut each other, or one ends on or runs along another), or goes round its own end (a side of it is held, or its bend points lead it past one of its own two shapes on both sides, and the line runs round that shape where the app's own way would be shorter: usual after an operation moved a shape). The sentence ends in the operation that was tried and straightens it, such as `{ "op": "updateConnector", "diagram": "g2", "connector": "e3", "fromSide": "auto", "toSide": "auto" }`. A way round that a person laid out corner by corner with bend points, and two connectors that cross each other, are not reported |
 | `crowded-loop` | a loop has no room: a loop is the thing that runs from one shape out to another and back, and this one lies over another loop at a shape that the two share, or cannot be seen because its two shapes lie on each other. The sentence names the loops and the shape to move, and the finding carries `loops`, the ids of the loops it names |
 | `sankey-crowded` | a column of a Sankey holds more bars than its frame has room to name: the sentence says the column, how many bars it holds and how many names have room, and how many bands are thinner than 1 and drawn as a line |
+| `too-large` | the drawing is too large to check whole: the check counts its work and stops at a bound. This finding is the first of `findings`; after it comes what the check found until it stopped, 100,000 findings of shapes and connectors at the most, and where a loop has no room or a Sankey is crowded in the diagram where it stopped. A diagram that it did not reach is in `notChecked`: `diagram` checks it alone |
 
 **Notes.** `notes` (left out where there is none) is what is worth a look and is nothing to fix, each with
 `kind`, `message` and `shapes`: `sankey-uneven`, a Sankey with bars that take in and send on unequal amounts.
@@ -829,7 +830,7 @@ its kind's; `form`, `dot | diamond | triangle`, in place of the usual tile. In B
 colour; where data starts at two or more shapes, a starting shape with no `mark` colours its dots by itself and the
 file says nothing of it), `locked`, `state` (a short word of your own on where the shape stands, 24 characters
 at the most: `planned`, `built`, `tested`, `open`, `closed` or any other; one line: where a line break, a tab or a
-control character was sent, a warning says the state that is kept. It is kept in the file, read by rules and by show-only, said in the outline, and drawn as a small mark at the bottom left of the shape: on the stage and in a picture of it wherever the shape is not too small on the screen (zoomed far out the mark is left out), and in SVG and PDF; slides and the 3D model file do not carry it), `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`,
+control character was sent, a warning says the state that is kept. It is kept in the file, read by rules and by show-only, said in the outline, and drawn as a small mark at the bottom left of the shape: on the stage and in a picture of it wherever the shape is not too small on the screen (zoomed far out the mark is left out), and in SVG and PDF; slides and the 3D model file do not carry it), `accountId` (for an account zone, a shape whose concept is `cloud-account` or `aws-account`: the id of the account that the zone stands for, as text in quotes such as `"123456789012"`, 40 characters at the most. A number is refused, since an id may begin with 0, and so is an id on a shape of another concept: give the concept with it. It is one line, as a state is. It is kept in the file and said in the outline; it is not drawn), `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`,
 `phase`, `until` (below), `id`.
 
 `phase` and `until` say the [phases](phases.md) of the shape: the phase it comes in with and the phase it is gone
@@ -907,10 +908,18 @@ not reached, and a diagram inside it leaves the run with it.
 ```
 
 `in` puts the shape inside a zone (the zone's id or label): on the zone's layer, in the next free spot inside it
-(or at `position`), and the zone grows when the shape does not fit. A zone holds the shapes whose centre is
+(or at `position`), and the zone grows when the shape does not fit. The zones around it grow with it, and what
+stands beside it inside them moves out of the way. A zone that is put in a zone takes what stands in it along.
+A turned zone does not grow: the shape lies in it whole, at a free spot of its own rows or at `position`, or
+the operation is refused.
+A zone around that is locked, or on a locked or hidden layer, stays as it is, like a turned one: a warning
+names it where the zone inside now reaches out of it. Where a zone would get a side longer than a side may be
+(100000), or a shape a place outside what a position may be (-1000000 to 1000000), the operation is refused and
+changes nothing.
+A zone holds the shapes whose centre is
 inside its outline; that is the whole rule, the same one the app uses when a zone is dragged, and what `layout`
 goes by when it keeps a zone and its shapes together. `updateShape` takes `in` too (`null` moves the shape out).
-Result: `id`, `position`.
+Result: `id`, `position`, and where zones around grew or shapes moved out of the way, `say` with how many of each.
 
 ```json
 { "op": "addShape", "concept": "claude-code", "label": "Coding agent", "layer": "Agents" }
@@ -926,7 +935,7 @@ Leave the placing to `"auto"` and finish the batch with `layout`: that is the ea
 or `z`), `size`, `style`, `lift`, `rotation`, `flow`, `mark` (as in [`addShape`](#addshape): the parts given are set and the
 rest of the mark stays; `null` for `glyph` or `form` takes that part off again, `null` for `mark` takes the mark
 away; a shape with no mark needs `color`), `locked`, `state` (as in [`addShape`](#addshape); `null` takes it
-off), `explanation` (as in [`addShape`](#addshape): the words
+off), `accountId` (as in [`addShape`](#addshape), on an account zone or with `concept` in the same operation; `null` takes it off any shape, and a zone that becomes another shape keeps its id until then), `explanation` (as in [`addShape`](#addshape): the words
 its card shows; several shapes named here share the one, `null` takes it off), `layer` (moves it), `in` (a zone;
 `null` takes it out), `phase`, `until` (as in [`addShape`](#addshape); `null` takes one off).
 
@@ -1014,7 +1023,7 @@ No field of a rule is `null`: such a rule is refused, and the refusal names the 
 are the ones that `not` matches: `{ "not": { "state": ["planned", "built"] } }` matches every shape whose state
 is neither word, the shapes with no state among them.
 
-`set` takes, for shapes: `style`, `size`, `concept`, `kind`, `layer`, `lift`, `rotation`, `flow`, `mark`, `locked`, `state`, `phase`, `until` (what
+`set` takes, for shapes: `style`, `size`, `concept`, `kind`, `layer`, `lift`, `rotation`, `flow`, `mark`, `locked`, `state`, `accountId`, `phase`, `until` (what
 [`updateShape`](#updateshape) takes for several shapes; `concept` and `kind` leave each shape consistent). For
 connectors: `label`, `means`, `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset`, `style`, `flow`, `phase`, `until`.
 
@@ -1062,7 +1071,7 @@ operation's `say` counts them: `1 connector no longer says where it goes in.` So
 (a `bar` is a short line across the end, lying against the shape),
 `opacity`, `fontSize` (the size of the label, 1 to 1000; `null` goes back to the size of the drawing), `textColor` and `textBackground` (the colour of the label and of the plate under it, written as `#` and three or six hex digits, like `#3d6dff`; `null` goes back to the usual colour)), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
 `explanation` (the words the connector's card shows, as in [`addShape`](#addshape)), `fromInside`, `toInside`
-(below), `phase`, `until` (the phase the connector comes in with and the phase it is gone from, as in
+(below), `value`, `back` (a band of a Sankey, below), `phase`, `until` (the phase the connector comes in with and the phase it is gone from, as in
 [`addShape`](#addshape)), `id`. The two shapes may be on different layers. Result: `id`. Where the connector
 leads from an agent to a person or a channel and is a call, the result has `say` too, which says so, why, and
 the field that makes it a hand-off (`updateConnector` says the same where it leaves such a connector):
@@ -1214,6 +1223,11 @@ run: a run goes in where the app chooses.` On the example "AI software factory":
 { "op": "connect", "from": "Source control", "to": "CI pipeline", "toInside": "PR event" }
 ```
 
+`value` makes the connector a **band of a Sankey**: an amount from 0 to 1e15, drawn as wide as the amount. Both
+shapes must be bars of the same Sankey; to add a bar, use [`setSankey`](#setsankey) with `sankey`. `back: true`
+(only with `value`) marks the band as the one that goes back, where the bands form a ring. The result says so:
+`It is a band of the Sankey sk1 and carries $7.`
+
 ### updateConnector
 
 `connector` (required), then any of `label`, `labelAlong`, `means` (as in [`connect`](#connect); `null` takes it off), `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset` (`null`
@@ -1221,7 +1235,10 @@ lets the router place that end again), `style`, `flow`, `waypoints` (`null` or `
 (the words its card shows, as in [`addShape`](#addshape); `null` takes it off), `phase`, `until` (as in
 [`addShape`](#addshape); `null` takes one off), `logic` (what a connector from a shape to itself says, as in
 [`connect`](#connect): `"while"`, `"recursive"`, or `null` to take it off), `reverse: true`
-(swap the ends), and `from` / `to`: **re-attach** that end to another shape. An end that is re-attached lets go of
+(swap the ends), `value`, `back` (a band of a [Sankey](#setsankey): `value` changes its amount, and makes a
+connector between two bars of one Sankey a band; `"value": null` makes a band a plain connector again, and a
+Sankey that is left with no band is removed while its bars stay as shapes; `back: true` marks a band as the one
+that goes back in its ring, and `false` or `null` takes the mark off), and `from` / `to`: **re-attach** that end to another shape. An end that is re-attached lets go of
 the side and the place it had on the old shape (unless the same operation names a side for it), and of bend
 points drawn for the old route. Where a later phase draws a shape at an end of the connector elsewhere, the
 bend points you give are not drawn from that phase on, and a warning says from which. An end may be brought onto the shape at the other end, or both ends onto one
@@ -1328,7 +1345,7 @@ the amount), and the bars and bands are sized and placed by the amounts. You set
 | `links` | 1 to 2,000 links. `from` and `to` are names of bars; `value` is a number from 0 to 1e15. A link may also say `label` and `color`, which are kept on its band as on any connector. |
 | `unit` | What is counted, said beside every amount: `"$"`, `"TWh"`, `"%"`. One line, 12 characters at the most. |
 | `style` | `"ribbons"` (the default), `"paper"`, `"outline"` or `"labelled"`. |
-| `theme` | Its colours: `"drawing"` (the default), `"pastel"`, `"meaning"` or `"one"`. |
+| `theme` | Its colours: `"drawing"` (the default), `"pastel"`, `"meaning"` or `"one"`. A theme with other colours recolours the bars, as choosing it in the app does, and the answer says how many colours set by hand were replaced. |
 | `fall` | How far each column stands lower than the one before it in 3D, 0 to 200. Left out: 70. 0 lays it flat. |
 | `at` | `{ "x", "z" }`: the top left corner of its frame. Left out: under everything the diagram holds. |
 | `size` | `{ "width", "depth" }`: its frame along the flow and across it, each 80 to 40,000. Left out: room for its columns and its fullest column. |
@@ -1352,18 +1369,41 @@ a warning names each such link by its place and the reason: `"links[1].value" mu
 1000000000000000, not -5.` The operation is refused when no link can be taken, and when there are more than
 2,000.
 
-With `sankey` (the id of a Sankey, one of its bars by id or label, or one of its bands by id) the links are
-laid onto that Sankey instead: a pair of bars that already has a band gets the new amount, a new pair gets a
-band, a new name gets a bar, and nothing is removed. Here `from` and `to` may also be ids of bars. If two bars
-of the Sankey have the same name, a link that uses the name is left out and the warning asks for the id. Beside
-`sankey` only `links` and `layer` are taken.
+With `sankey` (the id of a Sankey, one of its bars by id or label, or one of its bands by id) the operation
+changes that Sankey instead. Its links are laid onto it: a pair of bars that already has a band gets the new
+amount, a new pair gets a band, a new name gets a bar, and nothing is removed. Here `from` and `to` may also be
+ids of bars. If two bars of the Sankey have the same name, a link that uses the name is left out and the
+warning asks for the id.
 
 ```json
 { "op": "setSankey", "sankey": "sk1", "links": [{ "from": "Budget", "to": "Rent", "value": 35 }] }
 ```
 
-A bar is an ordinary shape and a band an ordinary connector: `updateShape` renames or recolours a bar, and
-`removeConnector` removes a band.
+Beside `sankey` you can leave `links` out and change the rest. `unit`, `style`, `theme`, `fall`, `at`, `size`
+and `layer` are as above, and `"unit": null` goes back to plain numbers. `id` is refused: the Sankey keeps its
+id. Three more fields are taken only beside `sankey`:
+
+| Field | Meaning |
+| --- | --- |
+| `replace` | `true`, with `links`: the Sankey is left with these links alone. A band between two bars that no link names is removed. A bar that is left without a band is removed too, with every connector at it. |
+| `columns` | `{ "Rent": 3 }`: the column of a bar, by its id or label, 0 to 63. `null` for a bar gives it back the column of its flows, and `"columns": null` does that for every bar. |
+| `order` | `"tidy"` searches every column for an order with few crossings. A list of bars of one column, by id or label, puts those bars in that order from the top, in the places they hold among them. |
+
+```json
+{ "op": "setSankey", "sankey": "sk1", "fall": 40, "order": ["Food", "Rent"] }
+```
+
+The result says what changed: `Changed the Sankey sk1: fall 40, 2 bars stand elsewhere in column 2.` After
+`replace`, `removedShapes` and `removedConnectors` list what went, and the app's chat says how many:
+`Removed 3 shapes and 5 connectors that the new links of 1 Sankey leave out`. A band that went back and no
+longer closes a ring goes forward again, and the result says so. A style that this version draws as another
+stays in the drawing under its own word, and the result says which style is drawn.
+
+Changing a large Sankey many times in one batch counts towards the arranging that one batch may do, as its
+layouts do. A batch past that is refused whole; the same changes go through in smaller batches.
+
+A bar is an ordinary shape and a band an ordinary connector: `updateShape` renames or recolours a bar,
+`updateConnector` changes the amount of a band (`value`), and `removeConnector` removes a band.
 
 ### removeSankey
 
@@ -1379,16 +1419,23 @@ A bar is an ordinary shape and a band an ordinary connector: `updateShape` renam
 Document settings (no `diagram`): `background` (a colour, or `blueprint`, `paper`, `graphite`, `white`,
 `black`), `layerSpacing` (0 to 2000; 0 flattens the stack), `showLayerPlanes`, `showGrid`, `showShadows`,
 `gridSize` (1 to 200), `snapToGrid`, `gridColor` (`#` and three or six hex digits; `null` goes back to the usual colour),
-`gridStyle` (`"lines"`, `"dots"`; `null` goes back to lines), `labelMode` (`flat`, `billboard`), `shapeTheme`, `palette` (`"dark"`, `"neon"`, `"none"`), `dimLevel` (`"auto"`, or
+`gridStyle` (`"lines"`, `"dots"`; `null` goes back to lines), `bundles` (`true`, `false`), `labelMode` (`flat`, `billboard`), `shapeTheme`, `palette` (`"dark"`, `"neon"`, `"none"`), `dimLevel` (`"auto"`, or
 0.1 to 0.9), `connectorFontSize` (the size of the label of every connector that says none of its own, 1 to 1000; `null` goes back to 13),
 `shapeFontSize` (the size of the text on the shapes of the drawing, 6 to 200, as the size of the name on a plain box;
 every text on every shape gets larger or smaller by the same share; `null` goes back to 15), `sim` (`speed`, `maxPackets`, `seed`, `showCounters`).
 
 `gridColor` and `gridStyle` say how the grid looks: a colour of its own in place of the one reckoned from the
 canvas colour, and a dot where the lines would cross in place of the lines. Both travel with the file, and `null`
-takes either off the drawing. A colour too close to the canvas colour to show is kept, and the usual grid is
-drawn. In the app it is the row "Grid style" of the Design tab, under "Show grid" while the grid is shown: Lines
-or Dots, and a colour swatch whose "Auto" is the usual colour.
+takes either off the drawing. Lines is the usual grid, so `"lines"` leaves no key in the file either. A colour
+too close to the canvas colour to show is kept, the usual grid is drawn, and the answer says so. In the app it
+is the row "Grid style" of the Design tab, under "Show grid" while the grid is shown: Lines or Dots, and a
+colour swatch whose "Auto" is the usual colour.
+
+`bundles` draws curved connectors that belong together as a bundle. With `true`, three or more curved
+connectors of one colour, width and dash between the same two zones, or the same two shapes, draw together, run
+side by side and part again. `false` draws every connector alone again and leaves no key in the file. Nothing
+is written on a connector, and the answer says what is drawn now. In the app it is the command "Bundle curved
+connectors" in the list of commands.
 
 `dimLevel` says how far the rest of the drawing steps back while a step of a scenario is lit (in Story, at a
 finding in Build, in a picture made with `scenario` and `beat`): `"auto"`, the default, reckons it from the
@@ -1701,6 +1748,7 @@ Lining up counts towards the arranging that one batch may do, as its layouts do:
 the shapes of its diagram, and each shape that moves counts ten. An `alignShapes` past that refuses the whole
 batch with the sentence that a layout has: send the operations before it as one batch, and the rest after it.
 One that is too much by itself, such as a zone that carries thousands of zones, says so and moves nothing.
+Growing the zones around a zone counts towards the same arranging.
 
 The result has `ids`, every shape that moved, and `say`, one sentence that counts the named shapes that moved
 and, after them, the shapes that went with a zone. Refused with one sentence and nothing
@@ -1808,7 +1856,7 @@ read as `builtin:day` wherever a scenario is named. Result: `id` (`s1`, `s2`…)
 
 **The lead and the load.** A scenario's **lead** is the first piece of work it sends: the first of
 `starts`, or with nothing listed one piece of work from the shape its first step leaves, else from the first
-source; `steps` tell its path. Its **load** is everything else: the rest of what `starts` lists and, with
+source; `steps` tell its path. Its **load** is everything it sends, the lead among them: all that `starts` lists and, with
 `"load": "stream"`, what the sources send. A scenario has a load when it is a stream or its starts add up to
 more than one. A scenario whose steps are all captions and that lists nothing is a **tour**: it tells the
 drawing and sends nothing.
@@ -2965,7 +3013,7 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   that a new layer gets at its place in the stack.
 - A shape line: `id "label" [concept, kind] at x,z`, then only what differs from a fresh shape of its sort:
   `size WxDxH`, `fill #rrggbb`, `outline colour`, `outline width`, `text colour`, `text size`, `bold` or
-  `not bold`, `italic` and `opacity` where one was set, `dashed` or `dotted` for an outline in dashes or in dots, `lift`, `rotated`, `locked`, `state "<word>"` for a shape that has a state, `in group <group id>` (a
+  `not bold`, `italic` and `opacity` where one was set, `dashed` or `dotted` for an outline in dashes or in dots, `lift`, `rotated`, `locked`, `state "<word>"` for a shape that has a state, `account id "<id>"` for a shape that keeps an account id, `in group <group id>` (a
   shape that is in a group says so on its line: `in group u1`), `explodes into <sub-diagram id>`,
   `marks what leaves it (#rrggbb, icon <glyph>, form <form>)` for a shape with a mark,
   `data flow (role source, rate 2)` with the fields of the shape's own data flow that were set and are not the
@@ -3053,6 +3101,7 @@ The settings on the line `Settings:`, and what to send to `setSettings` for each
 | `text size on connectors 16` | `"connectorFontSize": 16` |
 | `text size on shapes 18` | `"shapeFontSize": 18` |
 | `look dark` | `"palette": "dark"` |
+| `curved connectors bundled` | `"bundles": true` |
 | `data flow speed 1.5` | `"sim": { "speed": 1.5 }` |
 | `packets at most 800` | `"sim": { "maxPackets": 800 }` |
 | `seed 7` | `"sim": { "seed": 7 }` |
@@ -3097,9 +3146,9 @@ the header `X-Superglass-Phase`; an answer without that header did not take `pha
 
 **"In the app"** means the server opens the built web app in headless Chromium, hands it the document and calls
 the app's own exporter, so the file is what the export dialog would give. One browser is started on the first
-such export, reused, and closed with the server. It needs `npm run build` to have been run and Chromium to be
-installed (`npx playwright install chromium`); otherwise the answer is `503` and says which of the two is
-missing. `json`, `svg` and `pptx` need neither. The response header `X-Superglass-Renderer` says `node` or
+such export, reused, and closed with the server. It needs Chromium and, in a checkout from source,
+`npm run build` (`superglass doctor` gives the line that adds Chromium); otherwise the answer is `503` and says
+which of the two is missing. `json`, `svg` and `pptx` need neither. The response header `X-Superglass-Renderer` says `node` or
 `browser`. An `svg` or a `pptx` whose pages would draw more than 50,000 shapes and lines is refused with `400`
 before anything is drawn; the sentence says the count and what to ask for instead. One whose pages take more
 than 15 seconds of work to lay out is refused in the same way, with a sentence that says so. That time covers

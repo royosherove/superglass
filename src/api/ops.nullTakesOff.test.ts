@@ -16,6 +16,14 @@ type Update = keyof typeof NULL_TAKES_OFF
 
 const CODE = 'Coding agent'
 const TRIAL = 'eTrial'
+/** Two connectors between bars of a small Sankey whose bands close a ring: a plain one, and a band that does not go back. */
+const PLAIN = 'ePlain'
+const BAND = 'eBand'
+/** The fields that are said of a band, each with the connector that it is tried on and a value that lays what its null takes off. */
+const OF_A_BAND: Record<string, { connector: string; laid: unknown }> = { value: { connector: PLAIN, laid: 7 }, back: { connector: BAND, laid: true } }
+/** An account zone, and the field that is said of one alone, with a value that lays what its null takes off. */
+const ACCOUNT = 'Billing account'
+const OF_AN_ACCOUNT: Record<string, unknown> = { accountId: 'acct-prod-01' }
 /** How each of the two operations names what it changes. */
 const NAMED: Record<Update, Record<string, string>> = { updateShape: { shape: CODE }, updateConnector: { connector: TRIAL } }
 
@@ -23,10 +31,14 @@ const NAMED: Record<Update, Record<string, string>> = { updateShape: { shape: CO
 function factory(): ArchDocument {
   return applyOps(loadSample('ai-software-factory') as ArchDocument, [
     { op: 'addShape', kind: 'zone', label: 'Team', size: { width: 400, depth: 300 } },
+    { op: 'addShape', concept: 'aws-account', label: ACCOUNT },
     { op: 'connect', from: 'CI pipeline', to: 'Deploy pipeline', id: TRIAL, label: 'Ready', fromSide: 'e', toSide: 'w' },
     { op: 'setPhase', name: 'Today' },
     { op: 'setPhase', name: 'Pilot' },
     { op: 'setPhase', name: 'Scale' },
+    { op: 'setSankey', links: [{ from: 'Ring in', to: 'Ring mid', value: 5 }, { from: 'Ring out', to: 'Ring in', value: 1 }] },
+    { op: 'connect', from: 'Ring mid', to: 'Ring out', value: 5, id: BAND },
+    { op: 'connect', from: 'Ring in', to: 'Ring out', id: PLAIN },
   ]).doc
 }
 
@@ -38,9 +50,13 @@ const laid = (doc: ArchDocument): Record<Update, Record<string, unknown>> => ({
   updateConnector: { fromOffset: 0.5, toOffset: -0.5, factory: { share: 2 }, fromInside: 'Ready for review', toInside: insideDeploy(doc).id, labelAlong: 0.3, means: 'trusts', waypoints: [{ x: 40, z: 40 }], phase: 'Pilot', until: 'Scale' },
 })
 
+/** How an update names what it changes where it tries one field: a field of a band is tried on a connector between two bars, and a field of an account zone on one. */
+const namedFor = (op: Update, field: string): Record<string, string> =>
+  op === 'updateConnector' && Object.hasOwn(OF_A_BAND, field) ? { connector: OF_A_BAND[field].connector } : op === 'updateShape' && Object.hasOwn(OF_AN_ACCOUNT, field) ? { shape: ACCOUNT } : NAMED[op]
+
 /** The shape or the connector the update is of, as the drawing holds it. */
-function changed(doc: ArchDocument, op: Update): NodeItem | EdgeItem {
-  return op === 'updateShape' ? Object.values(doc.nodes).find((node) => node.label === CODE)! : doc.edges[TRIAL]
+function changed(doc: ArchDocument, op: Update, connector = TRIAL, shape = CODE): NodeItem | EdgeItem {
+  return op === 'updateShape' ? Object.values(doc.nodes).find((node) => node.label === shape)! : doc.edges[connector]
 }
 
 /** The fields an update reads at its top, as its refusal of an unknown field lists them. */
@@ -60,10 +76,12 @@ const LISTED = UPDATES.flatMap((op) => NULL_TAKES_OFF[op].map((field): [Update, 
 describe('the fields of an update where null takes a thing off', () => {
   it.each(LISTED)('%s: null in "%s" takes off what a value laid there', (op, field) => {
     const base = factory()
-    const withIt = applyOps(base, [{ op, ...NAMED[op], [field]: laid(base)[op][field] }]).doc
-    expect(changed(withIt, op)).not.toEqual(changed(base, op))
-    const without = applyOps(withIt, [{ op, ...NAMED[op], [field]: null }]).doc
-    expect(changed(without, op)).not.toEqual(changed(withIt, op))
+    const named = namedFor(op, field)
+    const value = named === NAMED[op] ? laid(base)[op][field] : op === 'updateShape' ? OF_AN_ACCOUNT[field] : OF_A_BAND[field].laid
+    const withIt = applyOps(base, [{ op, ...named, [field]: value }]).doc
+    expect(changed(withIt, op, named.connector, named.shape)).not.toEqual(changed(base, op, named.connector, named.shape))
+    const without = applyOps(withIt, [{ op, ...named, [field]: null }]).doc
+    expect(changed(without, op, named.connector, named.shape)).not.toEqual(changed(withIt, op, named.connector, named.shape))
   })
 
   it.each(UPDATES)('%s: null in every other field it reads says nothing, but for "explanation", whose null is said of it alone', (op) => {

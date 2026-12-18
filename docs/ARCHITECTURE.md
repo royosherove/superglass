@@ -280,7 +280,10 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   (`scene/routesInParts.ts`); whoever asks `getRoutes` in between gets every route at once. While the drag is held the stage puts a
   shape that only moved where the document has it, and a connector that moved with its two shapes where the
   router has its route, without rendering either again (`scene/shapesMoved.ts`, `EdgesView`). Exporters and the API ask `exactRoutes`,
-  which never returns a moved route.
+  which never returns a moved route. Where a drawing says `settings.bundles`, `getRoutes` answers the router's Map
+  with the cables laid (`geometry/bundles.ts`, `withCables`): three or more curved connectors of one look between
+  the same two zones or shapes run side by side on one trunk, each still the route of its own connector. A drawing
+  that does not say it, or lays no cable, gets the router's own Map, the same object.
 
 ### Stores
 

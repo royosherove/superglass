@@ -3,7 +3,7 @@ import type { ID } from '../../model/types'
 import type { Drawing, ThreatRow } from '../check'
 import type { Flow } from '../crossings'
 import { travelSaid } from '../protocols'
-import { listed, named } from '../text'
+import { listedBy, named } from '../text'
 
 /**
  * The rule of a flow that crosses a trust boundary: what its words say of how it travels. No words, a protocol
@@ -38,20 +38,40 @@ function ending(fault: Fault, several: boolean): string {
   return several ? 'and say what is sent, not how it is kept safe.' : `and says ${fault.said}: that is what is sent, not how it is kept safe.`
 }
 
-/** Flows are one row where they have one fault (a plain protocol: the same one) and cross the same boundaries, either way. */
-function rowKey(fault: Fault, flow: Flow): string {
-  return JSON.stringify([fault.kind, fault.kind === 'plain' ? fault.word : '', flow.crosses.map(({ boundary }) => boundary).sort()])
+/** Gives each boundary that it is asked about a number of its own: the first 0, the next 1. */
+function numbered(): (boundary: ID) => number {
+  const numbers = new Map<ID, number>()
+  return (boundary) => {
+    const known = numbers.get(boundary)
+    if (known !== undefined) return known
+    numbers.set(boundary, numbers.size)
+    return numbers.size - 1
+  }
+}
+
+/**
+ * Flows are one row where they have one fault (a plain protocol: the same one) and cross the same boundaries,
+ * either way. The boundaries are told by their numbers, in the order of the numbers: thousands of numbers are
+ * put in order far sooner than as many names.
+ */
+function rowKey(fault: Fault, flow: Flow, numberOf: (boundary: ID) => number): string {
+  const crossed = new Int32Array(flow.crosses.length)
+  flow.crosses.forEach(({ boundary }, at) => {
+    crossed[at] = numberOf(boundary)
+  })
+  return `${JSON.stringify([fault.kind, fault.kind === 'plain' ? fault.word : ''])}${crossed.sort().join()}`
 }
 
 export function crossingRows({ diagramId, content, reading }: Drawing): ThreatRow[] {
   const name = (shape: ID): string => named(content.nodes[shape].label, shape)
   // In the order of the file: a row stands where its first flow does.
   const joined = new Map<string, { fault: Fault; flows: Flow[] }>()
+  const numberOf = numbered()
   for (const flow of reading.flows) {
     if (flow.crosses.length === 0) continue
     const fault = faultOf(content.edges[flow.connector].label)
     if (!fault) continue
-    const key = rowKey(fault, flow)
+    const key = rowKey(fault, flow, numberOf)
     const row = joined.get(key)
     if (row) row.flows.push(flow)
     else joined.set(key, { fault, flows: [flow] })
@@ -62,7 +82,7 @@ export function crossingRows({ diagramId, content, reading }: Drawing): ThreatRo
     const subject = flows.length > 1 ? `${flows.length} flows cross` : `${name(source.nodeId)} to ${name(target.nodeId)} crosses`
     return {
       ...KINDS[fault.kind],
-      sentence: `${subject} ${listed(boundaries.map(name), BOUNDARIES_NAMED)} ${ending(fault, flows.length > 1)}`,
+      sentence: `${subject} ${listedBy(boundaries, name, BOUNDARIES_NAMED)} ${ending(fault, flows.length > 1)}`,
       diagramId,
       flows: flows.map((flow) => flow.connector),
       boundaries,

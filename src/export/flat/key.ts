@@ -10,7 +10,8 @@ import { xmlSafe } from './xml'
 /**
  * The key of the states under a drawing: what the marks at the corners of the shapes of one page mean, and how
  * many shapes have each state. A page that shows no state has no key. The rows are those of src/cornerMark/key.ts
- * and the form of a row is asked of src/cornerMark/worn.ts: nothing here compares a word.
+ * and the form of a row is asked of src/cornerMark/worn.ts: nothing here compares a word. The rows stand side
+ * by side in as many columns as the width of the drawing holds, so a wide drawing grows by few lines.
  */
 
 /** The title of the key. */
@@ -23,6 +24,8 @@ const ROW_HEIGHT = 22
 /** The room between the mark of a row and its words, and between the drawing and the key. */
 const BESIDE_MARK = 8
 const UNDER_DRAWING = 24
+/** The room between two columns of the key. */
+const BETWEEN_COLUMNS = 24
 
 /** One line of the key, from its left edge, its middle at y. It is never broken: a state is one line. */
 function lineOf(text: string, x: number, y: number, bold: boolean, color: Color): FlatLabel {
@@ -71,22 +74,41 @@ function* marksOn(page: FlatDiagram) {
   for (const layer of page.layers) for (const shape of layer.shapes) yield* shape.marks ?? []
 }
 
-/** The key of the states that the page shows, its upper left corner at x, y. Null where the page shows none. */
+/** How many columns of this width stand side by side in this room: one at the least. */
+function columnsIn(room: number, width: number): number {
+  return Math.max(1, Math.floor((room + BETWEEN_COLUMNS) / (width + BETWEEN_COLUMNS)))
+}
+
+/**
+ * The key of the states that the page shows, its upper left corner at x, y. Null where the page shows none.
+ * Its lines (a row for each state, then the line that says how many more) run down a column and then right,
+ * in as many columns of one width as lie between x and the right edge of what the page draws.
+ */
 function keyAt(page: FlatDiagram, x: number, y: number, margin: number): FlatKey | null {
   const shown = keyOfMarks(marksOn(page))
   if (shown.rows.length === 0) return null
+  const said = [...shown.rows.map(({ word, count }) => `${word} (${count})`), ...(shown.more > 0 ? [`and ${shown.more} more`] : [])]
+  const fromMark = MARK_SIZE + BESIDE_MARK
+  const column = fromMark + Math.max(...said.map((text) => lineOf(text, 0, 0, false, page.ink).width))
+  const columns = Math.min(said.length, columnsIn(page.bounds.x + page.bounds.width - margin - x, column))
+  const down = Math.ceil(said.length / columns)
   const middle = (line: number) => y + ROW_HEIGHT * (line + 0.5)
-  const words = x + MARK_SIZE + BESIDE_MARK
+  /** Where a line of the key begins, and the label of its words. */
+  const lines = said.map((text, at) => {
+    const left = x + Math.floor(at / down) * (column + BETWEEN_COLUMNS)
+    const lineY = middle((at % down) + 1)
+    return { left, y: lineY, label: lineOf(text, left + fromMark, lineY, false, page.ink) }
+  })
   const title = lineOf(KEY_TITLE, x, middle(0), true, page.ink)
   const rows = shown.rows.map(({ word, count }, at) => ({
     word,
     count,
-    parts: marksOf({ state: word }).flatMap((mark) => markParts(mark.form, x + MARK_SIZE / 2, middle(at + 1), MARK_SIZE / 2)),
-    label: lineOf(`${word} (${count})`, words, middle(at + 1), false, page.ink),
+    parts: marksOf({ state: word }).flatMap((mark) => markParts(mark.form, lines[at].left + MARK_SIZE / 2, lines[at].y, MARK_SIZE / 2)),
+    label: lines[at].label,
   }))
-  const more = shown.more > 0 ? lineOf(`and ${shown.more} more`, words, middle(rows.length + 1), false, page.ink) : undefined
-  const width = Math.max(title.width, ...[...rows.map((row) => row.label), ...(more ? [more] : [])].map((label) => words - x + label.width))
-  return { x, y, width, height: ROW_HEIGHT * (1 + keyLines({ rows, more })), margin, title, rows, ...(more && { more }) }
+  const more = shown.more > 0 ? lines[rows.length].label : undefined
+  const width = Math.max(title.width, ...lines.map(({ label }) => label.x - x + label.width))
+  return { x, y, width, height: ROW_HEIGHT * (1 + down), margin, title, rows, ...(more && { more }) }
 }
 
 /** The page with the key of its own states at x, y and no other, its bounds grown to the right and downward where the key needs the room. */

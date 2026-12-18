@@ -255,6 +255,12 @@ describe('the help', () => {
     for (const kind of kinds()) expect(help).toContain(`  ${kind.id.padEnd(22)} ${kind.about}`)
     expect(help).toContain(`(kind: ${kinds().map((kind) => kind.id).join(', ')})`)
   })
+
+  it('shows try with the id of a diagram, and docs/extensions.md shows the same line', async () => {
+    const example = `${NAME.command} extension try costs${TECH.extension.written} --diagram ticket-line\n`
+    expect((await arch3d(['extension', '--help'])).out).toContain(`  ${example}`)
+    expect(await readFile(new URL('../docs/extensions.md', import.meta.url), 'utf8')).toContain(`    ${example}`)
+  })
 })
 
 describe('mistakes on the command line', () => {

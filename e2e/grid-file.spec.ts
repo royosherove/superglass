@@ -260,3 +260,57 @@ test('in the Design tab the row "Grid style" goes and comes with the grid, draws
   expect(await shows(page, places, was, colour)).toEqual(usual)
   expect(errors).toEqual([])
 })
+
+/** A middle grey: a canvas that a light ink and a dark ink are both near to. */
+const CANVAS_OF_ONES_OWN = '#a0a0a0'
+const WHITE = '#ffffff'
+/** The share of what the grid tells on White that it tells on a canvas of a colour of ones own, at the least. */
+const TOLD_AS_ON_WHITE = 0.75
+
+/** How light a pixel is, as the contrast of two colours reckons it. */
+const lightness = (pixel: number[]): number =>
+  pixel.map((channel) => (channel / 255 <= 0.03928 ? channel / 255 / 12.92 : ((channel / 255 + 0.055) / 1.055) ** 2.4)).reduce((sum, part, index) => sum + part * [0.2126, 0.7152, 0.0722][index], 0)
+const contrastOf = (one: number[], other: number[]): number => (Math.max(lightness(one), lightness(other)) + 0.05) / (Math.min(lightness(one), lightness(other)) + 0.05)
+
+/** The pixels of the page along its two diagonals, once it stands still. */
+async function diagonals(page: Page): Promise<number[][]> {
+  const picture = (await still(page)).toString('base64')
+  return page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d') as OffscreenCanvasRenderingContext2D
+    context.drawImage(bitmap, 0, 0)
+    const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height)
+    const at = (x: number, y: number) => Array.from(data.slice((y * bitmap.width + x) * 4, (y * bitmap.width + x) * 4 + 3))
+    return Array.from({ length: bitmap.width }, (_, x) => x).flatMap((x) => {
+      const y = Math.round((x * (bitmap.height - 1)) / (bitmap.width - 1))
+      return [at(x, y), at(x, bitmap.height - 1 - y)]
+    })
+  }, picture)
+}
+
+/**
+ * The usual grid on a canvas, along the two diagonals of the page: how many pixels it changes, and how much it
+ * tells: the contrast of each such pixel with what stands there while no grid is drawn, over 1, summed. A line
+ * that lies between two pixels changes both by half, so the sum does not turn on where a line falls.
+ */
+async function gridTold(page: Page, canvas: string): Promise<{ pixels: number; tells: number }> {
+  await setting(page, { background: canvas, showGrid: false, gridColor: undefined, gridStyle: undefined })
+  const bare = await diagonals(page)
+  await setting(page, { showGrid: true })
+  const told = (await diagonals(page)).map((pixel, index) => contrastOf(pixel, bare[index]) - 1).filter((over) => over > 0)
+  return { pixels: told.length, tells: told.reduce((sum, over) => sum + over, 0) }
+}
+
+test('on a canvas of a colour of ones own the usual grid is told about as well as on White, flat and in 3D', async ({ page }) => {
+  test.setTimeout(240_000)
+  for (const mode of ['2d', '3d']) {
+    const errors = await openApp(page, `sample=tiny&mode=${mode}&ui=0`)
+    const onWhite = await gridTold(page, WHITE)
+    const onOwn = await gridTold(page, CANVAS_OF_ONES_OWN)
+    expect(onWhite.pixels, `${mode}: pixels along the diagonals that the grid changes on White`).toBeGreaterThan(100)
+    expect(onOwn.pixels, `${mode}: pixels along the diagonals that the grid changes`).toBeGreaterThan(100)
+    expect(onOwn.tells / onWhite.tells, `${mode}: what the grid tells, as a share of what it tells on White`).toBeGreaterThanOrEqual(TOLD_AS_ON_WHITE)
+    expect(errors).toEqual([])
+  }
+})

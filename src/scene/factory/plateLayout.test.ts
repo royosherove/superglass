@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CALLOUT_APART, CALLOUT_INSIDE, CALLOUT_TAIL, placeCallouts, PLATES_ALWAYS, PLATES_MOST, platesInOrder, seenInFrame, wrapText } from './plateLayout'
+import { CALLOUT_APART, CALLOUT_INSIDE, CALLOUT_TAIL, clearCorner, cornerBox, cornersToTry, placeCallouts, PLATES_ALWAYS, PLATES_MOST, platesInOrder, seenInFrame, wrapText } from './plateLayout'
 import type { Box, CalloutAsk } from './plateLayout'
 
 /** Every character is 6 wide. */
@@ -464,5 +464,43 @@ describe('seenInFrame', () => {
     ]
     const drawn = pins.map((pin, index) => ({ pin, index })).filter(({ pin }) => seenInFrame(pin, frame)).slice(0, PLATES_MOST)
     expect(drawn.map(({ index }) => index)).toEqual([2, 4, 6, 7])
+  })
+})
+
+describe('the corner of a picture\'s plate', () => {
+  const frame = { width: 800, height: 600 }
+  const size = { width: 200, height: 100 }
+  /** A shape that lies under a plate of that size in the corner at the bottom left, and one under it at the bottom right. */
+  const atLeft: Box = { x: 100, y: 500, width: 60, height: 40 }
+  const atRight: Box = { x: 700, y: 520, width: 60, height: 40 }
+
+  it('stands 16 pixels inside the two edges of its corner', () => {
+    expect(cornerBox('bottomLeft', size, frame, 16)).toEqual({ x: 16, y: 484, width: 200, height: 100 })
+    expect(cornerBox('bottomRight', size, frame, 16)).toEqual({ x: 584, y: 484, width: 200, height: 100 })
+    expect(cornerBox('topLeft', size, frame, 16)).toEqual({ x: 16, y: 16, width: 200, height: 100 })
+    expect(cornerBox('topRight', size, frame, 16)).toEqual({ x: 584, y: 16, width: 200, height: 100 })
+  })
+
+  it('is the corner the plate is told while no shape lies under it there', () => {
+    expect(clearCorner(cornersToTry('bottomLeft'), size, frame, 16, [])).toBe('bottomLeft')
+    expect(clearCorner(cornersToTry('bottomLeft'), size, frame, 16, [atRight])).toBe('bottomLeft')
+    expect(clearCorner(cornersToTry('topRight'), size, frame, 16, [atLeft, atRight])).toBe('topRight')
+  })
+
+  it('is the next corner that is clear where a shape lies under the plate: along the bottom first, then at the top', () => {
+    expect(clearCorner(cornersToTry('bottomLeft'), size, frame, 16, [atLeft])).toBe('bottomRight')
+    expect(clearCorner(cornersToTry('bottomLeft'), size, frame, 16, [atLeft, atRight])).toBe('topLeft')
+  })
+
+  it('stays at the top in a slide of a story, and is the corner it is told where every corner has a shape under it', () => {
+    const atTopRight: Box = { x: 600, y: 20, width: 60, height: 40 }
+    const atTopLeft: Box = { x: 20, y: 20, width: 60, height: 40 }
+    expect(clearCorner(cornersToTry('topRight'), size, frame, 16, [atTopRight])).toBe('topLeft')
+    expect(clearCorner(cornersToTry('topRight'), size, frame, 16, [atTopRight, atTopLeft])).toBe('topRight')
+    expect(clearCorner(cornersToTry('bottomLeft'), size, frame, 16, [atLeft, atRight, atTopRight, atTopLeft])).toBe('bottomLeft')
+  })
+
+  it('lets a shape touch the edge of the plate', () => {
+    expect(clearCorner(cornersToTry('bottomLeft'), size, frame, 16, [{ x: 216, y: 500, width: 60, height: 40 }])).toBe('bottomLeft')
   })
 })

@@ -238,7 +238,7 @@ function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
 }
 
 /** The settings that the line "Settings:" says after its first four: those of the drawing, and those of its data flow by `sim.` and their name. */
-type OtherSettings = Pick<DocSettings, 'showLayerPlanes' | 'showGrid' | 'showShadows' | 'snapToGrid' | 'gridColor' | 'gridStyle' | 'labelMode' | 'dimLevel' | 'connectorFontSize' | 'shapeFontSize' | 'palette'> & {
+type OtherSettings = Pick<DocSettings, 'showLayerPlanes' | 'showGrid' | 'showShadows' | 'snapToGrid' | 'gridColor' | 'gridStyle' | 'labelMode' | 'dimLevel' | 'connectorFontSize' | 'shapeFontSize' | 'palette' | 'bundles'> & {
   [Key in keyof SimSettings as `sim.${Key}`]: SimSettings[Key]
 }
 
@@ -255,6 +255,7 @@ export const SETTING_WORDS: Array<[keyof OtherSettings, string]> = [
   ['connectorFontSize', 'text size on connectors'],
   ['shapeFontSize', 'text size on shapes'],
   ['palette', 'look'],
+  ['bundles', 'curved connectors bundled'],
   ['sim.speed', 'data flow speed'],
   ['sim.maxPackets', 'packets at most'],
   ['sim.seed', 'seed'],
@@ -289,6 +290,7 @@ function otherSettings(settings: DocSettings): string[] {
     shapeFontSize: numberSet(settings.shapeFontSize, usual.shapeFontSize),
     // The canvas colour that the look replaced is kept for the way back alone: never said.
     palette: settings.palette === undefined ? null : word(settings.palette, DRAWING_LOOKS),
+    bundles: settings.bundles === true ? true : null,
     'sim.speed': ownDigits(sim.speed, usual.sim.speed),
     'sim.maxPackets': ownDigits(sim.maxPackets, usual.sim.maxPackets),
     'sim.seed': ownDigits(sim.seed, usual.sim.seed),
@@ -375,6 +377,8 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   if (node.rotation !== 0) parts.push(`rotated ${number(node.rotation)}`)
   if (node.locked) parts.push('locked')
   if (node.state !== undefined) parts.push(`state ${quotedWhole(node.state)}`)
+  // The id of the account a zone stands for, on any shape that keeps one: a zone that was turned into something else too.
+  if (node.accountId !== undefined) parts.push(`account id ${quotedWhole(node.accountId)}`)
   if (inGroup !== undefined) parts.push(`in group ${inGroup}`)
   if (node.explodesTo) parts.push(`explodes into ${node.explodesTo}`)
   if (node.linkedDiagram) parts.push(`links to the diagram ${quotedWhole(node.linkedDiagram)}`)

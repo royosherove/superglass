@@ -1,10 +1,22 @@
 import { createHash } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
-import { LIMITS } from '../model/validate'
+import { describe, expect, it, vi } from 'vitest'
+import { cleanText } from '../model/line'
+import { markOf } from '../model/testing/unseenMarks'
+import { LIMITS, parseDocument } from '../model/validate'
 import type { NodeItem } from '../model/types'
 import { labelOf, newTable, rowsOf } from './label'
 import { DRAWIO_LIMITS } from './limits'
 import { cell, drawn, geometry, holdsOfEveryFixture, opened, page, file, read, withoutIds } from './testing/file'
+
+vi.mock('./label', async (original) => {
+  const label = await original<typeof import('./label')>()
+  return { ...label, rowsOf: vi.fn(label.rowsOf) }
+})
+
+vi.mock('../model/line', async (original) => {
+  const line = await original<typeof import('../model/line')>()
+  return { ...line, cleanText: vi.fn(line.cleanText) }
+})
 
 /** The style words in which the page of draw.io writes a legend table as a swimlane: the table, the row of its heads, a row, and the cell of a row that holds its id. */
 const colours = (fill: string, line: string): string => `fillColor=${fill};strokeColor=${line};`
@@ -49,8 +61,11 @@ const tableOf = (name: string, ...rows: string[]): string =>
 
 const ACTORS = tableOf('Threat Actors', tr('TA01', 'Malicious user'), tr('TA02', 'Network eavesdropper'))
 
+/** A text at a place that holds a table. */
+const tableAt = (html: string, x: number, y: number, width: number, height: number, id = 't'): string => sized(id, written(html), TABLE, x, y, width, height)
+
 /** A text of 340 by 120 at 750, 560 that holds a table. */
-const table = (html: string, id = 't'): string => sized(id, written(html), TABLE, 750, 560, 340, 120)
+const table = (html: string, id = 't'): string => tableAt(html, 750, 560, 340, 120, id)
 
 /** What a row holds of a shape: its words, its kind, what it is of the pack, the place of its middle and its sides. */
 const told = (node: NodeItem) => [node.label, node.kind, node.concept, node.position.x, node.position.z, node.size.width, node.size.depth]
@@ -206,6 +221,14 @@ describe('a legend table of a draw.io page that is a threat model', () => {
     expect(counted(lanes.nodes)).toEqual([['box', most + 1], ['threat-data-store', 1], ['zone', most + 2]])
   })
 
+  it('counts no row of its name among the thirty: a table with a name over thirty rows is a legend under that name, one with a name over thirty-one stays a text', async () => {
+    const named = (rows: number): string => tableOf('Assets', ...Array.from({ length: rows - 1 }, (_, at) => tr(`A${at}`, `Row ${at}`)))
+    const fits = await opened(drawn(table(named(DRAWIO_LIMITS.legendRows)), store))
+    expect([fits.nodes[0].label, counted(fits.nodes)]).toEqual(['Assets', [['text', 2 * DRAWIO_LIMITS.legendRows], ['threat-data-store', 1], ['threat-legend', 1]]])
+    const over = await opened(drawn(table(named(DRAWIO_LIMITS.legendRows + 1)), store))
+    expect(counted(over.nodes)).toEqual([['box', 1], ['threat-data-store', 1]])
+  })
+
   it('leaves a table of 200 rows, one of 10,000 rows and a megabyte in one cell the one text that each was: as many shapes as the file has cells, by a count', { timeout: 60_000 }, async () => {
     const rows = (count: number): string => Array.from({ length: count }, (_, at) => tr(`A${at}`, 'x')).join('')
     for (const html of [`<table>${rows(200)}</table>`, `<table>${rows(10_000)}</table>`, `<table><tr><td>A1</td><td>${'x'.repeat(1024 * 1024)}</td></tr></table>`]) {
@@ -256,6 +279,76 @@ describe('a legend table of a draw.io page that is a threat model', () => {
       ['Framed words', 'box'],
       ['Orders', 'threat-data-store'],
     ])
+  })
+
+  /** A legend as a swimlane of 100,000 with one row, whose id takes nearly all of it. */
+  const wideId = (x: number): string =>
+    sized('w', 'Assets', swimlane(YELLOW), x, 0, 100_000, 52) + sized('wr', 'User Credentials', ROW, 0, 26, 100_000, 26, 'w') + sized('wri', 'A01', ID, 0, 0, 99_000, 26, 'wr')
+
+  it.each([
+    ['a table of 100,000 at the far corner', tableAt(ACTORS, 950_000, 950_000, 100_000, 100_000)],
+    ['a table of 100,000 at the near corner', tableAt(ACTORS, -1_050_000, -1_050_000, 100_000, 100_000)],
+    ['a table of a usual size', tableAt(ACTORS, 999_830, 999_940, 340, 120)],
+    ['a swimlane of a usual size', stacked('a', 'Assets', YELLOW, 999_845, 999_900, [['A01', 'User Credentials']])],
+    ['a swimlane whose id takes nearly all of its row', wideId(950_000)],
+  ])('lays the parts of a legend whose middle is at the edge of the world within it, and the diagram is read back with no repair: %s', async (_what, legend) => {
+    const { doc, nodes } = await opened(drawn(legend, store))
+    expect(kindsOf(nodes)).toContain('threat-legend')
+    expect(Math.max(...nodes.flatMap(({ position }) => [Math.abs(position.x), Math.abs(position.z)]))).toBeLessThanOrEqual(DRAWIO_LIMITS.place)
+    expect(parseDocument(JSON.parse(JSON.stringify(doc))).repairs).toBe(0)
+  })
+
+  /** Ten legends that stand inside the world, each with what the reader makes of its page to the letter. */
+  const INSIDE: ReadonlyArray<readonly [legend: string, letters: string]> = [
+    [ASSETS, '3146 3dc09ba19d3473c4'],
+    [table(ACTORS), '3086 95081732995a9b55'],
+    [sized('m', 'TA01', ACTOR, 0, 0, 40, 20) + table(ACTORS), '3469 d14f91eff0c83959'],
+    [ASSETS + table(ACTORS), '5228 f8e881c490df695f'],
+    [tableAt(ACTORS, -5_000, -5_000, 340, 120), '3114 7b168a7486636bee'],
+    [tableAt(ACTORS, 998_830, 998_940, 340, 120), '3128 11c785e659d5c642'],
+    [tableAt(ACTORS, 899_000, 899_000, 100_000, 100_000), '3149 80fd7b21db2d64d1'],
+    [tableAt(ACTORS, 0, 0, 0, 0), '3102 a277cccc799a2715'],
+    [stacked('a', 'Assets', GREEN, 900_000, -900_000, [['A01', 'User Credentials'], [null, 'Card numbers']]), '2886 01dbc478727cef89'],
+    [stacked('a', 'Assets', RED, 999_000, 999_000, [['A01', 'User Credentials']]), '2575 eb8c40571a331ec8'],
+  ]
+
+  it('leaves a legend that stands inside the world to the letter what it was: ten of them', async () => {
+    expect(INSIDE).toHaveLength(10)
+    for (const [legend] of INSIDE) expect(kindsOf((await opened(drawn(legend, store))).nodes)).toContain('threat-legend')
+    expect(await Promise.all(INSIDE.map(([legend]) => lettersOf(drawn(legend, store))))).toEqual(INSIDE.map(([, letters]) => letters))
+  })
+
+  it('keeps in the name, a chip and a text of a legend what a label keeps, in both builds: a mark that turns the direction of a text and an isolate stay, as in a plain label', async () => {
+    const [override, isolate] = [0x202e, 0x2066].map(markOf)
+    const name = `Vault${isolate}keys`
+    const id = `K${override}1`
+    const words = `Quartz${override}lo${isolate}ck`
+    expect([name, id, words].map((text) => cleanText(text, 'label'))).toEqual([name, id, words])
+    const ofATable = await opened(drawn(table(tableOf(name, tr(id, words))), sized('b', words, CIRCLE, 0, 0, 80, 80), store))
+    expect(ofATable.labels).toEqual([name, words, 'Orders', 'ID', 'Description', id, words])
+    expect(kindsOf(ofATable.nodes)).toEqual(['threat-legend', 'threat-process', 'threat-data-store', 'text', 'text', 'text', 'text'])
+    const stackedRows = await opened(drawn(stacked('a', name, YELLOW, 70, 520, [[id, words]]), store))
+    expect(stackedRows.labels).toEqual([name, 'Description', 'ID', words, id, 'Orders'])
+  })
+
+  it('cuts no row of a table on a page with no sure sign: of 999 texts of 240 cells the cleaner of a label walks the letters of each label once, by a count', { timeout: 60_000 }, async () => {
+    const full = `<table><tr>${'<td>abc</td>'.repeat(DRAWIO_LIMITS.tableCells)}</tr></table>`
+    const texts = Array.from({ length: 999 }, (_, at) => tableAt(full, 400 * (at % 40), 200 * Math.floor(at / 40), 340, 120, `t${at}`))
+    vi.mocked(rowsOf).mockClear()
+    vi.mocked(cleanText).mockClear()
+    const { labels } = await opened(drawn(...texts))
+    expect(rowsOf).not.toHaveBeenCalled()
+    const letters = labels.reduce((sum, label) => sum + label.length, 0)
+    expect(letters).toBe(999 * (4 * DRAWIO_LIMITS.tableCells - 1))
+    const walked = vi.mocked(cleanText).mock.calls.reduce((sum, [text]) => sum + text.length, 0)
+    expect(walked).toBeLessThanOrEqual(1.1 * letters)
+  })
+
+  it('cuts the rows of a table once for each text that may be a legend, on a page that is a threat model: not of a text with no table', async () => {
+    vi.mocked(rowsOf).mockClear()
+    const { nodes } = await opened(drawn(table(ACTORS), table(ACTORS, 'u'), sized('n', 'Notes', TABLE, 0, 400, 120, 40), store))
+    expect(counted(nodes).filter(([what]) => what === 'threat-legend')).toEqual([['threat-legend', 2]])
+    expect(rowsOf).toHaveBeenCalledTimes(2)
   })
 
   it('reads no legend on a page with no sure sign: a swimlane of rows with ids and a table in a text open to the letter as they did before', async () => {

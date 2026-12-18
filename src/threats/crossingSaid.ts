@@ -3,7 +3,7 @@ import type { ID } from '../model/types'
 import type { Drawing } from './check'
 import type { Crossing, Flow } from './crossings'
 import { BOUNDARIES_NAMED } from './rules/crossing'
-import { listed, named } from './text'
+import { listedBy, named } from './text'
 
 /** How a sentence says each way in which a flow crosses a boundary, in the order in which it says them. */
 export const WAYS_SAID: readonly (readonly [way: Crossing['way'], word: string])[] = [
@@ -24,14 +24,14 @@ export interface CrossingFlow {
 
 export function crossingSaid({ diagramId, content }: Drawing, flow: Flow): CrossingFlow {
   const name = (shape: ID): string => named(content.nodes[shape].label, shape)
-  const crossed = WAYS_SAID.flatMap(([way, word]) => {
-    const names = flow.crosses.filter((crossing) => crossing.way === way).map(({ boundary }) => name(boundary))
-    return names.length === 0 ? [] : [`${word} ${listed(names, BOUNDARIES_NAMED)}`]
+  const ways = WAYS_SAID.flatMap(([way, word]) => {
+    const crossed = flow.crosses.filter((crossing) => crossing.way === way)
+    return crossed.length === 0 ? [] : [`${word} ${listedBy(crossed, ({ boundary }) => name(boundary), BOUNDARIES_NAMED)}`]
   })
   const { source, target, label } = content.edges[flow.connector]
   return {
     diagramId,
     flow: flow.connector,
-    sentence: `${name(source.nodeId)} to ${name(target.nodeId)} says ${label.trim() ? quoted(label) : 'nothing'}: ${crossed.join(', ')}.`,
+    sentence: `${name(source.nodeId)} to ${name(target.nodeId)} says ${label.trim() ? quoted(label) : 'nothing'}: ${ways.join(', ')}.`,
   }
 }

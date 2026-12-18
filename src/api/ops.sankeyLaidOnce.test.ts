@@ -41,4 +41,22 @@ describe('the layout of a Sankey in a batch', () => {
     applyOps(start, ops)
     expect(asked).toHaveBeenCalledTimes(6)
   })
+
+  it('is asked once for 500 operations that give a band its amount', () => {
+    const start = budget()
+    const ops = Array.from({ length: 500 }, (_, at) => ({ op: 'updateConnector', connector: 'e-Budget-Rent', value: at + 1 }))
+    asked.mockClear()
+    expect(applyOps(start, ops).doc.edges['e-Budget-Rent'].value).toBe(500)
+    expect(asked).toHaveBeenCalledTimes(1)
+  })
+
+  it('is asked for no operation that lays the record of a Sankey, and once more for each that sets an order', () => {
+    const start = budget()
+    asked.mockClear()
+    applyOps(start, Array.from({ length: 20 }, (_, at) => ({ op: 'setSankey', sankey: 'sk1', fall: at, columns: { Rent: 3 + (at % 2) } })))
+    expect(asked).toHaveBeenCalledTimes(1)
+    asked.mockClear()
+    applyOps(start, [{ op: 'setSankey', sankey: 'sk1', order: ['Other', 'Salary'] }, { op: 'setSankey', sankey: 'sk1', order: 'tidy' }])
+    expect(asked).toHaveBeenCalledTimes(3)
+  })
 })

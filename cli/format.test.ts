@@ -130,3 +130,25 @@ describe('resultLine', () => {
     for (const op of OP_NAMES) expect(resultLine({ op } as OpResult)).not.toBe(op)
   })
 })
+
+describe('the line of setSettings', () => {
+  const blank = (): ReturnType<typeof createFromOps>['doc'] => createFromOps('Settings', []).doc
+  const answered = (settings: object, doc = blank()): OpResult => applyOps(doc, [{ op: 'setSettings', ...settings }]).results[0]
+
+  it('is the fixed words alone where the operation brings no sentence', () => {
+    expect(resultLine(answered({ showGrid: false }))).toBe('changed the settings')
+  })
+
+  it.each([
+    ['bundles the curved connectors', () => answered({ bundles: true })],
+    ['bundles them no longer', () => answered({ bundles: false }, applyOps(blank(), [{ op: 'setSettings', bundles: true }]).doc)],
+    ['turns to a set that draws its lines by hand', () => answered({ shapeTheme: 'hand-drawn' })],
+    ['lays a look', () => answered({ palette: 'neon' })],
+    ['lays a grid colour that the canvas does not show', () => answered({ background: '#102040', gridColor: '#102040' })],
+  ])('is the fixed words and then the sentence of the operation where it %s', (_, result) => {
+    const { say } = result()
+    expect(say).toMatch(/\.$/)
+    expect(resultLine(result())).toBe(`changed the settings; ${say!.slice(0, -1)}`)
+  })
+})
+

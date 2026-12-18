@@ -21,6 +21,24 @@ describe('the state of a shape', () => {
     expect(stateOf(`re${made(0x200b)}view`)).toBe(`re${made(0x200b)}view`)
   })
 
+  it('keeps no half of a pair of surrogates that stands without its other half, and keeps a whole pair', () => {
+    const letter = made(0x1f600)
+    const [first, second] = letter.split('')
+    expect(stateOf(`re${first}ady`)).toBe('ready')
+    expect(stateOf(`re${second}ady`)).toBe('ready')
+    expect(stateOf(`ready${first}`)).toBe('ready')
+    expect(stateOf(`re${letter}ady`)).toBe(`re${letter}ady`)
+    expect(stateOf(`re${first}${made(0x200d)}${second}ady`)).toBe(`re${made(0x200d)}ady`)
+    expect(stateOf(`re${first}${made(0x07)}${second}ady`)).toBe(`re${letter}ady`)
+    expect(stateOf(`${first} ready ${second}`)).toBe('ready')
+    expect(stateOf(`re${first.repeat(1 << 20)}ady`)).toBe('ready')
+    expect(stateOf(first)).toBeUndefined()
+    expect(stateOf(`${second}${first}`)).toBeUndefined()
+    expect(isState(`re${first}ady`)).toBe(false)
+    expect(isState(`re${second}ady`)).toBe(false)
+    expect(isState(`re${letter}ady`)).toBe(true)
+  })
+
   it.each([
     ['an empty text', []],
     ['blanks', [0x20, 0x20]],

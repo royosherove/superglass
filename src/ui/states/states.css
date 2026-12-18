@@ -1,0 +1,94 @@
+/*
+ * The card "States" (StatesCard.tsx): at the left edge of the stage, above the row of the playback bar, so it
+ * stands where it stood when a run begins to play and that bar comes.
+ *
+ * Its lower edge is the top of that row (the bar's margin, its height: a control, its padding and its
+ * hairlines) and half the gap that the legend keeps above the row: the card reaches into what the legend takes
+ * for the row, so the legend, which keeps off every bar of the stage, stands on top of the card and not behind
+ * it. Two classes, to outrank `.app__overlay > *` whatever the stylesheet order.
+ */
+.states-card.states-card {
+  position: absolute;
+  bottom: calc(var(--sp-3) + var(--control-h) + 2 * var(--sp-1) + 2px + var(--sp-1));
+  left: var(--sp-3);
+  box-sizing: border-box;
+  max-width: min(240px, calc(100% - 2 * var(--sp-3)));
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+/* Away: the stage has no room for it. Nothing of it is seen, and it keeps its place with no size, so that it finds its room again. */
+.states-card.states-card[data-away] {
+  visibility: hidden;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+}
+
+.states-card__title {
+  margin: 0;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+/* Every line under the title is as high as the next, the last one too: the card counts the lines it has room for by the height of one (StatesCard.tsx). */
+.states-card__row,
+.states-card__more {
+  box-sizing: border-box;
+  height: max(20px, 1.4em);
+}
+
+/* A row: the mark, the word, and the count at the right edge. A word that is too long for the card is cut with three dots. */
+.states-card__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* Never under 14 pixels, and larger with a larger text. */
+.states-card__mark {
+  flex: none;
+  width: max(16px, 1.3em);
+  height: max(16px, 1.3em);
+}
+
+.states-card__word {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.states-card__count {
+  flex: none;
+  margin-left: var(--sp-2);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.states-card__more {
+  color: var(--text-muted);
+}
+
+/* The colours that a person chose for the whole system: the plate is the page's ground and the form its text. */
+@media (forced-colors: active) {
+  .states-card.states-card {
+    border-color: CanvasText;
+  }
+
+  .states-card__plate {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .states-card__form {
+    fill: CanvasText;
+  }
+}

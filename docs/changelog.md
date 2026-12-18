@@ -2,6 +2,55 @@
 
 ## Unreleased
 
+- A picture of the stage, a clip and the slides of a story carry the key "States" while a shape that they
+  show has a state: a small dark plate with each state, its mark and how many shapes have it, as the card
+  "States" of the stage lists them. It is there in Basic too; in AI factory it is the last block of the
+  legend that such a picture has. The plate stands at the bottom left, at the top right in a slide, and
+  takes another corner where a shape of the picture lies under it. The film of a movie and the picture of
+  the selected shapes alone have no key.
+- With "Show grid" on, the grid can be seen on a canvas of any colour, in the flat view and in 3D. It is lighter
+  than a dark canvas and darker than a light one, and on a colour of your own it is as quiet as on Paper. It
+  follows at once when you change the canvas colour or the look. On Blueprint, Paper, Graphite and White the
+  flat grid looks as it did.
+- An account zone can carry the id of its account. Your agent sets it with `accountId` on `addShape`,
+  `updateShape` or `updateWhere`, for many zones in one batch, and reads it back in the outline. It works on a
+  shape whose concept is `cloud-account` or `aws-account`. The id is saved in the drawing file and is not drawn.
+- While a shape on the stage has a state, a small card "States" stands at the bottom left of the stage. It
+  lists each state with its mark and how many shapes have it: planned, built, tested, open and closed first,
+  then your own words from A to Z, eight rows and then how many more. It counts the shapes that are shown, so
+  it follows a hidden layer and "show only", and it goes when the last state does. It is there in Basic, in AI
+  factory and in the simple UI, and away in the distraction-free build and while the interface is hidden.
+  Under a tall card of a view, as in Simulate, it shows the rows that have room and counts the rest; in a
+  window too low for one row it steps aside.
+- The mark of a shape's state has a thin rim round its plate, on the stage and in every export, and a built
+  shape wears a dot half as wide as the plate. Under a wide drawing the key "States" of an SVG, a PDF and a
+  PowerPoint deck lays its rows side by side, in as many columns as fit the width of the drawing, so the
+  picture stays low.
+- A shape that an agent puts in a turned zone with `in` lies inside that zone. A turned zone does not grow, so
+  where it has no free spot for the shape, or the position given is outside it, the operation is refused and
+  says what to do: give a position inside the zone, make the zone larger or turn it back.
+- Right-click a band of a Sankey and choose Amount to type a new amount in place, as Enter does. A selected
+  bar of a Sankey that is locked, or that has a diagram inside, says so in the status line after its amounts.
+- Where a picture export cannot start Chromium, its answer names `superglass doctor`, which gives the line
+  that adds Chromium for this copy.
+- The help of `superglass extension` shows `try` with the id of a diagram: `--diagram ticket-line`.
+- The check of a very large drawing stops at a bound of work: it says that the drawing is too large to
+  check whole and lists what it found until then. A picture taken of a diagram that the check did not
+  reach says so.
+- A zone that an agent fills stays within what a drawing file holds: an operation with `in` that would make a
+  zone longer than 100,000, or move a shape further out than 1,000,000, is refused and changes nothing. A locked
+  zone, or one on a locked or hidden layer, keeps its size when a zone inside it grows. The answer says how many
+  zones grew and how many shapes moved out of the way.
+- An agent can change a Sankey that is already on the drawing. `setSankey` with `sankey` changes its amounts,
+  unit, style, colours and frame, puts a bar in another column, orders the bars of a column or tidies the order,
+  and with `replace` swaps its links for a new list. New colours recolour its bars, as choosing them in the app
+  does. `connect` and `updateConnector` take `value`: one band can be added, given another amount, or made a
+  plain connector again.
+- Zones nest when an agent draws them. Put a zone in a zone with `in`, then shapes in the inner zone: every zone
+  around grows to hold what is inside it, and what stood beside it moves out of the way. A C4 deployment node
+  with three containers stays inside its region, also after a layout.
+- `superglass apply --help` and `get_catalogue` with `operations` name every operation that takes no
+  `"diagram"`, `removeDecision` among them, and `superglass export --help` says the size of a gif, 960 x 540.
 - Play a Sankey in the look Neon and its dots wear the colours of its bars, on the bands and in the lines
   above the play bar.
 - The help of `superglass export` and of `superglass screenshot` names `superglass doctor` as the command that
@@ -32,11 +81,13 @@
 - A band of a Sankey changes colour along its way: it starts in the colour of the bar it leaves and turns into
   the colour of the bar it reaches. With the colours By meaning, the red or green of a bar shows on its bands.
 - In the look Neon the bands of a Sankey wear the colours of their bars.
-- A drawing whose file says `"bundles": true` under `settings` draws bundles: three or more curved connectors
-  of one colour, width and dash between the same two zones, or the same two shapes, draw together, run side by
-  side and part again, on the canvas and in every export. Nothing in the app sets it yet: you write it in the
-  file. A bundle is lines side by side, not one thick line, so you can still press each connector, name it and
-  follow it in a run.
+- Bundle curved connectors: run "Bundle curved connectors" from the list of commands and three or more curved
+  connectors of one colour, width and dash between the same two zones, or the same two shapes, draw together,
+  run side by side and part again, on the canvas and in every export. Run it again and each is drawn alone;
+  Undo takes it back in one step. An agent turns it on with `setSettings` and `"bundles": true`, and a file
+  says it as `"bundles": true` under `settings`. A bundle is lines side by side, not one thick line, so you can
+  still press each connector, name it and follow it in a run. Under the icon set Hand-drawn the lines of a
+  bundle wobble together where they run side by side, so they never cross there.
 - Press Enter on a band of a Sankey, or double-click it, and type a new amount: the band, its bars and the
   rest of the Sankey follow, and one Undo takes it back. You can type 45, 45.5, 1.2M or $45; anything that is
   not a number from 0 up stays in the field with a note that says so, and Escape leaves the amount as it was.

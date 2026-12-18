@@ -1,5 +1,8 @@
-import { INK_DARK, INK_LIGHT, inkFor, isDark, isHexColor, luminance, mix } from '../../../model/colors'
+import { INK_DARK, INK_LIGHT, inkFor, isDark, luminance, mix } from '../../../model/colors'
 import type { Color } from '../../../model/types'
+
+export { GRID_CONTRAST_FLOOR, gridColors, gridColourReads } from '../../../model/gridLook'
+export type { GridColors } from '../../../model/gridLook'
 
 /**
  * Colours of a layer sheet, its border, its name tab and the grid. Everything is derived from the scene
@@ -250,39 +253,12 @@ function surfaceColors(background: Color, tint: Color, active: boolean, dimmed: 
   }
 }
 
-export interface GridColors {
-  ink: Color
-  /** Opacity of the lines on every grid step, and of the stronger lines on every fifth. */
-  minor: number
-  major: number
-  /** Opacity of the dots on every grid step, and of the stronger dots on every fifth. */
-  dotMinor: number
-  dotMajor: number
-}
-
 /**
- * The least contrast against the canvas at which a grid is drawn in the colour that its drawing says. The strong
- * lines of the usual grid stand at 1.26 to 1.42 against the stock canvases, so a grid in a colour of its own may
- * be quieter than that by no more than a hair.
+ * The surface of a layer's sheet over the bare canvas, as one colour: what lies on the sheet, like the grid of the
+ * layer in hand, is seen against it. The sheet at its full wash: a sheet out of focus stands between this and the
+ * canvas.
  */
-export const GRID_CONTRAST_FLOOR = 1.3
-
-/** True where the colour that a drawing says for its grid is a hex colour that reads on the canvas: the grid is drawn in it. */
-export function gridColourReads(background: Color, own: unknown): own is Color {
-  return isHexColor(own) && contrast(own, background) >= GRID_CONTRAST_FLOOR
-}
-
-/** The strengths of a grid in a colour of its own: every fifth step in the colour as it is said, every step at a share of it. */
-const OWN_STRENGTHS = { minor: 0.5, major: 1, dotMinor: 0.6, dotMajor: 1 }
-
-/**
- * What the grid is drawn in: the colour that the drawing says where it is a hex colour that reads on the canvas,
- * else an ink reckoned from the canvas. Settings laid by a step of the store pass no reader of a file, so what
- * stands under the name is asked here.
- */
-export function gridColors(background: Color, own?: Color): GridColors {
-  if (gridColourReads(background, own)) return { ink: own.trim(), ...OWN_STRENGTHS }
-  return isDark(background)
-    ? { ink: inkFor(background), minor: 0.055, major: 0.12, dotMinor: 0.22, dotMajor: 0.42 }
-    : { ink: inkFor(background), minor: 0.06, major: 0.13, dotMinor: 0.24, dotMajor: 0.45 }
+export function sheetTone(background: Color, tint: Color, active: boolean, solid = 0, outlineOnly = false): Color {
+  const { fill, fillOpacity } = sheetColors(background, tint, active, false, solid, outlineOnly)
+  return mix(background, fill, fillOpacity)
 }

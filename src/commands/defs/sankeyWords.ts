@@ -42,6 +42,9 @@ export const starterSaid = (enter: string): string => `A starter Sankey. Press $
 /** The command that opens the amount of the picked band in place. */
 export const AMOUNT_TITLE = 'Change the amount of this band'
 
+/** The row of that command in the right-click menu of a band. */
+export const AMOUNT_ROW = 'Amount'
+
 /** Under the field of an amount, where what was typed is no amount. */
 export const NO_AMOUNT = 'An amount is a number, 0 or more.'
 
@@ -112,14 +115,15 @@ export function pickedBand(from: string | null, to: string | null, amount: strin
 /**
  * A picked bar in the status line: `“Budget”: takes in $100, sends on $80. $20 goes no further.` A first bar
  * only sends on and a last bar only takes in; a bar that sends on more than it takes in says what starts there.
- * `said` writes an amount.
+ * `said` writes an amount. Without `apartSaid` the last sentence is left out: it is the two amounts apart, for a
+ * line that has more to say and no room.
  */
-export function pickedBar(name: string | null, takesIn: number, sendsOn: number, said: (amount: number) => string): string {
+export function pickedBar(name: string | null, takesIn: number, sendsOn: number, said: (amount: number) => string, apartSaid = true): string {
   const both = takesIn > 0 && sendsOn > 0
   const flows = both ? `takes in ${said(takesIn)}, sends on ${said(sendsOn)}` : sendsOn > 0 ? `sends on ${said(sendsOn)}` : `takes in ${said(takesIn)}`
   // To the hundredth, as an amount is written: sums of amounts differ by less than that without meaning it.
   const apart = Math.round(Math.abs(takesIn - sendsOn) * 100) / 100
-  const rest = both && apart > 0 ? ` ${said(apart)} ${takesIn > sendsOn ? 'goes no further' : 'starts here'}.` : ''
+  const rest = apartSaid && both && apart > 0 ? ` ${said(apart)} ${takesIn > sendsOn ? 'goes no further' : 'starts here'}.` : ''
   return `${name ?? A_BAR.head}: ${flows}.${rest}`
 }
 

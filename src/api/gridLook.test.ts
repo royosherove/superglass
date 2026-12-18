@@ -31,7 +31,13 @@ const MARKS = [0x1b, 0x202e, 0x200b].map((code) => String.fromCodePoint(code))
 describe('setSettings "gridColor" and "gridStyle": the colour of the grid and how it is drawn', () => {
   it('a colour of three or six hex digits and a style are written into the drawing', () => {
     expect(gridOf(after(blank(), { gridColor: '#3d6dff', gridStyle: 'dots' }))).toEqual({ gridColor: '#3d6dff', gridStyle: 'dots' })
-    expect(gridOf(after(blank(), { gridColor: '#36f' }, { gridStyle: 'lines' }))).toEqual({ gridColor: '#36f', gridStyle: 'lines' })
+    expect(gridOf(after(blank(), { gridColor: '#36f' }, { gridStyle: 'lines' }))).toEqual({ gridColor: '#36f' })
+  })
+
+  it('lines is the usual grid: the operation leaves no key for it, as the row of the Design tab does', () => {
+    const dots = after(blank(), { gridStyle: 'dots' })
+    expect(Object.keys(after(dots, { gridStyle: 'lines' }).settings)).not.toContain('gridStyle')
+    expect(Object.keys(after(blank(), { gridStyle: 'lines' }).settings).sort()).toEqual(Object.keys(blank().settings).sort())
   })
 
   it('a colour is laid without the blanks around it and in small letters', () => {
@@ -113,7 +119,7 @@ describe('setSettings "gridColor" and "gridStyle": the colour of the grid and ho
     expect(settingsLine(set)).toContain(', grid colour #3d6dff, grid style dots')
     expect(settingsLine(after(set, { gridColor: null }))).not.toContain('grid colour')
     expect(settingsLine(after(set, { gridStyle: null }))).not.toContain('grid style')
-    expect(settingsLine(after(blank(), { gridStyle: 'lines' }))).toContain('grid style lines')
+    expect(settingsLine(after(blank(), { gridStyle: 'lines' }))).not.toContain('grid style')
   })
 
   it('what changed says the colour and the style, and the way back to the usual grid', () => {
@@ -122,5 +128,29 @@ describe('setSettings "gridColor" and "gridStyle": the colour of the grid and ho
     expect(said(set, { gridColor: null })).toEqual(['the grid is in its usual colour again'])
     expect(said(set, { gridStyle: null })).toEqual(['the grid is now drawn as lines'])
     expect(said(set, { gridColor: '#3d6dff', gridStyle: 'dots' })).toEqual([])
+  })
+
+  it('what changed says how the grid is drawn only where that changed: a style that is drawn as lines is lines', () => {
+    const plain = blank()
+    const newer: ArchDocument = { ...plain, settings: { ...plain.settings, gridStyle: 'scanlines' as never } }
+    expect(describeChanges(plain, newer)).toEqual([])
+    expect(describeChanges(newer, plain)).toEqual([])
+    expect(describeChanges(newer, after(newer, { gridStyle: 'dots' }))).toEqual(['the grid is now drawn as dots'])
+    expect(describeChanges(after(newer, { gridStyle: 'dots' }), newer)).toEqual(['the grid is now drawn as lines'])
+  })
+
+  it('the answer says where a colour is kept and the usual grid is drawn: too close to the canvas colour to show', () => {
+    const answer = (doc: ArchDocument, settings: object): string | undefined => applyOps(doc, [{ op: 'setSettings', ...settings }]).results[0].say
+    const canvas = blank().settings.background
+    const kept = `The grid colour ${canvas} is kept, but it is too close to the canvas colour to show, so the usual grid is drawn.`
+    expect(answer(blank(), { gridColor: canvas })).toBe(kept)
+    expect(after(blank(), { gridColor: canvas }).settings.gridColor).toBe(canvas)
+    expect(answer(blank(), { gridColor: '#3d6dff' })).toBeUndefined()
+    // The canvas colour of the same operation is the one that counts.
+    expect(answer(blank(), { gridColor: canvas, background: '#ffffff' })).toBeUndefined()
+    expect(answer(blank(), { gridColor: '#fefefe', background: '#ffffff' })).toBe(kept.replace(canvas, '#fefefe'))
+    // A colour that stood before is not said again, and its way off says nothing.
+    expect(answer(after(blank(), { gridColor: canvas }), { showGrid: false })).toBeUndefined()
+    expect(answer(after(blank(), { gridColor: canvas }), { gridColor: null })).toBeUndefined()
   })
 })

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readingOf } from '../crossings'
+import { lineIn } from '../linesTesting'
 import { made } from '../testing'
 import type { Made } from '../testing'
 import { BOUNDARIES_NAMED, crossingRows } from './crossing'
@@ -109,6 +110,23 @@ describe('rows that are joined', () => {
     says(d, 'shop', 'api', 'orders')
     d.flow('desk', 'api')
     expect(rowsOf(d).map((row) => row.code)).toEqual(['crossing-words', 'crossing-unsaid'])
+  })
+
+  it('flows that cross the same boundaries are one row whichever each meets first, and flows that cross some of them are rows of their own', () => {
+    const d = made()
+    for (let at = 0; at < 12; at++) lineIn(d, `l${at}`, 'ground', at * 10, 0)
+    d.shape('west', 'ground', -5, 0)
+    d.shape('mid', 'ground', 15, 0)
+    d.shape('east', 'ground', 115, 0)
+    d.flow('west', 'east')
+    d.flow('west', 'mid')
+    d.flow('east', 'west')
+    d.flow('mid', 'east')
+    expect(rowsOf(d).map((row) => [row.flows, row.boundaries])).toEqual([
+      [['west>east', 'east>west'], ['l0', 'l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9', 'l10', 'l11']],
+      [['west>mid'], ['l0', 'l1']],
+      [['mid>east'], ['l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9', 'l10', 'l11']],
+    ])
   })
 
   it('one fault at two boundaries is two rows', () => {

@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { artworkFor, buildRelief } from '../../art'
 import { nodeFootprint } from '../../geometry/outline'
+import { zoneTitle } from '../../geometry/zoneTitle'
 import { BASIC_KINDS, createDocument, createNode, KINDS } from '../../model/defaults'
 import type { NodeItem, ShapeKind } from '../../model/types'
 import { artFaceSpot, CAPTION_GAP, captionBlock, captionWidth, CORNER_INSET, cornerLabelWidth, FACE_INSET, faceLabelBox } from '../../scene/nodes/labelLayout'
 import { fitScale, fontVariant, LINE_HEIGHT as APP_LINE_HEIGHT, MIN_FIT as APP_MIN_FIT } from '../../scene/nodes/textFit'
 import { fitText, keepsWordsWhole, LINE_HEIGHT, MIN_FIT } from '../text'
 import { buildFlatDiagram } from './build'
-import { CAPTION_GAP as FLAT_CAPTION_GAP, LABEL_PAD, labelBox, ZONE_TITLE_INSET } from './symbols'
+import { CAPTION_GAP as FLAT_CAPTION_GAP, LABEL_PAD, labelBox } from './symbols'
 import { ROBOT_ART, TILE_ART } from './testDiagrams'
 
 /**
@@ -31,7 +32,7 @@ describe('label layout matches the app', () => {
   it('uses the same insets, gaps and line height', () => {
     expect(LABEL_PAD).toBe(FACE_INSET)
     expect(FLAT_CAPTION_GAP).toBe(CAPTION_GAP)
-    expect(ZONE_TITLE_INSET).toBe(CORNER_INSET)
+    expect(zoneTitle({ width: 300, fontSize: 15 })).toMatchObject({ west: CORNER_INSET, north: CORNER_INSET, east: CORNER_INSET })
     expect(LINE_HEIGHT).toBe(APP_LINE_HEIGHT)
     expect(MIN_FIT).toBe(APP_MIN_FIT)
   })

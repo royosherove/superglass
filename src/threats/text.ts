@@ -33,6 +33,11 @@ export function listed(names: readonly string[], most: number, unlisted = 0): st
   return said.length < 2 ? said.join('') : `${said.slice(0, -1).join(', ')} and ${said[said.length - 1]}`
 }
 
+/** Things as `listed` lists their names. A name is made only for a thing that is said: where a sentence says six of thousands, six names are made. */
+export function listedBy<Thing>(things: readonly Thing[], name: (thing: Thing) => string, most: number): string {
+  return listed(things.slice(0, most).map(name), most, Math.max(0, things.length - most))
+}
+
 /** How many entries a list leaves out: "3 more rows are not listed.", and with no "more" where it lists none. */
 const notListed = (count: number, listed: number, one: string, several: string): string => `${count} ${listed === 0 ? '' : 'more '}${count === 1 ? one : several} not listed.`
 

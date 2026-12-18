@@ -24,6 +24,7 @@ import { modelPictures, shownPicture } from './flat/solid'
 import type { FlatDiagram, FlatLabel } from './flat/types'
 import { xmlSafe } from './flat/xml'
 import { handsOnPixels, newPdfDocument, placesStandIns } from './pdfPixels'
+import { pdfMeasure } from './pdfWidths'
 import { renderFlatSvg } from './svg'
 import { labelFontCovers, LINE_HEIGHT, measureText } from './text'
 import type { TextMeasurer } from './text'
@@ -623,6 +624,22 @@ class NotConverted extends Error {
 }
 
 /**
+ * Runs the conversion of one page with the document's list of fonts made once. The converter asks the document for
+ * the list at every element that names a font, each line of a name among them, and jsPDF makes the list anew at
+ * every asking; no font joins the document while a page is converted.
+ */
+async function withFontsListedOnce<T>(pdf: jsPDF, run: () => Promise<T>): Promise<T> {
+  const listed = pdf.getFontList
+  const fonts = pdf.getFontList()
+  pdf.getFontList = () => fonts
+  try {
+    return await run()
+  } finally {
+    pdf.getFontList = listed
+  }
+}
+
+/**
  * Draws a flat diagram on the current page as vector artwork, in the middle of the area below the title, at
  * `scale` points per diagram unit (or as large as fits there, when that is less). `links` says which page each sub-diagram starts on: a shape with one of them inside becomes a link to it.
  */
@@ -648,7 +665,7 @@ async function drawDiagram(page: Page, flat: FlatDiagram, scale: number, svg2pdf
   // `page.loaded` alone: an image of an outside address is left out, as on the stage, where a browser that draws the
   // picture asks for none. What the converter throws is its own error and no sentence: it is kept as the cause.
   try {
-    await withLayoutStandIns(page.pdf, () => svg2pdf(root, page.pdf, { x: place.x, y: place.y, width: place.width, height: place.height, loadImages: page.loaded }))
+    await withLayoutStandIns(page.pdf, () => withFontsListedOnce(page.pdf, () => svg2pdf(root, page.pdf, { x: place.x, y: place.y, width: place.width, height: place.height, loadImages: page.loaded })))
   } catch (cause) {
     throw new NotConverted(cause)
   }
@@ -765,11 +782,7 @@ async function pdfOf(doc: ArchDocument, opts: PdfOptions, allAsPixels: boolean, 
   const pdf = newPdfDocument(JsPdf, width, height)
   pdf.setProperties({ title: xmlSafe(title), subject: 'Architecture diagram', creator: NAME.display })
   const font = await registerFont(pdf)
-  const measure: TextMeasurer = (text, fontSize, bold, italic) => {
-    pdf.setFont(font.family(bold, italic), font.style(bold, italic))
-    pdf.setFontSize(fontSize)
-    return pdf.getTextWidth(text)
-  }
+  const measure = pdfMeasure(pdf, font)
   const ink = inkFor(background ?? '#ffffff')
   const flats = sections.map((section) => section.flat)
   const artPictures = new Map(await collectFadedArtPictures(flats))

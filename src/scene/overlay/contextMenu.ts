@@ -8,7 +8,7 @@ import type { LoopPart } from '../../commands/defs/homeLoopWords'
 import { pickedSankeys, SANKEY_COLOURS_CHOICES, SANKEY_STEPS, SANKEY_STYLE_CHOICES, undrawnColours, undrawnStyles } from '../../commands/defs/sankey'
 import type { LookChoice, UndrawnWord } from '../../commands/defs/sankey'
 import { SANKEY_ADD } from '../../commands/defs/sankeyAddId'
-import { COLOURS_ROW, fromNewer, SANKEY, STEPS_ROW, STYLE_ROW } from '../../commands/defs/sankeyWords'
+import { AMOUNT_ROW, COLOURS_ROW, fromNewer, SANKEY, STEPS_ROW, STYLE_ROW } from '../../commands/defs/sankeyWords'
 import { inputHeld } from '../../commands/registry'
 import { RENAME } from '../../commands/renameId'
 import { EDIT_LABEL } from '../../commands/renameWords'
@@ -35,6 +35,7 @@ import { yesStands } from '../../ui/linked/standingYes'
 import { COPY_ROWS } from '../../ui/linked/words'
 import { WORK_MARK } from '../../ui/workMark/ids'
 import { breakpointRows, clearAllRows } from '../../ui/breakpoints/menuRows'
+import { AMOUNT_COMMAND } from '../../ui/chrome/sankeyPicked'
 import { laterRows } from '../../ui/phases/menuRows'
 import { startEndRows } from '../../ui/startEnd/menuRows'
 import type { MenuActionItem, MenuItem } from '../../ui/kit'
@@ -356,6 +357,9 @@ function connectorMenu(at: Point): MenuItem[] {
     ...(roles.length > 0 ? [choices('role', 'This is', roles)] : []),
     // What is changed of the Sankey of a band (its style, its steps down in 3D): the same row as a bar has.
     ...sankeyRows(at),
+    // The amount of a band, in the field that Enter opens on it: the first of the edits of a connector, as “Rename”
+    // is the first of a shape. Only while one band alone is picked: then the command can run.
+    ...[command(AMOUNT_COMMAND, AMOUNT_ROW, at)].filter((row) => !row.disabled),
     command('edit.text', EDIT_LABEL, at),
     // Greyed while several connectors are selected, the row says why under its name: the command's own sentence.
     ...present([ofRegistry(EDIT_OPTIONS, at)]),

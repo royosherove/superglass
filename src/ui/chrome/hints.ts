@@ -430,6 +430,21 @@ function placeHint(ctx: HintContext): string | null {
   return null
 }
 
+/**
+ * One locked shape, in two sentences: what it is, then how it is changed again. Locked means it is not moved,
+ * resized, turned or deleted; its text can still be edited (section 4.2).
+ */
+export const LOCKED_SHAPE: readonly string[] = ['This shape is locked: it stays where it is.', 'Unlock it from the Edit menu to move or resize it.']
+
+/**
+ * One shape with a diagram inside, in two sentences: the way in, then its hands. The way in is the thing worth
+ * saying: the chip on the shape says it too, but only while the pointer is on it. `open` is the key of the
+ * command that opens the diagram, where it has one.
+ */
+export function holdsDiagram(open: string | undefined): readonly string[] {
+  return [open ? `Press ${open} to open the diagram inside it.` : 'Open the diagram inside it from the View menu.', 'Drag to move it, press Enter for its options.']
+}
+
 function selectionHint(ctx: HintContext, keys: KeyNames): string {
   const { nodes, edges, onlyKind, locked, group } = ctx.selection
   const in3d = ctx.viewMode === '3d'
@@ -445,18 +460,11 @@ function selectionHint(ctx: HintContext, keys: KeyNames): string {
   }
 
   if (nodes === 1 && edges === 0) {
-    // Locked means it is not moved, resized, turned or deleted; its text can still be edited (section 4.2).
-    if (locked) return 'This shape is locked: it stays where it is. Unlock it from the Edit menu to move or resize it.'
+    if (locked) return LOCKED_SHAPE.join(' ')
     if (onlyKind === 'zone') {
       return `Drag to move the zone and the shapes inside it. Hold ${keys.alt} while dragging to move the zone alone.`
     }
-    // A shape with a diagram inside: the way in is the thing worth saying (finding exploding-13). The chip on
-    // the shape says it too, but only while the pointer is on it.
-    if (ctx.selection.hasDiagram) {
-      const open = ctx.commandKeys?.open
-      const how = open ? `Press ${open} to open the diagram inside it.` : 'Open the diagram inside it from the View menu.'
-      return `${how} Drag to move it, press Enter for its options.`
-    }
+    if (ctx.selection.hasDiagram) return holdsDiagram(ctx.commandKeys?.open).join(' ')
     // One shape of a group: that it is one of several, and how the whole group is selected again, is the thing to know, where the line would teach a plain shape.
     if (group?.kind === 'one') return oneOfGroupSays(group.shapes)
     if (in3d) {

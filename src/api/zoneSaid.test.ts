@@ -40,6 +40,13 @@ describe('addShape of a concept that is drawn as a zone, with no kind', () => {
     expect(doc.nodes.made.kind).toBe('zone')
   })
 
+  it('ends the clause with a full stop where the line of the room that was made follows it', () => {
+    const doc = applied([{ op: 'addShape', kind: 'zone', id: 'outer', label: 'Outer', size: { width: 400, depth: 300 } }, { op: 'addShape', kind: 'zone', id: 'inner', label: 'Inner', in: 'outer', size: { width: 200, depth: 160 } }]).doc
+    const { results } = applied([{ op: 'addShape', concept: 'sandbox', id: 'made', in: 'inner' }], doc)
+    expect(results[0].say).toMatch(/^drawn as a zone, .* draws it as a plain shape\. Made room: \d+ zones? around the zone grew/)
+    expect(results[0].say!.startsWith(`${CLAUSE}. Made room: `)).toBe(true)
+  })
+
   it.each(ZONES)('says it for the concept %s', (concept) => {
     expect(answered({ concept })).toMatchObject({ op: 'addShape', id: 'made', say: CLAUSE })
   })

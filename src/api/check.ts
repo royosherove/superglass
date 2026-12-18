@@ -1,6 +1,7 @@
 import { layoutHomeLoops } from '../geometry/homeLoopLayout'
 import type { LaidHomeLoop } from '../geometry/homeLoopLayout'
 import { loopPlaces } from '../geometry/loops'
+import { searchSteps } from '../geometry/path'
 import { exactRoutes, routeEdge, ROUTE_METRICS } from '../geometry/routing'
 import { planLength, runsRound, selfCrossings, turningCorners, turnsBack } from '../geometry/selfCross'
 import { KINDS, nodeLabelPlacement } from '../model/defaults'
@@ -18,10 +19,12 @@ import { FACE_INSET, faceLabelBox } from '../scene/nodes/labelLayout'
 import { fitScale, fontVariant, layoutText, MIN_FIT } from '../scene/nodes/textFit'
 import { diagramAsked, insideNamed, MAIN_DIAGRAM } from './asked'
 import type { CheckAsked } from './asked'
+import { checkSteps, CheckStopped, findingSteps, labelSteps, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BAND_AT_A_CONNECTOR, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_ZONE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, TOO_LARGE } from './checkBound'
+import type { CheckSteps } from './checkBound'
 import { LONGEST_SHOWN, show, showSome } from './fields'
 import { homeLoopCrowded, homeLoopUnseen } from './homeLoopSaid'
 import type { LoopFound } from './homeLoopSaid'
-import { opened, PICTURE_SIZE, smallNames, smallWords } from './pictureNames'
+import { opened, PICTURE_SIZE, smallNamesIn, smallWords } from './pictureNames'
 import { fullestColumn, namesRoom, sankeyCrowded, sankeysSaid, sankeyUneven, thinBands, unevenBars } from './sankeyRead'
 
 /**
@@ -58,6 +61,8 @@ export type FindingKind =
   | 'crowded-loop'
   /** A column of a Sankey holds more bars than its frame has room to name. */
   | 'sankey-crowded'
+  /** The check stopped at its bound (./checkBound.ts): the drawing is too large to check whole. */
+  | 'too-large'
 
 export interface Finding {
   kind: FindingKind
@@ -116,6 +121,23 @@ export function shrink(r: Rect2, by: number): Rect2 {
 
 function intersects(a: Rect2, b: Rect2): boolean {
   return a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ
+}
+
+/** The rectangle round every point of a path. */
+function reachOf(path: readonly Vec3[]): Rect2 {
+  const reach = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }
+  for (const { x, z } of path) {
+    reach.minX = Math.min(reach.minX, x)
+    reach.maxX = Math.max(reach.maxX, x)
+    reach.minZ = Math.min(reach.minZ, z)
+    reach.maxZ = Math.max(reach.maxZ, z)
+  }
+  return reach
+}
+
+/** True when two rectangles have a point in common, their edges counted: a path can pass through a rectangle only where its own `reachOf` meets it so. */
+function meets(a: Rect2, b: Rect2): boolean {
+  return a.minX <= b.maxX && a.maxX >= b.minX && a.minZ <= b.maxZ && a.maxZ >= b.minZ
 }
 
 /** True when the segment from p to q passes through the rectangle (Liang-Barsky). */
@@ -284,7 +306,9 @@ function loopWay(doc: ArchDocument, edge: EdgeItem, points: readonly Vec3[]): Lo
   return own && turnsBack(own) < 2 && planLength(own) < planLength(points) ? 'round' : null
 }
 
-const bent = (edge: EdgeItem): boolean => (edge.waypoints ?? []).length > 0
+const bends = (edge: EdgeItem): number => (edge.waypoints ?? []).length
+
+const bent = (edge: EdgeItem): boolean => bends(edge) > 0
 
 const sideHeld = (edge: EdgeItem): boolean => held(edge.source.side) || held(edge.target.side)
 
@@ -331,10 +355,8 @@ const LOOP_CURES: ReadonlyArray<{ say: string; fields: string; applies: (edge: E
   },
 ]
 
-/** The sentence for a connector that loops over itself, ending in the operation that was tried and straightens it; null for one that does not loop. */
-function loopWords(doc: ArchDocument, edge: EdgeItem, points: readonly Vec3[], diagram: ID | undefined): string | null {
-  const way = loopWay(doc, edge, points)
-  if (way === null) return null
+/** The sentence for a connector that loops over itself in the `way` that `loopWay` found, ending in the operation that was tried and straightens it. */
+function loopWords(doc: ArchDocument, edge: EdgeItem, points: readonly Vec3[], diagram: ID | undefined, way: LoopWay): string {
   const cure = LOOP_CURES.find((one) => {
     if (!one.applies(edge)) return false
     const tried = one.make(edge)
@@ -404,10 +426,24 @@ export function checkWork(content: Pick<DiagramContent, 'nodes' | 'edges'>): num
   return pairs(shapes) + zones * (2 * shapes + zones) + connectors * (shapes + ROUTE_WORK) + pairs(connectors)
 }
 
-/** The findings of the shapes and the connectors of one diagram. `doc` must have that diagram as its open (top-level) content. */
-function checkOpen(doc: ArchDocument, diagram: ID | undefined): Finding[] {
+/**
+ * The findings of the shapes and the connectors of one diagram, or where `steps` are spent those found until
+ * then. `doc` must have that diagram as its open (top-level) content.
+ */
+function checkOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps): Finding[] {
   const findings: Finding[] = []
+  try {
+    lookOpen(doc, diagram, steps, findings)
+  } catch (stop) {
+    if (!(stop instanceof CheckStopped)) throw stop
+  }
+  return findings
+}
+
+/** Walks one diagram for `checkOpen` and lays what it finds in `findings`; `steps` end the walk by throwing. */
+function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps, findings: Finding[]): void {
   const add = (kind: FindingKind, message: string, shapes: ID[], connectors: ID[] = []): void => {
+    steps.take(findingSteps(message))
     findings.push(inDiagram({ kind, message, shapes, connectors }, diagram))
   }
   const hidden = hiddenLayers(doc)
@@ -417,17 +453,21 @@ function checkOpen(doc: ArchDocument, diagram: ID | undefined): Finding[] {
   const rect = new Map(nodes.map((node) => [node.id, footprintBounds(node)]))
   const layerName = (id: ID): string => doc.layers.find((layer) => layer.id === id)?.name ?? id
 
+  // Each shape's rectangle is drawn in once: every two shapes are held against each other, and a large drawing has no time to draw one in for each pair.
+  const slim = solid.map((node) => shrink(rect.get(node.id) as Rect2, SLACK))
   for (let i = 0; i < solid.length; i++) {
+    steps.take(solid.length - i - 1)
+    const a = solid[i]
     for (let j = i + 1; j < solid.length; j++) {
-      const a = solid[i]
+      if (!intersects(slim[i], slim[j])) continue
       const b = solid[j]
-      if (!intersects(shrink(rect.get(a.id) as Rect2, SLACK), shrink(rect.get(b.id) as Rect2, SLACK))) continue
       if (a.layerId === b.layerId) add('overlap', `${name(a)} and ${name(b)} overlap on layer "${layerName(a.layerId)}".`, [a.id, b.id])
       else add('stacked', `${name(a)} on "${layerName(a.layerId)}" and ${name(b)} on "${layerName(b.layerId)}" are on top of each other in the 2D view and the flat exports.`, [a.id, b.id])
     }
   }
 
   for (const zone of zones) {
+    steps.take(STEPS_OF_A_ZONE * nodes.length)
     const inside = nodes.filter((node) => node !== zone && node.layerId === zone.layerId && pointInFootprint(zone, node.position))
     if (inside.length === 0) {
       // A line to copy: the label where a sentence says it whole, else the id, which names the zone as well.
@@ -449,17 +489,35 @@ function checkOpen(doc: ArchDocument, diagram: ID | undefined): Finding[] {
   const sankeys = sankeysSaid(doc)
   for (const node of solid) {
     if (sankeys.sankeyOfBar(node.id)) continue
+    steps.take(labelSteps(node.label))
     const tight = tightLabel(node)
     if (tight) add('tight-label', tightLabelWords(node, tight), [node.id])
   }
 
-  const routes = exactRoutes(doc)
+  // The router asks before each connector of each of its walks, the first walk over every connector of the drawing in the
+  // document's order: a route is counted whole there, before any of it is worked out, and what `take` throws ends the routing.
+  // What the searches of the routes before it took is counted there too, and of the last ones once the routes stand.
+  const all = Object.values(doc.edges)
+  const aRoute = routeSteps(Object.keys(doc.nodes).length, all.length)
+  const aBand = STEPS_OF_A_BAND_AT_A_CONNECTOR * all.length
+  const routeOf = (edge: EdgeItem): number => (sankeys.sankeyOfBand(edge.id) ? aBand : aRoute + STEPS_OF_A_BEND_POINT * bends(edge))
+  let next = 0
+  let searched = searchSteps()
+  const ofSearches = (): number => {
+    const before = searched
+    searched = searchSteps()
+    return STEPS_OF_A_SEARCH_STEP * (searched - before)
+  }
+  const routes = exactRoutes(doc, () => steps.take(ofSearches() + (next < all.length ? routeOf(all[next++]) : 0)))
+  steps.take(ofSearches())
   const edges = Object.values(doc.edges).filter((edge) => {
     const a = doc.nodes[edge.source.nodeId]
     const b = doc.nodes[edge.target.nodeId]
     return a && b && !hidden.has(a.layerId) && !hidden.has(b.layerId) && routes.has(edge.id)
   })
   const legs = new Map<ID, Leg[]>()
+  // The body that a line may not cross, of each shape that lines do not pass: worked out once, since every connector asks every shape.
+  const bodies = solid.map((node) => (linesPass(node) ? null : shrink(bodyOf(node), SLACK + 2)))
   for (const edge of edges) {
     const route = routes.get(edge.id)
     if (!route) continue
@@ -468,11 +526,17 @@ function checkOpen(doc: ArchDocument, diagram: ID | undefined): Finding[] {
     // The drawn path for curves, the corner points otherwise: straight legs are exact and far fewer.
     const path = edge.routing === 'curved' ? route.samples : route.points
     legs.set(edge.id, legsOf(route.points))
-    const crossed = solid.filter((node) => {
-      if (node.id === from.id || node.id === to.id || linesPass(node)) return false
-      const body = shrink(bodyOf(node), SLACK + 2)
-      for (let i = 1; i < path.length; i++) if (segmentHits(path[i - 1], path[i], body)) return true
-      return false
+    // Each shape is asked once whether the path comes near it, and the legs are held against the few that it does come near.
+    steps.take(solid.length)
+    const reach = reachOf(path)
+    const near = solid.flatMap((node, at) => {
+      const body = bodies[at]
+      return body === null || node.id === from.id || node.id === to.id || !meets(body, reach) ? [] : [{ node, body }]
+    })
+    steps.take(STEPS_OF_A_LEG_AT_A_SHAPE * near.length * (path.length - 1))
+    const crossed = near.flatMap(({ node, body }) => {
+      for (let i = 1; i < path.length; i++) if (segmentHits(path[i - 1], path[i], body)) return [node]
+      return []
     })
     if (crossed.length > 0) {
       const sameLayer = crossed.filter((node) => node.layerId === from.layerId || node.layerId === to.layerId)
@@ -484,12 +548,19 @@ function checkOpen(doc: ArchDocument, diagram: ID | undefined): Finding[] {
         [edge.id],
       )
     }
-    const loop = loopWords(doc, edge, route.points, diagram)
-    if (loop) add('loop', loop, [], [edge.id])
+    // Whether it loops is asked of every two of its legs.
+    const ofItsLegs = STEPS_OF_TWO_BEND_POINTS * bends(edge) ** 2
+    steps.take(ofItsLegs)
+    const way = loopWay(doc, edge, route.points)
+    if (way !== null) {
+      // The cures are routes of this connector, counted before one is tried; the one that frees a held side keeps the bend points.
+      if (sideHeld(edge) || bent(edge)) steps.take(ROUTES_OF_A_LOOP * aRoute + (sideHeld(edge) ? STEPS_OF_A_BEND_POINT * bends(edge) + ofItsLegs : 0))
+      add('loop', loopWords(doc, edge, route.points, diagram, way), [], [edge.id])
+    }
     const box = labelBox(edge.label, route.labelAt, connectorTextSize(edge, doc.settings))
     const label = edge.label.trim()
     if (box) {
-      const under = solid.filter((node) => intersects(box, shrink(rect.get(node.id) as Rect2, SLACK)))
+      const under = solid.filter((_, at) => intersects(box, slim[at]))
       if (under.length > 0) {
         // A large text may lie on hundreds of shapes: the sentence names a few and counts the rest, and the list holds those it names.
         const named: ID[] = []
@@ -502,14 +573,18 @@ function checkOpen(doc: ArchDocument, diagram: ID | undefined): Finding[] {
     }
   }
 
+  // How many legs the connectors after each one have together: every leg of a connector is held against each of them.
+  const legsAfter = new Array<number>(edges.length).fill(0)
+  for (let i = edges.length - 2; i >= 0; i--) legsAfter[i] = legsAfter[i + 1] + (legs.get(edges[i + 1].id)?.length ?? 0)
   for (let i = 0; i < edges.length; i++) {
+    const a = edges[i]
+    const legsOfA = legs.get(a.id) ?? []
+    steps.take(STEPS_OF_TWO_CONNECTORS * (edges.length - i - 1) + STEPS_OF_TWO_LEGS * legsOfA.length * legsAfter[i])
     for (let j = i + 1; j < edges.length; j++) {
-      const a = edges[i]
       const b = edges[j]
-      const ends = new Set([a.source.nodeId, a.target.nodeId])
       // Connectors that share a shape may share a line on their way to it: that is a bracket, and reads as one.
-      if (ends.has(b.source.nodeId) || ends.has(b.target.nodeId)) continue
-      const shared = sharedLength(legs.get(a.id) ?? [], legs.get(b.id) ?? [])
+      if (b.source.nodeId === a.source.nodeId || b.source.nodeId === a.target.nodeId || b.target.nodeId === a.source.nodeId || b.target.nodeId === a.target.nodeId) continue
+      const shared = sharedLength(legsOfA, legs.get(b.id) ?? [])
       if (shared < SHARED_MIN) continue
       add(
         'shared',
@@ -519,7 +594,6 @@ function checkOpen(doc: ArchDocument, diagram: ID | undefined): Finding[] {
       )
     }
   }
-  return findings
 }
 
 /**
@@ -593,38 +667,56 @@ export function checkContent(doc: ArchDocument, content: DiagramContent, diagram
     openDiagramId: null,
     trail: [],
   }
-  return checkOpen(structuredClone(view), diagramId ?? undefined)
+  const steps = checkSteps()
+  return stopSaid(checkOpen(structuredClone(view), diagramId ?? undefined, steps), steps, diagramId)
 }
 
-/** What is looked for in one diagram, which is the open (top-level) content of the document that is handed. */
-type Looked = (open: ArchDocument, diagram: ID | undefined) => Finding[]
+/** What is looked for in one diagram, which is the open (top-level) content of the document that is handed; `steps` are those of the whole check. */
+type Looked = (open: ArchDocument, diagram: ID | undefined, steps: CheckSteps) => Finding[]
 
-/** Everything the check finds in one diagram: its shapes and connectors, then its loops, then its Sankeys. */
-const checkWhole: Looked = (open, diagram) => [...checkOpen(open, diagram), ...loopsWithNoRoom(open, diagram), ...sankeysCrowded(open, diagram)]
+/**
+ * Everything the check finds in one diagram: its shapes and connectors, then its loops, then its Sankeys. Where
+ * the steps are spent, the shapes and connectors are those found until then, and the loops and the Sankeys of
+ * that diagram are looked at all the same: they are few beside its routes and are laid without one. Their
+ * steps count where the check still runs.
+ */
+const checkWhole: Looked = (open, diagram, steps) => {
+  const found = checkOpen(open, diagram, steps)
+  if (!steps.spent) steps.count(STEPS_OF_A_LOOP * homeLoopsOf(open).length)
+  return [...found, ...loopsWithNoRoom(open, diagram), ...sankeysCrowded(open, diagram)]
+}
 
 /** What is found in one diagram of a document: the main one (`null`) or a sub-diagram by id. */
-function foundIn(doc: ArchDocument, diagramId: ID | null, look: Looked): Finding[] {
+function foundIn(doc: ArchDocument, diagramId: ID | null, look: Looked, steps: CheckSteps): Finding[] {
   const view = opened(doc, diagramId)
-  return view ? look(view, diagramId ?? undefined) : []
+  return view ? look(view, diagramId ?? undefined, steps) : []
 }
+
+/** The one sentence of a check that stopped at its bound, as a finding of the diagram where it stopped. */
+const stoppedIn = (diagramId: ID | null): Finding => inDiagram({ kind: 'too-large', message: TOO_LARGE, shapes: [], connectors: [] }, diagramId ?? undefined)
+
+/** What a check found: where its steps are spent in `diagramId`, the one sentence first and then what it found until then. */
+const stopSaid = (found: Finding[], steps: CheckSteps, diagramId: ID | null): Finding[] => (steps.spent ? [stoppedIn(diagramId), ...found] : found)
 
 /** The diagrams of a document that has its main diagram open, in the order of the check: the main one (`null`) first, then every sub-diagram. */
 const diagramsOf = (flat: ArchDocument): Array<ID | null> => [null, ...Object.keys(flat.diagrams ?? {})]
 
-/** What is found in a whole document, diagram after diagram. */
-function foundInAll(doc: ArchDocument, look: Looked): Finding[] {
-  const flat = flattenToRoot(doc)
-  return diagramsOf(flat).flatMap((id) => foundIn(flat, id, look))
-}
-
 /** The findings of one diagram of a document: the main one (`null`) or a sub-diagram by id. */
 export function checkDiagram(doc: ArchDocument, diagramId: ID | null = null): Finding[] {
-  return foundIn(doc, diagramId, checkWhole)
+  const steps = checkSteps()
+  return stopSaid(foundIn(doc, diagramId, checkWhole, steps), steps, diagramId)
 }
 
 /** The findings of a whole document: the main diagram first, then every sub-diagram. */
 export function checkDocument(doc: ArchDocument): Finding[] {
-  return foundInAll(doc, checkWhole)
+  const flat = flattenToRoot(doc)
+  const steps = checkSteps()
+  const findings: Finding[] = []
+  for (const id of diagramsOf(flat)) {
+    for (const finding of foundIn(flat, id, checkWhole, steps)) findings.push(finding)
+    if (steps.spent) return stopSaid(findings, steps, id)
+  }
+  return findings
 }
 
 const TITLES: Record<FindingKind, [one: string, many: string]> = {
@@ -638,6 +730,7 @@ const TITLES: Record<FindingKind, [one: string, many: string]> = {
   loop: ['connector loops over itself', 'connectors loop over themselves'],
   'crowded-loop': ['loop has no room', 'loops have no room'],
   'sankey-crowded': ['Sankey is crowded', 'Sankeys are crowded'],
+  'too-large': ['drawing is too large to check whole', 'drawings are too large to check whole'],
 }
 
 /**
@@ -669,13 +762,14 @@ export interface LoopsKept {
  * arranged and those that `kept` does not hold yet, and takes the others from it.
  */
 export function loopsLeft(doc: ArchDocument, arranged: ID | null, kept?: LoopsKept): string | null {
-  const loopsOf: Looked = (open, diagram) => {
+  const loopsOf: Looked = (open, diagram, steps) => {
     kept?.looking(open)
-    return checkOpen(open, diagram).filter((finding) => finding.kind === 'loop')
+    return checkOpen(open, diagram, steps).filter((finding) => finding.kind === 'loop')
   }
   const flat = flattenToRoot(doc)
+  const steps = checkSteps()
   const loops = diagramsOf(flat).flatMap((id) => {
-    const found = (id !== arranged && kept?.found.get(id)) || foundIn(flat, id, loopsOf)
+    const found = (id !== arranged && kept?.found.get(id)) || foundIn(flat, id, loopsOf, steps)
     kept?.found.set(id, found)
     return found
   })
@@ -730,16 +824,17 @@ export interface CheckReport {
   notes?: CheckNote[]
   /** Every diagram that was checked, the main one first. */
   checked: DiagramChecked[]
-  /** With `diagram` asked: the diagrams that were not checked. */
+  /** The diagrams that were not checked: with `diagram` asked the others, and those after the one where the check stopped at its bound. */
   notChecked: DiagramChecked[]
 }
 
 /**
  * The check of a document as every door gives it: the findings, and which diagrams they were looked for in.
  * With nothing asked, every diagram: the main one, then each diagram inside a shape.
+ * `steps` are those of this one check, over all its diagrams; a row hands its own to count them.
  * @throws AskedError for a `diagram` that names none
  */
-export function checkReport(doc: ArchDocument, asked: CheckAsked = {}): CheckReport {
+export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: CheckSteps = checkSteps()): CheckReport {
   const flat = flattenToRoot(doc)
   const only = diagramAsked(flat, asked)
   const hosts = allNodes(flat)
@@ -755,15 +850,23 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}): CheckRep
   const checked: DiagramChecked[] = []
   const notChecked: DiagramChecked[] = []
   for (const row of rows) {
-    if (only !== undefined && row.diagram !== only) {
+    if (steps.spent || (only !== undefined && row.diagram !== only)) {
       notChecked.push(row)
       continue
     }
-    const found = checkDiagram(flat, row.diagram)
-    findings.push(...found)
+    // One view of the diagram for the whole row: the names of its picture are told from the routes that the check worked out.
+    const view = opened(flat, row.diagram)
+    const found = view ? checkWhole(view, row.diagram ?? undefined, steps) : []
+    // One by one, so that the list may be of any length.
+    for (const finding of found) findings.push(finding)
+    if (steps.spent) {
+      findings.unshift(stoppedIn(row.diagram))
+      checked.push({ ...row, findings: found.length + 1 })
+      continue
+    }
     const content = row.diagram === null ? flat : flat.diagrams?.[row.diagram]
     if (content) notes.push(...notesOf(content, row.diagram ?? undefined))
-    const small = smallNames(flat, row.diagram, PICTURE_SIZE).length
+    const small = view ? smallNamesIn(view, PICTURE_SIZE).length : 0
     checked.push({ ...row, findings: found.length, ...(small > 0 ? { smallNames: small } : {}) })
   }
   return { findings, ...(notes.length > 0 ? { notes } : {}), checked, notChecked }
@@ -785,6 +888,8 @@ export function describeCheck(report: CheckReport, limit?: number): string {
     const names = row.smallNames ? `. In a picture of the whole diagram ${smallWords(row.smallNames)} Take the picture in parts or shorten the names.` : ''
     lines.push(`- ${diagramNamed(row)}${inside}: ${counted(row.shapes, 'shape')}, ${counted(row.connectors, 'connector')}: ${row.findings ? `${row.findings} to look at` : 'nothing to fix'}${names}`)
   }
-  if (report.notChecked.length > 0) lines.push(`Not checked: ${report.notChecked.map(diagramNamed).join(', ')}. Leave "diagram" out to check them all.`)
+  // After a check that stopped at its bound the others were not reached: asking for them all would stop there again.
+  const stopped = report.findings[0]?.kind === 'too-large'
+  if (report.notChecked.length > 0) lines.push(`Not checked: ${report.notChecked.map(diagramNamed).join(', ')}.${stopped ? '' : ' Leave "diagram" out to check them all.'}`)
   return `${lines.join('\n')}\n`
 }

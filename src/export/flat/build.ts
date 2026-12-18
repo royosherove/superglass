@@ -6,6 +6,7 @@ import { bodyPicture } from './solid'
 import { lineColor } from '../../freehand/ink'
 import { byHand, freehandLoad, freehandPlan, mostPieces } from '../../freehand/on'
 import type { FreehandPlan } from '../../freehand/on'
+import { cableOf } from '../../geometry/bundles'
 import { nodeFootprint, pointInOutline } from '../../geometry/outline'
 import { measurePath } from '../../geometry/path'
 import { exactRoutes } from '../../geometry/routing'
@@ -523,7 +524,8 @@ function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, rout
   // The sign stands where the stage shows it: on the line as the router drew it, measured from the shape's middle.
   const sign = loopSign(edge, route.samples, source.position, inkBackground)
   // Where the drawing's lines are by hand the connector says what the pen needs; the writer asks the pen for what it writes.
-  const pen = plan !== null && byHand(plan, 'connector') ? { byHand: { way: route.samples, passes: plan.passes, pieces: mostPieces(edge, { [source.id]: source, [target.id]: target }), still: stillEnds(measurePath(route.samples), edge.style, byHand(plan, 'head') && edge.style.dash === 'solid'), ...(byHand(plan, 'head') && { heads: true as const }) } } : null
+  const cable = cableOf(route)
+  const pen = plan !== null && byHand(plan, 'connector') ? { byHand: { way: route.samples, passes: plan.passes, pieces: mostPieces(edge, { [source.id]: source, [target.id]: target }), still: stillEnds(measurePath(route.samples), edge.style, byHand(plan, 'head') && edge.style.dash === 'solid'), ...(byHand(plan, 'head') && { heads: true as const }), ...(cable && { cable }) } } : null
   return { ...connectorLook(edge, source, target, inkBackground), points, ...pen, ...barFacings(edge.style, source, target, points), label, ...(sign && { sign }) }
 }
 

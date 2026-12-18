@@ -4,7 +4,8 @@ import { FIRST_ELEMENT } from './firstElement'
 import { cutTo } from '../model/line'
 import { emptyTally } from './kinds'
 import type { Tally } from './kinds'
-import { labelOf, newTable, rowsOf } from './label'
+import { labelOf, newTable } from './label'
+import type { TableRead } from './label'
 import { DRAWIO_LIMITS } from './limits'
 import { numberOf } from './number'
 import { holdsAPlaceholder, withValues } from './placeholders'
@@ -30,8 +31,8 @@ export interface Cell {
   hidden: boolean
   /** The label as a diagram keeps it, once the cell has ended. */
   value: string
-  /** The words of the cells of the table rows of its label, a list for each row: of a text whose label is whole and holds a table. */
-  rows?: string[][]
+  /** What the reading of its label says of its table rows, not yet cut: of a text whose label is whole and holds a cell of a table. */
+  table?: TableRead
   style: Style
   /** The numbers of its geometry: NaN where one is no number. A place that is not written is 0. */
   x: number
@@ -507,8 +508,8 @@ export class Reading implements XmlListener {
   /**
    * The label of a cell that has ended, as a diagram keeps it: with its values where its wrapper says that it is
    * written with placeholders, its words where the style says that it is HTML, cleaned, as many characters as a
-   * label may have and as the labels of the file before it leave room for. The rows of the table of a text are kept
-   * beside it where the label is whole. One that was not whole as it was read
+   * label may have and as the labels of the file before it leave room for. Where the cells of the table of a text
+   * begin is kept beside it where the label is whole: who makes a legend of it cuts them. One that was not whole as it was read
    * or with its values, or is cut here, is counted once. The label that is cut to the room is the
    * last that keeps a character: the labels after it are empty, also where the cut left room for a short one.
    */
@@ -519,8 +520,7 @@ export class Reading implements XmlListener {
     const most = Math.min(DRAWIO_LIMITS.labelCharacters, this.room)
     cell.value = cutTo(label, most)
     const cut = cell.value.length < label.length
-    const rows = table && written.whole && !cut ? rowsOf(table) : []
-    if (rows.length > 0) cell.rows = rows
+    if (table && table.starts.length > 0 && written.whole && !cut) cell.table = table
     this.room = cut && most === this.room ? 0 : this.room - cell.value.length
     if (!written.whole || cut) this.tally.notRead++
   }

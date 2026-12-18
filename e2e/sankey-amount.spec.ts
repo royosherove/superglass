@@ -9,6 +9,8 @@ import { openApp, settled, viewAtRest } from './helpers.ts'
  * on the plate that says its amount, the number whole selected and the dollar sign beside it; a number typed
  * and Enter change the amount and the bars follow, and one Undo takes both back; two clicks on the band open
  * the field too; a text that is no amount stays in the field with the reason under it, and Escape changes nothing.
+ * The right-click menu of a band has the row “Amount” directly above “Edit label”: it opens the same field, and
+ * what is typed there is the same one step of Undo.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -139,3 +141,34 @@ for (const [view, mode, fall] of [
     expect(errors).toEqual([])
   })
 }
+
+test('the row “Amount” in the right-click menu of a band opens its amount on its plate, and one Undo takes back what was typed', async ({ page }) => {
+  const errors = await openApp(page, 'app=basic&sample=tiny&mode=2d')
+  const SALARY = await layBudget(page, 0)
+  const field = page.getByTestId('label-editor')
+  const input = field.getByRole('textbox', { name: 'Amount' })
+  const before = await held(page, SALARY)
+  await pick(page, [SALARY])
+  const spot = (await plateOf(page, SALARY))!
+  await pick(page, [])
+
+  // A right click on the band picks it: the row stands directly above “Edit label”.
+  await page.mouse.click(spot.x, spot.y, { button: 'right' })
+  const menu = page.getByRole('menu').first()
+  await menu.waitFor()
+  const rows = (await menu.getByRole('menuitem').allInnerTexts()).map((row) => row.split('\n')[0].trim())
+  expect(rows.slice(rows.indexOf('Amount'), rows.indexOf('Amount') + 2)).toEqual(['Amount', 'Edit label'])
+
+  // The row opens the field that Enter opens: the number whole selected, so that typing replaces it.
+  await menu.getByRole('menuitem', { name: /^Amount/ }).click()
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue('80')
+  expect(await input.evaluate((area: HTMLTextAreaElement) => [area.selectionStart, area.selectionEnd])).toEqual([0, 2])
+  await page.keyboard.type('40')
+  await page.keyboard.press('Enter')
+  await expect(field).toHaveCount(0)
+  expect((await held(page, SALARY)).amount).toBe(40)
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await held(page, SALARY)).toEqual(before)
+  expect(errors).toEqual([])
+})

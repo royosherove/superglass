@@ -38,9 +38,11 @@ each page. Your draw.io file is not changed.
   stays a circle and a dashed frame stays a dashed zone, whatever its colour.
 - On a page that is read as a threat model, a rectangle with nothing on it but marks stays a rectangle. Each
   mark stands just above or below it, at the corner where it was drawn, and is grouped with it, so the mark
-  moves with its shape. A legend table opens as one Legend with a chip and a text for each row, whether it
-  is drawn as a list of stacked rows or as an HTML table in one text. A legend has 30 rows at most: a longer
-  table opens as it does on any other page.
+  moves with its shape. A legend table opens as one Legend with a text for each row, whether it is drawn as
+  a list of stacked rows or as an HTML table in one text. The id of a row opens as a chip beside its text
+  where the table has the colours of a mark, or where a mark on the page shows one of its ids; otherwise the
+  id is plain text. A legend has 30 rows at most, its row of headings among them, not counting its name: a
+  longer table is not opened as a Legend and stays one text, or stacked rows.
 - Where draw.io fills a label from the data of a shape or a connector, with a placeholder such as `%name%`,
   the label shows the value: the shape's own, or that of a group or a layer that it stands in and that the
   file writes before it. A placeholder that finds no value stays as written. A name that draw.io fills in by
