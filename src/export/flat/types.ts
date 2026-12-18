@@ -1,6 +1,7 @@
 import type { Artwork } from '../../art'
+import type { StillEnds } from '../../freehand/run'
 import type { LoopLogic } from '../../model/loopLogic'
-import type { ArrowHead, Color, DashStyle, ID, ShapeDash, ShapeFont, ShapeKind } from '../../model/types'
+import type { ArrowHead, Color, DashStyle, ID, ShapeDash, ShapeFont, ShapeKind, Vec3 } from '../../model/types'
 import type { PathCommand, Pt } from './path'
 
 /**
@@ -241,6 +242,15 @@ export interface FlatConnector {
    * way the router rounded them.
    */
   points: Pt[]
+  /**
+   * The line is drawn by hand (src/freehand/on.ts says so for the drawing): the route from its first sample,
+   * on which the pen counts its stations, and how often the pen goes over a solid line. `points` stays the exact
+   * line; a writer asks `connectorLineByHand` (./freehand.ts) for each stretch of it that it writes. Absent: the exact line.
+   * `heads`: its arrowheads are the pen's too, and a writer asks `headByHand` for each. `pieces`: the most pieces
+   * that the pen cuts the whole line into, where the drawing allows fewer than the pen's own most. `still`: how
+   * far from the two ends of the route the line has no push, as on the stage: before a head that is laid solid.
+   */
+  byHand?: { way: readonly Vec3[]; passes: 1 | 2; pieces?: number; heads?: true; still?: StillEnds }
   /**
    * The connector runs between two layers and has no line seen from above (one shape stands over the other):
    * `points` is a short line at the shape of the upper layer, and `label` ends in the name of the other layer

@@ -7,7 +7,7 @@ import { useOfficialArt } from '../../art/official/useOfficialArt'
 import { stationLook } from '../../factory/stage'
 import { nodeFootprint } from '../../geometry/outline'
 import { artworkParts } from '../../geometry/shapes3d'
-import { zoneLinePaint, zoneWalled } from '../../geometry/zoneWall'
+import { isWalled, zoneDashPaint, zoneLinePaint, zoneWalled } from '../../geometry/zoneWall'
 import { useLabelWithLink } from '../../ui/linkedDiagram/workspaceNames'
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
 import { lineColor } from '../../freehand/ink'
@@ -44,7 +44,7 @@ import {
   swollenScale,
 } from './constants'
 import { artFaceSpot, nameTop, standingFaceSpot, standingSize } from './labelLayout'
-import { keepsDetails, outlineByHand, outlinePasses } from './freehandLine'
+import { keepsDetails, outlineByHand, outlinePasses, zoneDashesByHand } from './freehandLine'
 import type { OutlinePasses } from './freehandLine'
 import { useNameTyped } from './nameTyped'
 import { NodeArt } from './NodeArt'
@@ -172,13 +172,18 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   const plain = !figure && !relief && !namesModel(node)
   const { width, depth } = size
   // What the outline of the shape is traced by: a zone's with its walls. Its line, its marks and its standing halo go round it.
-  const outlined = useMemo(() => (kind === 'zone' ? zoneWalled(size, walls, style.dash) : size), [kind, size, walls, style.dash])
+  // A frame of dashes that the pen draws lies on the floor of its zone: there is no kerb under it.
+  const dashByHand = kind === 'zone' && plain && passes > 0 ? style.dash : undefined
+  const outlined = useMemo(() => (kind === 'zone' && !dashByHand ? zoneWalled(size, walls, style.dash) : size), [kind, dashByHand, size, walls, style.dash])
   const { height } = outlined
-  const line = useMemo(
-    () => (plain && passes ? outlineByHand(id, kind, { width, depth, height }, style.strokeWidth, passes) : null),
-    [plain, passes, id, kind, width, depth, height, style.strokeWidth],
-  )
-  const linePaint = useMemo(() => zoneLinePaint(kind, walls, rank), [kind, walls, rank])
+  const line = useMemo(() => {
+    if (!plain || !passes) return null
+    const dashes = dashByHand && zoneDashesByHand({ width, depth, height }, style.strokeWidth, walls, dashByHand)
+    return dashes ? outlineByHand(id, kind, { width, depth, height }, dashes.wide, passes, dashes) : outlineByHand(id, kind, { width, depth, height }, style.strokeWidth, passes)
+  }, [plain, passes, dashByHand, walls, id, kind, width, depth, height, style.strokeWidth])
+  // The dashes of a walled zone are flat in the colour that reads on the canvas, as its exact dashes are.
+  const dashPaint = useMemo(() => (dashByHand && isWalled(kind, walls) ? zoneDashPaint(style.fill, style.opacity, background) : null), [dashByHand, kind, walls, style.fill, style.opacity, background])
+  const linePaint = useMemo(() => ({ ...zoneLinePaint(kind, walls, rank), ...(dashPaint && { strength: dashPaint.strength, flat: true }) }), [kind, walls, rank, dashPaint])
 
   const group = useRef<Group>(null)
   /** Lights the shape up for a data-flow pulse; the body (or the relief) fills it in, since the materials are its own. */
@@ -320,7 +325,8 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             // band of its border is painted as its fill where its details are built with the border.
             strokeWidth={line ? (keepsDetails(kind) ? style.strokeWidth : 0) : strokeWidth}
             bandAsFill={line !== null && keepsDetails(kind)}
-            dash={style.dash}
+            dash={line && dashByHand ? undefined : style.dash}
+            floorOnly={line !== null && dashByHand !== undefined}
             canvas={background}
             highlight={line ? null : highlight}
             inkOpacity={dim}
@@ -329,7 +335,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             rank={rank}
           />
         ) : null}
-        {line && <NodeFreehand ribbon={line} color={stroke} fill={style.fill} highlight={highlight} opacity={dim} paint={linePaint} pulse={lineFlash} />}
+        {line && <NodeFreehand ribbon={line} color={dashPaint?.color ?? stroke} fill={style.fill} highlight={highlight} opacity={dim} paint={linePaint} pulse={lineFlash} />}
         {kind === 'image' && <PictureOf node={node}>{(shown) => <NodePicture src={shown.src} says={shown.says} size={size} fill={style.fill} opacity={style.opacity * dim} />}</PictureOf>}
         {pickable && <NodePickTarget kind={kind} size={size} footprint={footprint} top={standing} />}
         {/*

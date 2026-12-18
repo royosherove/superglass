@@ -115,6 +115,16 @@ export const ZONE_DASH_FRAME = {
   aPoint: 0.75,
 } as const
 
+/**
+ * How long a dash of a frame `wide` wide and the gap after it are, in the drawing's units, before the pattern is
+ * stretched to close round a zone. A frame thinner than the kind's line is measured as that line. A line by hand
+ * runs past its start and does not close: its dashes are these lengths as they are.
+ */
+export function zoneDashLengths(wide: number, dash: ShapeDash): { ink: number; gap: number } {
+  const measure = Math.max(wide, KINDS.zone.style.strokeWidth ?? DEFAULT_NODE_STYLE.strokeWidth)
+  return { ink: ZONE_LINE_DASH[dash].ink * measure, gap: ZONE_LINE_DASH[dash].gap * measure }
+}
+
 /** How high a zone's dashes stand over its foot: a kerb over its floor, larger with larger walls; with walls not shown, the zone's own top. */
 export function zoneDashTop(size: Size3, walls = ZONE_WALLS_USUAL): number {
   return size.height + ZONE_DASH_FRAME.over * Math.max(NO_ZONE_WALLS, walls)
@@ -168,9 +178,8 @@ export function zoneLineDashes(outline: readonly Vec2[], wide: number, dash: Sha
   const points = outline.filter((p, k) => Math.hypot(p.x - outline[(k + 1) % outline.length].x, p.z - outline[(k + 1) % outline.length].z) > DASH_SLIVER)
   const lengths = points.map((p, k) => Math.hypot(points[(k + 1) % points.length].x - p.x, points[(k + 1) % points.length].z - p.z))
   const around = lengths.reduce((sum, length) => sum + length, 0)
-  const { ink, gap } = ZONE_LINE_DASH[dash]
-  const measure = Math.max(wide, KINDS.zone.style.strokeWidth ?? DEFAULT_NODE_STYLE.strokeWidth)
-  const count = Math.max(2, Math.min(Math.floor(points.length * ZONE_DASH_FRAME.aPoint), Math.round(around / ((ink + gap) * measure))))
+  const { ink, gap } = zoneDashLengths(wide, dash)
+  const count = Math.max(2, Math.min(Math.floor(points.length * ZONE_DASH_FRAME.aPoint), Math.round(around / (ink + gap))))
   const period = around / count
   if (!(period > 0) || !Number.isFinite(period)) return { outline: [...outline], gaps: outline.map(() => false) }
   const inked = (period * ink) / (ink + gap)

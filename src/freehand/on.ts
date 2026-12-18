@@ -1,5 +1,9 @@
 import { FREEHAND_SETS, SHIPPED_SETS } from '../art/shippedSets'
-import type { DocSettings, EdgeItem, ID, NodeItem, ShapeDash, ShapeKind } from '../model/types'
+import { zoneDashLengths } from '../geometry/zoneWall'
+import type { DocSettings, EdgeItem, ID, NodeItem, ShapeDash, ShapeKind, Vec2 } from '../model/types'
+import { DASHES_MOST } from './dashes'
+import { FREEHAND } from './line'
+import { MOST_PIECES } from './run'
 
 /**
  * THE ONE PLACE that says whether the lines of a drawing are drawn by hand, which of them, and how many passes
@@ -23,9 +27,13 @@ export function linesOf(settings: Pick<DocSettings, 'shapeTheme'>): Lines {
   return FREEHAND_SETS.has(settings.shapeTheme) ? 'freehand' : 'exact'
 }
 
-/** What a painter draws by hand: how often a line is drawn, and whether a fill gets lines. */
+/**
+ * What a painter draws by hand: how often a line is drawn, whether the lines that grow with the drawing (of a
+ * connector, an arrowhead, the dashes of a zone) are drawn by hand too, and whether a fill gets lines.
+ */
 export interface FreehandPlan {
   passes: 1 | 2
+  every: boolean
   hatch: boolean
 }
 
@@ -33,8 +41,15 @@ export interface FreehandPlan {
 export const FREEHAND_FULL = 200_000
 
 /**
- * What one shape weighs, by its kind: about the cubics that its outline takes. A note, a text and a picture
- * shape are never drawn by hand and weigh nought. A new kind says its weight here.
+ * The most that a drawing weighs with every line by hand: in a heavier one the lines that grow with the drawing
+ * are exact, and the line round a shape, which has a bound of its own, keeps its one pass. And the most that the
+ * shapes of a drawing weigh by themselves with any line by hand: over it the line round a shape is exact too.
+ */
+export const FREEHAND_MOST = 400_000
+
+/**
+ * What one shape weighs, by its kind: about the cubics that its outline takes, more for a kind of two rings. A
+ * note, a text and a picture shape are never drawn by hand and weigh nought. A new kind says its weight here.
  */
 const WEIGHT_OF_KIND: Readonly<Record<ShapeKind, number>> = {
   box: 8,
@@ -46,8 +61,8 @@ const WEIGHT_OF_KIND: Readonly<Record<ShapeKind, number>> = {
   cloud: 50,
   cylinder: 50,
   pipe: 50,
-  person: 50,
-  actor: 50,
+  person: 80,
+  actor: 80,
   zone: 50,
   image: 50,
   note: 0,
@@ -56,36 +71,117 @@ const WEIGHT_OF_KIND: Readonly<Record<ShapeKind, number>> = {
 }
 /** The same by a kind as a file says it: a kind that the table does not know weighs nought. */
 const WEIGHTS: ReadonlyMap<unknown, number> = new Map(Object.entries(WEIGHT_OF_KIND))
+
+/** A connector weighs this whatever its way: one arrowhead and the least of its line. */
 const WEIGHT_OF_CONNECTOR = 8
 
-/** The loads that were reckoned, by the table of shapes: for which table of connectors, and the sum. */
-const reckoned = new WeakMap<object, { edges: object; load: number }>()
+/** And this more where it says an arrow at both ends: the second arrowhead. */
+const WEIGHT_OF_SECOND_HEAD = 4
 
 /**
- * What a diagram weighs: the sum of fixed weights over its shapes and connectors, hidden or shown. It is counted
- * on the file, so it is the same at every zoom and in every view. Remembered for the very tables it was asked
- * with, so that asking again while nothing changed walks nothing.
+ * And this more for every piece that the pen cuts its way into (src/freehand/run.ts): a long line by hand is
+ * many times its exact line, which is two points, so a piece weighs more than its share of a cubic.
  */
-export function freehandLoad(content: { nodes: Record<ID, NodeItem>; edges: Record<ID, EdgeItem> }): number {
+const WEIGHT_OF_PIECE = 2
+
+/**
+ * And this more for every waypoint: the pen draws every sample of a route, and a waypoint brings the samples of
+ * a corner or a bend wherever it lies, also where it adds nothing to the way.
+ */
+const WEIGHT_OF_WAYPOINT = 16
+
+/** A zone that says a dash weighs this more for every dash round it: a dash is two points and more. */
+const WEIGHT_OF_DASH = 8
+
+/**
+ * How many pieces the pen cuts the line of a connector into, by the way that the file says: from the middle of
+ * its first shape over its waypoints to the middle of its second, each leg along x and along z. None where an
+ * end names no shape or a number is not finite: such a connector has no line by hand.
+ */
+function piecesOf(connector: EdgeItem, shapes: Record<ID, NodeItem>): number {
+  const stops: (Vec2 | undefined)[] = [shapes[connector.source?.nodeId]?.position, ...(connector.waypoints ?? []), shapes[connector.target?.nodeId]?.position]
+  let way = 0
+  for (let at = 1; at < stops.length; at++) way += Math.abs((stops[at]?.x ?? Number.NaN) - (stops[at - 1]?.x ?? Number.NaN)) + Math.abs((stops[at]?.z ?? Number.NaN) - (stops[at - 1]?.z ?? Number.NaN))
+  return Number.isFinite(way) ? Math.min(MOST_PIECES, Math.ceil(way / FREEHAND.runPiece)) : 0
+}
+
+/** What one connector weighs: the least, and more by a second arrowhead, by the pieces of its way and by its waypoints. */
+function weightOf(connector: EdgeItem, shapes: Record<ID, NodeItem>): number {
+  const secondHead = connector.style?.arrowStart === 'arrow' && connector.style?.arrowEnd === 'arrow' ? WEIGHT_OF_SECOND_HEAD : 0
+  return WEIGHT_OF_CONNECTOR + secondHead + WEIGHT_OF_PIECE * piecesOf(connector, shapes) + WEIGHT_OF_WAYPOINT * (connector.waypoints?.length ?? 0)
+}
+
+/**
+ * The pieces that the line of every connector may have beyond those that its way by the file gives: a route goes
+ * round shapes and is longer than that way. They weigh nothing more: the weight of a connector carries them.
+ */
+const FREE_PIECES = 16
+
+/**
+ * The most pieces that the pen cuts the line of that connector into: those that it weighs by, and the free ones.
+ * A painter hands it to the pen (src/freehand/run.ts), so a drawing never has more pieces by hand than it
+ * weighs, however long the router makes a line.
+ */
+export function mostPieces(connector: EdgeItem, shapes: Record<ID, NodeItem>): number {
+  return Math.min(MOST_PIECES, FREE_PIECES + piecesOf(connector, shapes))
+}
+
+/**
+ * How many dashes go round a zone that says a dash, at the most: its two sides twice, by the dash and the gap of
+ * the thinnest frame, and never more than one call of the pen makes. None for every other shape.
+ */
+function dashesOf(shape: NodeItem): number {
+  const dash: ShapeDash | undefined = shape.kind === 'zone' ? shape.style?.dash : undefined
+  if (dash !== 'dashed' && dash !== 'dotted') return 0
+  const { ink, gap } = zoneDashLengths(0, dash)
+  const round = 2 * (shape.size?.width + shape.size?.depth)
+  return Number.isFinite(round) ? Math.min(DASHES_MOST, Math.max(0, Math.ceil(round / (ink + gap)))) : 0
+}
+
+/** What a diagram weighs: all of it, and its shapes by their kinds alone, without their dashes and without the connectors. */
+export interface FreehandLoad {
+  all: number
+  shapes: number
+}
+
+/** The loads that were reckoned, by the table of shapes: for which table of connectors, and the sums. */
+const reckoned = new WeakMap<object, { edges: object; load: FreehandLoad }>()
+
+/**
+ * What a diagram weighs: the sum over its shapes and connectors, hidden or shown, of what the pen adds for each.
+ * A shape weighs by its kind, and a zone that says a dash by its dashes too; a connector weighs by the length of
+ * its way, by its waypoints and by a second arrowhead. Both sums come from one walk. They are counted on the file, so they are the same at every zoom and in
+ * every view, and remembered for the very tables they were asked with, so that asking again while nothing
+ * changed walks nothing.
+ */
+export function freehandLoad(content: { nodes: Record<ID, NodeItem>; edges: Record<ID, EdgeItem> }): FreehandLoad {
   const kept = reckoned.get(content.nodes)
   if (kept?.edges === content.edges) return kept.load
-  let load = Object.keys(content.edges).length * WEIGHT_OF_CONNECTOR
-  for (const shape of Object.values(content.nodes)) load += WEIGHTS.get(shape.kind) ?? 0
+  let shapes = 0
+  let growing = 0
+  for (const connector of Object.values(content.edges)) growing += weightOf(connector, content.nodes)
+  for (const shape of Object.values(content.nodes)) {
+    shapes += WEIGHTS.get(shape.kind) ?? 0
+    growing += WEIGHT_OF_DASH * dashesOf(shape)
+  }
+  const load = { all: shapes + growing, shapes }
   reckoned.set(content.nodes, { edges: content.edges, load })
   return load
 }
 
 /**
- * The plan of a drawing of that load: none where its lines are exact; else two passes up to the whole budget and
- * one over it. The first pass is the same curve in both, so nothing moves at the bound but the second stroke.
+ * The plan of a drawing of that load: none where its lines are exact, and none where its shapes alone weigh more
+ * than the most; else two passes up to the whole budget and one over it, and every line by hand up to the most.
+ * The first pass is the same curve in both, so nothing moves at the first bound but the second stroke, and at
+ * each of the two others nothing but the lines that turn exact.
  */
-export function freehandPlan(settings: Pick<DocSettings, 'shapeTheme'>, load: number): FreehandPlan | null {
-  if (linesOf(settings) === 'exact') return null
-  return { passes: load <= FREEHAND_FULL ? 2 : 1, hatch: false }
+export function freehandPlan(settings: Pick<DocSettings, 'shapeTheme'>, load: FreehandLoad): FreehandPlan | null {
+  if (linesOf(settings) === 'exact' || !(load.shapes <= FREEHAND_MOST)) return null
+  return { passes: load.all <= FREEHAND_FULL ? 2 : 1, every: load.all <= FREEHAND_MOST, hatch: false }
 }
 
-/** What a painter may draw by hand: the border of a plain shape, the line of a zone, the line of a connector, an arrowhead that lies level, the foot and the uprights of a shape in 3D, the lines of a fill. */
-export type Part = 'outline' | 'zone' | 'connector' | 'head' | 'edges' | 'hatch'
+/** What a painter may draw by hand: the border of a plain shape, the solid line of a zone, the dashes of a zone that says a dash, the line of a connector, an arrowhead that lies level, the foot and the uprights of a shape in 3D, the lines of a fill. */
+export type Part = 'outline' | 'zone' | 'dashes' | 'connector' | 'head' | 'edges' | 'hatch'
 
 /**
  * The kinds of plain shape whose border is drawn by hand, as seen from above. A pipe is not one of them: its
@@ -100,23 +196,28 @@ const YES = (): boolean => true
 const BY_HAND: Readonly<Record<Part, (kind: ShapeKind | undefined) => boolean>> = {
   outline: (kind) => FREEHAND_KINDS.has(kind),
   zone: YES,
-  connector: NO,
-  head: NO,
+  dashes: YES,
+  connector: YES,
+  head: YES,
   edges: NO,
   hatch: NO,
 }
 
-/** Whether a painter draws that part by hand: never without a plan; for an outline, by the kind of the shape. */
+/** The parts that grow with the drawing and have no bound of their own: by hand only where the plan says every line. */
+const GROWING: ReadonlySet<Part> = new Set<Part>(['dashes', 'connector', 'head'])
+
+/** Whether a painter draws that part by hand: never without a plan; for an outline, by the kind of the shape; for a part that grows with the drawing, only under a plan of every line. */
 export function byHand(plan: FreehandPlan | null, part: Part, kind?: ShapeKind): boolean {
-  return plan !== null && BY_HAND[part](kind)
+  return plan !== null && BY_HAND[part](kind) && (plan.every || !GROWING.has(part))
 }
 
 /**
- * Whether the line round a shape is drawn by hand: the line of a zone for a zone, the border for every other
- * kind. A zone that says a dash is a frame of dashes with no line of its own: its dashes stay exact.
+ * Whether the line round a shape is drawn by hand: for a zone its solid line, or its dashes where it says a
+ * `dash`; the border for every other kind.
  */
 export function lineByHand(plan: FreehandPlan | null, kind: ShapeKind, dash?: ShapeDash): boolean {
-  return kind === 'zone' ? dash === undefined && byHand(plan, 'zone') : byHand(plan, 'outline', kind)
+  if (kind !== 'zone') return byHand(plan, 'outline', kind)
+  return byHand(plan, dash ? 'dashes' : 'zone')
 }
 
 /** The set to choose for lines by hand: the first shipped set that says so, in the order of the choosers; null while none does. */

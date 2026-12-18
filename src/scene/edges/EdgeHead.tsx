@@ -10,7 +10,7 @@ import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow, layOnce, STEPPED_BACK_BIA
 import type { EdgeFade } from './fade'
 import { glowPaint, paintGlow } from './glow'
 import type { HeadPlacement } from './layout'
-import { MIN_HEAD_PX, MIN_LINE_PX } from './look'
+import { MIN_HEAD_PX, MIN_LINE_PX, OPEN_HEAD_PX } from './look'
 import { worldPerPixel } from './screen'
 import { paintTint } from './tint'
 
@@ -164,8 +164,9 @@ export function EdgeHead({ head, color, depthBias, fade, glow, glowColor, tint, 
     const target = mesh.current
     if (!target) return
     const alpha = fadeNow(fade)
-    // On a layer that is yet to be revealed there is no head.
-    target.visible = !fadedOut(alpha)
+    const pixel = worldPerPixel(camera, size.height, head.at)
+    // On a layer that is yet to be revealed there is no head, and none where the strokes of a hand say it (layout.ts).
+    target.visible = !fadedOut(alpha) && !(head.byHand && head.length >= OPEN_HEAD_PX * pixel)
     if (!target.visible) return
     // A see-through head keeps writing depth and is drawn before its line, which runs a little way into it:
     // under the head the line then fails the depth test instead of showing through as a darker core.
@@ -179,7 +180,6 @@ export function EdgeHead({ head, color, depthBias, fade, glow, glowColor, tint, 
     layOnce(target.material, back && faded)
     // The head takes the colour of its line, in a lens and as work lights it up, and keeps its size.
     if (!paintTint(target.material, paint.base, tint())) paintGlow(target.material, paint, glow())
-    const pixel = worldPerPixel(camera, size.height, head.at)
     const leastPx = leastSeenPx ?? MIN_HEAD_PX
     if (head.kind === 'bar') {
       // A bar is measured across the line: it never spans fewer pixels than another end is long. Along the

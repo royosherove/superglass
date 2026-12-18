@@ -14,7 +14,7 @@ import { useDoc } from '../../store/docStore'
 import { EdgeHead, leastLengthSeen } from './EdgeHead'
 import { layoutEdge } from './layout'
 import type { HeadPlacement } from './layout'
-import { arrowSize, MIN_HEAD_PX, MIN_LINE_PX } from './look'
+import { arrowSize, MIN_HEAD_PX, MIN_LINE_PX, OPEN_HEAD_PX } from './look'
 import { worldPerPixel } from './screen'
 
 /**
@@ -175,6 +175,35 @@ describe('a bar as an end, on the stage', () => {
     expect(drawn().scale.toArray()).toEqual([8, 8, 8])
     const { min, max } = box()
     expect([min.x, max.x].map((v) => Math.round(v * 1e6) / 1e6)).toEqual([192, 200])
+  })
+})
+
+describe('an arrowhead whose two strokes a hand draws as pieces of its line', () => {
+  const OPEN: HeadPlacement = { ...ARROW, byHand: true }
+
+  it('is not drawn while it is seven pixels long or longer on the screen: its strokes say it', () => {
+    mount(OPEN)
+    expect(drawn().visible).toBe(false)
+    zoomTo((OPEN_HEAD_PX + 0.01) / OPEN.length)
+    expect(drawn().visible).toBe(false)
+  })
+
+  it('is the solid head of every other line where its strokes would be shorter: the cone from its tip back, five pixels long at the least', () => {
+    mount(OPEN)
+    zoomTo((OPEN_HEAD_PX - 0.01) / OPEN.length)
+    expect(drawn().visible).toBe(true)
+    expect(drawn().geometry.type).toBe('ConeGeometry')
+    expect(drawn().scale.toArray()).toEqual([OPEN.width, OPEN.length, OPEN.thickness])
+    zoomTo(0.1)
+    expect(drawn().visible).toBe(true)
+    expect(drawn().scale.y / 10).toBeCloseTo(MIN_HEAD_PX, 6)
+    zoomTo(1)
+    expect(drawn().visible).toBe(false)
+  })
+
+  it('leaves the head of a line that is not by hand drawn at every size', () => {
+    mount(ARROW)
+    expect(drawn().visible).toBe(true)
   })
 })
 

@@ -19,8 +19,11 @@ export interface NodeFreehandProps {
   highlight: Color | null
   /** Opacity of the line: 1, or less when the shape is dimmed. */
   opacity: number
-  /** How strong the line is at rest and in the colour of a mark, and when it is drawn: a walled zone's alone are its own (zoneWall.ts). */
-  paint?: { strength: number; order: number }
+  /**
+   * How strong the line is at rest and in the colour of a mark, and when it is drawn: a walled zone's alone are
+   * its own (zoneWall.ts). `flat`: the line is painted flat and exact in its colour, as the dashes of a zone are.
+   */
+  paint?: { strength: number; order: number; flat?: boolean }
   /** Filled in with the function that lights the line up for a data-flow pulse of a given strength (0..1). */
   pulse: RefObject<((strength: number) => void) | null>
 }
@@ -37,7 +40,7 @@ function lineGeometry(ribbon: StrokeRibbon): BufferGeometry {
 }
 
 /** The paint of every line but a walled zone's: whole, drawn in its turn. */
-const WHOLE = { strength: 1, order: 0 } as const
+const WHOLE: NonNullable<NodeFreehandProps['paint']> = { strength: 1, order: 0 }
 
 /** A line lies a hair above the face of its shape; the offset keeps it in front of that face at any distance. */
 const IN_FRONT = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } as const
@@ -73,8 +76,8 @@ export const NodeFreehand = memo(function NodeFreehand({ ribbon, color, fill, hi
 
   return (
     <mesh name={LINE_BY_HAND} geometry={geometry} renderOrder={paint.order} receiveShadow={!highlight} raycast={noRaycast}>
-      {highlight ? (
-        <meshBasicMaterial ref={setMaterial} color={highlight} toneMapped={false} {...IN_FRONT} />
+      {highlight || paint.flat ? (
+        <meshBasicMaterial ref={setMaterial} color={highlight ?? color} toneMapped={false} {...IN_FRONT} />
       ) : (
         <meshStandardMaterial ref={setMaterial} color={color} roughness={1} metalness={0} emissive={pulseLight(fill)} emissiveIntensity={0} {...IN_FRONT} />
       )}

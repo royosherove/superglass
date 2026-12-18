@@ -82,6 +82,12 @@ describe('an open arrowhead by hand', () => {
     }
   })
 
+  it('is each stroke once for a pen of one pass: the first pass of the two', () => {
+    const twice = freehandHead('c1', 'end', 100, 50, 1, 0, 13.4)
+    const once = freehandHead('c1', 'end', 100, 50, 1, 0, 13.4, 1)
+    expect(Array.from(once)).toEqual([...twice.subarray(0, CUBIC), ...twice.subarray(2 * CUBIC, 3 * CUBIC)])
+  })
+
   it('is cut into 4 strokes of 7 points', () => {
     const strokes = strokesOf(freehandHead('c1', 'end', 0, 0, 1, 0, 15))
     expect(strokes.map((stroke) => stroke.length)).toEqual([14, 14, 14, 14])

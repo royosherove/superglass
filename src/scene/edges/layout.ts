@@ -1,3 +1,8 @@
+import { freehandHead } from '../../freehand/head'
+import type { HeadEnd } from '../../freehand/head'
+import { strokesOf } from '../../freehand/pieces'
+import { freehandRun } from '../../freehand/run'
+import type { StillEnds } from '../../freehand/run'
 import {
   magnitude,
   measurePath,
@@ -31,6 +36,8 @@ const MAX_HEAD_SHARE = 0.45
 const LINE_INTO_ARROW = 0.4
 /** A dotted line stops this far (in line widths) short of a head instead: its last dot stays whole, clear of the head. */
 const DOTS_SHORT_OF_HEAD = 0.6
+/** An arrowhead lies level where its line rises or falls by less than this share of its way. */
+const LEVEL = 1e-3
 
 export interface HeadPlacement {
   kind: 'arrow' | 'dot' | 'bar'
@@ -58,6 +65,12 @@ export interface HeadPlacement {
    * instead, in flight, pointing at that end. It has no `of`: nothing of the shape there decides what is drawn.
    */
   inFlight?: true
+  /**
+   * An arrowhead that a hand draws: its two strokes are pieces of the connector's line (`segments`), and the line
+   * runs to its tip. The solid head is drawn in its place only where the strokes are too small on the screen to
+   * be told apart (EdgeHead.tsx).
+   */
+  byHand?: true
 }
 
 /**
@@ -152,14 +165,47 @@ function barThickness(lineWidth: number, width: number, verticality: number): nu
   return lineWidth + (width - lineWidth) * v
 }
 
-/** `edge` is the connector whose end this is, for a bar that lies against the shape there; null where no shape stands at the head. */
-function placeHead(path: MeasuredPath, kind: ArrowHead, lineWidth: number, atStart: boolean, dotted: boolean, edge: ID | null): End {
+/** An arrowhead at an end of a path: its tip, the unit vector it points along, and its size. */
+export interface ArrowPlace {
+  tip: Vec3
+  direction: Vec3
+  length: number
+  width: number
+}
+
+/** An end of a path: how far along the path a place lies that is counted from it, its point, and the unit vector that points out of the path there. */
+function endOf(path: MeasuredPath, atStart: boolean): { fromEnd: (distance: number) => number; tip: Vec3; facing: Vec3 } {
+  const fromEnd = (distance: number) => (atStart ? distance : path.length - distance)
+  const outward = tangentAtDistance(path, fromEnd(0))
+  return { fromEnd, tip: pointAtDistance(path, fromEnd(0)), facing: atStart ? { x: -outward.x, y: -outward.y, z: -outward.z } : outward }
+}
+
+/**
+ * Where the arrowhead of a line of that width stands at an end of the path, and how large it is: as large as its
+ * line asks (look.ts), smaller on a short connector, and aimed from where it begins on the path, so that the
+ * line always enters the middle of its base, bend or no bend.
+ */
+export function arrowPlace(path: MeasuredPath, lineWidth: number, atStart: boolean): ArrowPlace {
+  const { fromEnd, tip, facing } = endOf(path, atStart)
+  const size = arrowSize(lineWidth)
+  const fit = Math.min(1, (path.length * MAX_HEAD_SHARE) / size.length)
+  const length = size.length * fit
+  return { tip, direction: normalize(sub(tip, pointAtDistance(path, fromEnd(length))), facing), length, width: size.width * fit }
+}
+
+/** Whether an arrowhead that points along `direction` lies level: only such a head is drawn by hand. */
+export function liesLevel(direction: Vec3): boolean {
+  return Math.abs(direction.y) < LEVEL
+}
+
+/**
+ * `edge` is the connector whose end this is, for a bar that lies against the shape there; null where no shape stands at the head.
+ * `open`: an arrowhead that lies level is the two strokes of a hand, and the line runs to its tip.
+ */
+function placeHead(path: MeasuredPath, kind: ArrowHead, lineWidth: number, atStart: boolean, dotted: boolean, edge: ID | null, open = false): End {
   if (kind === 'none' || !(path.length > 0)) return { head: null, trim: 0 }
   const room = path.length * MAX_HEAD_SHARE
-  const fromEnd = (d: number) => (atStart ? d : path.length - d)
-  const tip = pointAtDistance(path, fromEnd(0))
-  const outward = tangentAtDistance(path, fromEnd(0))
-  const facing = atStart ? { x: -outward.x, y: -outward.y, z: -outward.z } : outward
+  const { fromEnd, tip, facing } = endOf(path, atStart)
 
   if (kind === 'dot') {
     const radius = Math.min(dotRadius(lineWidth), room / 2)
@@ -191,14 +237,11 @@ function placeHead(path: MeasuredPath, kind: ArrowHead, lineWidth: number, atSta
     }
   }
 
-  const size = arrowSize(lineWidth)
-  const fit = Math.min(1, room / size.length)
-  const length = size.length * fit
-  const width = size.width * fit
-  // Aim from where the head begins on the path, so the line always enters the middle of its base, bend or no bend.
-  const direction = normalize(sub(tip, pointAtDistance(path, fromEnd(length))), facing)
+  const { direction, length, width } = arrowPlace(path, lineWidth, atStart)
+  const thickness = headThickness(width, Math.abs(direction.y))
+  if (open && liesLevel(direction)) return { head: { kind, at: tip, direction, length, width, thickness, byHand: true }, trim: 0 }
   return {
-    head: { kind, at: tip, direction, length, width, thickness: headThickness(width, Math.abs(direction.y)) },
+    head: { kind, at: tip, direction, length, width, thickness },
     trim: dotted ? length + lineWidth * DOTS_SHORT_OF_HEAD : length * (1 - LINE_INTO_ARROW),
   }
 }
@@ -240,6 +283,22 @@ export interface LayoutOptions {
    * label shows only before the line leaves its sheet. Absent: both ends are seen.
    */
   half?: HalfView
+  /**
+   * The line is drawn by hand, in so many passes: what the drawing's plan says (src/freehand/on.ts). A dashed or
+   * dotted line and a line with one end shown are drawn once whatever this says: their dashes and their fade are
+   * read along one line. Absent: the exact line.
+   */
+  byHand?: 1 | 2
+  /**
+   * With `byHand`: the most pieces that the pen cuts the whole line into, where the drawing allows fewer than the
+   * pen's own most (src/freehand/on.ts). Absent: the pen's own most.
+   */
+  pieces?: number
+  /**
+   * With `byHand`: an arrowhead that lies level at an end of a solid, whole line is drawn by hand too, as two
+   * strokes of that line. A dot, a bar, a head on a riser, in flight, or on a dashed or dotted line stays solid.
+   */
+  openHeads?: boolean
 }
 
 /** How a connector of which one end is shown is seen: which end, and how the stage sees it. */
@@ -275,12 +334,62 @@ function lengthOf(pieces: readonly Piece[]): number {
   return pieces.reduce((sum, [begin, finish]) => sum + (finish - begin), 0)
 }
 
-/** The pieces as pairs of points, and the length of what was drawn. */
-function drawPieces(path: MeasuredPath, pieces: readonly Piece[]): Pick<EdgeLayout, 'segments' | 'drawnLength'> {
+/** The pen of a line that is drawn by hand: the id of its connector is its seed, how often it goes over the line, the most pieces of the whole line where the drawing says so, and how far from its two ends the line lies still. */
+interface Pen {
+  id: ID
+  passes: 1 | 2
+  most?: number
+  still: StillEnds
+}
+
+/**
+ * How far from an end of its path a line by hand lies still (src/freehand/run.ts): as far as the head there
+ * reaches and as the line is cut for it, where the pen does not draw that head, so that the line meets it on its
+ * axis. Nought at an end with no head and before a head of the pen, to whose tip the line runs.
+ */
+function stillBefore({ head, trim }: End): number {
+  return head && !head.byHand ? Math.max(head.length, trim) : 0
+}
+
+/**
+ * The same for both ends of a path, for a writer of a file that lays its own heads on it. `open`: a level
+ * arrowhead is the pen's, as `LayoutOptions.openHeads` says for the stage.
+ */
+export function stillEnds(path: MeasuredPath, style: EdgeGeometryStyle, open: boolean): StillEnds {
+  const lineWidth = Math.max(0.1, style.width)
+  const dotted = style.dash === 'dotted'
+  return [stillBefore(placeHead(path, style.arrowStart, lineWidth, true, dotted, null, open)), stillBefore(placeHead(path, style.arrowEnd, lineWidth, false, dotted, null, open))]
+}
+
+/**
+ * The pieces as pairs of points, and the length of what was drawn. With a pen each piece is the pen's line
+ * between the same two stations (src/freehand/run.ts): the wobble belongs to the place on the route, so a line
+ * that grows, that is cut for a head or that leaves a gap for its label keeps it. A second pass lies in the same
+ * pairs after the first, and the length is that of one pass.
+ */
+function drawPieces(path: MeasuredPath, pieces: readonly Piece[], pen: Pen | null): Pick<EdgeLayout, 'segments' | 'drawnLength'> {
   const segments: Vec3[] = []
   let drawnLength = 0
-  for (const [begin, finish] of pieces) drawnLength += toPairs(slicePath(path, begin, finish), segments)
+  for (const [begin, finish] of pieces) drawnLength += toPairs(pen ? freehandRun(pen.id, path.samples, begin, finish, 1, pen.most, pen.still) : slicePath(path, begin, finish), segments)
+  if (pen?.passes === 2) for (const [begin, finish] of pieces) toPairs(freehandRun(pen.id, path.samples, begin, finish, 2, pen.most, pen.still), segments)
   return { segments, drawnLength }
+}
+
+/**
+ * The strokes of the heads that a hand draws, as more pairs of the line: each of the two strokes of a head once,
+ * and under a pen of two passes a second time (src/freehand/head.ts), level at the height of the tip. The id of
+ * the connector and the end are their seed, so a head keeps its strokes whatever else of the connector changes.
+ */
+function drawHeads(start: HeadPlacement | null, end: HeadPlacement | null, pen: Pen | null, into: Vec3[]): void {
+  if (!pen) return
+  for (const [head, at] of [[start, 'start'], [end, 'end']] as const satisfies readonly (readonly [HeadPlacement | null, HeadEnd])[]) {
+    if (!head?.byHand) continue
+    for (const stroke of strokesOf(freehandHead(pen.id, at, head.at.x, head.at.z, head.direction.x, head.direction.z, head.length, pen.passes))) {
+      const points: Vec3[] = []
+      for (let i = 0; i < stroke.length; i += 2) points.push({ x: stroke[i], y: head.at.y, z: stroke[i + 1] })
+      toPairs(points, into)
+    }
+  }
 }
 
 /** What differs from one way of drawing a connector to another: its line, its heads and whether its label shows. */
@@ -298,17 +407,20 @@ interface WholeLine {
   /** The line without the gap its label takes. */
   bare: Piece[]
   labelStation: number
+  /** The pen, where the line is drawn by hand. */
+  pen: Pen | null
 }
 
 /** All of the connector, or as much of it as has been drawn so far from its source. */
-function drawnSoFar({ path, style, lineWidth, start, end, pieces, labelStation }: WholeLine, reveal: number): Drawn {
+function drawnSoFar({ path, style, lineWidth, start, end, pieces, labelStation, pen }: WholeLine, reveal: number): Drawn {
   const arriving = reveal < 1
   /** How far along the path the drawing has got. */
   const reached = arriving ? path.length * reveal : path.length
-  const line = drawPieces(path, between(pieces, 0, reached))
+  const line = drawPieces(path, between(pieces, 0, reached), pen)
   // The head at the source is there from the first moment, the one at the target only once the line is.
   const startHead = arriving && start.head ? grown(start.head, reached / start.head.length) : start.head
   const endHead = arriving && end.head ? grown(end.head, (reached - (path.length - end.head.length)) / end.head.length) : end.head
+  drawHeads(startHead, endHead, pen, line.segments)
   return {
     ...line,
     // An arriving line has the dashes it will end up with from the start: they stay put as it grows.
@@ -328,7 +440,7 @@ function drawnSoFar({ path, style, lineWidth, start, end, pieces, labelStation }
  * at the end that is not shown. Nothing where there is no stretch to draw.
  */
 function drawnFromShown(whole: WholeLine, shown: EdgeEnd, stretch: ShownStretch | null): Drawn {
-  const { path, style, lineWidth, pieces, bare } = whole
+  const { path, style, lineWidth, pieces, bare, pen } = whole
   // The dashes are the whole connector's, whatever is drawn of it: none moves when a layer goes or comes.
   const dash = dashPattern(style.dash, lineWidth, lengthOf(pieces))
   if (!stretch) return { segments: [], drawnLength: 0, dash, heads: [], labelShown: false, labelStrength: 1, ramp: null, dashOffset: 0, reach: [] }
@@ -340,7 +452,7 @@ function drawnFromShown(whole: WholeLine, shown: EdgeEnd, stretch: ShownStretch 
   // The label shows before the line leaves its sheet; elsewhere the line leaves no gap for it.
   const labelShown = labelFromShown < stretch.foot
   const kept = between(labelShown ? pieces : bare, Math.min(station(0), station(stretch.gone)), Math.max(station(0), station(stretch.gone)))
-  const line = drawPieces(path, kept)
+  const line = drawPieces(path, kept, pen)
   /** A station in the measure of the drawn line. */
   const along = (at: number) => lengthOf(between(kept, 0, at))
 
@@ -373,8 +485,13 @@ export function layoutEdge(route: RoutedEdge, style: EdgeGeometryStyle, options:
   const path = measurePath(clearOfSheets(route.samples, options.sheets, halfThickness + SHEET_MARGIN), route.tangentAt(0))
 
   const dotted = style.dash === 'dotted'
-  const start = placeHead(path, style.arrowStart, lineWidth, true, dotted, route.id)
-  const end = placeHead(path, style.arrowEnd, lineWidth, false, dotted, route.id)
+  const half = options.half
+  // A dashed or dotted line and a line with one end shown are read along one line: one pass, and solid heads.
+  const plain = style.dash === 'solid' && !half
+  const open = options.byHand !== undefined && plain && options.openHeads === true
+  const start = placeHead(path, style.arrowStart, lineWidth, true, dotted, route.id, open)
+  const end = placeHead(path, style.arrowEnd, lineWidth, false, dotted, route.id, open)
+  const pen: Pen | null = options.byHand ? { id: route.id, passes: plain ? options.byHand : 1, most: options.pieces, still: [stillBefore(start), stillBefore(end)] } : null
   const from = start.trim
   /** Where the line stops once the connector is all there. */
   const to = path.length - end.trim
@@ -399,8 +516,8 @@ export function layoutEdge(route: RoutedEdge, style: EdgeGeometryStyle, options:
     pieces: between(gapTo > gapFrom ? [[from, gapFrom], [gapTo, to]] : bare, from, to),
     bare,
     labelStation,
+    pen,
   }
-  const half = options.half
   const reveal = options.reveal === undefined ? 1 : Math.max(0, Math.min(1, Number.isFinite(options.reveal) ? options.reveal : 1))
   const drawn = half ? drawnFromShown(whole, half.shown, shownStretch(path, half.shown, half)) : drawnSoFar(whole, reveal)
   return { path, labelAt, halfThickness, ...drawn }

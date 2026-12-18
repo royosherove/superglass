@@ -273,9 +273,28 @@ describe('the cut of a line by hand', () => {
     expect(freehandRun('c1', twice, 0, 1_000, 1)).toEqual(whole)
   })
 
-  it('has 4,096 pieces at the most beyond the samples of its way', () => {
-    expect(freehandRun('c1', levelWay(1_000_000), 0, 1_000_000, 1)).toHaveLength(4_097)
-    expect(freehandRun('c1', levelWay(68_000), 0, 68_000, 1)).toHaveLength(4_081)
+  it('has 384 pieces at the most beyond the samples of its way: six for each of its 64 knots', () => {
+    expect(freehandRun('c1', levelWay(1_000_000), 0, 1_000_000, 1)).toHaveLength(385)
+    expect(freehandRun('c1', levelWay(6_400), 0, 6_400, 1)).toHaveLength(385)
+    expect(freehandRun('c1', levelWay(6_300), 0, 6_300, 1)).toHaveLength(379)
+  })
+
+  it('is cut into no more pieces than its drawing allows, and into as many as ever where that is no fewer', () => {
+    const cut = (most?: number): number => freehandRun('c1', levelWay(6_000), 0, 6_000, 1, most).length - 1
+    expect(cut()).toBe(360)
+    expect([24, 100, 359, 360, 384, 1_000_000].map(cut)).toEqual([24, 100, 359, 360, 360, 360])
+    // No number of pieces at all: the pen's own most.
+    expect([0, -5, 0.5, Number.NaN, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY].map(cut)).toEqual([360, 360, 360, 360, 360, 360])
+    expect(freehandRun('c1', levelWay(1_000_000), 0, 1_000_000, 2, 24)).toHaveLength(25)
+  })
+
+  it('keeps its knots and their pushes when it is cut into fewer pieces: a point that both lines have is the same point', () => {
+    const [fine, coarse] = [freehandRun('c1', levelWay(6_000), 0, 6_000, 1), freehandRun('c1', levelWay(6_000), 0, 6_000, 1, 120)]
+    expect(coarse).toHaveLength(121)
+    // 120 pieces of 50 units and 360 of 100 / 6: every third point of the fine line is a point of the coarse one.
+    const off = coarse.map((at, k) => Math.abs(at.x - fine[3 * k].x) + Math.abs(at.z - fine[3 * k].z))
+    expect(Math.max(...off)).toBeLessThan(1e-6)
+    expect(coarse.some((at) => Math.abs(at.z) > 0.5)).toBe(true)
   })
 })
 
@@ -303,7 +322,7 @@ describe('how far a line by hand stands off its route', () => {
     for (let seed = 0; seed < 4; seed++) {
       for (const pass of [1, 2] as const) {
         const line = freehandRun(`z${seed}`, way, 0, total, pass)
-        expect(line.length).toBeGreaterThan(4_000)
+        expect(line.length).toBeGreaterThan(400)
         const near = (point: Vec3): Vec3[] => way.filter((sample) => Math.abs(sample.x - point.x) <= 260 && Math.abs(sample.z - point.z) <= 260)
         for (const point of line) expect(offWay(point, near(point))).toBeLessThanOrEqual(runAmp + 1e-9)
       }
@@ -377,5 +396,62 @@ describe('a way that cannot be drawn by hand', () => {
       const broken: Vec3[] = [way[0], { x: 150, y: bad, z: 0 }, way[1]]
       expect(freehandRun('c1', broken, 0, 300, 1)).toEqual(broken)
     }
+  })
+})
+
+describe('a line by hand that lies still before an end', () => {
+  const IDS = ['a', 'b', 'c', 'd', 'e', 'f']
+  const WAY = levelWay(400)
+
+  it('is the line that it was where no still end is said, and where both are nought', () => {
+    for (const id of IDS) for (const pass of [1, 2] as const) expect(freehandRun(id, WAY, 0, 400, pass, undefined, [0, 0])).toEqual(freehandRun(id, WAY, 0, 400, pass))
+  })
+
+  it.each([
+    ['its last sample', [0, 20], (x: number) => 400 - x],
+    ['its first sample', [20, 0], (x: number) => x],
+  ] as const)('has no push for 20 before %s, rises from there, and keeps every point further along', (_, still, fromEnd) => {
+    let moved = 0
+    for (const id of IDS) {
+      for (const pass of [1, 2] as const) {
+        const before = freehandRun(id, WAY, 0, 400, pass)
+        const calm = freehandRun(id, WAY, 0, 400, pass, undefined, still)
+        expect(calm.map((at) => at.x)).toEqual(before.map((at) => at.x))
+        calm.forEach((at, i) => {
+          if (fromEnd(at.x) <= 20) expect(Math.abs(at.z)).toBe(0)
+          if (fromEnd(at.x) >= 20 + runRise) expect(at.z).toBe(before[i].z)
+          expect(Math.abs(at.z)).toBeLessThanOrEqual(runAmp)
+          if (at.z !== before[i].z) moved++
+        })
+      }
+    }
+    // The pen did push there before: the row holds something.
+    expect(moved).toBeGreaterThan(IDS.length)
+  })
+
+  it('is the exact line where the two still ends meet', () => {
+    for (const id of IDS) expect(freehandRun(id, WAY, 0, 400, 1, undefined, [250, 150]).every((at) => at.z === 0)).toBe(true)
+  })
+
+  it('counts the still end along a way that bends, as the way goes', () => {
+    const bent: Vec3[] = [
+      { x: 0, y: 0, z: 0 },
+      { x: 300, y: 0, z: 0 },
+      { x: 300, y: 0, z: 10 },
+    ]
+    const onTheWay = (at: Vec3): boolean => (at.z === 0 && at.x <= 300) || (at.x === 300 && at.z >= 0 && at.z <= 10)
+    for (const id of IDS) {
+      const calm = freehandRun(id, bent, 0, 310, 1, undefined, [0, 30])
+      // Still from 280 along x on: 20 before the corner and the 10 after it.
+      expect(calm.filter((at) => at.x >= 280).every(onTheWay)).toBe(true)
+      expect(calm.some((at) => at.x < 280 && !onTheWay(at))).toBe(true)
+    }
+  })
+
+  it.each([
+    ['a length under nought', [-5, -5]],
+    ['a length that is no number', [Number.NaN, Number.NaN]],
+  ] as const)('reads %s as nought', (_, still) => {
+    expect(freehandRun('a', WAY, 0, 400, 1, undefined, still)).toEqual(freehandRun('a', WAY, 0, 400, 1))
   })
 })

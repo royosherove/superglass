@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Arrowheads are drawn by hand too under the icon set Hand-drawn: a solid connector ends in two short pen
+  strokes, on the stage and in an SVG or a PDF. Zoomed far out, and on a dashed or dotted connector, the
+  arrowhead stays filled.
+- Connectors are drawn by hand too under the icon set Hand-drawn, on the stage and in an SVG or a PDF. A dashed
+  or dotted connector keeps its pattern, and the dots of a running flow still ride on their lines.
 - The outline of a drawing that an agent reads counts the states in use in one line at its head, for example
   `States: "planned" 12, "built" 5`. A drawing with no state has no such line.
 - A new example under "Security": "Ride without paying: an attack tree". The goal stands at the top, AND and
@@ -19,8 +24,8 @@
   one of them: `superglass catalogue --search tmux`, or `search` of the tool `get_catalogue`.
 - Cylinders, people, standing figures and images with a border are drawn by hand under the icon set Hand-drawn.
   A pipe keeps its exact lines, and so do a cylinder and a standing figure in an SVG or a PDF.
-- Zones are drawn by hand under the icon set Hand-drawn: a pen line on the wall of a zone. A zone with a dashed
-  or dotted line keeps its exact dashes.
+- Zones are drawn by hand under the icon set Hand-drawn: a pen line on the wall of a zone, and pen dashes round
+  a zone with a dashed or dotted line.
 - Text that you paste onto the canvas or type into a name drops control characters and a few invisible
   formatting characters, as a saved file does.
 - Boxes, ellipses, diamonds and clouds are drawn by hand under the icon set Hand-drawn, on the stage and in an

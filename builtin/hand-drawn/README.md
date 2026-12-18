@@ -1,6 +1,6 @@
 # Hand-drawn
 
-Drawn by hand: pictures and the outlines of shapes.
+Drawn by hand: pictures, shapes and connectors.
 
 <img src="iconSet/ephemeral-agent.svg" alt="Ephemeral agent" title="Ephemeral agent" height="48">
 <img src="iconSet/agent-loop.svg" alt="Agent loop" title="Agent loop" height="48">

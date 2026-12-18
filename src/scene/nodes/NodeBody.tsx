@@ -3,7 +3,7 @@ import type { RefObject } from 'react'
 import { DoubleSide, FrontSide } from 'three'
 import type { Material, Mesh, MeshStandardMaterial } from 'three'
 import { nodeParts, releaseNodeParts, retainNodeParts } from '../../geometry/shapes3d'
-import { isWalled, zoneDashPaint, zoneLinePaint, zoneWallOrders, zoneWallStrength } from '../../geometry/zoneWall'
+import { isWalled, NO_ZONE_WALLS, zoneDashPaint, zoneLinePaint, zoneWallOrders, zoneWallStrength } from '../../geometry/zoneWall'
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
 import type { Color, ShapeDash, ShapeKind, Size3 } from '../../model/types'
 import { noRaycast, PULSE_GLOW, PULSE_RIM_GLOW, pulseLight, SHADOW_PRESENCE } from './constants'
@@ -27,6 +27,8 @@ export interface NodeBodyProps {
   canvas: Color
   /** When set, the border is drawn in this colour instead, flat and exact (hover / selection). */
   highlight: Color | null
+  /** Set for a zone whose frame of dashes the pen draws (NodeFreehand): its floor alone, with no wall and no dash of its own. */
+  floorOnly?: boolean
   /** Set under a line by hand (NodeFreehand) for a body that keeps its details: the band of the border is painted as the fill is, and the details keep the line's colour. */
   bandAsFill?: boolean
   /** Opacity of the border and details: 1, or less when the shape is dimmed. */
@@ -55,10 +57,11 @@ const ROUGHNESS = 1
  * against, and a busy shape is lit most of the time.
  */
 export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
-  const { kind, size, fill, fillOpacity, wash, stroke, strokeWidth, dash, canvas, highlight, bandAsFill = false, inkOpacity, shadow, pulse, rank = 0 } = props
+  const { kind, size, fill, fillOpacity, wash, stroke, strokeWidth, dash, canvas, highlight, floorOnly = false, bandAsFill = false, inkOpacity, shadow, pulse, rank = 0 } = props
   const { width, depth, height } = size
   const walls = useZoneWallsInUse()
-  const parts = useMemo(() => nodeParts(kind, { width, depth, height }, strokeWidth, walls, dash), [kind, width, depth, height, strokeWidth, walls, dash])
+  const built = floorOnly ? NO_ZONE_WALLS : walls
+  const parts = useMemo(() => nodeParts(kind, { width, depth, height }, strokeWidth, built, dash), [kind, width, depth, height, strokeWidth, built, dash])
   useEffect(() => {
     retainNodeParts(parts)
     return () => releaseNodeParts(parts)

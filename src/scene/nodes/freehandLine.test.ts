@@ -18,6 +18,7 @@ vi.mock('../../freehand/outline', async (original) => {
 })
 
 import { FREEHAND_ROLE, partsByHand } from '../../export/flat/freehand'
+import { dashesRound } from '../../freehand/dashes'
 import { FREEHAND_FULL } from '../../freehand/on'
 import { freehandOutline } from '../../freehand/outline'
 import { strokesOf } from '../../freehand/pieces'
@@ -26,7 +27,7 @@ import { NO_ZONE_WALLS, ZONE_WALLS_USUAL, zoneWalled, zoneWallTop } from '../../
 import { strokeRibbon } from '../../geometry/strokeRibbon'
 import { createDocument, createNode } from '../../model/defaults'
 import type { ArchDocument, ShapeKind } from '../../model/types'
-import { keepsDetails, LINE_LIFT, outlineByHand, outlinePasses } from './freehandLine'
+import { keepsDetails, LINE_LIFT, outlineByHand, outlinePasses, zoneDashesByHand } from './freehandLine'
 
 /**
  * The line by hand round a plain shape on the stage, as numbers: which line it is, where it lies, and when
@@ -61,7 +62,7 @@ describe('the line by hand round a shape on the stage', () => {
     const body: FlatPart = { role: 'body', path: [], fill: '#ffffff', stroke: '#101010', strokeWidth: 2, dash: null }
     asked.length = 0
     outlineByHand('n-one', kind, SIZE, 2, 2)
-    const parts = partsByHand([body], { id: 'n-one', kind, width: SIZE.width, depth: SIZE.depth }, { passes: 2, hatch: false })
+    const parts = partsByHand([body], { id: 'n-one', kind, width: SIZE.width, depth: SIZE.depth }, { passes: 2, every: true, hatch: false })
     expect(parts.map((part) => part.role)).toEqual(['body', FREEHAND_ROLE])
     expect(asked).toHaveLength(2)
     expect(asked[0]).toEqual(asked[1])
@@ -106,6 +107,48 @@ describe('the line by hand round a shape on the stage', () => {
     expect((['cylinder', ...SEVEN, 'person', 'actor', 'image', 'zone', 'pipe'] as const).filter(keepsDetails)).toEqual(['cylinder'])
   })
 
+  it('the frame of a zone that says a dash is as wide as its exact frame, in the lengths of that frame: the kerb of a walled zone, its own line with walls not shown', () => {
+    const zone = { width: 600, depth: 400, height: 2 }
+    expect(zoneDashesByHand(zone, 2, ZONE_WALLS_USUAL, 'dashed')).toEqual({ wide: 6, ink: 30, gap: 18 })
+    expect(zoneDashesByHand(zone, 2, ZONE_WALLS_USUAL, 'dotted')).toEqual({ wide: 6, ink: 6 * 1.3, gap: 12 })
+    expect(zoneDashesByHand(zone, 2, 2, 'dashed')).toEqual({ wide: 12, ink: 60, gap: 36 })
+    expect(zoneDashesByHand(zone, 3, NO_ZONE_WALLS, 'dashed')).toEqual({ wide: 3, ink: 15, gap: 9 })
+  })
+
+  it('in dashes is ONE pass of the pen cut into pieces: each dash is seen as long as asked, its ends being half the width longer', () => {
+    const zone = { width: 600, depth: 400, height: 2 }
+    const whole = strokesOf(freehandOutline('z-one', bodyOutlines('zone', 600, 400), 1))
+    const ribbon = outlineByHand('z-one', 'zone', zone, 6, 1, { ink: 30, gap: 18 })!
+    const dashes = dashesRound(whole, 30, 18, 6)
+    expect(ribbon).toEqual(strokeRibbon(dashes, 6, 2 + LINE_LIFT))
+    expect(dashes.length).toBeGreaterThan(30)
+    const pieces = whole.reduce((sum, stroke) => sum + stroke.length / 2 - 1, 0)
+    expect(ribbon.indices.length / 6).toBeLessThan(pieces + 2 * dashes.length)
+  })
+
+  it.each(['z-one', 'frame', 'trust', 'a', 'b', 'c'])('in dashes ends where it began: no dash of the zone %s lies doubled, and the gap at its start is no smaller than half a gap', (id) => {
+    for (const [ink, gap] of [
+      [30, 18],
+      [7.8, 12],
+    ] as const) {
+      const whole = strokesOf(freehandOutline(id, bodyOutlines('zone', 460, 300), 1))
+      expect(whole).toHaveLength(1)
+      const dashes = dashesRound(whole, ink, gap)
+      const [startX, startZ] = [whole[0]![0]!, whole[0]![1]!]
+      const fromStart = (dash: Float64Array): number => {
+        let least = Number.POSITIVE_INFINITY
+        for (let at = 0; at < dash.length; at += 2) least = Math.min(least, Math.hypot(dash[at]! - startX, dash[at + 1]! - startZ))
+        return least
+      }
+      // Every dash but the first keeps half a gap from the start of the line (a way over a bend is a little longer than it is far).
+      expect(Math.min(...dashes.slice(1).map(fromStart))).toBeGreaterThanOrEqual((gap / 2) * 0.9)
+      // And the dashes are those of one way round, not of a way and a step more.
+      const round = 2 * (460 + 300)
+      expect(dashes.length).toBeLessThanOrEqual(Math.ceil(round / (ink + gap)))
+      expect(dashes.length).toBeGreaterThan((round * 0.9) / (ink + gap) - 2)
+    }
+  })
+
   it('is the same line wherever the shape stands: nothing of a place is asked', () => {
     expect(outlineByHand('n-one', 'cloud', SIZE, 2, 2)).toEqual(outlineByHand('n-one', 'cloud', { ...SIZE }, 2, 2))
     expect(outlineByHand('n-one', 'cloud', SIZE, 2, 2)).not.toEqual(outlineByHand('n-two', 'cloud', SIZE, 2, 2))
@@ -130,8 +173,10 @@ describe('how often a drawing draws the outline of a shape by hand', () => {
     for (const kind of ['pipe', 'note', 'text', 'art'] as const) expect(outlinePasses(doc, kind)).toBe(0)
   })
 
-  it('never for a zone that says a dash: its dashes stay exact', () => {
-    expect((['dashed', 'dotted'] as const).map((dash) => outlinePasses(drawing(QUILL), 'zone', dash))).toEqual([0, 0])
+  it('once for a zone that says a dash, whatever the drawing weighs, and never under any other set', () => {
+    expect((['dashed', 'dotted'] as const).map((dash) => outlinePasses(drawing(QUILL), 'zone', dash))).toEqual([1, 1])
+    expect(outlinePasses(drawing(QUILL, FREEHAND_FULL / 8 + 1), 'zone', 'dashed')).toBe(1)
+    expect(outlinePasses(drawing('classic'), 'zone', 'dashed')).toBe(0)
   })
 
   it('never under any other set', () => {

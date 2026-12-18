@@ -9,6 +9,7 @@ import { FREEHAND_ROLE } from './freehand'
 import { homeLoopBox, homeLoopHeadPath } from './homeLoops'
 import { clipPolyline, readableParts, typicalNameSize } from './parts'
 import { flatten, pathBox } from './path'
+import { zoneDashes } from './symbols'
 import type { FlatConnector, FlatDiagram } from './types'
 
 // These tests are about cutting a diagram into parts, not about routing: connectors run straight from centre
@@ -360,6 +361,25 @@ describe('readableParts', () => {
       expect(pathBox(line.path)?.maxX).toBeCloseTo(cut.width / 2, 6)
       expect(line).toMatchObject({ fill: null, stroke: whole.parts[2].stroke, strokeWidth: 2 })
       expect(floor.stroke).toBeNull()
+    }
+  })
+
+  it('cuts a dashed zone whose dashes are drawn by hand with whole exact dashes round the cut frame: the pen drew the whole zone', () => {
+    const doc = grid(12, 1)
+    doc.settings.shapeTheme = freehandSet()!
+    const zone = createNode({ id: 'zone', layerId: 'x', kind: 'zone', x: 2200, z: 0, size: { width: 4800, depth: 300 }, label: 'Everything', style: { dash: 'dashed' } })
+    doc.nodes.zone = { ...zone, layerId: doc.layers[0].id }
+    const flat = buildFlatDiagram(doc)
+    const whole = shapesOf(flat).find((s) => s.id === 'zone')!
+    expect(whole.parts[1].path).not.toEqual(zoneDashes(4800, 300, 2, 'dashed').path)
+    const parts = readableParts(flat, ROOM, MIN_SCALE)
+    expect(parts.length).toBeGreaterThan(1)
+    for (const part of parts) {
+      const cut = shapesOf(part).find((s) => s.id === 'zone')!
+      expect(cut.width).toBeLessThan(4800)
+      expect(cut.parts.map((one) => one.role)).toEqual(['body', 'dashes'])
+      const exact = zoneDashes(cut.width, cut.height, 2, 'dashed')
+      expect(cut.parts[1]).toMatchObject({ path: exact.path, dash: exact.pattern, strokeWidth: exact.wide, stroke: whole.parts[1].stroke })
     }
   })
 

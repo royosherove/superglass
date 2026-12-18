@@ -102,7 +102,7 @@ test.describe('lines drawn by hand', () => {
     expect(errors).toEqual([])
   })
 
-  test('a zone gets its line by hand on the top of its wall with no draw more, a zone that says a dash keeps its dashes, and Undo makes the line exact again', async ({ page }) => {
+  test('a zone gets its line by hand on the top of its wall and a zone that says a dash its dashes by hand on its floor, with no draw more, and Undo makes them exact again', async ({ page }) => {
     const errors = await openApp(page, 'sample=tiny&mode=2d')
     const before = await drawShapes(page, ZONES)
     await page.waitForTimeout(1500)
@@ -111,8 +111,8 @@ test.describe('lines drawn by hand', () => {
 
     await page.keyboard.press('Shift+T')
     await expect.poll(() => setNow(page)).toBe(SET)
-    // The usual wall stands 16 over the foot of its zone; the line lies a hair above it.
-    await expect.poll(() => linesWorn(page)).toEqual({ 'node:z_outer': 16.05, 'node:z_inner': 16.05 })
+    // The usual wall stands 16 over the foot of its zone and its floor 2; the line lies a hair above.
+    await expect.poll(() => linesWorn(page)).toEqual({ 'node:z_outer': 16.05, 'node:z_inner': 16.05, 'node:z_dashed': 2.05 })
     expect(await callsAtRest(page)).toBe(exact)
 
     await page.keyboard.press('ControlOrMeta+Z')

@@ -76,6 +76,9 @@ function cuts(whole: FlatConnector, shown: EdgeEnd, { from, to }: Stretch): numb
 /** A part of `whole` that lies against no shape and carries no label: its line and heads are said by whoever draws it. */
 function partOf(whole: FlatConnector, name: string, points: Pt[], strength: number): FlatConnector {
   const part: FlatConnector = { ...whole, name, points, opacity: whole.opacity * strength, startHead: 'none', endHead: 'none', label: null }
+  // A line that fades as it goes is drawn by hand once, as on the stage: a second pass would lie over the pieces' joins.
+  // Its heads stay solid, as on the stage.
+  if (whole.byHand) part.byHand = { way: whole.byHand.way, passes: 1 }
   delete part.startFacing
   delete part.endFacing
   return part

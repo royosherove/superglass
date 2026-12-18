@@ -1,14 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import { lineColor } from '../../freehand/ink'
 import { FREEHAND_FULL, freehandLoad } from '../../freehand/on'
+import { dashesRound } from '../../freehand/dashes'
 import { freehandOutline } from '../../freehand/outline'
+import { strokesOf } from '../../freehand/pieces'
 import { bodyOutlines } from '../../geometry/shapes3d'
 import { CLASSIC_THEME } from '../../art/registry'
 import { createDocument, createNode } from '../../model/defaults'
 import type { ArchDocument, NodeItem, ShapeKind } from '../../model/types'
 import { renderSvg } from '../svg'
 import { buildFlatDiagram, shapeExtent } from './build'
-import { cubicsPath, FREEHAND_ROLE, partsByHand } from './freehand'
+import { cubicsPath, FREEHAND_ROLE, partsByHand, strokesPath } from './freehand'
 import { pathBox, toSvgPath } from './path'
 import type { FlatPart, FlatShape } from './types'
 
@@ -214,8 +216,8 @@ describe('the one plan of a drawing in the flat builder', () => {
     const one = shapeOf('n-one', 'box', 160, 64)
     const light = drawing([one])
     const heavy = drawing([one, ...Array.from({ length: FREEHAND_FULL / 8 }, (_, at) => shapeOf(`n-${at}`, 'box', 160, 64))])
-    expect(freehandLoad(light)).toBeLessThanOrEqual(FREEHAND_FULL)
-    expect(freehandLoad(heavy)).toBeGreaterThan(FREEHAND_FULL)
+    expect(freehandLoad(light).all).toBeLessThanOrEqual(FREEHAND_FULL)
+    expect(freehandLoad(heavy).all).toBeGreaterThan(FREEHAND_FULL)
     const twice = byHandOf(shapesOf(light)[0]!)[0]!.path
     const once = byHandOf(shapesOf(heavy).find((shape) => shape.id === 'n-one')!)[0]!.path
     expect(twice).toHaveLength(16)
@@ -261,7 +263,7 @@ describe('the one plan of a drawing in the flat builder', () => {
 
 describe('a shape that the pen cannot draw', () => {
   const body: FlatPart = { role: 'body', path: [{ op: 'M', x: 0, y: 0 }], fill: '#ffffff', stroke: '#000000', strokeWidth: 2, dash: null }
-  const plan = { passes: 2, hatch: false } as const
+  const plan = { passes: 2, every: true, hatch: false } as const
 
   it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 0, -160])('is drawn exact where its size is %s: the very parts that were handed in', (size) => {
     const parts = [body]
@@ -329,22 +331,35 @@ describe('a zone in the flat drawing', () => {
     expect(readBack(toSvgPath(hand!.parts[2]!.path, 6))).toHaveLength(freehandOutline('z-one', bodyOutlines('zone', 600, 400), 2).length)
   })
 
-  it('that says a dash keeps its floor and its exact dashes: nothing of it is by hand', () => {
-    for (const dash of ['dashed', 'dotted'] as const) {
-      const dashed = { ...zone(), style: { ...zone().style, dash } }
-      expect(shapesOf(drawing([dashed]))[0]!.parts).toEqual(shapesOf(drawing([dashed], CLASSIC_THEME))[0]!.parts)
-    }
+  it.each([
+    ['dashed', 30, 18],
+    ['dotted', 6 * 1.3, 12],
+  ] as const)('that says a dash keeps its floor, and its frame is the dashes of ONE pass of the pen once round, as wide and in the paint that it had: %s', (dash, ink, gap) => {
+    const dashed = { ...zone(), style: { ...zone().style, dash } }
+    const [exact] = shapesOf(drawing([dashed], CLASSIC_THEME))
+    const [hand] = shapesOf(drawing([dashed]))
+    const [floor, frame] = exact!.parts
+    expect(hand!.parts.map((part) => part.role)).toEqual(exact!.parts.map((part) => part.role))
+    expect(hand!.parts[0]).toEqual(floor)
+    const dashes = dashesRound(strokesOf(freehandOutline('z-one', bodyOutlines('zone', 600, 400), 1)), ink, gap)
+    expect(hand!.parts[1]).toEqual({ ...frame!, path: strokesPath(dashes), dash: null })
+    expect(hand!.parts[1]!.path.filter((command) => command.op === 'M')).toHaveLength(dashes.length)
+    expect(frame!.strokeWidth).toBe(6)
+    // Each dash is a piece of the path with flat ends: no pattern is laid along it, and the round ends are for a whole line.
+    const text = renderSvg(drawing([dashed])).svg
+    expect(text).not.toContain('stroke-dasharray')
+    expect(text).not.toContain('stroke-linecap')
   })
 
   it('carries the strength of the line it is made from, and says none for a line of whole strength', () => {
     const whole: FlatPart = { role: 'body', path: [], fill: '#ffffff', stroke: '#101010', strokeWidth: 2, dash: null }
     const shape = { id: 'z-one', kind: 'zone' as const, width: 600, depth: 400 }
-    const faint = partsByHand([{ ...whole, strokeOpacity: 0.4 }], shape, { passes: 1, hatch: false })
+    const faint = partsByHand([{ ...whole, strokeOpacity: 0.4 }], shape, { passes: 1, every: true, hatch: false })
     expect(faint.map((part) => [part.role, part.stroke, part.strokeOpacity])).toEqual([
       ['body', null, 0.4],
       [FREEHAND_ROLE, '#101010', 0.4],
     ])
-    expect(Object.hasOwn(partsByHand([whole], shape, { passes: 1, hatch: false })[1]!, 'strokeOpacity')).toBe(false)
+    expect(Object.hasOwn(partsByHand([whole], shape, { passes: 1, every: true, hatch: false })[1]!, 'strokeOpacity')).toBe(false)
   })
 
   it('with a line of nought has no line by hand either', () => {

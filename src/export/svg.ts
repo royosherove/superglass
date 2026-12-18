@@ -10,7 +10,7 @@ import { insideTitle } from './flat/deck'
 import type { PageBackground } from './flat/deck'
 import { cutOf, fontFaceCss, loadedLabelFonts, loadLabelFonts } from './flat/fonts'
 import type { FontCut } from './flat/fonts'
-import { FREEHAND_ROLE } from './flat/freehand'
+import { FREEHAND_ROLE, headByHand, connectorLineByHand } from './flat/freehand'
 import { piecesOf } from './flat/halfShown'
 import { homeLoopHeadPath } from './flat/homeLoops'
 import { fmt, polygon, toSvgPath } from './flat/path'
@@ -221,7 +221,8 @@ export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): 
   if (flat.background !== null) {
     out.push(`  <rect${attrs({ x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height, fill: flat.background })}/>`)
   }
-  for (const layer of flat.layers) out.push(...indent(layerSvg(layer, ctx), 1))
+  // One line at a time: a layer may hold more lines than a call takes arguments.
+  for (const layer of flat.layers) for (const line of indent(layerSvg(layer, ctx), 1)) out.push(line)
   out.push('</svg>')
   return { svg: out.join('\n') + '\n', width, height }
 }
@@ -385,8 +386,13 @@ function connectorSvg(connector: FlatConnector, ctx: Context): string[] {
   if (connector.pieces) return piecesOf(connector).flatMap((piece) => connectorSvg(piece, ctx))
   const { points, width, color } = connector
   const directions = endDirections(points)
-  const line = shortenPolyline(points, headSize(connector.startHead, width).inset, headSize(connector.endHead, width).inset)
+  // Under a set that draws lines by hand an arrowhead is two strokes of the pen, and the line runs to its tip (flat/freehand.ts).
+  const openStart = headByHand(connector, 'start')
+  const openEnd = headByHand(connector, 'end')
+  const line = shortenPolyline(points, openStart ? 0 : headSize(connector.startHead, width).inset, openEnd ? 0 : headSize(connector.endHead, width).inset)
   const dash = dashPattern(connector.dash, width)
+  // And the stretch is the pen's; a head that the pen does not draw stands where it stood.
+  const byHand = line && connectorLineByHand(connector, line)
   const out: string[] = []
   out.push(
     `<g${attrs({
@@ -399,21 +405,24 @@ function connectorSvg(connector: FlatConnector, ctx: Context): string[] {
   if (line) {
     out.push(
       `  <path${attrs({
-        d: toSvgPath(polygon(line, false)),
+        d: toSvgPath(byHand ?? polygon(line, false)),
         fill: 'none',
         stroke: color,
         'stroke-width': width,
         'stroke-linejoin': 'round',
-        // Round caps turn the near-zero dashes of a dotted line into dots.
-        'stroke-linecap': connector.dash === 'dotted' ? 'round' : null,
+        // Round caps turn the near-zero dashes of a dotted line into dots, and end a solid stroke of the pen.
+        'stroke-linecap': connector.dash === 'dotted' || (byHand && connector.dash === 'solid') ? 'round' : null,
         'stroke-dasharray': dash ? dash.map((n) => fmt(n)).join(' ') : null,
       })}/>`,
     )
   }
-  const start = headPath(connector.startHead, points[0], connector.startFacing ?? directions.start, width)
-  const end = headPath(connector.endHead, points[points.length - 1], connector.endFacing ?? directions.end, width)
-  if (start) out.push(`  <path${attrs({ d: toSvgPath(start), fill: color })}/>`)
-  if (end) out.push(`  <path${attrs({ d: toSvgPath(end), fill: color })}/>`)
+  const start = openStart ?? headPath(connector.startHead, points[0], connector.startFacing ?? directions.start, width)
+  const end = openEnd ?? headPath(connector.endHead, points[points.length - 1], connector.endFacing ?? directions.end, width)
+  for (const head of [start, end]) {
+    if (!head) continue
+    const open = head === openStart || head === openEnd
+    out.push(`  <path${attrs(open ? { d: toSvgPath(head), fill: 'none', stroke: color, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } : { d: toSvgPath(head), fill: color })}/>`)
+  }
   out.push('</g>')
   return out
 }

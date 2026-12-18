@@ -21,6 +21,7 @@ import { EdgeLine } from './EdgeLine'
 import type { EdgeLineTie } from './EdgeLine'
 import type { EdgeFade } from './fade'
 import { glowShown, settleGlow } from './glow'
+import { headsByHand, linePasses, linePieces } from './byHand'
 import { layoutEdge } from './layout'
 import { LoopSign } from './LoopSign'
 import { halfShownHandlers, useHalfShownPointed } from './halfShownPointer'
@@ -321,15 +322,19 @@ function ShownEdge({
   const halfWidth = block ? block.width / 2 + EDGE_LABEL.padX : 0
   const halfHeight = block ? block.height / 2 + EDGE_LABEL.padY : 0
 
+  // Under a set that draws lines by hand the line is the pen's, once or twice over (src/freehand/on.ts).
+  const byHand = useDoc((s) => linePasses(s.doc))
+  const openHeads = useDoc((s) => headsByHand(s.doc))
+  const pieces = useDoc((s) => linePieces(s.doc, id))
   // Only what shapes the geometry is passed on, so recolouring a connector does not rebuild it.
   const layout = useMemo(
     () =>
       layoutEdge(
         route,
         { width, dash, arrowStart, arrowEnd },
-        { sheets, label: halfWidth > 0 ? { halfWidth, halfHeight } : null, reveal: departing ? 1 : reveal, half },
+        { sheets, label: halfWidth > 0 ? { halfWidth, halfHeight } : null, reveal: departing ? 1 : reveal, half, ...(byHand ? { byHand, openHeads, pieces } : {}) },
       ),
-    [route, width, dash, arrowStart, arrowEnd, sheets, halfWidth, halfHeight, reveal, departing, half],
+    [route, width, dash, arrowStart, arrowEnd, sheets, halfWidth, halfHeight, reveal, departing, half, byHand, openHeads, pieces],
   )
   // The head of an end that is not shown, and a label on a line that fades, are as faint as the layout says.
   const flightFade = useMemo<EdgeFade>(() => ({ ...lineFade, presence: () => HEAD_IN_FLIGHT }), [lineFade])

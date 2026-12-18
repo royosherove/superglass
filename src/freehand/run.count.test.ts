@@ -64,7 +64,7 @@ describe('what the lines of connectors by hand cost', () => {
         expect([length, pass, cost.generators, cost.taken]).toEqual([length, pass, 64, 64])
       }
     }
-    expect(costOf(() => piecesOf(1, 100_000, 1)).counted).toBe(4_096)
+    expect(costOf(() => piecesOf(1, 100_000, 1)).counted).toBe(384)
   })
 
   it('is the two knots that a trimmed line stands between', () => {

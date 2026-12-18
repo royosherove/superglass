@@ -1,8 +1,10 @@
+import { dashesRound } from '../../freehand/dashes'
 import { freehandLoad, freehandPlan, lineByHand } from '../../freehand/on'
 import { freehandOutline } from '../../freehand/outline'
 import { strokesOf } from '../../freehand/pieces'
 import { bodyOutlines, outlineHeight } from '../../geometry/shapes3d'
 import { strokeRibbon } from '../../geometry/strokeRibbon'
+import { NO_ZONE_WALLS, zoneDashLengths, zoneDashThick } from '../../geometry/zoneWall'
 import type { StrokeRibbon } from '../../geometry/strokeRibbon'
 import type { ArchDocument, ID, ShapeDash, ShapeKind, Size3 } from '../../model/types'
 
@@ -32,24 +34,48 @@ export function keepsDetails(kind: ShapeKind): boolean {
 /** How often the outline of a shape is drawn by hand: nought where it is exact. */
 export type OutlinePasses = 0 | 1 | 2
 
-/** How often the outline of a shape of that kind, with the dash it says, is drawn by hand in a drawing (src/freehand/on.ts says so). */
+/**
+ * How often the outline of a shape of that kind is drawn by hand in a drawing (src/freehand/on.ts says so). A
+ * line in dashes is drawn once where it is drawn by hand: a second pass would fill the gaps of the first.
+ */
 export function outlinePasses(doc: Pick<ArchDocument, 'settings' | 'nodes' | 'edges'>, kind: ShapeKind, dash?: ShapeDash): OutlinePasses {
   const plan = freehandPlan(doc.settings, freehandLoad(doc))
-  return plan !== null && lineByHand(plan, kind, dash) ? plan.passes : 0
+  if (plan === null || !lineByHand(plan, kind, dash)) return 0
+  return dash ? 1 : plan.passes
+}
+
+/** The dashes of a line by hand: how wide the line is, how long a dash is as it is seen, and the gap after it. */
+export interface DashesByHand {
+  wide: number
+  ink: number
+  gap: number
+}
+
+/**
+ * The frame of a zone that says a dash, where the pen draws it: as wide as the exact frame of today (the kerb
+ * of a walled zone; the zone's own line with walls not shown), in the pattern of that frame.
+ */
+export function zoneDashesByHand(size: Size3, strokeWidth: number, walls: number, dash: ShapeDash): DashesByHand {
+  const wide = walls > NO_ZONE_WALLS ? zoneDashThick(size, strokeWidth, walls) : strokeWidth
+  return { wide, ...zoneDashLengths(wide, dash) }
 }
 
 /**
  * The line by hand round a shape as one flat ribbon, `strokeWidth` wide, a hair above its top edge. `size` is
  * what the outline of the shape is traced by: a zone's with its wall, so that its line lies on the wall's top.
+ * With `dashes` the line is cut into dashes that are seen `ink` long with `gap` between them, once round: a
+ * line in dashes ends where it began, and no dash lies doubled.
  *
  * Nothing where there is no line to draw by hand: a width of nought, a size that is no size, a pen or a ribbon
  * that gives nothing. Who draws the shape then draws its exact border, or none.
  */
-export function outlineByHand(id: ID, kind: ShapeKind, size: Size3, strokeWidth: number, passes: 1 | 2): StrokeRibbon | null {
+export function outlineByHand(id: ID, kind: ShapeKind, size: Size3, strokeWidth: number, passes: 1 | 2, dashes?: Pick<DashesByHand, 'ink' | 'gap'>): StrokeRibbon | null {
   const { width, depth } = size
   // A line of no width is no line; a size that is no size has no ring: the geometry would draw one of its own smallest.
   if (!(strokeWidth > 0 && width > 0 && depth > 0 && Number.isFinite(width + depth))) return null
-  const strokes = strokesOf(freehandOutline(id, bodyOutlines(kind, width, depth), passes))
+  const whole = strokesOf(freehandOutline(id, bodyOutlines(kind, width, depth), passes))
+  // The two ends of a piece of ribbon are half its width longer: a dash is cut that much shorter, and is seen as long as asked.
+  const strokes = dashes ? dashesRound(whole, dashes.ink, dashes.gap, strokeWidth) : whole
   const ribbon = strokeRibbon(strokes, strokeWidth, outlineHeight(kind, size) + LINE_LIFT)
   return ribbon.indices.length > 0 ? ribbon : null
 }

@@ -5,8 +5,11 @@ import { chance, seedOf, wave } from './seed'
 /** The most knots of one pass over a way: beyond them the step widens. A bound, not a number of the look. */
 const MOST_KNOTS = 64
 
-/** The most pieces that a way is cut into beyond its samples: beyond them the piece widens. A bound too. */
-const MOST_PIECES = 4_096
+/**
+ * The most pieces that a way is cut into beyond its samples: six for each of the most knots, which is what every
+ * shorter line has, so beyond them the piece widens and the look stays. A bound too.
+ */
+export const MOST_PIECES = MOST_KNOTS * 6
 
 /** A stretch that is shorter than this as seen from above stands on end. */
 const ON_END = 1e-6
@@ -83,9 +86,10 @@ function pushOfKnot(number: number, pass: 1 | 2, wayAbove: number): number {
 /**
  * The push at a place along a way as seen from above. A knot stands at every step and has a push of its own,
  * by the seed of its number alone, so a place has the same push whoever asks; a knot is made when a place
- * between it and its neighbour is asked, and once. Both passes have their knots at the same places.
+ * between it and its neighbour is asked, and once. Both passes have their knots at the same places. The push
+ * rises from nought at `calmFrom` and is nought again at `calmTo`, two places along the way as seen from above.
  */
-function pushAlong(id: string, pass: 1 | 2, wayAbove: number): (above: number) => number {
+function pushAlong(id: string, pass: 1 | 2, wayAbove: number, calmFrom: number, calmTo: number): (above: number) => number {
   const step = Math.max(FREEHAND.runStep, wayAbove / MOST_KNOTS)
   const made = new Map<number, number>()
   const knot = (k: number): number => {
@@ -97,7 +101,7 @@ function pushAlong(id: string, pass: 1 | 2, wayAbove: number): (above: number) =
     return push
   }
   return (above) => {
-    const rise = eased(Math.min(above, wayAbove - above) / FREEHAND.runRise)
+    const rise = eased(Math.min(above - calmFrom, calmTo - above) / FREEHAND.runRise)
     if (rise === 0) return 0
     const steps = above / step
     const k = Math.min(MOST_KNOTS - 1, Math.max(0, Math.floor(steps)))
@@ -105,6 +109,16 @@ function pushAlong(id: string, pass: 1 | 2, wayAbove: number): (above: number) =
     const held = share === 0 || k === MOST_KNOTS - 1
     return (held ? knot(k) : knot(k) + (knot(k + 1) - knot(k)) * share) * rise
   }
+}
+
+/** How far along the way as seen from above a station of it in space lies. */
+function aboveAt({ stations, above }: MeasuredWay, station: number): number {
+  const last = stations.length - 1
+  if (!(station > 0)) return 0
+  if (!(station < stations[last])) return above[last]
+  let stretch = 0
+  while (stations[stretch + 1] < station) stretch++
+  return above[stretch] + (above[stretch + 1] - above[stretch]) * ((station - stations[stretch]) / (stations[stretch + 1] - stations[stretch]))
 }
 
 /** The side to which a sample of a way is pushed: between two level stretches the middle of their two sides, beside a stretch on end the side of that stretch. */
@@ -117,20 +131,33 @@ function sideAtSample(way: MeasuredWay, sample: number): [number, number] {
   return way.onEnd[before] || length < ON_END ? [way.acrossX[before], way.acrossZ[before]] : [x / length, z / length]
 }
 
+/** How far from the first and from the last sample of a way its line by hand has no push. */
+export type StillEnds = readonly [first: number, last: number]
+
+const NO_STILL_END: StillEnds = [0, 0]
+
 /**
  * The line of a connector as a hand draws it. The route stays exact: `way` is its line from its first sample,
  * `from` and `to` are stations along it in space, and what comes back is the way between them, each point moved
  * across the way as seen from above (its height stays) by the push at its place, never further than
  * `FREEHAND.runAmp`, and in the second pass never further than `FREEHAND.runApart` of that from the first. The push is nought at the two ends of the whole way. A stretch on end stays straight.
  *
+ * `still` is how far from its first and from its last sample the line has no push at all: as far as a head
+ * reaches there that the pen does not draw, so that the line meets such a head on its axis. The push rises from
+ * nought where that ends; the knots and their pushes stay, so every point further along is the same point.
+ *
  * Every stretch is cut into equal pieces, none longer than `FREEHAND.runPiece`, counted from its own first
  * sample: so the points between `from` and `to` are the same points whatever `from` and `to` are, and a line
  * that is trimmed or that grows keeps its wobble.
  *
+ * `most` is how many pieces the whole way may be cut into beyond its samples, where the drawing allows fewer
+ * than the pen's own most (src/freehand/on.ts): the piece then widens, and the knots and their pushes stay.
+ *
  * A way of under two points, or a number that is not finite: the way as it was handed in, whole. `to` at or
- * before `from`: no point. A station that is a hair off a sample is read as that sample.
+ * before `from`: no point. A station that is a hair off a sample is read as that sample. A length of `still`
+ * that is no number or under nought is nought.
  */
-export function freehandRun(id: string, way: readonly Vec3[], from: number, to: number, pass: 1 | 2): Vec3[] {
+export function freehandRun(id: string, way: readonly Vec3[], from: number, to: number, pass: 1 | 2, most = MOST_PIECES, still: StillEnds = NO_STILL_END): Vec3[] {
   const clean = (): Vec3[] => way.map((point) => ({ x: point.x, y: point.y, z: point.z }))
   const finite = [from, to].every(Number.isFinite) && way.every((point) => [point.x, point.y, point.z].every(Number.isFinite))
   if (way.length < 2 || !finite) return clean()
@@ -141,8 +168,9 @@ export function freehandRun(id: string, way: readonly Vec3[], from: number, to: 
   const [lo, hi] = [Math.max(0, from), Math.min(length, to)]
   if (!(hi - lo > SAME_STATION)) return []
 
-  const pushAt = pushAlong(id, pass, above[above.length - 1])
-  const piece = Math.max(FREEHAND.runPiece, length / MOST_PIECES)
+  const [stillFirst, stillLast] = still.map((reach) => (reach > 0 ? reach : 0))
+  const pushAt = pushAlong(id, pass, above[above.length - 1], aboveAt(measured, stillFirst), aboveAt(measured, length - stillLast))
+  const piece = Math.max(FREEHAND.runPiece, length / (most >= 1 ? Math.min(most, MOST_PIECES) : MOST_PIECES))
   const atSample = (sample: number): Vec3 => {
     const [sideX, sideZ] = sideAtSample(measured, sample)
     const push = pushAt(above[sample])

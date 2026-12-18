@@ -33,7 +33,7 @@ const MANIFEST = {
   format: `${TECH.fileMark.written}-pack`,
   version: 1,
   name: 'Hand-drawn',
-  about: 'Drawn by hand: pictures and the outlines of shapes.',
+  about: 'Drawn by hand: pictures, shapes and connectors.',
   release: '1.0.0',
   brings: { iconSet: { contract: 1, order: 8, lines: 'freehand' } },
 }

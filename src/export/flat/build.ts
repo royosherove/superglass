@@ -4,9 +4,10 @@ import { drawnHere } from '../../art/drawn'
 import type { Hears } from '../../art/drawn'
 import { bodyPicture } from './solid'
 import { lineColor } from '../../freehand/ink'
-import { freehandLoad, freehandPlan } from '../../freehand/on'
+import { byHand, freehandLoad, freehandPlan, mostPieces } from '../../freehand/on'
 import type { FreehandPlan } from '../../freehand/on'
 import { nodeFootprint, pointInOutline } from '../../geometry/outline'
+import { measurePath } from '../../geometry/path'
 import { exactRoutes } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { zoneDashPaint, zoneWallStrength } from '../../geometry/zoneWall'
@@ -18,6 +19,7 @@ import { halfShownEdges } from '../../model/halfShown'
 import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../../model/textSize'
 import { unrotateLocal } from '../../model/geometry'
 import type { ArchDocument, Color, EdgeItem, ID, Layer, NodeItem, ShapeKind, SubDiagram } from '../../model/types'
+import { stillEnds } from '../../scene/edges/layout'
 import { EDGE_LABEL } from '../../scene/edges/look'
 import { homeLoopTextSize } from '../../scene/homeLoops/labelPlace'
 import { artFaceSpot, nameOnStage, standingFaceSpot, standingSize } from '../../scene/nodes/labelLayout'
@@ -324,7 +326,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   const dashes = isZone && style.dash ? zoneDashes(width, depth, style.strokeWidth, style.dash) : undefined
   // A shape with a body of its own brings `solid`, the picture of its front (flat/solid.ts): no block is drawn under it.
   const strokeWidth = node.kind === 'text' || art || solid || dashes ? 0 : style.strokeWidth
-  const stroke = strokeWidth > 0 ? lineColor(node, inkBackground, lineByHandInFlat(plan, node.kind, style.dash)) : null
+  const stroke = strokeWidth > 0 ? lineColor(node, inkBackground, lineByHandInFlat(plan, node.kind)) : null
   const { opacity } = style
   // A link to a diagram that is not there (any more) is no diagram inside.
   const diagram = typeof node.explodesTo === 'string' && Object.hasOwn(diagrams, node.explodesTo) ? diagrams[node.explodesTo] : null
@@ -374,7 +376,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
     fillOpacity: isZone ? opacity : 1,
     ...(dashes && { dash: dashes.dash }),
     // Under a set that draws lines by hand, the outline is the pen's (flat/freehand.ts).
-    parts: partsByHand(parts, { id: node.id, kind: node.kind, width, depth }, plan),
+    parts: partsByHand(parts, { id: node.id, kind: node.kind, width, depth, dash: dashes?.dash }, plan),
     image: picture ? buildPicture(node, picture) : solid,
     art,
     label: shapeLabel(node, inkBackground, art),
@@ -492,7 +494,7 @@ function connectorLabel(text: string, anchor: Pt, edge: EdgeItem, inkBackground:
   return lineLabel(text, anchor, color, plate, fontSize)
 }
 
-function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, route: RoutedEdge, inkBackground: Color, fontSize: number): FlatConnector | null {
+function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, route: RoutedEdge, inkBackground: Color, fontSize: number, plan: FreehandPlan | null): FlatConnector | null {
   const drawn = planPolyline(route.samples)
   if (drawn.length < 2 || polylineLength(drawn) < MIN_VISIBLE_LENGTH) return null
   const visible = betweenOutlines(drawn, source, target)
@@ -510,7 +512,9 @@ function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, rout
 
   // The sign stands where the stage shows it: on the line as the router drew it, measured from the shape's middle.
   const sign = loopSign(edge, route.samples, source.position, inkBackground)
-  return { ...connectorLook(edge, source, target, inkBackground), points, ...barFacings(edge.style, source, target, points), label, ...(sign && { sign }) }
+  // Where the drawing's lines are by hand the connector says what the pen needs; the writer asks the pen for what it writes.
+  const pen = plan !== null && byHand(plan, 'connector') ? { byHand: { way: route.samples, passes: plan.passes, pieces: mostPieces(edge, { [source.id]: source, [target.id]: target }), still: stillEnds(measurePath(route.samples), edge.style, byHand(plan, 'head') && edge.style.dash === 'solid'), ...(byHand(plan, 'head') && { heads: true as const }) } } : null
+  return { ...connectorLook(edge, source, target, inkBackground), points, ...pen, ...barFacings(edge.style, source, target, points), label, ...(sign && { sign }) }
 }
 
 /** The name of a layer on a page: what the title of the page of that layer says. */
@@ -678,7 +682,7 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
     if (!source || !target || !route) continue
     const sound = soundEdge(edge)
     const fontSize = connectorTextSize(edge, doc.settings)
-    const connector = buildConnector(sound, source, target, route, inkBackground, fontSize)
+    const connector = buildConnector(sound, source, target, route, inkBackground, fontSize, plan)
     if (shownEnd) {
       // It lies with the layer of the shape that is drawn. The page grows for it, where the stage's fit does not:
       // a page that is printed or sent shows the fade whole, not a stub that runs into its edge.

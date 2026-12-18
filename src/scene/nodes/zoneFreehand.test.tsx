@@ -31,14 +31,14 @@ import { lineColor } from '../../freehand/ink'
 import { freehandSet } from '../../freehand/on'
 import { nodeParts } from '../../geometry/shapes3d'
 import type { BodyPart } from '../../geometry/shapes3d'
-import { ZONE_WALL, zoneWallTop } from '../../geometry/zoneWall'
+import { NO_ZONE_WALLS, ZONE_WALL, zoneDashPaint, zoneWallTop } from '../../geometry/zoneWall'
 import { hoverColor, selectionColor } from '../../model/colors'
 import { createDocument, createNode } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { chooseZoneWalls, resetZoneWalls, zoneWallsInUse } from '../../ui/settings/zoneWallChoices'
-import { LINE_BY_HAND, LINE_LIFT } from './freehandLine'
+import { LINE_BY_HAND, LINE_LIFT, outlineByHand, zoneDashesByHand } from './freehandLine'
 import { closeStage, frame, mount, node, openStage, shape } from './ringStage.testkit'
 
 /** A zone of 460 by 300 with a zone in it, a zone with no line and a zone that says a dash. */
@@ -158,13 +158,44 @@ describe('a zone under a set that draws lines by hand', () => {
     expect(pen.asked).toBe(1)
   })
 
-  it('that says a dash keeps its exact dashes and wears no line by hand; a zone with a line of nought wears none either', () => {
-    mount(['frame', 'bare'])
-    const before = [body('frame', 2), body('bare', 0)]
-    expect(before[0].map(([part]) => part)).toEqual(['fill', 'trim'])
+  it('that says a dash wears ONE pass of the pen in dashes on its floor, flat in the paint of its exact dashes: its floor as it was, no kerb and no wall', () => {
+    mount(['frame'])
+    const before = body('frame', 2)
+    expect(before.map(([part]) => part)).toEqual(['fill', 'trim'])
+    const [, dashColour, dashStrength] = before[1]
     byHand()
-    expect([lineOf('frame'), lineOf('bare')]).toEqual([undefined, undefined])
-    expect([body('frame', 2), body('bare', 0)]).toEqual(before)
+    const floor = nodeParts('zone', node('frame').size, 0, NO_ZONE_WALLS)
+    const drawn = (shape('frame').children as Mesh[]).filter((mesh) => mesh.isMesh && mesh.name === '' && mesh.visible)
+    expect(drawn.map((mesh) => mesh.geometry)).toEqual([floor.fill])
+    const fill = drawn[0].material as MeshStandardMaterial
+    expect([`#${fill.color.getHexString()}`, round(fill.opacity), fill.depthWrite, round(drawn[0].renderOrder)]).toEqual(before[0].slice(1))
+    expect(heightsOf('frame')).toEqual([Math.fround(node('frame').size.height + LINE_LIFT)])
+    expect(paintOf('frame')).toEqual({ material: 'MeshBasicMaterial', color: dashColour, opacity: dashStrength, transparent: true, depthWrite: false, order: ZONE_WALL.orderLine })
+    expect(zoneDashPaint(node('frame').style.fill, node('frame').style.opacity, useDoc.getState().doc.settings.background)).toMatchObject({ color: dashColour, strength: dashStrength })
+    // One pass, in more pieces than a whole line has strokes: the gaps are cut out of it.
+    expect(pen.asked).toBe(1)
+    const { width, depth } = node('frame').size
+    const whole = outlineByHand('frame', 'zone', node('frame').size, 6, 1)!
+    const line = lineOf('frame')!.geometry
+    expect(line.getIndex()!.count).toBeLessThan(whole.indices.length)
+    expect(Array.from(line.getAttribute('position').array)).toEqual(Array.from(outlineByHand('frame', 'zone', { width, depth, height: node('frame').size.height }, 6, 1, zoneDashesByHand(node('frame').size, 2, zoneWallsInUse(), 'dashed'))!.positions))
+  })
+
+  it('that says a dash, with walls not shown, wears its dashes as wide as its own line, in the colour of a line by hand, whole', () => {
+    act(() => chooseZoneWalls('shown', 'never'))
+    mount(['frame'])
+    byHand()
+    const ink = lineColor(node('frame'), useDoc.getState().doc.settings.background, true)
+    expect(paintOf('frame')).toEqual({ material: 'MeshStandardMaterial', color: ink, opacity: 1, transparent: false, depthWrite: true, order: 0 })
+    expect(Array.from(lineOf('frame')!.geometry.getAttribute('position').array)).toEqual(Array.from(outlineByHand('frame', 'zone', node('frame').size, 2, 1, zoneDashesByHand(node('frame').size, 2, NO_ZONE_WALLS, 'dashed'))!.positions))
+  })
+
+  it('with a line of nought wears no line by hand, and its body is as it was', () => {
+    mount(['bare'])
+    const before = body('bare', 0)
+    byHand()
+    expect(lineOf('bare')).toBeUndefined()
+    expect(body('bare', 0)).toEqual(before)
     expect(pen.asked).toBe(0)
   })
 })

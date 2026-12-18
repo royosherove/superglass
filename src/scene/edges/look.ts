@@ -43,6 +43,11 @@ export const MIN_LINE_PX = 1.15
 export const THIN_LINE_PX = 0.7
 /** Arrowheads never get shorter on screen than this many pixels. */
 export const MIN_HEAD_PX = 5
+/**
+ * An arrowhead by hand is its two strokes from this many pixels of length on the screen. Shorter, the strokes
+ * run into one blot, and the solid head is drawn over them, as for every other line.
+ */
+export const OPEN_HEAD_PX = 7
 
 /**
  * The least width a line of `width` (world units) is drawn at, in pixels of the screen.
