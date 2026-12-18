@@ -19,7 +19,7 @@ import { parseDocument, serializeDocument } from './validate'
 /**
  * The shapes of the pack "Network" (builtin/network): the devices of a computer network, from a router and a
  * switch to a server, and three zones for a site, a rack and a VLAN. Icon tiles draws each device with a tile of
- * its own; the seven other sets show the picture of the built-in shape it is most like. A zone has no picture and
+ * its own; the other sets show the picture of the built-in shape it is most like. A zone has no picture and
  * looks the same in every icon set. No name, no hint and no word says a maker of network gear.
  */
 const device = (part: string, name: string, kind: string, fill: string, sign: string, wears: string) => ({ id: `net-${part}`, name, kind, fill, sign, wears })
@@ -112,7 +112,7 @@ describe('how a device of the pack "Network" is drawn', () => {
     }
   })
 
-  it('wears, in each of the seven other sets, that set’s picture of the built-in shape it is most like', () => {
+  it('wears, in each of the other sets, that set’s picture of the built-in shape it is most like', () => {
     expect(others).toHaveLength(7)
     for (const { id, wears } of DEVICES) {
       expect(wearsPictureOf(id), id).toBe(wears)

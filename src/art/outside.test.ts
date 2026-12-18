@@ -25,6 +25,7 @@ import {
   packPictureId,
   themeArtId,
 } from './registry'
+import { SHIPPED_SETS } from './shippedSets'
 import { picturesShownBy, picturesShownByAll } from './testing/setSizes'
 
 /**
@@ -313,12 +314,10 @@ describe('a set from outside at rest: given back while the app runs, what it sai
   })
 })
 
-describe('the eight sets come in through the same call', () => {
-  it('and the list is to the letter what it was: the eight in the manifests\' order, Classic last', () => {
-    expect(shapeThemes().map((theme) => theme.id)).toEqual(['tiles', 'notation', 'schematic', 'slate', 'pictograms', 'factory-floor', 'silhouettes', 'hand-drawn', 'classic'])
-    expect(shapeThemes().map((theme) => theme.name)).toEqual([
-      'Icon tiles', 'Notation', 'Schematic', 'Slate', 'Pictograms', 'Factory floor', 'Silhouettes', 'Hand-drawn', 'Classic shapes',
-    ])
+describe('the shipped sets come in through the same call', () => {
+  it('and the list is the shipped sets in the manifests\' order, Classic last', () => {
+    expect(shapeThemes().map((theme) => theme.id)).toEqual([...SHIPPED_SETS.map((set) => set.id), 'classic'])
+    expect(shapeThemes().map((theme) => theme.name)).toEqual([...SHIPPED_SETS.map((set) => set.name), 'Classic shapes'])
     // Icon tiles holds more files than every other set; four of a set's are never shown (AWS's own picture is drawn in their place).
     const ids = packArtIds()
     for (const theme of shapeThemes().slice(0, -1)) expect(ids.filter((id) => id.startsWith(`${theme.id}/`)), theme.id).toHaveLength(picturesShownBy(theme.id))

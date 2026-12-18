@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A diagram opens when one of its pictures has an element named `constructor`. The element is left out of the
+  picture, like any element the picture format does not have.
 - A new icon set, Hand-drawn: concept shapes as pale pictures with wobbly pen lines. It is in the list wherever
   you choose an icon set.
 - An agent makes a Sankey diagram in one operation. `setSankey` takes links (`from`, `to`, `value`) and lays a

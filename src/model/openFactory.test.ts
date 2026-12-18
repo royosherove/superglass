@@ -22,7 +22,7 @@ import { parseDocument, serializeDocument } from './validate'
  * The shapes of the pack "Open Factory Spec" (builtin/open-factory): the parts of a software factory in the
  * words of that spec. A card for the factory itself; a blueprint from Start through stages and human gates to
  * End; the foreman and the workers who do the stages; what starts work, where it runs and who judges it. Icon
- * tiles draws each with a tile of its own; the seven other sets show the picture of the built-in shape it is
+ * tiles draws each with a tile of its own; the other sets show the picture of the built-in shape it is
  * most like.
  */
 const shape = (part: string, name: string, label: string, kind: string, fill: string, sign: string, wears: string) => ({ id: `open-factory-${part}`, name, label, kind, fill, sign, wears })
@@ -106,7 +106,7 @@ describe('how a shape of the Open Factory Spec is drawn', () => {
     }
   })
 
-  it('wears, in each of the seven other sets, that set\'s picture of the built-in shape it is most like', () => {
+  it('wears, in each of the other sets, that set\'s picture of the built-in shape it is most like', () => {
     expect(others).toHaveLength(7)
     for (const { id, wears } of SHAPES) {
       expect(wearsPictureOf(id), id).toBe(wears)

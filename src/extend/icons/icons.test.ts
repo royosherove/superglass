@@ -59,7 +59,7 @@ async function read(extension: unknown): Promise<Extension<IconsContent>> {
 }
 
 describe('the row of the kind', () => {
-  it('names the kind as the app\'s chrome does, and lists the seven sets and Classic shapes as built in', () => {
+  it('names the kind as the app\'s chrome does, and lists the shipped sets and Classic shapes as built in', () => {
     expect(iconsKind).toMatchObject({ id: 'icons', name: 'Icon set', plural: 'Icon sets', about: 'An icon set: pictures for the shapes.', contract: 1, keeps: 3, ask: 'make me a set of icons like ...' })
     expect(iconsKind.builtIn()).toEqual(shapeThemes().map(({ id, name }) => ({ id, name })))
     expect(BUILT_IN_SETS.at(-1)).toEqual({ id: 'classic', name: 'Classic shapes' })

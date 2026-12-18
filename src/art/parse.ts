@@ -300,7 +300,7 @@ export function readArtwork(text: string): ParsedArtwork {
   const refused = new Set<string>()
   for (const m of body.matchAll(/<([A-Za-z][A-Za-z0-9:-]*)\b([^<>]*?)\/?>/g)) {
     const tag = m[1].toLowerCase()
-    if (!(tag in GEOMETRY)) {
+    if (!Object.hasOwn(GEOMETRY, tag)) {
       if (tag !== 'svg') refused.add(tag)
       continue
     }

@@ -15,7 +15,7 @@ import type { ConceptSpec } from './defaults'
  * The first shapes of the pack "Abstract bindings" (builtin/abstract): the parts of a software factory with no
  * product named. A card "Definition", a plain "Slot", seven stations and five gates. Orange is the line, where
  * work moves: a rounded square is a station, a diamond a gate. Icon tiles draws each with a tile of its own;
- * the seven other sets show the picture of the built-in shape it is most like.
+ * the other sets show the picture of the built-in shape it is most like.
  */
 const YELLOW = '#ffd23f'
 const SMOKE = '#dfe5ee'
@@ -119,7 +119,7 @@ describe('how an abstract binding is drawn', () => {
     expect(SIGNS[id]?.glyph).toBe(sign)
   })
 
-  it('wears, in each of the seven other sets, that set\'s picture of the built-in shape it is most like', () => {
+  it('wears, in each of the other sets, that set\'s picture of the built-in shape it is most like', () => {
     expect(others).toHaveLength(7)
     for (const { id, wears } of SHAPES) {
       expect(wearsPictureOf(id), id).toBe(wears)

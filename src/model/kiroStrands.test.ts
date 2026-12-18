@@ -5,7 +5,7 @@ import { conceptById, SHIPPED_PACKS } from './defaults'
 /**
  * The interfaces of Kiro and the products of Strands, as their own sites name them (kiro.dev, strandsagents.com),
  * are shapes of the catalogue. Each stands in the group of the concept it is most like, with that concept's kind
- * and size. Icon tiles has drawn a picture for each; in the seven other sets each wears the picture of that
+ * and size. Icon tiles has drawn a picture for each; in the other sets each wears the picture of that
  * concept (src/art/wears.ts).
  */
 const SHAPES: Record<string, { name: string; like: string }> = {
@@ -53,7 +53,7 @@ describe('the shapes of Kiro and Strands', () => {
 })
 
 describe('the pictures of the shapes of Kiro and Strands', () => {
-  it('are their own in Icon tiles, each in its shape\'s colour, and in the seven other sets the set\'s picture of the concept each is most like', () => {
+  it('are their own in Icon tiles, each in its shape\'s colour, and in the other sets the set\'s picture of the concept each is most like', () => {
     expect(SETS).toHaveLength(8)
     for (const set of SETS) {
       for (const id of DRAWN) {

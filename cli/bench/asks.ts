@@ -147,7 +147,7 @@ function fileAsk(written: unknown, source: string): Ask {
 
 /** The asks `--asks` names: one of the tables by its name, else a file of asks. */
 export async function readAsks(written: string, io: Io): Promise<{ table: string; asks: readonly Ask[] }> {
-  if (written in ASK_TABLES) return { table: written, asks: ASK_TABLES[written as keyof typeof ASK_TABLES] }
+  if (Object.hasOwn(ASK_TABLES, written)) return { table: written, asks: ASK_TABLES[written as keyof typeof ASK_TABLES] }
   const file = path.resolve(io.cwd, expandHome(written, io.home))
   let text: string
   try {

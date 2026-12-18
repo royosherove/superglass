@@ -1,0 +1,312 @@
+import { describe, expect, it, vi } from 'vitest'
+import { FREEHAND_FULL, freehandLoad } from '../../freehand/on'
+import { freehandOutline } from '../../freehand/outline'
+import { bodyOutlines } from '../../geometry/shapes3d'
+import { CLASSIC_THEME } from '../../art/registry'
+import { createDocument, createNode } from '../../model/defaults'
+import type { ArchDocument, NodeItem, ShapeKind } from '../../model/types'
+import { renderSvg } from '../svg'
+import { buildFlatDiagram, shapeExtent } from './build'
+import { cubicsPath, FREEHAND_ROLE, partsByHand } from './freehand'
+import { pathBox, toSvgPath } from './path'
+import type { FlatPart, FlatShape } from './types'
+
+/*
+ * The outlines of shapes as a hand draws them, in the flat drawing that the SVG and the PDF are written from.
+ */
+
+// A stand-in of the shipped sets: Quill says that its lines are drawn by hand. No set of the build says it yet.
+const QUILL = 'quill'
+vi.mock('../../art/shippedSets', async (original) => ({ ...(await original<typeof import('../../art/shippedSets')>()), FREEHAND_SETS: new Set(['quill']) }))
+
+// The line of a zone is not by hand yet: the rows of a zone turn it on for themselves.
+const zoneByHand = vi.hoisted(() => ({ on: false }))
+vi.mock('../../freehand/on', async (original) => {
+  const real = await original<typeof import('../../freehand/on')>()
+  const byHand: typeof real.byHand = (plan, part, kind) => (zoneByHand.on && part === 'zone' ? plan !== null : real.byHand(plan, part, kind))
+  return { ...real, byHand }
+})
+
+/** The kinds whose border is drawn by hand, each at a usual size. */
+const OUTLINED: ReadonlyArray<readonly [ShapeKind, number, number]> = [
+  ['box', 160, 64],
+  ['roundedBox', 160, 64],
+  ['diamond', 150, 96],
+  ['ellipse', 160, 80],
+  ['hexagon', 170, 72],
+  ['parallelogram', 160, 64],
+  ['cloud', 160, 80],
+]
+
+function shapeOf(id: string, kind: ShapeKind, width: number, depth: number, more: Partial<NodeItem> = {}): NodeItem {
+  const node = createNode({ id, kind, layerId: 'layer', label: '' })
+  return { ...node, size: { ...node.size, width, depth }, ...more }
+}
+
+/** A drawing of those shapes on one layer, under the stand-in set or under another. */
+function drawing(nodes: readonly NodeItem[], theme = QUILL): ArchDocument {
+  const doc = createDocument('By hand')
+  doc.settings.shapeTheme = theme
+  doc.layers[0] = { ...doc.layers[0], id: 'layer' }
+  for (const node of nodes) doc.nodes[node.id] = node
+  return doc
+}
+
+const shapesOf = (doc: ArchDocument, options?: Parameters<typeof buildFlatDiagram>[1]): FlatShape[] => buildFlatDiagram(doc, options).layers.flatMap((layer) => layer.shapes)
+const byHandOf = (shape: FlatShape): FlatPart[] => shape.parts.filter((part) => part.role === FREEHAND_ROLE)
+const cubicsOf = (part: FlatPart): number => part.path.filter((command) => command.op === 'C').length
+
+/** The cubics that a path of the file says, 8 numbers each, read back from its text. */
+function readBack(d: string): number[] {
+  const words = d.split(' ')
+  const cubics: number[] = []
+  let x = 0
+  let y = 0
+  for (let at = 0; at < words.length; ) {
+    const numbers = (count: number) => words.slice(at + 1, at + 1 + count).map(Number)
+    if (words[at] === 'M') {
+      ;[x, y] = numbers(2) as [number, number]
+      at += 3
+    } else if (words[at] === 'C') {
+      const six = numbers(6)
+      cubics.push(x, y, ...six)
+      ;[x, y] = six.slice(4) as [number, number]
+      at += 7
+    } else throw new Error(`a word that is no move and no curve: ${words[at]}`)
+  }
+  return cubics
+}
+
+/** The paths of one shape as the SVG writes them, each with its attributes. */
+function writtenPaths(svg: string, id: string): string[] {
+  const group = new RegExp(`<g [^>]*data-id="${id}"[^>]*>(.*?)\\n  </g>`, 's').exec(svg)?.[1] ?? svg.slice(svg.indexOf(`data-id="${id}"`))
+  return [...group.matchAll(/<path [^>]*\/>/g)].map((found) => found[0])
+}
+
+describe('the outline of a shape in the flat drawing, under a set that draws lines by hand', () => {
+  it.each(OUTLINED)('writes the line of a %s as the pen draws the ring of the stage, by the id of the shape, to the two decimals of the file', (kind, width, depth) => {
+    const doc = drawing([shapeOf('n-one', kind, width, depth)])
+    const paths = writtenPaths(renderSvg(doc).svg, 'n-one').filter((path) => path.includes('stroke-linecap="round"'))
+    expect(paths).toHaveLength(1)
+    const read = readBack(/ d="([^"]*)"/.exec(paths[0]!)![1]!)
+    const pen = freehandOutline('n-one', bodyOutlines(kind, width, depth), 2)
+    expect(pen.length).toBeGreaterThan(0)
+    expect(read).toHaveLength(pen.length)
+    let worst = 0
+    for (let at = 0; at < pen.length; at++) worst = Math.max(worst, Math.abs(read[at]! - pen[at]!))
+    expect(worst).toBeLessThan(0.01)
+  })
+
+  it.each(OUTLINED)('makes of the body of a %s its clean fill with no line, then the line with no fill, in the colour and the width of today', (kind, width, depth) => {
+    const node = shapeOf('n-one', kind, width, depth)
+    const [exact] = shapesOf(drawing([node], CLASSIC_THEME))
+    const [hand] = shapesOf(drawing([node]))
+    expect(exact!.parts).toHaveLength(1)
+    const body = exact!.parts[0]!
+    expect(body.stroke).not.toBeNull()
+    expect(hand!.parts).toEqual([
+      { ...body, stroke: null, strokeWidth: 0 },
+      { role: FREEHAND_ROLE, path: expect.any(Array), fill: null, stroke: body.stroke, strokeWidth: body.strokeWidth, dash: null },
+    ])
+    // What the shape says of itself is untouched: the line is the shape's.
+    expect({ ...hand!, parts: [] }).toEqual({ ...exact!, parts: [] })
+  })
+
+  it('writes round ends for the line by hand alone, and no fill', () => {
+    const svg = renderSvg(drawing([shapeOf('n-one', 'box', 160, 64)])).svg
+    const [fill, line] = writtenPaths(svg, 'n-one')
+    expect(fill).not.toContain('stroke')
+    expect(fill).toContain(`fill="${createNode({ kind: 'box', layerId: 'layer' }).style.fill}"`)
+    expect(line).toContain('fill="none"')
+    expect(line).toContain('stroke-linecap="round"')
+    expect(renderSvg(drawing([shapeOf('n-one', 'box', 160, 64)], CLASSIC_THEME)).svg).not.toContain('stroke-linecap="round"')
+  })
+
+  it('draws every line exact under a set that does not say so: the parts of today', () => {
+    const nodes = OUTLINED.map(([kind, width, depth], at) => shapeOf(`n-${at}`, kind, width, depth))
+    for (const shape of shapesOf(drawing(nodes, CLASSIC_THEME))) {
+      expect(byHandOf(shape)).toEqual([])
+      expect(shape.parts.every((part) => part.stroke !== null)).toBe(true)
+    }
+  })
+
+  it('draws every line exact for a writer that asks for exact lines, whatever the set', () => {
+    const nodes = OUTLINED.map(([kind, width, depth], at) => shapeOf(`n-${at}`, kind, width, depth))
+    expect(shapesOf(drawing(nodes), { lines: 'exact' })).toEqual(shapesOf(drawing(nodes, CLASSIC_THEME)))
+  })
+
+  it('keeps the line of a shape to the letter when the shape is moved and turned', () => {
+    const here = shapeOf('n-one', 'roundedBox', 160, 64)
+    const there = { ...here, position: { ...here.position, x: 733.3, z: -412.7 }, rotation: 37 }
+    expect(byHandOf(shapesOf(drawing([there]))[0]!)).toEqual(byHandOf(shapesOf(drawing([here]))[0]!))
+  })
+
+  it('gives another shape of the same kind and size another line', () => {
+    const [one, two] = shapesOf(drawing([shapeOf('n-one', 'box', 160, 64), shapeOf('n-two', 'box', 160, 64)]))
+    expect(byHandOf(one!)[0]!.path).not.toEqual(byHandOf(two!)[0]!.path)
+  })
+
+  const LEFT: ReadonlyArray<readonly [ShapeKind, string]> = [
+    ['cylinder', 'a can is a symbol of several parts'],
+    ['pipe', 'a pipe is a symbol of several parts'],
+    ['person', 'a figure is a symbol of several parts'],
+    ['actor', 'a figure is a symbol of several parts'],
+    ['note', 'its edge stays clean'],
+    ['text', 'it has no line'],
+    ['image', 'its card is not by hand yet'],
+  ]
+  it.each(LEFT)('leaves a %s as it is drawn today: %s', (kind) => {
+    const node = shapeOf('n-one', kind, 120, 90)
+    expect(shapesOf(drawing([node]))[0]!.parts).toEqual(shapesOf(drawing([node], CLASSIC_THEME))[0]!.parts)
+  })
+
+  it('makes no line by hand for a shape whose line has a width of nought', () => {
+    const node = shapeOf('n-one', 'box', 160, 64)
+    const none = { ...node, style: { ...node.style, strokeWidth: 0 } }
+    const [shape] = shapesOf(drawing([none]))
+    expect(byHandOf(shape!)).toEqual([])
+    expect(shape!.parts).toEqual(shapesOf(drawing([none], CLASSIC_THEME))[0]!.parts)
+  })
+
+  it('writes the line of a box of two passes in under 500 letters', () => {
+    const [shape] = shapesOf(drawing([shapeOf('n-one', 'box', 160, 64)]))
+    const line = byHandOf(shape!)[0]!
+    expect(cubicsOf(line)).toBe(8)
+    expect(toSvgPath(line.path).length).toBeLessThan(500)
+  })
+
+  it('counts the line by hand into the room that a shape takes on the page', () => {
+    const [shape] = shapesOf(drawing([shapeOf('n-one', 'box', 160, 64)]))
+    const line = pathBox(byHandOf(shape!)[0]!.path)!
+    const room = shapeExtent(shape!)
+    expect(room.minX).toBeLessThanOrEqual(shape!.cx + line.minX)
+    expect(room.maxX).toBeGreaterThanOrEqual(shape!.cx + line.maxX)
+    expect(room.minY).toBeLessThanOrEqual(shape!.cy + line.minY)
+    expect(room.maxY).toBeGreaterThanOrEqual(shape!.cy + line.maxY)
+    // The pen stays near the clean line: the room grows by a few units at the most.
+    expect(room.maxX - room.minX).toBeLessThan(160 + 12)
+  })
+})
+
+describe('the one plan of a drawing in the flat builder', () => {
+  it('draws every line twice in a drawing within the budget, and its first pass is the one pass of a heavier drawing', () => {
+    const one = shapeOf('n-one', 'box', 160, 64)
+    const light = drawing([one])
+    const heavy = drawing([one, ...Array.from({ length: FREEHAND_FULL / 8 }, (_, at) => shapeOf(`n-${at}`, 'box', 160, 64))])
+    expect(freehandLoad(light)).toBeLessThanOrEqual(FREEHAND_FULL)
+    expect(freehandLoad(heavy)).toBeGreaterThan(FREEHAND_FULL)
+    const twice = byHandOf(shapesOf(light)[0]!)[0]!.path
+    const once = byHandOf(shapesOf(heavy).find((shape) => shape.id === 'n-one')!)[0]!.path
+    expect(twice).toHaveLength(16)
+    expect(once).toEqual(twice.slice(0, 8))
+  })
+
+  it('makes exactly 80,000 cubics of 20,000 boxes, one pass each: the count is on the file, not on what is shown', () => {
+    const doc = drawing(Array.from({ length: 20_000 }, (_, at) => shapeOf(`n-${at}`, 'box', 160, 64, { position: { x: (at % 100) * 200, z: Math.floor(at / 100) * 100 } })))
+    let cubics = 0
+    let lines = 0
+    for (const shape of shapesOf(doc)) {
+      for (const line of byHandOf(shape)) {
+        lines += 1
+        cubics += cubicsOf(line)
+      }
+    }
+    expect(lines).toBe(20_000)
+    expect(cubics).toBe(80_000)
+    // Half of them shown: the half that is drawn has the one pass of the whole file.
+    const shown = shapesOf(doc, { shownNodeIds: Array.from({ length: 10_000 }, (_, at) => `n-${at}`) })
+    expect(shown).toHaveLength(10_000)
+    expect(shown.reduce((sum, shape) => sum + byHandOf(shape).reduce((of, line) => of + cubicsOf(line), 0), 0)).toBe(40_000)
+  })
+
+  // A side is one cubic a pass; a loop is 49 at the most (`LOOP.knotsMost` + 1 of src/freehand/loop.ts).
+  it.each([
+    ['box', 8],
+    ['roundedBox', 98],
+    ['ellipse', 98],
+    ['cloud', 98],
+  ] as const)('makes no more of a %s of 100,000 with a line 0.01 wide than of any other: %i cubics at the most, all of finite numbers', (kind, most) => {
+    const cubicsAt = (size: number) => {
+      const node = shapeOf('n-one', kind, size, size)
+      const [shape] = shapesOf(drawing([{ ...node, style: { ...node.style, strokeWidth: 0.01 } }]))
+      const [line] = byHandOf(shape!)
+      expect(line!.path.every((command) => Object.values(command).every((value) => typeof value === 'string' || Number.isFinite(value)))).toBe(true)
+      return cubicsOf(line!)
+    }
+    expect(cubicsAt(100)).toBeLessThanOrEqual(most)
+    expect(cubicsAt(100_000)).toBeLessThanOrEqual(most)
+    expect(cubicsAt(100_000)).toBeLessThanOrEqual(cubicsAt(2_000) + 2)
+  })
+})
+
+describe('a shape that the pen cannot draw', () => {
+  const body: FlatPart = { role: 'body', path: [{ op: 'M', x: 0, y: 0 }], fill: '#ffffff', stroke: '#000000', strokeWidth: 2, dash: null }
+  const plan = { passes: 2, hatch: false } as const
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 0, -160])('is drawn exact where its size is %s: the very parts that were handed in', (size) => {
+    const parts = [body]
+    expect(partsByHand(parts, { id: 'n-one', kind: 'box', width: size, depth: 64 }, plan)).toBe(parts)
+    expect(partsByHand(parts, { id: 'n-one', kind: 'ellipse', width: 160, depth: size }, plan)).toBe(parts)
+  })
+
+  it('is drawn by hand at the size that the builder makes of a size that is not finite, and nothing faults', () => {
+    const node = shapeOf('n-one', 'box', Number.NaN, Number.POSITIVE_INFINITY)
+    const [shape] = shapesOf(drawing([node]))
+    expect(Number.isFinite(shape!.width) && Number.isFinite(shape!.height)).toBe(true)
+    expect(cubicsOf(byHandOf(shape!)[0]!)).toBe(8)
+  })
+
+  it('is handed back as it came where there is no plan, where its line has no fill under it and where two parts have a line', () => {
+    const shape = { id: 'n-one', kind: 'box', width: 160, depth: 64 } as const
+    const parts = [body]
+    expect(partsByHand(parts, shape, null)).toBe(parts)
+    const bare = [{ ...body, fill: null }]
+    expect(partsByHand(bare, shape, plan)).toBe(bare)
+    const two = [body, { ...body, role: 'cap' }]
+    expect(partsByHand(two, shape, plan)).toBe(two)
+    expect(partsByHand(parts, shape, plan)).toHaveLength(2)
+  })
+})
+
+describe('the cubics of the pen as a path', () => {
+  it('begins each cubic with a move, and goes on without one where a cubic begins to the bit where the one before ended', () => {
+    const cubics = Float64Array.from([0, 0, 1, 1, 2, 2, 3, 3, /* goes on */ 3, 3, 4, 4, 5, 5, 6, 6, /* anew */ 6.5, 6, 7, 7, 8, 8, 9, 9])
+    expect(cubicsPath(cubics)).toEqual([
+      { op: 'M', x: 0, y: 0 },
+      { op: 'C', x1: 1, y1: 1, x2: 2, y2: 2, x: 3, y: 3 },
+      { op: 'C', x1: 4, y1: 4, x2: 5, y2: 5, x: 6, y: 6 },
+      { op: 'M', x: 6.5, y: 6 },
+      { op: 'C', x1: 7, y1: 7, x2: 8, y2: 8, x: 9, y: 9 },
+    ])
+    expect(cubicsPath(new Float64Array(0))).toEqual([])
+    // Numbers that do not make a whole cubic are left out.
+    expect(cubicsPath(Float64Array.from([0, 0, 1, 1, 2, 2, 3, 3, 9, 9]))).toHaveLength(2)
+  })
+})
+
+describe('a zone in the flat drawing', () => {
+  const zone = () => shapeOf('z-one', 'zone', 600, 400)
+
+  it('keeps its wall and its floor as the parts of today while the line of a zone is not by hand', () => {
+    expect(shapesOf(drawing([zone()]))[0]!.parts).toEqual(shapesOf(drawing([zone()], CLASSIC_THEME))[0]!.parts)
+  })
+
+  it('keeps its wall and the fill of its floor, and gets the line of its floor by hand, once the line of a zone is by hand', () => {
+    const [exact] = shapesOf(drawing([zone()], CLASSIC_THEME))
+    zoneByHand.on = true
+    try {
+      const [hand] = shapesOf(drawing([zone()]))
+      const [wall, floor] = exact!.parts
+      expect(hand!.parts.map((part) => part.role)).toEqual([wall!.role, floor!.role, FREEHAND_ROLE])
+      expect(hand!.parts[0]).toEqual(wall)
+      expect(hand!.parts[1]).toEqual({ ...floor!, stroke: null, strokeWidth: 0 })
+      expect(hand!.parts[2]).toMatchObject({ fill: null, stroke: floor!.stroke, strokeWidth: floor!.strokeWidth, dash: null })
+      expect(readBack(toSvgPath(hand!.parts[2]!.path, 6))).toHaveLength(freehandOutline('z-one', bodyOutlines('zone', 600, 400), 2).length)
+      // A zone that says a dash has no line on its floor: its dashes stay as they are.
+      const dashed = { ...zone(), style: { ...zone().style, dash: 'dashed' as const } }
+      expect(shapesOf(drawing([dashed]))[0]!.parts).toEqual(shapesOf(drawing([dashed], CLASSIC_THEME))[0]!.parts)
+    } finally {
+      zoneByHand.on = false
+    }
+  })
+})

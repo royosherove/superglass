@@ -212,7 +212,7 @@ async function lookAt(page: Page, address: string): Promise<void> {
 
 for (const [name, query] of Object.entries(INTERFACES)) {
   test.describe(`in the ${name} interface`, () => {
-    test('by keys alone to “Icon packs”: the seven icon sets that come with the app, each by its name and its folder’s name, “Done” alone in the foot, and no request for the packs', async ({ page }) => {
+    test('by keys alone to “Icon packs”: the icon sets that come with the app, each by its name and its folder’s name, “Done” alone in the foot, and no request for the packs', async ({ page }) => {
       await pageMarked(page, false)
       const asked = packRequests(page)
       await openSettings(page, query)

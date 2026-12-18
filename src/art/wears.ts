@@ -4,8 +4,8 @@
  * set that has drawn it shows its own, as Icon tiles does for the shapes of Kiro, of Strands, of the abstract
  * bindings and of the Open Factory Spec. None of them
  * is among the files every set's folder holds (`builtInFolderConcepts` of ./check.ts). So a shape made
- * meanwhile names its own picture and shows it the moment its set draws it. A row leaves this table when the
- * seven folders hold its pictures.
+ * meanwhile names its own picture and shows it the moment its set draws it. A row leaves this table when every
+ * shipped set holds its pictures.
  */
 const WEARS: ReadonlyMap<string, string> = new Map([
   ['kiro-mobile', 'kiro-web'],

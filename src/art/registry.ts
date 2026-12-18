@@ -50,7 +50,7 @@ import { wearsPictureOf } from './wears'
  * (every shape an artwork shape, with its id and its own size) on a machine that does not have the set, and
  * shows the set's own pictures the moment the set is back. A set that is not there is still not OFFERED:
  * `isShapeTheme` and `shapeThemes()` know only what is registered. Every set whose id does not begin "x-" (the
- * seven, a test's own) is answered exactly as before.
+ * shipped sets, a test's own) is answered exactly as before.
  *
  * A SET FROM OUTSIDE AT REST. A set that is given back while the app runs (switched off, taken out) is not drawn
  * from that moment, and what it said of each concept stays known here until it comes again: a shape that is
@@ -74,7 +74,7 @@ import { wearsPictureOf } from './wears'
  * theme (`conceptLook` of src/model/defaults.ts asks `packPictureId`), so a switch of theme leaves the shape as
  * it is. It is laid by whoever read the pack (`registerPackPictures`), and is none of `packArtIds`.
  *
- * Every set comes in through ONE call, `registerShapeTheme`: the seven folders at the foot of this file's
+ * Every set comes in through ONE call, `registerShapeTheme`: the shipped sets at the foot of this file's
  * state, a set that is added later the same way. It answers the function that takes the set back, and whoever
  * draws is told (`subscribeShapeThemes`, `shapeThemesVersion`).
  */
@@ -289,7 +289,7 @@ export function packPictureId(shapeId: string): string | null {
 /**
  * Adds a shape theme (or adds artwork to one that is there): `artworks` maps concept ids to artwork text, and
  * `maker`, where a set brings one, draws the concepts the set has no picture for (a set from outside only: see
- * the head of this file). The ONE way a set comes in: the seven packs of builtin/ below, a set a person or an
+ * the head of this file). The ONE way a set comes in: the shipped sets of builtin/ below, a set a person or an
  * agent adds while the app runs, a test's own.
  *
  * It answers the function that takes back what this call brought, once: for the call that added the set, the
@@ -432,7 +432,7 @@ function shippedPictures(): Map<string, Record<string, string>> {
   return bySet
 }
 
-// The seven sets the app ships, each handed in by the one call every set comes through, in the order their
+// The sets the app ships, each handed in by the one call every set comes through, in the order their
 // small files give. A set without a picture is no set: where a build leaves the pictures out (the worker's:
 // vite.config.ts), none is handed in. What the call answers is dropped: a built-in set is never taken back.
 {

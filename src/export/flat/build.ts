@@ -3,6 +3,8 @@ import type { Artwork } from '../../art'
 import { drawnHere } from '../../art/drawn'
 import type { Hears } from '../../art/drawn'
 import { bodyPicture } from './solid'
+import { freehandLoad, freehandPlan } from '../../freehand/on'
+import type { FreehandPlan } from '../../freehand/on'
 import { nodeFootprint, pointInOutline } from '../../geometry/outline'
 import { exactRoutes } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
@@ -33,6 +35,7 @@ import {
 } from './connectors'
 import { resolvePageBackground, shownDiagramName } from './deck'
 import type { PageBackground } from './deck'
+import { partsByHand } from './freehand'
 import { fadingFrom } from './halfShown'
 import { flatHomeLoops, homeLoopBox } from './homeLoops'
 import type { LineLabelMaker } from './homeLoops'
@@ -79,6 +82,11 @@ export interface FlatOptions {
    * for a builder that must not work past a bound. What it throws ends the build.
    */
   whileWorking?: () => void
+  /**
+   * `'exact'` for a writer whose file keeps every line exact whatever the drawing's icon set says (slides).
+   * Default: the lines as the drawing draws them, by hand under a set that says so (src/freehand/on.ts).
+   */
+  lines?: 'exact'
 }
 
 export const DEFAULT_PADDING = 40
@@ -302,7 +310,7 @@ function buildPicture(node: NodeItem, href: string): FlatImage {
   return { href, x: box.minX, y: box.minY, width: box.maxX - box.minX, height: box.maxY - box.minY, fitted: natural !== null }
 }
 
-function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Record<ID, SubDiagram>>, solid: FlatImage | null, tell: Hears | undefined): FlatShape {
+function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Record<ID, SubDiagram>>, solid: FlatImage | null, tell: Hears | undefined, plan: FreehandPlan | null): FlatShape {
   // The size the symbol is drawn at: the shape's own, or the room a turned upright symbol's shape takes.
   const { width, depth } = drawnSize(node)
   const style = node.style
@@ -364,7 +372,8 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
     opacity: isZone ? 1 : opacity,
     fillOpacity: isZone ? opacity : 1,
     ...(dashes && { dash: dashes.dash }),
-    parts,
+    // Under a set that draws lines by hand, the outline is the pen's (flat/freehand.ts).
+    parts: partsByHand(parts, { id: node.id, kind: node.kind, width, depth }, plan),
     image: picture ? buildPicture(node, picture) : solid,
     art,
     label: shapeLabel(node, inkBackground, art),
@@ -618,6 +627,8 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
   const byId = new Map(layers.map((l) => [l.id, l]))
   const diagrams = subDiagramsOf(doc)
   const shown = shownSet(options.shownNodeIds)
+  // One plan a drawing, counted on the whole file: what is shown or asked for here does not change how a line is drawn.
+  const plan = options.lines === 'exact' ? null : freehandPlan(doc.settings, freehandLoad(doc))
   let box: Box | null = null
 
   /**
@@ -636,7 +647,7 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
     if (!layer || (shown && !shown.has(raw.id))) continue
     const node = soundNode(raw)
     nodes.set(node.id, node)
-    const shape = buildShape(node, inkBackground, diagrams, bodyPicture(node, doc.files, options.modelPictures), options.tell)
+    const shape = buildShape(node, inkBackground, diagrams, bodyPicture(node, doc.files, options.modelPictures), options.tell, plan)
     layer.shapes.push(shape)
     const extent = shapeExtent(shape)
     if (shape.kind !== 'zone') {

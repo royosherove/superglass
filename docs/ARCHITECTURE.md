@@ -1754,7 +1754,7 @@ fine marks lying on top. The shape's name is a caption below it (`KINDS.art.labe
   at 17, names inside basic shapes at 15), so switching there and back gives the same document. For tests,
   register a theme at run time: `registerShapeTheme({ id, name, description }, { '<concept id>': svgText })`
   (the example artwork is `src/art/testing/robot.svg`), then `setShapeTheme(id)`. That call in
-  `src/art/registry.ts` is the one way a set comes in (the seven packs of `builtin/` that bring an icon set,
+  `src/art/registry.ts` is the one way a set comes in (the packs of `builtin/` that bring an icon set,
   named by `src/art/shippedSets.ts`; a set a person or an agent adds while the app runs; a test's own); it
   answers the function that
   takes back what the call brought. A set that is added while the app runs is an extension of the kind
@@ -3072,7 +3072,7 @@ the command line, the bounds and the contract of each kind in full. The app regi
 - **Icon sets** (`src/extend/icons`: the kind `icons`, contract 1; the code and a drawing's file call a member a
   shape theme, §4.13). A set's content gives `pictures` (artwork text by concept id), a `grammar`, or both, and a
   picture wins for its concept. **One check** (`readIconSet` in `src/art/check.ts`, whose faults alone are
-  `checkIconSet`; `SET_RULES` has its numbers) holds a set at the door, holds the seven sets the app ships in a
+  `checkIconSet`; `SET_RULES` has its numbers) holds a set at the door, holds the sets the app ships in a
   test (with `builtIn`), and is what `scripts/art-check.mjs` calls on a folder. `registerShapeTheme` looks at
   nothing, so a set from outside passes the check before it gets there. What a set is read as, and so what is
   kept and handed to the registry, is each picture as the app writes it out (`serializeArtwork`), never the
@@ -3082,7 +3082,7 @@ the command line, the bounds and the contract of each kind in full. The app regi
   `src/art/frames.ts` draws, and the signs are those of the shared table (§4.13). The taker is pure (`take` in
   `icons/take.ts`), so it runs in the tab and in the server's process (`takeIconSetsHere()` in
   `icons/here.ts` registers it there): the set comes in through `registerShapeTheme(theme, artworks, maker)`,
-  with its row after the seven and before Classic shapes, and a change is a giving back and a taking in within
+  with its row after the shipped sets and before Classic shapes, and a change is a giving back and a taking in within
   one tick. A put that says `merge` lays the sent pictures over the set that is kept (`KindWork.merges`), so an
   agent sends many pictures in several calls.
 - **A drawing keeps its set** (`src/art/registry.ts`; its head has the rules in full). **A set never writes a
@@ -3143,7 +3143,7 @@ the command line, the bounds and the contract of each kind in full. The app regi
   on the files of `src/extend/view/examples/` (`costs.superglass-ext.json`, twelve descriptions under `asked/`,
   twelve hostile files under `hostile/`). `src/extend/testKind.ts` is a kind made for the tests of the
   mechanism itself; no app code imports it. The kind `icons` is held so in `src/extend/icons/icons.test.ts`, on
-  the three examples and the fourteen hostile files of `src/extend/icons/examples/`, with the seven built-in
+  the three examples and the fourteen hostile files of `src/extend/icons/examples/`, with the built-in
   sets passing the same check; `src/art/outside.test.ts` holds what a drawing keeps while its set is away, and
   `src/extend/icons/server.test.ts` icon sets in the server's process. The kind `rule` is held so in
   `src/extend/rule/rule.test.ts`, on its example and its hostile files (`src/extend/rule/examples/`); the reader of

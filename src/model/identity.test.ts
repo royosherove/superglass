@@ -74,7 +74,7 @@ describe('the shape Identity', () => {
     expect(runScenario(withIt, {}, '2026-01-01T00:00:00.000Z').stations.who).toBeUndefined()
   })
 
-  it('has a picture of its own in each of the eight icon sets, and is its outline in its colour in Classic shapes', () => {
+  it('has a picture of its own in each of the shipped icon sets, and is its outline in its colour in Classic shapes', () => {
     const sets = shapeThemes().map((set) => set.id).filter((set) => set !== 'classic')
     expect(sets).toHaveLength(8)
     expect(wearsPictureOf('identity')).toBeUndefined()

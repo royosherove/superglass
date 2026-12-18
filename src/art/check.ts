@@ -13,7 +13,7 @@ import { wearsPictureOf } from './wears'
  * names the concept and says what is allowed.
  *
  * ONE check: a set a person or an agent adds passes it before it reaches the registry (`registerShapeTheme`
- * looks at nothing), the seven sets the app ships pass it in a test (`{ builtIn: true }`), and
+ * looks at nothing), the sets the app ships pass it in a test (`{ builtIn: true }`), and
  * `scripts/art-check.mjs` calls it on a folder. Pure: it reads text and returns sentences.
  *
  * A set gives `pictures` (concept id to artwork text), a `grammar` (./grammar.ts), or both. Held to:

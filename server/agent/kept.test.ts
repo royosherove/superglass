@@ -148,6 +148,17 @@ describe('what is kept, and where', () => {
     expect(createKeeper(dir, nobodyWorks).read('c2')?.turns[0].items).toEqual([{ type: 'activity', line: 'Created the diagram "Review team"', kind: 'add' }])
   })
 
+  it('reads a kind that is a name of every object as no kind it knows', () => {
+    const keeper = createKeeper(dir, nobodyWorks)
+    const made: KeptItem[] = [{ type: 'activity', line: 'Added a shape', kind: 'add' }]
+    keeper.keep(live('c1', [{ ...said(1, 'Add one'), ...saidAgain(made), items: made }]))
+    const lines = linesIn('c1')
+    for (const name of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__']) {
+      planted(fileOf('c2'), [lines[0].replace('"chatId":"c1"', '"chatId":"c2"'), lines[1].replaceAll('"kind":"add"', `"kind":"${name}"`)].join('\n'))
+      expect(createKeeper(dir, nobodyWorks).read('c2')?.turns[0].items).toEqual([{ type: 'activity', line: 'Added a shape', kind: 'other' }])
+    }
+  })
+
   it('writes only the turns that are over: one that is still working is not in the file', () => {
     const keeper = createKeeper(dir, nobodyWorks)
     const working: SaidTurn = { ...said(2, 'Still at it'), done: false, ok: undefined, endedAt: undefined }

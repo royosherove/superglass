@@ -125,10 +125,9 @@ afterEach(() => {
 })
 
 describe('what comes with the app', () => {
-  it('stands under a heading that says the app’s name: the seven icon sets in the order of the chooser of icon sets, each with its folder’s name', () => {
+  it('stands under a heading that says the app’s name: the shipped icon sets in the order of the chooser of icon sets, each with its folder’s name', () => {
     press(tab('Icon packs'))
     expect([...packs().querySelectorAll('h3')].map((head) => head.textContent)).toEqual([`Comes with ${NAME.display}`, 'Your packs', 'Add more'])
-    expect(rowsOf(listUnder('Icon sets'))).toEqual(['Icon tiles tiles/', 'Notation notation/', 'Schematic schematic/', 'Slate slate/', 'Pictograms pictograms/', 'Factory floor factory-floor/', 'Silhouettes silhouettes/', 'Hand-drawn hand-drawn/'])
     expect(rowsOf(listUnder('Icon sets'))).toEqual(SHIPPED_SETS.map((set) => `${set.name} ${set.id}/`))
   })
 

@@ -174,6 +174,13 @@ describe('a picture beside a shape', () => {
   const WITH_ZONE: ShapeLists<'box' | 'zone', 'Agents' | 'Tools'> = { kinds: ['box', 'zone'], groups: ['Agents', 'Tools'], hasGlyph: () => false }
   const drawn = (pictures: PackFound['pictures']): PackFound => ({ ...HELLO, pictures })
 
+  it('leaves a picture whose tag is a name of every object, with the sentence of an unknown tag', () => {
+    const taken = takePack(drawn([{ id: 'planner', text: PICTURE.replace('</svg>', '<Constructor d="M0 0L5 5"/></svg>') }]), 'shipped', LISTS)
+    expect([...taken.pictures]).toEqual([])
+    expect(taken.faults).toEqual([])
+    expect(taken.left).toEqual([expect.stringContaining('its shape is drawn as its outline: <constructor> is not part of the artwork format and was ignored.')])
+  })
+
   it("is handed on under its shape's id on the shipped road, as the text that its file holds", () => {
     const taken = takePack(drawn([{ id: 'planner', text: PICTURE }]), 'shipped', LISTS)
     expect([...taken.pictures]).toEqual([['planner', PICTURE]])

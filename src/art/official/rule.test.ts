@@ -8,6 +8,7 @@ import { paintedArtwork } from '../painted'
 import { parseArtwork } from '../parse'
 import { artworkFor, CLASSIC_THEME, isOfficialArt, packArtIds, packArtwork, registerShapeTheme, shapeThemes, themeArtId } from '../registry'
 import { buildRelief } from '../relief'
+import { SHIPPED_SETS } from '../shippedSets'
 import { artSvg } from '../svg'
 import { filesOfSet } from '../testing/setFiles'
 import { picturesShownByAll } from '../testing/setSizes'
@@ -18,7 +19,7 @@ import { picturesShownByAll } from '../testing/setSizes'
  * "<theme>/<concept id>". And an official picture has no body: a shape's fill colour does nothing to it.
  */
 
-// What the eight themes hold, asked before this file registers a theme of its own.
+// What the shipped themes hold, asked before this file registers a theme of its own.
 const BUILT_IN = packArtIds()
 const PICTURE_THEMES = shapeThemes().filter((t) => t.id !== CLASSIC_THEME).map((t) => t.id)
 
@@ -33,7 +34,7 @@ const OLD_ORANGE = '#ff9900'
 
 describe('a concept that has an official picture', () => {
   it('is drawn with one and the same picture in every picture theme, and in a theme brought in later', () => {
-    expect(PICTURE_THEMES).toEqual(['tiles', 'notation', 'schematic', 'slate', 'pictograms', 'factory-floor', 'silhouettes', 'hand-drawn'])
+    expect(PICTURE_THEMES).toEqual(SHIPPED_SETS.map((set) => set.id))
     for (const concept of ['bedrock', 'codepipeline', 'sagemaker-endpoint', 'aws-bedrock-agentcore']) {
       const picture = packArtwork(`tiles/${concept}`)
       expect(picture, concept).not.toBeNull()
@@ -195,7 +196,7 @@ describe('what the rule leaves alone', () => {
     }
   })
 
-  it('the pictures a theme draws are what the eight themes show together: the 32 files the eight themes hold for the four AWS concepts of before stay in the tree and are never shown', () => {
+  it('the pictures a theme draws are what the shipped themes show together: the files those themes hold for the four AWS concepts of before stay in the tree and are never shown', () => {
     expect(BUILT_IN).toHaveLength(picturesShownByAll(PICTURE_THEMES))
     expect(BUILT_IN.filter((id) => isOfficialArt(id))).toEqual([])
     for (const theme of PICTURE_THEMES) {

@@ -358,7 +358,7 @@ function itemRead(value: unknown): KeptItem[] {
   if (value.type === 'text') return [{ type: 'text', text: said }]
   if (value.type !== 'activity') return []
   const made = words(value.diagram, ID_BYTES)
-  return [{ type: 'activity', line: said, kind: typeof value.kind === 'string' && value.kind in KINDS ? (value.kind as ActivityKind) : 'other', ...(made === '' ? {} : { diagram: made }) }]
+  return [{ type: 'activity', line: said, kind: typeof value.kind === 'string' && Object.hasOwn(KINDS, value.kind) ? (value.kind as ActivityKind) : 'other', ...(made === '' ? {} : { diagram: made }) }]
 }
 
 /** What a turn was asked with, where its line names one: the id and the name a person reads. */

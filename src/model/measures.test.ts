@@ -16,7 +16,7 @@ import { parseDocument, serializeDocument } from './validate'
 /**
  * The five shapes for measures and limits of the pack "Architecture" (builtin/architecture): a Gauge, a Metric, a
  * Counter, a Rate and a Threshold. A person writes over the name what it measures. Icon tiles draws each with a
- * tile of its own, all five in one colour, told apart by outline and sign; the seven other sets show the picture
+ * tile of its own, all five in one colour, told apart by outline and sign; the other sets show the picture
  * of the built-in shape it is most like. None takes part when a diagram runs. No name, no hint and no word says
  * a maker of monitoring tools.
  */
@@ -103,7 +103,7 @@ describe('how a shape for a measure or a limit is drawn', () => {
     }
   })
 
-  it('wears, in each of the seven other sets, that set’s picture of the built-in shape it is most like', () => {
+  it('wears, in each of the other sets, that set’s picture of the built-in shape it is most like', () => {
     expect(others).toHaveLength(7)
     for (const { id, wears } of MEASURES) {
       expect(wearsPictureOf(id), id).toBe(wears)

@@ -41,7 +41,7 @@ describe('the shape Table', () => {
     expect(run).toEqual(resolveNodeFactory(drawn, drawn.nodes.store))
   })
 
-  it('has a picture of its own in each of the eight icon sets, and is its outline in its colour in Classic shapes', () => {
+  it('has a picture of its own in each of the shipped icon sets, and is its outline in its colour in Classic shapes', () => {
     const sets = shapeThemes().map((set) => set.id).filter((set) => set !== 'classic')
     expect(sets).toHaveLength(8)
     expect(wearsPictureOf('table')).toBeUndefined()

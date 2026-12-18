@@ -155,7 +155,7 @@ const addedSets = new Set<string>()
 // command follows the registry's news: there the moment the set is added, so that `theme.<id>` runs by its id
 // before the palette was ever opened, and gone the moment the set is switched off or taken out. A set that is
 // changed is given back and taken in: its command is made again, with its new name. Every other set is as it
-// was: the seven have their commands from the start, and a theme a test or a script registers late gets its
+// was: the shipped sets have their commands from the start, and a theme a test or a script registers late gets its
 // command when the list is refreshed (`refreshThemeCommands`).
 subscribeShapeThemes(() => {
   const there = listedThemes().filter((theme) => isOutsideSet(theme.id))

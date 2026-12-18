@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Checks theme artwork against the contract of an icon set, with the app's own check (src/art/check.ts): the
-// one check that a set a person or an agent adds passes at the door and that the seven built-in sets pass.
+// one check that a set a person or an agent adds passes at the door and that the built-in sets pass.
 //
 //   node scripts/art-check.mjs <theme folder> [--all-concepts] [--added]
 //

@@ -10,6 +10,7 @@ import { insideTitle } from './flat/deck'
 import type { PageBackground } from './flat/deck'
 import { cutOf, fontFaceCss, loadedLabelFonts, loadLabelFonts } from './flat/fonts'
 import type { FontCut } from './flat/fonts'
+import { FREEHAND_ROLE } from './flat/freehand'
 import { piecesOf } from './flat/halfShown'
 import { homeLoopHeadPath } from './flat/homeLoops'
 import { fmt, polygon, toSvgPath } from './flat/path'
@@ -310,6 +311,8 @@ function partSvg(part: FlatPart, fillOpacity = 1, opacity = 1): string {
     'stroke-width': part.stroke ? part.strokeWidth : null,
     'stroke-opacity': part.stroke && (part.strokeOpacity ?? 1) < 1 ? part.strokeOpacity : null,
     'stroke-linejoin': part.stroke ? 'round' : null,
+    // The strokes of a line drawn by hand end round, as a pen leaves them.
+    'stroke-linecap': part.stroke && part.role === FREEHAND_ROLE ? 'round' : null,
     'stroke-dasharray': part.stroke && part.dash ? part.dash.map((n) => fmt(n)).join(' ') : null,
     opacity: opacity < 1 ? opacity : null,
   })}/>`

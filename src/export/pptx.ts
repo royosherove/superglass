@@ -344,7 +344,7 @@ export async function buildPptx(doc: ArchDocument, opts: PptxOptions = {}): Prom
   const shown = shownSet(opts.shownNodeIds)
   const modelsInHand = await modelPictures(doc)
   const flatOf = (diagram: ArchDocument, isMain: boolean) =>
-    buildFlatDiagram(diagram, { layerIds: isMain ? layerIds : undefined, shownNodeIds: isMain ? opts.shownNodeIds : null, background, modelPictures: modelsInHand, whileWorking: opts.whileWorking })
+    buildFlatDiagram(diagram, { layerIds: isMain ? layerIds : undefined, shownNodeIds: isMain ? opts.shownNodeIds : null, background, modelPictures: modelsInHand, whileWorking: opts.whileWorking, lines: 'exact' })
   const sections = collectSections(doc, title, flatOf, opts.includeSubDiagrams !== false)
   const [main] = sections
   const counts = countDiagram(doc, main.flat.layers.map((l) => l.id), shown)

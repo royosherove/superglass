@@ -72,7 +72,7 @@ describe('a set that is away, as the shelf knows it', () => {
     expect(said()).toEqual(['Look (taken out)', 'This diagram is drawn in the icon set "Look", which was taken out: Icon tiles stand in. File, Extensions puts it back.'])
   })
 
-  it('is no row and no sentence for a set that is there, for Classic shapes and for the seven', () => {
+  it('is no row and no sentence for a set that is there, for Classic shapes and for the shipped sets', () => {
     const giveBack = registerShapeTheme(LOOK, {})
     for (const id of ['x-look', 'classic', 'tiles', 'notation']) {
       expect(awaySet(id), id).toBeNull()

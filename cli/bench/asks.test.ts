@@ -131,6 +131,12 @@ describe('--asks', () => {
     expect((await readAsks('drawing', await io())).asks).toEqual([drawing])
   })
 
+  it('takes a name of every object for a file, as any word that is no table', async () => {
+    for (const name of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__']) {
+      await expect(readAsks(name, await io())).rejects.toThrow(`--asks takes ${Object.keys(ASK_TABLES).join(' or ')}, or a file: there is no file`)
+    }
+  })
+
   it('takes a file of asks: each has no proof, and what its turn adds is its own', async () => {
     const at = await io()
     await writeFile(path.join(at.cwd, 'mine.json'), JSON.stringify([{ message: 'fake:add', example: 'review-bottleneck' }, { message: 'fake:hello' }]))

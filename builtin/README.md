@@ -16,7 +16,7 @@ A pack here brings one of two kinds:
   `ci-cd/`, …), and so are the shapes of one product (`kiro/`, `strands/`), of the C4 model (`c4/`), of the
   Open Factory Spec (`open-factory/`), of a cloud (`cloud/`) and of a software factory with no product named (`abstract/`).
   [The packs](#the-packs) lists them, and [A pack of shapes](#a-pack-of-shapes) says what a file holds.
-- **An icon set** (the other seven folders): [An icon set](#an-icon-set), [What a set does](#what-a-set-does),
+- **An icon set** (the other folders): [An icon set](#an-icon-set), [What a set does](#what-a-set-does),
   [A picture](#a-picture), [The sets that a script writes](#the-sets-that-a-script-writes) and
   [Adding a set](#adding-a-set).
 
@@ -248,7 +248,7 @@ interfaces, the products of Strands, the shapes of `abstract/` and of `open-fact
 wears, in a theme with artwork that has no file for it, the picture that theme has for the concept it is most
 like, under its own id. A theme that has drawn it shows its own: `tiles/iconSet/` holds a file for each shape of
 Kiro and of Strands, in the family's colour and with the shape's own sign, and a tile for each shape of
-`abstract/` and of `open-factory/`. When the seven sets hold its files, its row leaves the table.
+`abstract/` and of `open-factory/`. When every set holds its files, its row leaves the table.
 
 A shape whose file says `plain` (the shapes of `c4/`) keeps its basic shape in every set: no set draws a picture
 of it, and it wears none.
@@ -259,7 +259,7 @@ maker publishes for its own services (today AWS's: `src/art/official/`, with a n
 product's mark is not restyled, so they are no theme and do not live in this folder. The shape still names its
 picture in its own theme, and in `classic` it is its basic shape. So no theme draws a picture for such a concept,
 and `node scripts/art-check.mjs builtin/<set>/iconSet` refuses one. Four such concepts do have files here
-(`aws-context`, `bedrock`, `codepipeline`, `sagemaker-endpoint`): their 28 files are kept in the seven sets and
+(`aws-context`, `bedrock`, `codepipeline`, `sagemaker-endpoint`): their files are kept in every set and
 are never shown.
 
 ## A picture
@@ -293,7 +293,7 @@ nothing): it draws each picture of `pictograms` again with the app's pen. Its `G
 1. Make `builtin/<id>/` (lower-case letters, digits and hyphens) with a small file, `superglass-pack.json`, like the
    one above, and give `order` the place the set takes in the list.
 2. Draw `builtin/<id>/iconSet/<concept id>.svg`. The sets here each hold the same 196 files: `slate/iconSet/`
-   shows which. `tiles/iconSet/` holds 39 more, for shapes that wear another's picture in a set that has not
+   shows which. `tiles/iconSet/` holds 80 more, for shapes that wear another's picture in a set that has not
    drawn them.
 3. `node scripts/art-check.mjs builtin/<id>/iconSet` holds the files to the artwork format, and
    `node scripts/art-sheet.mjs builtin/<id>/iconSet --out tmp/<id>.png` draws them all on one sheet, as the app

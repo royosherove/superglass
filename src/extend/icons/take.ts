@@ -8,7 +8,7 @@ import { handOver } from './handOver'
  *
  * Pure (no React, no DOM): it runs in the tab and in the server's process, so that a script can put a drawing
  * in the set it just made. The set comes in through the one call every set comes through
- * (`registerShapeTheme`, src/art/registry.ts): its row after the seven and before Classic shapes, its pictures,
+ * (`registerShapeTheme`, src/art/registry.ts): its row after the shipped sets and before Classic shapes, its pictures,
  * and its grammar as the maker of what it has not drawn. Whoever draws is told by the registry's news, so a
  * drawing that names the set shows the set's own pictures at once, and what stands in the moment it is given
  * back (the registry's rule for a set from outside: no drawing ever loses its look).
