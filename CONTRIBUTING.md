@@ -11,10 +11,10 @@ How a change comes in:
    build. `docs/ARCHITECTURE.md` says how the code is laid out.
 3. **Keep a change small and give it a test.** `npm run check` must pass: it runs the type check, the linter,
    the tests and the guard, which reads the tracked files for text that looks private. When `npm run guard`
-   fails, it names each place and says what to do there. The unit tests alone need about fourteen minutes
-   with six workers. In the output, the lines `[THREE_CJS_DEPRECATED]` and
-   `localStorage is not available` and the linter's warnings are known and are no faults. While you work,
-   `npm test -- src/<path>` runs the unit tests under one path. The tests need a newer Node than the app:
+   fails, it names each place and what to do. The unit tests need about fourteen minutes. In the
+   output, `[THREE_CJS_DEPRECATED]`, `localStorage is not available` and the linter's warnings are no
+   faults. While you work, `npm test -- src/<path>` runs the tests under one path, and `npm run guards`
+   the tests that read the whole tree (20 seconds). The tests need a newer Node than the app:
    22.22.2 or newer of 22, 24.15 or newer of 24, or 26 and newer. They pass on Linux with Node 22.22, 24.22
    and 26. The server's tests may ask an agent program that is installed on your computer for its version
    (`claude --version` and the like, and `kiro-cli whoami`); they send no message to one.

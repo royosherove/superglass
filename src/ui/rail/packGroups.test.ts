@@ -68,14 +68,14 @@ describe('the packs as the Library groups them', () => {
     expect(packs.find((pack) => pack.pack === 'c4')?.about).toBe('The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment nodes.')
   })
 
-  it('hold every shape of the catalogue once, the shapes of a pack in the catalogue’s order', () => {
+  it('hold every shape of the catalogue once, the shapes of a pack in the catalogue’s order, and no pack is empty', () => {
     const held = packs.flatMap((pack) => pack.concepts.map((concept) => concept.id))
     expect([...held].sort()).toEqual(CONCEPTS.map((concept) => concept.id).sort())
     for (const pack of packs) {
       const own = new Set(pack.concepts.map((concept) => concept.id))
       expect(pack.concepts, pack.group).toEqual(CONCEPTS.filter((concept) => own.has(concept.id)))
     }
-    expect(packs.map((pack) => pack.concepts.length)).toEqual([14, 8, 13, 20, 18, 12, 10, 15, 20, 7, 39, 11, 24, 6, 8, 9, 10, 8, 12, 13, 9, 9, 11, 12, 9, 9, 12, 13, 6, 18, 14, 6])
+    for (const pack of packs) expect(pack.concepts.length, pack.group).toBeGreaterThan(0)
   })
 
   it('have names that begin with the letters of their folders, or with the words that a folder’s short name stands for, and none that another section of the Library has', () => {

@@ -263,6 +263,27 @@ describe('the line of a server that stands behind an address with a sign-in', ()
     for (const cause of ['token', 'signer', 'expired', 'key', 'site']) expect(doctorWords.addressRefused(cause, URL)).not.toContain('names the cause')
     expect(doctorWords.addressRefused('a-word-of-tomorrow', URL)).toBe('The latest request that was turned away there: the server names the cause "a-word-of-tomorrow"')
   })
+
+  it('says a cause that is a name of every object as a word it does not know', () => {
+    const names = Object.getOwnPropertyNames(Object.prototype)
+    expect(names).toEqual(expect.arrayContaining(['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__']))
+    for (const refused of names) {
+      expect(line(behind({ url: URL, seen: 'health-only', refused }).checks, 'address').says).toBe(
+        `People are to sign in at ${URL}. The load balancer reaches the server; nobody has signed in through it yet. The latest request that was turned away there: the server names the cause "${refused}"`,
+      )
+    }
+  })
+
+  it('says a cause it does not know without the letters that nobody sees, and 40 letters of it at the most', () => {
+    const escape = String.fromCodePoint(0x1b)
+    const turnsAround = String.fromCodePoint(0x202e)
+    const refused = `${escape}[2Jgone${turnsAround}${'x'.repeat(100_000)}`
+    expect(line(behind({ url: URL, seen: 'signed-in', refused }).checks, 'address').says).toBe(`People sign in at ${URL}. The latest request that was turned away there: the server names the cause "[2Jgone${'x'.repeat(33)}"`)
+    for (const notAWord of [7, null, ['host'], { toString: 1 }]) {
+      const says = line(behind({ url: URL, seen: 'signed-in', refused: notAWord as unknown as string }).checks, 'address').says
+      expect(says).toBe(`People sign in at ${URL}. The latest request that was turned away there: the server names the cause "${JSON.stringify(notAWord)}"`)
+    }
+  })
 })
 
 describe('who can reach an app that has a sign-in in front', () => {

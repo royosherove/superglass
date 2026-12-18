@@ -288,6 +288,16 @@ describe('the action of a breakpoint', () => {
     expect(read([{ type: 'breakpoint', do: 'set', shape: 'Twin' }, { type: 'select', shapes: ['t1'] }])).toEqual([{ type: 'breakpoint', do: 'set', shape: 't1' }, { type: 'select', shapes: ['t1'], connectors: [] }])
   })
 
+  it('refuses a shape of another diagram whose id a shape on the stage has too', () => {
+    // No operation gives one id to two shapes of a drawing, but a file can hold such a drawing: here it is turned by hand.
+    const doc = drawing()
+    const [inside] = Object.values(doc.diagrams ?? {})
+    inside.nodes = { b: { ...inside.nodes.t1, id: 'b' } }
+    expect(refusal({ type: 'breakpoint', do: 'set', shape: 'Twin' }, doc)).toBe(
+      `actions[0] (breakpoint): "shape" "Twin" is b in sub-diagram "Inside" (${inside.id}), but the diagram has another shape with the id b. Open its diagram first (openDiagram), then name it.`,
+    )
+  })
+
   it('refuses a shape that the drawing does not hold, a label that two shapes carry, and a shape that is no text', () => {
     expect(refusal({ type: 'breakpoint', do: 'set', shape: 'nope' })).toContain('"shape" "nope" is not the id or the label of a shape in the diagram.')
     const twice = drawing()

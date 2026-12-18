@@ -99,7 +99,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 - [Pictograms](pictograms/README.md) (`pictograms`, icon set): Every concept is its own bold little picture.
 - [Factory floor](factory-floor/README.md) (`factory-floor`, icon set): The concepts as equipment on a factory floor: robots, operators, machines and stations.
 - [Silhouettes](silhouettes/README.md) (`silhouettes`, icon set): Each family has an outline of its own; the name sits on the shape.
-- [Hand-drawn](hand-drawn/README.md) (`hand-drawn`, icon set): Hand-drawn pictures for concept shapes.
+- [Hand-drawn](hand-drawn/README.md) (`hand-drawn`, icon set): Drawn by hand: pictures and the outlines of shapes.
 
 Microsoft, Azure and the names of the Azure services are trademarks of the Microsoft group of companies. The shapes in this pack are Superglass's own drawings,
 not Microsoft's icons. Superglass is not affiliated with Microsoft or endorsed by it.

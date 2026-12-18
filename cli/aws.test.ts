@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { exportReady, EXPORT_READY_MS } from '../server/testing/exportReady'
 import { catalogue, LONGEST_SEARCH, SEARCH_TOO_LONG } from '../src/api'
 import { cfnTypes } from '../src/model/cfn'
 import { parseDocument } from '../src/model/validate'
@@ -25,6 +26,8 @@ const LINE = `AWS: ${SET.length} concepts in 24 categories, drawn with AWS's own
 const TYPES_LINE = 'AWS CloudFormation: 1,843 resource types are concepts too, each by AWS\'s own name of it ("AWS::S3::Bucket"). The types of one service: --search "AWS::S3".'
 
 let root: string
+
+beforeAll(exportReady, EXPORT_READY_MS)
 
 beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'arch3d-cli-aws-'))

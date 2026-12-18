@@ -132,28 +132,29 @@ afterAll(async () => {
 })
 
 describe('one request, three doors: the page is relayed the same actions, and each door says what the person now sees', () => {
-  const rows: Array<{ name: string; api: Record<string, unknown>; cli: string[]; mcp: { tool: string; args: Record<string, unknown> }; relayed: unknown[] }> = [
-    { name: 'zoom in', api: { type: 'view', zoom: 'in' }, cli: ['zoom', 'in'], mcp: { tool: 'set_view', args: { zoom: 'in' } }, relayed: [{ type: 'view', zoom: 'in' }] },
-    { name: 'zoom to a percent', api: { type: 'view', zoom: 100 }, cli: ['zoom', '100'], mcp: { tool: 'set_view', args: { zoom: 100 } }, relayed: [{ type: 'view', zoom: 100 }] },
-    { name: 'a step sideways', api: { type: 'view', pan: 'left' }, cli: ['pan', 'left'], mcp: { tool: 'set_view', args: { pan: 'left' } }, relayed: [{ type: 'view', pan: 'left' }] },
-    { name: 'a step round', api: { type: 'view', orbit: 'left' }, cli: ['orbit', 'left'], mcp: { tool: 'set_view', args: { orbit: 'left' } }, relayed: [{ type: 'view', orbit: 'left' }] },
-    { name: 'the 3D view without perspective', api: { type: 'view', mode: '3d', projection: 'orthographic' }, cli: ['3d', '--projection', 'orthographic'], mcp: { tool: 'set_view', args: { mode: '3d', projection: 'orthographic' } }, relayed: [{ type: 'view', mode: '3d', projection: 'orthographic' }] },
-    { name: 'a layer as an area', api: { type: 'view', layers: ['Data'] }, cli: ['frame', '--layer', 'Data'], mcp: { tool: 'set_view', args: { layers: ['Data'] } }, relayed: [{ type: 'view', layers: ['l1'] }] },
+  const rows: Array<{ name: string; api: Record<string, unknown>; cli: string[]; mcp: { tool: string; args: Record<string, unknown> }; relayed: unknown[]; says?: string }> = [
+    { name: 'zoom in', api: { type: 'view', zoom: 'in' }, cli: ['zoom', 'in'], mcp: { tool: 'set_view', args: { zoom: 'in' } }, relayed: [{ type: 'view', zoom: 'in' }], says: 'The view is now: one step closer.' },
+    { name: 'zoom to a percent', api: { type: 'view', zoom: 100 }, cli: ['zoom', '100'], mcp: { tool: 'set_view', args: { zoom: 100 } }, relayed: [{ type: 'view', zoom: 100 }], says: 'The view is now: zoomed to 100 %.' },
+    { name: 'a step sideways', api: { type: 'view', pan: 'left' }, cli: ['pan', 'left'], mcp: { tool: 'set_view', args: { pan: 'left' } }, relayed: [{ type: 'view', pan: 'left' }], says: 'The view is now: one step to the left.' },
+    { name: 'a step round', api: { type: 'view', orbit: 'left' }, cli: ['orbit', 'left'], mcp: { tool: 'set_view', args: { orbit: 'left' } }, relayed: [{ type: 'view', orbit: 'left' }], says: 'The view is now: one step round to the left.' },
+    { name: 'the 3D view without perspective', api: { type: 'view', mode: '3d', projection: 'orthographic' }, cli: ['3d', '--projection', 'orthographic'], mcp: { tool: 'set_view', args: { mode: '3d', projection: 'orthographic' } }, relayed: [{ type: 'view', mode: '3d', projection: 'orthographic' }], says: 'The view is now: the 3D view, without perspective.' },
+    { name: 'a layer as an area', api: { type: 'view', layers: ['Data'] }, cli: ['frame', '--layer', 'Data'], mcp: { tool: 'set_view', args: { layers: ['Data'] } }, relayed: [{ type: 'view', layers: ['l1'] }], says: 'The view is now: at the layer Data.' },
     {
       name: 'a shape with the zoom kept',
       api: { type: 'view', fit: ['Coder'], keepZoom: true },
       cli: ['frame', 'Coder', '--keep-zoom'],
       mcp: { tool: 'set_view', args: { frame: ['Coder'], keepZoom: true } },
       relayed: [{ type: 'view', fit: ['n2'], keepZoom: true }],
+      says: 'The view is now: framing 1 shape, with the zoom kept.',
     },
-    { name: 'a shape framed at a percent', api: { type: 'view', fit: ['Coder'], zoom: 100 }, cli: ['frame', 'Coder', '--zoom', '100'], mcp: { tool: 'set_view', args: { frame: ['Coder'], zoom: 100 } }, relayed: [{ type: 'view', fit: ['n2'], zoom: 100 }] },
-    { name: 'a saved view', api: { type: 'view', saved: 'Overview' }, cli: ['frame', '--saved', 'Overview'], mcp: { tool: 'set_view', args: { saved: 'Overview' } }, relayed: [{ type: 'view', saved: 'v1' }] },
+    { name: 'a shape framed at a percent', api: { type: 'view', fit: ['Coder'], zoom: 100 }, cli: ['frame', 'Coder', '--zoom', '100'], mcp: { tool: 'set_view', args: { frame: ['Coder'], zoom: 100 } }, relayed: [{ type: 'view', fit: ['n2'], zoom: 100 }], says: 'The view is now: framing 1 shape, zoomed to 100 %.' },
+    { name: 'a saved view', api: { type: 'view', saved: 'Overview' }, cli: ['frame', '--saved', 'Overview'], mcp: { tool: 'set_view', args: { saved: 'Overview' } }, relayed: [{ type: 'view', saved: 'v1' }], says: 'The view is now: the saved view "Overview".' },
     { name: 'a layer hidden with nothing saved', api: { type: 'focusLayers', hide: ['Agents'] }, cli: ['hide', 'Agents'], mcp: { tool: 'focus_layers', args: { hide: ['Agents'] } }, relayed: [{ type: 'focusLayers', hide: ['l2'] }] },
     { name: 'a layer brought back and the others left hidden', api: { type: 'focusLayers', show: ['Agents'] }, cli: ['show', 'Agents'], mcp: { tool: 'focus_layers', args: { show: ['Agents'] } }, relayed: [{ type: 'focusLayers', show: ['l2'] }] },
     { name: 'a plain show-all', api: { type: 'showAll' }, cli: ['show-all'], mcp: { tool: 'show_all', args: {} }, relayed: [{ type: 'showAll' }] },
   ]
 
-  it.each(rows)('$name', async ({ api, cli, mcp, relayed }) => {
+  it.each(rows)('$name', async ({ api, cli, mcp, relayed, says }) => {
     const doors = await threeDoors({ api, cli, mcp })
     expect(doors.api.actions).toEqual(relayed)
     expect(doors.cli.actions).toEqual(relayed)
@@ -161,6 +162,8 @@ describe('one request, three doors: the page is relayed the same actions, and ea
     expect(doors.api.told).toBe(SEES)
     expect(doors.cli.told.endsWith(SEES)).toBe(true)
     expect(doors.mcp.told.endsWith(SEES)).toBe(true)
+    // set_view begins with what was asked of the view, in its own words.
+    if (says !== undefined) expect(doors.mcp.told.split('\n')[0]).toBe(says)
   })
 
   it('the diagram is what it was after all of them: its revision did not move', async () => {

@@ -3,13 +3,14 @@ import type { Artwork } from '../../art'
 import { drawnHere } from '../../art/drawn'
 import type { Hears } from '../../art/drawn'
 import { bodyPicture } from './solid'
-import { freehandLoad, freehandPlan } from '../../freehand/on'
+import { lineColor } from '../../freehand/ink'
+import { byHand, freehandLoad, freehandPlan } from '../../freehand/on'
 import type { FreehandPlan } from '../../freehand/on'
 import { nodeFootprint, pointInOutline } from '../../geometry/outline'
 import { exactRoutes } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { zoneDashPaint, zoneWallStrength } from '../../geometry/zoneWall'
-import { edgeTextColors, inkFor, isHexColor, luminance, mix, parseHex, resolveEdgeColor, resolveStroke, resolveTextColor, toHex } from '../../model/colors'
+import { edgeTextColors, inkFor, isHexColor, luminance, mix, parseHex, resolveEdgeColor, resolveTextColor, toHex } from '../../model/colors'
 import { KINDS, nodeLabelPlacement } from '../../model/defaults'
 import type { LabelPlacement } from '../../model/defaults'
 import { subDiagramsOf } from '../../model/diagrams'
@@ -323,7 +324,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   const dashes = isZone && style.dash ? zoneDashes(width, depth, style.strokeWidth, style.dash) : undefined
   // A shape with a body of its own brings `solid`, the picture of its front (flat/solid.ts): no block is drawn under it.
   const strokeWidth = node.kind === 'text' || art || solid || dashes ? 0 : style.strokeWidth
-  const stroke = strokeWidth > 0 ? resolveStroke(node, inkBackground) : null
+  const stroke = strokeWidth > 0 ? lineColor(node, inkBackground, byHand(plan, 'outline', node.kind)) : null
   const { opacity } = style
   // A link to a diagram that is not there (any more) is no diagram inside.
   const diagram = typeof node.explodesTo === 'string' && Object.hasOwn(diagrams, node.explodesTo) ? diagrams[node.explodesTo] : null

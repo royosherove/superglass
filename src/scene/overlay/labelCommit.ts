@@ -1,6 +1,7 @@
 import { KINDS } from '../../model/defaults'
 import { homeLoopLabel, homeLoopLabelPatch, homeLoopsOf, patchedHomeLoop, putHomeLoop } from '../../model/homeLoop'
 import { isNodeEditable } from '../../model/layers'
+import { cleanText, feedsAsBlanks } from '../../model/line'
 import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import type { EditingTarget } from '../../store/uiStore'
@@ -8,11 +9,15 @@ import type { EditingTarget } from '../../store/uiStore'
 /** What committing an inline edit did to the document. */
 export type CommitResult = 'missing' | 'unchanged' | 'changed' | 'removed'
 
-/** A label as stored: Unix line breaks, no trailing spaces on any line, no blank lines or spaces around it. */
+/**
+ * A label as stored: cleaned as a file's reader cleans a label (Unix line breaks, no characters that cannot be
+ * seen; a vertical tab or a form feed between two words is a blank), no trailing spaces on any line, no blank
+ * lines or spaces around it.
+ */
 export function cleanLabel(text: string): string {
-  return text
-    .replace(/\r\n?/g, '\n')
-    .replace(/[ \t]+$/gm, '')
+  return cleanText(feedsAsBlanks(text), 'label')
+    // Only a run of blanks that begins after something else is looked at: a run is then walked once.
+    .replace(/(?<![ \t])[ \t]+$/gm, '')
     .trim()
 }
 

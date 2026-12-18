@@ -7,6 +7,7 @@ import { keepExplanations } from '../model/explanation'
 import { isMark, marksRead } from '../model/formatMarks'
 import { newId } from '../model/ids'
 import { isNodeEditable, layerElevation } from '../model/layers'
+import { cleanText, cutTo, feedsAsBlanks } from '../model/line'
 import { SANKEY_LIMITS } from '../model/sankey'
 import { sankeyMade, withSankeyParts } from '../model/sankeyMade'
 import { readSankeyTable, SANKEY_TABLE_LIMITS } from '../model/sankeyTable'
@@ -254,8 +255,8 @@ export function textFootprint(label: string, fontSize: number): { width: number;
 }
 
 function addTextShape(raw: string): boolean {
-  const whole = raw.replace(/\r\n?/g, '\n').trim()
-  const label = whole.slice(0, MAX_PASTED_TEXT)
+  const whole = cleanText(feedsAsBlanks(raw), 'label').trim()
+  const label = cutTo(whole, MAX_PASTED_TEXT)
   if (!label) return false
   const layer = layerForNewShapes()
   if (!layer) return false

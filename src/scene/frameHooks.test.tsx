@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { createRoot, extend } from '@react-three/fiber'
+import { createRoot, extend, useFrame } from '@react-three/fiber'
 import type { ReconcilerRoot, RenderCallback, RootStore } from '@react-three/fiber'
 import { act } from 'react'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import * as THREE from 'three'
 import type { WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -175,6 +175,25 @@ describe('a hook is put where the library would sort it to', () => {
     expect(said[1]).toEqual(said[0])
     expect(said[0]).toEqual(['first', 'second', 'first'])
   })
+
+  it('a hook that is taken out twice leaves the list and the count of hooks that draw as the library does', () => {
+    const said = [stage().store, stage().store].map((store, which) => {
+      const subscribe = which === 0 ? store.getState().internal.subscribe : subscribeInPlace(store, store.getState().internal.subscribe)
+      const names = new Map<Hook, string>()
+      const hook = (name: string): Hook => {
+        const made: Hook = { current: () => {} }
+        names.set(made, name)
+        return made
+      }
+      subscribe(hook('stays'), 1, store)
+      const off = subscribe(hook('goes'), 1, store)
+      off()
+      off()
+      return { list: listed(store, names), draws: store.getState().internal.priority }
+    })
+    expect(said[1]).toEqual(said[0])
+    expect(said[0].list).toEqual(['stays at 1'])
+  })
 })
 
 describe('the library is the one the place of a hook was held against', () => {
@@ -266,5 +285,81 @@ describe('a large drawing mounts', () => {
     expect(hooks.length).toBeGreaterThanOrEqual(SHAPES * 4 + SHAPES)
     expect(hooks.every((hook, at) => at === 0 || hooks[at - 1].priority <= hook.priority)).toBe(true)
     expect(sorts).toBe(0)
+  })
+})
+
+
+describe('a large drawing leaves the stage', () => {
+  const SHAPES = 2000
+  const CONNECTORS = 3000
+  const idle = () => {}
+  const stays = () => {}
+
+  /** One frame hook under a shape or a connector, laid by the library's own `useFrame`. */
+  function Part(): null {
+    useFrame(idle)
+    return null
+  }
+
+  /** The two hooks of a shape: its own and the one of its name. */
+  function Shape(): ReactNode {
+    useFrame(idle)
+    return <Part />
+  }
+
+  /** The five hooks of a connector: three of its own, one of them before every other, and one for its line and one for its head. */
+  function Connector(): ReactNode {
+    useFrame(idle, -1)
+    useFrame(idle)
+    useFrame(idle)
+    return (
+      <>
+        <Part />
+        <Part />
+      </>
+    )
+  }
+
+  /** Hooks of the stage itself, which stay when a drawing leaves: one among the earliest, one at nought and one that draws. */
+  function OfTheStage(): null {
+    useFrame(stays, -1)
+    useFrame(stays)
+    useFrame(stays, 1)
+    return null
+  }
+
+  function Stage({ drawing }: { drawing: boolean }): ReactNode {
+    return (
+      <HooksKeepTheirPlace>
+        <OfTheStage />
+        {drawing && Array.from({ length: CONNECTORS }, (_, at) => <Connector key={`connector ${at}`} />)}
+        {drawing && Array.from({ length: SHAPES }, (_, at) => <Shape key={`shape ${at}`} />)}
+        <OfTheStage />
+      </HooksKeepTheirPlace>
+    )
+  }
+
+  it('no hook of the list is asked whether it is the one that goes, and the hooks that stay keep their order', () => {
+    const { root, store } = stage()
+    act(() => root.render(<Stage drawing />))
+    const all = store.getState().internal.subscribers
+    expect(all).toHaveLength(SHAPES * 2 + CONNECTORS * 5 + 6)
+    const staying = all.filter((hook) => hook.ref.current === stays)
+    let asked = 0
+    for (const hook of all) {
+      const { ref } = hook
+      Object.defineProperty(hook, 'ref', {
+        get: () => {
+          asked++
+          return ref
+        },
+      })
+    }
+    act(() => root.render(<Stage drawing={false} />))
+    expect(asked).toBe(0)
+    const left = store.getState().internal.subscribers
+    expect(left.map((hook) => staying.indexOf(hook))).toEqual([0, 1, 2, 3, 4, 5])
+    expect(left.map((hook) => hook.priority)).toEqual([-1, -1, 0, 0, 1, 1])
+    expect(store.getState().internal.priority).toBe(2)
   })
 })

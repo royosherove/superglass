@@ -1,4 +1,5 @@
 import { entryForms, mcpEntry } from '../../src/api/connect'
+import { UNSEEN } from '../../src/api/factoryText'
 import { variableValue } from '../../src/api/variables.mjs'
 import { NAME, TECH } from '../../src/name.mjs'
 import { defaultServerUrl } from '../client'
@@ -108,6 +109,19 @@ const TURNED_AWAY: Readonly<Record<string, (url: string) => string>> = {
   site: () => "it was a request under /api that did not say it came from the app's own page",
 }
 
+/** The most letters that are said of a cause that the table above has no row for. */
+const MOST_CAUSE = 40
+
+/**
+ * A cause that has no row, as it is quoted: the server's own word, without the letters that nobody sees, cut.
+ * The word is read from an answer, so it may be no text at all: then it is quoted as the answer wrote it.
+ */
+const causeQuoted = (cause: unknown): string => Array.from((typeof cause === 'string' ? cause : JSON.stringify(cause)).replace(UNSEEN, '')).slice(0, MOST_CAUSE).join('')
+
+/** Why the request was turned away: the table's sentence for a word that is a row of it, the word itself for any other. */
+const turnedAway = (cause: unknown, url: string): string =>
+  typeof cause === 'string' && Object.hasOwn(TURNED_AWAY, cause) ? TURNED_AWAY[cause](url) : `the server names the cause "${causeQuoted(cause)}"`
+
 /** Said of the agent the chat starts with where it is missing: ahead of the sentence, so that the line to copy ends it. */
 const STARTS_WITH_IT = ' (the chat starts with this one)'
 
@@ -173,7 +187,7 @@ export const doctorWords = {
   addressUnasked: (url: string): string => `People are to sign in at ${url}. No load balancer has asked this server yet`,
   addressReached: (url: string): string => `People are to sign in at ${url}. The load balancer reaches the server; nobody has signed in through it yet`,
   addressSignedIn: (url: string): string => `People sign in at ${url}`,
-  addressRefused: (cause: string, url: string): string => `The latest request that was turned away there: ${(TURNED_AWAY[cause] ?? ((): string => `the server names the cause "${cause}"`))(url)}`,
+  addressRefused: (cause: string, url: string): string => `The latest request that was turned away there: ${turnedAway(cause, url)}`,
 
   reachedHere: `Reached from: this computer only. ${WARNING}`,
   reachedNetwork: (stop: string, port = ''): string =>

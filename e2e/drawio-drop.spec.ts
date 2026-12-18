@@ -168,8 +168,8 @@ const BIG = (() => {
 })()
 
 const BAR = '[data-testid="converting"]'
-/** A step of the page's clock in which one frame is drawn. */
-const FRAME = 20
+/** A step of the page's clock in which one frame is drawn: the clock of the tests draws a frame at every 16 ms of its own count, so a step of 16 holds exactly one, wherever the clock was held. */
+const FRAME = 16
 /** More steps than a file has reports. */
 const MOST_STEPS = 40
 const STILL = '“big.drawio” is still being converted, so nothing else was opened or added. Try again when it is done.'

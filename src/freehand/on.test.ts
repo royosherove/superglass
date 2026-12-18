@@ -108,8 +108,10 @@ describe('what a drawing weighs in the budget of lines by hand', () => {
   })
 })
 
-describe('while no shipped set says that its lines are drawn by hand', () => {
-  const ids = [...SHIPPED_SETS.map((set) => set.id), 'classic', 'x-a-set-from-outside', 'no such set', '', 'freehand', 'constructor', '__proto__']
+describe('of the shipped sets as the build has them', () => {
+  /** The one shipped set whose small file says that its lines are drawn by hand. */
+  const penned = freehandSet()
+  const ids = [...SHIPPED_SETS.map((set) => set.id).filter((id) => id !== penned), 'classic', 'x-a-set-from-outside', 'no such set', '', 'freehand', 'constructor', '__proto__']
 
   it('there are shipped sets to ask', () => {
     expect(SHIPPED_SETS.length).toBeGreaterThan(3)
@@ -125,8 +127,12 @@ describe('while no shipped set says that its lines are drawn by hand', () => {
     expect(linesOf({} as { shapeTheme: string })).toBe('exact')
   })
 
-  it('no set is the set by hand', () => {
-    expect(freehandSet()).toBeNull()
+  it('one shipped set is the set by hand: a drawing in it has a plan of two passes up to the whole budget and of one over it', () => {
+    expect(SHIPPED_SETS.map((set) => set.id)).toContain(penned)
+    const shapeTheme = penned!
+    expect(linesOf({ shapeTheme })).toBe('freehand')
+    expect(freehandPlan({ shapeTheme }, FREEHAND_FULL)).toEqual({ passes: 2, hatch: false })
+    expect(freehandPlan({ shapeTheme }, FREEHAND_FULL + 1)).toEqual({ passes: 1, hatch: false })
   })
 
   it('a plan of null answers no to every part, for every kind and for none', () => {

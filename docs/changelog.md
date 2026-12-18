@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Text that you paste onto the canvas or type into a name drops control characters and a few invisible
+  formatting characters, as a saved file does.
+- Boxes, ellipses, diamonds and clouds are drawn by hand under the icon set Hand-drawn, on the stage and in an
+  SVG or a PDF.
 - A diagram opens when one of its pictures has an element named `constructor`. The element is left out of the
   picture, like any element the picture format does not have.
 - A new icon set, Hand-drawn: concept shapes as pale pictures with wobbly pen lines. It is in the list wherever

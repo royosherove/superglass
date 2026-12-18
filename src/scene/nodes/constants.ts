@@ -1,5 +1,7 @@
 import type { Object3D } from 'three'
 import { HALOS_MOST } from '../../look/glow'
+import { mix } from '../../model/colors'
+import type { Color } from '../../model/types'
 
 /** Numbers shared by the pieces a shape is drawn from. World units unless a name says otherwise. */
 
@@ -155,6 +157,11 @@ export function swollenScale(standing: number, pulse: number, grow: number): num
 }
 export const PULSE_GLOW = 0.12
 export const PULSE_RIM_GLOW = 0.9
+
+/** What a pulse lights a shape toward: light enough to show on any fill, including black ones. */
+export function pulseLight(fill: Color): Color {
+  return mix(fill, '#ffffff', 0.55)
+}
 
 /** A shape fainter than this for the moment (arriving, leaving, its layer fading) throws no shadow. */
 export const SHADOW_PRESENCE = 0.5

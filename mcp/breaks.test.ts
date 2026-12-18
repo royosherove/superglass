@@ -9,7 +9,7 @@ import { applyOps } from '../src/api/ops'
 import { createDocument } from '../src/model/defaults'
 import { serializeDocument } from '../src/model/validate'
 import { LEGO_PERSON } from '../src/solid/testing/figures'
-import { pictureLines, pictureOptions, stepCloseIn } from './server'
+import { pictureLines, pictureOptions, stepCloseIn, viewWords } from './server'
 import { byApi, byCli, byMcp, byMcpInTurn, closeThreeDoors, DIAGRAM, documentIn, freshWorkspace, SCENARIO, threeDoors, toolsOfMcp } from './threeDoors'
 import type { Answered, Asked } from './threeDoors'
 
@@ -232,6 +232,45 @@ describe('the words an agent and a person read', () => {
     const film = await byMcp(await freshWorkspace(), { tool: 'screenshot_diagram', args: { movie: 'Film', second: 1, projection: 'orthographic' } })
     expect(film.ok).toBe(false)
     expect(film.text).toContain('A picture of a movie\'s film is of the film as it is told: leave "projection" out ("width" and "height" may stay).')
+  })
+
+  /** A value for each option of a picture of the diagram as it stands, in the order in which screenshot_diagram takes them. */
+  const PICTURE_OPTIONS: Record<string, unknown> = {
+    view: '2d',
+    camera: 'top',
+    layer: 'Layer 1',
+    shapes: ['n2'],
+    only: ['n2'],
+    labels: 'flat',
+    layerNames: false,
+    projection: 'orthographic',
+    diagram: 'g1',
+    phase: 'Now',
+    scenario: SCENARIO,
+    beat: 1,
+    time: 0,
+    part: 'lead',
+    whatIf: 'none',
+    lens: 'none',
+    work: 'lead',
+  }
+  /** What screenshot_diagram takes beside them: the diagram, and what goes with a picture of a film. */
+  const NOT_OF_THE_DIAGRAM = ['id', 'width', 'height', 'movie', 'second']
+
+  it('the table above has a value for every option of a picture of the diagram that screenshot_diagram takes, in its order', async () => {
+    const tools = await toolsOfMcp(await freshWorkspace())
+    const taken = Object.keys(tools.find((one) => one.name === 'screenshot_diagram')?.inputSchema.properties ?? {})
+    expect(taken.filter((field) => !NOT_OF_THE_DIAGRAM.includes(field)), 'a new option of screenshot_diagram needs a value in PICTURE_OPTIONS, at its place in the schema').toEqual(Object.keys(PICTURE_OPTIONS))
+  })
+
+  it('screenshot_diagram refuses every option of a picture of the diagram beside a picture of a film: each by its name, and all of them in the order in which it takes them', async () => {
+    const options = Object.keys(PICTURE_OPTIONS)
+    const film = (beside: Record<string, unknown>) => ({ tool: 'screenshot_diagram', args: { movie: 'Film', second: 1, ...beside } })
+    const refusal = (named: string[]) => `A picture of a movie's film is of the film as it is told: leave ${named.map((option) => `"${option}"`).join(', ')} out ("width" and "height" may stay).`
+    const allBackwards = Object.fromEntries(Object.entries(PICTURE_OPTIONS).reverse())
+    const answers = await byMcpInTurn(await freshWorkspace(), [...options.map((option) => film({ [option]: PICTURE_OPTIONS[option] })), film(allBackwards)])
+    for (const [at, option] of options.entries()) expect(answers[at], option).toMatchObject({ ok: false, text: refusal([option]) })
+    expect(answers[options.length]).toMatchObject({ ok: false, text: refusal(options) })
   })
 
   it.each(['screenshot_diagram', 'export_diagram'])('%s refuses a "projection" that is neither of the two words, and names the two', async (tool) => {
@@ -516,6 +555,42 @@ describe('the words under a picture and what a picture asks the server for (held
     expect(pictureOptions({ view: '2d', labels: 'flat' }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '2d' })
     expect(pictureOptions({}, SIZE, false)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard' })
     expect(pictureOptions({ view: '3d', labels: 'flat', camera: 'top', diagram: 'g1', layer: 'Layer 1' }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '3d', view: 'top', diagram: 'g1', layer: 'Layer 1', labelMode: 'flat' })
+  })
+})
+
+describe('what set_view says the view is now (held pure: no page is asked)', () => {
+  it('says each thing that was asked of the view in its own words and in one order, and nothing for what was left out', () => {
+    const said: Array<[Parameters<typeof viewWords>[0], string[]]> = [
+      [{}, []],
+      [{ mode: '2d' }, ['the 2D view']],
+      [{ mode: '3d' }, ['the 3D view']],
+      [{ mode: '2d', viewpoint: 'front' }, ['the 3D view (a viewpoint is of the 3D view, so not 2D)', 'from front']],
+      [{ frame: ['n2'] }, ['framing 1 shape']],
+      [{ frame: ['n2', 'CI'] }, ['framing 2 shapes']],
+      [{ frame: 'all' }, ['framing everything']],
+      [{ frame: 'selection' }, ['framing the selection']],
+      [{ layers: ['Data'] }, ['at the layer Data']],
+      [{ layers: ['Data', 'l2'] }, ['at the layers Data, l2']],
+      [{ keepZoom: true }, ['with the zoom kept']],
+      [{ keepZoom: false }, []],
+      [{ saved: 'Overview' }, ['the saved view "Overview"']],
+      [{ zoom: 100 }, ['zoomed to 100 %']],
+      [{ zoom: 'in' }, ['one step closer']],
+      [{ zoom: 'out' }, ['one step further out']],
+      [{ pan: 'up' }, ['one step to the top']],
+      [{ pan: 'down' }, ['one step to the bottom']],
+      [{ pan: 'left' }, ['one step to the left']],
+      [{ orbit: 'up' }, ['one step round toward above']],
+      [{ orbit: 'down' }, ['one step round toward the side']],
+      [{ orbit: 'left' }, ['one step round to the left']],
+      [{ projection: 'orthographic' }, ['without perspective']],
+      [{ projection: 'perspective' }, ['with perspective']],
+      [
+        { projection: 'perspective', orbit: 'right', pan: 'right', zoom: 'in', saved: 'Overview', keepZoom: true, layers: ['Data'], frame: 'all', viewpoint: 'iso', mode: '3d' },
+        ['the 3D view', 'from iso', 'framing everything', 'at the layer Data', 'with the zoom kept', 'the saved view "Overview"', 'one step closer', 'one step to the right', 'one step round to the right', 'with perspective'],
+      ],
+    ]
+    for (const [asked, words] of said) expect(viewWords(asked), JSON.stringify(asked)).toEqual(words)
   })
 })
 

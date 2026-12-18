@@ -24,6 +24,7 @@
     "shot": "node scripts/shot.mjs",
     "release": "node scripts/pack-release.mjs",
     "guard": "node scripts/public-guard.mjs && node scripts/name-guard.mjs",
+    "guards": "node scripts/guard-rows.mjs",
     "name": "node scripts/name-write.mjs",
     "check": "npm run typecheck && npm run lint && npm run guard && npm run test && npm run test:server"
   },

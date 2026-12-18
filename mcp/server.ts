@@ -199,6 +199,9 @@ interface PictureAsked {
   work?: z.infer<typeof workRef>
 }
 
+/** The options that make a picture one of a run on the stage. */
+const RUN_OPTIONS = ['scenario', 'beat', 'time', 'part', 'whatIf', 'lens', 'work'] as const satisfies ReadonlyArray<keyof PictureAsked>
+
 /** The size of a picture in pixels. */
 interface PictureSize {
   width: number
@@ -234,6 +237,38 @@ export function pictureOptions(asked: PictureAsked, size: PictureSize, staged: b
     if (work !== undefined) exportOptions.work = work === 'first' ? 'lead' : work
   }
   return exportOptions
+}
+
+/** What set_view was asked of the view itself: its arguments but the diagram, the data flow and another drawing. */
+interface ViewAsked {
+  mode?: '2d' | '3d'
+  viewpoint?: 'iso' | 'top' | 'front' | 'side'
+  frame?: 'all' | 'selection' | string[]
+  layers?: string[]
+  keepZoom?: boolean
+  saved?: string
+  zoom?: 'in' | 'out' | number
+  pan?: (typeof PAN_WAYS)[number]
+  orbit?: (typeof PAN_WAYS)[number]
+  projection?: Projection
+}
+
+/** What set_view says the view is now: a part for each thing that was asked of it, none for what was left out. */
+export function viewWords(asked: ViewAsked): string[] {
+  const { mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, orbit, projection } = asked
+  return [
+    // A viewpoint is looked from in 3D: asked together with "2d" the page ends in 3D, and the first line says no other.
+    mode ? `the ${mode === '2d' && !viewpoint ? '2D' : '3D'} view${mode === '2d' && viewpoint ? ' (a viewpoint is of the 3D view, so not 2D)' : ''}` : '',
+    viewpoint ? `from ${viewpoint}` : '',
+    frame ? `framing ${Array.isArray(frame) ? `${frame.length} ${frame.length === 1 ? 'shape' : 'shapes'}` : frame === 'all' ? 'everything' : 'the selection'}` : '',
+    layers ? `at ${layers.length === 1 ? 'the layer' : 'the layers'} ${layers.map((layer) => showBare(layer)).join(', ')}` : '',
+    keepZoom ? 'with the zoom kept' : '',
+    saved ? `the saved view ${show(saved)}` : '',
+    zoom === undefined ? '' : typeof zoom === 'number' ? `zoomed to ${zoom} %` : `one step ${zoom === 'in' ? 'closer' : 'further out'}`,
+    pan ? `one step to the ${pan === 'up' ? 'top' : pan === 'down' ? 'bottom' : pan}` : '',
+    orbit ? `one step round ${orbit === 'up' ? 'toward above' : orbit === 'down' ? 'toward the side' : `to the ${orbit}`}` : '',
+    projection ? `${projection === 'orthographic' ? 'without' : 'with'} perspective` : '',
+  ].filter(Boolean)
 }
 
 /**
@@ -1008,7 +1043,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ id, mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, orbit, projection, flow, flowOnly, diagram, drawing }) => {
+    async (asked) => {
+      const { id, mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, orbit, projection, flow, flowOnly, diagram, drawing } = asked
       if (drawing !== undefined) {
         if ([mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, orbit, projection, flow, flowOnly, diagram].some((other) => other !== undefined)) {
           throw new Error('"drawing" goes alone: it brings another diagram of the workspace to the stage, and every other argument is about the diagram that is there. Send them in a call of their own.')
@@ -1027,19 +1063,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       if (pan !== undefined) action.pan = pan
       if (orbit !== undefined) action.orbit = orbit
       if (projection !== undefined) action.projection = projection
-      const said = [
-        // A viewpoint is looked from in 3D: asked together with "2d" the page ends in 3D, and the first line says no other.
-        mode ? `the ${mode === '2d' && !viewpoint ? '2D' : '3D'} view${mode === '2d' && viewpoint ? ' (a viewpoint is of the 3D view, so not 2D)' : ''}` : '',
-        viewpoint ? `from ${viewpoint}` : '',
-        frame ? `framing ${Array.isArray(frame) ? `${frame.length} ${frame.length === 1 ? 'shape' : 'shapes'}` : frame === 'all' ? 'everything' : 'the selection'}` : '',
-        layers ? `at ${layers.length === 1 ? 'the layer' : 'the layers'} ${layers.map((layer) => showBare(layer)).join(', ')}` : '',
-        keepZoom ? 'with the zoom kept' : '',
-        saved ? `the saved view ${show(saved)}` : '',
-        zoom === undefined ? '' : typeof zoom === 'number' ? `zoomed to ${zoom} %` : `one step ${zoom === 'in' ? 'closer' : 'further out'}`,
-        pan ? `one step to the ${pan === 'up' ? 'top' : pan === 'down' ? 'bottom' : pan}` : '',
-        orbit ? `one step round ${orbit === 'up' ? 'toward above' : orbit === 'down' ? 'toward the side' : `to the ${orbit}`}` : '',
-        projection ? `${projection === 'orthographic' ? 'without' : 'with'} perspective` : '',
-      ].filter(Boolean)
+      const said = viewWords(asked)
       const viewSaid = `The view is now: ${said.join(', ') || 'unchanged (give mode, viewpoint, frame, layers, saved, zoom, pan, orbit or projection)'}.`
       if (flow === undefined && flowOnly === undefined) return sendView(id, [action], diagram, viewSaid)
       if (flow === 'stop' && flowOnly !== undefined && flowOnly.length > 0) throw new Error('"flow": "stop" shows every colour again: send "flowOnly" empty or leave it out.')
@@ -1637,11 +1661,12 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ id, view, camera, layer, shapes, only, labels, layerNames, projection, width, height, diagram, phase, scenario, beat, time, part, whatIf, lens, work, movie, second }) =>
+    // `asked` is every option of a picture of the diagram as it stands, in the order of the schema above.
+    async ({ id, width, height, movie, second, ...asked }) =>
       onDiagram(id, async (client, name) => {
         if (movie !== undefined || second !== undefined) {
           // One frame of a movie's film: the film is the movie's own (its story, its view mode, its camera), so nothing of the diagram's picture goes with it.
-          const beside = Object.entries({ view, camera, layer, shapes, only, labels, layerNames, projection, diagram, phase, scenario, beat, time, part, whatIf, lens, work }).filter(([, given]) => given !== undefined)
+          const beside = Object.entries(asked).filter(([, given]) => given !== undefined)
           if (beside.length > 0) throw new Error(`A picture of a movie's film is of the film as it is told: leave ${beside.map(([word]) => `"${word}"`).join(', ')} out ("width" and "height" may stay).`)
           // The server's refusal names the API's fields: here they are this tool's own "second" and "movie".
           const inThisToolsWords = (error: unknown): never => {
@@ -1658,8 +1683,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           }
         }
         const size = { width: width ?? SCREENSHOT.width, height: height ?? SCREENSHOT.height }
-        const staged = [scenario, beat, time, part, whatIf, lens, work].some((given) => given !== undefined)
-        const asked = { view, camera, layer, shapes, only, phase, labels, layerNames, projection, diagram, scenario, beat, time, part, whatIf, lens, work }
+        const staged = RUN_OPTIONS.some((option) => asked[option] !== undefined)
+        const { phase, scenario, beat } = asked
         const exportOptions = pictureOptions(asked, size, staged)
         let file
         try {

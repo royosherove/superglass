@@ -10,7 +10,8 @@ import { artworkParts } from '../../geometry/shapes3d'
 import { zoneWalled } from '../../geometry/zoneWall'
 import { useLabelWithLink } from '../../ui/linkedDiagram/workspaceNames'
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
-import { hoverColor, inkFor, isDark, labelOnBackground, resolveStroke, resolveTextColor, selectionColor } from '../../model/colors'
+import { lineColor } from '../../freehand/ink'
+import { hoverColor, inkFor, isDark, labelOnBackground, resolveTextColor, selectionColor } from '../../model/colors'
 import { nodeLabelPlacement } from '../../model/defaults'
 import { nodeRotationY, nodeStandingHeight } from '../../model/geometry'
 import { isLayerLocked, layerElevation } from '../../model/layers'
@@ -43,10 +44,13 @@ import {
   swollenScale,
 } from './constants'
 import { artFaceSpot, nameTop, standingFaceSpot, standingSize } from './labelLayout'
+import { outlineByHand, outlinePasses } from './freehandLine'
+import type { OutlinePasses } from './freehandLine'
 import { useNameTyped } from './nameTyped'
 import { NodeArt } from './NodeArt'
 import { NodeBadge } from './NodeBadge'
 import { NodeBody } from './NodeBody'
+import { NodeFreehand } from './NodeFreehand'
 import { NodeHighlight } from './NodeHighlight'
 import { NodeLabel } from './NodeLabel'
 import type { NameLit } from './NodeLabel'
@@ -81,6 +85,8 @@ interface Setting {
   layerLocked: boolean
   /** The diagram's names face the camera instead of lying flat. */
   billboardLabels: boolean
+  /** How often the drawing draws the outline of a shape of this kind by hand: nought where it is exact. */
+  passes: OutlinePasses
 }
 
 /** How far gone a shape that was just removed is: 0 just removed … 1 gone. Written by NodesView every frame. */
@@ -101,7 +107,7 @@ const answersNoRay = (): false => false
 
 function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   const { id, kind, size, style, layerId } = node
-  const { elevation, rank, background, layerLocked, billboardLabels } = setting
+  const { elevation, rank, background, layerLocked, billboardLabels, passes } = setting
   const in3d = useUI((s) => s.viewMode === '3d')
   const walls = useZoneWallsInUse()
   // Only the AI factory interface lights a shape for a room: Basic has no piece for it.
@@ -161,10 +167,20 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
 
   // A shape of parts is drawn from its parts: the solid they build, standing on the shape's base.
   const figure = bodyParts(node)
+  // A plain shape whose outline the drawing draws by hand wears the line of the pen in the place of its exact
+  // border. Made once for a shape of its size and width: a move, a hover and a selection make nothing anew.
+  const plain = !figure && !relief && !namesModel(node)
+  const { width, depth, height } = size
+  const line = useMemo(
+    () => (plain && passes ? outlineByHand(id, kind, { width, depth, height }, style.strokeWidth, passes) : null),
+    [plain, passes, id, kind, width, depth, height, style.strokeWidth],
+  )
 
   const group = useRef<Group>(null)
   /** Lights the shape up for a data-flow pulse; the body (or the relief) fills it in, since the materials are its own. */
   const flash = useRef<((strength: number) => void) | null>(null)
+  /** Lights the line of a shape whose outline is drawn by hand; the line fills it in (NodeFreehand). */
+  const lineFlash = useRef<((strength: number) => void) | null>(null)
   const shownPulse = useRef(0)
   /** Gives the shape the ring of its group in a lens, or takes it away; the ring fills it in (NodeRing). */
   const ring = useRef<RingGiver | null>(null)
@@ -241,6 +257,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
     if (pulse !== shownPulse.current) {
       shownPulse.current = pulse
       flash.current?.(pulse)
+      lineFlash.current?.(pulse)
     }
     return changed
   }
@@ -265,7 +282,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
     : hovered
       ? Math.max(style.strokeWidth, HOVER_STROKE)
       : style.strokeWidth
-  const stroke = resolveStroke(node, background)
+  const stroke = lineColor(node, background, line !== null)
   const place = asItStands().position
   // What the outline of the shape is traced by: a zone's with its walls. Its marks and its standing halo go round it.
   const outlined = kind === 'zone' ? zoneWalled(size, walls, style.dash) : size
@@ -297,16 +314,18 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             fillOpacity={style.opacity * dim}
             wash={style.opacity}
             stroke={stroke}
-            strokeWidth={strokeWidth}
+            // Under a line by hand the body has no border of its own: its fill takes the whole top edge.
+            strokeWidth={line ? 0 : strokeWidth}
             dash={style.dash}
             canvas={background}
-            highlight={highlight}
+            highlight={line ? null : highlight}
             inkOpacity={dim}
             shadow={!flags.inert}
             pulse={flash}
             rank={rank}
           />
         ) : null}
+        {line && <NodeFreehand ribbon={line} color={stroke} fill={style.fill} highlight={highlight} opacity={dim} pulse={lineFlash} />}
         {kind === 'image' && <PictureOf node={node}>{(shown) => <NodePicture src={shown.src} says={shown.says} size={size} fill={style.fill} opacity={style.opacity * dim} />}</PictureOf>}
         {pickable && <NodePickTarget kind={kind} size={size} footprint={footprint} top={standing} />}
         {/*
@@ -373,10 +392,11 @@ function LiveNode({ node }: { node: NodeItem }) {
   const background = useDoc((s) => s.doc.settings.background)
   const layerLocked = useDoc((s) => isLayerLocked(s.doc, layerId))
   const billboardLabels = useDoc((s) => s.doc.settings.labelMode === 'billboard')
+  const passes = useDoc((s) => outlinePasses(s.doc, node.kind))
   const flags = useNodeFlags(id, layerId)
   const setting = useMemo(
-    () => ({ elevation, rank, background, layerLocked, billboardLabels }),
-    [elevation, rank, background, layerLocked, billboardLabels],
+    () => ({ elevation, rank, background, layerLocked, billboardLabels, passes }),
+    [elevation, rank, background, layerLocked, billboardLabels, passes],
   )
   return <NodeView node={node} setting={setting} flags={flags} />
 }
@@ -416,6 +436,7 @@ export const LeavingNodeMesh = memo(function LeavingNodeMesh({ node, doc, leavin
       background: doc.settings.background,
       layerLocked: true,
       billboardLabels: doc.settings.labelMode === 'billboard',
+      passes: outlinePasses(doc, node.kind),
     }),
     [doc, node],
   )

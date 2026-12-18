@@ -4,6 +4,7 @@ import { registerCommands } from '../../commands/registry'
 import { stepFontSize } from '../../commands/styleOps'
 import { getRoutes } from '../../geometry/routing'
 import { createDocument, createEdge, createLayer, createNode, KINDS } from '../../model/defaults'
+import { ABC_WITH_MARKS_THAT_GO, TEXT_THAT_STAYS } from '../../model/testing/unseenMarks'
 import type { ArchDocument, CameraPose } from '../../model/types'
 import { loadSample } from '../../samples'
 import { bridge } from '../../scene/bridge'
@@ -291,6 +292,16 @@ describe('shape edits', () => {
     // Tied again, the two keep the proportions the shape has by now.
     setSize(['own'], 'width', 600)
     expect(doc().nodes.own.size.depth).toBeCloseTo(doc().nodes.own.size.width * (Math.max(40, KINDS.art.minSize.depth) / 300), 1)
+  })
+
+  it('stores a text without the marks that nobody sees', () => {
+    expect(storedLabel(ABC_WITH_MARKS_THAT_GO)).toBe('abc')
+    setNodeLabel(['a'], ABC_WITH_MARKS_THAT_GO)
+    expect(doc().nodes.a.label).toBe('abc')
+  })
+
+  it('stores a text that a person wrote letter for letter', () => {
+    expect(storedLabel(TEXT_THAT_STAYS)).toBe(TEXT_THAT_STAYS)
   })
 
   it('stores a text tidied, as the editor on the stage does, and never longer than a file can keep', () => {

@@ -278,3 +278,47 @@ describe('what a page says of its camera, its window, the layers set aside and t
     expect(personNowSees(readViewState({ viewMode: '3d' }))).toBe('The person now sees: the 3D view.')
   })
 })
+
+describe('what a list of view actions is refused for, each in its own sentence', () => {
+  it('an action that is no object', () => {
+    expect(refused('select')).toBe('actions[0]: an action is an object like { "type": "select", "shapes": ["n1"] }, not "select".')
+    expect(refused(null)).toBe('actions[0]: an action is an object like { "type": "select", "shapes": ["n1"] }, not null.')
+    expect(refused(7)).toBe('actions[0]: an action is an object like { "type": "select", "shapes": ["n1"] }, not 7.')
+  })
+
+  it('select: "connectors" that is no list of texts', () => {
+    expect(refused({ type: 'select', connectors: 'c1' })).toBe('actions[0] (select): "connectors" must be a list of connector ids, not "c1".')
+    expect(refused({ type: 'select', connectors: [7] })).toBe('actions[0] (select): "connectors" must be a list of connector ids, not a list.')
+  })
+
+  it('select: a connector that the diagram on the stage does not hold', () => {
+    expect(refused({ type: 'select', connectors: ['nope'] })).toBe('actions[0] (select): "connectors": "nope" is not the id of a connector in the diagram.')
+    expect(refused({ type: 'select', connectors: ['constructor'] })).toBe('actions[0] (select): "connectors": "constructor" is not the id of a connector in the diagram.')
+  })
+
+  it('view: a "preset" that is none of the four', () => {
+    expect(refused({ type: 'view', preset: 'bottom' })).toBe('actions[0] (view): "preset" must be "iso", "top", "front" or "side", not "bottom".')
+    expect(refused({ type: 'view', preset: null })).toBe('actions[0] (view): "preset" must be "iso", "top", "front" or "side", not null.')
+  })
+
+  it('view: a "fit" that is neither of the two words nor a list with a shape in it', () => {
+    expect(refused({ type: 'view', fit: 'everything' })).toBe('actions[0] (view): "fit" must be "all", "selection" or a list of shapes to frame, not "everything".')
+    expect(refused({ type: 'view', fit: [] })).toBe('actions[0] (view): "fit" must be "all", "selection" or a list of shapes to frame, not a list.')
+  })
+
+  it('openDiagram: a "shape" that is no text, or an empty one', () => {
+    expect(refused({ type: 'openDiagram' })).toBe('actions[0] (openDiagram): "shape" must be the id or the label of a shape that has a sub-diagram, not nothing.')
+    expect(refused({ type: 'openDiagram', shape: 7 })).toBe('actions[0] (openDiagram): "shape" must be the id or the label of a shape that has a sub-diagram, not 7.')
+    expect(refused({ type: 'openDiagram', shape: '  ' })).toBe('actions[0] (openDiagram): "shape" must be the id or the label of a shape that has a sub-diagram, not "  ".')
+  })
+
+  it('factory: a "scenario" that is no text, or an empty one', () => {
+    expect(refused({ type: 'factory', scenario: 7 })).toBe('actions[0] (factory): "scenario" must be the id or the name of a scenario, not 7.')
+    expect(refused({ type: 'factory', scenario: '' })).toBe('actions[0] (factory): "scenario" must be the id or the name of a scenario, not "".')
+  })
+
+  it('toast: a "tone" that is none of the three', () => {
+    expect(refused({ type: 'toast', message: 'Saved', tone: 'warning' })).toBe('actions[0] (toast): "tone" must be "info", "success" or "error", not "warning".')
+    expect(refused({ type: 'toast', message: 'Saved', tone: null })).toBe('actions[0] (toast): "tone" must be "info", "success" or "error", not null.')
+  })
+})

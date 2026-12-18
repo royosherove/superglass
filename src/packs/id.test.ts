@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isExtensionId } from '../extend/id'
-import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, CONCEPTS } from '../model/defaults'
+import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, conceptById, CONCEPTS } from '../model/defaults'
 import { canNameShapes, copiedShapeId, isCopiedShapeId, packOfCopiedShape } from './id'
 
 describe('the id of a copied pack\'s shape', () => {
@@ -34,6 +34,18 @@ describe('the id of a copied pack\'s shape', () => {
     expect(own.filter((id) => id.includes('.') || isCopiedShapeId(id))).toEqual([])
     expect(isExtensionId('x-hello.router')).toBe(false)
     expect(isCopiedShapeId('x-hello')).toBe(false)
+  })
+
+  it('is no name that every object has, whatever the folder and the file are called, and neither is an id of the app\'s own', () => {
+    const ofEveryObject = Object.getOwnPropertyNames(Object.prototype)
+    expect(ofEveryObject).toContain('constructor')
+    expect(copiedShapeId('hello', 'constructor')).toBe('x-hello.constructor')
+    expect(copiedShapeId('constructor', 'router')).toBe('x-constructor.router')
+    for (const name of ofEveryObject) {
+      for (const id of [copiedShapeId('hello', name), copiedShapeId(name, 'router'), copiedShapeId(name, name)]) expect(id === null || !ofEveryObject.includes(id)).toBe(true)
+      expect(conceptById(name)).toBeUndefined()
+    }
+    expect([...CONCEPTS, ...AWS_CONCEPTS, ...AWS_RESOURCE_CONCEPTS].filter((concept) => ofEveryObject.includes(concept.id))).toEqual([])
   })
 
   it('names its pack whatever the file is called: two packs cannot make one id', () => {

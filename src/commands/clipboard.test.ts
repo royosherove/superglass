@@ -7,6 +7,7 @@ import type { ArtworkOutcome } from '../art/importSvg'
 import robot from '../art/testing/robot.svg?raw'
 import { roomOf } from '../factory/advice/place'
 import { createDocument, createEdge, createNode } from '../model/defaults'
+import { ABC_WITH_MARKS_THAT_GO, markOf, TEXT_THAT_STAYS } from '../model/testing/unseenMarks'
 import type { EdgeItem } from '../model/types'
 import { LIMITS } from '../model/validate'
 import { duplicateOf } from '../docTabs/duplicate'
@@ -1245,5 +1246,25 @@ describe('text shapes', () => {
     expect(pasteText('note')).toBe(true)
     expect(pasteText('   ')).toBe(false)
     expect(newNodes().map((n) => n.kind)).toEqual(['roundedBox', 'text'])
+  })
+
+  it('lays a pasted text without the marks that nobody sees, and a form feed between two words as a blank', () => {
+    expect(pasteText(ABC_WITH_MARKS_THAT_GO)).toBe(true)
+    expect(pasteText(`a${markOf(0x0c)}b`)).toBe(true)
+    expect(newNodes().map((n) => n.label)).toEqual(['abc', 'a b'])
+  })
+
+  it('cuts a long pasted text before a character pair, never through it', () => {
+    const start = 'x'.repeat(3999)
+    expect(pasteText(`${start}${markOf(0x1f600)} and more`)).toBe(true)
+    expect(newNodes().map((n) => n.label)).toEqual([start])
+  })
+
+  it('lays a text that a person wrote letter for letter, up to the 4,000 characters that a paste lays', () => {
+    const full = `${'word\tword\n'.repeat(399)}word\tword.`
+    expect(pasteText(TEXT_THAT_STAYS)).toBe(true)
+    expect(pasteText(full)).toBe(true)
+    expect(newNodes().map((n) => n.label)).toEqual([TEXT_THAT_STAYS, full])
+    expect(toasts()).toEqual([])
   })
 })

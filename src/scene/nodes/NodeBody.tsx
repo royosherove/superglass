@@ -5,9 +5,8 @@ import type { Material, Mesh, MeshStandardMaterial } from 'three'
 import { nodeParts, releaseNodeParts, retainNodeParts } from '../../geometry/shapes3d'
 import { isWalled, ZONE_WALL, zoneDashPaint, zoneWallOrders, zoneWallStrength } from '../../geometry/zoneWall'
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
-import { mix } from '../../model/colors'
 import type { Color, ShapeDash, ShapeKind, Size3 } from '../../model/types'
-import { noRaycast, PULSE_GLOW, PULSE_RIM_GLOW, SHADOW_PRESENCE } from './constants'
+import { noRaycast, PULSE_GLOW, PULSE_RIM_GLOW, pulseLight, SHADOW_PRESENCE } from './constants'
 import { paintOpacity, usePresencePaint } from './presence'
 
 export interface NodeBodyProps {
@@ -101,8 +100,7 @@ export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
     }
   })
 
-  // Light enough to show on any fill, including black ones.
-  const flash = useMemo(() => mix(fill, '#ffffff', 0.55), [fill])
+  const flash = useMemo(() => pulseLight(fill), [fill])
   useLayoutEffect(() => {
     pulse.current = (strength) => {
       if (fillMaterial.current) fillMaterial.current.emissiveIntensity = strength * PULSE_GLOW

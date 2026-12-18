@@ -32,7 +32,7 @@ const shapeCameLater = (shape: string): boolean => MAKERS_SHAPES.has(shape) || o
 const shapeOf = (command: Command): string => command.id.replace('insert.concept.', '')
 const cameLater = (command: Command): boolean => shapeCameLater(shapeOf(command))
 
-/** A list on the whole registry for each typing: the time of a test is not the measure here. The longest file of these walks, ./makerPacksLeads.test.ts, takes between three and four minutes alone. */
+/** A list on the whole registry for each typing: the time of a test is not the measure here. The longest of these walks, of the makers' packs (./makerPacksWalks.ts), takes about a minute for each of its four lists of commands, each in a test file of its own. */
 export const AS_LONG_AS_IT_TAKES = 900_000
 
 /** Every beginning of what is said, from its first letter to the whole, as a person types it: in small letters, with no blank at the end. */

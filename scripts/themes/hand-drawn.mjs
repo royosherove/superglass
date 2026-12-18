@@ -33,9 +33,9 @@ const MANIFEST = {
   format: `${TECH.fileMark.written}-pack`,
   version: 1,
   name: 'Hand-drawn',
-  about: 'Hand-drawn pictures for concept shapes.',
+  about: 'Drawn by hand: pictures and the outlines of shapes.',
   release: '1.0.0',
-  brings: { iconSet: { contract: 1, order: 8 } },
+  brings: { iconSet: { contract: 1, order: 8, lines: 'freehand' } },
 }
 /** How far under what a set may hold the pictures stay, in characters: room for the pictures of new concepts. */
 const ROOM = 40_000

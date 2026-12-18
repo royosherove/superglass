@@ -60,6 +60,14 @@ describe('taking a pack', () => {
     expect(taken.faults).toEqual([])
   })
 
+  it('takes a shape whose file is called constructor under that id, and leaves every other name that all objects have, each with why', () => {
+    const names = Object.getOwnPropertyNames(Object.prototype)
+    const taken = takePack({ ...HELLO, shapes: names.map((id) => ({ id, text: shape('Named') })) }, 'shipped', LISTS)
+    expect(taken.shapes.map((one) => one.id)).toEqual(['constructor'])
+    expect(taken.faults).toEqual([])
+    expect(taken.left.map((line) => line.split(' was left: ')[0]).sort()).toEqual(names.filter((name) => name !== 'constructor').map((name) => `shapes/${name}.json`).sort())
+  })
+
   it("says what a shape's file left, under the name of the file", () => {
     const taken = takePack({ ...HELLO, shapes: [{ id: 'router', text: shape('Router', { icon: 'router.svg' }) }] }, 'shipped', LISTS)
     expect(taken.left).toEqual(['shapes/router.json: Ignored the unknown property "icon".'])

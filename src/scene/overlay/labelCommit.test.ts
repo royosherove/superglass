@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEdge, createNode } from '../../model/defaults'
+import { ABC_WITH_MARKS_THAT_GO, markOf, TEXT_THAT_STAYS } from '../../model/testing/unseenMarks'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { cleanLabel, commitLabel, currentLabel, justCreatedText, keepLabel, takeBackCreation, wouldRemove } from './labelCommit'
@@ -25,6 +26,34 @@ describe('cleanLabel', () => {
     expect(cleanLabel('one\rtwo')).toBe('one\ntwo')
     expect(cleanLabel(' \n ')).toBe('')
   })
+
+  it('drops the marks that nobody sees, as a file does when it is read', () => {
+    expect(cleanLabel(ABC_WITH_MARKS_THAT_GO)).toBe('abc')
+    expect(cleanLabel(`Order ${markOf(0x00)}\nservice`)).toBe('Order\nservice')
+  })
+
+  it('reads a form feed between two words as a blank', () => {
+    expect(cleanLabel(`a${markOf(0x0c)}b`)).toBe('a b')
+  })
+
+  it('keeps a text that a person wrote letter for letter', () => {
+    expect(cleanLabel(TEXT_THAT_STAYS)).toBe(TEXT_THAT_STAYS)
+  })
+  it('trims the blanks at the end of every line as the plain pattern does: every text of up to six units of a blank, a tab, a letter and a line break', () => {
+    const units = [' ', '\t', 'a', '\n']
+    let texts = ['']
+    let differ = 0
+    let seen = 0
+    for (let length = 0; length <= 6; length++) {
+      for (const text of texts) {
+        seen += 1
+        const plain = text.replace(/[ \t]+$/gm, '').trim()
+        if (cleanLabel(text) !== plain) differ += 1
+      }
+      texts = texts.flatMap((text) => units.map((unit) => text + unit))
+    }
+    expect({ seen, differ }).toEqual({ seen: 5461, differ: 0 })
+  })
 })
 
 describe('commitLabel', () => {
@@ -36,6 +65,12 @@ describe('commitLabel', () => {
     expect(s().past.length).toBe(steps + 1)
     s().undo()
     expect(s().doc.nodes[id].label).toBe('Before')
+  })
+
+  it('writes a label without the marks that nobody sees', () => {
+    const id = shapeFromBefore('Before')
+    expect(commitLabel({ type: 'node', id }, ABC_WITH_MARKS_THAT_GO)).toBe('changed')
+    expect(s().doc.nodes[id].label).toBe('abc')
   })
 
   it('adds no undo step when nothing changed', () => {
@@ -66,6 +101,13 @@ describe('commitLabel', () => {
     expect(s().doc.nodes[id]).toBeUndefined()
     s().undo()
     expect(s().doc.nodes[id].label).toBe('Text')
+  })
+
+  it('removes a free-text shape whose text is only marks that nobody sees', () => {
+    const id = s().addNode({ layerId: layer, kind: 'text', label: 'Text' })
+    expect(wouldRemove({ type: 'node', id }, markOf(0x2060))).toBe(true)
+    expect(commitLabel({ type: 'node', id }, markOf(0x2060))).toBe('removed')
+    expect(s().doc.nodes[id]).toBeUndefined()
   })
 
   it('keeps a locked free-text shape even when emptied', () => {
@@ -211,6 +253,12 @@ describe.each(['factory', 'basic'] as const)('a new shape and its first name (th
 })
 
 describe('keepLabel', () => {
+  it('writes the text typed so far without the marks that nobody sees', () => {
+    const id = s().addNode({ layerId: layer, label: 'Before' })
+    expect(keepLabel({ type: 'node', id }, ABC_WITH_MARKS_THAT_GO)).toBe(true)
+    expect(s().doc.nodes[id].label).toBe('abc')
+  })
+
   it('writes the text typed so far without an undo step', () => {
     const id = s().addNode({ layerId: layer, label: 'Before' })
     const steps = s().past.length

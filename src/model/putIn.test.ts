@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createDocument, createLayer, createNode, KINDS } from './defaults'
+import { CONCEPTS, createDocument, createLayer, createNode, KINDS } from './defaults'
 import type { Rect2 } from './geometry'
 import { footprintBounds } from './geometry'
 import { AIR, applyPutIn, kindsFor, planPutIn, ROOM, whyNot, zonesHere } from './putIn'
@@ -285,12 +285,10 @@ describe('the zone that is here (rule 6)', () => {
 
 describe('the kinds and their order (rule 2)', () => {
   /** The seven zones of the pack "Cloud", in the catalogue's order: where they stand under "more", they stand after the two of the C4 model. */
-  const NETWORK = ['Site', 'Rack', 'VLAN']
-  /** The zone of the pack "Data platforms", which came after them: it stands under "more" after theirs. */
-  const DATA_LAKE = ['Data lake']
-  /** The two zones of the pack "Threat modelling", the last that came: the frame of a trust boundary and the legend. */
-  const THREAT = ['Trust boundary', 'Legend']
   const CLOUD = ['Cloud account', 'Region', 'Virtual network', 'Availability zone', 'Public subnet', 'Private subnet', 'Security group']
+  /** The zones that the catalogue holds after those seven, in its order: they stand under "more" after them. Read from the catalogue, so a new zone at its end turns no row here. */
+  const ZONES = CONCEPTS.filter((concept) => concept.kind === 'zone').map((concept) => concept.label)
+  const LATER = ZONES.slice(ZONES.lastIndexOf(CLOUD[CLOUD.length - 1]) + 1)
 
   /** The first rows for one shape of a concept (a plain box for none). */
   function firstFor(...concepts: Array<string | undefined>): string[] {
@@ -299,11 +297,11 @@ describe('the kinds and their order (rule 2)', () => {
     return labels(kindsFor(doc, shapes.map((shape) => shape.id)).first)
   }
 
-  it('offers an agent what usually goes round it first, then the two that fit anything, and the other twenty-two under "more"', () => {
+  it('offers an agent what usually goes round it first, then the two that fit anything, and the others under "more"', () => {
     const { doc, put } = drawing()
     const kinds = kindsFor(doc, [put('agent', 0, 0).id])
     expect(labels(kinds.first)).toEqual(['Sandbox', 'Agent runtime', 'Stage', 'Boundary'])
-    expect(labels(kinds.more)).toEqual(['App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Strands Box', 'Tenant', 'System boundary', 'Deployment node', ...CLOUD, ...NETWORK, ...DATA_LAKE, ...THREAT, 'Zone'])
+    expect(labels(kinds.more)).toEqual(['App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Strands Box', 'Tenant', 'System boundary', 'Deployment node', ...CLOUD, ...LATER, 'Zone'])
     expect(kinds.first[0].kind).toEqual({ concept: 'sandbox', label: 'Sandbox', hint: 'An isolated workspace where an agent runs code' })
     expect(kinds.more.at(-1)?.kind).toEqual({ concept: null, label: 'Zone', hint: KINDS.zone.hint })
   })
@@ -322,7 +320,7 @@ describe('the kinds and their order (rule 2)', () => {
     const { doc, put } = drawing()
     const alone = kindsFor(doc, [put('c4-container', 0, 0).id])
     expect(labels(alone.first)).toEqual(['System boundary', 'Deployment node', 'Boundary', 'Tenant'])
-    expect(labels(alone.more)).toEqual(['Agent runtime', 'App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Sandbox', 'Strands Box', 'Stage', ...CLOUD, ...NETWORK, ...DATA_LAKE, ...THREAT, 'Zone'])
+    expect(labels(alone.more)).toEqual(['Agent runtime', 'App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Sandbox', 'Strands Box', 'Stage', ...CLOUD, ...LATER, 'Zone'])
     expect(firstFor('c4-container', 'database')).toEqual(['System boundary', 'Deployment node', 'Boundary', 'Tenant'])
     expect(firstFor('c4-deployment-node')).toEqual(['System boundary', 'Deployment node', 'Boundary', 'Tenant'])
   })
@@ -336,7 +334,7 @@ describe('the kinds and their order (rule 2)', () => {
     const { doc, put } = drawing()
     const kinds = kindsFor(doc, ['agent', 'agent', 'c4-container'].map((concept, i) => put(concept, i * 300, 0).id))
     expect(labels(kinds.first)).toEqual(['Agent runtime', 'System boundary', 'Deployment node', 'Boundary'])
-    expect(labels(kinds.more)).toEqual(['App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Sandbox', 'Strands Box', 'Stage', 'Tenant', ...CLOUD, ...NETWORK, ...DATA_LAKE, ...THREAT, 'Zone'])
+    expect(labels(kinds.more)).toEqual(['App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Sandbox', 'Strands Box', 'Stage', 'Tenant', ...CLOUD, ...LATER, 'Zone'])
   })
 
   it('leaves a zone of the pack "Cloud" after Boundary and Tenant, and puts the two of the C4 model before them where a shape of each pack is selected', () => {
@@ -347,15 +345,15 @@ describe('the kinds and their order (rule 2)', () => {
     const { doc, put } = drawing()
     const kinds = kindsFor(doc, ['agent', 'mcp-server', 'database'].map((concept, i) => put(concept, i * 300, 0).id))
     expect(labels(kinds.first)).toEqual(['Agent runtime', 'Boundary', 'Tenant', 'Stage'])
-    expect(labels(kinds.more)).toEqual(['App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Sandbox', 'Strands Box', 'System boundary', 'Deployment node', ...CLOUD, ...NETWORK, ...DATA_LAKE, ...THREAT, 'Zone'])
-    expect(labels(kindsFor(doc, [put('database', 900, 0).id]).more)).toEqual(['Agent runtime', 'App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Sandbox', 'Strands Box', 'System boundary', 'Deployment node', ...CLOUD, ...NETWORK, ...DATA_LAKE, ...THREAT, 'Zone'])
+    expect(labels(kinds.more)).toEqual(['App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Sandbox', 'Strands Box', 'System boundary', 'Deployment node', ...CLOUD, ...LATER, 'Zone'])
+    expect(labels(kindsFor(doc, [put('database', 900, 0).id]).more)).toEqual(['Agent runtime', 'App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Sandbox', 'Strands Box', 'System boundary', 'Deployment node', ...CLOUD, ...LATER, 'Zone'])
   })
 
   it('offers the zones of the pack "Cloud" first only where a zone of that pack is selected: alone or with a shape of the app, before the two that fit anything', () => {
     const { doc, put } = drawing()
     const alone = kindsFor(doc, [put('cloud-private-subnet', 0, 0).id])
     expect(labels(alone.first)).toEqual(['Boundary', 'Tenant', 'Cloud account', 'Region'])
-    expect(labels(alone.more)).toEqual(['Agent runtime', 'App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Sandbox', 'Strands Box', 'Stage', 'System boundary', 'Deployment node', ...CLOUD.slice(2), ...NETWORK, ...DATA_LAKE, ...THREAT, 'Zone'])
+    expect(labels(alone.more)).toEqual(['Agent runtime', 'App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Sandbox', 'Strands Box', 'Stage', 'System boundary', 'Deployment node', ...CLOUD.slice(2), ...LATER, 'Zone'])
     expect(firstFor('cloud-private-subnet', 'database')).toEqual(['Boundary', 'Tenant', 'Cloud account', 'Region'])
   })
 
@@ -363,7 +361,7 @@ describe('the kinds and their order (rule 2)', () => {
     expect(firstFor('service', 'database', 'gateway')).toEqual(['Boundary', 'Tenant', 'Stage'])
     expect(firstFor('agent', 'mcp-server', 'database')).toEqual(['Agent runtime', 'Boundary', 'Tenant', 'Stage'])
     const { doc, put } = drawing()
-    expect(labels(kindsFor(doc, [put('service', 0, 0).id]).more).slice(-14)).toEqual([...CLOUD, ...NETWORK, ...DATA_LAKE, ...THREAT, 'Zone'])
+    expect(labels(kindsFor(doc, [put('service', 0, 0).id]).more).slice(-(CLOUD.length + LATER.length + 1))).toEqual([...CLOUD, ...LATER, 'Zone'])
   })
 
   it('offers a shape whose family is not its group of the catalogue the kinds of both, the family’s first', () => {

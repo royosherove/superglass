@@ -90,7 +90,7 @@ describe('the menu of "Put in…"', () => {
     expect(head()).toBe('Put 3 shapes in…')
   })
 
-  it('opens the other twenty-two kinds behind "More kinds of zone", the plain "Zone" last', () => {
+  it('opens the other kinds behind "More kinds of zone", the plain "Zone" last', () => {
     openFor('agent')
     key('ArrowUp')
     key('ArrowRight')

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { lineColor } from '../../freehand/ink'
 import { FREEHAND_FULL, freehandLoad } from '../../freehand/on'
 import { freehandOutline } from '../../freehand/outline'
 import { bodyOutlines } from '../../geometry/shapes3d'
@@ -97,19 +98,21 @@ describe('the outline of a shape in the flat drawing, under a set that draws lin
     expect(worst).toBeLessThan(0.01)
   })
 
-  it.each(OUTLINED)('makes of the body of a %s its clean fill with no line, then the line with no fill, in the colour and the width of today', (kind, width, depth) => {
+  it.each(OUTLINED)('makes of the body of a %s its clean fill with no line, then the line with no fill, in the colour of a line by hand and the width of today', (kind, width, depth) => {
     const node = shapeOf('n-one', kind, width, depth)
     const [exact] = shapesOf(drawing([node], CLASSIC_THEME))
-    const [hand] = shapesOf(drawing([node]))
+    const byHand = drawing([node])
+    const [hand] = shapesOf(byHand)
+    const stroke = lineColor(node, byHand.settings.background, true)
     expect(exact!.parts).toHaveLength(1)
     const body = exact!.parts[0]!
     expect(body.stroke).not.toBeNull()
     expect(hand!.parts).toEqual([
       { ...body, stroke: null, strokeWidth: 0 },
-      { role: FREEHAND_ROLE, path: expect.any(Array), fill: null, stroke: body.stroke, strokeWidth: body.strokeWidth, dash: null },
+      { role: FREEHAND_ROLE, path: expect.any(Array), fill: null, stroke, strokeWidth: body.strokeWidth, dash: null },
     ])
-    // What the shape says of itself is untouched: the line is the shape's.
-    expect({ ...hand!, parts: [] }).toEqual({ ...exact!, parts: [] })
+    // What the shape says of itself is untouched but for the colour of its line: the line is the shape's.
+    expect({ ...hand!, parts: [] }).toEqual({ ...exact!, parts: [], stroke })
   })
 
   it('writes round ends for the line by hand alone, and no fill', () => {
