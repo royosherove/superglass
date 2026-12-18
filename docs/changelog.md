@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+- Right-click a bar or a band of a Sankey and choose Sankey, Colours: Drawing colours, By meaning or One colour.
+  By meaning turns every bar grey; a bar that you then colour green or red shows it on the bar alone, not yet
+  on its bands. Where the choice replaced colours of your own, it says how many, and Undo takes them back.
+- A threat model drawn in draw.io opens with its plain shapes as shapes of the pack Threat modelling too:
+  circles as Processes, double circles as Multi-processes, rectangles as External entities or, in an attack
+  tree, Attack steps, dashed frames as Trust boundaries and the small coloured marks as marks. A fill colour
+  you chose yourself is kept. A page is read as a threat model when it has a two-line data store, a dashed
+  trust boundary line or an AND or OR node. On any other page, such as a flowchart or a cloud architecture
+  drawing, a circle stays a circle.
+- In a threat model drawn in draw.io, the small coloured marks open as small boxes in their colours, and a
+  dashed frame with no fill opens as a dashed zone in the colour of its line.
+- A threat model drawn in draw.io opens with its two-line data stores, its dashed trust boundary lines and
+  the AND and OR nodes of its attack tree as shapes of the pack Threat modelling, not as plain boxes.
+- A connector between two layers goes round the shapes of both its layers, in the flat view and in 3D, as a
+  connector on one layer does. Where nothing stands in its way it keeps the line it has. The check says that a
+  connector with a held side goes round its own end only where the held side makes it turn back, not where a
+  shape in its way does.
+- You can grow a Sankey diagram by hand. Pull a connector from one bar to another bar of the same Sankey and
+  it becomes a band. Click a bar's connection dot, or use Add connected shape, and a new bar comes with a
+  band into it. A new band starts with what its source bar had left over (1 if nothing was), and a message
+  says the amount. Connect the selected shapes does the same between bars.
+- Click anywhere on a band of a Sankey diagram to select it, in 2D and in 3D. The selected band shows a dashed
+  outline and a small plate with its amount, and a click with Shift held adds another band. In 3D the name of
+  a tall bar stands at the top of the bar.
+- Right-click a bar of a Sankey: the new row Sankey shows its style, and Steps down in 3D is ticked while its
+  columns step down. Right-click the empty canvas: Sankey is the last choice under Add shape.
 - Under the icon set Hand-drawn the edges of a tilted shape are drawn by the pen too: in the 3D view a box, a
   diamond and the other plain shapes get their foot and their upright edges in the same pen line as their top.
   Make a shape see-through and you see the edges behind it as well.

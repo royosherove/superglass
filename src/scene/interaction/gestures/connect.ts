@@ -1,3 +1,4 @@
+import { addedAsBar, connectedAsBand } from '../../../commands/sankeyConnect'
 import { isCompassSide } from '../../../geometry/outline'
 import type { CompassSide } from '../../../geometry/outline'
 import { ROUTE_METRICS } from '../../../geometry/routing'
@@ -83,6 +84,9 @@ function landPulled(make: () => void): void {
  * where the dot is drawn. That is the rule of the handles that drag a connector's end (`findLanding` in
  * handles/dropTarget.ts), asked here as it is there (`landCarried`), so the two can never differ; Mod turns off
  * its snap to the middle of a side.
+ *
+ * Between two bars of one Sankey the connector is a band, and a click on a bar's dot adds a bar
+ * (commands/sankeyConnect.ts).
  *
  * With the Connect tool: press a shape and drag to another, or click one shape and then another. Between the
  * two clicks the gesture stays alive with the pointer up, so the view can be panned or orbited to reach the
@@ -224,10 +228,10 @@ export function createConnectGesture(press: PressInfo, source: ConnectSource): G
       if (side) {
         const grid = activeGrid(p.mods)
         if (!dragging) {
-          addConnectedCopy(src.id, side, spotBeside(src, side, grid))
+          addedAsBar(src.id, () => addConnectedCopy(src.id, side, spotBeside(src, side, grid)))
         } else if (targetId) {
           const to = targetId
-          landPulled(() => connectShapes(src.id, to, side, true, landing ?? undefined))
+          landPulled(() => connectedAsBand(src.id, to, () => connectShapes(src.id, to, side, true, landing ?? undefined)))
           dotWasPulled()
         } else if (!overSource && dropPoint) {
           askWhichShape({ sourceId: src.id, side, at: dropPlace(src, side, dropPoint, grid), page: { x: p.clientX, y: p.clientY }, from: { x: press.clientX, y: press.clientY } })
@@ -245,7 +249,10 @@ export function createConnectGesture(press: PressInfo, source: ConnectSource): G
         // The second click on the shape the first was on: the loop that stands drawn there is made. The tool
         // stays in hand: put down here, the Select tool would take the double click that these two clicks may be.
         if (targetId === src.id) landPulled(() => connectToItself(src.id))
-        else if (targetId) connectShapes(src.id, targetId, 'auto', false)
+        else if (targetId) {
+          const to = targetId
+          connectedAsBand(src.id, to, () => connectShapes(src.id, to, 'auto', false))
+        }
         return finish()
       }
       armed = true

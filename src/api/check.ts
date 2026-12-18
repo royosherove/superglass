@@ -269,8 +269,8 @@ type LoopWay = 'round' | 'back' | 'cross'
  * How a connector's route loops over itself, or null. It doubles back (a leg runs against the one before it, as
  * the handles ask it) or cuts or meets itself; or it GOES ROUND ITS OWN END: the route turns back twice along
  * one axis (east, west and east again), and the app's own way between the two shapes (the sides free, no bend
- * points) does not and is shorter. What makes it go round is a side that is held (it would without its bend
- * points too), or, with both sides free, bend points that lead it past one of its own two shapes on both sides
+ * points) does not and is shorter. What makes it go round is a side that is held (it would between its two
+ * shapes alone, without its bend points and with no other shape to go round), or, with both sides free, bend points that lead it past one of its own two shapes on both sides
  * (`ringedEnd`: an end shape was moved to the far side of them). One wide turn back (a U) is ordinary. So is
  * any other way that bend points a person laid make, and one laid out corner by corner (`laidOut`: the
  * samples' two arcs that leave east and come in from the west).
@@ -279,7 +279,7 @@ function loopWay(doc: ArchDocument, edge: EdgeItem, points: readonly Vec3[]): Lo
   if (loopPlaces(points, ROUTE_METRICS.stub).length > 0) return 'back'
   if (selfCrossings(points) > 0) return 'cross'
   if (turnsBack(points) < 2 || laidOut(edge, points)) return null
-  if (!(sideHeld(edge) ? heldSideTurnsIt(doc, edge, points) : ringedEnd(doc, edge, points) !== undefined)) return null
+  if (!(sideHeld(edge) ? heldSideTurnsIt(doc, edge) : ringedEnd(doc, edge, points) !== undefined)) return null
   const own = appsOwnWay(doc, edge)
   return own && turnsBack(own) < 2 && planLength(own) < planLength(points) ? 'round' : null
 }
@@ -288,10 +288,14 @@ const bent = (edge: EdgeItem): boolean => (edge.waypoints ?? []).length > 0
 
 const sideHeld = (edge: EdgeItem): boolean => held(edge.source.side) || held(edge.target.side)
 
-/** True when the route would turn back twice without its bend points too: the held side makes the turn, not a way a person laid. */
-function heldSideTurnsIt(doc: ArchDocument, edge: EdgeItem, points: readonly Vec3[]): boolean {
-  const unbent = bent(edge) ? routeEdge(doc, { ...edge, waypoints: [] })?.points : points
-  return unbent !== undefined && turnsBack(unbent) >= 2
+/**
+ * True when the route would turn back twice between its two shapes alone, without its bend points: the held
+ * side makes the turn, not a way a person laid and not a shape that the route goes round.
+ */
+function heldSideTurnsIt(doc: ArchDocument, edge: EdgeItem): boolean {
+  const ends = [edge.source.nodeId, edge.target.nodeId].flatMap((id) => (doc.nodes[id] ? [[id, doc.nodes[id]] as const] : []))
+  const alone = routeEdge({ ...doc, nodes: Object.fromEntries(ends) }, { ...edge, waypoints: [] })?.points
+  return alone !== undefined && turnsBack(alone) >= 2
 }
 
 /** The one of a connector's own two shapes that its route runs past on both sides, the start first. */

@@ -605,14 +605,18 @@ describe('connectors that run through a shape since the press', () => {
     const doc = agentPlatform()
     const five = ['Post to conversation', 'Ask a person', 'LLM gateway', 'AWS Bedrock', 'Tool gateway'].map((label) => Object.values(doc.nodes).find((node) => node.label.replace(/\s+/g, ' ') === label)!.id)
     const had = found(doc)
+    let through = 0
     for (const direction of ['right', 'down'] as const) {
       const plan = planArrangement(doc, request(doc, direction, five))
       expect(Object.keys(plan.nodes).sort(), direction).toEqual([...five].sort())
       // Hand-made connectors of other shapes, on whose lines the five were set down.
       const fresh = found(applied(doc, plan)).filter((id) => !had.includes(id))
-      expect(fresh.length, direction).toBeGreaterThan(0)
       expect(plan.through, direction).toBe(fresh.length)
+      through += fresh.length
     }
+    // One of the two ways may leave none: between its bend points the router leads a line round a shape that
+    // was set down on it.
+    expect(through).toBeGreaterThan(0)
   })
 
   it('is counted as the app’s check counts it', () => {

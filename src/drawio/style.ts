@@ -3,6 +3,7 @@ import { TEXT_SIZE_FIELD } from '../model/textSize'
 import type { ArrowHead, ShapeKind } from '../model/types'
 import { DRAWIO_LIMITS, LOOKS_NOT_CARRIED } from './limits'
 import { ourShapeOf } from './ours'
+import { NORTH, softShapeOf, threatShapeOf } from './threat'
 
 /**
  * What a style says of the outline of a shape: a kind of shape that a diagram has, a plain box, or what a diagram
@@ -29,6 +30,8 @@ export interface Style {
   fill: string
   line: string
   ink: string
+  /** It says that there is no fill in it. */
+  noFill: boolean
   /** It says that there is no line around it. */
   noLine: boolean
   /** Its words are bold, or slanted, where the style says which: else undefined. */
@@ -42,8 +45,23 @@ export interface Style {
   locked: boolean
   /** It says that the shape has no fill and no line around it: of a plain outline only its words show. */
   bare: boolean
-  /** The id of our own shape of the service of a cloud that its icon names: empty where it names none that we have. */
+  /** Its left side, its right side, its top or its bottom is not drawn, which an outline of sides that are each drawn or not says. */
+  openLeft: boolean
+  openRight: boolean
+  openTop: boolean
+  openBottom: boolean
+  /**
+   * The id of the shape of the catalogue that it names: our own shape of the service of a cloud by its icon, or the
+   * shape of the pack Threat modelling that a whole style is a sure sign of (`threat.ts`). Empty where it names none
+   * that we have.
+   */
   ours: string
+  /**
+   * The id of the shape of the pack Threat modelling that the name of its outline is a soft sign of, where a whole
+   * style names a plain ellipse, a double ellipse or a plain rectangle: read on a page that is a threat model
+   * (`soft.ts`). Else empty.
+   */
+  soft: string
   /** The degrees that `rotation` turns it by, clockwise, where it says a quarter turn: 0, 90, 180 or 270. A turn that is no quarter is 0, and counted. */
   rotated: number
   /** The degrees that `direction` turns its outline by, clockwise, inside the box of the file: 0 where it points east or says no way. */
@@ -80,12 +98,18 @@ export const NO_STYLE: Style = {
   fill: '',
   line: '',
   ink: '',
+  noFill: false,
   noLine: false,
   textSize: 0,
   looksNotCarried: false,
   locked: false,
   bare: false,
+  openLeft: false,
+  openRight: false,
+  openTop: false,
+  openBottom: false,
   ours: '',
+  soft: '',
   rotated: 0,
   pointing: 0,
   lineWidth: 0,
@@ -175,7 +199,7 @@ function quarterOf(value: string): number | undefined {
 const WAYS: ReadonlyMap<string, number> = new Map([
   ['south', QUARTER_TURN],
   ['west', 2 * QUARTER_TURN],
-  ['north', 3 * QUARTER_TURN],
+  ['north', NORTH],
 ])
 
 const ICON_SET = 'mxgraph.'
@@ -231,7 +255,6 @@ export function styleOf(text: string, whole: boolean): Style {
   let shape = ''
   let picture = false
   let icon = ''
-  let noFill = false
   let rotation = ''
   let lineWidth = ''
   let opacity = ''
@@ -272,13 +295,17 @@ export function styleOf(text: string, whole: boolean): Style {
     else if (key === 'locked') style.locked = value === '1'
     else if (key === 'dashed') style.dashed = value === '1'
     else if (key === 'curved') style.curved = value === '1'
+    else if (key === 'left') style.openLeft = value === '0'
+    else if (key === 'right') style.openRight = value === '0'
+    else if (key === 'top') style.openTop = value === '0'
+    else if (key === 'bottom') style.openBottom = value === '0'
     else if (key === 'strokeWidth') lineWidth = value
     else if (key === 'opacity') opacity = value
     else if (key === 'exitY') leaves = value
     else if (key === 'entryY') meets = value
     else if (key === 'fillColor') {
       style.fill = colour(value)
-      noFill = value === NONE
+      style.noFill = value === NONE
     } else if (key === 'strokeColor') {
       style.line = colour(value)
       style.noLine = value === NONE
@@ -302,7 +329,13 @@ export function styleOf(text: string, whole: boolean): Style {
   if (whole && (leaves || meets)) keepStand(style, leaves, meets)
   style.filledLine = shape === FILLED_LINE
   style.outline = outlineOf(shape || word, picture)
-  style.bare = noFill && style.noLine
-  if (style.outline === 'icon') style.ours = ourShapeOf(icon) ?? ourShapeOf(shape) ?? ''
+  style.bare = style.noFill && style.noLine
+  // A style that names a picture is drawn as its picture, whatever its other words say: it is no sign.
+  if (whole && !picture) {
+    style.ours = threatShapeOf(shape || word, style)
+    style.soft = softShapeOf(shape || word)
+  }
+  // The icon of a service that a style names by a key is that service, whatever sign its outline is: else the sign, else the icon that the outline names.
+  if (style.outline === 'icon') style.ours = ourShapeOf(icon) ?? (style.ours || ourShapeOf(shape) || '')
   return style
 }

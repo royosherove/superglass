@@ -1829,8 +1829,8 @@ end, which takes it in hand, and a drag.
   can attach to, the stage draws that connector to the pointer in its own routing (`routeToPoint` of
   `src/geometry/routing.ts`) and nothing of the line it was; the document keeps the connector as it was
   meanwhile. That route is found by the steps every route is found by, but on its own: in no lane and off no other
-  connector's line, round the shapes on its way, the shape its end left among them (between two layers too, where a
-  route goes round nothing else: `fieldInTheAir`, `builtClearOf`), and with nothing laid into the document, so
+  connector's line, round the shapes on its way, the shape its end left among them (between two layers too:
+  `fieldInTheAir`, `builtClearOf`), and with nothing laid into the document, so
   `getRoutes(doc)` answers what it answered and no other connector swerves. **The rule a maintainer keeps: whatever
   is DRAWN on or along a connector asks `drawnRoutes(doc)`** (`useDrawnRoutes` in a component), so that it travels
   with the line: the line with its arrowheads and text, its handles, its tags, the work and the data flow on it, a
@@ -1878,7 +1878,8 @@ end, which takes it in hand, and a drag.
   `updateConnector` take `fromSide`, `fromOffset`, `toSide`, `toOffset` and can re-attach an end to another shape.
 - **How connectors keep out of each other's way** (all of it `getRoutes(doc)` in `src/geometry/routing.ts`:
   deterministic, the same for the app, the exporters and the API). Orthogonal and curved routes go round the
-  other shapes of their layer and round the names written under shapes; a straight connector is a straight
+  other shapes of their layer, or of both layers where a route joins two (`inTheWayOf`), which lie over one
+  another on the plan, and round the names written under shapes; a straight connector is a straight
   line by the user's choice. Where the middle of an orthogonal route would lie on the line of a connector that
   joins two other shapes, or of one that shares a shape with it and runs the other way, it is moved a lane
   (14 units, `ROUTE_METRICS.laneSpacing`) aside. Connectors that fan into a shape or out of it share the

@@ -17,6 +17,7 @@ import { phasesOf } from '../../model/phases'
 import { isNodeEditable, layerById } from '../../model/layers'
 import { roomThatShows } from '../../model/layerRoom'
 import { addressLinkedBy } from '../../model/linkedDiagram'
+import { sankeyOf } from '../../model/sankey'
 import { asDrawn } from '../../model/shapeColours'
 import { GAP_MAX } from '../../model/stageGaps'
 import type { EdgeItem, NodeItem } from '../../model/types'
@@ -59,7 +60,7 @@ import { registerViewCommands } from './factory'
 import { ONE_ZONE_FIRST } from './crossesWords'
 import { NO_END, PICK_LOOP_FIRST, PLAIN_ALREADY, SELECT_FIRST } from './homeLoopWords'
 import { registerAllCommands } from './index'
-import { NO_PASTED_SANKEY } from './sankeyWords'
+import { NO_PASTED_SANKEY, NO_SANKEY_PICKED } from './sankeyWords'
 import { doc, edge, node, resetApp, select, stageSelects, ui } from './testkit'
 import { ADD_A_BOUNDARY_FIRST } from './threatsWords'
 
@@ -145,6 +146,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [new RegExp(`^${NO_LOAD_TO_PLAY}$`), () => !hasLoad(openScenario())],
   [/^There is nothing to redo$/, () => useDoc.getState().future.length === 0],
   [new RegExp(`^${NO_PASTED_SANKEY}$`), () => !canPasteAsText()],
+  // The commands of a picked Sankey (./sankey.ts): no picked shape is a bar and no picked connector a band.
+  [new RegExp(`^${NO_SANKEY_PICKED}$`), () => [...useUI.getState().selection.nodeIds, ...useUI.getState().selection.edgeIds].every((id) => sankeyOf(useDoc.getState().doc, id) === undefined)],
   // "Put the shapes back as before the lanes" (src/ui/lanes/commands.ts): greyed while no places are kept for the open diagram.
   [new RegExp(`^${BACK_NOTHING}$`), () => placesFor(memoryId(doc(), stageScope())) === null],
   [/^Select a shape or a connector first$/, () => shapes().length === 0 && connectors().length === 0],

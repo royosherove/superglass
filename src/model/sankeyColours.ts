@@ -1,6 +1,7 @@
-import { contrast, inkFor, isDark, mix, parseHex, toHex } from './colors'
-import { SANKEY_EDGE_TOWARD_INK, SANKEY_ON_DARK, SANKEY_PUSH, SANKEY_READS, SANKEY_THEMES, sankeyStyleOf, sankeyThemeDrawn } from './sankeyStyle'
-import type { SankeyStyle } from './sankeyStyle'
+import { contrast, inkFor, isDark, isHexColor, mix, parseHex, toHex } from './colors'
+import { swatch } from './defaults'
+import { nextHue, SANKEY_EDGE_TOWARD_INK, SANKEY_HUES, SANKEY_ON_DARK, SANKEY_PUSH, SANKEY_READS, SANKEY_THEMES, sankeyStyleOf, sankeyThemeDrawn } from './sankeyStyle'
+import type { SankeyStyle, SankeyThemeWord } from './sankeyStyle'
 import type { Color } from './types'
 
 /**
@@ -94,4 +95,41 @@ export function sankeyColoursOf(theme: unknown, style: Pick<SankeyStyle, 'bandSt
 /** The colours as drawn for the words of a file: a word that is not known is drawn as the usual one. */
 export function sankeyColours({ theme, style, fill, canvas }: SankeyColoursAsked): SankeyColours {
   return sankeyColoursOf(theme, sankeyStyleOf(style), fill, canvas)
+}
+
+/* ------------------------------------------------------------------ what choosing a theme writes */
+
+/** What choosing a colour theme writes into the bars of a Sankey. */
+export interface ThemeDealt {
+  /** The fill of each bar, in the order handed in: the very fill where the theme writes none. */
+  fills: string[]
+  /** How many of the fills that it replaced were colours of a person's own. */
+  own: number
+}
+
+/** The fills that a theme deals by itself: the one swatch that every bar wears when it is chosen, or the hues of new bars. */
+function dealtBy(theme: SankeyThemeWord): readonly Color[] {
+  const deals = SANKEY_THEMES.get(theme)?.deals
+  return deals ? [swatch(Object.values(deals)[0])] : SANKEY_HUES
+}
+
+/** A fill in the one spelling in which the swatches are written; what is no colour stays as it is. */
+const spelled = (fill: string): string => (isHexColor(fill) ? toHex(parseHex(fill)) : fill)
+
+/**
+ * The fills of the bars of a Sankey, in the order made, after its theme changed from one word to another.
+ * Fills are written only where the two themes deal other colours: between the drawing colours and Pastel
+ * every bar keeps its fill. A theme with a swatch of its own gives it to every bar; the themes that wear the
+ * hues deal them anew, bar after bar.
+ *
+ * A fill that was replaced is a colour of a person's own where the theme that stood did not deal it by
+ * itself. A hue that a person picked by hand reads as a dealt one and is not counted.
+ */
+export function themeDealt(from: unknown, to: unknown, fills: readonly string[]): ThemeDealt {
+  const was = dealtBy(sankeyThemeDrawn(from))
+  const now = dealtBy(sankeyThemeDrawn(to))
+  if (was.join() === now.join()) return { fills: [...fills], own: 0 }
+  const dealt: Color[] = []
+  for (let bar = 0; bar < fills.length; bar++) dealt.push(now.length === 1 ? now[0] : nextHue(dealt))
+  return { fills: dealt, own: fills.filter((fill, bar) => spelled(fill) !== dealt[bar] && !was.includes(spelled(fill) as Color)).length }
 }

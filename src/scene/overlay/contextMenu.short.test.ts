@@ -4,13 +4,15 @@ import { registerAllCommands } from '../../commands/defs'
 import { registerViewCommands } from '../../commands/defs/factory'
 import { ADD_HOME_LOOP, homeLoopCommands } from '../../commands/defs/homeLoop'
 import { TITLE } from '../../commands/defs/homeLoopWords'
-import { doc, resetApp, select, ui } from '../../commands/defs/testkit'
+import { SANKEY_COLOURS_CHOICES, SANKEY_STEPS, SANKEY_STYLE_CHOICES } from '../../commands/defs/sankey'
+import { doc, resetApp, sampleDocument, select, ui } from '../../commands/defs/testkit'
 import { splitDefs } from '../../commands/meta'
 import { atEveryPlace } from '../../commands/letterPlacesTestkit'
 import { getCommand, isSingleKey, registerCommands, runCommand, setSingleKeysEnabled, unregisterCommands } from '../../commands/registry'
 import { createNode } from '../../model/defaults'
 import { groupsOf } from '../../model/group'
 import { homeLoopsOf } from '../../model/homeLoop'
+import { withSankeyOf } from '../../model/testing/sankeys'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
@@ -144,6 +146,20 @@ describe.each(SELECTIONS)('the menu of $of', ({ appMode, choose, first, explainA
 
   it('has every row the one long list had, at its first level or one level down, and none but those that came since', () => {
     expect(leafIds(menu()).sort()).toEqual([...had, ...START_AND_END, 'file.copyImage.selection'].sort())
+  })
+})
+
+describe('the menu of a bar of a Sankey', () => {
+  it('is as short as every other with the row “Sankey” in the place of “Turn into”, and has every row the one long list had', () => {
+    resetApp(withSankeyOf(sampleDocument(), [['Mill', 'Flour', 40], ['Mill', 'Bran', 8]]))
+    useUI.setState({ appMode: 'basic' })
+    select(['Mill'])
+    const menu = buildContextMenu({ type: 'node', id: 'Mill' }, { x: 400, y: 300 })
+    expect(actions(menu).length).toBeLessThanOrEqual(FIRST_LEVEL_MOST)
+    expect(idOutline(menu)).toEqual(firstLevel('diagram.open').map((id) => (id === 'shape.turnInto' ? 'sankey' : id)))
+    expect(idOutline(rowsUnder(menu, MORE))).toEqual([...CUT_BLOCK, '-', 'shape.turnInto', ...PLACE_IN_BASIC, '-', 'edit.lock'])
+    const ofItsSankey = [...SANKEY_STYLE_CHOICES, ...SANKEY_COLOURS_CHOICES].map((choice) => choice.id).concat(SANKEY_STEPS)
+    expect(leafIds(menu).sort()).toEqual([...ALWAYS, ...OF_ONE_SHAPE, ...START_AND_END, 'file.copyImage.selection', ...ofItsSankey].sort())
   })
 })
 

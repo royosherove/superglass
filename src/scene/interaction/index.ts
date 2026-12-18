@@ -70,6 +70,12 @@ export interface InteractionApi {
    */
   setHomeLoopProbe: (probe: controller.HomeLoopProbe | null) => void
   /**
+   * Whoever draws the bands of the Sankeys says which band lies under a pointer position, in client pixels, with
+   * the place where the sight meets it (null takes it back). With the Select tool a click on empty space that
+   * lands on a band selects its connector, and with Shift adds it or takes it out, as a click on a line does.
+   */
+  setBandProbe: (probe: controller.BandProbe | null) => void
+  /**
    * Press and double click on the text of a loop, from the object of the scene that stands for its plate. Where
    * the press picks the loop it is kept from the shape behind the text and left to the stage, unclaimed; anywhere
    * else it goes on to what is behind.
@@ -91,6 +97,11 @@ export function cancelActiveGesture(): boolean {
 /** The loop that a click where the pointer is now would pick, or null: the menu of the stage asks, for a right click. */
 export function homeLoopUnderPointer(): ID | null {
   return controller.homeLoopUnderPointer()
+}
+
+/** The band of a Sankey whose connector a click where the pointer is now would select, or null: for a right click on a band, which is no object of the scene. */
+export function bandUnderPointer(): ID | null {
+  return controller.bandUnderPointer()
 }
 
 export type { StageClick } from './controller'
@@ -134,6 +145,7 @@ export const interaction: InteractionApi = {
   takePress: controller.takePress,
   setWorkProbe: controller.setWorkProbe,
   setHomeLoopProbe: controller.setHomeLoopProbe,
+  setBandProbe: controller.setBandProbe,
   homeLoopTextPointerDown: controller.homeLoopTextPointerDown,
   homeLoopTextDoubleClick: controller.homeLoopTextDoubleClick,
 }

@@ -5,6 +5,10 @@ import { LOOP_COLOURS, REVERSE_LOOP } from '../../commands/defs/homeLoopChange'
 import { ADD_POINT, PLAIN_SHAPE } from '../../commands/defs/homeLoopShape'
 import { ADD_POINT_ROW, COLOUR_ROW, HIDE_ROW, LOOP_MENU, PLAIN_ROW, REVERSE_ROW, TEXT_ROW } from '../../commands/defs/homeLoopWords'
 import type { LoopPart } from '../../commands/defs/homeLoopWords'
+import { pickedSankeys, SANKEY_COLOURS_CHOICES, SANKEY_STEPS, SANKEY_STYLE_CHOICES, undrawnColours, undrawnStyles } from '../../commands/defs/sankey'
+import type { LookChoice, UndrawnWord } from '../../commands/defs/sankey'
+import { SANKEY_ADD } from '../../commands/defs/sankeyAddId'
+import { COLOURS_ROW, fromNewer, SANKEY, STEPS_ROW, STYLE_ROW } from '../../commands/defs/sankeyWords'
 import { inputHeld } from '../../commands/registry'
 import { RENAME } from '../../commands/renameId'
 import { EDIT_LABEL } from '../../commands/renameWords'
@@ -225,6 +229,27 @@ function runItems(at: Point): MenuItem[] {
   return [...ofView, ...present([ofRegistry('scenario.fromHere', at)])]
 }
 
+/**
+ * The rows of one word of a Sankey's look: each choice that this build draws as its command's row, ticked where
+ * every picked Sankey says it. A word of a newer version stands under them as text, ticked and greyed, and says
+ * what is drawn in its place.
+ */
+function lookRows(at: Point, door: string, choices: readonly LookChoice<string>[], newer: readonly UndrawnWord[]): MenuItem[] {
+  const drawn = present(choices.map(({ id, name }) => ofRegistry(id, at, { label: name, choice: true })))
+  return [...drawn, ...newer.map(({ word, all, drawnAs }): MenuActionItem => ({ id: `sankey.${door}.${word}`, label: word, checked: all, disabled: true, description: fromNewer(drawnAs) }))]
+}
+
+/**
+ * The row “Sankey” of a bar and of a band: the styles, the colours, and “Steps down in 3D”. No row where nothing
+ * of a Sankey is picked.
+ */
+function sankeyRows(at: Point): MenuItem[] {
+  if (pickedSankeys().length === 0) return []
+  const style = submenu('sankeyStyle', STYLE_ROW, lookRows(at, 'style', SANKEY_STYLE_CHOICES, undrawnStyles()))
+  const colours = submenu('sankeyColours', COLOURS_ROW, lookRows(at, 'colours', SANKEY_COLOURS_CHOICES, undrawnColours()))
+  return [submenu('sankey', SANKEY, [style, colours, ...present([ofRegistry(SANKEY_STEPS, at, { label: STEPS_ROW })])])]
+}
+
 function shapeMenu(at: Point): MenuItem[] {
   const { doc } = useDoc.getState()
   const { nodeIds, edgeIds } = useUI.getState().selection
@@ -247,6 +272,10 @@ function shapeMenu(at: Point): MenuItem[] {
   // "Add connected shape" stands in every other menu: the four commands of that row need one shape.
   const loop = twoShapesAlone() ? present([ofRegistry(ADD_HOME_LOOP, at)]) : []
   const arrange = several ? present([ofRegistry('arrange.shapes.right', at, { label: 'Left to right' }), ofRegistry('arrange.shapes.down', at, { label: 'Top to bottom' })]) : []
+  // The list of every shape, open on what this one is (ui/turnInto): the command's row, in the command's words. A
+  // bar of a Sankey has the row “Sankey” in its place, and this row one level down: the first level stays at ten rows.
+  const sankey = sankeyRows(at)
+  const turnInto = present([ofRegistry(TURN_INTO, at)])
   const explainAndPlay = grouped([
     explainRows(at),
     inFactory() ? runItems(at) : [],
@@ -264,6 +293,7 @@ function shapeMenu(at: Point): MenuItem[] {
     [
       // What usually goes with this shape (ui/suggest), then a sandbox, a runtime or another zone drawn round the
       // selection (ui/putIn): the commands' rows, in the commands' words; the second in AI factory alone.
+      ...(sankey.length > 0 ? turnInto : []),
       ...present([ofRegistry('suggest.open', at), ofRegistry(PUT_IN, at)]),
       submenu('layer', 'Move to layer', moveToLayerItems(nodeIds)),
       // A shape's height, where a right click finds it in both views: the two commands' rows, in the commands' words.
@@ -290,8 +320,7 @@ function shapeMenu(at: Point): MenuItem[] {
               command('insert.connected.below', 'On the layer below', at),
             ]),
           ]),
-      // The list of every shape, open on what this one is (ui/turnInto): the command's row, in the command's words.
-      ...present([ofRegistry(TURN_INTO, at)]),
+      ...(sankey.length > 0 ? sankey : turnInto),
     ],
     [command('edit.copy', 'Copy', at), command('edit.duplicate', 'Duplicate', at)],
     [...(explainAndPlay.length > 0 ? [submenu('explainAndPlay', EXPLAIN_AND_PLAY, explainAndPlay)] : []), submenu('more', MORE, more)],
@@ -325,6 +354,8 @@ function connectorMenu(at: Point): MenuItem[] {
   const roles = inFactory() ? roleItems(at) : []
   return [
     ...(roles.length > 0 ? [choices('role', 'This is', roles)] : []),
+    // What is changed of the Sankey of a band (its style, its steps down in 3D): the same row as a bar has.
+    ...sankeyRows(at),
     command('edit.text', EDIT_LABEL, at),
     // Greyed while several connectors are selected, the row says why under its name: the command's own sentence.
     ...present([ofRegistry(EDIT_OPTIONS, at)]),
@@ -403,15 +434,19 @@ function stageMenu(at: Point): MenuItem[] {
     submenu(
       'add',
       'Add shape',
-      BASIC_KINDS.map((kind) => ({
-        id: kind,
-        label: KINDS[kind].name,
-        // The key arms the same shape for placing; here it lands straight on the clicked spot.
-        shortcut: chordOf(`insert.${kind}`),
-        onSelect: () => {
-          addShapeAt(kind, at)
-        },
-      })),
+      [
+        ...BASIC_KINDS.map((kind) => ({
+          id: kind,
+          label: KINDS[kind].name,
+          // The key arms the same shape for placing; here it lands straight on the clicked spot.
+          shortcut: chordOf(`insert.${kind}`),
+          onSelect: () => {
+            addShapeAt(kind, at)
+          },
+        })),
+        // A Sankey, as the command “Add a Sankey” lays one: of the table on the clipboard, else a starter.
+        ...present([ofRegistry(SANKEY_ADD, at, { label: SANKEY })]),
+      ],
     ),
     ...blockItems(at),
     command('layer.addAbove', 'Add layer above', at),

@@ -532,14 +532,14 @@ export function planTidy(doc: ArchDocument, ids: readonly ID[], whole: boolean, 
   let settled = settle(order)
   // A selection that is left with something for the check to find is tried once more, in the opposite order,
   // and the cheaper drawing is kept (a tie goes to the first try). Where one order ends on a pair of
-  // connectors on one line the other often does not, or ends on less: the reference ends with 60 crossings, a
-  // pair on one line and a label on a shape one way, with 59 crossings and a pair on one line the other.
+  // connectors on one line the other often does not, or ends on less: the reference ends with 59 crossings, a
+  // pair on one line and a label on a shape one way, with 56 crossings and a pair on one line the other.
   if (whole && settled.reading.through + settled.reading.shared + settled.reading.label > 0) {
     const other = settle([...order].reverse())
     if (other.reading.cost < settled.reading.cost) settled = other
   }
   // A pair on one line that the drawing still holds is mended: the reference, where both tries end on a pair,
-  // is left with 62 crossings and nothing for the check.
+  // is left with 60 crossings and nothing for the check.
   const may = new Set(order)
   /** The careful way settles once more after a mend, until there is nothing to mend: a second press finds nothing to do. */
   const mendedWithCare = (from: Drawing & { rounds: number }): Drawing & { rounds: number } => {

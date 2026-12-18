@@ -322,6 +322,24 @@ describe('a menu asked for by a key', () => {
   })
 })
 
+describe('a right-click on a band of a Sankey', () => {
+  const NOTHING = { nodeId: null, edgeId: null, onSceneObject: false }
+  const none = () => null
+
+  it('is on the connector that a click there would select, where the scene names nothing under the pointer and no loop is there', () => {
+    expect(targetOf(NOTHING, { x: 550, y: 250 }, none, () => 'band')).toEqual({ type: 'edge', id: 'band' })
+    expect(targetOf(NOTHING, { x: 550, y: 250 }, () => 'loop', () => 'band')).toEqual({ type: 'loop', id: 'loop' })
+    expect(targetOf(NOTHING, { x: 550, y: 250 }, none, none)).toEqual({ type: 'empty' })
+  })
+
+  it('is on a shape as before: the bands are not asked', () => {
+    const never = () => {
+      throw new Error('asked')
+    }
+    expect(targetOf({ nodeId: a, edgeId: null, onSceneObject: true }, { x: 0, y: 0 }, never, never)).toEqual({ type: 'node', id: a })
+  })
+})
+
 describe('a right-click on the line of a loop', () => {
   const NOTHING = { nodeId: null, edgeId: null, onSceneObject: false }
   let loop = ''

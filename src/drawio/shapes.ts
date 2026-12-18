@@ -3,8 +3,9 @@ import { cutTo, oneLine } from '../model/line'
 import type { ShapeKind, Vec2 } from '../model/types'
 import type { Tally } from './kinds'
 import { DRAWIO_LIMITS } from './limits'
-import { wordsUnseen } from './looks'
+import { dashUnseen, wordsUnseen } from './looks'
 import type { Cell, Reading } from './read'
+import { readAsThreatModel } from './soft'
 import { turnUnseen } from './turn'
 
 /** A shape that is made of a cell: its kind, the place of its middle and its sides, and which shape of the file it is. */
@@ -12,7 +13,7 @@ export interface Shape {
   cell: Cell
   row: number
   kind: ShapeKind
-  /** The id of the shape of the catalogue that it is, where the file drew the icon of a service that we have a shape of. */
+  /** The id of the shape of the catalogue that it is, where the file drew the icon of a service that we have a shape of, or a sign of a threat model. */
   concept?: string
   x: number
   z: number
@@ -71,10 +72,13 @@ const within = (value: number, bound: number): number => Math.max(-bound, Math.m
 
 /**
  * What a shape of this style is drawn as: its kind, the shape of the catalogue where its icon names a service that
- * we have a shape of, and what is counted where it is a plain box in place of something else. An icon whose name
+ * we have a shape of or its style is a sure sign of a threat model (`style.ours`, asked before an icon or another
+ * shape is counted), and what is counted where it is a plain box in place of something else. An icon whose name
  * is that of a zone of ours is the frame of a group: a zone in the colours of its file. `holds`: other shapes
  * stand on it, so it is a zone, which shows them, whatever its outline: one whose outline is a drawing of its
- * own, which a zone does not keep, is counted.
+ * own, which a zone does not keep, is counted. A plain outline that is drawn as its dashed line alone is a frame
+ * around what stands in it: a zone, whether or not anything lies on it. A text that is drawn with a fill or a
+ * line around it is a small box.
  */
 function drawnAs({ style }: Cell, holds: boolean, tally: Tally): Pick<Shape, 'kind' | 'concept'> {
   const ours = conceptById(style.ours || undefined)
@@ -86,7 +90,11 @@ function drawnAs({ style }: Cell, holds: boolean, tally: Tally): Pick<Shape, 'ki
   }
   switch (style.outline) {
     case 'plain':
-      return { kind: style.bare ? 'text' : style.rounded ? 'roundedBox' : 'box' }
+      if (style.bare) return { kind: 'text' }
+      if (style.dashed && style.noFill) return { kind: 'zone' }
+      return { kind: style.rounded ? 'roundedBox' : 'box' }
+    case 'text':
+      return { kind: style.fill || style.line ? 'box' : 'text' }
     case 'picture':
       tally.pictures++
       return { kind: 'box' }
@@ -253,7 +261,8 @@ export function shapesOf(reading: Reading): Placed {
     else if (stands.get(cell)?.leftOut) placed.leftOut.add(cell)
   }
   boxesUnderShapes(placed)
+  readAsThreatModel(placed.shapes)
   // A shape whose style has a look that is not kept is counted once, when it is known what its words stand on.
-  for (const made of placed.shapes) if (made.cell.style.looksNotCarried || made.cell.style.dashed || wordsUnseen(made) || turnUnseen(made)) tally.styles++
+  for (const made of placed.shapes) if (made.cell.style.looksNotCarried || dashUnseen(made) || wordsUnseen(made) || turnUnseen(made)) tally.styles++
   return placed
 }

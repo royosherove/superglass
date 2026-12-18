@@ -41,3 +41,38 @@ export const STARTER_SAID = 'A starter Sankey. Paste rows of from, to and amount
 
 /** “Add a Sankey” in a drawing that holds as many Sankeys as it can. */
 export const noRoomForSankey = (most: number): string => `This drawing holds ${most.toLocaleString('en')} Sankeys, the most it can, so none was added.`
+
+/** The word of the thing: the row of a bar's and of a band's menu that holds what is changed of its Sankey, and the row that adds one to the empty drawing. */
+export const SANKEY = 'Sankey'
+
+/** The row that holds the styles, and the name of each style by its word in the file. */
+export const STYLE_ROW = 'Style'
+export const STYLE_NAMES = { ribbons: 'Ribbons', paper: 'Paper', outline: 'Outline', labelled: 'Labelled' } as const
+
+/** The command that gives a style to the picked Sankeys, and the words that find it in the list of commands. */
+export const styleTitle = (name: string): string => `Sankey style: ${name}`
+export const STYLE_KEYWORDS = 'look bands flow'
+
+/** The row that holds the colours, and the name of each set of colours by its word in the file. */
+export const COLOURS_ROW = 'Colours'
+export const COLOUR_NAMES = { drawing: 'Drawing colours', pastel: 'Pastel', meaning: 'By meaning', one: 'One colour' } as const
+
+/** The command that gives colours to the picked Sankeys, and the words that find it in the list of commands. */
+export const coloursTitle = (name: string): string => `Sankey colours: ${name}`
+export const COLOURS_KEYWORDS = 'palette hues look'
+
+/** After colours were chosen that replaced colours of a person's own: how many, and the way back with its key (“ (⌘Z)”, or nothing where it has none). */
+export const coloursReplaced = (name: string, own: number, undoKey: string): string =>
+  `${coloursTitle(name)}. ${own.toLocaleString('en')} ${own === 1 ? 'colour of your own was' : 'colours of your own were'} replaced. Undo${undoKey} takes ${own === 1 ? 'it' : 'them'} back.`
+
+/** Under a word of a style or of colours that this build does not draw: where it comes from, and what is drawn in its place. */
+export const fromNewer = (drawnAs: string): string => `From a newer version. Drawn as ${drawnAs}.`
+
+/** The row, ticked while every column stands one step lower than the one before it in the 3D view; its command, what it does and the words that find it. */
+export const STEPS_ROW = 'Steps down in 3D'
+export const STEPS_TITLE = 'Sankey: steps down in 3D'
+export const STEPS_HINT = 'Each column stands one step lower than the one before it'
+export const STEPS_KEYWORDS = 'staircase stairs flat fall columns flow'
+
+/** Why a command of a Sankey is greyed: nothing of a Sankey is picked. */
+export const NO_SANKEY_PICKED = 'For a bar or a band of a Sankey'

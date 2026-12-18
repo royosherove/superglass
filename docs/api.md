@@ -1055,7 +1055,8 @@ back: `{ "op": "connect", "id": "e3", "labelAlong": 0.25 }`. A person drags a la
 line and not at all where the line is too short on the screen; an operation is not held to the screen and may
 put it anywhere on the line.
 
-Left to itself (`auto` sides, no bend points) an orthogonal or curved connector goes round the shapes of its layer
+Left to itself (`auto` sides, no bend points) an orthogonal or curved connector goes round the shapes of its layer,
+or of both its layers when it joins two,
 and keeps off the line of connectors it has nothing to do with; a `straight` one is a straight line through
 whatever stands on it. On a shape whose name is written under it (every picture shape) a connector leaving by the
 south side starts just below the name.

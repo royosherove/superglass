@@ -40,6 +40,7 @@ import { surfacesKey } from '../stage/sheets/surface'
 import type { SheetsUI } from '../stage/sheets/surface'
 import { wallClock } from '../stage/sheets/wallClock'
 import { useGraphicsEpoch } from '../stageSurface'
+import { barTopSeen } from './barTop'
 import { nameAsDrawn, nameCounts, namesForEverything, NOTHING_SAID, noteLines, noteNamesUnder, sayNamesArriving, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
 import { lineHangs, namesComeFirst, NO_LINES_PLACED, placeLines } from './linesAfter'
 import type { LineAsk, LinesPlaced } from './linesAfter'
@@ -958,6 +959,7 @@ function Names() {
       let maxY = Number.NEGATIVE_INFINITY
       let behind = false
       const corners: Pt[] = []
+      const crown: Pt[] = []
       // North-west, north-east, south-east, south-west: on the ground, then raised to its standing height.
       for (const y of top > base ? [base, top] : [base]) {
         for (const [dx, dz] of [
@@ -973,6 +975,7 @@ function Names() {
             continue
           }
           if (y === base) corners.push(at)
+          if (y === top) crown.push(at)
           minX = Math.min(minX, at.x)
           maxX = Math.max(maxX, at.x)
           minY = Math.min(minY, at.y)
@@ -1034,7 +1037,7 @@ function Names() {
       // choice of "Shapes show": there those names stand by the order, as when the drawing opened.
       const byTheOrder = seen.fresh || choice.back !== null
       if (byTheOrder) named.homeOnTwo = null
-      const title = { id, lies: named.lies, shape: box, corners: zone && corners.length === 4 ? corners : undefined }
+      const title = { id, lies: named.lies, shape: barTopSeen(doc, id, crown) ?? box, corners: zone && corners.length === 4 ? corners : undefined }
       // A zone that opens a diagram wears its mark in the corner its title runs to: the title breaks before it.
       const chip = title.corners && node.explodesTo ? markSeen(node, lyingY) : undefined
       const mark = chip && { box: chip, drawn: named.drawn }

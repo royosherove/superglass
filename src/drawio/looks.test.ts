@@ -175,7 +175,7 @@ describe('the colours and the lines of a draw.io file', () => {
     const lane = (id: string, x: number, style: string): string => cell(`id="${id}" value="Lane ${id}" style="swimlane;${style}" vertex="1" parent="1"`, geometry(x, 300, 200, 200))
     const { nodes } = await opened(
       drawn(
-        box('a', 'Black', 0, 0, 'text;fontColor=#000000;fillColor=#ffffff;'),
+        box('a', 'Black', 0, 0, 'text;fontColor=#000000;'),
         box('b', 'Grey', 0, 100, 'text;fontColor=#666;'),
         box('c', 'Coral', 0, 200, 'text;fontColor=#ea6b66;'),
         lane('d', 0, 'strokeColor=#000000;fontColor=#FFFFFF;fillColor=#dae8fc;'),

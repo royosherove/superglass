@@ -16,6 +16,7 @@ import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { EdgesView } from '../EdgesView'
+import { interaction } from '../interaction'
 import { noteDocumentChange, resetLiveChanges } from '../liveChanges'
 import { BAND_ROOM, gapsDrawn } from './bandArrays'
 import { barWords } from './labelPlace'
@@ -370,5 +371,130 @@ describe('the words beside the bars of a Sankey on the stage', () => {
     expect(drawn()).toBe(true)
     act(() => useUI.setState({ selection: { nodeIds: [], edgeIds: [] } }))
     expect(drawn()).toBe(false)
+  })
+})
+
+describe('a selected band', () => {
+  const pick = (...edgeIds: string[]) => act(() => useUI.setState({ selection: { nodeIds: [], edgeIds } }))
+  const outline = (id: string): Mesh | undefined => named(`sankey-picked:${id}`) as Mesh | undefined
+  const said = (): string[] => {
+    const words: string[] = []
+    named('sankey-picked')?.traverse((object) => void (object.name.startsWith('words:') && words.push(object.name)))
+    return words
+  }
+
+  beforeEach(() => act(() => useUI.setState({ selection: { nodeIds: [], edgeIds: [] }, presenting: false, exporting: false })))
+  afterEach(() => act(() => useUI.setState({ selection: { nodeIds: [], edgeIds: [] }, presenting: false, exporting: false })))
+
+  it('wears a dashed outline and a plate that says its amount, and wears none once it is let go', () => {
+    const doc = settledInto(budget())
+    doc.sankeys = { sk1: { ...doc.sankeys!.sk1, unit: '$' } }
+    open(doc)
+    expect(named('sankey-picked')).toBeUndefined()
+    pick('e-Salary-Budget')
+    const dashes = outline('e-Salary-Budget')!
+    const points = dashes.geometry.getAttribute('position').count
+    expect(points).toBeGreaterThan(0)
+    // Four points and two triangles for each piece of a dash.
+    expect(points % 4).toBe(0)
+    expect(dashes.geometry.getIndex()!.count).toBe((points / 4) * 6)
+    expect(named('sankey-amount:e-Salary-Budget')).toBeDefined()
+    expect(said()).toEqual(['words:$80'])
+    pick()
+    expect(named('sankey-picked')).toBeUndefined()
+  })
+
+  it('is marked beside every other selected band; a selected connector that is no band is not', () => {
+    const doc = settledInto(budget())
+    doc.edges.plain = createEdge({ id: 'plain', source: 'Rent', target: 'Food' })
+    open(doc)
+    pick('e-Budget-Rent', 'plain', 'e-Budget-Food')
+    expect(named('sankey-picked')!.children.filter((child) => child.name.startsWith('sankey-picked:')).map((child) => child.name)).toEqual(['sankey-picked:e-Budget-Rent', 'sankey-picked:e-Budget-Food'])
+    expect(said()).toEqual(['words:30', 'words:10'])
+  })
+
+  it('is written when its edges differ, and not at a frame nor when the drawing changes elsewhere', () => {
+    open(settledInto(budget()))
+    pick('e-Budget-Rent')
+    const written = () => outline('e-Budget-Rent')!.geometry.getAttribute('position')
+    const first = written()
+    frame()
+    frame()
+    change((doc) => ({ ...doc, nodes: { ...doc.nodes, Salary: { ...doc.nodes.Salary, style: { ...doc.nodes.Salary.style, fill: swatch('green') } } } }))
+    expect(written()).toBe(first)
+    change((doc) => settledInto({ ...doc, edges: { ...doc.edges, 'e-Budget-Rent': { ...doc.edges['e-Budget-Rent'], value: 60 } } }))
+    expect(written()).not.toBe(first)
+  })
+
+  it('runs down the slide of a band on a staircase', () => {
+    const doc = budget()
+    doc.sankeys = { sk1: { ...sankeyRecord(), fall: 70 } }
+    open(settledInto(doc))
+    pick('e-Salary-Budget')
+    const heights = [...(outline('e-Salary-Budget')!.geometry.getAttribute('position').array as Float32Array)].filter((_, at) => at % 3 === 1)
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(60)
+  })
+
+  it('runs beside a band that is drawn as a line', () => {
+    open(uneven())
+    pick('e-Small-Hub')
+    expect(outline('e-Small-Hub')!.geometry.getAttribute('position').count).toBeGreaterThan(0)
+  })
+
+  it('keeps its amount at the least size of read words on the screen: the plate is drawn larger where its words would be smaller, three times at the most', () => {
+    open(settledInto(budget()))
+    pick('e-Salary-Budget')
+    const plate = () => named('sankey-amount:e-Salary-Budget')!.parent!
+    /** The camera straight over the plate, a unit of the drawing this many pixels. */
+    const lookFromAbove = (zoom: number) => {
+      const camera = store.getState().camera as THREE.OrthographicCamera
+      camera.position.set(plate().position.x, 1000, plate().position.z)
+      camera.up.set(0, 0, -1)
+      camera.lookAt(plate().position.x, 0, plate().position.z)
+      camera.zoom = zoom
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+      frame()
+      return plate().scale.x
+    }
+    // The words are 14 high: at a pixel a unit they are read as they are, and at the floor of 11 pixels too.
+    expect(lookFromAbove(1)).toBe(1)
+    expect(lookFromAbove(11 / 14)).toBeCloseTo(1, 6)
+    expect(lookFromAbove(0.5)).toBeCloseTo(11 / 7, 4)
+    expect(lookFromAbove(0.63)).toBeCloseTo(11 / (14 * 0.63), 4)
+    expect(lookFromAbove(0.05)).toBe(3)
+    expect(lookFromAbove(2)).toBe(1)
+  })
+
+  it('is not marked in front of a room, nor in a picture', () => {
+    open(settledInto(budget()))
+    pick('e-Salary-Budget')
+    act(() => useUI.setState({ presenting: true }))
+    expect(named('sankey-picked')).toBeUndefined()
+    act(() => useUI.setState({ presenting: false, exporting: true }))
+    expect(named('sankey-picked')).toBeUndefined()
+  })
+
+  it('takes no press: the stage finds a band by numbers', () => {
+    open(settledInto(budget()))
+    pick('e-Salary-Budget')
+    const hits: THREE.Intersection[] = []
+    for (const name of ['sankey-picked:e-Salary-Budget', 'sankey-amount:e-Salary-Budget']) {
+      const mesh = named(name) as Mesh
+      mesh.raycast(new THREE.Raycaster(new THREE.Vector3(mesh.position.x, 500, mesh.position.z), new THREE.Vector3(0, -1, 0)), hits)
+    }
+    expect(hits).toEqual([])
+  })
+})
+
+describe('the stage, asked which band lies under a press', () => {
+  it('is told by the view while a Sankey is drawn, and told no more once the last one is gone', () => {
+    const told = vi.spyOn(interaction, 'setBandProbe')
+    open(settledInto(budget()))
+    expect(told.mock.calls.map(([probe]) => typeof probe)).toEqual(['function'])
+    frame()
+    open(createDocument('Plain'))
+    expect(told.mock.calls.map(([probe]) => (probe === null ? 'null' : typeof probe))).toEqual(['function', 'null'])
+    told.mockRestore()
   })
 })

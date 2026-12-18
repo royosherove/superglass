@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
-import { footprintBounds } from '../model/geometry'
-import type { ArchDocument, EdgeRouting, NodeItem, Vec3 } from '../model/types'
+import type { ArchDocument, EdgeRouting, Vec3 } from '../model/types'
 import { captionBlock } from '../scene/nodes/labelLayout'
 import type { RoutedEdge } from './routeTypes'
 import { getRoutes, ROUTE_METRICS, routeEdge } from './routing'
+import { lengthInside } from './testing/insideShape'
 import { itByTheClock } from '../testing/time'
 
 /**
@@ -31,25 +31,6 @@ function moved(doc: ArchDocument, to: Record<string, { x: number; z: number }>):
   const nodes = { ...doc.nodes }
   for (const [id, position] of Object.entries(to)) nodes[id] = { ...nodes[id], position }
   return { ...doc, nodes }
-}
-
-/** How much of the drawn path lies strictly inside the node's bounds on the plan, in world units. */
-function lengthInside(r: RoutedEdge, node: NodeItem): number {
-  const rect = footprintBounds(node)
-  let inside = 0
-  for (let i = 0; i + 1 < r.samples.length; i++) {
-    const a = r.samples[i]
-    const b = r.samples[i + 1]
-    const piece = Math.hypot(b.x - a.x, b.z - a.z)
-    const steps = Math.max(1, Math.ceil(piece / 2))
-    for (let k = 0; k < steps; k++) {
-      const t = (k + 0.5) / steps
-      const x = a.x + (b.x - a.x) * t
-      const z = a.z + (b.z - a.z) * t
-      if (x > rect.minX + 1e-6 && x < rect.maxX - 1e-6 && z > rect.minZ + 1e-6 && z < rect.maxZ - 1e-6) inside += piece / steps
-    }
-  }
-  return inside
 }
 
 /** How much of route `r` runs on top of route `other` (same line, within a unit), in world units. */

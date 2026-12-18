@@ -28,6 +28,9 @@ import { diagramIn, ownEntry } from '../model/ownEntry'
 import { editFromPhase } from '../model/phaseEdit'
 import { earliestOf, layPhases, layRemoval, phaseOfNew, planRemovePhase, planSetPhaseOf, planSetPhases, withoutStrayChanges } from '../model/phases'
 import type { MarksPlanned, MergeInto, PhaseInput, PhasesPlanned, RemovalPlanned } from '../model/phases'
+import { barsOf, patchedSankey, sankeyOf, sankeysCarried, sankeysOf, withSankey } from '../model/sankey'
+import { themeDealt } from '../model/sankeyColours'
+import type { SankeyPatch } from '../model/sankey'
 import { shapesBecome } from '../model/shapesBecome'
 import { shapesSettled } from '../model/shapesSettled'
 import { asDrawn, sameInEveryValue, stageGapsOf, withStageGaps } from '../model/stageGaps'
@@ -63,6 +66,7 @@ import type {
   LayerPatch,
   NodeItem,
   NodePatch,
+  NodeStyle,
   RunSummary,
   Scenario,
   ScenarioChange,
@@ -104,6 +108,9 @@ export type { Fragment }
  * replaced: the two are written together with the colours of the look.
  */
 export type SettingsPatch = Partial<Omit<DocSettings, 'sim' | 'shapeFontSize' | 'palette' | 'paletteOver'>> & { sim?: Partial<SimSettings> }
+
+/** What `setSankeyLook` changes of a Sankey: the word of its style, the word of its colours, how far each column steps down in 3D. */
+export type SankeyLook = Pick<SankeyPatch, 'style' | 'theme' | 'fall'>
 
 export interface DocState {
   doc: ArchDocument
@@ -219,6 +226,17 @@ export interface DocState {
   /** Changes a loop's home, end or colour, its texts, its hidden trip or its width. False, and nothing done, where there is no such loop or the changed loop breaks a rule. */
   updateHomeLoop: (id: ID, patch: HomeLoopPatch) => boolean
   removeHomeLoop: (id: ID) => void
+
+  /* Sankeys (model/sankey.ts has their rules) */
+  /**
+   * Changes the look of these Sankeys of the open diagram: the word of the style, the word of the colours and how
+   * far each column steps down in 3D. One undo step for all of them, in which their bars and bands follow. A
+   * Sankey that is not there, and one whose changed record breaks a bound, is passed by; no step where none changes.
+   *
+   * Colours that deal other fills than the ones that stood write them into the bars in the same step, into each
+   * bar as it was drawn where the drawing is in a look. Answers how many colours of a person's own they replaced.
+   */
+  setSankeyLook: (ids: readonly ID[], look: SankeyLook) => number
 
   /* bulk */
   removeItems: (nodeIds: readonly ID[], edgeIds: readonly ID[]) => void
@@ -1163,6 +1181,38 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
   },
 
   removeHomeLoop: (id) => get().apply((d) => dropHomeLoops(d, [id])),
+
+  setSankeyLook: (ids, look) => {
+    const doc = get().doc
+    const held = sankeysOf(doc)
+    const changed = ids.flatMap((id) => {
+      const sankey = patchedSankey(doc, id, look)
+      // A patch that changes nothing hands back the very record.
+      return sankey && !held.includes(sankey) ? [sankey] : []
+    })
+    if (changed.length === 0) return 0
+    const laid = sankeysCarried(changed.reduce<ArchDocument>(withSankey, doc))
+    const styles = new Map<ID, NodeStyle>()
+    let own = 0
+    for (const sankey of changed) {
+      const bars = barsOf(doc, sankey.id).map((bar) => shapeOutOfLook(bar, doc.settings))
+      const dealt = themeDealt(sankeyOf(doc, sankey.id)?.theme, sankey.theme, bars.map((bar) => bar.style.fill))
+      own += dealt.own
+      bars.forEach((bar, at) => {
+        const fill = dealt.fills[at]
+        if (fill !== bar.style.fill) styles.set(bar.id, shapeIntoLook({ ...bar, style: { ...bar.style, fill } }, doc.settings).style)
+      })
+    }
+    // In a look the bars were laid into it as the look lays a shape: what it keeps beside a colour stays.
+    get().apply(
+      (d) => {
+        Object.assign(d, laid)
+        for (const [id, style] of styles) d.nodes[id].style = style
+      },
+      { laysLook: doc.settings.palette !== undefined && styles.size > 0 },
+    )
+    return own
+  },
 
   insertFragment: (fragment, opts) => {
     let created: { nodeIds: ID[]; edgeIds: ID[] } = { nodeIds: [], edgeIds: [] }

@@ -9,7 +9,7 @@ import { onBarPlacedAnew } from '../../ui/chrome/barPlaced'
 import { ContextMenu } from '../../ui/kit'
 import type { MenuItem } from '../../ui/kit'
 import { openTagMenu } from '../../ui/layers/tagMenu'
-import { cancelActiveGesture, homeLoopUnderPointer } from '../interaction'
+import { bandUnderPointer, cancelActiveGesture, homeLoopUnderPointer } from '../interaction'
 import { macCtrlPress } from '../stage/macPress'
 import { buildContextMenu, menuLabel } from './contextMenu'
 import { createLongPressTracker } from './longPress'
@@ -86,7 +86,7 @@ export function StageContextMenu({ host }: { host: RefObject<HTMLElement | null>
       if (held()) return
       // In front of a room a right click turns the slides: no menu, and nothing is selected for one.
       if (presenting()) return void runCommand(NEXT_SLIDE)
-      const target = targetOf(pointed, at, homeLoopUnderPointer)
+      const target = targetOf(pointed, at, homeLoopUnderPointer, bandUnderPointer)
       selectTarget(target)
       show(target, at)
     }

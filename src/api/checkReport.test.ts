@@ -190,6 +190,20 @@ describe('a connector that loops over itself', () => {
     expect(kinds(applyOps(doc, [cure(loops[0].message)]).doc)).toEqual([])
   })
 
+  it('a held side whose line turns back twice to go round a shape in its way is no finding: the shape makes the turn', () => {
+    const doc = createDocument('Round a wall')
+    const layerId = doc.layers[0].id
+    doc.nodes.a = createNode({ id: 'a', x: 0, z: 0, layerId })
+    doc.nodes.b = createNode({ id: 'b', x: 480, z: -480, layerId })
+    // As wide as the gap between the two shapes: no line from the east side of one to the west side of the other passes it without a turn back.
+    doc.nodes.wall = createNode({ id: 'wall', x: 250, z: -240, kind: 'box', size: { width: 330, depth: 100 }, layerId })
+    doc.edges.held = createEdge({ id: 'held', source: 'a', target: 'b', sourceSide: 'e', targetSide: 'w' })
+    expect(kinds(doc)).toEqual([])
+    // Between the two shapes alone the same line turns back nowhere: the held sides ask for no turn.
+    const { wall: _wall, ...alone } = doc.nodes
+    expect(kinds({ ...doc, nodes: alone })).toEqual([])
+  })
+
   it('a detour that bend points lead round no shape of its own is no finding, though it turns back twice', () => {
     const { doc } = createFromOps('Detour', [
       { op: 'addShape', kind: 'roundedBox', label: 'A', position: { x: 0, z: 0 } },

@@ -2815,10 +2815,13 @@ const THE_NODES_OF_AN_ATTACK_TREE: readonly FirstRows[] = [
 
 /**
  * “Add a Sankey” (`sankey.add`): the word of the thing is the word of its command. “Paste as text instead” is
- * found by the same word and stands under it, greyed until a table was pasted as a Sankey.
+ * found by the same word and stands under it, greyed until a table was pasted as a Sankey. The commands that change
+ * a picked Sankey stand behind the two, greyed while no bar and no band of one is picked (`STANDS_BEHIND`), the
+ * shorter title first.
  */
+const OF_A_PICKED_SANKEY = ['sankey.style.ribbons', 'sankey.steps', 'sankey.colours.meaning', 'sankey.colours.one', 'sankey.colours.drawing']
 const A_SANKEY_BY_ITS_WORD = 'the word of a Sankey leads with the command that adds one'
-const A_SANKEY: readonly FirstRows[] = inStates(['B0', 'B1', 'BASIC'], 'sankey', ['sankey.add', 'edit.pasteAsText'], A_SANKEY_BY_ITS_WORD, { greyed: ['edit.pasteAsText'], whole: true })
+const A_SANKEY: readonly FirstRows[] = inStates(['B0', 'B1', 'BASIC'], 'sankey', ['sankey.add', 'edit.pasteAsText', ...OF_A_PICKED_SANKEY], A_SANKEY_BY_ITS_WORD, { greyed: ['edit.pasteAsText', ...OF_A_PICKED_SANKEY], whole: true })
 
 export const FIRST_ROWS: readonly FirstRows[] = [
   ...ALL_LAYERS_PUT_BACK,

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { commandUnavailable, splitDefs } from '../../../commands/meta'
 import { chordConflicts, commandsForChord, getCommand, isEnabled, registerCommands, runCommand } from '../../../commands/registry'
 import { getRoutes } from '../../../geometry/routing'
+import { createDocument, createEdge, createNode } from '../../../model/defaults'
 import type { ArchDocument } from '../../../model/types'
 import { agentPlatform } from '../../../samples/factory/agentPlatform'
 import { tiny } from '../../../samples/testing'
@@ -75,12 +76,27 @@ describe('"Remove all bend points"', () => {
     expect(doc()).toEqual(before)
   })
 
-  it('says the way out when a connector it changed then runs through a shape and did not before', () => {
+  it('says nothing of a connector between two layers that the router then leads round the shapes of both', () => {
     useDoc.getState().setDocument(agentPlatform())
     expect(doc().edges.e_batch_to_mail.waypoints?.length).toBeGreaterThan(0)
     select(['e_batch_to_mail'])
     runCommand('edge.clearBends')
     expect(doc().edges.e_batch_to_mail.waypoints).toBeUndefined()
+    expect(toasts()).toEqual([])
+  })
+
+  it('says the way out when a connector it changed then runs through a shape and did not before', () => {
+    // A straight connector goes round nothing: a bend point leads this one past the shape between its two ends.
+    const led = createDocument('Led past a shape')
+    const layer = led.layers[0].id
+    led.nodes.a = createNode({ id: 'a', layerId: layer, x: 0, z: 0 })
+    led.nodes.b = createNode({ id: 'b', layerId: layer, x: 480, z: 0 })
+    led.nodes.between = createNode({ id: 'between', layerId: layer, x: 240, z: 0, kind: 'box', size: { width: 40, depth: 260 } })
+    led.edges.ab = createEdge({ id: 'ab', source: 'a', target: 'b', routing: 'straight', waypoints: [{ x: 240, z: -220 }] })
+    useDoc.getState().setDocument(led)
+    select(['ab'])
+    runCommand('edge.clearBends')
+    expect(doc().edges.ab.waypoints).toBeUndefined()
     // "Tidy the connectors" is not registered in this test: the first sentence alone.
     expect(toasts()).toEqual(['1 connector now runs through a shape.'])
     expect(throughToast(1, true)).toBe('1 connector now runs through a shape. “Tidy the connectors” chooses its sides anew.')

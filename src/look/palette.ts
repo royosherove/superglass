@@ -252,11 +252,18 @@ function dressNode(node: NodeItem, table: LookTable, ground: Color, count: LookC
   return next
 }
 
-/** One connector in a look: a colour that does not read becomes automatic, and Neon stores its bright colour in place of automatic. */
+/** A connector that names a Sankey is drawn as a band, in the colours of its bars: a colour stored in it would read as one that somebody chose for it. */
+const namesSankey = (edge: EdgeItem): boolean => typeof edge.sankey === 'string'
+
+/**
+ * One connector in a look: a colour that does not read becomes automatic, and Neon stores its bright colour in
+ * place of automatic, but not in a connector that names a Sankey: that one stays automatic.
+ */
 function dressEdge(edge: EdgeItem, table: LookTable, ground: Color, count: LookCount): EdgeItem {
   const gaveWay = !reads(edge.style.color, ground, READS.line)
-  if (!gaveWay && !(table.accent && edge.style.color === 'auto')) return edge
-  const color = table.accent ?? 'auto'
+  const accent = namesSankey(edge) ? undefined : table.accent
+  if (!gaveWay && !(accent && edge.style.color === 'auto')) return edge
+  const color = accent ?? 'auto'
   // A connector that stands in that colour already is neither written nor counted.
   if (edge.style.color === color) return edge
   if (gaveWay && chosen(edge.style.color, table)) count.ownInks += 1

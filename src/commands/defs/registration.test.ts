@@ -23,6 +23,7 @@ import { allCommands, canonicalChord, chordConflicts, COMMAND_GROUPS, commandsFo
 import { VIEW_CHORDS, viewOfCommand } from './factory'
 import { LOOP_COLOUR_NAMES } from './homeLoopWords'
 import { registerAllCommands } from './index'
+import { COLOUR_NAMES, STYLE_NAMES } from './sankeyWords'
 
 vi.mock('../../export', () => ({ quickExport: vi.fn(async () => {}), copyImageToClipboard: vi.fn(async () => {}) }))
 // Everything the file commands look up in the persistence module, so that each of them is registered.
@@ -350,6 +351,10 @@ describe('the command set', () => {
         'WebP',
         'WebM',
         'Sankey',
+        // The styles of a Sankey are named as their rows are ("Sankey style: Ribbons").
+        ...Object.values(STYLE_NAMES),
+        // And so are its colours ("Sankey colours: By meaning").
+        ...Object.values(COLOUR_NAMES).flatMap((name) => name.split(/\s+/)),
         // The product's own name, word by word.
         ...NAME.display.split(/\s+/),
       ]

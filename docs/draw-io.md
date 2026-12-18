@@ -27,7 +27,15 @@ each page. Your draw.io file is not changed.
 - Superglass reads a page whether draw.io saved it plain or compressed.
 - A shape opens as the Superglass shape of the same kind: a box, an ellipse, a diamond, a cylinder, a hexagon,
   a parallelogram, a note, a cloud, a person or free text. A swimlane opens as a zone, and so does any shape
-  that holds other shapes.
+  that holds other shapes. A dashed rectangle with no fill opens as a dashed zone in the colour of its line,
+  and text with a fill or an outline opens as a small box in those colours.
+- The signs of a threat model open as shapes of the pack Threat modelling: a data store drawn as two lines,
+  a dashed trust boundary line, and the AND and OR nodes of an attack tree.
+  Only on a page with one of these signs do the plain shapes open as shapes of the pack too: a circle as a
+  Process, a double circle as a Multi-process, a rectangle as an External entity (an Attack step beside an AND
+  or an OR node), a dashed frame with no fill as a Trust boundary, and a small text in the yellow, green or red
+  of the draw.io shape library as a mark. A fill colour you chose yourself is kept. On any other page a circle
+  stays a circle and a dashed frame stays a dashed zone, whatever its colour.
 - Where draw.io fills a label from the data of a shape or a connector, with a placeholder such as `%name%`,
   the label shows the value: the shape's own, or that of a group or a layer that it stands in and that the
   file writes before it. A placeholder that finds no value stays as written. A name that draw.io fills in by

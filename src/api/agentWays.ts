@@ -121,6 +121,11 @@ const WAYS: AgentWayTable['ways'] = {
   'insert.homeLoop': { op: 'addLoop' },
   // The table of the clipboard is the person's; an agent sends its links.
   'sankey.add': { op: 'setSankey' },
+  'sankey.style.ribbons': { op: 'setSankey' },
+  'sankey.colours.drawing': { op: 'setSankey' },
+  'sankey.colours.meaning': { op: 'setSankey' },
+  'sankey.colours.one': { op: 'setSankey' },
+  'sankey.steps': { op: 'setSankey' },
   // The arch and the shadow of a person are a trip of the loop for an agent: "hidden" says which.
   'edit.homeLoop.hideArch': { op: 'updateLoop' },
   'edit.homeLoop.hideShadow': { op: 'updateLoop' },

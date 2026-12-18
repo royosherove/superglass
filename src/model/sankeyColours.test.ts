@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { lookGround, LOOKS } from '../look/palette'
 import { contrast, inkFor, isDark, isHexColor, mix, parseHex } from './colors'
 import { BACKGROUNDS, PALETTE, swatch } from './defaults'
-import { bandSeen, bandStrengthOn, sankeyColours, sankeyColoursOf } from './sankeyColours'
+import { bandSeen, bandStrengthOn, sankeyColours, sankeyColoursOf, themeDealt } from './sankeyColours'
 import { SANKEY_HUES, SANKEY_ON_DARK, SANKEY_PUSH, SANKEY_READS, SANKEY_STYLES, SANKEY_THEMES, sankeyStyleOf } from './sankeyStyle'
 
 /** The five canvases and the grounds of the looks. */
@@ -128,5 +128,56 @@ describe('the colours of a Sankey as drawn', () => {
   it('sees a band of full strength as it is and a band of none as the canvas', () => {
     expect(bandSeen(YELLOW, WHITE, 1)).toBe(YELLOW)
     expect(bandSeen(YELLOW, WHITE, 0)).toBe(WHITE)
+  })
+})
+
+describe('what choosing a colour theme of a Sankey writes', () => {
+  const [RED, ORANGE] = SANKEY_HUES
+  const SLATE = swatch('slate')
+  const TEAL = swatch('teal')
+  const GREEN = swatch('green')
+  const WORDS = [...SANKEY_THEMES.keys()]
+
+  it('can be chosen in this build: three of the four, Pastel not yet', () => {
+    expect([...SANKEY_THEMES].filter(([, theme]) => theme.built).map(([word]) => word)).toEqual(['drawing', 'meaning', 'one'])
+  })
+
+  it.each([['drawing', 'pastel'], ['pastel', 'drawing'], ['drawing', 'drawing'], ['meaning', 'meaning'], ['one', 'one'], [undefined, 'pastel'], ['a word of later', 'drawing']])('writes no fill from %s to %s', (from, to) => {
+    const fills = [RED, '#ABC', 'no colour', WHITE]
+    expect(themeDealt(from, to, fills)).toEqual({ fills, own: 0 })
+  })
+
+  it.each(['drawing', 'pastel', 'one', undefined])('gives every bar the neutral grey from %s to By meaning', (from) => {
+    expect(themeDealt(from, 'meaning', [RED, ORANGE, TEAL]).fills).toEqual([SLATE, SLATE, SLATE])
+  })
+
+  it.each(['drawing', 'pastel', 'meaning'])('gives every bar teal from %s to One colour', (from) => {
+    expect(themeDealt(from, 'one', [RED, SLATE, GREEN]).fills).toEqual([TEAL, TEAL, TEAL])
+  })
+
+  it.each([['meaning', 'drawing'], ['one', 'pastel']])('deals the hues anew from %s to %s, bar after bar, and round again past the ninth', (from, to) => {
+    const { fills } = themeDealt(from, to, Array.from({ length: SANKEY_HUES.length + 2 }, () => TEAL))
+    expect(fills).toEqual([...SANKEY_HUES, SANKEY_HUES[0], SANKEY_HUES[1]])
+  })
+
+  it('counts as colours of a person the fills that it replaced and that the theme before did not deal', () => {
+    // Two dealt hues, a white, a fill in capitals that is no hue, and what is no colour: three of a person.
+    expect(themeDealt('drawing', 'meaning', [RED, ORANGE, WHITE, '#ABCDEF', 'no colour']).own).toBe(3)
+    // Under By meaning the grey was dealt; Good and Bad were said by a person.
+    expect(themeDealt('meaning', 'one', [SLATE, GREEN, RED, SLATE.toUpperCase()]).own).toBe(2)
+    // A bar that wears the colour that is dealt to it already has lost nothing.
+    expect(themeDealt('meaning', 'one', [TEAL, SLATE]).own).toBe(0)
+    expect(themeDealt('one', 'drawing', [TEAL, TEAL, WHITE]).own).toBe(1)
+  })
+
+  it('answers for every pair of themes with one fill for each bar, each a swatch of the app', () => {
+    const stock = new Set(PALETTE.map((one) => one.color))
+    for (const from of WORDS) {
+      for (const to of WORDS) {
+        const { fills } = themeDealt(from, to, [RED, ORANGE, SLATE])
+        expect(fills, `${from} to ${to}`).toHaveLength(3)
+        for (const fill of fills) expect(stock.has(fill), `${from} to ${to}: ${fill}`).toBe(true)
+      }
+    }
   })
 })

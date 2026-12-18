@@ -7,6 +7,9 @@ import { contentOf, flattenToRoot } from '../model/diagrams'
 import { CONNECTOR_DRAWN, SHAPE_DRAWN, withoutDrawn } from '../model/drawn'
 import { HOME_LOOP_COLORS } from '../model/homeLoop'
 import { liveDiagrams } from '../model/insideEnds'
+import { bandsOf, barsOf } from '../model/sankey'
+import { SANKEY_HUES } from '../model/sankeyStyle'
+import { budget } from '../model/testing/sankeys'
 import type { ArchDocument, NodeItem } from '../model/types'
 import { serializeDocument } from '../model/validate'
 import { loadSample, SAMPLES } from '../samples'
@@ -401,5 +404,45 @@ describe('one shape or connector turned alone', () => {
         doc = next
       }
     }
+  })
+})
+
+describe('a Sankey in a look', () => {
+  /** The budget with a hue in every bar, and one plain connector between two of its bars. */
+  function coloured(): ArchDocument {
+    const hues = budget()
+    barsOf(hues, 'sk1').forEach((bar, at) => (bar.style.fill = SANKEY_HUES[at % SANKEY_HUES.length]))
+    return applyOps(hues, [{ op: 'connect', id: 'plain', from: 'Rent', to: 'Food' }]).doc
+  }
+
+  it.each(LOOKS)('under %s no band is stored in a colour: every band stays automatic', (look) => {
+    const there = applyLook(coloured(), look).doc
+    expect(bandsOf(there, 'sk1')).toHaveLength(8)
+    for (const band of bandsOf(there, 'sk1')) expect(band.style.color, band.id).toBe('auto')
+  })
+
+  it('under Neon the plain connector beside the bands is stored in the bright colour of the look', () => {
+    const there = applyLook(coloured(), 'neon').doc
+    expect(there.edges.plain.style.color).not.toBe('auto')
+    expect(lookWrites('neon')).toContain(there.edges.plain.style.color)
+  })
+
+  it('through Dark, Neon and back loses no colour: the file is the one that it was', () => {
+    const before = coloured()
+    const dark = applyLook(before, 'dark')
+    const neon = applyLook(dark.doc, 'neon', dark.kept)
+    expect(barsOf(neon.doc, 'sk1').map((bar) => bar.style.fill)).not.toEqual(barsOf(before, 'sk1').map((bar) => bar.style.fill))
+    const back = applyLook(neon.doc, 'none', neon.kept)
+    expect(saved(back.doc)).toBe(saved(before))
+    expect(saved(applyLook(applyLook(before, 'neon').doc, 'none', applyLook(before, 'neon').kept).doc)).toBe(saved(before))
+  })
+
+  it('a band whose own colour does not read on the ground of the look becomes automatic, and “As drawn” gives the colour back', () => {
+    const before = coloured()
+    const band = bandsOf(before, 'sk1')[0]
+    band.style.color = lookGround('neon')
+    const there = applyLook(before, 'neon')
+    expect(there.doc.edges[band.id].style.color).toBe('auto')
+    expect(applyLook(there.doc, 'none', there.kept).doc.edges[band.id].style.color).toBe(lookGround('neon'))
   })
 })

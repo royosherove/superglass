@@ -4,10 +4,8 @@ import { laySankey, readSystemClipboard } from '../clipboard'
 import type { SankeyLaid } from '../clipboard'
 import { toast } from '../context'
 import type { CommandDef } from '../meta'
+import { SANKEY_ADD } from './sankeyAddId'
 import { madeFromRows, noRoomForSankey, SANKEY_STARTER, STARTER_SAID } from './sankeyWords'
-
-/** The command “Add a Sankey”. */
-export const SANKEY_ADD = 'sankey.add'
 
 /** A full drawing is said; of every other Sankey that was not laid the store has said why. */
 function saidWhere(laid: SankeyLaid, made: string): void {

@@ -112,6 +112,7 @@ let workProbe: ((clientX: number, clientY: number) => boolean) | null = null
 let homeLoopProbe: HomeLoopProbe | null = null
 /** The probe of loops has failed and that was said: a probe that fails at every ask is said once. */
 let homeLoopProbeFailed = false
+let bandProbe: BandProbe | null = null
 /** The wait for the pointer to rest before it is asked which loop is under it: the call ends the wait. */
 let lightWait: (() => void) | null = null
 /** Where the pointer rested when the loop that is lit was found under it. */
@@ -990,6 +991,46 @@ function homeLoopUnder(ui: UIState, press: PointerSample): PressedLoop | null {
   return shapeInFrontOf(getDoc(), ray, found.piece, (node) => isNodeShown(node.id)) ? null : { id: found.id, trip: found.trip }
 }
 
+/** The band of a Sankey under a pointer position (client pixels): its connector and the place where the line of sight meets it, in world space. Null: none. */
+export type BandProbe = (clientX: number, clientY: number) => { id: ID; at: Vec3 } | null
+
+/**
+ * Whoever draws the bands of the Sankeys says which band lies under a pointer position, or takes that back with
+ * null. A band is no object of the scene that takes a press: it is found by numbers, and only by a press that
+ * nothing in the scene claimed (`onStagePointerDown`), never while the pointer moves or rests.
+ */
+export function setBandProbe(probe: BandProbe | null): void {
+  bandProbe = probe
+}
+
+/**
+ * The band whose connector this press picks if it ends as a click, or null. Option is the camera's and picks
+ * nothing; in front of a room nothing is picked, and a band that is not there for the pointer (`edgeReacts`) is
+ * passed by. A shape that takes no press and lies in front of the band where the sight meets it keeps the
+ * band from the press. A probe that fails finds no band, and says so at that press.
+ */
+function bandUnder(ui: UIState, press: PointerSample): ID | null {
+  if (ui.presenting || press.mods.alt) return null
+  let found: ReturnType<BandProbe> | undefined
+  try {
+    found = bandProbe?.(press.clientX, press.clientY)
+  } catch (error) {
+    console.error('Could not find what is under the pointer', error)
+    return null
+  }
+  const ray = found && rayAt(press.clientX, press.clientY)
+  if (!found || !ray) return null
+  const doc = getDoc()
+  const band = doc.edges[found.id]
+  if (!band || !edgeReacts(doc, band)) return null
+  return shapeInFrontOf(doc, ray, [found.at, found.at], (node) => isNodeShown(node.id)) ? null : found.id
+}
+
+/** The band of a Sankey whose connector a click where the pointer is now would select, or null: the menu of the stage asks, for a right click on a band. */
+export function bandUnderPointer(): ID | null {
+  return pointer.known ? bandUnder(useUI.getState(), { clientX: pointer.x, clientY: pointer.y, mods: pointer.mods }) : null
+}
+
 /** The loop that a click where the pointer is now would pick, or null: the menu of the stage asks, for a right click on the line of a loop. */
 export function homeLoopUnderPointer(): ID | null {
   return pointer.known ? (homeLoopUnder(useUI.getState(), { clientX: pointer.x, clientY: pointer.y, mods: pointer.mods })?.id ?? null) : null
@@ -1185,8 +1226,14 @@ function onStagePointerDown(e: PointerEvent): void {
   // The line of a loop under the press: the press does what it does on empty space, and picks the loop if it
   // ends as a click. Two clicks there drop no box: they open the text of the trip under the pointer.
   const loop = homeLoopUnder(ui, press)
-  const picking = (gesture: Gesture): Gesture => (loop === null ? gesture : withTap(gesture, () => useUI.getState().pickHomeLoop(loop.id)))
-  emptyPresses[1] = loop === null
+  // A band of a Sankey under the press, where no loop is: the press does what it does on empty space, and picks
+  // the band's connector if it ends as a click, as a click on a line does. Two clicks there drop no box.
+  const band = loop === null ? bandUnder(ui, press) : null
+  const picking = (gesture: Gesture): Gesture => {
+    if (loop !== null) return withTap(gesture, () => useUI.getState().pickHomeLoop(loop.id))
+    return band === null ? gesture : withTap(gesture, () => useUI.getState().select({ edgeIds: [band] }, { toggle: press.mods.shift }))
+  }
+  emptyPresses[1] = loop === null && band === null
   loopPress = loop && { event: e, loop }
   pickedLinePresses[1] = loop && ui.pickedHomeLoopId === loop.id ? loop.id : null
   emptyPressEvent = e

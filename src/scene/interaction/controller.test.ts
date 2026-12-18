@@ -50,6 +50,7 @@ import {
   nodePointerEnter,
   nodePointerLeave,
   onStageClick,
+  setBandProbe,
   setHomeLoopProbe,
   setOnRimArrow,
   setWorkProbe,
@@ -4317,5 +4318,117 @@ describe('the line of the picked loop in the flat view under a hand that bends i
       twoClicks(402, 503)
       expect(done()).toEqual(TEXT_OPEN)
     })
+  })
+})
+
+describe('a band of a Sankey under a press on the stage', () => {
+  /** The connector `ab` as a band 80 wide that lies from x = 100 to x = 600 round the line z = 500, four over the ground. */
+  const probe = vi.fn((x: number, y: number) => (x >= 100 && x <= 600 && Math.abs(y - 500) <= 40 ? { id: 'ab', at: { x, y: 4, z: y } } : null))
+  const edges = () => ui().selection.edgeIds
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    useUI.setState({ pickedHomeLoopId: null, presenting: false })
+    probe.mockClear()
+    setBandProbe(probe)
+  })
+  afterEach(() => {
+    setBandProbe(null)
+    setHomeLoopProbe(null)
+    useUI.setState({ pickedHomeLoopId: null, presenting: false })
+    vi.useRealTimers()
+  })
+
+  it('a click anywhere on a band selects its connector alone, and a click beside it empties the selection', () => {
+    select(['a'], ['riser'])
+    click(300, 530)
+    expect(ui().selection).toEqual({ nodeIds: [], edgeIds: ['ab'] })
+    click(300, 560)
+    expect(ui().selection).toEqual({ nodeIds: [], edgeIds: [] })
+  })
+
+  it('with Shift a click on a band adds its connector to what is selected, and a second one takes it out', () => {
+    select(['a'], ['riser'])
+    click(300, 500, { shiftKey: true })
+    expect(ui().selection).toEqual({ nodeIds: ['a'], edgeIds: ['riser', 'ab'] })
+    click(300, 500, { shiftKey: true })
+    expect(ui().selection).toEqual({ nodeIds: ['a'], edgeIds: ['riser'] })
+  })
+
+  it('a finger that taps a band selects its connector', () => {
+    click(300, 500, { pointerType: 'touch' })
+    expect(edges()).toEqual(['ab'])
+  })
+
+  it('two clicks on a band drop no box there', () => {
+    const before = shapeCount()
+    doubleClick(300, 500)
+    expect(shapeCount()).toBe(before)
+    expect(edges()).toEqual(['ab'])
+  })
+
+  it('a press on a band that travels does what it does on empty space and selects nothing', () => {
+    pressAndDrag(300, 500, 360, 560)
+    fire('pointerup', 360, 560)
+    expect(edges()).toEqual([])
+  })
+
+  it('picks nothing with Option held, which is the camera\'s, and nothing in front of a room', () => {
+    click(300, 500, { altKey: true })
+    expect(edges()).toEqual([])
+    useUI.setState({ presenting: true })
+    click(300, 500)
+    expect(edges()).toEqual([])
+  })
+
+  it('a band under a shape that takes no press is not picked through it, and beside the shape it is', () => {
+    load([...SHAPES, { id: 'lid', x: 300, z: 500, layerId: 'upper' }], [['ab', 'a', 'b']])
+    useDoc.getState().updateLayer('upper', { locked: true })
+    scene = onShape('lid')
+    click(300, 500)
+    expect(edges()).toEqual([])
+    scene = null
+    click(520, 500)
+    expect(edges()).toEqual(['ab'])
+  })
+
+  it('a band of a locked layer is passed by: its connector is not there for the pointer', () => {
+    useDoc.getState().updateLayer('base', { locked: true })
+    click(300, 500)
+    expect(edges()).toEqual([])
+  })
+
+  it('a loop on a band is picked before the band, and the bands are not asked', () => {
+    setHomeLoopProbe((x, y) => (Math.abs(x - 300) <= 7 && Math.abs(y - 500) <= 7 ? { id: 'h1', piece: [{ x: 300, y: 4, z: 400 }, { x: 300, y: 4, z: 600 }], trip: 'out' } : null))
+    click(300, 500)
+    expect(ui().pickedHomeLoopId).toBe('h1')
+    expect(edges()).toEqual([])
+    expect(probe).not.toHaveBeenCalled()
+  })
+
+  it('a probe that fails finds no band: the press is a press on empty space, and the failure is said', () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+    setBandProbe(() => {
+      throw new Error('no bands')
+    })
+    select(['a'])
+    click(300, 500)
+    expect(ui().selection).toEqual({ nodeIds: [], edgeIds: [] })
+    expect(said).toHaveBeenCalledTimes(1)
+    said.mockRestore()
+  })
+
+  it('THE COST: the bands are asked once at a press on the stage, and never while the pointer moves or rests', () => {
+    for (let x = 200; x <= 400; x += 10) fire('pointermove', x, 500, { buttons: 0 })
+    vi.advanceTimersByTime(REST_MS * 4)
+    fire('pointermove', 300, 501, { buttons: 0 })
+    vi.advanceTimersByTime(REST_MS * 4)
+    expect(probe).not.toHaveBeenCalled()
+    click(300, 500)
+    expect(probe).toHaveBeenCalledTimes(1)
+    // A press that a shape takes is not the stage's: the bands are not asked.
+    scene = onShape('a')
+    click(300, 500)
+    expect(probe).toHaveBeenCalledTimes(1)
   })
 })

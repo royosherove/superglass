@@ -1673,4 +1673,10 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     words: ['sankey', 'sankeys'],
     why: 'The command that adds a Sankey has a title that begins with "Add a" and keywords that are everyday words: it led "add a", where the row that adds an extension leads, and in Story "add a s", where the row that adds a step leads. A new command takes no leading row from a typing that led before it came: it stands behind until "sankey" is typed whole, and on the way to that word it is in the list.',
   },
+  {
+    commands: ['sankey.style.ribbons', 'sankey.colours.drawing', 'sankey.colours.meaning', 'sankey.colours.one', 'sankey.steps'],
+    words: ['sankey', 'sankeys'],
+    alsoWhileItCannotRun: true,
+    why: 'The commands that change a picked Sankey have titles that begin with "Sankey" and rest unless a bar or a band of one is picked. They stand behind until "sankey" is typed whole and, while they cannot run, behind whatever is typed: with nothing of a Sankey picked "sankey" leads with the command that adds one, as before they came, and "s3" with what it led with.',
+  },
 ]

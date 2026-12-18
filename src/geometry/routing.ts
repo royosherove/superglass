@@ -63,7 +63,8 @@ import { bandHeightAt, sankeyLaid } from './sankeyLaid'
  * south side only when it is clearly the best.
  *
  * Orthogonal and curved routes look at the other shapes of their layer too: a route that would pass through
- * one goes round it instead, automatic ends choosing the sides that make that easiest. A route that passes
+ * one goes round it instead, automatic ends choosing the sides that make that easiest. A route between two
+ * layers looks at the shapes of both, which lie over one another on the plan. A route that passes
  * through nothing is exactly what it would be if the two shapes stood alone. A route asks which shapes stand
  * in the way of a path it has in mind (`Field`) rather than looking at every shape of the layer, so a route
  * costs what its own surroundings make it cost, not what the size of the drawing does. And where the middle
@@ -560,6 +561,12 @@ interface Surroundings {
    */
   layer(id: ID): readonly Shape[]
   /**
+   * The shapes of two layers in one list, those of the layer that the document lists first before the other's:
+   * what a connector from one layer to the other should not run through. The same object for as long as the
+   * two layers' own lists are.
+   */
+  between(one: ID, other: ID): readonly Shape[]
+  /**
    * For each shape, the sides that connectors were put on by hand and which way they run there: `e>` for
    * one that leaves by the east side, `e<` for one that arrives on it.
    */
@@ -568,10 +575,11 @@ interface Surroundings {
 
 const surroundings = new WeakMap<ArchDocument, Surroundings>()
 
-/** The shapes of each layer of a set of nodes: the nodes by layer, and the lists made from them so far. */
+/** The shapes of each layer of a set of nodes: the nodes by layer, and the lists made from them so far, of one layer and of two together. */
 interface LayerShapes {
   nodes: Map<ID, NodeItem[]>
   shapes: Map<ID, readonly Shape[]>
+  pairs: Map<string, readonly Shape[]>
 }
 
 const layersOfNodes = new WeakMap<ArchDocument['nodes'], LayerShapes>()
@@ -586,7 +594,7 @@ function layerShapes(nodes: ArchDocument['nodes']): LayerShapes {
       if (list) list.push(node)
       else byLayer.set(node.layerId, [node])
     }
-    known = { nodes: byLayer, shapes: new Map() }
+    known = { nodes: byLayer, shapes: new Map(), pairs: new Map() }
     layersOfNodes.set(nodes, known)
   }
   return known
@@ -604,6 +612,17 @@ function surroundingsOf(doc: ArchDocument): Surroundings {
       }
       return shapes
     }
+    const place = new Map(doc.layers.map((one, i) => [one.id, i]))
+    const between = (one: ID, other: ID): readonly Shape[] => {
+      const [first, second] = (place.get(one) ?? -1) <= (place.get(other) ?? -1) ? [one, other] : [other, one]
+      const key = `${first}\u0000${second}`
+      let shapes = layers.pairs.get(key)
+      if (!shapes) {
+        shapes = [...layer(first), ...layer(second)]
+        layers.pairs.set(key, shapes)
+      }
+      return shapes
+    }
     const taken = new Map<ID, Set<string>>()
     const note = (end: EdgeEnd, mark: string) => {
       if (!isPlanSide(end.side)) return
@@ -616,13 +635,17 @@ function surroundingsOf(doc: ArchDocument): Surroundings {
       note(edge.source, '>')
       note(edge.target, '<')
     }
-    known = { layer, taken }
+    known = { layer, between, taken }
     surroundings.set(doc, known)
   }
   return known
 }
 
-const NO_SHAPES: readonly Shape[] = []
+/** The shapes that a connector between two shapes goes round: those of its layer, or of its two layers. */
+function inTheWayOf(around: Surroundings, a: NodeItem, b: NodeItem): readonly Shape[] {
+  return a.layerId === b.layerId ? around.layer(a.layerId) : around.between(a.layerId, b.layerId)
+}
+
 const NOTHING_TAKEN: ReadonlySet<string> = new Set()
 
 function overlap(a: Rect2, b: Rect2): boolean {
@@ -713,7 +736,7 @@ class Rooms {
   }
 }
 
-/** The squares of each list of a layer's shapes: made when a connector of that layer first asks, gone with the list. */
+/** The squares of each list of shapes that connectors go round (`inTheWayOf`): made when a connector first asks, gone with the list. */
 const roomsOfLayers = new WeakMap<readonly Shape[], Rooms>()
 
 function roomsOf(layer: readonly Shape[]): Rooms {
@@ -750,9 +773,10 @@ function noteBox(trace: Trace, minX: number, minZ: number, maxX: number, maxZ: n
 }
 
 /**
- * The other shapes of a connector's layer, as the route between `a` and `b` sees them: those it could go
- * round. Shapes that overlap one of the two ends are not among them: there is no going round those. Zones
- * and the shapes of other layers never are.
+ * The other shapes of a connector's layer, or of its two layers, as the route between `a` and `b` sees them:
+ * those it could go round. Shapes that overlap one of the two ends are not among them: there is no going
+ * round those, and a shape that stands over one on another layer is such a shape. Zones and the shapes of
+ * any other layer never are.
  *
  * A route does not look at all of them. It asks which stand in the way of a path it has in mind, and every
  * question is written down in the trace (see `Trace`), which is what lets a route be kept from one document
@@ -765,8 +789,8 @@ function noteBox(trace: Trace, minX: number, minZ: number, maxX: number, maxZ: n
 class Field implements Obstacles {
   /** Routes between sides of the two shapes that were worked out already: the one that wins is wanted again when the connector is built. */
   readonly paths = new Map<string, Vec2[]>()
-  private readonly layer: readonly Shape[] | null
-  /** The squares of the layer's rooms. Null for a list that is no layer's own: every shape of it is then looked at. */
+  private readonly layer: readonly Shape[]
+  /** The squares of the list's rooms. Null for a list made for one question: every shape of it is then looked at. */
   private readonly rooms: Rooms | null
   private readonly a: Shape
   private readonly b: Shape
@@ -774,7 +798,7 @@ class Field implements Obstacles {
   private readonly named: Shape[]
   private readonly trace: Trace
 
-  constructor(layer: readonly Shape[] | null, a: Shape, b: Shape, trace: Trace, rooms: Rooms | null = null) {
+  constructor(layer: readonly Shape[], a: Shape, b: Shape, trace: Trace, rooms: Rooms | null = null) {
     this.layer = layer
     this.rooms = rooms
     this.a = a
@@ -783,9 +807,9 @@ class Field implements Obstacles {
     this.trace = trace
   }
 
-  /** The shapes the route could go round, in the order of the layer: listed when first asked for. */
+  /** The shapes the route could go round, in the order of the list: listed when first asked for. */
   get shapes(): readonly Shape[] {
-    return (this.round ??= this.layer ? this.layer.filter((shape) => this.goesRound(shape)) : NO_SHAPES)
+    return (this.round ??= this.layer.filter((shape) => this.goesRound(shape)))
   }
 
   private goesRound(shape: Shape): boolean {
@@ -832,7 +856,7 @@ class Field implements Obstacles {
     for (const shape of this.named) {
       if (throughName(shape, points)) found.push(shape.caption!.block)
     }
-    if (!this.layer || (firstOnly && found.length > 0)) return found
+    if (firstOnly && found.length > 0) return found
     let minX = Infinity
     let maxX = -Infinity
     let minZ = Infinity
@@ -898,10 +922,10 @@ function throughName(shape: Shape, points: readonly Vec2[]): boolean {
   return planPathNear(local, zone)
 }
 
-/** The field of a connector between two shapes of one layer. Between layers there is nothing to go round. */
+/** The field of a connector between two shapes, of one layer or of two. */
 function fieldOf(around: Surroundings, a: Shape, b: Shape, trace: Trace): Field {
-  const layer = a.node.layerId === b.node.layerId ? around.layer(a.node.layerId) : null
-  return new Field(layer, a, b, trace, layer && roomsOf(layer))
+  const layer = inTheWayOf(around, a.node, b.node)
+  return new Field(layer, a, b, trace, roomsOf(layer))
 }
 
 /**
@@ -2314,8 +2338,8 @@ interface Entry {
   elevationB: number
   source: End
   target: End
-  /** The shapes of the connector's layer when the route was last found good, and what it asked about them (see `Trace`). Null between layers. */
-  layer: readonly Shape[] | null
+  /** The shapes of the connector's layer, or of its two layers, when the route was last found good, and what it asked about them (see `Trace`). */
+  layer: readonly Shape[]
   trace: Trace
   /** The field the entry is being worked out in: kept only while one document is routed. */
   field: Field | null
@@ -2433,9 +2457,8 @@ function changedRooms(from: readonly Shape[], to: readonly Shape[], by: Vec2 | n
  * worked out among: none of the shapes that differ comes within a route's berth of anything it asked about.
  * With `by`, the same for the route moved by that much with its two shapes (see `changedRooms`).
  */
-function undisturbed(entry: Entry, layer: readonly Shape[] | null, by: Vec2 | null = null): boolean {
+function undisturbed(entry: Entry, layer: readonly Shape[], by: Vec2 | null = null): boolean {
   if (entry.layer === layer) return true
-  if (!entry.layer || !layer) return false
   const { probes, reach } = entry.trace
   const berth = ROUTE_METRICS.minStub
   for (const room of changedRooms(entry.layer, layer, by)) {
@@ -2572,7 +2595,7 @@ function entryFor(doc: ArchDocument, edge: EdgeItem, elevations: Map<ID, number>
   if (!a || !b) return null
   const elevationA = elevations.get(a.layerId) ?? 0
   const elevationB = elevations.get(b.layerId) ?? 0
-  const layer = a.layerId === b.layerId ? around.layer(a.layerId) : null
+  const layer = inTheWayOf(around, a, b)
   const taken = takenFor(edge, around)
   const known = entries.get(edge)
   if (
@@ -3096,17 +3119,14 @@ function goneRound(around: Surroundings, shape: Shape): boolean {
 }
 
 /**
- * What a carried connector goes round: the shapes every route of its goes round (`fieldOf`), and between two
- * layers, where a route goes round nothing, the ONE shape its end left. The line as it was ran into that
- * shape: drawn through it to the pointer, it reads as the old line with a piece added. So that shape is gone
- * round right up to its outline (`leftBehind`); a zone, which no line goes round, is not gone round here
- * either.
+ * What a carried connector goes round: the shapes every route of its goes round (`inTheWayOf`), the shape
+ * its end left among them. The line as it was ran into that shape: drawn through it to the pointer, it reads
+ * as the old line with a piece added. So that shape is gone round right up to its outline (`leftBehind`); a
+ * zone, which no line goes round, is not gone round here either.
  */
 function fieldInTheAir(around: Surroundings, source: Shape, target: Shape, left: Shape, point: Vec2): Field {
-  const layer = around.layer(left.node.layerId)
-  const inTheWay = source.node.layerId === target.node.layerId ? layer : goneRound(around, left) ? [left] : []
   return new Field(
-    inTheWay.flatMap((shape) => (shape === left ? leftBehind(left, point) : shape)),
+    inTheWayOf(around, source.node, target.node).flatMap((shape) => (shape === left ? leftBehind(left, point) : shape)),
     source,
     target,
     newTrace(),

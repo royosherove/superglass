@@ -46,19 +46,25 @@ export const SANKEY_STYLES: ReadonlyMap<SankeyStyleWord, SankeyStyle> = new Map<
 ])
 
 export interface SankeyTheme {
+  /** Whether a person can choose it in this build; a theme that is not built yet has no row and no command. */
+  built: boolean
   /** Whether the hue of a bar is thinned into the canvas as it is drawn; nothing is written for it. */
   pale: boolean
   /** How much of the hue is left where it is thinned. */
   hueLeft?: number
-  /** The swatches that choosing the theme writes into the bars, by what each is for. */
+  /**
+   * The swatches of a theme that brings its own, by what each is for: the first is written into every bar
+   * when the theme is chosen. A theme without them wears the hues that are dealt to new bars.
+   */
   deals?: Readonly<Record<string, string>>
 }
 
 export const SANKEY_THEMES: ReadonlyMap<SankeyThemeWord, SankeyTheme> = new Map<SankeyThemeWord, SankeyTheme>([
-  ['drawing', { pale: false }],
-  ['pastel', { pale: true, hueLeft: 0.5 }],
-  ['meaning', { pale: false, deals: { neutral: 'slate', good: 'green', bad: 'red' } }],
-  ['one', { pale: false, deals: { all: 'teal' } }],
+  ['drawing', { built: true, pale: false }],
+  // Not offered yet: a bar is drawn in its full fill, so only the bands would be pale.
+  ['pastel', { built: false, pale: true, hueLeft: 0.5 }],
+  ['meaning', { built: true, pale: false, deals: { neutral: 'slate', good: 'green', bad: 'red' } }],
+  ['one', { built: true, pale: false, deals: { all: 'teal' } }],
 ])
 
 /**

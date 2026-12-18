@@ -15,6 +15,8 @@ import type { PlacingSpec } from '../store/uiStore'
 import { NAME_ROOM_ALONE, shortName } from '../ui/phases/words'
 import { CONNECT_GAP, connectedPosition } from './connected'
 import { currentDoc, goToLayer, keepShown, keyHint, onlySelectedNode, phaseForNew, revealNodes, toast, transact } from './context'
+import { addedAsBar, bandBetween, becomeBand, sayBandsDrawn } from './sankeyConnect'
+import type { NewBand } from './sankeyConnect'
 import { currentAxes, directionVector, sideFacing } from './screenAxes'
 import type { ScreenDirection } from './screenAxes'
 
@@ -321,14 +323,19 @@ function isOtherLayer(where: ConnectedWhere): where is 'above' | 'below' {
  * the layers lie in one plane on the screen (`layersLieInOnePlane`) it stands to the right of its source
  * instead, joined side to side, so that neither hides the other and the connector has a length. In the AI
  * factory interface it stands clear of the names written under shapes too, as a picked shape does (a sibling's
- * name of three lines reaches into the slot under it); Basic places it as it always did.
+ * name of three lines reaches into the slot under it); Basic places it as it always did. Beside a bar of a
+ * Sankey, on the bar's layer, it is a bar with a band into it (`addedAsBar`).
  * @returns the new shape's id, or null when nothing was added
  */
 export function addConnectedShape(where: ConnectedWhere): ID | null {
   const everyLayer = layersLieInOnePlane()
   const clearOfNames = useUI.getState().appMode === 'factory'
   const shapeFor = (source: NodeItem, layerId: ID): NodeItem => shapeLike(source, layerId, source.position)
-  if (!isOtherLayer(where)) return addJoinedShape({ toward: where, everyLayer, clearOfNames, layerFor: (source) => source.layerId, shapeFor })
+  if (!isOtherLayer(where)) {
+    const beside = (): ID | null => addJoinedShape({ toward: where, everyLayer, clearOfNames, layerFor: (source) => source.layerId, shapeFor })
+    const source = onlySelectedNode()
+    return source ? addedAsBar(source.id, beside) : beside()
+  }
   // When the spot over or under the source is taken, or not asked for, room is looked for to its right.
   return addJoinedShape({
     toward: 'right',
@@ -383,7 +390,8 @@ export function ledToFrom(content: Pick<ArchDocument, 'edges'>, sourceId: ID): S
  * Joins the given shapes of the open diagram with connectors, in that order (first to second, second to third,
  * …). Pairs that are already joined in that direction are left alone. One undo step. "Connect the selected
  * shapes" joins the selection with it, and "Connect this shape to…" (ui/connectTo) one pair. Each new connector
- * comes in with the phase a person has in hand.
+ * comes in with the phase a person has in hand. Between two bars of one Sankey the connector is a band of what
+ * its source has left over, the bands that this order laid before it counted, and one sentence says the bands.
  * @returns how many connectors were added
  */
 export function connectInOrder(shapeIds: readonly ID[]): number {
@@ -393,10 +401,19 @@ export function connectInOrder(shapeIds: readonly ID[]): number {
   const leads = leadsOf(doc)
   const phase = phaseForNew()
   const edges: EdgeItem[] = []
+  const bands: NewBand[] = []
+  /** The diagram with the bands of this order so far: a bar has left over what the band before brought it. */
+  let withBands = doc
   for (let i = 0; i + 1 < ids.length; i++) {
     const [from, to] = [ids[i], ids[i + 1]]
     if (from === to || leads.get(from)?.has(to)) continue
     const edge = createEdge({ source: from, target: to, phase })
+    const band = bandBetween(withBands, from, to)
+    if (band) {
+      becomeBand(edge, band)
+      bands.push(band)
+      withBands = { ...withBands, edges: { ...withBands.edges, [edge.id]: edge } }
+    }
     edges.push(edge)
     noteLead(leads, edge)
   }
@@ -408,6 +425,7 @@ export function connectInOrder(shapeIds: readonly ID[]): number {
     for (const edge of edges) draft.edges[edge.id] = edge
     layOver(draft, follow)
   })
+  sayBandsDrawn(bands)
   return edges.length
 }
 

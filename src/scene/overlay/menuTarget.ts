@@ -185,14 +185,17 @@ function distanceToSegment(p: Point, a: Point, b: Point): number {
   return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t))
 }
 
-/** What a right-click at `at` is on, given what the scene reported under the pointer and the loop that a click there would pick (`loopUnder`). */
-export function targetOf(pointed: Pointed, at: Point, loopUnder: () => ID | null = () => null): MenuTarget {
+/** What a right-click at `at` is on, given what the scene reported under the pointer, the loop that a click there would pick (`loopUnder`) and the band of a Sankey whose connector it would select (`bandUnder`). */
+export function targetOf(pointed: Pointed, at: Point, loopUnder: () => ID | null = () => null, bandUnder: () => ID | null = () => null): MenuTarget {
   const hovered = targetFromHover(pointed)
   if (hovered.type !== 'empty') return hovered
   if (!pointed.onSceneObject) {
     // A loop is no object of the scene: where nothing of the scene is under the pointer, the loop that a click would pick.
     const loop = loopUnder()
-    return loop === null ? hovered : { type: 'loop', id: loop }
+    if (loop !== null) return { type: 'loop', id: loop }
+    // Nor is a band of a Sankey: the connector that a click there would select.
+    const band = bandUnder()
+    return band === null ? hovered : { type: 'edge', id: band }
   }
   // On a piece of work that rests at a shape the tile took the pointer: the person means the shape it stands on.
   const stoodOn = pointedShape()
