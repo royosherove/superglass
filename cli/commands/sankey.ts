@@ -1,13 +1,14 @@
 import path from 'node:path'
+import { counted, LINES_NAMED_AT_MOST, madeFromRows, rowsEnd, WHY_LEFT_OUT } from '../../src/model/sankeyRowsSaid'
 import { readSankeyTable, SANKEY_TABLE_LIMITS } from '../../src/model/sankeyTable'
-import type { LeftOutWhy, RowLeftOut, SankeyTableRead } from '../../src/model/sankeyTable'
+import type { RowLeftOut, SankeyTableRead, SankeyTableRows } from '../../src/model/sankeyTable'
 import { NAME as PRODUCT_NAME } from '../../src/name.mjs'
 import { compact, flag, point, size, text } from '../args'
 import type { Parsed } from '../args'
 import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
 import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT, toCliError, UsageError } from '../errors'
-import { textOf } from '../files'
+import { PIPE_WITHIN, textOf } from '../files'
 import { counts, resultLine, sentence } from '../format'
 import { PastBound } from '../io'
 import type { Io } from '../io'
@@ -28,48 +29,25 @@ const NAME = 'sankey'
  */
 export const TABLE_BYTES = SANKEY_TABLE_LIMITS.characters * 3
 
-const counted = (count: number, one: string): string => `${count.toLocaleString('en')} ${count === 1 ? one : `${one}s`}`
-
 /**
- * Why a line of a table was left out, in the words that the app says after a paste. The app's sentences stand
- * in a file of its commands (src/commands/defs/sankeyWords.ts), which nothing that runs in Node imports: a row
- * of this command's test holds `rowsSaid` to them.
+ * How many rows of the table were read (two rows of one pair are two), that the text outside it was left out,
+ * and the lines that were left out: of a new Sankey in the sentence that the app says after a paste, of one
+ * that stood (`into`) by its id.
  */
-const WHY_LEFT_OUT: Record<LeftOutWhy, string> = {
-  cells: 'too few cells',
-  name: 'no name',
-  number: 'no amount',
-  below: 'an amount below 0',
-  large: 'an amount that is too large',
-  itself: 'from a bar to itself',
-  total: 'a total',
+function rowsSaid(table: SankeyTableRows, into?: string): string {
+  if (into === undefined) return madeFromRows(table.lines, table.leftOut, table.outside)
+  return `Laid ${counted(table.lines, 'row')} onto the Sankey ${into}${rowsEnd(table.leftOut, table.outside)}`
 }
 
-/** The lines that were left out, by their numbers, and why, each reason once; past three, how many and the first. Empty where none was. */
-function leftOutSaid(leftOut: readonly RowLeftOut[]): string {
-  if (leftOut.length === 0) return ''
-  const lines = leftOut.map((row) => row.line)
-  const whys = [...new Set(leftOut.map((row) => WHY_LEFT_OUT[row.fault]))].join(', ')
-  if (lines.length === 1) return ` Line ${lines[0]} was left out: ${whys}.`
-  if (lines.length > 3) return ` ${counted(lines.length, 'line')} were left out (${whys}), the first is line ${lines[0]}.`
-  return ` Lines ${lines.slice(0, -1).join(', ')} and ${lines[lines.length - 1]} were left out: ${whys}.`
-}
+/** How many of the lines that were left out are named each on a line of its own. */
+const NAMED_EACH = 10
 
-/** How many of these lines one sentence names each by its number. */
-const NAMED_IN_THE_SENTENCE = 3
-
-/**
- * How many rows of the table were read (two rows of one pair are two) and the lines that were left out: of a
- * new Sankey in the sentence of a paste, of one that stood (`into`) by its id.
- */
-export function rowsSaid(rows: number, leftOut: readonly RowLeftOut[], into?: string): string {
-  const made = into === undefined ? `Made a Sankey from ${counted(rows, 'row')}.` : `Laid ${counted(rows, 'row')} onto the Sankey ${into}.`
-  return `${made}${leftOutSaid(leftOut)}`
-}
-
-/** Each line that was left out with why, a line each, where the sentence names only the first of them. */
+/** The lines that were left out with why, a line each, where the sentence names only the first of them: no more than ten, and then how many more there are. */
 function eachLeftOut(leftOut: readonly RowLeftOut[]): string[] {
-  return leftOut.length > NAMED_IN_THE_SENTENCE ? leftOut.map((row) => `Line ${row.line}: ${WHY_LEFT_OUT[row.fault]}.`) : []
+  if (leftOut.length <= LINES_NAMED_AT_MOST) return []
+  const named = leftOut.slice(0, NAMED_EACH).map((row) => `Line ${row.line}: ${WHY_LEFT_OUT[row.fault]}.`)
+  const more = leftOut.length - named.length
+  return more > 0 ? [...named, `${counted(more, 'more line')} ${more === 1 ? 'was' : 'were'} left out.`] : named
 }
 
 /** What every refusal ends with: the diagram is as it was. */
@@ -94,6 +72,7 @@ function noTable(named: string, written: string, read: Extract<SankeyTableRead, 
 /**
  * The text of the table and what a sentence calls it. A file is looked at before a byte of it is read, and
  * the standard input is read through the reader that counts: no further than the bound of bytes either way.
+ * A pipe with a name is read for a time and no longer, as the commands that store a file read one.
  */
 async function tableText(io: Io, source: string): Promise<{ written: string; named: string }> {
   if (source === '-') {
@@ -105,7 +84,8 @@ async function tableText(io: Io, source: string): Promise<{ written: string; nam
   }
   const file = path.resolve(io.cwd, expandHome(source, io.home))
   const named = pathSaid(file)
-  return { written: await textOf(file, { most: TABLE_BYTES, what: 'a table', tooLargeFor: 'to be a table', tooLarge: () => tooLong(named, 'characters').message }), named }
+  const taken = { most: TABLE_BYTES, what: 'a table', tooLargeFor: 'to be a table', tooLarge: () => tooLong(named, 'characters').message, pipeWithin: io.pipeWithin ?? PIPE_WITHIN }
+  return { written: await textOf(file, taken), named }
 }
 
 /** `--size 900x500`: the frame of a Sankey has a width along the flow and a depth across it, and no height. */
@@ -121,14 +101,39 @@ function corner(written: string | undefined): { x: number; z: number } | undefin
   return given === 'auto' ? undefined : given
 }
 
-/** A refusal of the operation with the flags that were typed: the field that a flag wrote is said as that flag. */
-const inFlags = (words: string): string => words.replace(/"sankey"/g, '--into').replace(/"(replace|unit|at|size|layer)"/g, '--$1')
+/** The flag that writes a field of the operation. */
+const FLAG_OF: ReadonlyMap<string, string> = new Map([
+  ['sankey', '--into'],
+  ['replace', '--replace'],
+  ['at', '--at'],
+  ['size', '--size'],
+  ['layer', '--layer'],
+])
+
+/**
+ * A refusal of the operation in the words of the command. The operation names the field that it refuses at
+ * the head of its sentence: a field that a flag wrote is said there as that flag, and a part of it in brackets
+ * behind the flag. A unit that no flag wrote is the table's. Where the operation says how to go on by an
+ * operation, the command says it by a flag or by a command. A name between quotes anywhere else is one that
+ * a person typed or that the diagram holds: it stays as it is.
+ */
+function inWordsOfTheCommand(words: string, unitTyped: boolean): string {
+  return words
+    .replace(/^"([a-z]+)(?:\.([a-z]+))?"/, (named: string, field: string, part?: string) => {
+      const flag = field === 'unit' ? (unitTyped ? '--unit' : 'the unit of the table') : FLAG_OF.get(field)
+      if (flag === undefined) return named
+      return part === undefined ? flag : `${flag} (${part})`
+    })
+    .replace(/ Leave "sankey" out to make a new one\.$/, ' Leave --into out to make a new one.')
+    .replace(/make one with \{ "op": "setSankey".*$/s, 'leave --into out to make one.')
+    .replace(/Add one with \{ "op": "addLayer".*$/s, `Add one with ${PRODUCT_NAME.command} add-layer <diagram> <name>.`)
+}
 
 /** A refusal of the one operation, said as being about the command: the batch is not the caller's. */
-function refusedByOperation(error: unknown): CliError {
+function refusedByOperation(error: unknown, unitTyped: boolean): CliError {
   const failure = toCliError(error)
   const about = /^ops\[0\] \([A-Za-z]+\): (.*)$/s.exec(failure.message)
-  return about ? new CliError(sentence(inFlags(about[1])), failure.exit, failure.details) : failure
+  return about ? new CliError(sentence(inWordsOfTheCommand(about[1], unitTyped)), failure.exit, failure.details) : failure
 }
 
 async function sankey(ctx: Context, args: Parsed): Promise<Outcome> {
@@ -143,14 +148,15 @@ async function sankey(ctx: Context, args: Parsed): Promise<Outcome> {
   const read = readSankeyTable(written)
   if (!read.ok) throw noTable(named, written, read)
 
-  const op = compact({ op: 'setSankey', sankey: into, links: read.rows, replace: replace ? true : undefined, unit: text(args, 'unit') ?? read.unit, ...placed })
+  const unit = text(args, 'unit')
+  const op = compact({ op: 'setSankey', sankey: into, links: read.rows, replace: replace ? true : undefined, unit: unit ?? read.unit, ...placed })
   const handle = await openDiagram(diagram, ctx.globals, ctx.io)
   const applied = await handle.apply([op]).catch((error: unknown) => {
-    throw refusedByOperation(error)
+    throw refusedByOperation(error, unit !== undefined)
   })
   const [result] = applied.results
   const lines = [
-    rowsSaid(read.lines, read.leftOut, into === undefined ? undefined : result.id),
+    rowsSaid(read, into === undefined ? undefined : result.id),
     ...eachLeftOut(read.leftOut),
     sentence(resultLine(result)),
     `${handle.describe()}: ${counts(applied.summary)}${applied.revision === null ? '' : ` (revision ${applied.revision})`}`,
@@ -187,15 +193,23 @@ table is read as a table pasted into the app is: a row a line with its cells bet
 semicolons, a Markdown table or one drawn with lines, a JSON list of rows, or lines like
 "Salary -> Budget: 80".
 
-A table holds ${MOST_ROWS} rows at the most, in ${MOST_CHARACTERS} characters at the most. No more than
-that is read of a file or of standard input: a longer text is refused (exit 4).
+A text is a table where enough of its rows read: two, or three where they are lines like
+"Salary -> Budget: 80". A row between commas, tabs or semicolons that fails makes the text no table, and
+so does a line with an arrow that fails. A first line that says sankey is for rows between commas, tabs
+or semicolons: under it one row is enough and a row that fails is left out. Above lines with an arrow or
+a JSON list it makes the text no table.
 
-The answer says how many rows were read and each line that was left out, with why. A text that is no table
-is refused in one sentence (exit 1), and nothing is changed.
+A table holds ${MOST_ROWS} rows at the most, in ${MOST_CHARACTERS} characters at the most. No more than
+that is read of a file or of standard input: a longer text is refused (exit 4). A pipe with a name is
+read for ${PIPE_WITHIN / 1000} seconds at the most (exit 3).
+
+The answer says how many rows were read and which lines were left out, with why: of many, the first ten
+and how many more there are (--json holds every line). A text that is no table is refused in one sentence
+(exit 1), and nothing is changed.
 
 Without --into a new Sankey is made, also where the diagram holds one already. With --into the rows are laid
 onto that Sankey: two bars that have a band get the amount, a new pair gets a band, a new name gets a bar,
-and nothing is removed.
+and nothing is removed. A name of the table that is the id of one of its bars is that bar.
 
 Arguments
 ${DIAGRAM_ARGUMENT}

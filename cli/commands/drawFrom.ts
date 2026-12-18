@@ -84,10 +84,11 @@ export const drawFromCommand: Command = {
   group: 'Diagrams',
   summary: 'print what an agent would be told to draw a first diagram from a file (a CI workflow); asks nobody',
   usage: `${PRODUCT_NAME.command} draw-from <path> [--send-anyway] [--name <name>] [options]`,
-  help: `Prints what an agent would be told to draw what a file describes (a CI workflow; any text an agent can
-tell) as a new diagram of its own, and asks nobody: the question, the guide, the operations the batch ends with,
-and the file's text between two marked lines, as a stranger's data. The last line says how to answer by one
-call. It is for an agent or a script that calls this command and draws the diagram itself.
+  help: `Prints what an agent would be told to draw what a file describes (a CI workflow or a CloudFormation
+template; any text an agent can tell) as a new diagram of its own, and asks nobody: the question, the guide, the
+operations the batch ends with, and the file's text between two marked lines, as a stranger's data. The last line
+says how to answer by one call. It is for an agent or a script that calls this command and draws the diagram
+itself.
 
 The file is stored in the workspace as "${PRODUCT_NAME.command} files add" stores one, and no more than its first 60,000 bytes
 are printed. A mark that no person sees, in the text or in the file's name, is written out (\\u202e).

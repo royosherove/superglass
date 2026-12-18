@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
-import { openApp, toSettingsTab } from './helpers.ts'
+import { SAVED_WITH_THE_DRAWING } from '../src/ui/settings/words.ts'
+import { openApp, openSettingsHeading, toSettingsTab } from './helpers.ts'
 
 /**
  * The tabs of the dialog "Settings": "General", "Look", "Agent" and "Icon packs" across its top. A person opens the dialog with
@@ -89,7 +90,25 @@ for (const [name, query] of Object.entries(INTERFACES)) {
         if (on === 'tab Look') break
         if (stops[stops.length - 1] !== on) stops.push(on)
       }
-      expect(stops).toEqual(['marker', 'zoneWalls', 'startEnd', 'In the 3D view', 'Text sizes in this drawing', 'drawingLook', 'Reset to defaults', 'Done', 'Close'])
+      expect(stops).toEqual(['marker', 'zoneWalls', 'startEnd', '3D view', 'This drawing', 'Reset to defaults', 'Done', 'Close'])
+    })
+
+    test('“Look” opens as five lines with its two headings closed, and nothing scrolls, at each of the four interface text sizes; “This drawing”, opened, begins with the sentence that says where its three are kept', async ({ page }) => {
+      await openSettings(page, query)
+      await toSettingsTab(page, 'Look')
+      const look = dialog(page).locator('[role="tabpanel"]:visible')
+      const lines = () => look.locator('.settings__part-head:visible').allTextContents()
+      const FIVE = ['Marker on what is selected', 'Zone walls', 'Start and end flags', '3D view', 'This drawing']
+      for (const { step, said } of TEXT_STEPS) {
+        // The page names its size only where it is not the usual one.
+        await expect.poll(() => page.evaluate((usual) => document.documentElement.getAttribute('data-text-size') ?? usual, TEXT_STEPS[0].step), said).toBe(step)
+        expect(await lines(), said).toEqual(FIVE)
+        expect(await look.evaluate((panel) => panel.scrollHeight <= panel.clientHeight), `${said}: the lines are no higher than their room`).toBe(true)
+        if (step !== TEXT_STEPS[TEXT_STEPS.length - 1].step) await page.evaluate((larger) => window.__app.runCommand(larger), TEXT_LARGER)
+      }
+      await openSettingsHeading(page, 'This drawing')
+      await expect(look.locator('.settings-fold__rows:visible > p')).toHaveText(SAVED_WITH_THE_DRAWING)
+      expect(await lines()).toEqual([...FIVE, 'Drawing look', 'Text size on shapes', 'Text size on lines'])
     })
   })
 }

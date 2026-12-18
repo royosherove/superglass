@@ -25,6 +25,9 @@ import { isDefaultWalls } from './zoneWallChoice'
 import { onZoneWallsChange, resetZoneWalls, zoneWalls } from './zoneWallChoices'
 import { ZONE_WALLS_PART, ZONE_WALLS_TITLE, ZoneWallPart, ZoneWallsShown } from './ZoneWallPart'
 
+/** The id of the part "Mouse and track pad": what a door that leads to the mouse asks Settings to open at. */
+export const POINTER_PART = 'pointer'
+
 /**
  * The parts of the dialog "Settings", in the order they stand in it. A new part is one file, its rows, and one
  * row here: its heading, how the dialog's foot asks it and resets it, how a person sees or hears what it does
@@ -32,8 +35,10 @@ import { ZONE_WALLS_PART, ZONE_WALLS_TITLE, ZoneWallPart, ZoneWallsShown } from 
  */
 export const SETTINGS_PARTS: readonly SettingsPart[] = [
   {
-    id: 'pointer',
+    id: POINTER_PART,
     title: 'Mouse and track pad',
+    // Set once and then left: the gestures, their picture and the scrolling stand behind the heading, and the tab shows whole without them.
+    folds: true,
     Body: PointerPart,
   preview: 'picture',
     atDefaults: () => areDefaults(gesturesInUse()) && scrollInUse() === DEFAULT_SCROLL,

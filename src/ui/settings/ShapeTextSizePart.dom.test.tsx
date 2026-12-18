@@ -22,7 +22,7 @@ import { DEFAULT_WALLS } from './zoneWallChoice'
 import { chooseZoneWalls, zoneWalls } from './zoneWallChoices'
 
 /**
- * The part "Text size on shapes in this drawing" of Settings, as the dialog draws it on "Look": one line, the
+ * The part "Text size on shapes" of Settings, as the dialog draws it on "Look": one line, the
  * heading and a number field, and one sentence; that it resizes every text on every shape of the drawing as one
  * step of Undo, writes on Enter or as the field is left and never at a step, and writes nothing in the browser;
  * and the reset of the foot, which leaves it alone.
@@ -95,10 +95,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('the part "Text size on shapes in this drawing" of Settings', () => {
-  it('stands right under the text size on lines, on "Look"', () => {
+describe('the part "Text size on shapes" of Settings', () => {
+  it('stands right over the text size on lines, on "Look"', () => {
     const parts = [...look().querySelectorAll<HTMLElement>('[data-settings-part]')].map((one) => one.dataset.settingsPart)
-    expect(parts.slice(6, 8)).toEqual([LINE_TEXT_SIZE_PART_ID, SHAPE_TEXT_SIZE_PART_ID])
+    expect(parts.slice(7, 9)).toEqual([SHAPE_TEXT_SIZE_PART_ID, LINE_TEXT_SIZE_PART_ID])
   })
 
   it('is one line and one sentence: the heading, at its end one number field that the heading names, which shows 15 where the drawing says nothing, and under the line the sentence, one small picture and no other word but the sample word of the picture', () => {
@@ -110,7 +110,7 @@ describe('the part "Text size on shapes in this drawing" of Settings', () => {
     expect([field().getAttribute('aria-label'), Number(field().value)]).toEqual([SHAPE_TEXT_SIZE_TITLE, 15])
     expect(field().closest('.settings__line-text-size')?.parentElement).toBe(line)
     expect([under.tagName, under.className, under.textContent]).toEqual(['P', 'settings__flag-whose', SHAPE_TEXT_SIZE_SAYS])
-    expect([SHAPE_TEXT_SIZE_TITLE, SHAPE_TEXT_SIZE_SAYS]).toEqual(['Text size on shapes in this drawing', '15 is the usual size. Another number makes every text on shapes larger or smaller by the same share.'])
+    expect([SHAPE_TEXT_SIZE_TITLE, SHAPE_TEXT_SIZE_SAYS]).toEqual(['Text size on shapes', '15 is the usual size. Another number makes every text on shapes larger or smaller by the same share.'])
     expect(part().textContent).toBe(SHAPE_TEXT_SIZE_TITLE + SHAPE_TEXT_SIZE_SAYS + SAMPLE_WORD)
   })
 

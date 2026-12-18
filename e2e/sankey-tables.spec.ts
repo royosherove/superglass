@@ -49,7 +49,7 @@ const PAID = [
   ['Bank', 'Shop', 20],
 ] as const
 const PAID_UNDER_OTHER_WORDS = [['Payer', 'Payee', 'Sum'], ['---', '---', '---'], ...PAID].map((row) => `| ${row.join(' | ')} |`).join('\n')
-const KEPT_A_TEXT = 'The heading of this table names no From, To and Amount, so it was pasted as text.'
+const KEPT_A_TEXT = 'The first row of this table has no amount and names no From, To and Amount, so the table was pasted as text.'
 const OFFER = 'Make a Sankey instead'
 
 /** Where the message of the paste stands in each interface, with the address of its page and its one button. */

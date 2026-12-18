@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { exportReady, EXPORT_READY_MS } from '../server/testing/exportReady'
 import { catalogue, LONGEST_SEARCH, SEARCH_TOO_LONG } from '../src/api'
+import { loadOfficialArt } from '../src/art'
 import { cfnTypes } from '../src/model/cfn'
 import { parseDocument } from '../src/model/validate'
 import { AWS_GROUP, resolveGroup, selectCatalogue } from './commands/catalogue'
@@ -28,6 +29,10 @@ const TYPES_LINE = 'AWS CloudFormation: 1,843 resource types are concepts too, e
 let root: string
 
 beforeAll(exportReady, EXPORT_READY_MS)
+
+// An export waits for the pictures of AWS's services that its own drawing wears, and they come as a set of their
+// own. Loaded here, as the first export is, so that the clock of no test holds the load.
+beforeAll(() => loadOfficialArt(), EXPORT_READY_MS)
 
 beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'arch3d-cli-aws-'))

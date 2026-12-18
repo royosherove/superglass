@@ -1,3 +1,4 @@
+import type { Rect2 } from '../../../model/geometry'
 import { layerElevation } from '../../../model/layers'
 import type { ArchDocument, ID, Vec3 } from '../../../model/types'
 import { isLayerCutAway, layerPresence } from '../../layerDive'
@@ -74,24 +75,40 @@ export function hidingSheets(doc: ArchDocument, stage: SheetStage = STAGE): ID[]
     .map((layer) => layer.id)
 }
 
+/** A sheet that is a floor right now, as a ray meets it: how high the sheet lies and its box. */
+export interface Floor {
+  y: number
+  rect: Rect2
+}
+
+/**
+ * The floors of a drawing right now, bottom → top (`hidingSheets`), each with the height and the box of its
+ * sheet. Whoever asks many points in one walk reads them once and holds each point against them (`behindFloors`).
+ */
+export function floorsNow(doc: ArchDocument, stage: SheetStage = STAGE): Floor[] {
+  return hidingSheets(doc, stage).map((id) => ({ y: layerElevation(doc, id) - SHEET_DROP, rect: layerSheet(doc, id) }))
+}
+
+/** How far along the ray it first meets one of those floors, or null when it meets none. */
+function firstMet(floors: readonly Floor[], ray: SheetRay): number | null {
+  if (floors.length === 0 || Math.abs(ray.direction.y) < 1e-9) return null
+  let first: number | null = null
+  for (const floor of floors) {
+    const t = (floor.y - ray.origin.y) / ray.direction.y
+    if (!(t > 0) || (first !== null && t >= first)) continue
+    const x = ray.origin.x + ray.direction.x * t
+    const z = ray.origin.z + ray.direction.z * t
+    if (x >= floor.rect.minX && x <= floor.rect.maxX && z >= floor.rect.minZ && z <= floor.rect.maxZ) first = t
+  }
+  return first
+}
+
 /**
  * How far along the ray (in lengths of `direction`) it first meets a sheet that is a floor, or null when it
  * meets none. Whatever the ray meets further along than this is hidden by that sheet.
  */
 export function floorAlong(doc: ArchDocument, ray: SheetRay, stage: SheetStage = STAGE): number | null {
-  if (!hasFloor(doc)) return null
-  const floors = hidingSheets(doc, stage)
-  if (floors.length === 0 || Math.abs(ray.direction.y) < 1e-9) return null
-  let first: number | null = null
-  for (const id of floors) {
-    const t = (layerElevation(doc, id) - SHEET_DROP - ray.origin.y) / ray.direction.y
-    if (!(t > 0) || (first !== null && t >= first)) continue
-    const x = ray.origin.x + ray.direction.x * t
-    const z = ray.origin.z + ray.direction.z * t
-    const rect = layerSheet(doc, id)
-    if (x >= rect.minX && x <= rect.maxX && z >= rect.minZ && z <= rect.maxZ) first = t
-  }
-  return first
+  return firstMet(floorsNow(doc, stage), ray)
 }
 
 /**
@@ -119,10 +136,15 @@ export function shownThrough(doc: ArchDocument, eye: Vec3, point: Vec3, stage: S
   return through
 }
 
-/** True when a point of the stage cannot be seen from `eye` because a sheet that is a floor lies between the two. */
-export function hiddenByFloor(doc: ArchDocument, eye: Vec3, point: Vec3, stage: SheetStage = STAGE): boolean {
+/** True when a point of the stage cannot be seen from `eye` because one of those floors lies between the two. */
+export function behindFloors(floors: readonly Floor[], eye: Vec3, point: Vec3): boolean {
   const direction = { x: point.x - eye.x, y: point.y - eye.y, z: point.z - eye.z }
-  const t = floorAlong(doc, { origin: eye, direction }, stage)
+  const t = firstMet(floors, { origin: eye, direction })
   // A hair short of the point itself: what stands on a floor is not hidden by it.
   return t !== null && t < 1 - 1e-6
+}
+
+/** True when a point of the stage cannot be seen from `eye` because a sheet that is a floor lies between the two. */
+export function hiddenByFloor(doc: ArchDocument, eye: Vec3, point: Vec3, stage: SheetStage = STAGE): boolean {
+  return behindFloors(floorsNow(doc, stage), eye, point)
 }

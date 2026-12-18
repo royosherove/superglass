@@ -33,6 +33,9 @@ export function pageNameOf(written: string, fileName: string, number: number): s
   return `${cutTo(file, DRAWIO_LIMITS.name - numbered.length).trim()}${numbered}`
 }
 
+/** A new diagram named as its file without its ending, as far as a diagram keeps a name; as any new diagram where nothing of the name is kept. */
+export const namedAsFile = (fileName: string): ArchDocument => createDocument(nameOf(fileName, withoutEnding).name || undefined)
+
 /**
  * The diagram of the layers, shapes and connectors that were made of a file: named as the file without its ending,
  * each layer under its name, hidden or locked as the file says, the first at the bottom, and every shape on the
@@ -42,7 +45,7 @@ export function pageNameOf(written: string, fileName: string, number: number): s
  * the file: no id of the file is kept.
  */
 export function documentOf(fileName: string, { layers, shapes, layerOf }: Placed, connectors: readonly Connector[]): ArchDocument {
-  const doc = createDocument(nameOf(fileName, withoutEnding).name || undefined)
+  const doc = namedAsFile(fileName)
   doc.layers = layers.map(({ name, hidden, locked }, at) => ({ ...createLayer(name || `Layer ${at + 1}`, at, `l${at + 1}`), visible: !hidden, locked }))
   doc.groundLayerId = doc.layers[0].id
   const idOf = (shape: Shape): string => `n${shape.row}`

@@ -3,8 +3,8 @@ import { LoopArchSample } from './LoopArchSample'
 import { chooseLoopArch, loopArchAtDefault, LOOP_ARCH_TRIPS, onLoopArchChange, resetLoopArch, useLoopArch } from './loopArchChoices'
 import type { SettingsPart } from './part'
 
-/** The part's heading in Settings, which names the two choices beside it and reads on into the chosen one. */
-const LOOP_ARCH_TITLE = 'In 3D, the arch of a loop is'
+/** The part's heading in Settings, which names the two choices beside it and reads on into the chosen one. That the choice shows in 3D is said by the heading that the part stands behind (./tabs.ts). */
+const LOOP_ARCH_TITLE = 'The arch of a loop is'
 
 /** Said under the two choices: where the trip that is not chosen is drawn. */
 const OTHER_WAY = 'The other way is the dashed line on the floor.'
@@ -24,7 +24,7 @@ function OtherWay() {
   )
 }
 
-/** The part "In 3D, the arch of a loop is" of Settings: its heading with the two trips on one line, and under it one sentence and a small picture of the chosen trip. */
+/** The part "The arch of a loop is" of Settings: its heading with the two trips on one line, and under it one sentence and a small picture of the chosen trip. */
 export const LOOP_ARCH_PART: SettingsPart = {
   id: 'loopArch',
   title: LOOP_ARCH_TITLE,

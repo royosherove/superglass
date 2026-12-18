@@ -167,6 +167,12 @@ describe('the one sentence that says what a drop added', () => {
     expect(uploadedWithNoShape('\u202e', true, 'copy')).toBe('A copy of a picture that this page made was already uploaded to the Superglass server, and no shape was added for it.')
   })
 
+  it('says first what a file is where that is why it was kept and it came alone, and after its name among several files', () => {
+    const plan: Taken = { file: 'plan.old', shape: 'Plan', as: 'file', kept: 'drawing', said: 'It is an old chart, so it was kept as a file.', what: 'This file is an old chart, so it was kept as a file.' }
+    expect(takenWords([plan])).toBe('This file is an old chart, so it was kept as a file. “plan.old” was added as the file “Plan”, kept inside this drawing.')
+    expect(takenWords([gear, plan])).toBe('2 files were added as shapes, 1 of them kept inside this drawing. “plan.old”: It is an old chart, so it was kept as a file.')
+  })
+
   it('says of a 3D model that stands that it is one, and after it what the reader said of it', () => {
     const part: Taken = { file: 'part.stl', shape: 'Part', as: 'model', kept: 'drawing' }
     expect(takenWords([part])).toBe('“part.stl” was added as the 3D model “Part”, and a small form of it is kept inside this drawing.')

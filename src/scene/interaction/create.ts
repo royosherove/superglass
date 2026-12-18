@@ -234,7 +234,7 @@ export function connectorToBe(
   sourceId: ID,
   targetId: ID,
   sourceSide: DotSide | 'auto',
-  landing?: Pick<EdgeEnd, 'side' | 'offset'>,
+  landing?: Pick<EdgeEnd, 'side' | 'offset' | 'rise'>,
 ): { input: NewEdgeInput; will: WillBe | undefined } {
   const input: NewEdgeInput = {
     source: sourceId,
@@ -242,6 +242,7 @@ export function connectorToBe(
     sourceSide,
     targetSide: landing?.side ?? 'auto',
     targetOffset: landing?.offset,
+    targetRise: landing?.rise,
   }
   const will = asItWillBe(input)
   const given = will && lookWhenDrawn(input, will)
@@ -252,8 +253,8 @@ export function connectorToBe(
  * Connects two shapes. Null when the connection is not possible.
  * `select` selects the new connector, which brings up its handles and toolbar: right after pulling one
  * connection out of a dot, in the way while drawing several in a row with the Connect tool.
- * `landing` is where on the target the connector was dropped (its side and the position along it,
- * ARCHITECTURE.md 4.14); without it the target end attaches automatically.
+ * `landing` is where on the target the connector was dropped (its side, the position along it and, on the wall
+ * of a shape that stands tall, its height: ARCHITECTURE.md 4.14); without it the target end attaches automatically.
  *
  * In the AI factory interface the connector is made looking like what it is, with its data flow off when it is
  * a use or a relation (`lookWhenDrawn`), in the same edit: one undo step takes away the connector, look, data
@@ -265,7 +266,7 @@ export function connectShapes(
   targetId: ID,
   sourceSide: DotSide | 'auto',
   select: boolean,
-  landing?: Pick<EdgeEnd, 'side' | 'offset'>,
+  landing?: Pick<EdgeEnd, 'side' | 'offset' | 'rise'>,
 ): ID | null {
   const { input, will } = connectorToBe(sourceId, targetId, sourceSide, landing)
   const follow = will ? othersThatFollow(will.before, will.after) : []

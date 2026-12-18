@@ -8,8 +8,9 @@ import type { Box } from '../factory/plateLayout'
 import { BUNDLED_CODE_RANGES, bundledAdvance, estimatedAdvance } from '../nodes/fontMetrics'
 import { cornerLabelWidth } from '../nodes/labelLayout'
 import { fontVariant, layoutText } from '../nodes/textFit'
-import { LINK_LINE_MOST, lineUnderSaid, linkSaid, nameBlocks } from './nameLink'
-import { layOutNames, wordsOnTwoLines } from './nameRules'
+import { LINK_LINE_MOST, lineInRoom, lineUnderSaid, linkSaid, measuredLine, nameBlocks } from './nameLink'
+import { layOutNames, lineWidth, NAME_FLOOR, nameBlock, wordsOnTwoLines } from './nameRules'
+import { roomInZone } from './titleMark'
 import type { NameAsk, NameStage } from './nameRules'
 
 const diagram = (linkedDiagram?: string) => ({ concept: LINKED_DIAGRAM_CONCEPT, linkedDiagram })
@@ -160,5 +161,64 @@ describe('the two blocks a readable name is asked by', () => {
       expect(put).toMatchObject({ hand: true, box: { width: 57, height: 29 } })
       expect(put?.twoLines).toBeUndefined()
     })
+  })
+})
+
+describe('the line under the title of a zone, cut for the zone as it is seen', () => {
+  /** How wide a line is painted at the floor of readable names, by the table of the label font. */
+  const painted = (line: string): number => lineWidth(line, NAME_FLOOR, fontVariant(false, false))
+  /** The rim of a block of a name, which the room of its lines is less by. */
+  const RIM = nameBlock([0], NAME_FLOOR).width
+  /** The room in a zone that is `wide` units wide and seen at this zoom, its north-west corner at (300, 200). */
+  const roomAt = (wide: number, zoom: number, picture = 0): number =>
+    roomInZone(
+      [
+        { x: 300, y: 200 },
+        { x: 300 + wide * zoom, y: 200 },
+        { x: 300 + wide * zoom, y: 200 + 240 * zoom },
+        { x: 300, y: 200 + 240 * zoom },
+      ],
+      picture,
+    )
+  const IDS = ['W'.repeat(40), 'M4W8'.repeat(7), '123456789012', 'i'.repeat(40), '0a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d']
+  const cases = IDS.flatMap((id) => [1, 0.42, 0.25].map((zoom) => [id, zoom] as const))
+
+  it.each(cases)('the id %s at the zoom %f ends inside its zone, measured as it is painted', (id, zoom) => {
+    const said = lineUnderSaid({ concept: 'aws-account', accountId: id }, null)!
+    const room = roomAt(420, zoom) - RIM
+    const line = lineInRoom(measuredLine(said, painted), room)
+    expect(painted(line)).toBeLessThanOrEqual(room)
+    // What fits is whole; what does not keeps its beginning before the dots, and no letter that would fit is taken.
+    if (painted(said) <= room) expect(line).toBe(said)
+    else {
+      expect(line.endsWith('\u2026')).toBe(true)
+      const kept = line.slice(0, -1)
+      expect(said.startsWith(kept)).toBe(true)
+      expect(painted(`${said.slice(0, kept.length + 1)}\u2026`)).toBeGreaterThan(room)
+    }
+  })
+
+  it('wide letters are cut sooner than narrow ones in the same zone', () => {
+    const room = roomAt(420, 0.42) - RIM
+    const kept = (id: string) => lineInRoom(measuredLine(id, painted), room).length
+    expect(kept('W'.repeat(28))).toBeLessThan(kept('i'.repeat(28)))
+    expect(lineInRoom(measuredLine('123456789012', painted), room)).toBe('123456789012')
+  })
+
+  it('keeps three letters before the dots however little of the zone is seen, and all of a line of three', () => {
+    expect(lineInRoom(measuredLine('W'.repeat(40), painted), roomAt(420, 0.02) - RIM)).toBe('WWW\u2026')
+    expect(lineInRoom(measuredLine('W'.repeat(40), painted), -50)).toBe('WWW\u2026')
+    expect(lineInRoom(measuredLine('123', painted), -50)).toBe('123')
+  })
+
+  it('has less room where a picture stands before the title, and ends the names\u2019 inset before the east edge', () => {
+    expect(roomAt(420, 0.5)).toBe(201)
+    expect(roomAt(420, 0.5, 19)).toBe(182)
+  })
+
+  it('leaves no blank before the dots and parts no letter of several characters', () => {
+    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}'
+    expect(lineInRoom(measuredLine('12 456789012345678901234567890', painted), painted('12 4') + 2)).toBe('12\u2026')
+    expect(lineInRoom(measuredLine(family.repeat(12), painted), 60)).toBe(`${family.repeat(3)}\u2026`)
   })
 })

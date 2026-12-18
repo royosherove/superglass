@@ -120,7 +120,7 @@ describe('the command that opens Settings at “Card of a shape”', () => {
 describe('the command that opens Settings at the text sizes of a drawing', () => {
   beforeEach(() => forgetAskedPart())
 
-  it('is File’s, titled by the heading of the two text sizes as a row that opens a dialog, with no key', () => {
+  it('is File’s, titled by what it leads to, the text sizes of the drawing, as a row that opens a dialog, with no key', () => {
     const command = getCommand(OPEN_DRAWING_TEXT_SIZES)!
     expect(command.title).toBe(`${TEXT_SIZES_IN_DRAWING}…`)
     expect(command.group).toBe('File')
@@ -131,7 +131,7 @@ describe('the command that opens Settings at the text sizes of a drawing', () =>
     expect(commandHint(OPEN_DRAWING_TEXT_SIZES)).toBe('How large the text on lines and shapes is: Settings opens there')
   })
 
-  it('opens Settings at the text size on lines, the first part behind that heading, and says nothing', () => {
+  it('opens Settings at the text size on lines, behind the heading of what is saved with the drawing, and says nothing', () => {
     const said = useUI.getState().toasts.length
     runCommand(OPEN_DRAWING_TEXT_SIZES)
 

@@ -1,7 +1,6 @@
 import { describeFactory } from '../api/factoryText'
 import { fileTooLong, notWritten, readerRefuses } from '../api/tooLongSaid'
 import { officialArtOf, officialArtReady } from '../art'
-import type { DrawnAs } from '../art'
 import { hearingWhatIsLeftOut } from '../art/drawn'
 import type { Hears } from '../art/drawn'
 import { engine, factoryGraph, groundOf, openScenario, runReader, useRun } from '../factory'
@@ -899,14 +898,6 @@ function whatOf(options: ExportOptions): ExportWhat {
   return options.what
 }
 
-/** The files of a diagram that write the sign of a zone: its flat drawing as an SVG, a PDF and a deck, and its 3D model. */
-const WRITES_SIGNS: ReadonlySet<ExportFormat> = new Set(['svg', 'pdf', 'pptx', 'glb'])
-
-/** How an export draws: the files of a diagram that write the sign of a zone wait for its picture as the flat drawing does; every other picture is one of the stage. */
-function drawnAs(what: ExportWhat, format: ExportFormat): DrawnAs {
-  return what === 'diagram' && WRITES_SIGNS.has(format) ? 'flat' : 'stage'
-}
-
 /**
  * Renders the open diagram in the given format, or with `options.what` the story, the results, the trace, the
  * factory as text or the bottleneck. `options` are format-specific; sensible defaults apply. The file is named after the diagram
@@ -931,13 +922,13 @@ export async function exportDiagram(
   onProgress?.(0, 'Getting ready')
   // Nothing that draws is made with an official picture's square that lacks its sign: the pictures the document's
   // shapes name are waited for, in every diagram of it (a deck and a story draw shapes the stage has not drawn),
-  // and the picture of a zone's sign by the files that write one.
+  // and the picture of a zone's sign with them: the files write it and the stage draws it.
   if (format === 'glb' && what === 'diagram') {
     // A 3D model writes the sign of a zone where its picture has come and is made without it where it has
     // not: the picture is asked for only where the text is written, and a set that cannot be had fails nothing.
-    await officialArtReady(useDoc.getState().doc, 'stage')
-    if (options.labels !== false) await officialArtOf(useDoc.getState().doc, 'flat').catch(() => undefined)
-  } else if (format !== 'json' && format !== 'md') await officialArtReady(useDoc.getState().doc, drawnAs(what, format))
+    await officialArtReady(useDoc.getState().doc, 'shapes')
+    if (options.labels !== false) await officialArtOf(useDoc.getState().doc).catch(() => undefined)
+  } else if (format !== 'json' && format !== 'md') await officialArtReady(useDoc.getState().doc)
   // Read the document only once the stage has settled: while a shape explodes, "the open diagram" is changing.
   await whenDiagramIsSteady(signal)
   // What puts a story or the results on the stage remembers the stage as it finds it, to put it back so. A
@@ -1096,7 +1087,7 @@ export async function copyImageToClipboard(of: 'view' | 'selection' = 'view'): P
     // Handing the clipboard a promise keeps the copy inside the key press that asked for it (Safari insists on it).
     // No picture is copied with an official picture's square that lacks its sign, nor with a stand-in for a set of
     // the open document's that is on its way: the document is named, as the export above names it.
-    const png = officialArtReady(useDoc.getState().doc, 'stage')
+    const png = officialArtReady(useDoc.getState().doc)
       .then(() => (shapes ? pictureOfShapes(shapes) : captureImage({ format: 'png' })))
       .then((image) => image.blob)
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])

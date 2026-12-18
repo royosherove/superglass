@@ -1,7 +1,7 @@
 import { artworkFor, buildRelief } from '../art'
 import type { Artwork, Relief } from '../art'
 import { linesPass } from '../model/crossed'
-import { endAttachY, footprintBounds, nodeBaseY, nodeTopY, unrotateLocal } from '../model/geometry'
+import { basesOf, endAttachOver, footprintBounds, topOver, unrotateLocal } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
 import { SANKEY_PICTURE } from '../model/sankeyStyle'
@@ -309,15 +309,19 @@ function shapeOf(node: NodeItem): Shape {
   return shape
 }
 
+/** Where the base of a shape of one drawing stands, the layers' heights asked once for every end of a walk (`basesOf`). */
+type BaseOf = (node: NodeItem) => number
+
 /** The shape of one end with its heights; `end` is the end of the connector there, and none for an end in the air. */
-function endOf(doc: ArchDocument, node: NodeItem, end?: EdgeEnd): End {
+function endOf(baseOf: BaseOf, node: NodeItem, end?: EdgeEnd): End {
   const shape = shapeOf(node)
-  const base = finite(nodeBaseY(doc, shape.node))
+  const stands = baseOf(shape.node)
+  const base = finite(stands)
   return {
     shape,
     base,
-    top: finite(nodeTopY(doc, shape.node), base),
-    attach: finite(endAttachY(doc, shape.node, end), base),
+    top: finite(topOver(stands, shape.node), base),
+    attach: finite(endAttachOver(stands, shape.node, end), base),
   }
 }
 
@@ -2584,7 +2588,7 @@ function movedRoute(route: RoutedEdge, by: Vec2): RoutedEdge {
  */
 function movedWith(
   from: ArchDocument,
-  doc: ArchDocument,
+  baseOf: BaseOf,
   edge: EdgeItem,
   a: NodeItem,
   b: NodeItem,
@@ -2606,8 +2610,8 @@ function movedWith(
     ...known,
     a,
     b,
-    source: endOf(doc, a, edge.source),
-    target: endOf(doc, b, edge.target),
+    source: endOf(baseOf, a, edge.source),
+    target: endOf(baseOf, b, edge.target),
     layer: kept.layer,
     trace: {
       probes: trace.probes.map((at, i) => at + (i % 2 === 0 ? step.x : step.z)),
@@ -2626,7 +2630,14 @@ function movedWith(
 }
 
 /** The entry of a connector for this document: the one it has where that still holds, in a step of a drag (`from`) the one moved with its shapes, else a new one. */
-function entryFor(doc: ArchDocument, edge: EdgeItem, elevations: Map<ID, number>, around: Surroundings, from: ArchDocument | null): Entry | null {
+function entryFor(
+  doc: ArchDocument,
+  edge: EdgeItem,
+  elevations: Map<ID, number>,
+  baseOf: BaseOf,
+  around: Surroundings,
+  from: ArchDocument | null,
+): Entry | null {
   const a = doc.nodes[edge.source.nodeId]
   const b = doc.nodes[edge.target.nodeId]
   if (!a || !b) return null
@@ -2651,10 +2662,10 @@ function entryFor(doc: ArchDocument, edge: EdgeItem, elevations: Map<ID, number>
     known.layer = layer
     return known
   }
-  const moved = from && movedWith(from, doc, edge, a, b, { elevationA, elevationB, taken, layer })
+  const moved = from && movedWith(from, baseOf, edge, a, b, { elevationA, elevationB, taken, layer })
   if (moved) return moved
-  const source = endOf(doc, a, edge.source)
-  const target = endOf(doc, b, edge.target)
+  const source = endOf(baseOf, a, edge.source)
+  const target = endOf(baseOf, b, edge.target)
   const trace = newTrace()
   const field = fieldOf(around, source.shape, target.shape, trace)
   const resolved = resolveSides(edge, source, target, field, around)
@@ -2974,6 +2985,7 @@ function ownRoutes(doc: ArchDocument, whileWorking?: () => void): Map<ID, Routed
 /** The routes of `doc`, worked out and kept by it. `from`: the document before, where `doc` is a step of a drag from it. */
 function routesOf(doc: ArchDocument, from: ArchDocument | null, whileWorking?: () => void): Map<ID, RoutedEdge> {
   const elevations = layerElevations(doc)
+  const baseOf = basesOf(doc)
   const around = surroundingsOf(doc)
   /** `step`: how far the connector moved with its shapes in this step of a drag, from its route in the document before. */
   const routed: Array<{ edge: EdgeItem; entry: Entry; step: Vec2 | null }> = []
@@ -3000,7 +3012,7 @@ function routesOf(doc: ArchDocument, from: ArchDocument | null, whileWorking?: (
       continue
     }
     const before = from && routesBefore ? (entries.get(edge) ?? entries.get(from.edges[edge.id] ?? edge)) : undefined
-    const entry = entryFor(doc, edge, elevations, around, from)
+    const entry = entryFor(doc, edge, elevations, baseOf, around, from)
     if (!entry) continue
     const movedNow = before && entry !== before && entry.moved !== null && routesBefore?.get(edge.id) === before.route
     routed.push({ edge, entry, step: movedNow ? { x: entry.a.position.x - before.a.position.x, z: entry.a.position.z - before.a.position.z } : null })
@@ -3121,8 +3133,9 @@ export function routeEdge(doc: ArchDocument, edge: EdgeItem): RoutedEdge | null 
   const a = doc.nodes[edge.source.nodeId]
   const b = doc.nodes[edge.target.nodeId]
   if (!a || !b) return null
-  const source = endOf(doc, a, edge.source)
-  const target = endOf(doc, b, edge.target)
+  const baseOf = basesOf(doc)
+  const source = endOf(baseOf, a, edge.source)
+  const target = endOf(baseOf, b, edge.target)
   const around = surroundingsOf(doc)
   const field = fieldOf(around, source.shape, target.shape, newTrace())
   return toRoute(edge, build(edge, source, target, resolveSides(edge, source, target, field, around), SOLO, field))
@@ -3344,8 +3357,9 @@ export function routeToPoint(doc: ArchDocument, edge: EdgeItem, end: 'source' | 
   const left = doc.nodes[edge[end].nodeId]
   const kept = doc.nodes[edge[stays].nodeId]
   if (!left || !kept) return null
-  const held = endOf(doc, kept, edge[stays])
-  const from = endOf(doc, left)
+  const baseOf = basesOf(doc)
+  const held = endOf(baseOf, kept, edge[stays])
+  const from = endOf(baseOf, left)
   const air = inTheAir(from, point)
   if (contains(held.shape, air.shape.centre)) return null
   const loose: EdgeEnd = { nodeId: IN_THE_AIR, side: 'auto' }

@@ -5,6 +5,7 @@ import type { Mesh } from 'three'
 import type { FormName } from '../../cornerMark/forms'
 import type { WornMark } from '../../cornerMark/worn'
 import type { ShapeKind, Size3, Vec2 } from '../../model/types'
+import { useUI } from '../../store/uiStore'
 import { stageFrame } from '../factory/frame'
 import { standsUp, useLowView } from '../nodes/labelView'
 import { useGraphicsEpoch } from '../stageSurface'
@@ -31,7 +32,7 @@ interface MarksDoor {
   take: () => MarkSlot
   give: (slot: MarkSlot) => void
   seat: (slot: MarkSlot, form: FormName, seat: MarkSeat) => void
-  picture: (slot: MarkSlot, picture: MarkPicture, seat: MarkSeat, standing: boolean) => void
+  picture: (slot: MarkSlot, picture: MarkPicture, seat: MarkSeat, standing: boolean, letters: number) => void
   stand: (slot: MarkSlot, stands: MarkStands) => void
 }
 
@@ -64,7 +65,7 @@ export function CornerMarks({ children }: { children: ReactNode }) {
         setObject(null)
       },
       seat: (slot, form, seat) => made.current?.seat(slot, form, seat),
-      picture: (slot, picture, seat, standing) => made.current?.picture(slot, picture, seat, standing),
+      picture: (slot, picture, seat, standing, letters) => made.current?.picture(slot, picture, seat, standing, letters),
       stand: (slot, stands) => made.current?.stand(slot, stands),
     }),
     [get],
@@ -159,15 +160,20 @@ interface ZoneSignProps {
 /**
  * The picture that a zone wears before its title: one of the marks of the stage, in its own colours. It lays
  * nothing in the scene itself. Outside `CornerMarks` no picture is drawn.
+ *
+ * Where it stands up and the readable names of this browser are on, it is told the letters of its title: a
+ * title that is seen small is read from its readable name, and the picture hangs on the row of that name.
  */
 export function ZoneSign({ sign, size, in3d, billboard, onTell }: ZoneSignProps) {
   const { door, slot } = usePlace(true)
   const standing = standsUp(useLowView(), in3d, billboard)
+  const named = useUI((s) => s.names)
   const { artwork, art, side } = sign
+  const letters = named ? sign.letters : 0
   const { width, depth, height } = size
   useLayoutEffect(() => {
-    if (door && slot.current) door.picture(slot.current, { artwork, art }, signSeat({ width, depth, height }, side), standing)
-  }, [door, slot, artwork, art, side, width, depth, height, standing])
+    if (door && slot.current) door.picture(slot.current, { artwork, art }, signSeat({ width, depth, height }, side), standing, letters)
+  }, [door, slot, artwork, art, side, letters, width, depth, height, standing])
 
   const told = useTell(door, slot)
   useLayoutEffect(() => {

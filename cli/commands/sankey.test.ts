@@ -1,11 +1,13 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdir, mkdtemp, open, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { madeFromRows } from '../../src/commands/defs/sankeyWords'
-import type { LineLeftOut } from '../../src/commands/defs/sankeyWords'
 import { bandsOf, barsOf, sankeysOf } from '../../src/model/sankey'
 import { SANKEY_TABLE_LIMITS } from '../../src/model/sankeyTable'
+import type { RowLeftOut } from '../../src/model/sankeyTable'
 import { BUDGET_BETWEEN_COMMAS, BUDGET_IN_BOX_LINES, BUDGET_IN_SIGNS, BUDGET_ROWS } from '../../src/model/testing/budgetTables'
 import type { ArchDocument } from '../../src/model/types'
 import { parseDocument } from '../../src/model/validate'
@@ -13,10 +15,11 @@ import { STAND_INS_ALONE } from '../../server/agent/fromFile/testing'
 import { startServer } from '../../server/app'
 import type { RunningServer } from '../../server/app'
 import { EXIT } from '../errors'
+import { PIPE_WITHIN } from '../files'
 import { textUpTo } from '../io'
 import type { Io } from '../io'
 import { run } from '../run'
-import { rowsSaid, TABLE_BYTES } from './sankey'
+import { TABLE_BYTES } from './sankey'
 
 /**
  * `superglass sankey <diagram> <table | ->`, end to end and in process: a table as a file or on the standard
@@ -59,8 +62,8 @@ async function* chunksOf(given: Input): AsyncGenerator<Buffer> {
   }
 }
 
-/** Runs one command line. Nothing listens on port 1, so a case finds no server it was not pointed at. The standard input is read as the program reads it: through the reader that counts. */
-async function superglass(args: string[], options: { cwd?: string; stdin?: Input } = {}): Promise<{ code: number; out: string; err: string }> {
+/** Runs one command line. Nothing listens on port 1, so a case finds no server it was not pointed at. The standard input is read as the program reads it: through the reader that counts. `pipeWithin`: how long a pipe with a name is read for. */
+async function superglass(args: string[], options: { cwd?: string; stdin?: Input; pipeWithin?: number } = {}): Promise<{ code: number; out: string; err: string }> {
   const out: string[] = []
   const err: string[] = []
   const io: Io = {
@@ -71,6 +74,7 @@ async function superglass(args: string[], options: { cwd?: string; stdin?: Input
     env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' },
     cwd: options.cwd ?? root,
     home: path.join(root, 'home'),
+    pipeWithin: options.pipeWithin,
   }
   const code = await run(args, io)
   return { code, out: out.join('\n'), err: err.join('\n') }
@@ -111,7 +115,7 @@ const BUDGET_BETWEEN_TABS = ['From\tTo\tAmount', ...BUDGET_ROWS.map((row) => `${
 
 /** A table under a line that says what it is: a row of it that fails is left out. Lines 3 and 5 fail. */
 const WITH_TWO_LEFT_OUT = ['sankey', 'Tea,Sales,40', 'Coffee,Sales,', 'Sales,Rent,30', 'Sales,Sales,5'].join('\n')
-const TWO_LEFT_OUT: LineLeftOut[] = [
+const TWO_LEFT_OUT: RowLeftOut[] = [
   { line: 3, fault: 'number' },
   { line: 5, fault: 'itself' },
 ]
@@ -164,13 +168,15 @@ describe('superglass sankey', () => {
     expect(ran.out.split('\n').slice(1, 5)).toEqual(['Line 3: no amount.', 'Line 5: from a bar to itself.', 'Line 6: no name.', 'Line 7: an amount below 0.'])
   })
 
-  it.each<[string, number, LineLeftOut[]]>([
-    ['no line', 1, []],
-    ['one line', 12, [{ line: 4, fault: 'cells' }]],
-    ['three lines', 2_000, [{ line: 2, fault: 'name' }, { line: 3, fault: 'number' }, { line: 9, fault: 'below' }]],
-    ['more than three lines', 7, [{ line: 2, fault: 'large' }, { line: 3, fault: 'itself' }, { line: 5, fault: 'total' }, { line: 8, fault: 'total' }]],
-  ])('says of a new Sankey what a paste says, with %s left out', (_what, rows, leftOut) => {
-    expect(rowsSaid(rows, leftOut)).toBe(madeFromRows(rows, leftOut))
+  it('says that the text outside the table was left out where the table stood inside a longer text, of a new Sankey and of one that stood', async () => {
+    const { file } = await drawing()
+    const among = ['Here is what was paid:', 'Tea,Sales,40', 'Coffee,Sales,25', 'Sales,Rent,30', 'Ask for more.'].join('\n')
+    const made = await superglass(['sankey', file, '-'], { stdin: input(among) })
+    expect(made.code).toBe(EXIT.ok)
+    expect(made.out.split('\n')[0]).toBe(madeFromRows(3, [], true))
+    const laid = await superglass(['sankey', file, '-', '--into', 'sk1'], { stdin: input(among) })
+    expect(laid.code).toBe(EXIT.ok)
+    expect(laid.out.split('\n')[0]).toBe('Laid 3 rows onto the Sankey sk1; the text outside the table was left out.')
   })
 
   it('makes one Sankey more where the diagram holds one, and with --into lays the rows onto the one that is named', async () => {
@@ -347,6 +353,195 @@ describe('superglass sankey', () => {
     expect(ran.out.split('\n')[0]).toBe(madeFromRows(BUDGET_ROWS.length))
     const doc = await documentOf(path.join(root, 'server', 'diagrams', 'month.superglass.json'))
     expect(rowsOf(doc, 'sk1').sort(byPair)).toEqual(BUDGET)
+  })
+
+  describe.skipIf(process.platform === 'win32')('a table through a pipe with a name', () => {
+    const pipeIn = (dir: string): string => {
+      const pipe = path.join(dir, 'month.pipe')
+      execFileSync('mkfifo', [pipe])
+      return pipe
+    }
+
+    it('one that nobody finishes writing to is given up within its time, and nothing is changed: exit 3', async () => {
+      const { dir, file } = await drawing()
+      const before = await readFile(file, 'utf8')
+      const pipe = pipeIn(dir)
+      const ran = await superglass(['sankey', file, pipe], { pipeWithin: 50 })
+      expect(ran).toMatchObject({ code: EXIT.notFound, out: '' })
+      expect(ran.err).toContain(`${pipe} is a pipe that nobody finished writing to within 0.05 seconds, not a table.`)
+      expect(await readFile(file, 'utf8')).toBe(before)
+    })
+
+    it('one that is written to its end is read as a file is', async () => {
+      const { dir, file } = await drawing()
+      const pipe = pipeIn(dir)
+      const writing = open(pipe, 'w').then(async (end) => {
+        await end.write(BUDGET_BETWEEN_COMMAS)
+        await end.close()
+      })
+      const ran = await superglass(['sankey', file, pipe], { pipeWithin: 5000 })
+      await writing
+      expect(ran).toMatchObject({ code: EXIT.ok, err: '' })
+      expect(rowsOf(await documentOf(file), 'sk1').sort(byPair)).toEqual(BUDGET)
+    })
+
+    /** A pipe without a name is reached through a process of the row's own that holds one whose writer has gone, as a shell leaves it behind `|`. */
+    it.skipIf(process.platform !== 'linux')('one without a name whose writer wrote nothing and went is said to be empty at once: exit 1', async () => {
+      const { file } = await drawing()
+      const before = await readFile(file, 'utf8')
+      const holder = spawn('sh', ['-c', ": | sh -c 'echo $$; exec sleep 5'"], { stdio: ['ignore', 'pipe', 'ignore'] })
+      const [said] = (await once(holder.stdout, 'data')) as [Buffer]
+      const holding = Number(said.toString('utf8'))
+      try {
+        const ran = await superglass(['sankey', file, `/proc/${holding}/fd/0`], { pipeWithin: 900 })
+        expect(ran).toMatchObject({ code: EXIT.failed, out: '' })
+        expect(ran.err).toContain(`/proc/${holding}/fd/0 is empty, so nothing was changed`)
+        expect(await readFile(file, 'utf8')).toBe(before)
+      } finally {
+        process.kill(holding)
+      }
+    })
+  })
+
+  describe('a refusal of the operation is said in the words of the command, and nothing is changed: exit 4', () => {
+    /** What the operation calls its fields and how it is sent: no word of that is the command's. */
+    const WORDS_OF_THE_OPERATION = /"op"|setSankey|addLayer|"[a-z]+\.[a-z]+"|"(sankey|unit|at|size|layer|links)"/
+
+    async function refusedWith(table: string, ...flags: string[]): Promise<string> {
+      const { dir, file } = await drawing()
+      const before = await readFile(file, 'utf8')
+      const ran = await superglass(['sankey', file, await tableIn(dir, table), ...flags])
+      expect(ran).toMatchObject({ code: EXIT.refused, out: '' })
+      expect(ran.err).not.toMatch(WORDS_OF_THE_OPERATION)
+      expect(await readFile(file, 'utf8')).toBe(before)
+      return ran.err
+    }
+
+    /** A unit that no Sankey takes: a mark that turns the line stands in it. */
+    const NO_UNIT = `k${String.fromCodePoint(0x2066)}g`
+
+    it('a unit that the table writes on every amount is said as the unit of the table, not as a flag that nobody typed', async () => {
+      const said = await refusedWith(`Tea,Sales,40 ${NO_UNIT}\nCoffee,Sales,25 ${NO_UNIT}`)
+      expect(said).toContain('The unit of the table must be one line of 1 to 12 characters')
+      expect(said).not.toContain('--unit')
+    })
+
+    it('a unit that was typed is said as --unit', async () => {
+      expect(await refusedWith(BUDGET_BETWEEN_COMMAS, '--unit', NO_UNIT)).toContain('--unit must be one line of 1 to 12 characters')
+    })
+
+    it.each([
+      ['--at', '1e15,0', '--at (x) must be'],
+      ['--at', '0,-1e15', '--at (z) must be'],
+      ['--size', '79x500', '--size (width) must be'],
+      ['--size', '500x40001', '--size (depth) must be'],
+    ])('%s %s past its bounds is said as the flag and its part', async (flag, written, says) => {
+      expect(await refusedWith(BUDGET_BETWEEN_COMMAS, flag, written)).toContain(says)
+    })
+
+    it('--into where the diagram holds no Sankey: the way to make one is to leave --into out', async () => {
+      expect(await refusedWith(BUDGET_BETWEEN_COMMAS, '--into', 'sk7')).toContain('leave --into out to make one')
+    })
+
+    it('--layer that names no layer: the way to add one is the command add-layer', async () => {
+      expect(await refusedWith(BUDGET_BETWEEN_COMMAS, '--layer', 'nowhere')).toContain('superglass add-layer')
+    })
+
+    /** The words by which the operation names its fields: a person may name a Sankey or a layer by one of them. */
+    const NAMES_LIKE_FIELDS = ['unit', 'sankey', 'layer', 'at.x', 'size.width']
+
+    it.each(NAMES_LIKE_FIELDS)('--into %s, a name that is a word of the operation, is said as it was typed', async (name) => {
+      const { dir, file } = await drawing()
+      const table = await tableIn(dir, BUDGET_BETWEEN_COMMAS)
+      expect((await superglass(['sankey', file, table])).code).toBe(EXIT.ok)
+      const ran = await superglass(['sankey', file, table, '--into', name])
+      expect(ran).toMatchObject({ code: EXIT.refused, out: '' })
+      expect(ran.err).toContain(`--into "${name}" is not the id of a Sankey`)
+      expect(ran.err).toContain('Leave --into out to make a new one.')
+    })
+
+    it('--layer that names no layer where layers bear words of the operation: each layer is said by its name', async () => {
+      const { dir, file } = await drawing()
+      for (const name of NAMES_LIKE_FIELDS) expect((await superglass(['add-layer', file, name])).code).toBe(EXIT.ok)
+      const ran = await superglass(['sankey', file, await tableIn(dir, BUDGET_BETWEEN_COMMAS), '--layer', 'nowhere'])
+      expect(ran).toMatchObject({ code: EXIT.refused, out: '' })
+      expect(ran.err).toContain('--layer "nowhere" is not the id or the name of a layer')
+      for (const name of NAMES_LIKE_FIELDS) expect(ran.err).toContain(`"${name}" (`)
+      expect(ran.err).toContain('superglass add-layer')
+    })
+  })
+
+  it.each([
+    [14, '4 more lines were left out.'],
+    [11, '1 more line was left out.'],
+  ])('of %i lines that were left out it names the first ten and says how many more there are', async (leftOut, more) => {
+    const { file } = await drawing()
+    const table = ['sankey', 'Tea,Sales,40', ...Array.from({ length: leftOut }, (_, at) => `Coffee ${at},Sales,`)].join('\n')
+    const ran = await superglass(['sankey', file, '-'], { stdin: input(table) })
+    expect(ran.code).toBe(EXIT.ok)
+    const lines = ran.out.split('\n')
+    expect(lines.filter((line) => line.startsWith('Line '))).toEqual(Array.from({ length: 10 }, (_, at) => `Line ${at + 3}: no amount.`))
+    expect(lines[11]).toBe(more)
+  })
+
+  it('--json holds every line that was left out', async () => {
+    const { file } = await drawing()
+    const table = ['sankey', 'Tea,Sales,40', ...Array.from({ length: 14 }, (_, at) => `Coffee ${at},Sales,`)].join('\n')
+    const ran = await superglass(['sankey', file, '-', '--json'], { stdin: input(table) })
+    expect((JSON.parse(ran.out) as { leftOut: unknown[] }).leftOut).toHaveLength(14)
+  })
+
+  it('one row is a table only under a first line that says sankey, and the help says so', async () => {
+    const { file } = await drawing()
+    const one = await superglass(['sankey', file, '-'], { stdin: input('Tea,Sales,40') })
+    expect(one.code).toBe(EXIT.failed)
+    const said = await superglass(['sankey', file, '-'], { stdin: input('sankey\nTea,Sales,40') })
+    expect(said.code).toBe(EXIT.ok)
+    expect(rowsOf(await documentOf(file), 'sk1')).toEqual([{ from: 'Tea', to: 'Sales', value: 40 }])
+    const help = (await superglass(['sankey', '--help'])).out.replace(/\s+/g, ' ')
+    expect(help).toContain('under it one row is enough and a row that fails is left out')
+  })
+
+  it('the least table of each form is what the help says: two rows, three lines with an arrow, and sankey above rows of cells alone', async () => {
+    const taken = async (...lines: string[]): Promise<number> => (await superglass(['sankey', (await drawing()).file, '-'], { stdin: input(lines.join('\n')) })).code
+    const ARROWS = ['Salary -> Budget: 80', 'Budget -> Rent: 30', 'Budget -> Food: 25']
+    const AS_JSON = JSON.stringify([
+      { from: 'Salary', to: 'Budget', value: 80 },
+      { from: 'Budget', to: 'Rent', value: 30 },
+    ])
+    expect(await taken(...ARROWS.slice(0, 2))).toBe(EXIT.failed)
+    expect(await taken(...ARROWS)).toBe(EXIT.ok)
+    expect(await taken(...ARROWS, 'Budget -> Fun:')).toBe(EXIT.failed)
+    expect(await taken('sankey', ...ARROWS)).toBe(EXIT.failed)
+    expect(await taken('| From | To | Amount |', '|---|---|---|', '| Salary | Budget | 80 |', '| Budget | Rent | 30 |')).toBe(EXIT.ok)
+    expect(await taken('┌────────┬────────┬────────┐', '│ From   │ To     │ Amount │', '├────────┼────────┼────────┤', '│ Salary │ Budget │ 80     │', '│ Budget │ Rent   │ 30     │', '└────────┴────────┴────────┘')).toBe(EXIT.ok)
+    expect(await taken(AS_JSON)).toBe(EXIT.ok)
+    expect(await taken('sankey', AS_JSON)).toBe(EXIT.failed)
+    const help = (await superglass(['sankey', '--help'])).out.replace(/\s+/g, ' ')
+    expect(help).toContain('enough of its rows read: two, or three where they are lines like "Salary -> Budget: 80"')
+    expect(help).toContain('so does a line with an arrow that fails')
+    expect(help).toContain('Above lines with an arrow or a JSON list it makes the text no table')
+  })
+
+  it('the help says for how long a pipe with a name is read', async () => {
+    const help = (await superglass(['sankey', '--help'])).out.replace(/\s+/g, ' ')
+    expect(help).toContain(`A pipe with a name is read for ${PIPE_WITHIN / 1000} seconds at the most (exit 3)`)
+  })
+
+  it('with --into a name of the table that is the id of a bar is that bar, and the help says so', async () => {
+    const { dir, file } = await drawing()
+    expect((await superglass(['sankey', file, await tableIn(dir, 'Tea,Sales,40\nCoffee,Sales,25')])).code).toBe(EXIT.ok)
+    const bars = barsOf(await documentOf(file), 'sk1')
+    const tea = bars.find((bar) => bar.label === 'Tea')
+    const laid = await superglass(['sankey', file, await tableIn(dir, `sankey\n${tea?.id},Sales,70`, 'by-id.csv'), '--into', 'sk1'])
+    expect(laid.code).toBe(EXIT.ok)
+    const doc = await documentOf(file)
+    expect(barsOf(doc, 'sk1').map((bar) => bar.label)).toEqual(bars.map((bar) => bar.label))
+    expect(rowsOf(doc, 'sk1').sort(byPair)).toEqual([
+      { from: 'Coffee', to: 'Sales', value: 25 },
+      { from: 'Tea', to: 'Sales', value: 70 },
+    ])
+    expect((await superglass(['sankey', '--help'])).out).toContain('A name of the table that is the id of one of its bars is that bar')
   })
 
   it('the help names every option and holds an example of a file and one of the standard input', async () => {

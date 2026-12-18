@@ -27,6 +27,8 @@ export interface StageSign {
   art: Artwork
   /** The side of the square it is drawn in, in units of the drawing: a line and a half of the title. */
   side: number
+  /** The size of the letters of that title, in units of the drawing. */
+  letters: number
 }
 
 /** The picture this shape wears before its title, or null: a shape that wears none, and a zone whose picture has not come. */
@@ -36,7 +38,8 @@ export function signOnStage(zone: SignedZone): StageSign | null {
   // Asking for the picture starts the download of its set. What is answered meanwhile is not drawn.
   officialArtwork(sign.artwork)
   const art = officialArtworkAtHand(sign.artwork)
-  return art && { artwork: sign.artwork, art, side: zoneSignSide(zone.style.fontSize * lineHeightOf(zone.label, zone.style.font)) }
+  const letters = zone.style.fontSize
+  return art && { artwork: sign.artwork, art, side: zoneSignSide(letters * lineHeightOf(zone.label, zone.style.font)), letters }
 }
 
 /** How wide the picture before the title of this shape is on the stage: 0 where it wears none. */

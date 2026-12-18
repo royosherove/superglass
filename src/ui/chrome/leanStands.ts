@@ -224,9 +224,10 @@ interface Doors {
 
 const doors: Doors = {}
 
-/** The folder lays its doors, or takes one away again (undefined). */
+/** The folder lays its doors, or takes one away again (undefined): whoever asks whether a door stands hears of it. */
 export function layDoors(laid: Doors): void {
   Object.assign(doors, laid)
+  tell()
 }
 
 /** Opens "Said earlier" where its door is laid, and answers whether it was. */
@@ -240,6 +241,10 @@ export function openShapes(text?: string): boolean {
   doors.shapes?.(text)
   return doors.shapes !== undefined
 }
+
+/** Whether the tool line's "Shape…" has laid its door, asked without opening anything: only then can another list hand what was typed to the list of shapes. */
+export const shapesDoorStands = (): boolean => doors.shapes !== undefined
+export const useShapesDoorStands = (): boolean => useSyncExternalStore(onVoiceChange, shapesDoorStands, shapesDoorStands)
 
 export function handOver(popups: readonly HandedOver[]): void {
   doors.handedOver?.(popups)

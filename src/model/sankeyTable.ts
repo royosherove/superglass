@@ -48,7 +48,8 @@ export interface RowLeftOut {
 /**
  * A table as it was read: its rows (two rows of one pair added), how many lines were read as rows (two rows of
  * one pair are two lines), the unit where every row says the same one, the rows left out, how many rows had
- * cells after the third, and whether the text itself says that it is a Sankey.
+ * cells after the third, and whether the text itself says that it is a Sankey. Where the table was taken from
+ * inside a longer text and a line `outside` it says something, the answer says so.
  */
 export interface SankeyTableRows {
   ok: true
@@ -58,12 +59,14 @@ export interface SankeyTableRows {
   leftOut: RowLeftOut[]
   moreCells: number
   sure: boolean
+  outside?: true
 }
 
 /**
- * A table in another form that a rule of the forms keeps a text though its rows read: its `heading` names no
- * from, to and amount, or it holds `two` rows under its heading where its form asks three. `table` is what it
- * would be read as, the heading left out.
+ * A table in another form that a rule of the forms keeps a text though its rows read: its first row holds no
+ * amount and names no from, to and amount (`heading`: a heading of other words, or a row whose amount does
+ * not read), or it holds `two` rows under its heading where its form asks three. `table` is what it would be
+ * read as, that first row left out.
  */
 export interface SankeyTableKept {
   why: 'heading' | 'two'
@@ -679,11 +682,20 @@ function readInCodeBlocks(lines: readonly string[]): SankeyTableRows | undefined
     const content = lines.slice(from, to)
     const read = readAlone(content)
     if (!read.ok) continue
-    if (read.leftOut.length === 0) return read
+    if (read.leftOut.length === 0) return takenFrom(lines, from, to, read)
     const placed = readAlone([...lines.slice(0, from).map(() => ''), ...content])
-    return placed.ok ? placed : read
+    return takenFrom(lines, from, to, placed.ok ? placed : read)
   }
   return undefined
+}
+
+/**
+ * A table that was read of the lines `from` up to `to` of a text, with the word that something stood
+ * `outside` it where a line outside those says something: one that is not empty and no line of backticks.
+ */
+function takenFrom(lines: readonly string[], from: number, to: number, table: SankeyTableRows): SankeyTableRows {
+  const says = (line: string, at: number): boolean => (at < from || at >= to) && line.trim() !== '' && fenceOf(line) === undefined
+  return lines.some(says) ? { ...table, outside: true } : table
 }
 
 /** The fewest rows of a table that stands between the sentences of a text. */
@@ -735,7 +747,7 @@ function readAmongWords(lines: readonly string[]): SankeyTableRows | undefined {
     if (how === undefined) return undefined
     const isRowOutside = (line: string, at: number): boolean => (at < from || at >= to) && typeof rowOf(line, how.cut, how.writing, how.columns) !== 'string'
     if (lines.some(isRowOutside)) return undefined
-    return { ...read, leftOut: read.leftOut.map(({ line, fault }) => ({ line: line + from, fault })) }
+    return takenFrom(lines, from, to, { ...read, leftOut: read.leftOut.map(({ line, fault }) => ({ line: line + from, fault })) })
   }
   return undefined
 }
@@ -768,7 +780,9 @@ function readAmongWords(lines: readonly string[]): SankeyTableRows | undefined {
  * block is read as if it had been given alone, and it answers only where no line outside it reads as a row of
  * it: two rows, rows in two blocks, a block with a line of cells that does not read, and rows in another form
  * (arrows, square brackets, columns of blanks, JSON) with sentences round them stay no table. Where neither
- * a code block nor a block of rows is a table, the answer is the one of the whole text.
+ * a code block nor a block of rows is a table, the answer is the one of the whole text. A table of a code
+ * block or of a block of rows says where a line outside it says something (`outside`): whoever lays it can
+ * tell that the rest of the text was left out.
  *
  * A sheet that writes decimal commas copies its cells between tabs and saves them between semicolons: there,
  * "1.234,5" and "12,5" are numbers, and where one amount is written so, every amount of the table is read so

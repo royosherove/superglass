@@ -7,26 +7,27 @@ import type { NeverRead } from './neverRead'
 import { BLANKS } from './testing/unread'
 
 describe('the list of the files that are told and never read', () => {
-  it('holds four rows, each told by one thing alone: an old Visio file by its bytes or its first element, a Lucid file by its bytes or its name', () => {
+  it('holds five rows, each told by one thing alone: a Visio drawing by its bytes, an old Visio file by its bytes or its first element, a Lucid file by its bytes or its name', () => {
     const tells = (row: NeverRead): string[] => (['bytes', 'head', 'name'] as const).filter((by) => row[by] !== undefined)
     expect(NEVER_READ.map((row) => [row.word, tells(row), row.endings])).toEqual([
+      ['visioDrawing', ['bytes'], ['.vsdx', '.vsdm', '.vstx', '.vstm']],
       ['visioOld', ['bytes'], ['.vsd', '.vst', '.vss']],
       ['visioOldXml', ['head'], ['.vdx']],
       ['lucidImport', ['bytes'], ['.lucid']],
       ['lucidBackup', ['name'], ['.laf']],
     ])
-    expect(NEVER_READ.map((row) => isNeverRead(row.word))).toEqual([true, true, true, true])
+    expect(NEVER_READ.map((row) => isNeverRead(row.word))).toEqual([true, true, true, true, true])
     for (const word of ['drawio', 'unknown', 'visio', 'constructor', '__proto__']) expect(isNeverRead(word)).toBe(false)
   })
 
   it('says of each row what the file is and that it is not opened', () => {
     const oldVisio = `is in Visio's old file format, which ${NAME.display} does not open`
-    expect(NEVER_READ.map((row) => row.why)).toEqual([oldVisio, oldVisio, `is a Lucid import file, which ${NAME.display} does not open`, `is a Lucid backup, which ${NAME.display} does not open`])
+    expect(NEVER_READ.map((row) => row.why)).toEqual([`is a Visio drawing, which ${NAME.display} does not open yet`, oldVisio, oldVisio, `is a Lucid import file, which ${NAME.display} does not open`, `is a Lucid backup, which ${NAME.display} does not open`])
   })
 
   it('answers no where a row is handed nothing: no byte, no letter, no name', () => {
     const none = new Uint8Array(0)
-    expect(NEVER_READ.map((row: NeverRead) => [row.bytes?.(none, ''), row.head?.(''), row.name?.('')].some((yes) => yes === true))).toEqual([false, false, false, false])
+    expect(NEVER_READ.map((row: NeverRead) => [row.bytes?.(none, ''), row.head?.(''), row.name?.('')].some((yes) => yes === true))).toEqual([false, false, false, false, false])
   })
 
   it('knows the words of the rows that it is handed, and no word that every object answers to', () => {
@@ -42,7 +43,7 @@ describe('whether a name ends as a file that is told and never read ends', () =>
   })
 
   it('a name with a letter or a dot after the ending does not end so', () => {
-    for (const name of ['plan.vsdx', 'plan.vsd.', 'plan.vsd.mmd', 'plan.vsd x']) expect(endsNeverRead(name)).toBe(false)
+    for (const name of ['plan.vssx', 'plan.vsdx.zip', 'vsdx', 'plan.vsd.', 'plan.vsd.mmd', 'plan.vsd x']) expect(endsNeverRead(name)).toBe(false)
   })
 })
 

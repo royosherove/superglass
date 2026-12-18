@@ -259,12 +259,35 @@ describe('a run reads a connector that says what it means as a relation', () => 
     expect(describeDocument(stored)).toContain('trusts')
   })
 
-  it('connect makes it dotted with the head at its end and no data flow for a person who works in AI factory, and plain in Basic', () => {
+  it('connect makes it dashed with the head at its end and no data flow for a person who works in AI factory, and plain in Basic', () => {
     const made = applyOps(line(), [{ op: 'connect', from: 'merge', to: 'tests', id: 'e9', means: 'trusts' }]).doc.edges.e9
-    expect(made.style).toMatchObject({ dash: 'dotted', arrowStart: 'none', arrowEnd: 'arrow' })
+    expect(made.style).toMatchObject({ dash: 'dashed', arrowStart: 'none', arrowEnd: 'arrow' })
     expect(made.flow?.enabled).toBe(false)
     const basic = applyOps(line(), [{ op: 'connect', from: 'merge', to: 'tests', id: 'e9', means: 'trusts' }], BASIC).doc.edges.e9
     expect(basic.style).toMatchObject({ dash: 'solid', arrowEnd: 'arrow' })
     expect(basic.flow?.enabled).not.toBe(false)
+  })
+
+  it('connect with a role beside the word keeps the head at its end for a person who works in Basic, unless the operation says a head', () => {
+    const made = (extra: object) => applyOps(line(), [{ op: 'connect', from: 'merge', to: 'tests', id: 'e9', means: 'trusts', ...extra }], BASIC).doc.edges.e9
+    // The role's look, dashed where the role is dotted, and the head of every new connector at the end.
+    expect(made({ factory: { role: 'link' } }).style).toMatchObject({ dash: 'dashed', arrowStart: 'none', arrowEnd: 'arrow' })
+    expect(made({ factory: { role: 'uses' } }).style).toMatchObject({ dash: 'dashed', arrowStart: 'none', arrowEnd: 'arrow' })
+    expect(made({ factory: { role: 'call' } }).style).toMatchObject({ dash: 'solid', width: 1.75, arrowEnd: 'arrow' })
+    // What the operation says of the look wins, field by field.
+    expect(made({ factory: { role: 'link' }, style: { arrowEnd: 'none' } }).style).toMatchObject({ dash: 'dashed', arrowEnd: 'none' })
+    expect(made({ factory: { role: 'link' }, style: { dash: 'dotted' } }).style).toMatchObject({ dash: 'dotted', arrowEnd: 'arrow' })
+    expect(made({ factory: { role: 'uses' }, style: { arrowEnd: 'dot' } }).style.arrowEnd).toBe('dot')
+    // Without the word a role lays its own look, as it always did.
+    const plain = applyOps(line(), [{ op: 'connect', from: 'merge', to: 'tests', id: 'e9', factory: { role: 'link' } }], BASIC).doc.edges.e9
+    expect(plain.style).toMatchObject({ dash: 'dotted', arrowEnd: 'none' })
+  })
+
+  it('connect reads its fields and says its refusals in the order it always did: the role, the points, the word, the amount', () => {
+    const said = (extra: object) => refusal(line(), { op: 'connect', from: 'merge', to: 'tests', ...extra })
+    expect(said({ factory: { role: 'pipe' }, waypoints: 'here', means: 'loves', value: -1 })).toContain('role')
+    expect(said({ factory: { role: 'link' }, waypoints: 'here', means: 'loves', value: -1 })).toContain('waypoints')
+    expect(said({ factory: { role: 'link' }, means: 'loves', value: -1 })).toContain('means')
+    expect(said({ factory: { role: 'link' }, means: 'trusts', value: -1 })).toContain('value')
   })
 })

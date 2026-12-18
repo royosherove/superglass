@@ -26,8 +26,8 @@ const TEXT_LARGER = 'settings.textLarger'
 const KEPT = { letters: 'superglass.lean.letters', said: 'superglass.lean.lettersSaid', singleKeys: 'superglass.singleKeys' }
 const [ADDS_A_SHAPE, FINDS_A_SHAPE, RUNS_SHORTCUTS] = ['Adds a shape', 'Finds a shape', 'Runs shortcuts']
 const SCROLLING = 'Scrolling on the diagram'
-/** The stops of “General” over and under the line: the usual size of the interface text, and the first row of the mouse. */
-const [USUAL_SIZE, PAN_THE_VIEW] = ['Usual', /^Pan the view\b/]
+/** The stops of “General” over and under the line: the usual size of the interface text, and the heading that opens the rows of the mouse; last on the tab, the heading that opens the card's. */
+const [USUAL_SIZE, MOUSE, CARD_OF_A_SHAPE] = ['Usual', 'Mouse and track pad', 'Card of a shape']
 const LIST = '.lean-shapes'
 
 const dialog = (page: Page): Locator => page.locator('.k-dialog.settings')
@@ -84,10 +84,11 @@ test('in the simple UI Settings opens on “General” with the line “Typing o
   await openSettings(page)
   expect(await partsShown(page)).toEqual(['textSize', 'typedLetters', 'pointer', 'cardStay'])
   await expect(line(page).getByRole('heading', { name: 'Typing on the drawing', exact: true })).toBeVisible()
-  // In sight as the dialog opens: the tab stands at its top with the line second, whole and above the foot. The rows of the mouse under it are higher than the rest of the panel, so the last heading of the tab comes by a scroll.
-  expect(await dialog(page).locator('[role="tabpanel"]:not([hidden])').evaluate((panel) => panel.scrollTop)).toBe(0)
+  // In sight as the dialog opens: the rows of the mouse stand behind their heading, so the rows of the tab are no higher than their panel, nothing scrolls, and the whole line is above the foot.
+  await expect(dialog(page).getByRole('button', { name: MOUSE, exact: true })).toHaveAttribute('aria-expanded', 'false')
+  expect(await dialog(page).locator('[role="tabpanel"]:not([hidden])').evaluate((panel) => panel.scrollHeight <= panel.clientHeight)).toBe(true)
   expect(await stands(page)).toEqual({ onOneLine: true, cut: [], aboveFoot: true })
-  await expect(line(page)).toBeInViewport({ ratio: 1 })
+  await expect(dialog(page).getByRole('button', { name: CARD_OF_A_SHAPE, exact: true })).toBeInViewport({ ratio: 1 })
   await expect(choice(page, ADDS_A_SHAPE)).toHaveAttribute('aria-checked', 'true')
   // The sentence comes with the simple UI's own files.
   await expect(sentence(page)).toHaveText(LETTERS_START_A_NAME)
@@ -149,10 +150,12 @@ test('with single-key shortcuts off all three choices are greyed with the one th
   await expect(choice(page, ADDS_A_SHAPE)).toHaveAttribute('aria-checked', 'true')
   expect(await kept(page, KEPT.letters)).toBeNull()
 
-  // Tab from the row above, the sizes of the interface text, goes on to the first row of the mouse under the line.
+  // Tab from the row above, the sizes of the interface text, goes on to the heading of the mouse under the line; Enter there shows its rows.
   await dialog(page).locator('[data-settings-part="textSize"]').getByRole('radio', { name: USUAL_SIZE, exact: true }).focus()
   await page.keyboard.press('Tab')
-  await expect(dialog(page).getByRole('combobox', { name: PAN_THE_VIEW })).toBeFocused()
+  await expect(dialog(page).getByRole('button', { name: MOUSE, exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(dialog(page).getByRole('button', { name: MOUSE, exact: true })).toHaveAttribute('aria-expanded', 'true')
 
   // A choice of the mouse lights the reset: Enter opens the list of the row and a real pointer presses another choice.
   await expect(reset(page)).toHaveAttribute('aria-disabled', 'true')

@@ -203,6 +203,8 @@ export interface Taken {
   noDiagram?: boolean
   /** What else is said of this file, as a sentence about "it": how much coarser its model is drawn, or why it is kept as a file. */
   said?: string
+  /** What the file is, where that is why it is kept as a file, as a sentence about "this file": of a file that came alone it is said before its name, in place of `said`. */
+  what?: string
 }
 
 /** What a shape made from a file is called in its sentence. */
@@ -295,13 +297,15 @@ const moreSaidWords = (more: number): string =>
  * uploaded or is kept inside the drawing, which of a picture is the page's copy and of a 3D model a small form
  * of it; that a CAD file, and a JSON file that is no diagram, is kept as a file; and what else is said of
  * a file, which is named before it where several were taken: of the first few of them, and the others are
- * counted. A file's name, and the name that its shape took from it, is said as `saidName` says a name.
+ * counted. A file's name, and the name that its shape took from it, is said as `saidName` says a name. What one
+ * file is (`what`) stands before all of it, so that a line that shows only the beginning of a sentence shows that.
  */
 export function takenWords(taken: readonly Taken[]): string {
   if (taken.length === 1) {
     const [one] = taken
     const named = saidName(one.shape, '')
-    return `${saidName(one.file, 'A file')} was added as the ${AS[one.as]}${named && ` ${named}`}${keptOf(one)}.${notDrawnWords(taken)}${one.said ? ` ${one.said}` : ''}`
+    const added = `${saidName(one.file, 'A file')} was added as the ${AS[one.as]}${named && ` ${named}`}${keptOf(one)}.${notDrawnWords(taken)}`
+    return one.what ? `${one.what} ${added}` : `${added}${one.said ? ` ${one.said}` : ''}`
   }
   const { named, more } = firstFew(taken.filter((one) => one.said))
   const each = named.map((one) => ` ${saidName(one.file, 'A file')}: ${one.said}`)

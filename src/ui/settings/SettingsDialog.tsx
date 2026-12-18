@@ -126,9 +126,10 @@ const partsDrawn = (ids: readonly string[], strip: string) => ids.flatMap((part)
 /**
  * A heading of a tab with parts behind it (./tabs.ts), drawn as a part whose rows fold: the heading is the line
  * that opens and closes them, with nothing beside it. The parts are closed as the dialog is drawn, unless
- * Settings was asked to open at one of them (./openAt.ts), and stay in the page while they are hidden.
+ * Settings was asked to open at one of them (./openAt.ts), and stay in the page while they are hidden. The
+ * sentence of the heading, where it has one, is the first line behind it.
  */
-function PartsBehind({ line: { heading, parts }, strip }: { line: PartsBehindHeading; strip: string }) {
+function PartsBehind({ line: { heading, says, parts }, strip }: { line: PartsBehindHeading; strip: string }) {
   const rows = useId()
   const { open, section, press } = useBehindHeading(rows, parts.includes(askedPart() ?? ''))
   return (
@@ -141,6 +142,7 @@ function PartsBehind({ line: { heading, parts }, strip }: { line: PartsBehindHea
         </h3>
       </div>
       <FoldRows id={rows} open={open}>
+        {says && <p className="settings__flag-whose">{says}</p>}
         {partsDrawn(parts, strip)}
       </FoldRows>
     </section>

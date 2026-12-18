@@ -327,10 +327,37 @@ function looksOfStepWentSaid(was: ScenarioStep, now: ScenarioStep): string {
   return ` ${looksCounted(went)} that the step held went: "looks" gives the looks of a step whole, so to keep one that the step holds, send it again with the others.`
 }
 
-/** For the answer of an operation that laid the looks of a step: the state that they give each shape, by the id of the shape. Nothing where they give none. */
-function statesGivenSaid(step: ScenarioStep): string {
+/** The state that the looks of a step give each shape, by the id of the shape: "n3 the state “closed”, n5 the state “tested”". Nothing where they give none. */
+function statesGiven(step: ScenarioStep): string {
   const given = statesOfLooks(step.looks).flatMap(({ ref, state }) => (state === undefined ? [] : [`${idSaid(ref.node)}${ref.diagram === undefined ? '' : ` in ${idSaid(ref.diagram)}`} the state ${quoted(state)}`]))
-  return given.length > 0 ? ` Its looks give ${showSome(given, (one) => one, MOST_IDS_SHOWN)}.` : ''
+  return given.length > 0 ? showSome(given, (one) => one, MOST_IDS_SHOWN) : ''
+}
+
+/** For the answer of an operation that laid the looks of a step: the state that they give each shape. Nothing where they give none. */
+function statesGivenSaid(step: ScenarioStep): string {
+  const given = statesGiven(step)
+  return given ? ` Its looks give ${given}.` : ''
+}
+
+/** The most steps whose states the answer of an operation that was given "steps" whole names one by one. */
+const MOST_STEPS_WITH_STATES = 3
+
+/**
+ * For the answer of an operation that was given "steps" whole: the state that the looks of each step give each
+ * shape, as the answer of "setStep" says it of its step. The first three steps whose looks give a state are
+ * named by their number and id, and the rest are counted. Nothing where no step gives a state.
+ */
+export function statesOfStepsSaid(steps: readonly ScenarioStep[]): string {
+  const said: string[] = []
+  let more = 0
+  steps.forEach((step, at) => {
+    const given = statesGiven(step)
+    if (!given) return
+    if (said.length < MOST_STEPS_WITH_STATES) said.push(`The looks of step ${at + 1} (${idSaid(step.id)}) give ${given}.`)
+    else more += 1
+  })
+  if (more > 0) said.push(`The looks of ${more === 1 ? '1 more step' : `${more.toLocaleString('en-US')} more steps`} give states.`)
+  return said.join(' ')
 }
 
 const wrote = (fields: Record<string, unknown>, key: string): boolean => Object.hasOwn(fields, key) && fields[key] !== undefined

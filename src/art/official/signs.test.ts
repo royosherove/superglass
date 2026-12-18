@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createNode } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
-import { officialArtReady, officialArtwork } from '../registry'
+import { officialArtOf, officialArtReady, officialArtwork } from '../registry'
 import { setOfficialResourcesLoader } from './loader'
 import { RESOURCES } from './resources'
 
@@ -60,10 +60,24 @@ describe('what an export waits for where a zone wears a sign', () => {
     expect(art?.elements.every((element) => element.role === 'detail')).toBe(true)
   })
 
-  it('asks for no picture where the drawing is about to be a picture of the stage, which draws no sign', async () => {
+  it('fetches the pictures of parts once, however often and by whichever door the sign is waited for', async () => {
     const { calls, loader } = held()
     setOfficialResourcesLoader(loader)
-    await officialArtReady(zoneOf('aws-account'), 'stage')
+    const doc = zoneOf('aws-account')
+    const waits = [officialArtReady(doc), officialArtReady(doc, 'all'), officialArtOf(doc), officialArtOf(doc, 'all')]
+    await settle()
+    expect(calls).toHaveLength(1)
+    calls[0](RESOURCES)
+    await Promise.all(waits)
+    await officialArtReady(doc)
+    expect(calls).toHaveLength(1)
+  })
+
+  it('asks for no picture where the pictures of the shapes alone are waited for', async () => {
+    const { calls, loader } = held()
+    setOfficialResourcesLoader(loader)
+    await officialArtReady(zoneOf('aws-account'), 'shapes')
+    await officialArtOf(zoneOf('aws-account'), 'shapes')
     expect(calls).toHaveLength(0)
   })
 

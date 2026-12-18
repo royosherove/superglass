@@ -12,7 +12,7 @@ import { SettingsDialog } from './SettingsDialog'
 import { DRAWINGS_OWN_LOOK, RESET } from './words'
 
 /**
- * The part "In 3D, the arch of a loop is" of Settings, as the dialog draws it on "Look": the heading with two
+ * The part "The arch of a loop is" of Settings, as the dialog draws it on "Look": the heading with two
  * choices beside it, the way out chosen as the app opens, one sentence under them; what a choice keeps; and the
  * reset of the tab's foot.
  */
@@ -53,10 +53,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('the part "In 3D, the arch of a loop is" of Settings', () => {
-  it('is the last part behind the heading "In the 3D view" of "Look", after "In 3D, a layer sheet fits" and before the text sizes of a drawing, and the sentence about what the Design tab holds still ends the tab', () => {
+describe('the part "The arch of a loop is" of Settings', () => {
+  it('is the last part behind the heading "3D view" of "Look", after "A layer sheet fits" and before what is saved with the drawing, and the sentence about what the Design tab holds still ends the tab', () => {
     const parts = [...look().querySelectorAll('[data-settings-part]')]
-    expect(parts.slice(4, 7).map((one) => one.getAttribute('data-settings-part'))).toEqual(['sheetFit', 'loopArch', 'lineTextSize'])
+    expect(parts.slice(4, 7).map((one) => one.getAttribute('data-settings-part'))).toEqual(['sheetFit', 'loopArch', 'drawingLook'])
     expect(part().closest('[role="tabpanel"] > *')?.lastElementChild?.lastElementChild).toBe(part())
     expect(look().lastElementChild?.textContent).toBe(DRAWINGS_OWN_LOOK)
   })
@@ -65,7 +65,7 @@ describe('the part "In 3D, the arch of a loop is" of Settings', () => {
     const [line, says, picture] = [...part().children]
     expect(part().children).toHaveLength(3)
     expect([picture.tagName, picture.getAttribute('class')]).toEqual(['svg', 'settings__sample'])
-    expect([line.className, line.children.length, line.firstElementChild?.tagName, line.firstElementChild?.textContent]).toEqual(['settings__part-line', 2, 'H3', 'In 3D, the arch of a loop is'])
+    expect([line.className, line.children.length, line.firstElementChild?.tagName, line.firstElementChild?.textContent]).toEqual(['settings__part-line', 2, 'H3', 'The arch of a loop is'])
     expect(line.lastElementChild?.getAttribute('role')).toBe('radiogroup')
     expect(line.lastElementChild?.getAttribute('aria-labelledby')).toBe(line.firstElementChild?.id)
     expect(choices().map((one) => one.textContent)).toEqual(['The way out', 'The way back'])

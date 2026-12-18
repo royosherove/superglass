@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { openApp, toSettingsTab } from './helpers.ts'
+import { openApp, openSettingsHeading, toSettingsTab } from './helpers.ts'
 
 /**
  * The small picture under the three rows of "Mouse and track pad" in Settings: it plays the gesture of the row
@@ -14,6 +14,8 @@ import { openApp, toSettingsTab } from './helpers.ts'
 test.use({ viewport: { width: 1280, height: 720 } })
 
 const INTERFACES = { classic: 'sample=tiny&mode=2d', simple: 'sample=tiny&mode=2d&shell=lean' }
+/** The heading that the rows of the mouse and their picture stand behind. */
+const MOUSE = 'Mouse and track pad'
 const CARD = { heading: 'Card of a shape', stays: 'A shape’s card stays for', appears: 'A shape’s card appears' }
 const MARKER = { heading: 'Marker on what is selected', rows: ['Shape', 'Colour', 'Pulses', 'Size', 'Appears'], kept: 'superglass.marker' }
 const ROWS = { pan: 'Pan the view', orbit: 'Rotate the 3D view', box: 'Select with a box', scroll: 'Scrolling on the diagram' }
@@ -44,6 +46,9 @@ async function shows(page: Page, action: keyof typeof ROWS, gesture: string, pla
 
 const pointAt = (page: Page, row: string, within = dialog(page)): Promise<void> => within.locator(':is(.settings__row, .settings__flag-row) .k-field__label').getByText(row, { exact: true }).hover()
 const pointAway = (page: Page): Promise<void> => dialog(page).locator('.k-dialog__title').hover()
+
+/** Whether the rows of the tab that shows are no higher than their panel. */
+const nothingScrolls = (page: Page): Promise<boolean> => dialog(page).locator('[role="tabpanel"]:not([hidden])').evaluate((panel) => panel.scrollHeight <= panel.clientHeight)
 
 /** Whether nothing was ever painted on a picture. */
 const isBare = (on: Locator): Promise<boolean> => on.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL() === Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }).toDataURL())
@@ -84,13 +89,19 @@ async function give(page: Page, row: string, offered: string): Promise<void> {
 }
 
 for (const [name, query] of Object.entries(INTERFACES)) {
-  test(`in the ${name} interface, in Settings the picture of the mouse rows stands still as the dialog opens, plays the gesture of the row that is pointed at, plays once for the row that Tab comes to and for a choice, rests while another tab shows, and stands still where less motion is asked`, async ({ page }) => {
+  test(`in the ${name} interface, in Settings, behind Mouse and track pad, the picture of the mouse rows rests while the heading is closed, stands still as the rows open, plays the gesture of the row that is pointed at, plays once for the row that Tab comes to and for a choice, rests while another tab shows, and stands still where less motion is asked`, async ({ page }) => {
     const errors = await openApp(page, query)
     await page.keyboard.press('ControlOrMeta+Comma')
     await expect(firstStop(page)).toBeFocused()
     const keptAsItOpens = await keptKeys(page)
 
-    // As Settings opens nothing moves, and the picture is whole in sight.
+    // As Settings opens, at the usual text size the rows of the tab are no higher than their panel; the picture stands behind its heading, not seen, and rests.
+    expect(await nothingScrolls(page)).toBe(true)
+    await expect(picture(page)).toBeHidden()
+    expect(await rests(page)).toBe(true)
+
+    // The heading opened by keys: the picture shows the pan, whole in sight, and nothing moves.
+    await openSettingsHeading(page, MOUSE)
     await shows(page, 'pan', 'drag', 'no')
     expect(await rests(page)).toBe(true)
     const still = await painted(page)
@@ -156,14 +167,16 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     expect((await keptKeys(page)).filter((key) => !keptAsItOpens.includes(key))).toEqual(['superglass.pointer'])
     expect(errors).toEqual([])
   })
-  test(`in the ${name} interface, in Settings the picture of the mouse rows shows what scrolling does when Scrolling on the diagram is pointed at or Tab comes to it, follows the choice of that row, and stands still where less motion is asked`, async ({ page }) => {
+  test(`in the ${name} interface, in Settings, behind Mouse and track pad, the picture of the mouse rows shows what scrolling does when Scrolling on the diagram is pointed at or Tab comes to it, follows the choice of that row, and stands still where less motion is asked`, async ({ page }) => {
     const errors = await openApp(page, query)
     await page.keyboard.press('ControlOrMeta+Comma')
     await expect(firstStop(page)).toBeFocused()
     const keptAsItOpens = await keptKeys(page)
     const keptSince = async (): Promise<string[]> => (await keptKeys(page)).filter((key) => !keptAsItOpens.includes(key))
 
-    // As Settings opens the picture shows the pan and nothing moves; it is whole in sight.
+    // As Settings opens, at the usual text size the rows of the tab are no higher than their panel. The heading opened by keys: the picture shows the pan and nothing moves; it is whole in sight.
+    expect(await nothingScrolls(page)).toBe(true)
+    await openSettingsHeading(page, MOUSE)
     await shows(page, 'pan', 'drag', 'no')
     expect(await rests(page)).toBe(true)
     await expect(picture(page)).toBeInViewport({ ratio: 1 })
@@ -275,7 +288,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     expect(await keptOfTheCard()).toEqual([])
 
     // Tab once round the tab never stops on a picture.
-    await choice(page, ROWS.pan).focus()
+    await firstStop(page).focus()
     expect(await stopsOfTab(page, 30)).not.toContain('CANVAS')
     await pointAway(page)
     await says('one', 'corner', 'no')

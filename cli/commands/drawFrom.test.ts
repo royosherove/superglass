@@ -16,6 +16,7 @@ import type { RunningServer } from '../../server/app'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
 import { run } from '../run'
+import { drawFromCommand } from './drawFrom'
 
 /**
  * `superglass draw-from`, end to end: it prints what an agent would be told of a file, and asks nobody. The one
@@ -400,5 +401,12 @@ describe('superglass draw-from', () => {
     // The tail's operations are JSON still, and name the file as it is called.
     const label = ran.out.split('\n').flatMap((line) => (line.startsWith('{"op":"addShape","kind":"image"') ? [(JSON.parse(line) as { label: string }).label] : []))
     expect(label).toEqual([name])
+  })
+
+  it('names in its help the kinds of file that its row of the page names, a CloudFormation template among them', async () => {
+    const row = (await readFile(path.join(import.meta.dirname, '../../docs/cli.md'), 'utf8')).split('\n').find((line) => line.startsWith('| `superglass draw-from '))
+    const kinds = /\(a CI workflow[^)]*\)/.exec(row ?? '')?.[0]
+    expect(kinds).toContain('a CloudFormation template')
+    expect(drawFromCommand.help.replace(/\s+/g, ' ')).toContain(kinds)
   })
 })

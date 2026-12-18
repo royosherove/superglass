@@ -275,8 +275,9 @@ function emptyWords(files: readonly FileLike[]): string[] {
  * The toast for the files a plan leaves out once its files have their shapes (`withFileShapes`), or null when
  * every file was used. For a drop that opened a diagram, call it only once the diagram really is open (opening
  * reports its own success or failure).
+ * `first`: what is said of a file before its size, where something is.
  */
-export function skippedMessage(plan: DropPlan<FileLike>): string | null {
+export function skippedMessage<F extends FileLike>(plan: DropPlan<F>, first: (file: F) => string | undefined = () => undefined): string | null {
   const { skipped } = plan
   if (skipped.length === 0) return null
   if (plan.document) {
@@ -286,7 +287,13 @@ export function skippedMessage(plan: DropPlan<FileLike>): string | null {
       : `Only the diagram was opened. The other ${skipped.length} files were left out.`
   }
   // A file over the store's bound says its size, in the store's own sentence; the empty ones are said together.
-  const tooLarge = skipped.filter((file) => !isEmpty(file)).map((file) => fileWords.tooLarge(file.name, file.size ?? null))
+  const tooLarge = skipped
+    .filter((file) => !isEmpty(file))
+    .map((file) => {
+      const what = first(file)
+      const size = fileWords.tooLarge(file.name, file.size ?? null)
+      return what ? `${what} ${size}` : size
+    })
   return [...tooLarge, ...emptyWords(skipped.filter(isEmpty))].join(' ')
 }
 

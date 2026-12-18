@@ -1,5 +1,50 @@
 # Changelog
 
+## Unreleased
+
+- `superglass sankey` given an answer that holds a table in a code block or between its sentences says that
+  the text outside the table was left out, as a paste does. An empty pipe behind `|` is called empty at once,
+  and a Sankey or a layer that is named `unit` or `sankey` keeps its name in a refusal. The help says the
+  least table of each form.
+- The tab Look of Settings is five lines: the marker, the zone walls, the flags, 3D view and This drawing.
+  Press This drawing for Drawing look, Text size on shapes and Text size on lines. These three are saved
+  with the drawing: Undo takes a change back, and Reset to defaults leaves them. Press 3D view for the
+  layer names, what a layer sheet fits and the arch of a loop.
+- A connector that means `trusts` is drawn as a double line, in the flat view and in 3D, and in pictures and
+  movies of the stage. Its arrowhead points at the shape that is trusted. Zoomed far out it is one line. In AI
+  factory `connect` draws a new one dashed, with its arrowhead; in Basic a role named beside the word keeps
+  the arrowhead.
+- A Visio drawing (`.vsdx`, `.vsdm`, `.vstx`, `.vstm`) is named for what it is: dropped on the drawing it is
+  kept as a file, and "Open diagram", the command line and an agent's tool say that it is a Visio drawing and
+  make no diagram from it. See [Files that do not open](import.md#files-that-do-not-open).
+- In the 3D view, a connector let go on the wall of a tall shape stays at that height. Close to the foot, the
+  middle or the top of the wall it goes there; hold Ctrl (Cmd on a Mac) to leave it exactly where you let go.
+- On the tab General of Settings, Mouse and track pad is folded behind its heading, like Card of a shape.
+  Press the heading to see the gestures, the scrolling and Always the same, which now shows with them.
+  General fits without scrolling at the usual text size. Change these in Settings, on the shortcuts sheet,
+  opens Settings with the mouse settings showing.
+- Add a CloudFormation template (JSON or YAML) to a chat message and ask your agent to draw it: your agent is
+  now told how to draw that kind of file. Each resource becomes a shape of its AWS type, a VPC and its subnets
+  hold what stands in them, and a reference from one resource to another becomes a connector.
+  `superglass draw-from <path>` prints the same guide.
+- "Show the flows that cross a boundary" says how many flows fall into more trust and how many climb out
+  only where the layers of the drawing are levels of trust, as the list of the threat model does. On a
+  drawing with a layer of notes over it, the command says how many flows cross and stops there.
+- `superglass sankey` reads a table from a named pipe for 30 seconds at the most, names the first ten lines
+  that it left out and says how many more there are, and says a refusal in the words of its own flags, as in
+  `--at (x)`. Its help says what the least table is: two rows, or one row under a first line `sankey`.
+- The list of a threat model names the levels of trust of a diagram inside a shape, on a line with the
+  diagram's name: in `superglass threats`, in `get_threat_model` and in the design document. The answer of
+  the API has them as `read.levelsInside`.
+- In the simple interface "Go to" ends in the row "Add a shape instead…". Type a name that nothing on the
+  drawing has and the row is lit: Enter opens the list of shapes with what you typed, and the next Enter adds
+  the shape.
+- Zoom out and the account id under the name of an account zone is shortened to what fits inside the
+  zone. In 3D with names facing you, the AWS account icon stays on the line of its zone's name at every zoom.
+- Paste an answer that holds a table in a code block or between its sentences, and the message of the new
+  Sankey adds that the text outside the table was left out. A pasted table that stays a text says why by its
+  first row, and a table of more than 2,000 rows says so under any heading.
+
 ## 0.7.0
 
 - Settings opens on a new first tab, General. It holds Interface text size first, then Typing on the drawing
@@ -18,7 +63,9 @@
   Text, which a band never drew.
 - A draw.io page that holds a Sankey made from Mermaid text opens as a Sankey with its amounts. draw.io keeps
   the text with the picture, and Superglass makes the Sankey from the rows of that text. The picture itself is
-  not drawn. The message says which page opened as a Sankey and how many bands it has.
+  not drawn. The message says which pages opened as a Sankey and how many bands they have. When a file would
+  hold more than 1,000 shapes or connectors with the Sankey of a page, that page opens as a plain drawing and
+  the message says that its Sankey table was not used.
 - In the simple interface, when you type a name and the list of shapes finds no shape for it, the list
   now also says where to make typing find the shapes on your drawing: Settings, "Typing on the drawing".
 - Drag a shape away and bring it back to where you picked it up, and nothing has moved: it stands exactly
@@ -54,7 +101,7 @@
   shape. The same holds where you pick a shape to connect to, to lay a loop to, or to move a shape into.
 - `superglass sankey <diagram> <table | ->` makes a Sankey from a table of from, to and amount, given as a file
   or on standard input. It reads every form of a table that a paste into the app reads, and says how many
-  rows it read and each line that it left out, with why. `--into <sankey>` lays the rows onto a Sankey that
+  rows it read and the lines that it left out, with why. `--into <sankey>` lays the rows onto a Sankey that
   is there, and `--replace` leaves that one with those rows alone.
 - An Excalidraw drawing that was drawn with rough lines opens in the icon set Hand-drawn, so its boxes and
   arrows keep their pen look. This holds where more than half of its shapes and arrows are rough; a drawing

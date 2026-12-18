@@ -365,6 +365,11 @@ export function titleBeginsAt(northWest: Pt, picture = 0): number {
   return northWest.x + TITLE_IN + picture
 }
 
+/** Where the title of a zone ends at the latest in its own row, across the screen: `TITLE_IN` west of the north-east corner as it is seen. */
+export function titleEndsAt(northEast: Pt): number {
+  return northEast.x - TITLE_IN
+}
+
 /** The place of a name at which a shape's own label is drawn: over a shape it stands up over, else on the face or under the shape, where it lies. */
 function labelPlace(ask: Pick<NameAsk, 'lies' | 'upright'>): NamePlace {
   return ask.upright ? 'over' : ask.lies === 'face' ? 'face' : 'under'
@@ -394,7 +399,7 @@ export function namePlaces(ask: NameAsk, stack = false, room: Box | null = null,
     // The north-east corner of a zone that opens a diagram is its mark's: its title never stands there, nor in
     // its own corner where it would not keep the names' air from the mark.
     if (ask.mark) return boxesMeet(corner.box, ask.mark.box, NAME_AIR) ? [above, south] : [corner, above, south]
-    return [corner, above, { place: 'north-east', box: at(northEast.x - TITLE_IN - width, northEast.y + NAME_CLEAR) }, south]
+    return [corner, above, { place: 'north-east', box: at(titleEndsAt(northEast) - width, northEast.y + NAME_CLEAR) }, south]
   }
   const middleX = shape.x + shape.width / 2
   const middleY = shape.y + shape.height / 2

@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { applyOps } from '../../api/ops'
 import { createDocument } from '../../model/defaults'
 import { INK_DARK, INK_LIGHT } from '../../model/colors'
-import type { ArchDocument } from '../../model/types'
-import { NOTHING_WORN } from '../../factory/story/looksAt'
+import type { ArchDocument, Scenario, ScenarioStep, StepLook } from '../../model/types'
+import type { Beat } from '../../factory/engine/types'
+import { looksAt, NOTHING_WORN } from '../../factory/story/looksAt'
 import { useDoc } from '../../store/docStore'
 import { wearOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
@@ -192,6 +193,23 @@ describe('the card States of the stage', () => {
     expect(useUI.getState().shownNodeIds).toBeNull()
     // The step that puts the shapes back: the card says the drawing again.
     act(() => wearOnStage(NOTHING_WORN))
+    expect(rows()).toEqual(['planned, 1 shape', 'built, 1 shape'])
+    expect(useDoc.getState().doc).toBe(doc)
+  })
+
+  it('counts the state that the looks of a step give while that step and the steps after it show, and the drawing again from the step that puts the shapes back', () => {
+    const doc = drawing(['planned', 'built', undefined])
+    const [first, third] = [idOf(doc, 'Shape 1'), idOf(doc, 'Shape 3')]
+    const step = (id: string, ...looks: StepLook[]): ScenarioStep => ({ id, hops: [], say: id, looks })
+    const told = { id: 's1', name: 'Told', steps: [step('st1', { node: third, state: 'closed' }), step('st2', { node: first, state: 'built' }), step('st3', { node: first, asDrawn: true }, { node: third, asDrawn: true })] } as Scenario
+    const beats = told.steps.map((one, index) => ({ index, step: one.id, steps: [one.id] }) as unknown as Beat)
+    const shows = (beat: number) => act(() => wearOnStage(looksAt(told, beats, beat, null)))
+    show(doc)
+    shows(0)
+    expect(rows()).toEqual(['planned, 1 shape', 'built, 1 shape', 'closed, 1 shape'])
+    shows(1)
+    expect(rows()).toEqual(['built, 2 shapes', 'closed, 1 shape'])
+    shows(2)
     expect(rows()).toEqual(['planned, 1 shape', 'built, 1 shape'])
     expect(useDoc.getState().doc).toBe(doc)
   })

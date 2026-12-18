@@ -25,12 +25,14 @@ export const textBytes = (text: string): Uint8Array => new TextEncoder().encode(
 /** The old XML form of a Visio drawing: one text whose first element says what it is. */
 export const VDX = '<?xml version="1.0" encoding="utf-8"?>\n<VisioDocument>\n  <Pages></Pages>\n</VisioDocument>\n'
 
+const VISIO_DRAWING = `is a Visio drawing, which ${NAME.display} does not open yet`
 const OLD_VISIO = `is in Visio's old file format, which ${NAME.display} does not open`
 const LUCID_IMPORT = `is a Lucid import file, which ${NAME.display} does not open`
 const LUCID_BACKUP = `is a Lucid backup, which ${NAME.display} does not open`
 
 /** One file of each kind that is told and never read: its name, its bytes, the word it is told, the name of the file shape that a drop makes of it, and the middle of its sentence. */
 export const UNREAD = [
+  { name: 'plan.vsdx', bytes: zipped('[Content_Types].xml'), word: 'visioDrawing', shape: 'Plan', why: VISIO_DRAWING },
   { name: 'plan.vsd', bytes: compound(), word: 'visioOld', shape: 'Plan', why: OLD_VISIO },
   { name: 'Base.VST', bytes: compound(), word: 'visioOld', shape: 'Base', why: OLD_VISIO },
   { name: 'shapes.vss', bytes: compound(), word: 'visioOld', shape: 'Shapes', why: OLD_VISIO },
@@ -40,7 +42,7 @@ export const UNREAD = [
 ] as const
 
 /** What the name of a file that is told and never read ends in. */
-export const UNREAD_ENDINGS = ['.vsd', '.vst', '.vss', '.vdx', '.lucid', '.laf'] as const
+export const UNREAD_ENDINGS = ['.vsdx', '.vsdm', '.vstx', '.vstm', '.vsd', '.vst', '.vss', '.vdx', '.lucid', '.laf'] as const
 
 /** White space that a name may end in after its ending, each mark made from its number: a blank, a tab, a line end, a blank that does not break, a byte order mark, a wide blank, a line separator. */
 export const BLANKS = [0x20, 0x09, 0x0a, 0xa0, 0xfeff, 0x3000, 0x2028].map((point) => ({ point: `U+${point.toString(16).toUpperCase().padStart(4, '0')}`, mark: String.fromCodePoint(point) }))
@@ -65,6 +67,7 @@ export const LINKS_TO_UNREAD: ReadonlyArray<{ link: string; to: string; bytes: U
   { link: 'plan.mmd', to: 'notes.vsd', bytes: textBytes(NOTES) },
   { link: 'plan.mmd', to: 'old.vsd', bytes: compound(), word: 'visioOld' },
   { link: 'plan.mmd', to: 'chart.vsd', bytes: textBytes(DIAGRAMS[0].text) },
+  { link: 'plan.mmd', to: 'pack.vsdx', bytes: zipped('[Content_Types].xml'), word: 'visioDrawing' },
   { link: 'plan.mmd', to: 'notes.laf', bytes: textBytes(NOTES), word: 'lucidBackup' },
   { link: 'plan.gv', to: 'notes.laf', bytes: textBytes(NOTES), word: 'lucidBackup' },
   { link: 'plan.vsd', to: 'chart.mmd', bytes: textBytes(DIAGRAMS[0].text) },

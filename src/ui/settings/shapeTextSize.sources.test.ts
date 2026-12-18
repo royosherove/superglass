@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { sourcesOf } from '../../testing/imports'
 
-/** Who draws the part "Text size on shapes in this drawing" and who asks the store to resize: read from the sources. */
+/** Who draws the part "Text size on shapes" and who asks the store to resize: read from the sources. */
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url))
 /** Every source file under `src` that is no test, with its text. */

@@ -1,6 +1,7 @@
 import { edgeTextColors, hoverColor, inkFor, mix, resolveEdgeColor, selectionColor } from '../../model/colors'
 import { DEFAULT_EDGE_STYLE } from '../../model/defaults'
 import { TONE_COLORS } from '../../model/factory'
+import { meaningOf } from '../../model/lineMeaning'
 import type { Color, DashStyle, EdgeItem } from '../../model/types'
 import { tintOn } from './tint'
 
@@ -192,6 +193,58 @@ export function drawnDashes(pattern: DashPattern, resting: number, shown: number
 /** Width the line is drawn at for a dash style: dots are drawn as a wider line cut into discs. */
 export function strokeWidth(style: DashStyle, width: number): number {
   return style === 'dotted' ? width * 1.3 : width
+}
+
+/* ------------------------------------------------------------------ a connector drawn as two lines */
+
+/**
+ * A connector that means trust is drawn as two lines side by side with the page seen between them, in its own
+ * colour, dash and strength, with its arrowhead at the shape that is trusted. It is one line of the stage whose
+ * middle the material leaves out (lineMaterial.ts, correction 8), so it is one connector under the pointer, in a
+ * selection and in a bundle. Zoomed out, the pair keeps a width on the screen at which two lines read as two;
+ * zoomed far out it is one line as every other. THE ONE table of its numbers.
+ */
+export const TWO_LINES = {
+  /** Each of the two lines, as a share of the connector's width: never thinner than `leastLine` (world units). */
+  line: 0.5,
+  leastLine: 1.1,
+  /** The gap between them, as a share of the connector's width: never narrower than `leastGap` (world units). */
+  gap: 0.8,
+  leastGap: 2,
+  /** The whole pair is never narrower on the screen than this many pixels: narrower, two lines read as one band… */
+  heldPx: 4.2,
+  /** …down to this zoom (1 is a pixel of the screen for a unit of the drawing)… */
+  heldDownTo: 1 / 3,
+  /** …and under this zoom it is one line. Between the two the gap closes, so nothing jumps while a person zooms. */
+  oneUnder: 1 / 4,
+} as const
+
+/** A pair of lines, in world units: how wide the whole of it is, and how much of that is the gap in its middle. */
+export interface TwoLines {
+  whole: number
+  gap: number
+}
+
+/**
+ * Whether a connector is drawn as two lines, and then how wide the pair is where its one line would be `width`
+ * wide: null for one line. The word alone decides, whatever role or look the connector stores beside it.
+ */
+export function twoLines(edge: Pick<EdgeItem, 'means'>, width: number): TwoLines | null {
+  if (meaningOf(edge) !== 'trusts') return null
+  const gap = Math.max(TWO_LINES.leastGap, TWO_LINES.gap * width)
+  return { whole: gap + 2 * Math.max(TWO_LINES.leastLine, TWO_LINES.line * width), gap }
+}
+
+/**
+ * What a pair is drawn as right now: the width of the whole line, and the share of that width its gap takes.
+ * `one` is the width the connector has on this frame as one line (never under its least on the screen) and
+ * `pixel` what a pixel of the screen measures in the world at the line.
+ */
+export function twoLinesNow(pair: TwoLines, one: number, pixel: number): { width: number; gap: number } {
+  const { heldPx, heldDownTo, oneUnder } = TWO_LINES
+  const open = Math.max(0, Math.min(1, (1 / pixel - oneUnder) / (heldDownTo - oneUnder)))
+  const whole = Math.max(pair.whole, heldPx * pixel)
+  return { width: one + (whole - one) * open, gap: (open * pair.gap) / pair.whole }
 }
 
 /* ------------------------------------------------------------------ the tie of what work waits for */

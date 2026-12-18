@@ -123,7 +123,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       // Settings by its key, the tab "Look": the field of the part shows the usual number.
       await page.keyboard.press('ControlOrMeta+Comma')
       await toSettingsTab(page, 'Look')
-      await openSettingsHeading(page, 'Text sizes in this drawing')
+      await openSettingsHeading(page, 'This drawing')
       const settings = page.locator('.k-dialog.settings')
       const field = settings.locator('[data-settings-part="shapeTextSize"] input')
       await expect(field).toHaveValue(String(SHAPE_TEXT_SIZE))
@@ -157,7 +157,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       // 20 again, and the dialog closed by its button while the number still stands unwritten in the field: it is written.
       await page.keyboard.press('ControlOrMeta+Comma')
       await toSettingsTab(page, 'Look')
-      await openSettingsHeading(page, 'Text sizes in this drawing')
+      await openSettingsHeading(page, 'This drawing')
       await typeInto(page, field, LARGER)
       await settings.locator('.k-dialog__foot').getByRole('button', { name: 'Done' }).click()
       await expect(settings).toBeHidden()
@@ -173,7 +173,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       // The usual number typed: every size as at first, and the drawing keeps no such property.
       await page.keyboard.press('ControlOrMeta+Comma')
       await toSettingsTab(page, 'Look')
-      await openSettingsHeading(page, 'Text sizes in this drawing')
+      await openSettingsHeading(page, 'This drawing')
       await expect(field).toHaveValue(String(LARGER))
       await typeInto(page, field, SHAPE_TEXT_SIZE)
       await page.keyboard.press('Enter')
@@ -190,7 +190,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       const typeInSettings = async (size: number) => {
         await page.keyboard.press('ControlOrMeta+Comma')
         await toSettingsTab(page, 'Look')
-        await openSettingsHeading(page, 'Text sizes in this drawing')
+        await openSettingsHeading(page, 'This drawing')
         await typeInto(page, field, size)
         await page.keyboard.press('Tab')
         await expect.poll(async () => (await drawing(page)).settings.shapeFontSize ?? SHAPE_TEXT_SIZE).toBe(size)

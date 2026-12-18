@@ -38,8 +38,16 @@ export const DOT_REACH_PX = DOT_OFFSET_PX + DOT_GRAB_PX_COARSE + 4
 export const DOTS_AT_TOP_UP_TO = 32
 
 /** True for a shape that stands taller than its dots stay round its top for. */
-export function standsTall(node: NodeItem): boolean {
+function standsTall(node: NodeItem): boolean {
   return node.size.height > DOTS_AT_TOP_UP_TO
+}
+
+/**
+ * True for a shape whose sides are walls before the eye: one that stands tall and is no zone. Its dots stand at
+ * the foot of the walls that are seen, and an end let go on one of its walls stays at that height (handles/attach.ts).
+ */
+export function hasTallWalls(node: NodeItem): boolean {
+  return node.kind !== 'zone' && standsTall(node)
 }
 
 /** Outward direction of each side: the four dots stand north, east, south and west of the shape as it stands on the stage. */

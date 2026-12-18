@@ -55,7 +55,7 @@ describe('once the pictures of parts have come', () => {
     arrive[0](RESOURCES)
     await loadOfficialArt('resources')
     const sign = signOnStage(account)
-    expect(sign).toMatchObject({ artwork: 'aws-res-organizations-account', side: SIDE })
+    expect(sign).toMatchObject({ artwork: 'aws-res-organizations-account', side: SIDE, letters: account.style.fontSize })
     expect(sign?.art.elements.map(({ tag, fill, fillRule }) => ({ tag, fill, fillRule }))).toEqual([{ tag: 'path', fill: '#e7157b', fillRule: 'evenodd' }])
     expect(signSide(account)).toBe(SIDE)
   })

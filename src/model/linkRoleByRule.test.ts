@@ -104,14 +104,14 @@ describe('what a connector is read as, with the rule that read it', () => {
     expect(role()).toBe('flow')
   })
 
-  it('a connector made with the word in AI factory gets the look of a relation and keeps the head at its end', () => {
+  it('a connector made with the word in AI factory gets the look of a relation, dashed where a relation is dotted, and keeps the head at its end', () => {
     const { doc, shape, link } = sketch()
     shape('desk', { concept: 'agent' })
     shape('next', { concept: 'agent' })
     link('on', 'desk', 'next', { means: 'trusts' })
     link('plain', 'next', 'desk', { flow: { enabled: false } as EdgeItem['flow'] })
     const made = connectDefaults(doc, doc.edges.on)
-    expect(made.style).toMatchObject({ dash: 'dotted', arrowStart: 'none', arrowEnd: 'arrow' })
+    expect(made.style).toMatchObject({ dash: 'dashed', arrowStart: 'none', arrowEnd: 'arrow' })
     expect(made.flow?.enabled).toBe(false)
     // A relation that says nothing is made as before: dotted, with no head.
     expect(connectDefaults(doc, doc.edges.plain).style).toMatchObject({ dash: 'dotted', arrowStart: 'none', arrowEnd: 'none' })

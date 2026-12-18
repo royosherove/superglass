@@ -9,7 +9,7 @@ import type { TextOn } from './TextSizeSample'
 /** What one part of Settings that sizes a text of the drawing says of itself: the rest stands once, in the maker. */
 interface DrawingTextSize {
   id: string
-  /** The heading, which says whose the size is: the drawing's, not the app's. It names the field for a screen reader. */
+  /** The heading: which text the part sizes. It names the field for a screen reader. */
   title: string
   /** The size where the drawing says none: typed, it says nothing again. */
   usual: number

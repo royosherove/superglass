@@ -2,6 +2,7 @@ import type { Corner } from '../../cornerMark/worn'
 import { outlineHeight } from '../../geometry/shapes3d'
 import type { ShapeKind, Size3, Vec3 } from '../../model/types'
 import { GLYPH_FROM_PIXELS, glyphStrength } from '../factory/itemBuffers'
+import { isSmall } from '../names/nameRules'
 import { BADGE_LIFT, badgeSpot, CORNER_TOWARD, isRectangular } from '../nodes/badgeLayout'
 import type { BadgeArt } from '../nodes/badgeLayout'
 
@@ -29,7 +30,7 @@ export const MARK_LEAST_PIXELS = GLYPH_FROM_PIXELS
 /**
  * What a place among the marks shows: a mark on its plate, in the two tones of the stage and kept readable; or
  * a picture in its own colours, kept readable in the same way, that lies on the stage or stands up and faces
- * the camera with its foot where it would lie.
+ * the camera with its foot where it would lie, or with its top there where it hangs (`hangs`).
  */
 export const WEAR = { mark: 0, lying: 1, standing: 2 } as const
 export type Wear = (typeof WEAR)[keyof typeof WEAR]
@@ -103,6 +104,17 @@ export interface MarkStands {
   growth: number
   /** How solid it is, 0 to 1. */
   solid: number
+}
+
+/**
+ * True where a picture that stands hangs by its top from its seat. It stands before a title whose letters are
+ * `letters` units high, on the foot of those letters. Where they are drawn under the floor of readable names
+ * (`isSmall`) the title is read from its readable name, which hangs under the corner of its zone: the picture
+ * hangs there on the row of that name. `letters` is 0 for a picture that stands before no title that a
+ * readable name is drawn for: it never hangs.
+ */
+export function hangs(letters: number, pixelsPerUnit: number): boolean {
+  return letters > 0 && isSmall(letters * pixelsPerUnit, letters)
 }
 
 /** A mark as it is seen: how wide in pixels of the stage, and how strongly it is drawn, 0 to 1. */

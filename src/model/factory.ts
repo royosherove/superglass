@@ -192,6 +192,16 @@ export function edgeLookForRole(role: LinkRole): Partial<EdgeStyle> {
   return { ...LINK_ROLE_STYLE[role] }
 }
 
+/**
+ * The same for a connector that says what it means (`means`): the look of the role, with the head of every new
+ * connector at its end, and dashed where the role is dotted. Such a connector reads from its start to its end,
+ * and the head shows which way; and it is drawn as two lines, which two rows of dots do not read as.
+ */
+export function edgeLookForRoleWithMeaning(role: LinkRole): Partial<EdgeStyle> {
+  const look = LINK_ROLE_STYLE[role]
+  return { ...look, arrowEnd: DEFAULT_EDGE_STYLE.arrowEnd, ...(look.dash === 'dotted' ? { dash: 'dashed' as const } : {}) }
+}
+
 /* ---------------------------------------------- the defaults by family and concept */
 
 /** A row of the two tables: the run properties a family gives, or the ones a concept differs in, and two things more. */
@@ -1619,9 +1629,10 @@ export const carriesNoData = (role: LinkRole): boolean => role === 'uses' || rol
 
 /** The style and the data flow of a connector as it is made with that role: the role's look over the style it has. */
 function madeAs(edge: EdgeItem, role: LinkRole): Pick<EdgeItem, 'style' | 'flow'> {
-  const style: EdgeStyle = { ...edge.style, ...LINK_ROLE_STYLE[role] }
+  const meant = meaningOf(edge) !== undefined
+  const style: EdgeStyle = { ...edge.style, ...(meant ? edgeLookForRoleWithMeaning(role) : LINK_ROLE_STYLE[role]) }
   // A connector that says what it means reads from its start to its end: it keeps the head that shows which way.
-  if (meaningOf(edge) !== undefined) style.arrowEnd = edge.style.arrowEnd
+  if (meant) style.arrowEnd = edge.style.arrowEnd
   const flow = carriesNoData(role) ? { ...edge.flow, enabled: false } : edge.flow
   return flow === undefined ? { style } : { style, flow }
 }
@@ -1630,12 +1641,14 @@ function madeAs(edge: EdgeItem, role: LinkRole): Pick<EdgeItem, 'style' | 'flow'
  * The arrowheads a connector has where nobody chose them: for a person who works in AI factory the ones
  * `connectDefaults` lays for what it is read as in its diagram; in Basic the ones of the role it stores, or of
  * every new connector. `read` gives the diagram and is asked only where the drawing says what the connector is:
- * in AI factory, of a connector that stores no role.
+ * in AI factory, of a connector that stores no role. A connector that says what it means has the head of every
+ * new connector at its end in both, whatever its role.
  */
 export function headsAsMade(read: () => DiagramContent, edge: EdgeItem, face: 'factory' | 'basic'): Required<SaidHeads> {
   const plain: EdgeItem = { ...edge, style: { ...edge.style, arrowStart: DEFAULT_EDGE_STYLE.arrowStart, arrowEnd: DEFAULT_EDGE_STYLE.arrowEnd } }
   const stored = storedLinkRole(edge)
-  const { arrowStart, arrowEnd } = face === 'factory' ? madeAs(plain, stored ?? defaultLinkRole(read(), edge)).style : { ...plain.style, ...(stored === undefined ? {} : LINK_ROLE_STYLE[stored]) }
+  const ofRole = (role: LinkRole) => (meaningOf(edge) === undefined ? LINK_ROLE_STYLE[role] : edgeLookForRoleWithMeaning(role))
+  const { arrowStart, arrowEnd } = face === 'factory' ? madeAs(plain, stored ?? defaultLinkRole(read(), edge)).style : { ...plain.style, ...(stored === undefined ? {} : ofRole(stored)) }
   return { arrowStart, arrowEnd }
 }
 

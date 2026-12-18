@@ -109,6 +109,14 @@ export const BY_NAME_DIALOG = 'Go to'
 /** What Enter does, in the line of keys under the list. */
 export const ENTER_CONNECTS = 'Connect'
 export const ENTER_GOES = 'Go'
+/**
+ * The last row of “Go to” where the list that adds a shape can be opened from it: the row hands what was typed
+ * to that list, and adds nothing itself.
+ */
+export const ADD_INSTEAD = 'Add a shape instead…'
+export const ADD_INSTEAD_HINT = 'Opens the list of shapes with what you typed'
+/** What Enter does on that row, in the line of keys under the list. */
+export const ENTER_ADDS_A_SHAPE = 'Add'
 /** What Enter does where the very name typed is of a shape that cannot be chosen. */
 export const CONNECTS_NOTHING = 'Enter connects nothing'
 export const GOES_NOWHERE = 'Enter goes nowhere'

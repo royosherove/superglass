@@ -7,9 +7,9 @@ import type { ExportFormat } from './index'
 import { zoneDrawing } from './testing/accountSign'
 
 /*
- * An AWS account zone wears its picture in the files of a diagram: the SVG, the PDF, the deck and the 3D model
- * wait for the pictures of parts, which that picture comes with. A picture of the stage draws no sign, and an
- * export that is one asks for nothing. Counted here by a chunk of those pictures that the row holds back.
+ * An AWS account zone wears its picture in the files of a diagram and on the stage: the SVG, the PDF, the deck,
+ * the 3D model and every picture and clip of the stage wait for the pictures of parts, which that picture comes
+ * with, and ask for them once. Counted here by a chunk of those pictures that the row holds back.
  */
 
 const settle = async () => {
@@ -20,12 +20,12 @@ const ASKS: [ExportFormat, number][] = [
   ['svg', 1],
   ['pdf', 1],
   ['pptx', 1],
-  ['png', 0],
-  ['jpeg', 0],
-  ['webp', 0],
-  ['gif', 0],
-  ['mp4', 0],
-  ['webm', 0],
+  ['png', 1],
+  ['jpeg', 1],
+  ['webp', 1],
+  ['gif', 1],
+  ['mp4', 1],
+  ['webm', 1],
   ['glb', 1],
 ]
 

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { SHEET_NAMES } from '../src/factory/words/leanLines.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
-import { DRAWINGS_OWN_LOOK, TAB_LOOK, TEXT_SIZES_IN_DRAWING } from '../src/ui/settings/words.ts'
+import { DRAWINGS_OWN_LOOK, TAB_LOOK, TEXT_SIZES_IN_DRAWING, THIS_DRAWING } from '../src/ui/settings/words.ts'
 import { openApp, settled } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
@@ -19,7 +19,8 @@ const INTERFACES = { classic: 'sample=tiny&mode=2d&shell=full', simple: 'sample=
 /** The row that leads with "text size" typed, and the row of this file right under it. */
 const INTERFACE_TEXT_SIZE = 'settings.textSize'
 const DRAWING_TEXT_SIZES = 'settings.drawingTextSizes'
-/** The two parts behind the heading, by the ids Settings gives them: the size on lines, and the size on shapes under it. */
+/** The three parts behind the heading, by the ids Settings gives them: the look of the drawing, the size on shapes, and the size on lines under it. */
+const LOOK_OF_DRAWING = '[data-settings-part="drawingLook"]'
 const ON_LINES = '[data-settings-part="lineTextSize"]'
 const ON_SHAPES = '[data-settings-part="shapeTextSize"]'
 /** Where the browser keeps the size of the interface's text. */
@@ -84,13 +85,13 @@ for (const [name, query] of Object.entries(INTERFACES)) {
 
       const settings = page.locator('.k-dialog.settings')
       await expect(settings.getByRole('tab', { name: TAB_LOOK, exact: true })).toHaveAttribute('aria-selected', 'true')
-      await expect(settings.getByRole('button', { name: TEXT_SIZES_IN_DRAWING, exact: true })).toHaveAttribute('aria-expanded', 'true')
-      await expect(settings.locator(ON_LINES)).toHaveAttribute('aria-label', 'Text size on lines in this drawing')
+      await expect(settings.getByRole('button', { name: THIS_DRAWING, exact: true })).toHaveAttribute('aria-expanded', 'true')
+      await expect(settings.locator(ON_LINES)).toHaveAttribute('aria-label', 'Text size on lines')
       await expect(settings.locator(`${ON_LINES} input`)).toBeFocused()
-      // The field of shapes stands under the field of lines, and both are in sight.
-      expect(await wholeInside(page, '.settings__panel:not([hidden])', [`${ON_LINES} input`, `${ON_SHAPES} input`])).toEqual([true, true])
+      // The field of lines stands under the field of shapes, and both are in sight, with the choices of the drawing's look over them.
+      expect(await wholeInside(page, '.settings__panel:not([hidden])', [`${ON_LINES} input`, `${ON_SHAPES} input`, `${LOOK_OF_DRAWING} [role="radiogroup"]`])).toEqual([true, true, true])
       const [lines, shapes] = [await settings.locator(`${ON_LINES} input`).boundingBox(), await settings.locator(`${ON_SHAPES} input`).boundingBox()]
-      expect(shapes!.y).toBeGreaterThan(lines!.y)
+      expect(lines!.y).toBeGreaterThan(shapes!.y)
       await expect(settings.locator('.settings__panel:not([hidden]) > :last-child')).toHaveText(lastLineIn(name))
 
       await page.keyboard.press('Escape')

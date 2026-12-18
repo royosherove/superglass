@@ -11,7 +11,7 @@ import { useUI } from '../../store/uiStore'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { lookTitle } from '../look/words'
 import { SettingsDialog } from './SettingsDialog'
-import { DRAWINGS_OWN_LOOK, RESET } from './words'
+import { DRAWINGS_OWN_LOOK, RESET, SAVED_WITH_THE_DRAWING, THIS_DRAWING } from './words'
 
 /**
  * The part "Drawing look" of Settings, as the dialog draws it on "Look": one line, the heading with the three
@@ -54,9 +54,9 @@ afterEach(() => {
 })
 
 describe('the part "Drawing look" of Settings', () => {
-  it('is one line right under the heading "Text sizes in this drawing": its heading with "As drawn", "Dark" and "Neon" beside it and no rows, and the sentence about what the Design tab holds still ends the tab', () => {
-    const lines = [...look().children]
-    expect(lines[lines.indexOf(part()) - 1].textContent).toContain('Text sizes in this drawing')
+  it('is one line, the first part behind the heading "This drawing", right under the sentence that says where the look is kept: its heading with "As drawn", "Dark" and "Neon" beside it and no rows, and the sentence about what the Design tab holds still ends the tab', () => {
+    expect(part().previousElementSibling?.textContent).toBe(SAVED_WITH_THE_DRAWING)
+    expect(part().closest('.settings__part:not([data-settings-part])')?.getAttribute('aria-label')).toBe(THIS_DRAWING)
     expect(part().querySelector('.settings__part-head')?.textContent).toBe('Drawing look')
     expect(choices().map((one) => one.textContent)).toEqual(['As drawn', 'Dark', 'Neon'])
     expect([...part().querySelectorAll('p, input, select')]).toEqual([])

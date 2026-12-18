@@ -11,9 +11,11 @@ import { layRewording } from '../chrome/leanPlace'
 import { startSimpleWords } from '../lean/simpleWords'
 import { gesturesInUse, resetGestures } from './choices'
 import { chooseLoopArch, loopArchAtDefault, resetLoopArch } from './loopArchChoices'
+import { tabbables } from '../kit/focus'
 import { forgetAskedPart, openSettingsAt } from './openAt'
-import { SETTINGS_PARTS } from './parts'
+import { POINTER_PART, SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
+import { SAVED_WITH_THE_DRAWING } from './words'
 
 /**
  * The dialog "Settings" as the app draws it: its one part with three rows, what each row offers, that a choice
@@ -69,14 +71,14 @@ describe('the dialog', () => {
     expect(dialog()?.querySelector('.k-dialog__desc')).toBeNull()
   })
 
-  it('draws every part of the list that stands in the advanced interface under its heading: "Mouse and track pad", "Marker on what is selected", "Zone walls", "Start and end flags", "Layer names when sheets are hidden", "In 3D, a layer sheet fits", "In 3D, the arch of a loop is", "Card of a shape", then, of the simple interface alone and not drawn here, "Typing on the drawing", "Interface text size", "Text size on lines in this drawing", "Text size on shapes in this drawing", "Drawing look", "Connections", "The agent’s voice", then "Agent’s style guide"; and the two headings that hold parts, "Text sizes in this drawing" and "In the 3D view"', () => {
-    expect([...document.querySelectorAll('.settings__part-head')].map((head) => head.textContent).sort()).toEqual([...SETTINGS_PARTS.filter((part) => part.onlyIn !== 'lean').map((part) => part.title), 'Text sizes in this drawing', 'In the 3D view'].sort())
-    expect(SETTINGS_PARTS.map((part) => part.title)).toEqual(['Mouse and track pad', 'Marker on what is selected', 'Zone walls', 'Start and end flags', 'Layer names when sheets are hidden', 'In 3D, a layer sheet fits', 'In 3D, the arch of a loop is', 'Card of a shape', 'Typing on the drawing', 'Interface text size', 'Text size on lines in this drawing', 'Text size on shapes in this drawing', 'Drawing look', 'Connections', 'The agent’s voice', 'Agent’s style guide'])
+  it('draws every part of the list that stands in the advanced interface under its heading: "Mouse and track pad", "Marker on what is selected", "Zone walls", "Start and end flags", "Layer names when sheets are hidden", "A layer sheet fits", "The arch of a loop is", "Card of a shape", then, of the simple interface alone and not drawn here, "Typing on the drawing", "Interface text size", "Text size on lines", "Text size on shapes", "Drawing look", "Connections", "The agent’s voice", then "Agent’s style guide"; and the two headings that hold parts, "This drawing" and "3D view"', () => {
+    expect([...document.querySelectorAll('.settings__part-head')].map((head) => head.textContent).sort()).toEqual([...SETTINGS_PARTS.filter((part) => part.onlyIn !== 'lean').map((part) => part.title), 'This drawing', '3D view'].sort())
+    expect(SETTINGS_PARTS.map((part) => part.title)).toEqual(['Mouse and track pad', 'Marker on what is selected', 'Zone walls', 'Start and end flags', 'Layer names when sheets are hidden', 'A layer sheet fits', 'The arch of a loop is', 'Card of a shape', 'Typing on the drawing', 'Interface text size', 'Text size on lines', 'Text size on shapes', 'Drawing look', 'Connections', 'The agent’s voice', 'Agent’s style guide'])
   })
 
   it('draws a heading alone at the head of its part, as "<h3>" with its class and nothing more, unless the part says what stands beside it or that its rows stand behind it: the four sizes stand on the line of "Interface text size"; the heading of "Zone walls" is the button that opens its rows, closed, with the switch on its line', () => {
     const headOf = (id: string) => document.querySelector(`[data-settings-part="${id}"]`)!.firstElementChild!
-    expect(SETTINGS_PARTS.filter((part) => part.Beside || part.folds).map((part) => part.title)).toEqual(['Marker on what is selected', 'Zone walls', 'Start and end flags', 'Layer names when sheets are hidden', 'In 3D, a layer sheet fits', 'In 3D, the arch of a loop is', 'Card of a shape', 'Typing on the drawing', 'Interface text size', 'Text size on lines in this drawing', 'Text size on shapes in this drawing', 'Drawing look', 'The agent’s voice'])
+    expect(SETTINGS_PARTS.filter((part) => part.Beside || part.folds).map((part) => part.title)).toEqual(['Mouse and track pad', 'Marker on what is selected', 'Zone walls', 'Start and end flags', 'Layer names when sheets are hidden', 'A layer sheet fits', 'The arch of a loop is', 'Card of a shape', 'Typing on the drawing', 'Interface text size', 'Text size on lines', 'Text size on shapes', 'Drawing look', 'The agent’s voice'])
     for (const { id, title } of SETTINGS_PARTS.filter((part) => !part.Beside && !part.folds)) expect(headOf(id).outerHTML, id).toBe(`<h3 class="settings__part-head">${title}</h3>`)
     const line = headOf('textSize')
     expect([line.className, line.firstElementChild?.tagName, line.firstElementChild?.textContent, line.querySelectorAll('[role="radio"]').length]).toEqual(['settings__part-line', 'H3', 'Interface text size', 4])
@@ -119,10 +121,10 @@ describe('the tabs', () => {
     expect([...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')].map((panel) => [panel.hidden, panel.querySelectorAll('[data-settings-part]').length])).toEqual([[false, 3], [true, 9], [true, 3], [true, 1]])
   })
 
-  it('the Right key on the strip shows "Look" with its nine parts, the marker first, and the two headings that hold five of them, and keeps the keyboard on the strip; Left and Right go round at the ends', () => {
+  it('the Right key on the strip shows "Look" with its nine parts, the marker first, and the two headings that hold six of them, and keeps the keyboard on the strip; Left and Right go round at the ends', () => {
     act(() => tabs()[0].focus())
     key('ArrowRight')
-    expect(showing()).toEqual({ tab: 'Look', parts: ['Marker on what is selected', 'Zone walls', 'Start and end flags', 'In the 3D view', 'Layer names when sheets are hidden', 'In 3D, a layer sheet fits', 'In 3D, the arch of a loop is', 'Text sizes in this drawing', 'Text size on lines in this drawing', 'Text size on shapes in this drawing', 'Drawing look'] })
+    expect(showing()).toEqual({ tab: 'Look', parts: ['Marker on what is selected', 'Zone walls', 'Start and end flags', '3D view', 'Layer names when sheets are hidden', 'A layer sheet fits', 'The arch of a loop is', 'This drawing', 'Drawing look', 'Text size on shapes', 'Text size on lines'] })
     expect(document.activeElement).toBe(tabs()[1])
     key('ArrowRight')
     expect(showing()).toEqual({ tab: 'Agent', parts: ['Connections', 'The agent’s voice', 'Agent’s style guide'] })
@@ -149,7 +151,7 @@ describe('the tabs', () => {
 const endOf = (tab: string) => document.querySelectorAll('[role="tabpanel"]')[tabs().findIndex((one) => one.textContent === tab)]?.lastElementChild
 
 /** The two headings of "Look" that hold parts, top to bottom. */
-const HEADINGS = ['In the 3D view', 'Text sizes in this drawing']
+const HEADINGS = ['3D view', 'This drawing']
 /** The line of such a heading: the button that opens and closes the parts behind it. */
 const heading = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.settings__part-head > button')].find((line) => line.textContent === name)!
 /** What stands behind such a heading: its parts, shown or hidden. */
@@ -179,45 +181,55 @@ describe('the tab "Look"', () => {
     expect(endOf('Look')?.textContent).toBe('A drawing’s canvas, grid and icon set are in Properties, with nothing selected.')
   })
 
-  it('shows six lines as Settings opens, the marker first: the two headings that hold parts are buttons that say that their parts are closed, and the five parts behind them are in the page and hidden', () => {
+  it('shows five lines as Settings opens, the marker first: the two headings that hold parts are buttons that say that their parts are closed, and the six parts behind them are in the page and hidden', () => {
     showLook()
-    expect(linesThatShow()).toEqual(['Marker on what is selected', 'Zone walls', 'Start and end flags', 'In the 3D view', 'Text sizes in this drawing', 'Drawing look'])
+    expect(linesThatShow()).toEqual(['Marker on what is selected', 'Zone walls', 'Start and end flags', '3D view', 'This drawing'])
     expect(HEADINGS.map((name) => [heading(name).tagName, heading(name).parentElement?.tagName, heading(name).getAttribute('aria-expanded'), heading(name).parentElement?.parentElement?.children.length])).toEqual([['BUTTON', 'H3', 'false', 1], ['BUTTON', 'H3', 'false', 1]])
-    expect(HEADINGS.map((name) => [...behind(name).querySelectorAll<HTMLElement>('[data-settings-part]')].map((part) => part.dataset.settingsPart))).toEqual([['layerNames', 'sheetFit', 'loopArch'], ['lineTextSize', 'shapeTextSize']])
+    expect(HEADINGS.map((name) => [...behind(name).querySelectorAll<HTMLElement>('[data-settings-part]')].map((part) => part.dataset.settingsPart))).toEqual([['layerNames', 'sheetFit', 'loopArch'], ['drawingLook', 'shapeTextSize', 'lineTextSize']])
     expect(HEADINGS.map((name) => behind(name).hidden)).toEqual([true, true])
+  })
+
+  it('“This drawing” begins with the sentence that says where its three are kept and how a change is taken back, then the drawing look and the two text sizes; “3D view” begins with its first part and no heading behind it says “3D” again; nothing behind either heading folds', () => {
+    showLook()
+    const [sentence, ...parts] = [...behind('This drawing').children]
+    expect([sentence.tagName, sentence.textContent]).toEqual(['P', SAVED_WITH_THE_DRAWING])
+    expect(parts.map((part) => part.getAttribute('data-settings-part'))).toEqual(['drawingLook', 'shapeTextSize', 'lineTextSize'])
+    expect([...behind('3D view').children].map((part) => part.getAttribute('data-settings-part'))).toEqual(['layerNames', 'sheetFit', 'loopArch'])
+    expect([...behind('3D view').querySelectorAll('.settings__part-head')].filter((head) => head.textContent?.includes('3D'))).toEqual([])
+    expect(HEADINGS.flatMap((name) => [...behind(name).querySelectorAll('[aria-expanded]')])).toEqual([])
   })
 
   it('a press on a heading shows the parts behind it and a second press hides them, and the other heading stays as it is', () => {
     showLook()
-    press(heading('In the 3D view'))
+    press(heading('3D view'))
     expect(HEADINGS.map((name) => [heading(name).getAttribute('aria-expanded'), behind(name).hidden])).toEqual([['true', false], ['false', true]])
-    expect(linesThatShow()).toEqual(['Marker on what is selected', 'Zone walls', 'Start and end flags', 'In the 3D view', 'Layer names when sheets are hidden', 'In 3D, a layer sheet fits', 'In 3D, the arch of a loop is', 'Text sizes in this drawing', 'Drawing look'])
-    press(heading('Text sizes in this drawing'))
+    expect(linesThatShow()).toEqual(['Marker on what is selected', 'Zone walls', 'Start and end flags', '3D view', 'Layer names when sheets are hidden', 'A layer sheet fits', 'The arch of a loop is', 'This drawing'])
+    press(heading('This drawing'))
     expect(HEADINGS.map((name) => behind(name).hidden)).toEqual([false, false])
-    press(heading('In the 3D view'))
+    press(heading('3D view'))
     expect(HEADINGS.map((name) => [heading(name).getAttribute('aria-expanded'), behind(name).hidden])).toEqual([['false', true], ['true', false]])
   })
 
   it('a heading that is closed while one of its parts holds the keyboard takes the keyboard', () => {
     showLook()
-    press(heading('Text sizes in this drawing'))
-    const field = behind('Text sizes in this drawing').querySelector<HTMLInputElement>('[data-settings-part="shapeTextSize"] input')!
+    press(heading('This drawing'))
+    const field = behind('This drawing').querySelector<HTMLInputElement>('[data-settings-part="shapeTextSize"] input')!
     act(() => field.focus())
     expect(document.activeElement).toBe(field)
-    press(heading('Text sizes in this drawing'))
-    expect(document.activeElement).toBe(heading('Text sizes in this drawing'))
+    press(heading('This drawing'))
+    expect(document.activeElement).toBe(heading('This drawing'))
   })
 
   it('"Reset to defaults" brings back a choice that stands behind a closed heading: the reset is not greyed, a press brings the choice back and says so', () => {
     act(() => chooseLoopArch('wayBack'))
     showLook()
-    expect(behind('In the 3D view').hidden).toBe(true)
+    expect(behind('3D view').hidden).toBe(true)
     expect(button('Reset to defaults').getAttribute('aria-disabled')).toBeNull()
     press(button('Reset to defaults'))
     expect(loopArchAtDefault()).toBe(true)
     expect(beside()).toBe('The defaults are back.')
     expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
-    expect(behind('In the 3D view').hidden).toBe(true)
+    expect(behind('3D view').hidden).toBe(true)
   })
 
   it('asked to open at a part that stands behind a heading, Settings opens on "Look" with that heading open, the other closed, and the keyboard on the part', () => {
@@ -267,15 +279,62 @@ describe('the three rows', () => {
   })
 })
 
-/** The line that folds what never changes, and the rows behind it. */
-const same = () => document.querySelector<HTMLButtonElement>('[data-settings-part="pointer"] .settings-fold__line')!
-const sameRows = () => document.getElementById(same().getAttribute('aria-controls')!)!
+/** The heading of the part of the mouse, which is the line of its fold. */
+const MOUSE = 'Mouse and track pad'
+
+describe('the part "Mouse and track pad"', () => {
+  // What a row here asked for is not left to the rows after it.
+  afterEach(() => forgetAskedPart())
+
+  it('is closed at a plain opening: its heading is the button of a fold that says so, and its three rows, their picture, the row of scrolling and what never changes are in the page and hidden', () => {
+    expect([heading(MOUSE).parentElement?.tagName, heading(MOUSE).getAttribute('aria-expanded'), behind(MOUSE).hidden]).toEqual(['H3', 'false', true])
+    expect(['.settings__row', '.settings__gesture-strip', '.settings__flag-row', '.settings__fixed'].map((held) => behind(MOUSE).querySelectorAll(held).length)).toEqual([3, 1, 1, 1])
+  })
+
+  it('a press on its heading shows what stands behind it and a second press hides it', () => {
+    press(heading(MOUSE))
+    expect([heading(MOUSE).getAttribute('aria-expanded'), behind(MOUSE).hidden]).toEqual(['true', false])
+    press(heading(MOUSE))
+    expect([heading(MOUSE).getAttribute('aria-expanded'), behind(MOUSE).hidden]).toEqual(['false', true])
+  })
+
+  it('asked for, Settings opens on "General" with the part open and the keyboard on its heading’s line', () => {
+    act(() => useUI.getState().openDialog(null))
+    act(() => openSettingsAt(POINTER_PART))
+    expect(showing().tab).toBe('General')
+    expect([heading(MOUSE).getAttribute('aria-expanded'), behind(MOUSE).hidden]).toEqual(['true', false])
+    expect(document.activeElement).toBe(heading(MOUSE))
+  })
+
+  it('closed while one of its rows holds the keyboard, its line takes the keyboard', () => {
+    press(heading(MOUSE))
+    const [firstRow] = tabbables(behind(MOUSE))
+    act(() => firstRow.focus())
+    expect(document.activeElement).toBe(firstRow)
+    press(heading(MOUSE))
+    expect(document.activeElement).toBe(heading(MOUSE))
+  })
+
+  it('opened by hand it stays open while another tab shows, and is closed again when Settings opens anew', () => {
+    press(heading(MOUSE))
+    act(() => tabs()[0].focus())
+    key('ArrowRight')
+    key('ArrowLeft')
+    expect([showing().tab, behind(MOUSE).hidden]).toEqual(['General', false])
+    act(() => useUI.getState().openDialog(null))
+    act(() => useUI.getState().openDialog('settings'))
+    expect([heading(MOUSE).getAttribute('aria-expanded'), behind(MOUSE).hidden]).toEqual(['false', true])
+  })
+})
+
+/** The words over what never changes, among the rows of the mouse. */
+const sameHead = () => behind(MOUSE).querySelector<HTMLElement>('.settings__fixed-head')!
 
 describe('what never changes', () => {
-  it('stands behind the fold “Always the same”, closed as Settings opens, as eight plain lines that are in the page: zoom, the track pad, the right click, the old ways, the flat view; a press opens it', () => {
-    expect(same().textContent).toBe('Always the same')
-    expect([same().getAttribute('aria-expanded'), sameRows().hidden]).toEqual(['false', true])
-    expect([...sameRows().querySelectorAll('.settings__fixed li')].map((item) => item.textContent)).toEqual([
+  it('stands under the words “Always the same” as eight plain lines: zoom, the track pad, the right click, the old ways, the flat view; no fold stands among the rows of the mouse, so it shows whenever they do', () => {
+    expect([sameHead().tagName, sameHead().textContent, sameHead().nextElementSibling?.className]).toEqual(['H4', 'Always the same', 'settings__fixed'])
+    expect(behind(MOUSE).querySelector('.settings-fold__line, .settings-fold__rows')).toBeNull()
+    expect([...sameHead().nextElementSibling!.querySelectorAll('li')].map((item) => item.textContent)).toEqual([
       'A pinch zooms.',
       'Ctrl + scroll zooms.',
       'Shift + scroll pans; a mouse wheel pans sideways.',
@@ -285,8 +344,6 @@ describe('what never changes', () => {
       'The Hand tool pans.',
       'The flat view never turns: a gesture that rotates pans there.',
     ])
-    press(same())
-    expect([same().getAttribute('aria-expanded'), sameRows().hidden]).toEqual(['true', false])
   })
 })
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { NOT_READ } from './bound'
 import type { ThreatCheck, ThreatRow } from './check'
 import type { CrossingFlow } from './crossingSaid'
-import { threatCheckLines } from './text'
+import { INSIDE_LISTED, threatCheckLines } from './text'
 import { THREAT_PARTS, threatModelCut } from './told'
 import type { ThreatModelTold } from './told'
 
@@ -84,11 +84,22 @@ describe('the answer about a threat model, cut for a reader with little room', (
     expect(threatModelCut(whole, { most: 40, letters: 1 })).toBe(withBody(whole, [CUT(3, 3)]))
   })
 
+  /** Every way in which the answer is cut. */
+  const CUTS = [{ most: 40, letters: 1 }, { most: 1 }, { most: 40, only: 'crossings' }, { most: 40, only: 'findings' }] as const
+
   it('keeps the line of the levels of trust with what was read, however the answer is cut', () => {
     const whole = told(3, 3, 0, { levels: ['"Outside"', '"Inside"'] })
     const head = whole.text.split('\n').slice(0, HEAD + 1)
     expect(head[HEAD]).toMatch(/^Levels of trust, from the least trusted \w+: "Outside" and "Inside"\.$/)
-    for (const cut of [{ most: 40, letters: 1 }, { most: 1 }, { most: 40, only: 'crossings' }, { most: 40, only: 'findings' }] as const) expect(threatModelCut(whole, cut).split('\n').slice(0, HEAD + 1)).toEqual(head)
+    for (const cut of CUTS) expect(threatModelCut(whole, cut).split('\n').slice(0, HEAD + 1)).toEqual(head)
+  })
+
+  it('keeps the lines of the levels of the diagrams inside shapes with what was read, however the answer is cut', () => {
+    const levelsInside = Array.from({ length: INSIDE_LISTED + 1 }, (_, at) => ({ diagramId: `g${at}`, diagram: `"g${at}"`, levels: ['"Shop"', '"Vault"'] }))
+    const whole = told(3, 3, 0, { levels: ['"Outside"', '"Inside"'], levelsInside })
+    const head = whole.text.split('\n').slice(0, HEAD + 1 + INSIDE_LISTED + 1)
+    expect(head.at(-1)).toBe('1 more diagram inside a shape shows levels of trust.')
+    for (const cut of CUTS) expect(threatModelCut(whole, cut).split('\n').slice(0, head.length)).toEqual(head)
   })
 
   it('says that there is nothing to look at only where no row is left out', () => {

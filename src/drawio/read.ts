@@ -141,6 +141,12 @@ function mermaidOf(value: Held): string | null {
   }
 }
 
+/** A Mermaid text that a cell of a page carries, and that cell. */
+export interface MermaidKept {
+  cell: Cell
+  text: string
+}
+
 const NOTHING_READ: Read = { text: '', whole: true }
 
 /** What is read of a label or a style: its first `most` bytes at the most, back to a whole character; nothing where its bytes are no UTF-8. */
@@ -243,15 +249,16 @@ export class Reading implements XmlListener {
   }
 
   /**
-   * The Mermaid texts that the cells of the page in hand carry, in the order of the file. They are read here, of
-   * the values that the page holds as bytes: so of the cells that are kept, and within what a page may hold.
+   * The Mermaid texts that the cells of the page in hand carry, each with its cell, in the order of the file. They
+   * are read here, of the values that the page holds as bytes: so of the cells that are kept, and within what a
+   * page may hold.
    */
-  mermaidTexts(): string[] {
-    const texts: string[] = []
-    for (const values of this.values.values()) {
+  mermaidTexts(): MermaidKept[] {
+    const texts: MermaidKept[] = []
+    for (const [cell, values] of this.values) {
       const kept = values.get(MERMAID)
       const text = kept ? mermaidOf(kept) : null
-      if (text !== null) texts.push(text)
+      if (text !== null) texts.push({ cell, text })
     }
     return texts
   }

@@ -201,6 +201,24 @@ describe('the keyboard’s reach (Tab, the arrow keys, "Select all") with the st
     expect(edgeUnderFloor(doc, doc.edges.e_mid)).toBe(false)
   })
 
+  it('asks the heights of the layers for the whole walk, and not once a shape, on a drawing of 20,000 shapes', () => {
+    // A list of shapes that can be written in place: there every asking of the heights reads each shape's layer again.
+    const doc = sample()
+    doc.layers[1].solid = 1
+    let reads = 0
+    for (let at = 0; at < 20_000; at++) {
+      const id = `more_${at}`
+      doc.nodes[id] = createNode({ id, layerId: at % 2 === 0 ? 'base' : 'top' })
+    }
+    const { layerId } = doc.nodes.low_a
+    Object.defineProperty(doc.nodes.low_a, 'layerId', { get: () => (reads++, layerId), enumerable: true })
+    useDoc.setState({ doc })
+    reads = 0
+    expect(nodes()).toHaveLength(2 + 1 + 10_000)
+    // Once a shape would be over 20,000 readings of this one shape's layer.
+    expect(reads).toBeLessThan(10)
+  })
+
   it('with the sheets switched off, in the flat view, and with the floor hidden, everything is reached again', () => {
     makeSolid('mid', 1)
     useDoc.getState().updateSettings({ showLayerPlanes: false })

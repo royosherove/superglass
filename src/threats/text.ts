@@ -1,7 +1,6 @@
 import { quoted } from '../api/labelSaid'
-import type { ThreatCheck, ThreatRow } from './check'
+import type { LevelsRead, ThreatCheck, ThreatRow } from './check'
 import { LEAST_TRUSTED_ON_TOP } from './crossings'
-import { LEVELS_NAMED } from './rules/skips'
 
 /**
  * The list of what a threat model shows, as plain lines: the one writer for every place that says the list as
@@ -12,6 +11,12 @@ import { LEVELS_NAMED } from './rules/skips'
 
 /** The most trust boundaries the second line names. */
 export const BOUNDARIES_LISTED = 20
+
+/** The most levels of trust that one sentence names: the line of the levels, and the levels that a flow passes. */
+export const LEVELS_NAMED = 6
+
+/** The most diagrams inside a shape whose levels the list names, each on a line of its own. */
+export const INSIDE_LISTED = 3
 
 const GROUPS: readonly { level: ThreatRow['level']; heading: string }[] = [
   { level: 'warning', heading: 'Worth fixing' },
@@ -44,9 +49,19 @@ export function listedBy<Thing>(things: readonly Thing[], name: (thing: Thing) =
 /** How many entries a list leaves out: "3 more rows are not listed.", and with no "more" where it lists none. */
 const notListed = (count: number, listed: number, one: string, several: string): string => `${count} ${listed === 0 ? '' : 'more '}${count === 1 ? one : several} not listed.`
 
-/** The line of the levels of trust, where the answer names some, for every place that says it: from the least trusted one on, `LEVELS_NAMED` at the most and a count of the rest. */
-export function levelsLines({ levels, levelsUnlisted }: ThreatCheck['read']): string[] {
-  return levels === undefined ? [] : [`Levels of trust, from the least trusted ${LEAST_TRUSTED_ON_TOP ? 'down' : 'up'}: ${listed(levels, LEVELS_NAMED, levelsUnlisted)}.`]
+/**
+ * The lines of the levels of trust, where the answer names some, for every place that says them: one for the
+ * main diagram, then one for each diagram inside a shape, `INSIDE_LISTED` at the most and a count of the rest.
+ * A line names its levels from the least trusted one on, `LEVELS_NAMED` at the most and a count of the rest.
+ */
+export function levelsLines({ levels, levelsUnlisted, levelsInside = [], levelsInsideUnlisted = 0 }: ThreatCheck['read']): string[] {
+  const line = (where: string, { levels, levelsUnlisted }: LevelsRead): string => `Levels of trust${where}, from the least trusted ${LEAST_TRUSTED_ON_TOP ? 'down' : 'up'}: ${listed(levels, LEVELS_NAMED, levelsUnlisted)}.`
+  const more = levelsInside.length + levelsInsideUnlisted - INSIDE_LISTED
+  return [
+    ...(levels === undefined ? [] : [line('', { levels, levelsUnlisted })]),
+    ...levelsInside.slice(0, INSIDE_LISTED).map((inside) => line(` in the diagram ${inside.diagram}`, inside)),
+    ...(more > 0 ? [`${counted(more, 'more diagram inside a shape shows', 'more diagrams inside a shape show')} levels of trust.`] : []),
+  ]
 }
 
 /** With `cut`, that one line stands before the last for what both lists leave out, and no count stands under a list. */

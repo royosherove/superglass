@@ -44,6 +44,15 @@ import type { LineRamp } from './layout'
  *     fragment: the wedge is filled and the triangle drawn, each once, on a solid, a dashed and a dotted line
  *     alike. This correction is laid only on a material that carries the define: every other line is handed
  *     the shader it is handed without it.
+ *  8. Two lines on request. A connector that means trust is two lines side by side (look.ts, `TWO_LINES`): the
+ *     one line, drawn as wide as the pair, with its middle left out. The gap is a share of the width in a uniform
+ *     (`setTwoLines`); at 0 the line is whole. The pieces of a line overlap at every bend, and a middle that each
+ *     piece simply left out of itself would leave the end of one piece lying across the gap of the next. So each
+ *     piece is told where the piece before it began and where the piece after it ends (`setPiecesBefore`,
+ *     `setPiecesAfter`), and draws a fragment only where it is its own: nothing past its end, behind its start
+ *     the wedge that the piece before gave up, and in its own stretch only where neither neighbour passes
+ *     nearer. Round a bend the outer line goes round outside and the inner one inside, each fragment is drawn
+ *     once, and the two lines end open. This correction is laid only on a material that carries its define.
  *
  * All of these are text replacements on the library's shader. Should a future version word its shader
  * differently, a correction that no longer fits is simply left out and the lines fall back to the stock look.
@@ -241,6 +250,75 @@ const DASHED_JOINTS = /* glsl */ `
 const HARD_OR_SOFT = /#ifdef USE_ALPHA_TO_COVERAGE/g
 const SOFT_UNDER_RAMP = `#if defined( USE_ALPHA_TO_COVERAGE ) || defined( ${RAMP} )`
 
+/** The define a line that is drawn as two carries (correction 8), and the attribute that tells each piece where the piece after it ends. */
+const TWO = 'EDGE_TWO'
+const AFTER = 'edgeAfter'
+const AFTER_DECLARED = /* glsl */ `
+attribute vec3 ${AFTER};
+varying vec3 vEdgeAfter;
+`
+const AFTER_PASSED = `vEdgeAfter = ( modelViewMatrix * vec4( ${AFTER}, 1.0 ) ).xyz;`
+
+/**
+ * Whose a fragment of a pair is. `edgeOff` says how far the line of sight through the fragment passes from a
+ * piece and where along the piece it is nearest (0 at its start, 1 at its end). A piece gives up what lies past
+ * its own end. Behind its start it keeps what the piece before it gave up: the wedge on the outer side of the
+ * bend between the two (and nothing at the start of the line, where the piece before is the line run on
+ * backwards). In its own stretch it draws where neither neighbour passes nearer, so on the inner side of a
+ * bend, where two pieces lie on one another, neither draws across the gap of the other. A piece that is seen
+ * end-on (one that rises between two layers, from above) draws nothing and takes nothing from its neighbours.
+ */
+const TWO_OURS = /* glsl */ `
+#ifdef WORLD_UNITS
+	varying vec3 vEdgeBefore;
+	varying vec3 vEdgeAfter;
+	vec2 edgeOff( vec3 from, vec3 to, vec3 eye, vec3 sight ) {
+		// A piece seen exactly end-on has no nearest point (the stock question divides by nought): it is far from every fragment.
+		vec3 along = normalize( to - from );
+		vec3 look = normalize( sight - eye );
+		if ( abs( dot( along, look ) ) > 0.999999 ) return vec2( 1e9, 0.5 );
+		vec2 near = closestLineToLine( from, to, eye, sight );
+		return vec2( length( from + ( to - from ) * near.x - mix( eye, sight, near.y ) ), near.x );
+	}
+	bool edgeTwoOurs( vec2 own, vec3 eye, vec3 sight ) {
+		if ( own.y >= 1.0 ) return false;
+		vec2 before = edgeOff( vEdgeBefore, worldStart, eye, sight );
+		if ( own.y <= 0.0 ) return before.y > 1.0 - 1e-4;
+		// Where two pieces are as near as each other both draw: a seam would show the page through a line.
+		float tie = 0.01 * linewidth;
+		return before.x >= own.x - tie && edgeOff( worldEnd, vEdgeAfter, eye, sight ).x >= own.x - tie;
+	}
+#endif
+`
+/**
+ * The two lines, where the alpha is final: of what is the piece's own, the ring between half the gap and half
+ * the width, both rims soft over a pixel (`edgePixel`, as the dots: a derivative is wrong where pieces meet).
+ * The line of sight is the one correction 7 asks along.
+ */
+const TWO_GAP = /* glsl */ `
+#ifdef WORLD_UNITS
+	if ( edgeTwo > 0.0 ) {
+		vec3 edgeEye = isOrthographic ? vec3( worldPos.xy, 0.0 ) : vec3( 0.0, 0.0, 0.0 );
+		vec3 edgeSight = isOrthographic ? vec3( worldPos.xy, - 1e5 ) : normalize( worldPos.xyz ) * 1e5;
+		vec2 edgeOwn = edgeOff( worldStart, worldEnd, edgeEye, edgeSight );
+		float edgeIn = 0.0;
+		if ( edgeTwoOurs( edgeOwn, edgeEye, edgeSight ) ) {
+			float edgePx = max( edgePixel, 1e-6 );
+			edgeIn = clamp( 0.5 + ( 0.5 * linewidth - edgeOwn.x ) / edgePx, 0.0, 1.0 ) * clamp( 0.5 + ( edgeOwn.x - 0.5 * edgeTwo * linewidth ) / edgePx, 0.0, 1.0 );
+		}
+		#ifdef USE_ALPHA_TO_COVERAGE
+			#ifdef USE_DASH
+				alpha *= edgeIn;
+			#else
+				alpha = edgeIn;
+			#endif
+		#else
+			if ( edgeIn < 0.5 ) discard;
+		#endif
+	}
+#endif
+`
+
 /** One correction: every place it touches in the stock vertex shader, and what goes there instead. */
 type Correction = Array<[find: RegExp, replacement: string]>
 
@@ -336,6 +414,27 @@ export function patchRamp({ vertexShader, fragmentShader }: LineShaders): LineSh
   }
 }
 
+/**
+ * Correction 8 on the two shaders of a line, the other corrections applied: both with the middle that can be
+ * left out, or both as they came where the library no longer words one of its places as we know it. The
+ * connector is then one line, as every other.
+ */
+export function patchTwoLines({ vertexShader, fragmentShader }: LineShaders): LineShaders {
+  const fits =
+    [vertexShader, fragmentShader].every((source) => MAIN.test(source)) && VERTEX_BEGINS.test(vertexShader) && COLOUR.test(fragmentShader) && NEAREST.test(fragmentShader)
+  if (!fits) return { vertexShader, fragmentShader }
+  return {
+    vertexShader: vertexShader
+      .replace(JOIN_REACH, JOIN_REACH_UNDER_RAMP)
+      .replace(MAIN, `${BEFORE_DECLARED}${AFTER_DECLARED}\nvoid main()`)
+      .replace(VERTEX_BEGINS, (statement) => `${BEFORE_PASSED}\n\t\t\t\t\t${AFTER_PASSED}\n\t\t\t\t\t${statement}`),
+    fragmentShader: fragmentShader
+      .replace(MAIN, `uniform float edgeTwo;\n${TWO_OURS}\nvoid main()`)
+      .replace(JOINT_ENDS, (ends) => `( edgeTwo <= 0.0 && ${ends} )`)
+      .replace(COLOUR, (declaration) => `${TWO_GAP}\n${declaration}`),
+  }
+}
+
 const TUNED = 'arch3dEdgeLine'
 
 /** Applies the corrections above to a line's material. Safe to call again on the same material. */
@@ -349,6 +448,8 @@ export function tuneLineMaterial(material: EdgeLineMaterial): void {
     shader.fragmentShader = patchFragmentShader(shader.fragmentShader)
     // Only a line that fades along its length: every other line compiles the very text it always did.
     if (RAMP in this.defines) Object.assign(shader, patchRamp(shader))
+    // And only a line that is drawn as two.
+    if (TWO in this.defines) Object.assign(shader, patchTwoLines(shader))
   }
   // Programs are shared between materials with the same key: keep these apart from untouched fat lines.
   material.customProgramCacheKey = () => TUNED
@@ -369,7 +470,28 @@ export function setChevrons(material: EdgeLineMaterial, slant: number): void {
   if (uniform) uniform.value = Number.isFinite(slant) ? slant : 0
 }
 
-/** Tells the material how much of the world one screen pixel covers at the line, for soft-edged dots. */
+/**
+ * Draws the line as two with the page between them (correction 8): `gap` is the share of the line's width that
+ * its middle leaves out, 0 for a whole line that may open again, null for a line that is one line and no more.
+ * A define, as the ramp is: the material is compiled again only when a line becomes two or one, and every line
+ * that never was two has the shader, the defines and the uniforms it always had. The gap is a uniform.
+ */
+export function setTwoLines(material: EdgeLineMaterial, gap: number | null): void {
+  const has = TWO in material.defines
+  if (has !== (gap !== null)) {
+    if (gap !== null) {
+      material.defines[TWO] = ''
+      material.uniforms.edgeTwo = { value: 0 }
+    } else {
+      delete material.defines[TWO]
+      delete material.uniforms.edgeTwo
+    }
+    material.needsUpdate = true
+  }
+  if (gap !== null) material.uniforms.edgeTwo.value = gap > 0 ? Math.min(gap, 1) : 0
+}
+
+/** Tells the material how much of the world one screen pixel covers at the line, for soft-edged dots and the rims of two lines. */
 export function setPixelSize(material: EdgeLineMaterial, worldPerPixel: number): void {
   const uniform = material.uniforms.edgePixel
   if (uniform) uniform.value = worldPerPixel
@@ -456,4 +578,21 @@ export function setPiecesBefore(geometry: BufferGeometry, points: readonly LineP
     before.set(joined ? points[2 * piece - 2] : from.map((value, axis) => 2 * value - to[axis]), piece * 3)
   }
   geometry.setAttribute(BEFORE, new InstancedBufferAttribute(before, 3))
+}
+
+/**
+ * Tells each piece of a line that is drawn as two where the piece after it ends (correction 8), as
+ * `setPiecesBefore` tells it where the piece before it began. A piece that ends where no other begins (the
+ * last, and the one before the gap of a text) is told the point straight past its own end.
+ */
+export function setPiecesAfter(geometry: BufferGeometry, points: readonly LinePoint[]): void {
+  const pieces = Math.floor(points.length / 2)
+  const after = new Float32Array(pieces * 3)
+  for (let piece = 0; piece < pieces; piece++) {
+    const from = points[2 * piece]
+    const to = points[2 * piece + 1]
+    const joined = piece + 1 < pieces && points[2 * piece + 2].every((value, axis) => value === to[axis])
+    after.set(joined ? points[2 * piece + 3] : to.map((value, axis) => 2 * value - from[axis]), piece * 3)
+  }
+  geometry.setAttribute(AFTER, new InstancedBufferAttribute(after, 3))
 }

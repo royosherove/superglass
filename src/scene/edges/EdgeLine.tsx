@@ -8,10 +8,10 @@ import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow, fadeRamp, layOnce, STEPPE
 import type { EdgeFade } from './fade'
 import { glowPaint, glowWidth, haloPaint, haloStrength, haloWidth, paintGlow, paintHalo, tuneHaloMaterial } from './glow'
 import type { LineRamp } from './layout'
-import { setChevrons, setPiecesBefore, setPixelSize, setRamp, setRoundDots, setSquareJoints, tuneLineMaterial } from './lineMaterial'
+import { setChevrons, setPiecesAfter, setPiecesBefore, setPixelSize, setRamp, setRoundDots, setSquareJoints, setTwoLines, tuneLineMaterial } from './lineMaterial'
 import type { EdgeLineMaterial, EdgeLineObject } from './lineMaterial'
-import { drawnDashes, TIE_BAR, TIE_CHEVRON, TIE_DOT, TIE_HEAD, TIE_PX, tieDashes, tieEndRoom, tieWidth } from './look'
-import type { DashPattern } from './look'
+import { drawnDashes, TIE_BAR, TIE_CHEVRON, TIE_DOT, TIE_HEAD, TIE_PX, tieDashes, tieEndRoom, tieWidth, twoLinesNow } from './look'
+import type { DashPattern, TwoLines } from './look'
 import { legsOfWay, linesGlow, noteTieLegs, shortLastLeg } from './run'
 import type { EdgeTie } from './run'
 import { worldPerPixel } from './screen'
@@ -106,6 +106,12 @@ export interface EdgeLineProps {
   ramp?: LineRamp | null
   /** How far into its dash pattern the line begins (layout.ts): at its beginning unless told. */
   dashOffset?: number
+  /**
+   * The pair this line is drawn as (look.ts, `twoLines`): a connector that means trust. `width` is then the width
+   * it has as one line, which it is again where the pair would be too narrow on the screen to read as two.
+   * Absent or null, as for every other line: one line. A line that fades along its length is one line too.
+   */
+  two?: TwoLines | null
 }
 
 function noRaycast(): null {
@@ -637,6 +643,7 @@ export function EdgeLine({
   tie,
   ramp = null,
   dashOffset = 0,
+  two = null,
 }: EdgeLineProps) {
   const line = useRef<EdgeLineObject>(null)
   const haloLine = useRef<EdgeLineObject>(null)
@@ -667,11 +674,21 @@ export function EdgeLine({
 
   // A line that fades along its length draws every fragment at its bends once (lineMaterial.ts, correction 7):
   // each piece is told where the one before it began. drei makes the geometry anew whenever the points change.
+  // A line that is drawn as two keeps its gap open round a bend (correction 8): each piece is told that, and
+  // where the one after it ends.
   const fading = ramp !== null
+  const pair = fading ? null : two
+  const paired = pair !== null
   useLayoutEffect(() => {
     const geometry = line.current?.geometry
-    if (geometry && fading) setPiecesBefore(geometry, points)
-  }, [points, fading])
+    if (!geometry) return
+    if (fading || paired) setPiecesBefore(geometry, points)
+    if (paired) setPiecesAfter(geometry, points)
+  }, [points, fading, paired])
+  useLayoutEffect(() => {
+    const material = line.current?.material
+    if (material) setTwoLines(material, paired ? 0 : null)
+  }, [paired])
 
   // The halo is as wide under a parallel camera and as deep as its line (lineMaterial.ts), and laid down rather
   // than blended (glow.ts). Not drawn until a frame has said how strong it is.
@@ -712,9 +729,17 @@ export function EdgeLine({
     const lit = glow()
     if (!paintTint(object.material, paint.base, tint())) paintGlow(object.material, paint, lit)
     const pixel = worldPerPixel(camera, size.height, anchor)
-    const resting = Math.max(width, least * pixel)
+    const one = Math.max(width, least * pixel)
+    // Two lines are one line as wide as the pair with its middle left out; lit, the gap grows with the line.
+    const pairNow = pair && twoLinesNow(pair, one, pixel)
+    const resting = pairNow ? pairNow.width : one
     const shown = glowWidth(resting, lit)
     object.material.linewidth = shown
+    if (pairNow) {
+      setTwoLines(object.material, pairNow.gap)
+      // Two rows of short marks, never rings: a dot is a disc only where the line is whole.
+      setRoundDots(object.material, round && pairNow.gap === 0)
+    }
     if (under) {
       // The halo is as faint as its connector. It takes the colour actually behind the scene, which an export
       // may have replaced; with no background at all (a transparent export) there is nothing to glow against.
@@ -728,9 +753,10 @@ export function EdgeLine({
         under.material.linewidth = haloWidth(shown, resting, pixel)
       }
     }
+    if (dash || pairNow) setPixelSize(object.material, pixel)
     if (!dash) return
-    setPixelSize(object.material, pixel)
-    const drawn = drawnDashes(dash, resting, shown)
+    // The marks of a pair are as long and as far apart as those of its one line.
+    const drawn = drawnDashes(dash, one, glowWidth(one, lit))
     object.material.dashSize = drawn.dash
     object.material.gapSize = drawn.gap
     object.material.dashOffset = dashOffset
@@ -738,7 +764,7 @@ export function EdgeLine({
 
   return (
     <>
-      {tie && <TieLine tie={tie} width={width} least={least} anchor={anchor} />}
+      {tie && <TieLine tie={tie} width={pair?.whole ?? width} least={least} anchor={anchor} />}
       {haloed && (
         <Line
           ref={haloLine}

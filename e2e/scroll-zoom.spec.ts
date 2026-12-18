@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import type { Scroll } from '../src/pointer/scroll.ts'
 import * as T from '../src/scene/stage/wheelDevices.ts'
 import type { SentWheel, WheelDevice, WheelWhere } from '../src/scene/stage/wheelDevices.ts'
-import { openApp, ui, viewAtRest } from './helpers.ts'
+import { openApp, openSettingsHeading, ui, viewAtRest } from './helpers.ts'
 
 /**
  * Scrolling over the diagram (a scroll up or down with the mouse on the diagram zooms in or out),
@@ -251,6 +251,7 @@ test('the choice by the row of Settings holds at the next scroll, is kept as a p
   const at = await open(page, T.ELSEWHERE)
   const give = async (name: string) => {
     await page.keyboard.press('ControlOrMeta+,')
+    await openSettingsHeading(page, 'Mouse and track pad')
     await page.getByRole('combobox', { name: 'Scrolling on the diagram' }).press('Enter')
     await page.getByRole('option', { name, exact: true }).click()
     await page.keyboard.press('Escape')

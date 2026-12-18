@@ -55,7 +55,7 @@ import type { Considered, DecisionState } from '../model/decisions'
 import { followDecisions } from '../model/decisionsFollow'
 import { contentOf, flattenToRoot, newSubDiagram, subDiagramNameFor } from '../model/diagrams'
 import { DIM_AUTO, DIM_LEVEL } from '../model/dimSetting'
-import { adoptChanges, BUILT_IN_SCENARIOS, connectDefaults, createWhatIf, DEFAULT_FACTORY_DOC, defaultLinkRole, edgeLookForRole, headsAsMade, kindsOf, relookDefaults, resolveEdgeFactory, resolveNodeFactory, scenarioIdFromOutside, WORK_KINDS, withoutRefs } from '../model/factory'
+import { adoptChanges, BUILT_IN_SCENARIOS, connectDefaults, createWhatIf, DEFAULT_FACTORY_DOC, defaultLinkRole, edgeLookForRole, edgeLookForRoleWithMeaning, headsAsMade, kindsOf, relookDefaults, resolveEdgeFactory, resolveNodeFactory, scenarioIdFromOutside, WORK_KINDS, withoutRefs } from '../model/factory'
 import { DEG2RAD, footprintBounds, footprintUnion, pointInFootprint, rotateLocal } from '../model/geometry'
 import { ACCOUNT_ID_MAX_LENGTH, accountIdOf, accountZoneConcepts, isAccountZone } from '../model/accountId'
 import { PatternWork } from '../model/labelPattern'
@@ -240,7 +240,7 @@ import type { BarSaid, LinksLeftOut } from './sankeySaid'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
 import { SIDES_WORK_AT_MOST, sidesNotChosen } from './reroute'
-import { layOneAtATime, looksOf, looksWentSaid, readOneAtATime, startsAgainOf, startsAgainRefused, startsAgainSaid, withNamesToSay } from './steps'
+import { layOneAtATime, looksOf, looksWentSaid, readOneAtATime, startsAgainOf, startsAgainRefused, startsAgainSaid, statesOfStepsSaid, withNamesToSay } from './steps'
 import { STARTS_AGAIN_FOR_AGENT, STARTS_AGAIN_MEANS } from './stepWords'
 import type { StepRef } from './steps'
 import { batchTooLong } from './tooLongSaid'
@@ -4152,14 +4152,15 @@ const connect: Handler = (c, f, scope) => {
   const flow = readConnectorFlow(f.object('flow'))
   const factoryFields = f.object('factory')
   const factory = readEdgeFactory(c, factoryFields)
-  // For a person who works in Basic a connector is drawn as it always was: one made with a role gets that
-  // role's look, once, and what the op says about the look itself wins (ai-factory-spec.md, 2.10).
   const role = factory?.role as LinkRole | undefined
-  const style = c.interface === 'factory' || role === undefined ? written : { ...edgeLookForRole(role), ...written }
   const waypoints = readWaypoints(c, f)
   const explain = readExplained(c, f, scope)
   const logic = readLogic(f)
   const means = readMeans(c, f, false)
+  // For a person who works in Basic a connector is drawn as it always was: one made with a role gets that
+  // role's look, once, and what the op says about the look itself wins (ai-factory-spec.md, 2.10). One that
+  // says what it means keeps the head at its end, which shows which way it reads.
+  const style = c.interface === 'factory' || role === undefined ? written : { ...(means ? edgeLookForRoleWithMeaning(role) : edgeLookForRole(role)), ...written }
   const amount = f.number('value', 0, SANKEY_LIMITS.amount)
   const back = f.boolean('back') ?? false
   if (from.id === to.id && from.kind === 'zone') c.fail(`"from" and "to" are the same zone (${nameShape(from)}). ${NO_LOOP_ON_A_ZONE}`)
@@ -6654,7 +6655,7 @@ function readSteps(c: Context, value: unknown, scope: Scope, inside: Inside, alo
         return shows.length > 0 ? shows : undefined
       },
       looks: (given) => {
-        if (!Array.isArray(given)) return c.fail(`"${field}.looks" must be a list of looks, like [{ "node": "Account A", "label": "A: closed", "style": { "fill": "#8a8f98" } }], not ${show(given)}.`)
+        if (!Array.isArray(given)) return c.fail(`"${field}.looks" must be a list of looks, like [{ "node": "Account A", "label": "A: closed", "state": "closed", "style": { "fill": "#8a8f98" } }], not ${show(given)}.`)
         if (given.length > MAX_LOOKS) c.fail(`"${field}.looks" holds ${given.length} looks; a step takes ${MAX_LOOKS} at most.`)
         const looks = given.map((look, i) => readLook(c, look, `${field}.looks[${i}]`, where, inside))
         return looks.length > 0 ? looks : undefined
@@ -7276,7 +7277,7 @@ const setScenario: Handler = (c, f, scope) => {
   // What was found in a diagram nobody named was written down with its diagram: the answer says which.
   for (const line of inside.say()) c.warn(line)
   // Camera marks of a movie whose step this operation took away are kept and not played: the answer ends with that (./movies.ts).
-  const say = [told, startsAgainSaid(c.doc, scenario.steps, startedAgain), steps || told ? marksOnGoneSteps(c.doc, scenario.id) : '', steps ? looksWentSaid(scenario.steps, looksWere) : ''].filter((sentence) => sentence).join(' ')
+  const say = [told, startsAgainSaid(c.doc, scenario.steps, startedAgain), steps || told ? marksOnGoneSteps(c.doc, scenario.id) : '', steps ? statesOfStepsSaid(scenario.steps) : '', steps ? looksWentSaid(scenario.steps, looksWere) : ''].filter((sentence) => sentence).join(' ')
   return { op: 'setScenario', id: scenario.id, created, ...(say ? { say } : {}) }
 }
 

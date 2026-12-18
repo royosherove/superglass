@@ -18,9 +18,19 @@ export const TAB_LOOK = 'Look'
 export const TAB_AGENT = 'Agent'
 export const TAB_PACKS = 'Icon packs'
 
-/** The two headings of the tab “Look” that hold parts behind them: the choices that are set once and then left (./tabs.ts). */
+/**
+ * The two headings of the tab “Look” that hold parts behind them: the choices that are set once and then left
+ * (./tabs.ts). Each says once what its parts share, so that no heading behind it says it again: where they show,
+ * and whose they are.
+ */
+export const THE_3D_VIEW = '3D view'
+export const THIS_DRAWING = 'This drawing'
+
+/** The title of the command that opens Settings at the two text sizes behind “This drawing”: it says which of the parts behind that heading the row leads to (./commands.ts). */
 export const TEXT_SIZES_IN_DRAWING = 'Text sizes in this drawing'
-export const IN_THE_3D_VIEW = 'In the 3D view'
+
+/** The first line behind “This drawing”: its parts alone are kept in the drawing’s file and not in this browser, so Undo takes a change back and the reset of the foot does not. */
+export const SAVED_WITH_THE_DRAWING = 'Saved with the drawing. Undo takes a change back.'
 
 export const RESET = 'Reset to defaults'
 export const DONE = 'Done'

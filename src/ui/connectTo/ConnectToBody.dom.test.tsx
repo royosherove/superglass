@@ -9,9 +9,12 @@ import { installHotkeys, runCommand } from '../../commands/registry'
 import { nothingCalled } from '../../find/words'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { layDoors } from '../chrome/leanStands'
 import type { TypedAhead } from '../kit'
+import { asked } from './asks'
+import { HANDS_ON } from './choices'
 import ConnectToBody from './ConnectToBody'
-import { ALREADY, broughtIntoView, BY_NAME_DIALOG, ENTER_GOES, NOT_TO_CHOOSE, outOfReach } from './words'
+import { ADD_INSTEAD, ADD_INSTEAD_HINT, ALREADY, broughtIntoView, BY_NAME_DIALOG, ENTER_ADDS_A_SHAPE, ENTER_GOES, NOT_TO_CHOOSE, outOfReach } from './words'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -731,5 +734,170 @@ describe('the dialog of "Select a shape by its name…"', () => {
     key('Enter')
     expect(connectorsFrom('c', 'a')).toHaveLength(1)
     expect(ui().selection.nodeIds).toEqual(['c'])
+  })
+})
+
+describe('the last row of "Go to", where the list that adds a shape has its door', () => {
+  /** What the door of the list of shapes was handed, each time it was opened. */
+  let handed: (string | undefined)[] = []
+  /** Whether the dialog was still in the page as the door opened. */
+  let dialogStood: boolean[] = []
+
+  beforeEach(() => {
+    handed = []
+    dialogStood = []
+    act(() =>
+      layDoors({
+        shapes: (text) => {
+          handed.push(text)
+          dialogStood.push($('[data-connect-to]') !== null)
+        },
+      }),
+    )
+  })
+
+  afterEach(() => act(() => layDoors({ shapes: undefined })))
+
+  const foot = () => [...document.querySelectorAll('.connect-to__keys > span')].map((part) => part.lastChild?.textContent)
+  const shapes = () => Object.keys(doc().nodes).length
+
+  it('is "Add a shape instead…", under every shape, and is not lit while a shape matches: Enter goes', () => {
+    openByName()
+    expect(names()).toEqual(['Cache', 'Client', 'Route', 'Store', ADD_INSTEAD])
+    expect(rowOf(HANDS_ON).querySelector('.pick__hint')?.textContent).toBe(ADD_INSTEAD_HINT)
+    expect(highlighted()).toBe('m')
+    expect(foot()).toEqual(['Choose', ENTER_GOES, 'Close'])
+    type('sto')
+    expect(names()).toEqual(['Store', ADD_INSTEAD])
+    expect(highlighted()).toBe('c')
+    key('Enter')
+    expect([ui().selection.nodeIds, handed]).toEqual([['c'], []])
+  })
+
+  it('is read as a row of the list, which the search field names while it is lit', () => {
+    openByName()
+    type('zebra')
+    const row = rowOf(HANDS_ON)
+    expect(row.getAttribute('role')).toBe('option')
+    expect(row.closest('[role="listbox"]')).not.toBeNull()
+    expect(row.getAttribute('aria-selected')).toBe('true')
+    expect(search().getAttribute('aria-activedescendant')).toBe(row.id)
+  })
+
+  it('is lit where nothing on the drawing matches: the dialog still says so, and the foot says Add', () => {
+    openByName()
+    type('zebra')
+    expect($('.connect-to__none')?.textContent).toBe(nothingCalled('zebra'))
+    expect(names()).toEqual([ADD_INSTEAD])
+    expect(highlighted()).toBe(HANDS_ON)
+    expect(foot()).toEqual(['Choose', ENTER_ADDS_A_SHAPE, 'Close'])
+    expect(ui().hoveredNodeId).toBeNull()
+  })
+
+  it('adds nothing at Enter: the dialog goes, then the list of shapes opens with what was typed, letter for letter', () => {
+    openByName(['a'])
+    const before = shapes()
+    type(' Zebra  crossing ')
+    key('Enter')
+    expect(ui().dialog).toBeNull()
+    expect(handed).toEqual([' Zebra  crossing '])
+    expect(dialogStood).toEqual([false])
+    expect(shapes()).toBe(before)
+    expect(ui().selection.nodeIds).toEqual(['a'])
+    expect(toasts()).toEqual([])
+  })
+
+  it('hands a name with signs on as text alone: nothing of it becomes a part of the page', () => {
+    // "<img src=x onerror=alert(1)>" with a quote and an ampersand, written by its numbers.
+    const signs = String.fromCodePoint(60, 105, 109, 103, 32, 115, 114, 99, 61, 120, 32, 111, 110, 101, 114, 114, 111, 114, 61, 97, 108, 101, 114, 116, 40, 49, 41, 62, 34, 38)
+    openByName()
+    type(signs)
+    expect($('[data-connect-to] img')).toBeNull()
+    expect($('.connect-to__none')?.textContent).toBe(nothingCalled(signs))
+    key('Enter')
+    expect(handed).toEqual([signs])
+  })
+
+  it('is reached by the arrows after the last shape that can be chosen, and by End; no shape is marked for it', () => {
+    openByName()
+    key('ArrowUp')
+    expect(highlighted()).toBe(HANDS_ON)
+    expect(tinted()).toEqual([HANDS_ON])
+    expect(ui().hoveredNodeId).toBeNull()
+    expect(foot()).toEqual(['Choose', ENTER_ADDS_A_SHAPE, 'Close'])
+    key('ArrowDown')
+    expect(highlighted()).toBe('m')
+    expect(foot()).toEqual(['Choose', ENTER_GOES, 'Close'])
+    key('End')
+    expect(highlighted()).toBe(HANDS_ON)
+    key('Home')
+    expect(highlighted()).toBe('m')
+    key('End')
+    key('Enter')
+    expect([ui().dialog, handed]).toEqual([null, ['']])
+  })
+
+  it('hands on at a click too', () => {
+    openByName()
+    type('zeb')
+    act(() => rowOf(HANDS_ON).click())
+    expect([ui().dialog, handed]).toEqual([null, ['zeb']])
+  })
+
+  it('stands under a greyed shape and is not lit for that shape’s name: Enter goes nowhere, the arrows reach the row', () => {
+    act(() => useDoc.getState().updateLayer('mid', { visible: false }))
+    openByName(['a'])
+    type('cache')
+    expect(names()).toEqual(['Cache', ADD_INSTEAD])
+    expect(highlighted()).toBeNull()
+    expect(says()).toBe('Cache is on the hidden layer “Mid”, so Enter goes nowhere. Show the layer to reach it.')
+    key('Enter')
+    expect([ui().dialog, handed]).toEqual(['shapeByName', []])
+    key('ArrowDown')
+    expect(highlighted()).toBe(HANDS_ON)
+    key('Enter')
+    expect([ui().dialog, handed]).toEqual([null, ['cache']])
+  })
+
+  it('waits for an Enter that has seen it: one typed while the dialog was on its way hands nothing on', () => {
+    act(() => root.render(<StrictMode><Mounted typedAhead={{ text: 'zebra', enter: true }} /></StrictMode>))
+    openByName()
+    expect([ui().dialog, handed]).toEqual(['shapeByName', []])
+    expect(highlighted()).toBe(HANDS_ON)
+    key('Enter')
+    expect([ui().dialog, handed]).toEqual([null, ['zebra']])
+  })
+
+  it('comes and goes with the door while the dialog is open', () => {
+    openByName()
+    act(() => layDoors({ shapes: undefined }))
+    expect(names()).toEqual(['Cache', 'Client', 'Route', 'Store'])
+    type('zebra')
+    expect(rows()).toEqual([])
+    act(() => layDoors({ shapes: () => {} }))
+    expect(names()).toEqual([ADD_INSTEAD])
+  })
+
+  it('is never in "Connect this shape to…" nor in "Add a loop from … to…", door or no door', () => {
+    open('c')
+    expect(names()).not.toContain(ADD_INSTEAD)
+    type('zebra')
+    expect(rows()).toEqual([])
+    const from = doc().nodes.c
+    expect([asked('connectTo', doc(), from, true)?.handsOn, asked('loopTo', doc(), from, true)?.handsOn]).toEqual([undefined, undefined])
+    expect(asked('shapeByName', doc(), undefined, true)?.handsOn).toMatchObject({ name: ADD_INSTEAD, enter: ENTER_ADDS_A_SHAPE })
+    expect(asked('shapeByName', doc(), undefined, false)?.handsOn).toBeUndefined()
+  })
+})
+
+describe('the dialog "Go to" where the list that adds a shape has no door', () => {
+  it('has no such row: nothing found is said and Enter does nothing, as before', () => {
+    openByName()
+    expect(names()).toEqual(['Cache', 'Client', 'Route', 'Store'])
+    type('zebra')
+    expect(rows()).toEqual([])
+    expect($('.connect-to__none')?.textContent).toBe(nothingCalled('zebra'))
+    key('Enter')
+    expect(ui().dialog).toBe('shapeByName')
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alreadyLeads, broughtIntoView, choosesNothing, CONNECTS_NOTHING, GOES_NOWHERE, notSelected, outOfReach } from './words'
+import { ADD_INSTEAD, ADD_INSTEAD_HINT, alreadyLeads, broughtIntoView, choosesNothing, CONNECTS_NOTHING, ENTER_ADDS_A_SHAPE, ENTER_GOES, GOES_NOWHERE, notSelected, outOfReach } from './words'
 import type { Obstacle } from './words'
 
 /** The sentences of the two dialogs that find a shape by its name, where a shape cannot be chosen. */
@@ -57,5 +57,16 @@ describe('the sentence under the search field, where the very name typed cannot 
   it('says, where going to a shape selected nothing, why and what brings the shape within reach', () => {
     expect(broughtIntoView(outOfReach('locked', 'Reviewer', 'People'))).toBe('Reviewer is on the locked layer “People”: it is shown, not selected. Unlock the layer to reach it.')
     expect(broughtIntoView(outOfReach('dimmed', 'Reviewer', ''))).toBe('Reviewer is on a dimmed layer: it is shown, not selected.')
+  })
+})
+
+describe('the last row of "Go to", which hands what was typed to the list that adds a shape', () => {
+  it('ends in three dots, as every row that opens something more, and says what it opens', () => {
+    expect(ADD_INSTEAD).toBe('Add a shape instead…')
+    expect(ADD_INSTEAD_HINT).toBe('Opens the list of shapes with what you typed')
+  })
+
+  it('has a word of its own for Enter in the line of keys', () => {
+    expect([ENTER_ADDS_A_SHAPE, ENTER_GOES]).toEqual(['Add', 'Go'])
   })
 })

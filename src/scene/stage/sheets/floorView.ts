@@ -1,11 +1,11 @@
 import { Vector3 } from 'three'
 import type { Camera, OrthographicCamera } from 'three'
 import { getRoutes } from '../../../geometry/routing'
-import { nodeBaseY } from '../../../model/geometry'
+import { basesOf, nodeBaseY } from '../../../model/geometry'
 import type { ArchDocument, EdgeItem, NodeItem, Vec3 } from '../../../model/types'
 import { getDoc } from '../../../store/docStore'
 import { bridge } from '../../bridge'
-import { hasFloor, hiddenByFloor, shownThrough } from './solid'
+import { behindFloors, floorsNow, hasFloor, hiddenByFloor, shownThrough } from './solid'
 
 /**
  * What a floor hides from a camera, for whoever draws or picks something that the depth buffer does not hold
@@ -58,7 +58,25 @@ export function hiddenOnStage(point: Vec3, doc: ArchDocument = getDoc()): boolea
 
 /** True when a shape cannot be seen on the stage because a floor lies between it and the camera: asked of the middle of its foot, a hair up. */
 export function nodeUnderFloor(doc: ArchDocument, node: NodeItem): boolean {
-  return pointUnderFloor(bridge.root?.camera, node.position.x, nodeBaseY(doc, node) + 1, node.position.z, doc)
+  return underFloorOf(doc)(node)
+}
+
+/** The answer for every shape where no camera looks or no sheet is a floor. */
+const NONE_UNDER = (): boolean => false
+
+/**
+ * `nodeUnderFloor` for a walk over many shapes of `doc`: the camera, the floors and the layers' heights are
+ * asked once, here, and each shape is held against them. For that walk alone, at this moment of the stage.
+ */
+export function underFloorOf(doc: ArchDocument): (node: NodeItem) => boolean {
+  const camera = bridge.root?.camera
+  const floors = camera ? floorsNow(doc) : []
+  if (!camera || floors.length === 0) return NONE_UNDER
+  const base = basesOf(doc)
+  return (node) => {
+    const foot = { x: node.position.x, y: base(node) + 1, z: node.position.z }
+    return behindFloors(floors, eyeOf(camera, foot.x, foot.y, foot.z), foot)
+  }
 }
 
 /**

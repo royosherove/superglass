@@ -1,6 +1,7 @@
 import { CONCEPTS } from '../../model/defaults'
 import type { ConceptGroup } from '../../model/defaults'
 import { JUDGED, MADE_FROM, NOT_KNOWN, NOT_KNOWN_WORDS } from './facts'
+import { CLOUDFORMATION } from './forms/cloudformation'
 import { WORKFLOW } from './forms/workflow'
 import { NO_GUIDE_YET } from './tail'
 
@@ -17,7 +18,11 @@ export const GUIDE_GROUPS: readonly ConceptGroup[] = ['Triggers', 'Work and code
 export const BRACES_MOST = 600
 
 /** Each built form's paragraph, the first built first. */
-const FORMS: ReadonlyArray<readonly string[]> = [WORKFLOW]
+export const FORMS: ReadonlyArray<readonly string[]> = [WORKFLOW, CLOUDFORMATION]
+
+/** The most characters of one form's paragraph, and the bound that the whole guide stays under. */
+export const PARAGRAPH_MOST = 2200
+export const GUIDE_UNDER = 10_500
 
 /** The ids of a group, each with what the catalogue says it is: read from the catalogue at the call, never typed. */
 const idsOf = (group: ConceptGroup): string => `  ${group}: ${CONCEPTS.filter((concept) => concept.group === group).map((concept) => `${concept.id} (${concept.hint})`).join('; ')}`

@@ -111,7 +111,7 @@ test('a picture fitted to a drawing in 3D with the layer sheets hidden and the l
   await pressChord(page, 'Alt+U', 'windows')
   await page.keyboard.press('ControlOrMeta+Comma')
   await toSettingsTab(page, 'Look')
-  await openSettingsHeading(page, 'In the 3D view')
+  await openSettingsHeading(page, '3D view')
   const turn = page.locator('.k-dialog.settings').getByRole('switch', { name: NAMES_STAY, exact: true })
   for (let tabs = 0; tabs < 40 && !(await turn.evaluate((el) => el === document.activeElement)); tabs++) await page.keyboard.press('Tab')
   await expect(turn).toBeFocused()

@@ -1,0 +1,122 @@
+# A made-up template of Superglass's own writing, from memory of the form: no company's file.
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: The order service of a made-up shop.
+
+Parameters:
+  StageName:
+    Type: String
+    Default: test
+  ReportHour:
+    Type: Number
+    Default: 6
+
+Resources:
+  ShopVpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+
+  SubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref ShopVpc
+      CidrBlock: 10.0.1.0/24
+
+  SubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref ShopVpc
+      CidrBlock: 10.0.2.0/24
+
+  ShopGateway:
+    Type: AWS::EC2::InternetGateway
+
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref ShopVpc
+      InternetGatewayId: !Ref ShopGateway
+
+  ShopBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    DependsOn: GatewayAttachment
+    Properties:
+      Scheme: internet-facing
+      Subnets:
+        - !Ref SubnetA
+        - !Ref SubnetB
+
+  OrdersRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRole
+            Principal:
+              Service: lambda.amazonaws.com
+
+  OrdersPolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: orders
+      Roles:
+        - !Ref OrdersRole
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Action: sqs:SendMessage
+            Resource: !GetAtt OrdersQueue.Arn
+
+  OrdersQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 60
+
+  OrdersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+
+  ReceiptsBucket:
+    Type: AWS::S3::Bucket
+
+  OrdersFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: OrdersQueue
+    Properties:
+      Runtime: nodejs22.x
+      Handler: orders.handler
+      Role: !GetAtt OrdersRole.Arn
+      VpcConfig:
+        SubnetIds:
+          - !Ref SubnetA
+      Environment:
+        Variables:
+          STAGE: !Ref StageName
+          QUEUE: !Ref OrdersQueue
+          TABLE: !GetAtt OrdersTable.Arn
+          RECEIPTS: !Sub '${ReceiptsBucket}/${AWS::Region}'
+
+  BalancerPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref OrdersFunction
+      Principal: elasticloadbalancing.amazonaws.com
+
+  ReportsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs22.x
+      Handler: reports.handler
+      Environment:
+        Variables:
+          RECEIPTS: !Ref ReceiptsBucket
+
+Outputs:
+  QueueName:
+    Value: !GetAtt OrdersQueue.QueueName
+  BalancerName:
+    Value: !GetAtt ShopBalancer.LoadBalancerName

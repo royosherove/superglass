@@ -27,7 +27,7 @@ import { LoopSign } from './LoopSign'
 import { halfShownHandlers, useHalfShownPointed } from './halfShownPointer'
 import type { HalfView } from './layout'
 import { departingPresence, useEdgeReveal } from './live'
-import { DIMMED_OPACITY, EDGE_LABEL, GHOST_IN_3D, edgeLook, estimateLabel, leastLinePx, ownWidth, strokeWidth, tieInk } from './look'
+import { DIMMED_OPACITY, EDGE_LABEL, GHOST_IN_3D, edgeLook, estimateLabel, leastLinePx, ownWidth, strokeWidth, tieInk, twoLines } from './look'
 import type { EdgeLayers } from './rules'
 import { edgeAsItLeft, edgeEmphasis, edgeGlow, edgeSpot, edgeTie, edgeTint, forgetEdgeLeft, noteEdgeLeft, noteLineGlows, runOnStage } from './run'
 import type { EdgeAsItLeft } from './run'
@@ -322,19 +322,30 @@ function ShownEdge({
   const halfWidth = block ? block.width / 2 + EDGE_LABEL.padX : 0
   const halfHeight = block ? block.height / 2 + EDGE_LABEL.padY : 0
 
-  // Under a set that draws lines by hand the line is the pen's, once or twice over (src/freehand/on.ts).
+  // The least width on the screen goes by the connector's own width, not by its mark's: selected, a call is
+  // still thinner than a hand-off beside it. Under the lens Teams a connector between two teams is wider.
+  const { drawnWidth, least } = useCrossingWidth(id, { drawnWidth: strokeWidth(dash, look.width), least: leastLinePx(strokeWidth(dash, ownWidth(edge)), factory) })
+  // A connector that means trust is two lines side by side: one line as wide as the pair, for its halo and for
+  // the pointer too, which takes it in the gap as on either line.
+  const means = edge.means
+  const two = useMemo(() => twoLines({ means }, drawnWidth), [means, drawnWidth])
+  const across = two?.whole ?? drawnWidth
+
+  // Under a set that draws lines by hand the line is the pen's, once or twice over (src/freehand/on.ts). A pair
+  // is one pass of the pen with whole heads, as a line that is not solid is: its two lines follow the one wobble.
   const byHand = useDoc((s) => linePasses(s.doc))
   const openHeads = useDoc((s) => headsByHand(s.doc))
   const pieces = useDoc((s) => linePieces(s.doc, id))
+  const paired = two !== null
   // Only what shapes the geometry is passed on, so recolouring a connector does not rebuild it.
   const layout = useMemo(
     () =>
       layoutEdge(
         route,
         { width, dash, arrowStart, arrowEnd },
-        { sheets, label: halfWidth > 0 ? { halfWidth, halfHeight } : null, reveal: departing ? 1 : reveal, half, ...(byHand ? { byHand, openHeads, pieces } : {}) },
+        { sheets, label: halfWidth > 0 ? { halfWidth, halfHeight } : null, reveal: departing ? 1 : reveal, half, ...(byHand ? (paired ? { byHand: 1, openHeads: false, pieces } : { byHand, openHeads, pieces }) : {}) },
       ),
-    [route, width, dash, arrowStart, arrowEnd, sheets, halfWidth, halfHeight, reveal, departing, half, byHand, openHeads, pieces],
+    [route, width, dash, arrowStart, arrowEnd, sheets, halfWidth, halfHeight, reveal, departing, half, byHand, openHeads, pieces, paired],
   )
   // The head of an end that is not shown, and a label on a line that fades, are as faint as the layout says.
   const flightFade = useMemo<EdgeFade>(() => ({ ...lineFade, presence: () => HEAD_IN_FLIGHT }), [lineFade])
@@ -378,15 +389,12 @@ function ShownEdge({
   const haloed = glowOf(edge.style) > 0 && half === undefined && !(reveal < 1) && tieWay.length >= 2
   const slot = order % DEPTH_SLOTS
   const depthBias = -DEPTH_STEP * (1 + slot)
-  // The least width on the screen goes by the connector's own width, not by its mark's: selected, a call is
-  // still thinner than a hand-off beside it. Under the lens Teams a connector between two teams is wider.
-  const { drawnWidth, least } = useCrossingWidth(id, { drawnWidth: strokeWidth(dash, look.width), least: leastLinePx(strokeWidth(dash, ownWidth(edge)), factory) })
 
   return (
     <group ref={whole3d} name={departing ? `edge-leaving:${id}` : `edge:${id}`}>
       {haloed && (
         <HaloWithinBound kind="connectors" id={id}>
-          <ConnectorHalo style={edge.style} way={tieWay} color={own} width={drawnWidth} least={least} anchor={layout.labelAt} fade={lineFade} tint={haloTint} />
+          <ConnectorHalo style={edge.style} way={tieWay} color={own} width={across} least={least} anchor={layout.labelAt} fade={lineFade} tint={haloTint} />
         </HaloWithinBound>
       )}
       {layout.segments.length >= 2 && (
@@ -407,6 +415,7 @@ function ShownEdge({
           tie={tie}
           ramp={layout.ramp}
           dashOffset={layout.dashOffset}
+          two={two}
         />
       )}
       {layout.heads.map((head, i) => (
@@ -448,7 +457,7 @@ function ShownEdge({
           key={half === undefined ? 'whole' : 'half'}
           id={id}
           samples={layout.reach}
-          width={drawnWidth}
+          width={across}
           plate={plate}
           handlers={halfPointer}
           second={half !== undefined}

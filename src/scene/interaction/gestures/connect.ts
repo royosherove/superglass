@@ -2,7 +2,7 @@ import { addedAsBar, connectedAsBand } from '../../../commands/sankeyConnect'
 import { isCompassSide } from '../../../geometry/outline'
 import type { CompassSide } from '../../../geometry/outline'
 import { ROUTE_METRICS } from '../../../geometry/routing'
-import { edgeAttachY } from '../../../model/geometry'
+import { edgeAttachY, endAttachY } from '../../../model/geometry'
 import { layerElevation } from '../../../model/layers'
 import type { EdgeEnd, ID, NodeItem, Vec2, Vec3 } from '../../../model/types'
 import { getDoc, useDoc } from '../../../store/docStore'
@@ -160,14 +160,14 @@ export function createConnectGesture(press: PressInfo, source: ConnectSource): G
       const drawn = pulled?.route.points
       to = drawn ? drawn[drawn.length - 1] : hit
     } else if (target) {
-      // On an edge the line ends exactly where the connector will attach; over the middle, where it would
-      // meet the shape coming from the source.
+      // On an edge the line ends exactly where the connector will attach, at its height; over the middle, where
+      // it would meet the shape coming from the source.
       onEdge = !!landing && isCompassSide(landing.side)
       const at =
         landing && isCompassSide(landing.side)
           ? endOnSide(target, landing.side, landing.offset ?? 0)
           : outlineToward(target, src.position)
-      to = { x: at.x, y: edgeAttachY(doc, target), z: at.z }
+      to = { x: at.x, y: endAttachY(doc, target, landing ?? undefined), z: at.z }
     }
     to ??= useVisuals.getState().connection?.to ?? null
     if (!to) return

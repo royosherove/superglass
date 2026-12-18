@@ -132,3 +132,72 @@ test('the side panel of an account zone has the row Account id under the state: 
   expect(await steps(page)).toBe(before)
   expect(errors).toEqual([])
 })
+
+/** Account zones whose ids are of wide, mixed and narrow letters and of digits, each with a zone close to its east. */
+const IDS = { wide: 'W'.repeat(40), mixed: 'M4W8'.repeat(7), digits: '123456789012', narrow: 'i'.repeat(40) }
+const ZONES = Object.keys(IDS).map((name) => `z_${name}`)
+const NEIGHBOURS = Object.keys(IDS).map((name) => `n_${name}`)
+
+async function layTheIds(page: Page): Promise<void> {
+  await page.evaluate((ids) => {
+    const { useDoc, useUI, runCommand } = window.__app
+    const store = useDoc.getState()
+    store.removeNodes(Object.keys(store.doc.nodes))
+    const layerId = store.doc.layers[0].id
+    Object.entries(ids).forEach(([name, accountId], at) => {
+      const x = -450 + (at % 2) * 900
+      const z = Math.floor(at / 2) * 300
+      store.addNode({ id: `z_${name}`, concept: at % 2 === 0 ? 'cloud-account' : 'aws-account', layerId, x, z, label: `Id ${name}` })
+      useDoc.getState().updateNode(`z_${name}`, { accountId })
+      store.addNode({ id: `n_${name}`, concept: 'cloud-account', layerId, x: x + 440, z, label: 'Neighbour' })
+    })
+    useUI.getState().select({ nodeIds: [], edgeIds: [] })
+    runCommand('view.fit')
+  }, IDS)
+  await viewAtRest(page)
+}
+
+/** The readable name of a zone as the stage shows it, with the west and the east edge of the zone, all across the stage in pixels. */
+const nameInZone = (page: Page, id: string) =>
+  page.evaluate((zone) => {
+    const { useDoc, bridge } = window.__app
+    const root = bridge.root!
+    const { position, size } = useDoc.getState().doc.nodes[zone] as { position: { x: number; z: number }; size: { width: number; depth: number } }
+    const camera = root.camera
+    camera.updateMatrixWorld()
+    const { width } = root.gl.domElement.getBoundingClientRect()
+    const across = (x: number): number => ((camera.position.clone().set(x, 0, position.z - size.depth / 2).project(camera).x + 1) / 2) * width
+    const plate = root.scene.getObjectByName(`name:${zone}`)
+    const box = plate?.visible ? (plate.userData.box as { x: number; width: number } | undefined) : undefined
+    return { whole: !!box && plate!.userData.shown >= 1, begins: box?.x ?? 0, ends: box ? box.x + box.width : 0, west: across(position.x - size.width / 2), east: across(position.x + size.width / 2) }
+  }, id)
+
+test('the id under the readable title of an account zone ends inside its zone at three zooms, and the title of the zone beside it keeps its own corner', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&app=basic&mode=2d')
+  await layTheIds(page)
+  const widths: number[][] = []
+  for (let zoom = 0; zoom < 3; zoom++) {
+    if (zoom > 0) {
+      await page.evaluate(() => {
+        window.__app.runCommand('view.zoomOut')
+        window.__app.runCommand('view.zoomOut')
+      })
+      await viewAtRest(page)
+    }
+    for (const id of [...ZONES, ...NEIGHBOURS]) await expect.poll(async () => (await nameInZone(page, id)).whole).toBe(true)
+    const names = await Promise.all(ZONES.map((id) => nameInZone(page, id)))
+    for (const name of names) expect(name.ends).toBeLessThanOrEqual(name.east)
+    // A title that finds its corner taken stands over it and begins west of its zone.
+    for (const id of NEIGHBOURS) {
+      const beside = await nameInZone(page, id)
+      expect(beside.begins).toBeGreaterThanOrEqual(beside.west)
+    }
+    widths.push(names.map((name) => name.ends - name.begins))
+  }
+  // The id of digits is whole at every zoom; the id of wide letters has fewer of them at each.
+  expect(new Set(widths.map(([, , digits]) => digits)).size).toBe(1)
+  expect(widths[2][0]).toBeLessThan(widths[1][0])
+  expect(widths[1][0]).toBeLessThan(widths[0][0])
+  expect(errors).toEqual([])
+})
+

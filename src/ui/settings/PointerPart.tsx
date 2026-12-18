@@ -6,7 +6,6 @@ import { ACTION_NAMES, alwaysTheSame, choiceInSettings, movedInSettings } from '
 import { keyNames } from '../chrome/keyNames'
 import { Field, Select } from '../kit'
 import { chooseGesture, gesturesInUse, useGestures } from './choices'
-import { Fold } from './Fold'
 import { GesturePicture } from './GesturePicture'
 import type { MouseRow } from './gestureSketch'
 import { useRowInHand } from './picturePlay'
@@ -27,8 +26,9 @@ function rowOf(on: EventTarget | null): MouseRow | undefined {
  * the 3D view and selects with a box. Three rows, one for each action of the table
  * (src/pointer/gestures.ts). A choice another row holds says so before it is picked; picked, the two swap, and
  * one line names what moved; at its left a small picture plays the row in hand (./GesturePicture.tsx). Under
- * them, the row of what scrolling does (./ScrollRow.tsx), which the picture plays too, then, behind a fold that
- * is closed at first, what no arrangement and no choice changes.
+ * them, the row of what scrolling does (./ScrollRow.tsx), which the picture plays too, then, under a small
+ * heading of its own, what no arrangement and no choice changes. The part's own heading folds all of it
+ * (./parts.ts), so nothing here folds a second time.
  */
 export function PointerPart() {
   const gestures = useGestures()
@@ -68,13 +68,12 @@ export function PointerPart() {
         </div>
         <ScrollRow mod={KEYS.mod} />
       </div>
-      <Fold says="Always the same">
-        <ul className="settings__fixed">
-          {alwaysTheSame(KEYS.alt, KEYS.mod).map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      </Fold>
+      <h4 className="settings__fixed-head">Always the same</h4>
+      <ul className="settings__fixed">
+        {alwaysTheSame(KEYS.alt, KEYS.mod).map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
     </>
   )
 }

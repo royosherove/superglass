@@ -1,43 +1,13 @@
 /**
- * What a person reads of a Sankey. No import: the file is words; a number in a sentence is handed in by whoever
- * holds its bound. No word of a pasted text or of a file stands in a sentence: a row is named by the number of
- * its line.
+ * What a person reads of a Sankey. The file is words; a number in a sentence is handed in by whoever holds its
+ * bound. No word of a pasted text or of a file stands in a sentence: a row is named by the number of its line.
+ * Its one import is the sentence of the rows of a table, which the command line says too.
  */
+
+/** After a pasted table became a Sankey: how many of its rows it was made from, what was left out, and why. */
+export { madeFromRows } from '../../model/sankeyRowsSaid.ts'
 
 const counted = (count: number, one: string): string => `${count.toLocaleString('en')} ${count === 1 ? one : `${one}s`}`
-
-/** Why a line of a pasted table was left out, as a sentence ends with it. */
-const WHY_LEFT_OUT = {
-  cells: 'too few cells',
-  name: 'no name',
-  number: 'no amount',
-  below: 'an amount below 0',
-  large: 'an amount that is too large',
-  itself: 'from a bar to itself',
-  total: 'a total',
-} as const
-
-/** A line of a pasted table that was left out, and why. */
-export interface LineLeftOut {
-  line: number
-  fault: keyof typeof WHY_LEFT_OUT
-}
-
-/**
- * The lines of a pasted table that were left out, by their numbers, and why, each reason once; past three,
- * how many and the first. Empty where none was.
- */
-function leftOutSaid(leftOut: readonly LineLeftOut[]): string {
-  if (leftOut.length === 0) return ''
-  const lines = leftOut.map((row) => row.line)
-  const whys = [...new Set(leftOut.map((row) => WHY_LEFT_OUT[row.fault]))].join(', ')
-  if (lines.length === 1) return ` Line ${lines[0]} was left out: ${whys}.`
-  if (lines.length > 3) return ` ${counted(lines.length, 'line')} were left out (${whys}), the first is line ${lines[0]}.`
-  return ` Lines ${lines.slice(0, -1).join(', ')} and ${lines[lines.length - 1]} were left out: ${whys}.`
-}
-
-/** After a pasted table became a Sankey: how many rows of the table it was made from (two rows of one pair are two), and the lines that were left out, with why. */
-export const madeFromRows = (rows: number, leftOut: readonly LineLeftOut[] = []): string => `Made a Sankey from ${counted(rows, 'row')}.${leftOutSaid(leftOut)}`
 
 /** A pasted table that has more rows or more characters than a Sankey takes, and was pasted as text. */
 export const tableTooLong = (most: number, of: 'rows' | 'characters'): string => `This table is too long for a Sankey (${most.toLocaleString('en')} ${of} at the most), so it was pasted as text.`
@@ -48,9 +18,12 @@ export const drawingFullOfSankeys = (most: number): string => `This drawing hold
 /** Why “Paste as text instead” is greyed: the drawing does not stand as a paste that made a Sankey left it. */
 export const NO_PASTED_SANKEY = 'For a table that was just pasted as a Sankey'
 
-/** Why a pasted table whose rows read stayed a text, as a sentence begins with it. */
+/**
+ * Why a pasted table whose rows read stayed a text, as a sentence begins with it. The first row of such a
+ * table may be a heading of other words or a row whose amount does not read: the sentence is true of both.
+ */
 const WHY_KEPT_A_TEXT = {
-  heading: 'The heading of this table names no From, To and Amount, so it',
+  heading: 'The first row of this table has no amount and names no From, To and Amount, so the table',
   two: 'Two rows are too few for a Sankey, so the table',
 } as const
 

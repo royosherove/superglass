@@ -87,17 +87,18 @@ describe('superglass new --from: a file that is told and never read', () => {
   it('an empty file and a text under such a name are no file that the command reads', async () => {
     expect(await refused(await fileOf('', 'plan.vsd'))).toEqual([EXIT.refused, notAFile('plan.vsd')])
     expect(await refused(await fileOf('a plan', 'plan.lucid'))).toEqual([EXIT.refused, notAFile('plan.lucid')])
+    expect(await refused(await fileOf('a plan', 'plan.vsdx'))).toEqual([EXIT.refused, notAFile('plan.vsdx')])
   })
 
-  it('a .vsd as large as the largest file that is read is told by its head alone, and so is one that is a byte larger', async () => {
+  it.each(UNREAD)('"$name" as large as the largest file that is read is told by its head alone, and so is one that is a byte larger', async ({ name, bytes, why }) => {
     const largest = largestOf()
-    const file = await fileOf(compound(), 'plan.vsd')
+    const file = await fileOf(bytes, name)
     await truncate(file, largest.fileBytes)
-    expect(await refused(file)).toEqual([EXIT.refused, sentence(unreadSays('plan.vsd', `is in Visio's old file format, which ${NAME.display} does not open`, 'made'))])
+    expect(await refused(file)).toEqual([EXIT.refused, sentence(unreadSays(name, why, 'made'))])
     expect(asked()).toEqual(HEAD_ALONE)
     for (const read of reads) read.mockClear()
     await truncate(file, largest.fileBytes + 1)
-    expect(await refused(file)).toEqual([EXIT.refused, sentence(unreadSays('plan.vsd', `is in Visio's old file format, which ${NAME.display} does not open`, 'made'))])
+    expect(await refused(file)).toEqual([EXIT.refused, sentence(unreadSays(name, why, 'made'))])
     expect(asked()).toEqual(HEAD_ALONE)
   })
 
@@ -191,6 +192,11 @@ describe('superglass new --from-drawio: under the ending of a file that is never
 
   it.each(UNREAD_ENDINGS)('a draw.io file named "plan%s" is refused, and no byte of it is read (exit 4)', async (ending) => {
     expect(await refused(await fileOf(DRAWIO, `plan${ending}`), '--from-drawio')).toEqual([EXIT.refused, notAFile(`plan${ending}`)])
+    expect(asked()).toEqual([])
+  })
+
+  it.each(UNREAD)('"$name" is refused without a word of what it is, and no byte of it is read (exit 4)', async ({ name, bytes }) => {
+    expect(await refused(await fileOf(bytes, name), '--from-drawio')).toEqual([EXIT.refused, notAFile(name)])
     expect(asked()).toEqual([])
   })
 

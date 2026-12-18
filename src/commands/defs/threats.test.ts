@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { contentOf } from '../../model/diagrams'
+import type { ArchDocument } from '../../model/types'
+import { threatsAndFixes, threatsInLayers } from '../../samples/bikeShare/threats'
 import { threatsByTrust } from '../../samples/bikeShare/threatsByTrust'
 import { useDoc } from '../../store/docStore'
 import { NOT_READ } from '../../threats/bound'
+import { checkOf, drawingsOf } from '../../threats/check'
 import { readingOf } from '../../threats/crossings'
-import { knot } from '../../threats/largeDrawings'
+import type { Flow } from '../../threats/crossings'
+import { chanceFrom, knot } from '../../threats/largeDrawings'
+import { moveSaid } from '../../threats/moves'
 import { made } from '../../threats/testing'
 import type { Made } from '../../threats/testing'
 import { commandUnavailable } from '../meta'
@@ -52,7 +57,8 @@ function levels(flat = false): Made {
 const CROSSING = ['Rider>Gateway', 'Rentals>Rentals database', 'Rentals>Rider', 'Dock>Rentals database']
 const ENDS = ['Rider', 'Gateway', 'Rentals', 'Rentals database', 'Dock']
 
-const counts = (over: Partial<Crossings>): Crossings => ({ all: 14, moves: { falls: 0, climbs: 0, stays: 0 }, skips: [], ...over })
+/** The counts of a diagram of 14 flows: as many cross as the moves count, unless it is said. */
+const counts = (over: Partial<Crossings>): Crossings => ({ all: 14, crossing: over.moves ? over.moves.falls + over.moves.climbs + over.moves.stays : 0, skips: [], ...over })
 
 beforeAll(() => registerAllCommands())
 
@@ -61,12 +67,12 @@ describe('the flows that cross a boundary', () => {
     expect(crossingsOf(levels().doc)).toEqual({
       edgeIds: CROSSING,
       nodeIds: ENDS,
-      counts: { all: 6, moves: { falls: 3, climbs: 1, stays: 0 }, skips: [['Dock', 'Rentals database']] },
+      counts: { all: 6, crossing: 4, moves: { falls: 3, climbs: 1, stays: 0 }, skips: [['Dock', 'Rentals database']] },
     })
   })
 
-  it('are the same flows flat, where none of them changes its level', () => {
-    expect(crossingsOf(levels(true).doc)).toEqual({ edgeIds: CROSSING, nodeIds: ENDS, counts: { all: 6, moves: { falls: 0, climbs: 0, stays: 4 }, skips: [] } })
+  it('are the same flows flat, where the drawing shows no levels and no move is counted', () => {
+    expect(crossingsOf(levels(true).doc)).toEqual({ edgeIds: CROSSING, nodeIds: ENDS, counts: { all: 6, crossing: 4, skips: [] } })
   })
 
   it('are five of the nine flows of the example on storeys: four fall, one climbs, and the dock’s flow skips the cloud', () => {
@@ -75,7 +81,7 @@ describe('the flows that cross a boundary', () => {
     const crossing = readingOf(drawing).flows.filter((flow) => flow.crosses.length > 0)
     expect(edgeIds).toEqual(crossing.map((flow) => flow.connector))
     expect(new Set(nodeIds)).toEqual(new Set(edgeIds.flatMap((id) => [drawing.edges[id].source.nodeId, drawing.edges[id].target.nodeId])))
-    expect(counted).toEqual({ all: 9, moves: { falls: 4, climbs: 1, stays: 0 }, skips: [['Dock', 'Rentals database']] })
+    expect(counted).toEqual({ all: 9, crossing: 5, moves: { falls: 4, climbs: 1, stays: 0 }, skips: [['Dock', 'Rentals database']] })
     expect(crossingsSay(counted)).toBe('5 of 9 flows cross a boundary. 4 fall into more trust, 1 climbs out. 1 skips a level: “Dock” to “Rentals database”.')
   })
 
@@ -96,8 +102,87 @@ describe('the flows that cross a boundary', () => {
     d.shape('Rentals', 'ground', 100, 0)
     d.flow('Gateway', 'Rentals')
     const before = structuredClone(d.doc)
-    expect(crossingsOf(d.doc)).toEqual({ edgeIds: [], nodeIds: [], counts: { all: 1, moves: { falls: 0, climbs: 0, stays: 0 }, skips: [] } })
+    expect(crossingsOf(d.doc)).toEqual({ edgeIds: [], nodeIds: [], counts: { all: 1, crossing: 0, skips: [] } })
     expect(d.doc).toEqual(before)
+  })
+})
+
+/** What one side says of a diagram: how many flows cross a boundary, how many of them it says fall, climb and stay where it says moves at all, and how many skip a level. */
+interface Said {
+  crossing: number
+  moves?: Record<Flow['move'], number>
+  skips: number
+}
+
+/** The main diagram of a drawing as the command counts it and as the list says it. */
+function bothSay(doc: ArchDocument): { command: Said; list: Said } {
+  const [drawing] = drawingsOf(doc)
+  const { counts } = crossingsOf(drawing.content)
+  const { read, crossings, rows } = checkOf([drawing])
+  const ending = (move: Flow['move']): number => crossings.filter(({ sentence }) => sentence.endsWith(` It ${moveSaid(move)}.`)).length
+  const [falls, climbs] = [ending('falls'), ending('climbs')]
+  return {
+    command: { crossing: counts.crossing, ...(counts.moves ? { moves: counts.moves } : {}), skips: counts.skips.length },
+    list: {
+      crossing: read.crossing,
+      ...(read.levels ? { moves: { falls, climbs, stays: read.crossing - falls - climbs } } : {}),
+      skips: rows.filter((row) => row.code === 'level-skipped').reduce((all, row) => all + row.flows.length, 0),
+    },
+  }
+}
+
+/**
+ * A small drawing made from a number: one to four layers, a trust boundary on three layers in four, twelve
+ * shapes in the boundaries and beside them, and flows between them by chance. The same number makes the same
+ * drawing.
+ */
+function seededInLayers(seed: number): ArchDocument {
+  // Spread first: the first numbers of two seeds that are near each other are near each other.
+  const chance = chanceFrom(Math.imul(seed, 2654435761))
+  const below = (count: number): number => Math.floor(chance() * count)
+  const layers = ['first', 'second', 'third', 'fourth'].slice(0, 1 + below(4))
+  const d = made(layers)
+  layers.forEach((layer, at) => {
+    if (below(4) > 0) d.zone(`zone ${at}`, layer, [at * 1000, 0, 600, 600])
+  })
+  for (let at = 0; at < 12; at++) {
+    const on = below(layers.length)
+    d.shape(`shape ${at}`, layers[on], on * 1000 + (below(3) === 0 ? 450 : below(500) - 250), below(500) - 250)
+  }
+  for (let at = 0; at < 16; at++) d.flow(`shape ${below(12)}`, `shape ${below(12)}`)
+  return d.doc
+}
+
+describe('what the command counts and what the list of the threat model says', () => {
+  it('are the same of each of the three examples of a threat model', () => {
+    for (const example of [threatsAndFixes, threatsInLayers, threatsByTrust]) {
+      const { command, list } = bothSay(example())
+      expect(command, example.name).toEqual(list)
+    }
+  })
+
+  it('say no move on the example whose upper layer holds what was found, and the moves on the example on storeys', () => {
+    expect(crossingsSay(crossingsOf(contentOf(threatsInLayers())).counts)).toBe('10 of 13 flows cross a boundary.')
+    expect(bothSay(threatsInLayers()).list).toEqual({ crossing: 10, skips: 0 })
+    expect(bothSay(threatsByTrust()).list).toEqual({ crossing: 5, moves: { falls: 4, climbs: 1, stays: 0 }, skips: 1 })
+  })
+
+  it('are the same of 500 drawings in layers made by chance, with levels of trust and without', () => {
+    const differ: number[] = []
+    let [withLevels, betweenLayersAlone, skipping] = [0, 0, 0]
+    for (let seed = 1; seed <= 500; seed++) {
+      const doc = seededInLayers(seed)
+      const { command, list } = bothSay(doc)
+      if (JSON.stringify(command) !== JSON.stringify(list)) differ.push(seed)
+      if (list.skips > 0) skipping++
+      if (list.moves) withLevels++
+      else if (readingOf(doc).flows.some((flow) => flow.crosses.length > 0 && flow.move !== 'stays')) betweenLayersAlone++
+    }
+    expect(differ).toEqual([])
+    // All kinds are among them: drawings that show levels, drawings whose crossing flows change layer and show none, and flows that skip a level.
+    expect(withLevels).toBeGreaterThan(50)
+    expect(betweenLayersAlone).toBeGreaterThan(50)
+    expect(skipping).toBeGreaterThan(50)
   })
 })
 
@@ -123,7 +208,7 @@ describe('the sentence that counts them', () => {
   it('says a flow that stays on its level only beside one that changes level', () => {
     expect(crossingsSay(counts({ moves: { falls: 6, climbs: 2, stays: 1 } }))).toBe('9 of 14 flows cross a boundary. 6 fall into more trust, 2 climb out, 1 stays on its level.')
     expect(crossingsSay(counts({ moves: { falls: 1, climbs: 0, stays: 2 } }))).toBe('3 of 14 flows cross a boundary. 1 falls into more trust, 2 stay on their level.')
-    expect(crossingsSay(counts({ moves: { falls: 0, climbs: 0, stays: 9 } }))).toBe('9 of 14 flows cross a boundary.')
+    expect(crossingsSay(counts({ crossing: 9 })), 'a diagram that shows no levels').toBe('9 of 14 flows cross a boundary.')
   })
 
   it('names the first two flows that skip a level and counts the rest', () => {

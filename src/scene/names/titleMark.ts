@@ -1,6 +1,6 @@
 import { wrapLines } from '../nodes/labelText'
-import { NAME_AIR, nameBlock, namePlaces, titleBeginsAt } from './nameRules'
-import type { NameAsk, NamePlace } from './nameRules'
+import { NAME_AIR, nameBlock, namePlaces, titleBeginsAt, titleEndsAt } from './nameRules'
+import type { NameAsk, NamePlace, Pt } from './nameRules'
 
 /*
  * A zone that opens a diagram wears a mark in its north-east corner, and its title begins in its north-west
@@ -17,6 +17,16 @@ export function roomBeforeMark(ask: NameAsk): number {
   if (!mark || !corners || namePlaces(ask).some(({ place }) => place === 'corner')) return Number.POSITIVE_INFINITY
   // The corner's box begins on a whole pixel: up to half a pixel east of where its zone's corner is seen.
   return Math.floor(mark.box.x - NAME_AIR - titleBeginsAt(corners[0], ask.picture) - 0.5)
+}
+
+/**
+ * How wide a block that begins where the title of a zone begins in its corner may be so that it ends inside the
+ * zone as it is seen: what the line under a title is cut for. `corners` as a title is asked by them, `picture`
+ * how far the picture before the title reaches.
+ */
+export function roomInZone(corners: readonly Pt[], picture = 0): number {
+  // The corner's box begins on a whole pixel: up to half a pixel east of where its zone's corner is seen.
+  return Math.floor(titleEndsAt(corners[1]) - titleBeginsAt(corners[0], picture) - 0.5)
 }
 
 /**

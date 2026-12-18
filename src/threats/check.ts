@@ -43,8 +43,25 @@ export interface ThreatRow {
 /** One diagram of a document as a rule reads it. */
 export interface Drawing {
   diagramId: ID | null
+  /** The name of a diagram inside a shape. */
+  name?: string
   content: Pick<DiagramContent, 'nodes' | 'edges' | 'layers'>
   reading: Reading
+}
+
+/** The levels of trust of one diagram as a sentence names them, from the least trusted one on. */
+export interface LevelsRead {
+  /** `ROWS_BOUND` at the most. */
+  levels: readonly string[]
+  /** How many more levels the diagram shows; only where `levels` does not name them all. */
+  levelsUnlisted?: number
+}
+
+/** The levels of trust of one diagram inside a shape. */
+export interface LevelsInside extends LevelsRead {
+  diagramId: ID
+  /** The diagram as a sentence names it: its name, or its id where it has none. */
+  diagram: string
 }
 
 export interface ThreatCheck {
@@ -58,6 +75,10 @@ export interface ThreatCheck {
     levels?: readonly string[]
     /** How many more levels the main diagram shows; only where `levels` does not name them all. */
     levelsUnlisted?: number
+    /** The levels of trust of each diagram inside a shape that shows some, a diagram after the other: `ROWS_BOUND` diagrams at the most. Only where one shows levels. */
+    levelsInside?: readonly LevelsInside[]
+    /** How many more diagrams inside a shape show levels; only where `levelsInside` does not hold them all. */
+    levelsInsideUnlisted?: number
     /** The shapes that are no trust boundary. */
     shapes: number
     flows: number
@@ -72,7 +93,7 @@ export interface ThreatCheck {
   unlisted: number
 }
 
-/** The most entries of each list: the rows, the flows that cross, the boundaries that were read, the levels, the flows and the boundaries of one row. */
+/** The most entries of each list: the rows, the flows that cross, the boundaries that were read, the levels of one diagram, the diagrams inside a shape that show levels, the flows and the boundaries of one row. */
 export const ROWS_BOUND = 100
 
 /** How many entries of a list stand past the bound, under the name given; nothing where the list is whole, so that a short list is answered as it always was. */
@@ -91,12 +112,27 @@ function bounded(row: ThreatRow): ThreatRow {
   }
 }
 
-/** The levels of the main diagram as the answer names them; nothing where it shows none, so that such a drawing is answered as it always was. */
-function levelsRead(main: { drawing: Drawing; levels: readonly ID[] } | undefined): Pick<ThreatCheck['read'], 'levels' | 'levelsUnlisted'> {
-  if (!main || main.levels.length === 0) return {}
-  const { drawing, levels } = main
+/** One diagram with the levels of trust that it shows. */
+interface Asked {
+  drawing: Drawing
+  levels: readonly ID[]
+}
+
+/** The levels of one diagram as the answer names them. */
+function levelsNamed({ drawing, levels }: Asked): LevelsRead {
   const names = new Map(drawing.content.layers.map((layer) => [layer.id, layer.name]))
   return { levels: levels.slice(0, ROWS_BOUND).map((level) => named(names.get(level) ?? '', level)), ...unlistedOf('levelsUnlisted', levels.length) }
+}
+
+/** The levels of the main diagram and of each diagram inside a shape, as the answer names them; nothing of a diagram that shows none, so that a drawing without levels is answered as it always was. */
+function levelsRead(asked: readonly Asked[]): Pick<ThreatCheck['read'], 'levels' | 'levelsUnlisted' | 'levelsInside' | 'levelsInsideUnlisted'> {
+  const shown = asked.filter(({ levels }) => levels.length > 0)
+  const inside = shown.flatMap((one) => (one.drawing.diagramId === null ? [] : [{ ...one, diagramId: one.drawing.diagramId }]))
+  return {
+    ...shown.filter(({ drawing }) => drawing.diagramId === null).map(levelsNamed)[0],
+    ...(inside.length === 0 ? {} : { levelsInside: inside.slice(0, ROWS_BOUND).map((one) => ({ diagramId: one.diagramId, diagram: named(one.drawing.name ?? '', one.diagramId), ...levelsNamed(one) })) }),
+    ...unlistedOf('levelsInsideUnlisted', inside.length),
+  }
 }
 
 /** Every rule of the list, in the order in which the rows of one diagram are listed. */
@@ -109,7 +145,8 @@ const sum = (drawings: readonly Drawing[], count: (drawing: Drawing) => number):
 /** The diagrams of a document as the rules read them, the main one first: one reading, under one count of steps. */
 export function drawingsOf(doc: ArchDocument, steps: Steps = stepsOf()): (Drawing & { content: DiagramContent })[] {
   const flat = flattenToRoot(doc)
-  return readingsOf(doc, steps).map(({ diagramId, ...reading }) => ({ diagramId, content: diagramId === null ? flat : subDiagramsOf(flat)[diagramId], reading }))
+  const inside = subDiagramsOf(flat)
+  return readingsOf(doc, steps).map(({ diagramId, ...reading }) => (diagramId === null ? { diagramId, content: flat, reading } : { diagramId, name: inside[diagramId].name, content: inside[diagramId], reading }))
 }
 
 export function checkThreatModel(doc: ArchDocument): ThreatCheck {
@@ -128,7 +165,7 @@ export function checkOf(drawings: readonly Drawing[]): ThreatCheck {
     read: {
       boundaries: boundaries.slice(0, ROWS_BOUND).map((boundary) => named(boundary.label, boundary.id)),
       ...unlistedOf('boundariesUnlisted', boundaries.length),
-      ...levelsRead(asked.find(({ drawing }) => drawing.diagramId === null)),
+      ...levelsRead(asked),
       shapes: sum(drawings, ({ content }) => Object.keys(content.nodes).length) - boundaries.length,
       flows: sum(drawings, ({ reading }) => reading.flows.length),
       crossing: crossing.length,

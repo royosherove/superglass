@@ -24,7 +24,8 @@ import { stageFrame } from '../factory/frame'
 import { GLYPH_GONE_PIXELS } from '../factory/itemBuffers'
 import { noRaycast } from '../nodes/constants'
 import { CELL_PIXELS, PLATE_SHARE, paintMark, paintPicture } from './markPaint'
-import { MARK_LEAST_PIXELS, markMiddle, markSeen, WEAR } from './markRules'
+import { NAME_FLOOR } from '../names/nameRules'
+import { hangs, MARK_LEAST_PIXELS, markMiddle, markSeen, WEAR } from './markRules'
 import type { MarkSeat, MarkSeen, MarkStands, Wear } from './markRules'
 import { MARKS_NAME } from './named'
 import { createMarkSlots, SEAT_AT, SHOWN_AT, SIZE_AT, SLOT_FLOATS, STANDS_AT } from './slots'
@@ -34,7 +35,8 @@ import type { MarkSlot } from './slots'
  * Every mark of a stage as ONE object of the scene and ONE draw: an instanced square a mark, lying flat on the
  * top face of its shape, all showing the one painted picture of the forms. Twenty thousand marks cost the
  * scene what one costs. The picture that a zone wears before its title is one of them: a cell printed from
- * the picture's own paths and shown in its own colours, which stands up where the title of its zone does.
+ * the picture's own paths and shown in its own colours, which stands up where the title of its zone does and
+ * hangs beside the readable name of a title that is seen small.
  *
  * A mark is part of its shape: it is hidden by what stands before it, it is in every picture that is taken of
  * the stage, and it takes no press. The graphics card puts each mark where its shape says it stands and keeps
@@ -54,10 +56,11 @@ const VERTEX = /* glsl */ `
   attribute vec4 stands; // where its shape stands (x, y, z) and how it is turned, in radians, clockwise seen from above
   attribute vec4 seat;   // the point of the shape's own frame the mark is tucked into (x, y, z) and its cell of the picture
   attribute vec4 size;   // toward which side that corner lies (x, z), how wide the mark is and how wide it may grow, in units
-  attribute vec3 shown;  // how many times its size the shape is drawn, how solid it is, and what is shown: a mark (0), a picture lying (1) or standing (2)
+  attribute vec4 shown;  // how many times its size the shape is drawn, how solid it is, what is shown: a mark (0), a picture lying (1) or standing (2), and the size of the letters a picture stands before, in units
   uniform vec2 resolution;   // of the drawing buffer, in pixels
   uniform float pixelRatio;  // pixels of the drawing buffer for one pixel of the stage
   uniform vec2 leastPixels;  // the room of a mark at which it is gone, and at which it is drawn in full, in pixels of the stage
+  uniform float nameFloor;   // the size under which letters are read from a readable name, in pixels of the stage
   uniform float cellReach;   // how many times the plate its cell is wide
   uniform vec2 atlas;        // columns, rows
   varying vec2 vUv;
@@ -85,7 +88,10 @@ const VERTEX = /* glsl */ `
     // The picture's upper edge lies to the north.
     vec4 lying = modelViewMatrix * vec4(onStage(middle + vec2(position.x, -position.y) * reach * cellReach), 1.0);
     // A picture that stands faces the camera, its lower left corner where it would lie tucked: as a title that stands.
-    vec4 standing = viewCorner + vec4((vec2(1.0) + position.xy * cellReach) * reach * shown.x * scale, 0.0, 0.0);
+    // Where the letters of that title are seen small, the title is read from the name that hangs under the corner of
+    // its zone, and the picture hangs by its upper left corner on the row of that name (hangs of markRules.ts).
+    float foot = shown.w > 0.0 && shown.w * pixelsPerUnit < min(nameFloor, shown.w) ? -1.0 : 1.0;
+    vec4 standing = viewCorner + vec4((vec2(1.0, foot) + position.xy * cellReach) * reach * shown.x * scale, 0.0, 0.0);
     gl_Position = projectionMatrix * (shown.z > 1.5 ? standing : lying);
     vOwn = step(0.5, shown.z);
     vec2 inCell = vec2(position.x * 0.5 + 0.5, 0.5 - position.y * 0.5);
@@ -125,11 +131,12 @@ const MARKS_ORDER = 1
 /**
  * One mark as it is seen by a camera: where its middle is in the frame the shapes stand in, how wide in pixels
  * of the stage, how strongly drawn, how solid its shape is and what it shows. A picture that stands is said
- * where it would lie.
+ * where it would lie, and whether it hangs there by its top.
  */
 export interface MarkDrawn extends MarkSeen, Vec3 {
   solid: number
   wear: Wear
+  hangs: boolean
 }
 
 /** A picture that a zone wears: its id among the pictures the app ships, and its paths. */
@@ -147,10 +154,12 @@ export interface MarkMesh {
   /** Says which form the mark of a slot shows and where it sits on its shape. */
   seat: (slot: MarkSlot, form: FormName, seat: MarkSeat) => void
   /**
-   * Says that a slot shows a picture in the picture's own colours, where it sits, and whether it stands up to
-   * face the camera. A picture that finds no cell is not drawn: no other is shown in its place.
+   * Says that a slot shows a picture in the picture's own colours, where it sits, whether it stands up to
+   * face the camera, and the size of the letters of the title it then stands before, in units: it hangs by its
+   * top where they are seen small (0: it never hangs). A picture that finds no cell is not drawn: no other is
+   * shown in its place.
    */
-  picture: (slot: MarkSlot, picture: MarkPicture, seat: MarkSeat, standing: boolean) => void
+  picture: (slot: MarkSlot, picture: MarkPicture, seat: MarkSeat, standing: boolean, letters: number) => void
   /** Says how the shape of a slot stands at this moment. */
   stand: (slot: MarkSlot, stands: MarkStands) => void
   /** Paints the picture again: what a canvas holds can be emptied with the graphics context. */
@@ -206,7 +215,7 @@ export function createMarkMesh(): MarkMesh {
     geometry.setAttribute('stands', new InterleavedBufferAttribute(all, 4, STANDS_AT))
     geometry.setAttribute('seat', new InterleavedBufferAttribute(all, 4, SEAT_AT))
     geometry.setAttribute('size', new InterleavedBufferAttribute(all, 4, SIZE_AT))
-    geometry.setAttribute('shown', new InterleavedBufferAttribute(all, 3, SHOWN_AT))
+    geometry.setAttribute('shown', new InterleavedBufferAttribute(all, 4, SHOWN_AT))
     return all
   }
   let interleaved = bind()
@@ -240,6 +249,7 @@ export function createMarkMesh(): MarkMesh {
       resolution: stageFrame.resolution,
       pixelRatio: stageFrame.pixelRatio,
       leastPixels: { value: new Vector2(GLYPH_GONE_PIXELS, MARK_LEAST_PIXELS) },
+      nameFloor: { value: NAME_FLOOR },
       cellReach: { value: 1 / PLATE_SHARE },
     },
     transparent: true,
@@ -274,12 +284,12 @@ export function createMarkMesh(): MarkMesh {
       slots.seat(slot, seat, book.cellOf(form))
       send()
     },
-    picture(slot, { artwork, art }, seat, standing) {
+    picture(slot, { artwork, art }, seat, standing, letters) {
       const key = pictureKey(artwork)
       pictures.set(key, art)
       const cell = book.cellOf(key)
       // The first cell is the spare form's: a picture that was given it has none of its own, and has no room to be drawn in.
-      slots.seat(slot, cell === 0 ? { ...seat, room: 0 } : seat, cell, standing ? WEAR.standing : WEAR.lying)
+      slots.seat(slot, cell === 0 ? { ...seat, room: 0 } : seat, cell, standing ? WEAR.standing : WEAR.lying, standing ? letters : 0)
       send()
     },
     stand(slot, stands) {
@@ -296,12 +306,12 @@ export function createMarkMesh(): MarkMesh {
       const lens = projection[11] === -1
       const drawn: MarkDrawn[] = []
       for (let at = 0; at < slots.taken; at++) {
-        const { seat, stands, wear } = slots.held(at)
+        const { seat, stands, wear, letters } = slots.held(at)
         const tucked = markMiddle(seat, stands, 0)
         const depth = -corner.set(tucked.x, tucked.y, tucked.z).applyMatrix4(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z
         const pixelsPerUnit = ((projection[5] * height * 0.5) / (lens ? Math.max(1, depth) : 1)) * stands.growth * scale
         const seen = markSeen(seat, pixelsPerUnit)
-        drawn.push({ ...markMiddle(seat, stands, pixelsPerUnit > 0 ? seen.across / pixelsPerUnit : 0), ...seen, solid: stands.solid, wear })
+        drawn.push({ ...markMiddle(seat, stands, pixelsPerUnit > 0 ? seen.across / pixelsPerUnit : 0), ...seen, solid: stands.solid, wear, hangs: hangs(letters, pixelsPerUnit) })
       }
       return drawn
     },

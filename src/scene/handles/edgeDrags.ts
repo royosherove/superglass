@@ -1,7 +1,7 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { isCompassSide } from '../../geometry/outline'
 import { getRoutes, ROUTE_METRICS } from '../../geometry/routing'
-import { edgeAttachY, snap } from '../../model/geometry'
+import { endAttachY, snap } from '../../model/geometry'
 import type { ArchDocument, EdgeEnd, ID, Vec2, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -12,7 +12,7 @@ import { rayToPolyline } from '../interaction/pick'
 import { takesEndFrom } from '../interaction/takesEnd'
 import { nameOnStage } from '../nodes/labelLayout'
 import { hiddenOnStage } from '../stage/sheets/floorView'
-import { attachmentPoint, endFor, sameEnd } from './attach'
+import { attachmentPoint, endFor, sameEnd, sameRise } from './attach'
 import { nearestOnRay } from './axisMath'
 import type { Ray3 } from './axisMath'
 import { giveBackBesideEnd, movedEndSays, sameWaypoints, writeBends } from './bendRemoval'
@@ -121,9 +121,9 @@ export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'sour
   const route = getRoutes(doc).get(edgeId)
   if (!edge || !route || route.points.length < 2) return false
   // The end it started from, whole: an end is changed field by field (its shape, its side, its place along the
-  // side) and whatever else an end holds stays, so one that passes over another shape and comes back to its own
-  // has all it had.
-  const original: EdgeEnd = { ...edge[end], offset: edge[end].offset }
+  // side, its height) and whatever else an end holds stays, so one that passes over another shape and comes back
+  // to its own has all it had.
+  const original: EdgeEnd = { ...edge[end], offset: edge[end].offset, rise: edge[end].rise }
   /** The bend points it started with: those a place of the end gives back are back when the end moves on. */
   const bends = copyOf(edge.waypoints ?? [])
   /** The line as it was before the drag: where it turned back on itself then, it may now (rule D). */
@@ -145,8 +145,11 @@ export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'sour
     own && isCompassSide(original.side) && typeof original.offset === 'number'
       ? attachmentPoint(own, original.side, original.offset)
       : pickedUpAt
+  /** At the height the end has: the place on the plan is the same place only there. */
+  const sameHeight = (found: Landing): boolean =>
+    sameRise(endFor(found.node, found.attachment, original), original, SAME_SPOT / found.node.size.height)
   const sameSpot = (found: Landing): boolean => {
-    if (found.node.id !== original.nodeId) return false
+    if (found.node.id !== original.nodeId || !sameHeight(found)) return false
     // An automatic end put on the place the route already gives it (a slip of a few pixels into its own shape)
     // stays automatic: nothing would move on screen, and it would be pinned to that side from then on.
     if (original.side === 'auto' && found.attachment.side !== 'auto') {
@@ -207,7 +210,7 @@ export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'sour
         }
         found = landCarried(now, ray, { x, y }, { accept, otherId, current: landing ?? original, ...how }, slid)
       }
-      landing = found && !sameSpot(found) ? endFor(found.node, found.attachment) : null
+      landing = found && !sameSpot(found) ? endFor(found.node, found.attachment, original) : null
       goesBack = back || found ? null : pickAimedHit(now, ray, accept)?.node.id === otherId ? 'otherEnd' : 'noShape'
       const attach = landing ?? original
       // The connector as it will be if the end is let go now: its end there, without the bend points beside it
@@ -240,7 +243,7 @@ export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'sour
           onSheet: onSheet !== null,
           nodeId: found ? found.node.id : null,
           side: found ? found.attachment.side : null,
-          anchor: below ?? (found && onEdge ? { x: onEdge.x, y: edgeAttachY(now, found.node), z: onEdge.z } : null),
+          anchor: below ?? (found && onEdge ? { x: onEdge.x, y: endAttachY(now, found.node, attach), z: onEdge.z } : null),
         },
       })
     },

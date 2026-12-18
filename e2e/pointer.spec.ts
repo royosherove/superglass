@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { TECH } from '../src/name.mjs'
-import { nodeCount, openApp, shapeOnPage } from './helpers.ts'
+import { nodeCount, openApp, openSettingsHeading, shapeOnPage } from './helpers.ts'
 
 /**
  * The pointer's gestures: a right drag from an empty place of the canvas turns the diagram in the 3D view,
@@ -529,6 +529,9 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
   const rows = (page: Page) =>
     page.evaluate(() => [...document.querySelectorAll('.settings__row')].map((row) => `${row.querySelector('.k-field__label')?.textContent}: ${row.querySelector('.k-select__value')?.textContent}`))
   const keptTable = (page: Page) => page.evaluate(() => localStorage.getItem('superglass.pointer'))
+  /** The heading of the part, which is the line that shows and hides its rows. */
+  const MOUSE = 'Mouse and track pad'
+  const mouseLine = (page: Page) => dialog(page).getByRole('button', { name: MOUSE, exact: true })
   const DEFAULTS = ['Pan the view: Left-drag on empty space', 'Rotate the 3D view: Right-drag', 'Select with a box: Ctrl + left-drag on empty space']
   const BOX_ON_DRAG = ['Pan the view: Ctrl + left-drag on empty space', 'Rotate the 3D view: Right-drag', 'Select with a box: Left-drag on empty space']
 
@@ -548,7 +551,7 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
     return () => page.evaluate(() => (window as unknown as { commaHeard: boolean[] }).commaHeard)
   }
 
-  test('Ctrl+, opens it; the box takes the plain left drag and one line names what moved; the stage, the sheet and the bar follow; kept after a reload; "Reset to defaults" brings the three back', async ({ page }) => {
+  test('Ctrl+, opens it with the rows of the mouse behind their heading; the box takes the plain left drag and one line names what moved; the stage, the sheet and the bar follow; kept after a reload; "Reset to defaults" brings the three back', async ({ page }) => {
     // `openApp` keeps the start and end flags and the marker off the stage and a shape's card beside its shape, which
     // are not their defaults, and this case holds what the foot shows with every part at its defaults: it keeps each
     // of those parts' own default first.
@@ -560,12 +563,15 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
     const home = await openReference(page)
     await page.keyboard.press('ControlOrMeta+,')
     await expect(dialog(page)).toBeVisible()
-    await expect(dialog(page).getByRole('heading', { name: 'Mouse and track pad' })).toBeVisible()
+    await expect(dialog(page).getByRole('heading', { name: MOUSE })).toBeVisible()
     expect(await rows(page)).toEqual(DEFAULTS)
     await expect(dialog(page).getByRole('button', { name: 'Reset to defaults' })).toHaveAttribute('aria-disabled', 'true')
     await expect(dialog(page).locator('.settings__defaults')).toHaveText('')
+    // A plain opening shows the part closed: its rows and what never changes come by one press on its heading.
+    await expect(mouseLine(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByRole('combobox', { name: 'Select with a box' })).toBeHidden()
     await expect(dialog(page).getByText('A pinch zooms.', { exact: true })).toBeHidden()
-    await dialog(page).getByRole('button', { name: 'Always the same' }).press('Enter')
+    await openSettingsHeading(page, MOUSE)
     await expect(dialog(page).getByText('A pinch zooms.', { exact: true })).toBeVisible()
     await expect(dialog(page).getByText('On a track pad, the right button is a press with two fingers, or Ctrl + press on a Mac.')).toBeVisible()
 
@@ -611,6 +617,7 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
     const home = await openReference(page)
     const before = await drawing(page)
     await page.keyboard.press('ControlOrMeta+,')
+    await openSettingsHeading(page, MOUSE)
     await give(page, 'Pan the view', 'Right-drag (now: Rotate the 3D view)')
     await expect(dialog(page).getByRole('status').filter({ hasText: 'now has' })).toHaveText('“Rotate the 3D view” now has Left-drag on empty space.')
     await page.keyboard.press('Escape')
@@ -687,6 +694,10 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
       await page.getByRole('button', { name: /^Change these in Settings/ }).click()
       await expect(dialog(page)).toBeVisible()
       await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toHaveCount(0)
+      // The button asks for the mouse: its part is open with the keyboard on its heading, and its rows show.
+      await expect(mouseLine(page)).toBeFocused()
+      await expect(mouseLine(page)).toHaveAttribute('aria-expanded', 'true')
+      await expect(page.getByRole('combobox', { name: 'Pan the view' })).toBeVisible()
     })
   }
 })

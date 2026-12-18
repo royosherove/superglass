@@ -3,7 +3,8 @@ import { threatsByTrust } from '../../samples/bikeShare/threatsByTrust'
 import { readingOf } from '../crossings'
 import { made } from '../testing'
 import type { Made } from '../testing'
-import { LEVELS_NAMED, skipsRows } from './skips'
+import { LEVELS_NAMED } from '../text'
+import { skipsRows } from './skips'
 
 const rowsOf = ({ doc }: Pick<Made, 'doc'>) => skipsRows({ diagramId: null, content: doc, reading: readingOf(doc) })
 const sentencesOf = (d: Made): string[] => rowsOf(d).map((row) => row.sentence)

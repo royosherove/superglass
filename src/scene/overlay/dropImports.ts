@@ -11,6 +11,7 @@ import type { Lists, Told } from '../../drop/tell'
 import { LISTS } from '../../drop/tell'
 import type { ImportFormat } from '../../import/format'
 import { IMPORT_LIMITS } from '../../import/limits'
+import type { NeverRead } from '../../import/neverRead'
 import { neverReadKept, PAST_THE_READ } from '../../import/words'
 import type { ImportEnded } from '../../persistence/files'
 import { formatTold, storable } from './dropFiles'
@@ -28,6 +29,8 @@ export interface ImportsTaken<F extends FileLike> {
   said: ReadonlyMap<F, string>
   /** What is said of a file that its reader did not open where the store then does not take it: the sentence of its refusal. */
   unkept: ReadonlyMap<F, string>
+  /** The row of each file that is told and never read: what it is, for the door that says that before anything else. */
+  never: ReadonlyMap<F, NeverRead>
 }
 
 /**
@@ -43,12 +46,13 @@ export async function takeImports<F extends FileLike>(
 ): Promise<ImportsTaken<F>> {
   const lists: Lists = options.lists ?? LISTS
   // A file that is told and never read is kept as a file from the start: its sentence is known already.
-  const said = new Map(
+  const never = new Map(
     files.flatMap((file) => {
-      const never = lists.neverRead.find((row) => row.word === options.told.get(file))
-      return never ? [[file, neverReadKept(never)] as const] : []
+      const row = lists.neverRead.find((one) => one.word === options.told.get(file))
+      return row ? [[file, row] as const] : []
     }),
   )
+  const said = new Map([...never].map(([file, row]) => [file, neverReadKept(row)]))
   const unkept = new Map<F, string>()
   const keep = (file: F, sentence: string | undefined, refusal?: string): void => {
     options.told.set(file, 'import-kept')
@@ -63,15 +67,15 @@ export async function takeImports<F extends FileLike>(
     const plan = await plans(files.filter((file) => !refused.has(file)))
     const file = plan === 'done' ? null : plan.document
     const format = file && formatTold(options.told.get(file), lists)
-    if (!file || !format?.load) return { plan, ended: 'planned', said, unkept }
+    if (!file || !format?.load) return { plan, ended: 'planned', said, unkept, never }
     if (readSoFar >= IMPORT_LIMITS.readOfADrop) {
       keep(file, PAST_THE_READ)
       continue
     }
     readSoFar += 1
     const ended = await read(file, format as ReadFormat, format.plainText && storable(file))
-    if (ended === 'opened') return { plan, ended, said, unkept }
-    if (ended === 'busy' || ended === 'tooLong' || (ended === 'refused' && !format.plainText)) return { plan, ended: 'refused', said, unkept }
+    if (ended === 'opened') return { plan, ended, said, unkept, never }
+    if (ended === 'busy' || ended === 'tooLong' || (ended === 'refused' && !format.plainText)) return { plan, ended: 'refused', said, unkept, never }
     if (ended === 'refused') refused.add(file)
     else keep(file, ended.kept, ended.unkept)
   }

@@ -49,11 +49,12 @@ import type { SmallName } from './index'
 import { barredPlaces, barsAfter, barsAsLinesStand, barsBefore, drawingBegins, drawingLaidOut, NO_BARS, STAGE_UNSEEN, triesAgainAt } from './nameBars'
 import type { NameBars, StageStood } from './nameBars'
 import { readableName } from './firstLine'
-import { lineUnderSaid, nameBlocks } from './nameLink'
+import { lineInRoom, lineUnderSaid, measuredLine, nameBlocks } from './nameLink'
+import type { MeasuredLine } from './nameLink'
 import { loadNameFonts, measureName, NAME_BLEED, paintName, plateOffset } from './namePaint'
 import type { NameWords } from './namePaint'
-import { roomBeforeMark, titleLines } from './titleMark'
-import { atRest, awaitsSize, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameDrawOrder, nameFades, nameGround, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, whoseLine } from './nameRules'
+import { roomBeforeMark, roomInZone, titleLines } from './titleMark'
+import { atRest, awaitsSize, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, whoseLine } from './nameRules'
 import type { ChoiceKept, NameAsk, NameClock, NameLayout, NamePlace, NameRank, NameShown, NameSign, NameSpot, NameStage, NameTie, Pt } from './nameRules'
 import { titleAgainst } from './standsOn'
 import { notesStoodOn, textAndNoteBoxes } from './textsAndNotes'
@@ -122,6 +123,12 @@ interface Named {
   text: string
   /** What it says on a line under its own, of its shape's link or of its account's id (`lineUnderSaid`); null for a name that says none. */
   link: string | null
+  /**
+   * That line as the stage shows it: `link`, cut again where it is the line under the title of a zone that is
+   * seen to have less room for it (`fitLineUnder`). `room`: what it was last cut for. `measured`: its letters
+   * as they are painted at the size this block was made for.
+   */
+  under: { line: string | null; room: number; measured: MeasuredLine | null }
   /** Its words are less than its shape's label (`readableName`): the label stays drawn beside it. */
   labelStays: boolean
   lies: 'under' | 'face' | 'corner'
@@ -391,6 +398,7 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       node,
       text,
       link,
+      under: { line: link, room: Number.POSITIVE_INFINITY, measured: null },
       labelStays: !whole,
       lies,
       bold: node.style.bold,
@@ -470,6 +478,8 @@ function makeBlock(named: Named, drawnAt: number): void {
   const own = wrapLines(named.text, wrapAt, (text) => lineWidth(text, drawnAt, variant))
   named.madeFor = drawnAt
   named.madeSign = signBefore(named)
+  named.under.measured = null
+  named.under.line = lineUnderNow(named)
   const blocks = blocksOf(named, own)
   named.drawn = { own, width: blocks.first.width, height: blocks.first.height }
   named.beforeMark = ''
@@ -485,7 +495,34 @@ function floorWidth(named: Named): (line: string) => number {
 
 /** The two blocks a name is asked by at the floor's size, for its own words on these lines. */
 function blocksOf(named: Named, own: readonly string[]): ReturnType<typeof nameBlocks> {
-  return nameBlocks(own, named.link, named.lies, readableSize(named.madeFor), floorWidth(named))
+  return nameBlocks(own, named.under.line, named.lies, readableSize(named.madeFor), floorWidth(named))
+}
+
+/** The line under a name as the room that its zone was last seen to have holds it, measured at the size its readable words are painted at. */
+function lineUnderNow(named: Named): string | null {
+  const { link, under } = named
+  if (link === null || !Number.isFinite(under.room)) return link
+  under.measured ??= measuredLine(link, floorWidth(named))
+  return lineInRoom(under.measured, under.room - nameBlock([0], readableSize(named.madeFor)).width)
+}
+
+/**
+ * The line under the title of a zone, where the zone is seen to have `room` pixels for a block that begins
+ * where its title does (`roomInZone`): the line is cut again so that it ends inside the zone. Looked at only
+ * when the room has changed, and the name is made anew only when the line has: zooming paints it once for each
+ * letter that comes or goes. The title's own lines stay as they are broken now.
+ */
+function fitLineUnder(named: Named, room: number): void {
+  const { under } = named
+  if (named.link === null || room === under.room) return
+  under.room = room
+  const line = lineUnderNow(named)
+  if (line === under.line) return
+  const own = named.lines.slice(0, -1)
+  under.line = line
+  const whole = blocksOf(named, named.drawn.own).first
+  named.drawn = { own: named.drawn.own, width: whole.width, height: whole.height }
+  takeBlocks(named, blocksOf(named, own))
 }
 
 /** A name stands by these blocks from now on, and its plate is painted anew. */
@@ -1049,6 +1086,8 @@ function Names() {
       if (byTheOrder) named.homeOnTwo = null
       // Where the stage draws a picture before the title of a zone, the readable title in that corner begins past it.
       const title = { id, lies: named.lies, shape: barTopSeen(doc, id, crown) ?? box, corners: zone && corners.length === 4 ? corners : undefined, picture: zone ? signEndsAt(node, stands, across) : 0 }
+      // The line under the title of a zone ends inside the zone as it is seen.
+      if (named.lies === 'corner' && title.corners) fitLineUnder(named, roomInZone(title.corners, title.picture))
       // A zone that opens a diagram wears its mark in the corner its title runs to: the title breaks before it.
       const chip = title.corners && node.explodesTo ? markSeen(node, lyingY) : undefined
       const mark = chip && { box: chip, drawn: named.drawn }

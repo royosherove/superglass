@@ -62,7 +62,7 @@ describe('"fromFile": a file that is told and never read', () => {
 
   it('says that a path may end as such a file does, after the endings of the formats that are read', () => {
     expect(FROM_FILE.ending()).toBe(`The file of "fromFile" must end in ${endsSaid()}.`)
-    expect(endsSaid().endsWith(', .vsd, .vst, .vss, .vdx, .lucid or .laf')).toBe(true)
+    expect(endsSaid().endsWith(', .vsdx, .vsdm, .vstx, .vstm, .vsd, .vst, .vss, .vdx, .lucid or .laf')).toBe(true)
     expect(FROM_FILE.key).toContain(`The path must end in ${endsSaid()};`)
   })
 
@@ -71,28 +71,28 @@ describe('"fromFile": a file that is told and never read', () => {
     expect(asked()).toEqual(HEAD_ALONE)
   })
 
-  it.each(['old.doc', 'sheet.xls', 'plan.vsdx'])('a compound file named "%s" is refused by the end of its path, as before, and no byte of it is read', async (name) => {
+  it.each(['old.doc', 'sheet.xls', 'plan.vssx'])('a compound file named "%s" is refused by the end of its path, as before, and no byte of it is read', async (name) => {
     expect(await refusedBy(await written(name, compound()))).toBe(FROM_FILE.ending())
     expect(asked()).toEqual([])
   })
 
   it('an empty file and a text under such a name are said as a file that no diagram is made from, and the sentence names no such ending', async () => {
-    for (const [name, text] of [['empty.vsd', ''], ['words.lucid', 'a plan'], ['words.vdx', 'a plan']] as const) {
+    for (const [name, text] of [['empty.vsd', ''], ['words.lucid', 'a plan'], ['words.vdx', 'a plan'], ['words.vsdx', 'a plan'], ['old.vstx', compound()]] as const) {
       const refused = await refusedBy(await written(name, text))
       expect(refused.startsWith(`“${name}” is not a file that ${NAME.display} makes a diagram from, so nothing was made: ${NAME.display} reads draw.io files (.drawio, .dio), `)).toBe(true)
-      for (const ending of ['.vsd', '.vdx', '.lucid', '.laf']) expect(refused.replace(name, '')).not.toContain(ending)
+      for (const ending of ['.vst', '.vsd', '.vdx', '.lucid', '.laf']) expect(refused.replace(name, '')).not.toContain(ending)
     }
   })
 
-  it('a .vsd as large as the largest file that is read is told by its head alone, and so is one that is a byte larger', async () => {
+  it.each(UNREAD)('"$name" as large as the largest file that is read is told by its head alone, and so is one that is a byte larger', async ({ name, bytes, why }) => {
     const largest = largestOf()
-    const file = await written('large.vsd', compound())
+    const file = await written(`large-${name}`, bytes)
     await truncate(file, largest.fileBytes)
-    expect(await refusedBy(file)).toBe(unreadSays('large.vsd', `is in Visio's old file format, which ${NAME.display} does not open`, 'made'))
+    expect(await refusedBy(file)).toBe(unreadSays(`large-${name}`, why, 'made'))
     expect(asked()).toEqual(HEAD_ALONE)
     for (const read of reads) read.mockClear()
     await truncate(file, largest.fileBytes + 1)
-    expect(await refusedBy(file)).toBe(unreadSays('large.vsd', `is in Visio's old file format, which ${NAME.display} does not open`, 'made'))
+    expect(await refusedBy(file)).toBe(unreadSays(`large-${name}`, why, 'made'))
     expect(asked()).toEqual(HEAD_ALONE)
   })
 

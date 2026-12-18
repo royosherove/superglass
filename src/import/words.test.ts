@@ -156,6 +156,7 @@ describe('the sentence of a file that is told and never read', () => {
     expect(neverReadSays('plan.old', old, 'made')).toBe('“plan.old” is a drawing of an older Chart, which Superglass does not read, so nothing was made: save it in the newer form and open that.')
     expect(neverReadKept(old)).toBe('It is a drawing of an older Chart, which Superglass does not read, so it was kept as a file: save it in the newer form and open that.')
     expect(neverReadKept({ why: 'is a backup of a board' })).toBe('It is a backup of a board, so it was kept as a file.')
+    expect(neverReadKept({ why: 'is a backup of a board' }, true)).toBe('This file is a backup of a board, so it was kept as a file.')
   })
 })
 

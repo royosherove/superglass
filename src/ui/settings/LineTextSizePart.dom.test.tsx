@@ -21,7 +21,7 @@ import { DEFAULT_WALLS } from './zoneWallChoice'
 import { chooseZoneWalls, zoneWalls } from './zoneWallChoices'
 
 /**
- * The part "Text size on lines in this drawing" of Settings, as the dialog draws it on "Look": one line, the
+ * The part "Text size on lines" of Settings, as the dialog draws it on "Look": one line, the
  * heading and a number field; that it writes the drawing and nothing in the browser; and the reset of the foot.
  */
 
@@ -73,10 +73,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('the part "Text size on lines in this drawing" of Settings', () => {
-  it('is the first of the two text sizes of a drawing on "Look", with the drawing look the last part under them, and the sentence about what the Design tab holds still ends the tab', () => {
+describe('the part "Text size on lines" of Settings', () => {
+  it('is the last of the three parts that are saved with the drawing on "Look", under the drawing look and the text size on shapes, and the sentence about what the Design tab holds still ends the tab', () => {
     const parts = [...look().querySelectorAll<HTMLElement>('[data-settings-part]')].map((one) => one.dataset.settingsPart)
-    expect(parts.slice(-3)).toEqual([LINE_TEXT_SIZE_PART_ID, 'shapeTextSize', 'drawingLook'])
+    expect(parts.slice(-3)).toEqual(['drawingLook', 'shapeTextSize', LINE_TEXT_SIZE_PART_ID])
     expect(look().lastElementChild?.textContent).toBe(DRAWINGS_OWN_LOOK)
   })
 

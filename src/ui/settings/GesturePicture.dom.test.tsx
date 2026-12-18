@@ -64,9 +64,14 @@ function secondsPass(seconds: number): void {
   }
 }
 
+/** The heading of the picture's part: the line of the fold that the picture stands behind. */
+const partsLine = () => button('Mouse and track pad')
+
+/** Settings opened anew, and the part of the mouse opened by its heading: the picture stands behind it. */
 function openSettings(): void {
   act(() => useUI.getState().openDialog(null))
   act(() => useUI.getState().openDialog('settings'))
+  press(partsLine())
   secondsPass(0)
 }
 
@@ -142,7 +147,7 @@ describe('the picture of the gesture that a row of the mouse has', () => {
     expect([picture().getAttribute('aria-hidden'), picture().tabIndex, picture().style.width, picture().style.height]).toEqual(['true', -1, '176px', '72px'])
   })
 
-  it('as Settings opens it shows the pan with its gesture, painted once, and nothing moves: no play runs and no frame is asked', () => {
+  it('as its part opens it shows the pan with its gesture, painted once, and nothing moves: no play runs and no frame is asked', () => {
     expect(says()).toEqual(['pan', 'drag', 'no'])
     expect(paintings).toHaveLength(1)
     expect(framesAsked()).toBe(0)
@@ -242,6 +247,24 @@ describe('the picture of the gesture that a row of the mouse has', () => {
     secondsPass(2)
     // Painted as it opens and once for each of the three: nothing else.
     expect(paintings).toHaveLength(5)
+  })
+
+  it('rests while its part is closed: nothing is painted and no frame is asked; opened again it is painted with the row and the gesture in use', () => {
+    pointer('pointerover', choice(1))
+    secondsPass(1)
+    press(partsLine())
+    secondsPass(0)
+    const resting = paintings.length
+    expect(framesAsked()).toBe(0)
+    act(() => void chooseGesture('orbit', 'drag'))
+    secondsPass(2)
+    expect(paintings).toHaveLength(resting)
+
+    press(partsLine())
+    secondsPass(0)
+    expect(says()).toEqual(['orbit', 'drag', 'no'])
+    expect(paintings).toHaveLength(resting + 1)
+    expect(framesAsked()).toBe(0)
   })
 
   it('rests while another tab shows: nothing is painted and no frame is asked; back in sight it is painted with the row and the gesture in use', () => {

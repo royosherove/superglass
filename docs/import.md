@@ -123,6 +123,7 @@ whatever is in the file. To tell what a file is that you choose, drop or name, i
 
 | File | File endings |
 | --- | --- |
+| A Visio drawing | `.vsdx`, `.vsdm`, `.vstx`, `.vstm` |
 | A file in Visio's old file format | `.vsd`, `.vst`, `.vss`, `.vdx` |
 | A Lucid import file | `.lucid` |
 | A Lucid backup | `.laf` |

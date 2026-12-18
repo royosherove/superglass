@@ -3,8 +3,8 @@ import type { SettingsPart } from './part'
 import { SheetFitSample } from './SheetFitSample'
 import { chooseSheetFit, onSheetFitChange, resetSheetFit, SHEET_FITS, sheetFitAtDefault, useSheetFit } from './sheetFitChoices'
 
-/** The part's heading in Settings, which names the two choices beside it and reads on into the chosen one. */
-const SHEET_FIT_TITLE = 'In 3D, a layer sheet fits'
+/** The part's heading in Settings, which names the two choices beside it and reads on into the chosen one. That the choice shows in 3D is said by the heading that the part stands behind (./tabs.ts). */
+const SHEET_FIT_TITLE = 'A layer sheet fits'
 
 /** What stands beside the heading: the two ways side by side, each one press. A choice holds at once, on the stage behind the dialog. */
 function SheetFits() {
@@ -16,7 +16,7 @@ function SheetsFitted() {
   return <SheetFitSample fit={useSheetFit()} />
 }
 
-/** The part "In 3D, a layer sheet fits" of Settings: one line, its heading and the two ways, and under it a small picture of the chosen way. */
+/** The part "A layer sheet fits" of Settings: one line, its heading and the two ways, and under it a small picture of the chosen way. */
 export const SHEET_FIT_PART: SettingsPart = {
   id: 'sheetFit',
   title: SHEET_FIT_TITLE,

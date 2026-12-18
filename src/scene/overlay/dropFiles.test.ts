@@ -94,6 +94,7 @@ describe('messages', () => {
     const disk = { name: 'disk.iso', type: '', size: 41 * 1024 * 1024 }
     const fits = { ...disk, size: 32 * 1024 * 1024 }
     expect(skippedMessage(withFileShapes(planDrop([disk]), [disk]))).toBe('"disk.iso" is 41 MB. Superglass takes files up to 32 MB.')
+    expect(skippedMessage(withFileShapes(planDrop([disk]), [disk]), (file) => (file === disk ? 'This file is a copy of a disk.' : undefined))).toBe('This file is a copy of a disk. "disk.iso" is 41 MB. Superglass takes files up to 32 MB.')
     expect(withFileShapes(planDrop([fits]), [fits]).pictures).toEqual([{ file: fits, as: 'file' }])
   })
 

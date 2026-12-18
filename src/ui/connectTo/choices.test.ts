@@ -3,9 +3,9 @@ import { andMore } from '../../find/words'
 import { conceptById, createDocument, createLayer, createNode } from '../../model/defaults'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { itemsOf } from '../find/drawingItems'
-import { choiceList, ITEMS_IN_DIALOG } from './choices'
+import { choiceList, HANDS_ON, ITEMS_IN_DIALOG } from './choices'
 import type { ConnectChoice, Listing } from './choices'
-import { ALREADY, alreadyLeads, NOT_TO_CHOOSE, outOfReach } from './words'
+import { ADD_INSTEAD, ADD_INSTEAD_HINT, ALREADY, alreadyLeads, NOT_TO_CHOOSE, outOfReach } from './words'
 import type { Barred } from './words'
 
 /**
@@ -196,5 +196,44 @@ describe('the very name of a shape the keyboard cannot reach', () => {
     const list = withFadedReviewer('rev')
     expect(ids(list.rows)).toEqual(['approves', 'reviewer'])
     expect(list).toMatchObject({ free: 1, best: 0, taken: null })
+  })
+})
+
+describe('the row that hands what was typed to another list', () => {
+  const SAYS = { name: ADD_INSTEAD, hint: ADD_INSTEAD_HINT }
+  /** Every shape of the drawing; the reviewer is on a hidden layer. `handsOn`: whether the dialog has the row. */
+  const withHiddenReviewer = (query: string, handsOn = true) => {
+    const doc = drawing()
+    return choiceList(listing(doc, Object.values(doc.nodes), new Map([['reviewer', outOfReach('hidden', 'Reviewer', 'Layer 2')]])), query, handsOn ? SAYS : undefined)
+  }
+
+  it('is in no list that was not handed one: the keys walk the shapes that can be chosen alone', () => {
+    const list = withHiddenReviewer('', false)
+    expect(ids(list.rows)).toEqual(['triage', 'queue', 'coding', 'ci', 'reviewer'])
+    expect(list).toMatchObject({ free: 4, walked: 4, handsOn: -1, none: false })
+    expect(withHiddenReviewer('zebra', false)).toMatchObject({ rows: [], walked: 0, handsOn: -1, best: -1, none: true })
+  })
+
+  it('is drawn last, under the shapes that cannot be chosen, and the keys reach it after the last shape that can', () => {
+    const list = withHiddenReviewer('')
+    expect(ids(list.rows)).toEqual(['triage', 'queue', 'coding', 'ci', HANDS_ON, 'reviewer'])
+    expect(list).toMatchObject({ free: 4, walked: 5, handsOn: 4, best: 0, none: false })
+    expect(list.rows[4]).toMatchObject({ name: ADD_INSTEAD, hint: ADD_INSTEAD_HINT })
+    expect(list.rows[4].disabled).toBeUndefined()
+    expect(list.sections.map((section) => section.rows.map((row) => row.index))).toEqual([[0, 1, 2, 3], [5], [4]])
+    expect(list.sections.map((section) => section.title)).toEqual([undefined, NOT_TO_CHOOSE, undefined])
+  })
+
+  it('is lit only where what was typed finds no shape at all', () => {
+    expect(withHiddenReviewer('cod')).toMatchObject({ free: 1, walked: 2, handsOn: 1, best: 0, none: false })
+    expect(withHiddenReviewer('zebra')).toMatchObject({ free: 0, walked: 1, handsOn: 0, best: 0, none: true, taken: null })
+    expect(ids(withHiddenReviewer('zebra').rows)).toEqual([HANDS_ON])
+  })
+
+  it('is not lit where the typing finds a shape that cannot be chosen: something on the drawing has the name', () => {
+    expect(withHiddenReviewer('rev')).toMatchObject({ free: 0, walked: 1, handsOn: 0, best: -1, none: false, taken: null })
+    const named = withHiddenReviewer('reviewer')
+    expect(named).toMatchObject({ free: 0, walked: 1, handsOn: 0, best: -1, none: false })
+    expect(named.taken?.id).toBe('reviewer')
   })
 })

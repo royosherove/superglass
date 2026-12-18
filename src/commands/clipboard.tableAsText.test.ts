@@ -2,7 +2,8 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument } from '../model/defaults'
 import { bandsOf, barsOf, sankeysOf } from '../model/sankey'
-import { readSankeyTable, readSankeyTableOfTags } from '../model/sankeyTable'
+import { feedsAsBlanks } from '../model/line'
+import { readSankeyTable, readSankeyTableOfTags, SANKEY_TABLE_LIMITS } from '../model/sankeyTable'
 import { withSankeyOf } from '../model/testing/sankeys'
 import type { NodeItem, Sankey } from '../model/types'
 import { useDoc } from '../store/docStore'
@@ -18,6 +19,11 @@ vi.mock('../scene/bridge', async (original) => ({
   ...(await original<typeof import('../scene/bridge')>()),
   stagePoint: vi.fn(() => null),
 }))
+// The cleaning of a pasted text as it is, with what it was handed: a later press is handed what was held.
+vi.mock('../model/line', async (original) => {
+  const real = await original<typeof import('../model/line')>()
+  return { ...real, feedsAsBlanks: vi.fn(real.feedsAsBlanks) }
+})
 // The reader as it is, with its calls counted: a paste and the button after it read the text once.
 vi.mock('../model/sankeyTable', async (original) => {
   const real = await original<typeof import('../model/sankeyTable')>()
@@ -32,7 +38,7 @@ vi.mock('../model/sankeyTable', async (original) => {
 
 const of = (code: number): string => String.fromCodePoint(code)
 const LESS = of(0x3c)
-const HEADING_SAID = 'The heading of this table names no From, To and Amount, so it was pasted as text.'
+const HEADING_SAID = 'The first row of this table has no amount and names no From, To and Amount, so the table was pasted as text.'
 const TWO_SAID = 'Two rows are too few for a Sankey, so the table was pasted as text.'
 
 type Cells = readonly [string, string, string | number]
@@ -44,6 +50,9 @@ const PAID: readonly Cells[] = [
 const markdown = (heading: Cells, rows: readonly Cells[]): string => [heading, ['---', '---', '---'] as const, ...rows].map((row) => `| ${row.join(' | ')} |`).join('\n')
 const PAYERS = markdown(['Payer', 'Payee', 'Sum'], PAID)
 const TWO_ROWS = [['From', 'To', 'Amount'] as const, ...PAID.slice(0, 2)].map((row) => row.join(' | ')).join('\n')
+const tag = (name: string, words: string): string => `${LESS}${name}>${words}${LESS}/${name}>`
+/** The tagged flavour of a clipboard: the rows of `PAID` as a table of a page under a heading of other words. */
+const TAGGED_PAYERS = tag('table', [['Von', 'Nach', 'Betrag'] as const, ...PAID].map((row) => tag('tr', row.map((cell) => tag('td', String(cell))).join(''))).join(''))
 
 const steps = (): number => useDoc.getState().past.length
 const records = (): readonly Sankey[] => sankeysOf(doc())
@@ -77,17 +86,54 @@ describe('a pasted table that a rule keeps a text', () => {
     expect([toasts(), offered(), textShapes().map((one) => one.label)]).toEqual([[TWO_SAID], [MAKE_SANKEY], [TWO_ROWS]])
   })
 
+  it('says the first row where that is no heading but a row whose amount does not read, and the Sankey is of the rows under it', () => {
+    const listed = [
+      { from: 'Ada', to: 'Shop', amount: 'n/a' },
+      { from: 'Ada', to: 'Bank', amount: 50 },
+      { from: 'Bank', to: 'Shop', amount: 20 },
+    ]
+    pasteText(JSON.stringify(listed))
+    expect([toasts(), offered()]).toEqual([[HEADING_SAID], [MAKE_SANKEY]])
+    expect(makeSankeyInstead()).toBe(true)
+    expect(bandsMade()).toEqual(PAID.slice(1))
+  })
+
   it('says each rule by the words of one place', () => {
     expect([tableKeptText('heading'), tableKeptText('two')]).toEqual([HEADING_SAID, TWO_SAID])
   })
 
-  it('is said of the tagged flavour where the plain text holds more than the table', () => {
-    const tag = (name: string, words: string): string => `${LESS}${name}>${words}${LESS}/${name}>`
-    const tagged = tag('table', [['Von', 'Nach', 'Betrag'] as const, ...PAID].map((row) => tag('tr', row.map((cell) => tag('td', String(cell))).join(''))).join(''))
-    pasteText('What was paid this week, see the table', null, tagged)
-    expect([toasts(), textShapes().map((one) => one.label)]).toEqual([[HEADING_SAID], ['What was paid this week, see the table']])
+  it('is said of the tagged flavour where the plain text holds more than the table and shows its rows', () => {
+    const shows = 'This week Ada paid the Shop 30 and the Bank 50, and the Bank paid the Shop 20'
+    pasteText(shows, null, TAGGED_PAYERS)
+    expect([toasts(), textShapes().map((one) => one.label)]).toEqual([[HEADING_SAID], [shows]])
     expect(makeSankeyInstead()).toBe(true)
     expect(bandsMade()).toEqual(PAID)
+  })
+
+  it.each([
+    ['holds none of its names', 'What was paid this week, see the table'],
+    ['holds its names past the letters that the text shape shows', `${'word '.repeat(1000)}Ada, Shop, Bank`],
+  ])('is not said of a table of the tagged flavour where the plain text %s', (_what, text) => {
+    pasteText(text, null, TAGGED_PAYERS)
+    expect([textShapes().length, offered().includes(MAKE_SANKEY), canMakeSankey()]).toEqual([1, false, false])
+    expect(toasts().includes(HEADING_SAID)).toBe(false)
+  })
+
+  it.each([
+    ['one row more than a Sankey takes', SANKEY_TABLE_LIMITS.rows + 1, ['This table is too long for a Sankey (2,000 rows at the most), so it was pasted as text.'], false],
+    ['as many rows as a Sankey takes', SANKEY_TABLE_LIMITS.rows, [HEADING_SAID], true],
+  ])('with %s under such a heading says which bound or which rule kept it a text', (_what, count, said, isOffered) => {
+    const rows = Array.from({ length: count }, (_, at): Cells => [`g${at}`, `h${at}`, 1])
+    pasteText(markdown(['Payer', 'Payee', 'Sum'], rows))
+    expect(toasts().filter((one) => !one.startsWith('Pasted the first'))).toEqual(said)
+    expect([textShapes().length, canMakeSankey()]).toEqual([1, isOffered])
+  })
+
+  it('is not said of a table of the tagged flavour beside rows that are too many, which say so alone', () => {
+    const tooMany = Array.from({ length: SANKEY_TABLE_LIMITS.rows + 1 }, (_, at) => `g${at}\th${at}\t1`).join('\n')
+    pasteText(tooMany, null, TAGGED_PAYERS)
+    expect(toasts()).toContain('This table is too long for a Sankey (2,000 rows at the most), so it was pasted as text.')
+    expect([toasts().includes(HEADING_SAID), offered().includes(MAKE_SANKEY), canMakeSankey()]).toEqual([false, false, false])
   })
 
   it.each([
@@ -200,5 +246,85 @@ describe('“Make a Sankey instead”', () => {
     expect(isEnabled(command)).toBe(true)
     expect(runCommand(MAKE_SANKEY)).toBe(true)
     expect([records().length, isEnabled(command)]).toEqual([1, false])
+  })
+})
+
+describe('what is held of a table that was pasted as text', () => {
+  it('is the beginning of a text past the bound of the reader, and the text shape of it still says how much it leaves out', () => {
+    const long = `Ada paid the Shop and the Bank, the Bank paid the Shop. ${'word '.repeat(60_000)}`
+    pasteText(long, null, TAGGED_PAYERS)
+    const [first] = textShapes()
+    const cut = toasts().find((said) => said.startsWith('Pasted the first'))
+    expect(makeSankeyInstead()).toBe(true)
+    for (const up of ui().toasts) ui().dismissToast(up.id)
+    vi.mocked(feedsAsBlanks).mockClear()
+    expect(pasteAsTextInstead()).toBe(true)
+    const handed = vi.mocked(feedsAsBlanks).mock.calls.map(([text]) => text.length)
+    expect(Math.max(...handed)).toBeLessThanOrEqual(SANKEY_TABLE_LIMITS.characters)
+    expect(textShapes().map((one) => one.label)).toEqual([first.label])
+    expect(toasts()).toEqual([cut])
+    expect(cut).toContain(`${(long.trim().length - first.label.length).toLocaleString('en')} more`)
+  })
+
+  it('is let go at the next edit of the drawing: the Undo of that edit brings no offer back', () => {
+    pasteText(PAYERS)
+    const made = doc()
+    useDoc.getState().updateNode(textShapes()[0].id, { label: 'Changed' })
+    useDoc.getState().undo()
+    expect(doc()).toBe(made)
+    expect([canMakeSankey(), makeSankeyInstead()]).toEqual([false, false])
+    expect(doc()).toBe(made)
+  })
+
+  it('stays through the Undo of the paste and its Redo', () => {
+    pasteText(PAYERS)
+    useDoc.getState().undo()
+    useDoc.getState().redo()
+    expect(canMakeSankey()).toBe(true)
+    expect(makeSankeyInstead()).toBe(true)
+    expect(bandsMade()).toEqual(PAID)
+  })
+})
+
+describe('the message of a paste that offers the other thing', () => {
+  const rowsBetweenTabs = (rows: readonly Cells[]): string => rows.map((row) => row.join('\t')).join('\n')
+
+  it('offers the newest kept table alone, and the press takes the message of that table away', () => {
+    pasteText(PAYERS)
+    pasteText(TWO_ROWS)
+    expect([toasts(), offered()]).toEqual([[TWO_SAID], [MAKE_SANKEY]])
+    expect(makeSankeyInstead()).toBe(true)
+    expect(bandsMade()).toEqual(PAID.slice(0, 2))
+    expect([toasts(), offered()]).toEqual([['Made a Sankey from 2 rows.'], [PASTE_AS_TEXT]])
+  })
+
+  it('says a second table that the same rule kept a text once', () => {
+    pasteText(PAYERS)
+    pasteText(markdown(['Giver', 'Taker', 'Coins'], PAID.slice(0, 2)))
+    expect([toasts(), offered()]).toEqual([[HEADING_SAID], [MAKE_SANKEY]])
+    expect(makeSankeyInstead()).toBe(true)
+    expect(toasts()).toEqual(['Made a Sankey from 2 rows.'])
+  })
+
+  const TICKS = of(0x60).repeat(3)
+  const BETWEEN_COMMAS = PAID.map((row) => row.join(',')).join('\n')
+
+  it.each([
+    ['in a code block under a sentence', ['Here is what was paid.', `${TICKS}csv`, BETWEEN_COMMAS, TICKS].join('\n'), 'Made a Sankey from 3 rows; the text outside the table was left out.'],
+    ['between two sentences', ['Here is what was paid:', BETWEEN_COMMAS, 'Ask for more.'].join('\n'), 'Made a Sankey from 3 rows; the text outside the table was left out.'],
+    ['between sentences with a total', ['Paid:', BETWEEN_COMMAS, 'Total,,100', 'So it goes.'].join('\n'), 'Made a Sankey from 3 rows; the text outside the table was left out. Line 5 was left out: a total.'],
+    ['in a code block with nothing round it', [`${TICKS}csv`, BETWEEN_COMMAS, TICKS].join('\n'), 'Made a Sankey from 3 rows.'],
+    ['alone', BETWEEN_COMMAS, 'Made a Sankey from 3 rows.'],
+  ])('of a Sankey of rows %s says what was left out of the text', (_where, text, said) => {
+    pasteText(text)
+    expect([toasts(), offered()]).toEqual([[said], [PASTE_AS_TEXT]])
+  })
+
+  it('of a Sankey leaves by the press of its own paste: the message of an older Sankey stays', () => {
+    pasteText(rowsBetweenTabs(PAID))
+    pasteText(rowsBetweenTabs(PAID.slice(0, 2)))
+    expect(toasts()).toEqual(['Made a Sankey from 3 rows.', 'Made a Sankey from 2 rows.'])
+    expect(pasteAsTextInstead()).toBe(true)
+    expect(toasts()).toEqual(['Made a Sankey from 3 rows.'])
   })
 })

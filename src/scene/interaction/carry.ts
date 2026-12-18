@@ -1,6 +1,7 @@
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { bridge } from '../bridge'
 import type { Ray3 } from '../handles/axisMath'
+import { standsOnDot } from '../handles/attach'
 import { findLanding } from '../handles/dropTarget'
 import type { DotsAsked, Landing, LandingOptions } from '../handles/dropTarget'
 import { DOT_SIDES } from './dots'
@@ -40,10 +41,10 @@ function dotsUpFor(doc: ArchDocument, pointer: ScreenPoint): ID | null {
   return node && offersDots(doc, node) && nearDots(doc, node, pointer) ? id : null
 }
 
-/** The dot an answer puts the end on: the side whose middle it stands on. Null at a place of its own and over the middle. */
+/** The dot an answer puts the end on: the side whose middle it stands on, at the foot. Null at a place of its own, at a height and over the middle. */
 function dotOf(found: Landing | null): DotSide | null {
   const at = found?.attachment
-  return at && at.side !== 'auto' && at.offset === 0 ? at.side : null
+  return at && standsOnDot(at) ? at.side : null
 }
 
 /**

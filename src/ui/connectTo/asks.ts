@@ -4,13 +4,14 @@ import { nothingCalled } from '../../find/words'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { itemsOf, reachOf, whyOutOfHand } from '../find/drawingItems'
 import { goToItem } from '../find/go'
+import { openShapes } from '../chrome/leanStands'
 import { offStage } from '../neighbours/map'
 import { noMatch, shapeName } from '../wrap/words'
-import type { Listing } from './choices'
+import type { HandsOn, Listing } from './choices'
 import { connectTo, othersOf } from './commands'
 import type { Ask } from './commands'
 import { shapesOutOfReach } from './reach'
-import { alreadyLeads, BY_NAME_DIALOG, BY_NAME_SEARCH, CONNECTS_NOTHING, dialogTitle, ENTER_CONNECTS, ENTER_GOES, GOES_NOWHERE, SEARCH } from './words'
+import { ADD_INSTEAD, ADD_INSTEAD_HINT, alreadyLeads, BY_NAME_DIALOG, BY_NAME_SEARCH, CONNECTS_NOTHING, dialogTitle, ENTER_ADDS_A_SHAPE, ENTER_CONNECTS, ENTER_GOES, GOES_NOWHERE, SEARCH } from './words'
 import type { Barred } from './words'
 
 /**
@@ -34,14 +35,27 @@ export interface Asked {
   listing: Listing
   /** What choosing a row's shape does, once the dialog has closed. */
   choose: (id: ID) => void
+  /** The last row, in a dialog that has one: it hands what was typed to another list and chooses no shape. */
+  handsOn?: HandsOver
 }
+
+/** A last row that hands what was typed to another list. */
+export interface HandsOver extends HandsOn {
+  /** What Enter does on the row, in a word, for the line of keys under the list. */
+  enter: string
+  /** Opens the other list with what was typed in its field, once the dialog has closed. */
+  open: (typed: string) => void
+}
+
+/** The last row of “Go to”: the list that adds a shape opens with what was typed, and nothing is added by that. */
+const ADDS_INSTEAD: HandsOver = { name: ADD_INSTEAD, hint: ADD_INSTEAD_HINT, enter: ENTER_ADDS_A_SHAPE, open: (typed) => void openShapes(typed) }
 
 /**
  * A shape to go to: every shape of the diagram, the ones already selected too. One that is on the stage and out
  * of hand (a locked, a dimmed or a faded layer) can be gone to and says why it will not be selected; one that
- * is not on the stage cannot.
+ * is not on the stage cannot. Where the list that adds a shape can be opened, the last row hands the typing to it.
  */
-function shapeToGoTo(doc: ArchDocument): Asked {
+function shapeToGoTo(doc: ArchDocument, adds: boolean): Asked {
   const index = itemsOf(doc)
   const reach = reachOf(doc)
   const barred = new Map<ID, Barred>()
@@ -53,7 +67,7 @@ function shapeToGoTo(doc: ArchDocument): Asked {
     reasons.set(id, why.row)
     if (offStage(kept)) barred.set(id, why)
   }
-  return { title: BY_NAME_DIALOG, search: BY_NAME_SEARCH, enter: ENTER_GOES, nothing: GOES_NOWHERE, none: nothingCalled, listing: { index, barred, reasons }, choose: goToItem }
+  return { title: BY_NAME_DIALOG, search: BY_NAME_SEARCH, enter: ENTER_GOES, nothing: GOES_NOWHERE, none: nothingCalled, listing: { index, barred, reasons }, choose: goToItem, ...(adds ? { handsOn: ADDS_INSTEAD } : {}) }
 }
 
 /**
@@ -112,10 +126,11 @@ function shapeToLoopTo(doc: ArchDocument, from: NodeItem): Asked {
 /**
  * What the dialog shows now for what it was opened to ask.
  * @param from the shape that was in hand when "Connect this shape to…" or "Add a loop" opened it
+ * @param adds whether the list that adds a shape can be opened from here: “Go to” alone has a row for it
  * @returns null where that shape is gone (a live change took it): there is nothing left to ask
  */
-export function asked(ask: Ask, doc: ArchDocument, from: NodeItem | undefined): Asked | null {
-  if (ask === 'shapeByName') return shapeToGoTo(doc)
+export function asked(ask: Ask, doc: ArchDocument, from: NodeItem | undefined, adds: boolean): Asked | null {
+  if (ask === 'shapeByName') return shapeToGoTo(doc, adds)
   if (!from) return null
   return ask === 'loopTo' ? shapeToLoopTo(doc, from) : shapeToConnectTo(doc, from)
 }

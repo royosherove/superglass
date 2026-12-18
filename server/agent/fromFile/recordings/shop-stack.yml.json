@@ -1,0 +1,27 @@
+{
+  "comment": "A script for the stand-in agent of Superglass's tests, written by hand for the made-up file shop-stack.yml (src/fromFile/draft/fixtures): no model said it. It is drawn as the guide says.",
+  "says": "This is a CloudFormation template of a shop's order service: a VPC with two subnets, a load balancer, two functions, a queue, a table and a bucket.",
+  "leftOut": "1 AWS::EC2::VPCGatewayAttachment, 1 AWS::IAM::Policy, 1 AWS::Lambda::Permission, 2 parameters, 2 outputs.",
+  "couldNotTell": "how much work arrives, what it costs.",
+  "ops": [
+    {"op": "updateLayer", "layer": "Layer 1", "name": "Resources"},
+    {"op": "addShape", "concept": "AWS::EC2::VPC", "label": "ShopVpc", "layer": "Resources", "kind": "zone", "factory": {"facts": {"Made from": "shop-stack.yml, resource ShopVpc", "Not known": "what it costs"}}},
+    {"op": "addShape", "concept": "AWS::EC2::Subnet", "label": "SubnetA", "layer": "Resources", "kind": "zone", "in": "ShopVpc", "factory": {"facts": {"Made from": "shop-stack.yml, resource SubnetA", "Not known": "what it costs"}}},
+    {"op": "addShape", "concept": "AWS::EC2::Subnet", "label": "SubnetB", "layer": "Resources", "kind": "zone", "in": "ShopVpc", "factory": {"facts": {"Made from": "shop-stack.yml, resource SubnetB", "Not known": "what it costs"}}},
+    {"op": "addShape", "concept": "AWS::EC2::InternetGateway", "label": "ShopGateway", "layer": "Resources", "factory": {"facts": {"Made from": "shop-stack.yml, resource ShopGateway", "Not known": "how much work arrives, what it costs"}}},
+    {"op": "addShape", "concept": "AWS::ElasticLoadBalancingV2::LoadBalancer", "label": "ShopBalancer", "layer": "Resources", "factory": {"facts": {"Made from": "shop-stack.yml, resource ShopBalancer", "Not known": "how much work arrives, what it costs"}}},
+    {"op": "addShape", "concept": "AWS::IAM::Role", "label": "OrdersRole", "layer": "Resources", "factory": {"facts": {"Made from": "shop-stack.yml, resource OrdersRole", "Not known": "who does it"}}},
+    {"op": "addShape", "concept": "AWS::SQS::Queue", "label": "OrdersQueue", "layer": "Resources", "factory": {"facts": {"Made from": "shop-stack.yml, resource OrdersQueue", "Not known": "how much work arrives, what it costs"}}},
+    {"op": "addShape", "concept": "AWS::DynamoDB::Table", "label": "OrdersTable", "layer": "Resources", "factory": {"facts": {"Made from": "shop-stack.yml, resource OrdersTable", "Not known": "how much work arrives, what it costs"}}},
+    {"op": "addShape", "concept": "AWS::S3::Bucket", "label": "ReceiptsBucket", "layer": "Resources", "factory": {"facts": {"Made from": "shop-stack.yml, resource ReceiptsBucket", "Not known": "how much work arrives, what it costs"}}},
+    {"op": "addShape", "concept": "AWS::Lambda::Function", "label": "OrdersFunction", "layer": "Resources", "in": "SubnetA", "factory": {"facts": {"Made from": "shop-stack.yml, resource OrdersFunction", "Not known": "how long it takes, how often it fails, what it costs"}}},
+    {"op": "addShape", "kind": "roundedBox", "label": "ReportsFunction", "layer": "Resources", "factory": {"facts": {"Made from": "shop-stack.yml, resource ReportsFunction, AWS::Serverless::Function", "Not known": "how long it takes, how often it fails, what it costs"}}},
+    {"op": "connect", "from": "ShopBalancer", "to": "SubnetA", "label": "refers to"},
+    {"op": "connect", "from": "ShopBalancer", "to": "SubnetB", "label": "refers to"},
+    {"op": "connect", "from": "OrdersFunction", "to": "OrdersQueue", "label": "refers to"},
+    {"op": "connect", "from": "OrdersFunction", "to": "OrdersRole", "label": "refers to"},
+    {"op": "connect", "from": "OrdersFunction", "to": "OrdersTable", "label": "refers to"},
+    {"op": "connect", "from": "OrdersFunction", "to": "ReceiptsBucket", "label": "refers to"},
+    {"op": "connect", "from": "ReportsFunction", "to": "ReceiptsBucket", "label": "refers to"}
+  ]
+}

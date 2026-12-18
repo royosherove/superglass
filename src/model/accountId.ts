@@ -53,10 +53,27 @@ export function accountIdShown(shape: Pick<NodeItem, 'concept' | 'accountId'>): 
 }
 
 /** What stands for the letters that a cut takes off the end of a line. */
-const CUT = '…'
+export const CUT = '…'
 
 /** The fewest letters that a cut line keeps before its "…". */
 const CUT_KEEPS = 3
+
+/**
+ * How many of its first letters a line keeps in a row: all where the row holds them, `widths` saying how wide
+ * each is; else those that the row holds beside a "…" that is `cut` wide, three at the least.
+ */
+export function keptInRow(widths: readonly number[], row: number, cut: number): number {
+  if (widths.reduce((sum, width) => sum + width, 0) <= row) return widths.length
+  const beside = row - cut
+  let kept = 0
+  for (let used = 0; kept < widths.length && (kept < CUT_KEEPS || used + widths[kept] <= beside); kept++) used += widths[kept]
+  return kept
+}
+
+/** The first `kept` of these letters as a line: whole where it keeps them all, else with a "…" at its end and no blank before it. */
+export function cutAfter(letters: readonly string[], kept: number): string {
+  return kept >= letters.length ? letters.join('') : `${letters.slice(0, kept).join('').trimEnd()}${CUT}`
+}
 
 /**
  * The line that an account zone says under its name: its id as it is shown, whole where the row of the zone's
@@ -68,11 +85,6 @@ export function accountIdLine(zone: NodeItem): string | undefined {
   const id = accountIdShown(zone)
   if (id === undefined) return undefined
   const letters = [...lettersOf(id)]
-  const widths = letters.map(widestOf)
-  const row = titleRowOf(zone)
-  if (widths.reduce((sum, width) => sum + width, 0) <= row) return id
-  const beside = row - widestOf(CUT)
-  let kept = 0
-  for (let used = 0; kept < letters.length && (kept < CUT_KEEPS || used + widths[kept] <= beside); kept++) used += widths[kept]
-  return kept >= letters.length - 1 ? id : `${letters.slice(0, kept).join('').trimEnd()}${CUT}`
+  const kept = keptInRow(letters.map(widestOf), titleRowOf(zone), widestOf(CUT))
+  return kept >= letters.length - 1 ? id : cutAfter(letters, kept)
 }

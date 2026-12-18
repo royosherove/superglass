@@ -54,9 +54,9 @@ afterEach(() => {
 
 describe('the row "Scrolling on the diagram" of Settings', () => {
   it('stands after the three rows of gestures and before "Always the same", and is no fourth row of that table', () => {
-    const order = [...part().querySelectorAll('.settings__rows, .settings__moved, .settings__flag-row, .settings-fold')].map((el) => el.className.split(' ').find((name) => name.startsWith('settings')))
-    expect(order).toEqual(['settings__rows', 'settings__moved', 'settings__flag-row', 'settings-fold'])
-    expect(part().querySelector('.settings-fold__line')?.textContent).toBe('Always the same')
+    const order = [...part().querySelectorAll('.settings__rows, .settings__moved, .settings__flag-row, .settings__fixed-head')].map((el) => el.className.split(' ').find((name) => name.startsWith('settings')))
+    expect(order).toEqual(['settings__rows', 'settings__moved', 'settings__flag-row', 'settings__fixed-head'])
+    expect(part().querySelector('.settings__fixed-head')?.textContent).toBe('Always the same')
     expect(part().querySelectorAll('.settings__row')).toHaveLength(3)
     expect(row().querySelector('.k-field__label')?.textContent).toBe('Scrolling on the diagram')
   })

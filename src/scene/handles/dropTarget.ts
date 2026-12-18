@@ -1,7 +1,7 @@
 import { anchorOnSide, isCompassSide, nodeFootprint, pointInOutline, standingOutline } from '../../geometry/outline'
 import type { CompassSide } from '../../geometry/outline'
 import { ROUTE_METRICS } from '../../geometry/routing'
-import { edgeAttachY, nodeBaseY, nodeStandingHeight, rotateLocal, unrotateLocal } from '../../model/geometry'
+import { edgeAttachY, endAttachY, nodeBaseY, nodeStandingHeight, rotateLocal, unrotateLocal } from '../../model/geometry'
 import { visibleNodes } from '../../model/layers'
 import type { ArchDocument, EdgeEnd, ID, NodeItem, Vec2 } from '../../model/types'
 import { DOT_SIDES } from '../interaction/dots'
@@ -9,7 +9,7 @@ import type { DotSide } from '../interaction/dots'
 import { intoName, NAME_SIDE, nameOnStage } from '../nodes/labelLayout'
 import { floorAlong } from '../stage/sheets/solid'
 import { ATTACH_PX, attachmentAtLocal, attachmentOnSide } from './attach'
-import type { Attachment } from './attach'
+import type { AttachOptions, Attachment } from './attach'
 import type { Ray3 } from './axisMath'
 import { SLIDE_REACH_PX } from './metrics'
 import { innerOfZones, shapeBeforeZone } from './underPointer'
@@ -27,6 +27,13 @@ const MIN_THICKNESS = 2
 const TINY = 1e-9
 /** Rounding allowed for where a ray meets the end of an edge, as a share of the lengths involved. */
 const END_SLACK = 1e-6
+/**
+ * A ray whose level part is shorter than this share of its length comes from straight above, as the flat view
+ * looks: no wall is seen from there, whatever tilt the rounding of the camera leaves in it.
+ */
+const STRAIGHT_DOWN = 1e-3
+/** Rounding allowed for the height at which a ray meets the base of a shape, in world units. */
+const FACE_SLACK = 1e-6
 
 /**
  * How far above its base a shape stands. A basic shape is extruded to its height. Artwork stands on a base of
@@ -71,12 +78,18 @@ export interface RayEntry {
    * outline when it comes in through a wall, inside it when it comes in through the top (or from below).
    */
   local: Vec2
+  /**
+   * How high over the base of the shape the ray comes in: through a wall at that height, through the top face
+   * at the top. Left out from straight above, where no wall is seen, and from below.
+   */
+  height?: number
 }
 
 /** The part of a ray that is level with a shape and over the box around its footprint, seen from above. */
 interface Passage {
-  /** How far along the ray that part starts. */
+  /** How far along the ray that part starts, and how far along it ends. */
   t0: number
+  t1: number
   /** Its two ends, in the shape's own frame (footprint-local). */
   from: Vec2
   to: Vec2
@@ -99,6 +112,7 @@ function passage(ray: Ray3, node: NodeItem, baseY: number): Passage | null {
   const [t0, t1] = stretch
   return {
     t0,
+    t1,
     from: { x: o.x + d.x * t0, z: o.z + d.z * t0 },
     to: { x: o.x + d.x * t1, z: o.z + d.z * t1 },
     outline: nodeFootprint(node),
@@ -111,15 +125,23 @@ export function rayEntry(ray: Ray3, node: NodeItem, baseY: number): RayEntry | n
   if (!level) return null
 
   // Seen from above, the part of the ray level with the shape is a segment: it must touch the outline's inside.
-  const { t0, from, to, outline } = level
-  if (pointInOutline(outline, from)) return { t: t0, local: from }
+  const { t0, t1, from, to, outline } = level
+  /** The entry at `local`, the share `along` of the level part of the ray: with its height where the ray says one. */
+  const entry = (local: Vec2, along: number): RayEntry => {
+    const height = ray.origin.y - baseY + ray.direction.y * (t0 + (t1 - t0) * along)
+    // From straight above no wall is seen, and going up the ray comes in at the very base from below.
+    const fromAbove = Math.hypot(ray.direction.x, ray.direction.z) < STRAIGHT_DOWN
+    const fromBelow = ray.direction.y > 0 && height <= FACE_SLACK
+    return fromAbove || fromBelow ? { t: t0, local } : { t: t0, local, height }
+  }
+  if (pointInOutline(outline, from)) return entry(from, 0)
   let first: number | null = null
   for (let i = 0; i < outline.length; i++) {
     const u = crossing(from, to, outline[i], outline[(i + 1) % outline.length])
     if (u !== null && (first === null || u < first)) first = u
   }
-  if (first !== null) return { t: t0, local: { x: from.x + (to.x - from.x) * first, z: from.z + (to.z - from.z) * first } }
-  return pointInOutline(outline, to) ? { t: t0, local: to } : null
+  if (first !== null) return entry({ x: from.x + (to.x - from.x) * first, z: from.z + (to.z - from.z) * first }, first)
+  return pointInOutline(outline, to) ? entry(to, 1) : null
 }
 
 /**
@@ -158,10 +180,11 @@ export function rayReachesNode(ray: Ray3, node: NodeItem, baseY: number): number
   return rayEntry(ray, node, baseY)?.t ?? null
 }
 
-/** The shape under a ray, and where the ray comes into it (see `RayEntry.local`). */
+/** The shape under a ray, and where the ray comes into it (see `RayEntry.local` and `RayEntry.height`). */
 export interface DropHit {
   node: NodeItem
   local: Vec2
+  height?: number
 }
 
 /**
@@ -179,7 +202,7 @@ export function pickDropHit(doc: ArchDocument, ray: Ray3, accept: (node: NodeIte
     if (entry === null || entry.t > floor) continue
     // On a tie the later shape wins: it is drawn on top.
     if ((best && innerOfZones(doc, node, best.node)) ?? entry.t <= bestT) {
-      best = { node, local: entry.local }
+      best = { node, local: entry.local, height: entry.height }
       bestT = entry.t
     }
   }
@@ -371,6 +394,18 @@ function landingOnDot(ray: Ray3, dots: DotsAsked, nodes: readonly NodeItem[]): L
 }
 
 /**
+ * The wall of a shape where the ray comes into it, as the rule of the height of an end asks it
+ * (`AttachOptions.wall`): through the top face that is the top of the wall. Undefined where the ray says no
+ * height (`RayEntry.height`). `scale` is the world units of one screen pixel across the view there: up the
+ * wall a pixel covers more, by the part of the ray that is level.
+ */
+function wallMet(doc: ArchDocument, ray: Ray3, hit: DropHit, scale: number): AttachOptions['wall'] {
+  if (hit.height === undefined) return undefined
+  const foot = endAttachY(doc, hit.node) - nodeBaseY(doc, hit.node)
+  return { height: hit.height, foot, scale: scale / Math.hypot(ray.direction.x, ray.direction.z) }
+}
+
+/**
  * Where an end attaches on the shape the ray points at, or just off.
  *
  * The pointer on a shape: over its middle the end attaches automatically, anywhere else it goes to the outline
@@ -400,13 +435,14 @@ function landingOnShape(doc: ArchDocument, ray: Ray3, options: LandingOptions, k
       z: hit.node.position.z + turned.z,
     })
     const keep = sideToKeep(current, hit.node)
-    const attachment = attachmentAtLocal(hit.node, hit.local, { snap, scale, keep })
+    const wall = wallMet(doc, ray, hit, scale)
+    const attachment = attachmentAtLocal(hit.node, hit.local, { snap, scale, keep, wall })
     // Through the south wall of a shape with its name underneath, lower down than connectors attach: on that
     // level the ray is still in front of the shape, under it, and the place along the side is taken there, as
     // it is all the way down to the name. So the end does not shift as the pointer crosses the foot of the wall.
     if (attachment.side === NAME_SIDE) {
       const under = underNameOf(doc, ray, hit.node, options)
-      if (under && passesFirst(ray, hit.node, under.local, hit.local)) return southSide(under, snap) ?? { node: hit.node, attachment }
+      if (under && passesFirst(ray, hit.node, under.local, hit.local)) return southSide(under, snap, wall) ?? { node: hit.node, attachment }
     }
     return { node: hit.node, attachment }
   }
@@ -551,8 +587,8 @@ function underNameOf(
  * The landing for a pointer under a shape with its name underneath: the side the name lies under, the south of
  * the stage, level with the pointer.
  */
-function southSide(under: UnderName, snap: boolean): Landing | null {
-  const attachment = attachmentOnSide(under.node, NAME_SIDE, under.local, { snap, scale: under.scale })
+function southSide(under: UnderName, snap: boolean, wall?: AttachOptions['wall']): Landing | null {
+  const attachment = attachmentOnSide(under.node, NAME_SIDE, under.local, { snap, scale: under.scale, wall })
   return attachment.side === 'auto' ? null : { node: under.node, attachment }
 }
 

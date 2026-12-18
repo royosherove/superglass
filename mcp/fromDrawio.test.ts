@@ -10,7 +10,7 @@ import type { RunningServer } from '../server'
 import { DEFAULT_MAX_BODY } from '../server/app'
 import { IMPORT_WORDS } from '../src/api/traces'
 import { DRAWIO_LIMITS } from '../src/drawio/limits'
-import { arrow, box, cell, drawn, file, FILLED, packed, page } from '../src/drawio/testing/file'
+import { arrow, box, cell, drawn, file, FILLED, mermaidPicture, packed, page } from '../src/drawio/testing/file'
 import { leftOutLine, notChangedSays, readSays, refusedSays } from '../src/drawio/words'
 import { Backend } from './backend'
 import { createMcpServer, drawioSource, FROM_DRAWIO, IMPORT_NEEDS_WHOLE_PATH } from './server'
@@ -179,6 +179,18 @@ describe('create_diagram with "fromDrawio": a diagram made from a file', () => {
     expect([...lines.slice(2, -1)].sort()).toEqual([leftOutLine({ kind: 'looseConnectors', count: 1 }), leftOutLine({ kind: 'pictures', count: 1 })].sort())
     expect(lines.at(-1)).toBe(notChangedSays('left.drawio'))
     expect(answer.text).not.toMatch(/pictures\.example|cat\.png/)
+  })
+
+  it('pages that keep a Sankey as Mermaid text: under the line of each page, that it is the Sankey of the table, or that its table was not used', async () => {
+    /** The picture that draw.io draws of a Sankey text of these rows, with the text kept on it. */
+    const keeps = (rows: string[]): string => mermaidPicture('m', JSON.stringify({ data: `sankey-beta\n${rows.join('\n')}\n` }))
+    // 999 bars in a row, each feeding the next: the file may hold one shape more, and the second table has three bars.
+    const nearlyFull = Array.from({ length: 998 }, (_, at) => `B${at},B${at + 1},1`)
+    await written('grain.drawio', file(page(keeps(nearlyFull)), page(keeps(['Field,Mill,90', 'Mill,Flour,70']))))
+    const lines = (await call('create_diagram', { name: 'Grain', fromDrawio: { path: 'grain.drawio' } })).text.split('\n')
+    const under = (line: string): string => lines[lines.indexOf(line) + 1]
+    expect(under('Page 1: 999 shapes, 998 connectors.')).toBe('Page 1 is a Sankey from the table in the file: 998 bands.')
+    expect(under('Page 2: 1 shape, 0 connectors.')).toBe('The Sankey table of page 2 was not used: it would take the file past 1,000 shapes or connectors.')
   })
 
   /** Four pages, each named with a word that no answer may hold: two that are diagrams, one with nothing drawn, and one more that is a diagram. */

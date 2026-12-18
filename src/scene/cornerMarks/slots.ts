@@ -12,14 +12,14 @@ import type { MarkSeat, MarkStands, Wear } from './markRules'
  */
 
 /** How many numbers a slot holds, and where each group of them begins. */
-export const SLOT_FLOATS = 15
+export const SLOT_FLOATS = 16
 /** Where the shape stands (x, y, z) and how it is turned. */
 export const STANDS_AT = 0
 /** The point the mark is tucked into (x, y, z) and its cell of the picture. */
 export const SEAT_AT = 4
 /** Toward which side its corner lies (x, z), how wide the mark is and how wide it may grow. */
 export const SIZE_AT = 8
-/** How far the shape has grown, how solid it is, and what the slot shows (`WEAR`). */
+/** How far the shape has grown, how solid it is, what the slot shows (`WEAR`), and the letters that a picture stands before (`SlotHeld.letters`). */
 export const SHOWN_AT = 12
 
 /** The slots the array has room for before it is made larger for the first time. */
@@ -42,6 +42,8 @@ export interface SlotHeld {
   stands: MarkStands
   cell: number
   wear: Wear
+  /** The size of the letters of the title that a picture stands before, in units: a picture that stands hangs by its top where they are seen small (`hangs` of ./markRules.ts). 0: it never hangs. */
+  letters: number
 }
 
 export interface MarkSlots {
@@ -53,8 +55,8 @@ export interface MarkSlots {
   readonly written: Readonly<Stretch>
   take: () => MarkSlot
   give: (slot: MarkSlot) => void
-  /** Says where the mark of a slot sits, which cell of the picture it shows and what it shows there: a mark, unless said. */
-  seat: (slot: MarkSlot, seat: MarkSeat, cell: number, wear?: Wear) => void
+  /** Says where the mark of a slot sits, which cell of the picture it shows and what it shows there: a mark, unless said, that stands before no letters, unless said. */
+  seat: (slot: MarkSlot, seat: MarkSeat, cell: number, wear?: Wear, letters?: number) => void
   /** Says how the shape of a slot stands. */
   stand: (slot: MarkSlot, stands: MarkStands) => void
   /** What the slot at a place of the array holds. */
@@ -118,7 +120,7 @@ export function createMarkSlots(): MarkSlots {
       }
       slot.at = -1
     },
-    seat(slot, seat, cell, wear = WEAR.mark) {
+    seat(slot, seat, cell, wear = WEAR.mark, letters = 0) {
       if (slots[slot.at] !== slot) return
       put(slot.at, SEAT_AT, seat.x)
       put(slot.at, SEAT_AT + 1, seat.y)
@@ -129,6 +131,7 @@ export function createMarkSlots(): MarkSlots {
       put(slot.at, SIZE_AT + 2, seat.across)
       put(slot.at, SIZE_AT + 3, seat.room)
       put(slot.at, SHOWN_AT + 2, wear)
+      put(slot.at, SHOWN_AT + 3, letters)
     },
     stand(slot, stands) {
       if (slots[slot.at] !== slot) return
@@ -161,6 +164,7 @@ export function createMarkSlots(): MarkSlots {
         },
         cell: data[from + SEAT_AT + 3],
         wear: data[from + SHOWN_AT + 2] === WEAR.standing ? WEAR.standing : data[from + SHOWN_AT + 2] === WEAR.lying ? WEAR.lying : WEAR.mark,
+        letters: data[from + SHOWN_AT + 3],
       }
     },
     uploaded() {

@@ -706,6 +706,14 @@ bend is drawn once: a piece asks what the piece before it makes of the fragment 
 line of sight with a lens and without; `setRamp(material, null)` gives the dots' define again, last, so that a
 dotted line that is whole again shares every dotted line's program.
 
+**A connector drawn as two lines** (`src/scene/edges/look.ts`, `src/scene/edges/lineMaterial.ts`). A connector
+that means trust (`meaningOf` of `src/model/lineMeaning.ts`) is one line as wide as a pair, whose middle the
+material leaves out under a define of its own (`setTwoLines`): no object, geometry or material more. Each piece
+is told where the piece before it began and where the piece after it ends, and draws only the fragments that
+are its own (`edgeTwoOurs`), so the gap stays open round a bend. The table `TWO_LINES` of look.ts holds the
+numbers and `twoLines` answers whether a connector is a pair and how wide; `twoLinesNow` keeps the pair at a
+width on the screen that reads as two and makes it one line when zoomed far out. The stage alone asks them.
+
 ### 4.5 Simulation (`src/sim/`, flow module)
 
 - **The data flow belongs to the Basic interface** (`useUI.appMode === 'basic'`). In AI factory the data flow
@@ -1789,7 +1797,12 @@ end, which takes it in hand, and a drag.
   `offset` when the side is not a compass side. An end may also hold `rise`, over 0 up to 1: how high on the
   shape the connector meets its side, as a share of the height of the shape (0.5 the middle, 1 the top).
   Absent means near the foot. The router reads it through one function of `src/model`, and the store drops it
-  when the end is given another shape. In a file, a connector with such an end on a rotated shape
+  when the end is given another shape. In the 3D view an end let go on the wall of a shape that stands tall
+  (`hasTallWalls`) takes its `rise` from the height at which the pointer meets the wall, and on the top face of
+  the shape, off its middle, it stands at the top; the foot, the middle and the top of the wall hold it as the
+  middle and the ends of a side do, and an end moved on its own shape where the pointer says no height keeps
+  the one it had.
+  In a file, a connector with such an end on a rotated shape
   carries `"sides": "stage"`; without it the file is an older one, and the end is read once in the shape's own
   frame and tied to the side of the stage where it stood (`tiedToStage` in `geometry/stageSides.ts`). That
   reading changes nothing a person has to save. Only a saved text can be an older file: a drawing handed over

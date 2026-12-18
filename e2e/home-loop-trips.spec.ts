@@ -14,7 +14,7 @@ test.use({ viewport: { width: 1280, height: 800 } })
 
 const INTERFACES = { advanced: 'app=basic&sample=five-loops&mode=3d', simple: 'app=basic&sample=five-loops&mode=3d&shell=lean' }
 const KEY = 'superglass.loopArch'
-const HEADING = 'In 3D, the arch of a loop is'
+const HEADING = 'The arch of a loop is'
 
 type Point = [x: number, y: number, z: number]
 type Flat = { x: number; z: number }
@@ -221,7 +221,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     const keysKept = await page.evaluate(() => window.localStorage.length)
     await page.keyboard.press('ControlOrMeta+Comma')
     await toSettingsTab(page, 'Look')
-    await openSettingsHeading(page, 'In the 3D view')
+    await openSettingsHeading(page, '3D view')
     const choices = page.getByRole('radiogroup', { name: HEADING })
     for (let stop = 0; stop < 12 && !(await choices.evaluate((group) => group.contains(document.activeElement))); stop++) await page.keyboard.press('Tab')
     await expect(choices.getByRole('radio', { name: 'The way out' })).toBeFocused()
@@ -253,7 +253,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     await page.keyboard.press('ControlOrMeta+Comma')
     await toSettingsTab(page, 'Look')
     await page.locator('.k-dialog.settings').getByRole('button', { name: 'Reset to defaults', exact: true }).click()
-    await openSettingsHeading(page, 'In the 3D view')
+    await openSettingsHeading(page, '3D view')
     await expect(choices.getByRole('radio', { name: 'The way out' })).toHaveAttribute('aria-checked', 'true')
     await expect.poll(async () => nearer((await loopDrawn(page, id)).solid[0], home, end)).toBe(true)
     expect(await standsAsArch(home, end)).toBe(backSide)

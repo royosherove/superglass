@@ -23,7 +23,8 @@ listed at the most, and a count says how many more there are.
 
 A drawing on several layers shows levels of trust where each layer that holds a shape holds a trust boundary
 and a flow that crosses a boundary ends on another layer: a third line names the levels, the least trusted first,
-and such a flow ends with "It falls into more trust." or "It climbs out."
+and such a flow ends with "It falls into more trust." or "It climbs out." A diagram inside a shape that
+shows levels has a line of its own, with its name.
 
 Then what to look at, worth fixing first, then ideas: a flow that crosses a boundary and does not say how it
 travels or names a protocol that is not encrypted, a flow that skips a level of trust, a data store reached
@@ -45,7 +46,8 @@ ${GLOBAL_HELP}
                          (with --json: { read: { boundaries, shapes, flows, crossing },
                          crossings: [{ diagramId, flow, sentence }],
                          rows: [{ code, name, level, sentence, diagramId, flows, boundaries }], unlisted },
-                         with read.levels where the drawing shows levels of trust;
+                         with read.levels where the drawing shows levels of trust and
+                         read.levelsInside where a diagram inside a shape does;
                          a drawing that was not read: { notRead } and no list)
 
 Examples

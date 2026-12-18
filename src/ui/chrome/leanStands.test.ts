@@ -6,7 +6,7 @@ import { PLACE_SAYS } from '../../factory/words/leanLines'
 import { chooseShell, startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { setClassicBars } from './leanPlace'
-import { asWhereNoFolderCame, folderHasCome, footLineFailed, footLineStands, layDoors, lineSpeaks, lineStandsAgain, onVoiceChange, openSaidEarlier, openShapes, placeLineFailed, placeLineStands, pressedOnLine, pressedWordsFailed, pressedWordsHaveFailed, railAway, takeHeardEarly, toolLineFailed, toolLineHasFailed, toolLineStands, usePressedOnLine, useRailAway } from './leanStands'
+import { asWhereNoFolderCame, folderHasCome, footLineFailed, footLineStands, layDoors, lineSpeaks, lineStandsAgain, onVoiceChange, openSaidEarlier, openShapes, placeLineFailed, shapesDoorStands, placeLineStands, pressedOnLine, pressedWordsFailed, pressedWordsHaveFailed, railAway, takeHeardEarly, toolLineFailed, toolLineHasFailed, toolLineStands, usePressedOnLine, useRailAway } from './leanStands'
 
 /*
  * Who has the voice in the simple UI (UI-v2): its place line, or the pop-ups. Asked of the stores and the page
@@ -236,6 +236,18 @@ describe('who has the voice in the simple UI', () => {
     expect([openShapes(), opened]).toEqual([true, 1])
     layDoors({ shapes: undefined })
     expect([openShapes(), opened]).toEqual([false, 1])
+  })
+
+  it('says whether the door of the list of shapes stands without opening it, and tells its hearers when the door is laid or taken away', () => {
+    let told = 0
+    let opened = 0
+    const stop = onVoiceChange(() => void (told += 1))
+    expect(shapesDoorStands()).toBe(false)
+    layDoors({ shapes: () => void (opened += 1) })
+    expect([shapesDoorStands(), told, opened]).toEqual([true, 1, 0])
+    layDoors({ shapes: undefined })
+    expect([shapesDoorStands(), told, opened]).toEqual([false, 2, 0])
+    stop()
   })
 
   it('hands the door of the list of shapes the first text that the asker gives, and none where it gives none', () => {

@@ -1,16 +1,13 @@
 import type { ID } from '../../model/types'
 import type { Drawing, ThreatRow } from '../check'
 import type { Flow } from '../crossings'
-import { listed, named } from '../text'
+import { LEVELS_NAMED, listed, named } from '../text'
 
 /**
  * The rule of a flow that skips a level of trust: it crosses a trust boundary and its two ends stand on levels
  * with another level between them. A level is a layer that holds a shape, so a drawing on one layer has no
  * such flow. Flows of one diagram from the same level to the same level are one row.
  */
-
-/** The most levels passed that one sentence names. */
-export const LEVELS_NAMED = 6
 
 const KIND = { code: 'level-skipped', name: 'Skips a level', level: 'warning' } as const satisfies Pick<ThreatRow, 'code' | 'name' | 'level'>
 

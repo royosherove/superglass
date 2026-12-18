@@ -106,7 +106,8 @@ export function settingsCommands(): CommandDef[] {
     },
     ...textSizeCommands(free),
     {
-      // The heading holds two parts, the text on lines and the text on shapes: Settings opens at the first, with the other right under it. "text size" asks
+      // The two sizes stand behind the heading of what is saved with the drawing, under its look: Settings opens with that heading open and the keyboard in the
+      // size of the text on lines, the size of the text on shapes right over it. "text size" asks
       // for it and for the command of the interface's text alike (wordings of ../../commands/palette/alsoSaid.ts): it is listed after the four of that text and so stands right under theirs.
       id: OPEN_DRAWING_TEXT_SIZES,
       title: `${TEXT_SIZES_IN_DRAWING}…`,

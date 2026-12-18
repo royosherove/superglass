@@ -12,7 +12,7 @@ import { chooseSheetFit, resetSheetFit } from './sheetFitChoices'
 import { RESET } from './words'
 
 /**
- * The part "In 3D, a layer sheet fits" of Settings, as the dialog draws it on "Look": one line, the heading with
+ * The part "A layer sheet fits" of Settings, as the dialog draws it on "Look": one line, the heading with
  * two choices beside it, "Its own shapes" chosen as the app opens; what a choice keeps; and the reset of the
  * tab's foot.
  */
@@ -53,7 +53,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('the part "In 3D, a layer sheet fits" of Settings', () => {
+describe('the part "A layer sheet fits" of Settings', () => {
   it('stands on "Look" right after "Layer names when sheets are hidden" and before the arch of a loop', () => {
     const parts = [...look().querySelectorAll('[data-settings-part]')]
     expect(parts.slice(3, 6).map((one) => one.getAttribute('data-settings-part'))).toEqual(['layerNames', 'sheetFit', 'loopArch'])
@@ -63,7 +63,7 @@ describe('the part "In 3D, a layer sheet fits" of Settings', () => {
     const [line, picture] = [...part().children]
     expect(part().children).toHaveLength(2)
     expect([picture.tagName, picture.getAttribute('class')]).toEqual(['svg', 'settings__sample'])
-    expect([line.className, line.children.length, line.firstElementChild?.tagName, line.firstElementChild?.textContent]).toEqual(['settings__part-line', 2, 'H3', 'In 3D, a layer sheet fits'])
+    expect([line.className, line.children.length, line.firstElementChild?.tagName, line.firstElementChild?.textContent]).toEqual(['settings__part-line', 2, 'H3', 'A layer sheet fits'])
     expect(line.lastElementChild?.getAttribute('role')).toBe('radiogroup')
     expect(line.lastElementChild?.getAttribute('aria-labelledby')).toBe(line.firstElementChild?.id)
     expect(choices().map((one) => one.textContent)).toEqual(['Its own shapes', 'The whole drawing'])

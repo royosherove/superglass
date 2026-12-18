@@ -13,7 +13,7 @@ describe('the slots of the marks', () => {
     slots.seat(slot, SEAT, 3)
     slots.stand(slot, stands(100))
     expect(slots.taken).toBe(1)
-    expect(slots.held(slot.at)).toEqual({ seat: SEAT, stands: stands(100), cell: 3, wear: WEAR.mark })
+    expect(slots.held(slot.at)).toEqual({ seat: SEAT, stands: stands(100), cell: 3, wear: WEAR.mark, letters: 0 })
   })
 
   it('a new slot is of a shape that is not there at all until the shape has spoken', () => {
@@ -107,8 +107,20 @@ describe('what a slot shows', () => {
   it('a slot that is taken again after a picture shows a mark until it is said otherwise', () => {
     const slots = createMarkSlots()
     const first = slots.take()
-    slots.seat(first, SEAT, 6, WEAR.standing)
+    slots.seat(first, SEAT, 6, WEAR.standing, 14)
     slots.give(first)
-    expect(slots.held(slots.take().at).wear).toBe(WEAR.mark)
+    expect(slots.held(slots.take().at)).toMatchObject({ wear: WEAR.mark, letters: 0 })
+  })
+
+  it('keeps the size of the letters that a picture is said to stand before, none unless it is said, and moves it with the slot', () => {
+    const slots = createMarkSlots()
+    const [mark, plain, beside] = [slots.take(), slots.take(), slots.take()]
+    slots.seat(mark, SEAT, 3)
+    slots.seat(plain, SEAT, 6, WEAR.standing)
+    slots.seat(beside, SEAT, 6, WEAR.standing, 14)
+    expect([0, 1, 2].map((at) => slots.held(at).letters)).toEqual([0, 0, 14])
+    slots.give(mark)
+    expect(slots.held(mark.at === -1 ? beside.at : 0).letters).toBe(14)
+    expect(SLOT_FLOATS).toBe(16)
   })
 })

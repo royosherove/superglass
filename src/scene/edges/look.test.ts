@@ -20,6 +20,9 @@ import {
   ownWidth,
   strokeWidth,
   THIN_LINE_PX,
+  TWO_LINES,
+  twoLines,
+  twoLinesNow,
 } from './look'
 
 const DARK = '#0f2440'
@@ -301,5 +304,70 @@ describe('the label of a connector that says colours for its text', () => {
     for (const state of [IDLE, { ...IDLE, selected: true }, { ...IDLE, hovered: true }]) expect(edgeLook(own, DARK, state).label).toBe('#ffe066')
     const plated = createEdge({ id: 'e', source: 'a', target: 'b', style: { color: '#e5383b', textBackground: '#ffe066' } })
     expect(edgeLook(plated, DARK, IDLE)).toMatchObject({ label: inkFor('#ffe066'), line: '#e5383b' })
+  })
+})
+
+describe('a connector that is drawn as two lines', () => {
+  const says = { means: 'trusts' as const }
+
+  it('is one that means trusts and no other: the word alone decides', () => {
+    expect(twoLines({}, 2.5)).toBeNull()
+    expect(twoLines({ means: 'TRUSTS' as never }, 2.5)).toBeNull()
+    expect(twoLines(says, 2.5)).not.toBeNull()
+    // A role or a look beside the word changes nothing: only the word is asked.
+    expect(twoLines({ ...createEdge({ source: 'a', target: 'b', style: { dash: 'dotted' } }), means: 'trusts' }, 2.5)).toEqual(twoLines(says, 2.5))
+  })
+
+  it('is two lines of half its width with a gap of four fifths of it between them', () => {
+    expect(twoLines(says, 2.5)).toEqual({ whole: 4.5, gap: 2 })
+    expect(twoLines(says, 6)).toEqual({ whole: 10.8, gap: 6 * TWO_LINES.gap })
+  })
+
+  it('keeps a line and a gap that read on a hairline, and a gap inside the pair at every width', () => {
+    expect(twoLines(says, 0.1)).toEqual({ whole: TWO_LINES.leastGap + 2 * TWO_LINES.leastLine, gap: TWO_LINES.leastGap })
+    for (const width of [0.1, 1, 1.75, 2.5, 3.5, 6, 20, 40]) {
+      const pair = twoLines(says, width)!
+      expect(pair.gap).toBeGreaterThan(0)
+      expect(pair.gap).toBeLessThan(pair.whole)
+      // The head of today is never narrower than the pair, at rest or lit.
+      expect(arrowSize(width).width).toBeGreaterThan(pair.whole * 1.6)
+    }
+  })
+
+  it('keeps a width on the screen that reads as two down to a third of the size, is one line under a quarter as a connector that says nothing, and closes its gap between the two', () => {
+    const { heldPx, heldDownTo, oneUnder } = TWO_LINES
+    for (const width of [2.5, 1]) {
+      const pair = twoLines(says, width)!
+      const share = pair.gap / pair.whole
+      /** What the pair is at a zoom, in pixels of the screen; its one line is never under the least of every line. */
+      const at = (zoom: number) => {
+        const now = twoLinesNow(pair, Math.max(width, MIN_LINE_PX / zoom), 1 / zoom)
+        return { px: now.width * zoom, gap: now.gap }
+      }
+      // At its own size and larger: the pair as the table says it.
+      expect(at(1)).toEqual({ px: pair.whole, gap: share })
+      expect(at(2).px).toBeCloseTo(2 * pair.whole, 9)
+      // At a half and at a third: held at the pixels that read as two, the gap its whole share.
+      for (const zoom of [0.5, heldDownTo]) {
+        expect(at(zoom).px).toBeCloseTo(heldPx, 9)
+        expect(at(zoom).gap).toBeCloseTo(share, 9)
+      }
+      // At a quarter and under: one line, as wide as a connector that says nothing is there.
+      for (const zoom of [oneUnder, 0.2, 0.05]) {
+        expect(at(zoom).px).toBeCloseTo(MIN_LINE_PX, 9)
+        expect(at(zoom).gap).toBe(0)
+      }
+      // Between the two nothing jumps: the width and the gap go from one to the other.
+      let last = at(oneUnder)
+      for (let step = 1; step <= 20; step++) {
+        const now = at(oneUnder + ((heldDownTo - oneUnder) * step) / 20)
+        expect(now.px).toBeGreaterThan(last.px)
+        expect(now.px - last.px).toBeLessThan(0.2)
+        expect(now.gap).toBeGreaterThan(last.gap)
+        expect(now.gap - last.gap).toBeLessThan(0.05)
+        last = now
+      }
+      expect(last.px).toBeCloseTo(heldPx, 9)
+    }
   })
 })

@@ -10,7 +10,7 @@ import { createDocument } from '../src/model/defaults'
 import { FILE_LIMITS } from '../src/files/limits'
 import { LIMITS, serializeDocument } from '../src/model/validate'
 import { EXIT } from './errors'
-import { bytesOf, PIPE_WITHIN, readDiagramFile, readSource, textOf, writeDiagramFile } from './files'
+import { bytesOf, cameOf, PIPE_WITHIN, readDiagramFile, readSource, textOf, writeDiagramFile } from './files'
 import type { Taken } from './files'
 import type { Io } from './io'
 import { textUpTo } from './io'
@@ -446,5 +446,17 @@ describe('a file named to "files add" or to "pattern make --reference"', () => {
     expect((await arch3d([...REFERENCE, '.'])).err).toContain(`${root} is a folder, not a reference.`)
     if (process.platform !== 'win32') expect((await arch3d(['files', 'add', '/dev/null'])).err).toContain('/dev/null is a device, not a file.')
     expect(made.opened).toBe(0)
+  })
+})
+
+describe('what one asking of a pipe brought', () => {
+  it('holds the bytes that came and not the room that was held out for them', () => {
+    const room = Buffer.alloc(64 * 1024, 7)
+    const came = cameOf(room, 3)
+    expect([...came]).toEqual([7, 7, 7])
+    expect(came.buffer).not.toBe(room.buffer)
+    room.fill(9)
+    expect([...came]).toEqual([7, 7, 7])
+    expect(cameOf(room, 0).length).toBe(0)
   })
 })

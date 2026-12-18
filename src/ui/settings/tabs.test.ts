@@ -8,7 +8,7 @@ const headingOf = (id: string) => SETTINGS_PARTS.find((part) => part.id === id)?
 const said = (line: TabLine) => (typeof line === 'string' ? headingOf(line) : [line.heading, ...line.parts.map(headingOf)])
 
 /** The parts of "Look", behind a heading or not, top to bottom. */
-const NINE_OF_LOOK = ['marker', 'zoneWalls', 'startEnd', 'layerNames', 'sheetFit', 'loopArch', 'lineTextSize', 'shapeTextSize', 'drawingLook']
+const NINE_OF_LOOK = ['marker', 'zoneWalls', 'startEnd', 'layerNames', 'sheetFit', 'loopArch', 'drawingLook', 'shapeTextSize', 'lineTextSize']
 
 /**
  * How many things a person can set in each part: a list, a switch, a number, a field or a row of choices is one;
@@ -47,7 +47,7 @@ describe('the tabs of Settings', () => {
     expect(['lineTextSize', 'shapeTextSize', 'layerNames', 'sheetFit', 'loopArch'].map((id) => says[id])).toEqual(Array(5).fill('picture'))
   })
 
-  it('are "General" with the interface text size first, then the typing on the drawing, the mouse and the card of a shape; "Look" with the marker first, then the zone walls, the flags, the heading "In the 3D view" with the names of the layers, what a layer sheet fits and the arch of a loop behind it, the heading "Text sizes in this drawing" with the text size on lines and on shapes behind it, and the drawing look; "Agent" with the connections, the agent’s voice and the style guide; "Icon packs" with no part of the list', () => {
+  it('are "General" with the interface text size first, then the typing on the drawing, the mouse and the card of a shape; "Look" with the marker first, then the zone walls, the flags, the heading "3D view" with the names of the layers, what a layer sheet fits and the arch of a loop behind it, and the heading "This drawing" with the drawing look and the text size on shapes and on lines behind it; "Agent" with the connections, the agent’s voice and the style guide; "Icon packs" with no part of the list', () => {
     expect(SETTINGS_TABS.map((tab) => [tab.title, ...tab.lines.map(said)])).toEqual([
       ['General', 'Interface text size', 'Typing on the drawing', 'Mouse and track pad', 'Card of a shape'],
       [
@@ -55,12 +55,20 @@ describe('the tabs of Settings', () => {
         'Marker on what is selected',
         'Zone walls',
         'Start and end flags',
-        ['In the 3D view', 'Layer names when sheets are hidden', 'In 3D, a layer sheet fits', 'In 3D, the arch of a loop is'],
-        ['Text sizes in this drawing', 'Text size on lines in this drawing', 'Text size on shapes in this drawing'],
-        'Drawing look',
+        ['3D view', 'Layer names when sheets are hidden', 'A layer sheet fits', 'The arch of a loop is'],
+        ['This drawing', 'Drawing look', 'Text size on shapes', 'Text size on lines'],
       ],
       ['Agent', 'Connections', 'The agent’s voice', 'Agent’s style guide'],
       ['Icon packs'],
+    ])
+  })
+
+  it('“Look” is five lines, and of its two headings “This drawing” alone says a sentence first behind it: that its three are saved with the drawing and that Undo takes a change back', () => {
+    const look = SETTINGS_TABS[1].lines
+    expect(look).toHaveLength(5)
+    expect(look.flatMap((line) => (typeof line === 'string' ? [] : [[line.heading, line.says]]))).toEqual([
+      ['3D view', undefined],
+      ['This drawing', 'Saved with the drawing. Undo takes a change back.'],
     ])
   })
 

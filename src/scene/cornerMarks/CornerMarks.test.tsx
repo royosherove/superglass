@@ -18,6 +18,7 @@ vi.mock('@react-three/drei', async () => (await import('../nodes/ringLooks.testk
 
 import { marksOf } from '../../cornerMark/worn'
 import type { Size3 } from '../../model/types'
+import { useUI } from '../../store/uiStore'
 import { stageFrame } from '../factory/frame'
 import { closeStage, frame, look, node, openStage, show } from '../nodes/ringStage.testkit'
 import { noteGraphicsRestored } from '../stageSurface'
@@ -244,7 +245,7 @@ describe('when the graphics have come back', () => {
 
 describe('a zone that wears a picture before its title', () => {
   const ZONE: Size3 = { width: 420, depth: 240, height: 0 }
-  const SIGN: StageSign = { artwork: 'account', art: { width: 60, depth: 60, elements: [], bodyFill: '#e7157b', label: 'below' }, side: 27 }
+  const SIGN: StageSign = { artwork: 'account', art: { width: 60, depth: 60, elements: [], bodyFill: '#e7157b', label: 'below' }, side: 27, letters: 14 }
 
   interface ZoneProps {
     sign: StageSign | null
@@ -308,6 +309,25 @@ describe('a zone that wears a picture before its title', () => {
     expect(seen()[0].wear).toBe(WEAR.standing)
     zones({ sign: SIGN, billboard: true })
     expect(seen()[0].wear).toBe(WEAR.lying)
+  })
+
+  it('standing, it hangs by its top once the letters of its title are seen under the floor of readable names', () => {
+    zones({ sign: SIGN, in3d: true, billboard: true })
+    look(1, 40)
+    expect(seen()[0]).toMatchObject({ wear: WEAR.standing, hangs: false })
+    look(0.7, 40)
+    expect(seen()[0]).toMatchObject({ wear: WEAR.standing, hangs: true })
+  })
+
+  it('lying, and standing with the readable names of this browser switched off, it never hangs', () => {
+    zones({ sign: SIGN, in3d: true })
+    look(0.7, 40)
+    expect(seen()[0]).toMatchObject({ wear: WEAR.lying, hangs: false })
+    act(() => useUI.setState({ names: false }))
+    zones({ sign: SIGN, in3d: true, billboard: true })
+    look(0.7, 40)
+    expect(seen()[0]).toMatchObject({ wear: WEAR.standing, hangs: false })
+    act(() => useUI.setState({ names: true }))
   })
 
   it('comes when the picture of its zone comes and goes when the zone wears it no longer, and the object with the last', () => {

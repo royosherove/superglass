@@ -12,6 +12,7 @@ import { chooseTypedLetters, resetTypedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
 import { asWhereNoFolderCame, layDoors } from '../chrome/leanStands'
 import { BY_NAME } from '../connectTo/commands'
+import { ADD_INSTEAD } from '../connectTo/words'
 import { startLeanCommands } from './leanCommands'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
@@ -95,7 +96,7 @@ describe('a letter typed on the drawing where letters find a shape', () => {
     expect([ui().dialog, first.defaultPrevented, second.defaultPrevented]).toEqual(['shapeByName', true, true])
     await bodyComes()
     expect(search()?.value).toBe('cl')
-    expect(names()).toEqual(['Client'])
+    expect(names()).toEqual(['Client', ADD_INSTEAD])
     expect([doc() === drawing, ui().tool === tool, shapesAsked, toasts()]).toEqual([true, true, [], []])
   })
 

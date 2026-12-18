@@ -7,8 +7,8 @@ import { drawingTextSizePart } from './drawingTextSizePart'
 /** The part's id in the list of Settings' parts. */
 export const SHAPE_TEXT_SIZE_PART_ID = 'shapeTextSize'
 
-/** The part's heading in Settings, which says whose the size is: the drawing's, not the app's. */
-export const SHAPE_TEXT_SIZE_TITLE = 'Text size on shapes in this drawing'
+/** The part's heading in Settings. Whose the size is, the drawing's and not the app's, is said by the heading that the part stands behind (./tabs.ts). */
+export const SHAPE_TEXT_SIZE_TITLE = 'Text size on shapes'
 
 /** Said under the field: what the number stands for, and what another number does to every text, one sized by hand too. */
 export const SHAPE_TEXT_SIZE_SAYS = `${SHAPE_TEXT_SIZE} is the usual size. Another number makes every text on shapes larger or smaller by the same share.`
@@ -30,7 +30,7 @@ function write(size: number): void {
 }
 
 /**
- * The part "Text size on shapes in this drawing" of Settings: one number for the whole drawing. Each shape
+ * The part "Text size on shapes" of Settings: one number for the whole drawing. Each shape
  * says its own size, so a change of the number resizes them all, and each writing must be one change from
  * the number that the drawing said: the field writes on Enter or as it is left, never at a step of an arrow key.
  * A number that the drawing does not take is said in one sentence, and the field shows the number that stands.

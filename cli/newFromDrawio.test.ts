@@ -10,7 +10,7 @@ import { DEFAULT_MAX_BODY, diagramFile, startServer } from '../server'
 import { createFromOps } from '../src/api/ops'
 import { readDrawio } from '../src/drawio'
 import { DRAWIO_LIMITS } from '../src/drawio/limits'
-import { arrow, box, cell, drawn, file as pages, FILLED, geometry, packed, page } from '../src/drawio/testing/file'
+import { arrow, box, cell, drawn, file as pages, FILLED, geometry, mermaidPicture, packed, page } from '../src/drawio/testing/file'
 import { notMeantToRun } from '../src/model/notMeantToRun'
 import type { ArchDocument } from '../src/model/types'
 import { parseDocument, serializeDocument } from '../src/model/validate'
@@ -458,6 +458,46 @@ describe('superglass new --from-drawio: what the answer says', () => {
     expect([read.inFile, counts]).toEqual([1, { shapes: most, connectors: most }])
     const sent = JSON.stringify({ name: doc.name, document: JSON.parse(serializeDocument(doc, { compact: true })) as unknown })
     expect(Buffer.byteLength(sent)).toBeLessThan(DEFAULT_MAX_BODY / 8)
+  })
+})
+
+describe('superglass new --from-drawio: a page that keeps a Sankey as Mermaid text', () => {
+  /** The picture that draw.io draws of a Sankey text of three bands between four bars, with the text kept on it. */
+  const GRAIN = mermaidPicture('m', JSON.stringify({ data: 'sankey-beta\n\nField,Mill,90\nMill,Flour,70\nMill,Bran,20\n' }))
+  const looked = async (file: string, ...more: string[]): Promise<string> => (await reading(file, ['new', '--from-drawio', 'plan.drawio', '--dry-run', ...more])).out
+  const pagesOf = async (file: string, ...more: string[]): Promise<unknown> => (JSON.parse(await looked(file, '--json', ...more)) as { pages: unknown }).pages
+
+  it('says the Sankey under the line of the page, and names it under --json with its bands', async () => {
+    const one = await fileOf(drawn(GRAIN))
+    expect((await looked(one)).split('\n').slice(0, 2)).toEqual(['Read “plan.drawio”: 1 page, 4 shapes, 3 connectors.', 'Page 1 is a Sankey from the table in the file: 3 bands.'])
+    expect(await pagesOf(one)).toEqual([{ shapes: 4, connectors: 3, sankey: { bands: 3 } }])
+  })
+
+  it('names it under --json on its page of a file of several, and on the page that --page names', async () => {
+    const two = await fileOf(pages(page(box('a', 'Yard', 0, 0)), page(GRAIN)))
+    expect(await pagesOf(two)).toEqual([
+      { number: 1, shapes: 1, connectors: 0, leftOut: [] },
+      { number: 2, shapes: 4, connectors: 3, sankey: { bands: 3 }, leftOut: [] },
+    ])
+    expect(await pagesOf(two, '--page', '2')).toEqual([{ number: 2, shapes: 4, connectors: 3, sankey: { bands: 3 } }])
+    expect(await pagesOf(two, '--page', '1')).toEqual([{ number: 1, shapes: 1, connectors: 0 }])
+  })
+
+  it('says of a page whose table would take the pages together past the most that the table was not used, in its lines and under --json', async () => {
+    /** A Sankey of 999 bars in a row, each feeding the next: a file that holds it may hold one shape more. */
+    const nearlyFull = mermaidPicture('m', JSON.stringify({ data: `sankey-beta\n${Array.from({ length: 998 }, (_, at) => `B${at},B${at + 1},1`).join('\n')}\n` }))
+    const file = await fileOf(pages(page(nearlyFull), page(GRAIN)))
+    expect((await looked(file)).split('\n')).toEqual([
+      'Read “plan.drawio”: 2 pages.',
+      'Page 1: 999 shapes, 998 connectors.',
+      'Page 1 is a Sankey from the table in the file: 998 bands.',
+      'Page 2: 1 shape, 0 connectors.',
+      'The Sankey table of page 2 was not used: it would take the file past 1,000 shapes or connectors.',
+      'Left out: 1 picture, now a plain box.',
+      'Left out: links and details of 1 shape.',
+      'Nothing was made: --dry-run reads the file and writes nothing.',
+    ])
+    expect(await pagesOf(file, '--page', '2')).toEqual([{ number: 2, shapes: 1, connectors: 0, tableNotUsed: true }])
   })
 })
 

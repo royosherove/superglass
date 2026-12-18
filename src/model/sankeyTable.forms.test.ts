@@ -281,9 +281,21 @@ describe('a table inside a code block', () => {
     expect(read.leftOut).toEqual([{ line: 6, fault: 'total' }])
   })
 
-  it('reads two rows inside a code block, as two rows alone are read, and tells nothing of the words round it', () => {
+  it('reads two rows inside a code block, as two rows alone are read, and says that words stood outside it', () => {
     const read = tableOf(['Two rows:', inCodeBlock('a,b,3\nb,c,4'), 'Is that all, or more, 5'].join('\n'))
-    expect(read).toEqual(tableOf('a,b,3\nb,c,4'))
+    expect(read).toEqual({ ...tableOf('a,b,3\nb,c,4'), outside: true })
+  })
+
+  it.each([
+    ['nothing', inCodeBlock('a,b,3\nb,c,4', 'csv')],
+    ['empty lines alone', ['', inCodeBlock('a,b,3\nb,c,4'), '', ''].join('\n')],
+    ['a code block with no content', [inCodeBlock('a,b,3\nb,c,4'), TICKS, TICKS].join('\n')],
+  ])('says of nothing that it stood outside where %s stands round the code block', (_what, text) => {
+    expect(tableOf(text)).toEqual(tableOf('a,b,3\nb,c,4'))
+  })
+
+  it('says that something stood outside where a second code block holds lines', () => {
+    expect(tableOf([inCodeBlock('a,b,3\nb,c,4'), inCodeBlock('x,y,5\ny,z,6')].join('\n'))).toEqual({ ...tableOf('a,b,3\nb,c,4'), outside: true })
   })
 
   it.each([
@@ -313,9 +325,9 @@ describe('a table inside a code block', () => {
 describe('a table between the sentences of a text', () => {
   const NO_ROW_AT_1 = { ok: false, why: 'row', line: 1, fault: 'cells' }
 
-  it('tells a row of totals of the block by its line of the whole text, and nothing of the words round the block', () => {
+  it('tells a row of totals of the block by its line of the whole text, and that words stood outside the block', () => {
     const read = tableOf(['Here is the budget.', '', 'a,b,3', 'b,c,4', 'c,d,5', 'Total,,12', '', 'Ask for more.'].join('\n'))
-    expect(read).toEqual({ ...tableOf('a,b,3\nb,c,4\nc,d,5'), leftOut: [{ line: 6, fault: 'total' }] })
+    expect(read).toEqual({ ...tableOf('a,b,3\nb,c,4\nc,d,5'), leftOut: [{ line: 6, fault: 'total' }], outside: true })
   })
 
   it('reads the first line of the block as its heading where its amount is no number', () => {

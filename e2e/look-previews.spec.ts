@@ -15,8 +15,8 @@ const STAGE_IN_SIGHT = 280
 
 /** The headings of "Look" and the parts behind each that draw a small picture. */
 const HEADINGS = [
-  ['Text sizes in this drawing', ['lineTextSize', 'shapeTextSize']],
-  ['In the 3D view', ['layerNames', 'sheetFit', 'loopArch']],
+  ['This drawing', ['shapeTextSize', 'lineTextSize']],
+  ['3D view', ['layerNames', 'sheetFit', 'loopArch']],
 ] as const
 
 /** The rows of the page that are asked for the stage, from under the bars to over the status line. */

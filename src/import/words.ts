@@ -144,8 +144,8 @@ export const keptSays = (format: ImportFormat, bytes: number, refused: Refused, 
 /** THE ONE SENTENCE of a file that is told and never read, where nothing is kept of it. */
 export const neverReadSays = (fileName: string, row: Why, nothing: Nothing): string => notReadSays(saidAlone(fileName, 'This file'), row, NOTHING[nothing])
 
-/** The same of such a file that a drop keeps as the file it is. */
-export const neverReadKept = (row: Why): string => notReadSays('It', row, KEPT)
+/** The same of such a file that a drop keeps as the file it is: about "it" after the sentence of its file shape, or about "this file" where it is said `first`. */
+export const neverReadKept = (row: Why, first = false): string => notReadSays(first ? 'This file' : 'It', row, KEPT)
 
 /** What a drop says of a file past the most that it reads as diagrams: a sentence about "it", which is kept as a file, unread. */
 export const PAST_THE_READ = `It was not read: ${NAME.display} reads ${count(IMPORT_LIMITS.readOfADrop)} files of one drop as diagrams. Drop it alone.`

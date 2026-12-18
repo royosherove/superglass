@@ -8,6 +8,7 @@ import { toast, untoast } from '../../commands/context'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp, select } from '../../commands/defs/testkit'
 import { getCommand, runCommand, shortcutLabel } from '../../commands/registry'
+import { takenWords } from '../../drop/words'
 import { deletedSays } from '../../factory/words/deleted'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
@@ -129,6 +130,15 @@ describe('what was last said, at the right of the place line', () => {
     expect(saying()?.getAttribute('data-claim')).toBe(long.slice(0, 80))
     say('Saved.')
     expect(saying()?.getAttribute('data-claim')).toBe('Saved.')
+  })
+
+  it('claims room for what a dropped file is where that is why it was kept, under a name of 200 letters too', () => {
+    draw()
+    const what = 'This file is an old chart, which is not read, so it was kept as a file.'
+    for (const file of ['plan.old', `${'n'.repeat(200)}.old`]) {
+      say(takenWords([{ file, shape: 'Plan', as: 'file', kept: 'drawing', what }]))
+      expect(saying()?.getAttribute('data-claim')?.startsWith(what)).toBe(true)
+    }
   })
 
   it('carries “Undo” beside a sentence that names it and was said in the turn of its step: a press runs “Undo” once, the deed is taken back and the saying is gone with its button', () => {

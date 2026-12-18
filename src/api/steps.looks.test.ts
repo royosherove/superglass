@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ArchDocument, ScenarioStep, StepLook } from '../model/types'
 import { FACTORY_LIMITS, parseDocument, serializeDocument } from '../model/validate'
 import { describeScenario } from './factoryText'
+import { show } from './fields'
 import { applyOps, createFromOps } from './ops'
 
 /*
@@ -38,6 +39,9 @@ function withThree(): { doc: ArchDocument; looks: StepLook[]; own: StepLook } {
 
 /** The steps of a drawing as its JSON holds them: what an agent that read the drawing sends back. */
 const asJson = (doc: ArchDocument): Array<Record<string, unknown>> => JSON.parse(JSON.stringify(steps(doc)))
+
+/** The list of looks that a refusal and the page of the agent skill show: a name, a state and a fill colour. */
+const LOOKS_EXAMPLE = '[{ "node": "Account A", "label": "A: closed", "state": "closed", "style": { "fill": "#8a8f98" } }]'
 
 /** How the answer of "setStep" ends where looks that the step held went. */
 const AGAIN = '"looks" gives the looks of a step whole, so to keep one that the step holds, send it again with the others.'
@@ -229,7 +233,7 @@ describe('setScenario and the looks of a step', () => {
     const [node] = Object.keys(doc.nodes)
     const SAYS = 'a name ("label"), a state ("state": "closed"), a fill colour ("style": { "fill": "#8a8f98" }) or several of them, or "asDrawn": true alone'
     const refused = (looks: unknown): string => refusal(doc, { setStep: { step: 'st3', looks } }).replace('ops[0] (setScenario): ', '')
-    expect(refused('grey')).toBe('"setStep.looks" must be a list of looks, like [{ "node": "Account A", "label": "A: closed", "style": { "fill": "#8a8f98" } }], not "grey".')
+    expect(refused('grey')).toBe(`"setStep.looks" must be a list of looks, like ${LOOKS_EXAMPLE}, not "grey".`)
     expect(refused(Array.from({ length: 201 }, () => ({ node, label: 'A' })))).toBe('"setStep.looks" holds 201 looks; a step takes 200 at most.')
     expect(refused([{ node, label: 'A' }, 7])).toBe(`"setStep.looks[1]" must be a look: an object that names its shape under "node" and says ${SAYS}, not 7.`)
     expect(refused([{ label: 'A' }])).toBe('"setStep.looks[0].node" must be the id or the label of a shape, not nothing.')
@@ -433,6 +437,62 @@ describe('the state that the looks of a step give, said back', () => {
     expect(said(doc, { addStep: { say: 'Done.', looks } }).say).toContain(` ${GIVE}`)
     expect(said(doc, { setStep: { step: 'st3', looks: [{ node: 'CI', label: 'CI: red' }] } }).say).not.toContain('the state')
     expect(said(doc, { addStep: { say: 'Done.' } }).say).not.toContain('the state')
+  })
+})
+
+describe('the states that the looks of "steps" given whole give, said back', () => {
+  const TURN = String.fromCodePoint(0x202e)
+  const looksOn = (doc: ArchDocument, looks: Record<number, unknown[]>): Array<Record<string, unknown>> => asJson(doc).map((step, at) => (looks[at + 1] ? { ...step, looks: looks[at + 1] } : step))
+
+  it('says for each step the state that its looks give each shape, as the answer of "setStep" says it, and nothing of a step whose looks give none', () => {
+    const doc = ticketLine()
+    const whole = looksOn(doc, {
+      2: [{ node: 'CI', label: 'CI: red', state: 'closed' }, { node: 'Merged', state: `clo${TURN}sed` }],
+      3: [{ node: 'Reviewer', style: { fill: GREY } }],
+      4: [{ node: 'CI', state: 'built' }, { node: 'CI', asDrawn: true }, { node: 'Merged', state: 'tested' }],
+    })
+    const { say } = said(doc, { steps: whole })
+    expect(say).toBe('The looks of step 2 (st2) give n3 the state “closed”, n5 the state “clo\\u202esed”. The looks of step 4 (st4) give n5 the state “tested”.')
+    expect(say).not.toContain(TURN)
+    expect(said(doc, { steps: looksOn(doc, { 3: [{ node: 'Reviewer', label: 'Away' }] }) }).say).toBe('')
+  })
+
+  it('names three steps and then says how many more give states', () => {
+    const doc = ticketLine()
+    const closed = [{ node: 'CI', state: 'closed' }]
+    const THREE = 'The looks of step 1 (st1) give n3 the state “closed”. The looks of step 2 (st2) give n3 the state “closed”. The looks of step 4 (st4) give n3 the state “closed”.'
+    expect(said(doc, { steps: looksOn(doc, { 1: closed, 2: closed, 4: closed }) }).say).toBe(THREE)
+    expect(said(doc, { steps: looksOn(doc, { 1: closed, 2: closed, 4: closed, 5: closed }) }).say).toBe(`${THREE} The looks of 1 more step give states.`)
+    expect(said(doc, { steps: looksOn(doc, { 1: closed, 2: closed, 4: closed, 5: closed, 6: closed }) }).say).toBe(`${THREE} The looks of 2 more steps give states.`)
+  })
+
+  it('says the states before the looks that went with the steps that were replaced', () => {
+    const { doc: before } = withLooks()
+    const { say } = said(before, { steps: looksOn(ticketLine(), { 2: [{ node: 'CI', state: 'open' }] }) })
+    expect(say).toBe('The looks of step 2 (st2) give n3 the state “open”. 2 looks of shapes went with the steps that were replaced: to keep the looks that a step holds, give them again in its "looks", or change one step with "setStep".')
+  })
+})
+
+describe('the example of a list of looks', () => {
+  it('shows a state in the refusal and in the page of the agent skill, and is taken as it is written', () => {
+    expect(readFileSync(new URL('../../skills/superglass/factories.md', import.meta.url), 'utf8')).toContain(`\`${LOOKS_EXAMPLE}\``)
+    const doc = applyOps(ticketLine(), [{ op: 'addShape', label: 'Account A' }]).doc
+    const looks = JSON.parse(LOOKS_EXAMPLE)
+    const applied = applyOps(doc, [{ op: 'setScenario', scenario: NAME, setStep: { step: 'st3', looks } }])
+    expect(applied.warnings).toEqual([])
+    expect(steps(applied.doc)[2].looks).toEqual([{ ...looks[0], node: Object.keys(applied.doc.nodes).at(-1) }])
+  })
+})
+
+describe('the state of a look that is kept as another text than the one sent', () => {
+  it('is said once, with the marks that no reader sees written out as every sentence of an operation writes them', () => {
+    const [NO_WIDTH, TAB, TURN] = [0x200b, 9, 0x202e].map((point) => String.fromCodePoint(point))
+    const applied = applyOps(ticketLine(), [{ op: 'setScenario', scenario: NAME, setStep: { step: 'st3', looks: [{ node: 'CI', state: `a${NO_WIDTH}b${TAB}c${TURN}d` }] } }])
+    const kept = steps(applied.doc)[2].looks?.[0].state
+    expect(kept).toBe(`a${NO_WIDTH}b c${TURN}d`)
+    expect(show(kept)).toBe('"a\\u200bb c\\u202ed"')
+    expect(applied.warnings).toEqual([`ops[0] (setScenario): "setStep.looks[0].state" is kept as ${show(kept)}: a state is one line of text, so a line break or a tab in it becomes a blank and a control character is taken out.`])
+    expect(applied.results[0].say).toContain('Its looks give n3 the state “a\\u200bb c\\u202ed”.')
   })
 })
 

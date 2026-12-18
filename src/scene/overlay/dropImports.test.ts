@@ -27,9 +27,9 @@ async function taken(files: FileLike[], read: (file: FileLike) => ImportEnded = 
   const told = new Map(files.flatMap((one) => (WORDS[one.name.split('.').pop() ?? ''] ? [[one, WORDS[one.name.split('.').pop() ?? ''] as Told] as const] : [])))
   const options = { flat, told, lists: LISTS, beside: files }
   const reader = vi.fn(async (one: FileLike, _format: ImportFormat, _keeps: boolean) => read(one))
-  const { plan, ended, said, unkept } = await takeImports(files, options, async (planned) => planDrop(planned, options), reader)
+  const { plan, ended, said, unkept, never } = await takeImports(files, options, async (planned) => planDrop(planned, options), reader)
   const shapes = plan === 'done' ? [] : withFileShapes(plan, files).pictures.map(({ file: one, as }) => `${one.name} as ${as}`)
-  return { plan, ended, said, unkept, told, shapes, asked: reader.mock.calls.map(([one, format, keeps]) => `${one.name} by ${format.word}${keeps ? ', kept where it is not opened' : ''}`) }
+  return { plan, ended, said, unkept, never, told, shapes, asked: reader.mock.calls.map(([one, format, keeps]) => `${one.name} by ${format.word}${keeps ? ', kept where it is not opened' : ''}`) }
 }
 
 describe('the files of other diagram tools in one drop', () => {
@@ -77,10 +77,10 @@ describe('the files of other diagram tools in one drop', () => {
     expect([said.size, told.get(notes), shapes]).toEqual([0, 'import-kept', ['notes.page as file']])
   })
 
-  it('keeps a file that is told and never read as a file, unread, with its sentence', async () => {
+  it('keeps a file that is told and never read as a file, unread, with its sentence and its row', async () => {
     const legacy = file('plan.old')
-    const { asked, said, shapes } = await taken([legacy, file('photo.png')])
-    expect([asked, said.get(legacy), shapes]).toEqual([[], neverReadKept(old), ['plan.old as file', 'photo.png as image']])
+    const { asked, said, never, shapes } = await taken([legacy, file('photo.png')])
+    expect([asked, said.get(legacy), [...never], shapes]).toEqual([[], neverReadKept(old), [[legacy, old]], ['plan.old as file', 'photo.png as image']])
     expect(neverReadKept(old)).toBe('It is an old file that is not read, so it was kept as a file: save it anew.')
   })
 

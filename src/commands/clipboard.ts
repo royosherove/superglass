@@ -255,8 +255,28 @@ export function textFootprint(label: string, fontSize: number): { width: number;
   return { width, depth: Math.max(KINDS.text.size.depth, Math.ceil(rows * fontSize * 1.35 + 16)) }
 }
 
-function addTextShape(raw: string): boolean {
-  const whole = cleanText(feedsAsBlanks(raw), 'label').trim()
+/** A pasted text as a text shape takes it: cleaned as a label, its feeds blanks, nothing round it. */
+const asLabel = (raw: string): string => cleanText(feedsAsBlanks(raw), 'label').trim()
+
+/**
+ * A pasted text as it is held for a later press. Up to the bound of the table reader it is held whole. A
+ * longer one is held by its beginning as a text shape takes it, with the count of all its `letters`: a text
+ * shape shows less than that beginning, and its sentence says how many letters it left out.
+ */
+interface PastedText {
+  text: string
+  letters?: number
+}
+
+function heldOf(text: string): PastedText {
+  if (text.length <= SANKEY_TABLE_LIMITS.characters) return { text }
+  const whole = asLabel(text)
+  return { text: whole.slice(0, SANKEY_TABLE_LIMITS.characters), letters: whole.length }
+}
+
+/** @param letters how many letters the whole text has, where `raw` is its beginning alone */
+function addTextShape(raw: string, letters?: number): boolean {
+  const whole = asLabel(raw)
   const label = cutTo(whole, MAX_PASTED_TEXT)
   if (!label) return false
   const layer = layerForNewShapes()
@@ -268,8 +288,9 @@ function addTextShape(raw: string): boolean {
   // A drawing that holds no more shapes took none and said so: the paste is answered.
   if (!stands(id)) return true
   selectCreated({ nodeIds: [id], edgeIds: [] })
-  if (whole.length > label.length) {
-    toast(`Pasted the first ${MAX_PASTED_TEXT.toLocaleString('en')} characters of the text. The rest, ${(whole.length - label.length).toLocaleString('en')} more, was left out.`)
+  const rest = (letters ?? whole.length) - label.length
+  if (rest > 0) {
+    toast(`Pasted the first ${MAX_PASTED_TEXT.toLocaleString('en')} characters of the text. The rest, ${rest.toLocaleString('en')} more, was left out.`)
   }
   return true
 }
@@ -280,17 +301,21 @@ const { sankeys: MOST_SANKEYS } = SANKEY_LIMITS
 /** How many lines of a text past a bound are read to tell whether it is a table at all. */
 const HEAD_LINES = 20
 
-/** True where a text past a bound begins as a table does: only then is a person told why it became no Sankey. */
+/**
+ * True where a text past a bound begins as a table does, one that a rule keeps a text among them: only then
+ * is a person told why it became no Sankey.
+ */
 function beginsAsTable(text: string): boolean {
   const head = text.slice(0, SANKEY_TABLE_LIMITS.characters).split(/\r\n?|\n/, HEAD_LINES + 1)
-  return readSankeyTable(head.slice(0, HEAD_LINES).join('\n')).ok
+  const read = readSankeyTable(head.slice(0, HEAD_LINES).join('\n'))
+  return read.ok || read.kept !== undefined
 }
 
 /** The command that the message of a pasted Sankey offers. */
 export const PASTE_AS_TEXT = 'edit.pasteAsText'
 
-/** The text that the last paste made a Sankey from, with the drawing as it stood before that paste and after it. */
-let madeSankey: { text: string; before: ArchDocument; made: ArchDocument } | null = null
+/** The text that the last paste made a Sankey from, the words of its message, and the drawing as it stood before that paste and after it. */
+let madeSankey: { pasted: PastedText; said: string; before: ArchDocument; made: ArchDocument } | null = null
 
 /**
  * What became of rows that were to be a new Sankey: `laid`; a drawing that is `full` of Sankeys; no `layer`
@@ -336,20 +361,29 @@ export function laySankey(rows: readonly SankeyTableRow[], unit?: string): Sanke
  * tags of a table that was copied from a page, where the plain text holds more than the table). The tagged
  * flavour is a table by its tags of a table alone. The tags are read as text: nothing of them is made part
  * of this page. Where neither is a table, the answer is that of the plain text, with the table that the
- * tagged flavour kept a text where the plain text kept none.
+ * tagged flavour kept a text where the plain text kept none and shows the rows of that table: a table that
+ * the pasted text does not show is not offered beside it.
  */
 export function tablePasted(text: string, tagged = ''): SankeyTableRead {
   const read = readSankeyTable(text)
   if (read.ok || tagged === '') return read
   const ofTags = readSankeyTableOfTags(tagged)
   if (ofTags.ok) return ofTags
-  return read.kept === undefined && ofTags.kept !== undefined ? { ...read, kept: ofTags.kept } : read
+  if (read.kept !== undefined || ofTags.kept === undefined || !showsRows(text, ofTags.kept.table)) return read
+  return { ...read, kept: ofTags.kept }
+}
+
+/** Whether the text shape of a pasted text shows the rows of a table: every name of them stands in the letters that the shape shows. */
+function showsRows(text: string, table: SankeyTableRows): boolean {
+  const shown = cutTo(asLabel(text), MAX_PASTED_TEXT)
+  return table.rows.every((row) => shown.includes(row.from) && shown.includes(row.to))
 }
 
 /** After rows became a Sankey by a paste: the paste is remembered for “Paste as text instead”, and the toast offers it. */
-function sankeyPasted(text: string, table: SankeyTableRows, before: ArchDocument): void {
-  madeSankey = { text, before, made: currentDoc() }
-  toast(madeFromRows(table.lines, table.leftOut), undefined, PASTE_AS_TEXT)
+function sankeyPasted(pasted: PastedText, table: SankeyTableRows, before: ArchDocument): void {
+  const said = madeFromRows(table.lines, table.leftOut, table.outside)
+  madeSankey = { pasted, said, before, made: currentDoc() }
+  toast(said, undefined, PASTE_AS_TEXT)
 }
 
 /**
@@ -364,14 +398,15 @@ function addTableOrText(text: string, tagged: string): boolean {
   const read = tablePasted(text, tagged)
   if (!read.ok) {
     const past = read.why === 'long' ? 'characters' : read.why === 'rows' ? 'rows' : null
-    if (past && beginsAsTable(text)) toast(tableTooLong(SANKEY_TABLE_LIMITS[past], past))
+    // A table that a rule kept a text was read within the bounds: its own message says why it is a text.
+    if (past && read.kept === undefined && beginsAsTable(text)) toast(tableTooLong(SANKEY_TABLE_LIMITS[past], past))
     return read.kept === undefined ? addTextShape(text) : addTableAsText(text, read.kept)
   }
   const before = currentDoc()
   const laid = laySankey(read.rows, read.unit)
   if (laid === 'full') toast(drawingFullOfSankeys(MOST_SANKEYS))
   if (laid === 'full' || laid === 'rows') return addTextShape(text)
-  if (laid === 'laid') sankeyPasted(text, read, before)
+  if (laid === 'laid') sankeyPasted(heldOf(text), read, before)
   // No layer takes a new shape: the paste is not answered. A drawing that took nothing said so: it is.
   return laid !== 'layer'
 }
@@ -393,11 +428,11 @@ export function canPasteAsText(): boolean {
  */
 export function pasteAsTextInstead(): boolean {
   if (!madeSankey || !canPasteAsText()) return false
-  const { text, made } = madeSankey
+  const { pasted, said, made } = madeSankey
   // Where no text shape is laid (the layer in hand takes none now), the Sankey stands again.
-  if (!laidInstead(made, () => void addTextShape(text))) return false
+  if (!laidInstead(made, () => void addTextShape(pasted.text, pasted.letters))) return false
   madeSankey = null
-  offerLeaves(PASTE_AS_TEXT)
+  offersLeave(PASTE_AS_TEXT, said)
   return true
 }
 
@@ -418,10 +453,12 @@ function laidInstead(made: ArchDocument, lay: () => void): boolean {
   return false
 }
 
-/** The message that offers a command leaves once the command was taken. */
-function offerLeaves(command: string): void {
-  const said = useUI.getState().toasts.find((one) => one.action === command)
-  if (said) useUI.getState().dismissToast(said.id)
+/** The messages that offer a command leave; where the words of one are given, that one alone: the message of another paste stays. */
+function offersLeave(command: string, said?: string): void {
+  const ui = useUI.getState()
+  for (const up of ui.toasts) {
+    if (up.action === command && (said === undefined || up.message === said)) ui.dismissToast(up.id)
+  }
 }
 
 /* ------------------------------------- a table pasted as text, a Sankey instead */
@@ -429,8 +466,33 @@ function offerLeaves(command: string): void {
 /** The command that the message of a table that was pasted as text offers. */
 export const MAKE_SANKEY = 'edit.makeSankey'
 
-/** The last table that a paste kept a text: its text, the table as it reads, and the drawing before that paste and after it. */
-let tableAsText: { text: string; table: SankeyTableRows; before: ArchDocument; made: ArchDocument } | null = null
+/** A table that a paste kept a text: its text, the table as it reads, and the drawing before that paste and after it. */
+interface TableAsText {
+  pasted: PastedText
+  table: SankeyTableRows
+  before: ArchDocument
+  made: ArchDocument
+}
+
+/** The last such table, for as long as the drawing stands as its paste left it or as it stood before that paste. */
+let tableAsText: TableAsText | null = null
+let endTableWatch: (() => void) | null = null
+
+/** Lets the held table go, with its text. */
+function letTableGo(): void {
+  tableAsText = null
+  endTableWatch?.()
+  endTableWatch = null
+}
+
+/** Holds a table in the place of the one before it, until the next edit of the drawing: what was pasted is not kept for a drawing that has moved on. */
+function holdTable(held: TableAsText): void {
+  letTableGo()
+  tableAsText = held
+  endTableWatch = useDoc.subscribe(() => {
+    if (!canMakeSankey()) letTableGo()
+  })
+}
 
 /**
  * A pasted table whose rows read and that a rule of the reader kept a text: the text shape of any text, and a
@@ -444,7 +506,9 @@ function addTableAsText(text: string, kept: SankeyTableKept): boolean {
   // Inside a held gesture the paste is a part of that gesture's one step: taking it back would take the
   // gesture's own change with it, so the table is a text there and nothing more is offered.
   if (made === before || useDoc.getState().inGesture()) return answered
-  tableAsText = { text, table: kept.table, before, made }
+  // One table is held, and the button of every message that offers it lays that one: the older messages leave.
+  offersLeave(MAKE_SANKEY)
+  holdTable({ pasted: heldOf(text), table: kept.table, before, made })
   toast(tableKeptText(kept.why), undefined, MAKE_SANKEY)
   return answered
 }
@@ -463,14 +527,14 @@ export function canMakeSankey(): boolean {
  */
 export function makeSankeyInstead(): boolean {
   if (!tableAsText || !canMakeSankey()) return false
-  const { text, table, before, made } = tableAsText
+  const { pasted, table, before, made } = tableAsText
   const lay = (): void => {
     if (laySankey(table.rows, table.unit) === 'full') toast(drawingFullOfSankeys(MOST_SANKEYS))
   }
   if (!laidInstead(made, lay)) return false
-  tableAsText = null
-  offerLeaves(MAKE_SANKEY)
-  sankeyPasted(text, table, before)
+  letTableGo()
+  offersLeave(MAKE_SANKEY)
+  sankeyPasted(pasted, table, before)
   return true
 }
 

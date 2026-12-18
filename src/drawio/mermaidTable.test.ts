@@ -4,8 +4,9 @@ import { readSankeys } from '../model/sankey'
 import { SANKEY_TABLE_LIMITS } from '../model/sankeyTable'
 import type { ArchDocument } from '../model/types'
 import { answerOf } from './answer'
+import { leftOutInAll, sankeysAmong } from './index'
 import { DRAWIO_LIMITS } from './limits'
-import { arrow, box, bytesOf, cell, drawn, file, geometry, holdsOfEveryFixture, mermaidPicture, ONE_PAGE, opened, packed, page, read, written } from './testing/file'
+import { arrow, box, bytesOf, cell, drawn, file, geometry, holdsOfEveryFixture, mermaidPicture, ONE_PAGE, opened, packed, page, read, wrapped, written } from './testing/file'
 import { openedSays } from './words'
 
 /** The Mermaid text of a Sankey: the word, then its rows. */
@@ -34,6 +35,10 @@ async function opensAsAPicture(fixture: string | Uint8Array): Promise<void> {
   expect(counts).toEqual({ shapes: 1, connectors: 0, pages: 1 })
   expect(count('pictures')).toBe(1)
 }
+
+/** The Mermaid text of a Sankey of so many bars in a row, each feeding the next, and a page whose picture keeps it. */
+const chain = (bars: number): string => 'sankey-beta\n\n' + Array.from({ length: bars - 1 }, (_, at) => `B${at},B${at + 1},1`).join('\n') + '\n'
+const chainPage = (bars: number): string => page(mermaidPicture('m', kept(chain(bars))))
 
 /** A sign by its number. */
 const sign = (...codes: number[]): string => String.fromCodePoint(...codes)
@@ -72,9 +77,7 @@ describe('a draw.io page whose picture carries the Mermaid text of a Sankey', ()
   })
 
   it('counts the bars and bands of such a page with the shapes and connectors that the pages of a file may hold together', async () => {
-    /** A Sankey of so many bars in a row, each feeding the next. */
-    const chain = (bars: number): string => 'sankey-beta\n\n' + Array.from({ length: bars - 1 }, (_, at) => `B${at},B${at + 1},1`).join('\n') + '\n'
-    const table = (bars: number): string => page(mermaidPicture('m', kept(chain(bars))))
+    const table = chainPage
     const three = await opened(file(table(400), table(400), table(400)), 'rows.drawio')
     expect(three.pages.map((one) => [one.number, one.sankey, one.counts])).toEqual([
       [1, { bands: 399 }, { shapes: 400, connectors: 399 }],
@@ -89,6 +92,18 @@ describe('a draw.io page whose picture carries the Mermaid text of a Sankey', ()
       [1, undefined, 700],
       [2, undefined, 1],
     ])
+  })
+
+  it('marks a page that is drawn as any other because its table would take the pages together past the most, and no other', async () => {
+    const three = await opened(file(chainPage(400), chainPage(400), chainPage(400)), 'rows.drawio')
+    expect(sankeysAmong(three.pages)).toEqual([
+      { number: 1, bands: 399 },
+      { number: 2, bands: 399 },
+      { number: 3, notUsed: true },
+    ])
+    // A text of which no Sankey is made, and a table past what a Mermaid Sankey may hold, are no table that was not used.
+    expect((await opened(drawn(mermaidPicture('m', kept('flowchart LR\nYard --> Dock'))))).tableNotUsed).toBeUndefined()
+    expect((await opened(drawn(mermaidPicture('m', kept(chain(IMPORT_LIMITS.laidOfEach + 1)))))).tableNotUsed).toBeUndefined()
   })
 
   it('opens the first text of a page that is one of a Sankey, and counts what else the page holds as not read', async () => {
@@ -107,25 +122,82 @@ describe('a draw.io page whose picture carries the Mermaid text of a Sankey', ()
     expect(leftOut).toEqual([{ kind: 'notRead', count: 2 }])
   })
 
+  it('names the diagram of a file of one such page as the diagram of any draw.io file is named', async () => {
+    const table = drawn(mermaidPicture('m', kept(GRAIN)))
+    const plain = drawn(box('a', 'Yard', 0, 0))
+    // A file name with a colour of a terminal, a bell and a mark that turns the line; one that is an ending alone.
+    for (const name of [`fl${sign(0x1b)}[31m${sign(0x7, 0x202e)}o.drawio`, '.drawio']) {
+      const { sankey, doc } = await opened(table, name)
+      expect(sankey).toEqual({ bands: 3 })
+      expect(doc.name).toBe((await opened(plain, name)).doc.name)
+      expect(doc.name).not.toContain(sign(0x202e))
+    }
+  })
+
+  it('counts each thing of the page that is not drawn, whatever cell keeps the table', async () => {
+    /** A wrapper that keeps the table, around a cell of these attributes. */
+    const keeps = (attributes: string, id = 'm'): string => wrapped('UserObject', `label="" mermaidData="${written(kept(GRAIN))}" id="${id}"`, cell(attributes))
+    const yard = box('a', 'Yard', 0, 0)
+    const notRead = async (fixture: string): Promise<number> => {
+      const { sankey, count } = await opened(fixture)
+      expect(sankey).toEqual({ bands: 3 })
+      return count('notRead')
+    }
+    // The picture of the table is not counted, and neither is a connector that keeps it between two shapes.
+    expect(await notRead(drawn(yard, mermaidPicture('m', kept(GRAIN), 200)))).toBe(1)
+    expect(await notRead(drawn(yard, box('b', 'Dock', 240, 0), keeps('edge="1" parent="1" source="a" target="b"')))).toBe(2)
+    // A cell that is no shape and no connector of the page keeps the table: the one shape is left out, and said.
+    expect(await notRead(drawn(keeps('parent="0"', 'upper'), box('a', 'Yard', 0, 0, '', 'upper')))).toBe(1)
+    expect(await notRead(drawn(yard, keeps('vertex="1" parent="1" visible="0"')))).toBe(1)
+    expect(await notRead(drawn(yard, keeps('edge="1" parent="1"')))).toBe(1)
+    expect(await notRead(file(`<mxGraphModel><root>${keeps('', '0')}<mxCell id="1" parent="0"/>${yard}</root></mxGraphModel>`))).toBe(1)
+  })
+
   it('reads no text that a plain cell writes under the same name', async () => {
     await opensAsAPicture(drawn(cell(`id="m" value="" mermaidData="${written(kept(GRAIN))}" style="shape=image;image=data:image/svg+xml,PHN2Zy8+" vertex="1" parent="1"`, geometry(0, 0, 600, 400))))
   })
 })
 
-describe('what is said of a page that opened as a Sankey', () => {
-  it('says it in the sentence of a file that was opened, after what was opened and before what was left out', async () => {
+describe('what is said of the pages that are a Sankey', () => {
+  /** A file of so many pages, all opened, each a Sankey of 1,000 bands. */
+  const allSankeys = (pages: number): string =>
+    openedSays('plan.drawio', { inFile: pages, opened: pages, notOpened: [], asSankey: Array.from({ length: pages }, (_, at) => ({ number: at + 1, bands: 1000 })) }, [])
+
+  it('says them in one sentence of the message of a file that was opened, after what was opened and before what was left out', () => {
     const one = openedSays('plan.drawio', { ...ONE_PAGE, asSankey: [{ number: 1, bands: 3 }] }, [])
-    expect(one).toBe('Opened “plan.drawio” as a new diagram. Opened page 1 as a Sankey from the table in the file: 3 bands. The draw.io file stays as it is.')
+    expect(one).toBe('Opened “plan.drawio” as a new diagram. Page 1 is a Sankey from the table in the file: 3 bands. The draw.io file stays as it is.')
     const several = openedSays('plan.drawio', { inFile: 3, opened: 3, notOpened: [], asSankey: [{ number: 2, bands: 1 }, { number: 3, bands: 1200 }] }, [{ kind: 'notRead', count: 2 }])
     expect(several).toBe(
-      'Opened the 3 pages of “plan.drawio” as tabs. Opened page 2 as a Sankey from the table in the file: 1 band. Opened page 3 as a Sankey from the table in the file: 1,200 bands. Left out in all: 2 other things that were not read. The draw.io file stays as it is.',
+      'Opened the 3 pages of “plan.drawio” as tabs. Pages 2 and 3 are Sankeys from the tables in the file: 1,201 bands in all. Left out in all: 2 other things that were not read. The draw.io file stays as it is.',
     )
+  })
+
+  it('names three pages at the most by their numbers, and then says how many more', () => {
+    expect(allSankeys(3)).toBe('Opened the 3 pages of “plan.drawio” as tabs. Pages 1, 2 and 3 are Sankeys from the tables in the file: 3,000 bands in all. The draw.io file stays as it is.')
+    expect(allSankeys(4)).toContain(' Pages 1, 2, 3 and 1 more are Sankeys from the tables in the file: 4,000 bands in all.')
+    expect(allSankeys(12)).toBe('Opened the 12 pages of “plan.drawio” as tabs. Pages 1, 2, 3 and 9 more are Sankeys from the tables in the file: 12,000 bands in all. The draw.io file stays as it is.')
+  })
+
+  it('begins no sentence of the message with the word that the sentence before it begins with', () => {
+    const firstWords = (allSankeys(12).match(/(?:^|\. )([A-Z][a-z]*)/g) ?? []).map((found) => found.replace('. ', ''))
+    expect(firstWords).toEqual(['Opened', 'Pages', 'The'])
+  })
+
+  it('says after them the pages whose table was not used, in the message and in the lines of a command', async () => {
+    const three = await opened(file(chainPage(400), chainPage(400), chainPage(400)), 'rows.drawio')
+    const notUsed = 'The Sankey table of page 3 was not used: it would take the file past 1,000 shapes or connectors.'
+    expect(openedSays('rows.drawio', { inFile: 3, opened: 3, notOpened: [], asSankey: sankeysAmong(three.pages) }, leftOutInAll(three.pages))).toBe(
+      `Opened the 3 pages of “rows.drawio” as tabs. Pages 1 and 2 are Sankeys from the tables in the file: 798 bands in all. ${notUsed} Left out in all: 1 picture, now a plain box; links and details of 1 shape. The draw.io file stays as it is.`,
+    )
+    expect(answerOf(three, 'rows.drawio').pages[2].lines).toEqual(['Page 3: 1 shape, 0 connectors.', notUsed, 'Left out: 1 picture, now a plain box.', 'Left out: links and details of 1 shape.'])
+    const two = openedSays('plan.drawio', { inFile: 3, opened: 3, notOpened: [], asSankey: [{ number: 2, notUsed: true }, { number: 3, notUsed: true }] }, [])
+    expect(two).toBe('Opened the 3 pages of “plan.drawio” as tabs. The Sankey tables of pages 2 and 3 were not used: they would take the file past 1,000 shapes or connectors. The draw.io file stays as it is.')
   })
 
   it('says it in a line of the answer of a command, after the line of the page', async () => {
     const answer = await read(drawn(mermaidPicture('m', kept(GRAIN))))
     if ('refused' in answer) throw new Error('refused')
-    expect(answerOf(answer, 'plan.drawio').pages[0].lines).toEqual(['Read “plan.drawio”: 1 page, 4 shapes, 3 connectors.', 'Read page 1 as a Sankey from the table in the file: 3 bands.'])
+    expect(answerOf(answer, 'plan.drawio').pages[0].lines).toEqual(['Read “plan.drawio”: 1 page, 4 shapes, 3 connectors.', 'Page 1 is a Sankey from the table in the file: 3 bands.'])
   })
 })
 
@@ -199,4 +271,4 @@ describe('a value of a stranger under the name of the Mermaid text', () => {
   })
 })
 
-holdsOfEveryFixture(13)
+holdsOfEveryFixture(25)

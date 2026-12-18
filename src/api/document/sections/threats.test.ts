@@ -136,12 +136,12 @@ describe('the levels of trust in the part', () => {
     expect(tables(partOf(notes.doc))[1].head).toEqual(['From', 'To', 'It says', 'It crosses'])
   })
 
-  it('has the column for a diagram inside a shape that shows levels, and says "None" of a flow of a diagram that shows none', () => {
+  it('has the column and the line of the levels for a diagram inside a shape that shows levels, and says "None" of a flow of a diagram that shows none', () => {
     const doc = nested()
     doc.nodes.vault.explodesTo = 'inside'
     doc.diagrams = { inside: { ...contentOf(storeys().doc), id: 'inside', name: 'Inside vault' } }
     const blocks = partOf(doc)
-    expect(paragraphs(blocks).filter((words) => words.startsWith('Levels'))).toEqual([])
+    expect(paragraphs(blocks).filter((words) => words.startsWith('Levels'))).toEqual([threatCheckLines(checkThreatModel(doc))[2]])
     const [, flows] = tables(blocks)
     expect(flows.head.at(-1)).toBe('Level of trust')
     expect(flows.rows.map((row) => row.at(-1))).toEqual(['None', 'None', 'falls into more trust', 'falls into more trust', 'climbs out'])

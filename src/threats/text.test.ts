@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { ThreatCheck, ThreatRow } from './check'
+import type { LevelsInside, ThreatCheck, ThreatRow } from './check'
 import type { CrossingFlow } from './crossingSaid'
 import { LEAST_TRUSTED_ON_TOP } from './crossings'
-import { LEVELS_NAMED } from './rules/skips'
-import { BOUNDARIES_LISTED, threatCheckLines } from './text'
+import { BOUNDARIES_LISTED, INSIDE_LISTED, LEVELS_NAMED, threatCheckLines } from './text'
 
 const row = (level: ThreatRow['level'], name: string, sentence: string): ThreatRow => ({ code: 'crossing-unsaid', name, level, sentence, diagramId: null, flows: [], boundaries: [] })
 
@@ -110,6 +109,25 @@ describe('the line of the levels of trust', () => {
     const levels = Array.from({ length: LEVELS_NAMED + 3 }, (_, at) => `"l${at}"`)
     expect(threatCheckLines(check({ levels }))[2]).toBe(`${HEAD}${levels.slice(0, LEVELS_NAMED).join(', ')} and 3 more.`)
     expect(threatCheckLines(check({ levels, levelsUnlisted: 40 }))[2]).toBe(`${HEAD}${levels.slice(0, LEVELS_NAMED).join(', ')} and 43 more.`)
+  })
+
+  /** A diagram inside a shape that shows two levels, and the line that names them. */
+  const inside = (diagram: string): LevelsInside => ({ diagramId: diagram, diagram: `"${diagram}"`, levels: ['"Shop"', '"Vault"'] })
+  const insideLine = (diagram: string): string => `Levels of trust in the diagram "${diagram}", ${HEAD.split(', ')[1]}"Shop" and "Vault".`
+
+  it('is followed by a line for each diagram inside a shape whose levels the answer names', () => {
+    const lines = threatCheckLines(check({ levels: ['"Outside"', '"Data tier"'], levelsInside: [inside('Payments'), inside('Ledger')] }, [], 0, [crossing('A flow.')]))
+    expect(lines.slice(2, 6)).toEqual([`${HEAD}"Outside" and "Data tier".`, insideLine('Payments'), insideLine('Ledger'), 'Flows that cross a boundary'])
+  })
+
+  it('names the levels of a diagram inside a shape where the main diagram shows none', () => {
+    expect(threatCheckLines(check({ levelsInside: [inside('Payments')] }, [], 0, [crossing('A flow.')])).slice(2, 4)).toEqual([insideLine('Payments'), 'Flows that cross a boundary'])
+  })
+
+  it(`has a line for ${INSIDE_LISTED} diagrams inside shapes at the most and counts the rest, with those that the answer does not name`, () => {
+    const levelsInside = Array.from({ length: INSIDE_LISTED + 1 }, (_, at) => inside(`d${at}`))
+    expect(threatCheckLines(check({ levelsInside })).slice(2, -2)).toEqual([...levelsInside.slice(0, INSIDE_LISTED).map(({ diagramId }) => insideLine(diagramId)), '1 more diagram inside a shape shows levels of trust.'])
+    expect(threatCheckLines(check({ levelsInside, levelsInsideUnlisted: 40 }))[2 + INSIDE_LISTED]).toBe('41 more diagrams inside a shape show levels of trust.')
   })
 
   it('is not there where the answer names no level', () => {

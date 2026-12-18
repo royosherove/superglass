@@ -11,6 +11,8 @@ import { isCad, LISTS, pictureType, tell, TELL_BYTES } from '../../drop/tell'
 import type { Lists, Told } from '../../drop/tell'
 import { altKept, AS_PICTURE, BESIDE_STAGE, FOLDER, notAsDrawn, saidName, shapeNameOf, whileConverting, WHILE_EXPORTING, WHILE_PRESENTING } from '../../drop/words'
 import type { Taken } from '../../drop/words'
+import type { NeverRead } from '../../import/neverRead'
+import { neverReadKept, neverReadSays } from '../../import/words'
 import { isFileShape } from '../../ui/fileShape/fileShape'
 import { entryOf } from '../../files/table'
 import { snap } from '../../model/geometry'
@@ -37,6 +39,7 @@ import type { UnderWay } from './dropUnderWay'
 import { landingSpot } from './landing'
 import { notify, reason } from './notify'
 import { findStage } from './stageDom'
+import type { OfDrop } from './storedDrop'
 import { sayTaken } from './takenSaid'
 
 /**
@@ -163,9 +166,10 @@ async function addFigure(file: File, at: Spot | undefined): Promise<ID | null> {
 /**
  * What is said of a dropped file that became the shape `id`: the two names, what the shape is, where the file's
  * bytes are where a store holds them, and what the reader of models said of it (`said`). A model that would have
- * been read and is a file shape with nothing said of it was let go with Alt held.
+ * been read and is a file shape with nothing said of it was let go with Alt held. `never`: the row of a file that
+ * is told and never read.
  */
-function takenOf(file: File, id: ID, told: Told | undefined, said: string | undefined): Taken {
+function takenOf(file: File, id: ID, told: Told | undefined, said: string | undefined, never: NeverRead | undefined): Taken {
   const { doc } = useDoc.getState()
   const node = doc.nodes[id]
   const stored = entryOf(doc, node.file)
@@ -179,6 +183,23 @@ function takenOf(file: File, id: ID, told: Told | undefined, said: string | unde
     cad: isCad(told),
     noDiagram: told === 'no-diagram',
     said: said ?? (read && as === 'file' ? altKept(keyWord('Alt')) : undefined),
+    what: never && neverReadKept(never, true),
+  }
+}
+
+/** What a file that is told and never read is, as it is said before the sentence of a store that does not take the file. */
+const whatIs = (row: NeverRead): string => neverReadSays('', row, 'opened')
+
+/**
+ * The drop as the store of one file that is told and never read sees it: a refusal that is not the drop's to say
+ * (the file is larger than the store takes) is said after what the file is, in one message.
+ */
+function saysWhatFirst(drop: OfDrop, row: NeverRead): OfDrop {
+  return {
+    refused: (refusal) => {
+      if (!drop.refused(refusal)) notify(`${whatIs(row)} ${refusal.error}`, 'error')
+      return true
+    },
   }
 }
 
@@ -204,7 +225,7 @@ async function addPictures(
   client: { x: number; y: number } | undefined,
   flat: boolean,
   told: ReadonlyMap<File, Told>,
-  imports: Pick<ImportsTaken<File>, 'said' | 'unkept'>,
+  imports: Pick<ImportsTaken<File>, 'said' | 'unkept' | 'never'>,
   stands: () => void,
   drop: UnderWay,
 ): Promise<Added> {
@@ -234,6 +255,7 @@ async function addPictures(
     // nearest spot that is still free. A shape made of an SVG finds that spot for itself; for a flat picture
     // it is found here. One that cannot be measured beforehand is fanned out from the drop point instead.
     const spot = origin && { aim: aimAfter(added.at(-1), origin, grid), fanned: cascade(origin, index, step) }
+    const never = imports.never.get(file)
     try {
       // A model says while it is read that it is, and what its sentence adds once it is a shape.
       const model = as === 'model' ? await (await models()).addModelShape(file, spot?.aim, beside, drop) : undefined
@@ -246,12 +268,12 @@ async function addPictures(
           : as === 'figure'
             ? await addFigure(file, spot?.aim())
             : as === 'file'
-              ? await (await stored()).addFileShape(file, spot?.aim(FILE_SHAPE.width), drop)
+              ? await (await stored()).addFileShape(file, spot?.aim(FILE_SHAPE.width), never ? saysWhatFirst(drop, never) : drop)
               : await (await stored()).addDroppedPicture(file, spot && (await flatSpot(file, spot.aim, spot.fanned)), flat, drop)
       if (id) {
         added.push(id)
         // A shape that is offered as a picture instead is named by the plate of that offer already.
-        if (standingOffer()?.shape !== id) taken.push(takenOf(file, id, told.get(file), model?.said ?? imports.said.get(file)))
+        if (standingOffer()?.shape !== id) taken.push(takenOf(file, id, told.get(file), model?.said ?? imports.said.get(file), never))
       } else {
         // The store has said why it does not take the file: what its reader made of it is said after that.
         const refusal = imports.unkept.get(file)
@@ -371,7 +393,10 @@ async function receive(dropped: File[], client: { x: number; y: number } | undef
     const drop = dropUnderWay(plan.pictures.length)
     ended = await addPictures(plan.pictures, client, flat, told, imports, stands, drop).finally(drop.ends)
   }
-  const note = skippedMessage(plan)
+  const note = skippedMessage(plan, (file) => {
+    const never = imports.never.get(file)
+    return never && whatIs(never)
+  })
   // A refusal: said as an error, which stays until it is read.
   if (note) notify(note, 'error')
   // The files past the first: a diagram's sentence has counted them, and a model has read its parts among them.

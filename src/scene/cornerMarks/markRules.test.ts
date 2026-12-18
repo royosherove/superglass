@@ -7,7 +7,8 @@ import { rotateLocal } from '../../model/geometry'
 import type { NodeItem, ShapeKind, Size3 } from '../../model/types'
 import { GLYPH_GONE_PIXELS } from '../factory/itemBuffers'
 import { BADGE_LIFT, badgeSpot } from '../nodes/badgeLayout'
-import { MARK_LEAST_PIXELS, markMiddle, markSeen, seatOnStage } from './markRules'
+import { NAME_FLOOR } from '../names/nameRules'
+import { hangs, MARK_LEAST_PIXELS, markMiddle, markSeen, seatOnStage } from './markRules'
 import type { MarkStands } from './markRules'
 
 /** The mark of a state, as a shape wears it. */
@@ -189,5 +190,25 @@ describe('the seat of a mark on a face that does not reach the corners of its fo
     const seat = seatOnStage(WORN.corner, 'diamond', { width: 10, depth: 10, height: 10 })
     expect(seat.room).toBe(0)
     for (const pixels of [0.5, 1, 4, 40]) expect(markSeen(seat, pixels).strength).toBe(0)
+  })
+})
+
+describe('a picture that stands before a title hangs by its top where the title is read from its readable name', () => {
+  // Letters of three sizes, each seen a little under and exactly at the size at which a name turns readable.
+  it.each([14, 24, 48])('letters of %i units: it hangs while they are seen under the floor of readable names, and stands from the floor on', (letters) => {
+    expect(hangs(letters, (NAME_FLOOR - 0.5) / letters)).toBe(true)
+    expect(hangs(letters, 0.05)).toBe(true)
+    expect(hangs(letters, NAME_FLOOR / letters)).toBe(false)
+    expect(hangs(letters, 2)).toBe(false)
+  })
+
+  it('letters that the drawing writes under that floor are small only once they are seen under their own size', () => {
+    expect(hangs(8, 0.9)).toBe(true)
+    expect(hangs(8, 1)).toBe(false)
+    expect(hangs(8, 1.3)).toBe(false)
+  })
+
+  it('a picture that is said no letters never hangs', () => {
+    for (const pixels of [0.01, 0.5, 1, 4]) expect(hangs(0, pixels)).toBe(false)
   })
 })

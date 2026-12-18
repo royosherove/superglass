@@ -3,6 +3,7 @@ import { useUI } from '../../store/uiStore'
 import { isBoundary } from '../../threats/boundaries'
 import { readOrNot } from '../../threats/bound'
 import { readingOf } from '../../threats/crossings'
+import { levelsShown } from '../../threats/levels'
 import { isBoundaryLine } from '../../threats/lines'
 import { currentDoc, toast } from '../context'
 import type { CommandDef } from '../meta'
@@ -14,15 +15,17 @@ import type { Crossings } from './threatsWords'
  * "Show the flows that cross a boundary": every connector that crosses a trust boundary stands out with the
  * shapes at its two ends, the rest of the drawing goes faint, and one sentence counts them. Which flows
  * cross, which fall, climb and skip a level is the answer of the one reading of trust boundaries
- * (src/threats), so the set is the same flat and with each boundary on a layer of its own. Nothing of the
- * drawing is written, and Escape ends it.
+ * (src/threats), so the set is the same flat and with each boundary on a layer of its own. Whether the
+ * layers are levels of trust is asked where the list of the threat model asks it, so the sentence counts
+ * the moves of the drawings on which the list says them. Nothing of the drawing is written, and Escape ends it.
  */
 
 type Diagram = Pick<DiagramContent, 'nodes' | 'edges' | 'layers'>
 
 /** The connectors that cross a trust boundary and the shapes at their ends, each once, in the order of the file, with what the sentence counts. */
 export function crossingsOf(content: Diagram): { edgeIds: ID[]; nodeIds: ID[]; counts: Crossings } {
-  const { flows } = readingOf(content)
+  const reading = readingOf(content)
+  const { flows } = reading
   const crossing = flows.filter((flow) => flow.crosses.length > 0)
   const ends = crossing.map(({ connector }) => [content.edges[connector].source.nodeId, content.edges[connector].target.nodeId] as const)
   const moves: Crossings['moves'] = { falls: 0, climbs: 0, stays: 0 }
@@ -32,7 +35,8 @@ export function crossingsOf(content: Diagram): { edgeIds: ID[]; nodeIds: ID[]; c
     nodeIds: [...new Set(ends.flat())],
     counts: {
       all: flows.length,
-      moves,
+      crossing: crossing.length,
+      ...(levelsShown({ content, reading }).length > 0 ? { moves } : {}),
       skips: ends.filter((_, at) => crossing[at].past.length > 0).map(([from, to]) => [content.nodes[from].label, content.nodes[to].label]),
     },
   }

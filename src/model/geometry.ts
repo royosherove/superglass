@@ -31,9 +31,24 @@ export function nodeBaseY(doc: ArchDocument, node: NodeItem): number {
   return baseAmong(layerHeights(doc, doc.settings.layerSpacing), node)
 }
 
+/**
+ * `nodeBaseY` for a walk over many shapes of `doc`: the layers' heights are asked once, here, and not once a
+ * shape, since one asking may walk the drawing's whole list of shapes (./layerRoom). For that walk alone: a
+ * drawing that is written afterwards is asked again.
+ */
+export function basesOf(doc: ArchDocument): (node: NodeItem) => number {
+  const heights = layerHeights(doc, doc.settings.layerSpacing)
+  return (node) => baseAmong(heights, node)
+}
+
+/** World Y of the top face of a shape whose base stands at `base`. */
+export function topOver(base: number, node: NodeItem): number {
+  return base + node.size.height
+}
+
 /** World Y of the node's top face. */
 export function nodeTopY(doc: ArchDocument, node: NodeItem): number {
-  return nodeBaseY(doc, node) + node.size.height
+  return topOver(nodeBaseY(doc, node), node)
 }
 
 /** World Y of the highest point of the shape (see `nodeStandingHeight`). */
@@ -43,7 +58,7 @@ export function nodeStandingTopY(doc: ArchDocument, node: NodeItem): number {
 
 /** World Y at which connectors attach to this node. */
 export function edgeAttachY(doc: ArchDocument, node: NodeItem): number {
-  return nodeBaseY(doc, node) + Math.min(EDGE_ATTACH_HEIGHT, node.size.height / 2)
+  return endAttachOver(nodeBaseY(doc, node), node)
 }
 
 /** What an end of a connector may say as its rise (`EdgeEnd.rise`): a number over the least, up to the most. */
@@ -56,11 +71,16 @@ export const END_RISE_BOUNDS = { least: 0, most: 1 } as const
  * 1, and on the sides up and down. Whoever draws, sets or drops an end at a height asks here.
  */
 export function endAttachY(doc: ArchDocument, node: NodeItem, end?: Pick<EdgeEnd, 'side' | 'rise'>): number {
-  const foot = edgeAttachY(doc, node)
+  return endAttachOver(nodeBaseY(doc, node), node, end)
+}
+
+/** `endAttachY` for a shape whose base stands at `base`, and with no end `edgeAttachY`: for whoever has the bases of many shapes (`basesOf`). */
+export function endAttachOver(base: number, node: NodeItem, end?: Pick<EdgeEnd, 'side' | 'rise'>): number {
+  const foot = base + Math.min(EDGE_ATTACH_HEIGHT, node.size.height / 2)
   if (!end || end.side === 'up' || end.side === 'down') return foot
   const { rise } = end
   if (typeof rise !== 'number' || !(rise > END_RISE_BOUNDS.least && rise <= END_RISE_BOUNDS.most)) return foot
-  return Math.max(foot, nodeBaseY(doc, node) + rise * node.size.height)
+  return Math.max(foot, base + rise * node.size.height)
 }
 
 /** Centre of the node's volume in world space. */
@@ -195,14 +215,13 @@ export interface Box3 {
 
 /**
  * World-space box of each of those shapes of `doc`, in their order, from its base to its highest point. The
- * layers' heights are asked once for them all, and not once a shape as `nodeBaseY` asks them: one asking may
- * walk the drawing's whole list of shapes (./layerRoom), so the boxes of many are laid from one.
+ * layers' heights are asked once for them all (`basesOf`).
  */
 export function shapeBoxes(doc: ArchDocument, nodes: readonly NodeItem[]): Box3[] {
-  const heights = layerHeights(doc, doc.settings.layerSpacing)
+  const base = basesOf(doc)
   return nodes.map((n) => {
     const r = footprintBounds(n)
-    const y0 = baseAmong(heights, n)
+    const y0 = base(n)
     return { min: { x: r.minX, y: y0, z: r.minZ }, max: { x: r.maxX, y: y0 + Math.max(nodeStandingHeight(n), 1), z: r.maxZ } }
   })
 }

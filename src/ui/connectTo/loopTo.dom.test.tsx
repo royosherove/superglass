@@ -78,7 +78,7 @@ describe('the list of shapes that "Add a loop" opens from one shape', () => {
     expect(document.querySelector('.connect-to__title')?.textContent).toBe('Add a loop from Client to…')
     expect(search()?.placeholder).toBe('Type the name of the shape the loop goes to')
     expect(document.querySelector('.connect-to__keys')?.textContent).toContain('Add')
-    const what = asked('loopTo', doc(), doc().nodes.a)!
+    const what = asked('loopTo', doc(), doc().nodes.a, true)!
     expect(what.listing.index.items.map((item) => item.id).sort()).toEqual(['b', 'c', 'm', 'z'])
     expect([...what.listing.barred].map(([id, barred]) => [id, barred.row])).toEqual([['c', 'Has a loop from here already']])
     expect(rows().find((row) => row?.startsWith('Store'))).toContain('Has a loop from here already')

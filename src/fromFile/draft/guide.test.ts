@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CONCEPTS } from '../../model/defaults'
 import { question } from '../question'
 import { JUDGED, MADE_FROM, NOT_KNOWN, NOT_KNOWN_WORDS } from './facts'
-import { BRACES_MOST, guide, GUIDE_GROUPS } from './guide'
+import { BRACES_MOST, FORMS, guide, GUIDE_GROUPS, GUIDE_UNDER, PARAGRAPH_MOST } from './guide'
 import { NO_GUIDE_YET, tailOps } from './tail'
 import { DEPLOY, recording } from './testing'
 import { WORKFLOW_STARTS } from './workflowWords'
@@ -21,8 +21,15 @@ describe('the guide an agent is handed with a file', () => {
     expect(handedIds.length).toBeGreaterThan(60)
   })
 
-  it('stays under 9,000 characters', () => {
-    expect(text.length).toBeLessThan(9000)
+  it('stays under 10,500 characters', () => {
+    expect(GUIDE_UNDER).toBe(10_500)
+    expect(text.length).toBeLessThan(GUIDE_UNDER)
+  })
+
+  it('gives the paragraph of each form 2,200 characters at the most', () => {
+    expect(PARAGRAPH_MOST).toBe(2200)
+    expect(FORMS.length).toBeGreaterThanOrEqual(2)
+    expect(FORMS.filter((paragraph) => paragraph.join('\n').length > PARAGRAPH_MOST)).toEqual([])
   })
 
   it('names the two facts, the words of what is not known and how a judged concept is said', () => {

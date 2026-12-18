@@ -5,7 +5,7 @@ import { nodeBaseY, nodeTopY } from '../../../model/geometry'
 import type { ArchDocument, NodeItem } from '../../../model/types'
 import { readableNameBox } from '../../names'
 import { NAME_SIDE } from '../../nodes/labelLayout'
-import { DOT_OFFSET_PX, dotUnderName, sideAnchor, standsTall } from '../dots'
+import { DOT_OFFSET_PX, dotUnderName, hasTallWalls, sideAnchor } from '../dots'
 import type { DotSide } from '../dots'
 import { unitsPerPixel } from './screen'
 
@@ -75,7 +75,7 @@ function seenFromWithin(camera: THREE.Camera, viewport: { width: number; height:
  * the dot stands level with the wall's top, so DOT_OFFSET_PX outside that top as it is seen. On a side seen from
  * outside the wall lies on the zone's side of the dot, which stays level with the floor.
  *
- * A shape that stands tall (`standsTall`) is a wall before the eye, and a connector leaves it near its foot
+ * A shape that stands tall (`hasTallWalls`) is a wall before the eye, and a connector leaves it near its foot
  * (`edgeAttachY`): a dot at its top is pressed far from where the line then appears. On a side whose wall faces
  * the eye, or is seen end-on, the dot stands on the sheet at the foot of that wall, DOT_OFFSET_PX in front of it
  * and clear of the shape. On a far side it stays at the top: at the foot it would be drawn through the shape's
@@ -92,7 +92,7 @@ export function placeDot(
   const { point, normal, faces, belowName, standOff } = sideAnchor(node, side)
   anchor.set(point.x, belowName ? nodeBaseY(doc, node) : nodeTopY(doc, node), point.z)
   if (node.kind === 'zone' && seenFromWithin(camera, viewport, anchor, faces.x, faces.z)) anchor.y = nodeBaseY(doc, node) + zoneWallTop(node.size, zoneWallsInUse())
-  if (node.kind !== 'zone' && !belowName && standsTall(node)) {
+  if (!belowName && hasTallWalls(node)) {
     // Asked at the foot, where the dot would stand: to a camera lower than the shape's top the same question at the top has the opposite answer.
     anchor.y = nodeBaseY(doc, node)
     if (seenFromWithin(camera, viewport, anchor, faces.x, faces.z)) anchor.y = nodeTopY(doc, node)

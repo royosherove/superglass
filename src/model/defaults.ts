@@ -13,6 +13,7 @@ import type { ShapeSaid } from '../packs/shape'
 import { shapesInOrder, takePack } from '../packs/take'
 import type { PackTaken } from '../packs/take'
 import { markWritten } from './formatMarks'
+import { END_RISE_BOUNDS } from './geometry'
 import { newId } from './ids'
 import { newShapeTextSize, SHAPE_TEXT_SIZE } from './textSize'
 import type {
@@ -695,6 +696,8 @@ export interface NewEdgeInput {
   /** Where along its side each end attaches, -1 … 1 (see `EdgeEnd.offset`); only with a side of n, s, e or w. */
   sourceOffset?: number
   targetOffset?: number
+  /** How high on its shape the target end meets it, over 0 up to 1 (see `EdgeEnd.rise`); anything else is left out. */
+  targetRise?: number
   style?: Partial<EdgeStyle>
   flow?: Partial<EdgeFlow>
   waypoints?: EdgeItem['waypoints']
@@ -704,17 +707,20 @@ export interface NewEdgeInput {
   phase?: ID | null
 }
 
-function edgeEnd(nodeId: ID, side: EdgeItem['source']['side'] = 'auto', offset?: number): EdgeItem['source'] {
+function edgeEnd(nodeId: ID, side: EdgeItem['source']['side'] = 'auto', offset?: number, rise?: number): EdgeItem['source'] {
   const compass = side === 'n' || side === 's' || side === 'e' || side === 'w'
-  if (!compass || typeof offset !== 'number' || !Number.isFinite(offset)) return { nodeId, side }
-  return { nodeId, side, offset: Math.max(-1, Math.min(1, offset)) }
+  const end: EdgeItem['source'] =
+    !compass || typeof offset !== 'number' || !Number.isFinite(offset) ? { nodeId, side } : { nodeId, side, offset: Math.max(-1, Math.min(1, offset)) }
+  // A rise is held to its bounds: the foot, less and what is no number leave no key.
+  if (typeof rise === 'number' && rise > END_RISE_BOUNDS.least) end.rise = Math.min(rise, END_RISE_BOUNDS.most)
+  return end
 }
 
 export function createEdge(input: NewEdgeInput): EdgeItem {
   const edge: EdgeItem = {
     id: input.id ?? newId('e'),
     source: edgeEnd(input.source, input.sourceSide, input.sourceOffset),
-    target: edgeEnd(input.target, input.targetSide, input.targetOffset),
+    target: edgeEnd(input.target, input.targetSide, input.targetOffset, input.targetRise),
     routing: input.routing ?? 'orthogonal',
     label: input.label ?? '',
     style: { ...DEFAULT_EDGE_STYLE, ...input.style },

@@ -1,8 +1,8 @@
 import { anchorOnSide, nearestAnchor, pointInOutline, sideAnchor, standingOutline } from '../../geometry/outline'
 import type { CompassSide, NearestAnchor } from '../../geometry/outline'
-import { rotateLocal } from '../../model/geometry'
+import { END_RISE_BOUNDS, rotateLocal } from '../../model/geometry'
 import type { EdgeEnd, NodeItem, Vec2 } from '../../model/types'
-import { DOT_SIDES } from '../interaction/dots'
+import { DOT_SIDES, hasTallWalls } from '../interaction/dots'
 import { MIDDLE_PART } from './metrics'
 
 /**
@@ -12,6 +12,10 @@ import { MIDDLE_PART } from './metrics'
  *   anywhere else on the shape  on the outline beside the point, and it stays there: `{ side, offset }`
  *   close to the middle of a side, along the outline   on that middle, where the side's dot points: `{ side, offset: 0 }`
  *   close to an end of the side it would stand on      on that end, a corner of the shape: `{ side, offset: -1 }` or `1`
+ *   through a wall of a shape that stands tall (the 3D view)   on that side, at that height too: `{ side, offset, rise }`,
+ *                               the share of the shape's height; close to the foot (0), the middle (0.5) or the
+ *                               top (1) of the wall, on it
+ *   on the top face of such a shape, off its middle            on the side beside the point, at the top: `rise: 1`
  *
  * The sides are sides of the stage (north is the top of the page), read on the outline of the shape as it stands
  * (`standingOutline`): a shape that is rotated is met where its outline now is, and its ends keep their sides.
@@ -20,7 +24,17 @@ import { MIDDLE_PART } from './metrics'
  * (edgeDrags.ts) and dropping a new connector pulled out of a connection dot (the interaction module). Pure: it
  * works from the shape and a point, so it is the same in both views and can be tested without a scene.
  */
-export type Attachment = { side: 'auto' } | { side: CompassSide; offset: number }
+export type Attachment =
+  | { side: 'auto' }
+  | {
+      side: CompassSide
+      offset: number
+      /**
+       * How high on the shape the end stands, as `EdgeEnd.rise` says it: a share of the shape's height, and 0 for
+       * the foot of the wall. Left out where the pointer says nothing of a height.
+       */
+      rise?: number
+    }
 
 /**
  * The rule's distances, in screen pixels: what counts as "near" must feel the same at every zoom, so none of
@@ -62,14 +76,21 @@ export interface AttachOptions {
    * belongs to two sides and only the way the connector leaves it differs.
    */
   keep?: CompassSide
+  /**
+   * The wall of the shape that the pointer meets (the 3D view): how high over the base of the shape it meets
+   * it (on the top face of the shape, at the top), how high over the base an end without a rise meets the shape
+   * (`endAttachY`), and the world units that one screen pixel covers up the wall, which is seen shorter than it
+   * stands from a camera above it. Left out where the pointer says nothing of a height.
+   */
+  wall?: { height: number; foot: number; scale: number }
 }
 
 /** A side counts as "as near" when it is within this many pixels of the nearest one. */
 const KEEP_PX = 1
 
-/** Positions along a side are kept to a thousandth: fine enough to be invisible, tidy in a file. */
-function tidyOffset(offset: number): number {
-  return Math.round(offset * 1000) / 1000 + 0
+/** Positions along a side and up a wall are kept to a thousandth: fine enough to be invisible, tidy in a file. */
+function toThousandth(share: number): number {
+  return Math.round(share * 1000) / 1000 + 0
 }
 
 /** `nearestAnchor`, staying on the side the end is on when that side is as near as the nearest. */
@@ -100,10 +121,52 @@ function scaleOf(options: AttachOptions): number {
   return options.scale !== undefined && options.scale > 0 ? options.scale : 1
 }
 
-/** How close to the middle of a side or to one of its ends, along the outline, an end snaps to it (world units). */
-function holdReach(side: CompassSide, extent: { width: number; depth: number }, scale: number): number {
-  const alongSide = side === 'n' || side === 's'
-  return Math.min(ATTACH_PX.middle * scale, (MIDDLE_SHARE * (alongSide ? extent.width : extent.depth)) / 2)
+/** How long a side of an outline of this extent is. */
+function sideLength(side: CompassSide, extent: { width: number; depth: number }): number {
+  return side === 'n' || side === 's' ? extent.width : extent.depth
+}
+
+/**
+ * How close to a place that holds an end, along a side or up a wall of this length, an end snaps to it (world
+ * units; `scale` is the world units of one pixel along it).
+ */
+function holdReach(length: number, scale: number): number {
+  return Math.min(ATTACH_PX.middle * scale, (MIDDLE_SHARE * length) / 2)
+}
+
+/** The foot of a wall as a rise: where an end without one meets its shape. An end there is written without a rise. */
+const FOOT = END_RISE_BOUNDS.least
+/** The middle of a wall as a rise. */
+const HALF_WAY_UP = 0.5
+
+/**
+ * The rise of an end let go where the pointer meets a wall of a shape that stands tall (`hasTallWalls`): the
+ * share of the shape's height at which it meets it, never over the top, and the foot from where an end without
+ * a rise meets the shape down. With the snap on, the foot, the middle and the top of the wall hold an end let
+ * go close to them, the nearest where two reach, as the middle and the ends of a side do (`holdReach`).
+ * Undefined where the pointer says nothing of a height: off a wall, and on a shape that does not stand tall.
+ */
+function riseOnWall(node: NodeItem, options: AttachOptions): number | undefined {
+  const { wall } = options
+  if (!wall || !hasTallWalls(node)) return undefined
+  if (wall.height <= wall.foot) return FOOT
+  const tall = node.size.height
+  if (options.snap) {
+    const reach = holdReach(tall, wall.scale)
+    let best: { rise: number; distance: number } | null = null
+    for (const [rise, at] of [[FOOT, wall.foot], [HALF_WAY_UP, tall / 2], [END_RISE_BOUNDS.most, tall]]) {
+      const distance = Math.abs(wall.height - at)
+      if (distance < reach && (!best || distance < best.distance)) best = { rise, distance }
+    }
+    if (best) return best.rise
+  }
+  return Math.min(END_RISE_BOUNDS.most, toThousandth(wall.height / tall))
+}
+
+/** A place on a side with the rise that the wall under the pointer gives it, where it gives one. */
+function atRise(node: NodeItem, place: Hold, options: AttachOptions): Hold {
+  const rise = riseOnWall(node, options)
+  return rise === undefined ? place : { ...place, rise }
 }
 
 /**
@@ -117,12 +180,12 @@ function middleNear(outline: readonly Vec2[], place: Vec2, sides: readonly Compa
   for (const side of sides) {
     const middle = sideAnchor(outline, side, 0)
     const distance = Math.hypot(place.x - middle.x, place.z - middle.z)
-    if (distance < holdReach(side, extent, scale) && (!best || distance < best.distance)) best = { side, distance }
+    if (distance < holdReach(sideLength(side, extent), scale) && (!best || distance < best.distance)) best = { side, distance }
   }
   return best?.side ?? null
 }
 
-/** An attachment to a place of a side that holds an end let go close to it: its middle (0) or one of its ends (-1, 1). */
+/** An attachment to a place of a side: where it holds an end let go close to it, its middle (0) or one of its ends (-1, 1). */
 type Hold = Exclude<Attachment, { side: 'auto' }>
 
 /**
@@ -135,7 +198,7 @@ function endNear(outline: readonly Vec2[], place: NearestAnchor, keep: CompassSi
   for (const side of keep && keep !== place.side ? [keep, place.side] : [place.side]) {
     for (const offset of [-1, 1]) {
       const end = sideAnchor(outline, side, offset)
-      if (Math.hypot(place.point.x - end.x, place.point.z - end.z) < holdReach(side, extent, scale)) return { side, offset }
+      if (Math.hypot(place.point.x - end.x, place.point.z - end.z) < holdReach(sideLength(side, extent), scale)) return { side, offset }
     }
   }
   return null
@@ -166,7 +229,7 @@ function attachmentFromCentre(node: NodeItem, at: Vec2, options: AttachOptions):
   const scale = scaleOf(options)
   const place = nearestKeeping(outline, at, options.keep, KEEP_PX * scale)
   const held = options.snap ? holdNear(outline, place, DOT_SIDES, options.keep, scale) : null
-  return held ?? { side: place.side, offset: tidyOffset(place.offset) }
+  return atRise(node, held ?? { side: place.side, offset: toThousandth(place.offset) }, options)
 }
 
 /**
@@ -188,7 +251,7 @@ export function attachmentOnSide(node: NodeItem, side: CompassSide, local: Vec2,
   if (outline.length < 3) return { side: 'auto' }
   const place = anchorOnSide(outline, side, rotateLocal(node, local.x, local.z))
   const held = options.snap ? holdNear(outline, place, [side], undefined, scaleOf(options)) : null
-  return held ?? { side, offset: tidyOffset(place.offset) }
+  return atRise(node, held ?? { side, offset: toThousandth(place.offset) }, options)
 }
 
 /**
@@ -201,16 +264,43 @@ export function attachmentAt(node: NodeItem, worldPoint: { x: number; z: number 
   return attachmentFromCentre(node, { x: worldPoint.x - node.position.x, z: worldPoint.z - node.position.z }, options)
 }
 
-/** The connector end that an attachment to `node` makes. `offset` is always spelled out, so a patch clears an old one. */
-export function endFor(node: NodeItem, attachment: Attachment): EdgeEnd {
-  return attachment.side === 'auto'
-    ? { nodeId: node.id, side: 'auto', offset: undefined }
-    : { nodeId: node.id, side: attachment.side, offset: attachment.offset }
+/**
+ * The rise that an attachment says for its end: the one of the wall it was let go on, and the foot on the
+ * middle of a side where no wall says one, which is where the dot of that side holds an end. Undefined where
+ * it says nothing of a height.
+ */
+function riseSaid(attachment: Attachment): number | undefined {
+  if (attachment.side === 'auto') return undefined
+  return attachment.rise ?? (attachment.offset === 0 ? FOOT : undefined)
 }
 
-/** True when two ends attach at the same place of the same shape. */
+/** True for an attachment that puts its end on the dot of a side: on the middle of the side, at the foot. */
+export function standsOnDot(attachment: Attachment): attachment is Hold {
+  return attachment.side !== 'auto' && attachment.offset === 0 && riseSaid(attachment) === FOOT
+}
+
+/**
+ * The connector end that an attachment to `node` makes. `offset` and `rise` are always spelled out, so a patch
+ * clears an old one. The rise is the one the attachment says, and none at the foot. Where the attachment says
+ * nothing of a height, an end that was on this shape before (`had`) keeps the rise it had.
+ */
+export function endFor(node: NodeItem, attachment: Attachment, had?: EdgeEnd): EdgeEnd {
+  const said = riseSaid(attachment)
+  const kept = had?.nodeId === node.id ? had.rise : undefined
+  const rise = said === undefined ? kept : said > FOOT ? said : undefined
+  return attachment.side === 'auto'
+    ? { nodeId: node.id, side: 'auto', offset: undefined, rise }
+    : { nodeId: node.id, side: attachment.side, offset: attachment.offset, rise }
+}
+
+/** True when two ends say the same rise: an end that says none stands at the foot. */
+export function sameRise(a: Pick<EdgeEnd, 'rise'>, b: Pick<EdgeEnd, 'rise'>, slack = 1e-6): boolean {
+  return Math.abs((a.rise ?? FOOT) - (b.rise ?? FOOT)) <= slack
+}
+
+/** True when two ends attach at the same place of the same shape, at the same height. */
 export function sameEnd(a: EdgeEnd, b: EdgeEnd): boolean {
-  if (a.nodeId !== b.nodeId || a.side !== b.side) return false
+  if (a.nodeId !== b.nodeId || a.side !== b.side || !sameRise(a, b)) return false
   if (a.offset === undefined || b.offset === undefined) return a.offset === b.offset
   return Math.abs(a.offset - b.offset) < 1e-6
 }

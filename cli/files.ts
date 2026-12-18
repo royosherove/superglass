@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { constants, createReadStream, fstatSync } from 'node:fs'
 import type { Stats } from 'node:fs'
-import { lstat, mkdir, open, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, open, readlink, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as later } from 'node:timers/promises'
@@ -131,22 +131,36 @@ function openedPlain(file: string, taken: Taken): Promise<FileHandle> {
 const PIPE_ASKED_EVERY = 10
 const PIPE_CHUNK = 64 * 1024
 
+/** What one asking of a pipe brought, of the room that was held out for it. */
+export const cameOf = (room: Buffer, bytes: number): Buffer => Buffer.from(room.subarray(0, bytes))
+
+/**
+ * Whether a pipe was made with its writer: one without a name, as a shell hands it on behind `|`. No writer is
+ * still to come to such a pipe. The system says so where it lists what a process holds open; where it does
+ * not, a pipe is taken as one with a name.
+ */
+const madeWithItsWriter = (pipe: FileHandle): Promise<boolean> =>
+  readlink(`/proc/self/fd/${pipe.fd}`).then(
+    (held) => held.startsWith('pipe:'),
+    () => false,
+  )
+
 /**
  * What comes through a pipe with a name within `most` thousandths of a second, for a reader that names a time.
  * The pipe is opened and asked without waiting in the system, every few thousandths of a second: a read that
  * waits there for a writer cannot be given up, and the command would not end while it waits. The pipe has
- * ended once a writer was met and no more comes. One that nobody finished writing to in time is refused in the
- * sentence that a device gets.
+ * ended once a writer was met and no more comes; one that was made with its writer has met it. One that nobody
+ * finished writing to in time is refused in the sentence that a device gets.
  */
 async function* throughPipe(file: string, what: string, most: number): AsyncGenerator<Buffer> {
   const until = Date.now() + most
   const pipe = await open(file, constants.O_RDONLY | constants.O_NONBLOCK)
   try {
-    for (let met = false; ; ) {
+    for (let met = await madeWithItsWriter(pipe); ; ) {
       if (Date.now() >= until) throw new CliError(`${pathSaid(file)} is a pipe that nobody finished writing to within ${most / 1000} seconds, not ${what}.`, EXIT.notFound)
       // While a writer holds the pipe and nothing has come, the system says "try again"; with no writer it hands no bytes.
       const came = await pipe.read(Buffer.alloc(PIPE_CHUNK), 0, PIPE_CHUNK, null).then(
-        ({ bytesRead, buffer }) => buffer.subarray(0, bytesRead),
+        ({ bytesRead, buffer }) => cameOf(buffer, bytesRead),
         (error: NodeJS.ErrnoException) => {
           if (error.code !== 'EAGAIN') throw error
           return null

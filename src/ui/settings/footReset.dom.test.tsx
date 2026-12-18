@@ -2,9 +2,13 @@
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createDocument } from '../../model/defaults'
+import { connectorTextSize, shapeTextSize } from '../../model/textSize'
+import { useDoc } from '../../store/docStore'
 import { memoryStorage } from '../../store/testkit'
 import { useUI } from '../../store/uiStore'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { drawingLook } from '../look/drawingLook'
 import { chooseGesture, gesturesInUse, resetGestures } from './choices'
 import { SettingsDialog } from './SettingsDialog'
 import { USUAL } from './textSizeChoice'
@@ -76,6 +80,24 @@ describe('the reset in the foot of Settings', () => {
     expect(greyed()).toBe(true)
     show('General')
     expect(greyed()).toBe(false)
+  })
+
+  it('on "Look" leaves what is saved with the drawing: with the drawing look and the two text sizes changed and nothing else the reset is greyed, and beside a choice of the tab it brings that choice back and the drawing keeps its three', () => {
+    const kept = () => [drawingLook(), shapeTextSize(useDoc.getState().doc.settings), connectorTextSize(undefined, useDoc.getState().doc.settings)]
+    act(() => {
+      useDoc.getState().setDocument(createDocument('Kept in the file'))
+      useDoc.getState().setDrawingLook('dark')
+      useDoc.getState().setShapeTextSize(20)
+      useDoc.getState().updateSettings({ connectorFontSize: 18 })
+    })
+    expect(kept()).toEqual(['dark', 20, 18])
+    show('Look')
+    expect(greyed()).toBe(true)
+    act(() => chooseZoneWalls('size', 'small'))
+    press(reset())
+    expect(zoneWalls()).toEqual(DEFAULT_WALLS)
+    expect(kept()).toEqual(['dark', 20, 18])
+    expect(greyed()).toBe(true)
   })
 
   it('on "General" is lit by a larger interface text size and brings the usual size back; on "Look" that size leaves it greyed and a press there leaves the size', () => {

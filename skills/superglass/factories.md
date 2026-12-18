@@ -68,7 +68,7 @@ its usual value.
 answer (the work stays: an agent asking a model or a tool), `uses` (holds a unit of what is at its end: a
 computer), `link` a relation (nothing travels). Left out, it follows from what the connector joins (where an agent is
 connected to a person or a channel and that is a call, the answer of `connect` says so; a connector that says what it `means` is a relation whatever it joins), and
-`connect` draws it that way (a call thinner, uses dashed with a dot, a relation dotted). Also `on` (the outcome
+`connect` draws it that way (a call thinner, uses dashed with a dot, a relation dotted, or dashed with its arrowhead when it says what it `means`). Also `on` (the outcome
 that sends work this way: `"failed"`), `share` (a call: the share of visits that make it, 0 to 1; a hand-off:
 its weight among the hand-offs for the same outcome, 0 to 100), `times` (a call: how often a visit makes it),
 `carries` (the kind of work that travels there), `only` (a hand-off: taken only by work of this kind), `parks` (a
@@ -180,8 +180,8 @@ leaves that shape, a step of one hop: the work starts again there and nothing tr
 shapes to the stage: a shape comes on at the step that names it and stays, and no step takes a shape off.
 `looks` changes how a shape looks in Story from a step on, with another name, another state
 (`"state": "closed"`), another fill colour or several of them:
-`[{ "node": "Account A", "label": "A: closed", "style": { "fill": "#8a8f98" } }]`. It stays so to the end, or until
-a later step gives it another look or puts it back as the drawing has it:
+`[{ "node": "Account A", "label": "A: closed", "state": "closed", "style": { "fill": "#8a8f98" } }]`. It stays so
+to the end, or until a later step gives it another look or puts it back as the drawing has it:
 `[{ "node": "Account A", "asDrawn": true }]`. The drawing itself is not changed.
 `lights` names the shapes and connectors that are lit in Story at a step, with what the work touches, while
 the work stays where it is:

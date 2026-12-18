@@ -16,8 +16,10 @@ export const ADD_A_BOUNDARY_FIRST = 'Add a trust boundary first'
 export interface Crossings {
   /** Every flow of the diagram, whether it crosses a boundary or not. */
   all: number
-  /** The flows that cross a boundary, by how each moves between the levels. */
-  moves: Record<Flow['move'], number>
+  /** How many of them cross a boundary. */
+  crossing: number
+  /** The flows that cross a boundary, by how each moves between the levels. Only where the diagram shows levels of trust (src/threats/levels.ts). */
+  moves?: Record<Flow['move'], number>
   /** The names of the two ends of each crossing flow that passes a level without stopping there. */
   skips: readonly (readonly [from: string, to: string])[]
 }
@@ -32,9 +34,9 @@ function crossSays(all: number, crossing: number): string {
   return `${crossing} of ${all} flows ${crossing === 1 ? 'crosses' : 'cross'} a boundary.`
 }
 
-/** Nothing on a drawing where no crossing flow changes its level: a flat drawing says no levels. */
+/** Nothing on a diagram that shows no levels of trust: its layers are not said as levels. */
 function movesSay(moves: Crossings['moves'], crossing: number): string {
-  if (moves.falls + moves.climbs === 0) return ''
+  if (!moves) return ''
   const said = MOVES.filter(({ move }) => moves[move] > 0)
   if (said.length === 1) return crossing === 1 ? ` It ${said[0].one}.` : ` All ${said[0].several}.`
   return ` ${said.map(({ move, one, several }) => `${moves[move]} ${moves[move] === 1 ? one : several}`).join(', ')}.`
@@ -50,7 +52,6 @@ function skipsSay(skips: Crossings['skips'], crossing: number): string {
 }
 
 /** How many of a drawing's flows cross a trust boundary, how many of those fall and climb, and which skip a level. */
-export function crossingsSay({ all, moves, skips }: Crossings): string {
-  const crossing = moves.falls + moves.climbs + moves.stays
+export function crossingsSay({ all, crossing, moves, skips }: Crossings): string {
   return crossSays(all, crossing) + movesSay(moves, crossing) + skipsSay(skips, crossing)
 }

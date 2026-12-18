@@ -1095,6 +1095,26 @@ describe('caching', () => {
     )
   }
 
+  it('asks the heights of the layers once for the connectors of a drawing of 20,000 shapes, and not at each end', () => {
+    // A list of shapes that can be written in place: there every asking of the heights reads each shape's layer again.
+    const doc = createDocument('Many')
+    doc.layers.push(createLayer('Upper', 1))
+    for (let at = 0; at < 20_000; at++) {
+      const node = createNode({ id: `s${at}`, layerId: doc.layers[at % 2].id, x: (at % 200) * 240, z: Math.floor(at / 200) * 200 })
+      doc.nodes[node.id] = node
+    }
+    for (let at = 0; at < 200; at += 2) {
+      const edge = createEdge({ id: `e${at}`, source: `s${at}`, target: `s${at + 1}` })
+      doc.edges[edge.id] = edge
+    }
+    let reads = 0
+    const { layerId } = doc.nodes.s0
+    Object.defineProperty(doc.nodes.s0, 'layerId', { get: () => (reads++, layerId), enumerable: true })
+    expect(getRoutes(doc).size).toBe(100)
+    // Once an end would be over 200 readings of this one shape's layer.
+    expect(reads).toBeLessThan(40)
+  })
+
   it('is memoised per document', () => {
     const doc = threeShapes()
     expect(getRoutes(doc)).toBe(getRoutes(doc))

@@ -32,13 +32,14 @@ const LEFT_OUT: Record<LeftOutKind, { one: string; several: (n: string) => strin
 /** One kind that was left out, as a message counts it. */
 export const leftOutSays = ({ kind, count: n }: LeftOut): string => (n === 1 ? LEFT_OUT[kind].one : LEFT_OUT[kind].several(count(n)))
 
-/** A page that was opened as a Sankey from the table that a cell of it keeps: its number, from 1, and how many bands the table gave it. */
-export interface SankeyPage {
-  number: number
-  bands: number
-}
+/**
+ * A page that keeps the table of a Sankey in a cell, by its number, from 1. With `bands` it is that Sankey, of so
+ * many bands. `notUsed`: it is drawn as any other page, since the bars and bands of the table would take the pages
+ * of the file together past the most that they may hold.
+ */
+export type SankeyPage = { number: number; bands: number } | { number: number; notUsed: true }
 
-/** The pages of a file as a door opened them: how many the file has, how many were opened, the pages that were read and are no diagram, and those among the opened that were opened as a Sankey. */
+/** The pages of a file as a door opened them: how many the file has, how many were opened, the pages that were read and are no diagram, and those among the opened that keep the table of a Sankey. */
 export interface PagesOpened {
   inFile: number
   opened: number
@@ -46,13 +47,16 @@ export interface PagesOpened {
   asSankey?: readonly SankeyPage[]
 }
 
+/** What a page, or a table, that is not taken would do to the pages of a file together. */
+const PAST_THE_MOST = `would take the file past ${count(DRAWIO_LIMITS.ofEach)} shapes or connectors`
+
 /** Why a page that was read is not opened, after "page 3, which". */
 function whyNoPage(refused: Refused): string {
   switch (refused.kind) {
     case 'nothingDrawn':
       return 'has nothing drawn'
     case 'tooMany':
-      return `would take the file past ${count(DRAWIO_LIMITS.ofEach)} shapes or connectors`
+      return PAST_THE_MOST
     case 'unpacksTooLarge':
       return `would take the file past ${megabytes(DRAWIO_LIMITS.unpackedBytes)} unpacked`
     case 'noUnpacking':
@@ -83,7 +87,7 @@ export function openedSays(fileName: string, pages: PagesOpened, leftOut: readon
   const { inFile, opened, asSankey = [] } = pages
   const as = inFile === 1 ? `${file} as a new diagram` : `${opened < inFile ? `${count(opened)} of the` : 'the'} ${count(inFile)} pages of ${file} as ${opened === 1 ? 'a tab' : 'tabs'}`
   const left = leftOut.length > 0 ? ` Left out${opened > 1 ? ' in all' : ''}: ${leftOut.map(leftOutSays).join('; ')}.` : ''
-  const sankeys = asSankey.map((page) => ` ${sankeySays(page, 'opened')}`).join('')
+  const sankeys = sankeysSay(asSankey).map((sentence) => ` ${sentence}`).join('')
   return `Opened ${as}.${sankeys}${notOpenedSays(pages)}${left} The ${FORMAT} file stays as it is.`
 }
 
@@ -104,11 +108,41 @@ export function convertingSays(fileName: string, at: { shapes: number; connector
 /** How the one sentence of a refusal ends, by where it is said: where a file is opened, and where a diagram is made of one. */
 const NOTHING = { opened: 'so nothing was opened', made: 'so nothing was made' }
 
-/** What was done with a page, by where it is said: a door of the app opens it, and a command reads it. */
-const DONE = { opened: 'Opened', made: 'Read' } satisfies Record<keyof typeof NOTHING, string>
+/** The most pages that a sentence names by their numbers: of more it says how many more there are. */
+const MOST_NAMED = 3
 
-/** THE ONE SENTENCE of a page that is a Sankey by the table in the file. */
-export const sankeySays = ({ number, bands }: SankeyPage, where: keyof typeof NOTHING): string => `${DONE[where]} page ${count(number)} as a Sankey from the table in the file: ${some(bands, 'band')}.`
+/** Pages as a sentence names them after the word for them: "2", "2 and 3", "1, 2 and 3", "1, 2, 3 and 9 more". */
+function numbersNamed(numbers: readonly number[]): string {
+  const named = numbers.slice(0, MOST_NAMED).map(count)
+  const more = numbers.length - named.length
+  const last = more > 0 ? `${count(more)} more` : named.pop()
+  return named.length > 0 ? `${named.join(', ')} and ${last}` : `${last}`
+}
+
+/** The pages that are a Sankey by the table in the file, with their bands together: nothing where no page is one. */
+function madeSay(bandsOf: ReadonlyMap<number, number>): string[] {
+  if (bandsOf.size === 0) return []
+  const one = bandsOf.size === 1
+  const bands = some([...bandsOf.values()].reduce((all, of) => all + of, 0), 'band')
+  return [`${one ? 'Page' : 'Pages'} ${numbersNamed([...bandsOf.keys()])} ${one ? 'is a Sankey from the table' : 'are Sankeys from the tables'} in the file: ${bands}${one ? '' : ' in all'}.`]
+}
+
+/** The pages that keep the table of a Sankey and are drawn as any other: nothing where there is none. */
+function notUsedSay(numbers: readonly number[]): string[] {
+  if (numbers.length === 0) return []
+  const one = numbers.length === 1
+  return [`The Sankey ${one ? 'table of page' : 'tables of pages'} ${numbersNamed(numbers)} ${one ? 'was' : 'were'} not used: ${one ? 'it' : 'they'} ${PAST_THE_MOST}.`]
+}
+
+/**
+ * WHAT IS SAID of the pages that keep the table of a Sankey, the same at every door: a door of the app says it
+ * of all the pages that it opened, and a command of the page of a line. ONE SENTENCE of those that are that
+ * Sankey, then one of those whose table was not used; nothing where no page keeps one.
+ */
+export function sankeysSay(pages: readonly SankeyPage[]): string[] {
+  const made = new Map(pages.flatMap((page) => ('bands' in page ? [[page.number, page.bands] as const] : [])))
+  return [...madeSay(made), ...notUsedSay(pages.flatMap((page) => ('notUsed' in page ? [page.number] : [])))]
+}
 
 /**
  * What a file holds too many of: the count that is over the most, or both where both are. The cells that are no

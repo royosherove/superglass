@@ -6,7 +6,7 @@ import type { ArchDocument, EdgeItem, ID, Layer, NodeItem, Vec2 } from '../model
 import { bridge, screenToPlane, stagePoint, worldToScreen } from '../scene/bridge'
 import { slideToReveal } from '../scene/interaction/reveal'
 import { edgeResponds } from '../scene/interaction/rules'
-import { edgeUnderFloor, nodeUnderFloor } from '../scene/stage/sheets/floorView'
+import { edgeUnderFloor, underFloorOf } from '../scene/stage/sheets/floorView'
 import { useDoc } from '../store/docStore'
 import { isEdgeShown, isLayerInert, isLayerOutOfFocus, isNodeShown, selectedEdges, selectedNodes } from '../store/selectors'
 import { useUI } from '../store/uiStore'
@@ -93,7 +93,8 @@ export function reachableNodes(): NodeItem[] {
   const doc = currentDoc()
   const workable = workableLayerIds(doc)
   // Nor what a layer's solid sheet hides from the camera: the pointer does not reach it either.
-  return Object.values(doc.nodes).filter((node) => workable.has(node.layerId) && isNodeShown(node.id) && !nodeUnderFloor(doc, node))
+  const underFloor = underFloorOf(doc)
+  return Object.values(doc.nodes).filter((node) => workable.has(node.layerId) && isNodeShown(node.id) && !underFloor(node))
 }
 
 /**

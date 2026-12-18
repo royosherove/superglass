@@ -1,4 +1,4 @@
-import { accountIdShown } from '../../model/accountId'
+import { accountIdShown, CUT, cutAfter, keptInRow } from '../../model/accountId'
 import { lettersOf } from '../../model/letters'
 import { linkLine, placeOfLink } from '../../model/linkedDiagram'
 import type { WorkspaceNames } from '../../model/linkedDiagram'
@@ -18,7 +18,7 @@ function bounded(line: string, keeps: 'end' | 'beginning'): string {
   const letters = [...lettersOf(line)]
   if (letters.length <= LINK_LINE_MOST) return line
   const kept = LINK_LINE_MOST - 1
-  return keeps === 'end' ? `…${letters.slice(-kept).join('')}` : `${letters.slice(0, kept).join('').trimEnd()}…`
+  return keeps === 'end' ? `${CUT}${letters.slice(-kept).join('')}` : cutAfter(letters, kept)
 }
 
 /**
@@ -44,6 +44,28 @@ export function lineUnderSaid(node: Pick<NodeItem, 'concept' | 'linkedDiagram' |
   if (link !== null) return link
   const id = asOneLine(accountIdShown(node) ?? '')
   return id === '' ? null : bounded(id, 'beginning')
+}
+
+/** A line with what it is cut by: its letters, how wide each is painted, and how wide a "…" is. */
+export interface MeasuredLine {
+  letters: string[]
+  widths: number[]
+  cut: number
+}
+
+/** A line and the widths of its letters as the names paint them (`widthOf`). */
+export function measuredLine(line: string, widthOf: (text: string) => number): MeasuredLine {
+  const letters = [...lettersOf(line)]
+  return { letters, widths: letters.map(widthOf), cut: widthOf(CUT) }
+}
+
+/**
+ * The line under the title of a zone where the zone is seen to have `room` pixels for it: whole where they hold
+ * it, else its first letters that they hold beside a "…", three at the least. Each letter counts as wide as it
+ * is painted, so a line of wide letters is cut sooner than one of narrow letters and both end inside the zone.
+ */
+export function lineInRoom(line: MeasuredLine, room: number): string {
+  return cutAfter(line.letters, keptInRow(line.widths, room, line.cut))
 }
 
 /** Lines of a name and the block they take on the stage (`nameBlock`). */

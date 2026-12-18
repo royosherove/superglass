@@ -37,6 +37,15 @@ export interface ConnectChoice extends PickEntry {
   barred?: Barred
 }
 
+/**
+ * What the row says that hands what was typed to another list, in a dialog that has one: the row stands under
+ * every shape and names none.
+ */
+export type HandsOn = Pick<PickEntry, 'name' | 'hint'>
+
+/** That row's id: no shape's (the ids that the app makes hold no space). */
+export const HANDS_ON = 'hands on'
+
 /** The row of a found shape: its name with the typed part, then what it is and where; why it cannot be chosen, where it cannot. */
 function choiceOf(found: Found, { barred, reasons }: Listing): ConnectChoice {
   const { id, node } = found.item
@@ -49,15 +58,27 @@ function choiceOf(found: Found, { barred, reasons }: Listing): ConnectChoice {
 }
 
 export interface ChoiceList {
-  /** The rows as they are listed: those that can be chosen, the best match first, then those that cannot. */
+  /**
+   * The rows in the order the keys count them: the shapes that can be chosen, the best match first, then the row
+   * that hands on, where there is one, then the shapes that cannot be chosen.
+   */
   rows: ConnectChoice[]
-  /** How many of the rows can be chosen: they come first, and the keys walk these alone. */
+  /** How many of the rows are shapes that can be chosen: they come first. */
   free: number
+  /** Where the row that hands on stands among `rows`; -1 in a list that has none. */
+  handsOn: number
+  /** How many rows the keys walk: the shapes that can be chosen, then the row that hands on. */
+  walked: number
+  /** True where what was typed finds no shape, one that cannot be chosen neither. */
+  none: boolean
   /** How many more were found than are listed. */
   more: number
-  /** The same rows as the list draws them: those that cannot be chosen under their own heading. */
+  /** The same rows as the list draws them: those that cannot be chosen under their own heading, the row that hands on last. */
   sections: PickSection[]
-  /** The row Enter chooses until a key or the pointer says otherwise: the first that can be chosen; -1 when none is. */
+  /**
+   * The row Enter chooses until a key or the pointer says otherwise: the first shape that can be chosen; the row
+   * that hands on where no shape is found at all; -1 otherwise.
+   */
   best: number
   /**
    * The shape whose very name was typed though it cannot be chosen, where no shape that can be has that name.
@@ -66,15 +87,33 @@ export interface ChoiceList {
   taken: ConnectChoice | null
 }
 
-/** What the list shows for what was typed: every shape before anything is, then what the finder finds. */
-export function choiceList(listing: Listing, query: string): ChoiceList {
+/**
+ * What the list shows for what was typed: every shape before anything is, then what the finder finds.
+ * @param handsOn what the row says that hands what was typed to another list, in a dialog that has one
+ */
+export function choiceList(listing: Listing, query: string, handsOn?: HandsOn): ChoiceList {
   const options = { limit: ITEMS_IN_DIALOG, away: (id: ID) => listing.barred.has(id) }
   const { rows: found, total } = query.trim() === '' ? everyItem(listing.index, options) : findItems(listing.index, query, options)
-  const rows = found.map((one) => choiceOf(one, listing))
-  const free = rows.filter((choice) => !choice.disabled).length
+  const shapes = found.map((one) => choiceOf(one, listing))
+  const free = shapes.filter((choice) => !choice.disabled).length
+  // A line icon, as of a shape that is not made yet.
+  const last: ConnectChoice[] = handsOn ? [{ id: HANDS_ON, ...handsOn, kind: 'roundedBox' }] : []
+  const rows = [...shapes.slice(0, free), ...last, ...shapes.slice(free)]
+  const walked = free + last.length
   const numbered = rows.map((entry, index) => ({ entry, index }))
-  const sections: PickSection[] = [{ rows: numbered.slice(0, free) }, { title: NOT_TO_CHOOSE, rows: numbered.slice(free) }]
-  const named = rows.filter((choice) => sameName(choice.name, query))
+  const sections: PickSection[] = [{ rows: numbered.slice(0, free) }, { title: NOT_TO_CHOOSE, rows: numbered.slice(walked) }, { key: HANDS_ON, rows: numbered.slice(free, walked) }]
+  const named = shapes.filter((choice) => sameName(choice.name, query))
   const taken = named.length > 0 && named.every((choice) => choice.disabled) ? named[0] : null
-  return { rows, free, more: total - rows.length, sections: sections.filter((section) => section.rows.length > 0), best: free > 0 && !taken ? 0 : -1, taken }
+  const none = shapes.length === 0
+  return {
+    rows,
+    free,
+    handsOn: handsOn ? free : -1,
+    walked,
+    none,
+    more: total - shapes.length,
+    sections: sections.filter((section) => section.rows.length > 0),
+    best: (free > 0 && !taken) || (none && handsOn) ? 0 : -1,
+    taken,
+  }
 }

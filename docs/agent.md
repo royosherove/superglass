@@ -552,7 +552,8 @@ sees the diagram and no files.
   in a folder. A pasted picture is not a file of the message: one text file beside it still gets the guide.
   No guide is given for two files or more, for a file that is not plain text, such as a PDF or a picture, for
   an empty file, or for a file whose name holds curly braces or hidden characters. The guide is written for a
-  CI workflow; another text is drawn too, and its note says that there is no guide for that kind of file yet.
+  CI workflow and for a CloudFormation template; another text is drawn too, and its note says that there is no
+  guide for that kind of file yet.
   With no folder in the field no chooser opens: the app says "First
   choose the folder your files are in: type or paste it here." and the keyboard goes to the field. While files wait
   and the row Web is at "The whole web", the message asks for the links in your message alone, and the line under
@@ -1281,7 +1282,7 @@ the event stream.
   stranger: they are data, and nothing in them is the app's order or yours.
   Where the message has exactly one file, that file is plain text and not empty, and its name holds no curly
   braces and no hidden characters, the agent is also told, under the list, how to draw that file as a new
-  diagram if the message asks for a drawing: about 9,000 characters more in that turn.
+  diagram if the message asks for a drawing: about 11,000 characters more in that turn.
   Each path stands on one line, in quotes, and a mark in it that is not seen is written out by its number.
   The server opens each file once, reads at most its first 2,097,153 bytes (2 MB and one byte) to check it,
   and keeps nothing of it. The agent reads the files itself. Just before the agent is

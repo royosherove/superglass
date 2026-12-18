@@ -633,14 +633,17 @@ what a person may want to look at. It reads no query word: one that is sent chan
   counts the rest (it is there only when some are not named). `levels` names the levels of trust of the main
   diagram, the least trusted first (at most 100; `levelsUnlisted` counts the rest), and is there only when
   that diagram shows levels: it lies on several layers, each layer that holds a shape holds a trust boundary,
-  and a flow that crosses a boundary ends on another layer than it began on. `shapes` counts the shapes
-  that are no boundary, `flows` the connectors between them, `crossing` the flows that cross a boundary.
+  and a flow that crosses a boundary ends on another layer than it began on. `levelsInside` has one entry
+  for each diagram inside a shape that shows levels (at most 100; `levelsInsideUnlisted` counts the rest):
+  its `diagramId`, `diagram` (its name in quotes, or its id where it has no name) and its own `levels` and
+  `levelsUnlisted`; it is there only when such a diagram shows levels. `shapes` counts the shapes that are
+  no boundary, `flows` the connectors between them, `crossing` the flows that cross a boundary.
 - `crossings` has one entry for each flow that crosses a boundary: a connector with one end inside a zone and
   the other outside it, or with its two ends on the two sides of a line, on the layer of the line and within
   its length. The sentence names its two ends, the words on it, the boundaries it leaves, those it enters
   and the lines it goes across; in a diagram that shows levels of trust it then says `It falls into more
-  trust.` of a flow that ends on a lower layer and `It climbs out.` of one that ends on a higher layer. At
-  most 100 are listed; `read.crossing` counts them all.
+  trust.` of a flow that ends on a lower layer and `It climbs out.` of one that ends on a higher layer, and
+  nothing more of one that stays on its layer. At most 100 are listed; `read.crossing` counts them all.
 - `rows` is what to look at, `"warning"` (worth fixing) before `"hint"` (an idea): a flow that crosses a
   boundary and does not say how it travels or names a protocol that is not encrypted, a flow that skips a
   level of trust, a data store reached from outside its boundary (a zone: a line has no inside). `flows` and
@@ -1071,7 +1074,7 @@ operation's `say` counts them: `1 connector no longer says where it goes in.` So
 
 ### connect
 
-`from`, `to` (required), `label`, `labelAlong` (below), `means` (what the connector says of its two shapes: `"trusts"` says that `from` trusts `to`, so where account B may assume role A, draw it from A to B), `routing` (`orthogonal` default, `straight`, `curved`), `fromSide`, `toSide`
+`from`, `to` (required), `label`, `labelAlong` (below), `means` (what the connector says of its two shapes: `"trusts"` says that `from` trusts `to`, so where account B may assume role A, draw it from A to B; it is drawn as a double line), `routing` (`orthogonal` default, `straight`, `curved`), `fromSide`, `toSide`
 (`auto`, `n`, `s`, `e`, `w`, `up`, `down`: north is the top of the page, up is towards the layer above),
 `style` (`color`, `width`, `dash` `solid | dashed | dotted`, `arrowStart`, `arrowEnd` `none | arrow | dot | bar`
 (a `bar` is a short line across the end, lying against the shape),
@@ -1087,7 +1090,7 @@ line that it is a call too and names the first.
 
 **What it looks like follows what it is, in AI factory.** A new connector gets the look and the data flow of
 what the rules read it as ([what a connector is](#run-properties-factory-on-addshape-updateshape-connect-updateconnector-and-updatewhere)):
-a hand-off is drawn as a plain connector, a call thinner (width 1.75), a use dashed with a dot at its end, a relation dotted,
+a hand-off is drawn as a plain connector, a call thinner (width 1.75), a use dashed with a dot at its end, a relation dotted (dashed, with its arrowhead, when it says what it `means`),
 and no data flow along a use or a relation; with a `factory.role` or without one, and a role is stored only
 when the operation gives it. What the operation says of `style` and `flow` itself wins, field by field. A
 connector drawn earlier that still has exactly the look it was made with, and reads otherwise now that this
@@ -1829,7 +1832,7 @@ no shape gives, and comes back as a finding (`outcomeNeverGiven`); the standard 
 - **`null` for a field puts it back to its default** (the concept's, for a shape); `"factory": null` on
   `updateShape`, `updateConnector` and `updateWhere` does so for all of them.
 - [`connect`](#connect) gives a new connector the look of what it is (a call is thinner, uses is dashed with
-  a dot at its end, a relation dotted), with a `factory.role` or by what the rules read; a `style` in the same
+  a dot at its end, a relation dotted, or dashed with its arrowhead when it says what it `means`), with a `factory.role` or by what the rules read; a `style` in the same
   operation wins. `updateConnector` never changes the look.
 - A value out of range, a kind that is not there or an unknown field is refused, naming the field:
   `ops[0] (updateConnector): "factory.share" must be between 0 and 100, not 300. On a call it is the share of visits that make the call, 0 to 1 (0.25: one visit in four). On a hand-off it is its weight among the hand-offs that take the same outcome, 0 to 100 (1 and 3: a quarter of the work goes one way, three quarters the other).`

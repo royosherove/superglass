@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { ApplyResult } from '../../src/api'
 import { LONGEST_SHOWN } from '../../src/api/fields'
 import { leftOutInAll, readDrawio } from '../../src/drawio'
-import type { LeftOut } from '../../src/drawio'
+import type { DrawioPage, LeftOut } from '../../src/drawio'
 import { answerOf, pageWanted } from '../../src/drawio/answer'
 import { DRAWIO_LIMITS } from '../../src/drawio/limits'
 import { cutName } from '../../src/drop/words'
@@ -55,6 +55,9 @@ export interface DrawioFileRead {
 
 /** Each kind that was left out as --json says it: with the line that says it. */
 const leftOutSaid = (leftOut: readonly LeftOut[]): unknown[] => leftOut.map((one) => ({ ...one, says: leftOutSays(one) }))
+
+/** What was made of a page as --json says it: its shapes and connectors; where the table in the file made it a Sankey, that with its bands; and that its table was not used, where it keeps one and is drawn as any other page. */
+const madeSaid = ({ counts, sankey, tableNotUsed }: DrawioPage): Record<string, unknown> => ({ ...counts, ...(sankey && { sankey }), ...(tableNotUsed && { tableNotUsed }) })
 
 /** An option of `new` that reads a file of another diagram tool: its name, and its two sentences. */
 export interface ReadsAFile {
@@ -128,7 +131,7 @@ export async function drawioRead({ file, name, said }: FileToConvert, bytes: Uin
     notChanged: notChangedSays(said),
     json: {
       from: file,
-      pages: pages.map(({ page: { number, counts, leftOut } }) => (several ? { number, ...counts, ...(chosen ? {} : { leftOut: leftOutSaid(leftOut) }) } : counts)),
+      pages: pages.map(({ page }) => (several ? { number: page.number, ...madeSaid(page), ...(chosen ? {} : { leftOut: leftOutSaid(page.leftOut) }) } : madeSaid(page))),
       pagesNotRead: read.inFile - pages.length,
       leftOut: leftOutSaid(leftOutInAll(pages.map((one) => one.page))),
     },
