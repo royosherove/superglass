@@ -3,7 +3,9 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { contentOf } from '../../model/diagrams'
 import { threatsByTrust } from '../../samples/bikeShare/threatsByTrust'
 import { useDoc } from '../../store/docStore'
+import { NOT_READ } from '../../threats/bound'
 import { readingOf } from '../../threats/crossings'
+import { knot } from '../../threats/largeDrawings'
 import { made } from '../../threats/testing'
 import type { Made } from '../../threats/testing'
 import { commandUnavailable } from '../meta'
@@ -203,6 +205,13 @@ describe('the command', () => {
     expect(toasts()).toEqual([`4 of 6 flows cross a boundary. 3 fall into more trust, 1 climbs out. 1 skips a level: “Dock” to “Rentals database”. ${shortcutLabel('tool.cancel')} shows everything again.`])
     expect(endsBy()).toBe(` ${shortcutLabel('tool.cancel')} shows everything again.`)
     expect(doc(), 'the drawing is not written').toBe(before)
+  })
+
+  it('says a drawing whose reading passes its bound in the one sentence, and nothing stands out', () => {
+    resetApp(knot(1_217))
+    runCommand(CROSSINGS)
+    expect(toasts()).toEqual([NOT_READ])
+    expect(ui().standOut).toBeNull()
   })
 
   it('shows the same set flat', () => {

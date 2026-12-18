@@ -6,20 +6,24 @@ import { threatsByTrust } from '../../samples/bikeShare/threatsByTrust'
 import { buildContextMenu } from '../../scene/overlay/contextMenu'
 import { everyRow, idOutline, rowsUnder } from '../../scene/overlay/menuTestkit'
 import { MORE } from '../../scene/overlay/shapeMenuWords'
+import { reachShownBy } from '../../scene/reach/shownReach'
+import { useDoc } from '../../store/docStore'
 import { reachOf } from '../../threats/reach'
 import type { ReachWay } from '../../threats/reach'
 import { made } from '../../threats/testing'
 import type { Made } from '../../threats/testing'
+import { BROWSER_KEYS } from '../browserKeys'
 import { commandUnavailable } from '../meta'
 import { paletteRows } from '../palette/model'
 import type { PaletteItem } from '../palette/model'
-import { allCommands, getCommand, isEnabled, runCommand, shortcutLabel } from '../registry'
+import { allCommands, canonicalChord, formatChord, getCommand, isEnabled, runCommand, setSingleKeysEnabled, shortcutLabel } from '../registry'
 import { CROSSING } from './crossesWords'
 import { registerAllCommands } from './index'
 import { endsBy } from './standsOutSaid'
-import { LONG_NAME, resetApp, select, toasts, ui } from './testkit'
+import { doc, LONG_NAME, resetApp, select, toasts, ui } from './testkit'
 import { standsOutFor, toldOf } from './threatReach'
-import { BOUNDARY_FIRST, NOT_A_ZONE, ONE_SHAPE_FIRST, REACH, reachSays, TITLE } from './threatReachWords'
+import { BOUNDARY_FIRST, NOT_A_ZONE, ONE_SHAPE_FIRST, REACH, REACH_FIRST, reachSays, reachStepSays, STEP, STEP_KEYS, STEP_TITLE, stepsBy, TITLE, TWO_STEPS_FIRST } from './threatReachWords'
+import type { StepWay } from './threatReachWords'
 import { CROSSINGS } from './threatsWords'
 
 vi.mock('../../export', async () => (await import('./standIns')).exportStandIn())
@@ -233,7 +237,7 @@ describe('the commands “What can be reached from here” and “What can reach
     select(['store'])
     runCommand(REACH.to)
     expect(ui().standOut).toEqual({ nodeIds: new Set(['store', 'api', 'kiosk', 'gate']), edgeIds: new Set(['api>store', 'kiosk>store', 'gate>api']), start: 'store' })
-    expect(toasts()).toEqual([`To “store”: 2 shapes in 1 step. Stopped by 1 check.${endsBy()}`])
+    expect(toasts()).toEqual([`To “store”: 2 shapes in 1 step. Stopped by 1 check.${stepsBy(true)}${endsBy()}`])
   })
 
   it('let the selection go, so that one Escape ends the view; nothing of the drawing is written', () => {
@@ -291,7 +295,7 @@ describe('the commands “What can be reached from here” and “What can reach
     expect(first).toHaveLength(1)
     select(['store'])
     runCommand(REACH.to)
-    expect(toasts()).toEqual([`To “store”: 2 shapes in 1 step. Stopped by 1 check.${endsBy()}`])
+    expect(toasts()).toEqual([`To “store”: 2 shapes in 1 step. Stopped by 1 check.${stepsBy(true)}${endsBy()}`])
     runCommand(CROSSINGS)
     expect(toasts()).toHaveLength(1)
     expect(toasts()[0]).not.toContain('“store”')
@@ -346,5 +350,169 @@ describe('the commands “What can be reached from here” and “What can reach
         .map((row) => row.command.id)
     for (const words of ['what can be reached', 'reach', 'trust boundary', 'how deep']) expect(found(words), words).toContain(REACH.from)
     for (const words of ['what can reach this', 'reach', 'trust boundary', 'upstream']) expect(found(words), words).toContain(REACH.to)
+  })
+})
+
+describe('the reach shown step by step', () => {
+  beforeAll(() => registerAllCommands())
+
+  const BY: readonly StepWay[] = ['on', 'back']
+  const WHOLE = { nodeIds: new Set(['store', 'api', 'kiosk', 'gate']), edgeIds: new Set(['api>store', 'kiosk>store', 'gate>api']), start: 'store' }
+  const FIRST_STEP = { nodeIds: new Set(['store', 'api', 'kiosk']), edgeIds: new Set(['api>store', 'kiosk>store']), start: 'store' }
+  /** What the app says of the whole and of the first step; read after the commands are registered, for their keys. */
+  const says = () => ({
+    whole: `To “store”: 2 shapes in 1 step. Stopped by 1 check. See it step by step (${shortcutLabel(STEP.on)}).${endsBy()}`,
+    first: `To “store”, step 1 of 2: 2 shapes so far. One step on (${shortcutLabel(STEP.on)}) or back (${shortcutLabel(STEP.back)}).${endsBy()}`,
+  })
+
+  /** What reaches the store of the storeys: the api and the kiosk in one step, and the gate that checks in two. */
+  function askWhatReachesTheStore(): void {
+    resetApp(storeys().doc)
+    select(['store'])
+    runCommand(REACH.to)
+  }
+
+  it('is two commands of View on the keys that type > and <, which no other command has and no browser keeps, on a Mac and elsewhere, and which are no function keys', () => {
+    expect(STEP_TITLE).toEqual({ on: 'Show one step more of the reach', back: 'Show one step less of the reach' })
+    expect(STEP_KEYS).toEqual({ on: ['Shift+.'], back: ['Shift+,'] })
+    for (const by of BY) {
+      expect(getCommand(STEP[by]), by).toMatchObject({ title: STEP_TITLE[by], group: 'View', keys: STEP_KEYS[by] })
+      const [chord] = STEP_KEYS[by].map(canonicalChord)
+      expect(chord, by).toMatch(/^Shift\+[.,]$/)
+      expect(formatChord(chord, 'mac'), by).toBe(by === 'on' ? '⇧.' : '⇧,')
+      expect(formatChord(chord, 'other'), by).toBe(by === 'on' ? 'Shift+.' : 'Shift+,')
+      const others = allCommands().filter((command) => command.id !== STEP[by] && (command.keys ?? []).some((key) => canonicalChord(key) === chord))
+      expect(others.map((command) => command.id), by).toEqual([])
+      for (const platform of ['mac', 'other'] as const) expect(BROWSER_KEYS[platform].filter((row) => row.chord === chord), `${by}, ${platform}`).toEqual([])
+    }
+  })
+
+  it('names, after the whole reach of two steps or more, the key that shows it step by step', () => {
+    askWhatReachesTheStore()
+    expect(ui().standOut).toEqual(WHOLE)
+    expect(toasts()).toEqual([says().whole])
+    expect([stepsBy(true), stepsBy(false)]).toEqual([` See it step by step (${formatChord('Shift+.')}).`, ` One step on (${formatChord('Shift+.')}) or back (${formatChord('Shift+,')}).`])
+    expect(reachShownBy(ui().standOut)).toEqual({ shape: 'store', way: 'to', upTo: 2, steps: 2 })
+  })
+
+  it('names no key after a reach of one step or of nothing', () => {
+    for (const [shape, says] of [
+      ['kiosk', 'From “kiosk”: 1 shape in 1 step, down to “vault”. Nothing on the drawing stops it.'],
+      ['store', 'From “store”: nothing can be reached along the lines.'],
+    ]) {
+      resetApp(storeys().doc)
+      select([shape])
+      runCommand(REACH.from)
+      expect(toasts(), shape).toEqual([says + endsBy()])
+    }
+  })
+
+  it('shows, one step further than the whole reach, its first step: what stands further goes faint with the rest, and the sentence says the step and both keys', () => {
+    askWhatReachesTheStore()
+    runCommand(STEP.on)
+    expect(ui().standOut).toEqual(FIRST_STEP)
+    expect(toasts()).toEqual([says().first])
+    expect(reachShownBy(ui().standOut)).toEqual({ shape: 'store', way: 'to', upTo: 1, steps: 2 })
+  })
+
+  it('goes on to the whole and round again, and back the other way, one sentence at a time', () => {
+    askWhatReachesTheStore()
+    for (const [by, set, said] of [
+      ['on', FIRST_STEP, says().first],
+      ['on', WHOLE, says().whole],
+      ['on', FIRST_STEP, says().first],
+      ['back', WHOLE, says().whole],
+      ['back', FIRST_STEP, says().first],
+    ] as const) {
+      runCommand(STEP[by])
+      expect(ui().standOut, by).toEqual(set)
+      expect(toasts(), by).toEqual([said])
+    }
+  })
+
+  it('says a step with the checks met so far, and of the reach along the flows', () => {
+    expect(reachStepSays({ way: 'from', name: 'Gateway', step: 2, steps: 3, shapes: 4, checks: 1 })).toBe('From “Gateway”, step 2 of 3: 4 shapes so far. Stopped by 1 check.')
+    expect(reachStepSays({ way: 'to', name: '', step: 1, steps: 4, shapes: 1, checks: 2 })).toBe('To this shape, step 1 of 4: 1 shape so far. Stopped by 2 checks.')
+  })
+
+  it('cannot run while no reach is shown, or while the reach that is shown has one step, and says what it waits for', () => {
+    resetApp(storeys().doc)
+    ui().setStandOut(null)
+    select(['kiosk'])
+    const waits = (reason: string | null, when: string) => {
+      for (const by of BY) {
+        expect(isEnabled(getCommand(STEP[by])!), `${by}, ${when}`).toBe(reason === null)
+        expect(commandUnavailable(STEP[by]) ?? null, `${by}, ${when}`).toBe(reason)
+      }
+    }
+    waits(REACH_FIRST, 'nothing shown')
+    runCommand(REACH.from)
+    waits(TWO_STEPS_FIRST, 'a reach of one step')
+    select(['store'])
+    runCommand(REACH.to)
+    waits(null, 'a reach of two steps')
+    runCommand(CROSSINGS)
+    waits(REACH_FIRST, 'the crossing flows shown')
+    select(['store'])
+    runCommand(REACH.to)
+    runCommand('tool.cancel')
+    waits(REACH_FIRST, 'after Escape')
+  })
+
+  it('ends with one Escape at any step, and takes the sentence back', () => {
+    askWhatReachesTheStore()
+    runCommand(STEP.on)
+    runCommand('tool.cancel')
+    expect(ui().standOut).toBeNull()
+    expect(toasts()).toEqual([])
+  })
+
+  it('asks the reading at every step: a flow taken away since is not in the next step, and nothing of the drawing is written by a step', () => {
+    askWhatReachesTheStore()
+    const before = JSON.stringify(doc())
+    runCommand(STEP.on)
+    runCommand(STEP.on)
+    expect(JSON.stringify(doc())).toBe(before)
+    const { ['gate>api']: _gone, ...edges } = doc().edges
+    useDoc.setState({ doc: { ...doc(), edges } })
+    runCommand(STEP.back)
+    expect(ui().standOut).toEqual(FIRST_STEP)
+    expect(toasts()).toEqual([`To “store”: 2 shapes in 1 step. Nothing on the drawing stops it.${endsBy()}`])
+    expect(isEnabled(getCommand(STEP.on)!)).toBe(false)
+  })
+
+  it('names no key where a person has switched the single keys off: the two commands are in the list', () => {
+    setSingleKeysEnabled(false)
+    try {
+      askWhatReachesTheStore()
+      expect(toasts()).toEqual([`To “store”: 2 shapes in 1 step. Stopped by 1 check.${endsBy()}`])
+      runCommand(STEP.on)
+      expect(toasts()).toEqual([`To “store”, step 1 of 2: 2 shapes so far.${endsBy()}`])
+    } finally {
+      setSingleKeysEnabled(true)
+    }
+  })
+
+  it('says a step in 160 letters at the most and the whole reach of several steps in 180, whatever the names', () => {
+    const d = storeys()
+    d.doc.nodes.store.label = LONG_NAME
+    resetApp(d.doc)
+    select(['store'])
+    runCommand(REACH.to)
+    expect(toasts()[0]).toMatch(/^To “L+…”: 2 shapes in 1 step\. Stopped by 1 check\. See it step by step \(\S+\)\. \S+ shows everything again\.$/)
+    expect(toasts()[0].length).toBeLessThanOrEqual(180)
+    runCommand(STEP.on)
+    expect(toasts()[0]).toMatch(/^To “L+…”, step 1 of 2: 2 shapes so far\. One step on \(\S+\) or back \(\S+\)\. \S+ shows everything again\.$/)
+    expect(toasts()[0].length).toBeLessThanOrEqual(160)
+  })
+
+  it('is found in the list of commands by the words a person has for it', () => {
+    askWhatReachesTheStore()
+    const found = (query: string) =>
+      paletteRows(allCommands(), query)
+        .filter((row): row is PaletteItem => row.type === 'command')
+        .map((row) => row.command.id)
+    for (const words of ['one step more', 'step more of the reach', 'reach further', 'reach deeper']) expect(found(words), words).toContain(STEP.on)
+    for (const words of ['one step less', 'step less of the reach', 'reach back']) expect(found(words), words).toContain(STEP.back)
   })
 })

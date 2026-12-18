@@ -559,6 +559,15 @@ const stateText: Coerce<string> = (value) => {
   return { ok: true, value: kept, note: `was too long, shortened to ${characters(kept.length)}` }
 }
 
+/**
+ * The state that a shape of a file names, read as a file's is and with no word: for whoever reads a shape that
+ * is not in a file (a copied text). Undefined where the value gives no state.
+ */
+export function readState(value: unknown): string | undefined {
+  const read = stateText(value)
+  return read.ok && isState(read.value) ? read.value : undefined
+}
+
 function choice<T extends string>(allowed: readonly T[]): Coerce<T> {
   return (value) =>
     typeof value === 'string' && (allowed as readonly string[]).includes(value)

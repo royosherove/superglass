@@ -1,9 +1,8 @@
-import { sayShape } from '../../api/labelSaid'
 import { groupsOf } from '../../model/group'
 import type { ID } from '../../model/types'
 import type { Drawing, ThreatRow } from '../check'
 import { checksOf } from '../reach'
-import { listed } from '../text'
+import { listed, named } from '../text'
 
 /**
  * The rule of a data store that is reached from outside its boundary: a flow joins the store to a shape that
@@ -53,7 +52,7 @@ function assetsOf(content: Drawing['content']): Map<ID, ID[]> {
 }
 
 export function storeRows({ diagramId, content, reading }: Drawing): ThreatRow[] {
-  const name = (shape: ID): string => sayShape(content.nodes[shape])
+  const name = (shape: ID): string => named(content.nodes[shape].label, shape)
   const checks = checksOf(content)
   // The innermost boundary of each store that is asked about; undefined for a shape that is no store, checks, or stands in no boundary.
   const innermost = new Map<ID, ID | undefined>()

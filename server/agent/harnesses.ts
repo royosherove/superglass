@@ -303,6 +303,8 @@ export const CHAT_TOOLS = [
   'update_where',
   'layout_diagram',
   'check_diagram',
+  // What the drawing shows as a threat model (src/threats): read only, and every word of the drawing in it stands in quotes.
+  'get_threat_model',
   'undo_change',
   'screenshot_diagram',
   // The pictures a person attached to a message (./pictures.ts): the context block of such a turn asks for the call.

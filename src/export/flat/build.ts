@@ -43,11 +43,12 @@ import { fadingFrom } from './halfShown'
 import { flatHomeLoops, homeLoopBox } from './homeLoops'
 import type { LineLabelMaker } from './homeLoops'
 import { loopSign, signBox } from './loopSign'
+import { ownKeyInPlace, withStatesKey } from './key'
 import { growBox, pathBox, rotatePoint, unionBox } from './path'
 import type { Box, Pt } from './path'
 import { pictureBox, pictureSize } from './pictureSize'
 import { soundEdge, soundNode } from './sound'
-import { DASHES_ROLE, insideMark, labelBox, symbolParts, symbolSilhouette, WALL_ROLE, zoneDashes } from './symbols'
+import { DASHES_ROLE, insideMark, labelBox, marksWritten, seatedMark, symbolParts, symbolSilhouette, WALL_ROLE, zoneDashes } from './symbols'
 import type { LabelBox, Tone } from './symbols'
 import type { FlatBounds, FlatConnector, FlatDiagram, FlatImage, FlatInside, FlatLabel, FlatLayer, FlatPart, FlatShape } from './types'
 import { xmlSafe } from './xml'
@@ -70,6 +71,12 @@ export interface FlatOptions {
   background?: PageBackground
   /** Space around the drawing, in diagram units. Default 40. */
   padding?: number
+  /**
+   * True for a writer that draws the states of the shapes: each shape that has a state wears its mark at its
+   * corner, and the page carries the key of the states that it shows under the drawing at the left (./key.ts).
+   * Default: neither: the pages of a writer that draws no state are built as those of a drawing with none.
+   */
+  states?: boolean
   /**
    * The pictures of the 3D models that the page has in hand, by their keys (`solidPictures` and `modelPictures`
    * of ./solid.ts). A model whose picture is not among them is drawn as its base, with its name.
@@ -313,7 +320,7 @@ function buildPicture(node: NodeItem, href: string): FlatImage {
   return { href, x: box.minX, y: box.minY, width: box.maxX - box.minX, height: box.maxY - box.minY, fitted: natural !== null }
 }
 
-function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Record<ID, SubDiagram>>, solid: FlatImage | null, tell: Hears | undefined, plan: FreehandPlan | null): FlatShape {
+function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Record<ID, SubDiagram>>, solid: FlatImage | null, tell: Hears | undefined, plan: FreehandPlan | null, states: boolean): FlatShape {
   // The size the symbol is drawn at: the shape's own, or the room a turned upright symbol's shape takes.
   const { width, depth } = drawnSize(node)
   const style = node.style
@@ -330,6 +337,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   const { opacity } = style
   // A link to a diagram that is not there (any more) is no diagram inside.
   const diagram = typeof node.explodesTo === 'string' && Object.hasOwn(diagrams, node.explodesTo) ? diagrams[node.explodesTo] : null
+  const worn = states ? marksWritten(node) : []
 
   // A symbol that stands upright does not turn with its shape.
   const turn = node.rotation || 0
@@ -381,6 +389,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
     art,
     label: shapeLabel(node, inkBackground, art),
     inside: diagram ? buildInside(node, diagram, inkBackground) : null,
+    ...(worn.length > 0 && { marks: worn.map((mark) => seatedMark(mark, node.kind, width, depth, node.kind === 'art' ? drawnOutline(node) : undefined)) }),
   }
 }
 
@@ -409,6 +418,7 @@ export function shapeExtent(shape: FlatShape): Box {
     const { x, y } = shape.inside
     b = unionBox(b, { minX: x - reach, minY: y - reach, maxX: x + reach, maxY: y + reach }) as Box
   }
+  for (const { x, y, radius } of shape.marks ?? []) b = unionBox(b, { minX: x - radius, minY: y - radius, maxX: x + radius, maxY: y + radius }) as Box
   const corners: Pt[] = [
     { x: b.minX, y: b.minY },
     { x: b.maxX, y: b.minY },
@@ -613,7 +623,7 @@ function toBounds(box: Box | null, padding: number): FlatBounds {
  * that fades from the shape that is drawn (./halfShown.ts): it lies with that shape's layer, and the bounds take
  * its stretch in, so that a page shows the fade whole. A page of layers asked for by `layerIds` has none.
  * A loop is included when both its shapes are drawn (./homeLoops.ts): it lies with the layer of its home, and
- * the bounds take it in whole.
+ * the bounds take it in whole. With `states` the bounds take in the marks of the states and the key under the drawing.
  */
 export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): FlatDiagram {
   const background = resolvePageBackground(doc, options.background)
@@ -652,7 +662,7 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
     if (!layer || (shown && !shown.has(raw.id))) continue
     const node = soundNode(raw)
     nodes.set(node.id, node)
-    const shape = buildShape(node, inkBackground, diagrams, bodyPicture(node, doc.files, options.modelPictures), options.tell, plan)
+    const shape = buildShape(node, inkBackground, diagrams, bodyPicture(node, doc.files, options.modelPictures), options.tell, plan, options.states === true)
     layer.shapes.push(shape)
     const extent = shapeExtent(shape)
     if (shape.kind !== 'zone') {
@@ -720,7 +730,7 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
     box = unionBox(box, homeLoopBox(loop))
   }
 
-  return {
+  const page: FlatDiagram = {
     name: xmlSafe(shownDiagramName(doc)),
     background,
     inkBackground,
@@ -728,15 +738,17 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
     bounds: toBounds(box, padding),
     layers,
   }
+  return options.states ? withStatesKey(page, padding) : page
 }
 
 /**
  * The same diagram showing one layer only, in the same frame (so that pages of single layers register with
- * the page that shows them all). Connectors and loops to other layers are left out.
+ * the page that shows them all). Connectors and loops to other layers are left out. Where the diagram carries a
+ * key of its states, the page carries the key of the states of this layer at the same place.
  */
 export function isolateLayer(flat: FlatDiagram, layerId: ID): FlatDiagram {
   const layers = flat.layers
     .filter((l) => l.id === layerId)
     .map((l) => ({ ...l, connectors: l.connectors.filter((c) => !c.crossLayer), homeLoops: l.homeLoops.filter((loop) => !loop.crossLayer) }))
-  return { ...flat, layers }
+  return ownKeyInPlace({ ...flat, layers })
 }

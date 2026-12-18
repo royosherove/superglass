@@ -12,6 +12,8 @@ import { serializeDocument } from '../src/model/validate'
 import type { KeptNamed } from '../src/model/validate'
 import { NAME, TECH } from '../src/name.mjs'
 import type { ArchDocument } from '../src/model/types'
+import { threatModelTold } from '../src/threats/told'
+import type { ThreatModelTold } from '../src/threats/told'
 import { ArchClient, defaultServerUrl } from './client'
 import type { Health } from './client'
 import { CliError, EXIT, toCliError, UsageError } from './errors'
@@ -162,6 +164,8 @@ export interface DiagramHandle {
   factory: (asked?: FactoryAsked) => Promise<FactoryPart>
   /** Its scenarios: its own first, then the built-in ones. */
   scenarios: () => Promise<{ scenarios: ScenarioInfo[]; text: string }>
+  /** What it shows as a threat model: what was read as a trust boundary, the flows that cross one and what to look at. */
+  threatModel: () => Promise<ThreatModelTold>
   /** Works a scenario out (no browser needed) and says what it came to. A run that is kept is written to the diagram. Of a picture asked for no part no run is worked out and nothing is written. */
   run: (request: RunRequest) => Promise<RunAnswer>
   /**
@@ -254,6 +258,7 @@ function serverHandle(client: ArchClient, written: string, workspace: string): D
     }),
     factory: (asked = {}) => id.run((name) => client.factory(name, asked)),
     scenarios: () => id.run((name) => client.scenarios(name)),
+    threatModel: () => id.run((name) => client.threatModel(name)),
     run: (request) => id.run((name) => client.run(name, request)),
     undo: () => id.run((name) => client.undo(name)),
     export: (format, options) => id.run((name) => client.export(name, format, options, (option) => `--${option}`)),
@@ -300,6 +305,7 @@ function folderHandle(workspace: Workspace, written: string, cwd: string): Diagr
     }),
     factory: (asked = {}) => id.run(async (name) => factoryReport((await workspace.get(name)).document, asked)),
     scenarios: () => id.run(async (name) => scenarioList((await workspace.get(name)).document)),
+    threatModel: () => id.run(async (name) => threatModelTold((await workspace.get(name)).document)),
     run: (request) => id.run(async (name) => {
       const report = runScenario((await workspace.get(name)).document, request)
       if (isPictureAnswer(report)) return report
@@ -401,6 +407,7 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
     },
     factory: async (asked = {}) => factoryReport((await readFile(file)).document, asked),
     scenarios: async () => scenarioList((await readFile(file)).document),
+    threatModel: async () => threatModelTold((await readFile(file)).document),
     run: async (request) => {
       const { document } = await readFile(file)
       const report = runScenario(document, request)

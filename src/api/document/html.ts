@@ -21,22 +21,53 @@ export function htmlText(words: string): string {
 type DocumentPictures = Readonly<Record<string, string>>
 
 /**
+ * The markup of an SVG that is no text: a declaration that a file of its own begins with (with the space after
+ * it), then what passes as it is (a comment, a stretch of character data), then an opening tag (its name, then
+ * its attributes, each with a value in quotes). The text between tags and a closing tag are no match.
+ */
+const MARKUP = /(<\?xml[^<>]*\?>\s*|<!DOCTYPE[^<>]*>\s*)|(<!--[^]*?(?:-->|$)|<!\[CDATA\[[^]*?(?:\]\]>|$))|<[^\s/!?<>"'=]+(?:\s+[^\s/<>"'=]+\s*=\s*(?:"[^"]*"|'[^']*'))*\s*\/?>/gi
+/** One attribute of an opening tag: the space before it, its name, its equals sign, its quote and its value. */
+const ATTRIBUTE = /(\s+)([^\s/<>"'=]+)(\s*=\s*)(["'])([^]*?)\4/g
+/** The attributes the page leaves out: the namespaces' addresses and what an SVG file carries for the tools that read it. */
+const LEFT_OUT = /^(?:xmlns(?::[a-z]+)?|data-[a-z-]+)$/
+/** The attributes that name another element of the picture by `url(#id)`. */
+const NAMES_BY_URL: ReadonlySet<string> = new Set(['clip-path', 'fill', 'filter', 'marker-end', 'marker-mid', 'marker-start', 'mask', 'stroke', 'style'])
+
+/** The value of an attribute as the page lays it, every id that it holds marked as this picture's; null where the page leaves the attribute out. */
+function valueLaid(name: string, value: string, mark: string): string | null {
+  if (LEFT_OUT.test(name)) return null
+  if (name === 'id') return value === '' ? value : `${mark}${value}`
+  if (name === 'href' || name === 'xlink:href') return /^#./.test(value) ? `#${mark}${value.slice(1)}` : value
+  return NAMES_BY_URL.has(name) ? value.replace(/url\(#([^)]+)\)/g, `url(#${mark}$1)`) : value
+}
+
+/**
  * A picture's SVG as it stands inside the page: without the declaration a file of its own begins with, without
  * the namespaces' addresses (inside HTML an `<svg>` needs none: the file names no address a person did not
  * write), without the `data-` attributes an SVG file carries for the tools that read it (they hold the ids of
  * shapes and layers: a document holds none), and with every id of its own made this picture's, so that two
- * pictures in one page never share one.
+ * pictures in one page never share one. It is taken in tag by tag: the words between tags, and the value of
+ * every attribute that names no id, stand as they are.
  */
 export function inlineSvg(svg: string, index: number): string {
   const mark = `p${index}-`
-  return svg
-    .replace(/<\?xml[^>]*\?>\s*/g, '')
-    .replace(/<!DOCTYPE[^>]*>\s*/gi, '')
-    .replace(/\sxmlns(:[a-z]+)?="[^"]*"/g, '')
-    .replace(/\sdata-[a-z-]+="[^"]*"/g, '')
-    .replace(/(\s)id="([^"]+)"/g, `$1id="${mark}$2"`)
-    .replace(/url\(#([^)]+)\)/g, `url(#${mark}$1)`)
-    .replace(/\b(xlink:href|href)="#([^"]+)"/g, `$1="#${mark}$2"`)
+  return svg.replace(MARKUP, (piece: string, declared?: string, aside?: string) => {
+    if (declared !== undefined) return ''
+    if (aside !== undefined) return piece
+    return piece.replace(ATTRIBUTE, (_whole, space: string, name: string, equals: string, quote: string, value: string) => {
+      const laid = valueLaid(name, value, mark)
+      return laid === null ? '' : `${space}${name}${equals}${quote}${laid}${quote}`
+    })
+  })
+}
+
+/** The sizes of the words of a picture, as its tags name them. */
+function wordSizes(svg: string): number[] {
+  return [...svg.matchAll(MARKUP)]
+    .flatMap(([piece, declared, aside]) => (declared === undefined && aside === undefined ? [...piece.matchAll(ATTRIBUTE)] : []))
+    .filter(([, , name, , , value]) => name === 'font-size' && /^[\d.]+$/.test(value))
+    .map(([, , , , , value]) => Number(value))
+    .filter((size) => size > 0)
 }
 
 /** The width of the page's column on a screen, in px. */
@@ -100,7 +131,7 @@ function figures(svg: string, index: number, { shows, overview }: Pick<PictureAs
   if (!open || end < 0) return [figure(inline, shows)]
   const body = inline.slice(open.index + open[0].length, end).replace(/^\s*<title>[^<]*<\/title>\s*/, '')
   const box = boxOf(open[0])
-  const sizes = [...body.matchAll(/\sfont-size="([\d.]+)"/g)].map((size) => Number(size[1])).filter((size) => size > 0)
+  const sizes = wordSizes(body)
   const { starts, part } = box && sizes.length > 0 && !overview ? partsAcross(box.width, Math.min(...sizes)) : { starts: [0], part: 0 }
   if (!box || starts.length === 1) return [figure(`${openingTag(open[0], shows)}${body}</svg>`, shows)]
   const whole = `p${index}-whole`

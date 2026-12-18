@@ -27,6 +27,7 @@ import { isLayerInert, isNodeShown } from '../../store/selectors'
 import { leanInUse } from '../../store/shellChoice'
 import { useDoc } from '../../store/docStore'
 import { BACK_NOTHING } from '../../lanes/words'
+import { reachShownBy } from '../../scene/reach/shownReach'
 import { workCanBeShown } from '../../ui/agentSign/tail'
 import { memoryId, placesFor } from '../../ui/lanes/memory'
 import { copyInFront } from '../../ui/linked/opened'
@@ -34,6 +35,7 @@ import { flagsOf } from '../../store/flags'
 import { breakpointsNow, useRunDebug } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
 import { isBoundary } from '../../threats/boundaries'
+import { isBoundaryLine } from '../../threats/lines'
 import { hiddenHomeLoopTrip, homeLoopsOf, homeLoopWide } from '../../model/homeLoop'
 import { told } from '../../tutorials/running'
 import { NO_PHASES } from '../../ui/phases/words'
@@ -57,7 +59,7 @@ import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
 import { selectionIsTheStorys } from '../storySelection'
 import { heldConnectorLook, heldShapeStyle, holdStyle } from '../styleOps'
 import { registerViewCommands } from './factory'
-import { ONE_ZONE_FIRST } from './crossesWords'
+import { ONE_BOUNDARY_FIRST } from './crossesWords'
 import { NO_END, PICK_LOOP_FIRST, PLAIN_ALREADY, SELECT_FIRST } from './homeLoopWords'
 import { registerAllCommands } from './index'
 import { NO_PASTED_SANKEY, NO_SANKEY_PICKED } from './sankeyWords'
@@ -311,6 +313,9 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   // The reach of a shape in a threat model (defs/threatReach.ts): of one shape that is no zone, in a drawing that holds a trust boundary.
   [/^Select one shape that is no zone first$/, () => shapes().length === 1 && connectors().length === 0 && shapes()[0].kind === 'zone'],
   [/^For a drawing with a trust boundary$/, () => shapes().length === 1 && connectors().length === 0 && shapes()[0].kind !== 'zone' && !Object.values(doc().nodes).some(isBoundary)],
+  // The steps of a reach that is shown (defs/threatReach.ts): while none is shown, and while the one shown has no second step.
+  [/^Ask what can be reached from a shape first$/, () => reachShownBy(ui().standOut) === undefined],
+  [/^For a reach of two steps or more$/, () => (reachShownBy(ui().standOut)?.steps ?? 2) < 2],
   // The shapes a person brought in as files (defs/custom.ts). No state of this test drops an SVG or keeps a shape.
   [/^For an SVG that just lost something as it became a shape$/, () => true],
   [/^Select one drawing, figure, picture or file of your own that is not kept yet$/, () => !(shapes().length === 1 && connectors().length === 0 && Boolean(shapes()[0].kind === 'art' ? shapes()[0].artSvg || shapes()[0].parts : shapes()[0].kind === 'image' && (shapes()[0].imageSrc || shapes()[0].file)))],
@@ -319,8 +324,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   // "What is this shape?" (ui/whatIs): the one selected item has no card: no sentence of its kind, no diagram inside and no explanation.
   [/^This shape has nothing to say$/, () => shapes().length === 1 && connectors().length === 0 && !shapes()[0].explainedBy && !shapes()[0].explodesTo],
   [/^This connector has nothing to say$/, () => shapes().length === 0 && connectors().length === 1 && !connectors()[0].explainedBy],
-  // "Select the flows that cross this boundary" (./crosses.ts): one zone and nothing else.
-  [new RegExp(`^${ONE_ZONE_FIRST}$`), () => connectors().length > 0 || shapes().length !== 1 || shapes()[0].kind !== 'zone'],
+  // "Select the flows that cross this boundary" (./crosses.ts): one zone or one boundary line, and nothing else.
+  [new RegExp(`^${ONE_BOUNDARY_FIRST}$`), () => connectors().length > 0 || shapes().length !== 1 || (shapes()[0].kind !== 'zone' && !isBoundaryLine(shapes()[0]))],
   // "Show the flows that cross a boundary" (./threats.ts): the drawing holds a trust boundary.
   [new RegExp(`^${ADD_A_BOUNDARY_FIRST}$`), () => !Object.values(doc().nodes).some(isBoundary)],
   // "Add a loop" (./homeLoop.ts): one or two shapes that the keyboard reaches and nothing else, zones among them or not; with one, a shape to go to.

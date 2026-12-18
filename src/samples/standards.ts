@@ -4,8 +4,9 @@ import type { FactoryGraph } from '../factory/engine'
 import { getRoutes } from '../geometry/routing'
 import { conceptById } from '../model/defaults'
 import { subDiagramsOf } from '../model/diagrams'
-import { BUILT_IN_SCENARIOS, hasLoad, isTour } from '../model/factory'
-import type { ArchDocument, FactoryRun, ID, Scenario, ScenarioStep } from '../model/types'
+import { BUILT_IN_SCENARIOS, hasLoad, isTour, resolveEdgeFactory, resolveNodeFactory } from '../model/factory'
+import { footprintBounds } from '../model/geometry'
+import type { ArchDocument, DiagramContent, FactoryRun, ID, LinkRole, NodeItem, Scenario, ScenarioStep } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { captionCrossings, everyDiagram, explodingProblems, missedBends, obstructedConnectors, overlappingShapes, plannedRoute, slantedConnectors } from './quality'
 import type { DiagramView, PlanRoute } from './quality'
@@ -66,11 +67,14 @@ function idsUsedOnce(doc: ArchDocument): string[] {
   return [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))].map((id) => `The id "${id}" is used twice.`)
 }
 
+/** A boundary drawn as a line may lie across, by a quarter turn; no other shape of an example is turned. */
+const turnedAsItMay = (node: NodeItem): boolean => node.rotation === 0 || (node.concept === 'threat-trust-line' && node.rotation === 90)
+
 function onTheGrid(doc: ArchDocument): string[] {
   const out: string[] = []
   for (const node of Object.values(doc.nodes)) {
     if (offGrid(node.position.x, 20) || offGrid(node.position.z, 20)) out.push(`${node.id} is off the grid of 20.`)
-    if (node.rotation !== 0 || node.lift !== 0) out.push(`${node.id} is turned or lifted.`)
+    if (!turnedAsItMay(node) || node.lift !== 0) out.push(`${node.id} is turned or lifted.`)
   }
   for (const edge of Object.values(doc.edges)) {
     if ((edge.waypoints ?? []).some((point) => offGrid(point.x, 10) || offGrid(point.z, 10))) out.push(`${edge.id} has a bend off the grid of 10.`)
@@ -149,8 +153,31 @@ const ofEachScenario = (problems: (doc: ArchDocument, graph: FactoryGraph, scena
   return ownScenarios(doc).flatMap((scenario) => problems(doc, graph, scenario).map((problem) => `${of(scenario)}: ${problem}`))
 }
 
+/** The connectors along which something travels in a run: work, or a request and its answer. */
+const TRAVELLED: readonly LinkRole[] = ['flow', 'call']
+
+/**
+ * A zone that only frames shapes, the one shape that needs no concept of the catalogue: it is a zone and no
+ * concept, a shape of its layer stands wholly in it, it takes no part in a run, and nothing travels along a
+ * connector that ends at it.
+ */
+export function onlyFrames(content: DiagramContent, node: NodeItem): boolean {
+  if (node.kind !== 'zone' || node.concept !== undefined) return false
+  // A part in a run: one written on the zone, or one that the model reads for it.
+  if ((node.factory?.role ?? 'none') !== 'none' || resolveNodeFactory(content, node).role !== 'none') return false
+  const travelled = Object.values(content.edges).some((edge) => (edge.source.nodeId === node.id || edge.target.nodeId === node.id) && TRAVELLED.includes(resolveEdgeFactory(content, edge).role))
+  if (travelled) return false
+  const frame = footprintBounds(node)
+  return Object.values(content.nodes).some((other) => {
+    const held = footprintBounds(other)
+    return other !== node && other.layerId === node.layerId && held.minX >= frame.minX && held.maxX <= frame.maxX && held.minZ >= frame.minZ && held.maxZ <= frame.maxZ
+  })
+}
+
 function everyShapeAConcept(doc: ArchDocument): string[] {
-  return [doc, ...Object.values(doc.diagrams ?? {})].flatMap((content) => Object.values(content.nodes).flatMap((node) => (conceptById(node.concept) ? [] : [`${node.id} is no concept of the catalogue.`])))
+  return [doc, ...Object.values(doc.diagrams ?? {})].flatMap((content) =>
+    Object.values(content.nodes).flatMap((node) => (conceptById(node.concept) || onlyFrames(content, node) ? [] : [`${node.id} is no concept of the catalogue.`])),
+  )
 }
 
 function nothingToFix(doc: ArchDocument): string[] {
@@ -235,7 +262,7 @@ function builtInPlays(doc: ArchDocument): string[] {
 
 /** How a drawing runs, a relation at a time: the ones `factory/factory.test.ts` holds every example with scenarios to. */
 export const FACTORY_STANDARDS: readonly Standard[] = [
-  { name: 'every shape is a concept of the catalogue', problems: everyShapeAConcept },
+  { name: 'every shape is a concept of the catalogue, or a zone that only frames shapes', problems: everyShapeAConcept },
   { name: 'there is nothing to fix', problems: nothingToFix },
   { name: 'each scenario can happen', problems: ofEachScenario((_doc, graph, scenario) => checkScenario(graph, scenario).map((problem) => `${problem.level}, ${problem.code}: ${problem.say}`)) },
   { name: 'there is nothing to fix with each scenario in hand', problems: ofEachScenario((doc, graph, scenario) => adviseFactory(doc, graph, scenario).filter((row) => toFix(row.level)).map((row) => `${row.level}, ${row.code}: ${row.say}`)) },

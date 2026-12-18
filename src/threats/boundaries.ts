@@ -1,6 +1,8 @@
 import { footprintBounds, footprintCorners, pointInFootprint } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import type { DiagramContent, ID, NodeItem, Vec2 } from '../model/types'
+import { STEPS_OF_A_CROSSING, STEPS_TO_ASK, STEPS_TO_LOOK, stepsOf } from './bound'
+import type { Steps } from './bound'
 
 /**
  * Which zones of one diagram are trust boundaries, how they nest, and which of them a shape stands in. Read
@@ -8,10 +10,12 @@ import type { DiagramContent, ID, NodeItem, Vec2 } from '../model/types'
  * answer is the same flat and with each boundary on a layer of its own.
  *
  * What it costs: each boundary keeps the one nearest boundary round it, and the list of all round a shape is
- * made only where it is asked. Boundaries that only nest or stand apart are found through a grid of the plan,
- * so a drawing twice as large takes about twice the work. A boundary that a few others touch or overlap keeps
+ * made only where it is asked. Boundaries that only nest or stand apart are found through grids of the plan,
+ * one for the boundaries of about one size, so a drawing twice as large takes about twice the work and an
+ * asking looks into no more grids than there are sizes. A boundary that a few others touch or overlap keeps
  * those with its chain and asks them too; where they are many, it is asked of every boundary that shares its
- * squares of the grid.
+ * squares of the grid, once for each shape: the boundaries that hold a shape are kept for the reading. Every
+ * step is counted, and a reading that passes its bound stops (`Steps`).
  */
 
 /**
@@ -34,6 +38,8 @@ export interface Boundaries {
    * those; a boundary stands in the boundaries its whole outline lies within, on whatever layer each stands.
    */
   around(shape: ID): readonly ID[]
+  /** The boundary a shape stands next inside: the last of `around`, found without listing the others; none where it stands in no boundary. */
+  innermost(shape: ID): ID | undefined
   /**
    * What lies between two shapes: the boundaries that hold the first and not the second, the innermost first,
    * and those that hold the second and not the first, the outermost first. A boundary holds itself here: a
@@ -56,12 +62,13 @@ interface Outline {
 }
 
 /**
- * The boundaries whose boxes are of about one size, each in the squares of the plan that its box meets (four
- * at the most), in the order of their ranks. Two squares may share a list: that costs reads, never an answer.
+ * The boundaries whose boxes are of about one size by their longer side, each in the squares of the plan that
+ * its box meets (four at the most), in the order of their ranks. Two squares may share a list: that costs
+ * reads, never an answer.
  */
 interface Grid {
-  wide: number
-  deep: number
+  /** How wide and how deep one square is: no less than the longer side of each box, and less than twice the longest. */
+  side: number
   squares: Map<number, Rank[]>
   /** The same, apart for each layer: a shape is held by boundaries of its own layer alone. */
   squaresOfLayer: Map<number, Rank[]>
@@ -84,6 +91,7 @@ const NO_ONE: readonly Rank[] = []
 
 const sideFor = (length: number): number => Math.max(SMALLEST_SIDE, Math.ceil(Math.log2(length)))
 const squareKey = (x: number, z: number, layer = 0): number => x * 73856093 + z * 19349663 + layer * 83492791
+const longerSide = (box: Rect2): number => Math.max(box.maxX - box.minX, box.maxZ - box.minZ)
 const boxesMeet = (a: Rect2, b: Rect2): boolean => a.minX <= b.maxX && b.minX <= a.maxX && a.minZ <= b.maxZ && b.minZ <= a.maxZ
 
 function outlineOf(zone: NodeItem): Outline {
@@ -103,8 +111,8 @@ function liesWithin(inner: Outline, outer: Outline): boolean {
 
 /** The squares of a grid that a box meets, as keys. */
 function squaresMeeting(grid: Grid, box: Rect2, layer?: number): number[] {
-  const [fromX, toX] = [Math.floor(box.minX / grid.wide), Math.floor(box.maxX / grid.wide)]
-  const [fromZ, toZ] = [Math.floor(box.minZ / grid.deep), Math.floor(box.maxZ / grid.deep)]
+  const [fromX, toX] = [Math.floor(box.minX / grid.side), Math.floor(box.maxX / grid.side)]
+  const [fromZ, toZ] = [Math.floor(box.minZ / grid.side), Math.floor(box.maxZ / grid.side)]
   const keys: number[] = []
   // Counted, not only compared: far out on the plan a square and the next are one number.
   for (let x = fromX, across = 0; x <= toX && across < SQUARES_ACROSS; x += 1, across += 1) {
@@ -113,7 +121,18 @@ function squaresMeeting(grid: Grid, box: Rect2, layer?: number): number[] {
   return keys
 }
 
-export function boundariesOf(content: Pick<DiagramContent, 'nodes'>): Boundaries {
+/** The boundaries of a list that are not in another: each list names its boundaries once, the larger first. */
+function without(list: readonly Rank[], other: readonly Rank[]): Rank[] {
+  const kept: Rank[] = []
+  let at = 0
+  for (const one of list) {
+    while (at < other.length && other[at] < one) at += 1
+    if (other[at] !== one) kept.push(one)
+  }
+  return kept
+}
+
+export function boundariesOf(content: Pick<DiagramContent, 'nodes'>, steps: Steps = stepsOf()): Boundaries {
   // The larger first (two of one area as the file has them): every list below keeps this order, so its outermost comes first.
   const found = Object.values(content.nodes)
     .filter(isBoundary)
@@ -148,6 +167,7 @@ export function boundariesOf(content: Pick<DiagramContent, 'nodes'>): Boundaries
     for (const list of lists) {
       for (let at = list.length - 1; at >= 0; at -= 1) {
         const larger = list[at]
+        steps.take(STEPS_TO_ASK)
         if (larger >= under || asked[larger] === heldNot) continue
         if (asked[larger] !== held) {
           asked[larger] = holds(larger) ? held : heldNot
@@ -163,14 +183,20 @@ export function boundariesOf(content: Pick<DiagramContent, 'nodes'>): Boundaries
     return { holders: holders.sort((a, b) => a - b), touchers }
   }
   const gridFor = ({ box }: Outline): Grid | null => {
-    const [wide, deep] = [sideFor(box.maxX - box.minX), sideFor(box.maxZ - box.minZ)]
-    if (!Object.values(box).every(Number.isFinite) || wide > LARGEST_SIDE || deep > LARGEST_SIDE) return null
-    const key = wide * 4096 + deep
-    const grid = grids.get(key) ?? { wide: 2 ** wide, deep: 2 ** deep, squares: new Map(), squaresOfLayer: new Map() }
-    grids.set(key, grid)
+    const side = sideFor(longerSide(box))
+    if (!Object.values(box).every(Number.isFinite) || side > LARGEST_SIDE) return null
+    const grid = grids.get(side) ?? { side: 2 ** side, squares: new Map(), squaresOfLayer: new Map() }
+    grids.set(side, grid)
     return grid
   }
-  const listsOf = (squares: Map<number, Rank[]>, keys: readonly number[]): Rank[][] => keys.flatMap((key) => [squares.get(key) ?? []])
+  /** Adds the lists that are kept in some squares; each square that is looked up is counted, kept or not. */
+  const gather = (lists: Rank[][], squares: Map<number, Rank[]>, keys: readonly number[]): void => {
+    steps.take(STEPS_TO_LOOK * keys.length)
+    for (const key of keys) {
+      const list = squares.get(key)
+      if (list) lists.push(list)
+    }
+  }
   const keep = (squares: Map<number, Rank[]>, keys: readonly number[], rank: Rank): void => {
     for (const key of keys) {
       const list = squares.get(key)
@@ -182,16 +208,22 @@ export function boundariesOf(content: Pick<DiagramContent, 'nodes'>): Boundaries
   /** Every list that can name a boundary round this one: those of the grids whose squares are no smaller than its box. */
   const listsRound = (one: Outline): Rank[][] => {
     const lists = [loose]
-    const [wide, deep] = [(one.box.maxX - one.box.minX) * NEARLY, (one.box.maxZ - one.box.minZ) * NEARLY]
-    for (const grid of grids.values()) if (grid.wide >= wide && grid.deep >= deep) lists.push(...listsOf(grid.squares, squaresMeeting(grid, one.box)))
+    const longer = longerSide(one.box) * NEARLY
+    for (const grid of grids.values()) if (grid.side >= longer) gather(lists, grid.squares, squaresMeeting(grid, one.box))
     return lists
   }
+  /** The lists of each shape that was asked: a shape looks into the grids once, however often it is asked. */
+  const listsOfShape = new Map<ID, Rank[][]>()
   /** Every list that can name a boundary that holds this shape's centre on its own layer. */
   const listsOver = (shape: NodeItem): Rank[][] => {
+    const known = listsOfShape.get(shape.id)
+    if (known) return known
     const { x, z } = shape.position
     const layer = layers.get(shape.layerId)
     const lists = [loose]
-    if (layer !== undefined) for (const grid of grids.values()) lists.push(...listsOf(grid.squaresOfLayer, squaresMeeting(grid, { minX: x, maxX: x, minZ: z, maxZ: z }, layer)))
+    const point = { minX: x, maxX: x, minZ: z, maxZ: z }
+    if (layer !== undefined) for (const grid of grids.values()) gather(lists, grid.squaresOfLayer, squaresMeeting(grid, point, layer))
+    listsOfShape.set(shape.id, lists)
     return lists
   }
   const holdersRound = (rank: Rank, whole: boolean): { holders: Rank[]; touchers: Rank[] } => {
@@ -225,6 +257,7 @@ export function boundariesOf(content: Pick<DiagramContent, 'nodes'>): Boundaries
     const innermost = holders.at(-1) ?? NONE
     const above = innermost === NONE ? NO_ONE : touching[innermost]
     nearest[rank] = innermost
+    if (touchers.length > 0) steps.take(touchers.length + above.length)
     touching[rank] = touchers.length === 0 ? above : [...new Set([...touchers, ...above])]
     chained[rank] = touching[rank].length <= MOST_TOUCHERS && sayAll(holders, (toucher) => liesWithin(one, found[toucher])) ? 1 : 0
     const grid = gridFor(one)
@@ -242,6 +275,7 @@ export function boundariesOf(content: Pick<DiagramContent, 'nodes'>): Boundaries
   const chainFrom = (innermost: Rank): Rank[] => {
     const chain: Rank[] = []
     for (let at = innermost; at !== NONE; at = nearest[at]) chain.push(at)
+    steps.take(chain.length)
     return chain.reverse()
   }
   const round = new Map<Rank, Rank[]>()
@@ -265,15 +299,26 @@ export function boundariesOf(content: Pick<DiagramContent, 'nodes'>): Boundaries
     standings.set(id, standing)
     return standing
   }
+  /** What holds each shape that is not read as a chain: asked once, however many flows end at the shape. */
+  const heldBy = new Map<ID, Rank[]>()
   /** Every boundary that holds a shape, the outermost first; a boundary holds itself. */
   const holding = (id: ID): Rank[] => {
     const { innermost, chained: asChain } = standingOf(id)
     if (asChain) return chainFrom(innermost)
     const rank = rankOf.get(id)
     if (rank !== undefined) return [...roundOf(rank), rank]
+    const known = heldBy.get(id)
+    if (known) return known
     const all = new Set<Rank>()
-    for (const holder of holdersOver(content.nodes[id], true)) for (const one of [holder, ...roundOf(holder)]) all.add(one)
-    return [...all].sort((a, b) => a - b)
+    for (const holder of holdersOver(content.nodes[id], true)) {
+      const round = roundOf(holder)
+      steps.take(round.length + 1)
+      all.add(holder)
+      for (const one of round) all.add(one)
+    }
+    const answer = [...all].sort((a, b) => a - b)
+    heldBy.set(id, answer)
+    return answer
   }
 
   /** How many boundaries stand round one that is read as a chain; none round it is 0. Walked, not called again and again: a chain may be as long as the drawing. */
@@ -287,6 +332,12 @@ export function boundariesOf(content: Pick<DiagramContent, 'nodes'>): Boundaries
     return depths[rank]
   }
 
+  /** What a flow crosses, by the ids: counted before it is listed. */
+  const crossed = (left: readonly Rank[], entered: readonly Rank[]): { left: ID[]; entered: ID[] } => {
+    steps.take(STEPS_OF_A_CROSSING * (left.length + entered.length))
+    return { left: left.map(idOf), entered: entered.map(idOf) }
+  }
+
   const around = new Map<ID, readonly ID[]>()
   return {
     all: found.map((one) => one.zone.id),
@@ -298,17 +349,23 @@ export function boundariesOf(content: Pick<DiagramContent, 'nodes'>): Boundaries
       around.set(shape, answer)
       return answer
     },
+    innermost(shape) {
+      const rank = rankOf.get(shape)
+      const next = rank === undefined ? standingOf(shape).innermost : nearest[rank]
+      return next === NONE ? undefined : idOf(next)
+    },
     between(first, second) {
       const [began, ended] = [standingOf(first), standingOf(second)]
       if (!began.chained || !ended.chained) {
         const [leaves, ends] = [holding(first), holding(second)]
-        const [inFirst, inSecond] = [new Set(leaves), new Set(ends)]
-        return { left: leaves.filter((one) => !inSecond.has(one)).reverse().map(idOf), entered: ends.filter((one) => !inFirst.has(one)).map(idOf) }
+        steps.take(leaves.length + ends.length)
+        return crossed(without(leaves, ends).reverse(), without(ends, leaves))
       }
       // Two chains meet where they are one: up from the deeper end, a step at a time, until both stand on the same boundary.
       const [left, entered]: [Rank[], Rank[]] = [[], []]
       let [from, to] = [began.innermost, ended.innermost]
       while (from !== to) {
+        steps.take(1)
         if (depthOf(from) >= depthOf(to)) {
           left.push(from)
           from = nearest[from]
@@ -317,7 +374,7 @@ export function boundariesOf(content: Pick<DiagramContent, 'nodes'>): Boundaries
           to = nearest[to]
         }
       }
-      return { left: left.map(idOf), entered: entered.reverse().map(idOf) }
+      return crossed(left, entered.reverse())
     },
   }
 }

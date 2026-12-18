@@ -45,16 +45,17 @@ leaves no room for the browser's own head and foot.
 | --- | --- |
 | The title | The drawing's name, "Design document", the day, and "Prepared for … by …" where typed |
 | In short | Your introduction; how many layers, shapes and connectors; where work starts and ends; one row for each scenario (work, result, lead time, done, cost); what the check found, counted; the decisions, counted; how many shapes run on usual numbers |
-| At a glance | The drawing from above; the layers from the top down with their shapes; what each kind of shape is, in one sentence, for a reader who never saw the app |
-| Layer by layer | Each layer with its picture. A shape that has something written about it gets a heading of its own: its explanation, its facts, the numbers set for a run, its decisions. The others share one line, "Also on this layer: …" |
+| At a glance | The drawing from above; the layers from the top down with their shapes; where a shape has a state, the states counted in one line ("States: planned (12), built (5)"); what each kind of shape is, in one sentence, for a reader who never saw the app |
+| Layer by layer | Each layer with its picture. A shape that has something written about it gets a heading of its own: its explanation, its facts, the numbers set for a run, its decisions. The others share one line, "Also on this layer: …". A shape that has a state is named with it: "Coding agent (planned)" |
 | Diagrams inside | Each diagram inside a shape, once, told the same way |
+| Threat model | Only where the drawing has a trust boundary. How many trust boundaries, shapes and flows were read; each boundary with the shapes and the boundaries inside it; each flow that crosses a boundary, with the words on it and its decisions; and what to look at, in the sentences of [`superglass threats`](cli.md). A drawing that is [not read as a threat model](api.md#get-apidiagramsidthreat-model) has the heading and the one sentence that says so |
 | Scenarios | Each scenario: its story, then "What the simulation says" in the words Simulate says them, and its what-ifs by name |
 | What the check found | What is to fix, each with its ways out; ideas; what was accepted as intended; or "Nothing to fix." |
 | Decisions | Every decision in full (see [decisions](decisions.md)) |
 | How this document was made | The drawing, the day, each scenario's run, what the numbers cannot tell, what is not in the document |
 
 A section, a table or a line with nothing to say is left out: a drawing with no scenario has no table and no
-section "Scenarios"; a drawing in which no shape takes part in a run says
+section "Scenarios"; a drawing with no trust boundary has no section "Threat model"; a drawing in which no shape takes part in a run says
 nothing of a check; a drawing marked as not meant to run as a factory says so in one line, with no scenario and
 nothing of a check. Made in Basic, where nothing runs, a drawing that holds no scenario of its own is told as
 what is drawn ("The drawing at a glance"), with nothing of a check. A scenario that cannot be run says why in one line and shows no figure. Eight scenarios are

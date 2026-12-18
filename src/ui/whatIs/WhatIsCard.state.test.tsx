@@ -4,11 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createEdge, createNode } from '../../model/defaults'
 import { STATE_MAX_LENGTH } from '../../model/shapeState'
 import type { NodeItem } from '../../model/types'
+import { readWaitsFrom } from '../../scene/factory/waitSource'
 import { useDoc } from '../../store/docStore'
 import type { Box } from '../kit/placement'
-import { stateSaid } from './facts'
 import { closeCard, openCard } from './open'
-import { STATE } from './stateWords'
+import { STATE, stateSaid } from './stateWords'
 import { card, explain, now, pointAt, rest, theCardOnAPage, walk } from './testing/cardOnPage'
 
 vi.mock('../layerSign/box', () => ({ layerSignBox: (): Box | null => null }))
@@ -47,6 +47,17 @@ describe('the state of a shape on its card', () => {
 
     expect(stateOn(card())).toBe(`${STATE}: planned`)
     expect(parts(card())).toEqual(['whatis__name', 'whatis__kind', 'whatis__sentence', 'whatis__state', 'whatis__words'])
+  })
+
+  it('says it under the card of a wait, where that card speaks for the shape: the state alone, without the head', () => {
+    wears('agent', 'planned')
+    readWaitsFrom({ sign: (id) => (id === 'agent' ? ({} as never) : undefined) })
+
+    pointAt('agent')
+    rest()
+
+    expect(parts(card())).toEqual(['whatis__state'])
+    expect(stateOn(card())).toBe(`${STATE}: planned`)
   })
 
   it('says it right under the name of a plain box, which has no kind and no sentence', () => {

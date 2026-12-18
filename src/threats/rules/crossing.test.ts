@@ -168,10 +168,10 @@ describe('the words of a drawing in a sentence', () => {
     expect(sentencesOf(d)[0].length).toBeLessThan(200)
   })
 
-  it('a shape with no words is named by its id', () => {
+  it('a shape with no words is named by its id, in quotes as a name is', () => {
     const d = centre()
     d.doc.nodes.shop.label = ''
     d.flow('shop', 'api')
-    expect(sentencesOf(d)[0]).toBe('shop to "api" crosses "dc" and does not say how it travels.')
+    expect(sentencesOf(d)[0]).toBe('"shop" to "api" crosses "dc" and does not say how it travels.')
   })
 })

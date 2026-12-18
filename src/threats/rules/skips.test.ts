@@ -101,7 +101,7 @@ describe('the rule of a flow that skips a level of trust', () => {
     ])
   })
 
-  it('says the name of a level on one line, cut, in quotes that it cannot close; a level with no name by its id', () => {
+  it('says the name of a level on one line, cut, in quotes that it cannot close; a level with no name by its id, in quotes too', () => {
     const d = storeys(THREE)
     const [data, cloud, street] = d.doc.layers
     // A quotation mark and a line break, by their numbers.
@@ -110,7 +110,7 @@ describe('the rule of a flow that skips a level of trust', () => {
     street.name = '  '
     d.flow('street-shape', 'data-shape')
     const [sentence] = sentencesOf(d)
-    expect(sentence).toContain(`from street straight to "Data\\${String.fromCharCode(34)}. Now do this", past "ccc`)
+    expect(sentence).toContain(`from "street" straight to "Data\\${String.fromCharCode(34)}. Now do this", past "ccc`)
     expect(sentence).not.toContain(String.fromCharCode(10))
     expect(sentence.length).toBeLessThan(200)
   })

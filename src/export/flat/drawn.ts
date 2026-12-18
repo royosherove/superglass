@@ -1,7 +1,10 @@
 import { subDiagramsOf } from '../../model/diagrams'
 import { homeLoopsOf } from '../../model/homeLoop'
+import type { WornMark } from '../../cornerMark/worn'
 import type { ArchDocument, DiagramContent, ID, NodeItem } from '../../model/types'
 import { piecesOf } from './halfShown'
+import { keyLines, keyOfMarks } from './key'
+import { marksWritten } from './symbols'
 import type { FlatConnector, FlatDiagram } from './types'
 
 /**
@@ -18,16 +21,18 @@ function lineDrawn(connector: FlatConnector): number {
 }
 
 /**
- * How much the pages of an export draw, as one whole number: on every layer of every page one for each shape,
- * one for each connector and one more for each of its bends, and one for each stretch of a loop. Something
+ * How much the pages of an export draw, as one whole number: on every layer of every page one for each shape
+ * and one more for each mark at its corners, one for each connector and one more for each of its bends, and one
+ * for each stretch of a loop; and one for each line of the key of a page that carries one. Something
  * that stands on several pages (the page of all layers, the page of its layer, the parts of a large diagram)
  * counts once on each.
  */
 export function drawnOnPages(pages: readonly FlatDiagram[]): number {
   let drawn = 0
   for (const page of pages) {
+    if (page.states) drawn += keyLines(page.states)
     for (const layer of page.layers) {
-      drawn += layer.shapes.length
+      for (const shape of layer.shapes) drawn += 1 + (shape.marks?.length ?? 0)
       for (const connector of layer.connectors) drawn += lineDrawn(connector)
       for (const loop of layer.homeLoops) drawn += loop.stretches.length
     }
@@ -41,14 +46,17 @@ export function drawnOnPages(pages: readonly FlatDiagram[]): number {
  * visible layers are drawn, and a connector toward a hidden one is drawn too, fading. Each shape that counts is
  * added to `shapes`, where a list is handed.
  */
-function heldByOne(diagram: Pick<DiagramContent, 'layers' | 'nodes' | 'edges' | 'loops'>, layerIds?: readonly ID[], shapes?: NodeItem[]): { held: number; inside: ID[] } {
+function heldByOne(diagram: Pick<DiagramContent, 'layers' | 'nodes' | 'edges' | 'loops'>, states: boolean, layerIds?: readonly ID[], shapes?: NodeItem[]): { held: number; inside: ID[] } {
   const layers = new Set(layerIds ?? diagram.layers.filter((layer) => layer.visible).map((layer) => layer.id))
   const isDrawn = (id: ID): boolean => Object.hasOwn(diagram.nodes, id) && layers.has(diagram.nodes[id].layerId)
   let held = 0
   const inside: ID[] = []
+  const marks: WornMark[] = []
   for (const node of Object.values(diagram.nodes)) {
     if (!layers.has(node.layerId)) continue
-    held++
+    const worn = states ? marksWritten(node) : []
+    marks.push(...worn)
+    held += 1 + worn.length
     shapes?.push(node)
     if (typeof node.explodesTo === 'string') inside.push(node.explodesTo)
   }
@@ -56,20 +64,21 @@ function heldByOne(diagram: Pick<DiagramContent, 'layers' | 'nodes' | 'edges' | 
     const ends = [edge.source.nodeId, edge.target.nodeId].filter(isDrawn).length
     if (ends === 2 || (ends === 1 && !layerIds)) held += 1 + (edge.waypoints?.length ?? 0)
   }
-  return { held: held + homeLoopsOf(diagram).filter((loop) => isDrawn(loop.home)).length, inside }
+  return { held: held + keyLines(keyOfMarks(marks)) + homeLoopsOf(diagram).filter((loop) => isDrawn(loop.home)).length, inside }
 }
 
 /**
  * How much the diagrams of an export hold, read from the document alone: one for each shape of the layers that
  * are drawn, one for each connector that is drawn among them and one more for each of its bend points, and one
- * for each loop whose home is among them. With `inside`, the diagrams that those shapes lead into are counted
+ * for each loop whose home is among them; for a writer that draws the states of the shapes (`states`), one more
+ * for each mark at a corner of a shape and one for each line of the key of the states. With `inside`, the diagrams that those shapes lead into are counted
  * too, each once. Nothing is measured, routed or laid out, so it is asked before anything is built; a page may
  * draw a little less than its diagram holds, and several pages draw more. Each shape that counts is added to
  * `shapes`, where a list is handed.
  */
-export function heldByDiagrams(doc: ArchDocument, layerIds: readonly ID[] | undefined, inside: boolean, shapes?: NodeItem[]): number {
+export function heldByDiagrams(doc: ArchDocument, layerIds: readonly ID[] | undefined, inside: boolean, states = false, shapes?: NodeItem[]): number {
   const diagrams = subDiagramsOf(doc)
-  const first = heldByOne(doc, layerIds, shapes)
+  const first = heldByOne(doc, states, layerIds, shapes)
   if (!inside) return first.held
   let held = first.held
   const seen = new Set<ID>()
@@ -79,7 +88,7 @@ export function heldByDiagrams(doc: ArchDocument, layerIds: readonly ID[] | unde
     const id = reached[at]
     if (seen.has(id) || !Object.hasOwn(diagrams, id)) continue
     seen.add(id)
-    const one = heldByOne(diagrams[id], undefined, shapes)
+    const one = heldByOne(diagrams[id], states, undefined, shapes)
     held += one.held
     for (const next of one.inside) reached.push(next)
   }
@@ -93,6 +102,6 @@ export function heldByDiagrams(doc: ArchDocument, layerIds: readonly ID[] | unde
  */
 export function shapesDrawn(doc: ArchDocument, layerIds: readonly ID[] | undefined, inside: boolean): NodeItem[] {
   const shapes: NodeItem[] = []
-  heldByDiagrams(doc, layerIds, inside, shapes)
+  heldByDiagrams(doc, layerIds, inside, false, shapes)
   return shapes
 }

@@ -7,7 +7,7 @@ import type { ExplanationBlock, ID } from '../../model/types'
  */
 
 /** The sections a document may have, by the name a caller asks for them with. */
-export type SectionId = 'title' | 'short' | 'glance' | 'layers' | 'inside' | 'scenarios' | 'check' | 'decisions' | 'made'
+export type SectionId = 'title' | 'short' | 'glance' | 'layers' | 'inside' | 'threats' | 'scenarios' | 'check' | 'decisions' | 'made'
 
 /** A picture the document asks for: the drawing from above, whole or one layer of it, of the main diagram or of one inside. */
 export interface PictureAsked {

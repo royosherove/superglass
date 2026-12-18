@@ -12,9 +12,11 @@ import { c4Deployment } from './bikeShare/c4Deployment'
 import { c4InLayers } from './bikeShare/c4InLayers'
 import { c4Model } from './bikeShare/c4Model'
 import { oneServerToTwoRegions } from './bikeShare/cloud'
+import { dataFlows } from './bikeShare/dataFlows'
 import { stationsOnTheNetwork } from './bikeShare/network'
 import { bikeShareAtNight } from './bikeShare/night'
 import { releaseInSteps } from './bikeShare/release'
+import { rideRequest } from './bikeShare/rideRequest'
 import { threatsAndFixes, threatsInLayers } from './bikeShare/threats'
 import { threatsByTrust } from './bikeShare/threatsByTrust'
 import { RECORDINGS_TO_TABLES_CARD_NAME, recordingsToTables } from './dataPlatforms/recordingsToTables'
@@ -353,6 +355,24 @@ const REGISTRY: Sample[] = [
     // One sheet on which every name can be read in the flat view, so it opens there.
     opens: { mode: '2d' },
     build: attackTree,
+  },
+  {
+    id: 'data-flows',
+    name: "A bike share's data flows, with trust boundaries",
+    description: 'A data flow diagram of a bike share, one kind of threat model: processes, data stores and outside parties in dashed trust boundaries, with marks for assets, controls and threat actors, and two flows across a boundary that name no encrypted protocol, left for a check of the model to find.',
+    category: 'security',
+    // One sheet on which every name can be read in the flat view, so it opens there.
+    opens: { mode: '2d' },
+    build: dataFlows,
+  },
+  {
+    id: 'ride-request',
+    name: 'A ride request, hop by hop',
+    description: "A process flow diagram of one ride request, one kind of threat model: the rider's app, a gateway, two services, their data and the payment provider, a dashed line for each trust boundary, and each request and its answer as two flows with their words.",
+    category: 'security',
+    // One sheet on which every name can be read in the flat view, so it opens there.
+    opens: { mode: '2d' },
+    build: rideRequest,
   },
   {
     id: 'c4-three-levels',

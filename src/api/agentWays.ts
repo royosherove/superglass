@@ -493,6 +493,9 @@ const WAYS: AgentWayTable['ways'] = {
   // What a shape reaches is shown to a person; an agent picks the same shapes and flows out by selecting them.
   'view.reachFrom': { view: 'select' },
   'view.reachTo': { view: 'select' },
+  // A reach shown up to one of its steps is the same to an agent: the shapes and flows of that step, selected.
+  'view.reachStepOn': { view: 'select' },
+  'view.reachStepBack': { view: 'select' },
   // A saved view and the start view are written in the drawing: "start" marks the view that a drawing opens with.
   'view.saveView': { op: 'saveView' },
   'view.startView': { op: 'saveView' },

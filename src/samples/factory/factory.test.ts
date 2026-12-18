@@ -17,6 +17,7 @@ import { parseDocument, serializeDocument } from '../../model/validate'
 import { itByTheClock, quickestOf, steadyMs } from '../../testing/time'
 import { FIRST_RUN_SAMPLE, loadSample, SAMPLES } from '../index'
 import { explodingProblems } from '../quality'
+import { onlyFrames } from '../standards'
 import { DAY } from './kit'
 
 /**
@@ -563,8 +564,8 @@ describe.each(FACTORIES.map((one) => one.id))('factory example %s', (id) => {
     expect(parsed.doc).toEqual(doc)
   })
 
-  it('is drawn with the concepts of the catalogue: every shape is one', () => {
-    for (const content of diagramsOf(doc)) for (const node of Object.values(content.nodes)) expect(conceptById(node.concept), node.id).toBeDefined()
+  it('is drawn with the concepts of the catalogue: every shape is one, but for a zone that only frames shapes', () => {
+    for (const content of diagramsOf(doc)) for (const node of Object.values(content.nodes)) if (!onlyFrames(content, node)) expect(conceptById(node.concept), node.id).toBeDefined()
   })
 
   it('stores a run property only where its story needs one', () => {

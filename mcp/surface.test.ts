@@ -122,7 +122,7 @@ describe('what the server tells a model about factories (12.3, the last paragrap
 describe('the two tools that say what is wrong with a diagram take what every door takes', () => {
   it('check_diagram takes "id" and "diagram" and get_factory "id", "only" and "scenario": a key that is added is added here, and no tool is', async () => {
     const { tools } = await client.listTools()
-    expect(tools).toHaveLength(34)
+    expect(tools).toHaveLength(35)
     const keys = (name: string): string[] => Object.keys(tools.find((tool) => tool.name === name)?.inputSchema.properties ?? {})
     expect(keys('check_diagram')).toEqual(['id', 'diagram'])
     expect(keys('get_factory')).toEqual(['id', 'only', 'scenario'])
@@ -133,7 +133,7 @@ describe('the five factory tools take what the specification gives them, and no 
   it('lists the new arguments, typed', async () => {
     const { tools } = await client.listTools()
     // One tool stands beside the view's since this was written: send_live_events, which takes no argument of a factory.
-    expect(tools).toHaveLength(34)
+    expect(tools).toHaveLength(35)
     const properties = (name: string): Record<string, any> => tools.find((tool) => tool.name === name)?.inputSchema.properties as Record<string, any>
     const run = properties('run_scenario')
     expect(Object.keys(run)).toEqual(expect.arrayContaining(['scenario', 'part', 'whatIf', 'seed', 'asDrawn', 'compare', 'keep', 'trace']))

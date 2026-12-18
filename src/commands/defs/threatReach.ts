@@ -1,13 +1,16 @@
 import type { DiagramContent, ID, NodeItem } from '../../model/types'
 import { useUI } from '../../store/uiStore'
+import { reachShownBy, showsReach } from '../../scene/reach/shownReach'
+import { metUpTo, stepBeside, stepsOf } from '../../scene/reach/steps'
+import type { Met } from '../../scene/reach/steps'
 import { isBoundary } from '../../threats/boundaries'
 import { reachOf } from '../../threats/reach'
 import type { Reach, ReachWay } from '../../threats/reach'
 import { currentDoc } from '../context'
 import type { CommandDef } from '../meta'
 import { sayWhileItStandsOut } from './standsOutSaid'
-import { BOUNDARY_FIRST, NOT_A_ZONE, ONE_SHAPE_FIRST, REACH, reachSays, TITLE } from './threatReachWords'
-import type { ReachTold } from './threatReachWords'
+import { BOUNDARY_FIRST, NOT_A_ZONE, ONE_SHAPE_FIRST, REACH, REACH_FIRST, reachSays, reachStepSays, STEP, STEP_KEYS, STEP_TITLE, stepsBy, TITLE, TWO_STEPS_FIRST } from './threatReachWords'
+import type { ReachTold, StepWay } from './threatReachWords'
 
 /**
  * "What can be reached from here" and "What can reach this": with one shape selected in a drawing that holds a
@@ -15,10 +18,14 @@ import type { ReachTold } from './threatReachWords'
  * stand out, the rest of the drawing goes faint, and one sentence counts it and names the key that ends the
  * view. What is reached is the answer of the one reading of the reach (src/threats), flat and on storeys
  * alike. Nothing of the drawing is written: what stands out is a way of looking, and Escape ends it.
+ *
+ * "Show one step more of the reach" and "Show one step less of the reach", while a reach of two steps or more is
+ * shown: the view holds the reach up to one of its steps, so that a room watches it go on a step at a time.
+ * Asked, the whole reach is shown. The steps are a ring: one more than the whole is the first step.
  */
 
-/** What stands out for a reach: the shape asked about, which is where the view starts, what is reached, the checks that were met, and every flow that brings the reach to one of them. */
-export function standsOutFor(reach: Reach): { nodeIds: ID[]; edgeIds: ID[]; start: ID } {
+/** What stands out for a reach, or for its first steps: the shape asked about, which is where the view starts, what is reached, the checks that were met, and every flow that brings the reach to one of them. */
+export function standsOutFor(reach: Pick<Reach, 'shape'> & Met): { nodeIds: ID[]; edgeIds: ID[]; start: ID } {
   const met = [...reach.reached, ...reach.stopped]
   return { nodeIds: [reach.shape, ...met.map((one) => one.shape)], edgeIds: [...new Set(met.flatMap((one) => one.by))], start: reach.shape }
 }
@@ -64,15 +71,50 @@ function waitsFor(): string | undefined {
   return holdsBoundary(currentDoc().nodes) ? undefined : BOUNDARY_FIRST
 }
 
-/** The selection is let go: the start wears its own mark, and one Escape ends the view. */
+/** What the sentence is told of a reach shown up to a step that is not its last. */
+function saysAtStep(reach: Reach, met: Met, step: number, steps: number): string {
+  return reachStepSays({ way: reach.way, name: currentDoc().nodes[reach.shape].label, step, steps, shapes: met.reached.length, checks: met.stopped.length })
+}
+
+/**
+ * Shows a reach up to one of its steps; up to its last, the whole. The selection is let go: the start wears
+ * its own mark, and one Escape ends the view. The set that is laid is told which reach it shows, for the lit
+ * flows and for the next step.
+ */
+function show(reach: Reach, upTo: number): void {
+  const steps = stepsOf(reach)
+  const whole = upTo >= steps
+  const met = whole ? reach : metUpTo(reach, upTo)
+  const ui = useUI.getState()
+  ui.clearSelection()
+  ui.setStandOut(standsOutFor({ shape: reach.shape, reached: met.reached, stopped: met.stopped }))
+  const set = useUI.getState().standOut
+  if (set) showsReach(set, { shape: reach.shape, way: reach.way, upTo, steps })
+  const says = whole ? reachSays(toldOf(currentDoc(), reach)) : saysAtStep(reach, met, upTo, steps)
+  sayWhileItStandsOut(says + (steps > 1 ? stepsBy(whole) : ''))
+}
+
 function showReach(way: ReachWay): void {
   const shape = selectedAlone()
   const reach = shape && reachOf(currentDoc(), shape.id, way)
-  if (!reach) return
-  const ui = useUI.getState()
-  ui.clearSelection()
-  ui.setStandOut(standsOutFor(reach))
-  sayWhileItStandsOut(reachSays(toldOf(currentDoc(), reach)))
+  if (reach) show(reach, stepsOf(reach))
+}
+
+/** The reach that is shown now, where one is. Cheap on purpose: it is asked on every change of the interface. */
+const shownNow = () => reachShownBy(useUI.getState().standOut)
+
+/** What the two steps wait for; nothing while a reach of two steps or more is shown. */
+function stepWaitsFor(): string | undefined {
+  const shown = shownNow()
+  if (!shown) return REACH_FIRST
+  return shown.steps > 1 ? undefined : TWO_STEPS_FIRST
+}
+
+/** The reading is asked again: the drawing may have changed since the reach was shown. */
+function showStep(by: StepWay): void {
+  const shown = shownNow()
+  const reach = shown && reachOf(currentDoc(), shown.shape, shown.way)
+  if (reach) show(reach, stepBeside(stepsOf(reach), shown.upTo, by === 'on' ? 1 : -1))
 }
 
 function reachCommand(way: ReachWay, keywords: string): CommandDef {
@@ -87,9 +129,24 @@ function reachCommand(way: ReachWay, keywords: string): CommandDef {
   }
 }
 
+function stepCommand(by: StepWay, keywords: string): CommandDef {
+  return {
+    id: STEP[by],
+    title: STEP_TITLE[by],
+    group: 'View',
+    keys: STEP_KEYS[by],
+    keywords,
+    run: () => showStep(by),
+    enabled: () => stepWaitsFor() === undefined,
+    meta: { unavailable: stepWaitsFor },
+  }
+}
+
 export function threatReachCommands(): CommandDef[] {
   return [
     reachCommand('from', 'reach reachable downstream holds how deep trust boundary'),
     reachCommand('to', 'reach reachable upstream entry who reaches trust boundary'),
+    stepCommand('on', 'reach deeper further next'),
+    stepCommand('back', 'reach nearer back previous'),
   ]
 }

@@ -84,7 +84,7 @@ const SPOILED: Readonly<Record<string, (doc: ArchDocument) => void>> = {
   'it opens from a saved copy with no repair': (doc) => {
     shape(doc, 'ci').size.width = -10
   },
-  'every shape is a concept of the catalogue': (doc) => {
+  'every shape is a concept of the catalogue, or a zone that only frames shapes': (doc) => {
     delete shape(doc, 'ci').concept
   },
   'there is nothing to fix': (doc) => {
@@ -141,5 +141,78 @@ describe('each standard', () => {
     expect(standard.problems(doc)).toEqual([])
     SPOILED[name](doc)
     expect(standard.problems(doc).length).toBeGreaterThan(0)
+  })
+})
+
+/* ------------------------------------------------------------------ the one shape that needs no concept */
+
+describe('a zone that only frames shapes', () => {
+  const standard = ALL.find((one) => one.name === 'every shape is a concept of the catalogue, or a zone that only frames shapes') as Standard
+  /** The example with such a zone: the frame round what its agents load on demand, with a connector that ends at it. */
+  const WITH_FRAME = 'ai-software-factory'
+  const frame = (doc: ArchDocument): NodeItem => shape(doc, 'extensions')
+  const SAID = ['n_extensions is no concept of the catalogue.']
+
+  it('needs no concept of the catalogue: the frame of the AI software factory is one', () => {
+    const doc = load(WITH_FRAME)
+    expect([frame(doc).kind, frame(doc).concept]).toEqual(['zone', undefined])
+    expect(standard.problems(doc)).toEqual([])
+  })
+
+  const OTHERS: Record<string, (doc: ArchDocument) => void> = {
+    'a box': (doc) => {
+      frame(doc).kind = 'box'
+    },
+    'a zone that holds nothing': (doc) => {
+      frame(doc).position.x += 5000
+    },
+    'a zone at which a flow ends': (doc) => {
+      doc.edges.e_always_on_to_extensions.factory = { role: 'flow' }
+    },
+    'a zone with a part in a run': (doc) => {
+      frame(doc).factory = { role: 'work' }
+    },
+  }
+
+  it.each(Object.keys(OTHERS))('lets nothing else pass with no concept: %s', (other) => {
+    const doc = load(WITH_FRAME)
+    OTHERS[other](doc)
+    expect(standard.problems(doc)).toEqual(SAID)
+  })
+})
+
+/* ------------------------------------------------------------------ the one shape that may be turned */
+
+describe('a boundary drawn as a line', () => {
+  const standard = ALL.find((one) => one.name === 'its shapes and bends are on the grid') as Standard
+  /** The example with such a line lying across: between the payments and the payment provider. */
+  const WITH_LINE = 'ride-request'
+  const line = (doc: ArchDocument): NodeItem => shape(doc, 'outside')
+
+  it('may lie across, by a quarter turn: the ride request has one', () => {
+    const doc = load(WITH_LINE)
+    expect([line(doc).concept, line(doc).rotation]).toEqual(['threat-trust-line', 90])
+    expect(standard.problems(doc)).toEqual([])
+  })
+
+  const OTHERS: Record<string, (doc: ArchDocument) => string> = {
+    'the line turned by another angle': (doc) => {
+      line(doc).rotation = 45
+      return 'n_outside'
+    },
+    'the line lifted': (doc) => {
+      line(doc).lift = 20
+      return 'n_outside'
+    },
+    'another shape turned a quarter': (doc) => {
+      shape(doc, 'provider').rotation = 90
+      return 'n_provider'
+    },
+  }
+
+  it.each(Object.keys(OTHERS))('lets nothing else pass: %s', (other) => {
+    const doc = load(WITH_LINE)
+    const spoiled = OTHERS[other](doc)
+    expect(standard.problems(doc)).toEqual([`${spoiled} is turned or lifted.`])
   })
 })

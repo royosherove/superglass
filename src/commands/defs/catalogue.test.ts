@@ -153,7 +153,8 @@ describe('speed with the whole catalogue', () => {
     // in a new tab", "Go to an open diagram") and "Put in…" one, and with them the sheet has 180.
     // 195 since a shape's options open on Enter.
     // 200 since "Add a loop" has a key.
-    expect(rows).toBeLessThan(200)
+    // 202 since the reach of a shape is stepped through by two keys.
+    expect(rows).toBeLessThan(202)
     expect(sections.flatMap((s) => s.rows).some((row) => row.key.startsWith('insert.concept.'))).toBe(false)
   })
 })

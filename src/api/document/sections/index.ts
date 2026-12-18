@@ -8,6 +8,7 @@ import { layersSection } from './layers'
 import { madeSection } from './made'
 import { scenariosSection } from './scenarios'
 import { shortSection } from './short'
+import { threatsSection } from './threats'
 import { titleSection } from './title'
 
 /** One section of the document: what a person calls it (the dialog's tick box), and the blocks it writes; none: it is left out. */
@@ -27,6 +28,7 @@ export const SECTIONS: readonly SectionWriter[] = [
   { id: 'glance', name: 'At a glance', write: glanceSection },
   { id: 'layers', name: 'Layer by layer', write: layersSection },
   { id: 'inside', name: 'Diagrams inside', write: insideSection },
+  { id: 'threats', name: 'Threat model', write: threatsSection },
   { id: 'scenarios', name: 'Scenarios', write: scenariosSection },
   { id: 'check', name: 'What the check found', write: checkSection },
   { id: 'decisions', name: 'Decisions', write: decisionsSection },

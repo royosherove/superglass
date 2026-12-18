@@ -12,6 +12,7 @@ import { dataUrlType, fitInside, isImageDataUrl, resolvePageBackground, shownDia
 import type { HeroImage, PageBackground, Rect } from './flat/deck'
 import { bytesToBase64, cutOf, dataUrlBytes, FONT_CUTS, loadLabelFonts, woffToSfnt } from './flat/fonts'
 import type { FontCut } from './flat/fonts'
+import { withKeyLabels } from './flat/key'
 import { withLayoutStandIns } from './flat/layoutless'
 import { collectFadedArtPictures, pdfPictures } from './flat/pictures'
 import { loadCanvasFonts, rasteriseLabel } from './flat/raster'
@@ -182,19 +183,22 @@ export async function registerFont(pdf: jsPDF): Promise<PdfFont> {
 
 /* --------------------------------------------------------------------- text */
 
-/** Replaces the characters the PDF's font cannot draw with labels as pictures, or failing that with "?". */
-function fitLabelsToFont(flat: FlatDiagram, font: PdfFont): FlatDiagram {
+/** A label as the PDF can draw it: as it is where the font covers its text, else as a picture, or with a question mark for each character that the font has not. */
+function fitLabel<L extends FlatLabel | null>(label: L, font: PdfFont): L {
   const legible = (text: string) =>
     Array.from(text)
       .map((ch) => (font.covers(ch) ? ch : '?'))
       .join('')
-  const fit = (label: FlatLabel | null): FlatLabel | null => {
-    // Words in the monospace font always go in as a picture: the PDF carries the label font alone.
-    if (!label || (label.font !== 'mono' && font.covers(label.text))) return label
-    const raster = rasteriseLabel(label)
-    if (raster) return { ...label, raster }
-    return { ...label, text: legible(label.text), lines: label.lines.map(legible) }
-  }
+  // Words in the monospace font always go in as a picture: the PDF carries the label font alone.
+  if (!label || (label.font !== 'mono' && font.covers(label.text))) return label
+  const raster = rasteriseLabel(label)
+  if (raster) return { ...label, raster }
+  return { ...label, text: legible(label.text), lines: label.lines.map(legible) }
+}
+
+/** Replaces the characters the PDF's font cannot draw with labels as pictures, or failing that with "?". */
+function fitLabelsToFont(flat: FlatDiagram, font: PdfFont): FlatDiagram {
+  const fit = (label: FlatLabel | null): FlatLabel | null => fitLabel(label, font)
   return {
     ...flat,
     layers: flat.layers.map((layer) => ({
@@ -624,8 +628,10 @@ class NotConverted extends Error {
  */
 async function drawDiagram(page: Page, flat: FlatDiagram, scale: number, svg2pdf: Svg2Pdf, links: ReadonlyMap<ID, number>): Promise<void> {
   // The page is already painted; the artwork itself is drawn without a background.
+  // The key of a page is made for that page (a layer, a part): its texts are fitted here, where the page is drawn.
+  const states = flat.states && withKeyLabels(flat.states, (label) => fitLabel(label, page.font))
   const { svg } = renderFlatSvg(
-    { ...flat, background: null },
+    { ...flat, ...(states && { states }), background: null },
     { measuredText: { measure: page.measure, fontFamily: page.font.family, styled: !page.font.familyPerCut }, ungroupedOpacity: true, artPictures: page.artPictures },
   )
   const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml')
@@ -754,7 +760,7 @@ async function pdfOf(doc: ArchDocument, opts: PdfOptions, allAsPixels: boolean, 
   const layerIds = Array.isArray(opts.layerIds) ? opts.layerIds : undefined
   const modelsInHand = await modelPictures(doc)
   const flatOf = (diagram: ArchDocument, main: boolean) =>
-    buildFlatDiagram(diagram, { layerIds: main ? layerIds : undefined, shownNodeIds: main ? opts.shownNodeIds : null, background, modelPictures: modelsInHand })
+    buildFlatDiagram(diagram, { layerIds: main ? layerIds : undefined, shownNodeIds: main ? opts.shownNodeIds : null, background, states: true, modelPictures: modelsInHand })
   const sections = collectSections(doc, title, flatOf, opts.includeSubDiagrams !== false)
   const pdf = newPdfDocument(JsPdf, width, height)
   pdf.setProperties({ title: xmlSafe(title), subject: 'Architecture diagram', creator: NAME.display })
@@ -775,7 +781,7 @@ async function pdfOf(doc: ArchDocument, opts: PdfOptions, allAsPixels: boolean, 
   const texts = sections.flatMap((section) => [
     section.title,
     section.name,
-    ...section.flat.layers.flatMap((l) => [l.name, ...l.shapes.map((s) => s.label?.text ?? ''), ...l.connectors.map((c) => c.label?.text ?? ''), ...l.homeLoops.flatMap((h) => (h.labels ?? []).map((label) => label.text))]),
+    ...section.flat.layers.flatMap((l) => [l.name, ...l.shapes.flatMap((s) => [s.label?.text ?? '', ...(s.marks ?? []).map((mark) => mark.word)]), ...l.connectors.map((c) => c.label?.text ?? ''), ...l.homeLoops.flatMap((h) => (h.labels ?? []).map((label) => label.text))]),
   ])
   const mono = sections.some((section) => section.flat.layers.some((layer) => layer.shapes.some((shape) => shape.label?.font === 'mono')))
   if (mono || texts.some((text) => !font.covers(text))) await loadCanvasFonts(mono)

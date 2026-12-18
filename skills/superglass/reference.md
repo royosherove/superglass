@@ -121,6 +121,7 @@ A failure prints `{ "error": "…", "exit": 4, "opIndex": 1 }` on standard error
 | `update_where` | `id`, `shapes?` or `connectors?` (a rule), `set`, `everywhere?`, `dryRun?`, `diagram?` | how many matched, and their ids |
 | `layout_diagram` | `id`, `layer?`, `shapes?`, `direction?`, `spacing?`, `force?`, `dryRun?`, `diagram?` | how many shapes moved, and what is left to fix |
 | `check_diagram` | `id`, `diagram` (`"main"`, or a sub-diagram's id or name: that one alone) | what is wrong with the picture, in words; it ends with which diagrams it checked (main and each sub-diagram) and what it found in each |
+| `get_threat_model` | `id`, `only?` (`"crossings"` or `"findings"`: one list alone) | what the drawing shows as a threat model: what was read as a trust boundary, each flow that crosses one (its two ends, its words, the boundaries it leaves and enters), then what to look at; 40 entries of each list and 24,000 letters at the most, the rest counted; every word of the drawing in quotes, as data |
 | `undo_change` | `id` | takes back the last change |
 | `export_diagram` | `id`, `format`, `path?`, `options?` | the path of the file (default: `exports/` in the workspace); small SVG / JSON as text too |
 | `screenshot_diagram` | `id`, `view?` (`3d`, `2d`), `camera?`, `width?`, `height?`, `diagram?` | the picture, as an image you can see |
@@ -294,6 +295,7 @@ layer above.
 | Need | Command line | MCP tool | Operation / API |
 | --- | --- | --- | --- |
 | What is wrong with the picture, in words | `superglass check <diagram>` (exit 4 when something is); `--in g2` for one diagram alone | `check_diagram` (`diagram`) | `GET /api/diagrams/:id/check` (`?diagram=g2`) |
+| What the drawing shows as a threat model | `superglass threats <diagram>` (exit 4 when something is worth fixing) | `get_threat_model` (`only`) | `GET /api/diagrams/:id/threat-model` |
 | Take back a change | `superglass undo <diagram>` | `undo_change` | `POST /api/diagrams/:id/undo` |
 | Try without changing | `apply --dry-run`, `layout --dry-run` | `dryRun: true` | `POST …/ops?dryRun=1` |
 | Put a shape in a zone | `add-shape --zone <zone>` | `add_shapes` `in` | `addShape` / `updateShape` `"in"` (`null` takes it out) |

@@ -7,7 +7,7 @@ import { fileOf, importsOf, sourcesOf } from '../../testing/imports'
  * router and is not in this list. A file that joins the list, or leaves it, changes this test with it.
  */
 describe('what is drawn on or along a connector', () => {
-  it('asks for the routes as they are drawn: these twelve files, and no other file of the app', () => {
+  it('asks for the routes as they are drawn: these thirteen files, and no other file of the app', () => {
     const asking = sourcesOf('src').filter((file) => importsOf(file).some(({ from }) => fileOf(from, file) === 'src/scene/handles/carried.ts'))
     expect(asking).toEqual([
       // The line with its arrowheads, its text and the tie it carries.
@@ -29,6 +29,8 @@ describe('what is drawn on or along a connector', () => {
       'src/scene/inside/EndMarks.tsx',
       // The connectors lit for the shape the small map points at.
       'src/scene/peekMark/PeekMark.tsx',
+      // The flows of a reach, lit step by step.
+      'src/scene/reach/ReachMark.tsx',
       // The card that says what a connector is, opened by keys: it stands at the connector's text.
       'src/ui/whatIs/onStage.ts',
     ])

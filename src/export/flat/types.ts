@@ -1,4 +1,5 @@
 import type { Artwork } from '../../art'
+import type { WornMark } from '../../cornerMark/worn'
 import type { StillEnds } from '../../freehand/run'
 import type { LoopLogic } from '../../model/loopLogic'
 import type { ArrowHead, Color, DashStyle, ID, ShapeDash, ShapeFont, ShapeKind, Vec3 } from '../../model/types'
@@ -30,6 +31,36 @@ export interface FlatDiagram {
   bounds: FlatBounds
   /** The included layers, bottom to top. */
   layers: FlatLayer[]
+  /** The key of the states that the page shows (./key.ts). Absent where the page carries none. */
+  states?: FlatKey
+}
+
+/** One row of the key of the states: the mark of a state, and beside it the state and how many shapes of the page have it. */
+export interface FlatKeyRow {
+  /** The state as the first shape of the page that has it writes it. */
+  word: string
+  count: number
+  /** The mark, back to front: the `plate`, then the `form` on it. */
+  parts: FlatPart[]
+  label: FlatLabel
+}
+
+/**
+ * The key of the states that a page shows: its title, a row for each state and, where the page shows more
+ * states than the key has rows, a line that says how many more. It lies under the drawing at the left, inside
+ * the bounds of the page, and no pen draws it by hand.
+ */
+export interface FlatKey {
+  /** The box of the key, in plan coordinates. */
+  x: number
+  y: number
+  width: number
+  height: number
+  /** The room that the page keeps free between the key and its right and its lower edge. */
+  margin: number
+  title: FlatLabel
+  rows: FlatKeyRow[]
+  more?: FlatLabel
 }
 
 export interface FlatLayer {
@@ -161,6 +192,19 @@ export interface FlatInside {
   parts: FlatPart[]
 }
 
+/**
+ * A small mark that a shape wears at a corner (src/cornerMark): the mark of its state, a light round plate with
+ * the form of the state in ink on it, at the shape's bottom left.
+ */
+export interface FlatMark extends WornMark {
+  /** Centre and radius of the mark, in the shape's local coordinates. */
+  x: number
+  y: number
+  radius: number
+  /** The mark, back to front: the `plate`, then the `form` on it. It turns with the shape. */
+  parts: FlatPart[]
+}
+
 export interface FlatShape {
   id: ID
   kind: ShapeKind
@@ -177,7 +221,7 @@ export interface FlatShape {
   width: number
   height: number
   /**
-   * Degrees, clockwise on the page. Parts, picture, artwork and the mark of a diagram inside turn with the shape;
+   * Degrees, clockwise on the page. Parts, picture, artwork, the mark of a diagram inside and the marks at its corners turn with the shape;
    * its name stays level (`label`). Always 0 for a symbol that stands upright (a cylinder's can, a standing figure).
    */
   rotation: number
@@ -208,6 +252,8 @@ export interface FlatShape {
   label: FlatLabel | null
   /** Set when the shape has a diagram inside (`node.explodesTo` names an existing sub-diagram). */
   inside: FlatInside | null
+  /** The marks the shape wears at its corners (the mark of its state). Absent where it wears none. */
+  marks?: FlatMark[]
 }
 
 /**

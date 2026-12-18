@@ -385,6 +385,15 @@ describe('obstructedConnectors', () => {
     expect(obstructedConnectors(d.build())).toEqual([])
   })
 
+  it('lets a connector cross a boundary that is drawn as a line', () => {
+    const d = diagram()
+    d.shape('base', 'a', { at: [0, 0] })
+    d.shape('base', 'line', { concept: 'threat-trust-line', at: [300, 0] })
+    d.shape('base', 'b', { at: [600, 0] })
+    d.link('a', 'b', { from: 'e', to: 'w' })
+    expect(obstructedConnectors(d.build())).toEqual([])
+  })
+
   it('checks whatever route it is given, such as the one the router drew', () => {
     const d = diagram()
     d.shape('base', 'a', { at: [0, 0] })

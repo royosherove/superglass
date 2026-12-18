@@ -1,6 +1,8 @@
 import { flattenToRoot, subDiagramsOf } from '../model/diagrams'
 import type { ArchDocument, DiagramContent, ID } from '../model/types'
 import { boundariesOf } from './boundaries'
+import { stepsOf } from './bound'
+import type { Steps } from './bound'
 import type { Boundaries } from './boundaries'
 import { isTreeNode } from './tree'
 
@@ -58,9 +60,9 @@ function passage(levels: readonly ID[], began: number, ended: number): Pick<Flow
   return { move, trust: TRUST_AFTER[move], past: Object.freeze(move === 'falls' ? between.reverse() : between) }
 }
 
-/** The boundaries and the flows of one diagram. */
-export function readingOf(content: Diagram): Reading {
-  const boundaries = boundariesOf(content)
+/** The boundaries and the flows of one diagram. The steps are counted, and past their bound the reading throws `NotRead`. */
+export function readingOf(content: Diagram, steps: Steps = stepsOf()): Reading {
+  const boundaries = boundariesOf(content, steps)
   // A layer that holds no shape is no level.
   const held = new Set(Object.values(content.nodes).map((shape) => shape.layerId))
   const levels = content.layers.map((layer) => layer.id).filter((layer) => held.has(layer))
@@ -91,8 +93,11 @@ export function readingOf(content: Diagram): Reading {
   return { boundaries, flows }
 }
 
-/** The reading of the main diagram (`diagramId` null), then of each diagram inside a shape, whichever is open. */
-export function readingsOf(doc: ArchDocument): (Reading & { diagramId: ID | null })[] {
+/**
+ * The reading of the main diagram (`diagramId` null), then of each diagram inside a shape, whichever is open.
+ * All of them share one count of steps: a document is read under one bound.
+ */
+export function readingsOf(doc: ArchDocument, steps: Steps = stepsOf()): (Reading & { diagramId: ID | null })[] {
   const flat = flattenToRoot(doc)
-  return [{ diagramId: null, ...readingOf(flat) }, ...Object.entries(subDiagramsOf(flat)).map(([diagramId, inner]) => ({ diagramId, ...readingOf(inner) }))]
+  return [{ diagramId: null, ...readingOf(flat, steps) }, ...Object.entries(subDiagramsOf(flat)).map(([diagramId, inner]) => ({ diagramId, ...readingOf(inner, steps) }))]
 }

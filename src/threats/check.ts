@@ -1,16 +1,21 @@
-import { sayShape } from '../api/labelSaid'
 import { flattenToRoot, subDiagramsOf } from '../model/diagrams'
 import type { ArchDocument, DiagramContent, ID } from '../model/types'
+import { crossingSaid } from './crossingSaid'
+import type { CrossingFlow } from './crossingSaid'
+import { stepsOf } from './bound'
+import type { Steps } from './bound'
 import { readingsOf } from './crossings'
 import type { Reading } from './crossings'
 import { crossingRows } from './rules/crossing'
 import { skipsRows } from './rules/skips'
 import { storeRows } from './rules/store'
+import { named } from './text'
 
 /**
- * The list of what a threat model shows: what was read as a trust boundary, and one row for each thing that
- * the drawing shows and a person may want to look at. Pure: read from the drawing alone. A row says what the
- * drawing shows, never what a system does.
+ * The list of what a threat model shows: what was read as a trust boundary, the flows that cross one, and one
+ * row for each thing that the drawing shows and a person may want to look at. Pure: read from the drawing
+ * alone. A row says what the drawing shows, never what a system does. A drawing whose reading passes its bound
+ * has no list: `NotRead` is thrown (src/threats/bound.ts).
  */
 
 export interface ThreatRow {
@@ -24,10 +29,14 @@ export interface ThreatRow {
   sentence: string
   /** The diagram the row was read in: null for the main one. */
   diagramId: ID | null
-  /** The connectors the row is about, in the order of the file. */
+  /** The connectors the row is about, in the order of the file: `ROWS_BOUND` at the most. */
   flows: readonly ID[]
-  /** The trust boundaries the row is about, in the order its first flow meets them. */
+  /** The trust boundaries the row is about, in the order its first flow meets them: `ROWS_BOUND` at the most. */
   boundaries: readonly ID[]
+  /** How many more connectors the row is about; only where `flows` does not list them all. */
+  flowsUnlisted?: number
+  /** How many more trust boundaries the row is about; only where `boundaries` does not list them all. */
+  boundariesUnlisted?: number
 }
 
 /** One diagram of a document as a rule reads it. */
@@ -40,22 +49,42 @@ export interface Drawing {
 export interface ThreatCheck {
   /** What was read, over the main diagram and every diagram inside a shape. */
   read: {
-    /** Each trust boundary as a sentence names it, a diagram after the other, the outermost first. */
+    /** Each trust boundary as a sentence names it, a diagram after the other, the outermost first: `ROWS_BOUND` at the most. */
     boundaries: readonly string[]
+    /** How many more trust boundaries were read; only where `boundaries` does not list them all. */
+    boundariesUnlisted?: number
     /** The shapes that are no trust boundary. */
     shapes: number
     flows: number
     /** The flows that cross a trust boundary. */
     crossing: number
   }
+  /** The flows that cross a trust boundary, a diagram after the other, each in the order of the file: `ROWS_BOUND` at the most, and `read.crossing` counts them all. */
+  crossings: readonly CrossingFlow[]
   /** What is worth fixing, then the ideas: `ROWS_BOUND` rows at the most. */
   rows: readonly ThreatRow[]
   /** How many rows stand past the bound and are not in `rows`. */
   unlisted: number
 }
 
-/** The most rows of one list. */
+/** The most entries of each list: the rows, the flows that cross, the boundaries that were read, the flows and the boundaries of one row. */
 export const ROWS_BOUND = 100
+
+/** How many entries of a list stand past the bound, under the name given; nothing where the list is whole, so that a short list is answered as it always was. */
+function unlistedOf<Name extends string>(name: Name, all: number): Partial<Record<Name, number>> {
+  return all > ROWS_BOUND ? ({ [name]: all - ROWS_BOUND } as Partial<Record<Name, number>>) : {}
+}
+
+/** A row with its two lists cut to the bound and the rest of each counted. */
+function bounded(row: ThreatRow): ThreatRow {
+  return {
+    ...row,
+    flows: row.flows.slice(0, ROWS_BOUND),
+    boundaries: row.boundaries.slice(0, ROWS_BOUND),
+    ...unlistedOf('flowsUnlisted', row.flows.length),
+    ...unlistedOf('boundariesUnlisted', row.boundaries.length),
+  }
+}
 
 /** Every rule of the list, in the order in which the rows of one diagram are listed. */
 const RULES: readonly ((drawing: Drawing) => ThreatRow[])[] = [crossingRows, skipsRows, storeRows]
@@ -64,19 +93,32 @@ const LEVELS: readonly ThreatRow['level'][] = ['warning', 'hint']
 
 const sum = (drawings: readonly Drawing[], count: (drawing: Drawing) => number): number => drawings.reduce((total, drawing) => total + count(drawing), 0)
 
-export function checkThreatModel(doc: ArchDocument): ThreatCheck {
+/** The diagrams of a document as the rules read them, the main one first: one reading, under one count of steps. */
+export function drawingsOf(doc: ArchDocument, steps: Steps = stepsOf()): (Drawing & { content: DiagramContent })[] {
   const flat = flattenToRoot(doc)
-  const drawings = readingsOf(doc).map(({ diagramId, ...reading }): Drawing => ({ diagramId, content: diagramId === null ? flat : subDiagramsOf(flat)[diagramId], reading }))
+  return readingsOf(doc, steps).map(({ diagramId, ...reading }) => ({ diagramId, content: diagramId === null ? flat : subDiagramsOf(flat)[diagramId], reading }))
+}
+
+export function checkThreatModel(doc: ArchDocument): ThreatCheck {
+  return checkOf(drawingsOf(doc))
+}
+
+/** The list of what the diagrams of one reading show. */
+export function checkOf(drawings: readonly Drawing[]): ThreatCheck {
   const found = drawings.flatMap((drawing) => RULES.flatMap((rule) => rule(drawing)))
   const rows = LEVELS.flatMap((level) => found.filter((row) => row.level === level))
+  const crossing = drawings.flatMap((drawing) => drawing.reading.flows.filter((flow) => flow.crosses.length > 0).map((flow) => ({ drawing, flow })))
+  const boundaries = drawings.flatMap(({ content, reading }) => reading.boundaries.all.map((boundary) => content.nodes[boundary]))
   return {
     read: {
-      boundaries: drawings.flatMap(({ content, reading }) => reading.boundaries.all.map((boundary) => sayShape(content.nodes[boundary]))),
-      shapes: sum(drawings, ({ content, reading }) => Object.keys(content.nodes).length - reading.boundaries.all.length),
+      boundaries: boundaries.slice(0, ROWS_BOUND).map((boundary) => named(boundary.label, boundary.id)),
+      ...unlistedOf('boundariesUnlisted', boundaries.length),
+      shapes: sum(drawings, ({ content }) => Object.keys(content.nodes).length) - boundaries.length,
       flows: sum(drawings, ({ reading }) => reading.flows.length),
-      crossing: sum(drawings, ({ reading }) => reading.flows.filter((flow) => flow.crosses.length > 0).length),
+      crossing: crossing.length,
     },
-    rows: rows.slice(0, ROWS_BOUND),
+    crossings: crossing.slice(0, ROWS_BOUND).map(({ drawing, flow }) => crossingSaid(drawing, flow)),
+    rows: rows.slice(0, ROWS_BOUND).map(bounded),
     unlisted: Math.max(0, rows.length - ROWS_BOUND),
   }
 }

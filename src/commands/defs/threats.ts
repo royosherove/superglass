@@ -1,6 +1,7 @@
 import type { DiagramContent, ID } from '../../model/types'
 import { useUI } from '../../store/uiStore'
 import { isBoundary } from '../../threats/boundaries'
+import { readOrNot } from '../../threats/bound'
 import { readingOf } from '../../threats/crossings'
 import { currentDoc, toast } from '../context'
 import type { CommandDef } from '../meta'
@@ -51,13 +52,15 @@ function hasBoundary(): boolean {
 
 /** The selection is let go with the view, so that one press of Escape ends it: Escape lets go of a selection first. */
 function showCrossings(): void {
-  const { edgeIds, nodeIds, counts } = crossingsOf(currentDoc())
+  const crossings = readOrNot(() => crossingsOf(currentDoc()))
   const ui = useUI.getState()
-  if (edgeIds.length === 0) {
+  // A drawing that was not read has nothing to show, as one that no flow crosses.
+  if ('notRead' in crossings || crossings.read.edgeIds.length === 0) {
     ui.setStandOut(null)
-    toast(crossingsSay(counts))
+    toast('notRead' in crossings ? crossings.notRead : crossingsSay(crossings.read.counts))
     return
   }
+  const { edgeIds, nodeIds, counts } = crossings.read
   ui.clearSelection()
   ui.setStandOut({ nodeIds, edgeIds })
   sayWhileItStandsOut(crossingsSay(counts))

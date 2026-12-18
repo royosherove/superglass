@@ -229,6 +229,8 @@ describe('sample registry', () => {
       'threats-in-layers',
       'threats-by-trust',
       'attack-tree',
+      'data-flows',
+      'ride-request',
       'c4-three-levels',
       'c4-deployment',
       'c4-in-layers',
@@ -284,13 +286,13 @@ describe('sample registry', () => {
     expect(loadSample(FIRST_RUN_SAMPLE)).not.toBeNull()
   })
 
-  it('says how an example opens where the stage it finds would say little: the reference, the delivery workflow in layers, the one station, the failed event, the threats in layers, the bike share in layers and what production sends back in 3D, each on its saved view of the whole, and the eight flat bike share drawings and the four examples of loop engineering in the flat view; the flat delivery workflow opens in the flat view too; the ticket line and the page line, each the drawing of a factory folder, open in 3D, where the stage frames their four sheets; the trust levels on storeys open in 3D from the side', () => {
+  it('says how an example opens where the stage it finds would say little: the reference, the delivery workflow in layers, the one station, the failed event, the threats in layers, the bike share in layers and what production sends back in 3D, each on its saved view of the whole, and the ten flat bike share drawings and the four examples of loop engineering in the flat view; the flat delivery workflow opens in the flat view too; the ticket line and the page line, each the drawing of a factory folder, open in 3D, where the stage frames their four sheets; the trust levels on storeys open in 3D from the side', () => {
     for (const id of [FIRST_RUN_SAMPLE, 'workflow-3d', 'abstract-one-station', 'when-an-event-fails', 'threats-in-layers', 'c4-in-layers', 'from-production']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '3d', view: 'Overview' })
-    for (const id of ['dev-workflow', 'bike-share-at-night', 'release-in-steps', 'threats-and-fixes', 'attack-tree', 'c4-three-levels', 'c4-deployment', 'one-server-to-two-regions', 'stations-on-the-network', 'five-loops', 'inner-loop', 'failed-run', 'review-by-risk']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '2d' })
+    for (const id of ['dev-workflow', 'bike-share-at-night', 'release-in-steps', 'threats-and-fixes', 'attack-tree', 'data-flows', 'ride-request', 'c4-three-levels', 'c4-deployment', 'one-server-to-two-regions', 'stations-on-the-network', 'five-loops', 'inner-loop', 'failed-run', 'review-by-risk']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '2d' })
     expect(SAMPLES.find((s) => s.id === 'threats-by-trust')?.opens).toEqual({ mode: '3d', view: 'From the side' })
     // The drawing of a factory folder is its reader's and has no saved view: the stage frames it.
     for (const id of ['open-factory-ticket-line', 'open-factory-page-line']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '3d' })
-    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'workflow-3d', 'dev-workflow', 'abstract-one-station', 'open-factory-ticket-line', 'open-factory-page-line', 'bike-share-at-night', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'threats-in-layers', 'threats-by-trust', 'attack-tree', 'c4-three-levels', 'c4-deployment', 'c4-in-layers', 'one-server-to-two-regions', 'stations-on-the-network', 'five-loops', 'inner-loop', 'failed-run', 'review-by-risk', 'from-production'])
+    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'workflow-3d', 'dev-workflow', 'abstract-one-station', 'open-factory-ticket-line', 'open-factory-page-line', 'bike-share-at-night', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'threats-in-layers', 'threats-by-trust', 'attack-tree', 'data-flows', 'ride-request', 'c4-three-levels', 'c4-deployment', 'c4-in-layers', 'one-server-to-two-regions', 'stations-on-the-network', 'five-loops', 'inner-loop', 'failed-run', 'review-by-risk', 'from-production'])
     // A view an example opens on is one its document has, by that name.
     for (const sample of SAMPLES) {
       if (sample.opens?.view === undefined) continue
@@ -610,7 +612,8 @@ describe.each(TIDY)('diagram $title, is tidy', ({ sample, diagramId, theme }) =>
     for (const node of nodesOf(doc)) {
       expect(offGrid(node.position.x, 20), `${node.id} x`).toBe(0)
       expect(offGrid(node.position.z, 20), `${node.id} z`).toBe(0)
-      expect(node.rotation).toBe(0)
+      // A boundary drawn as a line may lie across, by a quarter turn; nothing else is turned.
+      expect(node.concept === 'threat-trust-line' ? [0, 90] : [0], `${node.id} turned`).toContain(node.rotation)
       expect(node.lift).toBe(0)
       minX = Math.min(minX, node.position.x - node.size.width / 2)
       maxX = Math.max(maxX, node.position.x + node.size.width / 2)
@@ -1757,13 +1760,16 @@ describe('ai-software-factory', () => {
     expect(doc.settings.background).toBe(backgroundColor('blueprint'))
   })
 
-  it('builds every shape from a concept of the software-factory pack', () => {
+  it('builds every shape from a concept of the software-factory pack, but for the frame round what agents load on demand, which is a plain zone', () => {
     const general = new Set(['Flow', 'Architecture'])
     for (const node of nodesOf(doc)) {
+      if (node.id === 'n_extensions') {
+        expect([node.kind, node.concept]).toEqual(['zone', undefined])
+        continue
+      }
       const concept = conceptById(node.concept)
       expect(concept, node.id).toBeDefined()
-      // The one general-purpose concept is the boundary around what agents load on demand.
-      if (node.id !== 'n_extensions') expect(general.has(concept!.group), `${node.id} is from the factory pack`).toBe(false)
+      expect(general.has(concept!.group), `${node.id} is from the factory pack`).toBe(false)
     }
   })
 
@@ -1803,11 +1809,11 @@ describe('ai-software-factory', () => {
     }
   })
 
-  it('has models behind a gateway, memory, knowledge and what agents load on the third layer', () => {
-    expect(conceptsOn('Models and context').sort()).toEqual([
+  it('has models behind a gateway, memory, knowledge and what agents load on the third layer, in a frame that is a plain zone', () => {
+    expect(onLayer(doc, 'Models and context').filter((n) => n.concept === undefined).map((n) => [n.kind, n.label])).toEqual([['zone', 'Loaded on demand']])
+    expect(conceptsOn('Models and context').filter((concept) => concept !== undefined).sort()).toEqual([
       'aws-context',
       'bedrock',
-      'boundary',
       'file-context',
       'inference-endpoint',
       'kiro-power',

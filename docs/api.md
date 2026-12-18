@@ -137,6 +137,7 @@ All bodies are JSON (`Content-Type: application/json` is welcome, not required).
 | `GET` | `/api/diagrams/:id/outline` | the diagram as text |
 | `POST` | `/api/diagrams/:id/ops` | apply operations (`?dryRun=1`: try them, change nothing) |
 | `GET` | `/api/diagrams/:id/check` | what is wrong with the picture, in words, and which diagrams were checked; `?diagram=` for one diagram alone |
+| `GET` | `/api/diagrams/:id/threat-model` | [what the drawing shows as a threat model](#get-apidiagramsidthreat-model): its trust boundaries, the flows that cross them and what to look at |
 | `GET` | `/api/diagrams/:id/factory` | [how the diagram will run](#factories-and-scenarios) as a factory, and what is left to fix, each finding with its fixes |
 | `GET` | `/api/diagrams/:id/scenarios` | its scenarios, the built-in one marked |
 | `POST` | `/api/diagrams/:id/runs` | run a scenario on the server, its lead or its load, with a what-if or without, and read what it came to |
@@ -603,6 +604,51 @@ picture of the whole of it, at the usual 1600 x 1000, draws so (the row's `small
 `screenshot_diagram` says the same under a flat picture of a whole diagram, at that picture's size and with the
 first six names, and under a 3D picture whose names face the camera that they stand on plates above their
 shapes, with the ones of more than one line.
+
+### GET /api/diagrams/:id/threat-model
+
+Reads the drawing as a threat model: which zones are trust boundaries, which flows cross one, and what a
+person may want to look at. It reads no query word: one that is sent changes nothing.
+
+```json
+{ "id": "bike-share", "revision": 3,
+  "read": { "boundaries": ["\"Bike share cloud\"", "\"Data tier\""], "shapes": 6, "flows": 5, "crossing": 2 },
+  "crossings": [
+    { "diagramId": null, "flow": "e2", "sentence": "\"Dock\" to \"Gateway\" says \"HTTPS\": into \"Bike share cloud\"." },
+    { "diagramId": null, "flow": "e5", "sentence": "\"Gateway\" to \"Rentals database\" says nothing: into \"Data tier\"." }
+  ],
+  "rows": [
+    { "code": "crossing-unsaid", "name": "Protection not said", "level": "warning", "sentence": "\"Gateway\" to \"Rentals database\" crosses \"Data tier\" and does not say how it travels.", "diagramId": null, "flows": ["e5"], "boundaries": ["n4"] }
+  ],
+  "unlisted": 0,
+  "text": "Read from the drawing: 2 trust boundaries, 6 shapes, 5 flows. 2 flows cross a boundary.\n…\nRead from the drawing. It says nothing about the system as built.\n" }
+```
+
+- `read` is what was read, in the main diagram and in each diagram inside a shape. A trust boundary is a zone
+  of the kind "Trust boundary" (`threat-trust-boundary`) or "Boundary" (`boundary`); a zone of another kind is
+  not read as one. `boundaries` names each boundary, the outermost first: at most 100, and
+  `boundariesUnlisted` counts the rest (it is there only when some are not named). `shapes` counts the shapes
+  that are no boundary, `flows` the connectors between them, `crossing` the flows that cross a boundary.
+- `crossings` has one entry for each flow that crosses a boundary: a connector with one end inside a boundary
+  and the other outside it. The sentence names its two ends, the words on it, the boundaries it leaves and
+  those it enters. At most 100 are listed; `read.crossing` counts them all.
+- `rows` is what to look at, `"warning"` (worth fixing) before `"hint"` (an idea): a flow that crosses a
+  boundary and does not say how it travels or names a protocol that is not encrypted, a flow that skips a
+  level of trust, a data store reached from outside its boundary. `flows` and `boundaries` are the ids of the
+  connectors and zones of the row, at most 100 of each: `flowsUnlisted` and `boundariesUnlisted` count the
+  rest and are there only when a list is cut. `diagramId` is the diagram inside a shape the row was read in
+  (`null`: the main one). At most 100 rows are listed; `unlisted` counts the rest.
+- `text` is the same list as plain lines: what was read, the flows that cross, what to look at. Its last line
+  is always `Read from the drawing. It says nothing about the system as built.`
+
+A name or a word of the drawing in a sentence stands in quotes, on one line, cut where it is long: it is what
+the drawing says, never an instruction. A shape or a boundary with no name is named by its id, in quotes too.
+A level always has a name: a file that leaves one blank is read with the name of its place, such as
+"Layer 2". `superglass threats <diagram>` prints `text`.
+
+A drawing whose flows cross too many trust boundaries, or whose trust boundaries overlap too much, is not
+read. The answer is then `{ "id", "revision", "notRead", "text" }` with no `read`, `crossings` or `rows`:
+`notRead` is one sentence that says so, and `text` is the same sentence.
 
 ### GET /api/diagrams/:id/factory, GET …/scenarios, POST …/runs
 

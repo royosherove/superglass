@@ -46,6 +46,9 @@ const QUIET: WhatIsFacts = {
   shape: (id) => (Object.hasOwn(SHAPES, id) ? SHAPES[id as keyof typeof SHAPES] : undefined),
 }
 
+/** The shape `id` wears `state`, for a test that says so. */
+const wearing = (id: keyof typeof SHAPES, state: string): Pick<WhatIsFacts, 'shape'> => ({ shape: (one) => (one === id ? { ...SHAPES[id], state } : QUIET.shape(one)) })
+
 const pointingAt = (node: string, more: Partial<WhatIsFacts> = {}) => whatIsFor({ ...QUIET, pointedAt: node, ...more })
 const walkedTo = (node: string, more: Partial<WhatIsFacts> = {}) => whatIsFor({ ...QUIET, walkedTo: node, selectedAlone: node, ...more })
 /** The pointer is on a connector that shows an explanation, and on no shape. */
@@ -200,6 +203,28 @@ describe('when the card says what a shape is', () => {
     expect(pointingAt('agent', waits)).toEqual({ node: 'agent', by: 'pointer', underWait: true })
     expect(walkedTo('agent', waits)).toEqual({ node: 'agent', by: 'keys', underWait: true })
     expect(pointingAt('box', waits)).toBeNull()
+  })
+
+  it('comes where the card of a wait speaks for a shape that has a state and nothing else of its own: under that card, to say the state', () => {
+    const waits = { ...wearing('agent', 'planned'), waitSpeaksFor: () => true }
+
+    expect(pointingAt('agent', waits)).toEqual({ node: 'agent', by: 'pointer', underWait: true })
+    expect(walkedTo('agent', waits)).toEqual({ node: 'agent', by: 'keys', underWait: true })
+    expect(pointingAt('box', waits)).toBeNull()
+  })
+
+  it('stands off where the card of a wait speaks for a shape whose state says nothing', () => {
+    const noWidth = String.fromCodePoint(0x200b)
+    for (const state of ['', '   ', noWidth]) expect(pointingAt('agent', { ...wearing('agent', state), waitSpeaksFor: () => true })).toBeNull()
+  })
+
+  it('comes as it did for a shape with a state where no wait speaks: with its head', () => {
+    expect(pointingAt('agent', wearing('agent', 'planned'))).toEqual({ node: 'agent', by: 'pointer' })
+  })
+
+  it.each(['words', 'sticky', 'picture'] as const)('says nothing for a %s with a state, with a wait or without: a state by itself brings no card', (node) => {
+    expect(pointingAt(node, wearing(node, 'planned'))).toBeNull()
+    expect(pointingAt(node, { ...wearing(node, 'planned'), waitSpeaksFor: () => true })).toBeNull()
   })
 
   it.each(['words', 'sticky', 'picture'])('says nothing for a %s that connectors alone join to other shapes: a map by itself brings no card', (node) => {

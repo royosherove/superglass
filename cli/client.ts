@@ -9,6 +9,7 @@ import { variableValue, variableWritten } from '../src/api/variables.mjs'
 import { headersSaying, isHealthName, sentHeader } from '../src/api/wire.mjs'
 import type { ArchDocument } from '../src/model/types'
 import { NAME } from '../src/name.mjs'
+import type { ThreatModelTold } from '../src/threats/told'
 import { EXPORT_FORMATS, isExportFormat } from '../server'
 import type { DiagramInfo, ExportedFile, ExportRequestOptions } from '../server'
 import type { ListedCopy } from '../server/linkedCopies'
@@ -260,6 +261,9 @@ export type DiagramFactory = FactoryReport & { id: string; revision: number }
 
 /** The same where a part was asked ("only", "scenario"): the text, and as data the parts the text holds. */
 export type DiagramFactoryPart = FactoryPart & { id: string; revision: number }
+
+/** What `GET /api/diagrams/:id/threat-model` answers. */
+export type DiagramThreatModel = ThreatModelTold & { id: string; revision: number }
 
 /** What `GET /api/diagrams/:id/scenarios` answers. */
 export interface DiagramScenarios {
@@ -538,6 +542,11 @@ export class ArchClient {
   /** The scenarios of a diagram, its own first, then the built-in ones. */
   scenarios(id: string): Promise<DiagramScenarios> {
     return this.json<DiagramScenarios>('GET', `${ArchClient.at(id)}/scenarios`)
+  }
+
+  /** What a diagram shows as a threat model: what was read as a trust boundary, the flows that cross one and what to look at. */
+  threatModel(id: string): Promise<DiagramThreatModel> {
+    return this.json<DiagramThreatModel>('GET', `${ArchClient.at(id)}/threat-model`)
   }
 
   /**

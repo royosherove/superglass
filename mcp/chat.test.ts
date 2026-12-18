@@ -75,8 +75,8 @@ const descriptionOf = (tools: Tools, name: string): string => tools.find((tool) 
 const written = (text: string): number => JSON.stringify(text).length - 2
 
 describe('without --chat', () => {
-  it('the server is what it was: 34 tools and its instructions', () => {
-    expect(all).toHaveLength(34)
+  it('the server is what it was: 35 tools and its instructions', () => {
+    expect(all).toHaveLength(35)
     expect(outside.getInstructions()).toBe(INSTRUCTIONS)
   })
 

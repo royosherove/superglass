@@ -1,9 +1,9 @@
-import { quoted, sayShape } from '../../api/labelSaid'
+import { quoted } from '../../api/labelSaid'
 import type { ID } from '../../model/types'
 import type { Drawing, ThreatRow } from '../check'
 import type { Flow } from '../crossings'
 import { travelSaid } from '../protocols'
-import { listed } from '../text'
+import { listed, named } from '../text'
 
 /**
  * The rule of a flow that crosses a trust boundary: what its words say of how it travels. No words, a protocol
@@ -44,7 +44,7 @@ function rowKey(fault: Fault, flow: Flow): string {
 }
 
 export function crossingRows({ diagramId, content, reading }: Drawing): ThreatRow[] {
-  const name = (shape: ID): string => sayShape(content.nodes[shape])
+  const name = (shape: ID): string => named(content.nodes[shape].label, shape)
   // In the order of the file: a row stands where its first flow does.
   const joined = new Map<string, { fault: Fault; flows: Flow[] }>()
   for (const flow of reading.flows) {

@@ -565,6 +565,8 @@ export function describeToolCall(name: string, input: unknown): Activity {
       return { line: 'Asked what you are looking at', kind: 'read' }
     case 'check_diagram':
       return { line: 'Checked the picture', kind: 'read' }
+    case 'get_threat_model':
+      return { line: 'Read the diagram as a threat model', kind: 'read' }
     case 'screenshot_diagram':
       return { line: `Looked at the diagram${args.view === '2d' ? ' from above' : ' in 3D'}${typeof args.layer === 'string' ? `, layer ${brief(args.layer, 30)}` : ''}`, kind: 'read' }
     case 'get_message_pictures':

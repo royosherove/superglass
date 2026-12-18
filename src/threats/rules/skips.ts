@@ -1,8 +1,7 @@
-import { quoted, sayShape } from '../../api/labelSaid'
 import type { ID } from '../../model/types'
 import type { Drawing, ThreatRow } from '../check'
 import type { Flow } from '../crossings'
-import { listed } from '../text'
+import { listed, named } from '../text'
 
 /**
  * The rule of a flow that skips a level of trust: it crosses a trust boundary and its two ends stand on levels
@@ -17,11 +16,8 @@ const KIND = { code: 'level-skipped', name: 'Skips a level', level: 'warning' } 
 
 export function skipsRows({ diagramId, content, reading }: Drawing): ThreatRow[] {
   const names = new Map(content.layers.map((layer) => [layer.id, layer.name]))
-  /** A level as a sentence names it: the name of its layer, or its id where the layer has no name. */
-  const level = (layer: ID): string => {
-    const name = names.get(layer) ?? ''
-    return name.trim() ? quoted(name) : layer
-  }
+  const level = (layer: ID): string => named(names.get(layer) ?? '', layer)
+  const shape = (id: ID): string => named(content.nodes[id].label, id)
   // In the order of the file: a row stands where its first flow does.
   const joined = new Map<string, Flow[]>()
   for (const flow of reading.flows) {
@@ -34,7 +30,7 @@ export function skipsRows({ diagramId, content, reading }: Drawing): ThreatRow[]
   return [...joined.values()].map((flows) => {
     const [first] = flows
     const { source, target } = content.edges[first.connector]
-    const subject = flows.length > 1 ? `${flows.length} flows go` : `${sayShape(content.nodes[source.nodeId])} to ${sayShape(content.nodes[target.nodeId])} goes`
+    const subject = flows.length > 1 ? `${flows.length} flows go` : `${shape(source.nodeId)} to ${shape(target.nodeId)} goes`
     return {
       ...KIND,
       sentence: `${subject} from ${level(first.from)} straight to ${level(first.to)}, past ${listed(first.past.map(level), LEVELS_NAMED)}.`,

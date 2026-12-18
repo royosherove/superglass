@@ -118,7 +118,10 @@ describe('the reading answers what the rule says, asked of every pair', () => {
       const doc = scattered(seed, tidy)
       const rule = byTheRule(doc)
       const { boundaries, flows } = readingOf(doc)
-      for (const id of Object.keys(doc.nodes)) if (boundaries.around(id).join() !== rule.around(id).join()) differs.push(`${seed}: round ${id}`)
+      for (const id of Object.keys(doc.nodes)) {
+        if (boundaries.around(id).join() !== rule.around(id).join()) differs.push(`${seed}: round ${id}`)
+        if (boundaries.innermost(id) !== rule.around(id).at(-1)) differs.push(`${seed}: next inside ${id}`)
+      }
       for (const flow of flows) {
         const { source, target } = doc.edges[flow.connector]
         const said = flow.crosses.map((crossing) => `${crossing.way} ${crossing.boundary}`)

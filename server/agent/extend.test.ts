@@ -134,7 +134,7 @@ describe('what the agent is told', () => {
     expect(at).toBeGreaterThan(lines.indexOf('How you work'))
     expect(at).toBeLessThan(lines.indexOf('Drawing well'))
     for (const tool of EXTENSION_TOOLS) expect(CHAT_TOOLS).toContain(tool)
-    expect(CHAT_TOOLS).toHaveLength(32)
+    expect(CHAT_TOOLS).toHaveLength(33)
     expect(DENIED_TOOLS).toEqual(['export_diagram', 'delete_diagram', 'open_in_browser', 'send_live_events'])
   })
 

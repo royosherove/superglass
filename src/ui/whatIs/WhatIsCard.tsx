@@ -48,7 +48,7 @@ import { useDotsWordsOf } from '../../scene/interaction'
 import { shapeName } from '../wrap/words'
 import { WHAT_IS_OPEN } from './commands'
 import { cornerOfOneCard } from './corner'
-import { connectorName, factsNow, headOf, stateSaid } from './facts'
+import { connectorName, factsNow, headOf } from './facts'
 import { cardStands, handCameFrom, handsNow, letGoOfPointed, lookAgainUnderPointer, movedUnderPointer, onHands, restedElsewhere, restStillAhead } from './hands'
 import { InsideRow } from './InsideRow'
 import { aroundOnScreen, asBox, cardSizes, connectorOnScreen, inCornersOnScreen, leastOf, shapeOnScreen, stageOnScreen, widestInCorner } from './onStage'
@@ -58,6 +58,7 @@ import { givenWay, standsStill, steadyPlace } from './place'
 import type { Nearness, PlaceOrder, Seen } from './place'
 import { ProductSays } from './ProductSays'
 import { PRESSED, stageButtons, wheelIsTheStages } from './stageButtons'
+import { stateSaid } from './stateWords'
 import { productOf, sameAt, showsPicture, whatIsFor } from './when'
 import type { ConnectorAt, PictureFacts, ShapeAt, WhatIsAt, WhatIsItem } from './when'
 import './whatIs.css'
@@ -495,7 +496,7 @@ function Card({ at }: { at: ShapeAt }) {
  * chose that in Settings (`useCardPlace`). While someone presents it is as large as a caption. A shape that is a named product says, in the
  * place of that sentence, what the product is in two sentences and links to its maker's page
  * (./ProductSays.tsx). A shape that has a state says it on a line of its own under that
- * (`stateSaid` of ./facts.ts), and the open card says it too. A shape that holds a diagram inside shows a
+ * (`stateSaid` of ./stateWords.ts), and the open card says it too. A shape that holds a diagram inside shows a
  * row for it in its card, with a small picture
  * of it where `showsPicture` says so (./when.ts), and a click on that row goes inside (./InsideRow.tsx). A shape
  * that shows an explanation says the person's own words under

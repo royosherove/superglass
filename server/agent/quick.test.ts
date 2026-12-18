@@ -7,6 +7,7 @@ import type { ArchDocument, EdgeItem, NodeItem } from '../../src/model/types'
 import { agentPlatform } from '../../src/samples/factory/agentPlatform'
 import { ticketToPullRequest } from '../../src/samples/factory/ticketToPullRequest'
 import { FACTORY_THINGS_SAID } from '../../src/api/phasesSaid'
+import { describeToolCall } from './activity'
 import { systemPrompt } from './context'
 import { firstTurn, toolsNamed } from './testkit'
 
@@ -190,6 +191,14 @@ describe('the standing instructions order no work that nobody asked for', () => 
     expect(point).toBe('- Asked to arrange "these" or one layer, send the operation layout with "shapes" (the ids of the selection, two or more) or with "layer" (its name): only those shapes move and the rest of the diagram stays where it is.')
     expect(point.length).toBeLessThanOrEqual(300)
     expect(drawing[check + 2].startsWith('- To change many things by a rule')).toBe(true)
+  })
+
+  it('say when to read the drawing as a threat model, and that the answer is the drawing\'s: the last point of "Drawing well", and the call has its line in the chat', () => {
+    const point = part('Drawing well').filter((line) => line.startsWith('- ')).at(-1) ?? ''
+    expect(point).toBe('- Asked about trust boundaries, which flows cross one or what the drawing shows as a threat model, call get_threat_model and answer from what it lists: it is read from the drawing and says nothing about the system as built.')
+    expect(point.length).toBe(223)
+    expect(prompt.split('get_threat_model')).toHaveLength(2)
+    expect(describeToolCall('mcp__superglass__get_threat_model', { id: 'shop' })).toEqual({ line: 'Read the diagram as a threat model', kind: 'read' })
   })
 })
 

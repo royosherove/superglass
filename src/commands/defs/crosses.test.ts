@@ -6,7 +6,10 @@ import { threatsAndFixes } from '../../samples/bikeShare/threats'
 import { buildContextMenu } from '../../scene/overlay/contextMenu'
 import { everyRow, idOutline, rowsUnder } from '../../scene/overlay/menuTestkit'
 import { MORE } from '../../scene/overlay/shapeMenuWords'
+import { NOT_READ } from '../../threats/bound'
 import { readingOf } from '../../threats/crossings'
+import { knot } from '../../threats/largeDrawings'
+import { lineIn } from '../../threats/linesTesting'
 import { made } from '../../threats/testing'
 import type { Made } from '../../threats/testing'
 import { commandUnavailable } from '../meta'
@@ -14,7 +17,7 @@ import { paletteRows } from '../palette/model'
 import type { PaletteItem } from '../palette/model'
 import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
 import { flowsAcross } from './crosses'
-import { CROSSING, crossingSays, leftOutSays, ONE_ZONE_FIRST, TITLE } from './crossesWords'
+import { CROSSING, crossingSays, leftOutSays, lineCrossingSays, ONE_BOUNDARY_FIRST, TITLE } from './crossesWords'
 import { registerAllCommands } from './index'
 import { resetApp, select, toasts, ui } from './testkit'
 
@@ -138,6 +141,16 @@ describe('the sentence that counts them', () => {
     expect(crossingSays(hostile, 999, 999).length).toBeLessThanOrEqual(120)
   })
 
+  it('counts the flows that cross a line by their two ways, for a line has no inside', () => {
+    expect(lineCrossingSays('Boundary', 3, 2)).toBe('5 flows cross “Boundary”: 3 one way, 2 the other.')
+    expect(lineCrossingSays('Boundary', 1, 1)).toBe('2 flows cross “Boundary”: 1 one way, 1 the other.')
+    expect(lineCrossingSays('Boundary', 3, 0)).toBe('3 flows cross “Boundary”, all the same way.')
+    expect(lineCrossingSays('Boundary', 1, 0)).toBe('1 flow crosses “Boundary”.')
+    expect(lineCrossingSays('Boundary', 0, 0)).toBe('No flow crosses “Boundary”.')
+    expect(lineCrossingSays('', 2, 0)).toBe('2 flows cross this boundary, all the same way.')
+    expect(lineCrossingSays(`A${'x'.repeat(200)}”`, 999, 999).length).toBeLessThanOrEqual(120)
+  })
+
   it('says after it how many could not be selected, and nothing where all were', () => {
     expect(leftOutSays(7, 7)).toBe('')
     expect(leftOutSays(0, 0)).toBe('')
@@ -181,7 +194,7 @@ describe('the command “Select the flows that cross this boundary”', () => {
     for (const [what, nodeIds, edgeIds, can] of cases) {
       select(nodeIds, edgeIds)
       expect(isEnabled(command), what).toBe(can)
-      if (!can) expect(commandUnavailable(CROSSING), what).toBe(ONE_ZONE_FIRST)
+      if (!can) expect(commandUnavailable(CROSSING), what).toBe(ONE_BOUNDARY_FIRST)
     }
   })
 
@@ -193,6 +206,14 @@ describe('the command “Select the flows that cross this boundary”', () => {
       expect(ui().selection, String(concept)).toEqual({ nodeIds: [], edgeIds: [...CLOUD.in, ...CLOUD.out] })
       expect(toasts(), String(concept)).toEqual(['5 flows cross “cloud”: 3 go in, 2 come out.'])
     }
+  })
+
+  it('says a drawing whose reading passes its bound in the one sentence, and leaves the zone selected', () => {
+    resetApp(knot(1_217))
+    select(['n0'])
+    runCommand(CROSSING)
+    expect(ui().selection).toEqual({ nodeIds: ['n0'], edgeIds: [] })
+    expect(toasts()).toEqual([NOT_READ])
   })
 
   it('leaves the zone selected where no flow crosses it, and says so', () => {
@@ -244,5 +265,97 @@ describe('the command “Select the flows that cross this boundary”', () => {
         .filter((row): row is PaletteItem => row.type === 'command')
         .map((row) => row.command.id)
     for (const words of ['flows that cross', 'cross this boundary', 'crossing', 'trust boundary']) expect(found(words), words).toContain(CROSSING)
+  })
+})
+
+/**
+ * Three hops in a row with a boundary line between each two: a request from the rider to the gateway and on to
+ * the rentals, and the two answers back.
+ */
+function hops(): Made {
+  const d = made(['ground', 'top'])
+  d.shape('rider', 'ground', 0, 0)
+  d.shape('gateway', 'ground', 300, 0)
+  d.shape('rentals', 'ground', 600, 0)
+  lineIn(d, 'edge', 'ground', 150, 0)
+  lineIn(d, 'inner', 'ground', 450, 0)
+  d.flow('rider', 'gateway')
+  d.flow('gateway', 'rentals')
+  d.flow('rentals', 'gateway')
+  d.flow('gateway', 'rider')
+  d.flow('rider', 'rentals')
+  return d
+}
+
+describe('the command over a trust boundary drawn as a line', () => {
+  beforeAll(() => registerAllCommands())
+
+  it('can run with exactly one boundary line selected and nothing else, and says what it waits for otherwise', () => {
+    resetApp(hops().doc)
+    const command = getCommand(CROSSING)!
+    expect(ONE_BOUNDARY_FIRST).toBe('Select one zone or one boundary line first')
+    const cases: [string, string[], string[], boolean][] = [
+      ['a boundary line', ['edge'], [], true],
+      ['two boundary lines', ['edge', 'inner'], [], false],
+      ['a line and a shape', ['edge', 'rider'], [], false],
+      ['a line and a connector', ['edge'], ['rider>gateway'], false],
+      ['a shape that is no line', ['gateway'], [], false],
+    ]
+    for (const [what, nodeIds, edgeIds, can] of cases) {
+      select(nodeIds, edgeIds)
+      expect(isEnabled(command), what).toBe(can)
+      if (!can) expect(commandUnavailable(CROSSING), what).toBe(ONE_BOUNDARY_FIRST)
+    }
+  })
+
+  it('selects the flows whose two ends stand on the two sides of the line and counts their two ways', () => {
+    resetApp(hops().doc)
+    select(['edge'])
+    runCommand(CROSSING)
+    expect(ui().selection).toEqual({ nodeIds: [], edgeIds: ['rider>gateway', 'gateway>rider', 'rider>rentals'] })
+    expect(toasts()).toEqual(['3 flows cross “edge”: 2 one way, 1 the other.'])
+  })
+
+  it('leaves the line selected where no flow crosses it, and says so', () => {
+    const d = hops()
+    lineIn(d, 'apart', 'ground', 5000, 0)
+    resetApp(d.doc)
+    select(['apart'])
+    runCommand(CROSSING)
+    expect(ui().selection).toEqual({ nodeIds: ['apart'], edgeIds: [] })
+    expect(toasts()).toEqual(['No flow crosses “apart”.'])
+  })
+
+  it('counts every flow and selects those that can be reached, and says how many it left', () => {
+    const d = hops()
+    d.shape('auditor', 'top', 600, 0)
+    d.flow('auditor', 'rider')
+    resetApp(d.doc)
+    ui().setFocusLayers(['ground'])
+    select(['inner'])
+    runCommand(CROSSING)
+    expect(ui().selection).toEqual({ nodeIds: [], edgeIds: ['gateway>rentals', 'rentals>gateway', 'rider>rentals'] })
+    expect(toasts()).toEqual(['4 flows cross “inner”: 2 one way, 2 the other. 1 of them is hidden, dimmed or locked, so not selected.'])
+  })
+
+  it('stands under “More” in the right-click menu of one boundary line, first', () => {
+    resetApp(hops().doc)
+    select(['inner'])
+    const ofLine = buildContextMenu({ type: 'node', id: 'inner' }, { x: 400, y: 300 })
+    expect(idOutline(rowsUnder(ofLine, MORE)).slice(0, 2)).toEqual([CROSSING, '-'])
+    everyRow(ofLine)
+      .find((item) => item.id === CROSSING)
+      ?.onSelect?.()
+    expect(ui().selection.edgeIds).toEqual(['gateway>rentals', 'rentals>gateway', 'rider>rentals'])
+  })
+
+  it('is found in the list of commands by the words a person has for a line', () => {
+    resetApp(hops().doc)
+    select(['edge'])
+    const found = (query: string) =>
+      paletteRows(allCommands(), query)
+        .filter((row): row is PaletteItem => row.type === 'command')
+        .map((row) => row.command.id)
+    for (const words of ['cross this boundary', 'boundary line', 'cross line', 'divider']) expect(found(words), words).toContain(CROSSING)
   })
 })

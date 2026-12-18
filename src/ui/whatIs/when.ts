@@ -3,6 +3,7 @@ import type { ProductFacts } from '../../model/productFacts'
 import { kindSentence } from '../../model/shapeWords'
 import type { ID, NodeItem } from '../../model/types'
 import type { Facts as ModelFacts } from '../../scene/miniature/when'
+import { stateSaid } from './stateWords'
 
 /**
  * When the card that says what a shape is shows, and for which shape. The card is there for showing a
@@ -61,7 +62,7 @@ export interface WhatIsFacts {
   /** True for a shape whose card ends in a map of its neighbours: one that a connector joins to another shape, or that the doorway of the open diagram leads to. */
   hasMap: (node: ID) => boolean
   /** A shape of the drawing on the stage, by its id. */
-  shape: (id: ID) => Pick<NodeItem, 'concept' | 'kind'> | undefined
+  shape: (id: ID) => Pick<NodeItem, 'concept' | 'kind' | 'state'> | undefined
 }
 
 /** The shape the card is for, and the hand that asked: the pointer that rests on it, or the keys that walked to it. */
@@ -131,6 +132,12 @@ function showsItsOwn(facts: Pick<WhatIsFacts, 'holdsDiagram' | 'explains' | 'sha
   return facts.holdsDiagram(shape.node) || facts.explains(shape) || productOf(facts.shape(shape.node)) !== undefined
 }
 
+/** True for a shape whose card says a state (`stateSaid`). */
+function saysState(facts: Pick<WhatIsFacts, 'shape'>, node: ID): boolean {
+  const shape = facts.shape(node)
+  return shape !== undefined && stateSaid(shape) !== ''
+}
+
 /**
  * True for an item that has something to say: a shape of a kind that has a sentence, in both interfaces (a
  * text, a sticky note and a picture have none), a shape that holds a diagram inside, a shape that
@@ -157,12 +164,12 @@ export function saysSomething(facts: Pick<WhatIsFacts, 'factory' | 'shape' | 'ho
  * shapes it joins and holds a person's words, none of which a wait says;
  * where it speaks for a shape the kind's sentence is said once, by that card,
  * and this one comes for what the shape has of its own alone (`underWait`): a diagram inside, a person's own
- * words, what a named product is, a map of its neighbours. A hover shows everything its item has.
+ * words, what a named product is, a map of its neighbours, its state. A hover shows everything its item has.
  */
 export function whatIsFor(facts: WhatIsFacts): WhatIsAt | null {
   if (facts.capturing || facts.moving || facts.layerOpen || facts.typing || facts.armed || facts.dragging) return null
   const at = byKeys(facts) ?? (facts.inBreakMarkReach || facts.onModel ? null : byPointer(facts))
   if (!at || !saysSomething(facts, at)) return null
   if ('connector' in at || !facts.waitSpeaksFor(at.node)) return at
-  return showsItsOwn(facts, at) || facts.hasMap(at.node) ? { ...at, underWait: true } : null
+  return showsItsOwn(facts, at) || facts.hasMap(at.node) || saysState(facts, at.node) ? { ...at, underWait: true } : null
 }

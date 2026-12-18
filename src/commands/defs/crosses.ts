@@ -1,17 +1,20 @@
 import type { DiagramContent, ID, NodeItem } from '../../model/types'
 import { useUI } from '../../store/uiStore'
 import { BOUNDARY_CONCEPTS, isBoundary } from '../../threats/boundaries'
+import { readOrNot } from '../../threats/bound'
 import { readingOf } from '../../threats/crossings'
 import type { Crossing } from '../../threats/crossings'
 import { currentDoc, reachableEdges, toast } from '../context'
 import type { CommandDef } from '../meta'
-import { CROSSING, crossingSays, leftOutSays, ONE_ZONE_FIRST, TITLE } from './crossesWords'
+import { flowsOverLine, isBoundaryLine } from '../../threats/lines'
+import { CROSSING, crossingSays, leftOutSays, lineCrossingSays, ONE_BOUNDARY_FIRST, TITLE } from './crossesWords'
 
 /**
  * "Select the flows that cross this boundary": with one zone selected, every connector that has exactly one of
- * its two ends in the zone is selected, and one sentence counts them. Which flows cross is the answer of the
- * one reading of trust boundaries (src/threats), so the count is the same flat and with each boundary on a
- * layer of its own, and the same as every other place that counts a crossing.
+ * its two ends in the zone is selected, and one sentence counts them. With one trust boundary that is drawn as
+ * a line selected, the connectors whose two ends stand on its two sides. Which flows cross is the answer of
+ * the one reading of trust boundaries (src/threats), so the count is the same flat and with each boundary on
+ * a layer of its own, and the same as every other place that counts a crossing.
  */
 
 type Diagram = Pick<DiagramContent, 'nodes' | 'edges' | 'layers'>
@@ -38,26 +41,39 @@ export function flowsAcross(content: Diagram, zone: ID): Record<Crossing['way'],
   return across
 }
 
-/** The zone that is selected with nothing else. Cheap on purpose: it is asked on every change of the interface. */
-function zoneAlone(): NodeItem | undefined {
+/** The zone or the boundary line that is selected with nothing else. Cheap on purpose: it is asked on every change of the interface. */
+function boundaryAlone(): NodeItem | undefined {
   const { nodeIds, edgeIds } = useUI.getState().selection
   if (nodeIds.length !== 1 || edgeIds.length > 0) return undefined
   const { nodes } = currentDoc()
   const only = Object.hasOwn(nodes, nodeIds[0]) ? nodes[nodeIds[0]] : undefined
-  return only?.kind === 'zone' ? only : undefined
+  return only && (only.kind === 'zone' || isBoundaryLine(only)) ? only : undefined
+}
+
+/** The flows that cross a zone or a boundary line, in the order of the file, and the sentence that counts them. */
+function crossingOf(boundary: NodeItem): { flows: ID[]; says: string } {
+  if (isBoundaryLine(boundary)) {
+    const over = flowsOverLine(currentDoc(), boundary.id)
+    const oneWay = over.filter((flow) => flow.from === over[0].from).length
+    return { flows: over.map((flow) => flow.connector), says: lineCrossingSays(boundary.label, oneWay, over.length - oneWay) }
+  }
+  const across = flowsAcross(currentDoc(), boundary.id)
+  return { flows: [...across.in, ...across.out], says: crossingSays(boundary.label, across.in.length, across.out.length) }
 }
 
 /** Every flow is counted; those the keyboard and the pointer can reach are selected (the rule of "Select the connectors of the selected shapes"). */
 function selectCrossing(): void {
-  const zone = zoneAlone()
-  if (!zone) return
-  const across = flowsAcross(currentDoc(), zone.id)
-  const crossing = new Set([...across.in, ...across.out])
+  const boundary = boundaryAlone()
+  if (!boundary) return
+  const crossed = readOrNot(() => crossingOf(boundary))
+  if ('notRead' in crossed) return toast(crossed.notRead)
+  const { flows, says } = crossed.read
+  const crossing = new Set(flows)
   const edgeIds = reachableEdges()
     .filter((edge) => crossing.has(edge.id))
     .map((edge) => edge.id)
   if (edgeIds.length > 0) useUI.getState().select({ edgeIds })
-  toast(crossingSays(zone.label, across.in.length, across.out.length) + leftOutSays(crossing.size, edgeIds.length))
+  toast(says + leftOutSays(crossing.size, edgeIds.length))
 }
 
 export function crossingCommands(): CommandDef[] {
@@ -66,10 +82,10 @@ export function crossingCommands(): CommandDef[] {
       id: CROSSING,
       title: TITLE,
       group: 'Select',
-      keywords: 'crossing trust zone enter leave count connectors arrows lines',
+      keywords: 'crossing trust zone enter leave count connectors arrows lines boundary line divider',
       run: selectCrossing,
-      enabled: () => zoneAlone() !== undefined,
-      meta: { unavailable: ONE_ZONE_FIRST },
+      enabled: () => boundaryAlone() !== undefined,
+      meta: { unavailable: ONE_BOUNDARY_FIRST },
     },
   ]
 }

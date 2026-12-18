@@ -231,9 +231,10 @@ export function aiSoftwareFactory(theme?: string): ArchDocument {
 
   /* -------------------------------------------------- models and context */
 
-  // What every agent loads when it needs it. Only the always-on agent's line is drawn.
+  // What every agent loads when it needs it. Only the always-on agent's line is drawn. A plain zone: the
+  // frame groups what is loaded, and is no boundary of a network, an account or of trust.
   d.shape('models', 'extensions', {
-    concept: 'boundary',
+    kind: 'zone',
     label: 'Loaded on demand',
     at: [COL[1], Z.context],
     size: { width: 700, depth: 220 },

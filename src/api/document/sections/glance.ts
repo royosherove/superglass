@@ -4,6 +4,7 @@ import type { DiagramContent, NodeItem } from '../../../model/types'
 import { nameOf } from '../../../model/unwrap'
 import { drawingNamed } from '../asOf'
 import { wholePicture } from '../pictures'
+import { statesCounted } from '../states'
 import type { Telling } from '../telling'
 import type { DocBlock } from '../types'
 
@@ -33,7 +34,7 @@ function kindLines(shapes: readonly NodeItem[]): string[] {
   return [...said].filter(([, sentence]) => sentence !== '').map(([name, sentence]) => `${name}: ${sentence}`)
 }
 
-/** Section 3, at a glance: the drawing from above, the layers from the top down, and what each kind of shape is. */
+/** Section 3, at a glance: the drawing from above, the layers from the top down, the states of its shapes counted, and what each kind of shape is. */
 export function glanceSection({ doc, graph, inside, wanted, phases }: Telling): DocBlock[] {
   const rows = layerRows(doc)
   if (rows.length === 0) return []
@@ -42,7 +43,10 @@ export function glanceSection({ doc, graph, inside, wanted, phases }: Telling): 
     wholePicture(null, drawingNamed(doc.name, phases), wanted.has('layers') && doc.layers.length > 1),
     { block: 'table', head: ['Layer, from the top down', 'Shapes', 'What stands on it'], rows },
   ]
-  const kinds = kindLines([doc, ...inside.map(({ diagram }) => diagram)].flatMap((content) => inReadingOrder(content)))
+  const shapes = [doc, ...inside.map(({ diagram }) => diagram)].flatMap((content) => inReadingOrder(content))
+  const states = statesCounted(shapes)
+  if (states !== '') blocks.push({ block: 'words', words: states })
+  const kinds = kindLines(shapes)
   if (kinds.length > 0) blocks.push({ block: 'heading', level: 3, words: 'The kinds of shapes in this drawing' }, { block: 'list', items: kinds })
   return blocks
 }

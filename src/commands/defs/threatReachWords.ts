@@ -1,12 +1,29 @@
 import { insideCurlyMarks, oneLine } from '../../model/line'
 import type { ReachWay } from '../../threats/reach'
 import { shortName } from '../../ui/phases/words'
+import { shortcutLabel } from '../registry'
 
-/** The words of the two commands that show the reach of a shape: their ids, their titles and what they say. */
+/** The words of the commands that show the reach of a shape and step through it: their ids, their titles, their keys and what they say. */
 
 export const REACH: Record<ReachWay, string> = { from: 'view.reachFrom', to: 'view.reachTo' }
 
 export const TITLE: Record<ReachWay, string> = { from: 'What can be reached from here', to: 'What can reach this' }
+
+/** One step further, or one back, of the reach that is shown. */
+export type StepWay = 'on' | 'back'
+
+export const STEP: Record<StepWay, string> = { on: 'view.reachStepOn', back: 'view.reachStepBack' }
+
+export const STEP_TITLE: Record<StepWay, string> = { on: 'Show one step more of the reach', back: 'Show one step less of the reach' }
+
+/** The keys that type > and <: no other command has them, and no browser keeps them on a Mac or elsewhere. */
+export const STEP_KEYS: Record<StepWay, string[]> = { on: ['Shift+.'], back: ['Shift+,'] }
+
+/** Under the greyed rows of the two steps, while no reach is shown. */
+export const REACH_FIRST = 'Ask what can be reached from a shape first'
+
+/** Under the greyed rows of the two steps, while the reach that is shown has one step or none. */
+export const TWO_STEPS_FIRST = 'For a reach of two steps or more'
 
 /** Under the greyed rows, while the selection is not one shape alone. */
 export const ONE_SHAPE_FIRST = 'Select one shape first'
@@ -48,13 +65,48 @@ function depthSays(depth: ReachTold['depth']): string {
   return `, ${depth.deeper ? 'down to' : 'not below'} ${named(depth.layer, ROOM.layer, 'a layer without a name')}`
 }
 
+/** The shape asked about, as a sentence of its reach begins. */
+const about = (way: ReachWay, name: string): string => `${way === 'from' ? 'From' : 'To'} ${named(name, ROOM.shape, 'this shape')}`
+
+const stoppedBy = (checks: number): string => (checks > 0 ? ` Stopped by ${counted(checks, 'check')}.` : '')
+
 /**
  * One sentence of a reach: how many shapes in how many steps, how deep, and what stopped it. It says what can
  * be reached along the lines of the drawing, never what a process lets through.
  */
 export function reachSays({ way, name, shapes, steps, checks, depth }: ReachTold): string {
-  const head = `${way === 'from' ? 'From' : 'To'} ${named(name, ROOM.shape, 'this shape')}: `
-  const stopped = checks > 0 ? ` Stopped by ${counted(checks, 'check')}.` : ''
+  const head = `${about(way, name)}: `
+  const stopped = stoppedBy(checks)
   if (shapes === 0) return `${head}${way === 'from' ? 'nothing can be reached' : 'nothing can reach it'} along the lines.${stopped}`
   return `${head}${counted(shapes, 'shape')} in ${counted(steps, 'step')}${depthSays(depth)}.${stopped || ' Nothing on the drawing stops it.'}`
+}
+
+/** What the sentence is told of a reach that is shown up to one of its steps. */
+export interface StepTold {
+  way: ReachWay
+  /** The name of the shape asked about. */
+  name: string
+  /** The step that the reach is shown up to, and how many it has. */
+  step: number
+  steps: number
+  /** How many shapes are reached in those steps, and how many checks were met in them. */
+  shapes: number
+  checks: number
+}
+
+/** One sentence of a reach shown up to a step: which step of how many, and what is reached and what stopped it so far. It names no layer: the reading knows how deep the whole reach gets. */
+export function reachStepSays({ way, name, step, steps, shapes, checks }: StepTold): string {
+  return `${about(way, name)}, step ${step} of ${steps}: ${counted(shapes, 'shape')} so far.${stoppedBy(checks)}`
+}
+
+/**
+ * What follows the sentence of a reach of two steps or more: the keys that step through it, as the registry
+ * has them, each between brackets: a key that ends in a full stop or a comma would read as the sentence's own.
+ * After the whole reach, the key that shows it a step at a time; at a step, both keys. Nothing where a person
+ * has switched the keys off: the two commands are in the list.
+ */
+export function stepsBy(whole: boolean): string {
+  const [on, back] = [shortcutLabel(STEP.on), shortcutLabel(STEP.back)]
+  if (!on || !back) return ''
+  return whole ? ` See it step by step (${on}).` : ` One step on (${on}) or back (${back}).`
 }

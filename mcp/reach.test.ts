@@ -102,9 +102,9 @@ describe('what was there before, by all three doors: a read and a run each of a 
 })
 
 describe('the MCP server\'s own form', () => {
-  it('still lists 34 tools, and set_scenario names the four fields, the rows and the rule of ids', async () => {
+  it('still lists 35 tools, and set_scenario names the four fields, the rows and the rule of ids', async () => {
     const tools = await toolsOfMcp(await freshWorkspace())
-    expect(tools).toHaveLength(34)
+    expect(tools).toHaveLength(35)
     const tool = tools.find((one) => one.name === 'set_scenario')
     const keys = tool?.inputSchema.properties ?? {}
     expect(Object.keys(keys)).toEqual(expect.arrayContaining(['addStep', 'setStep', 'removeSteps', 'removeWhatIf']))

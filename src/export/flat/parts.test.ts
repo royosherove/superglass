@@ -342,6 +342,26 @@ describe('readableParts', () => {
     }
   })
 
+  it('seats the mark of a cut zone\'s state at the bottom left of what is left of it on every part', () => {
+    const doc = grid(12, 1)
+    const zone = createNode({ id: 'zone', layerId: 'x', kind: 'zone', x: 2200, z: 0, size: { width: 4800, depth: 300 }, label: 'Everything' })
+    doc.nodes.zone = { ...zone, layerId: doc.layers[0].id, state: 'planned' }
+    const parts = readableParts(buildFlatDiagram(doc, { states: true }), ROOM, MIN_SCALE)
+    expect(parts.length).toBeGreaterThan(1)
+    for (const part of parts) {
+      const [cut] = shapesOf(part).filter((s) => s.kind === 'zone')
+      expect(cut.marks).toHaveLength(1)
+      const [mark] = cut.marks ?? []
+      expect(mark).toMatchObject({ form: 'planned', says: 'State: planned' })
+      // The mark that a whole zone of the cut frame's size wears, at that frame's own corner.
+      const whole = createNode({ id: 'whole', layerId: 'x', kind: 'zone', size: { width: cut.width, depth: cut.height } })
+      expect(cut.marks).toEqual(buildFlatDiagram(docWith([{ ...whole, state: 'planned' }]), { states: true }).layers[0].shapes[0].marks)
+      expect(mark.x).toBeLessThan(-cut.width / 2 + 2 * mark.radius)
+      expect(mark.y).toBeGreaterThan(cut.height / 2 - 2 * mark.radius)
+      expect(shapeExtent(cut).minX).toBeLessThanOrEqual(cut.cx + mark.x - mark.radius)
+    }
+  })
+
   it('cuts a zone whose line is drawn by hand with an exact line round the cut frame, along the edge of its floor', () => {
     const doc = grid(12, 1)
     doc.settings.shapeTheme = freehandSet()!

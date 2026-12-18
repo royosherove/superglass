@@ -15,6 +15,7 @@ import { DecisionMarks } from './decisions/DecisionMarks'
 import { HereMarker } from './hereMarker/HereMarker'
 import { HoverFlow } from './hoverFlow/HoverFlow'
 import { PeekMark } from './peekMark/PeekMark'
+import { ReachMark } from './reach/ReachMark'
 import { bridge } from './bridge'
 import { pointerIsOverStage } from './pointerOver'
 import { stageContent, useDiagramTransition } from './diagramTransition'
@@ -280,6 +281,7 @@ export function SceneCanvas() {
           <BreakMarks />
           <HereMarker />
           <PeekMark />
+          <ReachMark />
           <HoverFlow />
           <StartEndFlags />
           <ChangeFlags />

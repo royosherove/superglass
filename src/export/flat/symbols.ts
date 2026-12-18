@@ -1,11 +1,17 @@
+import { FORM_GRID, FORMS, PLATE_RADIUS } from '../../cornerMark/forms'
+import type { Form, FormName } from '../../cornerMark/forms'
+import { marksOf } from '../../cornerMark/worn'
+import type { Corner, WornMark } from '../../cornerMark/worn'
 import { cornerRadius, footprintOutline, hexagonInset, outlineExit, parallelogramSkew, personIcon } from '../../geometry/outline'
 import { bodyOutlines } from '../../geometry/shapes3d'
 import { ZONE_LINE_DASH, zoneDashThick, zoneLineDashes, zoneWallThick } from '../../geometry/zoneWall'
+import { INK_DARK, INK_LIGHT } from '../../model/colors'
 import { KINDS } from '../../model/defaults'
 import type { LabelPlacement } from '../../model/defaults'
 import type { ShapeDash, ShapeKind, Vec2 } from '../../model/types'
 import { arc, ellipse, flatten, polygon, roundedRect } from './path'
 import type { PathCommand, Pt } from './path'
+import type { FlatMark, FlatPart } from './types'
 
 /**
  * How each shape kind is drawn flat.
@@ -251,8 +257,8 @@ export interface InsideMark {
   sheets: PathCommand[]
 }
 
-/** Diameter of the mark: this share of the shape's short side, within these limits. */
-const INSIDE_MARK = { share: 0.25, min: 14, max: 20 }
+/** Diameter of a mark at a corner: this share of the shape's short side, within these limits. */
+const MARK_SIZE = { share: 0.25, min: 14, max: 20 }
 
 /**
  * Three stacked sheets seen at an angle: the top one whole, the two below it showing only their front edges.
@@ -276,23 +282,91 @@ function stackedSheets(cx: number, cy: number, halfWidth: number): PathCommand[]
   ])
 }
 
+/** Where a mark sits at a corner of a shape, in the shape's local coordinates. */
+interface MarkSeat {
+  x: number
+  y: number
+  radius: number
+}
+
+/** Toward which side of the shape each corner lies: east and north for the top right, west and south for the bottom left. */
+const TOWARD: Readonly<Record<Corner, { x: 1 | -1; y: 1 | -1 }>> = { 'top-right': { x: 1, y: -1 }, 'bottom-left': { x: -1, y: 1 } }
+
 /**
- * The mark of a shape that has a diagram inside: a small round plate with three stacked sheets on it, at the
- * shape's top-right corner. It sits where the diagonal to that corner leaves the drawn outline (the corner
- * itself for a box, the upper-right edge of a diamond or an ellipse) and hangs over the edge, which keeps it
- * attached to the shape and clear of the label.
+ * The seat of a mark at a corner of a shape: where the diagonal to that corner leaves the drawn outline (the
+ * corner itself for a box, the slanted edge of a diamond or an ellipse), hanging over the edge, which keeps the
+ * mark attached to the shape and clear of the label.
  *
  * `outline` is the drawn outline when the kind alone does not say it: a shape made of artwork has the outline
  * of its artwork (`nodeFootprint`).
  */
-export function insideMark(kind: ShapeKind, width: number, depth: number, outline?: readonly Vec2[]): InsideMark {
-  const radius = Math.max(INSIDE_MARK.min, Math.min(INSIDE_MARK.max, Math.min(width, depth) * INSIDE_MARK.share)) / 2
+function markSeat(kind: ShapeKind, width: number, depth: number, corner: Corner, outline?: readonly Vec2[]): MarkSeat {
+  const radius = Math.max(MARK_SIZE.min, Math.min(MARK_SIZE.max, Math.min(width, depth) * MARK_SIZE.share)) / 2
   // A standing figure is drawn as a pictogram filling its box, not as the round base the 3D figure stands on.
   const drawn = outline ?? (kind === 'actor' ? footprintOutline('box', width, depth) : symbolSilhouette(kind, width, depth))
-  const exit = outlineExit(drawn, width / 2, -depth / 2)
-  const x = exit.x - radius * 0.3
-  const y = exit.z + radius * 0.3
+  const toward = TOWARD[corner]
+  const exit = outlineExit(drawn, (toward.x * width) / 2, (toward.y * depth) / 2)
+  return { x: exit.x - toward.x * radius * 0.3, y: exit.z - toward.y * radius * 0.3, radius }
+}
+
+/**
+ * The mark of a shape that has a diagram inside: a small round plate with three stacked sheets on it, seated
+ * at the shape's top-right corner.
+ */
+export function insideMark(kind: ShapeKind, width: number, depth: number, outline?: readonly Vec2[]): InsideMark {
+  const { x, y, radius } = markSeat(kind, width, depth, 'top-right', outline)
   return { x, y, radius, plate: ellipse(x, y, radius, radius), sheets: stackedSheets(x, y, radius * 0.56) }
+}
+
+/**
+ * Whether a shape of this size has room for the marks it wears: the smallest mark takes no more than half of
+ * its shorter side. A shape with less room is drawn without them.
+ */
+export function roomForMarks(width: number, depth: number): boolean {
+  return Math.min(width, depth) >= 2 * MARK_SIZE.min
+}
+
+/** The marks a shape wears in a file: those of `marksOf`, where the shape as the drawing sizes it has room for them. */
+export function marksWritten(shape: { state?: string; size: { width: number; depth: number } }): WornMark[] {
+  return roomForMarks(shape.size.width, shape.size.depth) ? marksOf(shape) : []
+}
+
+/** A form of the grid as a path: its middle at x, y and the plate under it `radius` wide from there. */
+function formPath(form: Form, x: number, y: number, radius: number): PathCommand[] {
+  const scale = radius / PLATE_RADIUS
+  const middle = FORM_GRID / 2
+  const path: PathCommand[] = []
+  for (const line of form) {
+    let begun = false
+    const to = (px: number, py: number) => {
+      path.push({ op: begun ? 'L' : 'M', x: px, y: py })
+      begun = true
+    }
+    for (const step of line) {
+      if ('radius' in step) {
+        const reach = step.radius * scale
+        const from = (step.from * Math.PI) / 180
+        to(x + reach * Math.cos(from), y + reach * Math.sin(from))
+        path.push(...arc(x, y, reach, reach, from, (step.to * Math.PI) / 180))
+      } else to(x + (step.x - middle) * scale, y + (step.y - middle) * scale)
+    }
+    path.push({ op: 'Z' })
+  }
+  return path
+}
+
+/** A mark as it is painted with its middle at x, y: a light plate and the form in ink on it, in the same two tones on every fill and every page, so that it reads on each of them. */
+export function markParts(form: FormName, x: number, y: number, radius: number): FlatPart[] {
+  return [
+    { role: 'plate', path: ellipse(x, y, radius, radius), fill: INK_LIGHT, stroke: null, strokeWidth: 0, dash: null },
+    { role: 'form', path: formPath(FORMS[form], x, y, radius), fill: INK_DARK, stroke: null, strokeWidth: 0, dash: null },
+  ]
+}
+
+/** A mark a shape wears, seated at its corner of a shape of this kind and size. */
+export function seatedMark(worn: WornMark, kind: ShapeKind, width: number, depth: number, outline?: readonly Vec2[]): FlatMark {
+  const { x, y, radius } = markSeat(kind, width, depth, worn.corner, outline)
+  return { role: worn.role, corner: worn.corner, form: worn.form, word: worn.word, says: worn.says, x, y, radius, parts: markParts(worn.form, x, y, radius) }
 }
 
 export interface LabelBox {

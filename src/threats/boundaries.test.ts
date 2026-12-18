@@ -66,6 +66,12 @@ describe('how trust boundaries nest', () => {
     expect(three.around('constructor')).toEqual([])
   })
 
+  it('names the boundary that a shape or a boundary stands next inside, and none for what stands in none', () => {
+    const three = threeDeep()
+    expect(['in_inner', 'in_middle', 'in_outer', 'inner', 'middle'].map((id) => three.innermost(id))).toEqual(['inner', 'middle', 'outer', 'middle', 'outer'])
+    expect(['outer', 'beside', 'nobody', 'constructor'].map((id) => three.innermost(id))).toEqual([undefined, undefined, undefined, undefined])
+  })
+
   it('inside is read on the plan: a boundary on a lower layer stands inside the one above it', () => {
     const storeys = threeDeep({ outer: 'ground', middle: 'ground', inner: 'low' })
     expect(storeys.around('inner')).toEqual(['outer', 'middle'])

@@ -1,3 +1,4 @@
+import { linesPass } from '../model/crossed'
 import { resolveEdgeFlow, resolveNodeSim } from '../model/defaults'
 import { diagramAsDocument, flattenToRoot, subDiagramsOf } from '../model/diagrams'
 import { footprintBounds } from '../model/geometry'
@@ -295,13 +296,14 @@ export type PlanRoute = (doc: ArchDocument, edge: EdgeItem) => readonly Vec2[] |
 
 /**
  * Connectors whose route passes through a shape other than the two it joins.
- * Zones are not obstacles: a connector has to cross a zone's border to reach what is inside.
+ * A shape that lines pass is no obstacle: a zone, whose border a connector has to cross to reach what is
+ * inside, and a boundary drawn as a line (`linesPass`).
  *
  * `routeOf` says where a connector runs: by default where the data means it to (`plannedRoute`); pass the
  * router's answer to check where it is actually drawn.
  */
 export function obstructedConnectors(doc: ArchDocument, routeOf: PlanRoute = plannedRoute): Obstruction[] {
-  const obstacles = Object.values(doc.nodes).filter((n) => n.kind !== 'zone')
+  const obstacles = Object.values(doc.nodes).filter((n) => !linesPass(n))
   const out: Obstruction[] = []
   for (const edge of Object.values(doc.edges)) {
     const route = routeOf(doc, edge)

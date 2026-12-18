@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+- The design document says the state of a shape after its name, as in "Coding agent (planned)", and counts
+  the states in one line under "At a glance": "States: planned (12), built (5)". Its pictures show the mark of
+  each state and the key "States", as an exported SVG does.
+- A new example under "Security": "A ride request, hop by hop". A process flow diagram: each trust boundary is
+  a dashed line, and a request and its answer cross it as two flows, each with its words. With it, all three
+  kinds of threat model can be opened as examples: an attack tree, a data flow diagram and a process flow
+  diagram. It opens in the flat view.
+- A shape that has a state wears a small mark at its bottom left in an SVG and a PDF: dashes for planned, a
+  dot for built, a dot with a tick for tested, an open ring for open, a dot with a bar for closed, and a square
+  on its point for any other word. A shape smaller than 28 units on a side wears no mark. A small key "States"
+  under the drawing shows each mark with its state and how many shapes have it; a page of one layer lists the
+  states of that layer. Rest the pointer on the mark in an SVG and the viewer says the state. Slides and the
+  stage do not show the mark yet.
+- A pasted shape keeps its state. Copy shapes that have a state (planned, built, or a word of your own) and
+  paste them into the same drawing or another one: each copy has the state of its original.
+- While you look at what a shape can reach in a threat model, the lines of the reach light up in red: thick for
+  the first step, thinner for the second, thinnest after that, with a bar where a check stops it. Press Shift
+  and the full stop (>) to watch the reach go one step at a time, and Shift and the comma (<) to go back a
+  step. Both are in the list of commands, as "Show one step more of the reach" and "Show one step less of the
+  reach".
+- An agent asks what a diagram shows as a threat model with one tool, `get_threat_model`: what was read as a
+  trust boundary, each flow that crosses one with the words on it, and what to look at. `only` gives one of the
+  two lists alone, and each list has 40 entries at the most with a count of the rest. The chat agent of the app
+  has the tool too.
+- A new example under "Security": "A bike share's data flows, with trust boundaries". A data flow diagram
+  with processes, data stores and outside parties inside dashed trust boundaries, marks for assets, controls
+  and threat actors, and three legends. The double circle "Rentals" opens into its own diagram. It opens in
+  the flat view.
+- The design document has a new section, Threat model, for a diagram that has a trust boundary: how many
+  boundaries, shapes and flows were read, each boundary with what is inside it, each flow that crosses a
+  boundary with the words on it, and what to look at. Untick it in the dialog to leave it out. A diagram with
+  no trust boundary gets no such section.
+- Select one Trust boundary line and run "Select the flows that cross this boundary": every connector whose
+  two ends stand on the two sides of the line, within its length, is selected, and a message counts them, for
+  example `5 flows cross “Boundary”: 3 one way, 2 the other.`
+- `superglass threats <diagram>` reads a diagram as a threat model in a terminal: its trust boundaries, each
+  flow that crosses one with the words on it, and what to look at. `GET /api/diagrams/:id/threat-model` answers
+  the same.
 - Right-click a bar or a band of a Sankey and choose Sankey, Colours: Drawing colours, By meaning or One colour.
   By meaning turns every bar grey; a bar that you then colour green or red shows it on the bar alone, not yet
   on its bands. Where the choice replaced colours of your own, it says how many, and Undo takes them back.

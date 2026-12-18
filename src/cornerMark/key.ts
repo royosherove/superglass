@@ -1,6 +1,6 @@
-import { oneLine } from '../model/line'
 import { nameKey } from '../model/shapeFilter'
-import { READY_STATES, STATE_MAX_LENGTH } from '../model/shapeState'
+import { READY_STATES } from '../model/shapeState'
+import { stateSaid } from './said'
 
 /**
  * The key of the states in use: which words the shapes say of where they stand, and how many shapes say each.
@@ -23,16 +23,6 @@ export interface StatesKey {
 /** How many rows a key shows. */
 const MOST_ROWS = 8
 
-/** A state as it is set into other words: one line with no mark that turns the direction of a text, cut where a state ends. */
-function said(state: string): string {
-  let kept = ''
-  for (const mark of oneLine(state)) {
-    if (kept.length + mark.length > STATE_MAX_LENGTH) break
-    kept += mark
-  }
-  return kept
-}
-
 /** Where a word stands among the ready ones; behind them all where it is a word of somebody's own. */
 function readyPlace(key: string): number {
   const place = READY_STATES.findIndex((ready) => ready === key)
@@ -47,7 +37,7 @@ function readyPlace(key: string): number {
 export function statesShown(shapes: Iterable<{ state?: string }>): StatesKey {
   const rows = new Map<string, StateRow>()
   for (const { state } of shapes) {
-    const word = state === undefined ? '' : said(state)
+    const word = state === undefined ? '' : stateSaid(state)
     if (word === '') continue
     const key = nameKey(word)
     const row = rows.get(key)

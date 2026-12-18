@@ -1011,9 +1011,9 @@ describe('a server of its own, for what goes wrong around the scratch folder', (
       expect(told.instructions).toBeUndefined()
     })
 
-    it('with neither the list nor the chat lists the 34 tools of an agent outside the app, none that reaches a chat, and sends its instructions', async () => {
+    it('with neither the list nor the chat lists the 35 tools of an agent outside the app, none that reaches a chat, and sends its instructions', async () => {
       const { tools, instructions } = await started(line.args.slice(0, -4))
-      expect([tools.length, tools.includes('get_message_pictures'), instructions]).toEqual([34, false, INSTRUCTIONS])
+      expect([tools.length, tools.includes('get_message_pictures'), instructions]).toEqual([35, false, INSTRUCTIONS])
     })
 
     it('told an id that is no chat\'s does not start: it ends with 2 and says which option', () => {

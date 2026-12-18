@@ -13,6 +13,7 @@ import type { FontCut } from './flat/fonts'
 import { FREEHAND_ROLE, headByHand, connectorLineByHand } from './flat/freehand'
 import { piecesOf } from './flat/halfShown'
 import { homeLoopHeadPath } from './flat/homeLoops'
+import { keyLabels } from './flat/key'
 import { fmt, polygon, toSvgPath } from './flat/path'
 import { artPictureKey } from './flat/pictures'
 import { shownPicture } from './flat/solid'
@@ -21,7 +22,7 @@ import { shownPicture } from './flat/solid'
 export { picturesCounted, solidPictures } from './flat/solid'
 /** What `SvgOptions.drawnPictures` takes, made in a step that is awaited: asked for where the page itself shows the SVG. */
 export { drawnPictures } from './flat/pictures'
-import type { FlatConnector, FlatDiagram, FlatHomeLoop, FlatInside, FlatLabel, FlatLayer, FlatPart, FlatShape, FlatSign } from './flat/types'
+import type { FlatConnector, FlatDiagram, FlatHomeLoop, FlatInside, FlatKey, FlatLabel, FlatLayer, FlatMark, FlatPart, FlatShape, FlatSign } from './flat/types'
 import { escapeAttribute, escapeText } from './flat/xml'
 import { measureMono, MONO_FONT_FAMILY } from './monoWords'
 import { baselineOf, blockWidth, LABEL_FONT_FAMILY, LABEL_WEIGHT_BOLD, LABEL_WEIGHT_REGULAR, wrapText } from './text'
@@ -37,7 +38,10 @@ import type { TextMeasurer } from './text'
  * import into drawing tools unchanged. A shape made of artwork (`data-kind="art"`) holds the artwork's own
  * elements, in a group that fits them into the shape without stretching them, with its name under it or on it. A shape that has a
  * diagram inside carries a small mark at its top-right corner (a group with `data-inside`), titled with that
- * diagram's name.
+ * diagram's name. A shape that has a state carries the mark of that state at its bottom-left corner (a group
+ * with `data-state`), titled "State:" and the state. A drawing that shows a state ends with the key of its
+ * states (a group with `data-key="states"`): the title "States" and a row for each state, a group with
+ * `data-row` that holds the mark and, as text, the state and how many shapes have it.
  */
 
 export interface SvgOptions {
@@ -101,9 +105,9 @@ export async function loadSvgFonts(): Promise<void> {
 /** What an SVG draws of a document, as the walk of src/export/flat/drawn.ts is asked: the layers that are asked for, and no diagram inside. */
 const walkOfSvg = (opts: Pick<SvgOptions, 'layerIds'>) => [Array.isArray(opts.layerIds) ? opts.layerIds : undefined, false] as const
 
-/** How much the diagram of an SVG holds, read from the document alone before anything is laid out: the open diagram, on the layers that are drawn. */
+/** How much the diagram of an SVG holds, read from the document alone before anything is laid out: the open diagram, on the layers that are drawn, with the marks and the key of its states. */
 export function heldBySvg(doc: ArchDocument, opts: Pick<SvgOptions, 'layerIds'> = {}): number {
-  return heldByDiagrams(doc, ...walkOfSvg(opts))
+  return heldByDiagrams(doc, ...walkOfSvg(opts), true)
 }
 
 /** The shapes that an SVG draws: those that `heldBySvg` counts. Their pictures are counted and painted where no shape that is not drawn should cost anything. */
@@ -119,6 +123,7 @@ export function renderSvg(doc: ArchDocument, opts: SvgOptions = {}): SvgResult {
     shownNodeIds: opts.shownNodeIds,
     background: opts.background,
     padding: opts.padding,
+    states: true,
     modelPictures: opts.solidPictures,
     tell,
     whileWorking: opts.whileWorking,
@@ -142,6 +147,7 @@ export function usedFontCuts(flat: FlatDiagram): Set<FontCut> {
     for (const shape of layer.shapes) if (shape.label && shape.label.font !== 'mono') cuts.add(cutOf(shape.label.bold, shape.label.italic))
     for (const connector of layer.connectors) if (connector.label) cuts.add(cutOf(connector.label.bold, connector.label.italic))
   }
+  if (flat.states) for (const label of keyLabels(flat.states)) cuts.add(cutOf(label.bold, label.italic))
   return cuts
 }
 
@@ -203,7 +209,9 @@ export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): 
     id: idMaker(),
   }
   const hasPictures =
-    (ctx.artPictures?.size ?? 0) > 0 || flat.layers.some((l) => l.shapes.some((s) => s.image || s.label?.raster) || l.connectors.some((c) => c.label?.raster))
+    (ctx.artPictures?.size ?? 0) > 0 ||
+    flat.layers.some((l) => l.shapes.some((s) => s.image || s.label?.raster) || l.connectors.some((c) => c.label?.raster)) ||
+    (flat.states !== undefined && keyLabels(flat.states).some((label) => label.raster))
 
   const out: string[] = []
   out.push(
@@ -223,6 +231,7 @@ export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): 
   }
   // One line at a time: a layer may hold more lines than a call takes arguments.
   for (const layer of flat.layers) for (const line of indent(layerSvg(layer, ctx), 1)) out.push(line)
+  if (flat.states) out.push(...indent(keySvg(flat.states, ctx), 1))
   out.push('</svg>')
   return { svg: out.join('\n') + '\n', width, height }
 }
@@ -367,6 +376,7 @@ function shapeSvg(shape: FlatShape, ctx: Context): string[] {
 
   if (shape.label) out.push(...indent(labelSvg(shape.label, ctx), 1))
   if (shape.inside) out.push(...indent(turned(insideSvg(shape, shape.inside, ctx)), 1))
+  for (const mark of shape.marks ?? []) out.push(...indent(turned(markSvg(shape, mark, ctx)), 1))
   out.push('</g>')
   return out
 }
@@ -377,6 +387,27 @@ function insideSvg(shape: FlatShape, inside: FlatInside, ctx: Context): string[]
     `<g${attrs({ id: ctx.id('inside', shape.name, 'diagram'), 'data-inside': inside.diagramId, 'data-inside-name': inside.diagramName })}>`,
     `  <title>${escapeText(insideTitle(inside.diagramName))}</title>`,
     ...inside.parts.map((part) => `  ${partSvg(part)}`),
+    '</g>',
+  ]
+}
+
+/** A mark at a corner of the shape: the mark of its state. Its title is what a viewer shows when the pointer rests on it. */
+function markSvg(shape: FlatShape, mark: FlatMark, ctx: Context): string[] {
+  return [
+    `<g${attrs({ id: ctx.id(mark.role, shape.name, mark.role), 'data-state': mark.word })}>`,
+    `  <title>${escapeText(mark.says)}</title>`,
+    ...mark.parts.map((part) => `  ${partSvg(part)}`),
+    '</g>',
+  ]
+}
+
+/** The key of the states that the page shows: its title, a row for each state and the line that says how many more there are. */
+function keySvg(key: FlatKey, ctx: Context): string[] {
+  return [
+    `<g${attrs({ id: ctx.id('key', 'states', 'states'), 'data-key': 'states' })}>`,
+    ...indent(labelSvg(key.title, ctx), 1),
+    ...key.rows.flatMap((row) => [`  <g${attrs({ 'data-row': row.word })}>`, ...row.parts.map((part) => `    ${partSvg(part)}`), ...indent(labelSvg(row.label, ctx), 2), '  </g>']),
+    ...(key.more ? indent(labelSvg(key.more, ctx), 1) : []),
     '</g>',
   ]
 }

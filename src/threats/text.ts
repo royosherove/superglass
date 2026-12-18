@@ -1,8 +1,10 @@
+import { quoted } from '../api/labelSaid'
 import type { ThreatCheck, ThreatRow } from './check'
 
 /**
  * The list of what a threat model shows, as plain lines: the one writer for every place that says the list as
- * text. It begins with what was read as a trust boundary, so that a zone that was not read is seen.
+ * text. It begins with what was read as a trust boundary, so that a zone that was not read is seen, and ends
+ * with what the list is read from, so that an empty list is not taken for a safe system.
  */
 
 /** The most trust boundaries the second line names. */
@@ -15,23 +17,42 @@ const GROUPS: readonly { level: ThreatRow['level']; heading: string }[] = [
 
 const counted = (count: number, one: string, several: string): string => `${count} ${count === 1 ? one : several}`
 
-/** Names as a sentence lists them: "A", "A and B", "A, B and C". Past `most` of them the rest is a count: "A, B and 3 more". */
-export function listed(names: readonly string[], most: number): string {
-  const said = names.length > most ? [...names.slice(0, most), `${names.length - most} more`] : names
+/**
+ * A shape or a level as a sentence of the list names it: its name, or its id where it has none, on one line,
+ * cut, in quotes that it cannot close. An id is a word of the drawing as a name is.
+ */
+export const named = (name: string, id: string): string => quoted(name.trim() ? name : id)
+
+/**
+ * Names as a sentence lists them: "A", "A and B", "A, B and C". Past `most` of them the rest is a count: "A, B
+ * and 3 more". `unlisted` is how many more there are than the names given.
+ */
+export function listed(names: readonly string[], most: number, unlisted = 0): string {
+  const all = names.length + unlisted
+  const said = all > most ? [...names.slice(0, most), `${all - most} more`] : names
   return said.length < 2 ? said.join('') : `${said.slice(0, -1).join(', ')} and ${said[said.length - 1]}`
 }
 
-export function threatCheckLines({ read, rows, unlisted }: ThreatCheck): string[] {
-  const boundaries = read.boundaries.length
+/** How many entries a list leaves out: "3 more rows are not listed.", and with no "more" where it lists none. */
+const notListed = (count: number, listed: number, one: string, several: string): string => `${count} ${listed === 0 ? '' : 'more '}${count === 1 ? one : several} not listed.`
+
+/** With `cut`, that one line stands before the last for what both lists leave out, and no count stands under a list. */
+export function threatCheckLines({ read, crossings, rows, unlisted }: ThreatCheck, cut?: string): string[] {
+  const boundaries = read.boundaries.length + (read.boundariesUnlisted ?? 0)
+  const notSaid = read.crossing - crossings.length
   const crossing = read.crossing === 0 ? 'No flow crosses' : counted(read.crossing, 'flow crosses', 'flows cross')
   return [
     `Read from the drawing: ${boundaries === 0 ? 'no trust boundary' : counted(boundaries, 'trust boundary', 'trust boundaries')}, ${counted(read.shapes, 'shape', 'shapes')}, ${counted(read.flows, 'flow', 'flows')}. ${crossing} a boundary.`,
-    boundaries === 0 ? 'No zone of the drawing was read as a trust boundary.' : `Read as trust boundaries: ${listed(read.boundaries, BOUNDARIES_LISTED)}.`,
-    ...(rows.length === 0 ? ['Nothing to list.'] : []),
+    boundaries === 0 ? 'No zone of the drawing was read as a trust boundary.' : `Read as trust boundaries: ${listed(read.boundaries, BOUNDARIES_LISTED, read.boundariesUnlisted)}.`,
+    ...(crossings.length === 0 ? [] : ['Flows that cross a boundary', ...crossings.map(({ sentence }) => `- ${sentence}`)]),
+    ...(notSaid === 0 || cut !== undefined ? [] : [notListed(notSaid, crossings.length, 'flow that crosses is', 'flows that cross are')]),
+    ...(rows.length + unlisted === 0 ? ['Nothing to look at.'] : []),
     ...GROUPS.flatMap(({ level, heading }) => {
       const group = rows.filter((row) => row.level === level)
       return group.length === 0 ? [] : [heading, ...group.map((row) => `- ${row.name}: ${row.sentence}`)]
     }),
-    ...(unlisted === 0 ? [] : [`${counted(unlisted, 'more row is', 'more rows are')} not listed.`]),
+    ...(unlisted === 0 || cut !== undefined ? [] : [notListed(unlisted, rows.length, 'row is', 'rows are')]),
+    ...(cut === undefined ? [] : [cut]),
+    'Read from the drawing. It says nothing about the system as built.',
   ]
 }

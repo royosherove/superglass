@@ -43,6 +43,7 @@ import { isMark } from '../src/model/formatMarks'
 import { documentAnswered } from '../src/model/validate'
 import { MAX_TABS } from '../src/docTabs/tabs'
 import { NAME } from '../src/name.mjs'
+import { threatModelTold } from '../src/threats/told'
 import { createAgentService } from './agent'
 import { noAgents } from './agent/none'
 import { newerRelease } from './updateCheck'
@@ -709,6 +710,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       allow('GET')
       const stored = await workspace.get(id)
       return send(res, 200, { id, revision: stored.revision, ...scenarioList(stored.document) }, { ETag: `"${stored.revision}"` })
+    }
+
+    if (action === 'threat-model') {
+      allow('GET')
+      const stored = await workspace.get(id)
+      return send(res, 200, { id, revision: stored.revision, ...threatModelTold(stored.document) }, { ETag: `"${stored.revision}"` })
     }
 
     if (action === 'runs') {

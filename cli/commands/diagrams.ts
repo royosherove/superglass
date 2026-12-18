@@ -40,6 +40,7 @@ import type { DiagramHandle, Where } from '../where'
 import { drawnOf, lookedAt, madeOf, NAMES_A_FILE, readDrawioFileOf, refuseOneNameForSeveral, refuseWhatMakes } from './newFromDrawio'
 import type { DrawioPageRead } from './newFromDrawio'
 import { FROM_READS, readFileOf } from './newFromFile'
+import { threatsCommand } from './threats'
 
 /** The commands that deal in whole diagrams: list, new, show, outline, delete, open, status. */
 
@@ -692,4 +693,4 @@ Examples
   },
 }
 
-export const diagramCommands: Command[] = [listCommand, newCommand, showCommand, outlineCommand, checkCommand, undoCommand, deleteCommand, openCommand]
+export const diagramCommands: Command[] = [listCommand, newCommand, showCommand, outlineCommand, checkCommand, threatsCommand, undoCommand, deleteCommand, openCommand]

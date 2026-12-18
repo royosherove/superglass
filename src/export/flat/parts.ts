@@ -3,10 +3,11 @@ import { blockWidth, wrapText } from '../text'
 import { connectorBox, DEFAULT_PADDING, shapeExtent } from './build'
 import { distance, distanceToPolyline, pointAlong, polylineLength } from './connectors'
 import { homeLoopBox, homeLoopHeadPath } from './homeLoops'
+import { ownKeyUnder } from './key'
 import { growBox, pathBox, unionBox } from './path'
 import type { Box, Pt } from './path'
 import { FREEHAND_ROLE } from './freehand'
-import { DASHES_ROLE, insideMark, symbolParts, ZONE_TITLE_INSET, zoneDashes } from './symbols'
+import { DASHES_ROLE, insideMark, roomForMarks, seatedMark, symbolParts, ZONE_TITLE_INSET, zoneDashes } from './symbols'
 import type { FlatBounds, FlatConnector, FlatDiagram, FlatHomeLoop, FlatLabel, FlatShape } from './types'
 
 /**
@@ -120,7 +121,10 @@ function zoneInPart(zone: FlatShape, content: Box, frame: Box): FlatShape | null
     const mark = insideMark('zone', width, height)
     inside = { ...inside, x: mark.x, y: mark.y, radius: mark.radius, parts: inside.parts.map((part) => ({ ...part, path: part.role === 'plate' ? mark.plate : mark.sheets })) }
   }
-  return { ...zone, cx: (cut.minX + cut.maxX) / 2, cy: (cut.minY + cut.maxY) / 2, width, height, parts, label, inside }
+  // The marks at its corners sit at the corners of what is left of it, where that has room for them.
+  const { marks: worn, ...whole } = zone
+  const marks = worn && roomForMarks(width, height) ? worn.map((mark) => seatedMark(mark, 'zone', width, height)) : undefined
+  return { ...whole, cx: (cut.minX + cut.maxX) / 2, cy: (cut.minY + cut.maxY) / 2, width, height, parts, label, inside, ...(marks && { marks }) }
 }
 
 /** The stretch of the segment a → b that lies in the box, as its two ends' positions along it (0 … 1). Null when none does. */
@@ -268,7 +272,7 @@ function widen(frame: Box, base: Box, wanted: ReadonlyArray<{ key: ID; box: Box 
   return { frame, held }
 }
 
-/** One part: the shapes in `items`, with the zones in `ownZones` (those that hold shapes of this part only) and all that runs through. */
+/** One part: the shapes in `items`, with the zones in `ownZones` (those that hold shapes of this part only) and all that runs through. Where the diagram carries a key of its states, the part carries the key of its own under its frame. */
 function partOf(flat: FlatDiagram, items: readonly Item[], ownZones: ReadonlySet<ID>, fits: Fits): FlatDiagram {
   let content: Box | null = null
   for (const item of items) content = unionBox(content, item.extent)
@@ -319,7 +323,7 @@ function partOf(flat: FlatDiagram, items: readonly Item[], ownZones: ReadonlySet
     connectors: layer.connectors.flatMap((connector) => (lines.held.has(connector.id) ? [connector] : connectorInPart(connector, frame, drawn))),
     homeLoops: layer.homeLoops.flatMap((loop) => (loops.held.has(loop.id) ? [loop] : homeLoopInPart(loop, frame))),
   }))
-  return { ...flat, bounds: toBounds(frame), layers }
+  return ownKeyUnder({ ...flat, bounds: toBounds(frame), layers })
 }
 
 /**

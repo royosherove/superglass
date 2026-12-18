@@ -10,6 +10,7 @@ import { nameOf } from '../../../model/unwrap'
 import { shapeRunNotes } from '../../factoryText'
 import { pictureOf } from '../pictures'
 import type { InsideDiagram, Telling } from '../telling'
+import { shapeListed } from '../states'
 import type { DocBlock, HeadingLevel } from '../types'
 import { connectorSays, oneLine } from '../words'
 
@@ -69,11 +70,11 @@ function shapeSays(telling: Telling, { diagram, content, level }: DiagramTold, n
   return blocks
 }
 
-/** A shape with something to say, under its own heading with its kind's plain name. */
+/** A shape with something to say, under its own heading (its name, and its state where it has one) with its kind's plain name. */
 function shapeBlock(told: DiagramTold, node: NodeItem, says: DocBlock[]): DocBlock {
   const name = nameOf(node)
   const kind = kindName(node)
-  const head: DocBlock[] = [{ block: 'heading', level: under(told.level), words: name }]
+  const head: DocBlock[] = [{ block: 'heading', level: under(told.level), words: shapeListed(node) }]
   if (kind.toLowerCase() !== name.toLowerCase()) head.push({ block: 'words', words: `Kind: ${kind}.` })
   return { block: 'together', blocks: [...head, ...says] }
 }
@@ -87,14 +88,14 @@ function connectorBlock(telling: Telling, told: DiagramTold, edge: EdgeItem): Do
   return says.length === 0 ? [] : [{ block: 'together', blocks: [{ block: 'words', words: `${connectorSays(told.content, edge)}:` }, ...says] }]
 }
 
-/** One layer: its picture where the diagram has several, each shape with something to say, the connectors that begin on it, and the other shapes in one line. */
+/** One layer: its picture where the diagram has several, each shape with something to say, the connectors that begin on it, and the other shapes in one line, each with its state where it has one. */
 function layerBlocks(telling: Telling, told: DiagramTold, layer: Layer, shapes: readonly NodeItem[]): DocBlock[] {
   const blocks: DocBlock[] = [{ block: 'heading', level: told.level, words: layer.name, page: true }]
   if (told.content.layers.length > 1) blocks.push({ block: 'picture', ...pictureOf(told.diagram, layer.id), shows: `The layer "${layer.name}", from above.` })
   const quiet: string[] = []
   for (const node of shapes) {
     const says = shapeSays(telling, told, node)
-    if (says.length === 0) quiet.push(nameOf(node))
+    if (says.length === 0) quiet.push(shapeListed(node))
     else blocks.push(shapeBlock(told, node, says))
   }
   const here = new Set(shapes.map((node) => node.id))

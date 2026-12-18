@@ -53,10 +53,10 @@ describe('the file a design document is saved as', () => {
 
 describe('the sections of this session', () => {
   it('are all wanted at first, and one that is unticked is left out, in the document\'s order', () => {
-    expect(wantedSections(useDeliver.getState().off)).toHaveLength(9)
+    expect(wantedSections(useDeliver.getState().off)).toHaveLength(10)
     useDeliver.getState().setWanted('scenarios', false)
     useDeliver.getState().setWanted('title', false)
-    expect(wantedSections(useDeliver.getState().off)).toEqual(['short', 'glance', 'layers', 'inside', 'check', 'decisions', 'made'])
+    expect(wantedSections(useDeliver.getState().off)).toEqual(['short', 'glance', 'layers', 'inside', 'threats', 'check', 'decisions', 'made'])
     useDeliver.getState().setWanted('scenarios', true)
     useDeliver.getState().setWanted('title', true)
     expect(useDeliver.getState().off).toEqual([])

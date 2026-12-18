@@ -112,7 +112,7 @@ describe('what the server tells a model', () => {
     expect(INSTRUCTIONS.split('"packs"')).toHaveLength(2)
   })
 
-  it('lists the thirty-four tools, each described and typed', async () => {
+  it('lists the thirty-five tools, each described and typed', async () => {
     const { tools } = await client.listTools()
     expect(tools.map((tool) => tool.name)).toEqual([
       'list_diagrams',
@@ -140,6 +140,7 @@ describe('what the server tells a model', () => {
       'show_scenario',
       'layout_diagram',
       'check_diagram',
+      'get_threat_model',
       'undo_change',
       'export_diagram',
       'screenshot_diagram',
