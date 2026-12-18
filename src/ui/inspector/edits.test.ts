@@ -3,6 +3,7 @@ import { registerShapeTheme } from '../../art'
 import { registerCommands } from '../../commands/registry'
 import { stepFontSize } from '../../commands/styleOps'
 import { getRoutes } from '../../geometry/routing'
+import { ACCOUNT_ID_MAX_LENGTH, accountZoneConcepts } from '../../model/accountId'
 import { createDocument, createEdge, createLayer, createNode, KINDS } from '../../model/defaults'
 import { ABC_WITH_MARKS_THAT_GO, TEXT_THAT_STAYS } from '../../model/testing/unseenMarks'
 import { READY_STATES, STATE_MAX_LENGTH } from '../../model/shapeState'
@@ -35,6 +36,7 @@ import {
   setFlowSpeed,
   setLift,
   setLocked,
+  setNodeAccountId,
   setNodeLabel,
   setNodeState,
   setPosition,
@@ -44,6 +46,7 @@ import {
   storedLabel,
 } from './edits'
 import { loopsOf } from '../connectors/handling/loops'
+import { NO_ACCOUNT_ID } from './accountIdWords'
 import { turnsBack } from '../connectors/look/kindOfLine'
 import { EXTENT_LIMIT, LABEL_LIMIT, POSITION_LIMIT } from './limits'
 import { NO_STATE } from './stateWords'
@@ -430,6 +433,99 @@ describe('shape edits', () => {
     expect(JSON.stringify(doc()).split('"built"')).toHaveLength(2)
     showPhase(TODAY)
     expect(doc().nodes[id].state).toBe('built')
+  })
+
+  describe('the account id of an account zone', () => {
+    const [PLAIN, OF_AWS] = accountZoneConcepts()
+    const zone = (id: string, concept: string, x: number) => useDoc.getState().addNode({ id, layerId: doc().layers[0].id, concept, x, z: 900 })
+    const accountIds = () => ({ home: doc().nodes.home.accountId, cloud: doc().nodes.cloud.accountId })
+
+    beforeEach(() => {
+      zone('home', PLAIN, 0)
+      zone('cloud', OF_AWS, 600)
+    })
+
+    it('gives every account zone the id in one undo step, and one undo gives each its own back', () => {
+      setNodeAccountId(['home'], 'team-a')
+      const steps = pastLength()
+      setNodeAccountId(['home', 'cloud'], '0042-prod')
+      expect(accountIds()).toEqual({ home: '0042-prod', cloud: '0042-prod' })
+      expect(pastLength()).toBe(steps + 1)
+      undo()
+      expect(accountIds()).toEqual({ home: 'team-a', cloud: undefined })
+      expect('accountId' in doc().nodes.cloud).toBe(false)
+    })
+
+    it('keeps an id as a drawing keeps one: on one line, with no space around it and the zero at its start, and a saved drawing reads it again', () => {
+      setNodeAccountId(['cloud'], '  0042\n7 ')
+      expect(doc().nodes.cloud.accountId).toBe('0042 7')
+      const file = parseDocument(JSON.parse(serializeDocument(doc())))
+      expect(file.doc.nodes.cloud.accountId).toBe('0042 7')
+      expect(file.warnings).toEqual([])
+    })
+
+    it('takes the id off for a text that says nothing, and the zone keeps no property of it; the word "None" is an id as any other', () => {
+      for (const off of ['', '   ', '\n']) {
+        setNodeAccountId(['home', 'cloud'], 'team-a')
+        const steps = pastLength()
+        setNodeAccountId(['home', 'cloud'], off)
+        expect(Object.keys(doc().nodes.home)).not.toContain('accountId')
+        expect(Object.keys(doc().nodes.cloud)).not.toContain('accountId')
+        expect(pastLength()).toBe(steps + 1)
+        undo()
+        expect(accountIds()).toEqual({ home: 'team-a', cloud: 'team-a' })
+      }
+      setNodeAccountId(['home'], NO_ACCOUNT_ID)
+      expect(doc().nodes.home.accountId).toBe(NO_ACCOUNT_ID)
+    })
+
+    it('files no undo step where no zone changes: the same id again, or none for zones that have none', () => {
+      setNodeAccountId(['home'], 'team-a')
+      const steps = pastLength()
+      setNodeAccountId(['home'], 'team-a')
+      setNodeAccountId(['home'], ' team-a ')
+      setNodeAccountId(['cloud'], '')
+      setNodeAccountId([], 'team-b')
+      expect(pastLength()).toBe(steps)
+      // The one zone that does not say it yet is the step; the capitals of an id are a change.
+      setNodeAccountId(['home', 'cloud'], 'team-a')
+      setNodeAccountId(['home'], 'Team-a')
+      expect(accountIds()).toEqual({ home: 'Team-a', cloud: 'team-a' })
+      expect(pastLength()).toBe(steps + 2)
+    })
+
+    it('writes an id as long as an account id can be, and no longer text', () => {
+      const longest = 'x'.repeat(ACCOUNT_ID_MAX_LENGTH)
+      setNodeAccountId(['cloud'], longest)
+      expect(doc().nodes.cloud.accountId).toBe(longest)
+      const steps = pastLength()
+      setNodeAccountId(['cloud'], `${longest}x`)
+      expect(doc().nodes.cloud.accountId).toBe(longest)
+      expect(pastLength()).toBe(steps)
+    })
+
+    it('writes no id on a shape that is no account zone, nor by a name that every table inherits', () => {
+      const steps = pastLength()
+      setNodeAccountId(['a', 'c', '__proto__', 'constructor'], 'team-a')
+      expect([doc().nodes.a.accountId, doc().nodes.c.accountId]).toEqual([undefined, undefined])
+      expect(Object.prototype).not.toHaveProperty('accountId')
+      expect(pastLength()).toBe(steps)
+      setNodeAccountId(['a', 'home'], 'team-a')
+      expect([doc().nodes.a.accountId, doc().nodes.home.accountId]).toEqual([undefined, 'team-a'])
+      expect(pastLength()).toBe(steps + 1)
+    })
+
+    it('writes the id on the zone itself with a later phase in hand: it is one in every phase', () => {
+      useDoc.getState().setDocument(bentFixture())
+      onTestFinished(() => showPhase(null))
+      zone('home', PLAIN, 0)
+      showPhase(PILOT)
+      setNodeAccountId(['home'], 'team-a')
+      expect(doc().nodes.home.accountId).toBe('team-a')
+      expect(JSON.stringify(doc()).split('"team-a"')).toHaveLength(2)
+      showPhase(TODAY)
+      expect(doc().nodes.home.accountId).toBe('team-a')
+    })
   })
 
   it('says how to get to shapes that were moved to a layer that is not revealed yet', () => {

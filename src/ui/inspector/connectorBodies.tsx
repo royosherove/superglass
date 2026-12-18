@@ -1,5 +1,6 @@
 import { ArrowLeftRight, Eraser, Route } from 'lucide-react'
 import { useEffect } from 'react'
+import { SEVERAL_BARS, THICKNESS, THICKNESS_HINT, thicknessSaid } from '../../commands/defs/sankeyWords'
 import { REVERSE_TITLE } from '../../commands/reverseConnectors'
 import { edgeTextColors, resolveEdgeColor } from '../../model/colors'
 import { LINE_COLORS, PALETTE, resolveEdgeFlow } from '../../model/defaults'
@@ -18,6 +19,7 @@ import { InsideField } from '../inside/InsideField'
 import { RingPicture } from '../lineSigns/SignPicture'
 import { Button, ColorField, cx, Field, NumberField, Row, Segmented, Select, Slider, Switch } from '../kit'
 import type { SegmentedOption, SelectOption } from '../kit'
+import { useAllBands, useAmountOfBands } from './bands'
 import {
   clearBends,
   endGesture,
@@ -173,10 +175,40 @@ function LoopSaid({ edges, ids }: GroupProps) {
   )
 }
 
+/** "Reverse" with its key: the one thing of a line's look that a band of a Sankey has too. */
+function ReverseRowButton() {
+  return (
+    <Button icon={<ArrowLeftRight />} shortcut={chordOf('style.reverse')} onClick={quick.reverse}>
+      {REVERSE_TITLE}
+    </Button>
+  )
+}
+
+/**
+ * The look of bands of a Sankey. A band is as thick as its amount and wears the colours of its Sankey: where
+ * the width of a line would stand it says so, with the amount and how to change it, and it offers nothing of a
+ * line that a band does not draw.
+ */
+function BandLook({ edges, essentials }: Pick<GroupProps, 'edges'> & { essentials: boolean }) {
+  const amount = useAmountOfBands(edges)
+  return (
+    <>
+      <Field label={THICKNESS} hint={THICKNESS_HINT}>
+        <span className="insp-end__shape">{thicknessSaid(amount)}</span>
+      </Field>
+      {!essentials && (
+        <Row gap={1} wrap>
+          <ReverseRowButton />
+        </Row>
+      )}
+    </>
+  )
+}
+
 /**
  * The line itself: its path, colour, width, dashes, heads and how see-through, and what it says while every
  * selected connector is a loop. With `essentials` it is what the right bar offers for connectors selected with
- * shapes: nothing that is a matter for connectors alone.
+ * shapes: nothing that is a matter for connectors alone. Bands of a Sankey have a look of their own (`BandLook`).
  */
 export function LineLook({ edges, ids, factory = false, essentials = false }: GroupProps & { factory?: boolean; essentials?: boolean }) {
   useEffect(() => endGesture, [])
@@ -195,7 +227,9 @@ export function LineLook({ edges, ids, factory = false, essentials = false }: Gr
   // The size each text is drawn at: its own, or the one it follows.
   const textSize = commonNumber(edges, (e) => connectorTextSize(e, settings))
   const hasBends = useShowBends(edges)
+  const bands = useAllBands(edges)
 
+  if (bands) return <BandLook edges={edges} essentials={essentials} />
   return (
     <>
       <Field label={PATH} hint={isMixed(routing) ? 'Mixed' : undefined}>
@@ -295,9 +329,7 @@ export function LineLook({ edges, ids, factory = false, essentials = false }: Gr
       {edges.every(isLoop) && <LoopSaid edges={edges} ids={ids} />}
       {!essentials && (
         <Row gap={1} wrap>
-          <Button icon={<ArrowLeftRight />} shortcut={chordOf('style.reverse')} onClick={quick.reverse}>
-            {REVERSE_TITLE}
-          </Button>
+          <ReverseRowButton />
           {hasBends && (
             <Button
               icon={<Eraser />}
@@ -318,19 +350,25 @@ export function LineLook({ edges, ids, factory = false, essentials = false }: Gr
 /**
  * Where the two ends attach (docs/ARCHITECTURE.md §4.14). One connector shows, for each end, the shape it is
  * on, the side and the place along that side; several show the two sides, and a choice goes to all of them.
+ *
+ * The ends of a band of a Sankey are laid by its Sankey at every step: bands show the bar at each end, the bar
+ * they share or that they are on several, and no side or place to choose.
  */
 export function Ends({ edges, ids }: GroupProps) {
   useEffect(() => endGesture, [])
   const placed = edges.some(hasPlacedEnds)
+  const bands = useAllBands(edges)
   return (
     <>
-      <End end="source" edges={edges} ids={ids} />
-      <End end="target" edges={edges} ids={ids} />
-      <Row gap={1} wrap>
-        <Button icon={<Route />} disabled={!placed} shortcut={chordOf('edge.endsAuto')} onClick={quick.endsAuto}>
-          Attach ends automatically
-        </Button>
-      </Row>
+      <End end="source" edges={edges} ids={ids} bands={bands} />
+      <End end="target" edges={edges} ids={ids} bands={bands} />
+      {!bands && (
+        <Row gap={1} wrap>
+          <Button icon={<Route />} disabled={!placed} shortcut={chordOf('edge.endsAuto')} onClick={quick.endsAuto}>
+            Attach ends automatically
+          </Button>
+        </Row>
+      )}
     </>
   )
 }
@@ -348,11 +386,14 @@ const END_WORDS: Record<EndName, { field: string; side: string; position: string
   },
 }
 
-function End({ end, edges, ids }: GroupProps & { end: EndName }) {
+function End({ end, edges, ids, bands }: GroupProps & { end: EndName; bands: boolean }) {
   const words = END_WORDS[end]
   const side = common(edges, (e) => e[end].side)
   const only = edges.length === 1 ? edges[0] : null
-  const shape = useDoc((s) => (only ? s.doc.nodes[only[end].nodeId] : undefined))
+  // The shape that every selected connector has at this end, where it is one shape.
+  const on = useDoc((s) => common(edges, (e) => s.doc.nodes[e[end].nodeId]))
+  const shape = unmix(on, undefined)
+  const name = <span className="insp-end__shape">{shape ? shapeName(shape) : isMixed(on) ? SEVERAL_BARS : 'A shape that is gone'}</span>
   const sideField = (
     <Tip text={SIDES_EXPLAINED}>
       <Select
@@ -365,39 +406,47 @@ function End({ end, edges, ids }: GroupProps & { end: EndName }) {
     </Tip>
   )
   // Several connectors: the side alone, for all of them. Where along it is a matter for one end at a time.
-  if (!only) return <Field label={words.field}>{sideField}</Field>
+  if (!only) return <Field label={words.field}>{bands ? name : sideField}</Field>
 
   const at = only[end]
   const movable = hasPosition(at.side)
   return (
     <div className="insp-end" role="group" aria-label={shape ? `${words.field} ${shapeName(shape)}` : words.field}>
-      <Field label={words.field}>
-        <span className="insp-end__shape">{shape ? shapeName(shape) : 'A shape that is gone'}</span>
-      </Field>
+      <Field label={words.field}>{name}</Field>
       <InsideField edgeId={only.id} end={end} />
-      <Field label="Side" hint={ANCHOR_SIDES.find((s) => s.value === at.side)?.hint}>
-        {sideField}
-      </Field>
-      <Slider
-        label="Position"
-        aria-label={words.position}
-        min={-1}
-        max={1}
-        step={POSITION_STEP}
-        value={movable ? (at.offset ?? 0) : 0}
-        format={(value) => positionName(at.side, value)}
-        disabled={!movable}
-        onChange={(next) => setEndPosition(ids, end, next)}
-        {...oneUndoStep}
-      />
+      {!bands && (
+        <>
+          <Field label="Side" hint={ANCHOR_SIDES.find((s) => s.value === at.side)?.hint}>
+            {sideField}
+          </Field>
+          <Slider
+            label="Position"
+            aria-label={words.position}
+            min={-1}
+            max={1}
+            step={POSITION_STEP}
+            value={movable ? (at.offset ?? 0) : 0}
+            format={(value) => positionName(at.side, value)}
+            disabled={!movable}
+            onChange={(next) => setEndPosition(ids, end, next)}
+            {...oneUndoStep}
+          />
+        </>
+      )}
     </div>
   )
 }
 
 /* -------------------------------------------------------------- data flow */
 
+/**
+ * What a connector carries in a run. A run plays a band of a Sankey by its amount, at one speed, by its share
+ * and with one size of dot (src/sim/sankeyRun.ts): bands show whether they carry data and the colour of what
+ * they carry, and no speed, weight or size.
+ */
 export function Flow({ edges, ids }: GroupProps) {
   useEffect(() => endGesture, [])
+  const bands = useAllBands(edges)
   const background = useDoc((s) => s.doc.settings.background)
   const first = edges[0]
 
@@ -419,31 +468,35 @@ export function Flow({ edges, ids }: GroupProps) {
           onChange={(next) => patchEdges(ids, { flow: { enabled: next } })}
         />
       </Field>
-      <Field label="Speed" hint="How far a packet travels each second.">
-        <NumberField
-          aria-label="Speed"
-          value={unmix(speed, null)}
-          min={10}
-          max={5000}
-          step={10}
-          precision={0}
-          disabled={off}
-          onChange={(next) => patchEdges(ids, { flow: { speed: next } })}
-          {...oneUndoStep}
-        />
-      </Field>
-      <Field label="Weight" hint="How often packets pick it over the other ways out.">
-        <NumberField
-          aria-label="Weight"
-          value={unmix(weight, null)}
-          min={0}
-          max={100}
-          step={0.5}
-          disabled={off}
-          onChange={(next) => patchEdges(ids, { flow: { weight: next } })}
-          {...oneUndoStep}
-        />
-      </Field>
+      {!bands && (
+        <>
+          <Field label="Speed" hint="How far a packet travels each second.">
+            <NumberField
+              aria-label="Speed"
+              value={unmix(speed, null)}
+              min={10}
+              max={5000}
+              step={10}
+              precision={0}
+              disabled={off}
+              onChange={(next) => patchEdges(ids, { flow: { speed: next } })}
+              {...oneUndoStep}
+            />
+          </Field>
+          <Field label="Weight" hint="How often packets pick it over the other ways out.">
+            <NumberField
+              aria-label="Weight"
+              value={unmix(weight, null)}
+              min={0}
+              max={100}
+              step={0.5}
+              disabled={off}
+              onChange={(next) => patchEdges(ids, { flow: { weight: next } })}
+              {...oneUndoStep}
+            />
+          </Field>
+        </>
+      )}
       <Field label="Packet colour">
         <ColorField
           label="Packet colour"
@@ -457,19 +510,21 @@ export function Flow({ edges, ids }: GroupProps) {
           {...oneUndoStep}
         />
       </Field>
-      <Field label="Packet size">
-        <NumberField
-          aria-label="Packet size"
-          value={unmix(size, null)}
-          min={1}
-          max={40}
-          step={1}
-          precision={1}
-          disabled={off}
-          onChange={(next) => patchEdges(ids, { flow: { size: next } })}
-          {...oneUndoStep}
-        />
-      </Field>
+      {!bands && (
+        <Field label="Packet size">
+          <NumberField
+            aria-label="Packet size"
+            value={unmix(size, null)}
+            min={1}
+            max={40}
+            step={1}
+            precision={1}
+            disabled={off}
+            onChange={(next) => patchEdges(ids, { flow: { size: next } })}
+            {...oneUndoStep}
+          />
+        </Field>
+      )}
     </>
   )
 }

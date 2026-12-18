@@ -1,3 +1,5 @@
+import { accountIdShown } from '../../model/accountId'
+import { lettersOf } from '../../model/letters'
 import { linkLine, placeOfLink } from '../../model/linkedDiagram'
 import type { WorkspaceNames } from '../../model/linkedDiagram'
 import type { NodeItem } from '../../model/types'
@@ -5,8 +7,19 @@ import { displayText } from '../nodes/labelText'
 import { nameBlock, wordsOnTwoLines } from './nameRules'
 import type { NameAsk } from './nameRules'
 
-/** The most letters of what a readable name says of a link, the "…" of a longer one among them. */
+/** The most letters of what a readable name says of a link or of an account, the "…" of a longer one among them. */
 export const LINK_LINE_MOST = 28
+
+/** The words of a stranger as one line of a readable name: cleaned as a shape's name is, every run of white space one space. */
+const asOneLine = (words: string): string => displayText(words).replace(/\s+/g, ' ')
+
+/** A line of `LINK_LINE_MOST` letters at the most: a longer one keeps its `end` or its beginning, with "…" where it is cut. A letter is whole. */
+function bounded(line: string, keeps: 'end' | 'beginning'): string {
+  const letters = [...lettersOf(line)]
+  if (letters.length <= LINK_LINE_MOST) return line
+  const kept = LINK_LINE_MOST - 1
+  return keeps === 'end' ? `…${letters.slice(-kept).join('')}` : `${letters.slice(0, kept).join('').trimEnd()}…`
+}
 
 /**
  * What a Diagram shape that has a link says of it under its readable name: the linked diagram's name, a web
@@ -17,12 +30,20 @@ export const LINK_LINE_MOST = 28
  */
 export function linkSaid(node: Pick<NodeItem, 'concept' | 'linkedDiagram'>, names: WorkspaceNames): string | null {
   if (node.linkedDiagram === undefined) return null
-  const said = displayText(linkLine(node, names) ?? '').replace(/\s+/g, ' ')
-  if (said === '') return null
-  const letters = Array.from(said)
-  if (letters.length <= LINK_LINE_MOST) return said
-  const kept = LINK_LINE_MOST - 1
-  return placeOfLink(node.linkedDiagram).kind === 'address' ? `…${letters.slice(-kept).join('')}` : `${letters.slice(0, kept).join('').trimEnd()}…`
+  const said = asOneLine(linkLine(node, names) ?? '')
+  return said === '' ? null : bounded(said, placeOfLink(node.linkedDiagram).kind === 'address' ? 'end' : 'beginning')
+}
+
+/**
+ * What a readable name says on a line under its own: of a Diagram shape its link (`linkSaid`), of an account
+ * zone the id of its account as it is shown (`accountIdShown`), one line that keeps its beginning. Null for a
+ * shape that says neither.
+ */
+export function lineUnderSaid(node: Pick<NodeItem, 'concept' | 'linkedDiagram' | 'accountId'>, names: WorkspaceNames): string | null {
+  const link = linkSaid(node, names)
+  if (link !== null) return link
+  const id = asOneLine(accountIdShown(node) ?? '')
+  return id === '' ? null : bounded(id, 'beginning')
 }
 
 /** Lines of a name and the block they take on the stage (`nameBlock`). */
@@ -35,9 +56,9 @@ export interface NameLines {
 /**
  * The two blocks a readable name is asked by: the one it stands by where it can, and the one the rules try
  * where the first finds no free place (`NameAsk.onTwoLines`). An ordinary name: its own lines, then its words
- * on two (`wordsOnTwoLines`). A name that says its shape's link: its own lines with the link's line under them
- * from the start, then its own lines alone; its own words are not broken at a space as well, so the link's line
- * is the first to give way and the name is never three lines for want of room.
+ * on two (`wordsOnTwoLines`). A name that says its shape's link or its account's id: its own lines with that
+ * line under them from the start, then its own lines alone; its own words are not broken at a space as well, so
+ * the line under the name is the first to give way and the name is never three lines for want of room.
  */
 export function nameBlocks(
   own: readonly string[],

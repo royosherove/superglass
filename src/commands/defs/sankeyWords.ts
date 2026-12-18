@@ -6,16 +6,38 @@
 
 const counted = (count: number, one: string): string => `${count.toLocaleString('en')} ${count === 1 ? one : `${one}s`}`
 
-/** The lines of a pasted table that were left out, by their numbers; past three, how many and the first. Empty where none was. */
-function leftOutSaid(lines: readonly number[]): string {
-  if (lines.length === 0) return ''
-  if (lines.length === 1) return ` Line ${lines[0]} was left out.`
-  if (lines.length > 3) return ` ${counted(lines.length, 'line')} were left out, the first is line ${lines[0]}.`
-  return ` Lines ${lines.slice(0, -1).join(', ')} and ${lines[lines.length - 1]} were left out.`
+/** Why a line of a pasted table was left out, as a sentence ends with it. */
+const WHY_LEFT_OUT = {
+  cells: 'too few cells',
+  name: 'no name',
+  number: 'no amount',
+  below: 'an amount below 0',
+  large: 'an amount that is too large',
+  itself: 'from a bar to itself',
+  total: 'a total',
+} as const
+
+/** A line of a pasted table that was left out, and why. */
+export interface LineLeftOut {
+  line: number
+  fault: keyof typeof WHY_LEFT_OUT
 }
 
-/** After a pasted table became a Sankey: how many rows of the table it was made from (two rows of one pair are two), and the lines that were left out. */
-export const madeFromRows = (rows: number, leftOut: readonly number[] = []): string => `Made a Sankey from ${counted(rows, 'row')}.${leftOutSaid(leftOut)}`
+/**
+ * The lines of a pasted table that were left out, by their numbers, and why, each reason once; past three,
+ * how many and the first. Empty where none was.
+ */
+function leftOutSaid(leftOut: readonly LineLeftOut[]): string {
+  if (leftOut.length === 0) return ''
+  const lines = leftOut.map((row) => row.line)
+  const whys = [...new Set(leftOut.map((row) => WHY_LEFT_OUT[row.fault]))].join(', ')
+  if (lines.length === 1) return ` Line ${lines[0]} was left out: ${whys}.`
+  if (lines.length > 3) return ` ${counted(lines.length, 'line')} were left out (${whys}), the first is line ${lines[0]}.`
+  return ` Lines ${lines.slice(0, -1).join(', ')} and ${lines[lines.length - 1]} were left out: ${whys}.`
+}
+
+/** After a pasted table became a Sankey: how many rows of the table it was made from (two rows of one pair are two), and the lines that were left out, with why. */
+export const madeFromRows = (rows: number, leftOut: readonly LineLeftOut[] = []): string => `Made a Sankey from ${counted(rows, 'row')}.${leftOutSaid(leftOut)}`
 
 /** A pasted table that has more rows or more characters than a Sankey takes, and was pasted as text. */
 export const tableTooLong = (most: number, of: 'rows' | 'characters'): string => `This table is too long for a Sankey (${most.toLocaleString('en')} ${of} at the most), so it was pasted as text.`
@@ -47,6 +69,17 @@ export const AMOUNT_ROW = 'Amount'
 
 /** Under the field of an amount, where what was typed is no amount. */
 export const NO_AMOUNT = 'An amount is a number, 0 or more.'
+
+/**
+ * In the look of a band, where the width of a line would stand: what makes a band as thick as it is (the amount
+ * as its writer writes it; null where several bands say different amounts), and under it how a person changes it.
+ */
+export const THICKNESS = 'Thickness'
+export const thicknessSaid = (amount: string | null): string => (amount === null ? 'Its amount.' : `Its amount, ${amount}.`)
+export const THICKNESS_HINT = 'Change the amount to change it.'
+
+/** At an end of several bands that do not start, or do not end, at one bar. */
+export const SEVERAL_BARS = 'Several bars'
 
 
 /** “Add a Sankey” in a drawing that holds as many Sankeys as it can. */

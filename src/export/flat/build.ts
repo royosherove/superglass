@@ -1,4 +1,4 @@
-import { artFit, buildRelief, paintedArtwork } from '../../art'
+import { artFit, buildRelief, officialArtworkAtHand, paintedArtwork } from '../../art'
 import type { Artwork } from '../../art'
 import { drawnHere } from '../../art/drawn'
 import type { Hears } from '../../art/drawn'
@@ -6,11 +6,13 @@ import { bodyPicture } from './solid'
 import { lineColor } from '../../freehand/ink'
 import { byHand, freehandLoad, freehandPlan, mostPieces } from '../../freehand/on'
 import type { FreehandPlan } from '../../freehand/on'
+import type { WornMark } from '../../cornerMark/worn'
 import { cableOf } from '../../geometry/bundles'
 import { nodeFootprint, pointInOutline } from '../../geometry/outline'
 import { measurePath } from '../../geometry/path'
 import { exactRoutes } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
+import { zoneSignSide } from '../../geometry/zoneTitle'
 import { zoneDashPaint, zoneWallStrength } from '../../geometry/zoneWall'
 import { edgeTextColors, inkFor, isHexColor, luminance, mix, parseHex, resolveEdgeColor, resolveTextColor, toHex } from '../../model/colors'
 import { KINDS, nodeLabelPlacement } from '../../model/defaults'
@@ -49,9 +51,9 @@ import { growBox, pathBox, rotatePoint, unionBox } from './path'
 import type { Box, Pt } from './path'
 import { pictureBox, pictureSize } from './pictureSize'
 import { soundEdge, soundNode } from './sound'
-import { DASHES_ROLE, insideMark, labelBox, marksWritten, seatedMark, symbolParts, symbolSilhouette, WALL_ROLE, zoneDashes } from './symbols'
+import { DASHES_ROLE, insideMark, labelBox, marksWritten, seatedMark, seatedSign, symbolParts, symbolSilhouette, WALL_ROLE, zoneDashes } from './symbols'
 import type { LabelBox, Tone } from './symbols'
-import type { FlatBounds, FlatConnector, FlatDiagram, FlatImage, FlatInside, FlatLabel, FlatLayer, FlatPart, FlatShape } from './types'
+import type { FlatBounds, FlatConnector, FlatDiagram, FlatImage, FlatInside, FlatLabel, FlatLayer, FlatPart, FlatShape, FlatZoneSign } from './types'
 import { xmlSafe } from './xml'
 
 export interface FlatOptions {
@@ -173,16 +175,17 @@ function placementOf(node: NodeItem): LabelPlacement {
  * Room for a shape's name, counted from the middle of the shape and level with the page however the shape is
  * rotated. The stage decides it (scene/nodes/labelLayout.ts), so that an export puts every name where the app
  * shows it: in the room of the shape as it stands, and on the face of artwork on the middle of the artwork's
- * body, which need not be the middle of the shape.
+ * body, which need not be the middle of the shape. A title in the corner begins after the sign that stands
+ * before it (`signWidth`).
  */
-function nameBox(node: NodeItem, placement: LabelPlacement, art: Artwork | null): LabelBox {
+function nameBox(node: NodeItem, placement: LabelPlacement, art: Artwork | null, signWidth: number): LabelBox {
   const { fontSize } = node.style
   if (placement === 'face' && art) {
     const spot = standingFaceSpot(node, artFaceSpot(buildRelief(art, node.size, node.style.fill), node.size, fontSize))
     return { x: spot.x, y: spot.z, width: spot.maxWidth, height: spot.maxHeight, align: 'middle', valign: 'middle' }
   }
   const stands = standingSize(node)
-  const box = labelBox(node.kind, stands.width, stands.depth, fontSize, placement)
+  const box = labelBox(node.kind, stands.width, stands.depth, fontSize, placement, signWidth)
   return placement === 'face' ? { ...box, ...symbolSpot(node, box) } : box
 }
 
@@ -205,20 +208,45 @@ function fromTheLeft(box: LabelBox, width: number): Pick<FlatLabel, 'x' | 'align
   return { x: box.align === 'middle' ? box.x - width / 2 : box.x, align: 'start', font: 'mono' }
 }
 
-function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null): FlatLabel | null {
+/** The words a shape shows as its name: its own words in the monospace font (`mono`), else its label. */
+function nameOf(node: NodeItem): { mono: string | null; text: string } {
   const mono = monoWords(node)
-  const text = mono ?? cleanLabel(node.label)
+  return { mono, text: mono ?? cleanLabel(node.label) }
+}
+
+/** How high a line of these words stands for each unit of their size. */
+function lineOf({ mono, text }: ReturnType<typeof nameOf>): number {
+  return lineHeightOf(text, mono === null ? undefined : 'mono')
+}
+
+/**
+ * The sign that a zone wears before its title, among the marks it wears: as high as a line and a half of the
+ * title, in the corner where the title lies. Null where it wears none, where the app ships no such picture, and
+ * while the picture has not come: whoever writes a file waits for it first (`officialArtReady`), and a drawing
+ * made without that wait shows the zone as a plain zone.
+ */
+function signWritten(node: NodeItem, worn: readonly WornMark[]): FlatZoneSign | null {
+  const sign = worn.find((mark) => mark.role === 'sign')
+  const art = sign ? officialArtworkAtHand(sign.artwork) : null
+  if (!sign || !art) return null
+  const stands = standingSize(node)
+  return seatedSign(sign, art, stands.width, stands.depth, zoneSignSide(node.style.fontSize * lineOf(nameOf(node))))
+}
+
+function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null, signWidth: number): FlatLabel | null {
+  const name = nameOf(node)
+  const { mono, text } = name
   if (!text) return null
   const bold = node.style.bold
   // The monospace font has no slanted cut: such words stand upright, as on the stage.
   const italic = mono === null && node.style.italic
   const measure = mono === null ? measureText : measureMono
   const placement = placementOf(node)
-  const box = nameBox(node, placement, art)
+  const box = nameBox(node, placement, art, signWidth)
   // A label on a shape shrinks to stay on it, as it does in the app; captions and titles keep their size.
   const wholeWords = keepsWordsWhole(placement, text)
   const { fontSize, lines } = fitText(text, node.style.fontSize, box.width, box.height, bold, { italic, measure, wholeWords })
-  const lineHeight = fontSize * lineHeightOf(text, mono === null ? undefined : 'mono')
+  const lineHeight = fontSize * lineOf(name)
   let y = box.y
   let width = blockWidth(lines, fontSize, bold, italic, measure)
   let height = lines.length * lineHeight
@@ -338,7 +366,9 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   const { opacity } = style
   // A link to a diagram that is not there (any more) is no diagram inside.
   const diagram = typeof node.explodesTo === 'string' && Object.hasOwn(diagrams, node.explodesTo) ? diagrams[node.explodesTo] : null
-  const worn = states ? marksWritten(node) : []
+  const worn = marksWritten(node, states)
+  const sign = signWritten(node, worn)
+  const marks = worn.flatMap((mark) => (mark.role === 'state' ? [seatedMark(mark, node.kind, width, depth, node.kind === 'art' ? drawnOutline(node) : undefined)] : []))
 
   // A symbol that stands upright does not turn with its shape.
   const turn = node.rotation || 0
@@ -388,9 +418,10 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
     parts: partsByHand(parts, { id: node.id, kind: node.kind, width, depth, dash: dashes?.dash }, plan),
     image: picture ? buildPicture(node, picture) : solid,
     art,
-    label: shapeLabel(node, inkBackground, art),
+    label: shapeLabel(node, inkBackground, art, sign ? 2 * sign.radius : 0),
     inside: diagram ? buildInside(node, diagram, inkBackground) : null,
-    ...(worn.length > 0 && { marks: worn.map((mark) => seatedMark(mark, node.kind, width, depth, node.kind === 'art' ? drawnOutline(node) : undefined)) }),
+    ...(marks.length > 0 && { marks }),
+    ...(sign && { sign }),
   }
 }
 
@@ -432,7 +463,9 @@ export function shapeExtent(shape: FlatShape): Box {
     maxX: Math.max(...corners.map((p) => p.x)),
     maxY: Math.max(...corners.map((p) => p.y)),
   }
-  const whole = shape.label ? (unionBox(turned, growBox(labelBlock(shape.label), outline)) as Box) : turned
+  let whole = shape.label ? (unionBox(turned, growBox(labelBlock(shape.label), outline)) as Box) : turned
+  // A sign lies level with the page, as the title does.
+  if (shape.sign) whole = unionBox(whole, { minX: shape.sign.x - shape.sign.radius, minY: shape.sign.y - shape.sign.radius, maxX: shape.sign.x + shape.sign.radius, maxY: shape.sign.y + shape.sign.radius }) as Box
   return { minX: shape.cx + whole.minX, minY: shape.cy + whole.minY, maxX: shape.cx + whole.maxX, maxY: shape.cy + whole.maxY }
 }
 

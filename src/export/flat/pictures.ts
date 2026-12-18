@@ -13,7 +13,7 @@ import { hasLayoutEngine } from './layoutless'
 import { goesIntoAPdfAsPixels } from './pdfPlain'
 import { pictureBox, pictureSize } from './pictureSize'
 import { shownPicture, solidPicture } from './solid'
-import type { FlatDiagram, FlatShape } from './types'
+import type { FlatDiagram, FlatShape, FlatZoneSign } from './types'
 import { aTurnOfThePage } from '../turn'
 
 /**
@@ -27,6 +27,11 @@ import { aTurnOfThePage } from '../turn'
  */
 export function artPictureKey(shape: Pick<FlatShape, 'art' | 'fill'>): string | null {
   return shape.art ? artDataUrl(shape.art, { fill: shape.fill }) : null
+}
+
+/** What a table of pictures knows the picture of a zone's sign by: its artwork, of which nothing takes a colour. */
+export function signPictureKey(sign: Pick<FlatZoneSign, 'art'>): string {
+  return artDataUrl(sign.art)
 }
 
 /** Formats every version of PowerPoint (and Keynote) shows. */
@@ -302,7 +307,7 @@ export async function pdfPictures(flats: readonly FlatDiagram[], tell: Hears, si
  * (the very picture the SVG export shows), and by our own rasteriser everywhere else (the command line, the
  * local server), so that a deck has its artwork wherever it is made and whatever opens it.
  */
-export async function artPicture(art: Artwork, fill: Color): Promise<string | null> {
+export async function artPicture(art: Artwork, fill?: Color): Promise<string | null> {
   if (hasLayoutEngine()) {
     const drawn = await redrawn(artDataUrl(art, { fill, size: ART_PICTURE_PIXELS }), ART_PICTURE_PIXELS)
     if (drawn) return drawn
@@ -315,7 +320,8 @@ export async function artPicture(art: Artwork, fill: Color): Promise<string | nu
 }
 
 /**
- * The pictures of every image shape and every artwork shape of the diagrams, by data URL and by `artPictureKey`.
+ * The pictures of every image shape and every artwork shape of the diagrams, by data URL and by `artPictureKey`,
+ * and the picture of every sign that a zone wears, once, by `signPictureKey`.
  * `whilePainting`: asked while the pictures of the shapes of parts are painted (`solidPicture`).
  */
 export async function collectPictures(flats: readonly FlatDiagram[], whilePainting?: () => void): Promise<Map<string, string | null>> {
@@ -326,6 +332,7 @@ export async function collectPictures(flats: readonly FlatDiagram[], whilePainti
         if (shape.image && !pictures.has(shape.image.href)) pictures.set(shape.image.href, (await solidPicture(shape.image.href, whilePainting)) ?? (await deckPicture(shape.image.href)))
         const key = artPictureKey(shape)
         if (key && shape.art && !pictures.has(key)) pictures.set(key, await artPicture(shape.art, shape.fill))
+        if (shape.sign && !pictures.has(signPictureKey(shape.sign))) pictures.set(signPictureKey(shape.sign), await artPicture(shape.sign.art))
       }
     }
   }

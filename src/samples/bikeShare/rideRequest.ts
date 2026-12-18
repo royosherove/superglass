@@ -16,6 +16,11 @@ import { background, layerTint } from '../palette'
  * on a second line, what travels. Both stand on the side of the boundary line that the request starts from,
  * the request before its answer, so no words lie on a line or on each other.
  *
+ * The row of the request stands on the upper layer. What paying asks stands a layer below it: the payments,
+ * the provider edge and the payment provider. A boundary line parts the shapes of its own layer, so each line
+ * stands with the two shapes it parts. "Hold deposit" alone falls a layer and its answer alone climbs one. On
+ * the plan neither layer lies over the other, so the flat view reads as one sheet.
+ *
  * The whole sheet is in the window when the example opens, so the words on the flows are larger here than a
  * new drawing has them, and the shapes are a little larger than the pack lays them, so that a request and its
  * answer leave and arrive well apart.
@@ -63,6 +68,9 @@ const SHAPES: ReadonlyArray<readonly [key: string, concept: keyof typeof SIZES |
   ['provider', ENTITY, 'Payment provider', [X.services, Z.provider]],
 ]
 
+/** What paying asks: these stand a layer below the row of the request. */
+const PAYING: ReadonlySet<string> = new Set(['payments', 'outside', 'provider'])
+
 /** One hop: a request and its answer between two shapes. */
 interface Hop {
   from: string
@@ -104,20 +112,22 @@ const ANSWERS = { enabled: false } as const
 /** The words on a flow, in world units: large enough to be read while the whole sheet is in the window. */
 const FLOW_WORDS = 20
 
-/** What the saved view looks at: the middle of the sheet. */
-const LOOKS_AT = [-60, 0, 10] as const
+/** What the saved view looks at: the middle of the plan, half way between the two layers. */
+const LOOKS_AT = [-60, 120, 10] as const
 
-/** One ride request through the bike share, flat on one sheet. */
+/** One ride request through the bike share: the request on the upper layer, what paying asks on the lower. */
 export function rideRequest(theme?: string): ArchDocument {
   const d = startDiagram('A ride request, hop by hop', { background: background('blueprint'), shapeTheme: theme, picture: true, connectorFontSize: FLOW_WORDS })
-  d.layer('hops', { name: 'Ride request', color: layerTint('blue') })
+  // The first layer laid is the lowest.
+  d.layer('paying', { name: 'Paying for the ride', color: layerTint('green') })
+  d.layer('request', { name: 'The ride request', color: layerTint('blue') })
 
   /** Each shape as it is laid: its middle, its size, and whether its outline is round. */
   const laid = new Map<string, { at: Point; size: Extent; round: boolean }>()
   for (const [key, concept, label, at, across] of SHAPES) {
     const size = concept === LINE ? undefined : SIZES[concept]
     laid.set(key, { at, size: size ?? { width: LINE_WIDTH, depth: LINE_WIDTH }, round: concept === MULTI })
-    d.shape('hops', key, { concept, label, at, ...(size && { size }), ...(across && { rotation: ACROSS }) })
+    d.shape(PAYING.has(key) ? 'paying' : 'request', key, { concept, label, at, ...(size && { size }), ...(across && { rotation: ACROSS }) })
   }
   /**
    * Where a shape begins (-1) or ends (1) along the way of a hop, west to east across the row and north to south

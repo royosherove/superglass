@@ -2,13 +2,16 @@ import { useMemo, useRef } from 'react'
 import { useSelectedEdges, useSelectedNodes } from '../store/selectors'
 import { useUI } from '../store/uiStore'
 import { useInspectorSections } from './factory/slots'
-import { ConnectorTools } from './inspector/toolbar/ConnectorTools'
+import { useAllBands } from './inspector/bands'
+import { ConnectorTools, DirectionGroup, ReverseButton } from './inspector/toolbar/ConnectorTools'
 import { MixedTools } from './inspector/toolbar/MixedTools'
+import { DeleteButton } from './inspector/toolbar/parts'
 import { RunQuick } from './inspector/toolbar/RunQuick'
 import { ShapeTools } from './inspector/toolbar/ShapeTools'
 import { useFollowSelection } from './inspector/useFollowSelection'
 import { FoldedTools } from './stageRoom/FoldedTools'
-import { Toolbar } from './kit'
+import { Toolbar, ToolbarGroup } from './kit'
+import type { Side } from './kit'
 import './inspector/inspector.css'
 
 /**
@@ -26,6 +29,8 @@ import './inspector/inspector.css'
  *
  * In the simple UI it stands over what is pressed as it does here, and the tool line holds the first tools of
  * what is pressed in words beside it (`pressedOnLine` of chrome/leanStands.ts).
+ *
+ * For bands of a Sankey it holds what a band has (`BandTools`), not the tools of a line.
  */
 export function SelectionToolbar() {
   const wanted = useUI(
@@ -42,6 +47,24 @@ export function SelectionToolbar() {
   return wanted ? <SelectionBar /> : null
 }
 
+/**
+ * What the bar offers for bands of a Sankey: their direction and the way to take them out. A band is as thick as
+ * its amount and wears the colours of its Sankey, so the bar offers no colour, path, dashes, width, arrowheads
+ * or text of a line.
+ */
+function BandTools({ away }: { away: Side }) {
+  return (
+    <>
+      <DirectionGroup>
+        <ReverseButton away={away} />
+      </DirectionGroup>
+      <ToolbarGroup aria-label="Actions">
+        <DeleteButton away={away} />
+      </ToolbarGroup>
+    </>
+  )
+}
+
 function SelectionBar() {
   const nodes = useSelectedNodes()
   const edges = useSelectedEdges()
@@ -55,6 +78,7 @@ function SelectionBar() {
   // Read here, not where they are drawn: when the Build view brings its controls the bar is another width, and
   // every render of this component has the bar measured and placed again.
   const parts = useInspectorSections()
+  const bands = useAllBands(edges)
 
   if (nodes.length === 0 && edges.length === 0) return null
   // A locked selection gets only the way out (see ShapeTools): nothing that changes it is offered from the bar.
@@ -66,7 +90,11 @@ function SelectionBar() {
       {edges.length === 0 ? (
         <ShapeTools nodes={nodes} ids={nodeIds} away={away} />
       ) : nodes.length === 0 ? (
-        <ConnectorTools edges={edges} ids={edgeIds} away={away} />
+        bands ? (
+          <BandTools away={away} />
+        ) : (
+          <ConnectorTools edges={edges} ids={edgeIds} away={away} />
+        )
       ) : (
         <MixedTools nodes={nodes} edges={edges} edgeIds={edgeIds} away={away} />
       )}

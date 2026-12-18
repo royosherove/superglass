@@ -519,19 +519,23 @@ const boolean: Coerce<boolean> = (value) => {
 // How a text is cleaned lives in a leaf of its own (line.ts); it is handed on here for the many that read it from the validator.
 export { cleanText }
 
+/** What a file wrote where it means text, as it stands: a number or a boolean is read as its text. */
+const writtenText: Coerce<string> = (value) => {
+  if (typeof value === 'string') return { ok: true, value }
+  if (typeof value === 'number' || typeof value === 'boolean') return { ok: true, value: String(value), note: `was ${String(value)}, read as text` }
+  return { ok: false, note: `was ${describe(value)}, not text` }
+}
+
 /**
  * Plain text. `label` keeps line breaks and may be empty; `name` is a single non-empty line; `line` is a single
  * line that may be empty. Numbers and booleans are read as their text.
  */
 function text(maxLength: number, mode: 'label' | 'name' | 'line'): Coerce<string> {
   return (value) => {
-    let note: string | undefined
-    let raw: string
-    if (typeof value === 'string') raw = value
-    else if (typeof value === 'number' || typeof value === 'boolean') {
-      raw = String(value)
-      note = `was ${raw}, read as text`
-    } else return { ok: false, note: `was ${describe(value)}, not text` }
+    const written = writtenText(value)
+    if (!written.ok) return written
+    const raw = written.value
+    let note = written.note
 
     let out = cleanText(raw, mode)
     if (out !== raw) note = CLEANED_SAYS
@@ -547,11 +551,12 @@ function text(maxLength: number, mode: 'label' | 'name' | 'line'): Coerce<string
 /**
  * A short text of a shape on one line, as `kept` keeps it (undefined where it says nothing). What `kept` takes
  * off its two ends is taken off before it is measured, and a text that says nothing is left out as an empty one.
- * Only a text that is over `most` characters is cut, as a label is.
+ * Only a text that is over `most` characters is cut, as a label is. `written` reads what the file wrote before `kept`
+ * does: as a line of a file, unless `kept` alone is to read it.
  */
-function keptShort(kept: (written: string) => string | undefined, most: number): Coerce<string> {
+function keptShort(kept: (written: string) => string | undefined, most: number, written: Coerce<string> = text(Number.MAX_SAFE_INTEGER, 'line')): Coerce<string> {
   return (value) => {
-    const read = text(Number.MAX_SAFE_INTEGER, 'line')(value)
+    const read = written(value)
     if (!read.ok) return read
     const whole = kept(read.value)
     if (whole === undefined) return { ok: false, note: 'was empty' }
@@ -566,8 +571,11 @@ function keptShort(kept: (written: string) => string | undefined, most: number):
 /** The state of a shape: a word of 24 characters at the most. */
 const stateText = keptShort(stateOf, STATE_MAX_LENGTH)
 
-/** The account id of a shape: 40 characters at the most. */
-const accountIdText = keptShort(accountIdOf, ACCOUNT_ID_MAX_LENGTH)
+/**
+ * The account id of a shape: 40 characters at the most. `accountIdOf` alone reads what was written, as an
+ * operation does, so a text is kept as the same id whichever of the two brings it.
+ */
+const accountIdText = keptShort(accountIdOf, ACCOUNT_ID_MAX_LENGTH, writtenText)
 
 /**
  * The state that a shape of a file names, read as a file's is and with no word: for whoever reads a shape that

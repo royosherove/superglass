@@ -1,3 +1,4 @@
+import { SANKEY_LIMITS } from '../model/sankey'
 import { SANKEY_PICTURE } from '../model/sankeyStyle'
 import type { Vec2, Vec3 } from '../model/types'
 
@@ -21,6 +22,11 @@ import type { Vec2, Vec3 } from '../model/types'
  * seen from above, at the height of the middle line there. Where the line turns tighter than half the width,
  * such an edge would fold over itself; that band is drawn the simple way: each edge is the middle line moved
  * across the flow by half the width. It gets thinner where it is steep and never folds.
+ *
+ * A BEND pulls the middle of the line across the flow by so many units, toward +z above nought. Both ends stay
+ * on their slots, the line still leaves and lands level, and every place of it keeps its place along the flow
+ * and its height. A band takes a bend as it is set or not at all: with a bend that would make an edge fold it
+ * is the straight band. So a bent band always has its true width.
  */
 
 /** How many pieces the mesh of a band has along its way: one for every so many units of its length, between the fewest (a short band is still a smooth S) and the most. */
@@ -29,8 +35,11 @@ const MESH = SANKEY_PICTURE.mesh
 /** At how many even steps of the curve its way is measured and its tightest turn is looked for: twice the most pieces of a mesh. */
 const STEPS = MESH.most * 2
 
-/** How many times the stretch that holds the tightest turn is cut by a third: after them it is told to the last digits. */
+/** How many times a stretch is cut smaller while a place in it is looked for (the tightest turn by a third, the largest bend by half): after them it is told to the last digits. */
 const ROUNDS = 40
+
+/** The farthest a bend goes, each way: as far as the longest frame reaches. */
+const FARTHEST = SANKEY_LIMITS.frameMost
 
 /** The middle line of a band. A share is a part of its way from 0 (the start) to 1 (the end); past them it is the nearer of the two. */
 export interface BandMiddle {
@@ -55,6 +64,8 @@ export interface Band {
   middle: BandMiddle
   /** The width in world units: nought or more. */
   width: number
+  /** The bend the band takes, in world units: the one it was given, or nought where it has none or cannot keep its width with it. */
+  bow: number
   /** Whether the band is drawn the simple way, because its true edges would fold. */
   simple: boolean
 }
@@ -77,29 +88,47 @@ const reach = (u: number): number => u * (1.5 - 1.5 * u + u * u)
 const reachSlope = (u: number): number => 1.5 - 3 * u + 3 * u * u
 const reachBend = (u: number): number => 6 * u - 3
 
+/** The hump that a bend lays on the line: 0 and level at both ends, 1 at the middle of the curve. */
+const hump = (u: number): number => 16 * u * u * (1 - u) * (1 - u)
+const humpSlope = (u: number): number => 32 * u * (1 - u) * (1 - 2 * u)
+const humpBend = (u: number): number => 32 * (1 - 6 * u + 6 * u * u)
+
+/** `value` and `more` together; `value` itself, to the last bit, where there is nothing to add. */
+const plus = (value: number, more: number): number => (more === 0 ? value : value + more)
+
+/** A bend as a line takes it: nought where it is no number, and no farther than the farthest. */
+const bendOf = (bow: number): number => (Number.isFinite(bow) ? Math.max(-FARTHEST, Math.min(FARTHEST, bow)) : 0)
+
+/** A width as a band takes it: nought where it is no number above nought. */
+const widthOf = (width: number): number => (Number.isFinite(width) && width > 0 ? width : 0)
+
 /** The value at a share of the way from `a` to `b`: the two ends to the last digit, and `a` all the way where both are one. */
 const between = (a: number, b: number, share: number): number => (share <= 0 || a === b ? a : share >= 1 ? b : a + (b - a) * share)
 
 /** A share of a way: from 0 to 1, and 0 where it is no number. */
 const shareOf = (value: number): number => (value > 0 ? Math.min(value, 1) : 0)
 
-/** The middle line of the band between two ends: the middle of each slot as a point in space. */
-export function bandMiddle(from: Vec3, to: Vec3): BandMiddle {
+/** The middle line of the band between two ends, each the middle of its slot as a point in space, with the bend it is given: none unless one is said. */
+export function bandMiddle(from: Vec3, to: Vec3, bow = 0): BandMiddle {
   const run = to.x - from.x
   const over = to.z - from.z
   const rise = to.y - from.y
+  const bent = bendOf(bow)
   /** Where the line stands still it has no direction of its own: there it goes as the flow does (+x), or against it. */
   const flow = run < 0 ? -1 : 1
 
-  const pointOn = (u: number): Vec3 => ({ x: between(from.x, to.x, reach(u)), y: between(from.y, to.y, ease(u)), z: between(from.z, to.z, ease(u)) })
+  const pointOn = (u: number): Vec3 => ({ x: between(from.x, to.x, reach(u)), y: between(from.y, to.y, ease(u)), z: plus(between(from.z, to.z, ease(u)), bent * hump(u)) })
+
+  /** How fast the line goes across the flow at `u`. */
+  const acrossSlope = (u: number): number => plus(over * easeSlope(u), bent * humpSlope(u))
 
   /** The turn of the line at `u` as seen from above, as 1 over its radius: without bound where the line stands still though its ends are apart. */
   const turnOn = (u: number): number => {
     const dx = run * reachSlope(u)
-    const dz = over * easeSlope(u)
+    const dz = acrossSlope(u)
     const cube = Math.hypot(dx, dz) ** 3
-    if (cube > 0) return Math.abs(dx * over * easeBend(u) - dz * run * reachBend(u)) / cube
-    return run !== 0 || over !== 0 ? Infinity : 0
+    if (cube > 0) return Math.abs(plus(dx * over * easeBend(u), dx * bent * humpBend(u)) - dz * run * reachBend(u)) / cube
+    return run !== 0 || over !== 0 || bent !== 0 ? Infinity : 0
   }
 
   /** The way behind at each even step of the curve, as seen from above; and the step at which the line turns tightest. */
@@ -147,7 +176,7 @@ export function bandMiddle(from: Vec3, to: Vec3): BandMiddle {
 
   const headingOn = (u: number): Vec2 => {
     const dx = run * reachSlope(u)
-    const dz = over * easeSlope(u)
+    const dz = acrossSlope(u)
     const speed = Math.hypot(dx, dz)
     return speed > 0 ? { x: dx / speed, z: dz / speed } : { x: flow, z: 0 }
   }
@@ -155,7 +184,7 @@ export function bandMiddle(from: Vec3, to: Vec3): BandMiddle {
   const tangentOn = (u: number): Vec3 => {
     const dx = run * reachSlope(u)
     const dy = rise * easeSlope(u)
-    const dz = over * easeSlope(u)
+    const dz = acrossSlope(u)
     const speed = Math.hypot(dx, dy, dz)
     return speed > 0 ? { x: dx / speed, y: dy / speed, z: dz / speed } : { x: flow, y: 0, z: 0 }
   }
@@ -171,14 +200,45 @@ export function bandMiddle(from: Vec3, to: Vec3): BandMiddle {
   }
 }
 
+/** Whether the true edges of a band of this width would fold: its middle line turns tighter than half the width. */
+const folds = (middle: BandMiddle, wide: number): boolean => wide > 0 && (middle.turn * wide) / 2 > 1
+
 /**
- * The band between two ends with its width. A width that is no number above nought is nought. The band is drawn
- * the simple way where its middle line turns tighter than half the width.
+ * The band between two ends with its width and the bend it is given: none unless one is said. A width that is
+ * no number above nought is nought. A bend is taken as it is set where the band keeps its true width with it;
+ * else the band is the straight one, drawn the simple way where its own line turns tighter than half the width.
  */
-export function bandBetween(from: Vec3, to: Vec3, width: number): Band {
+export function bandBetween(from: Vec3, to: Vec3, width: number, bow = 0): Band {
+  const wide = widthOf(width)
+  const bend = bendOf(bow)
+  if (bend !== 0) {
+    const bent = bandMiddle(from, to, bend)
+    if (!folds(bent, wide)) return { middle: bent, width: wide, bow: bend, simple: false }
+  }
   const middle = bandMiddle(from, to)
-  const wide = Number.isFinite(width) && width > 0 ? width : 0
-  return { middle, width: wide, simple: wide > 0 && (middle.turn * wide) / 2 > 1 }
+  return { middle, width: wide, bow: 0, simple: folds(middle, wide) }
+}
+
+/**
+ * The bend that a band takes of the one asked for: the bend itself where the band keeps its true width with it,
+ * else the largest toward it that does, found by halving. Nought where the straight band is drawn the simple
+ * way, and where the bend asked for is no number. Each halving measures a line: this is for a hand that pulls a
+ * band and for an operation that sets a bend, not for drawing.
+ */
+export function bandBowHeld(from: Vec3, to: Vec3, width: number, asked: number): number {
+  const wide = widthOf(width)
+  const keeps = (bow: number): boolean => !folds(bandMiddle(from, to, bow), wide)
+  const bend = bendOf(asked)
+  if (bend === 0 || !keeps(0)) return 0
+  if (keeps(bend)) return bend
+  let held = 0
+  let past = bend
+  for (let round = 0; round < ROUNDS; round++) {
+    const half = (held + past) / 2
+    if (keeps(half)) held = half
+    else past = half
+  }
+  return held
 }
 
 /** How many pieces the mesh of a band of this length has. */

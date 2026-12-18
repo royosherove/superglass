@@ -1,6 +1,7 @@
 import { statesShown } from '../../cornerMark/key'
 import type { StatesKey } from '../../cornerMark/key'
 import { marksOf } from '../../cornerMark/worn'
+import type { WornMark } from '../../cornerMark/worn'
 import type { Color } from '../../model/types'
 import { blockWidth, LINE_HEIGHT, wrapText } from '../text'
 import { markParts } from './symbols'
@@ -64,9 +65,9 @@ export function keyLines(key: { rows: readonly unknown[]; more?: number | FlatLa
   return key.rows.length + (key.more ? 1 : 0)
 }
 
-/** The key of the states that these marks say. */
-export function keyOfMarks(marks: Iterable<{ word: string }>): StatesKey {
-  return statesShown(Array.from(marks, ({ word }) => ({ state: word })))
+/** The key of the states that these marks say: a sign says no state. */
+export function keyOfMarks(marks: Iterable<Pick<WornMark, 'role' | 'word'>>): StatesKey {
+  return statesShown(Array.from(marks).flatMap(({ role, word }) => (role === 'state' ? [{ state: word }] : [])))
 }
 
 /** The marks that the shapes of a page wear. */

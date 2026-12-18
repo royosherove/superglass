@@ -163,6 +163,15 @@ describe('a shape with no position put in a turned zone that has room', () => {
     expect(met.outside).toEqual([])
   })
 
+  it('lies at a free spot of the rows of the frame around the zone where the rows of its own axes hold none: 300 by 300 turned by -226.7 with a box in its east', () => {
+    const doc = turnedBy(-226.7, 300, 300)
+    add(doc, 'stands', 'box', 82, 7, 100, 40)
+    const put = boxPut(doc, 100, 80)
+    expect(typeof put, String(put)).toBe('object')
+    expect((put as NodeItem).position).toEqual({ x: 20, z: -100 })
+    expect(frameLiesIn(put as NodeItem, doc.nodes.zone)).toBe(true)
+  })
+
   it('fills the zone from the corner under its title, in the axes of the zone, until no spot is free', () => {
     let doc = turnedBy(30, 600, 400)
     const zone = JSON.stringify(doc.nodes.zone)

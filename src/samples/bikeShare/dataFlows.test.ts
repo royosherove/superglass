@@ -47,9 +47,9 @@ describe("a bike share's data flows, with trust boundaries", () => {
     expect(drawing.factory?.scenarios).toEqual([])
   })
 
-  it('stands on one layer with two outside parties, five processes of which one is a Multi-process, three data stores, five trust boundaries and twelve flows', () => {
+  it('stands on two layers with two outside parties, five processes of which one is a Multi-process, three data stores, five trust boundaries and twelve flows', () => {
     const drawing = doc()
-    expect(drawing.layers.map((layer) => layer.name)).toEqual(['Data flows'])
+    expect(drawing.layers.map((layer) => layer.name)).toEqual(['Inside the bike share', 'Outside the bike share'])
     expect(ofKind(drawing, 'threat-external-entity')).toEqual(['Rider', 'Payment provider'])
     expect(ofKind(drawing, 'threat-process')).toEqual(["Rider's app", 'Dock', 'Gateway', 'Payments'])
     expect(ofKind(drawing, 'threat-multi-process')).toEqual(['Rentals'])
@@ -68,6 +68,30 @@ describe("a bike share's data flows, with trust boundaries", () => {
     expect(around('Dock')).toEqual(['Internet', 'The street'])
     for (const label of ['Gateway', 'Rentals', 'Payments', 'Dock events']) expect(around(label), label).toEqual(['Bike share cloud'])
     for (const label of ['Audit log', 'Rentals database']) expect(around(label), label).toEqual(['Bike share cloud', 'Data tier'])
+  })
+
+  it('lays two levels of trust, the less trusted on top: what is outside the bike share and what is inside it, each mark with its shape and the legends on top', () => {
+    const drawing = doc()
+    const on = (layer: string): string[] => {
+      const id = drawing.layers.find(({ name }) => name === layer)?.id
+      return Object.values(drawing.nodes).filter((node) => node.layerId === id && node.concept?.startsWith('threat-') && !isMark(node) && node.concept !== 'threat-legend').map((node) => node.label)
+    }
+    expect(on('Outside the bike share')).toEqual(['Internet', "Rider's phone", 'The street', 'Rider', "Rider's app", 'Dock', 'Payment provider'])
+    expect(on('Inside the bike share')).toEqual(['Bike share cloud', 'Data tier', 'Gateway', 'Dock events', 'Rentals', 'Payments', 'Audit log', 'Rentals database'])
+    for (const { mark, shape } of marked(drawing)) expect(mark.layerId, `${mark.label} at ${shape.label}`).toBe(shape.layerId)
+    const top = drawing.layers[drawing.layers.length - 1].id
+    for (const legend of legends(drawing)) expect(legend.layerId).toBe(top)
+  })
+
+  it('says the level of every flow: two fall into more trust, two climb out of it, and each of the four crosses the boundary of the cloud', () => {
+    const drawing = doc()
+    const { flows } = readingOf(drawing)
+    const said = (move: string): string[] => flows.filter((flow) => flow.move === move).map((flow) => drawing.edges[flow.connector].label.split('\n')[0])
+    expect(said('falls')).toEqual(['ride requests', 'bike taken, bike back'])
+    expect(said('climbs')).toEqual(['unlock code', 'card token, result'])
+    expect(flows.filter((flow) => flow.move !== 'stays').map((flow) => flow.trust)).toEqual(['more', 'more', 'less', 'less'])
+    const cloud = named(drawing, 'Bike share cloud').id
+    for (const flow of flows) expect(flow.crosses.some((crossing) => crossing.boundary === cloud), drawing.edges[flow.connector].label).toBe(flow.move !== 'stays')
   })
 
   it('draws every flow curved with its words, six of them both ways, and eight cross a trust boundary', () => {

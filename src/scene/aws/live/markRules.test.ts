@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { drawing, id } from '../../../aws/testkit'
 import { nodeTopY } from '../../../model/geometry'
+import { getRoutes } from '../../../geometry/routing'
 import { loadSample } from '../../../samples'
-import { DASH, dashCentres, FAILED_INK, LIT_INK, markedShapes, PLATE, plateEnds, plateInk, plateMoves, plateScale, plateWidth, ringOf, roomScale, undrawnEnds } from './markRules'
+import { CABLE_STRANDS, cableDrawing } from '../../../testing/cableDrawing'
+import { DASH, dashCentres, FAILED_INK, LIT_INK, markedShapes, PLATE, plateAt, plateEnds, plateInk, plateMoves, plateScale, plateWidth, ringOf, roomScale, undrawnEnds } from './markRules'
 
 describe('the marks of a live event from AWS', () => {
   const doc = drawing({ agent: null, api: null })
@@ -82,6 +84,18 @@ describe('the marks of a live event from AWS', () => {
     expect(ring.outer).toBeGreaterThan(ring.inner)
     // Open to the south from the shape's south edge on: the name under the shape is read.
     expect(ring.outer * Math.cos(ring.open / 2)).toBeCloseTo(agent.size.depth / 2)
+  })
+
+  it('stands a plate at the middle of its connector, on a strand of a bundle where the text of the strand stands, and nowhere for a connector that is gone', () => {
+    const bundled = cableDrawing(true)
+    const routes = getRoutes(bundled)
+    for (const edge of ['unlike', 'square']) expect(plateAt(bundled, edge)).toEqual(routes.get(edge)!.pointAt(0.5))
+    const plates = CABLE_STRANDS.map((strand) => plateAt(bundled, strand))
+    expect(plates).toEqual(CABLE_STRANDS.map((strand) => routes.get(strand)!.labelAt))
+    expect(new Set(plates.map((at) => `${at!.x} ${at!.z}`)).size).toBe(CABLE_STRANDS.length)
+    const alone = cableDrawing(false)
+    for (const strand of CABLE_STRANDS) expect(plateAt(alone, strand)).toEqual(getRoutes(alone).get(strand)!.pointAt(0.5))
+    expect(plateAt(bundled, 'gone')).toBeUndefined()
   })
 
   it('draws an undrawn hop from over the one shape to over the other, and nothing for a shape that is not in the open diagram', () => {

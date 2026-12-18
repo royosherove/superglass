@@ -6,12 +6,13 @@ import { FIXTURE_PHASES, phasesFixture } from '../model/phasesFixture'
 import { bandsOf, barsOf, sankeysOf } from '../model/sankey'
 import { SANKEY_HUES } from '../model/sankeyStyle'
 import { SANKEY_TABLE_LIMITS } from '../model/sankeyTable'
+import { BUDGET_BETWEEN_COMMAS, BUDGET_IN_BOX_LINES, BUDGET_IN_SIGNS, BUDGET_ROWS } from '../model/testing/budgetTables'
 import { BUDGET, withSankeyOf } from '../model/testing/sankeys'
 import type { EdgeItem, NodeItem, Sankey } from '../model/types'
 import { LIMITS } from '../model/validate'
 import { useDoc } from '../store/docStore'
 import { whileTheStoreRefuses } from '../store/testing/refuses'
-import { canPasteAsText, PASTE_AS_TEXT, pasteAsTextInstead, pasteText } from './clipboard'
+import { canPasteAsText, installClipboard, PASTE_AS_TEXT, pasteAsTextInstead, pasteText } from './clipboard'
 import { doc, edge, node, resetApp, toasts, ui } from './defs/testkit'
 import { addImageFromFile } from './images'
 
@@ -163,15 +164,15 @@ describe('a pasted table of three columns', () => {
   it('with the heading sankey-beta leaves a row that fails out and names it by its line alone', () => {
     pasteText(['sankey-beta', 'Salary,Budget,80', 'Budget,Rent,many', 'Budget,Food,10'].join('\n'))
     expect(records()).toHaveLength(1)
-    expect(toasts()).toEqual(['Made a Sankey from 2 rows. Line 3 was left out.'])
+    expect(toasts()).toEqual(['Made a Sankey from 2 rows. Line 3 was left out: no amount.'])
   })
 
   it('names two lines left out, and past three says how many and the first', () => {
     pasteText(['sankey-beta', 'A,B,1', 'A,C,x', 'A,D,x', 'B,E,2'].join('\n'))
-    expect(toasts()).toEqual(['Made a Sankey from 2 rows. Lines 3 and 4 were left out.'])
+    expect(toasts()).toEqual(['Made a Sankey from 2 rows. Lines 3 and 4 were left out: no amount.'])
     resetApp()
     pasteText(['sankey-beta', 'A,B,1', 'A,C,x', 'A,D,x', 'A,E,x', 'A,F,x', 'B,E,2'].join('\n'))
-    expect(toasts()).toEqual(['Made a Sankey from 2 rows. 4 lines were left out, the first is line 3.'])
+    expect(toasts()).toEqual(['Made a Sankey from 2 rows. 4 lines were left out (no amount), the first is line 3.'])
   })
 
   it('says no word of the pasted text: names that are keys of every object, a name with marks and a very long name are bars, and the toast is the sentence', () => {
@@ -381,5 +382,80 @@ describe('where a pasted table is not laid', () => {
     expect(pasteText(BUDGET_TABLE, new Blob(['x'], { type: 'image/png' }))).toBe(true)
     expect(addImageFromFile).toHaveBeenCalledTimes(1)
     expect(records()).toEqual([])
+  })
+})
+
+describe('a table pasted in the form of an answer or of a page', () => {
+  const LESS = String.fromCodePoint(0x3c)
+  const tag = (name: string, words: string): string => `${LESS}${name}>${words}${LESS}/${name}>`
+  const rowsInTags = (rows: ReadonlyArray<readonly [string, string, number]>): string => tag('table', rows.map((row) => tag('tr', row.map((cell) => tag('td', String(cell))).join(''))).join(''))
+  const BUDGET_IN_TAGS = tag('p', 'Our budget') + rowsInTags(BUDGET_ROWS.map((row) => [row.from, row.to, row.value]))
+  /** What a browser copies of a page where the selection holds a sentence above the table: no table as plain text. */
+  const WITH_A_SENTENCE = `Our budget\n${BUDGET_BETWEEN_COMMAS.replaceAll(',', TAB)}`
+  const bandsSaid = (): Array<[string, string, number | undefined]> => madeBands().map((band) => [node(band.source.nodeId).label, node(band.target.nodeId).label, band.value])
+  const BUDGET_BANDS = BUDGET_ROWS.map((row) => [row.from, row.to, row.value])
+
+  it.each([
+    ['rows between commas', BUDGET_BETWEEN_COMMAS],
+    ['plus and minus signs', BUDGET_IN_SIGNS],
+    ['box lines', BUDGET_IN_BOX_LINES],
+  ])('becomes the same Sankey of 13 bars and 12 bands: %s', (_form, text) => {
+    expect(pasteText(text)).toBe(true)
+    expect(madeBars()).toHaveLength(13)
+    expect(bandsSaid()).toEqual(BUDGET_BANDS)
+    expect(toasts()).toEqual(['Made a Sankey from 12 rows.'])
+    expect(textShapes()).toEqual([])
+  })
+
+  it('says in one sentence which line was left out and why', () => {
+    pasteText(`${BUDGET_IN_SIGNS}\n| Total     |                |  12400 |`)
+    expect(madeBars()).toHaveLength(13)
+    expect(toasts()).toEqual(['Made a Sankey from 12 rows. Line 17 was left out: a total.'])
+  })
+
+  it('says each reason once where lines were left out for several', () => {
+    pasteText(['| From | To | Amount |', '|---|---|---|', '| a | b | 1 |', '| b | c | many |', '| b | b | 2 |', '| c | d | 3 |', '| Sum | | 4 |', '| d | e | none |'].join('\n'))
+    expect(toasts()).toEqual(['Made a Sankey from 2 rows. 4 lines were left out (no amount, from a bar to itself, a total), the first is line 4.'])
+  })
+
+  it('takes the tags of the clipboard where its plain text is no table, and offers the plain text as text', () => {
+    expect(pasteText(WITH_A_SENTENCE, null, BUDGET_IN_TAGS)).toBe(true)
+    expect(bandsSaid()).toEqual(BUDGET_BANDS)
+    expect(pasteAsTextInstead()).toBe(true)
+    expect(records()).toEqual([])
+    expect(textShapes().map((one) => one.label)).toEqual([WITH_A_SENTENCE])
+  })
+
+  it.each([
+    ['rows between commas', [['Salary', 'Budget', 5], ['Budget', 'Rent', 3], ['Budget', 'Food', 2]].map(([from, to, amount]) => `${tag('span', String(from))},${tag('b', String(to))},${amount}`).join('\n')],
+    ['amounts in square brackets', [['Salary', 'Budget', 5], ['Budget', 'Rent', 3], ['Budget', 'Food', 2]].map(([from, to, amount]) => tag('p', `${from} [${amount}] ${to}`)).join('\n')],
+  ])('reads the tags of the clipboard as a table of tags alone: %s among other tags are the writing of a page', (_form, tagged) => {
+    pasteText('Only a sentence.', null, tagged)
+    expect(records()).toEqual([])
+    expect(textShapes().map((one) => one.label)).toEqual(['Only a sentence.'])
+  })
+
+  it('takes the plain text first where it reads as rows: the tags are not asked', () => {
+    pasteText(BUDGET_TABLE, null, BUDGET_IN_TAGS)
+    expect(madeBands().map((band) => band.value)).toEqual(BUDGET.map(([, , value]) => value))
+  })
+
+  it('lays the plain text as a text shape where neither it nor the tags are a table', () => {
+    pasteText('Our budget', null, tag('p', 'Our budget') + tag('table', tag('tr', tag('td', 'no rows'))))
+    expect(records()).toEqual([])
+    expect(textShapes().map((one) => one.label)).toEqual(['Our budget'])
+  })
+
+  it('hands the page nothing of the tags: a paste of the browser reads both flavours as text', () => {
+    const uninstall = installClipboard()
+    const made = vi.spyOn(document, 'createElement')
+    const flavours = new Map([['text/plain', WITH_A_SENTENCE], ['text/html', BUDGET_IN_TAGS]])
+    const event = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'clipboardData', { value: { files: [], items: [], getData: (flavour: string) => flavours.get(flavour) ?? '' } })
+    document.body.dispatchEvent(event)
+    uninstall()
+    expect(bandsSaid()).toEqual(BUDGET_BANDS)
+    expect(made).not.toHaveBeenCalled()
+    made.mockRestore()
   })
 })

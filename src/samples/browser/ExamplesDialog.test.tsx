@@ -108,11 +108,11 @@ describe('ExamplesDialog', () => {
     expect(release.querySelector('.ex-card__meta')?.textContent).toBe('4 phases, 1 layer, 12 shapes')
   })
 
-  it('shows the booking site from one server to two regions under “Cloud” alone, and not on “Start here”, its three phases said first of its facts', () => {
+  it('shows the booking site from one server to two regions under “Cloud” alone, before the move to the cloud, and not on “Start here”, its three phases said first of its facts', () => {
     open()
     expect(shown()).not.toContain('one-server-to-two-regions')
     show('Cloud')
-    expect(shown()).toEqual(['one-server-to-two-regions'])
+    expect(shown()).toEqual(['one-server-to-two-regions', 'moving-to-the-cloud'])
     const site = card('one-server-to-two-regions')
     expect(site.querySelector('.ex-card__name')?.textContent).toBe('From one server to two regions')
     expect(site.querySelector('.ex-card__desc')?.textContent).toBe("A bike share's booking site in the cloud grows in three phases: one server, then a load balancer and two servers, then a second region.")

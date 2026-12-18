@@ -48,7 +48,7 @@ import type { SmallName } from './index'
 import { barredPlaces, barsAfter, barsAsLinesStand, barsBefore, drawingBegins, drawingLaidOut, NO_BARS, STAGE_UNSEEN, triesAgainAt } from './nameBars'
 import type { NameBars, StageStood } from './nameBars'
 import { readableName } from './firstLine'
-import { linkSaid, nameBlocks } from './nameLink'
+import { lineUnderSaid, nameBlocks } from './nameLink'
 import { loadNameFonts, measureName, NAME_BLEED, paintName, plateOffset } from './namePaint'
 import type { NameWords } from './namePaint'
 import { roomBeforeMark, titleLines } from './titleMark'
@@ -119,7 +119,7 @@ interface Named {
   id: ID
   node: NodeItem
   text: string
-  /** What it says of its shape's link on a line under its own (`linkSaid`); null for a name that says none. */
+  /** What it says on a line under its own, of its shape's link or of its account's id (`lineUnderSaid`); null for a name that says none. */
   link: string | null
   /** Its words are less than its shape's label (`readableName`): the label stays drawn beside it. */
   labelStays: boolean
@@ -366,7 +366,7 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
     const label = displayText(node.label)
     // The title of a zone is whole in its own corner; any other label of many lines is named by its first.
     const { text: own, whole } = node.kind === 'zone' ? { text: label, whole: true } : readableName(label)
-    const said = linkSaid(node, links)
+    const said = lineUnderSaid(node, links)
     // A Diagram shape with no name of its own is named by its link, as under the shape.
     const text = own === '' ? (said ?? '') : own
     if (text === '') continue

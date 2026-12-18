@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { BUNDLE_HINT, BUNDLE_TITLE, NOTHING_TO_BUNDLE } from '../src/commands/defs/bundleWords.ts'
+import { NOT_BUNDLED } from '../src/api/bundlesSaid.ts'
+import { BUNDLE_HINT, BUNDLE_TITLE } from '../src/commands/defs/bundleWords.ts'
 import { openApp, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
@@ -82,9 +83,9 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     await page.evaluate(() => window.__app.useDoc.getState().updateEdge('like3', { routing: 'orthogonal' }))
     const two = await drawn(page)
     await (await rowOfBundle(page)).click()
-    await expect.poll(async () => (await state(page)).said).toEqual([NOTHING_TO_BUNDLE])
+    await expect.poll(async () => (await state(page)).said).toEqual([NOT_BUNDLED.noThree])
     // The simple interface says it on its line as well.
-    await expect(page.getByText(NOTHING_TO_BUNDLE).first()).toBeVisible()
+    await expect(page.getByText(NOT_BUNDLED.noThree).first()).toBeVisible()
     expect((await state(page)).bundles).toBe(true)
     expect(await drawn(page)).toBe(two)
     expect(errors).toEqual([])

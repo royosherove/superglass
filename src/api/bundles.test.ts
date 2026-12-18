@@ -3,13 +3,15 @@ import { getRoutes, laysCable } from '../geometry/routing'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
-import { cableDrawing } from '../testing/cableDrawing'
+import { dataFlows } from '../samples/bikeShare/dataFlows'
+import { cableDrawing, cableRows } from '../testing/cableDrawing'
+import { NOT_BUNDLED } from './bundlesSaid'
 import { describeChanges } from './diff'
 import { OpError } from './fields'
 import { applyOps } from './ops'
 import { describeDocument } from './outline'
 
-/** How often the router was asked for the routes of a drawing. */
+/** How often the router was asked for the routes of a drawing, or for why it lays no cable. */
 const routed = vi.hoisted(() => ({ times: 0 }))
 vi.mock('../geometry/routing', async (original) => {
   const real = await original<typeof import('../geometry/routing')>()
@@ -17,7 +19,7 @@ vi.mock('../geometry/routing', async (original) => {
     routed.times++
     return ask(...args)
   }
-  return { ...real, getRoutes: counted(real.getRoutes), exactRoutes: counted(real.exactRoutes), laysCable: counted(real.laysCable) }
+  return { ...real, getRoutes: counted(real.getRoutes), exactRoutes: counted(real.exactRoutes), laysCable: counted(real.laysCable), whyNoCable: counted(real.whyNoCable) }
 })
 
 const blank = (): ArchDocument => createDocument('Drawing')
@@ -28,6 +30,10 @@ const settingsLine = (doc: ArchDocument): string => describeDocument(doc).split(
 const ON = 'Curved connectors are now bundled: three or more of one colour, width and dash between the same two zones or shapes run side by side.'
 const ALONE = 'Nothing else changed in the file.'
 const OFF = 'Bundling is off. Every connector is drawn alone again.'
+const ON_ONLY = 'Bundling is on.'
+
+/** Three like curved connectors between two zones that stand 60 apart, the setting not said yet: bundling draws nothing differently. */
+const close = (): ArchDocument => cableRows(3, 60, (doc) => void delete doc.settings.bundles)
 
 function refusal(settings: object): string {
   try {
@@ -86,8 +92,8 @@ describe('setSettings "bundles": curved connectors that look alike run side by s
   })
 
   it('the answer says what is drawn now, and that nothing else changed only where nothing else was asked', () => {
-    expect(answered(blank(), { bundles: true }).results[0].say).toBe(`${ON} ${ALONE}`)
-    expect(answered(blank(), { bundles: true, showGrid: false }).results[0].say).toBe(ON)
+    expect(answered(cableDrawing(false), { bundles: true }).results[0].say).toBe(`${ON} ${ALONE}`)
+    expect(answered(cableDrawing(false), { bundles: true, showGrid: false }).results[0].say).toBe(ON)
     expect(answered(after(blank(), { bundles: true }), { bundles: false }).results[0].say).toBe(OFF)
     expect(answered(blank(), { showGrid: false }).results[0].say).toBeUndefined()
   })
@@ -99,13 +105,45 @@ describe('setSettings "bundles": curved connectors that look alike run side by s
     expect(answered(blank(), { bundles: false }).results[0].say).toBe('Bundling is off already.')
   })
 
-  it('the answer counts nothing: the operation routes no connector', () => {
-    const drawing = cableDrawing(false)
-    routed.times = 0
-    const { results } = answered(drawing, { bundles: true })
-    expect(routed.times).toBe(0)
-    expect(results[0].say).toBe(`${ON} ${ALONE}`)
-    expect(results[0].say).not.toMatch(/\d/)
+  it('where true turns it on and no bundle is drawn, the answer says that bundling is on and ends with the sentence of the cause', () => {
+    const none = 'Nothing to bundle: only curved connectors are bundled, and none here is curved.'
+    expect(answered(blank(), { bundles: true }).results[0].say).toBe(`${ON_ONLY} ${ALONE} ${none}`)
+    expect(answered(blank(), { bundles: true, showGrid: false }).results[0].say).toBe(`${ON_ONLY} ${none}`)
+    const spread = 'Not bundled: the shapes these lines join lie further apart along the edge of their zones than the zones stand from each other.'
+    expect(answered(close(), { bundles: true }).results[0].say).toBe(`${ON_ONLY} ${ALONE} ${spread}`)
+    const shipped = answered(dataFlows(), { bundles: true })
+    expect(shipped.doc.settings.bundles).toBe(true)
+    expect(shipped.results[0].say).toBe(`${ON_ONLY} ${ALONE} ${NOT_BUNDLED.layers}`)
+    // The sentences are the command's own, and none says a number.
+    expect([none, spread]).toEqual([NOT_BUNDLED.noneCurved, NOT_BUNDLED.spreadZones])
+    expect(shipped.results[0].say).not.toMatch(/\d/)
+  })
+
+  it('the cause is asked of the drawing as the operation leaves it: a connector made curved in the same operation counts', () => {
+    const two = cableDrawing(false)
+    two.edges.like3.routing = 'orthogonal'
+    expect(answered(two, { bundles: true }).results[0].say).toBe(`${ON_ONLY} ${ALONE} ${NOT_BUNDLED.noThree}`)
+    const { results, doc } = applyOps(two, [{ op: 'updateConnector', connector: 'like3', routing: 'curved' }, { op: 'setSettings', bundles: true }])
+    expect(results[1].say).toBe(`${ON} ${ALONE}`)
+    expect(laysCable(doc)).toBe(true)
+  })
+
+  it('the answer counts nothing: the operation routes the drawing once where it turns bundling on, and never else', () => {
+    const asked = (drawing: ArchDocument, settings: object): [number, string | undefined] => {
+      routed.times = 0
+      const { results } = answered(drawing, settings)
+      return [routed.times, results[0].say]
+    }
+    expect(asked(cableDrawing(false), { bundles: true })).toEqual([1, `${ON} ${ALONE}`])
+    expect(asked(close(), { bundles: true })).toEqual([1, `${ON_ONLY} ${ALONE} ${NOT_BUNDLED.spreadZones}`])
+    const on = after(cableDrawing(false), { bundles: true })
+    expect(asked(on, { bundles: true })[0]).toBe(0)
+    expect(asked(on, { bundles: false })[0]).toBe(0)
+    expect(asked(on, { showGrid: false })[0]).toBe(0)
+    expect(asked(on, { bundles: null })[0]).toBe(0)
+    expect(asked(cableDrawing(false), { bundles: false })[0]).toBe(0)
+    expect(asked(cableDrawing(false), { showGrid: false })[0]).toBe(0)
+    expect(`${ON} ${ALONE} ${ON_ONLY}`).not.toMatch(/\d/)
   })
 
   it('the outline says it on the line Settings only while it is on', () => {

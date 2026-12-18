@@ -101,7 +101,9 @@ export type TellMark = (stands: MarkStands) => void
 export function useCornerMark(mark: WornMark | undefined, kind: ShapeKind, size: Size3, footprint?: readonly Vec2[] | null, top = size.height): TellMark {
   const door = useContext(Marks)
   const slot = useRef<MarkSlot | null>(null)
-  const worn = mark !== undefined
+  // A sign is not drawn on the stage: a mark with a form alone takes a place there.
+  const state = mark?.form === undefined ? undefined : mark
+  const worn = state !== undefined
 
   useLayoutEffect(() => {
     if (!door || !worn) return
@@ -113,8 +115,8 @@ export function useCornerMark(mark: WornMark | undefined, kind: ShapeKind, size:
     }
   }, [door, worn])
 
-  const form = mark?.form
-  const corner = mark?.corner
+  const form = state?.form
+  const corner = state?.corner
   const { width, depth, height } = size
   useLayoutEffect(() => {
     if (door && slot.current && form && corner) door.seat(slot.current, form, seatOnStage(corner, kind, { width, depth, height }, footprint ? { footprint, top } : null))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ACCOUNT_ID_MAX_LENGTH } from '../model/accountId'
+import { ACCOUNT_ID_MAX_LENGTH, accountIdOf } from '../model/accountId'
 import { createDocument } from '../model/defaults'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { at, expectSound, full } from './testing/documents'
@@ -53,6 +53,14 @@ describe('the account id of a shape, in a file', () => {
     const others = Object.values(kept.nodes).filter((node) => node.concept !== 'cloud-account' && node.concept !== 'aws-account')
     expect(others.length).toBeGreaterThan(0)
     for (const node of others) expect(node.accountId).toBe(at(doc, 'nodes', node.id).accountId)
+  })
+
+  it('is read as an operation reads it: a separator of lines or of paragraphs beside a line break or a tab is one blank', () => {
+    const [line, paragraph] = [made(0x2028), made(0x2029)]
+    expect(read(`x${line}"${line}${made(0x0a)}y`).id).toBe('x " y')
+    expect(read(`12${made(0x09)}${paragraph}34`).id).toBe('12 34')
+    expect(read(`12${paragraph}${made(0x0d, 0x0a)}${line}34`).id).toBe('12 34')
+    for (const sent of [`12${line}${line}34`, `12${made(0x09)}${made(0x0a)}34`, `${line}12${made(0x0a)}`]) expect(read(sent).id).toBe(accountIdOf(sent))
   })
 
   it('comes back the same from a file written twice', () => {

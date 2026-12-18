@@ -1,10 +1,12 @@
 import { isExtensionId } from '../extend/id'
+import { signOf } from '../cornerMark/signs'
 import type { ArchDocument, NodeItem } from '../model/types'
 import {
   loadOfficialArt,
   officialArtReady as officialArtAskedFor,
   officialArtVersion,
   officialArtwork,
+  officialArtworkAtHand,
   officialConceptIds,
   officialPictureOf,
   officialSetOf,
@@ -497,14 +499,28 @@ function* shapesOf(doc: ArchDocument): Generator<NodeItem> {
   for (const diagram of [doc, ...Object.values(doc.diagrams ?? {}), ...(doc.trail ?? [])]) yield* Object.values(diagram.nodes)
 }
 
+/**
+ * How a document is about to be drawn: `flat` is the drawing from above that an SVG, a PDF, a deck and the design
+ * document are built from, which writes the sign of a zone; `stage` is a picture of the stage (a PNG, a GIF, a
+ * film, a 3D model), which draws none.
+ */
+export type DrawnAs = 'flat' | 'stage'
+
+/** The official pictures a shape is drawn with: the one its artwork names, and in the flat drawing the one of the sign it wears. */
+function officialPicturesOf(node: NodeItem, drawn: DrawnAs): string[] {
+  const own = hasOfficialArt(node) ? officialPicture(node.art ?? '') : undefined
+  const sign = drawn === 'flat' ? signOf(node)?.artwork : undefined
+  return [own, sign].filter((picture) => picture !== undefined)
+}
+
 /** The sets of official pictures that are not in the bundle from the start and that a shape of the document is drawn with. */
-function laterSetsOf(doc: ArchDocument): LaterSet[] {
+function laterSetsOf(doc: ArchDocument, drawn: DrawnAs): LaterSet[] {
   const sets = new Set<LaterSet>()
   for (const node of shapesOf(doc)) {
-    if (!hasOfficialArt(node)) continue
-    const picture = officialPicture(node.art ?? '')
-    const set = picture === undefined ? undefined : officialSetOf(picture)
-    if (set !== undefined) sets.add(set)
+    for (const picture of officialPicturesOf(node, drawn)) {
+      const set = officialSetOf(picture)
+      if (set !== undefined) sets.add(set)
+    }
   }
   return [...sets]
 }
@@ -528,19 +544,29 @@ function namesAbsentOutsideSet(doc: ArchDocument): boolean {
  * Given the document that is about to be exported, it asks for those pictures first when a shape of ANY of its
  * diagrams is drawn with one. An export draws shapes the stage has not drawn (a diagram inside a shape that is
  * not open, which a deck has a section for and a story steps into; a diagram opened this very moment), and
- * nobody has asked for their pictures yet.
+ * nobody has asked for their pictures yet. `drawn` says how it is about to be drawn: a picture of the stage
+ * draws no sign of a zone, and does not wait for the set that the sign's picture comes with.
  *
  * And where a shape of the document names a set from outside that is not there, it waits first until no set
  * can still be on its way (`holdOutsideSets`): a picture taken just after the page opened shows the set's own
  * pictures. A set that is away for good by then (switched off, not in this app) is exported with its stand-ins.
  */
-export async function officialArtReady(doc?: ArchDocument): Promise<void> {
+export async function officialArtReady(doc?: ArchDocument, drawn: DrawnAs = 'flat'): Promise<void> {
   if (doc && namesAbsentOutsideSet(doc)) await setsOnTheirWay
-  if (doc) await Promise.all(laterSetsOf(doc).map((set) => loadOfficialArt(set)))
+  if (doc) await Promise.all(laterSetsOf(doc, drawn).map((set) => loadOfficialArt(set)))
   return officialArtAskedFor()
 }
 
-export { loadOfficialArt, officialArtVersion, officialConceptIds, subscribeOfficialArt }
+/**
+ * Waits as `officialArtReady` does and settles all the same where the pictures could not be fetched: for what
+ * is made either way (the design document, the preview of an export), which then draws a zone without its sign
+ * rather than not at all.
+ */
+export function officialArtSettled(doc: ArchDocument): Promise<void> {
+  return officialArtReady(doc).catch(() => undefined)
+}
+
+export { loadOfficialArt, officialArtVersion, officialArtwork, officialArtworkAtHand, officialConceptIds, subscribeOfficialArt }
 
 /**
  * A built-in artwork by id ("<theme>/<concept id>"), or null when there is none or it is not valid artwork. An

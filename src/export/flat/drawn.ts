@@ -22,7 +22,7 @@ function lineDrawn(connector: FlatConnector): number {
 
 /**
  * How much the pages of an export draw, as one whole number: on every layer of every page one for each shape
- * and one more for each mark at its corners, one for each connector and one more for each of its bends, and one
+ * and one more for each mark at its corners and for its sign, one for each connector and one more for each of its bends, and one
  * for each stretch of a loop; and one for each line of the key of a page that carries one. Something
  * that stands on several pages (the page of all layers, the page of its layer, the parts of a large diagram)
  * counts once on each.
@@ -32,7 +32,7 @@ export function drawnOnPages(pages: readonly FlatDiagram[]): number {
   for (const page of pages) {
     if (page.states) drawn += keyLines(page.states)
     for (const layer of page.layers) {
-      for (const shape of layer.shapes) drawn += 1 + (shape.marks?.length ?? 0)
+      for (const shape of layer.shapes) drawn += 1 + (shape.marks?.length ?? 0) + (shape.sign ? 1 : 0)
       for (const connector of layer.connectors) drawn += lineDrawn(connector)
       for (const loop of layer.homeLoops) drawn += loop.stretches.length
     }
@@ -54,7 +54,7 @@ function heldByOne(diagram: Pick<DiagramContent, 'layers' | 'nodes' | 'edges' | 
   const marks: WornMark[] = []
   for (const node of Object.values(diagram.nodes)) {
     if (!layers.has(node.layerId)) continue
-    const worn = states ? marksWritten(node) : []
+    const worn = marksWritten(node, states)
     marks.push(...worn)
     held += 1 + worn.length
     shapes?.push(node)

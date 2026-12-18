@@ -1,5 +1,5 @@
 import type { Artwork } from '../../art'
-import type { WornMark } from '../../cornerMark/worn'
+import type { SignMark, StateMark } from '../../cornerMark/worn'
 import type { StillEnds } from '../../freehand/run'
 import type { CableOfStrand } from '../../geometry/bundles'
 import type { LoopLogic } from '../../model/loopLogic'
@@ -198,13 +198,29 @@ export interface FlatInside {
  * A small mark that a shape wears at a corner (src/cornerMark): the mark of its state, a light round plate with
  * the form of the state in ink on it, at the shape's bottom left.
  */
-export interface FlatMark extends WornMark {
+export interface FlatMark extends StateMark {
   /** Centre and radius of the mark, in the shape's local coordinates. */
   x: number
   y: number
   radius: number
   /** The mark, back to front: the `plate`, then the `form` on it. It turns with the shape. */
   parts: FlatPart[]
+}
+
+/**
+ * The sign of a zone (src/cornerMark): a picture that the app ships, drawn exactly as its file draws it, at the
+ * zone's top left before its title. It is square and as high as a line and a half of the title.
+ */
+export interface FlatZoneSign extends SignMark {
+  /**
+   * The middle of the sign and half its side, counted from the middle of the zone and level with the page
+   * however the zone is turned, as its title is.
+   */
+  x: number
+  y: number
+  radius: number
+  /** The picture, with no body: nothing of it takes the zone's colour. */
+  art: Artwork
 }
 
 export interface FlatShape {
@@ -256,6 +272,8 @@ export interface FlatShape {
   inside: FlatInside | null
   /** The marks the shape wears at its corners (the mark of its state). Absent where it wears none. */
   marks?: FlatMark[]
+  /** The sign a zone wears before its title. Absent where it wears none. */
+  sign?: FlatZoneSign
 }
 
 /**

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ACCOUNT_ID_MAX_LENGTH } from '../model/accountId'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
-import { parseDocument, serializeDocument } from '../model/validate'
+import { parseDocument, readAccountId, serializeDocument } from '../model/validate'
 import { describeChanges } from './diff'
 import { OpError } from './fields'
 import { applyOps } from './ops'
@@ -212,6 +212,15 @@ describe('what the three operations take as an account id', () => {
     const { doc } = applyOps(start(), [{ op: 'updateShape', shape: 'aws', accountId: half }])
     expect(doc.nodes.aws.accountId).toBe(half)
     expect(parseDocument(JSON.parse(serializeDocument(doc))).doc.nodes.aws.accountId).toBe(half)
+  })
+
+  it('a text is kept as the same id whether an operation sends it or a file holds it', () => {
+    const [line, paragraph, tab, feed] = [made(0x2028), made(0x2029), made(0x09), made(0x0a)]
+    for (const sent of [`x${line}"${line}${feed}y`, `12${tab}${paragraph}34`, `12${paragraph}${made(0x0d)}${feed}${line}34`, `12${line}${line}34`, `1234${made(0x202e)}${feed}${line}5678`]) {
+      const byOperation = applyOps(start(), [{ op: 'updateShape', shape: 'aws', accountId: sent }]).doc.nodes.aws.accountId
+      expect(byOperation).not.toContain('  ')
+      expect(readAccountId(sent)).toBe(byOperation)
+    }
   })
 
   it('what the operations keep is what the file keeps: read again, the drawing is the same and nothing is said', () => {

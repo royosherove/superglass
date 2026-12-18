@@ -46,6 +46,23 @@ function nestBentAtABoxThatGivesWay(): ArchDocument {
   return doc
 }
 
+/** So many connectors of so many bend points each, laid between two boxes in a zone beside the innermost zone of the nest: that zone gives way with its boxes, and every bend point travels. */
+function nestBentInAZoneThatGivesWay(connectors: number, bends: number): ArchDocument {
+  const doc = nest(0)
+  const add = (id: string, kind: 'zone' | 'box', z: number, width: number, depth: number): void => {
+    doc.nodes[id] = createNode({ id, layerId: doc.layers[0].id, kind, x: 250, z, label: id, size: { width, depth } })
+  }
+  add('side', 'zone', 100, 80, 120)
+  add('p', 'box', 80, 20, 20)
+  add('q', 'box', 130, 20, 20)
+  for (let at = 0; at < connectors; at++) {
+    const edge = createEdge({ id: `e${at}`, source: 'p', target: 'q' })
+    edge.waypoints = Array.from({ length: bends }, (_, point) => ({ x: 250, z: 95 + point / 10 }))
+    doc.edges[edge.id] = edge
+  }
+  return doc
+}
+
 /** At which operation a batch was refused, by the place that its sentence begins with. */
 const refusedAt = (said: string): number => Number(/^ops\[(\d+)\] \(addShape\): /.exec(said)?.[1])
 
@@ -93,6 +110,23 @@ describe('zones that give way in a drawing of 40,000 connectors that leave a box
   it('a batch of 150 is refused in the sentence of the batch, past its 100th', () => {
     const said = refused(doc, grow(150))
     expect(refusedAt(said)).toBeGreaterThan(100)
+    expect(said.endsWith(TOO_MUCH_ARRANGING), said.slice(0, 40)).toBe(true)
+  }, 240_000)
+})
+
+describe('zones that give way and make the bend points of 2,000 connectors travel', () => {
+  it('500 such operations are carried out where a connector holds five bend points, and each bend point travels', () => {
+    const doc = nestBentInAZoneThatGivesWay(2_000, 5)
+    const { doc: after } = applyOps(doc, grow(500))
+    const by = after.nodes.p.position.x - doc.nodes.p.position.x
+    expect(by).toBeGreaterThan(0)
+    expect(after.edges.e1999.waypoints).toEqual(doc.edges.e1999.waypoints?.map((point) => ({ x: point.x + by, z: point.z })))
+  }, 240_000)
+
+  it('a batch of 500 is refused in the sentence of the batch where a connector holds 200, past its 100th operation and before its 200th: each bend point that travels is told', () => {
+    const said = refused(nestBentInAZoneThatGivesWay(2_000, 200), grow(500))
+    expect(refusedAt(said)).toBeGreaterThan(100)
+    expect(refusedAt(said)).toBeLessThan(200)
     expect(said.endsWith(TOO_MUCH_ARRANGING), said.slice(0, 40)).toBe(true)
   }, 240_000)
 })

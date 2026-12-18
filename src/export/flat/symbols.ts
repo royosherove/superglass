@@ -1,7 +1,8 @@
+import type { Artwork } from '../../art'
 import { FORM_GRID, FORMS, PLATE_RADIUS } from '../../cornerMark/forms'
 import type { Form, FormName } from '../../cornerMark/forms'
 import { marksOf } from '../../cornerMark/worn'
-import type { Corner, WornMark } from '../../cornerMark/worn'
+import type { Corner, SignMark, StateMark, Wearer, WornMark } from '../../cornerMark/worn'
 import { cornerRadius, footprintOutline, hexagonInset, outlineExit, parallelogramSkew, personIcon } from '../../geometry/outline'
 import { bodyOutlines } from '../../geometry/shapes3d'
 import { zoneTitle } from '../../geometry/zoneTitle'
@@ -12,7 +13,7 @@ import type { LabelPlacement } from '../../model/defaults'
 import type { ShapeDash, ShapeKind, Vec2 } from '../../model/types'
 import { arc, ellipse, flatten, polygon, roundedRect } from './path'
 import type { PathCommand, Pt } from './path'
-import type { FlatMark, FlatPart } from './types'
+import type { FlatMark, FlatPart, FlatZoneSign } from './types'
 
 /**
  * How each shape kind is drawn flat.
@@ -327,9 +328,13 @@ export function roomForMarks(width: number, depth: number): boolean {
   return Math.min(width, depth) >= 2 * MARK_SIZE.min
 }
 
-/** The marks a shape wears in a file: those of `marksOf`, where the shape as the drawing sizes it has room for them. */
-export function marksWritten(shape: { state?: string; size: { width: number; depth: number } }): WornMark[] {
-  return roomForMarks(shape.size.width, shape.size.depth) ? marksOf(shape) : []
+/**
+ * The marks a shape wears in a file: those of `marksOf`, where the shape as the drawing sizes it has room for
+ * them. The mark of its state is among them only in a file that shows states.
+ */
+export function marksWritten(shape: Wearer & { size: { width: number; depth: number } }, states: boolean): WornMark[] {
+  if (!roomForMarks(shape.size.width, shape.size.depth)) return []
+  return marksOf(shape).filter((mark) => states || mark.role !== 'state')
 }
 
 /** A form of the grid as a path: its middle at x, y and the plate under it `radius` wide from there. */
@@ -364,10 +369,16 @@ export function markParts(form: FormName, x: number, y: number, radius: number):
   ]
 }
 
-/** A mark a shape wears, seated at its corner of a shape of this kind and size. */
-export function seatedMark(worn: WornMark, kind: ShapeKind, width: number, depth: number, outline?: readonly Vec2[]): FlatMark {
+/** The mark of a state, seated at its corner of a shape of this kind and size. */
+export function seatedMark(worn: StateMark, kind: ShapeKind, width: number, depth: number, outline?: readonly Vec2[]): FlatMark {
   const { x, y, radius } = markSeat(kind, width, depth, worn.corner, outline)
   return { role: worn.role, corner: worn.corner, form: worn.form, word: worn.word, says: worn.says, x, y, radius, parts: markParts(worn.form, x, y, radius) }
+}
+
+/** The sign of a zone, seated before the title in the corner of a zone this wide and deep: a square of this side. */
+export function seatedSign(worn: SignMark, art: Artwork, width: number, depth: number, side: number): FlatZoneSign {
+  const title = zoneTitle({ width, fontSize: 0 }, side)
+  return { role: worn.role, corner: worn.corner, artwork: worn.artwork, word: worn.word, says: worn.says, art, x: -width / 2 + title.sign + side / 2, y: -depth / 2 + title.north + side / 2, radius: side / 2 }
 }
 
 export interface LabelBox {
@@ -403,16 +414,17 @@ export function labelPlacementOf(kind: ShapeKind): LabelPlacement {
 
 /**
  * Room for a kind's label. `placement` is the kind's own unless the shape says otherwise: artwork may ask for
- * its name on its face instead of under it.
+ * its name on its face instead of under it. `signWidth` is the width of a sign that stands before a title in
+ * the corner: the title begins after it.
  */
-export function labelBox(kind: ShapeKind, width: number, depth: number, fontSize: number, placement: LabelPlacement = labelPlacementOf(kind)): LabelBox {
+export function labelBox(kind: ShapeKind, width: number, depth: number, fontSize: number, placement: LabelPlacement = labelPlacementOf(kind), signWidth = 0): LabelBox {
   const hw = width / 2
   const hd = depth / 2
   if (placement === 'below') {
     return { x: 0, y: hd + CAPTION_GAP, width: Math.max(width, CAPTION_MIN_WIDTH), height: Infinity, align: 'middle', valign: 'top' }
   }
   if (placement === 'corner') {
-    const title = zoneTitle({ width, fontSize })
+    const title = zoneTitle({ width, fontSize }, signWidth)
     return {
       x: -hw + title.west,
       y: -hd + title.north,

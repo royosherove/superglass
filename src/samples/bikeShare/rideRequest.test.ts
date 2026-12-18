@@ -8,6 +8,7 @@ import { notMeantToRun } from '../../model/notMeantToRun'
 import { connectorTextSize } from '../../model/textSize'
 import type { ArchDocument, EdgeItem, NodeItem } from '../../model/types'
 import { checkThreatModel } from '../../threats/check'
+import { readingOf } from '../../threats/crossings'
 import { threatCheckLines } from '../../threats/text'
 import { captionCrossings, captionRect, obstructedConnectors, plannedRoute } from '../quality'
 import { themesUnderTest } from '../testThemes'
@@ -61,15 +62,27 @@ describe('a ride request, hop by hop', () => {
     expect(drawing.factory?.scenarios).toEqual([])
   })
 
-  it('stands on one layer with two outside parties, three Multi-processes, one data store, four trust boundary lines and ten flows', () => {
+  it('stands on two layers with two outside parties, three Multi-processes, one data store, four trust boundary lines and ten flows', () => {
     const drawing = doc()
-    expect(drawing.layers.map((layer) => layer.name)).toEqual(['Ride request'])
+    expect(drawing.layers.map((layer) => layer.name)).toEqual(['Paying for the ride', 'The ride request'])
     expect(ofKind(drawing, 'threat-external-entity')).toEqual(["Rider's app", 'Payment provider'])
     expect(ofKind(drawing, 'threat-multi-process')).toEqual(['Gateway', 'Rentals', 'Payments'])
     expect(ofKind(drawing, 'threat-data-store')).toEqual(['Rentals data'])
     expect(ofKind(drawing, LINE)).toEqual(['Internet edge', 'Service network', 'Data tier', 'Provider edge'])
     expect(Object.keys(drawing.nodes)).toHaveLength(10)
     expect(Object.keys(drawing.edges)).toHaveLength(10)
+  })
+
+  it('lays the row of the request on the upper layer and what paying asks on the lower, each boundary line with the two shapes it parts: only "hold deposit" falls and only its answer climbs', () => {
+    const drawing = doc()
+    const on = (layer: string): string[] => {
+      const id = drawing.layers.find(({ name }) => name === layer)?.id
+      return Object.values(drawing.nodes).filter((node) => node.layerId === id).map((node) => node.label)
+    }
+    expect(on('The ride request')).toEqual(["Rider's app", 'Internet edge', 'Gateway', 'Service network', 'Rentals', 'Data tier', 'Rentals data'])
+    expect(on('Paying for the ride')).toEqual(['Payments', 'Provider edge', 'Payment provider'])
+    const moved = readingOf(drawing).flows.filter((flow) => flow.move !== 'stays').map((flow) => [drawing.edges[flow.connector].label.split('\n')[1], flow.move, flow.trust])
+    expect(moved).toEqual([['hold deposit', 'falls', 'more'], ['held or refused', 'climbs', 'less']])
   })
 
   it('lays four columns in one row with an upright boundary line between each two, the payments south of the rentals, and under them the fourth line lying across, over the payment provider', () => {

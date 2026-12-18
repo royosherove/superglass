@@ -54,6 +54,7 @@ describe('the names of shapes on the examples', () => {
       'whiteboard-workflow: Who writes the code (24.0)',
       'event-pipeline: Down the stream (24.0)',
       'when-an-event-fails: What fails (26.0)',
+      'attack-tree: Standing (22.0)',
     ])
   })
 })

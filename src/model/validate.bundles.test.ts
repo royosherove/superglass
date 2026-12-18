@@ -63,9 +63,10 @@ describe('the setting bundles in the file of a drawing', () => {
     expect(serializeDocument(createDocument('New'))).not.toContain('bundles')
   })
 
-  it('no example and no reader of another format names the setting', () => {
+  it('one example names the setting, the one that opens with a bundle, and no reader of another format does', () => {
     const files = ['samples', 'drawio', 'import'].flatMap(sourcesUnder)
     expect(files.length).toBeGreaterThan(40)
-    expect(files.filter((file) => /\bbundles\b/.test(readFileSync(file, 'utf8')))).toEqual([])
+    const naming = files.filter((file) => /\bbundles\b/.test(readFileSync(file, 'utf8')))
+    expect(naming.sort()).toEqual(['move.test.ts', 'move.ts'].map((name) => join('src', 'samples', 'bikeShare', name)))
   })
 })

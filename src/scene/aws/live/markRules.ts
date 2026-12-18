@@ -1,5 +1,7 @@
+import { getRoutes } from '../../../geometry/routing'
 import { nodeCenter, nodeTopY } from '../../../model/geometry'
 import type { ArchDocument, ID, NodeItem, Vec3 } from '../../../model/types'
+import { signAt } from '../../edges/signAt'
 
 /**
  * How the marks of a live event from AWS stand on the stage (docs/live-aws.md, "Routing"): the plate at the
@@ -152,6 +154,12 @@ function endsOf(doc: ArchDocument, connector: ID): NodeItem[] {
   const edge = doc.edges[connector]
   if (edge === undefined) return []
   return [doc.nodes[edge.source.nodeId], doc.nodes[edge.target.nodeId]].filter((node) => node !== undefined)
+}
+
+/** Where the plate of a connector stands: where a sign of its line stands. Nothing where the connector has no line. */
+export function plateAt(doc: ArchDocument, connector: ID): Vec3 | undefined {
+  const route = getRoutes(doc).get(connector)
+  return route && signAt(route)
 }
 
 /** The two shapes of a connector, for its plate to keep clear of. */

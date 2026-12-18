@@ -4,7 +4,7 @@ import type { UiAction, UiFactoryLens, UiFactoryView, UiFollow } from '../src/ap
 import { fileTooLong } from '../src/api/tooLongSaid'
 import { variableValue } from '../src/api/variables.mjs'
 import { partWhileMarked } from '../src/factory/picture'
-import { loadOfficialArt } from '../src/art'
+import { loadOfficialArt, officialArtReady } from '../src/art'
 import { documentFileName, exportFileName, nameAsOf } from '../src/export/download'
 import { bottleneckDocument, inLineAt } from '../src/factory/bottleneck'
 import { readFactory, readRun, simulate } from '../src/factory/engine'
@@ -18,6 +18,7 @@ import { FONT_NAME_HOLDS, fontName } from '../src/model/deckFont'
 import { diagramAsDocument, flattenToRoot } from '../src/model/diagrams'
 import { fileEndWritten } from '../src/model/fileEnds'
 import { hasLoad, isTour } from '../src/model/factory'
+import { documentAsDrawn } from '../src/model/linkedDiagram'
 import { docAsOf, thereIn } from '../src/model/phases'
 import type { ArchDocument, CameraPose, FactoryRun, Phase, Projection, SavedView, Scenario, WhatIf } from '../src/model/types'
 import { serializeDocument, writtenTooLong } from '../src/model/validate'
@@ -1211,28 +1212,33 @@ export class Exporter {
       paintedWithinBound(kind, painted, this.alone)
     }
     const layerIds = layersAsked(doc, options)
+    // A file names a shape as the stage draws it: a Diagram shape with what it links to, an account zone with its id.
+    // No list of the workspace's diagrams is at hand here, so a link to one of them is said by its file.
+    const named = documentAsDrawn(doc, null)
     // Nothing is drawn with an official picture's square that lacks its sign: here the pictures are a file beside this one.
+    // The icons of the services always, and every other set that a shape or the sign of a zone of this drawing is drawn with.
     await loadOfficialArt()
+    await officialArtReady(doc)
     if (format === 'svg') {
       const { heldBySvg, loadSvgFonts, picturesCounted, renderSvg, shapesOfSvg, solidPictures } = await import('../src/export/svg')
-      drawnWithinBound('svg', heldBySvg(doc, { layerIds }), 'holds')
+      drawnWithinBound('svg', heldBySvg(named, { layerIds }), 'holds')
       // The pictures of the shapes that are drawn, and of no other: counted before one is painted.
-      const drawn = shapesOfSvg(doc, { layerIds })
+      const drawn = shapesOfSvg(named, { layerIds })
       picturesWithinBound('svg', picturesCounted(drawn, EXPORT_PAINTS_AT_MOST))
       const beforeDrawing = (drawn: number): void => drawnWithinBound('svg', drawn, 'draws')
       const embedFont = options.embedFont !== false
       if (embedFont) await loadSvgFonts()
       const wanted = text(options.background)
       const background = wanted === 'transparent' ? null : wanted === 'document' ? undefined : wanted
-      const { svg } = renderSvg(doc, { layerIds, background, embedFont, solidPictures: await solidPictures(doc, drawn, whilePainting('svg')), padding: number(options.padding), scale: number(options.scale), beforeDrawing, whileWorking: whileWorking('svg') })
+      const { svg } = renderSvg(named, { layerIds, background, embedFont, solidPictures: await solidPictures(named, drawn, whilePainting('svg')), padding: number(options.padding), scale: number(options.scale), beforeDrawing, whileWorking: whileWorking('svg') })
       return new TextEncoder().encode(svg)
     }
     const { buildPptx, heldByDeck, picturesCounted, shapesOfDeck } = await import('../src/export/pptx')
     // The same option the browser path passes on, so a deck is the same wherever it is rendered.
     const includeSubDiagrams = typeof options.includeSubDiagrams === 'boolean' ? options.includeSubDiagrams : undefined
-    drawnWithinBound('pptx', heldByDeck(doc, { layerIds, includeSubDiagrams }), 'holds')
-    picturesWithinBound('pptx', picturesCounted(shapesOfDeck(doc, { layerIds, includeSubDiagrams }), EXPORT_PAINTS_AT_MOST))
-    const blob = await buildPptx(doc, {
+    drawnWithinBound('pptx', heldByDeck(named, { layerIds, includeSubDiagrams }), 'holds')
+    picturesWithinBound('pptx', picturesCounted(shapesOfDeck(named, { layerIds, includeSubDiagrams }), EXPORT_PAINTS_AT_MOST))
+    const blob = await buildPptx(named, {
       layerIds,
       perLayer: typeof options.perLayer === 'boolean' ? options.perLayer : undefined,
       includeSubDiagrams,

@@ -1,6 +1,7 @@
 import { describeFactory } from '../api/factoryText'
 import { fileTooLong, notWritten, readerRefuses } from '../api/tooLongSaid'
 import { officialArtReady } from '../art'
+import type { DrawnAs } from '../art'
 import { hearingWhatIsLeftOut } from '../art/drawn'
 import type { Hears } from '../art/drawn'
 import { engine, factoryGraph, groundOf, openScenario, runReader, useRun } from '../factory'
@@ -16,7 +17,7 @@ import type { Constraint } from '../factory/waits'
 import { flattenToRoot, openDiagramName } from '../model/diagrams'
 import { hasLoad, isTour } from '../model/factory'
 import { fileEndWritten } from '../model/fileEnds'
-import { withLinkLines } from '../model/linkedDiagram'
+import { documentAsDrawn } from '../model/linkedDiagram'
 import { phasesOf } from '../model/phases'
 import { asDrawn } from '../model/stageGaps'
 import { serializeDocument, writtenTooLong } from '../model/validate'
@@ -898,6 +899,11 @@ function whatOf(options: ExportOptions): ExportWhat {
   return options.what
 }
 
+/** How an export draws: the SVG, the PDF and the deck of a diagram are its flat drawing; every other picture is one of the stage. */
+function drawnAs(what: ExportWhat, format: ExportFormat): DrawnAs {
+  return what === 'diagram' && (format === 'svg' || format === 'pdf' || format === 'pptx') ? 'flat' : 'stage'
+}
+
 /**
  * Renders the open diagram in the given format, or with `options.what` the story, the results, the trace, the
  * factory as text or the bottleneck. `options` are format-specific; sensible defaults apply. The file is named after the diagram
@@ -921,8 +927,9 @@ export async function exportDiagram(
   throwIfAborted(signal)
   onProgress?.(0, 'Getting ready')
   // Nothing that draws is made with an official picture's square that lacks its sign: the pictures the document's
-  // shapes name are waited for, in every diagram of it (a deck and a story draw shapes the stage has not drawn).
-  if (format !== 'json' && format !== 'md') await officialArtReady(useDoc.getState().doc)
+  // shapes name are waited for, in every diagram of it (a deck and a story draw shapes the stage has not drawn),
+  // and the picture of a zone's sign by the files that write one.
+  if (format !== 'json' && format !== 'md') await officialArtReady(useDoc.getState().doc, drawnAs(what, format))
   // Read the document only once the stage has settled: while a shape explodes, "the open diagram" is changing.
   await whenDiagramIsSteady(signal)
   // What puts a story or the results on the stage remembers the stage as it finds it, to put it back so. A
@@ -934,8 +941,8 @@ export async function exportDiagram(
   }
   // The exporters read a picture where they build, without waiting: a stored picture is put in their hand here.
   const whole = await withPicturesInHand(useDoc.getState().doc, format)
-  // A picture names a Diagram shape with what it links to, as the stage does. The document's own formats keep it as it is.
-  const doc = format === 'json' || format === 'md' ? whole : withLinkLines(whole, useWorkspaceNames.getState().names)
+  // A picture names a Diagram shape with what it links to and an account zone with its id, as the stage does. The document's own formats keep it as it is.
+  const doc = format === 'json' || format === 'md' ? whole : documentAsDrawn(whole, useWorkspaceNames.getState().names)
   // Named for the scenario that is in hand as the export begins, like the diagram; a story of a range of its
   // steps for the range too, as it is taken. The trace of a run that was handed in is named after that record,
   // and so is a clip or a picture of the view made while it is on the stage: what it shows is that record.
@@ -1081,7 +1088,7 @@ export async function copyImageToClipboard(of: 'view' | 'selection' = 'view'): P
     // Handing the clipboard a promise keeps the copy inside the key press that asked for it (Safari insists on it).
     // No picture is copied with an official picture's square that lacks its sign, nor with a stand-in for a set of
     // the open document's that is on its way: the document is named, as the export above names it.
-    const png = officialArtReady(useDoc.getState().doc)
+    const png = officialArtReady(useDoc.getState().doc, 'stage')
       .then(() => (shapes ? pictureOfShapes(shapes) : captureImage({ format: 'png' })))
       .then((image) => image.blob)
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])

@@ -4,13 +4,15 @@ import { linesPass } from '../model/crossed'
 import { endAttachY, footprintBounds, nodeBaseY, nodeTopY, unrotateLocal } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
+import { connectorTextSize } from '../model/textSize'
 import type { AnchorSide, ArchDocument, EdgeEnd, EdgeItem, ID, NodeItem, Vec2, Vec3 } from '../model/types'
 import { intoName, nameBox, nameOnStage, outOfName } from '../scene/nodes/labelLayout'
 import type { StageName } from '../scene/nodes/labelLayout'
 import { keptBesideMoved, movedEndLoopPlaces } from './loops'
 import type { BentLine } from './loops'
-import { withCables } from './bundles'
-import type { CableHands } from './bundles'
+import { cableWhy, noCableCause, withCables } from './bundles'
+import { labelBox } from './connectorText'
+import type { CableHands, NoCable } from './bundles'
 import { clampOffset, outlineExit, pointInOutline, sideAnchor, standingOutline } from './outline'
 import {
   add,
@@ -815,7 +817,7 @@ class Field implements Obstacles {
   }
 
   private goesRound(shape: Shape): boolean {
-    return shape !== this.a && shape !== this.b && !overlap(shape.rect, this.a.rect) && !overlap(shape.rect, this.b.rect)
+    return shape !== this.a && shape !== this.b && !liesOnAnEnd(shape, this.a, this.b)
   }
 
   tight(rect: Rect2): boolean {
@@ -883,6 +885,39 @@ class Field implements Obstacles {
     }
     return found
   }
+}
+
+/** True for a shape that overlaps one of the two end shapes of a connector: there is no going round it. */
+function liesOnAnEnd(shape: Shape, a: Shape, b: Shape): boolean {
+  return overlap(shape.rect, a.rect) || overlap(shape.rect, b.rect)
+}
+
+/**
+ * True when the path passes through one of the layer's shapes that `counts`. The squares are asked along the
+ * line, piece by piece and in steps no longer than a square, and a shape is held against the piece that
+ * comes near it alone: a shape that lies inside the box of the path and far from the line is never looked at.
+ */
+function passesThrough(rooms: Rooms, points: readonly Vec2[], counts: (shape: Shape) => boolean): boolean {
+  for (let i = 0; i + 1 < points.length; i++) {
+    const piece = [points[i], points[i + 1]]
+    const [p, q] = piece
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(q.x - p.x), Math.abs(q.z - p.z)) / ROOM_SQUARE))
+    let from = p
+    for (let step = 1; step <= steps; step++) {
+      const to = step === steps ? q : { x: p.x + ((q.x - p.x) * step) / steps, z: p.z + ((q.z - p.z) * step) / steps }
+      const minX = Math.min(from.x, to.x)
+      const maxX = Math.max(from.x, to.x)
+      const minZ = Math.min(from.z, to.z)
+      const maxZ = Math.max(from.z, to.z)
+      for (const shape of rooms.near(minX, minZ, maxX, maxZ)) {
+        const rect = keepOut(shape)
+        if (rect.minX >= maxX || rect.maxX <= minX || rect.minZ >= maxZ || rect.maxZ <= minZ) continue
+        if (counts(shape) && planPathNear(piece, rect)) return true
+      }
+      from = to
+    }
+  }
+  return false
 }
 
 /** A path is through a name when it passes more than this far inside it: the edge itself is where a connector below the name starts. */
@@ -2856,6 +2891,24 @@ export function laysCable(doc: ArchDocument): boolean {
   return getRoutes(doc) !== ownRoutes(doc)
 }
 
+/**
+ * Why the drawing lays no cable although it says `settings.bundles`: the one cause that is said of it
+ * (`noCableCause` of `./bundles.ts`). Nothing where the drawing does not say so, where nothing is asked, and
+ * nothing where it lays a cable. The connectors are looked at anew with each asking, within the bounds of the
+ * lay: it is for a command that a person or an agent runs, not for a frame. What is laid on the way is kept
+ * for `getRoutes`, so a drawing that was not routed yet is routed and looked at once.
+ */
+export function whyNoCable(doc: ArchDocument, whileWorking?: () => void): NoCable | null {
+  if (doc.settings.bundles !== true) return null
+  const routes = ownRoutes(doc, whileWorking)
+  const known = cabledRoutes.get(routes)
+  if (known && known !== routes) return null
+  const why = cableWhy()
+  const laid = withCables(doc, routes, { ...cableHands(doc, whileWorking), why })
+  cabledRoutes.set(routes, laid)
+  return noCableCause(why)
+}
+
 /** The router's Map with the cables of the drawing laid: the same answer for the same Map, and the Map itself where no cable is laid. */
 function cabled(doc: ArchDocument, routes: Map<ID, RoutedEdge>, whileWorking?: () => void): Map<ID, RoutedEdge> {
   if (doc.settings.bundles !== true) return routes
@@ -2869,15 +2922,34 @@ function cabled(doc: ArchDocument, routes: Map<ID, RoutedEdge>, whileWorking?: (
 
 const cabledRoutes = new WeakMap<Map<ID, RoutedEdge>, Map<ID, RoutedEdge>>()
 
-/** What a cable asks of the router: whether a new stretch of a connector's line passes through a shape, and the route along a laid line. */
+/**
+ * What a cable asks of the router: the route along a laid line, and whether a strand may not be laid. A strand
+ * is held against what a plain connector is: the shapes of its layer that its new stretch would pass through
+ * (the router's own question). And, since nothing would lead a strand round them, against what the flat view
+ * shows on each other: the shapes of every other layer under the new stretch, asked the same question, and the
+ * shapes of every layer under the text where the strand moves it. So a bundle draws no line over a shape and
+ * no text on one that the connectors alone would not.
+ */
 function cableHands(doc: ArchDocument, whileWorking?: () => void): CableHands {
   const around = surroundingsOf(doc)
   return {
     around,
     whileWorking,
-    blocks(edge, stretch) {
+    blocks(edge, stretch, strand) {
       const entry = entries.get(edge)
-      return !entry || fieldOf(around, entry.source.shape, entry.target.shape, newTrace()).blocks(stretch)
+      if (!entry) return true
+      const a = entry.source.shape
+      const b = entry.target.shape
+      if (fieldOf(around, a, b, newTrace()).blocks(stretch)) return true
+      const text = labelBox(edge.label, strand.labelAt, connectorTextSize(edge, doc.settings))
+      for (const layer of doc.layers) {
+        const shapes = around.layer(layer.id)
+        if (shapes.length === 0) continue
+        const rooms = roomsOf(shapes)
+        if (layer.id !== a.node.layerId && passesThrough(rooms, stretch, (shape) => !liesOnAnEnd(shape, a, b))) return true
+        if (text && rooms.near(text.minX, text.minZ, text.maxX, text.maxZ).some((shape) => overlap(text, shape.rect))) return true
+      }
+      return false
     },
     along: (edge, was, samples, labelAt) => ({
       ...toRoute(edge, { points: was.points, samples, labelAt, sourceSide: was.sourceSide, targetSide: was.targetSide, heading: was.tangentAt(0) }),

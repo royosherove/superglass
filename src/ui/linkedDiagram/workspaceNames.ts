@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import { isLinkedDiagramShape, labelWithLink } from '../../model/linkedDiagram'
+import { isLinkedDiagramShape, nameAsDrawn } from '../../model/linkedDiagram'
 import type { WorkspaceNames } from '../../model/linkedDiagram'
 import type { NodeItem } from '../../model/types'
 import { workspaceDiagrams } from '../agent/history/diagrams'
@@ -20,12 +20,12 @@ export async function readWorkspaceNames(): Promise<WorkspaceNames> {
   return names
 }
 
-/** A shape's name as the stage draws it: a Diagram shape's with what it links to on a line of its own under it. */
+/** A shape's name as the stage draws it (`nameAsDrawn`): a Diagram shape's with what it links to under it, an account zone's with its id. */
 export function useLabelWithLink(node: NodeItem): string {
   const links = isLinkedDiagramShape(node)
   const names = useWorkspaceNames((s) => (links ? s.names : undefined))
   useEffect(() => {
     if (links && useWorkspaceNames.getState().names === undefined) void readWorkspaceNames()
   }, [links])
-  return labelWithLink(node, names)
+  return nameAsDrawn(node, names)
 }

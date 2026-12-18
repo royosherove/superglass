@@ -41,17 +41,119 @@ export const CABLE = Object.freeze({
 
 /** What the router hands in, so that each of its concepts keeps its one place. */
 export interface CableHands {
-  /** True where a stretch of the connector's line would pass through a shape that the connector goes round. */
-  blocks(edge: EdgeItem, stretch: readonly Vec2[]): boolean
+  /**
+   * True where the strand may not be laid: a stretch of the connector's line would pass through a shape that
+   * the connector goes round, or over a shape of another layer (in the flat view the layers lie on each other),
+   * or the text of `strand`, the connector's route along the laid line, would lie on a shape.
+   */
+  blocks(edge: EdgeItem, stretch: readonly Vec2[], strand: RoutedEdge): boolean
   /** The route of `edge` along `samples`: of `was` it keeps the id, the sides and the corner points. `labelAt`: where its text stands unless a person put it elsewhere. */
   along(edge: EdgeItem, was: RoutedEdge, samples: Vec3[], labelAt: Vec3): RoutedEdge
-  /** What `blocks` reads beside the connector and the stretch: for the same object it is asked once a strand. */
+  /** What `blocks` reads beside the connector, the stretch and the strand: for the same object it is asked once a strand. */
   around: object
   /** Asked before each connector looked at and before each strand laid, for an asker that must not work past a bound: what it throws ends the laying. */
   whileWorking?(): void
   /** Counted where one is handed: the connectors looked at, the curved ones among them, and the zones asked about. */
   tally?: { looks: number; candidates: number; zones: number }
+  /**
+   * Filled where one is handed (`cableWhy`): why the drawing lays no cable, for `noCableCause`. The routes that
+   * come out are the same objects with it and without. A connector that falls out is then looked at once more
+   * for the two areas it joins, within the bounds of the lay.
+   */
+  why?: CableWhy
 }
+
+/** Why a group of like curved connectors between two areas is not laid as a cable. */
+export type CableCause =
+  /** Its connectors join shapes on two layers. */
+  | 'layers'
+  /** One of them keeps bend points that a person placed. */
+  | 'bends'
+  /** One of them is led round a shape. */
+  | 'round'
+  /** One of them ends at a shape of the diagram inside another shape. */
+  | 'inside'
+  /** One of them leaves a shape by a side that points up or down. */
+  | 'upDown'
+  /** One of them never leaves its area, or is too short for a gate at each end. */
+  | 'short'
+  /** The gates of an area lie further apart across the trunk than the two areas' gates stand from each other. */
+  | 'spread'
+  /** The gates of the two areas stand nearer to each other than `CABLE.apart`. */
+  | 'near'
+  /** A strand would pass through a shape, and fewer than `CABLE.least` are left. */
+  | 'blocked'
+
+/**
+ * Why a drawing that says `settings.bundles` lays no cable: the cause of one group (`spreadZones` and
+ * `nearZones` where both of its areas are zones), or that the drawing has no curved connector, no group, or
+ * more than is looked at.
+ */
+export type NoCable = CableCause | 'spreadZones' | 'nearZones' | 'noneCurved' | 'noThree' | 'past'
+
+/** The causes that one connector falls out for, in the order in which they are said. */
+const FELL: readonly CableCause[] = ['layers', 'bends', 'round', 'inside', 'upDown', 'short']
+
+/** The like curved connectors between the same two areas, those that fell out counted with those that stayed. */
+interface CableGroup {
+  count: number
+  /** True where both areas are zones. */
+  zones: boolean
+  /** How many of them stayed, to be laid as strands. */
+  strands: number
+  /** The first cause in the order of `FELL` that one of them fell out for. */
+  fell: CableCause | null
+  /** Why they were not laid, where they were the most between their two areas and enough. */
+  refused: 'spread' | 'near' | 'blocked' | null
+}
+
+export interface CableWhy {
+  /** The curved connectors looked at. */
+  curved: number
+  /** True where the drawing has more than is looked at: curved connectors, zones on a layer, or zones inside each other. */
+  past: boolean
+  /** The cables laid. */
+  laid: number
+  /** By the two areas and the look, in the document's order. */
+  groups: Map<string, CableGroup>
+}
+
+export function cableWhy(): CableWhy {
+  return { curved: 0, past: false, laid: 0, groups: new Map() }
+}
+
+/**
+ * The one cause that is said of a drawing that lays no cable; nothing where it lays one. The group that came
+ * furthest speaks: one whose strands a shape blocks, then one that was refused as a whole (`spread` is asked
+ * before `near`: areas moved a little further apart would still lay nothing), then one that has three or more
+ * only with the connectors that fell out. Among equals the group of the most connectors, then the first in the
+ * document.
+ */
+export function noCableCause(why: CableWhy): NoCable | null {
+  if (why.laid > 0) return null
+  if (why.curved === 0) return 'noneCurved'
+  let best: { cause: NoCable; far: number; count: number } | null = null
+  for (const group of why.groups.values()) {
+    if (group.count < CABLE.least) continue
+    const met = group.refused ?? (group.strands < CABLE.least ? group.fell : null)
+    if (!met) continue
+    const far = met === 'blocked' ? 3 : group.refused ? 2 : 1
+    const cause = !group.zones ? met : met === 'spread' ? 'spreadZones' : met === 'near' ? 'nearZones' : met
+    if (!best || far > best.far || (far === best.far && group.count > best.count)) best = { cause, far, count: group.count }
+  }
+  return best?.cause ?? (why.past ? 'past' : 'noThree')
+}
+
+function groupOf(why: CableWhy, first: NodeItem, second: NodeItem, edge: EdgeItem): CableGroup {
+  const key = `${pairKey(first, second)}\u0000${lookKey(edge)}`
+  let group = why.groups.get(key)
+  if (!group) why.groups.set(key, (group = { count: 0, zones: first.kind === 'zone' && second.kind === 'zone', strands: 0, fell: null, refused: null }))
+  return group
+}
+
+/** The key of the cables that may be between two areas, the one of the lesser id first, and of the look of a connector. */
+const pairKey = (first: NodeItem, second: NodeItem): string => `${first.layerId}\u0000${first.id}\u0000${second.id}`
+const lookKey = (edge: EdgeItem): string => `${edge.style.color}\u0000${edge.style.width}\u0000${edge.style.dash}`
 
 type PlanSide = 'n' | 's' | 'e' | 'w'
 const PLAN_SIDES: ReadonlySet<string> = new Set<PlanSide>(['n', 's', 'e', 'w'])
@@ -200,7 +302,7 @@ function gateOf(route: RoutedEdge, fromTarget: boolean, room: Rect2): Gate | nul
 
 /**
  * What a strand was last laid as, by the router's route it was laid from: the same lay answers the same object.
- * `blockedIn`: whether its new stretch passes through a shape, by the surroundings that were asked.
+ * `blockedIn`: whether it may not be laid (`CableHands.blocks`), by the surroundings that were asked.
  */
 interface Laid {
   key: string
@@ -287,7 +389,45 @@ function halfOf(route: RoutedEdge, fromTarget: boolean, gate: Gate, lane: Vec2, 
 export function withCables(doc: ArchDocument, routes: Map<ID, RoutedEdge>, hands: CableHands): Map<ID, RoutedEdge> {
   if (doc.settings.bundles !== true) return routes
   const tally = hands.tally
+  const why = hands.why
   let zones: Zones | null = null
+  /**
+   * Where a cause is asked for: the connector fell out. It is counted with its like between its two areas, by
+   * the first cause that holds of it; `short`: its line leaves no room for its two gates.
+   */
+  const fell = (edge: EdgeItem, short = false): void => {
+    if (!why) return
+    const a = doc.nodes[edge.source.nodeId]
+    const b = doc.nodes[edge.target.nodeId]
+    if (!a || !b || a === b) return
+    const route = routes.get(edge.id)
+    const cause: CableCause | null =
+      a.layerId !== b.layerId
+        ? 'layers'
+        : edge.waypoints?.length
+          ? 'bends'
+          : route && route.reach === undefined && route.points.length > 2
+            ? 'round'
+            : edge.source.inside !== undefined || edge.target.inside !== undefined
+              ? 'inside'
+              : route && !(PLAN_SIDES.has(route.sourceSide) && PLAN_SIDES.has(route.targetSide))
+                ? 'upDown'
+                : short
+                  ? 'short'
+                  : null
+    if (!cause) return
+    zones ??= zonesOf(doc)
+    if (Math.max(zones.get(a.layerId)?.list.length ?? 0, zones.get(b.layerId)?.list.length ?? 0) > CABLE.zonesOfLayer) return
+    const overA = zonesOver(zones, a, tally)
+    const overB = zonesOver(zones, b, tally)
+    if (!overA || !overB) return
+    const areaA = areaOf(a, overA, b, overB)
+    const areaB = areaOf(b, overB, a, overA)
+    if (areaA === areaB) return
+    const group = areaB.id < areaA.id ? groupOf(why, areaB, areaA, edge) : groupOf(why, areaA, areaB, edge)
+    group.count++
+    if (!group.fell || FELL.indexOf(cause) < FELL.indexOf(group.fell)) group.fell = cause
+  }
   /** The cables that may be: by the layer and the two areas, then by the look, each list in the document's order. */
   const pairs = new Map<string, Map<string, Strand[]>>()
   let candidates = 0
@@ -295,22 +435,45 @@ export function withCables(doc: ArchDocument, routes: Map<ID, RoutedEdge>, hands
     hands.whileWorking?.()
     if (tally) tally.looks++
     if (edge.routing !== 'curved') continue
-    if (candidates >= CABLE.candidates) break
+    if (candidates >= CABLE.candidates) {
+      if (why) why.past = true
+      break
+    }
     candidates++
     if (tally) tally.candidates++
-    if (edge.waypoints?.length || edge.source.inside !== undefined || edge.target.inside !== undefined) continue
+    if (why) why.curved++
+    if (edge.waypoints?.length || edge.source.inside !== undefined || edge.target.inside !== undefined) {
+      fell(edge)
+      continue
+    }
     if (edge.source.nodeId === edge.target.nodeId) continue
     const route = routes.get(edge.id)
-    if (!route || route.reach !== undefined || route.points.length !== 2 || route.samples.length < 2) continue
-    if (!PLAN_SIDES.has(route.sourceSide) || !PLAN_SIDES.has(route.targetSide)) continue
+    if (!route || route.reach !== undefined || route.points.length !== 2 || route.samples.length < 2) {
+      fell(edge)
+      continue
+    }
+    if (!PLAN_SIDES.has(route.sourceSide) || !PLAN_SIDES.has(route.targetSide)) {
+      fell(edge)
+      continue
+    }
     const a = doc.nodes[edge.source.nodeId]
     const b = doc.nodes[edge.target.nodeId]
-    if (!a || !b || a.layerId !== b.layerId) continue
+    if (!a || !b) continue
+    if (a.layerId !== b.layerId) {
+      fell(edge)
+      continue
+    }
     zones ??= zonesOf(doc)
-    if ((zones.get(a.layerId)?.list.length ?? 0) > CABLE.zonesOfLayer) continue
+    if ((zones.get(a.layerId)?.list.length ?? 0) > CABLE.zonesOfLayer) {
+      if (why) why.past = true
+      continue
+    }
     const overA = zonesOver(zones, a, tally)
     const overB = zonesOver(zones, b, tally)
-    if (!overA || !overB) continue
+    if (!overA || !overB) {
+      if (why) why.past = true
+      continue
+    }
     const areaA = areaOf(a, overA, b, overB)
     const areaB = areaOf(b, overB, a, overA)
     if (areaA === areaB) continue
@@ -318,9 +481,17 @@ export function withCables(doc: ArchDocument, routes: Map<ID, RoutedEdge>, hands
     const [first, second] = turned ? [areaB, areaA] : [areaA, areaB]
     const firstGate = gateOf(route, turned, footprintBounds(first))
     const secondGate = gateOf(route, !turned, footprintBounds(second))
-    if (!firstGate || !secondGate || !(firstGate.at + secondGate.at < route.length)) continue
-    const pair = `${a.layerId}\u0000${first.id}\u0000${second.id}`
-    const look = `${edge.style.color}\u0000${edge.style.width}\u0000${edge.style.dash}`
+    if (!firstGate || !secondGate || !(firstGate.at + secondGate.at < route.length)) {
+      fell(edge, true)
+      continue
+    }
+    const pair = pairKey(first, second)
+    const look = lookKey(edge)
+    if (why) {
+      const group = groupOf(why, first, second, edge)
+      group.count++
+      group.strands++
+    }
     let looks = pairs.get(pair)
     if (!looks) pairs.set(pair, (looks = new Map()))
     const strands = looks.get(look)
@@ -330,13 +501,21 @@ export function withCables(doc: ArchDocument, routes: Map<ID, RoutedEdge>, hands
   }
 
   let out: Map<ID, RoutedEdge> | null = null
-  for (const looks of pairs.values()) {
+  for (const [pair, looks] of pairs) {
     // One cable between two areas: the look with the most strands, the first of them in the document on a tie.
     let most: Strand[] = []
-    for (const strands of looks.values()) if (strands.length > most.length) most = strands
+    let mostLook = ''
+    for (const [look, strands] of looks) {
+      if (strands.length > most.length) {
+        most = strands
+        mostLook = look
+      }
+    }
     if (most.length < CABLE.least) continue
-    const laid = layCable(most.slice(0, CABLE.most), hands)
+    const group = why?.groups.get(`${pair}\u0000${mostLook}`)
+    const laid = layCable(most.slice(0, CABLE.most), hands, group)
     if (laid.length < CABLE.least) continue
+    if (why) why.laid++
     out ??= new Map(routes)
     for (const strand of laid) out.set(strand.id, strand)
   }
@@ -353,13 +532,20 @@ function middleOf(points: readonly Vec2[]): Vec2 {
   return { x: x / points.length, z: z / points.length }
 }
 
-/** The strands of one cable, laid: without those whose new stretch would pass through a shape. */
-function layCable(strands: readonly Strand[], hands: CableHands): RoutedEdge[] {
+/**
+ * The strands of one cable, laid: without those that the hands block (a shape under the new stretch or under the text). `group`, where a
+ * cause is asked for: it is told why they are not laid, and for it the two rules of the way are both reckoned.
+ */
+function layCable(strands: readonly Strand[], hands: CableHands, group?: CableGroup): RoutedEdge[] {
   const from = middleOf(strands.map((strand) => strand.first.point))
   const to = middleOf(strands.map((strand) => strand.second.point))
   const way = Math.hypot(to.x - from.x, to.z - from.z)
   const along = unit(to.x - from.x, to.z - from.z)
-  if (!along || !(way >= CABLE.apart)) return []
+  const near = !along || !(way >= CABLE.apart)
+  if (!along || (near && !group)) {
+    if (group) group.refused = 'near'
+    return []
+  }
   const across: Vec2 = { x: -along.z, z: along.x }
   const aside = (p: Vec2, middle: Vec2): number => (p.x - middle.x) * across.x + (p.z - middle.z) * across.z
   const spreadOf = (gates: readonly Vec2[], middle: Vec2): number => {
@@ -368,7 +554,11 @@ function layCable(strands: readonly Strand[], hands: CableHands): RoutedEdge[] {
   }
   const spreadFrom = spreadOf(strands.map((strand) => strand.first.point), from)
   const spreadTo = spreadOf(strands.map((strand) => strand.second.point), to)
-  if (!(way >= Math.max(spreadFrom, spreadTo))) return []
+  const spread = !(way >= Math.max(spreadFrom, spreadTo))
+  if (near || spread) {
+    if (group) group.refused = spread ? 'spread' : 'near'
+    return []
+  }
   const fan = (spread: number): number => Math.min(Math.max(spread * CABLE.fan.ofSpread, CABLE.fan.least), way * CABLE.fan.ofWay)
   const fanFrom = fan(spreadFrom)
   const fanTo = fan(spreadTo)
@@ -380,6 +570,7 @@ function layCable(strands: readonly Strand[], hands: CableHands): RoutedEdge[] {
   const gap = Math.max(CABLE.lane, strands[0].edge.style.width + CABLE.overWidth)
   const seed = strands.reduce((least, { edge }) => (edge.id < least ? edge.id : least), strands[0].edge.id)
   const laid: RoutedEdge[] = []
+  let blocks = 0
   order.forEach((strand, lane) => {
     hands.whileWorking?.()
     const off = (lane - (order.length - 1) / 2) * gap
@@ -422,10 +613,14 @@ function layCable(strands: readonly Strand[], hands: CableHands): RoutedEdge[] {
       cableByStrand.set(known.strand, { seed, lane, turned: strand.turned, from: before, to: total - after })
     }
     let blocked = known.blockedIn.get(hands.around)
-    if (blocked === undefined) known.blockedIn.set(hands.around, (blocked = hands.blocks(edge, known.stretch)))
-    if (blocked) return
+    if (blocked === undefined) known.blockedIn.set(hands.around, (blocked = hands.blocks(edge, known.stretch, known.strand)))
+    if (blocked) {
+      blocks++
+      return
+    }
     laid.push(known.strand)
   })
+  if (group && blocks > 0 && laid.length < CABLE.least) group.refused = 'blocked'
   return laid
 }
 

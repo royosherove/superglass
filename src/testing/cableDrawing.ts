@@ -4,8 +4,8 @@ import type { ArchDocument } from '../model/types'
 /**
  * A made-up drawing that lays a cable where its file says `"bundles": true`: two zones side by side with three
  * shapes each. Three curved connectors of one look join the two zones (one of them runs back), a fourth curved
- * one has another look, and a fifth keeps to right angles. No shipped example lays a cable, so the rows and the
- * pictures of cables are made from this one.
+ * one has another look, and a fifth keeps to right angles. One example lays a cable (samples/bikeShare/move.ts);
+ * the rows and the pictures of cables are made from this one, which is theirs to turn.
  */
 
 /** The ids of the three connectors that make the cable. */

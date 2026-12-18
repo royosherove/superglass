@@ -100,4 +100,16 @@ describe('the account id of an account zone, by the MCP tools', () => {
     expect(number.isError).toBe(true)
     expect(number.text).toContain('"accountId" must be text in quotes, as in "123456789012": a number loses a zero at its start.')
   })
+
+  it('add_shapes takes null as no id, as addShape does, and tells a number what the operation tells it', async () => {
+    const none = await call('add_shapes', { id: 'accounts', shapes: [{ concept: 'cloud-account', label: 'Staging', accountId: null }] })
+    expect(none.isError).toBeFalsy()
+    const outline = (await call('get_diagram', { id: 'accounts' })).text
+    expect(outline.split('\n').filter((line) => line.includes('"Staging"'))).toHaveLength(1)
+    expect(outline.split('\n').find((line) => line.includes('"Staging"'))).not.toContain('account id')
+    const number = await call('add_shapes', { id: 'accounts', shapes: [{ concept: 'cloud-account', label: 'Numbered', accountId: 1234 }] })
+    expect(number.isError).toBe(true)
+    expect(number.text).toContain('"accountId" must be text in quotes, as in "123456789012": a number loses a zero at its start.')
+    expect((await call('get_diagram', { id: 'accounts' })).text).not.toContain('"Numbered"')
+  })
 })

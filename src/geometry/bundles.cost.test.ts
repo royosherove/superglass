@@ -1,10 +1,22 @@
-import { describe, expect, it } from 'vitest'
-import { createDocument, createEdge, createNode } from '../model/defaults'
+import { describe, expect, it, vi } from 'vitest'
+import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { cableDrawing } from '../testing/cableDrawing'
-import { CABLE, withCables } from './bundles'
+import { CABLE, cableOf, cableWhy, noCableCause, withCables } from './bundles'
 import type { CableHands } from './bundles'
-import { dragOfShapes, getRoutes, laysCable } from './routing'
+import { dragOfShapes, getRoutes, laysCable, whyNoCable } from './routing'
+
+/** How often a path was held against the bounds of a shape: one for every shape that a route or a strand is asked about. */
+const held = vi.hoisted(() => ({ shapes: 0 }))
+
+vi.mock('./path', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./path')>()
+  const planPathNear: typeof real.planPathNear = (...asked) => {
+    held.shapes++
+    return real.planPathNear(...asked)
+  }
+  return { ...real, planPathNear }
+})
 
 /** Hands that count and lay nothing of their own: the cost is held in looks, never by a clock. */
 function counting(): CableHands & { tally: NonNullable<CableHands['tally']> } {
@@ -33,7 +45,40 @@ function many(count: number, routing: 'orthogonal' | 'curved'): ArchDocument {
   return doc
 }
 
+/**
+ * Twelve curved connectors between two shapes that stand 3,000 apart on a diagonal, with `count` small shapes
+ * of a second layer at `at`: (300, 2700) lies inside the box of every strand and far from every line.
+ */
+function diagonal(count: number, at = { x: 300, z: 2700 }): ArchDocument {
+  const doc = many(12, 'curved')
+  doc.nodes.b.position = { ...doc.nodes.b.position, x: 3000, z: 3000 }
+  doc.layers.push(createLayer('Layer 2', 1, 'l2'))
+  for (let i = 0; i < count; i++) doc.nodes[`far${i}`] = createNode({ id: `far${i}`, layerId: 'l2', kind: 'box', x: at.x, z: at.z, label: '', size: { width: 4, depth: 4 } })
+  return doc
+}
+
 describe('the cost of laying cables', () => {
+  it('a shape of another layer that lies far from a strand is never held against it, however many lie inside the box of the strand', () => {
+    const heldWith = (count: number): number => {
+      const doc = diagonal(count)
+      held.shapes = 0
+      getRoutes(doc)
+      expect(whyNoCable(doc)).toBeNull()
+      return held.shapes
+    }
+    const none = heldWith(0)
+    expect(heldWith(200)).toBe(none)
+    expect(heldWith(400)).toBe(none)
+  })
+
+  it('a shape of another layer under the far end of a long strand still keeps that strand out of the bundle', () => {
+    const laid = getRoutes(diagonal(0)).get('c0')!
+    expect(cableOf(laid)).toBeDefined()
+    const routes = getRoutes(diagonal(1, laid.samples[Math.floor(laid.samples.length * 0.8)]))
+    expect(cableOf(routes.get('c0')!)).toBeUndefined()
+    expect(cableOf(routes.get('c1')!)).toBeDefined()
+  })
+
   it('40,000 connectors of which none is curved cost one look each: no zone and no route is asked about', () => {
     const hands = counting()
     const routes = new Map()
@@ -47,6 +92,41 @@ describe('the cost of laying cables', () => {
     expect(withCables(many(40_000, 'curved'), routes, hands)).toBe(routes)
     expect(hands.tally.candidates).toBe(CABLE.candidates)
     expect(hands.tally.looks).toBe(CABLE.candidates + 1)
+  })
+
+  it('a cause that is asked for costs no look more: none curved is said after one look each, and no zone and no route is asked about', () => {
+    const hands = { ...counting(), why: cableWhy() }
+    const routes = new Map()
+    expect(withCables(many(40_000, 'orthogonal'), routes, hands)).toBe(routes)
+    expect(hands.tally).toEqual({ looks: 40_000, candidates: 0, zones: 0 })
+    expect(noCableCause(hands.why)).toBe('noneCurved')
+  })
+
+  it('of 40,000 curved connectors the cause looks at the first 2,000 alone, and says that the drawing has more than is looked at', () => {
+    const hands = { ...counting(), why: cableWhy() }
+    const routes = new Map()
+    expect(withCables(many(40_000, 'curved'), routes, hands)).toBe(routes)
+    expect(hands.tally).toEqual({ looks: CABLE.candidates + 1, candidates: CABLE.candidates, zones: 0 })
+    expect(hands.why.curved).toBe(CABLE.candidates)
+    expect(noCableCause(hands.why)).toBe('past')
+  })
+
+  it('a connector that fell out is asked for its zones only where a cause is asked for, and then once a shape', () => {
+    const bent = (): ArchDocument => {
+      const doc = cableDrawing(true)
+      for (const id of ['like1', 'like2', 'like3', 'unlike']) doc.edges[id].waypoints = [{ x: 380, z: 250 }]
+      return doc
+    }
+    const without = counting()
+    const doc = bent()
+    withCables(doc, ownRoutes(doc), without)
+    expect(without.tally.zones).toBe(0)
+    const asked = { ...counting(), why: cableWhy() }
+    const again = bent()
+    withCables(again, ownRoutes(again), asked)
+    // Six shapes, each asked twice over the two zones of the layer: for its zone, and for a zone over that.
+    expect(asked.tally.zones).toBe(6 * 2 * 2)
+    expect(noCableCause(asked.why)).toBe('bends')
   })
 
   it('the zones over a shape are asked about once a shape, each time over the zones of its layer alone', () => {
@@ -72,6 +152,7 @@ describe('the cost of laying cables', () => {
     const routes = getRoutes(over)
     expect(withCables(over, routes, hands)).toBe(routes)
     expect(hands.tally.zones).toBe(0)
+    expect(whyNoCable(over)).toBe('past')
   })
 
   it('zones deeper inside each other than are looked at lay no cable', () => {
@@ -83,6 +164,7 @@ describe('the cost of laying cables', () => {
     }
     expect(laysCable(nested(CABLE.deep))).toBe(true)
     expect(laysCable(nested(CABLE.deep + 1))).toBe(false)
+    expect(whyNoCable(nested(CABLE.deep + 1))).toBe('past')
   })
 
   it('a width that is no number lays no cable and nothing that is not a number', () => {

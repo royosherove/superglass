@@ -76,6 +76,29 @@ describe('setSankey with a theme deals the fills of the bars', () => {
     expect(results[0].say).toBe('Changed the Sankey sk1: theme one. 2 colours set by hand were replaced.')
   })
 
+  it.each(['dark', 'neon'] as const)('lays each of forty bars into the %s look as the look lays that bar alone, alike or not: painted by hand, with a line of its own, bold, of a concept', (look) => {
+    const links = Array.from({ length: 20 }, (_, at) => ({ from: `F${at}`, to: `T${at}`, value: 1 + at }))
+    const made = applyOps(createDocument('Forty'), [{ op: 'setSankey', links }]).doc
+    const bars = barsOf(made, 'sk1').map((bar) => bar.id)
+    const byHand = bars.flatMap((id, at) => [
+      ...(at % 3 === 0 ? [{ op: 'updateShape', shape: id, style: { fill: BY_HAND } }] : []),
+      ...(at % 4 === 0 ? [{ op: 'updateShape', shape: id, style: { stroke: '#123456' } }] : []),
+      ...(at % 5 === 0 ? [{ op: 'updateShape', shape: id, style: { bold: at % 10 === 0 } }] : []),
+      ...(at % 7 === 0 ? [{ op: 'updateShape', shape: id, concept: 'database' }] : []),
+    ])
+    const start = applyOps(made, [...byHand.slice(0, 20), { op: 'setSettings', palette: look }, ...byHand.slice(20)]).doc
+    for (const to of THEMES.filter((name) => name !== (start.sankeys?.sk1.theme ?? 'drawing'))) {
+      const { doc } = change(start, { theme: to })
+      const plain = bars.map((id) => shapeOutOfLook(start.nodes[id], start.settings))
+      const dealt = themeDealt(start.sankeys?.sk1.theme, to, plain.map((bar) => bar.style.fill))
+      for (const [at, id] of bars.entries()) {
+        const alone = dealt.fills[at] === plain[at].style.fill ? start.nodes[id] : shapeIntoLook({ ...plain[at], style: { ...plain[at].style, fill: dealt.fills[at] } }, start.settings)
+        expect(doc.nodes[id].style, `${to} ${id}`).toEqual(alone.style)
+      }
+      expect(new Set(bars.map((id) => doc.nodes[id].style)).size).toBe(bars.length)
+    }
+  })
+
   it('leaves every fill where the operation names no theme, the theme that stands, or a theme that deals the colours that stood', () => {
     const start = painted(drawn(), 2)
     expect(fills(change(start, { fall: 40 }).doc)).toEqual(fills(start))

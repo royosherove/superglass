@@ -5,9 +5,10 @@
  */
 
 /**
- * The most steps of one check, over every diagram that it looks through: about two and a half seconds of work.
- * A drawing of 1,500 shapes and as many connectors is checked whole, and so are one of 1,000 shapes and 2,000
- * connectors, one of 19,000 shapes and 16 connectors and a Sankey of 2,000 bands.
+ * The most steps of one check, over every diagram that it looks through. A drawing of 1,500 shapes and as many
+ * connectors is checked whole, and so are one of 1,000 shapes and 2,000 connectors, one of 19,000 shapes and
+ * 16 connectors and a Sankey of 2,000 bands. By measure a check that came to the bound or near it took five
+ * seconds at the most on a machine with processors to spare, and up to twice that where every one was taken.
  */
 export const CHECK_STEPS_AT_MOST = 500_000_000
 
@@ -20,21 +21,46 @@ export const STEPS_OF_A_LETTER_SAID = 25
 
 export const findingSteps = (message: string): number => STEPS_OF_A_FINDING + STEPS_OF_A_LETTER_SAID * Math.max(0, message.length - LETTERS_OF_A_USUAL_FINDING)
 
-/** Asking one zone about one shape, whether it lies inside and whether it straddles the edge, counts as so many steps. */
-export const STEPS_OF_A_ZONE = 48
+/** Asking one zone about one shape or zone, whether it lies inside, counts as so many steps. By measure on a busy machine it takes 70 to 110 nanoseconds. */
+export const STEPS_OF_A_ZONE = 16
+
+/**
+ * A zone that holds something is held against every shape of its diagram once more, for those that straddle its
+ * edge: so many steps for each shape. By measure a zone that holds thousands of shapes takes 130 to 150
+ * nanoseconds for each over both walks, and up to three times that on a busy machine.
+ */
+export const STEPS_OF_A_ZONE_EDGE = 32
 
 /**
  * Fitting the label of one shape on its face counts as so many steps and as many again for each of its letters:
  * the label is laid out letter by letter, once for the check and at each size that is tried for the names of
- * its picture.
+ * its picture. By measure on a busy machine a label of 10,000 letters takes 12 to 17 ms, in words or as one
+ * word. A letter outside ASCII counts as more: most of them are not in the font of the labels, and the width
+ * of such a letter is told from the ranges of its kind. By measure such a label takes 20 to 27 ms.
  */
 export const STEPS_OF_A_LABEL = 400
-export const STEPS_OF_A_LETTER = 300
+export const STEPS_OF_A_LETTER = 240
+export const STEPS_OF_A_LETTER_OUTSIDE_ASCII = 300
 
-export const labelSteps = (label: string): number => STEPS_OF_A_LABEL + STEPS_OF_A_LETTER * label.length
+/** How many letters of a text lie outside ASCII. */
+function lettersOutsideAscii(text: string): number {
+  let count = 0
+  for (let at = 0; at < text.length; at++) if (text.charCodeAt(at) > 0x7f) count++
+  return count
+}
 
-/** A connector that loops over itself and has a held side or bend points is routed again for each cure that is tried: so many routes at the most. */
-export const ROUTES_OF_A_LOOP = 8
+export const labelSteps = (label: string): number => STEPS_OF_A_LABEL + STEPS_OF_A_LETTER * label.length + (STEPS_OF_A_LETTER_OUTSIDE_ASCII - STEPS_OF_A_LETTER) * lettersOutsideAscii(label)
+
+/**
+ * A connector that loops over itself and has a held side or bend points is routed again for each cure that is
+ * tried and for the way the app itself would take: it counts as so many routes, and then as what the searches
+ * of those routes took. By measure on a busy machine such a loop among 1,000 shapes takes 0.6 ms, which is
+ * what one route counts as there.
+ */
+export const ROUTES_OF_A_LOOP = 4
+
+/** Every connector of a diagram counts as so many steps more in the route of each: a route keeps off those laid before it, and once the routes stand every two connectors are held against each other. */
+export const STEPS_OF_A_ROUTE_AT_A_CONNECTOR = 8
 
 /**
  * What the route of one connector counts as, in a diagram of so many shapes and zones and so many connectors,
@@ -43,14 +69,15 @@ export const ROUTES_OF_A_LOOP = 8
  * more for every 10,000 connectors that it keeps off. A check routes each diagram once: the names of its
  * picture are told from the same routes.
  */
-export const routeSteps = (shapes: number, connectors: number): number => Math.ceil(20_000 + 3 * shapes * Math.sqrt(shapes) + 8 * connectors)
+export const routeSteps = (shapes: number, connectors: number): number => Math.ceil(20_000 + 3 * shapes * Math.sqrt(shapes)) + STEPS_OF_A_ROUTE_AT_A_CONNECTOR * connectors
 
 /**
  * A route that goes round shapes is found by a search, and the router counts the steps of its searches
  * (`searchSteps` in ../geometry/path.ts): each counts as so many steps of the check, once it is taken. By
- * measure one takes 50 to 90 nanoseconds, in a crowded drawing as in one with room.
+ * measure on a busy machine one takes 130 to 160 nanoseconds among shapes that are laid as bricks, where a
+ * search is dearest.
  */
-export const STEPS_OF_A_SEARCH_STEP = 16
+export const STEPS_OF_A_SEARCH_STEP = 24
 
 /**
  * Each bend point of a connector counts as so many steps more in its route: the route is laid leg by leg, and
@@ -61,8 +88,22 @@ export const STEPS_OF_A_BEND_POINT = 10_000
 /** Asking whether a connector loops over itself holds every two of its legs against each other: so many steps for every two of its bend points. */
 export const STEPS_OF_TWO_BEND_POINTS = 40
 
-/** The band of a Sankey lies where its Sankey lays it and asks about no shape: its route counts as so many steps for every connector of the diagram. */
-export const STEPS_OF_A_BAND_AT_A_CONNECTOR = 40
+/**
+ * The band of a Sankey lies where its Sankey lays it and asks about no shape on its way, but it reads how high
+ * its two bars stand, and each reading walks the shapes of its diagram: its route counts as nine tenths of a
+ * step for every shape times the root of their number. By measure a band takes 0.4 ms among 2,000 shapes,
+ * 1.9 ms among 5,500, 3.1 ms among 8,600 and 8 ms among 15,000, half as much again on a busy machine. Like
+ * any route it is kept with its drawn path, some 15 KB, and held against every connector of its diagram, so
+ * it counts as each of them too: by measure 0.2 to 0.5 ms a band for every 10,000 connectors, which is what
+ * bands by the ten thousand take most.
+ */
+export const bandSteps = (shapes: number, connectors: number): number => Math.ceil(0.9 * shapes * Math.sqrt(shapes)) + STEPS_OF_A_ROUTE_AT_A_CONNECTOR * connectors
+
+/**
+ * Reading the Sankeys of a diagram finds the bars of each among all its shapes: so many steps for every shape,
+ * for each Sankey. By measure on a busy machine 0.4 to 0.5 microseconds.
+ */
+export const STEPS_OF_A_SANKEY_AT_A_SHAPE = 100
 
 /** Laying one loop, the line from a shape out to another and back, counts as so many steps. */
 export const STEPS_OF_A_LOOP = 15_000

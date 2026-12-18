@@ -10,8 +10,8 @@ import { isNodeEditable, layerElevation } from '../model/layers'
 import { cleanText, cutTo, feedsAsBlanks } from '../model/line'
 import { SANKEY_LIMITS } from '../model/sankey'
 import { sankeyMade, withSankeyParts } from '../model/sankeyMade'
-import { readSankeyTable, SANKEY_TABLE_LIMITS } from '../model/sankeyTable'
-import type { SankeyTableRow } from '../model/sankeyTable'
+import { readSankeyTable, readSankeyTableOfTags, SANKEY_TABLE_LIMITS } from '../model/sankeyTable'
+import type { SankeyTableRead, SankeyTableRow } from '../model/sankeyTable'
 import type { ArchDocument, ID, Vec2 } from '../model/types'
 import { openFromFile, openFromText } from '../persistence'
 import { keepCarriedFiles } from '../remote/files'
@@ -332,14 +332,27 @@ export function laySankey(rows: readonly SankeyTableRow[], unit?: string): Sanke
 }
 
 /**
+ * The table on a clipboard: of its plain text where that reads as a table, else of its `tagged` flavour (the
+ * tags of a table that was copied from a page, where the plain text holds more than the table). The tagged
+ * flavour is a table by its tags of a table alone. The tags are read as text: nothing of them is made part
+ * of this page.
+ */
+export function tablePasted(text: string, tagged = ''): SankeyTableRead {
+  const read = readSankeyTable(text)
+  if (read.ok || tagged === '') return read
+  const ofTags = readSankeyTableOfTags(tagged)
+  return ofTags.ok ? ofTags : read
+}
+
+/**
  * A pasted table of from, to and amount becomes a Sankey (`laySankey`), and a toast says how many rows it was
  * made from and offers to paste the text as text instead; a row is named by its line, never by its words.
  *
  * A table past a bound (too long, or a drawing that is full of Sankeys) is a text shape, and a toast says why.
  * @returns null where the text is to be a text shape; else whether the paste was answered, as `pasteText` says
  */
-function addSankeyFromTable(text: string): boolean | null {
-  const read = readSankeyTable(text)
+function addSankeyFromTable(text: string, tagged: string): boolean | null {
+  const read = tablePasted(text, tagged)
   if (!read.ok) {
     const past = read.why === 'long' ? 'characters' : read.why === 'rows' ? 'rows' : null
     if (past && beginsAsTable(text)) toast(tableTooLong(SANKEY_TABLE_LIMITS[past], past))
@@ -351,7 +364,7 @@ function addSankeyFromTable(text: string): boolean | null {
   if (laid === 'full' || laid === 'rows') return null
   if (laid === 'laid') {
     madeSankey = { text, before, made: currentDoc() }
-    toast(madeFromRows(read.lines, read.leftOut.map((row) => row.line)), undefined, PASTE_AS_TEXT)
+    toast(madeFromRows(read.lines, read.leftOut), undefined, PASTE_AS_TEXT)
   }
   // No layer takes a new shape: the paste is not answered. A drawing that took nothing said so: it is.
   return laid !== 'layer'
@@ -456,11 +469,11 @@ function addArtworkFromText(text: string): Promise<ID | null> {
  * Pastes what is on the clipboard: shapes when the text is a fragment, an artwork shape when it is the source
  * of an SVG picture (even when a bitmap of the same picture came with it), a picture when one came along (it
  * wins over plain text: copying an image in a browser often puts its address alongside as text), a whole
- * diagram when the text is one, a Sankey when the text is a table of from, to and amount, and otherwise a text
- * shape holding the text.
+ * diagram when the text is one, a Sankey when the text is a table of from, to and amount (or, where it is
+ * none, when the `tagged` flavour of the clipboard is one), and otherwise a text shape holding the text.
  * @returns false when there was nothing to paste or nowhere to put it
  */
-export function pasteText(text: string, picture: Blob | null = null): boolean {
+export function pasteText(text: string, picture: Blob | null = null, tagged = ''): boolean {
   const fragment = text ? parseFragment(text) : null
   if (fragment) return pasteFragment(fragment, text)
   if (isSvgText(text)) {
@@ -472,7 +485,7 @@ export function pasteText(text: string, picture: Blob | null = null): boolean {
     return true
   }
   if (isDocumentText(text)) return openPastedDocument(text)
-  return addSankeyFromTable(text) ?? addTextShape(text)
+  return addSankeyFromTable(text, tagged) ?? addTextShape(text)
 }
 
 /* --------------------------------------------------------------- duplicate */
@@ -521,8 +534,12 @@ export function cutFromMenu(): void {
   if (text) void writeSystemClipboard(text)
 }
 
+/** The flavour of a clipboard that holds what was copied with its tags: of a table of a page, its rows and cells. */
+const TAGGED = 'text/html'
+
 interface SystemClipboard {
   text: string
+  tagged: string
   image: Blob | null
 }
 
@@ -533,15 +550,17 @@ export async function readSystemClipboard(): Promise<SystemClipboard | null> {
   try {
     if (typeof clipboard.read === 'function') {
       let text = ''
+      let tagged = ''
       let image: Blob | null = null
       for (const item of await clipboard.read()) {
         if (!text && item.types.includes('text/plain')) text = await (await item.getType('text/plain')).text()
+        if (!tagged && item.types.includes(TAGGED)) tagged = await (await item.getType(TAGGED)).text()
         const imageType = item.types.find((type) => type.startsWith('image/'))
         if (!image && imageType) image = await item.getType(imageType)
       }
-      return { text, image }
+      return { text, tagged, image }
     }
-    return { text: await clipboard.readText(), image: null }
+    return { text: await clipboard.readText(), tagged: '', image: null }
   } catch {
     return null
   }
@@ -566,7 +585,7 @@ export async function pasteFromMenu(): Promise<void> {
   }
   const system = await readSystemClipboard()
   if (system && (system.text.trim() !== '' || system.image)) {
-    byThePerson(pasteText(system.text, system.image))
+    byThePerson(pasteText(system.text, system.image, system.tagged))
     return
   }
   if (held) {
@@ -652,7 +671,7 @@ function onPaste(e: ClipboardEvent): void {
   const image = imageFrom(data)
   if (!text.trim() && !image) return
   e.preventDefault()
-  byThePerson(pasteText(text, image))
+  byThePerson(pasteText(text, image, data.getData(TAGGED)))
 }
 
 let uninstall: (() => void) | null = null

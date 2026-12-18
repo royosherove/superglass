@@ -6,7 +6,7 @@ import { artBox } from './build'
 import { insideTitle } from './deck'
 import type { Box, PathCommand, Pt } from './path'
 import { containPicture, pictureSize } from './pictureSize'
-import { artPictureKey } from './pictures'
+import { artPictureKey, signPictureKey } from './pictures'
 import {
   addLinkedShape,
   addLinkedText,
@@ -29,7 +29,7 @@ import {
 } from './pptxSlide'
 import type { LineProps, Mapping, Seat, ShapeName, Slide, SlideLink, TextOptions } from './pptxSlide'
 import { canCapRadius, DASHES_ROLE, LABEL_PAD, WALL_ROLE } from './symbols'
-import type { FlatImage, FlatKey, FlatLabel, FlatPart, FlatShape } from './types'
+import type { FlatImage, FlatKey, FlatLabel, FlatPart, FlatShape, FlatZoneSign } from './types'
 
 /**
  * Shapes on a diagram slide.
@@ -105,7 +105,8 @@ function addPresetBody(slide: Slide, shape: FlatShape, label: FlatLabel | null, 
     case 'roundedBox':
       return addBody(slide, 'roundRect', { ...base, rectRadius: adjust(cornerRadius(kind, width, height)) }, label, m, link)
     case 'zone': {
-      const title = zoneTitle({ width, fontSize: label?.fontSize ?? 0 })
+      // The title begins after the sign that the zone wears before it.
+      const title = zoneTitle({ width, fontSize: label?.fontSize ?? 0 }, shape.sign ? 2 * shape.sign.radius : 0)
       addZoneWall(slide, shape, m, link)
       addBody(
         slide,
@@ -277,13 +278,29 @@ function addRoundMark(slide: Slide, seat: Seat, mark: RoundMark, name: string, m
 }
 
 /**
- * The marks of a shape: the stacked sheets of a diagram inside it, then the marks at its corners (the mark of
- * its state). Each turns with the shape and is a link where the shape is one.
+ * The sign of a zone: a picture of its artwork (a PNG, as a shape made of artwork is one), before the title. It
+ * lies level with the slide however its zone is turned, as the name of a turned shape does. Every sign of one
+ * artwork on a slide is one picture in the deck: the name of the artwork is what the deck knows the picture by.
+ * Where the picture could not be made, none is added.
  */
-function addMarks(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink | null): void {
+function addZoneSign(slide: Slide, shape: FlatShape, sign: FlatZoneSign, name: string, m: Mapping, pictures: ReadonlyMap<string, string | null>, link: SlideLink | null): void {
+  const data = pictures.get(signPictureKey(sign))
+  if (!data) return
+  const { x, y, radius } = sign
+  // The box is counted from the middle of the zone and never turned.
+  const frame = frameOf({ ...shape, rotation: 0 }, { minX: x - radius, minY: y - radius, maxX: x + radius, maxY: y + radius }, m)
+  slide.addImage({ ...frame, path: `${sign.artwork}.png`, data, objectName: name, altText: sign.says, ...(link ? { hyperlink: { ...link } } : {}) })
+}
+
+/**
+ * The marks of a shape: the stacked sheets of a diagram inside it, then the marks at its corners (the mark of
+ * its state), then the sign of a zone. A mark turns with the shape, and each is a link where the shape is one.
+ */
+function addMarks(slide: Slide, shape: FlatShape, m: Mapping, pictures: ReadonlyMap<string, string | null>, link: SlideLink | null): void {
   const name = singleLine(shape.name)
   if (shape.inside) addRoundMark(slide, shape, shape.inside, `${name} (diagram inside)`, m, link)
   for (const mark of shape.marks ?? []) addRoundMark(slide, shape, mark, `${name} (${mark.role} ${singleLine(mark.word)})`, m, link)
+  if (shape.sign) addZoneSign(slide, shape, shape.sign, `${name} (${shape.sign.role} ${singleLine(shape.sign.word)})`, m, pictures, link)
 }
 
 /**
@@ -402,5 +419,5 @@ export function addShape(
   // One link object for every piece of the shape: its mark is what registers the link on the slide.
   const link = shape.inside && target ? slideLink(target, insideTitle(shape.inside.diagramName)) : null
   addShapeBody(slide, shape, m, pictures, link)
-  addMarks(slide, shape, m, link)
+  addMarks(slide, shape, m, pictures, link)
 }

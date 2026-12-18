@@ -47,3 +47,31 @@ describe('marksOf: the marks a shape wears', () => {
     expect(faces.word).toBe('y'.repeat(STATE_MAX_LENGTH - 1))
   })
 })
+
+describe('marksOf: the sign of a zone', () => {
+  const sign = { role: 'sign', corner: 'top-left', artwork: 'aws-res-organizations-account', word: 'AWS account', says: 'AWS account' }
+
+  it('gives an AWS account zone the picture of an account at its top left, with no form', () => {
+    const marks = marksOf({ kind: 'zone', concept: 'aws-account' })
+    expect(marks).toEqual([sign])
+    expect(marks[0].form).toBeUndefined()
+  })
+
+  it('gives no sign to the plain account zone, to any other zone, or to a shape with no concept', () => {
+    expect(marksOf({ kind: 'zone', concept: 'cloud-account' })).toEqual([])
+    expect(marksOf({ kind: 'zone', concept: 'zone' })).toEqual([])
+    expect(marksOf({ kind: 'zone' })).toEqual([])
+  })
+
+  it('gives no sign to a shape of that concept that is no zone any more', () => {
+    expect(marksOf({ kind: 'box', concept: 'aws-account' })).toEqual([])
+    expect(marksOf({ concept: 'aws-account' })).toEqual([])
+  })
+
+  it('says the state first and the sign after it, and a state mark has no artwork', () => {
+    const marks = marksOf({ kind: 'zone', concept: 'aws-account', state: 'built' })
+    expect(marks.map((mark) => mark.role)).toEqual(['state', 'sign'])
+    expect(marks[0].artwork).toBeUndefined()
+    expect(marks[1]).toEqual(sign)
+  })
+})

@@ -73,6 +73,14 @@ Of the icons (slide 15):
   found by AWS's name of it ("AWS Lambda: Lambda Function", "Lambda Function" alone, or "s3 bucket") in the list
   of commands and in the search of the Library. It has no square to take a shape's fill: a fill of a person's own paints the
   sign.
+- **The sign of an account zone.** In an SVG, a PDF and a PowerPoint deck the zone "AWS account" wears AWS's
+  resource icon of an account (AWS Organizations: Account, `resources/aws-res-organizations-account.svg`) at its
+  top left, before its title. It is that file's picture, in AWS's colour: scaled evenly, as a whole, to a line
+  and a half of the title, which is smaller than AWS's own sizes; never cropped or flipped; level with the page
+  on a zone that is turned; and no colour of the zone paints it. The size is this project's own decision; AWS's
+  sentence above stands as AWS wrote it. An SVG and a PDF hold the picture once and every such zone points at
+  it; a deck holds one PNG of it for each slide. AWS's group icon of an account is not in this repository (see
+  "Which files"), so the resource icon stands for the account. The stage does not draw the sign.
 - **The name.** A new shape of an AWS service is labelled with the service's usual short form after the word
   "AWS" ("AWS S3", "AWS Lambda"), and the concept's name is the service's whole name, worded the same way ("AWS
   Simple Storage Service"). AWS itself writes "Amazon" before many of these names ("Amazon S3", "Amazon Simple

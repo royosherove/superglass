@@ -1,5 +1,5 @@
 import type { ArchDocument } from '../../model/types'
-import { startDiagram } from '../builder'
+import { orbitPose, startDiagram } from '../builder'
 import type { LinkSpec, Point } from '../builder'
 import { background, layerTint } from '../palette'
 
@@ -12,10 +12,14 @@ import { background, layerTint } from '../palette'
  * An OR node is reached by any one of the nodes under it. The one AND node, "Bill another rider", needs both
  * of the nodes under it, and the note beside it says why.
  *
- * The tree is laid out by hand in four rows on one sheet, north to south, each parent over the middle of its
- * children. A branch leaves the middle of the south side of its parent and arrives at the middle of the north
- * side of its child. The branches of one parent turn at one height, half way between the two rows, so they
- * share a trunk and a bar. The drawing is marked as a picture: it is no factory to run.
+ * The tree is laid out by hand in four rows, north to south, each parent over the middle of its children. A
+ * branch leaves the middle of the south side of its parent and arrives at the middle of the north side of its
+ * child. The branches of one parent turn at one height, half way between the two rows, so they share a trunk
+ * and a bar.
+ *
+ * Each row stands on a layer of its own, the goal on the highest: in the 3D view the tree stands, and every
+ * branch goes down one layer. On the plan no row lies over another, so the flat view reads as one sheet.
+ * The drawing is marked as a picture: it is no factory to run.
  */
 
 /** From one node of the bottom rows to the next, west to east (x). */
@@ -27,6 +31,24 @@ const Z = { goal: -1.5 * ROW, ways: -0.5 * ROW, parts: 0.5 * ROW, steps: 1.5 * R
 
 /** The six nodes of the third row (x), west to east. */
 const X = { force: -2.5 * PITCH, replay: -1.5 * PITCH, learn: -0.5 * PITCH, pass: 0.5 * PITCH, dock: 1.5 * PITCH, price: 2.5 * PITCH } as const
+
+/** One layer a row, from the lowest up: the first layer laid is the lowest, so the goal stands on top. */
+const LAYERS = [
+  ['steps', 'Ways to learn a sign-in', 'green'],
+  ['parts', 'What each way needs', 'blue'],
+  ['ways', 'Ways to reach it', 'violet'],
+  ['goal', 'The goal', 'orange'],
+] as const satisfies ReadonlyArray<readonly [row: keyof typeof Z, name: string, tint: Parameters<typeof layerTint>[0]]>
+
+/** The layer of the row that a node stands in. */
+function layerOf([key, , [, z]]: TreeNode): keyof typeof Z {
+  const layer = LAYERS.find(([row]) => Z[row] === z)
+  if (!layer) throw new Error(`The attack tree lays "${key}" in no row of it`)
+  return layer[0]
+}
+
+/** What the saved view looks at: the middle of the plan, under the middle of the layers, so the lowest layer stands clear of the bars at the foot of the window. */
+const LOOKS_AT = [0, 180, 0] as const
 
 /** A node over the middle of two nodes under it (x). */
 const over = (west: number, east: number): number => (west + east) / 2
@@ -95,22 +117,26 @@ function branch([, , [fromX, fromZ]]: TreeNode, [, , [toX, toZ]]: TreeNode): Lin
   return { style: { dash: 'solid' }, from: 's', to: 'n', via }
 }
 
-/** The bike share's attack tree, flat on one sheet. */
+/** The bike share's attack tree: one layer a row, the goal on top. */
 export function attackTree(theme?: string): ArchDocument {
   const d = startDiagram('Ride without paying: an attack tree', { background: background('blueprint'), shapeTheme: theme, picture: true })
-  d.layer('tree', { name: 'Attack tree', color: layerTint('blue') })
+  for (const [row, name, tint] of LAYERS) d.layer(row, { name, color: layerTint(tint) })
 
   const gates = new Map<string, Gate>(TREE.map(({ parent: [key], gate }) => [key, gate]))
   const laid = new Set<string>()
-  const lay = ([key, label, at]: TreeNode): void => {
+  const lay = (node: TreeNode): void => {
+    const [key, label, at] = node
     if (laid.has(key)) return
     laid.add(key)
-    d.shape('tree', key, { concept: gates.get(key) ?? 'threat-step', label, at })
+    d.shape(layerOf(node), key, { concept: gates.get(key) ?? 'threat-step', label, at })
   }
   for (const { parent, under } of TREE) for (const node of [parent, ...under]) lay(node)
-  d.shape('tree', 'note', { kind: 'note', label: NOTE, at: [over(WAYS.other, WAYS.paper), Z.ways], size: NOTE_SIZE })
+  d.shape('ways', 'note', { kind: 'note', label: NOTE, at: [over(WAYS.other, WAYS.paper), Z.ways], size: NOTE_SIZE })
 
   for (const { parent, under } of TREE) for (const child of under) d.link(parent[0], child[0], branch(parent, child))
+
+  // From the south-east and a little above: the four layers stand one over the other and every name faces the reader.
+  d.view('standing', 'Standing', orbitPose(LOOKS_AT, 25, 22, 2650))
 
   return d.build()
 }

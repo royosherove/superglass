@@ -249,7 +249,7 @@ describe('the sources and the plate under the text of a line', () => {
   const SOURCES: ReadonlyArray<readonly [file: string, text: string]> = sourcesOf('src').map((file) => [file, readFileSync(resolve(ROOT, file), 'utf8')])
   const THE_TABLE = 'src/scene/edges/look.ts'
   /** The rough box of a label in a finding of the check: nothing that is drawn, and `src/api` reads no file of the scene (src/layering.test.ts). */
-  const THE_CHECK = 'src/api/check.ts'
+  const THE_ROUGH_BOX = 'src/geometry/connectorText.ts'
   /** Plates of other texts, each with room of its own: the caption of a story slide, a name typed in a narrow place, the name of a shape, a text of a run. */
   const OTHER_PLATES = ['src/export/story/slides.ts', 'src/scene/overlay/labelPlacement.ts', 'src/scene/nodes/NodeLabel.tsx', 'src/scene/factory/stageText.ts']
 
@@ -284,8 +284,8 @@ describe('the sources and the plate under the text of a line', () => {
     expect(measure.filter(([, text]) => !text.includes('EDGE_LABEL.padX') || !text.includes('EDGE_LABEL.padY')).map(([file]) => file)).toEqual([])
   })
 
-  it('the table is declared once, and once more for the rough box of a label in the check', () => {
-    expect(SOURCES.filter(([, text]) => /\bEDGE_LABEL\s*=/.test(text)).map(([file]) => file)).toEqual([THE_CHECK, THE_TABLE])
+  it('the table is declared once, and once more for the rough box of a label that the check reads', () => {
+    expect(SOURCES.filter(([, text]) => /\bEDGE_LABEL\s*=/.test(text)).map(([file]) => file)).toEqual([THE_ROUGH_BOX, THE_TABLE])
   })
 
   it('the plates of other texts keep room of their own: they make no plate of a line and read nothing of the table', () => {

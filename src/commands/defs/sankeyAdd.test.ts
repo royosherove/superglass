@@ -75,6 +75,18 @@ describe('Add a Sankey', () => {
     expect(toasts()).toEqual([STARTER])
   })
 
+  it('makes the Sankey of the tags on the clipboard where its plain text is no table', async () => {
+    const LESS = String.fromCodePoint(0x3c)
+    const tag = (name: string, words: string): string => `${LESS}${name}>${words}${LESS}/${name}>`
+    const rows = TABLE.split('\n').map((row) => tag('tr', row.split(TAB).map((cell) => tag('td', cell)).join('')))
+    const flavours = new Map([['text/plain', `The mill\n${TABLE}`], ['text/html', tag('table', rows.join(''))]])
+    const item = { types: [...flavours.keys()], getType: async (flavour: string) => ({ text: async () => flavours.get(flavour) }) }
+    vi.stubGlobal('navigator', { clipboard: { read: vi.fn(async () => [item]) } })
+    await addSankey()
+    expect(names()).toEqual(['Mill', 'Flour', 'Bran'])
+    expect(toasts()).toEqual(['Made a Sankey from 2 rows.'])
+  })
+
   it('makes the Sankey of the table on the clipboard, said by its rows, with no offer of text', async () => {
     clipboardHolds(TABLE)
     await addSankey()

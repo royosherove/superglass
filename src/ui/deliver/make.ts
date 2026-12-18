@@ -1,5 +1,6 @@
 import { designDocument, documentHtml, documentMarkdown, drawingTold, picturesAsked } from '../../api/document'
 import type { DesignDocument, DocumentTold } from '../../api/document'
+import { officialArtSettled } from '../../art'
 import { hearingWhatADocumentLeavesOut } from '../../art/drawn'
 import type { Hears } from '../../art/drawn'
 import { toast } from '../../commands/context'
@@ -32,6 +33,8 @@ async function picturesOf(doc: ArchDocument, document: DesignDocument, hear: Hea
   if (asked.length === 0) return {}
   const { drawnPictures, loadSvgFonts, renderSvg, solidPictures } = await import('../../export/svg')
   await loadSvgFonts()
+  // A picture of the app that comes later is waited for, in every diagram: where it cannot be had the document is made without it.
+  await officialArtSettled(doc)
   // The document is shown by a page of this browser (the print's frame): its SVG pictures are asked of the room first,
   // and its texts hold the room's pixels at the size of each picture's place. One table for the whole document: what
   // it holds of written pictures is bounded in all, not a picture of the document at a time.

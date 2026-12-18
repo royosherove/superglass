@@ -3,6 +3,7 @@ import { artworkFor } from '../../art'
 import { clampHeight } from '../../commands/arrange'
 import { transact } from '../../commands/context'
 import { getRoutes } from '../../geometry/routing'
+import { accountIdOf, isAccountId, isAccountZone } from '../../model/accountId'
 import { kindHasBody } from '../../geometry/shapes3d'
 import { KINDS } from '../../model/defaults'
 import type { SaidHeads } from '../../model/headsSaid'
@@ -88,28 +89,46 @@ export function setNodeLabel(ids: readonly ID[], text: string): void {
 }
 
 /**
- * Gives shapes a state, the short word of where they stand, in one undo step; a text that says nothing and the
- * word "None" take it off, and such a shape keeps no property of it. The state is the shape's own in every phase.
- * Shapes that say exactly that already are left alone, so a field that was not really changed files no undo step.
- * A text that is longer than a state can be is not written.
+ * Writes one short text of their own on the shapes that take it, in one undo step, or takes it off (`undefined`),
+ * and such a shape keeps no property of it. The text is the shape's own in every phase. Shapes that say exactly
+ * that already are left alone, so a field that was not really changed files no undo step.
+ */
+function setOwnWord(ids: readonly ID[], key: 'state' | 'accountId', word: string | undefined, takes: (node: NodeItem) => boolean): void {
+  const store = useDoc.getState()
+  // A shape is asked of the table by its own name alone: a name that every table inherits names no shape.
+  const changing = ids.filter((id) => {
+    const node = ownEntry(store.doc.nodes, id)
+    return node !== undefined && takes(node) && node[key] !== word
+  })
+  if (changing.length === 0) return
+  store.apply((draft) => {
+    for (const id of changing) {
+      if (word === undefined) delete draft.nodes[id][key]
+      else draft.nodes[id][key] = word
+    }
+  })
+}
+
+/**
+ * Gives shapes a state, the short word of where they stand, in one undo step (`setOwnWord`); a text that says
+ * nothing and the word "None" take it off. A text that is longer than a state can be is not written.
  */
 export function setNodeState(ids: readonly ID[], text: string): void {
   const kept = stateOf(text)
   const state = kept === undefined || sameName(kept, NO_STATE) ? undefined : kept
   if (state !== undefined && !isState(state)) return
-  const store = useDoc.getState()
-  // A shape is asked of the table by its own name alone: a name that every table inherits names no shape.
-  const changing = ids.filter((id) => {
-    const node = ownEntry(store.doc.nodes, id)
-    return node !== undefined && node.state !== state
-  })
-  if (changing.length === 0) return
-  store.apply((draft) => {
-    for (const id of changing) {
-      if (state === undefined) delete draft.nodes[id].state
-      else draft.nodes[id].state = state
-    }
-  })
+  setOwnWord(ids, 'state', state, () => true)
+}
+
+/**
+ * Gives account zones the id of the account they stand for, in one undo step (`setOwnWord`); a text that says
+ * nothing takes it off. Any text is an id, whatever its form; one that is longer than an account id can be is not
+ * written, and a shape that is no account zone takes none.
+ */
+export function setNodeAccountId(ids: readonly ID[], text: string): void {
+  const accountId = accountIdOf(text)
+  if (accountId !== undefined && !isAccountId(accountId)) return
+  setOwnWord(ids, 'accountId', accountId, isAccountZone)
 }
 
 /** The shapes that may be moved, resized, rotated or sent to another layer: not locked, on a visible unlocked layer. */

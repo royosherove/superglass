@@ -6,9 +6,15 @@
  * name is a key of a `Map` and never of an object, and what is answered of a text that is no table holds a
  * line number and a word of this file, never a word of the text. No sentence is said here: a caller says a
  * fault in its own words.
+ *
+ * Rows between tabs, commas or semicolons are read here. A table in another form (drawn with pipes or box
+ * lines, written with tags, as JSON, as arrows) is written as rows between tabs by `./sankeyTableForms.ts`
+ * and read here too: one place reads a heading, an amount and a name.
  */
 import { cleanText, cutTo, withSingleSpaces } from './line'
 import { SANKEY_LIMITS } from './sankey'
+import { cellWritten, columnNamed, isBlank, TABLE_FORMS, tagRows } from './sankeyTableForms'
+import type { Column, TableWritten } from './sankeyTableForms'
 import { LIMITS } from './validate'
 
 /** The longest text and the most rows that are read as a table. */
@@ -27,10 +33,16 @@ export interface SankeyTableRow {
  */
 export type RowFault = 'cells' | 'name' | 'number' | 'below' | 'large' | 'itself'
 
-/** A row that was left out, by its line of the text as it was given (the first line is 1). */
+/** Why a row was left out of a table that was read: a fault of the row, or the row is a `total` of the rows above it. */
+export type LeftOutWhy = RowFault | 'total'
+
+/**
+ * A row that was left out, by its line of the text as it was given (the first line is 1); of a text of tags
+ * or of JSON, by the place of the row in its table.
+ */
 export interface RowLeftOut {
   line: number
-  fault: RowFault
+  fault: LeftOutWhy
 }
 
 /**
@@ -47,7 +59,6 @@ export type SankeyTableRead =
 export type AmountRead = { ok: true; value: number; unit?: string } | { ok: false; fault: 'number' | 'below' | 'large' }
 
 const TAB = 0x09
-const SPACE = 0x20
 const QUOTE = 0x22
 const PLUS = 0x2b
 const COMMA = 0x2c
@@ -95,12 +106,6 @@ const COMMENT = '%%'
 
 const isDigit = (code: number): boolean => code >= ZERO && code <= NINE
 
-/** White space inside a line, as `trim` takes it. */
-function isBlank(code: number): boolean {
-  if (code === SPACE || code === TAB || code === 0xa0) return true
-  return code === 0x1680 || (code >= 0x2000 && code <= 0x200a) || code === 0x2028 || code === 0x2029 || code === 0x202f || code === 0x205f || code === 0x3000
-}
-
 /** The place of the first character from `from` on that is no blank; the separator `but` is none. */
 function afterBlanks(text: string, from: number, but = -1): number {
   let at = from
@@ -114,9 +119,16 @@ function afterDigits(text: string, from: number): number {
   return at
 }
 
-/** The mark of a group with exactly three digits behind it: one more group of a number written in thousands. */
+/** The blanks that part groups of three digits: a space, the space that never breaks, the thin one and the narrow one. */
+const GROUP_BLANKS: ReadonlySet<number> = new Set([0x20, 0xa0, 0x2009, 0x202f])
+
+/**
+ * The mark of a group, or a blank, with exactly three digits behind it: one more group of a number written
+ * in thousands ("5,000", "5 000"). A cell holds one amount, so a blank between its digits parts no two numbers.
+ */
 function isGroupAt(text: string, at: number, mark: number): boolean {
-  return text.charCodeAt(at) === mark && afterDigits(text, at + 1) === at + 4
+  const code = text.charCodeAt(at)
+  return (code === mark || GROUP_BLANKS.has(code)) && afterDigits(text, at + 1) === at + 4
 }
 
 /**
@@ -301,17 +313,38 @@ function saysMore(line: string, from: number, cut: Separator): boolean {
   return false
 }
 
-/** The first three cells of a line and whether more follow; nothing where it has fewer or a quote is left open. */
-function cellsOf(line: string, cut: Separator): { cells: string[]; more: boolean } | undefined {
+/** The first cells of a line, `most` at the most, and whether more follow; nothing where a quote is left open. */
+function cellsOf(line: string, cut: Separator, most: number): { cells: string[]; more: boolean } | undefined {
   const cells: string[] = []
   let at = 0
-  while (cells.length < 3) {
-    const cell = at > line.length ? undefined : cellAt(line, at, cut)
+  while (cells.length < most && at <= line.length) {
+    const cell = cellAt(line, at, cut)
     if (cell === undefined) return undefined
     cells.push(cell.text)
     at = cell.end + 1
   }
   return { cells, more: saysMore(line, at, cut) }
+}
+
+/** The places of the three columns in a row, and how many cells of a row are read to reach them. */
+interface Columns extends Record<Column, number> {
+  cells: number
+}
+const columnsAt = (from: number, to: number, amount: number): Columns => ({ from, to, amount, cells: Math.max(from, to, amount) + 1 })
+const USUAL = columnsAt(0, 1, 2)
+/** The columns of a table whose rows begin with their number. */
+const BEHIND_A_NUMBER = columnsAt(1, 2, 3)
+const MOST_HEADING_CELLS = 8
+const A_ROW_NUMBER = /^\d{1,5}[.)]?$/
+
+/** The words under which a table says the sum of its rows. */
+const TOTALS: ReadonlySet<string> = new Set(['total', 'totals', 'grand total', 'subtotal', 'sum', 'overall'])
+
+/** A row of totals: one name says a total and the other is empty. */
+function isTotal(from: string, to: string): boolean {
+  if (from !== '' && to !== '') return false
+  const name = barKey(from === '' ? to : from)
+  return TOTALS.has(name.endsWith(':') ? name.slice(0, -1) : name)
 }
 
 interface RowRead extends SankeyTableRow {
@@ -320,12 +353,14 @@ interface RowRead extends SankeyTableRow {
 }
 
 /** A line as a row, or why it is none. The amount is asked first, so that a heading is told by it alone. */
-function rowOf(line: string, cut: Separator, writing: Writing): RowRead | RowFault {
-  const read = cellsOf(line, cut)
-  if (read === undefined) return 'cells'
-  const [from, to, typed] = read.cells
-  const amount = amountIn(typed, writing)
+function rowOf(line: string, cut: Separator, writing: Writing, columns: Columns): RowRead | LeftOutWhy {
+  const read = cellsOf(line, cut, columns.cells)
+  if (read === undefined || read.cells.length < columns.cells) return 'cells'
+  const from = read.cells[columns.from]
+  const to = read.cells[columns.to]
+  const amount = amountIn(read.cells[columns.amount], writing)
   if (!amount.ok) return amount.fault
+  if (isTotal(from, to)) return 'total'
   if (from === '' || to === '') return 'name'
   return { from: cutTo(from, LIMITS.label), to: cutTo(to, LIMITS.label), value: amount.value, unit: amount.unit, more: read.more }
 }
@@ -364,9 +399,16 @@ function added(gathered: Gathered, row: SankeyTableRow): RowFault | undefined {
   return undefined
 }
 
+/** How the rows of one table are written: what parts their cells, how their amounts are written, where their columns stand. */
+interface RowsWritten {
+  cut: Separator
+  writing: Writing
+  columns: Columns
+}
+
 /** A line read as a row and added to the rows gathered, or why it is left out. */
-function rowTaken(gathered: Gathered, line: string, cut: Separator, writing: Writing): RowRead | RowFault {
-  const row = rowOf(line, cut, writing)
+function rowTaken(gathered: Gathered, line: string, how: RowsWritten): RowRead | LeftOutWhy {
+  const row = rowOf(line, how.cut, how.writing, how.columns)
   return typeof row === 'string' ? row : (added(gathered, row) ?? row)
 }
 
@@ -402,6 +444,55 @@ function rowLinesOf(said: readonly string[], from: number, sure: boolean): numbe
 
 const isNumber = (read: AmountRead): boolean => read.ok || read.fault !== 'number'
 
+/** Whether a cell holds a number in either writing. */
+const saysNumber = (typed: string): boolean => isNumber(amountIn(typed, WITH_POINT)) || isNumber(amountIn(typed, WITH_COMMA))
+
+/**
+ * The columns that a heading names, in any order; nothing where it does not name each of the three once. A
+ * first row is a heading where its third cell is no number, as it ever was: a row with an amount there is a
+ * row, whatever words its cells begin with.
+ */
+function columnsNamed(line: string, cut: Separator): Columns | undefined {
+  const cells = cellsOf(line, cut, MOST_HEADING_CELLS)?.cells ?? []
+  if (saysNumber(cells[USUAL.amount] ?? '')) return undefined
+  const at = new Map<Column, number>()
+  for (const [place, cell] of cells.entries()) {
+    const column = columnNamed(cell)
+    if (column === undefined) continue
+    if (at.has(column)) return undefined
+    at.set(column, place)
+  }
+  const [from, to, amount] = [at.get('from'), at.get('to'), at.get('amount')]
+  return from === undefined || to === undefined || amount === undefined ? undefined : columnsAt(from, to, amount)
+}
+
+/** Whether a row begins with its number: a whole number, two names, and the amount in the fourth cell, none in the third. */
+function isNumbered(line: string | undefined, cut: Separator): boolean {
+  const cells = line === undefined ? undefined : cellsOf(line, cut, BEHIND_A_NUMBER.cells)?.cells
+  if (cells === undefined || cells.length < BEHIND_A_NUMBER.cells) return false
+  return A_ROW_NUMBER.test(cells[0]) && !saysNumber(cells[2]) && saysNumber(cells[3])
+}
+
+/**
+ * Whether a line may stand among rows that begin with their number: it begins with a whole number or with an
+ * empty cell (a row of totals), and its third cell, a name there, holds no number.
+ */
+function mayBeNumbered(line: string, cut: Separator): boolean {
+  const cells = cellsOf(line, cut, BEHIND_A_NUMBER.cells)?.cells ?? []
+  return cells.length > USUAL.amount && (cells[0] === '' || A_ROW_NUMBER.test(cells[0])) && !saysNumber(cells[USUAL.amount])
+}
+
+/**
+ * Where the three columns stand under a first row that does not name them: one cell further where the first
+ * or the second line begins with its number and every line under the first may; else from, to and amount, in
+ * that order.
+ */
+function columnsByPlace(lines: readonly string[], rowLines: readonly number[], cut: Separator): Columns {
+  const said = isNumbered(lines[rowLines[0]], cut) || isNumbered(lines[rowLines[1]], cut)
+  const numbered = said && rowLines.slice(1).every((line) => mayBeNumbered(lines[line], cut))
+  return numbered ? BEHIND_A_NUMBER : USUAL
+}
+
 /** The writing that an amount says: the one that alone makes a number of it. An amount that both read, or neither, says none. */
 function writingSaid(typed: string): Writing | undefined {
   const withPoint = isNumber(amountIn(typed, WITH_POINT))
@@ -415,11 +506,11 @@ function writingSaid(typed: string): Writing | undefined {
  * tabs or semicolons the first amount that only one writing explains decides for every row; where none says,
  * the full stop it is.
  */
-function writingOf(lines: readonly string[], rowLines: readonly number[], cut: Separator): { writing: Writing; otherAt?: number } {
+function writingOf(lines: readonly string[], rowLines: readonly number[], cut: Separator, columns: Columns): { writing: Writing; otherAt?: number } {
   if (cut === ',') return { writing: WITH_POINT }
   let writing: Writing | undefined
   for (const line of rowLines) {
-    const said = writingSaid(cellsOf(lines[line], cut)?.cells[2] ?? '')
+    const said = writingSaid(cellsOf(lines[line], cut, columns.cells)?.cells[columns.amount] ?? '')
     if (said === undefined) continue
     writing ??= said
     if (said !== writing) return { writing, otherAt: line + 1 }
@@ -427,22 +518,18 @@ function writingOf(lines: readonly string[], rowLines: readonly number[], cut: S
   return { writing: writing ?? WITH_POINT }
 }
 
+/** The fewest rows of a table: one under a line `sankey`, three in a form that is not drawn as a table, else two. */
+const fewestRows = (sure: boolean, form: Pick<TableWritten, 'drawn'> | undefined): number => (sure ? 1 : form?.drawn === false ? 3 : 2)
+
 /**
- * A text read as a table of from, to and amount.
- *
- * One separator for the whole text: tabs, else semicolons where every row holds exactly two of them, else
- * commas, else semicolons. Three cells a row; a first row whose third cell is no number is a heading; double
- * quotes hold a name with a separator in it. A text whose first line is `sankey` or `sankey-beta` is a table
- * for sure: a row of it that fails is left out and told by its line, and one row is enough. Any other text is
- * a table only where at least two rows read and none fails.
- *
- * A sheet that writes decimal commas copies its cells between tabs and saves them between semicolons: there,
- * "1.234,5" and "12,5" are numbers, and where one amount is written so, every amount of the table is read so
- * ("1,250" is one and a quarter). A table that holds both writings fails at the row of the second.
+ * Lines read as rows between one separator: as they were typed, or as a `form` wrote them. A form that is
+ * `drawn` says by itself that it is a table: like the rows under a line `sankey`, a row of it that fails is
+ * left out and told. Any other form is a table from three rows on. A heading of a form names a from, a to and
+ * an amount: under any other heading its rows are no flow (that answer is never said: where no form reads,
+ * the rows as they were typed answer).
  */
-export function readSankeyTable(text: string): SankeyTableRead {
-  if (text.length > SANKEY_TABLE_LIMITS.characters) return { ok: false, why: 'long' }
-  const lines = cleanText(text, 'label').split('\n')
+function rowsRead(lines: readonly string[], form?: Pick<TableWritten, 'drawn'>): SankeyTableRead {
+  const drawn = form?.drawn === true
   const said = lines.map((line) => line.trim())
   const begin = rowsBeginAt(said)
   const sure = begin > 0
@@ -451,8 +538,12 @@ export function readSankeyTable(text: string): SankeyTableRead {
   if (rowLines.length === 0) return { ok: false, why: 'few' }
   const cut = separatorOf(rowLines.map((line) => said[line]))
   if (cut === undefined) return { ok: false, why: 'separator' }
-  const { writing, otherAt } = writingOf(lines, rowLines, cut)
-  const heading = rowOf(lines[rowLines[0]], cut, writing) === 'number' ? 1 : 0
+  const named = columnsNamed(lines[rowLines[0]], cut)
+  const columns = named ?? columnsByPlace(lines, rowLines, cut)
+  const { writing, otherAt } = writingOf(lines, rowLines, cut, columns)
+  const how: RowsWritten = { cut, writing, columns }
+  const heading = rowOf(lines[rowLines[0]], cut, writing, columns) === 'number' ? 1 : 0
+  if (form !== undefined && heading === 1 && named === undefined) return { ok: false, why: 'few' }
   if (rowLines.length - heading > SANKEY_TABLE_LIMITS.rows) return { ok: false, why: 'rows' }
   if (otherAt !== undefined) return { ok: false, why: 'row', line: otherAt, fault: 'number' }
 
@@ -462,23 +553,64 @@ export function readSankeyTable(text: string): SankeyTableRead {
   let read = 0
   let moreCells = 0
   for (const line of rowLines.slice(heading)) {
-    const row = rowTaken(gathered, lines[line], cut, writing)
+    const row = rowTaken(gathered, lines[line], how)
     if (typeof row !== 'string') {
       read += 1
       units.add(row.unit)
       if (row.more) moreCells += 1
-    } else if (sure) leftOut.push({ line: line + 1, fault: row })
+    } else if (sure || drawn || row === 'total') leftOut.push({ line: line + 1, fault: row })
     else return { ok: false, why: 'row', line: line + 1, fault: row }
   }
-  if (read < (sure ? 1 : 2)) return { ok: false, why: 'few' }
+  if (read < fewestRows(sure, form)) return { ok: false, why: 'few' }
   const [unit] = units
   return { ok: true, rows: gathered.rows, lines: read, ...(units.size === 1 && unit !== undefined ? { unit } : {}), leftOut, moreCells, sure }
 }
 
-/** A name on one line; in quotes where it begins with one, so that it is read back as it is. */
-function nameWritten(name: string): string {
-  const line = cleanText(name, 'line').trim()
-  return line.charCodeAt(0) === QUOTE ? `"${line.replaceAll('"', '""')}"` : line
+/** The table that the first of the `forms` reads of a text, or nothing where none reads one. */
+function readInForms(cleaned: string, forms: typeof TABLE_FORMS): Extract<SankeyTableRead, { ok: true }> | undefined {
+  for (const form of forms) {
+    const written = form(cleaned)
+    const read = written === undefined ? undefined : rowsRead(written.lines, written)
+    if (read?.ok) return read
+  }
+  return undefined
+}
+
+/**
+ * A text read as a table of from, to and amount.
+ *
+ * Rows between one separator for the whole text: tabs, else semicolons where every row holds exactly two of
+ * them, else commas, else semicolons. Double quotes hold a name with a separator in it. A first row whose
+ * amount is no number is a heading; where it names the three columns (From, To, Amount; Source, Target,
+ * Value; and the like) the rows are read in its order, else as from, to and amount, behind the number of the
+ * row where each row begins with one. A row of totals is left out and told. A text whose first line is
+ * `sankey` or `sankey-beta` is a table for sure: a row of it that fails is left out and told by its line, and
+ * one row is enough. Any other text is a table only where at least two rows read and none fails.
+ *
+ * A text that is no such table is tried in the other forms of a table (`TABLE_FORMS`), and the first that
+ * reads answers; where none does, the answer is that of the rows between separators. A form asks more than
+ * rows between separators do, so that a sentence, a listing or a table of something else stays a text: a
+ * heading of it names a from, a to and an amount, and a form that is not drawn as a table holds three rows.
+ *
+ * A sheet that writes decimal commas copies its cells between tabs and saves them between semicolons: there,
+ * "1.234,5" and "12,5" are numbers, and where one amount is written so, every amount of the table is read so
+ * ("1,250" is one and a quarter). A table that holds both writings fails at the row of the second.
+ */
+export function readSankeyTable(text: string): SankeyTableRead {
+  if (text.length > SANKEY_TABLE_LIMITS.characters) return { ok: false, why: 'long' }
+  const cleaned = cleanText(text, 'label')
+  const plain = rowsRead(cleaned.split('\n'))
+  return plain.ok ? plain : (readInForms(cleaned, TABLE_FORMS) ?? plain)
+}
+
+/**
+ * The tagged flavour of a clipboard read as a table: by the tags of a table alone (`table`, `tr`, `td`,
+ * `th`). Whatever else it holds between its tags is the writing of a page and is read in no other form, so
+ * no letter of a tag ever names a bar.
+ */
+export function readSankeyTableOfTags(tagged: string): SankeyTableRead {
+  if (tagged.length > SANKEY_TABLE_LIMITS.characters) return { ok: false, why: 'long' }
+  return readInForms(cleanText(tagged, 'label'), [tagRows]) ?? { ok: false, why: 'few' }
 }
 
 /** An amount with its unit where `readAmount` reads the unit back: a money sign before it, any other word after it. */
@@ -489,5 +621,5 @@ function amountWritten(value: number, unit: string | undefined): string {
 
 /** The rows as a table for a sheet: a row a line, from, to and amount between tabs. `readSankeyTable` gives the rows back. */
 export function writeSankeyTable(rows: readonly SankeyTableRow[], unit?: string): string {
-  return rows.map((row) => [nameWritten(row.from), nameWritten(row.to), amountWritten(row.value, unit)].join('\t')).join('\n')
+  return rows.map((row) => [cellWritten(row.from), cellWritten(row.to), amountWritten(row.value, unit)].join('\t')).join('\n')
 }

@@ -34,7 +34,7 @@ import { adoptPatches, expand, expandPreset, FACTORY_PRESETS, inForce, offerOf, 
 import { nameNow } from '../factory/words/callWaits'
 import { LINES_ANSWERED, linesTurned } from '../freehand/words'
 import { copyOffsetAmong } from '../geometry/copyBeside'
-import { getRoutes } from '../geometry/routing'
+import { getRoutes, whyNoCable } from '../geometry/routing'
 import { sankeyLaid, sankeysForgotten } from '../geometry/sankeyLaid'
 import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { sankeyOrder } from '../geometry/sankeyOrder'
@@ -160,6 +160,7 @@ import type {
   WorkKindId,
 } from '../model/types'
 import { arrangedLeaves, leftToFixIn } from './arrangedLeaves'
+import { NOT_BUNDLED } from './bundlesSaid'
 import { arrangingCures, checkContent, checkWork, columnsWidth, loopsLeft, summarizeFindings } from './check'
 import type { LoopsKept } from './check'
 import { findConcept } from './conceptNamed'
@@ -1524,6 +1525,15 @@ const GIVE_WAY_WEIGHT = 5
 const CONNECTOR_WALK_WORK = 10
 
 /**
+ * What `growAround` tells that budget for each bend point that travels with the shapes that give way: a place
+ * held against what a file holds and written. A connector may hold 200 of them, so they are told by their
+ * number, before they are moved. Settled by the clock: a batch that keeps making 400,000 bend points travel is
+ * refused within seconds, before its 200th operation, and 100 operations that each make 40,000 travel are
+ * carried out.
+ */
+const BEND_MOVED_WORK = 2
+
+/**
  * What an operation on a Sankey that stands tells the same budget for each shape and each connector of its
  * diagram, once for each time that it reads them: once for the amount or the mark "back" of a connector, twice
  * more where the amount is taken off a band, twice for `setSankey` beside "sankey" that says more than links,
@@ -1541,6 +1551,14 @@ const SANKEY_READ_WORK = 10
  * to new bars tells 29 million and is carried out.
  */
 const REPLACE_WORK = { link: 600, made: 7_000, gone: 150 }
+
+/**
+ * What another theme tells that budget besides, for each bar of the Sankey: its fill is held against the rule
+ * of the theme, and where the drawing wears a look the bar is read back from the look and laid into it again.
+ * Settled by the clock: a batch of themes on a Sankey of 4,000 bars, in a look or in none, is refused within
+ * seconds, at its 358th operation, and 10,000 themes on a Sankey of twenty bars are carried out.
+ */
+const THEME_BAR_WORK = 25
 
 /** Said by an `alignShapes` that passes the budget with nothing told before it in its batch: no smaller batch would carry it out. */
 export const TOO_MUCH_LINING_UP = 'this one operation asks for more arranging than one batch may do: too many zones would move, each with the shapes inside it. Nothing is moved.'
@@ -2531,7 +2549,7 @@ function bentBySource(edges: DiagramContent['edges'], told: Count): Map<ID, Edge
   return bent
 }
 
-/** The bend points that travel under these moves, asked of the kept connectors that leave a shape that moves alone: each is told to the budget before it is asked. */
+/** The bend points that travel under these moves, asked of the kept connectors that leave a shape that moves alone: each connector is told to the budget before it is asked, and its bend points that travel before they are moved. */
 function bendsOfMoved(bent: ReadonlyMap<ID, readonly EdgeItem[]>, moves: ReadonlyMap<ID, Vec2>, told: Count): ReturnType<typeof bendsUnder> {
   const travelling: ReturnType<typeof bendsUnder> = []
   for (const id of moves.keys()) {
@@ -2540,7 +2558,9 @@ function bendsOfMoved(bent: ReadonlyMap<ID, readonly EdgeItem[]>, moves: Readonl
     told(CONNECTOR_WALK_WORK * leaving.length)
     for (const edge of leaving) {
       const travel = bendsThatTravel(edge, moves)
-      if (travel) travelling.push(travel)
+      if (!travel) continue
+      told(BEND_MOVED_WORK * travel.points.length)
+      travelling.push(travel)
     }
   }
   return travelling
@@ -2772,7 +2792,19 @@ function placeInZone(c: Context, content: DiagramContent, zone: NodeItem, node: 
         }
       }
     } else {
-      const spot = spotInTurned(zone, { width, depth }, (p) => (tried(1), clear(p) && liesInZone(p)))
+      const free = (p: Vec2): boolean => (tried(1), clear(p) && liesInZone(p))
+      // Where the rows of its own axes hold no spot: the rows of the frame around it, on the grid, as far as they lie in that frame.
+      const spotOfFrame = (): Vec2 | null => {
+        for (let row = 0; ; row++) {
+          const z = origin.z + row * stepZ
+          if (z + depth / 2 > frame.maxZ + 1e-6) return null
+          for (let column = 0; column < columns; column++) {
+            const p = { x: origin.x + column * stepX, z }
+            if (free(p)) return p
+          }
+        }
+      }
+      const spot = spotInTurned(zone, { width, depth }, free) ?? spotOfFrame()
       if (!spot) c.fail(`${turned}, and no free spot of its rows holds the shape whole: give the shape a "position" inside it, make the zone larger or turn it back, ${NOTHING_IS_CHANGED}`)
       node.position = spot
     }
@@ -4648,17 +4680,57 @@ function barsDealt(bars: readonly NodeItem[], from: unknown, to: unknown): { bar
   return { bars: bars.map((bar, at) => (dealt.fills[at] === bar.style.fill ? bar : { ...bar, style: { ...bar.style, fill: dealt.fills[at] } })), own: dealt.own }
 }
 
+/** A value that reads in one way as text: a word, yes or no, a number that is one. */
+const plainValue = (value: unknown): boolean => typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))
+
 /**
- * Deals the bars of a Sankey that stands the fills of another theme: a bar is taken out of the look of the
- * drawing for the rule and laid into it again. Answers how many colours set by hand went.
+ * What a turn of the look reads of a shape, as one string: its kind, its concept, its art and its style, so that
+ * two shapes of one string are turned alike. Null where the style holds something that is no plain value: such
+ * a shape is turned alone.
+ */
+function readByLook(node: NodeItem): string | null {
+  if (!Object.values(node.style).every(plainValue)) return null
+  const orNone = (value: unknown): unknown => (value === undefined ? 0 : value)
+  return JSON.stringify([node.kind, orNone(node.concept), orNone(node.art), orNone(node.artSvg), node.style])
+}
+
+/** What `make` answers, asked once for all that are `alike` and each time for what is like none (null). */
+function onceForAlike<T>(made: Map<string, T>, alike: string | null, make: () => T): T {
+  if (alike === null) return make()
+  const stands = made.get(alike)
+  if (stands !== undefined) return stands
+  const one = make()
+  made.set(alike, one)
+  return one
+}
+
+/**
+ * Deals the bars of a Sankey that stands the fills of another theme, and tells the budget of the batch each bar
+ * before it (`THEME_BAR_WORK`). In a look a bar is taken out of the look of the drawing for the rule and laid
+ * into it again: the look is asked once for the bars that it reads alike, and once for those of them that are
+ * dealt one fill. Answers how many colours set by hand went.
  */
 function dealTheme(c: Context, content: DiagramContent, bars: readonly NodeItem[], from: unknown, to: unknown): number {
-  const plain = bars.map((bar) => shapeOutOfLook(bar, c.doc.settings))
-  const dealt = barsDealt(plain, from, to)
+  const look = c.doc.settings
+  tellSankeyWork(c, content, 0, bars.length * THEME_BAR_WORK)
+  if (look.palette === undefined) {
+    const dealt = barsDealt(bars, from, to)
+    bars.forEach((bar, at) => {
+      bar.style = dealt.bars[at].style
+    })
+    return dealt.own
+  }
+  const read = bars.map(readByLook)
+  const drawn = new Map<string, NodeStyle>()
+  const worn = new Map<string, NodeStyle>()
+  const plain = bars.map((bar, at) => onceForAlike(drawn, read[at], () => shapeOutOfLook(bar, look).style))
+  const dealt = themeDealt(from, to, plain.map((style) => style.fill))
   bars.forEach((bar, at) => {
-    if (dealt.bars[at] === plain[at]) return
-    bar.style = shapeIntoLook(dealt.bars[at], c.doc.settings).style
-    laidIntoLook(c.hand, content, bar, c.doc.settings)
+    const fill = dealt.fills[at]
+    if (fill === plain[at].fill) return
+    const alike = read[at] === null ? null : JSON.stringify(fill) + read[at]
+    bar.style = { ...onceForAlike(worn, alike, () => shapeIntoLook({ ...bar, style: { ...plain[at], fill } }, look).style) }
+    laidIntoLook(c.hand, content, bar, look)
   })
   return dealt.own
 }
@@ -5079,21 +5151,29 @@ function shapeTextStays(asked: number | null, size: number, met: TextSizeBound):
   return `"shapeFontSize" ${asked === null ? `null goes back to ${size}, which` : size} would make some text on a shape too ${small ? 'small' : 'large'} to keep its proportions. Nothing was changed. Send a number ${small ? 'larger' : 'smaller'} than ${size}.`
 }
 
-/** What `setSettings` answers where it is told `bundles`: the file gains or loses one key, so the answer says what is drawn. `alone`: where nothing else was asked. `onAlready`, `offAlready`: where the drawing said so before, and nothing turns. */
+/** What `setSettings` answers where it is told `bundles`: the file gains or loses one key, so the answer says what is drawn. `onUndrawn`: where it is turned on and no bundle is drawn; the sentence of the cause follows. `alone`: where nothing else was asked. `onAlready`, `offAlready`: where the drawing said so before, and nothing turns. */
 const BUNDLES_ANSWERED = {
   on: 'Curved connectors are now bundled: three or more of one colour, width and dash between the same two zones or shapes run side by side.',
+  onUndrawn: 'Bundling is on.',
   alone: 'Nothing else changed in the file.',
   off: 'Bundling is off. Every connector is drawn alone again.',
   onAlready: 'Curved connectors are bundled already.',
   offAlready: 'Bundling is off already.',
 }
 
-/** The sentence of the answer for `bundles` as asked of a drawing that `was` bundled or not: none where the operation does not name it, and that it is so already where nothing turns. No cable is counted, which would route the whole drawing inside the operation. */
-function bundlesSaid(f: Fields, bundles: boolean | undefined, was: boolean): string | undefined {
+/**
+ * The sentence of the answer for `bundles` as asked of a drawing that `was` bundled or not: none where the
+ * operation does not name it, and that it is so already where nothing turns. `undrawn`: where it is turned on,
+ * why the drawing lays no bundle (`whyNoCable`), or nothing where it lays one: the answer then ends with the
+ * sentence that the command says. No cable is counted.
+ */
+function bundlesSaid(f: Fields, bundles: boolean | undefined, was: boolean, undrawn: () => ReturnType<typeof whyNoCable>): string | undefined {
   if (bundles === undefined) return undefined
   if (bundles === was) return bundles ? BUNDLES_ANSWERED.onAlready : BUNDLES_ANSWERED.offAlready
   if (!bundles) return BUNDLES_ANSWERED.off
   const alone = Object.keys(f.source()).every((key) => key === 'op' || key === 'bundles')
+  const cause = undrawn()
+  if (cause) return `${BUNDLES_ANSWERED.onUndrawn} ${alone ? `${BUNDLES_ANSWERED.alone} ` : ''}${NOT_BUNDLED[cause]}`
   return alone ? `${BUNDLES_ANSWERED.on} ${BUNDLES_ANSWERED.alone}` : BUNDLES_ANSWERED.on
 }
 
@@ -5155,7 +5235,7 @@ const setSettings: Handler = (c, f, scope) => {
   if (gridStyle === null || gridStyle === 'lines') delete settings.gridStyle
   else if (gridStyle !== undefined) settings.gridStyle = gridStyle
   // The drawing says it or does not: false is never written.
-  const bundling = bundlesSaid(f, bundles, settings.bundles === true)
+  const wasBundled = settings.bundles === true
   if (bundles) settings.bundles = true
   else if (bundles === false) delete settings.bundles
   if (labelMode !== undefined) settings.labelMode = labelMode
@@ -5200,9 +5280,12 @@ const setSettings: Handler = (c, f, scope) => {
   else if (connectorFontSize !== undefined) settings.connectorFontSize = connectorFontSize
   // A set that draws lines by hand, or the way back from one: painting writes nothing, so the answer says what the file cannot.
   const lines = linesTurned(drawnIn, settings)
-  const drawn = sentences(lines ? LINES_ANSWERED[lines] : undefined, bundling)
+  // Asked last, of the drawing as the operation leaves it. Where the operation turns bundling on, this is the one
+  // time it routes the drawing, as a turn of a connector does: to say why no bundle is drawn where none is.
+  const drawn = (): string | undefined =>
+    sentences(lines ? LINES_ANSWERED[lines] : undefined, bundlesSaid(f, bundles, wasBundled, () => whyNoCable(drawnAsItStands(c, scope))))
   if (palette === undefined) {
-    const say = sentences(drawn, gridColourSaid(settings, gridColor))
+    const say = sentences(drawn(), gridColourSaid(settings, gridColor))
     return { op: 'setSettings', ...(say && { say }) }
   }
   // Last, on the drawing as the fields above left it: a background of this operation stands in place of the ground of the look.
@@ -5215,7 +5298,7 @@ const setSettings: Handler = (c, f, scope) => {
   if (turn.doc.diagrams) c.doc.diagrams = turn.doc.diagrams
   beginsAgain(c.hand, c.doc)
   const look = lookLaidSays(palette, turn.count, canvas, leftToTheme(turn.count, shapeThemeOf(c.doc)))
-  return { op: 'setSettings', say: sentences(drawn, look, gridColourSaid(c.doc.settings, gridColor)) }
+  return { op: 'setSettings', say: sentences(drawn(), look, gridColourSaid(c.doc.settings, gridColor)) }
 }
 
 const rename: Handler = (c, f, scope) => {

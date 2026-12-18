@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { ACCOUNT_ID_MAX_LENGTH, accountIdOf, accountZoneConcepts, isAccountId, isAccountZone } from './accountId'
+import { ACCOUNT_ID_MAX_LENGTH, accountIdLine, accountIdOf, accountIdShown, accountZoneConcepts, isAccountId, isAccountZone } from './accountId'
 import { createNode } from './defaults'
+import type { NodeItem } from './types'
 
 const made = (...codes: number[]): string => String.fromCodePoint(...codes)
 
@@ -73,5 +74,87 @@ describe('the account id of an account zone', () => {
       const kept = accountIdOf(written)
       if (kept !== undefined) expect(accountIdOf(kept)).toBe(kept)
     }
+  })
+})
+
+/** An account zone of AWS named "Payments", `width` wide, its title written at `fontSize`, with the id `accountId` where one is given. */
+function zone(accountId?: string, width = 480, fontSize = 14): NodeItem {
+  const shape = createNode({ id: 'z', layerId: 'l', concept: 'aws-account', label: 'Payments' })
+  return { ...shape, ...(accountId !== undefined && { accountId }), size: { ...shape.size, width }, style: { ...shape.style, fontSize } }
+}
+
+describe('the id of an account zone as it is shown', () => {
+  it('is the id of a zone of either account concept, and nothing where the zone has none', () => {
+    expect(accountIdShown(zone('123456789012'))).toBe('123456789012')
+    expect(accountIdShown({ concept: 'cloud-account', accountId: 'my-project-42' })).toBe('my-project-42')
+    expect(accountIdShown(zone())).toBeUndefined()
+  })
+
+  it('is nothing on a shape that is no account zone, though the shape keeps an id', () => {
+    for (const concept of ['service', 'linked-diagram', undefined]) expect(accountIdShown({ concept, accountId: 'acct-prod-0042' })).toBeUndefined()
+  })
+
+  it('is read anew: one line of 40 characters at the most, with no control, no mark of direction and no half of a pair', () => {
+    expect(accountIdShown(zone(`12${made(0x0a)}34${made(0x202e)}56${made(0x1b)}[31m`))).toBe('12 3456[31m')
+    expect(accountIdShown(zone('x'.repeat(4_000)))).toBe('x'.repeat(ACCOUNT_ID_MAX_LENGTH))
+    expect(accountIdShown(zone(`1234${made(0xd83d)}`))).toBe('1234')
+    expect(accountIdShown(zone(made(0x202e, 0x0a, 0x09)))).toBeUndefined()
+  })
+})
+
+describe('the line that an account zone says under its name', () => {
+  const lettersOf = (line: string | undefined): number => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(line ?? '')].length
+
+  it('is the id whole where the row of the title holds its letters, each as wide as it is drawn at the most', () => {
+    // 480 wide with 12 at each side leaves 456, which is 32.57 sizes of a letter of 14: forty letters of ASCII take 32.4.
+    expect(accountIdLine(zone('123456789012'))).toBe('123456789012')
+    expect(accountIdLine(zone('W'.repeat(40)))).toBe('W'.repeat(40))
+    // Twelve digits take 7.44 sizes of a letter: at 14 they are whole from 129 wide.
+    expect(accountIdLine(zone('123456789012', 129))).toBe('123456789012')
+    expect(accountIdLine(zone('0a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d', 440, 15))).toBe('0a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d')
+  })
+
+  it('is cut to the first letters that the row holds beside a "…"', () => {
+    expect(accountIdLine(zone('a'.repeat(40), 300))).toBe(`${'a'.repeat(23)}…`)
+    expect(accountIdLine(zone('123456789012', 128))).toBe('1234567890…')
+    expect(accountIdLine(zone('123456789012', 480, 80))).toBe('1234567…')
+  })
+
+  it('leaves no blank before the "…" of a cut', () => {
+    expect(accountIdLine(zone('123456789 12345', 130))).toBe('123456789…')
+  })
+
+  it('keeps three letters before the "…" however narrow the zone, and an id that would lose one letter alone stays whole', () => {
+    expect(accountIdLine(zone('123456789012', 20))).toBe('123…')
+    expect(accountIdLine(zone('1234', 20))).toBe('1234')
+    expect(accountIdLine(zone('12', 20))).toBe('12')
+  })
+
+  it('counts by the depth of a zone that is turned a quarter, which is where its title lies', () => {
+    const turned = { ...zone('123456789012'), rotation: 90, size: { width: 480, depth: 122, height: 2 } }
+    expect(accountIdLine(turned)).toBe('123456789…')
+    expect(accountIdLine({ ...turned, rotation: 180 })).toBe('123456789012')
+  })
+
+  it('keeps a letter whole: a base is not parted from the marks that join it', () => {
+    const accented = `e${made(0x0301)}`
+    const id = accented.repeat(20)
+    expect(accountIdLine(zone(id))).toBe(`${accented.repeat(17)}…`)
+    expect(accountIdLine(zone(id, 191))).toBe(`${accented.repeat(6)}…`)
+    const family = made(0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467)
+    expect(accountIdLine(zone(family.repeat(5), 20))).toBe(`${family.repeat(3)}…`)
+  })
+
+  it('of letters written from right to left is one line that is cut the same way, with no mark of direction', () => {
+    const hebrew = Array.from({ length: 40 }, (_, at) => made(0x05d0 + (at % 22))).join('')
+    const line = accountIdLine(zone(`${made(0x202e)}${hebrew}`))!
+    expect(lettersOf(line)).toBe(32)
+    expect(line).toBe(`${hebrew.slice(0, 31)}…`)
+    for (const code of [0x0a, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069]) expect(line).not.toContain(made(code))
+  })
+
+  it('is nothing for a zone with no id and for a shape that is no account zone', () => {
+    expect(accountIdLine(zone())).toBeUndefined()
+    expect(accountIdLine({ ...zone('123456789012'), concept: 'service' })).toBeUndefined()
   })
 })

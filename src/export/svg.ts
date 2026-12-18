@@ -1,4 +1,4 @@
-import { artGroup } from '../art'
+import { artElementsMarkup, artFit, artGroup } from '../art'
 import type { Artwork } from '../art'
 import { tellLeftOut, tellNobody } from '../art/drawn'
 import type { Hears } from '../art/drawn'
@@ -22,7 +22,7 @@ import { shownPicture } from './flat/solid'
 export { picturesCounted, solidPictures } from './flat/solid'
 /** What `SvgOptions.drawnPictures` takes, made in a step that is awaited: asked for where the page itself shows the SVG. */
 export { drawnPictures } from './flat/pictures'
-import type { FlatConnector, FlatDiagram, FlatHomeLoop, FlatInside, FlatKey, FlatLabel, FlatLayer, FlatMark, FlatPart, FlatShape, FlatSign } from './flat/types'
+import type { FlatConnector, FlatDiagram, FlatHomeLoop, FlatInside, FlatKey, FlatLabel, FlatLayer, FlatMark, FlatPart, FlatShape, FlatSign, FlatZoneSign } from './flat/types'
 import { escapeAttribute, escapeText } from './flat/xml'
 import { measureMono, MONO_FONT_FAMILY } from './monoWords'
 import { baselineOf, blockWidth, LABEL_FONT_FAMILY, LABEL_WEIGHT_BOLD, LABEL_WEIGHT_REGULAR, wrapText } from './text'
@@ -207,7 +207,10 @@ export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): 
     artPictures: options.artPictures ?? null,
     tell: options.tell ?? tellNobody,
     id: idMaker(),
+    signs: new Map(),
   }
+  const signs = zoneSignsOf(flat)
+  for (const artwork of signs.keys()) ctx.signs.set(artwork, ctx.id('picture', artwork, 'picture'))
   const hasPictures =
     (ctx.artPictures?.size ?? 0) > 0 ||
     flat.layers.some((l) => l.shapes.some((s) => s.image || s.label?.raster) || l.connectors.some((c) => c.label?.raster)) ||
@@ -217,7 +220,7 @@ export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): 
   out.push(
     `<svg${attrs({
       xmlns: 'http://www.w3.org/2000/svg',
-      'xmlns:xlink': hasPictures ? 'http://www.w3.org/1999/xlink' : null,
+      'xmlns:xlink': hasPictures || signs.size > 0 ? 'http://www.w3.org/1999/xlink' : null,
       width,
       height,
       viewBox: `${fmt(bounds.x)} ${fmt(bounds.y)} ${fmt(bounds.width)} ${fmt(bounds.height)}`,
@@ -226,6 +229,8 @@ export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): 
   )
   out.push(`  <title>${escapeText(flat.name)}</title>`)
   if (options.fontCss) out.push(`  <defs><style>${escapeText(options.fontCss)}</style></defs>`)
+  // The picture of a sign lies here once, exactly as its artwork draws it: every zone that wears it points at it.
+  if (signs.size > 0) out.push('  <defs>', ...Array.from(signs, ([artwork, art]) => `    <g${attrs({ id: ctx.signs.get(artwork) })}>${artElementsMarkup(art)}</g>`), '  </defs>')
   if (flat.background !== null) {
     out.push(`  <rect${attrs({ x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height, fill: flat.background })}/>`)
   }
@@ -245,6 +250,15 @@ interface Context {
   tell: Hears
   /** Makes an id that reads well as a layer name in a drawing tool and is unique within this SVG. */
   id: (prefix: string, name: string, fallback: string) => string
+  /** The id under which the picture of a sign lies in the head of the file, by the id of its artwork. */
+  signs: Map<string, string>
+}
+
+/** The pictures of the signs that the zones of a page wear, each once, by the id of its artwork. */
+function zoneSignsOf(flat: FlatDiagram): Map<string, Artwork> {
+  const signs = new Map<string, Artwork>()
+  for (const layer of flat.layers) for (const { sign } of layer.shapes) if (sign) signs.set(sign.artwork, sign.art)
+  return signs
 }
 
 /**
@@ -374,6 +388,7 @@ function shapeSvg(shape: FlatShape, ctx: Context): string[] {
   }
   out.push(...indent(turned(drawn), 1))
 
+  if (shape.sign) out.push(...indent(zoneSignSvg(shape, shape.sign, ctx), 1))
   if (shape.label) out.push(...indent(labelSvg(shape.label, ctx), 1))
   if (shape.inside) out.push(...indent(turned(insideSvg(shape, shape.inside, ctx)), 1))
   for (const mark of shape.marks ?? []) out.push(...indent(turned(markSvg(shape, mark, ctx)), 1))
@@ -397,6 +412,21 @@ function markSvg(shape: FlatShape, mark: FlatMark, ctx: Context): string[] {
     `<g${attrs({ id: ctx.id(mark.role, shape.name, mark.role), 'data-state': mark.word })}>`,
     `  <title>${escapeText(mark.says)}</title>`,
     ...mark.parts.map((part) => `  ${partSvg(part)}`),
+    '</g>',
+  ]
+}
+
+/**
+ * The sign of a zone, before its title and level with the page as the title is: the picture that lies once in
+ * the head of the file, at the sign's place and size. Its title is what a viewer shows when the pointer rests on it.
+ */
+function zoneSignSvg(shape: FlatShape, sign: FlatZoneSign, ctx: Context): string[] {
+  const fit = artFit(sign.art, 2 * sign.radius, 2 * sign.radius)
+  const transform = `translate(${fmt(sign.x - fit.width / 2)} ${fmt(sign.y - fit.depth / 2)}) scale(${fmt(fit.scale, 4)})`
+  return [
+    `<g${attrs({ id: ctx.id('zone-sign', shape.name, 'zone'), 'data-zone-sign': sign.artwork })}>`,
+    `  <title>${escapeText(sign.says)}</title>`,
+    `  <use${attrs({ 'xlink:href': `#${ctx.signs.get(sign.artwork)}`, transform })}/>`,
     '</g>',
   ]
 }

@@ -3,7 +3,7 @@ import { TECH } from '../name.mjs'
 import { conceptById, createDocument, createNode } from './defaults'
 import { LINK_ADDRESS_SAYS } from './linkAddress'
 import type { LinkAddressRule } from './linkAddress'
-import { isLinkedDiagramShape, isLinkText, labelWithLink, LINK_MAX_LENGTH, LINKED_DIAGRAM_CONCEPT, linkAsKept, linkLine, opensItsLink, placeOfLink, withLinkLines } from './linkedDiagram'
+import { documentAsDrawn, isLinkedDiagramShape, isLinkText, LINK_MAX_LENGTH, LINKED_DIAGRAM_CONCEPT, linkAsKept, linkLine, nameAsDrawn, opensItsLink, placeOfLink } from './linkedDiagram'
 import type { ArchDocument, NodeItem } from './types'
 import { parseDocument, serializeDocument } from './validate'
 
@@ -216,7 +216,7 @@ describe('what a Diagram shape says under its own name', () => {
   it('is the host of the address it links to, whatever the workspace holds', () => {
     const linked: NodeItem = drawing('https://raw.example.com/team/payments.superglass.json').nodes.sheet
     expect([linkLine(linked, NAMES), linkLine(linked, null), linkLine(linked, undefined)]).toEqual(['raw.example.com', 'raw.example.com', 'raw.example.com'])
-    expect(labelWithLink({ ...linked, label: 'Payments' }, NAMES)).toBe('Payments\nraw.example.com')
+    expect(nameAsDrawn({ ...linked, label: 'Payments' }, NAMES)).toBe('Payments\nraw.example.com')
   })
 
   const sheet = (linkedDiagram?: string): NodeItem => drawing(linkedDiagram).nodes.sheet
@@ -245,23 +245,78 @@ describe('what a Diagram shape says under its own name', () => {
   it('is nothing for any other shape, which is drawn with its name alone', () => {
     const { plain } = drawing().nodes
     expect(linkLine(plain, NAMES)).toBeUndefined()
-    expect(labelWithLink(plain, NAMES)).toBe('Plain')
+    expect(nameAsDrawn(plain, NAMES)).toBe('Plain')
   })
 
   it('stands on a line of its own under the name', () => {
-    expect(labelWithLink(sheet('payments.superglass.json'), NAMES)).toBe('Diagram\nPayments')
-    expect(labelWithLink({ ...sheet(), label: ' ' }, NAMES)).toBe('No diagram yet')
+    expect(nameAsDrawn(sheet('payments.superglass.json'), NAMES)).toBe('Diagram\nPayments')
+    expect(nameAsDrawn({ ...sheet(), label: ' ' }, NAMES)).toBe('No diagram yet')
+  })
+
+  it('is drawn as one clean line, whatever the link holds', () => {
+    // Made from numbers: a control of the upper range, a next-line mark, a line separator and a direction mark.
+    const marks = [0x9b, 0x85, 0x2028, 0x202e].map((code) => String.fromCharCode(code))
+    for (const names of [NAMES, null]) {
+      for (const link of [`pay${marks.join('')}ments.superglass.json`, `../${marks.join('se')}cret.superglass.json`, `https://exa${marks[0]}mple.com/a.superglass.json`]) {
+        const drawn = nameAsDrawn(sheet(link), names)
+        expect(marks.filter((mark) => drawn.includes(mark))).toEqual([])
+        expect(drawn.split('\n')).toHaveLength(2)
+      }
+    }
+    expect(nameAsDrawn(sheet(marks.join('')), null).split('\n').length).toBeLessThanOrEqual(2)
   })
 
   it('is drawn in a picture of the drawing, whose document stays as it is', () => {
     const doc = drawing('payments.superglass.json')
-    const drawn = withLinkLines(doc, NAMES)
+    const drawn = documentAsDrawn(doc, NAMES)
     expect([drawn.nodes.sheet.label, drawn.nodes.plain, doc.nodes.sheet.label]).toEqual(['Diagram\nPayments', doc.nodes.plain, 'Diagram'])
   })
 
   it('leaves a drawing with no Diagram shape the very document it was', () => {
     const doc = createDocument()
-    expect(withLinkLines(doc, NAMES)).toBe(doc)
+    expect(documentAsDrawn(doc, NAMES)).toBe(doc)
+  })
+})
+
+describe('the name of an account zone as it is drawn', () => {
+  const account = (more: Partial<NodeItem> = {}): NodeItem => ({ ...createNode({ layerId: 'l', id: 'account', concept: 'aws-account', label: 'Payments' }), accountId: 'acct-prod-0042', ...more })
+
+  it('has the id of the account on a line of its own under the name', () => {
+    expect(nameAsDrawn(account(), NAMES)).toBe('Payments\nacct-prod-0042')
+    expect(nameAsDrawn(account({ concept: 'cloud-account', accountId: 'my-project-42' }), null)).toBe('Payments\nmy-project-42')
+  })
+
+  it('is the id alone where the zone has no name of its own', () => {
+    expect(nameAsDrawn(account({ label: ' ' }), NAMES)).toBe('acct-prod-0042')
+  })
+
+  it('is the name alone for a zone with no id, and for a zone of another concept that keeps one', () => {
+    const { accountId: _none, ...bare } = account()
+    expect(nameAsDrawn(bare, NAMES)).toBe('Payments')
+    expect(nameAsDrawn(account({ concept: 'service' }), NAMES)).toBe('Payments')
+    expect(nameAsDrawn({ ...createNode({ layerId: 'l', id: 'plain', kind: 'zone', label: 'Plain' }), accountId: 'acct-prod-0042' }, NAMES)).toBe('Plain')
+  })
+
+  it('is drawn in a picture of the drawing, in the open diagram and in a diagram inside a shape, and the document stays as it is', () => {
+    const doc = createDocument()
+    doc.nodes.account = account()
+    doc.nodes.plain = createNode({ layerId: doc.layers[0].id, id: 'plain', label: 'Plain' })
+    const inner = createDocument('Inside')
+    doc.diagrams = { d1: { id: 'd1', name: 'Inside', layers: inner.layers, groundLayerId: inner.groundLayerId, nodes: { deep: account({ id: 'deep', label: 'Ledger' }) }, edges: {}, views: [] } }
+    const drawn = documentAsDrawn(doc, NAMES)
+    expect([drawn.nodes.account.label, drawn.diagrams?.d1.nodes.deep.label]).toEqual(['Payments\nacct-prod-0042', 'Ledger\nacct-prod-0042'])
+    expect(drawn.nodes.plain).toBe(doc.nodes.plain)
+    expect([doc.nodes.account.label, doc.diagrams?.d1.nodes.deep.label]).toEqual(['Payments', 'Ledger'])
+  })
+
+  it('leaves a drawing in which no account zone has an id the very document it was, with its diagrams inside', () => {
+    const doc = createDocument()
+    const { accountId: _none, ...bare } = account()
+    doc.nodes.account = bare
+    doc.nodes.other = account({ id: 'other', concept: 'service' })
+    const inner = createDocument('Inside')
+    doc.diagrams = { d1: { id: 'd1', name: 'Inside', layers: inner.layers, groundLayerId: inner.groundLayerId, nodes: { deep: bare }, edges: {}, views: [] } }
+    expect(documentAsDrawn(doc, NAMES)).toBe(doc)
   })
 })
 

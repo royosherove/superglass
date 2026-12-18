@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { lettersOf } from './letters'
+import { lettersOf, widestOf } from './letters'
 
 const of = (...codes: number[]): string => String.fromCodePoint(...codes)
 const JOINER = 0x200d
@@ -42,5 +42,16 @@ describe('the letters of a text as a person sees them', () => {
       const face = of(0x1f600)
       expect([...bare.lettersOf(`a${face}${ACCENTED}`)]).toEqual(['a', face, 'e', of(0x301)])
     })
+  })
+})
+
+describe('how wide a letter is drawn at the most', () => {
+  it('is 620 thousandths of the size of the letters for a digit, 810 for any other character of ASCII and 1,000 for any other', () => {
+    expect(['0', '9', 'W', ' ', '-', '~', of(0xe9), of(0x5d0), of(0x6f22), '…'].map(widestOf)).toEqual([620, 620, 810, 810, 810, 810, 1000, 1000, 1000, 1000])
+  })
+
+  it('is the sum of the characters of a letter that is made of several', () => {
+    expect([ACCENTED, FLAG, FAMILY].map(widestOf)).toEqual([1810, 2000, 5000])
+    expect(widestOf('')).toBe(0)
   })
 })

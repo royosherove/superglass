@@ -434,7 +434,7 @@ const shapeSchema = z.looseObject({
     .string()
     .optional()
     .describe(`Where the shape stands, in a short word of your own, ${STATE_MAX_LENGTH} characters at the most: ${READY_STATES.map((word) => `"${word}"`).join(', ')} or any other; ${STATE_KEPT_AND_DRAWN}.`),
-  accountId: z.string().optional().describe(`For an account zone: ${ACCOUNT_ID_IS}.`),
+  accountId: z.unknown().optional().describe(`For an account zone: ${ACCOUNT_ID_IS}.`),
   id: z.string().optional().describe('Choose the id instead of getting the next free one (n1, n2…). Rarely needed.'),
 })
 

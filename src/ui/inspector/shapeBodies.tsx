@@ -4,8 +4,9 @@ import { artworkFor, hasOfficialArt } from '../../art'
 import { MAX_HEIGHT, MIN_HEIGHT } from '../../commands/arrange'
 import { HEIGHT_ROW, layerReached, standsThrough, TEXT_HAS_NO_HEIGHT } from '../../commands/heightSays'
 import { kindHasBody } from '../../geometry/shapes3d'
+import { ACCOUNT_ID_MAX_LENGTH, isAccountZone } from '../../model/accountId'
 import { resolveStroke, resolveTextColor } from '../../model/colors'
-import { nodeLabelPlacement, PALETTE, resolveNodeSim } from '../../model/defaults'
+import { conceptById, nodeLabelPlacement, PALETTE, resolveNodeSim } from '../../model/defaults'
 import { isNodeEditable } from '../../model/layers'
 import { sameName } from '../../model/shapeFilter'
 import { READY_STATES, STATE_MAX_LENGTH } from '../../model/shapeState'
@@ -28,12 +29,14 @@ import {
   patchNodes,
   setLift,
   setLocked,
+  setNodeAccountId,
   setNodeLabel,
   setNodeState,
   setPosition,
   setRotation,
   setSize,
 } from './edits'
+import { ACCOUNT_ID_ROW, accountIdFull, AWS_ACCOUNT_ID_FORM, NO_ACCOUNT_ID } from './accountIdWords'
 import { chordOf, colorProps, oneUndoStep } from './bind'
 import { FractionSlider, LABEL_KEYS_CLOSING, LabelField, Tip, WordField } from './fields'
 import { describeFlowPart, flowPart } from './flowHints'
@@ -156,7 +159,28 @@ function ShapeState({ nodes, ids }: GroupProps) {
   )
 }
 
-/** The first rows of "Look": what the shapes are, their name ("Text" for a text and a note: their words are all they are) and, in the right bar, their state. In the dialog Enter also closes, and the field of the name says so. */
+/** What the empty field of the account id says of zones that keep none: the form of an id of AWS where every zone is an account of AWS. */
+const noAccountIdSays = (nodes: readonly NodeItem[]): string => (nodes.every((n) => conceptById(n.concept)?.aws !== undefined) ? AWS_ACCOUNT_ID_FORM : NO_ACCOUNT_ID)
+
+/**
+ * The id of the account that the account zones stand for, typed into the field; an emptied field takes it off.
+ * Any text is kept as it is typed, whatever its form.
+ */
+function AccountId({ nodes, ids }: GroupProps) {
+  const accountId = common(nodes, (n) => n.accountId)
+  return (
+    <WordField
+      label={ACCOUNT_ID_ROW}
+      value={unmix(accountId, undefined) ?? ''}
+      onCommit={(text) => setNodeAccountId(ids, text)}
+      placeholder={isMixed(accountId) ? STATES_DIFFER : noAccountIdSays(nodes)}
+      maxLength={ACCOUNT_ID_MAX_LENGTH}
+      full={accountIdFull(ACCOUNT_ID_MAX_LENGTH)}
+    />
+  )
+}
+
+/** The first rows of "Look": what the shapes are, their name ("Text" for a text and a note: their words are all they are) and, in the right bar, their state and, of account zones, the id of their account. In the dialog Enter also closes, and the field of the name says so. */
 export function ShapeIdentity({ nodes, ids, view }: GroupProps & { view: PartView }) {
   const background = useDoc((s) => s.doc.settings.background)
   // The name of artwork is a caption under it, unless the picture asks for it on its face: only the shape knows.
@@ -175,6 +199,7 @@ export function ShapeIdentity({ nodes, ids, view }: GroupProps & { view: PartVie
         onCommit={(text) => setNodeLabel(ids, text)}
       />
       {view === 'bar' && <ShapeState nodes={nodes} ids={ids} />}
+      {view === 'bar' && nodes.every(isAccountZone) && <AccountId nodes={nodes} ids={ids} />}
     </>
   )
 }

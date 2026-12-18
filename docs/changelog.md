@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+- File, Browse examples, Cloud has a second example: "A bike share moves to the cloud". Three curved lines
+  copy a bike share's stores from its old data centre to its cloud account, and the example opens with the
+  three drawn as one bundle; the dashed line of the riders runs alone. Run "Bundle curved connectors" from the
+  list of commands to draw each line alone, and again to bundle them.
+- An account zone shows the id of its account as a second line under its name: on the stage, in pictures of
+  it, and in SVG, PDF and slides, also in the SVG and the slides that the command line and the MCP server
+  make. Zoomed far out, where the readable name has no room for both lines, the id is left out first. An id
+  that is too long for the row of the zone's title ends in "…": make the zone wider to see all of it. The
+  SVG and the slides that the command line and the MCP server make now name a Diagram shape with the file or
+  the web host it links to, as the app's own do.
+- An AWS account zone shows AWS's icon of an account at its top left in an SVG, a PDF and a PowerPoint deck,
+  and its title begins after the icon. The icon is as high as a line and a half of the title. A Cloud account
+  zone and every other zone show none, and the stage shows none.
+- "Bundle curved connectors" says why when it bundles nothing. Run it in a drawing where no line moves and one
+  sentence names the cause: no connector is curved, the connectors keep bend points you placed, they join
+  shapes on two layers, or the two zones stand too close together. An agent that turns bundling on with
+  `setSettings` reads the same sentence after "Bundling is on.".
+- Select an account zone and type the id of its account in the side panel: the row "Account id" stands under
+  "State". Any text of up to 40 characters is kept, and on an AWS account the empty field says "12 digits" as a
+  hint. Empty the field to take the id off. With several account zones selected, the id goes to all of them, and
+  one Undo takes it back.
+- Paste a table onto a drawing in the form you copied it in, and it becomes a Sankey diagram. It reads rows
+  with commas, tabs, semicolons or columns of spaces, a Markdown table, a table drawn with `+`, `-` and `|` or
+  with box lines, an HTML table, a list of JSON objects, and rows like `Salary -> Budget: 5000` or
+  `Salary [5000] Budget`. A heading row can name the columns in any order (From, To, Amount or Source, Target,
+  Value). Row numbers, a totals row and a column of units or notes are skipped, and `5,000` or `5 000` in a
+  table cell is five thousand. The message says which lines were left out and why.
+- The three threat model examples under "Security" use layers. "Ride without paying: an attack tree" opens
+  in 3D with a layer for each row, so the tree stands with its goal on top. "A bike share's data flows, with
+  trust boundaries" has what is outside the bike share on a layer above what is inside it, so the lines
+  between the two layers are the flows that enter or leave the bike share. "A ride request, hop by hop" has
+  the request on a layer above what paying for the ride asks. These two open flat: switch to 3D to see their
+  layers. The flat view of each of the three shows the whole drawing on one sheet.
+- In a bundle, a note that a view of AI factory puts on a connector points at that connector: it stands where
+  the connector's text stands, off the stretch where the lines of the bundle run side by side. The time of a
+  live call from AWS stands there too. A connector in no bundle wears both at its middle.
 - A picture of the stage, a clip and the slides of a story carry the key "States" while a shape that they
   show has a state: a small dark plate with each state, its mark and how many shapes have it, as the card
   "States" of the stage lists them. It is there in Basic too; in AI factory it is the last block of the
@@ -14,7 +50,7 @@
   flat grid looks as it did.
 - An account zone can carry the id of its account. Your agent sets it with `accountId` on `addShape`,
   `updateShape` or `updateWhere`, for many zones in one batch, and reads it back in the outline. It works on a
-  shape whose concept is `cloud-account` or `aws-account`. The id is saved in the drawing file and is not drawn.
+  shape whose concept is `cloud-account` or `aws-account`. The id is saved in the drawing file.
 - While a shape on the stage has a state, a small card "States" stands at the bottom left of the stage. It
   lists each state with its mark and how many shapes have it: planned, built, tested, open and closed first,
   then your own words from A to Z, eight rows and then how many more. It counts the shapes that are shown, so

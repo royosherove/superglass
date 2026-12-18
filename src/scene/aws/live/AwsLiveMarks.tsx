@@ -5,7 +5,6 @@ import type { Camera } from 'three'
 import type { LivePlate, LiveRing, LiveUndrawn } from '../../../aws/live/store'
 import { saySmall, useAwsLive } from '../../../aws/live/store'
 import { whyLine } from '../../../aws/live/words'
-import { getRoutes } from '../../../geometry/routing'
 import type { ArchDocument, ID, Vec3 } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
@@ -13,7 +12,7 @@ import { invalidate } from '../../bridge'
 import { beginPaint, createPlate, loadPlateFonts, plateFont, plateFontsReady } from '../../factory/plate'
 import type { Plate } from '../../factory/plate'
 import { useGraphicsEpoch } from '../../stageSurface'
-import { DASH, dashCentres, FAILED_INK, LIT_INK, LIVE_ORDER, MARK_NAMES, PLATE, plateEnds, plateInk, plateMoves, plateScale, plateWidth, ringOf, ROOM_READS, roomScale, undrawnEnds, WHY_FROM_ZOOM } from './markRules'
+import { DASH, dashCentres, FAILED_INK, LIT_INK, LIVE_ORDER, MARK_NAMES, PLATE, plateAt, plateEnds, plateInk, plateMoves, plateScale, plateWidth, ringOf, ROOM_READS, roomScale, undrawnEnds, WHY_FROM_ZOOM } from './markRules'
 import type { PlateEnd } from './markRules'
 
 /**
@@ -160,7 +159,7 @@ function usePlateFonts(): boolean {
   return ready
 }
 
-/** The plate at the middle of its connector, over everything that stands in front of it. */
+/** The plate of a connector where a sign of its line stands, over everything that stands in front of it. */
 function ConnectorPlate({ plate: { connector, words, failed, why }, doc, standing }: { plate: LivePlate; doc: ArchDocument; standing: Standing }) {
   // A failure's own words stand under its time where the drawing is large enough for a plate of two lines.
   const said = useUI((s) => (s.zoomPercent >= WHY_FROM_ZOOM ? whyLine(why) : ''))
@@ -176,8 +175,8 @@ function ConnectorPlate({ plate: { connector, words, failed, why }, doc, standin
     },
     [plate, connector, standing],
   )
-  const middle = getRoutes(doc).get(connector)?.pointAt(0.5)
-  const [x, y, z] = middle === undefined ? [null, null, null] : [middle.x, middle.y, middle.z]
+  const at = plateAt(doc, connector)
+  const [x, y, z] = at === undefined ? [null, null, null] : [at.x, at.y, at.z]
   useEffect(() => {
     const painted = x === null || words === '' ? null : paintPlate(plate, connector, words, failed, said)
     if (x === null || painted === null) {

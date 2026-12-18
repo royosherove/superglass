@@ -47,9 +47,9 @@ describe('ride without paying: an attack tree', () => {
     expect(drawing.factory?.scenarios).toEqual([])
   })
 
-  it('stands on one layer with five gates of which one is an AND node, seven steps, a note and eleven branches', () => {
+  it('stands on four layers with five gates of which one is an AND node, seven steps, a note and eleven branches', () => {
     const drawing = doc()
-    expect(drawing.layers.map((layer) => layer.name)).toEqual(['Attack tree'])
+    expect(drawing.layers.map((layer) => layer.name)).toEqual(['Ways to learn a sign-in', 'What each way needs', 'Ways to reach it', 'The goal'])
     expect(ofKind(drawing, TREE_ALL)).toEqual(['Bill another rider'])
     expect(ofKind(drawing, TREE_ANY)).toEqual(['Ride without paying', 'Unlock with no account', 'Make the ride free', 'Learn their sign-in'])
     expect(ofKind(drawing, TREE_STEP)).toHaveLength(7)
@@ -76,6 +76,28 @@ describe('ride without paying: an attack tree', () => {
       ['Force the lock', 'Replay an old unlock code', 'Learn their sign-in', 'Read the code on their phone', 'Fake dock says the bike is back', 'Change the price in the request'],
       ['A fake sign-in message', 'Password used elsewhere'],
     ])
+  })
+
+  it('lays each row of the tree on a layer of its own, the goal on the highest and the note with the node it explains, so every branch goes down one layer', () => {
+    const drawing = doc()
+    const level = (node: NodeItem): number => drawing.layers.findIndex((layer) => layer.id === node.layerId)
+    const fromTheTop = [...drawing.layers].reverse().map((layer) =>
+      Object.values(drawing.nodes)
+        .filter((node) => node.layerId === layer.id && node.kind !== 'note')
+        .sort((a, b) => a.position.x - b.position.x)
+        .map((node) => node.label),
+    )
+    expect(fromTheTop).toEqual(rows(drawing))
+    expect(level(named(drawing, NOTE))).toBe(level(named(drawing, 'Bill another rider')))
+    for (const branch of Object.values(drawing.edges)) expect(level(drawing.nodes[branch.target.nodeId])).toBe(level(drawing.nodes[branch.source.nodeId]) - 1)
+  })
+
+  it('keeps a view from the south and a little above, "Standing", for the 3D view: the layers stand one over the other', () => {
+    const drawing = doc()
+    expect(drawing.views.map((view) => view.name)).toEqual(['Standing'])
+    const { position, target } = drawing.views[0].pose
+    expect(position[1]).toBeGreaterThan(target[1])
+    expect(position[2]).toBeGreaterThan(target[2])
   })
 
   it('stands each parent over the middle of its children, one row above them, and draws every node at one size', () => {

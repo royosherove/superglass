@@ -1,7 +1,9 @@
+import { accountIdLine } from './accountId'
 import { fileNameParts, fileNameWritten } from './fileEnds'
+import { oneLine } from './line'
 import { LINK_ADDRESS_SAYS, readLinkAddress } from './linkAddress'
 import type { LinkAddress } from './linkAddress'
-import type { ArchDocument, NodeItem } from './types'
+import type { ArchDocument, DiagramContent, ID, NodeItem } from './types'
 
 /**
  * A shape that links to another diagram. The "Diagram" shape of the catalogue holds the place of a diagram
@@ -137,23 +139,42 @@ export function linkLine(node: MayLink, names: WorkspaceNames): string | undefin
   return (place.id === undefined ? undefined : names.get(place.id)) ?? notFound(place.file)
 }
 
-/** A shape's name as it is drawn: a Diagram shape's with what it links to on a line of its own under it. */
-export function labelWithLink(node: MayLink & Pick<NodeItem, 'label'>, names: WorkspaceNames): string {
-  const line = linkLine(node, names)
-  if (line === undefined) return node.label
+/**
+ * A shape's name as it is drawn: its own name, and on a line of its own under it what a Diagram shape links to
+ * or the id of an account zone (`accountIdLine`). A shape has one concept, so it says one of the two at the
+ * most; a shape with no name of its own is named by that line. The stage and every file that is a picture of
+ * the drawing ask here.
+ */
+export function nameAsDrawn(node: NodeItem, names: WorkspaceNames): string {
+  // What a link says holds text of the file: it is drawn as one clean line, as a name is.
+  const linked = linkLine(node, names)
+  const line = linked === undefined ? accountIdLine(node) : oneLine(linked)
+  if (line === undefined || line === '') return node.label
   return node.label.trim() === '' ? line : `${node.label}\n${line}`
 }
 
+/** The shapes of one diagram, each named as it is drawn: the very shapes where none is drawn with a line under its name. */
+function shapesAsDrawn(nodes: DiagramContent['nodes'], names: WorkspaceNames): DiagramContent['nodes'] {
+  let drawn: Record<ID, NodeItem> | undefined
+  for (const node of Object.values(nodes)) {
+    const label = nameAsDrawn(node, names)
+    if (label !== node.label) (drawn ??= { ...nodes })[node.id] = { ...node, label }
+  }
+  return drawn ?? nodes
+}
+
 /**
- * The document as a picture of it is drawn: the Diagram shapes of the open diagram named with what they link
- * to. The document itself where it has none.
+ * The document as a picture of it is drawn: every shape of the open diagram and of the diagrams inside shapes
+ * named as it is drawn (`nameAsDrawn`). The document itself where no shape says a line under its name.
  */
-export function withLinkLines(doc: ArchDocument, names: WorkspaceNames): ArchDocument {
-  const linking = Object.values(doc.nodes).filter(isLinkedDiagramShape)
-  if (linking.length === 0) return doc
-  const nodes = { ...doc.nodes }
-  for (const node of linking) nodes[node.id] = { ...node, label: labelWithLink(node, names) }
-  return { ...doc, nodes }
+export function documentAsDrawn(doc: ArchDocument, names: WorkspaceNames): ArchDocument {
+  const nodes = shapesAsDrawn(doc.nodes, names)
+  let inside: NonNullable<ArchDocument['diagrams']> | undefined
+  for (const diagram of Object.values(doc.diagrams ?? {})) {
+    const shapes = shapesAsDrawn(diagram.nodes, names)
+    if (shapes !== diagram.nodes) (inside ??= { ...doc.diagrams })[diagram.id] = { ...diagram, nodes: shapes }
+  }
+  return nodes === doc.nodes && inside === undefined ? doc : { ...doc, nodes, ...(inside !== undefined && { diagrams: inside }) }
 }
 
 /** What the doors that follow a link are called: the right click's menu and the selection's toolbar. */

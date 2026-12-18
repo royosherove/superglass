@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { standingOutline } from '../../geometry/outline'
 import { edgeAttachY, nodeTopY } from '../../model/geometry'
+import { readSankeys } from '../../model/sankey'
 import type { ArchDocument, ID, NodeItem, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
@@ -60,6 +61,9 @@ function outlinePath(doc: ArchDocument, node: NodeItem): number[] {
  * The dots are those of the connector as the stage draws it. While a phase is shown in which an end stands
  * elsewhere than the file has it, the line is drawn without the bend points of the file (shapeOnStage.ts): it
  * has no dot of a bend point and no faint dot then, and a bend point in hand is let go.
+ *
+ * A band of a Sankey is drawn by its amount from one bar to the other and by no bend point: it wears its two end
+ * handles alone, with no dot of a bend point and no faint dot.
  *
  * The connector's text is drawn under these handles, and what is seen on top takes the press. A bend point and
  * a faint dot that would lie under the text's plate are not offered (labelDrag.ts `underLabel`), and over the
@@ -135,7 +139,8 @@ export function EdgeHandles({ edgeId }: EdgeHandlesProps) {
   const idle = dragging === null
   const source = doc.nodes[edge.source.nodeId]
   const fallbackY = source ? edgeAttachY(doc, source) : points[0].y
-  const waypoints = edge.waypoints ?? []
+  const band = readSankeys(doc).isBand(edge)
+  const waypoints = band ? [] : (edge.waypoints ?? [])
   const path = route.samples.length >= 2 ? route.samples : points
   const squared = edge.routing === 'orthogonal'
   const plan = squared ? planOf(points) : null
@@ -232,6 +237,7 @@ export function EdgeHandles({ edgeId }: EdgeHandlesProps) {
 
       {idle &&
         !aside &&
+        !band &&
         bendableLegs(points).map((leg) => {
           // On a curved connector the drawn line bows away from the straight leg: keep the handle on the line.
           const at = nearestOnPath(path, leg.mid)

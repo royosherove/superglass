@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { describeDocument } from '../../api/outline'
+import { ACCOUNT_ID_MAX_LENGTH, accountZoneConcepts, isAccountZone } from '../../model/accountId'
 import { addDecision } from '../../model/decisions'
 import { about, fields } from '../../model/decisions.testkit'
 import { createNode } from '../../model/defaults'
@@ -19,6 +21,7 @@ import { registerInspectorSections } from '../factory/slots'
 import { Inspector } from '../Inspector'
 import { ShapeOptionsDialog } from '../shapeOptions/ShapeOptionsDialog'
 import { forgetShapeOptions, openShapeOptions } from '../shapeOptions/store'
+import { ACCOUNT_ID_ROW, accountIdFull, AWS_ACCOUNT_ID_FORM, NO_ACCOUNT_ID } from './accountIdWords'
 import { LABEL_KEYS, LABEL_KEYS_CLOSING } from './fields'
 import { forgetFolds } from './folds'
 import { PART } from './partNames'
@@ -205,20 +208,25 @@ describe('the name of a shape', () => {
   })
 })
 
+/** The right bar with those shapes selected and every fold open. */
+function barFor(...ids: ID[]): HTMLElement {
+  const host = mount(<Inspector />)
+  select(ids)
+  openEveryFold()
+  return host
+}
+/** What a screen reader calls a control that a row names. */
+const named = (control: Element) => document.getElementById(control.getAttribute('aria-labelledby') ?? '')?.textContent
+/** The text field of the row of that name. */
+const fieldOf = (host: Element, row: string) => [...host.querySelectorAll<HTMLInputElement>('input[type="text"]')].find((input) => named(input) === row)!
+/** What stands under a field once it has something to say. */
+const saidUnder = (input: Element) => document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent
+
 describe('the state of a shape', () => {
-  /** The right bar with those shapes selected and every fold open. */
-  function barFor(...ids: ID[]): HTMLElement {
-    const host = mount(<Inspector />)
-    select(ids)
-    openEveryFold()
-    return host
-  }
   /** A state laid from outside the panel, as an agent lays one. */
   const lay = (id: ID, state: string) => act(() => useDoc.getState().updateNodes([id], { state }))
   const states = (...ids: ID[]) => ids.map((id) => doc().nodes[id].state)
-  /** What a screen reader calls a control that a row names. */
-  const named = (control: Element) => document.getElementById(control.getAttribute('aria-labelledby') ?? '')?.textContent
-  const field = (host: Element) => [...host.querySelectorAll<HTMLInputElement>('input[type="text"]')].find((input) => named(input) === STATE_ROW)!
+  const field = (host: Element) => fieldOf(host, STATE_ROW)
   const button = (host: Element) => host.querySelector<HTMLButtonElement>(`button[aria-label="${READY_STATES_BUTTON}"]`)!
   const rows = () => [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')]
   const wordOf = (row: Element) => row.querySelector('.k-menu__label')?.textContent
@@ -297,12 +305,95 @@ describe('the state of a shape', () => {
 
   it('takes as many characters as a state can be and no more, and says so under the row once that many are in', () => {
     const host = barFor(SOLO)
-    const saidUnder = () => document.getElementById(field(host).getAttribute('aria-describedby') ?? '')?.textContent
     expect(field(host).maxLength).toBe(STATE_MAX_LENGTH)
     type(field(host), 'x'.repeat(STATE_MAX_LENGTH - 1))
-    expect(saidUnder()).toBeUndefined()
+    expect(saidUnder(field(host))).toBeUndefined()
     type(field(host), 'x'.repeat(STATE_MAX_LENGTH))
-    expect(saidUnder()).toBe(stateFull(STATE_MAX_LENGTH))
+    expect(saidUnder(field(host))).toBe(stateFull(STATE_MAX_LENGTH))
+  })
+})
+
+describe('the account id of an account zone', () => {
+  const [PLAIN, OF_AWS] = accountZoneConcepts()
+  const HOME = 'home'
+  const CLOUD = 'cloud'
+  const SECOND = 'second'
+  /** An id laid from outside the panel, as an agent lays one. */
+  const lay = (id: ID, accountId: string) => act(() => useDoc.getState().apply((d) => void (d.nodes[id].accountId = accountId)))
+  const accountIds = (...ids: ID[]) => ids.map((id) => doc().nodes[id].accountId)
+  const field = (host: Element) => fieldOf(host, ACCOUNT_ID_ROW)
+  /** The rows of the name of those shapes, as that view draws them. */
+  const rows = (ids: ID[], view?: 'dialog') => labels(mount(<PartBody part={PART.name} selection={selectionOf(ids, true)} view={view} />))
+  const WITH_ID = ['Kind', 'Name', STATE_ROW, ACCOUNT_ID_ROW]
+  const WITHOUT = ['Kind', 'Name', STATE_ROW]
+
+  beforeEach(() => {
+    act(() =>
+      useDoc.getState().apply((d) => {
+        const layerId = d.layers[0].id
+        d.nodes[HOME] = createNode({ id: HOME, layerId, concept: PLAIN, x: 0, z: 900, label: 'Home' })
+        d.nodes[CLOUD] = createNode({ id: CLOUD, layerId, concept: OF_AWS, x: 600, z: 900, label: 'Cloud' })
+        d.nodes[SECOND] = createNode({ id: SECOND, layerId, concept: OF_AWS, x: 1200, z: 900, label: 'Second' })
+      }),
+    )
+  })
+
+  it('is the row under the state in the right bar, for account zones alone: none in the dialog, for another shape, or for an account zone selected with another shape', () => {
+    expect(rows([HOME])).toEqual(WITH_ID)
+    expect(rows([CLOUD, SECOND, HOME])).toEqual(WITH_ID)
+    expect(rows([CLOUD], 'dialog')).toEqual(['Kind', 'Name'])
+    expect(rows([SLOT])).toEqual(WITHOUT)
+    expect(rows([CLOUD, SLOT])).toEqual(WITHOUT)
+  })
+
+  it('is not there for a zone that is no account zone, though the drawing keeps an id on it', () => {
+    const zone = shape('zone that is no account zone', (n) => n.kind === 'zone' && !isAccountZone(n))
+    lay(zone, 'team-a')
+    expect(rows([zone])).toEqual(WITHOUT)
+  })
+
+  it('shows the id to the letter; an empty field says "12 digits" on account zones of AWS, "None" where another account zone is among them, and "Mixed" where the ids differ; an id that arrives shows at once', () => {
+    for (const withPlain of [[HOME], [HOME, CLOUD]]) {
+      const plain = barFor(...withPlain)
+      expect([field(plain).value, field(plain).placeholder]).toEqual(['', NO_ACCOUNT_ID])
+      unmountAll()
+    }
+    const host = barFor(CLOUD, SECOND)
+    expect(named(field(host))).toBe(ACCOUNT_ID_ROW)
+    expect([field(host).value, field(host).placeholder]).toEqual(['', AWS_ACCOUNT_ID_FORM])
+    lay(CLOUD, '0042-prod')
+    expect([field(host).value, field(host).placeholder]).toEqual(['', STATES_DIFFER])
+    lay(SECOND, '0042-prod')
+    expect(field(host).value).toBe('0042-prod')
+  })
+
+  it('keeps an id typed with Enter, and nothing more on leaving, as one undo step for every selected zone, and the outline of the drawing says it; an emptied field takes the id off, and one undo gives it back', () => {
+    const host = barFor(CLOUD, SECOND)
+    const steps = undoSteps()
+    enter(field(host), ' 0042-prod ')
+    leave(field(host))
+    expect(accountIds(CLOUD, SECOND)).toEqual(['0042-prod', '0042-prod'])
+    expect(field(host).value).toBe('0042-prod')
+    expect(undoSteps()).toBe(steps + 1)
+    expect(describeDocument(doc()).split('account id "0042-prod"')).toHaveLength(3)
+    type(field(host), '')
+    leave(field(host))
+    expect(describeDocument(doc())).not.toContain('account id')
+    expect(Object.keys(doc().nodes[CLOUD])).not.toContain('accountId')
+    expect(Object.keys(doc().nodes[SECOND])).not.toContain('accountId')
+    expect([field(host).value, field(host).placeholder]).toEqual(['', AWS_ACCOUNT_ID_FORM])
+    expect(undoSteps()).toBe(steps + 2)
+    act(() => useDoc.getState().undo())
+    expect(accountIds(CLOUD, SECOND)).toEqual(['0042-prod', '0042-prod'])
+  })
+
+  it('takes as many characters as an account id can be and no more, and says so under the row once that many are in', () => {
+    const host = barFor(HOME)
+    expect(field(host).maxLength).toBe(ACCOUNT_ID_MAX_LENGTH)
+    type(field(host), 'x'.repeat(ACCOUNT_ID_MAX_LENGTH - 1))
+    expect(saidUnder(field(host))).toBeUndefined()
+    type(field(host), 'x'.repeat(ACCOUNT_ID_MAX_LENGTH))
+    expect(saidUnder(field(host))).toBe(accountIdFull(ACCOUNT_ID_MAX_LENGTH))
   })
 })
 

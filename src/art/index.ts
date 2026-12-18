@@ -11,7 +11,10 @@ export {
   isShapeTheme,
   loadOfficialArt,
   officialArtReady,
+  officialArtSettled,
   officialArtVersion,
+  officialArtwork,
+  officialArtworkAtHand,
   officialConceptIds,
   packArtIds,
   packArtwork,
@@ -22,7 +25,7 @@ export {
   subscribeShapeThemes,
   themeArtId,
 } from './registry'
-export type { ShapeTheme, ShapeThemeMaker } from './registry'
+export type { DrawnAs, ShapeTheme, ShapeThemeMaker } from './registry'
 export { paintedArtwork, paintOf } from './painted'
 export { flattenElement, flattenPath, toRegions } from './flatten'
 export type { Point, Region, Ring } from './flatten'

@@ -97,7 +97,34 @@ describe('what an operation on a Sankey that stands tells the budget of its batc
   }, 240_000)
 })
 
+/** Themes in turn, each with other colours than the one before. */
+const theme = (at: number) => ({ op: 'setSankey', sankey: 'sk1', theme: at % 2 === 0 ? 'one' : 'meaning' })
+
+describe('what a theme tells the budget of its batch', () => {
+  it('beside 19,000 shapes: the diagram three times, and 25 for each of the thirteen bars of the Sankey', () => {
+    const most = Math.floor(BATCH_LAYOUT_WORK_AT_MOST / (3 * 10 * THINGS + 25 * 13))
+    refusedAt(crowded(), batch(most + 1, theme), most)
+  }, 240_000)
+
+  const pairs = applyOps(createDocument('Pairs'), [{ op: 'setSankey', links: Array.from({ length: 2_000 }, (_, at) => ({ from: `F${at}`, to: `T${at}`, value: 1 })) }]).doc
+  const drawings = [['in no look', pairs], ['in the Neon look', applyOps(pairs, [{ op: 'setSettings', palette: 'neon' }]).doc]] as const
+
+  it.each(drawings)('a batch of 10,000 on a Sankey of 4,000 bars %s is refused at its 358th operation', (_, doc) => {
+    expect([Object.keys(doc.nodes).length, Object.keys(doc.edges).length]).toEqual([4_000, 2_000])
+    refusedAt(doc, batch(10_000, theme), Math.floor(BATCH_LAYOUT_WORK_AT_MOST / (3 * 10 * 6_000 + 25 * 4_000)))
+  }, 240_000)
+
+  itByTheClock.each(drawings)('a batch of 10,000 on a Sankey of 4,000 bars %s is refused within twenty seconds', (_, doc) => {
+    expect(quickestOf(1, () => expect(refused(doc, batch(10_000, theme)).endsWith(TOO_MUCH_ARRANGING)).toBe(true), steadyMs)).toBeLessThan(20_000)
+  }, 240_000)
+})
+
 describe('batches that somebody sends are carried out', () => {
+  it('10,000 themes on a Sankey of twenty bars in the Neon look', () => {
+    const small = applyOps(createDocument('Small'), [{ op: 'setSankey', links: Array.from({ length: 10 }, (_, at) => ({ from: `A${at}`, to: `B${at}`, value: 1 + at })) }, { op: 'setSettings', palette: 'neon' }]).doc
+    expect(() => applyOps(small, batch(10_000, theme))).not.toThrow()
+  }, 240_000)
+
   it('10,000 amounts set on a Sankey of fifty bands', () => {
     const small = applyOps(createDocument('Small'), [{ op: 'setSankey', links: Array.from({ length: 50 }, (_, at) => ({ from: `A${at % 10}`, to: `B${at % 7}x${at % 5}`, value: 1 + at })) }]).doc
     const bands = Object.keys(small.edges)

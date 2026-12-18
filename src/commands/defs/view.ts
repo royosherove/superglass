@@ -1,4 +1,5 @@
-import { laysCable } from '../../geometry/routing'
+import { NOT_BUNDLED } from '../../api/bundlesSaid'
+import { whyNoCable } from '../../geometry/routing'
 import { BACKGROUNDS } from '../../model/defaults'
 import type { ID } from '../../model/types'
 import { bridge } from '../../scene/bridge'
@@ -21,7 +22,7 @@ import type { CommandDef } from '../meta'
 import { shortcutLabel } from '../registry'
 import { shellSwitchCommands } from '../shellSwitch'
 import { windowBackCommands } from '../windowBack'
-import { BUNDLE_HINT, BUNDLE_TITLE, NOTHING_TO_BUNDLE } from './bundleWords'
+import { BUNDLE_HINT, BUNDLE_TITLE } from './bundleWords'
 import { themeCommands } from './themes'
 
 /** Screen pixels one press of an arrow key pans the view. */
@@ -370,7 +371,8 @@ export function viewCommands(): CommandDef[] {
       (on) => {
         update({ bundles: on ? true : undefined })
         // The stage routes this drawing for its next frame: asked here first, the routes are worked out once.
-        if (on && !laysCable(currentDoc())) toast(NOTHING_TO_BUNDLE)
+        const cause = on ? whyNoCable(currentDoc()) : null
+        if (cause) toast(NOT_BUNDLED[cause])
       },
       BUNDLE_HINT,
     ),

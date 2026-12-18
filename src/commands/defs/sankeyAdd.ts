@@ -1,6 +1,5 @@
 import { SANKEY_LIMITS } from '../../model/sankey'
-import { readSankeyTable } from '../../model/sankeyTable'
-import { laySankey, readSystemClipboard } from '../clipboard'
+import { laySankey, readSystemClipboard, tablePasted } from '../clipboard'
 import type { SankeyLaid } from '../clipboard'
 import { toast } from '../context'
 import type { CommandDef } from '../meta'
@@ -20,10 +19,10 @@ function saidWhere(laid: SankeyLaid, made: string): void {
  * else is no fault: the starter stands, and its sentence says how a person makes one of their own.
  */
 export async function addSankey(): Promise<void> {
-  const read = readSankeyTable((await readSystemClipboard())?.text ?? '')
+  const system = await readSystemClipboard()
+  const read = tablePasted(system?.text ?? '', system?.tagged)
   if (read.ok) {
-    const made = madeFromRows(read.lines, read.leftOut.map((row) => row.line))
-    saidWhere(laySankey(read.rows, read.unit), made)
+    saidWhere(laySankey(read.rows, read.unit), madeFromRows(read.lines, read.leftOut))
     return
   }
   const { from, to } = SANKEY_STARTER

@@ -9,10 +9,16 @@ import { background, layerTint } from '../palette'
 
 /**
  * "A bike share's data flows, with trust boundaries": a data flow diagram of a city's bike share, one kind of
- * threat model, drawn with the shapes of the pack Threat modelling. West to east on one sheet: the rider; the
+ * threat model, drawn with the shapes of the pack Threat modelling. West to east on the plan: the rider; the
  * internet, which holds the rider's phone with their app and the street with a dock; the bike share's cloud
  * with its gateway, the rentals, the payments, the store of dock events and, inside a boundary of its own, the
  * data tier with the rentals database and the audit log; and the payment provider.
+ *
+ * Its two levels of trust are two layers, the less trusted on top: what is outside the bike share (the rider,
+ * the internet with the phone and the street, the payment provider, and the legends) and, under it, what is
+ * inside: the cloud with all that it holds. A flow into the bike share falls a layer and a flow out of it
+ * climbs one: in the 3D view the lines between the two sheets are the flows that enter or leave the bike
+ * share. On the plan no shape of one level lies on a shape of the other, so the flat view reads as one sheet.
  *
  * The double circle "Rentals" is several processes drawn as one: its own diagram stands inside it.
  *
@@ -37,6 +43,15 @@ const MULTI = 'threat-multi-process'
 const STORE = 'threat-data-store'
 const BOUNDARY = 'threat-trust-boundary'
 const LEGEND = 'threat-legend'
+
+/** The levels of trust, the more trusted first: the first layer laid is the lowest, so what is outside stands on top. */
+const LEVELS = [
+  ['inside', 'Inside the bike share', 'blue'],
+  ['outside', 'Outside the bike share', 'orange'],
+] as const
+type Level = (typeof LEVELS)[number][0]
+/** The legends say the marks of both levels: they stand on top, where they are read first. */
+const LEGENDS_ON: Level = 'outside'
 
 /** The three kinds of mark, with the title of the legend of each. */
 const MARK_KINDS = [
@@ -79,23 +94,23 @@ const FRAMES = {
 const centre = ({ west, east, north, south }: Frame): Point => [(west + east) / 2, (north + south) / 2]
 const extent = ({ west, east, north, south }: Frame): Extent => ({ width: east - west, depth: south - north })
 
-/** What stands on the sheet but the marks and the legends: its key, its kind, its name and where. The boundaries first, so that each is drawn before what it holds. */
-const SHAPES: ReadonlyArray<readonly [key: string, concept: string, label: string, at: Point | Frame]> = [
-  ['internet', BOUNDARY, 'Internet', FRAMES.internet],
-  ['phone', BOUNDARY, "Rider's phone", FRAMES.phone],
-  ['street', BOUNDARY, 'The street', FRAMES.street],
-  ['cloud', BOUNDARY, 'Bike share cloud', FRAMES.cloud],
-  ['tier', BOUNDARY, 'Data tier', FRAMES.tier],
-  ['rider', ENTITY, 'Rider', [X.rider, Z.north]],
-  ['app', PROCESS, "Rider's app", [X.outer, Z.north]],
-  ['dock', PROCESS, 'Dock', [X.outer, Z.south]],
-  ['gateway', PROCESS, 'Gateway', [X.gateway, Z.middle]],
-  ['events', STORE, 'Dock events', [X.events, Z.south]],
-  ['rentals', MULTI, 'Rentals', [X.rentals, Z.middle]],
-  ['payments', PROCESS, 'Payments', [X.data, Z.north]],
-  ['audit', STORE, 'Audit log', [X.data, Z.middle]],
-  ['database', STORE, 'Rentals database', [X.data, Z.south]],
-  ['provider', ENTITY, 'Payment provider', [X.provider, Z.north]],
+/** What stands on the plan but the marks and the legends: its key, its kind, its name, where, and its level. The boundaries first, so that each is drawn before what it holds. */
+const SHAPES: ReadonlyArray<readonly [key: string, concept: string, label: string, at: Point | Frame, level: Level]> = [
+  ['internet', BOUNDARY, 'Internet', FRAMES.internet, 'outside'],
+  ['phone', BOUNDARY, "Rider's phone", FRAMES.phone, 'outside'],
+  ['street', BOUNDARY, 'The street', FRAMES.street, 'outside'],
+  ['cloud', BOUNDARY, 'Bike share cloud', FRAMES.cloud, 'inside'],
+  ['tier', BOUNDARY, 'Data tier', FRAMES.tier, 'inside'],
+  ['rider', ENTITY, 'Rider', [X.rider, Z.north], 'outside'],
+  ['app', PROCESS, "Rider's app", [X.outer, Z.north], 'outside'],
+  ['dock', PROCESS, 'Dock', [X.outer, Z.south], 'outside'],
+  ['gateway', PROCESS, 'Gateway', [X.gateway, Z.middle], 'inside'],
+  ['events', STORE, 'Dock events', [X.events, Z.south], 'inside'],
+  ['rentals', MULTI, 'Rentals', [X.rentals, Z.middle], 'inside'],
+  ['payments', PROCESS, 'Payments', [X.data, Z.north], 'inside'],
+  ['audit', STORE, 'Audit log', [X.data, Z.middle], 'inside'],
+  ['database', STORE, 'Rentals database', [X.data, Z.south], 'inside'],
+  ['provider', ENTITY, 'Payment provider', [X.provider, Z.north], 'outside'],
 ]
 
 type Corner = 'nw' | 'ne' | 'sw' | 'se'
@@ -162,27 +177,27 @@ const bothWays: LinkSpec = linkSpec(flow, { style: { arrowStart: 'arrow' } })
 /** What travels and, on a second line, how. */
 const words = (what: string, how?: string): string => (how === undefined ? what : `${what}\n${how}`)
 
-/** What both the flat view and the saved view look at: the middle of the sheet. */
-const LOOKS_AT = [40, 0, 10] as const
+/** What the saved view looks at: the middle of the plan, half way between the two layers. */
+const LOOKS_AT = [40, 120, 10] as const
 
-/** The bike share's data flow diagram, flat on one sheet. */
+/** The bike share's data flow diagram on two layers, the less trusted on top. */
 export function dataFlows(theme?: string): ArchDocument {
   const d = startDiagram("A bike share's data flows, with trust boundaries", { background: background('blueprint'), shapeTheme: theme, picture: true, connectorFontSize: FLOW_WORDS })
-  d.layer('flows', { name: 'Data flows', color: layerTint('blue') })
+  for (const [key, name, tint] of LEVELS) d.layer(key, { name, color: layerTint(tint) })
 
-  /** The outline of each shape that a mark may stand at, as it is laid. */
-  const outlines = new Map<string, { at: Point; size: Extent }>()
+  /** The outline of each shape that a mark may stand at, as it is laid, and its level: its marks stand there too. */
+  const outlines = new Map<string, { at: Point; size: Extent; level: Level }>()
   const sizeOf = (concept: string): Extent => {
     const spec = conceptById(concept)
     if (!spec) throw new Error(`The data flow diagram names the unknown shape "${concept}"`)
     return conceptLook(spec, CLASSIC_THEME).size
   }
-  for (const [key, concept, label, where] of SHAPES) {
+  for (const [key, concept, label, where, level] of SHAPES) {
     const framed = 'west' in where
     const at = framed ? centre(where) : where
     const size = framed ? extent(where) : sizeOf(concept)
-    outlines.set(key, { at, size })
-    d.shape('flows', key, { concept, label, at, ...(framed && { size }) })
+    outlines.set(key, { at, size, level })
+    d.shape(level, key, { concept, label, at, ...(framed && { size }) })
   }
 
   // The marks: north or south of their shape, as far toward its west or east end as the grid lets them stand over it, each one beyond the mark before it.
@@ -197,7 +212,7 @@ export function dataFlows(theme?: string): ArchDocument {
       const [east, south] = [corner.endsWith('e') ? 1 : -1, corner.startsWith('s') ? 1 : -1]
       const x = outline.at[0] + east * gridDown(outline.size.width / 2 - chip.width / 2)
       const z = outline.at[1] + south * (gridUp(outline.size.depth / 2 + MARK_GAP + chip.depth / 2) + before.length * gridUp(chip.depth + MARK_GAP))
-      d.shape('flows', markKey(mark, at), { concept: mark.concept, label: mark.id, at: [x, z], size: chip })
+      d.shape(outline.level, markKey(mark, at), { concept: mark.concept, label: mark.id, at: [x, z], size: chip })
       marksAt.set(at, [...before, markKey(mark, at)])
     }
   }
@@ -207,11 +222,11 @@ export function dataFlows(theme?: string): ArchDocument {
   MARK_KINDS.forEach(({ concept, legend }, column) => {
     const west = LEGENDS.west + column * (LEGENDS.width + LEGENDS.gap)
     const frame: Frame = { west, east: west + LEGENDS.width, north: LEGENDS.north, south: LEGENDS.north + LEGENDS.title + (most - 1) * LEGENDS.row + LEGENDS.foot }
-    d.shape('flows', `legend_${column + 1}`, { concept: LEGEND, label: legend, at: centre(frame), size: extent(frame) })
+    d.shape(LEGENDS_ON, `legend_${column + 1}`, { concept: LEGEND, label: legend, at: centre(frame), size: extent(frame) })
     MARKS.filter((mark) => mark.concept === concept).forEach((mark, row) => {
       const z = frame.north + LEGENDS.title + row * LEGENDS.row
-      d.shape('flows', markKey(mark, LEGEND_ROW), { concept: mark.concept, label: mark.id, at: [west + LEGENDS.chipAt, z], size: chip })
-      d.shape('flows', `${mark.id.toLowerCase()}_words`, { kind: 'text', label: mark.means, at: [west + LEGENDS.wordsAt, z], size: { width: LEGENDS.words, depth: chip.depth } })
+      d.shape(LEGENDS_ON, markKey(mark, LEGEND_ROW), { concept: mark.concept, label: mark.id, at: [west + LEGENDS.chipAt, z], size: chip })
+      d.shape(LEGENDS_ON, `${mark.id.toLowerCase()}_words`, { kind: 'text', label: mark.means, at: [west + LEGENDS.wordsAt, z], size: { width: LEGENDS.words, depth: chip.depth } })
     })
   })
 
@@ -238,7 +253,7 @@ export function dataFlows(theme?: string): ArchDocument {
   inside.link('rides', 'open', linkSpec(bothWays, { label: words('rides not ended yet'), from: 'e', to: 'w', fromOffset: 0.6 }))
   d.explode('rentals', 'inside_rentals')
 
-  // Low and from the south: the boundaries stand as fences, one inside another, and the marks lie beside their shapes.
+  // Low and from the south: the two levels stand one over the other, and the flows between them are the lines between the sheets.
   d.view('tilted', 'Tilted', orbitPose(LOOKS_AT, 0, 38, 3000))
 
   const drawing = d.build()

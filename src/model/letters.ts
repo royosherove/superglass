@@ -16,3 +16,20 @@ export function* lettersOf(text: string): Generator<string, void, undefined> {
   if (SEGMENTER === undefined) yield* text
   else for (const { segment } of SEGMENTER.segment(text)) yield segment
 }
+
+/** The widest that a digit, any other character of ASCII and any other character are drawn, in thousandths of the size of the letters. */
+const WIDEST = { digit: 620, ascii: 810, other: 1000 }
+
+/**
+ * How wide a letter is drawn at the most, in thousandths of the size of the letters: the sum of its characters,
+ * each by its sort (`WIDEST`). No font that the app writes words in draws a character wider, so a line that is
+ * cut by this count before it can be measured fits where it is drawn.
+ */
+export function widestOf(letter: string): number {
+  let widest = 0
+  for (const character of letter) {
+    const code = character.codePointAt(0)!
+    widest += code >= 0x30 && code <= 0x39 ? WIDEST.digit : code < 0x80 ? WIDEST.ascii : WIDEST.other
+  }
+  return widest
+}

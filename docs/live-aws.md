@@ -136,7 +136,8 @@ What an account says, live, lights the drawing hop by hop.
   connector.
 - **A hop on a connector** is the plain live event `{ "from", "to" }` with the two shapes' ids, so Basic sends a
   packet that stops where the hop ends and AI factory glows as for every live event; the live feed counts it shown
-  once, when it is played. In AI factory a plate at the middle of that connector says how long the hop really
+  once, when it is played. In AI factory a plate at the middle of that connector (on a connector of a bundle,
+  where its text stands) says how long the hop really
   took ("0.4 s"), red with "failed · 0.6 s" where it failed and, under that, the failure's own words in one line
   ("the tool refused order 0"; where the drawing is at 40 per cent or more); the shape it failed at wears a red
   ring, open to the south, where the shape's name stands; plate and ring stay six seconds. THE PLATE IS SIZED FOR A

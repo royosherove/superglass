@@ -8,7 +8,7 @@ import { ownKeyUnder } from './key'
 import { growBox, pathBox, unionBox } from './path'
 import type { Box, Pt } from './path'
 import { FREEHAND_ROLE } from './freehand'
-import { DASHES_ROLE, insideMark, roomForMarks, seatedMark, symbolParts, zoneDashes } from './symbols'
+import { DASHES_ROLE, insideMark, roomForMarks, seatedMark, seatedSign, symbolParts, zoneDashes } from './symbols'
 import type { FlatBounds, FlatConnector, FlatDiagram, FlatHomeLoop, FlatLabel, FlatShape } from './types'
 
 /**
@@ -102,10 +102,15 @@ function zoneInPart(zone: FlatShape, content: Box, frame: Box): FlatShape | null
   // The pen drew the line of the whole zone: round what is left of it the line is exact, along the edge of its floor.
   const edge = outlines.find((outline) => outline.role === 'body') ?? outlines[0]
   const parts = zone.parts.map((part, index) => ({ ...part, path: (part.role === FREEHAND_ROLE ? edge : (outlines[index] ?? outlines[0])).path, ...(part === line && dashes && { strokeWidth: dashes.wide, dash: dashes.pattern }) }))
+  // The marks at its corners sit at the corners of what is left of it, and its sign before its title, where that has room for them.
+  const { marks: worn, sign: wornSign, ...whole } = zone
+  const roomy = roomForMarks(width, height)
+  const marks = worn && roomy ? worn.map((mark) => seatedMark(mark, 'zone', width, height)) : undefined
+  const sign = wornSign && roomy ? seatedSign(wornSign, wornSign.art, width, height, 2 * wornSign.radius) : undefined
   let label = zone.label
   if (label) {
-    // The title stays in the corner of what is left of the zone, wrapped to its new width.
-    const title = zoneTitle({ width, fontSize: label.fontSize })
+    // The title stays in the corner of what is left of the zone, after its sign, wrapped to its new width.
+    const title = zoneTitle({ width, fontSize: label.fontSize }, sign ? 2 * sign.radius : 0)
     const maxWidth = title.width
     const lines = wrapText(label.text, maxWidth, label.fontSize, label.bold, { italic: label.italic, wholeWords: label.wholeWords })
     label = {
@@ -123,10 +128,7 @@ function zoneInPart(zone: FlatShape, content: Box, frame: Box): FlatShape | null
     const mark = insideMark('zone', width, height)
     inside = { ...inside, x: mark.x, y: mark.y, radius: mark.radius, parts: inside.parts.map((part) => ({ ...part, path: part.role === 'plate' ? mark.plate : mark.sheets })) }
   }
-  // The marks at its corners sit at the corners of what is left of it, where that has room for them.
-  const { marks: worn, ...whole } = zone
-  const marks = worn && roomForMarks(width, height) ? worn.map((mark) => seatedMark(mark, 'zone', width, height)) : undefined
-  return { ...whole, cx: (cut.minX + cut.maxX) / 2, cy: (cut.minY + cut.maxY) / 2, width, height, parts, label, inside, ...(marks && { marks }) }
+  return { ...whole, cx: (cut.minX + cut.maxX) / 2, cy: (cut.minY + cut.maxY) / 2, width, height, parts, label, inside, ...(marks && { marks }), ...(sign && { sign }) }
 }
 
 /** The stretch of the segment a → b that lies in the box, as its two ends' positions along it (0 … 1). Null when none does. */

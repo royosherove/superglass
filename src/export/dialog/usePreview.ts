@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { officialArtSettled } from '../../art'
 import { hearingWhatAPreviewLeavesOut } from '../../art/drawn'
 import { useOfficialArt } from '../../art/official/useOfficialArt'
 import { withoutCut } from '../../scene/layerDive'
@@ -46,6 +47,8 @@ async function draw(
   await loadSvgFonts()
   const page = background === 'transparent' ? null : background === 'document' ? undefined : background
   const doc = withoutCut(useDoc.getState().doc)
+  // A picture of the app that comes later is waited for, as the file waits: where it cannot be had the preview is drawn without it.
+  await officialArtSettled(doc)
   // The browser draws the text on this page: its SVG pictures are asked of the room first, and the text holds the room's
   // pixels at the size of each picture's place. What was left out is heard meanwhile and said with the picture, of the
   // preview alone: the file that is made of the same drawing may hold what its preview leaves out.

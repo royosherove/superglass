@@ -13,6 +13,7 @@ import { c4InLayers } from './bikeShare/c4InLayers'
 import { c4Model } from './bikeShare/c4Model'
 import { oneServerToTwoRegions } from './bikeShare/cloud'
 import { dataFlows } from './bikeShare/dataFlows'
+import { movingToTheCloud } from './bikeShare/move'
 import { stationsOnTheNetwork } from './bikeShare/network'
 import { bikeShareAtNight } from './bikeShare/night'
 import { releaseInSteps } from './bikeShare/release'
@@ -350,27 +351,27 @@ const REGISTRY: Sample[] = [
   {
     id: 'attack-tree',
     name: 'Ride without paying: an attack tree',
-    description: 'An attack tree of a bike share, one kind of threat model: the goal at the top, AND and OR nodes under it, and single steps at the bottom.',
+    description: 'An attack tree of a bike share, one kind of threat model: the goal at the top, AND and OR nodes under it, and single steps at the bottom, on four layers, one for each row, so the tree stands in the 3D view.',
     category: 'security',
-    // One sheet on which every name can be read in the flat view, so it opens there.
-    opens: { mode: '2d' },
+    // One layer a row: the tree stands in the 3D view alone, and every name can be read there, so it opens there.
+    opens: { mode: '3d', view: 'Standing' },
     build: attackTree,
   },
   {
     id: 'data-flows',
     name: "A bike share's data flows, with trust boundaries",
-    description: 'A data flow diagram of a bike share, one kind of threat model: processes, data stores and outside parties in dashed trust boundaries, with marks for assets, controls and threat actors, and two flows across a boundary that name no encrypted protocol, left for a check of the model to find.',
+    description: 'A data flow diagram of a bike share, one kind of threat model, on two layers with what is outside the bike share on top: processes, data stores and outside parties in dashed trust boundaries, with marks for assets, controls and threat actors, and two flows across a boundary that name no encrypted protocol, left for a check of the model to find.',
     category: 'security',
-    // One sheet on which every name can be read in the flat view, so it opens there.
+    // Every name and the words on every flow can be read in the flat view, so it opens there: its two levels stand in the 3D view.
     opens: { mode: '2d' },
     build: dataFlows,
   },
   {
     id: 'ride-request',
     name: 'A ride request, hop by hop',
-    description: "A process flow diagram of one ride request, one kind of threat model: the rider's app, a gateway, two services, their data and the payment provider, a dashed line for each trust boundary, and each request and its answer as two flows with their words.",
+    description: "A process flow diagram of one ride request, one kind of threat model: the rider's app, a gateway, two services, their data and the payment provider, a dashed line for each trust boundary, each request and its answer as two flows with their words, on two layers: the request above what paying asks.",
     category: 'security',
-    // One sheet on which every name can be read in the flat view, so it opens there.
+    // Every name and the words on every flow can be read in the flat view, so it opens there: its two layers stand in the 3D view.
     opens: { mode: '2d' },
     build: rideRequest,
   },
@@ -409,6 +410,15 @@ const REGISTRY: Sample[] = [
     // One sheet of zones inside zones, whose servers come by phase: every name can be read in the flat view, so it opens there.
     opens: { mode: '2d' },
     build: oneServerToTwoRegions,
+  },
+  {
+    id: 'moving-to-the-cloud',
+    name: 'A bike share moves to the cloud',
+    description: "A bike share leaves its old data centre for the cloud: three stores are each copied to their like along curved lines that run side by side as one bundle, and the riders switch over on a dashed line of its own.",
+    category: 'cloud',
+    // One sheet of two zones and the lines between them: every name can be read in the flat view, so it opens there.
+    opens: { mode: '2d' },
+    build: movingToTheCloud,
   },
   {
     id: 'stations-on-the-network',

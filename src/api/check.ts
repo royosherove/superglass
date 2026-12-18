@@ -1,3 +1,4 @@
+import { labelBox } from '../geometry/connectorText'
 import { layoutHomeLoops } from '../geometry/homeLoopLayout'
 import type { LaidHomeLoop } from '../geometry/homeLoopLayout'
 import { loopPlaces } from '../geometry/loops'
@@ -8,7 +9,7 @@ import { KINDS, nodeLabelPlacement } from '../model/defaults'
 import { linesPass } from '../model/crossed'
 import { allNodes, flattenToRoot } from '../model/diagrams'
 import { homeLoopsOf } from '../model/homeLoop'
-import { sankeysCarried } from '../model/sankey'
+import { sankeysCarried, sankeysHeld } from '../model/sankey'
 import { footprintBounds, pointInFootprint } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../model/textSize'
@@ -19,7 +20,7 @@ import { FACE_INSET, faceLabelBox } from '../scene/nodes/labelLayout'
 import { fitScale, fontVariant, layoutText, MIN_FIT } from '../scene/nodes/textFit'
 import { diagramAsked, insideNamed, MAIN_DIAGRAM } from './asked'
 import type { CheckAsked } from './asked'
-import { checkSteps, CheckStopped, findingSteps, labelSteps, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BAND_AT_A_CONNECTOR, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_ZONE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, TOO_LARGE } from './checkBound'
+import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, TOO_LARGE } from './checkBound'
 import type { CheckSteps } from './checkBound'
 import { LONGEST_SHOWN, show, showSome } from './fields'
 import { homeLoopCrowded, homeLoopUnseen } from './homeLoopSaid'
@@ -93,8 +94,6 @@ export const SLACK = 2
 export const SHARED_MIN = 24
 /** How close two parallel legs must be to read as one line. */
 const SAME_LINE = 3
-/** Connector labels at the usual size of their text: height of the text and width of an average character, in world units. */
-const EDGE_LABEL = { height: 16, character: 6.2, padding: 6 }
 
 /**
  * The part of the picture a shape takes up: its footprint, and for a shape whose name is a caption underneath
@@ -217,18 +216,8 @@ function labelCure(edge: EdgeItem, doc: ArchDocument): string {
   return `Route it another way, make room, or lower the text size: ${saidBy}.`
 }
 
-/**
- * Where a connector's label is drawn at a size of text, as a rectangle on the page; null for a connector
- * without one. The text grows and shrinks with its size; the room round it stays.
- */
-export function labelBox(text: string, at: Vec3, fontSize: number): Rect2 | null {
-  const label = text.trim()
-  if (label === '') return null
-  const scale = fontSize / CONNECTOR_TEXT_SIZE
-  const half = (label.length * EDGE_LABEL.character * scale) / 2 + EDGE_LABEL.padding
-  const height = EDGE_LABEL.height * scale
-  return { minX: at.x - half, maxX: at.x + half, minZ: at.z - height / 2, maxZ: at.z + height / 2 }
-}
+/** Where a connector's label is drawn: the one measure that the laying of bundles holds a text against too. */
+export { labelBox }
 
 /** How a name on a shape's face still does not fit at the smallest letters the app draws. */
 interface TightLabel {
@@ -475,6 +464,7 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
       add('empty-zone', `Zone ${name(zone)} has nothing inside it: put shapes in it with "in": ${show(label !== '' && label.length <= LONGEST_SHOWN ? label : zone.id)}, or remove it.`, [zone.id])
       continue
     }
+    steps.take(STEPS_OF_A_ZONE_EDGE * solid.length)
     // A shape that straddles the edge of a zone reads as neither in nor out.
     const frame = rect.get(zone.id) as Rect2
     for (const node of solid) {
@@ -486,6 +476,7 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
   }
 
   // A bar of a Sankey is too slim to carry its name: its words lie beside it, and `sankeysCrowded` says where a column has no room for them.
+  steps.take(STEPS_OF_A_SANKEY_AT_A_SHAPE * sankeysHeld(doc) * Object.keys(doc.nodes).length)
   const sankeys = sankeysSaid(doc)
   for (const node of solid) {
     if (sankeys.sankeyOfBar(node.id)) continue
@@ -499,7 +490,7 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
   // What the searches of the routes before it took is counted there too, and of the last ones once the routes stand.
   const all = Object.values(doc.edges)
   const aRoute = routeSteps(Object.keys(doc.nodes).length, all.length)
-  const aBand = STEPS_OF_A_BAND_AT_A_CONNECTOR * all.length
+  const aBand = bandSteps(Object.keys(doc.nodes).length, all.length)
   const routeOf = (edge: EdgeItem): number => (sankeys.sankeyOfBand(edge.id) ? aBand : aRoute + STEPS_OF_A_BEND_POINT * bends(edge))
   let next = 0
   let searched = searchSteps()
@@ -556,6 +547,8 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
       // The cures are routes of this connector, counted before one is tried; the one that frees a held side keeps the bend points.
       if (sideHeld(edge) || bent(edge)) steps.take(ROUTES_OF_A_LOOP * aRoute + (sideHeld(edge) ? STEPS_OF_A_BEND_POINT * bends(edge) + ofItsLegs : 0))
       add('loop', loopWords(doc, edge, route.points, diagram, way), [], [edge.id])
+      // The cures are found by searches of their own: what those took is counted once the loop is said.
+      steps.take(ofSearches())
     }
     const box = labelBox(edge.label, route.labelAt, connectorTextSize(edge, doc.settings))
     const label = edge.label.trim()
@@ -744,22 +737,37 @@ export function arrangingCures(finding: Finding): boolean {
   return finding.kind !== 'loop' && finding.kind !== 'sankey-crowded'
 }
 
+/** What `loopsLeft` found in one diagram: its connectors that loop over themselves, and the steps that looking through it took. */
+interface LoopsSeen {
+  looping: Finding[]
+  steps: number
+}
+
 /**
  * The connectors that loop over themselves as `loopsLeft` found them, diagram by diagram (`null`: the main one),
  * kept between layouts that follow one another: a layout changes the diagram that it arranges and no other.
  * `looking` hears each diagram before it is looked through.
  */
 export interface LoopsKept {
-  found: Map<ID | null, Finding[]>
+  found: Map<ID | null, LoopsSeen>
   looking: (open: ArchDocument) => void
 }
+
+/** How the clause of `loopsLeft` ends where the check stopped at its bound before it had looked through every diagram: `rest` stands for the loops that it did not see. */
+const notAllSeen = (rest: 'them' | 'more'): string => `, and this drawing is too large to look through whole for ${rest}: check_diagram names those it finds and the operation that straightens each.`
+
+/** What arranging says of the connectors that loop over themselves where the check stopped at its bound before it had seen one. */
+export const LOOPS_NOT_ALL_SEEN = `arranging does not straighten a connector that loops over itself${notAllSeen('them')}`
 
 /**
  * What `layout` says of the connectors that loop over themselves, which it does not cure; null where none does.
  * They are those of the WHOLE drawing, whichever diagram is arranged (`arranged`: null for the main one): where
  * one stands in another diagram the clause says in which, since the arranged one may have nothing to fix. It
  * asks for the connectors alone: no loop is laid for it. With `kept` it opens and looks through the diagram
- * arranged and those that `kept` does not hold yet, and takes the others from it.
+ * arranged and those that `kept` does not hold yet; a diagram that is kept is not opened again and counts the
+ * steps that it took, so the clause is the same with `kept` and without. Where the check stops at its bound
+ * before every diagram is looked through, the clause names the loops seen until then and says that the drawing
+ * is too large to look through whole; nothing is kept of the diagram where it stopped.
  */
 export function loopsLeft(doc: ArchDocument, arranged: ID | null, kept?: LoopsKept): string | null {
   const loopsOf: Looked = (open, diagram, steps) => {
@@ -768,15 +776,21 @@ export function loopsLeft(doc: ArchDocument, arranged: ID | null, kept?: LoopsKe
   }
   const flat = flattenToRoot(doc)
   const steps = checkSteps()
-  const loops = diagramsOf(flat).flatMap((id) => {
-    const found = (id !== arranged && kept?.found.get(id)) || foundIn(flat, id, loopsOf, steps)
-    kept?.found.set(id, found)
-    return found
-  })
-  if (loops.length === 0) return null
+  const loops: Finding[] = []
+  for (const id of diagramsOf(flat)) {
+    const before = steps.taken
+    const seen = id === arranged ? undefined : kept?.found.get(id)
+    if (seen) steps.count(seen.steps)
+    const found = seen?.looping ?? foundIn(flat, id, loopsOf, steps)
+    if (steps.spent) break
+    if (!seen) kept?.found.set(id, { looping: found, steps: steps.taken - before })
+    loops.push(...found)
+  }
+  if (loops.length === 0) return steps.spent ? LOOPS_NOT_ALL_SEEN : null
   const places = [...new Set(loops.map((finding) => finding.diagram ?? MAIN_DIAGRAM))]
   const elsewhere = places.length === 1 && places[0] === (arranged ?? MAIN_DIAGRAM) ? '' : ` (${places.length === 1 ? `in ${places[0]}` : places.map((place) => `${loops.filter((finding) => (finding.diagram ?? MAIN_DIAGRAM) === place).length} in ${place}`).join(', ')})`
-  return `arranging does not straighten ${loops.length === 1 ? 'the connector that loops over itself' : `the ${loops.length} connectors that loop over themselves`}${elsewhere}: check_diagram names the operation that does, for each.`
+  const ending = steps.spent ? notAllSeen('more') : ': check_diagram names the operation that does, for each.'
+  return `arranging does not straighten ${loops.length === 1 ? 'the connector that loops over itself' : `the ${loops.length} connectors that loop over themselves`}${elsewhere}${ending}`
 }
 
 /** `2 connectors run through shapes, 1 zone is empty` */

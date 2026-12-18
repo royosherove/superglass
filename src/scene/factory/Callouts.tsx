@@ -12,6 +12,7 @@ import { isEdgeShown, isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { invalidate } from '../bridge'
 import type { FlowFade } from '../flow/flowFade'
+import { signAt } from '../edges/signAt'
 import { layerPacketFade } from '../flow/layerFade'
 import { drawnRoutes } from '../handles/carried'
 import { GHOST_THRESHOLD, layerPresence } from '../layerDive'
@@ -160,8 +161,8 @@ function pinOf(callout: Callout, doc: ArchDocument, root: Group, camera: Camera,
       route = undefined
     }
     if (!route) return null
-    const middle = route.pointAt(0.5)
-    out.set(middle.x, middle.y, middle.z)
+    const sign = signAt(route)
+    out.set(sign.x, sign.y, sign.z)
     const seen = seenAt(out, root, camera, width, height)
     return seen ? { x: seen.x - 5, y: seen.y - 5, width: 10, height: 10 } : null
   }

@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import { MONO_ADVANCE } from '../../look/mono'
+import { accountIdLine } from '../../model/accountId'
+import { createNode } from '../../model/defaults'
+import { widestOf } from '../../model/letters'
 import { LINKED_DIAGRAM_CONCEPT } from '../../model/linkedDiagram'
 import type { Box } from '../factory/plateLayout'
-import { LINK_LINE_MOST, linkSaid, nameBlocks } from './nameLink'
+import { BUNDLED_CODE_RANGES, bundledAdvance, estimatedAdvance } from '../nodes/fontMetrics'
+import { cornerLabelWidth } from '../nodes/labelLayout'
+import { fontVariant, layoutText } from '../nodes/textFit'
+import { LINK_LINE_MOST, lineUnderSaid, linkSaid, nameBlocks } from './nameLink'
 import { layOutNames, wordsOnTwoLines } from './nameRules'
 import type { NameAsk, NameStage } from './nameRules'
 
@@ -44,6 +51,58 @@ describe('what a readable name says of its shape’s link', () => {
   })
 })
 
+describe('what a readable name says of an account zone under its own', () => {
+  const account = (accountId?: string, concept = 'aws-account') => ({ concept, accountId })
+
+  it('is the id of the account, and nothing for a zone with no id and for a shape that is no account zone', () => {
+    expect(lineUnderSaid(account('123456789012'), WORKSPACE)).toBe('123456789012')
+    expect(lineUnderSaid(account('my-project-42', 'cloud-account'), null)).toBe('my-project-42')
+    expect(lineUnderSaid(account(), WORKSPACE)).toBeNull()
+    expect(lineUnderSaid(account('123456789012', 'service'), WORKSPACE)).toBeNull()
+  })
+
+  it('keeps the beginning of an id that is longer than the line may be, and no half of a letter', () => {
+    expect(lineUnderSaid(account('x'.repeat(40)), WORKSPACE)).toBe(`${'x'.repeat(LINK_LINE_MOST - 1)}…`)
+    const accented = `e${String.fromCodePoint(0x0301)}`
+    expect(lineUnderSaid(account(`${'a'.repeat(26)}${accented.repeat(7)}`), WORKSPACE)).toBe(`${'a'.repeat(26)}${accented}…`)
+  })
+
+  it('is the link of a Diagram shape as before', () => {
+    expect(lineUnderSaid(diagram('payments.superglass.json'), WORKSPACE)).toBe('Payments')
+    expect(lineUnderSaid(diagram(), WORKSPACE)).toBeNull()
+  })
+})
+
+describe('the line of an id under the title of a zone', () => {
+  it('counts no character narrower than a font draws it: the label font in its four weights, the monospace font, and the widths assumed for the rest', () => {
+    const narrower: Array<[code: number, variant: string]> = []
+    for (const variant of ['regular', 'bold', 'italic', 'boldItalic'] as const) {
+      for (const [from, to] of BUNDLED_CODE_RANGES) {
+        for (let code = from; code <= to; code++) if ((bundledAdvance(code, variant) ?? 0) > widestOf(String.fromCodePoint(code))) narrower.push([code, variant])
+      }
+    }
+    expect(narrower).toEqual([])
+    for (let code = 0x20; code < 0x7f; code++) expect(widestOf(String.fromCodePoint(code))).toBeGreaterThanOrEqual(MONO_ADVANCE * 1000)
+    for (const code of [0x391, 0x416, 0x5d0, 0x627, 0x2192, 0x6f22, 0x1f468]) expect(widestOf(String.fromCodePoint(code))).toBeGreaterThanOrEqual(estimatedAdvance(code))
+  })
+
+  it('is never wrapped: at the real widths of its letters it fits the row that the count of letters holds it to', () => {
+    const letters = (code: number): string => Array.from({ length: 40 }, (_, at) => String.fromCodePoint(code + (at % 20))).join('')
+    const ids = ['W'.repeat(40), '4'.repeat(40), '%'.repeat(40), 'my project id with-hyphens and 9 spaces', '0a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d', letters(0x05d0), letters(0x6f22)]
+    for (const [width, fontSize] of [[120, 10], [192, 15], [440, 15], [900, 40]]) {
+      for (const bold of [false, true]) {
+        for (const accountId of ids) {
+          const shape = createNode({ id: 'z', layerId: 'l', concept: 'aws-account', label: 'Payments' })
+          const zone = { ...shape, accountId, size: { ...shape.size, width }, style: { ...shape.style, fontSize, bold } }
+          const room = cornerLabelWidth(zone.size, fontSize)
+          const block = layoutText(accountIdLine(zone)!, fontSize, room, fontVariant(bold, false))
+          expect([accountId, width, bold, block.lines, block.width <= room]).toEqual([accountId, width, bold, 1, true])
+        }
+      }
+    }
+  })
+})
+
 describe('the two blocks a readable name is asked by', () => {
   // Five pixels a letter at the floor's size, and a pixel of rim each side.
   const widthOf = (line: string): number => line.length * 5
@@ -54,6 +113,11 @@ describe('the two blocks a readable name is asked by', () => {
       first: { lines: ['Diagram', 'example.com'], width: 57, height: 29 },
       second: { lines: ['Diagram'], width: 37, height: 16 },
     })
+  })
+
+  it('the title of an account zone stands with the id under it, and alone in its second block: the id is the first to go', () => {
+    const blocks = nameBlocks(['Payments'], '123456789012', 'corner', 11, widthOf)
+    expect([blocks.first.lines, blocks.second?.lines]).toEqual([['Payments', '123456789012'], ['Payments']])
   })
 
   it('the own words of a name with a link are not broken at a space as well', () => {

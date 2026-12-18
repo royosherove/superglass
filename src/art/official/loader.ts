@@ -163,6 +163,15 @@ export function officialArtwork(pictureId: string): Artwork | null {
   return art
 }
 
+/**
+ * The artwork of a picture where it is there: null while its set has not come, and asking starts no download.
+ * For what is written into a file, where a square in place of a picture would stay.
+ */
+export function officialArtworkAtHand(pictureId: string): Artwork | null {
+  const set = officialSetOf(pictureId)
+  return set !== undefined && later[set].texts === null ? null : officialArtwork(pictureId)
+}
+
 /** Forgets what was answered for the pictures of a set: whoever listens asks for them again. */
 function forget(set: LaterSet): void {
   for (const id of [...artworks.keys()]) if (officialSetOf(id) === set) artworks.delete(id)
