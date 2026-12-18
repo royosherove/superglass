@@ -656,7 +656,7 @@ const WAYS: AgentWayTable['ways'] = {
   'simulate.results.next': { person: 'hand' },
   // The clipboard.
   'simulate.copy': { person: 'browser' },
-  // A story is a scenario: one operation adds, words, moves and removes a step, says what a step shows and how a shape looks from it on, and makes or copies a story.
+  // A story is a scenario: one operation adds, words, moves and removes a step, says what a step shows, what else it lights and how a shape looks from it on, and makes or copies a story.
   'story.caption': { op: 'setScenario' },
   'story.addStep': { op: 'setScenario' },
   'story.wayOn.first': { op: 'setScenario' },
@@ -672,6 +672,7 @@ const WAYS: AgentWayTable['ways'] = {
   'story.branch': { op: 'setScenario' },
   'story.retell': { op: 'setScenario' },
   'story.look': { op: 'setScenario' },
+  'story.lights': { op: 'setScenario' },
   // Recording turns the presses of the person into steps: an agent adds each step by the operation.
   'story.record': { op: 'setScenario' },
   // Goes to a step by the playback, and to another scenario by the action that sets the scenario in hand.

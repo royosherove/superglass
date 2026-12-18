@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { addDecision } from '../../model/decisions'
 import { about, fields } from '../../model/decisions.testkit'
 import { createNode } from '../../model/defaults'
+import { READY_STATES, STATE_MAX_LENGTH } from '../../model/shapeState'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { loadSample } from '../../samples'
 import { useDoc } from '../../store/docStore'
@@ -13,7 +14,7 @@ import { ABOUT_FOLD } from '../aws/standsFor'
 import { factUnkept, forgetNewFacts } from '../factory/build/panel/newFacts'
 import { resetFolds } from '../factory/build/panel/fieldParts'
 import { ShapeRunSections } from '../factory/build/panel/ShapeRunSections'
-import { click, mount, prepare, type, undoSteps, unmountAll } from '../factory/build/panel/testkit'
+import { click, enter, leave, mount, prepare, type, undoSteps, unmountAll } from '../factory/build/panel/testkit'
 import { registerInspectorSections } from '../factory/slots'
 import { Inspector } from '../Inspector'
 import { ShapeOptionsDialog } from '../shapeOptions/ShapeOptionsDialog'
@@ -25,6 +26,7 @@ import type { PartId } from './partNames'
 import { PartBody } from './PartBody'
 import { partsShown, partTitle, SHAPE_PARTS } from './shapeParts'
 import type { PartSelection } from './shapeParts'
+import { NO_STATE, READY_STATES_BUTTON, STATE_ROW, stateFull, STATES_DIFFER } from './stateWords'
 
 /**
  * THE TEST THAT KEEPS TWO VIEWS ONE. What a shape has is one list of parts (shapeParts.tsx), and the right bar and
@@ -179,13 +181,13 @@ describe('the name of a shape', () => {
   }
 
   it('is called "Name"', () => {
-    expect(labels(nameOf('box'))).toEqual(['Kind', 'Name'])
-    expect(labels(nameOf('zone'))).toEqual(['Kind', 'Name'])
+    expect(labels(nameOf('box'))).toEqual(['Kind', 'Name', 'State'])
+    expect(labels(nameOf('zone'))).toEqual(['Kind', 'Name', 'State'])
   })
 
   it('is called "Text" for a text and for a note, whose words are all they are', () => {
-    expect(labels(nameOf('text'))).toEqual(['Kind', 'Text'])
-    expect(labels(nameOf('note'))).toEqual(['Kind', 'Text'])
+    expect(labels(nameOf('text'))).toEqual(['Kind', 'Text', 'State'])
+    expect(labels(nameOf('note'))).toEqual(['Kind', 'Text', 'State'])
   })
 
   it('says in the right bar what Enter does there, and in the dialog that Enter also closes', () => {
@@ -195,6 +197,112 @@ describe('the name of a shape', () => {
     const dialog = nameOf('box', 'dialog')
     act(() => dialog.querySelector('textarea')!.focus())
     expect(hint(dialog)).toBe(LABEL_KEYS_CLOSING)
+  })
+
+  it('has the row "State" under it in the right bar alone: the dialog keeps its head', () => {
+    expect(labels(nameOf('box', 'dialog'))).toEqual(['Kind', 'Name'])
+    expect(labels(nameOf('text', 'dialog'))).toEqual(['Kind', 'Text'])
+  })
+})
+
+describe('the state of a shape', () => {
+  /** The right bar with those shapes selected and every fold open. */
+  function barFor(...ids: ID[]): HTMLElement {
+    const host = mount(<Inspector />)
+    select(ids)
+    openEveryFold()
+    return host
+  }
+  /** A state laid from outside the panel, as an agent lays one. */
+  const lay = (id: ID, state: string) => act(() => useDoc.getState().updateNodes([id], { state }))
+  const states = (...ids: ID[]) => ids.map((id) => doc().nodes[id].state)
+  /** What a screen reader calls a control that a row names. */
+  const named = (control: Element) => document.getElementById(control.getAttribute('aria-labelledby') ?? '')?.textContent
+  const field = (host: Element) => [...host.querySelectorAll<HTMLInputElement>('input[type="text"]')].find((input) => named(input) === STATE_ROW)!
+  const button = (host: Element) => host.querySelector<HTMLButtonElement>(`button[aria-label="${READY_STATES_BUTTON}"]`)!
+  const rows = () => [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')]
+  const wordOf = (row: Element) => row.querySelector('.k-menu__label')?.textContent
+  /** The rows of the list, each with whether it is ticked; the list is left closed. */
+  function offered(host: Element): Array<[string | null | undefined, boolean]> {
+    click(button(host))
+    const said = rows().map((row): [string | null | undefined, boolean] => [wordOf(row), row.getAttribute('aria-checked') === 'true'])
+    click(button(host))
+    return said
+  }
+  const ticked = (host: Element) => offered(host).filter(([, on]) => on).map(([word]) => word)
+  function press(host: Element, word: string): void {
+    click(button(host))
+    click(rows().find((row) => wordOf(row) === word)!)
+  }
+
+  it('shows the state to the letter, "None" in an empty field where no shape has one and "Mixed" where the shapes differ, and a state that arrives shows at once', () => {
+    const host = barFor(SOLO, SLOT)
+    expect([field(host).value, field(host).placeholder]).toEqual(['', NO_STATE])
+    lay(SOLO, 'In review')
+    expect([field(host).value, field(host).placeholder]).toEqual(['', STATES_DIFFER])
+    lay(SLOT, 'in review')
+    expect([field(host).value, field(host).placeholder]).toEqual(['', STATES_DIFFER])
+    lay(SLOT, 'In review')
+    expect(field(host).value).toBe('In review')
+  })
+
+  it('is a text field named "State" and a button named "Ready states" that opens a menu of six rows, each saying whether it is ticked', () => {
+    const host = barFor(SOLO)
+    expect(named(field(host))).toBe(STATE_ROW)
+    expect(button(host).getAttribute('aria-haspopup')).toBe('menu')
+    expect(offered(host)).toEqual([[NO_STATE, true], ...READY_STATES.map((word) => [word, false])])
+  })
+
+  it('keeps a word typed with Enter, and nothing more on leaving, as one undo step for every selected shape; an emptied field and the typed word "None" take the state off', () => {
+    const host = barFor(SOLO, SLOT)
+    const steps = undoSteps()
+    enter(field(host), ' In review ')
+    leave(field(host))
+    expect(states(SOLO, SLOT)).toEqual(['In review', 'In review'])
+    expect(field(host).value).toBe('In review')
+    expect(undoSteps()).toBe(steps + 1)
+    type(field(host), '')
+    leave(field(host))
+    expect(Object.keys(doc().nodes[SOLO])).not.toContain('state')
+    expect(undoSteps()).toBe(steps + 2)
+    enter(field(host), 'built')
+    enter(field(host), NO_STATE.toLowerCase())
+    expect(states(SOLO, SLOT)).toEqual([undefined, undefined])
+    expect([field(host).value, field(host).placeholder]).toEqual(['', NO_STATE])
+    expect(undoSteps()).toBe(steps + 4)
+  })
+
+  it('ticks the row that every selected shape says, in any capitals, and no row where they say a word of their own; a press on a row writes its word in one undo step, and the ticked row pressed again files none', () => {
+    const host = barFor(SOLO, SLOT)
+    lay(SOLO, 'Tested')
+    lay(SLOT, 'tested')
+    expect(ticked(host)).toEqual(['tested'])
+    lay(SLOT, 'my own')
+    expect(ticked(host)).toEqual([])
+    const steps = undoSteps()
+    press(host, 'closed')
+    expect(states(SOLO, SLOT)).toEqual(['closed', 'closed'])
+    expect(field(host).value).toBe('closed')
+    expect(ticked(host)).toEqual(['closed'])
+    press(host, 'closed')
+    expect(undoSteps()).toBe(steps + 1)
+    act(() => useDoc.getState().undo())
+    expect(states(SOLO, SLOT)).toEqual(['Tested', 'my own'])
+    press(host, NO_STATE)
+    expect(states(SOLO, SLOT)).toEqual([undefined, undefined])
+    expect(ticked(host)).toEqual([NO_STATE])
+    press(host, NO_STATE)
+    expect(undoSteps()).toBe(steps + 1)
+  })
+
+  it('takes as many characters as a state can be and no more, and says so under the row once that many are in', () => {
+    const host = barFor(SOLO)
+    const saidUnder = () => document.getElementById(field(host).getAttribute('aria-describedby') ?? '')?.textContent
+    expect(field(host).maxLength).toBe(STATE_MAX_LENGTH)
+    type(field(host), 'x'.repeat(STATE_MAX_LENGTH - 1))
+    expect(saidUnder()).toBeUndefined()
+    type(field(host), 'x'.repeat(STATE_MAX_LENGTH))
+    expect(saidUnder()).toBe(stateFull(STATE_MAX_LENGTH))
   })
 })
 

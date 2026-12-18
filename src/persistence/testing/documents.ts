@@ -496,6 +496,8 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
     showShadows: true,
     gridSize: 10,
     snapToGrid: false,
+    gridColor: '#3d6dff',
+    gridStyle: 'dots',
     labelMode: 'billboard',
     shapeTheme: 'fixture-theme',
     dimLevel: 0.4,
@@ -1614,8 +1616,10 @@ export function problems(doc: ArchDocument): string[] {
 
   content(doc, '')
 
-  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver'], true)) {
+  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['gridColor', 'gridStyle', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver'], true)) {
     const s = doc.settings
+    if ('gridColor' in s) check(hex(s.gridColor), 'the colour of the grid')
+    if ('gridStyle' in s) check(typeof s.gridStyle === 'string' && THEME_ID.test(s.gridStyle) && !(s.gridStyle in Object.prototype), 'the style of the grid')
     if ('dimLevel' in s) check(num(s.dimLevel, 0.1, 0.9), 'the level of the step back')
     if ('connectorFontSize' in s) check(num(s.connectorFontSize, 1, 1000), 'the size of the text on connectors')
     if ('shapeFontSize' in s) check(typeof s.shapeFontSize === 'number' && asTextSizeField(s.shapeFontSize) === s.shapeFontSize, 'the size of the text on shapes, as the field of that size writes it')

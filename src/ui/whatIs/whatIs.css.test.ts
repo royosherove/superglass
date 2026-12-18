@@ -45,6 +45,10 @@ describe('the sheet of the card that says what a shape is', () => {
     expect(declarations(CSS, '.whatis').get('cursor')).toBeUndefined()
   })
 
+  it('breaks a state with no blank in it at the card’s edge: the line of a state widens no card past its bound', () => {
+    expect(declarations(CSS, '.whatis__state').get('overflow-wrap')).toBe('anywhere')
+  })
+
   it('lights a link under the pointer and not the row: a click there follows the link and does not go in', () => {
     expect(declarations(CSS, '.whatis a:hover').get('background')).toBe('var(--bg-hover)')
   })

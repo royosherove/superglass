@@ -13,9 +13,9 @@ import { PLAY_KEY } from '../../../factory/words/playKey'
 import { factoryOf, isTour, kindsOf, scenariosOf } from '../../../model/factory'
 import { isHexColor } from '../../../model/colors'
 import { newId } from '../../../model/ids'
-import { shapeIn } from '../../../model/neighbours'
+import { connectorIn, shapeIn } from '../../../model/neighbours'
 import { emptyName, lookWritten } from '../../../model/shapeDiffers'
-import type { ID, NodeRef, Scenario, ScenarioStart, ScenarioStep, StepLook, WorkKindId } from '../../../model/types'
+import type { ID, NodeRef, Scenario, ScenarioStart, ScenarioStep, StepLight, StepLook, WorkKindId } from '../../../model/types'
 import { cleanText, FACTORY_LIMITS, LIMITS } from '../../../model/validate'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
@@ -556,6 +556,7 @@ const NO_OTHER_WAY = 'No other story starts with the same steps as this one'
 const ALL_CAN_HAPPEN = 'Every step of this story can happen'
 const NO_LEAD = 'A tour has no lead: nothing travels in it'
 const ONE_SHAPE = 'Select one shape first'
+const SHAPE_OR_CONNECTOR = 'Select a shape or a connector first'
 
 const always = (): undefined => undefined
 const nothingToRun = (): string | undefined => (somethingToRun() ? undefined : NOTHING_TO_RUN)
@@ -651,7 +652,7 @@ function cannotFold(): string | undefined {
 
 /**
  * Why each command of the view cannot run now; undefined when it can. The eighteen of the specification's 9.7,
- * in its order, then the eight the view keeps, by what comes after `story.` in their ids.
+ * in its order, then the nine the view keeps, by what comes after `story.` in their ids.
  */
 const REASONS: Record<string, () => string | undefined> = {
   // On a scenario with no steps the path is kept first: then whatever stops that stops this.
@@ -690,6 +691,7 @@ const REASONS: Record<string, () => string | undefined> = {
   camera: always,
   export: nothingToRun,
   look: () => noOwnStep() ?? (selectedShape() === undefined ? ONE_SHAPE : undefined),
+  lights: () => noOwnStep() ?? (selectedLights().length === 0 ? SHAPE_OR_CONNECTOR : undefined),
 
   // `otherWay(-1)` asks under this name; no command has it.
   previousWay: noOtherWay,
@@ -1318,6 +1320,78 @@ export function editLook(): void {
 /** Brings the shapes selected in the diagram on the stage onto the stage with the step in hand; with nothing selected, nothing. */
 export function showSelection(): void {
   setShows(useUI.getState().selection.nodeIds.map(shapeOnStage))
+}
+
+/* ------------------------------------------------------- what else a step lights */
+
+/** The lights that a step holds; none where it holds no list. */
+const lightsHeld = (step: ScenarioStep): readonly StepLight[] => (Array.isArray(step.lights) ? step.lights : [])
+
+/**
+ * What is selected of the diagram on the stage, as a step names a light: the shapes and then the connectors
+ * that this diagram holds, each once, in the order selected. An id that the diagram does not hold is passed over.
+ */
+function selectedLights(): StepLight[] {
+  const { nodes, edges, openDiagramId } = useDoc.getState().doc
+  const { nodeIds, edgeIds } = useUI.getState().selection
+  const inDiagram = openDiagramId ? { diagram: openDiagramId } : {}
+  const shapes = [...new Set(nodeIds)].filter((id) => shapeIn(nodes, id)).map((node): StepLight => ({ node, ...inDiagram }))
+  const connectors = [...new Set(edgeIds)].filter((id) => connectorIn(edges, id)).map((edge): StepLight => ({ edge, ...inDiagram }))
+  return [...shapes, ...connectors]
+}
+
+/** How many lights the steps of the document's own scenarios hold. */
+function lightsInAll(): number {
+  return scenariosOf(useDoc.getState().doc).reduce((sum, scenario) => sum + scenario.steps.reduce((held, step) => held + lightsHeld(step).length, 0), 0)
+}
+
+/**
+ * Writes what the step in hand lights beside the work (`ScenarioStep.lights`): `change` is given the lights
+ * that the step holds and returns those it is to hold; a list with no entry takes the field away. One undo
+ * step, and none where nothing changes. The drawing is not written and the run is not worked out again: a
+ * light moves no work. A list that would pass what a step or a drawing may hold is not written, and one
+ * sentence says so: nothing is cut.
+ */
+function layLights(change: (held: readonly StepLight[]) => readonly StepLight[]): void {
+  const here = stepOnStage()
+  if (!here) return
+  const held = lightsHeld(here.step)
+  const lights = change(held)
+  if (lights.length > held.length) {
+    const past =
+      lights.length > FACTORY_LIMITS.lights
+        ? `A step lights ${FACTORY_LIMITS.lights} shapes and connectors at most.`
+        : lightsInAll() - held.length + lights.length > FACTORY_LIMITS.lightsInAll
+          ? `A drawing holds ${FACTORY_LIMITS.lightsInAll.toLocaleString('en-US')} lights at most.`
+          : undefined
+    if (past !== undefined) return say(past)
+  }
+  if (JSON.stringify(lights) === JSON.stringify(held)) return
+  const changed = edit((scenario) =>
+    withStep(scenario, here.step.id, (step) => {
+      if (lights.length > 0) return { ...step, lights: [...lights] }
+      const { lights: _lights, ...rest } = step
+      return rest
+    }),
+  )
+  if (changed) settle()
+}
+
+/**
+ * Lights what is selected in the diagram on the stage at the step in hand, and at no other step: the selection
+ * becomes the lights of that diagram, after the lights of other diagrams that the step holds, which stay as
+ * they are. Shows the Story tab; a story that plays goes on. With nothing selected, nothing: no light is taken off.
+ */
+export function lightSelection(): void {
+  if (refused('lights')) return
+  showTab()
+  const open = useDoc.getState().doc.openDiagramId ?? null
+  layLights((held) => [...held.filter((light) => (light.diagram ?? null) !== open), ...selectedLights()])
+}
+
+/** Takes every light off the step in hand, of whichever diagram. One undo step. */
+export function lightsOff(): void {
+  layLights(() => [])
 }
 
 /**

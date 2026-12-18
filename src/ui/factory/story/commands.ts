@@ -4,12 +4,12 @@ import * as actions from './actions'
 import { runBeats, useStory } from './store'
 
 /**
- * The Story view's own commands: twenty-six, in the order the Factory menu's Story submenu, the palette and
+ * The Story view's own commands: twenty-seven, in the order the Factory menu's Story submenu, the palette and
  * the cheat sheet list them. First the eighteen of the specification's table (docs/design/ai-factory-spec.md,
- * 9.7), in its order and with its titles; after them the eight the view has beyond that table and keeps
- * (recording by clicking, the route, other ways, the directed camera, the export, how a shape looks). Each runs
- * one function of actions.ts and nothing else; whether it can run, and the sentence it shows when it cannot,
- * are that file's `can` and `whyNot`.
+ * 9.7), in its order and with its titles; after them the nine the view has beyond that table and keeps
+ * (recording by clicking, the route, other ways, the directed camera, the export, how a shape looks, what else a
+ * step lights). Each runs one function of actions.ts and nothing else; whether it can run, and the sentence it
+ * shows when it cannot, are that file's `can` and `whyNot`.
  *
  * `registerViewCommands` makes every one of them run only while Story is open in AI factory, and refuses a
  * chord outside the six a view may use. Five are bound here, each to what the grammar of the keys gives that
@@ -51,6 +51,9 @@ export const CAMERA_TITLE = 'Zoom in on each step'
 
 /** The title of `story.look`, and the words of its button on a step of Story's tab while no one shape is selected (./StepLooks.tsx). */
 export const LOOK_TITLE = 'Change how the selected shape looks from this step on'
+
+/** The title of `story.lights`, and the words of its button on a step of Story's tab (./StepLights.tsx). */
+export const LIGHTS_TITLE = 'Light the selection at this step'
 
 const settings = () => useStory.getState().settings
 
@@ -184,7 +187,7 @@ const TABLE: readonly Row[] = [
 ]
 
 /**
- * The eight the view keeps beyond that table (nothing that works is taken out). Two had a
+ * The nine the view keeps beyond that table (nothing that works is taken out). Two had a
  * chord the grammar gives to something else and are in the palette and the menu only: Record steps (Shift+6
  * adds the next step) and the route (Shift+Y goes to the next step that cannot happen). "Take the other way"
  * keeps Shift+9, the next in this view's list.
@@ -251,6 +254,13 @@ const KEPT: readonly Row[] = [
     keywords: 'rename recolour colour color fill name label state wears look',
     hint: 'A name or a fill colour, in the Story tab. The drawing stays as you drew it',
     run: () => actions.editLook(),
+  },
+  {
+    id: 'story.lights',
+    title: LIGHTS_TITLE,
+    keywords: 'lit highlight glow also meanwhile beside takes part second actor connector arrow shape',
+    hint: 'Beside what the work touches. The work stays where it is',
+    run: () => actions.lightSelection(),
   },
 ]
 

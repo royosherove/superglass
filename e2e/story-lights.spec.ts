@@ -21,6 +21,8 @@ const NEXT = 's_told_3'
 const LIT = { shape: 'n_main', connector: 'e_ci_to_reviewer_agent' }
 /** The hop of the step with its two ends, and a shape that neither the hop nor the lights name: an end of the lit connector, which the connector does not light. */
 const HOP = { connector: 'e_agent_to_checkpoint', ends: ['n_agent', 'n_checkpoint'], other: 'n_ci' }
+/** The title of the command that lights the selection at the step in hand, and the words of its button in the Story tab. */
+const LIGHTS_TITLE = 'Light the selection at this step'
 const LIGHTS = {
   [STEP]: [{ node: LIT.shape }, { edge: LIT.connector }],
   [NEXT]: [{ node: LIT.shape }, { node: LIT.shape }],
@@ -245,6 +247,107 @@ for (const [ui, query] of [
     expect(await camera()).toBe(stood)
     await showLayer(true)
     await expect.poll(lights).toEqual({ first: GLOWS, far: GLOWS, hop: 0 })
+    expect(errors).toEqual([])
+  })
+
+  test(`a person lights the selected shape and connector at the step in hand and takes the lights off again: each is one Undo, the stage follows at once, the work does not move and the run is not made anew (the ${ui} UI)`, async ({ page }) => {
+    // The shape that the pointer clicks: at the step it stands in the picture, under nothing else and far from the hop. The lit shape of the cases above stands outside the picture until a step lights it.
+    const CLICKED = 'n_pull_request'
+    const clickedIsFull = () => page.evaluate((id) => (window.__app.factory.stage as Stage).stationLook(id).emphasis === 1, CLICKED)
+    const errors = await openApp(page, `sample=ticket-to-pull-request&view=story&mode=2d${query}`)
+    await page.waitForFunction(() => !!window.__app.factory?.useRun)
+    const { stops, names } = await page.evaluate(
+      ({ story, lit, clicked }) => {
+        const app = window.__app
+        app.useUI.getState().setScenario(story)
+        const { doc } = app.useDoc.getState()
+        const told = doc.factory.scenarios.find((scenario: { id: string }) => scenario.id === story) as { steps: Array<{ id: string; say: string; hops: unknown[] }> }
+        const name = (id: string) => doc.nodes[id].label as string
+        return {
+          // A step with no caption of its own is told with the one before.
+          stops: told.steps.filter((one) => !(one.hops.length > 0 && one.say.trim() === '')).map((one) => one.id),
+          names: { clicked: name(clicked), shape: name(lit.shape), connector: `${name('n_ci')} to ${name('n_reviewer_agent')}` },
+        }
+      },
+      { story: STORY, lit: LIT, clicked: CLICKED },
+    )
+    await expect.poll(() => page.evaluate(() => window.__app.factory.openScenario().id)).toBe(STORY)
+    const [step, next] = [stops.indexOf(STEP), stops.indexOf(NEXT)]
+    const group = page.getByRole('group', { name: 'Also lit at this step' })
+    const line = group.locator('.story-lights__names')
+    const light = group.getByRole('button', { name: LIGHTS_TITLE })
+    const off = group.getByRole('button', { name: 'Take the lights off' })
+    /** The press that lights the selection: the button of the tab; the simple UI shows the Story tab when the command asks for it, so by the list of commands. */
+    const press = async () => {
+      if (ui === 'classic') return light.click()
+      await page.keyboard.press('ControlOrMeta+k')
+      await expect(page.getByRole('combobox', { name: 'Find a command' })).toBeFocused()
+      await page.keyboard.type(LIGHTS_TITLE)
+      await page.keyboard.press('Enter')
+    }
+
+    // Told with the key to the step, which lights nothing yet: the hop and its two ends, and nothing else.
+    await page.locator('[data-testid="stage"]').click({ position: { x: 8, y: 300 } })
+    for (let index = 0; index <= step; index++) {
+      await page.keyboard.press("'")
+      await at(page, index)
+    }
+    await expect.poll(() => full(page)).toEqual({ shape: false, connector: false, hop: true, other: false })
+    const tiles = await arrived(page)
+    const edits = await undo(page)
+    await page.evaluate(() => {
+      ;(window as unknown as { runBefore: unknown }).runBefore = window.__app.factory.useRun.getState().run
+    })
+
+    // A click on the shape selects it; the press lights it at once, and nothing else.
+    const point = await shapeOnPage(page, CLICKED)
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y) === window.__app.bridge.root!.gl.domElement, point)).toBe(true)
+    expect(await clickedIsFull()).toBe(false)
+    await page.mouse.click(point.x, point.y)
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([CLICKED])
+    await press()
+    await expect.poll(clickedIsFull).toBe(true)
+    await expect.poll(() => full(page)).toEqual({ shape: false, connector: false, hop: true, other: false })
+    await expect(line).toHaveText(names.clicked)
+    expect(await undo(page)).toBe(edits + 1)
+    expect(await work(page)).toBe(tiles)
+    expect(await sameRun(page)).toBe(true)
+
+    // A shape outside the picture and a connector join the selection through the store of the page (a thin line is no steady target of a pointer): the second press lights all three.
+    await page.evaluate(({ clicked, lit }) => window.__app.useUI.getState().select({ nodeIds: [clicked, lit.shape], edgeIds: [lit.connector] }), { clicked: CLICKED, lit: LIT })
+    await press()
+    await expect.poll(() => full(page)).toEqual({ shape: true, connector: true, hop: true, other: false })
+    expect(await clickedIsFull()).toBe(true)
+    await expect(line).toHaveText(`${names.clicked}, ${names.shape}, ${names.connector}`)
+    expect(await undo(page)).toBe(edits + 2)
+    expect(await work(page)).toBe(tiles)
+
+    // The step after it lights none of them: the lights are of the one step.
+    await page.keyboard.press("'")
+    await at(page, next)
+    await expect.poll(() => full(page)).toMatchObject({ shape: false, connector: false })
+    await expect.poll(clickedIsFull).toBe(false)
+    await expect(line).toHaveText('nothing')
+    await expect(off).toHaveCount(0)
+
+    // Back at the step, the second button takes them all off: the hop alone is lit, and the button is gone.
+    await page.keyboard.press(';')
+    await at(page, step)
+    await expect.poll(() => full(page)).toEqual({ shape: true, connector: true, hop: true, other: false })
+    await off.click()
+    await expect.poll(() => full(page)).toEqual({ shape: false, connector: false, hop: true, other: false })
+    await expect.poll(clickedIsFull).toBe(false)
+    await expect(line).toHaveText('nothing')
+    await expect(off).toHaveCount(0)
+    expect(await undo(page)).toBe(edits + 3)
+
+    // The key of Undo brings the lights back, on the stage and in the line; the run is still the one that stood.
+    await page.locator('[data-testid="stage"]').click({ position: { x: 8, y: 300 } })
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => full(page)).toEqual({ shape: true, connector: true, hop: true, other: false })
+    expect(await clickedIsFull()).toBe(true)
+    await expect(line).toHaveText(`${names.clicked}, ${names.shape}, ${names.connector}`)
+    expect(await sameRun(page)).toBe(true)
     expect(errors).toEqual([])
   })
 }

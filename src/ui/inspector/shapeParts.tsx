@@ -20,7 +20,8 @@ import { Geometry, Placement, ShapeColours, ShapeIdentity } from './shapeBodies'
  * of this list: each asks it which parts are there for the selected shapes, what each is called and what its
  * fields are, and draws its own frame round them (sections that fold; tabs), each part's fields through `PartBody`
  * (PartBody.tsx). So a field that is added to a part, or a part that is added here, is in both views or in
- * neither (shapeParts.test.tsx holds the two equal).
+ * neither (shapeParts.test.tsx holds the two equal), but for the row "State" under the name, which the right bar
+ * alone has.
  */
 
 /** What both views know of the selection the parts are about. */

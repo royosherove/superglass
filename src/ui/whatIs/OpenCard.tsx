@@ -17,7 +17,7 @@ import { LineSays } from '../lineCard/LineSays'
 import { LineEnds } from '../neighbours/LineEnds'
 import { NeighbourMap } from '../neighbours/NeighbourMap'
 import { staysAt } from '../neighbours/stays'
-import { headOf, itemName } from './facts'
+import { headOf, itemName, stateSaid } from './facts'
 import { InsideRow } from './InsideRow'
 import { cardSizes, labelOnScreen, shapeOnScreen, stageOnScreen } from './onStage'
 import { closeCard, useOpenCard } from './open'
@@ -141,6 +141,7 @@ function Opened({ item, name, by, close, onSize }: { item: WhatIsItem; name: str
   const presenting = useUI((s) => s.presenting)
   const head = shape ? headOf(shape) : { name, kind: '', sentence: '' }
   const product = productOf(shape)
+  const state = shape ? stateSaid(shape) : ''
   // In front of a room every card is the pointer's, whoever opened this one.
   const hand = presenting ? 'pointer' : by
   // A right click on it closes it and is the stage's at that point (its menu; the next slide in front of a
@@ -153,6 +154,7 @@ function Opened({ item, name, by, close, onSize }: { item: WhatIsItem; name: str
       <strong className="whatis__name">{head.name}</strong>
       {head.kind !== '' && <span className="whatis__kind">{head.kind}</span>}
       {product ? <ProductSays product={product} /> : head.sentence !== '' && <span className="whatis__sentence">{head.sentence}</span>}
+      {state !== '' && <span className="whatis__state">{state}</span>}
       {'connector' in item && <LineSays connector={item.connector} />}
       <AllWords shows={shows} keyboard={presenting ? 'none' : hand === 'pointer' ? 'starts' : 'stops'} />
       <DecisionsWhole item={item} />

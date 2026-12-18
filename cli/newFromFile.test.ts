@@ -8,7 +8,8 @@ import { arrow, box, drawn, file as pages, page } from '../src/drawio/testing/fi
 import { drawio } from '../src/import/drawio/format'
 import type { ImportSample } from '../src/import/format'
 import { FORMATS } from '../src/import/formats'
-import { readsSaid } from '../src/import/door'
+import { sample as markdownSample } from '../src/import/markdown/testing/sample'
+import { opensAPath, readsSaid } from '../src/import/door'
 import { chart, CHART_BYTES, CHART_REFUSALS, chartImporter, chartOf } from '../src/import/testing/chart'
 import { parseDocument } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
@@ -36,7 +37,9 @@ beforeEach(() => {
 })
 
 const FOUND = import.meta.glob<{ sample: ImportSample }>('../src/import/*/testing/sample.ts', { eager: true })
-const SAMPLES = FORMATS.map((row) => ({ row, sample: FOUND[`../src/import/${row.word}/testing/sample.ts`].sample }))
+/** The rows whose files the command reads: a row with an ending of its own. */
+const READ = FORMATS.filter(opensAPath)
+const SAMPLES = READ.map((row) => ({ row, sample: FOUND[`../src/import/${row.word}/testing/sample.ts`].sample }))
 
 const folders: string[] = []
 afterAll(async () => {
@@ -90,7 +93,7 @@ const shapesOf = async (workspace: string, id: string): Promise<string[]> => Obj
 
 describe('superglass new --from: every format of the list, by its own sample', () => {
   it('finds a sample for every row of the list', () => {
-    expect(SAMPLES.map(({ sample }) => sample !== undefined)).toEqual(FORMATS.map(() => true))
+    expect(SAMPLES.map(({ sample }) => sample !== undefined)).toEqual(READ.map(() => true))
   })
 
   it.each(SAMPLES)('$row.name: makes a diagram of the sample with its counts, says that the file was not changed, and says no word of the file', async ({ row, sample }) => {
@@ -204,6 +207,14 @@ describe('superglass new --from: a file of which nothing is made', () => {
       if (name === 'notes.txt') expect(err).toBe(sentence(`“notes.txt” is not a file that ${NAME.display} makes a diagram from, so nothing was made: ${reads}.`))
     }
     expect(chartRead).not.toHaveBeenCalled()
+  })
+
+  it('a Markdown file with a diagram in a fenced block is no file that the command reads, under either ending, and the sentence names no Markdown (exit 4)', async () => {
+    const reads = `${NAME.display} reads ${readsSaid()}`
+    expect(reads).not.toContain('Markdown')
+    for (const name of ['README.md', 'plan.markdown']) {
+      expect(await refused(await fileOf(markdownSample.bytes, name))).toEqual([EXIT.refused, sentence(`“${name}” is not a file that ${NAME.display} makes a diagram from, so nothing was made: ${reads}.`)])
+    }
   })
 
   it('a path with no file and a folder are refused in the sentences of every file that is read (exit 3)', async () => {
@@ -340,10 +351,10 @@ describe('superglass new --help: --from among what a diagram is made from', () =
     expect(help).toContain(`${NAME.command} new --from ./plan.drawio`)
   })
 
-  it('docs/cli.md and the reference of the skill name the option, and the page every format of the list with what its files end in', async () => {
+  it('docs/cli.md and the reference of the skill name the option, and the page every format that the command reads with what its files end in', async () => {
     const page = async (file: string): Promise<string> => (await readFile(new URL(`../${file}`, import.meta.url), 'utf8')).replace(/\s+/g, ' ')
     const row = (await page('docs/cli.md')).split('| `superglass new [<name>] --from <file> [--dry-run]` |')[1]?.split(' | ')[0] ?? ''
-    for (const { name, endings } of FORMATS) expect(row).toContain(`${name} files (${endings.map((ending) => `\`${ending}\``).join(', ')})`)
+    for (const { name, endings } of READ) expect(row).toContain(`${name} files (${endings.map((ending) => `\`${ending}\``).join(', ')})`)
     expect(row).toContain('told from its first bytes')
     expect(await page('docs/cli.md')).toContain('| `new --from …` | `{ from, format, parts, partsNotRead, leftOut, made }`')
     expect(await page('skills/superglass/reference.md')).toContain('`new --from <file>` makes a new diagram from a file of another diagram tool')

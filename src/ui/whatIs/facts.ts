@@ -1,7 +1,9 @@
 import { rowName } from '../../drop/words'
 import { explanationOf } from '../../model/explanation'
 import { decidedAbout } from '../decisions/card'
+import { cutTo, oneLine } from '../../model/line'
 import { connectorIn, joinedBy, shapeIn } from '../../model/neighbours'
+import { STATE_MAX_LENGTH, stateOf } from '../../model/shapeState'
 import { fromLibrary, kindName, kindSentence, namesItsKind } from '../../model/shapeWords'
 import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../model/types'
 import { waitSource } from '../../scene/factory/waitSource'
@@ -16,6 +18,7 @@ import { inBreakMarkReach } from '../runWatch/follow'
 import { shapeName } from '../wrap/words'
 import { handsNow } from './hands'
 import { useOpenCard } from './open'
+import { STATE } from './stateWords'
 import type { WhatIsFacts, WhatIsItem } from './when'
 
 /*
@@ -75,6 +78,16 @@ export function headOf(shape: NodeItem): { name: string; kind: string; sentence:
   const name = rowName(shape.label, kind)
   const made = fromLibrary(shape)
   return { name, kind: made && !namesItsKind(name, shape) ? kind : '', sentence: made ? kindSentence(shape) : '' }
+}
+
+/**
+ * What the card says of the state of a shape, in both interfaces: "State: planned", the state as one line and
+ * no longer than a drawing keeps a state. '' for a shape with no state, and for a state that says nothing.
+ * The state is the text of whoever wrote the drawing: the card writes it as text.
+ */
+export function stateSaid(shape: NodeItem): string {
+  const state = shape.state === undefined ? undefined : stateOf(cutTo(oneLine(shape.state), STATE_MAX_LENGTH))
+  return state === undefined ? '' : `${STATE}: ${state}`
 }
 
 /**

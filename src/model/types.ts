@@ -348,6 +348,7 @@ export interface Layer {
 }
 
 export type LabelMode = 'flat' | 'billboard'
+export type GridStyle = 'lines' | 'dots'
 
 export interface SimSettings {
   /** Global time multiplier for the data-flow simulation. */
@@ -372,6 +373,10 @@ export interface DocSettings {
   /** Grid cell size, also the snapping increment. */
   gridSize: number
   snapToGrid: boolean
+  /** The colour of the grid. Absent: the ink reckoned from the canvas colour. */
+  gridColor?: Color
+  /** How the grid is drawn: a word of `GRID_STYLES` (src/model/choices.ts); any other word is kept and draws lines. Absent: lines. */
+  gridStyle?: string
   /** flat: labels lie on the top face; billboard: labels float above the node and face the camera. */
   labelMode: LabelMode
   /**

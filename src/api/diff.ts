@@ -18,13 +18,15 @@ import type { Phased } from '../model/phases'
 import { reversedEdge } from '../model/reverse'
 import { shapeTextSize, withShapeTextSize } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
-import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, NodeStyle, EdgeStyle, Phase, Scenario, WhatIf } from '../model/types'
+import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, NodeStyle, EdgeStyle, Phase, Sankey, Scenario, WhatIf } from '../model/types'
 import { markSaid } from '../workMark/words'
 import { decisionOutline } from './decisions'
 import { show } from './fields'
 import { homeLoopChangedLine, homeLoopListedChange, homeLoopsCounted } from './homeLoopSaid'
 import { quotedWhole, sayShapeInside } from './labelSaid'
 import { farEndSaid } from './loopSaid'
+import { amountChanged, bandListed, bandsCounted, laidAnew, nowBand, nowPlain, sankeyAdded, sankeyRemoved, sankeysSaid, turnedCounted } from './sankeyRead'
+import type { SankeysSaid } from './sankeyRead'
 
 /**
  * What changed between two versions of a document, in plain lines a language model (or a person) can read:
@@ -50,6 +52,14 @@ import { farEndSaid } from './loopSaid'
  *   kept a run as "Before the second reviewer"
  *   changed the run properties of n3 "Reviewer": workers 6, takes 300
  *   changed the run properties of connector e1 (n1 "Ticket" to n2 "Coding agent"): times 5
+ *
+ * And what changed of a Sankey (./sankeyRead.ts): an amount with what it was, a band that is new or gone as a
+ * band, a new Sankey by its line. Where the layout then put its bars and bands is one line, not one for each:
+ *
+ *   changed the amount of band e1 (n1 "Salary" to n2 "Budget") from $80 to $90
+ *   added band e9 from n2 "Budget" to n10 "Pets", $4, to the Sankey sk1
+ *   band e8 (n2 "Budget" to n9 "Spending") of the Sankey sk1 is a plain connector now
+ *   laid out the Sankey sk1 anew: its bars and bands stand where the amounts put them
  *
  * Pure. The two documents may be in any open state (a sub-diagram open or not): both are read in their
  * root-open form, so opening or closing a sub-diagram is not a change. A switch of shape theme is one line,
@@ -411,8 +421,10 @@ function styleLines<T>(changed: Array<{ item: T; to: unknown }>, word: string, n
   )
 }
 
-function shapeLines(before: DiagramContent, after: DiagramContent): string[] {
+function shapeLines(before: DiagramContent, after: DiagramContent, sankeys: SankeysCompared): string[] {
   const lines: string[] = []
+  // Where a bar of a Sankey stands and how long it is, the layout says: told once for the Sankey (`sankeyLines`).
+  const placedByHand = (p: { now: NodeItem }): boolean => sankeys.is.sankeyOfBar(p.now.id) === undefined
   const layerOf = (content: DiagramContent, id: ID) => quotedWhole(content.layers.find((l) => l.id === id)?.name ?? id)
   const added = Object.values(after.nodes).filter((n) => !before.nodes[n.id])
   const removed = Object.values(before.nodes).filter((n) => !after.nodes[n.id])
@@ -469,12 +481,12 @@ function shapeLines(before: DiagramContent, after: DiagramContent): string[] {
       },
     ),
     ...listed(
-      kept.filter((p) => !same(p.old.position.x, p.now.position.x) || !same(p.old.position.z, p.now.position.z)),
+      kept.filter((p) => placedByHand(p) && (!same(p.old.position.x, p.now.position.x) || !same(p.old.position.z, p.now.position.z))),
       (p) => `moved ${shapeName(p.now)} to ${number(p.now.position.x)},${number(p.now.position.z)}`,
       (all) => `moved ${all.length} shapes`,
     ),
     ...listed(
-      kept.filter((p) => !same(p.old.size.width, p.now.size.width) || !same(p.old.size.depth, p.now.size.depth) || !same(p.old.size.height, p.now.size.height)),
+      kept.filter((p) => placedByHand(p) && (!same(p.old.size.width, p.now.size.width) || !same(p.old.size.depth, p.now.size.depth) || !same(p.old.size.height, p.now.size.height))),
       (p) => `resized ${shapeName(p.now)} to ${number(p.now.size.width)}x${number(p.now.size.depth)}x${number(p.now.size.height)}`,
       (all) => `resized ${all.length} shapes`,
     ),
@@ -554,16 +566,18 @@ function wayLines(before: DiagramContent, after: DiagramContent, doc: ArchDocume
   return lines
 }
 
-function connectorLines(before: DiagramContent, after: DiagramContent, doc?: ArchDocument): string[] {
+function connectorLines(before: DiagramContent, after: DiagramContent, sankeys: SankeysCompared, doc?: ArchDocument): string[] {
   const lines: string[] = []
   const end = (content: DiagramContent, id: ID) => (content.nodes[id] ? shapeName(content.nodes[id]) : id)
   const route = (content: DiagramContent, e: EdgeItem) => `${end(content, e.source.nodeId)} to ${farEndSaid(e, end(content, e.target.nodeId))}`
   const label = (e: EdgeItem) => (e.label.trim() ? ` ${quotedWhole(e.label)}` : '')
-  const added = Object.values(after.edges).filter((e) => !before.edges[e.id])
-  const removed = Object.values(before.edges).filter((e) => !after.edges[e.id])
+  const [newBands, added] = bandsApart(Object.values(after.edges).filter((e) => !before.edges[e.id]), sankeys.is)
+  const [goneBands, removed] = bandsApart(Object.values(before.edges).filter((e) => !after.edges[e.id]), sankeys.was)
   const kept = Object.values(after.edges)
     .filter((e) => before.edges[e.id])
     .map((e) => ({ old: before.edges[e.id], now: e }))
+  /** A band of a Sankey: which sides it attaches to, where, and its curve are the layout's (`sankeyLines`). */
+  const laidByHand = (p: (typeof kept)[number]): boolean => sankeys.is.sankeyOfBand(p.now.id) === undefined
   /** Turned round: its two shapes changed places. */
   const turned = (p: (typeof kept)[number]): boolean => p.old.source.nodeId !== p.old.target.nodeId && p.old.source.nodeId === p.now.target.nodeId && p.old.target.nodeId === p.now.source.nodeId
   /**
@@ -591,6 +605,40 @@ function connectorLines(before: DiagramContent, after: DiagramContent, doc?: Arc
       (e) => `removed connector ${e.id}${label(e)} (${route(before, e)})`,
       (all) => `removed ${all.length} connectors: ${names(all.map((e) => e.id), 8)}`,
       NAME_UP_TO,
+    ),
+    ...listed(
+      newBands,
+      ({ band, of }) => bandListed('added', band, route(after, band), of),
+      (all) => bandsCounted('added', all.length),
+    ),
+    ...listed(
+      goneBands,
+      ({ band, of }) => bandListed('removed', band, route(before, band), of),
+      (all) => bandsCounted('removed', all.length),
+    ),
+    ...listed(
+      kept.flatMap((p) => {
+        const [was, is] = [sankeys.was.sankeyOfBand(p.old.id), sankeys.is.sankeyOfBand(p.now.id)]
+        return was && is && !same(p.old.value, p.now.value) ? [{ band: p.now, was: p.old.value ?? 0, unit: is.unit }] : []
+      }),
+      ({ band, was, unit }) => amountChanged(band, route(after, band), was, unit),
+      (all) => bandsCounted('changed the amounts of', all.length),
+    ),
+    ...listed(
+      kept.flatMap((p) => {
+        const is = sankeys.is.sankeyOfBand(p.now.id)
+        return is && !sankeys.was.sankeyOfBand(p.old.id) ? [{ band: p.now, of: is }] : []
+      }),
+      ({ band, of }) => nowBand(band, route(after, band), of),
+      (all) => turnedCounted('bands', all.length),
+    ),
+    ...listed(
+      kept.flatMap((p) => {
+        const was = sankeys.was.sankeyOfBand(p.old.id)
+        return was && !sankeys.is.sankeyOfBand(p.now.id) ? [{ edge: p.now, of: was }] : []
+      }),
+      ({ edge, of }) => nowPlain(edge, route(after, edge), of),
+      (all) => turnedCounted('plain connectors', all.length),
     ),
     ...listed(
       kept.filter(turned),
@@ -631,13 +679,13 @@ function connectorLines(before: DiagramContent, after: DiagramContent, doc?: Arc
     ...listed(
       kept.filter((p) => {
         const was = from(p)
-        return was.source.side !== p.now.source.side || was.target.side !== p.now.target.side || !same(was.source.offset, p.now.source.offset) || !same(was.target.offset, p.now.target.offset)
+        return laidByHand(p) && (was.source.side !== p.now.source.side || was.target.side !== p.now.target.side || !same(was.source.offset, p.now.source.offset) || !same(was.target.offset, p.now.target.offset))
       }),
       (p) => `changed where connector ${p.now.id} attaches`,
       (all) => `changed where ${all.length} connectors attach`,
     ),
     ...listed(
-      kept.filter((p) => p.old.routing !== p.now.routing),
+      kept.filter((p) => laidByHand(p) && p.old.routing !== p.now.routing),
       (p) => `connector ${p.now.id} is now ${p.now.routing}`,
       (all) => {
         const alike = all.every((p) => p.now.routing === all[0].now.routing)
@@ -857,8 +905,50 @@ function homeLoopLines(before: DiagramContent, after: DiagramContent): string[] 
   ]
 }
 
+/** The Sankeys of one diagram as they were and as they are. */
+interface SankeysCompared {
+  was: SankeysSaid
+  is: SankeysSaid
+}
+
+/** The bands among some connectors of a diagram, each with its Sankey, and the plain connectors. */
+function bandsApart(edges: EdgeItem[], sankeys: SankeysSaid): [bands: Array<{ band: EdgeItem; of: Sankey }>, plain: EdgeItem[]] {
+  const bands: Array<{ band: EdgeItem; of: Sankey }> = []
+  const plain: EdgeItem[] = []
+  for (const edge of edges) {
+    const of = sankeys.sankeyOfBand(edge.id)
+    if (of) bands.push({ band: edge, of })
+    else plain.push(edge)
+  }
+  return [bands, plain]
+}
+
+/**
+ * The lines of the Sankeys of one diagram: one that is new by its line, one that is gone by its id, and one
+ * that stands in both whose layout put a bar or a band somewhere else: once, where the lists of the shapes and
+ * the connectors would say every bar moved and resized and every band attached anew.
+ */
+function sankeyLines(before: DiagramContent, { was, is }: SankeysCompared): string[] {
+  if (was.laid.length === 0 && is.laid.length === 0) return []
+  const then = new Map(was.laid.map((laid) => [laid.sankey.id, laid]))
+  const now = new Set(is.laid.map((laid) => laid.sankey.id))
+  const ends = (edge: EdgeItem): unknown => [edge.source.side, edge.source.offset, edge.target.side, edge.target.offset]
+  const laidElsewhere = is.laid.filter(
+    (laid) =>
+      then.has(laid.sankey.id) &&
+      (laid.bars.some((bar) => before.nodes[bar.id] && (!same(before.nodes[bar.id].position, bar.position) || !same(before.nodes[bar.id].size, bar.size))) ||
+        laid.bands.some((band) => before.edges[band.id] && !same(ends(before.edges[band.id]), ends(band)))),
+  )
+  return [
+    ...is.laid.flatMap((laid, at) => (then.has(laid.sankey.id) ? [] : [sankeyAdded(is.lines[at])])),
+    ...was.laid.flatMap((laid) => (now.has(laid.sankey.id) ? [] : [sankeyRemoved(laid.sankey.id)])),
+    ...laidElsewhere.map((laid) => laidAnew(laid.sankey.id)),
+  ]
+}
+
 function contentLines(before: DiagramContent, after: DiagramContent, doc?: ArchDocument): string[] {
-  return [...layerLines(before, after), ...shapeLines(before, after), ...connectorLines(before, after, doc), ...homeLoopLines(before, after), ...phaseMarkLines(before, after, doc), ...viewLines(before, after)]
+  const sankeys: SankeysCompared = { was: sankeysSaid(before), is: sankeysSaid(after) }
+  return [...layerLines(before, after), ...shapeLines(before, after, sankeys), ...connectorLines(before, after, sankeys, doc), ...sankeyLines(before, sankeys), ...homeLoopLines(before, after), ...phaseMarkLines(before, after, doc), ...viewLines(before, after)]
 }
 
 /**

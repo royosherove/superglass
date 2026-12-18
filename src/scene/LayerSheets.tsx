@@ -81,7 +81,7 @@ export function LayerSheets() {
   useSheetFit()
   // The boxes by the drawing as the stage draws it: under a later phase a sheet reaches under each shape where that phase has it.
   const rects = usePartOnStage(useShallow((drawn) => drawn.layers.map((l) => layerSheet(drawn, l.id))))
-  const { background, showLayerPlanes: showSheets, showGrid, showShadows, gridSize } = usePartOnStage((drawn) => drawn.settings)
+  const { background, showLayerPlanes: showSheets, showGrid, showShadows, gridSize, gridColor, gridStyle } = usePartOnStage((drawn) => drawn.settings)
   // The names of the layers stay without the sheets, unless a person switched that off in Settings.
   const showTabs = useNameTabsOnStage()
   const activeLayerId = useUI((s) => s.activeLayerId)
@@ -234,6 +234,8 @@ export function LayerSheets() {
             rect={(inHandOnGround && ground) || rects[activeIndex]}
             step={gridSize}
             background={background}
+            gridColor={gridColor}
+            gridStyle={gridStyle}
             elevation={activeElevation}
             floor={floor}
             hasSheet={active.visible && showSheets}
@@ -241,7 +243,7 @@ export function LayerSheets() {
         )}
       </group>
       {showGrid && lowest && ground && !inHandOnGround && !film && (
-        <GridPlane ground layerId={lowest.id} rect={ground} step={gridSize} background={background} elevation={groundHeight} floor={groundHeight} hasSheet={showSheets} />
+        <GridPlane ground layerId={lowest.id} rect={ground} step={gridSize} background={background} gridColor={gridColor} gridStyle={gridStyle} elevation={groundHeight} floor={groundHeight} hasSheet={showSheets} />
       )}
       <TravelMarks />
     </group>

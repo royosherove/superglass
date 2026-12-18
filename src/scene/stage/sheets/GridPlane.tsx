@@ -8,7 +8,7 @@ import { presenceOpacity } from '../../layerDive'
 import { stageView } from '../viewState'
 import { gridShader, gridUniforms } from './gridMaterial'
 import { noRaycast } from './noRaycast'
-import { gridColors } from './palette'
+import { gridColors, gridStyleOf } from './palette'
 
 /** How far under its layer's plane the grid lies, in world units: above the sheet, below everything else. */
 const GRID_DROP = 0.3
@@ -23,6 +23,9 @@ export interface GridPlaneProps {
   /** Grid step in world units. */
   step: number
   background: Color
+  /** The colour and the style that the drawing says for its grid, where it says them. */
+  gridColor?: Color
+  gridStyle?: string
   /** Height of its layer: where the grid lies in the 3D view. */
   elevation: number
   /** Height of the lowest visible layer: in the 2D view the grid lies under everything, like a whiteboard. */
@@ -44,21 +47,23 @@ export interface GridPlaneProps {
  * A grid of the stage: confined to `rect` in the 3D view, endless in the 2D view, and something in between while
  * the view is switching. It fades to a ghost with its layer when the camera dives through it.
  */
-export function GridPlane({ layerId, rect, step, background, elevation, floor, hasSheet, ground = false }: GridPlaneProps) {
+export function GridPlane({ layerId, rect, step, background, gridColor, gridStyle, elevation, floor, hasSheet, ground = false }: GridPlaneProps) {
   const mesh = useRef<THREE.Mesh>(null)
   const material = useRef<THREE.ShaderMaterial>(null)
   const shader = useMemo(() => gridShader(), [])
 
   useLayoutEffect(() => {
     if (!material.current) return
-    const colors = gridColors(background)
+    const colors = gridColors(background, gridColor)
+    const dots = gridStyleOf(gridStyle) === 'dots'
     const u = gridUniforms(material.current)
     u.uColor.value.set(colors.ink)
-    u.uMinor.value = colors.minor
-    u.uMajor.value = colors.major
+    u.uMinor.value = dots ? colors.dotMinor : colors.minor
+    u.uMajor.value = dots ? colors.dotMajor : colors.major
+    u.uDots.value = dots ? 1 : 0
     u.uStep.value = Math.max(step, 1)
     u.uRect.value.set(rect.minX, rect.minZ, rect.maxX, rect.maxZ)
-  }, [background, step, rect])
+  }, [background, gridColor, gridStyle, step, rect])
 
   useFrame(() => {
     const plane = mesh.current

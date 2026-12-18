@@ -17,6 +17,12 @@ export const LOOKS_AT_STEP = 'Shapes that look different at this step'
 export const LOOK_NAME = 'Name from this step on'
 export const LOOK_FILL = 'Fill from this step on'
 
+/** The line of the step in hand that names the shapes and connectors that the step lights beside the work (`ScenarioStep.lights`). */
+export const LIT_AT_STEP = 'Also lit at this step'
+
+/** The button of that line that takes every light off the step. */
+export const LIGHTS_OFF = 'Take the lights off'
+
 /** Said once where the step in hand or the selected shape changes while a name is still being typed there. */
 export const LOOK_NOT_KEPT = 'The name you were typing was not kept: the step or the shape changed.'
 

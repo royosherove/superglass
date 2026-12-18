@@ -16,9 +16,9 @@ export interface ImportFormat {
   endings: readonly string[]
   /** Whether an ending tells the format where the bytes tell nothing and the head is text. draw.io: false. */
   nameTells: boolean
-  /** Endings that tell the format too and are neither offered nor a gate: a file that the reader refuses in a sentence of its own (a Visio stencil, an Excalidraw library). */
+  /** Endings that tell the format too and are no gate, and that Open offers only where `alsoOffered` holds them: a file that the reader refuses in a sentence of its own (a Visio stencil, an Excalidraw library), or one that any folder holds (Markdown). */
   toldAlso?: readonly string[]
-  /** Endings that Open offers and that tell nothing. draw.io: ['.xml']. */
+  /** Endings that Open offers besides. They tell nothing unless `toldAlso` holds them too. draw.io: ['.xml']. */
   alsoOffered?: readonly string[]
   /** The type under which the Open dialog lists the endings: 'text/plain', 'application/json', 'application/xml', 'application/octet-stream'. */
   type: string

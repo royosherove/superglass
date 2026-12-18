@@ -1,5 +1,6 @@
+import { GRID_STYLES } from '../../../model/choices'
 import { INK_DARK, INK_LIGHT, inkFor, isDark, luminance, mix } from '../../../model/colors'
-import type { Color } from '../../../model/types'
+import type { Color, GridStyle } from '../../../model/types'
 
 /**
  * Colours of a layer sheet, its border, its name tab and the grid. Everything is derived from the scene
@@ -255,10 +256,30 @@ export interface GridColors {
   /** Opacity of the lines on every grid step, and of the stronger lines on every fifth. */
   minor: number
   major: number
+  /** Opacity of the dots on every grid step, and of the stronger dots on every fifth. */
+  dotMinor: number
+  dotMajor: number
 }
 
-export function gridColors(background: Color): GridColors {
+/**
+ * The least contrast against the canvas at which a grid is drawn in the colour that its drawing says. The strong
+ * lines of the usual grid stand at 1.26 to 1.42 against the stock canvases, so a grid in a colour of its own may
+ * be quieter than that by no more than a hair.
+ */
+export const GRID_CONTRAST_FLOOR = 1.3
+
+/** The strengths of a grid in a colour of its own: every fifth step in the colour as it is said, every step at a share of it. */
+const OWN_STRENGTHS = { minor: 0.5, major: 1, dotMinor: 0.6, dotMajor: 1 }
+
+/** What the grid is drawn in: the colour that the drawing says where it reads on the canvas, else an ink reckoned from the canvas. */
+export function gridColors(background: Color, own?: Color): GridColors {
+  if (own !== undefined && contrast(own, background) >= GRID_CONTRAST_FLOOR) return { ink: own, ...OWN_STRENGTHS }
   return isDark(background)
-    ? { ink: inkFor(background), minor: 0.055, major: 0.12 }
-    : { ink: inkFor(background), minor: 0.06, major: 0.13 }
+    ? { ink: inkFor(background), minor: 0.055, major: 0.12, dotMinor: 0.22, dotMajor: 0.42 }
+    : { ink: inkFor(background), minor: 0.06, major: 0.13, dotMinor: 0.24, dotMajor: 0.45 }
+}
+
+/** The style that a grid is drawn in: the word that the drawing says where it is one of the list, else lines. */
+export function gridStyleOf(word: string | undefined): GridStyle {
+  return GRID_STYLES.find((style) => style === word) ?? 'lines'
 }

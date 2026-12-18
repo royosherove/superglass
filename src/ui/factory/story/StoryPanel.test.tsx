@@ -22,13 +22,13 @@ import { useUI } from '../../../store/uiStore'
 import { fillRunning } from '../../../tutorials/running'
 import { FROM_PATH_TITLE, KEEP_PATH_TITLE, ONE_PIECE } from '../shellWords'
 import { addStep, editLook, moveStep, nextProblem, setLook, setRecorder } from './actions'
-import { BRANCH_TITLE, CAMERA_TITLE, FOLD_TITLE, LOOK_TITLE, NAME_TAG_TITLE, NOTE_TITLE } from './commands'
+import { BRANCH_TITLE, CAMERA_TITLE, FOLD_TITLE, LIGHTS_TITLE, LOOK_TITLE, NAME_TAG_TITLE, NOTE_TITLE } from './commands'
 import { storyHint } from './hint'
 import { NEW_WORK, NO_STEPS_YET } from './nextStep'
 import { nextStepNow } from './nextStepNow'
 import { runBeats, STORY_DEFAULTS, useStory, waysOnNow } from './store'
 import { StoryPanel } from './StoryPanel'
-import { ALSO_CHOOSE, LOOK_FILL, LOOK_NAME, LOOK_NOT_KEPT, LOOKS_AT_STEP, OWN_PATH, STORY_IS } from './storyWords'
+import { ALSO_CHOOSE, LIGHTS_OFF, LIT_AT_STEP, LOOK_FILL, LOOK_NAME, LOOK_NOT_KEPT, LOOKS_AT_STEP, OWN_PATH, STORY_IS } from './storyWords'
 import { WorkCard } from './WorkCard'
 
 /**
@@ -2159,11 +2159,12 @@ describe('notes for the presenter, and what a step brings onto the stage (9.4)',
 
   it('has the parts of the step in hand in the order of 9.4', () => {
     const labels = [...host.querySelectorAll('.story-step .k-field__label, .story-step .story-moves__label')].map((one) => one.textContent)
-    expect(labels).toEqual(['Caption', 'Title', 'Notes for the presenter', 'Moves', 'Shapes that appear at this step', LOOKS_AT_STEP])
+    expect(labels).toEqual(['Caption', 'Title', 'Notes for the presenter', 'Moves', 'Shapes that appear at this step', LOOKS_AT_STEP, LIT_AT_STEP])
     const section = sectionCalled('Step 2 of 14') as HTMLElement
     const after = [...section.querySelectorAll('.story-shows ~ *')]
     expect(after[0]?.classList.contains('story-looks')).toBe(true)
-    expect(after[1]?.classList.contains('story-step__facts')).toBe(true)
+    expect(after[1]?.classList.contains('story-lights')).toBe(true)
+    expect(after[2]?.classList.contains('story-step__facts')).toBe(true)
     expect([...section.querySelectorAll('.k-row button')].map((one) => one.textContent?.trim())).toEqual([
       NOTE_TITLE,
       FOLD_TITLE,
@@ -2239,6 +2240,107 @@ describe('notes for the presenter, and what a step brings onto the stage (9.4)',
   })
 })
 
+describe('what else lights at the step in hand: the line and its two buttons', () => {
+  beforeEach(() => {
+    open(told())
+    go(() => run().seekBeat(1))
+  })
+
+  const group = () => host.querySelector<HTMLElement>('.story-lights')
+  const line = () => host.querySelector('.story-lights__names')?.textContent
+  const itsButtons = () => [...(group()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].map(said)
+  const select = (nodeIds: ID[], edgeIds: ID[] = []) => go(() => useUI.getState().select({ nodeIds, edgeIds }))
+  const lit = () => openScenario().steps[1].lights
+  /** Lights laid on the step in hand as a file or an agent brings them: one edit of the document. */
+  const lay = (lights: unknown[]) =>
+    go(() =>
+      useDoc.getState().apply((draft) => {
+        const story = factoryOf(draft).scenarios.find((one) => one.id === openScenario().id)
+        if (story) story.steps[1].lights = lights as ScenarioStep['lights']
+      }),
+    )
+
+  it('is a group named by its heading: the line reads "nothing" and the one button is off and says why while nothing is selected', () => {
+    expect(group()?.getAttribute('role')).toBe('group')
+    expect(group()?.getAttribute('aria-label')).toBe(LIT_AT_STEP)
+    expect(group()?.querySelector('.story-moves__label')?.textContent).toBe(LIT_AT_STEP)
+    expect(line()).toBe('nothing')
+    expect(itsButtons()).toEqual([LIGHTS_TITLE])
+    expect(button(LIGHTS_TITLE).disabled).toBe(true)
+    expect(button(LIGHTS_TITLE).title).toBe('Select a shape or a connector first')
+    select(['pr'])
+    expect(button(LIGHTS_TITLE).disabled).toBe(false)
+  })
+
+  it('lights the selected shape and connector at this step and at no other, and the second button takes the lights off: each is one undo step', () => {
+    const history = undoSteps()
+    const drawn = useDoc.getState().doc
+    select(['pr'], ['e6'])
+    click(button(LIGHTS_TITLE))
+    expect(lit()).toEqual([{ node: 'pr' }, { edge: 'e6' }])
+    expect(line()).toBe('Pull request, Coding agent to Tools')
+    expect(itsButtons()).toEqual([LIGHTS_TITLE, LIGHTS_OFF])
+    expect(undoSteps()).toBe(history + 1)
+    expect(useDoc.getState().doc.nodes).toBe(drawn.nodes)
+    expect(useDoc.getState().doc.edges).toBe(drawn.edges)
+    // Another step lights what is its own.
+    go(() => run().seekBeat(2))
+    expect(line()).toBe('nothing')
+    expect(itsButtons()).toEqual([LIGHTS_TITLE])
+    go(() => run().seekBeat(1))
+    click(button(LIGHTS_OFF))
+    expect('lights' in openScenario().steps[1]).toBe(false)
+    expect(line()).toBe('nothing')
+    expect(itsButtons()).toEqual([LIGHTS_TITLE])
+    expect(undoSteps()).toBe(history + 2)
+    go(() => useDoc.getState().undo())
+    expect(line()).toBe('Pull request, Coding agent to Tools')
+    expect(itsButtons()).toEqual([LIGHTS_TITLE, LIGHTS_OFF])
+  })
+
+  it('names six shapes and connectors and counts the rest', () => {
+    select(['ticket', 'agent', 'computers', 'gateway', 'model', 'tools'], ['e6'])
+    click(button(LIGHTS_TITLE))
+    expect(line()).toBe('New ticket, Coding agent, Cloud computers, LLM gateway, Bedrock, Tools and 1 more')
+  })
+
+  it('a connector or a shape that is deleted leaves the line in the same undo step, and Undo brings it back', () => {
+    select(['tools'], ['e6'])
+    click(button(LIGHTS_TITLE))
+    expect(line()).toBe('Tools, Coding agent to Tools')
+    const history = undoSteps()
+    go(() => useDoc.getState().removeEdges(['e6']))
+    expect(line()).toBe('Tools')
+    go(() => useDoc.getState().removeNodes(['tools']))
+    expect(line()).toBe('nothing')
+    expect(itsButtons()).toEqual([LIGHTS_TITLE])
+    expect(undoSteps()).toBe(history + 2)
+    go(() => useDoc.getState().undo())
+    expect(line()).toBe('Tools')
+    go(() => useDoc.getState().undo())
+    expect(line()).toBe('Tools, Coding agent to Tools')
+    expect(itsButtons()).toEqual([LIGHTS_TITLE, LIGHTS_OFF])
+  })
+
+  it('names a light that a file or an agent wrote, and says "a shape" or "a connector" for one that the drawing does not hold; both buttons take it off', () => {
+    lay([{ node: 'gone' }, { edge: 'gone' }, { node: 'pr' }])
+    expect(line()).toBe('a shape, a connector, Pull request')
+    click(button(LIGHTS_OFF))
+    expect('lights' in openScenario().steps[1]).toBe(false)
+    go(() => useDoc.getState().undo())
+    expect(line()).toBe('a shape, a connector, Pull request')
+    select(['agent'])
+    click(button(LIGHTS_TITLE))
+    expect(lit()).toEqual([{ node: 'agent' }])
+    expect(line()).toBe('Coding agent')
+  })
+
+  it('is not in the tab while no step is in hand', () => {
+    go(() => run().seekBeat(-1))
+    expect(group()).toBeNull()
+    expect(hasButton(LIGHTS_TITLE)).toBe(false)
+  })
+})
 describe('how shapes look at the step in hand: the line, and the hand for the one selected shape', () => {
   beforeEach(() => {
     open(told())

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { luminance } from '../../../model/colors'
 import { BACKGROUNDS, LAYER_COLORS } from '../../../model/defaults'
-import { ACTIVE, ACTIVE_BEFORE, INACTIVE, OUTLINE, sheetColors } from './palette'
+import { ACTIVE, ACTIVE_BEFORE, GRID_CONTRAST_FLOOR, gridColors, gridStyleOf, INACTIVE, OUTLINE, sheetColors } from './palette'
 
 /** WCAG contrast ratio of two colours. */
 function contrast(a: string, b: string): number {
@@ -172,5 +172,49 @@ describe('a sheet that is outline only', () => {
     expect(OUTLINE.dash * 0.15).toBeGreaterThanOrEqual(10)
     expect(OUTLINE.gap * 0.15).toBeGreaterThanOrEqual(6)
     expect(OUTLINE.dash).toBeGreaterThan(OUTLINE.gap)
+  })
+})
+
+describe('the colours of the grid', () => {
+  const DARK = '#0b0e14'
+  const LIGHT = '#f3f5f9'
+  const grey = (level: number): string => `#${level.toString(16).padStart(2, '0').repeat(3)}`
+
+  it('with no colour said: an ink reckoned from the canvas, quiet on every step and stronger on every fifth', () => {
+    expect(gridColors(DARK)).toMatchObject({ ink: '#f5f7fb', minor: 0.055, major: 0.12 })
+    expect(gridColors(LIGHT)).toMatchObject({ ink: '#16181d', minor: 0.06, major: 0.13 })
+    expect(gridColors(LIGHT, undefined)).toEqual(gridColors(LIGHT))
+  })
+
+  it('a dot of the usual grid is at least as strong as its strong line, and the dot of every fifth step is the stronger one', () => {
+    expect(gridColors(DARK)).toMatchObject({ dotMinor: 0.22, dotMajor: 0.42 })
+    expect(gridColors(LIGHT)).toMatchObject({ dotMinor: 0.24, dotMajor: 0.45 })
+    for (const { major, dotMinor, dotMajor } of backgrounds.map((background) => gridColors(background))) {
+      expect(dotMinor).toBeGreaterThanOrEqual(major)
+      expect(dotMajor).toBeGreaterThan(dotMinor)
+    }
+  })
+
+  it('a colour that the drawing says is the colour of every fifth step as it is said, and of every step at a lesser strength', () => {
+    for (const colour of ['#3d6dff', '#36f']) expect(gridColors(LIGHT, colour)).toEqual({ ink: colour, minor: 0.5, major: 1, dotMinor: 0.6, dotMajor: 1 })
+  })
+
+  it.each([DARK, LIGHT])('on the canvas %s a colour is drawn from a contrast of 1.3 to 1, and under it the usual grid is drawn', (canvas) => {
+    const drawn = { own: 0, usual: 0 }
+    for (let level = 0; level < 256; level++) {
+      const reads = contrast(grey(level), canvas) >= GRID_CONTRAST_FLOOR
+      expect(gridColors(canvas, grey(level)), grey(level)).toEqual(reads ? { ...gridColors('#808080', '#000000'), ink: grey(level) } : gridColors(canvas))
+      drawn[reads ? 'own' : 'usual']++
+    }
+    expect(Math.min(drawn.own, drawn.usual)).toBeGreaterThan(0)
+  })
+
+  it('a colour that is the canvas colour is not drawn: black on black and white on white are the usual grid', () => {
+    expect(GRID_CONTRAST_FLOOR).toBe(1.3)
+    for (const canvas of ['#000000', '#ffffff', '#000', '#fff']) expect(gridColors(canvas, canvas)).toEqual(gridColors(canvas))
+  })
+
+  it('the style drawn is the word of the drawing where it is lines or dots, and lines for any other word and for none', () => {
+    expect(['dots', 'lines', undefined, 'hatch', 'DOTS', 'constructor'].map(gridStyleOf)).toEqual(['dots', 'lines', 'lines', 'lines', 'lines', 'lines'])
   })
 })

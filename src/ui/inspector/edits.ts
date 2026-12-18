@@ -7,7 +7,10 @@ import { kindHasBody } from '../../geometry/shapes3d'
 import { KINDS } from '../../model/defaults'
 import type { SaidHeads } from '../../model/headsSaid'
 import { isNodeEditable } from '../../model/layers'
+import { ownEntry } from '../../model/ownEntry'
 import { reversedInPlace } from '../../model/reverse'
+import { sameName } from '../../model/shapeFilter'
+import { isState, stateOf } from '../../model/shapeState'
 import type {
   AnchorSide,
   ArchDocument,
@@ -29,6 +32,7 @@ import { hiddenByPerson, useUI } from '../../store/uiStore'
 import { showsBends } from '../connectors/handling/shownBends'
 import { bendsKeptRightAngled } from '../connectors/look/kindOfLine'
 import { clampTo, EXTENT_LIMIT, POSITION_LIMIT, withinLabelLimit } from './limits'
+import { NO_STATE } from './stateWords'
 
 /**
  * Edits made from the properties panel.
@@ -81,6 +85,31 @@ export function setNodeLabel(ids: readonly ID[], text: string): void {
     ids.filter((id) => doc.nodes[id] && doc.nodes[id].label !== label),
     { label },
   )
+}
+
+/**
+ * Gives shapes a state, the short word of where they stand, in one undo step; a text that says nothing and the
+ * word "None" take it off, and such a shape keeps no property of it. The state is the shape's own in every phase.
+ * Shapes that say exactly that already are left alone, so a field that was not really changed files no undo step.
+ * A text that is longer than a state can be is not written.
+ */
+export function setNodeState(ids: readonly ID[], text: string): void {
+  const kept = stateOf(text)
+  const state = kept === undefined || sameName(kept, NO_STATE) ? undefined : kept
+  if (state !== undefined && !isState(state)) return
+  const store = useDoc.getState()
+  // A shape is asked of the table by its own name alone: a name that every table inherits names no shape.
+  const changing = ids.filter((id) => {
+    const node = ownEntry(store.doc.nodes, id)
+    return node !== undefined && node.state !== state
+  })
+  if (changing.length === 0) return
+  store.apply((draft) => {
+    for (const id of changing) {
+      if (state === undefined) delete draft.nodes[id].state
+      else draft.nodes[id].state = state
+    }
+  })
 }
 
 /** The shapes that may be moved, resized, rotated or sent to another layer: not locked, on a visible unlocked layer. */

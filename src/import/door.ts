@@ -17,11 +17,11 @@ import { leftOutLine, leftOutSays, neverReadSays, notChangedSays, readSays, refu
 /** Several things as a sentence lists them: "a", "a and b", "a, b and c". */
 const listed = (things: readonly string[], last: 'and' | 'or'): string => (things.length < 2 ? things.join('') : `${things.slice(0, -1).join(', ')} ${last} ${things.at(-1)}`)
 
-/** The formats that are read, each with what its files end in: "draw.io files (.drawio, .dio)". */
-export const readsSaid = (lists: Lists = LISTS): string => listed(lists.formats.map((row) => `${row.name} files (${row.endings.join(', ')})`), 'and')
+/** The formats that a door reads, each with what its files end in: "draw.io files (.drawio, .dio)". */
+export const readsSaid = (lists: Lists = LISTS): string => listed(lists.formats.filter(opensAPath).map((row) => `${row.name} files (${row.endings.join(', ')})`), 'and')
 
-/** The formats that are read, by their names alone. */
-export const namesSaid = (lists: Lists = LISTS): string => listed(lists.formats.map((row) => row.name), 'and')
+/** The formats that a door reads, by their names alone. */
+export const namesSaid = (lists: Lists = LISTS): string => listed(lists.formats.filter(opensAPath).map((row) => row.name), 'and')
 
 /**
  * THE GENERAL ENDINGS OF A TEXT FILE: what any folder of a machine holds many of, written by no one diagram tool.
@@ -40,6 +40,9 @@ export const isOwnEnding = (ending: string): boolean => ending.length > 1 && end
 
 /** The endings of a row that are its own. */
 const ownEndings = (row: { endings: readonly string[] }): readonly string[] => row.endings.filter(isOwnEnding)
+
+/** Whether a door that is handed a path reads the files of a row: the row has an ending of its own. A row whose files end only as any text does is read by no such door, and no sentence of a door names it. */
+export const opensAPath = (row: { endings: readonly string[] }): boolean => ownEndings(row).length > 0
 
 /** The lists as a door hands them to the teller: each format with its own endings alone, so that no name tells a row by an ending that any text has or by an empty one. */
 const withOwnEndings = (lists: Lists): Lists => ({

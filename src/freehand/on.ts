@@ -189,6 +189,13 @@ export type Part = 'outline' | 'zone' | 'dashes' | 'connector' | 'head' | 'edges
  */
 const FREEHAND_KINDS: ReadonlySet<ShapeKind | undefined> = new Set<ShapeKind>(['box', 'roundedBox', 'diamond', 'ellipse', 'hexagon', 'parallelogram', 'cloud', 'cylinder', 'person', 'actor', 'image'])
 
+/**
+ * The kinds whose foot and upright edges are drawn by hand in 3D: a plain solid under a flat top. A zone is not
+ * one of them: its wall is low, and a foot a few units under its line reads as its frame drawn twice. A figure,
+ * a picture shape and a pipe stand as they do under any set.
+ */
+const WIRE_KINDS: ReadonlySet<ShapeKind | undefined> = new Set<ShapeKind>(['box', 'roundedBox', 'diamond', 'ellipse', 'hexagon', 'parallelogram', 'cloud', 'cylinder'])
+
 const NO = (): boolean => false
 const YES = (): boolean => true
 
@@ -199,14 +206,19 @@ const BY_HAND: Readonly<Record<Part, (kind: ShapeKind | undefined) => boolean>> 
   dashes: YES,
   connector: YES,
   head: YES,
-  edges: NO,
+  edges: (kind) => WIRE_KINDS.has(kind),
   hatch: NO,
 }
 
-/** The parts that grow with the drawing and have no bound of their own: by hand only where the plan says every line. */
-const GROWING: ReadonlySet<Part> = new Set<Part>(['dashes', 'connector', 'head'])
+/**
+ * The parts that are by hand only where the plan says every line: those that grow with the drawing and have no
+ * bound of their own, and the wire of a shape in 3D, which the load does not count (the load is the same in
+ * every view): a wire is about its shape's outline again, so with it a drawing holds at the most about twice
+ * what its shapes weigh.
+ */
+const GROWING: ReadonlySet<Part> = new Set<Part>(['dashes', 'connector', 'head', 'edges'])
 
-/** Whether a painter draws that part by hand: never without a plan; for an outline, by the kind of the shape; for a part that grows with the drawing, only under a plan of every line. */
+/** Whether a painter draws that part by hand: never without a plan; for an outline and for the edges in 3D, by the kind of the shape; for a part that grows with the drawing and for those edges, only under a plan of every line. */
 export function byHand(plan: FreehandPlan | null, part: Part, kind?: ShapeKind): boolean {
   return plan !== null && BY_HAND[part](kind) && (plan.every || !GROWING.has(part))
 }

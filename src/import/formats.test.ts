@@ -13,7 +13,7 @@ const namedBy = (row: ImportFormat): readonly string[] => [...row.endings, ...(r
 function faultsOf(row: ImportFormat): string[] {
   const faults: string[] = []
   if (!Number.isSafeInteger(row.fileBytes) || row.fileBytes <= 0) faults.push('fileBytes')
-  if (row.endings.length === 0) faults.push('endings')
+  if (namedBy(row).length === 0) faults.push('endings')
   for (const ending of [...namedBy(row), ...(row.alsoOffered ?? [])]) {
     if (ending.length < 2 || !ending.startsWith('.') || ending !== ending.toLowerCase()) faults.push(`ending ${ending}`)
   }
@@ -22,7 +22,7 @@ function faultsOf(row: ImportFormat): string[] {
 
 describe('the list of the formats of other diagram tools', () => {
   it('names the words of the list, in their order', () => {
-    expect(ROWS.map((row) => row.word)).toEqual(['drawio', 'mermaid', 'dot', 'plantuml', 'd2', 'excalidraw', 'gliffy'])
+    expect(ROWS.map((row) => row.word)).toEqual(['drawio', 'mermaid', 'dot', 'plantuml', 'd2', 'excalidraw', 'gliffy', 'markdown'])
   })
 
   it('names its rows by words that stay literals: a word that is no row is no ImportWord', () => {
@@ -40,6 +40,11 @@ describe('the list of the formats of other diagram tools', () => {
 
   it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53])('finds the fault of a row whose bound of bytes is %s', (fileBytes) => {
     expect(faultsOf({ ...ROWS[0], fileBytes })).toEqual(['fileBytes'])
+  })
+
+  it('finds the fault of a row that no ending names, and none in a row that is named by an ending that only tells it', () => {
+    expect(faultsOf({ ...ROWS[0], endings: [] })).toEqual(['endings'])
+    expect(faultsOf({ ...ROWS[0], endings: [], toldAlso: ['.chart'] })).toEqual([])
   })
 
   it.each(['drawio', '.Drawio', '.'])('finds the fault of a row with the ending "%s"', (ending) => {
@@ -70,7 +75,9 @@ describe('the list of the formats of other diagram tools', () => {
   })
 
   it('finds no row by an ending that Open offers and that tells nothing', () => {
-    for (const row of ROWS) for (const ending of row.alsoOffered ?? []) expect(byEnding(`plan${ending}`), ending).toBeUndefined()
+    const tellsNothing = (row: ImportFormat): string[] => (row.alsoOffered ?? []).filter((ending) => !(row.toldAlso ?? []).includes(ending))
+    expect(ROWS.flatMap(tellsNothing)).toContain('.xml')
+    for (const row of ROWS) for (const ending of tellsNothing(row)) expect(byEnding(`plan${ending}`), ending).toBeUndefined()
   })
 
   it('has a row for draw.io that names no reader and no head: such a file is told and read as before', () => {

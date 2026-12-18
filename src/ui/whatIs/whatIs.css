@@ -115,6 +115,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The state of the shape, on a line of its own in the card's own letters: a word with no blank in it is broken at the card's edge too. */
+.whatis__state {
+  overflow-wrap: anywhere;
+}
+
 /* Three lines at the most: a longer sentence ends in an ellipsis. */
 .whatis__sentence {
   display: -webkit-box;

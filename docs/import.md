@@ -25,6 +25,7 @@ such a file.
 | D2 | `.d2` | Laid out by Superglass | 4 MB, with 1,000 shapes and 1,000 connectors |
 | Excalidraw | `.excalidraw` | As in the file | 32 MB, with 1,000 shapes and 1,000 connectors |
 | Gliffy | `.gliffy` | As in the file | 32 MB, with 1,000 shapes and 1,000 connectors |
+| Markdown | `.md`, `.markdown` | Laid out by Superglass | 4 MB, with 1,000 shapes and 1,000 connectors |
 
 ### draw.io
 
@@ -93,3 +94,18 @@ A Gliffy file opens with its shapes where they stood, on the layers of the file,
 them. A class or an entity becomes one box with its rows as lines of text. A box that holds other shapes
 becomes a zone. A Gliffy diagram that was saved from a wiki page may have no file ending: drop it on the
 drawing. An agent's tool takes a file whose name ends in `.gliffy`.
+
+### Markdown
+
+A Markdown file opens when one of its fenced code blocks holds a diagram: a block tagged `mermaid`, `dot`,
+`graphviz`, `plantuml`, `puml` or `d2`. Superglass tries the first eight such blocks in their order. The
+first of them that opens becomes the diagram, and it is read as a file of its own format is. If the file holds
+several such blocks, the message after opening says which one opened.
+
+Choose the file in "Open diagram", or drop it on the drawing by itself. A Markdown file that you drop with no
+diagram that opens, or one that you drop together with other files, is kept as a file. If you choose a file
+with no diagram that opens in "Open diagram", nothing is opened.
+
+The command line and an agent's tool do not look for fenced blocks. The command line reads a file that ends
+in `.md` or `.markdown` only when the file is itself a diagram by its first bytes, such as a Mermaid file
+under that name, and reads it as that diagram. The agent's tool takes no path that ends so.

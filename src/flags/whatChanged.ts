@@ -6,6 +6,7 @@ import { factoryOf, withoutRefs } from '../model/factory'
 import { hiddenHomeLoopTrip, HOME_LOOP_TRIPS, homeLoopLabel, homeLoopsOf, homeLoopWide, patchedHomeLoop, putHomeLoop, trueHomeLoop } from '../model/homeLoop'
 import type { HomeLoopTrip } from '../model/homeLoop'
 import { phasesOf } from '../model/phases'
+import { readSankeys } from '../model/sankey'
 import { shapeTextSize, withShapeTextSize } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import type { ArchDocument, DiagramContent, EdgeItem, Explanation, HomeLoop, ID, Layer, NodeItem, Scenario, ScenarioStep, WhatIf } from '../model/types'
@@ -32,10 +33,11 @@ export type ChangedKind = 'shape' | 'connector' | 'loop' | 'layer' | 'drawing' |
 
 /**
  * What of an item differs. `layer`: a shape went to another layer. `route`: where a connector goes (its ends,
- * its path, its bends, its text's place), and between which shapes and past which a loop runs. `run`: what the item is in a run. `look`: how it is shown and nothing
+ * its path, its bends, its text's place), and between which shapes and past which a loop runs. `amount`: what a
+ * band of a Sankey carries. `run`: what the item is in a run. `look`: how it is shown and nothing
  * it holds (./flagRules.ts: a layer's eye, lock and sheet; the shape theme). `other`: anything else.
  */
-export type Which = 'moved' | 'resized' | 'renamed' | 'restyled' | 'layer' | 'run' | 'route' | 'look' | 'other'
+export type Which = 'moved' | 'resized' | 'renamed' | 'restyled' | 'layer' | 'run' | 'route' | 'amount' | 'look' | 'other'
 
 export interface Changed {
   kind: ChangedKind
@@ -45,6 +47,8 @@ export interface Changed {
   which: readonly Which[]
   /** What it is called: as it is now, or as it was when it was removed. */
   name: string
+  /** Of a connector: it is a band of a Sankey, as it is now or as it was when it was removed. */
+  band?: true
   /** Of a loop: the names of its two shapes, its home first; one that shows nothing is empty. A loop is named by them. */
   ends?: readonly [home: string, end: string]
   /** The shapes gone through from the top diagram down to the item's diagram (as a visited place has it); empty in the top diagram and for what is in no diagram. */
@@ -116,14 +120,20 @@ function shapeWhich(old: NodeItem, now: NodeItem, was: Version, is: Version): Wh
   return which
 }
 
-function connectorWhich(old: EdgeItem, now: EdgeItem, was: Version, is: Version): Which[] {
+/**
+ * What of a connector differs. `band`: it is a band of a Sankey in both versions. Then the sides and the slots
+ * of its ends and its curve are the layout's, which writes them anew whenever an amount of its Sankey turns:
+ * its route is its two shapes, and its amount is told by its own word.
+ */
+function connectorWhich(old: EdgeItem, now: EdgeItem, was: Version, is: Version, band: boolean): Which[] {
   const which: Which[] = []
   if (old.label !== now.label) which.push('renamed')
-  const route = (edge: EdgeItem): unknown => [edge.source, edge.target, edge.routing, edge.waypoints, edge.labelAlong]
+  const route = (edge: EdgeItem): unknown => (band ? [edge.source.nodeId, edge.target.nodeId, edge.waypoints, edge.labelAlong] : [edge.source, edge.target, edge.routing, edge.waypoints, edge.labelAlong])
   if (!alike(route(old), route(now))) which.push('route')
+  if (band && !alike(old.value, now.value)) which.push('amount')
   if (!alike(old.style, now.style, true)) which.push('restyled')
   if (!alike(old.factory, now.factory)) which.push('run')
-  const told = ['label', 'source', 'target', 'routing', 'waypoints', 'labelAlong', 'style', 'factory', 'explainedBy']
+  const told = ['label', 'source', 'target', 'routing', 'waypoints', 'labelAlong', 'style', 'factory', 'explainedBy', ...(band ? ['value'] : [])]
   if (!alike(without(old, told), without(now, told)) || !alike(explained(old, was.explanations), explained(now, is.explanations))) which.push('other')
   return which
 }
@@ -279,12 +289,18 @@ const TOP: Where = { way: [] }
 function contentChanged(was: Version, is: Version, where: Where): Changed[] {
   // A connector that went with a shape at one of its ends is that shape's removal, told once.
   const outlives = (edge: EdgeItem): boolean => is.content.edges[edge.id] !== undefined || [edge.source.nodeId, edge.target.nodeId].every((id) => is.content.nodes[id] !== undefined)
+  const bands = { was: readSankeys(was.content), is: readSankeys(is.content) }
   const told =
     <Item extends { id: ID }>(kind: ChangedKind, name: (item: Item, content: DiagramContent) => string) =>
     (item: Item, how: Changed['how'], which: readonly Which[]): Changed => ({ kind, id: item.id, how, which, name: name(item, how === 'removed' ? was.content : is.content), ...where })
   return [
     ...compared(Object.values(was.content.nodes), Object.values(is.content.nodes), (old, now) => shapeWhich(old, now, was, is), told<NodeItem>('shape', (node) => node.label.trim() || node.id)),
-    ...compared(Object.values(was.content.edges).filter(outlives), Object.values(is.content.edges), (old, now) => connectorWhich(old, now, was, is), told<EdgeItem>('connector', connectorName)),
+    ...compared(
+      Object.values(was.content.edges).filter(outlives),
+      Object.values(is.content.edges),
+      (old, now) => connectorWhich(old, now, was, is, bands.was.isBand(old) && bands.is.isBand(now)),
+      (edge, how, which) => ({ ...told<EdgeItem>('connector', connectorName)(edge, how, which), ...((how === 'removed' ? bands.was : bands.is).isBand(edge) ? { band: true as const } : {}) }),
+    ),
     ...loopsChanged(was.content, is.content, where),
     ...compared(was.content.layers, is.content.layers, layerWhich, (layer, how, which) => ({ ...told<Layer>('layer', (one) => one.name)(layer, how, which), ...eyeOf(was.content, layer, how) })),
   ]

@@ -31,6 +31,7 @@ import { colourSaid, homeLoopLine } from './homeLoopSaid'
 import { statesShown } from '../cornerMark/key'
 import { quotedWhole, sayShapeInside } from './labelSaid'
 import { farEndSaid, logicNoted } from './loopSaid'
+import { sankeysSaid } from './sankeyRead'
 import { ADD_A_PHASE } from './phases'
 
 /**
@@ -99,6 +100,14 @@ import { ADD_A_PHASE } from './phases'
  * `data flow (role source, rate 2)`. Under the line "Saved views:" stands one line for the camera of each view,
  * the first twelve of a diagram: `v1 camera at 600,480,600, looks at 0,0,0`, and `orthographic, zoom 1.4` after it
  * for a view without perspective.
+ *
+ * A Sankey stands in one line at the head of its diagram (./sankeyRead.ts): its columns, bars and bands, what
+ * enters it in all, its style. Its bars are shapes and say `bar of sk1, column 0`; its bands are connectors and
+ * stand under the bar that they leave with their amount:
+ *
+ *   Sankey sk1: 3 columns, 6 bars, 4 bands, $100 in all, style Ribbons
+ *     n1 "Salary" [box] at 8,134.4, bar of sk1, column 0, size 16x228.48x28
+ *       -> n2 "Budget" (e1, band of sk1, $80, curved)
  *
  * Layers are listed top to bottom, the way the stack looks. Every id shown can be used in an operation; a
  * phase's is also what a run takes as its `phase`.
@@ -331,8 +340,10 @@ function shapeName(node: NodeItem): string {
   return `${node.id} ${quotedWhole(node.label)}`
 }
 
-function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, inGroup: ID | undefined): string {
+function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, inGroup: ID | undefined, bar: string | undefined): string {
   const parts = [`${shapeName(node)} [${node.concept ? `${node.concept}, ` : ''}${node.kind}] at ${number(node.position.x)},${number(node.position.z)}`]
+  // A bar of a Sankey says so before its size, which its amount gives it.
+  if (bar) parts.push(bar)
   // Only what differs from a freshly made shape of this sort is worth the words.
   // Compared in the shape theme the shape is drawn in: built-in artwork is named "<theme>/<concept id>".
   const theme = node.art ? node.art.split('/')[0] : CLASSIC_THEME
@@ -399,11 +410,13 @@ function outsideWays(doc: ArchDocument, content: DiagramContent): Map<ID, string
   return ways
 }
 
-function connectorLine(doc: ArchDocument, content: DiagramContent, edge: EdgeItem, from: NodeItem): string {
+function connectorLine(doc: ArchDocument, content: DiagramContent, edge: EdgeItem, from: NodeItem, band: string | undefined): string {
   const to = shapeIn(content.nodes, edge.target.nodeId)
   const target = farEndSaid(edge, to ? shapeName(to) : edge.target.nodeId)
   const elsewhere = to && to.layerId !== from.layerId ? ` on ${quotedWhole(content.layers.find((l) => l.id === to.layerId)?.name ?? to.layerId)}` : ''
   const notes = [edge.label.trim() ? `${edge.id} ${quotedWhole(edge.label)}` : edge.id]
+  // A band of a Sankey says so first, with the amount that it carries.
+  if (band) notes.push(band)
   // What the connector says of its two shapes, by the word an operation writes.
   const means = meaningOf(edge)
   if (means !== undefined) notes.push(means)
@@ -459,6 +472,9 @@ function describeContent(doc: ArchDocument, content: DiagramContent, indent: str
   for (const loop of homeLoopsOf(content)) loopsFrom.set(loop.home, [...(loopsFrom.get(loop.home) ?? []), loop])
   const outside = outsideWays(doc, content)
   const groupOf = groupWordByShape(content)
+  // At the head of its diagram, one line a Sankey: its bars and bands then stand where shapes and connectors stand.
+  const ofSankeys = sankeysSaid(content)
+  lines.push(...ofSankeys.lines.map((line) => `${indent}${line}`))
   const top = content.layers.length - 1
   for (let i = top; i >= 0; i--) {
     const layer = content.layers[i]
@@ -473,9 +489,9 @@ function describeContent(doc: ArchDocument, content: DiagramContent, indent: str
     if (sheet) marks.push(sheet)
     lines.push(`${indent}Layer ${quotedWhole(layer.name)} (${layer.id}) ${[marks.join(' '), nodes.length > 0 ? plural(nodes.length, 'shape') : 'empty', layerColour(layer, i)].filter(Boolean).join(', ')}`)
     for (const node of nodes) {
-      lines.push(`${indent}  ${shapeLine(doc, content, node, groupOf.get(node.id))}`)
+      lines.push(`${indent}  ${shapeLine(doc, content, node, groupOf.get(node.id), ofSankeys.bar(node.id))}`)
       for (const way of outside.get(node.id) ?? []) lines.push(`${indent}    ${way}`)
-      for (const edge of outgoing.get(node.id) ?? []) lines.push(`${indent}    ${connectorLine(doc, content, edge, node)}`)
+      for (const edge of outgoing.get(node.id) ?? []) lines.push(`${indent}    ${connectorLine(doc, content, edge, node, ofSankeys.band(edge.id))}`)
       // A loop stands under the shape it starts from alone, after that shape's connectors: nothing under its end.
       for (const loop of loopsFrom.get(node.id) ?? []) lines.push(`${indent}    ${homeLoopLine(loop, (shape) => shapeName(content.nodes[shape]), loopColour(loop))}`)
     }

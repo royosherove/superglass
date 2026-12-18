@@ -31,7 +31,7 @@ import { otherWays } from '../../../factory/story/ways'
 import { createDocument } from '../../../model/defaults'
 import { factoryOf } from '../../../model/factory'
 import type { ArchDocument, ID, Scenario, ScenarioStep } from '../../../model/types'
-import { parseDocument, serializeDocument } from '../../../model/validate'
+import { FACTORY_LIMITS, parseDocument, serializeDocument } from '../../../model/validate'
 import { bridge } from '../../../scene/bridge'
 import { useDoc } from '../../../store/docStore'
 import { shapeOnStage } from '../../../store/shapeOnStage'
@@ -57,6 +57,8 @@ import {
   goToSteps,
   goToWay,
   keepPath,
+  lightSelection,
+  lightsOff,
   lookAtStep,
   looksAtStep,
   moveStep,
@@ -881,6 +883,185 @@ describe('what a step brings onto the stage: setShows and showSelection (9.3, 6.
   })
 })
 
+describe('what else a step lights: lightSelection and lightsOff', () => {
+  const NOTHING_SELECTED = 'Select a shape or a connector first'
+  const lightsAt = (place: number) => openScenario().steps[place].lights
+  const select = (nodeIds: ID[], edgeIds: ID[] = []) => useUI.setState({ selection: { nodeIds, edgeIds } })
+  /** Lights laid on a step of a scenario of the document as a file or an agent brings them: one edit of the document. */
+  const lay = (place: number, lights: unknown[]) =>
+    useDoc.getState().apply((draft) => {
+      const told = factoryOf(draft).scenarios.find((one) => one.id === openScenario().id)
+      if (told) told.steps[place].lights = lights as ScenarioStep['lights']
+    })
+  /** Lights of a diagram that is not on the stage, as many as asked for. */
+  const elsewhere = (count: number) => Array.from({ length: count }, (_, n) => ({ node: `n_${n}`, diagram: 'within' }))
+
+  it('lights the selected shapes and connectors at the step in hand, shapes first and each once: one undo step, the drawing is not written, the run is not worked out again and the playhead stays', () => {
+    run().seekBeat(3)
+    const step = onStage().step
+    const record = run().run
+    const drawn = doc()
+    select(['ci', 'pr', 'ci'], ['e6', 'e6'])
+    lightSelection()
+    expect(openScenario().steps[3]).toEqual({ ...step, lights: [{ node: 'ci' }, { node: 'pr' }, { edge: 'e6' }] })
+    expect(openScenario().steps.filter((one) => one.lights !== undefined)).toHaveLength(1)
+    expect(undoSteps()).toBe(1)
+    expect(doc().nodes).toBe(drawn.nodes)
+    expect(doc().edges).toBe(drawn.edges)
+    expect(run().status).toBe('ready')
+    expect(run().run?.spans).toBe(record?.spans)
+    expect(run().beat).toBe(3)
+    // The same again is no edit.
+    lightSelection()
+    expect(undoSteps()).toBe(1)
+    expect(toasts()).toEqual([])
+    useDoc.getState().undo()
+    expect(openScenario().steps[3]).toEqual(step)
+  })
+
+  it('the selection becomes the lights of the diagram on the stage: what the step lit there before goes, and a light of another diagram stays before the new ones', () => {
+    lay(3, [{ node: 'pr' }, { node: 'loop', diagram: 'within' }, { edge: 'e1' }, { edge: 'i1', diagram: 'within' }])
+    run().seekBeat(3)
+    select(['ci'])
+    lightSelection()
+    expect(lightsAt(3)).toEqual([{ node: 'loop', diagram: 'within' }, { edge: 'i1', diagram: 'within' }, { node: 'ci' }])
+  })
+
+  it('may light the connector that the step itself travels', () => {
+    run().seekBeat(3)
+    const [hop] = openScenario().steps[3].hops
+    select([], [hop.edge])
+    lightSelection()
+    expect(openScenario().steps[3]).toMatchObject({ hops: [{ edge: hop.edge }], lights: [{ edge: hop.edge }] })
+  })
+
+  it('inside a shape, names the diagram that is on the stage with each light', () => {
+    useDoc.getState().setDocument(
+      factoryDoc(
+        [
+          { id: 'chat', label: 'Chat message', role: 'source', by: 'system', makes: 'request', every: 600, varies: 0 },
+          { id: 'agent', label: 'Agent', by: 'agent', takes: 100, varies: 0, inside: 'within' },
+        ],
+        [{ id: 'e1', from: 'chat', to: 'agent' }],
+        {
+          within: {
+            shapes: [
+              { id: 'loop', label: 'Agent loop', by: 'agent', takes: 10, varies: 0 },
+              { id: 'judge', label: 'Evaluator', by: 'agent', takes: 10, varies: 0 },
+            ],
+            connectors: [{ id: 'i1', from: 'loop', to: 'judge' }],
+          },
+        },
+      ),
+    )
+    pickScenario(useDoc.getState().addScenario({ name: 'Inside', steps: [{ id: 'st_1', hops: [{ edge: 'e1' }], say: 'In.' }] }))
+    run().seekBeat(0)
+    useDoc.getState().enterDiagram('agent')
+    // A shape and a connector of the diagram outside are not of this one.
+    select(['judge', 'chat'], ['i1', 'e1'])
+    lightSelection()
+    expect(lightsAt(0)).toEqual([{ node: 'judge', diagram: 'within' }, { edge: 'i1', diagram: 'within' }])
+  })
+
+  it('needs a step of a story in hand and a shape or a connector of the diagram selected, and says which; with nothing selected no light is taken off', () => {
+    lay(3, [{ node: 'pr' }])
+    run().seekBeat(3)
+    expect(whyNot('story.lights')).toBe(NOTHING_SELECTED)
+    lightSelection()
+    expect(lightsAt(3)).toEqual([{ node: 'pr' }])
+    expect(toasts()).toEqual([`${NOTHING_SELECTED}.`])
+    // Ids that are no shape and no connector of the drawing, though every object answers to each of them.
+    for (const id of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']) {
+      select([id], [id])
+      expect(whyNot('lights'), id).toBe(NOTHING_SELECTED)
+    }
+    select([], ['e6'])
+    expect(can('story.lights')).toBe(true)
+    select(['ci'])
+    expect(can('lights')).toBe(true)
+    run().seekBeat(-1)
+    expect(whyNot('story.lights')).toBe(whyNot('story.shows'))
+    const history = undoSteps()
+    lightSelection()
+    expect(undoSteps()).toBe(history)
+  })
+
+  it('holds a step to 200 lights: one more than that writes nothing and says so, and 200 are written', () => {
+    lay(0, elsewhere(FACTORY_LIMITS.lights - 1))
+    run().seekBeat(0)
+    select(['ci', 'pr'])
+    lightSelection()
+    expect(lightsAt(0)).toHaveLength(199)
+    expect(toasts()).toEqual(['A step lights 200 shapes and connectors at most.'])
+    select(['ci'])
+    lightSelection()
+    expect(lightsAt(0)).toHaveLength(200)
+    expect(lightsAt(0)?.at(-1)).toEqual({ node: 'ci' })
+    expect(toasts()).toHaveLength(1)
+  })
+
+  it('holds a drawing to 200,000 lights over all its scenarios: one more than that writes nothing and says so, and 200,000 are held', () => {
+    const full = elsewhere(FACTORY_LIMITS.lights)
+    const steps = FACTORY_LIMITS.lightsInAll / FACTORY_LIMITS.lights
+    useDoc.getState().apply((draft) => {
+      const day = factoryOf(draft).scenarios.find((one) => one.id === 's_day')
+      if (day) day.steps = Array.from({ length: steps }, (_, n) => ({ id: `s_day_${n}`, hops: [], say: 'Meanwhile.', lights: n === 0 ? full.slice(1) : full }))
+    })
+    run().seekBeat(3)
+    select(['ci', 'pr'])
+    lightSelection()
+    expect(lightsAt(3)).toBeUndefined()
+    expect(toasts()).toEqual(['A drawing holds 200,000 lights at most.'])
+    select(['ci'])
+    lightSelection()
+    expect(lightsAt(3)).toEqual([{ node: 'ci' }])
+    expect(toasts()).toHaveLength(1)
+  })
+
+  it('lightsOff takes every light of the step off, of whichever diagram, as one undo step; with none to take off it is no edit', () => {
+    lay(3, [{ node: 'pr' }, { node: 'loop', diagram: 'within' }, { edge: 'e6' }])
+    run().seekBeat(3)
+    const lit = lightsAt(3)
+    const history = undoSteps()
+    lightsOff()
+    expect('lights' in openScenario().steps[3]).toBe(false)
+    expect(undoSteps()).toBe(history + 1)
+    lightsOff()
+    expect(undoSteps()).toBe(history + 1)
+    useDoc.getState().undo()
+    expect(lightsAt(3)).toEqual(lit)
+  })
+
+  it('a selection that lights what the step lights already in another order is written in the order selected', () => {
+    run().seekBeat(3)
+    select(['ci', 'pr'])
+    lightSelection()
+    select(['pr', 'ci'])
+    lightSelection()
+    expect(lightsAt(3)).toEqual([{ node: 'pr' }, { node: 'ci' }])
+    expect(undoSteps()).toBe(2)
+  })
+
+  it('shows the Story tab and leaves a story that plays playing', () => {
+    run().seekBeat(3)
+    useUI.setState({ showUI: false })
+    select(['ci'])
+    run().play()
+    lightSelection()
+    expect(ui().showUI).toBe(true)
+    expect(ui().sidePanel).toBe('view')
+    expect(run().playing).toBe(true)
+  })
+
+  it('what a step lights is kept through a file', () => {
+    run().seekBeat(1)
+    select(['ci'], ['e6'])
+    lightSelection()
+    const read = parseDocument(JSON.parse(serializeDocument(doc())))
+    expect(read.warnings).toEqual([])
+    expect(factoryOf(read.doc).scenarios[0].steps[1].lights).toEqual([{ node: 'ci' }, { edge: 'e6' }])
+  })
+})
 describe('fold: telling a step together with the step before it (9.7, 4.6)', () => {
   it('empties the caption of the step in hand, and the stop before tells both; the step stays in hand', () => {
     const told = openScenario()

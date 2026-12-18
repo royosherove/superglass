@@ -23,7 +23,7 @@ import { STORY_DEFAULTS, useStory } from './store'
 
 /**
  * The Story view's commands against the table of the specification (docs/design/ai-factory-spec.md, 9.7), row by
- * row, and the eight the view keeps beyond it: the id, the title, the chord, the one action each runs, and that
+ * row, and the nine the view keeps beyond it: the id, the title, the chord, the one action each runs, and that
  * none of them runs outside Story. The actions are another piece's and are stood in for here: what is pinned is
  * which one a command calls, and with what. One test at the end asks the real actions for their reasons.
  */
@@ -44,6 +44,7 @@ vi.mock('./actions', () => {
     'setRecorder',
     'editCaption',
     'editLook',
+    'lightSelection',
     'otherWay',
     'goToWay',
     'toggleRoute',
@@ -86,7 +87,7 @@ vi.mock('./store', async (original) => {
 /**
  * Every row that runs an action, in the order the commands are listed: the id, the chord, and the action it runs
  * with what. The first fifteen and `story.copy` are the table of 9.7 (its two switches come between them); the
- * last eight are the ones the view keeps beyond the table.
+ * last nine are the ones the view keeps beyond the table.
  */
 const TABLE: ReadonlyArray<[id: string, chord: string | undefined, action: keyof typeof actions, args: unknown[]]> = [
   ['story.caption', 'Shift+Q', 'editCaption', []],
@@ -113,6 +114,7 @@ const TABLE: ReadonlyArray<[id: string, chord: string | undefined, action: keyof
   ['story.export', undefined, 'exportStory', []],
   ['story.camera', undefined, 'followStory', []],
   ['story.look', undefined, 'editLook', []],
+  ['story.lights', undefined, 'lightSelection', []],
 ]
 
 /** The two switches that are a setting of the view and no action: the id and the setting each one turns. */
@@ -121,11 +123,11 @@ const SWITCHES = [
   ['story.nameTag', 'nameTag'],
 ] as const
 
-/** The twenty-six, in their order: the eighteen of 9.7, then the eight kept. */
+/** The twenty-seven, in their order: the eighteen of 9.7, then the nine kept. */
 const IDS = [...TABLE.slice(0, 15).map(([id]) => id), ...SWITCHES.map(([id]) => id), ...TABLE.slice(15).map(([id]) => id)]
 
-/** The eight the view keeps beyond the specification's table, last in the list. */
-const KEPT = ['story.record', 'story.route', 'story.otherWay', 'story.branch', 'story.retell', 'story.export', 'story.camera', 'story.look']
+/** The nine the view keeps beyond the specification's table, last in the list. */
+const KEPT = ['story.record', 'story.route', 'story.otherWay', 'story.branch', 'story.retell', 'story.export', 'story.camera', 'story.look', 'story.lights']
 
 /** What gave way: a second way of doing what a shared command or another command of the table does, or an old name. */
 const GONE = ['story.present', 'story.keepPath', 'story.buildUp', 'story.copyScript', 'story.nextProblem']
@@ -158,6 +160,7 @@ const TITLES: Record<string, string> = {
   'story.export': 'Export the story',
   'story.camera': 'Zoom in on each step',
   'story.look': 'Change how the selected shape looks from this step on',
+  'story.lights': 'Light the selection at this step',
 }
 
 /** The command the palette puts first for what was typed. */
@@ -187,12 +190,12 @@ beforeEach(() => {
 })
 
 describe('the Story view’s commands', () => {
-  it('are twenty-six: the eighteen of the table in its order, then the eight kept, in the Factory group and Story’s own', () => {
+  it('are twenty-seven: the eighteen of the table in its order, then the nine kept, in the Factory group and Story’s own', () => {
     const registered = allCommands()
       .map((command) => command.id)
       .filter((id) => id.startsWith('story.'))
     expect(registered).toEqual(IDS)
-    expect(registered).toHaveLength(26)
+    expect(registered).toHaveLength(27)
     expect(registered.slice(0, 18)).toEqual([
       'story.caption',
       'story.addStep',
@@ -421,7 +424,7 @@ describe('the Story view’s commands', () => {
     expect(getCommand('story.problem.next')?.keys).toEqual(['Shift+Y'])
     // As written, the list is one the registration takes.
     expect(() => registerViewCommands('story', storyCommands())).not.toThrow()
-    expect(allCommands().filter((command) => command.id.startsWith('story.'))).toHaveLength(26)
+    expect(allCommands().filter((command) => command.id.startsWith('story.'))).toHaveLength(27)
   })
 
   it('have a reason for every command that cannot run, from the real actions: on a diagram with nothing drawn', async () => {

@@ -10,7 +10,8 @@ import type { StepFacts, StepRow } from '../../../factory/story/facts'
 import { formatMoney, formatSpan, kindName, outcomeWords, readingSeconds } from '../../../factory/words'
 import { stopOf, stopWords } from '../../../factory/words/stops'
 import { factoryOf, TONE_COLORS, workKind } from '../../../model/factory'
-import type { ArchDocument, Doer, ID, LinkRole, NodeRef, Scenario, ScenarioStep, WorkKindId } from '../../../model/types'
+import { namesShape } from '../../../model/stepFields'
+import type { ArchDocument, Doer, ID, LinkRole, NodeRef, Scenario, ScenarioStep, StepLight, WorkKindId } from '../../../model/types'
 import { FACTORY_LIMITS, LIMITS } from '../../../model/validate'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
@@ -21,6 +22,7 @@ import { BRANCH_TITLE, FOLD_TITLE, NOTE_TITLE } from './commands'
 import { onStage, useStory } from './store'
 import type { StoryState } from './store'
 import { WordsField } from './StoryHeader'
+import { StepLights } from './StepLights'
 import { StepLooks } from './StepLooks'
 import { ABOUT_ASKS, APPEAR_AT_STEP } from './storyWords'
 import { CommandButton } from './TellingOptions'
@@ -216,6 +218,19 @@ const andMore = (names: string, more: number): string => (more > 0 ? `${names} a
 /** The shapes a step brings onto the stage, by name: "Agents, Models"; past six, the first six "and 4 more"; "nothing" for none. */
 function showsWords(graph: FactoryGraph, shows: readonly NodeRef[]): string {
   return shows.length === 0 ? 'nothing' : andMore(namesOf(graph, shows, NAMES_SHOWN), shows.length - NAMES_SHOWN)
+}
+
+/** A connector by its two ends: "Coding agent to Tools"; "a connector" for one that the drawing no longer holds. */
+function connectorName(graph: FactoryGraph, edge: ID, diagram: ID | null): string {
+  const { ends } = moveOf(graph, linkOf(graph, edge, diagram), edge, diagram, false)
+  return ends ? `${ends.from} to ${ends.to}` : 'a connector'
+}
+
+/** What a step lights beside the work, shapes and connectors by name; past six, the first six "and 3 more"; "nothing" for none. */
+function lightsWords(graph: FactoryGraph, lights: readonly StepLight[]): string {
+  if (lights.length === 0) return 'nothing'
+  const names = lights.slice(0, NAMES_SHOWN).map((light) => (namesShape(light) ? shapeName(shapeAt(graph, light)) : connectorName(graph, light.edge, light.diagram ?? null)))
+  return andMore(names.join(', '), lights.length - NAMES_SHOWN)
 }
 
 /**
@@ -449,6 +464,7 @@ export const StepEditor = memo(function StepEditor({ doc, graph, scenario, beat,
   const number = row?.number ?? index + 1
   const becomes = row !== null && row.facts.kindBefore !== row.facts.kindAfter
   const shows = step?.shows ?? []
+  const lights = step?.lights ?? []
   // The name a step told together with the one before has in the list: its hop in words.
   const listed = together ? row?.folded.find((one) => one.id === step.id)?.title : row?.title
 
@@ -571,6 +587,8 @@ export const StepEditor = memo(function StepEditor({ doc, graph, scenario, beat,
       )}
 
       {step !== null && <StepLooks stepId={step.id} line={looksWords(graph, looksAtStep())} />}
+
+      {step !== null && <StepLights line={lightsWords(graph, lights)} lit={lights.length > 0} />}
 
       {row && !tour && (
         <p className="story-step__facts">

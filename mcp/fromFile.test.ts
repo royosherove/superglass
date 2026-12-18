@@ -11,10 +11,11 @@ import type { RunningServer } from '../server'
 import { IMPORT_WORDS } from '../src/api/traces'
 import { arrow, box, drawn, file as pages, page } from '../src/drawio/testing/file'
 import type { Lists } from '../src/drop/tell'
-import { endsSaid, namesSaid, readsSaid } from '../src/import/door'
+import { endsSaid, namesSaid, opensAPath, readsSaid } from '../src/import/door'
 import { drawio } from '../src/import/drawio/format'
 import type { ImportSample } from '../src/import/format'
 import { FORMATS } from '../src/import/formats'
+import { sample as markdownSample } from '../src/import/markdown/testing/sample'
 import { chart, CHART_BYTES, CHART_REFUSALS, chartImporter, chartOf, oldChart } from '../src/import/testing/chart'
 import { Backend } from './backend'
 import { createMcpServer, fileSource, FROM_DRAWIO, FROM_FILE, IMPORT_NEEDS_WHOLE_PATH } from './server'
@@ -60,7 +61,8 @@ async function refusal(args: Record<string, unknown>): Promise<string> {
 }
 
 const FOUND = import.meta.glob<{ sample: ImportSample }>('../src/import/*/testing/sample.ts', { eager: true })
-const SAMPLES = FORMATS.map((row) => ({ row, sample: FOUND[`../src/import/${row.word}/testing/sample.ts`].sample }))
+/** The rows whose files the tool reads: a row with an ending of its own. */
+const SAMPLES = FORMATS.filter(opensAPath).map((row) => ({ row, sample: FOUND[`../src/import/${row.word}/testing/sample.ts`].sample }))
 
 /** The lists of the rows' own: the app's formats, a format with a reader of its own, and a file that is never read. */
 const OWN: Lists = { formats: [...FORMATS, chart], neverRead: [oldChart] }
@@ -167,6 +169,15 @@ describe('create_diagram with "fromFile": what is refused before a file is looke
   it('a path that ends otherwise, whether a file stands there or not: .xml and .json among them', async () => {
     await written('plan.xml', drawn(box('a', 'Alpha', 0, 0)))
     for (const wanted of ['plan.xml', 'plan.json', '.env', 'notes.txt', '.drawio', '/etc/passwd', 'plan.drawio/']) expect(await refusal({ name: 'No', fromFile: { path: wanted } })).toBe(FROM_FILE.ending())
+  })
+
+  it('a Markdown file with a diagram in a fenced block, under either ending: the tool reads no file that ends as any text does, and names no Markdown', async () => {
+    for (const wanted of ['README.md', 'plan.markdown']) {
+      await written(wanted, markdownSample.bytes)
+      expect(await refusal({ name: 'No', fromFile: { path: wanted } })).toBe(FROM_FILE.ending())
+    }
+    expect(`${FROM_FILE.key}${FROM_FILE.ending()}${FROM_FILE.tool}`).not.toContain('Markdown')
+    expect(FROM_FILE.ending()).not.toMatch(/\.md\b|\.markdown/)
   })
 
   it('a key beside "path", and a path of no characters or of more than 4,000', async () => {

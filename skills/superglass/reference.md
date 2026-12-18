@@ -327,7 +327,9 @@ layers on top of each other in 2D), `through`, `shared`, `label`, `empty-zone`, 
 cannot fit on its shape even at its smallest letters), `loop` (a connector that doubles back, crosses itself or
 goes round its own end: its sentence ends in the operation that straightens it; `layout` does not count it) and
 `crowded-loop` (a loop that has no room beside another loop at a shape the two share, or that cannot be seen: its
-sentence says which shape to move; `layout` does not count it either).
+sentence says which shape to move; `layout` does not count it either) and `sankey-crowded` (a column of a Sankey
+holds more bars than its frame has room to name; `layout` does not count it). A Sankey with bars that take in
+and send on unequal amounts is a note under `Noted, nothing to fix:`, not a finding.
 
 Sizes for placing by hand: `superglass catalogue` and `get_catalogue` list every kind (width x depth x height) and
 every concept (width x depth, and its colour) as a new shape of it is made; `superglass outline` says where each shape

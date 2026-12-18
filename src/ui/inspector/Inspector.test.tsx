@@ -1094,7 +1094,7 @@ describe('Inspector', () => {
       addOwnArtwork()
       select({ nodeIds: ['art'] })
       // Its lines are one colour beside its body: they are its mark, and take a colour of their own (art/mark.ts).
-      expect(labels()).toEqual(['Kind', 'Artwork', 'Name', 'Fill', 'Name under the shape', 'Mark colour', 'Text size', 'Opacity'])
+      expect(labels()).toEqual(['Kind', 'Artwork', 'Name', 'State', 'Fill', 'Name under the shape', 'Mark colour', 'Text size', 'Opacity'])
       expect(pictures(field('Artwork')!)).toHaveLength(1)
       expect(field('Artwork')!.textContent).toContain('Its own picture')
       // The kit names a colour that is one of the swatches by that swatch; the row shows the code, so the name keeps it.
@@ -1105,7 +1105,7 @@ describe('Inspector', () => {
       expect(replace?.disabled).toBe(false)
       // A basic shape has a border and no artwork, as before.
       select({ nodeIds: ['a'] })
-      expect(labels()).toEqual(['Kind', 'Name', 'Fill', 'Border', 'Text colour', 'Text size', 'Opacity'])
+      expect(labels()).toEqual(['Kind', 'Name', 'State', 'Fill', 'Border', 'Text colour', 'Text size', 'Opacity'])
     })
 
     describe('the field "Kind" is a door to the list of every shape ("Change shape…", ui/turnInto)', () => {
@@ -1192,7 +1192,7 @@ describe('Inspector', () => {
     it('applies the border of a mixed selection to the shapes that have one', () => {
       addOwnArtwork()
       select({ nodeIds: ['a', 'art'] })
-      expect(labels()).toEqual(['Kind', 'Name', 'Fill', 'Border', 'Text colour', 'Text size', 'Opacity'])
+      expect(labels()).toEqual(['Kind', 'Name', 'State', 'Fill', 'Border', 'Text colour', 'Text size', 'Opacity'])
       const width = panel().querySelector<HTMLInputElement>('input[aria-label="Border width"]')!
       // The box alone decides what the field shows; the artwork's zero is not part of it.
       expect(width.value).toBe('2')

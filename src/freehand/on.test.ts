@@ -31,6 +31,8 @@ const WEIGHS: ReadonlyArray<readonly [ShapeKind, number]> = [
 const KINDS = WEIGHS.map(([kind]) => kind)
 /** The kinds whose border the pen draws: the seven plain kinds, a can, a person, a standing figure and an image. A pipe is not one. */
 const OUTLINED: readonly ShapeKind[] = ['box', 'roundedBox', 'diamond', 'ellipse', 'hexagon', 'parallelogram', 'cloud', 'cylinder', 'person', 'actor', 'image']
+/** The kinds whose foot and upright edges are drawn by hand in 3D: the plain solids. Not a zone, a figure, an image or a pipe. */
+const WIRED: readonly ShapeKind[] = ['box', 'roundedBox', 'diamond', 'ellipse', 'hexagon', 'parallelogram', 'cloud', 'cylinder']
 
 function shapes(count: number, kind: ShapeKind): Record<ID, NodeItem> {
   return Object.fromEntries(Array.from({ length: count }, (_, k) => [`shape-${k}`, { id: `shape-${k}`, kind } as NodeItem]))
@@ -324,7 +326,7 @@ describe('with shipped sets that say that their lines are drawn by hand', () => 
   it.each<FreehandPlan>([
     { passes: 2, every: true, hatch: false },
     { passes: 1, every: true, hatch: false },
-  ])('under the plan %j the outline of eleven kinds, the line and the dashes of a zone, the line of a connector and an arrowhead are by hand, and nothing else is: not the outline of a pipe', async (plan) => {
+  ])('under the plan %j the outline of eleven kinds, the line and the dashes of a zone, the line of a connector, an arrowhead and the edges of eight kinds in 3D are by hand, and nothing else is: not the outline of a pipe', async (plan) => {
     const on = await theOnePlace()
     expect(KINDS.filter((kind) => on.byHand(plan, 'outline', kind))).toEqual(KINDS.filter((kind) => OUTLINED.includes(kind)))
     expect(KINDS.filter((kind) => on.byHand(plan, 'outline', kind))).toHaveLength(11)
@@ -336,9 +338,28 @@ describe('with shipped sets that say that their lines are drawn by hand', () => 
     expect([undefined, ...KINDS].map((kind) => on.byHand(plan, 'connector', kind)).filter(Boolean)).toHaveLength(KINDS.length + 1)
     expect([undefined, ...KINDS].map((kind) => on.byHand(plan, 'head', kind)).filter(Boolean)).toHaveLength(KINDS.length + 1)
     expect([undefined, ...KINDS].map((kind) => on.byHand(plan, 'dashes', kind)).filter(Boolean)).toHaveLength(KINDS.length + 1)
-    const others = PARTS.filter((part) => part !== 'outline' && part !== 'zone' && part !== 'dashes' && part !== 'connector' && part !== 'head').flatMap((part) => [undefined, ...KINDS].map((kind) => on.byHand(plan, part, kind)))
-    expect(others).toHaveLength(2 * (KINDS.length + 1))
+    expect(KINDS.filter((kind) => on.byHand(plan, 'edges', kind))).toEqual(KINDS.filter((kind) => WIRED.includes(kind)))
+    expect(KINDS.filter((kind) => on.byHand(plan, 'edges', kind))).toHaveLength(8)
+    expect(on.byHand(plan, 'edges', 'zone')).toBe(false)
+    expect(on.byHand(plan, 'edges')).toBe(false)
+    expect(on.byHand(plan, 'edges', 'constructor' as ShapeKind)).toBe(false)
+    const others = PARTS.filter((part) => part !== 'outline' && part !== 'zone' && part !== 'dashes' && part !== 'connector' && part !== 'head' && part !== 'edges').flatMap((part) => [undefined, ...KINDS].map((kind) => on.byHand(plan, part, kind)))
+    expect(others).toHaveLength(KINDS.length + 1)
     expect(others.filter(Boolean)).toEqual([])
+  })
+
+  it('the foot and the uprights of a shape weigh nothing in the load, and over the most that a drawing weighs with every line by hand they are exact', async () => {
+    const on = await theOnePlace()
+    const round = shapes(8_000, 'roundedBox')
+    const atTheMost = on.freehandLoad({ nodes: round, edges: {} })
+    const over = on.freehandLoad({ nodes: round, edges: connectors(1) })
+    expect([atTheMost.all, over.all]).toEqual([FREEHAND_MOST, FREEHAND_MOST + 8])
+    const [every, notEvery] = [atTheMost, over].map((load) => on.freehandPlan({ shapeTheme: 'pen' }, load))
+    expect([every?.every, notEvery?.every]).toEqual([true, false])
+    expect(WIRED.map((kind) => on.byHand(every, 'edges', kind)).filter((answer) => !answer)).toEqual([])
+    expect(KINDS.filter((kind) => on.byHand(notEvery, 'edges', kind))).toEqual([])
+    // Nothing else moves at that bound for a shape: its outline keeps its one pass.
+    expect(on.lineByHand(notEvery, 'roundedBox')).toBe(true)
   })
 
   it('under a plan that does not say every line, the outlines and the solid line of a zone stay by hand, and the dashes of a zone, the line of a connector and an arrowhead are exact', async () => {

@@ -1,4 +1,4 @@
-import { Bold, FileUp, Italic, Shapes } from 'lucide-react'
+import { Bold, ChevronDown, FileUp, Italic, Shapes } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { artworkFor, hasOfficialArt } from '../../art'
 import { MAX_HEIGHT, MIN_HEIGHT } from '../../commands/arrange'
@@ -7,6 +7,8 @@ import { kindHasBody } from '../../geometry/shapes3d'
 import { resolveStroke, resolveTextColor } from '../../model/colors'
 import { nodeLabelPlacement, PALETTE, resolveNodeSim } from '../../model/defaults'
 import { isNodeEditable } from '../../model/layers'
+import { sameName } from '../../model/shapeFilter'
+import { READY_STATES, STATE_MAX_LENGTH } from '../../model/shapeState'
 import { autoMarkColor, backgroundPatch, colourParts, drawnFill, isRepainted, markPatch, resolveMarkColor } from '../../model/shapeColours'
 import { asDrawnSays, makersIconSays, ROW_WORDS } from '../shapeColours/words'
 import { paintAsDrawn, patchByRule } from '../shapeColours/write'
@@ -18,8 +20,8 @@ import { countedParts } from '../../solid/words'
 import { useDoc } from '../../store/docStore'
 import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useSetsNews } from '../extend/icons/sets'
-import { Button, ColorField, Field, IconButton, NumberField, Row, Select, Switch, Tooltip } from '../kit'
-import type { SelectOption } from '../kit'
+import { Button, ColorField, Field, IconButton, MenuButton, NumberField, Row, Select, Switch, Tooltip } from '../kit'
+import type { MenuItem, SelectOption } from '../kit'
 import {
   endGesture,
   moveToLayer,
@@ -27,12 +29,13 @@ import {
   setLift,
   setLocked,
   setNodeLabel,
+  setNodeState,
   setPosition,
   setRotation,
   setSize,
 } from './edits'
 import { chordOf, colorProps, oneUndoStep } from './bind'
-import { FractionSlider, LABEL_KEYS_CLOSING, LabelField, Tip } from './fields'
+import { FractionSlider, LABEL_KEYS_CLOSING, LabelField, Tip, WordField } from './fields'
 import { describeFlowPart, flowPart } from './flowHints'
 import { LayerGlyph } from './glyphs'
 import { useKeepProportions } from './keepProportions'
@@ -44,6 +47,7 @@ import { FigurePicture } from './FigurePicture'
 import { PictureStrip, ShapePicture } from './pictures'
 import { replaceArtwork } from './replaceArtwork'
 import { artworkSource } from './shapeThemes'
+import { NO_STATE, READY_STATES_BUTTON, STATE_ROW, stateFull, STATES_DIFFER } from './stateWords'
 import { shapeName } from './summary'
 import { TEXT_SIZE, TextSizeField } from './TextSizeField'
 import { changeShapeDoor } from '../turnInto/door'
@@ -130,7 +134,29 @@ function MarkColour({ nodes, ids }: GroupProps) {
   )
 }
 
-/** The first rows of "Look": what the shapes are, and their name ("Text" for a text and a note: their words are all they are). In the dialog Enter also closes, and the field says so. */
+/**
+ * The state of the shapes, the short word of where they stand: typed into the field, or taken from the list of the
+ * ready ones, whose first row takes it off. The row in use is ticked: one that every shape says, in any capitals.
+ */
+function ShapeState({ nodes, ids }: GroupProps) {
+  const state = common(nodes, (n) => n.state)
+  const allSay = (word?: string) => nodes.every((n) => (word === undefined ? n.state === undefined : n.state !== undefined && sameName(n.state, word)))
+  const offer = (label: string, word?: string): MenuItem => ({ id: label, label, checked: allSay(word), onSelect: () => setNodeState(ids, word ?? '') })
+  return (
+    <WordField
+      label={STATE_ROW}
+      value={unmix(state, undefined) ?? ''}
+      onCommit={(text) => setNodeState(ids, text)}
+      placeholder={isMixed(state) ? STATES_DIFFER : NO_STATE}
+      maxLength={STATE_MAX_LENGTH}
+      full={stateFull(STATE_MAX_LENGTH)}
+    >
+      <MenuButton label={READY_STATES_BUTTON} icon={<ChevronDown />} size="sm" align="end" items={() => [offer(NO_STATE), ...READY_STATES.map((word) => offer(word, word))]} />
+    </WordField>
+  )
+}
+
+/** The first rows of "Look": what the shapes are, their name ("Text" for a text and a note: their words are all they are) and, in the right bar, their state. In the dialog Enter also closes, and the field of the name says so. */
 export function ShapeIdentity({ nodes, ids, view }: GroupProps & { view: PartView }) {
   const background = useDoc((s) => s.doc.settings.background)
   // The name of artwork is a caption under it, unless the picture asks for it on its face: only the shape knows.
@@ -148,6 +174,7 @@ export function ShapeIdentity({ nodes, ids, view }: GroupProps & { view: PartVie
         placeholder={captioned ? 'Name shown under the shape' : 'Text shown on the shape'}
         onCommit={(text) => setNodeLabel(ids, text)}
       />
+      {view === 'bar' && <ShapeState nodes={nodes} ids={ids} />}
     </>
   )
 }

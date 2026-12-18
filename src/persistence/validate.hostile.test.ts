@@ -279,7 +279,7 @@ describe('parseDocument survives a wrong value in any place', () => {
         // Loops are written only where a diagram has one: all of them may go, and any one, and the id a loop
         // repeats under its key.
         '|(diagrams\\.\\w+\\.)?loops(\\.\\w+(\\.id)?)?' +
-        '|settings\\.(showShadows|shapeTheme|dimLevel|connectorFontSize|shapeFontSize|paletteOver)' +
+        '|settings\\.(showShadows|gridColor|gridStyle|shapeTheme|dimLevel|connectorFontSize|shapeFontSize|paletteOver)' +
         // How solid a layer's sheet is, or that it is outline only: a layer that does not say has the see-through sheet.
         '|(diagrams\\.\\w+\\.)?layers\\.\\d+\\.(solid|outlineOnly)' +
         // The mark of the start view: a saved view without it is simply not the one its diagram opens with.

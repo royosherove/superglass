@@ -16,6 +16,7 @@ import {
   DOERS,
   DRAWING_LOOKS,
   FATES,
+  GRID_STYLES,
   HOLD_REASONS,
   ICON_MODES,
   LABEL_MODES,
@@ -1140,6 +1141,12 @@ function isThemeId(id: string): boolean {
   return isArtworkName(id, 40)
 }
 
+/** The style of a grid: a short plain word, as the id of a shape theme is. Whether this build draws such a style is not asked. */
+const gridStyle: Coerce<string> = (value) =>
+  typeof value === 'string' && isThemeId(value)
+    ? { ok: true, value }
+    : { ok: false, note: `was ${describe(value)}, not a style of grid like "${GRID_STYLES.join('" or "')}"` }
+
 const shapeThemeId: Coerce<string> = (value) =>
   typeof value === 'string' && isThemeId(value)
     ? { ok: true, value }
@@ -2130,6 +2137,8 @@ function buildSettings(report: Report, top: Reader): DocSettings {
   const showShadows = r.optional('showShadows', boolean) ?? d.showShadows
   const gridSize = r.required('gridSize', number(1, 200), d.gridSize)
   const snapToGrid = r.required('snapToGrid', boolean, d.snapToGrid)
+  const gridColor = r.optional('gridColor', color)
+  const gridStyleWord = r.optional('gridStyle', gridStyle)
   const labelMode = r.required('labelMode', choice(LABEL_MODES), d.labelMode)
   // Optional: documents saved before there were shape themes are drawn with the basic shapes. A theme this
   // build does not have is kept all the same: it may come from a newer build or be added at run time, and until
@@ -2153,6 +2162,8 @@ function buildSettings(report: Report, top: Reader): DocSettings {
   }
   s.finish()
   const settings: DocSettings = { background, layerSpacing, showLayerPlanes, showGrid, showShadows, gridSize, snapToGrid, labelMode, shapeTheme, sim }
+  put(settings, 'gridColor', gridColor)
+  put(settings, 'gridStyle', gridStyleWord)
   if (typeof dimLevel === 'number') settings.dimLevel = dimLevel
   put(settings, 'connectorFontSize', connectorFontSize)
   put(settings, 'shapeFontSize', shapeFontSize)
@@ -4594,7 +4605,7 @@ type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
 // of the main diagram; then the diagrams inside its shapes, each in the same order.
 const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'diagrams', 'files', 'factoryFolder'])
 const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys'])
-const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'sim'])
+const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'sim'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
 const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly'])
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start'])

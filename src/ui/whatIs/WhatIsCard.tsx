@@ -48,7 +48,7 @@ import { useDotsWordsOf } from '../../scene/interaction'
 import { shapeName } from '../wrap/words'
 import { WHAT_IS_OPEN } from './commands'
 import { cornerOfOneCard } from './corner'
-import { connectorName, factsNow, headOf } from './facts'
+import { connectorName, factsNow, headOf, stateSaid } from './facts'
 import { cardStands, handCameFrom, handsNow, letGoOfPointed, lookAgainUnderPointer, movedUnderPointer, onHands, restedElsewhere, restStillAhead } from './hands'
 import { InsideRow } from './InsideRow'
 import { aroundOnScreen, asBox, cardSizes, connectorOnScreen, inCornersOnScreen, leastOf, shapeOnScreen, stageOnScreen, widestInCorner } from './onStage'
@@ -465,6 +465,7 @@ function Card({ at }: { at: ShapeAt }) {
   if (!shape) return null
   const head = headOf(shape)
   const product = productOf(shape)
+  const state = stateSaid(shape)
   return (
     <Portal>
       <div ref={ref} className="whatis" data-by={at.by} data-audience={presenting ? '' : undefined} style={{ ...style, ...cardSizes(presenting, lowered) }} {...goneInto}>
@@ -473,6 +474,7 @@ function Card({ at }: { at: ShapeAt }) {
         {!at.underWait && <strong className="whatis__name">{head.name}</strong>}
         {!at.underWait && head.kind !== '' && <span className="whatis__kind">{head.kind}</span>}
         {product ? <ProductSays product={product} /> : !at.underWait && head.sentence !== '' && <span className="whatis__sentence">{head.sentence}</span>}
+        {state !== '' && <span className="whatis__state">{state}</span>}
         <Words shows={shape.explainedBy} item={item} by={at.by} />
         <DecisionLines item={item} />
         <InsideRow shape={shape} by={at.by} picture={picture} />
@@ -492,7 +494,8 @@ function Card({ at }: { at: ShapeAt }) {
  * arrived at. It stands in the corner of the stage nearest to its shape, or beside the shape for a person who
  * chose that in Settings (`useCardPlace`). While someone presents it is as large as a caption. A shape that is a named product says, in the
  * place of that sentence, what the product is in two sentences and links to its maker's page
- * (./ProductSays.tsx). A shape that holds a diagram inside shows a
+ * (./ProductSays.tsx). A shape that has a state says it on a line of its own under that
+ * (`stateSaid` of ./facts.ts), and the open card says it too. A shape that holds a diagram inside shows a
  * row for it in its card, with a small picture
  * of it where `showsPicture` says so (./when.ts), and a click on that row goes inside (./InsideRow.tsx). A shape
  * that shows an explanation says the person's own words under

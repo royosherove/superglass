@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- Under the icon set Hand-drawn the edges of a tilted shape are drawn by the pen too: in the 3D view a box, a
+  diamond and the other plain shapes get their foot and their upright edges in the same pen line as their top.
+  Make a shape see-through and you see the edges behind it as well.
+- An agent that reads a drawing back sees its Sankey diagrams. The outline says each in one line
+  ("Sankey sk1: 3 columns, 6 bars, 4 bands, $100 in all, style Ribbons") and every band with its amount. The
+  check notes a bar that takes in and sends on unequal amounts, and finds a Sankey with more bars in a column
+  than it has room to name. The list of changes says an amount that changed, with what it was.
+- In Story, you choose what else lights at a step. Go to a step, select shapes or connectors and, in the Story
+  tab under Also lit at this step, press Light the selection at this step. The work stays where it is, and
+  Take the lights off removes them. The same is in the list of commands: Ctrl+K (Cmd+K on a Mac).
+- A drawing file can say how its grid looks. In its `settings`, `"gridColor": "#3d6dff"` draws the grid in that
+  colour and `"gridStyle": "dots"` draws dots in place of lines, in the flat view and in 3D.
+- The card of a shape says its state. Rest the pointer on a shape that has one and the card reads, for
+  example, "State: planned". A shape with no state shows nothing new.
+- Properties shows the state of a selected shape under its name. Type a word of your own or choose a ready
+  one: planned, built, tested, open or closed. None takes it off.
+- A Markdown file opens as a diagram when one of its fenced code blocks holds one: a block tagged `mermaid`,
+  `dot`, `graphviz`, `plantuml`, `puml` or `d2`. Choose the file in "Open diagram" or drop it on the drawing by
+  itself. See [Markdown](import.md#markdown).
 - Arrowheads are drawn by hand too under the icon set Hand-drawn: a solid connector ends in two short pen
   strokes, on the stage and in an SVG or a PDF. Zoomed far out, and on a dashed or dotted connector, the
   arrowhead stays filled.

@@ -1,0 +1,70 @@
+import { CUBIC_IN_SPACE, freehandEdge } from '../../freehand/edge'
+import { FREEHAND } from '../../freehand/line'
+import { byHand, freehandLoad, freehandPlan } from '../../freehand/on'
+import { freehandRing } from '../../freehand/outline'
+import { strokesOf } from '../../freehand/pieces'
+import { bodyOutlines, outlineHeight } from '../../geometry/shapes3d'
+import { wireEdges } from '../../geometry/wireEdges'
+import type { ArchDocument, ID, ShapeKind, Size3 } from '../../model/types'
+
+/**
+ * The wire of a plain shape as a hand draws it, for the 3D view: plain numbers, no object of the renderer.
+ *
+ * Under the line round its top (freehandLine.ts) a shape gets the same rings again at its foot and an upright
+ * at every corner (src/geometry/wireEdges.ts). The pen is asked with the shape's id in the shape's own frame,
+ * so a shape keeps its wire when it is moved, turned, hovered or selected.
+ */
+
+/** The name of the object that is the wire by hand of a shape, for whoever reads the stage. */
+export const WIRE_BY_HAND = 'wire-by-hand'
+
+/** Numbers a piece: where it begins and where it ends, x y z each. */
+export const WIRE_PIECE = 6
+
+/** Whether the foot and the upright edges of a shape of that kind are drawn by hand in a drawing (src/freehand/on.ts says so). */
+export function wiredByHand(doc: Pick<ArchDocument, 'settings' | 'nodes' | 'edges'>, kind: ShapeKind): boolean {
+  return byHand(freehandPlan(doc.settings, freehandLoad(doc)), 'edges', kind)
+}
+
+/** The text that a ring at the foot of a shape is seeded by: its own, or the foot is the top line again and looks stamped. */
+function footOf(id: ID, ring: number): string {
+  return `${id}|foot|${ring}`
+}
+
+/** One cubic in space (12 numbers from `at`) as straight pieces, added to `out`. */
+function cutInSpace(cubics: Float64Array, at: number, out: number[]): void {
+  let before = [cubics[at], cubics[at + 1], cubics[at + 2]]
+  for (let piece = 1; piece <= FREEHAND.pieces; piece++) {
+    const t = piece / FREEHAND.pieces
+    const s = 1 - t
+    const weights = [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t]
+    const here = [0, 1, 2].map((axis) => weights[0] * cubics[at + axis] + weights[1] * cubics[at + 3 + axis] + weights[2] * cubics[at + 6 + axis] + weights[3] * cubics[at + 9 + axis])
+    out.push(...before, ...here)
+    before = here
+  }
+}
+
+/**
+ * The wire by hand of a shape as straight pieces of 6 numbers each (x y z of its start, x y z of its end), in
+ * the shape's own frame with its foot at a height of nought: the foot rings first, then the uprights. `size`
+ * is what the outline of the shape is traced by, as for its top line.
+ *
+ * Nothing where there is no wire to draw: a size that is no size, a shape with no height under its top line,
+ * rings that the pen does not draw. The edges of the shape are then the exact ones of its body alone.
+ */
+export function wireByHand(id: ID, kind: ShapeKind, size: Size3, passes: 1 | 2): number[] | null {
+  const { width, depth } = size
+  if (!(width > 0 && depth > 0 && Number.isFinite(width + depth))) return null
+  const wire = wireEdges(kind, bodyOutlines(kind, width, depth), outlineHeight(kind, size))
+  const pieces: number[] = []
+  wire.foot.forEach((ring, r) => {
+    for (const stroke of strokesOf(freehandRing(footOf(id, r), ring, passes))) {
+      for (let at = 2; at < stroke.length; at += 2) pieces.push(stroke[at - 2], 0, stroke[at - 1], stroke[at], 0, stroke[at + 1])
+    }
+  })
+  wire.uprights.forEach((corner, k) => {
+    const edge = freehandEdge(id, k, { x: corner.x, y: 0, z: corner.z }, { x: corner.x, y: wire.height, z: corner.z }, passes)
+    for (let at = 0; at < edge.length; at += CUBIC_IN_SPACE) cutInSpace(edge, at, pieces)
+  })
+  return pieces.length > 0 ? pieces : null
+}

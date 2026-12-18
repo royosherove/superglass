@@ -63,9 +63,10 @@ export const drei = {
     </mesh>
   ),
   Billboard: ({ children, position }: { children?: ReactNode; position?: [number, number, number] }) => <group position={position}>{children}</group>,
-  Line: ({ renderOrder }: { renderOrder?: number }) => (
-    <mesh name="line" renderOrder={renderOrder} raycast={() => null}>
-      <meshBasicMaterial transparent depthTest={false} depthWrite={false} />
+  Line: ({ ref, name = 'line', renderOrder, ...asked }: { ref?: Ref<Mesh>; name?: string; renderOrder?: number }) => (
+    <mesh ref={ref} name={name} userData={{ asked }} renderOrder={renderOrder} raycast={() => null}>
+      {/* A material with uniforms, as a line's own: one that is tuned (edges/lineMaterial.ts) finds its handles. */}
+      <shaderMaterial transparent depthTest={false} depthWrite={false} />
     </mesh>
   ),
 }

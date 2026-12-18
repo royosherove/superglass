@@ -276,6 +276,7 @@
 /* The buttons of the step in hand, and the one under "Other ways this goes", say what they do in whole words: at the panel's narrowest a long one takes two lines. */
 .story-step .k-row .k-btn,
 .story-looks > .k-btn,
+.story-lights__row .k-btn,
 .story-ways__another .k-btn {
   height: auto;
   min-height: var(--control-h-sm);
@@ -283,6 +284,7 @@
 
 .story-step .k-row .k-btn__label,
 .story-looks > .k-btn .k-btn__label,
+.story-lights__row .k-btn__label,
 .story-ways__another .k-btn__label {
   white-space: normal;
   text-align: left;
@@ -377,7 +379,8 @@
 
 /* What a step brings onto the stage: the names, then the two buttons, on the next line where they do not fit. */
 .story-shows,
-.story-looks {
+.story-looks,
+.story-lights {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -386,7 +389,8 @@
 }
 
 .story-shows__row,
-.story-looks__hand {
+.story-looks__hand,
+.story-lights__row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -396,6 +400,7 @@
 
 .story-shows__names,
 .story-looks__names,
+.story-lights__names,
 .story-looks__name {
   flex: 1 1 auto;
   min-width: 0;

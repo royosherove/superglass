@@ -8,6 +8,9 @@ import * as THREE from 'three'
  * Lines sit on multiples of the grid step in world space, with a stronger line every fifth step. Zoomed far out,
  * when single steps are too fine to draw, the fifth-step lines become the fine grid and every twenty-fifth
  * becomes the strong one, so there is always a grid to judge distances by.
+ *
+ * As dots the same grid is a round dot where two of those lines would cross and nothing between them: a dot
+ * keeps its size on the screen as a line keeps its width, and fades with the lines it stands for.
  */
 
 const vertexShader = /* glsl */ `
@@ -25,25 +28,42 @@ const fragmentShader = /* glsl */ `
   uniform float uStep;
   uniform float uMinor;
   uniform float uMajor;
+  uniform float uDots;
   uniform vec4 uRect;
   uniform float uConfine;
   uniform float uOpacity;
   varying vec2 vPlane;
 
-  // x: how much of this pixel the nearest line of a grid with cells of 'size' covers.
+  // Half the width of a dot, in pixels of the screen.
+  const float DOT_RADIUS = 1.5;
+
+  // How much of this pixel the dot on the nearest crossing covers. The way to the crossing is measured in pixels
+  // of the screen, so a dot is round and of one size however the plane is turned.
+  float disc(vec2 coord) {
+    vec2 away = fract(coord - 0.5) - 0.5;
+    vec2 right = dFdx(coord);
+    vec2 down = dFdy(coord);
+    float area = right.x * down.y - right.y * down.x;
+    area = abs(area) < 1e-12 ? 1e-12 : area;
+    vec2 onScreen = vec2(away.x * down.y - away.y * down.x, right.x * away.y - right.y * away.x) / area;
+    return 1.0 - clamp(length(onScreen) - DOT_RADIUS + 0.5, 0.0, 1.0);
+  }
+
+  // x: how much of this pixel the nearest line of a grid with cells of 'size' covers, or the dot on its nearest crossing.
   // y: 0 when those cells are too small on screen to draw as a grid, 1 when they are comfortably large.
-  vec2 lines(float size) {
+  vec2 marks(float size) {
     vec2 coord = vPlane / size;
     vec2 pixel = max(fwidth(coord), vec2(1e-6));
     vec2 away = abs(fract(coord - 0.5) - 0.5) / pixel;
     float cell = 1.0 / max(pixel.x, pixel.y);
-    return vec2(1.0 - min(min(away.x, away.y), 1.0), smoothstep(5.0, 12.0, cell));
+    float line = 1.0 - min(min(away.x, away.y), 1.0);
+    return vec2(mix(line, disc(coord), uDots), smoothstep(5.0, 12.0, cell));
   }
 
   void main() {
-    vec2 fine = lines(uStep);
-    vec2 fifth = lines(uStep * 5.0);
-    vec2 coarse = lines(uStep * 25.0);
+    vec2 fine = marks(uStep);
+    vec2 fifth = marks(uStep * 5.0);
+    vec2 coarse = marks(uStep * 25.0);
     // Each level is drawn at the quiet strength while it is the finest one visible, at the strong one otherwise.
     float alpha = fine.x * fine.y * uMinor;
     alpha = max(alpha, fifth.x * fifth.y * mix(uMinor, uMajor, fine.y));
@@ -67,6 +87,8 @@ export interface GridUniforms {
   uStep: THREE.IUniform<number>
   uMinor: THREE.IUniform<number>
   uMajor: THREE.IUniform<number>
+  /** 0 = lines, 1 = a dot on every crossing. */
+  uDots: THREE.IUniform<number>
   /** minX, minZ, maxX, maxZ of the sheet the grid belongs to. */
   uRect: THREE.IUniform<THREE.Vector4>
   /** 0 = endless, 1 = only inside `uRect`. */
@@ -81,6 +103,7 @@ export function gridShader(): THREE.ShaderMaterialParameters {
     uStep: { value: 20 },
     uMinor: { value: 0.06 },
     uMajor: { value: 0.12 },
+    uDots: { value: 0 },
     uRect: { value: new THREE.Vector4(-1, -1, 1, 1) },
     uConfine: { value: 0 },
     uOpacity: { value: 1 },

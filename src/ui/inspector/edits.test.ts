@@ -5,7 +5,9 @@ import { stepFontSize } from '../../commands/styleOps'
 import { getRoutes } from '../../geometry/routing'
 import { createDocument, createEdge, createLayer, createNode, KINDS } from '../../model/defaults'
 import { ABC_WITH_MARKS_THAT_GO, TEXT_THAT_STAYS } from '../../model/testing/unseenMarks'
+import { READY_STATES, STATE_MAX_LENGTH } from '../../model/shapeState'
 import type { ArchDocument, CameraPose } from '../../model/types'
+import { parseDocument, serializeDocument } from '../../model/validate'
 import { loadSample } from '../../samples'
 import { bridge } from '../../scene/bridge'
 import type { CameraApi } from '../../scene/bridge'
@@ -34,6 +36,7 @@ import {
   setLift,
   setLocked,
   setNodeLabel,
+  setNodeState,
   setPosition,
   setRotation,
   setShowCounters,
@@ -43,6 +46,7 @@ import {
 import { loopsOf } from '../connectors/handling/loops'
 import { turnsBack } from '../connectors/look/kindOfLine'
 import { EXTENT_LIMIT, LABEL_LIMIT, POSITION_LIMIT } from './limits'
+import { NO_STATE } from './stateWords'
 import { canArrange, quick, runOr } from './quickActions'
 import { goToView, nextViewName, poseViewMode, saveCurrentView } from './views'
 
@@ -79,6 +83,8 @@ function sample(): ArchDocument {
 const doc = () => useDoc.getState().doc
 const undo = () => useDoc.getState().undo()
 const pastLength = () => useDoc.getState().past.length
+/** What the first three shapes say of where they stand. */
+const states = () => ({ a: doc().nodes.a.state, b: doc().nodes.b.state, c: doc().nodes.c.state })
 
 beforeEach(() => {
   useDoc.getState().setDocument(sample())
@@ -321,6 +327,95 @@ describe('shape edits', () => {
     expect(doc().edges.ab.label).toBe('calls')
     setEdgeLabel(['ab'], 'calls')
     expect(pastLength()).toBe(2)
+  })
+
+  it('gives every shape the state in one undo step, and one undo gives each its own word back', () => {
+    useDoc.getState().updateNodes(['a'], { state: 'planned' })
+    useDoc.getState().updateNodes(['b'], { state: 'In review' })
+    const steps = pastLength()
+    setNodeState(['a', 'b', 'c'], 'tested')
+    expect(states()).toEqual({ a: 'tested', b: 'tested', c: 'tested' })
+    expect(pastLength()).toBe(steps + 1)
+    undo()
+    expect(states()).toEqual({ a: 'planned', b: 'In review', c: undefined })
+    expect('state' in doc().nodes.c).toBe(false)
+  })
+
+  it('keeps a state as a drawing keeps one: on one line, with no space around it, capitals and all', () => {
+    setNodeState(['a'], '  In review \n')
+    expect(doc().nodes.a.state).toBe('In review')
+    for (const ready of READY_STATES) {
+      setNodeState(['a'], ready)
+      expect(doc().nodes.a.state).toBe(ready)
+    }
+  })
+
+  it('files no undo step where no shape changes: the same word again, or none for shapes that have none', () => {
+    setNodeState(['a', 'b'], 'built')
+    expect(pastLength()).toBe(1)
+    setNodeState(['a', 'b'], 'built')
+    setNodeState(['a'], ' built ')
+    setNodeState(['c'], '')
+    setNodeState(['c'], NO_STATE)
+    setNodeState([], 'open')
+    expect(pastLength()).toBe(1)
+    // The one shape that does not say it yet is the step; the capitals of a word are a change.
+    setNodeState(['a', 'c'], 'built')
+    setNodeState(['a'], 'Built')
+    expect(states()).toEqual({ a: 'Built', b: 'built', c: 'built' })
+    expect(pastLength()).toBe(3)
+  })
+
+  it('takes a state off for a text that says nothing and for the word "None" in any capitals, and the shape keeps no property of it', () => {
+    for (const off of ['', '   ', NO_STATE, NO_STATE.toUpperCase(), ` ${NO_STATE.toLowerCase()} `]) {
+      setNodeState(['a', 'b'], 'closed')
+      const steps = pastLength()
+      setNodeState(['a', 'b'], off)
+      expect(Object.keys(doc().nodes.a)).not.toContain('state')
+      expect(Object.keys(doc().nodes.b)).not.toContain('state')
+      expect(pastLength()).toBe(steps + 1)
+      undo()
+      expect(states()).toMatchObject({ a: 'closed', b: 'closed' })
+    }
+  })
+
+  it('writes a state of 24 characters that ends in the first half of a pair as a saved drawing reads it again, and no longer text', () => {
+    const longest = `${'x'.repeat(STATE_MAX_LENGTH - 1)}${String.fromCharCode(0xd83d)}`
+    setNodeState(['a'], longest)
+    expect(doc().nodes.a.state).toBe(longest)
+    const file = parseDocument(JSON.parse(serializeDocument(doc())))
+    expect(file.doc.nodes.a.state).toBe(longest)
+    expect(file.warnings).toEqual([])
+    setNodeState(['a'], 'x'.repeat(STATE_MAX_LENGTH + 1))
+    expect(doc().nodes.a.state).toBe(longest)
+    expect(pastLength()).toBe(1)
+  })
+
+  it('gives a locked shape and a shape of a locked layer a state, as they take a name', () => {
+    setLocked(['a'], true)
+    useDoc.getState().updateLayer('l_upper', { locked: true })
+    setNodeState(['a', 'c'], 'open')
+    expect(states()).toMatchObject({ a: 'open', c: 'open' })
+  })
+
+  it.each(['__proto__', 'constructor', 'toString'])('names no shape by "%s", a name that every table inherits: nothing is written and no step is filed', (name) => {
+    const steps = useDoc.getState().past.length
+    setNodeState([name], 'open')
+    expect(Object.prototype).not.toHaveProperty('state')
+    expect(Object.hasOwn(Function.prototype, 'state')).toBe(false)
+    expect(useDoc.getState().past).toHaveLength(steps)
+  })
+
+  it('writes the state on the shape itself with a later phase in hand: it is one in every phase', () => {
+    useDoc.getState().setDocument(bentFixture())
+    onTestFinished(() => showPhase(null))
+    const [id] = Object.keys(doc().nodes)
+    showPhase(PILOT)
+    setNodeState([id], 'built')
+    expect(doc().nodes[id].state).toBe('built')
+    expect(JSON.stringify(doc()).split('"built"')).toHaveLength(2)
+    showPhase(TODAY)
+    expect(doc().nodes[id].state).toBe('built')
   })
 
   it('says how to get to shapes that were moved to a layer that is not revealed yet', () => {

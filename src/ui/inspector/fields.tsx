@@ -202,3 +202,33 @@ export function NameField({ value, onCommit, 'aria-label': ariaLabel }: NameFiel
   const draft = useDraft(value, onCommit)
   return <TextField aria-label={ariaLabel} spellCheck={false} {...draft} />
 }
+
+interface WordFieldProps {
+  /** What the row is called. */
+  label: string
+  value: string
+  /** Called with the finished word: on Enter and when the field is left, when it is not the word already shown. */
+  onCommit: (word: string) => void
+  /** What the empty field says. */
+  placeholder: string
+  /** The most characters the field takes, and the sentence under the row once that many are in. */
+  maxLength: number
+  full: string
+  /** What stands at the end of the field's line. */
+  children?: ReactNode
+}
+
+/**
+ * A row with a short word on one line. Typing edits a draft; Enter or leaving the field commits it as one undo
+ * step. It takes no more than `maxLength` characters, and says so when that many are in. Mount it with a `key`
+ * made of what the word belongs to.
+ */
+export function WordField({ label, value, onCommit, placeholder, maxLength, full, children }: WordFieldProps) {
+  const draft = useDraft(value, onCommit)
+  return (
+    <Field label={label} hint={draft.value.length >= maxLength ? full : undefined}>
+      <TextField spellCheck={false} placeholder={placeholder} maxLength={maxLength} {...draft} />
+      {children}
+    </Field>
+  )
+}

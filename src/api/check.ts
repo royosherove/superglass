@@ -7,6 +7,7 @@ import { KINDS, nodeLabelPlacement } from '../model/defaults'
 import { linesPass } from '../model/crossed'
 import { allNodes, flattenToRoot } from '../model/diagrams'
 import { homeLoopsOf } from '../model/homeLoop'
+import { sankeysCarried } from '../model/sankey'
 import { footprintBounds, pointInFootprint } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../model/textSize'
@@ -21,14 +22,16 @@ import { LONGEST_SHOWN, show, showSome } from './fields'
 import { homeLoopCrowded, homeLoopUnseen } from './homeLoopSaid'
 import type { LoopFound } from './homeLoopSaid'
 import { opened, PICTURE_SIZE, smallNames, smallWords } from './pictureNames'
+import { fullestColumn, namesRoom, sankeyCrowded, sankeysSaid, sankeyUneven, thinBands, unevenBars } from './sankeyRead'
 
 /**
  * A check of the picture, in words: the things a person would see at once and a program cannot see at all
  * without looking. Shapes on top of each other, a connector that runs through a shape or along another
  * connector (which makes the picture state a relationship that is not in the diagram), a connector that loops
  * over itself, a connector label that lands on a shape, a zone with nothing in it, a label the app cannot fit
- * on its shape; and a loop, the line from one shape out to another and back, that lies over another loop or
- * that nobody can see.
+ * on its shape; a loop, the line from one shape out to another and back, that lies over another loop or
+ * that nobody can see; and a Sankey with more bars in a column than it has room to name. A bar of a Sankey that takes in
+ * and sends on unequal amounts is noted and is no finding: it may be meant.
  *
  * It measures the routes the app itself draws (`geometry/routing.ts`), so what it reports is what the 2D view,
  * the exports and the 3D view show. Pure: nothing is changed.
@@ -53,6 +56,8 @@ export type FindingKind =
   | 'loop'
   /** A loop, the line from one shape out to another and back, lies over another loop at a shape that the two share, or nothing of it can be drawn. */
   | 'crowded-loop'
+  /** A column of a Sankey holds more bars than its frame has room to name. */
+  | 'sankey-crowded'
 
 export interface Finding {
   kind: FindingKind
@@ -62,6 +67,17 @@ export interface Finding {
   connectors: ID[]
   /** Of a loop that has no room alone: the loops that the sentence names, the one with no room first. */
   loops?: ID[]
+  /** The sub-diagram it is in; absent for the main diagram. */
+  diagram?: ID
+}
+
+/** What the check says beside its findings: nothing to fix, and worth a look. */
+export interface CheckNote {
+  /** A Sankey has bars that take in and send on unequal amounts. */
+  kind: 'sankey-uneven'
+  /** One sentence, naming the Sankey by its id and its bars by label and id. */
+  message: string
+  shapes: ID[]
   /** The sub-diagram it is in; absent for the main diagram. */
   diagram?: ID
 }
@@ -350,7 +366,7 @@ function hiddenLayers(doc: ArchDocument): Set<ID> {
 }
 
 /** A finding with the diagram it is in, where that is not the main one. */
-const inDiagram = <Found extends Finding>(finding: Found, diagram: ID | undefined): Found => (diagram === undefined ? finding : { ...finding, diagram })
+const inDiagram = <Found extends Finding | CheckNote>(finding: Found, diagram: ID | undefined): Found => (diagram === undefined ? finding : { ...finding, diagram })
 
 /**
  * What working out the route of one connector weighs in `checkWork`: a check routes every connector of its
@@ -425,7 +441,10 @@ function checkOpen(doc: ArchDocument, diagram: ID | undefined): Finding[] {
     }
   }
 
+  // A bar of a Sankey is too slim to carry its name: its words lie beside it, and `sankeysCrowded` says where a column has no room for them.
+  const sankeys = sankeysSaid(doc)
   for (const node of solid) {
+    if (sankeys.sankeyOfBar(node.id)) continue
     const tight = tightLabel(node)
     if (tight) add('tight-label', tightLabelWords(node, tight), [node.id])
   }
@@ -531,6 +550,28 @@ function loopsWithNoRoom(doc: ArchDocument, diagram: ID | undefined): Finding[] 
 }
 
 /**
+ * The crowded Sankeys of one diagram, in the order made: a column of one holds more bars than its frame has
+ * room to name (`namesRoom`: a count, whatever the amounts). The sentence says the column, the two counts and
+ * how many bands are drawn as a line; it names no bar and no band, so the finding lists none.
+ */
+function sankeysCrowded(doc: ArchDocument, diagram: ID | undefined): Finding[] {
+  return sankeysSaid(doc).laid.flatMap((laid) => {
+    const fullest = fullestColumn(laid)
+    if (fullest.bars <= namesRoom(laid.sankey)) return []
+    return [inDiagram({ kind: 'sankey-crowded', message: sankeyCrowded(laid, fullest, thinBands(laid).length), shapes: [], connectors: [] }, diagram)]
+  })
+}
+
+/** The notes of one diagram: of each Sankey with bars that take in and send on unequal amounts, one. Nothing is measured for a note, so the diagram is read as it stands. */
+function notesOf(content: DiagramContent, diagram: ID | undefined): CheckNote[] {
+  return sankeysSaid(content).laid.flatMap((laid) => {
+    const uneven = unevenBars(content, laid)
+    if (uneven.length === 0) return []
+    return [inDiagram({ kind: 'sankey-uneven' as const, message: sankeyUneven(laid.sankey, uneven, name), shapes: uneven.map((one) => one.bar.id) }, diagram)]
+  })
+}
+
+/**
  * The findings of a diagram that is being worked on: `content` is the root of `doc` or one of its sub-diagrams,
  * as it stands (the operations change shapes in place, and routes are remembered per object, so it is measured
  * on a copy). They are of its shapes and its connectors: whoever arranges asks here, and no loop is laid for it.
@@ -542,6 +583,7 @@ export function checkContent(doc: ArchDocument, content: DiagramContent, diagram
     groundLayerId: content.groundLayerId,
     nodes: content.nodes,
     edges: content.edges,
+    ...sankeysCarried(content),
     views: content.views,
     diagrams: undefined,
     openDiagramId: null,
@@ -553,8 +595,8 @@ export function checkContent(doc: ArchDocument, content: DiagramContent, diagram
 /** What is looked for in one diagram, which is the open (top-level) content of the document that is handed. */
 type Looked = (open: ArchDocument, diagram: ID | undefined) => Finding[]
 
-/** Everything the check finds in one diagram: its shapes and connectors, then its loops. */
-const checkWhole: Looked = (open, diagram) => [...checkOpen(open, diagram), ...loopsWithNoRoom(open, diagram)]
+/** Everything the check finds in one diagram: its shapes and connectors, then its loops, then its Sankeys. */
+const checkWhole: Looked = (open, diagram) => [...checkOpen(open, diagram), ...loopsWithNoRoom(open, diagram), ...sankeysCrowded(open, diagram)]
 
 /** What is found in one diagram of a document: the main one (`null`) or a sub-diagram by id. */
 function foundIn(doc: ArchDocument, diagramId: ID | null, look: Looked): Finding[] {
@@ -591,16 +633,18 @@ const TITLES: Record<FindingKind, [one: string, many: string]> = {
   'tight-label': ['label does not fit its shape', 'labels do not fit their shapes'],
   loop: ['connector loops over itself', 'connectors loop over themselves'],
   'crowded-loop': ['loop has no room', 'loops have no room'],
+  'sankey-crowded': ['Sankey is crowded', 'Sankeys are crowded'],
 }
 
 /**
  * True for a finding that arranging the shapes can cure. A connector that loops over itself is not one (its
- * held side or its bend points make the loop, wherever its shapes stand), so `layout` neither counts it among
+ * held side or its bend points make the loop, wherever its shapes stand), and neither is a crowded Sankey (its
+ * frame and its amounts place its bars), so `layout` neither counts it among
  * what there is to fix nor among what the arrangement leaves: an agent told of a loop that reaches for `layout`
  * does not have its drawing moved for it.
  */
 export function arrangingCures(finding: Finding): boolean {
-  return finding.kind !== 'loop'
+  return finding.kind !== 'loop' && finding.kind !== 'sankey-crowded'
 }
 
 /**
@@ -647,6 +691,9 @@ export function summarizeFindings(findings: readonly Finding[]): string {
 /** The clean answer: it lists what was looked for. */
 const NOTHING_TO_FIX = 'Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, every label has room on its shape at the size the document draws it.'
 
+/** The line above the notes of a check. */
+const NOTED = 'Noted, nothing to fix:'
+
 /** The findings as text: a line that counts them, then one line each. */
 export function describeFindings(findings: readonly Finding[], limit = 40): string {
   if (findings.length === 0) return `${NOTHING_TO_FIX}\n`
@@ -675,6 +722,8 @@ export interface DiagramChecked {
 /** What the check found, and what it looked at. */
 export interface CheckReport {
   findings: Finding[]
+  /** What is worth a look and is nothing to fix; left out where there is none. */
+  notes?: CheckNote[]
   /** Every diagram that was checked, the main one first. */
   checked: DiagramChecked[]
   /** With `diagram` asked: the diagrams that were not checked. */
@@ -698,6 +747,7 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}): CheckRep
     }),
   ]
   const findings: Finding[] = []
+  const notes: CheckNote[] = []
   const checked: DiagramChecked[] = []
   const notChecked: DiagramChecked[] = []
   for (const row of rows) {
@@ -707,10 +757,12 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}): CheckRep
     }
     const found = checkDiagram(flat, row.diagram)
     findings.push(...found)
+    const content = row.diagram === null ? flat : flat.diagrams?.[row.diagram]
+    if (content) notes.push(...notesOf(content, row.diagram ?? undefined))
     const small = smallNames(flat, row.diagram, PICTURE_SIZE).length
     checked.push({ ...row, findings: found.length, ...(small > 0 ? { smallNames: small } : {}) })
   }
-  return { findings, checked, notChecked }
+  return { findings, ...(notes.length > 0 ? { notes } : {}), checked, notChecked }
 }
 
 const counted = (count: number, one: string): string => `${count} ${one}${count === 1 ? '' : 's'}`
@@ -721,7 +773,8 @@ const diagramNamed = (row: DiagramChecked): string => (row.diagram === null ? MA
 /** The check as text: the findings, then every diagram that was looked at with what was found in it, and with `diagram` asked the ones that were not. */
 export function describeCheck(report: CheckReport, limit?: number): string {
   const all = report.checked.length + report.notChecked.length
-  const lines = [describeFindings(report.findings, limit).trimEnd(), `Checked ${counted(report.checked.length, 'diagram')}${report.notChecked.length > 0 ? ` of ${all}` : ''}:`]
+  const noted = (report.notes ?? []).map((note) => `- ${note.diagram ? `[${note.diagram}] ` : ''}${note.message}`)
+  const lines = [describeFindings(report.findings, limit).trimEnd(), ...(noted.length > 0 ? [NOTED, ...noted] : []), `Checked ${counted(report.checked.length, 'diagram')}${report.notChecked.length > 0 ? ` of ${all}` : ''}:`]
   for (const row of report.checked) {
     const inside = row.inside ? ` (inside ${show(row.inside)})` : ''
     // What a picture does to names is said with the diagram and is no finding: the check is of the drawing as the document draws it.

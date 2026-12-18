@@ -94,7 +94,7 @@ function itemSaid(changed: Changed, among = false): string {
     case 'shape':
       return saidName(changed.name, SHAPE_WITH_NO_NAME)
     case 'connector':
-      return `the connector ${saidName(changed.name, NO_NAME)}`
+      return `the ${changed.band ? 'band' : 'connector'} ${saidName(changed.name, NO_NAME)}`
     case 'loop': {
       const [home, end] = changed.ends ?? ['', '']
       return `the loop from ${saidName(home, SHAPE_WITH_NO_NAME)} to ${saidName(end, SHAPE_WITH_NO_NAME)}`
@@ -124,6 +124,7 @@ const VERBS: Record<Which, string> = {
   layer: 'was moved to another layer',
   run: 'was given other run properties',
   route: 'was rerouted',
+  amount: 'was given another amount',
   look: 'is shown another way',
   other: 'was changed',
 }

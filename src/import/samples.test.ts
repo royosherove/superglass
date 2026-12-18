@@ -32,7 +32,7 @@ describe('the sample of every format of the list', () => {
 
   it.each(ROWS)('of $name: is named by an ending of its row, is no larger than its bound, and names a word of its own', (row) => {
     const { name, bytes, word, shapes, connectors } = sampleOf(row)
-    expect(row.endings.some((ending) => name.endsWith(ending))).toBe(true)
+    expect([...row.endings, ...(row.toldAlso ?? [])].some((ending) => name.endsWith(ending))).toBe(true)
     expect(bytes.length).toBeGreaterThan(0)
     expect(bytes.length).toBeLessThanOrEqual(row.fileBytes)
     expect(word).toMatch(/^[A-Za-z]{6,}$/)

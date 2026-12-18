@@ -840,3 +840,106 @@ describe('how often the sheets are drawn anew', () => {
     expect(drawnForTwentyMoves('n39')).toBeGreaterThan(0)
   })
 })
+
+describe('the colour and style that a drawing says for its grid', () => {
+  /** What each grid on the stage is drawn in, and whether it is drawn. */
+  function grids(): { ink: string; minor: number; major: number; dots: number; drawn: boolean }[] {
+    const found: { ink: string; minor: number; major: number; dots: number; drawn: boolean }[] = []
+    store.getState().scene.traverse((o: Object3D) => {
+      const material = (o as THREE.Mesh).material
+      if (!(material instanceof THREE.ShaderMaterial) || !('uConfine' in material.uniforms)) return
+      let drawn = o.visible
+      o.traverseAncestors((above) => {
+        drawn = drawn && above.visible
+      })
+      const u = material.uniforms
+      found.push({ ink: `#${(u.uColor.value as THREE.Color).getHexString()}`, minor: u.uMinor.value, major: u.uMajor.value, dots: u.uDots.value, drawn })
+    })
+    return found
+  }
+  const says = (settings: Parameters<ReturnType<typeof useDoc.getState>['updateSettings']>[0]) => act(() => useDoc.getState().updateSettings(settings))
+  /** The 3D view with the upper layer in hand: the grid of its sheet and the grid of the ground. */
+  function twoGrids(): void {
+    stageView.flat = 0
+    act(() => useUI.getState().setActiveLayer(useDoc.getState().doc.layers[1].id))
+    frame()
+  }
+  const OWN = { gridColor: '#3d6dff', gridStyle: 'dots' }
+  const IN_OWN = { ink: '#3d6dff', minor: 0.6, major: 1, dots: 1, drawn: true }
+
+  it('is what both grids of the 3D view and the whiteboard of the flat view are drawn in', () => {
+    twoGrids()
+    const usual = grids()
+    expect(usual).toHaveLength(2)
+    expect(usual.map((grid) => grid.dots)).toEqual([0, 0])
+    says(OWN)
+    frame()
+    expect(grids()).toEqual([IN_OWN, IN_OWN])
+    stageView.flat = 1
+    frame()
+    expect(grids().filter((grid) => grid.drawn)).toEqual([IN_OWN])
+    says({ gridStyle: 'lines' })
+    frame()
+    expect(grids().filter((grid) => grid.drawn)).toEqual([{ ...IN_OWN, minor: 0.5, dots: 0 }])
+  })
+
+  it('a colour that does not read on the canvas, a style that is no word of the list and a drawing that says neither again are drawn as the usual grid', () => {
+    twoGrids()
+    const usual = grids()
+    says({ gridColor: useDoc.getState().doc.settings.background, gridStyle: 'hatch' })
+    frame()
+    expect(grids()).toEqual(usual)
+    says(OWN)
+    says({ gridColor: undefined, gridStyle: undefined })
+    frame()
+    expect(grids()).toEqual(usual)
+  })
+
+  it('is drawn the same under the icon set Hand-drawn as under any other', () => {
+    twoGrids()
+    says(OWN)
+    frame()
+    const drawn = grids()
+    says({ shapeTheme: 'hand-drawn' })
+    frame()
+    expect(grids()).toEqual(drawn)
+    expect(drawn).toEqual([IN_OWN, IN_OWN])
+  })
+
+  it('is laid when the drawing says it and by no frame after', () => {
+    twoGrids()
+    says(OWN)
+    frame()
+    const materials: THREE.ShaderMaterial[] = []
+    store.getState().scene.traverse((o: Object3D) => {
+      const material = (o as THREE.Mesh).material
+      if (material instanceof THREE.ShaderMaterial && 'uDots' in material.uniforms) materials.push(material)
+    })
+    for (const material of materials) Object.assign(material.uniforms.uDots, { value: 7 })
+    frame()
+    frame()
+    expect(materials.map((material) => material.uniforms.uDots.value)).toEqual([7, 7])
+  })
+
+  it('is in no picture and no clip, and in no movie that plays with the interface hidden: as absent as the usual grid', () => {
+    says(OWN)
+    for (const flat of [0, 1]) {
+      stageView.flat = flat
+      frame()
+      expect(grids().map((grid) => grid.drawn), `flat ${flat}`).toEqual([true])
+      act(() => useUI.setState({ exporting: true }))
+      frame()
+      expect(grids().filter((grid) => grid.drawn), `a picture, flat ${flat}`).toEqual([])
+      act(() => useUI.setState({ exporting: false }))
+      driveByMovie(true)
+      try {
+        act(() => useUI.setState({ showUI: false }))
+        frame()
+        expect(grids(), `a movie, flat ${flat}`).toEqual([])
+      } finally {
+        act(() => useUI.setState({ showUI: true }))
+        driveByMovie(false)
+      }
+    }
+  })
+})
