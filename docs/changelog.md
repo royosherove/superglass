@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The two arrows that step to the phase before and the phase after are larger, 36 by 36 pixels at the
+  usual text size, and stay in place as you step, so you can press one again without moving the pointer.
+  At the first or the last phase the arrow with nowhere to go is greyed.
 - Zoomed out, a shape whose label has three lines or more keeps the label inside it and is named beside it by
   the label's first line, at a size you can read. A label of one or two lines is read whole.
 - A thick connector of a draw.io file opens thick, a curved one curved and a see-through one see-through. A

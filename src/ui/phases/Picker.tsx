@@ -9,7 +9,10 @@ import * as words from './words'
  * THE PHASES TO CHOOSE FROM, BETWEEN TWO ARROWS, "‹" and "›" (the phase before, the phase after): by name, side
  * by side, where the names fit (`fits`), each whole where the row has room, else cut to the letters it has room
  * for (`letters`) with its whole name in its tip; else one name with its place ("‹ Pilot, 2 of 6 ›"). The window shows whichever fits its width; the
- * chip that stays while the window is away shows the second, always. Either way the arrow keys, Home and End move
+ * chip that stays while the window is away shows the second, always. THE TWO ARROWS STAND WHERE THEY ARE WHATEVER
+ * PHASE IS IN HAND, so a pointer that pressed one presses it again without a move: the one name stands in the
+ * room of the widest line of the drawing's phases (`placeLines`, reserved by ./phases.css), and at the first and
+ * the last phase the arrow that has nowhere to go stays and rests. Either way the arrow keys, Home and End move
  * the phase while it has the keyboard, Shift+Enter (F2 too, on a keyboard that has it) and a double press on a
  * name rename, and Escape gives the keyboard back to the stage.
  */
@@ -29,26 +32,29 @@ export function Picker({ phases, inHand, fits, letters }: { phases: readonly Pha
     const pressed = radio ? phases[[...event.currentTarget.querySelectorAll('[role="radio"]')].indexOf(radio)] : inHand
     if (pressed) rename(pressed.id)
   }
+  const at = inHand ? phases.indexOf(inHand) : -1
+  const back = <Step by={-1} resting={at === 0} />
+  const next = <Step by={1} resting={at === phases.length - 1} />
   return (
     <div className="ph-picker" onKeyDown={onKeyDown} onDoubleClick={onDoubleClick}>
       {fits ? (
         <>
-          <Step by={-1} framed />
+          {back}
           <Segmented
             aria-label={words.PICKER_NAME}
             value={inHand?.id ?? ''}
             onChange={showPhase}
             options={phases.map((phase) => ({ value: phase.id, label: words.shortName(phase.name, letters), whole: phase.name, title: phase.name }))}
           />
-          <Step by={1} framed />
+          {next}
         </>
       ) : (
         <div className="ph-compact" role="group" aria-label={words.PICKER_NAME} tabIndex={0} data-testid="phase-compact">
-          <Step by={-1} />
-          <span className="ph-compact__at" title={inHand?.name}>
-            {words.placeLine(inHand?.name, inHand ? phases.indexOf(inHand) : -1, phases.length)}
+          {back}
+          <span className="ph-compact__at" title={inHand?.name} data-room={words.placeLines(phases.map((phase) => phase.name))}>
+            {words.placeLine(inHand?.name, at, phases.length)}
           </span>
-          <Step by={1} />
+          {next}
         </div>
       )}
     </div>
@@ -59,15 +65,16 @@ export function Picker({ phases, inHand, fits, letters }: { phases: readonly Pha
 export const STEP = 'ph-step'
 
 /**
- * "‹" or "›": the phase before or the phase after, by one press, named by its command's own words. Beside the
- * names it stands in the kit's frame, as they do (`framed`); beside the one name with its place it is the plain
- * sign it was. No tab stop: with the keyboard on the picker the arrow keys do it.
+ * "‹" or "›": the phase before or the phase after, by one press, named by its command's own words, in the kit's
+ * frame and at one size wherever it stands (./phases.css). `resting`: no phase lies that way; the arrow keeps
+ * its place and is greyed, and a press on it still says why (`stepPhase`), so it is a button that answers and
+ * is not told as unavailable. No tab stop: with the keyboard on the picker the arrow keys do it.
  */
-function Step({ by, framed = false }: { by: 1 | -1; framed?: boolean }) {
+function Step({ by, resting }: { by: 1 | -1; resting: boolean }) {
   const title = by === 1 ? words.TITLES.next : words.TITLES.back
   return (
     <Tooltip content={title}>
-      <Button size="sm" variant={framed ? 'default' : 'ghost'} className={STEP} tabIndex={-1} aria-label={title} onClick={() => stepPhase(by)}>
+      <Button size="sm" className={STEP} tabIndex={-1} aria-label={title} data-resting={resting || undefined} onClick={() => stepPhase(by)}>
         {by === 1 ? '›' : '‹'}
       </Button>
     </Tooltip>

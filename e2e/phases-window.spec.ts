@@ -698,7 +698,7 @@ async function inInterface(page: Page, ui: (typeof INTERFACES)[number]['ui']): P
 const fontPx = (text: Locator) => text.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
 
 for (const { ui, topBarName, px } of INTERFACES) {
-  test(`in the ${ui} UI at 1280 x 720 the phases’ window reads at the app’s sizes: the phase in hand ${px} px bold with no line under it and never larger than the drawing’s name in the top bar; its place, its number and the names to press 13 px; no text of the window is larger`, async ({ page }) => {
+  test(`in the ${ui} UI at 1280 x 720 the phases’ window reads at the app’s sizes: the phase in hand ${px} px bold with no line under it and never larger than the drawing’s name in the top bar; its place, its number and the names to press 13 px; no words of the window are larger, and the signs of the two arrows alone are half again the names’ size`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     const errors = await openApp(page, EXAMPLE)
     await inInterface(page, ui)
@@ -715,9 +715,10 @@ for (const { ui, topBarName, px } of INTERFACES) {
     expect(await fontPx(head.locator('.ph-plate__fact')), 'its number').toBe(13)
     expect(await fontPx(win(page).getByRole('radio', { name: 'Today' })), 'a name to press').toBe(13)
     const largest = await win(page).evaluate((el) =>
-      Math.max(...[...el.querySelectorAll('*')].filter((one) => one.getClientRects().length > 0 && [...one.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())).map((one) => parseFloat(getComputedStyle(one).fontSize))),
+      Math.max(...[...el.querySelectorAll('*')].filter((one) => !one.closest('.ph-step') && one.getClientRects().length > 0 && [...one.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())).map((one) => parseFloat(getComputedStyle(one).fontSize))),
     )
-    expect(largest, 'the largest text of the window').toBe(px)
+    expect(largest, 'the largest words of the window').toBe(px)
+    for (const sign of await win(page).locator('.ph-step .k-btn__label').all()) expect(await fontPx(sign), 'the sign of an arrow').toBe(19.5)
     expect(errors).toEqual([])
   })
 }
@@ -762,7 +763,8 @@ for (const { ui } of INTERFACES) {
     const plus = win(page).getByRole('button', { name: await titleOf(page, 'phase.add'), exact: true })
     await expect(plus).toHaveText('+')
     expect(await afterIt(names(page).last(), plus), 'from the last name to the “+”, px').toBeGreaterThanOrEqual(0)
-    expect(await afterIt(names(page).last(), plus), 'from the last name to the “+”, px').toBeLessThanOrEqual(40)
+    // The arrow to the phase after stands between them: 36 px, and the air on its two sides.
+    expect(await afterIt(names(page).last(), plus), 'from the last name to the “+”, px').toBeLessThanOrEqual(52)
 
     await plus.click()
     await expect(win(page).getByRole('textbox')).toBeFocused()
@@ -948,16 +950,16 @@ for (const { ui } of INTERFACES) {
 const LONG_NAMES = ['Today as the teams work it now', 'Pilot with two teams in Europe', 'Scale to every team everywhere']
 const LONG_NAMES_SHOWN = {
   classic: {
-    '100': ['Today as the teams wor…', 'Pilot with two teams i…', 'Scale to every team ev…'],
-    '115': ['Today as the team…', 'Pilot with two te…', 'Scale to every te…'],
-    '130': ['Today as the…', 'Pilot with tw…', 'Scale to ever…'],
-    '150': ['Today as th…', 'Pilot with…', 'Scale to ev…'],
+    '100': ['Today as the teams wo…', 'Pilot with two teams…', 'Scale to every team e…'],
+    '115': ['Today as the te…', 'Pilot with two…', 'Scale to every…'],
+    '130': ['Today as the…', 'Pilot with t…', 'Scale to eve…'],
+    '150': ['Today as…', 'Pilot wit…', 'Scale to…'],
   },
   simple: {
     '100': LONG_NAMES,
     '115': LONG_NAMES,
-    '130': ['Today as the teams work it…', 'Pilot with two teams in Eu…', 'Scale to every team everyw…'],
-    '150': ['Today as the teams wor…', 'Pilot with two teams i…', 'Scale to every team ev…'],
+    '130': ['Today as the teams work…', 'Pilot with two teams in…', 'Scale to every team ever…'],
+    '150': ['Today as the teams w…', 'Pilot with two teams…', 'Scale to every team…'],
   },
 } as const
 
@@ -1255,7 +1257,7 @@ const TWELVE_LONG_NAMES = [...TEN_LONG_NAMES, 'Phase-11-of-our-ten-phase-plan', 
  */
 const SIDE_BY_SIDE = [
   { 10: [], 12: [] },
-  { 10: ['100', '115', '130'], 12: ['100'] },
+  { 10: ['100', '115'], 12: ['100'] },
 ] as const satisfies ReadonlyArray<Record<10 | 12, readonly string[]>>
 
 for (const [at, { ui }] of INTERFACES.entries()) {

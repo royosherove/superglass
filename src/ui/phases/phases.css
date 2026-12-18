@@ -207,9 +207,11 @@
   font-size: var(--text-md);
 }
 
+/* The phase in hand is drawn bolder by a stroke on its letters, which takes no room: in true bold the name was
+   wider, and the arrow after the names moved with every step. */
 .ph-picker .k-seg__opt[aria-checked='true'] {
   box-shadow: inset 0 -2px 0 var(--accent);
-  font-weight: 700;
+  -webkit-text-stroke: 0.6px currentColor;
 }
 
 /* The phase in hand with the keyboard on it: the ring AND its line. Both are shadows: the line alone took the ring's place,
@@ -231,14 +233,65 @@
   outline-offset: 1px;
 }
 
-/* In the window an arrow is a pointer's target of 24 px at the least, however thin its sign. */
-.ph-bar .ph-step {
-  min-width: 24px;
+/* The one name with its place stands in the room of the widest line the drawing's phases can say (`data-room`,
+   one a line, laid unseen and without height under the name), in the middle of it: the arrow after it stands
+   where it stood whatever name is in hand. Where the row has less room the name is cut at its end. */
+.ph-compact__at {
+  display: inline-block;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
 }
 
-/* The two arrows beside the names and the "+" after them are signs, not words: in the kit's frame, bold and at the
-   size of the names (never larger than the phase in hand), so that each reads as a thing to press. */
-.ph-picker > .ph-step .k-btn__label,
+.ph-compact__at::after {
+  display: block;
+  height: 0;
+  overflow: hidden;
+  content: attr(data-room);
+  visibility: hidden;
+  white-space: pre;
+}
+
+/* An arrow is a pointer's target of 36 by 36 px at the usual size of text and grows with the letters (whole
+   pixels where the browser can round), in the window and on the chip alike. */
+.ph-picker .ph-step {
+  --ph-step: calc(var(--text-md) * 2.769);
+  flex: none;
+  width: var(--ph-step);
+  width: round(up, var(--ph-step), 1px);
+  height: var(--ph-step);
+  height: round(up, var(--ph-step), 1px);
+  padding: 0;
+}
+
+/* In the window the row grows with its arrows, and 3 px of each arrow stand in the air above and under the row:
+   at the usual size of text the window is as tall as it was, and the stage keeps its room. */
+.ph-row:has(> .ph-picker) {
+  height: auto;
+  min-height: 30px;
+}
+
+.ph-row .ph-step {
+  margin-block: -3px;
+}
+
+/* The arrow that has no phase to go to stays where it is and rests: greyed, and a pointer over it changes nothing
+   (a press on it says why). */
+.ph-picker .ph-step.k-btn[data-resting] {
+  background: var(--bg-raised);
+  cursor: default;
+  opacity: 0.45;
+}
+
+/* The two arrows are signs, not words: half again as large as the names, so that each reads as a thing to press
+   from afar. The "+" after the names stays at the size of the names. */
+.ph-picker .ph-step .k-btn__label {
+  font-size: calc(var(--text-md) * 1.5);
+  font-weight: 700;
+  line-height: 1;
+}
+
 .ph-add .k-btn__label {
   font-size: var(--text-md);
   font-weight: 700;

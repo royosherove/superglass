@@ -21,17 +21,18 @@ describe('what the phases’ bar reckons', () => {
     expect(namesRow(['Today', 'Pilot', 'Scale'], 540, USUAL)).toEqual(WHOLE)
   })
 
-  it('stands five names of five letters whole between the two arrows in the window at 1280 x 720 (638 px inside its frame); for a sixth the menu gives its words up; a seventh leaves one name with its place', () => {
-    const names = ['Today', 'Pilot', 'Scale', 'Later', 'Wider']
+  it('stands four names of five letters whole between the two arrows in the window at 1280 x 720 (638 px inside its frame); for a fifth and a sixth the menu gives its words up; a seventh leaves one name with its place', () => {
+    const names = ['Today', 'Pilot', 'Scale', 'Later']
     expect(namesRow(names, 638, USUAL)).toEqual(WHOLE)
-    expect(namesRow([...names, 'Whole'], 638, USUAL)).toEqual({ ...WHOLE, menuAsSign: true })
-    expect(namesRow([...names, 'Whole', 'Fuller'], 638, USUAL)).toBeNull()
+    expect(namesRow([...names, 'Wider'], 638, USUAL)).toEqual({ ...WHOLE, menuAsSign: true })
+    expect(namesRow([...names, 'Wider', 'Whole'], 638, USUAL)).toEqual({ ...WHOLE, menuAsSign: true })
+    expect(namesRow([...names, 'Wider', 'Whole', 'Fuller'], 638, USUAL)).toBeNull()
   })
 
-  it('keeps the names side by side at every larger size of text, where the row’s words are larger too: three names of five letters stand beside the menu’s words up to 130 % and beside its sign at 150 %, four beside its words at 115 % and beside its sign from 130 %', () => {
+  it('keeps the names side by side at every larger size of text, where the row’s words are larger too: three names of five letters stand beside the menu’s words at 115 % and beside its sign from 130 %, four beside its sign at 115 % and 130 %; at 150 % a window of 638 px has one name with its place for four', () => {
     const three = ['Today', 'Pilot', 'Scale']
-    expect((['115', '130', '150'] as const).map((step) => namesRow(three, 638, step)?.menuAsSign)).toEqual([false, false, true])
-    expect((['115', '130', '150'] as const).map((step) => namesRow([...three, 'Later'], 638, step)?.menuAsSign)).toEqual([false, true, true])
+    expect((['115', '130', '150'] as const).map((step) => namesRow(three, 638, step)?.menuAsSign)).toEqual([false, true, true])
+    expect((['115', '130', '150'] as const).map((step) => namesRow([...three, 'Later'], 638, step)?.menuAsSign)).toEqual([true, true, undefined])
   })
 
   it('counts the “+” that stands after the names: six names of six letters, which the row held without it, give way to one name with its place', () => {
@@ -44,19 +45,19 @@ describe('what the phases’ bar reckons', () => {
 
   it('stands a name of twenty letters whole where the row has room, and cuts the names alike where a third long one comes', () => {
     expect(namesRow(['Today', 'Every team in Europe'], 638, USUAL)).toEqual(WHOLE)
-    expect(namesRow(['Today', 'A name of a phase that has forty letters', 'Another long name of a phase'], 540, USUAL)).toEqual({ letters: 11, menuAsSign: true })
+    expect(namesRow(['Today', 'A name of a phase that has forty letters', 'Another long name of a phase'], 540, USUAL)).toEqual({ letters: 9, menuAsSign: true })
   })
 
-  it('stands the four names of the example whole beside the menu’s words on a row of 724 px, which is what the window gives them, and of 664 px three names of five letters at 150 %; one pixel less cuts the longest of the four, and in the 638 px of the narrowest window they keep six letters and the mark', () => {
+  it('stands the four names of the example whole beside the menu’s words on a row of 748 px, which is what the window gives them, and of 718 px three names of five letters at 150 %; one pixel less cuts the longest of the four, and in the 638 px of the narrowest window they keep ten letters beside the menu’s sign', () => {
     expect(namesRow(FOUR, windowWidth(FOUR, USUAL) - 2, USUAL)).toEqual(WHOLE)
-    expect(namesRow(FOUR, 723, USUAL)).toEqual({ letters: 15, menuAsSign: false })
-    expect(namesRow(FOUR, 638, USUAL)).toEqual({ letters: 7, menuAsSign: false })
-    expect(namesRow(['Today', 'Pilot', 'Scale'], 664, '150')).toEqual(WHOLE)
+    expect(namesRow(FOUR, 747, USUAL)).toEqual({ letters: 15, menuAsSign: false })
+    expect(namesRow(FOUR, 638, USUAL)).toEqual({ letters: 10, menuAsSign: true })
+    expect(namesRow(['Today', 'Pilot', 'Scale'], 718, '150')).toEqual(WHOLE)
   })
 
-  it('stands six names of twenty letters whole where the widest window has room, else cut alike: to nine, thirteen and eighteen letters in the advanced UI at 1280 and 1440 px and the simple UI at 1280 px, whole in the simple UI at 1440 px', () => {
+  it('stands six names of twenty letters whole where the widest window has room, else cut alike: to nine, thirteen and seventeen letters in the advanced UI at 1280 and 1440 px and the simple UI at 1280 px, whole in the simple UI at 1440 px', () => {
     const six = ['a', 'b', 'c', 'd', 'e', 'f'].map((letter) => letter.repeat(20))
-    expect(WIDEST_BARS.map((bar) => namesRow(six, bar, USUAL))).toEqual([9, 13, 18, 40].map((letters) => ({ letters, menuAsSign: false })))
+    expect(WIDEST_BARS.map((bar) => namesRow(six, bar, USUAL))).toEqual([9, 13, 17, 40].map((letters) => ({ letters, menuAsSign: false })))
   })
 
   it('gives ten names of thirty letters one name with its place on the widest window of the classic UI at 1280 px, and stands them side by side on the wider ones, cut alike to six letters and the mark at the least', () => {
@@ -69,23 +70,23 @@ describe('what the phases’ bar reckons', () => {
     expect(sideBySide(10)).toEqual([
       [null, null, null, null],
       [sign(7), null, null, null],
-      [words(9), words(7), sign(7), null],
-      [words(11), words(9), words(8), sign(7)],
+      [words(9), words(7), null, null],
+      [words(11), words(9), words(7), sign(7)],
     ])
     expect(sideBySide(12)).toEqual([
       [null, null, null, null],
       [null, null, null, null],
       [words(7), null, null, null],
-      [words(9), words(7), sign(7), null],
+      [words(9), words(7), null, null],
     ])
   })
 
-  it('stands three names of thirty letters side by side in the window (638 px) at each size of text the app has, each cut: to ten letters at the usual size and to six and the mark at 115 % beside the menu’s words, to eight at 130 % and to six and the mark at 150 % beside its sign', () => {
+  it('stands three names of thirty letters side by side in the window (638 px) up to 130 %, each cut: to nine letters at the usual size and to six and the mark at 115 % beside the menu’s words, to six and the mark at 130 % beside its sign; at 150 % one name stands with its place', () => {
     expect(TEXT_STEPS.map(({ step }) => namesRow(LONG, 638, step))).toEqual([
-      { letters: 10, menuAsSign: false },
+      { letters: 9, menuAsSign: false },
       { letters: 7, menuAsSign: false },
-      { letters: 8, menuAsSign: true },
       { letters: 7, menuAsSign: true },
+      null,
     ])
   })
 
@@ -100,13 +101,13 @@ describe('what the phases’ bar reckons', () => {
     expect(namesRow(['a', 'b', 'c'].map(flags), 638, USUAL)).toEqual(namesRow(['a', 'b', 'c'].map((letter) => letter.repeat(16)), 638, USUAL))
   })
 
-  it('makes the window as wide as its names need whole beside the menu’s words, with the lines between them: 726 px for the four names of the example at the usual size (724 inside its frame), and 807, 888 and 969 px at the larger sizes of text', () => {
-    expect(TEXT_STEPS.map(({ step }) => windowWidth(FOUR, step))).toEqual([726, 807, 888, 969])
+  it('makes the window as wide as its names need whole beside the menu’s words, with the lines between them: 750 px for the four names of the example at the usual size (748 inside its frame), and 841, 932 and 1023 px at the larger sizes of text', () => {
+    expect(TEXT_STEPS.map(({ step }) => windowWidth(FOUR, step))).toEqual([750, 841, 932, 1023])
   })
 
-  it('keeps the window 640 px wide for names that have room in it: three names of five letters ask 516 px at the usual size; at 150 % they ask 664 px and the window is 666 px wide', () => {
+  it('keeps the window 640 px wide for names that have room in it: three names of five letters ask 540 px at the usual size; at 150 % they ask 718 px and the window is 720 px wide', () => {
     expect(windowWidth(['Today', 'Pilot', 'Scale'], USUAL)).toBe(640)
-    expect(windowWidth(['Today', 'Pilot', 'Scale'], '150')).toBe(666)
+    expect(windowWidth(['Today', 'Pilot', 'Scale'], '150')).toBe(720)
   })
 
   it('never counts more than the forty letters a name can have: a longer one is counted as cut to forty, the last of them its mark', () => {

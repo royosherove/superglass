@@ -13,10 +13,11 @@ import { shortName } from './words'
  * What stands beside the names on the bar's first row, in pixels, AS THE WINDOW DRAWS IT at the usual size of
  * text (measured in the running app at 1280 x 720, in the classic and in the simple UI alike): the two arrows,
  * the "+", "All phases at once" and the menu. `words`: their words and signs, which grow with the size of text a
- * person chose. `room`: what does not grow: the bar's padding (16), the five buttons' own padding and the gaps
- * between them (136), and 12 to spare.
+ * person chose, and the two arrows whole (36 px each: they grow as the letters do, ./phases.css). `room`: what
+ * does not grow: the bar's padding (16), the other three buttons' own padding and the gaps between them (100),
+ * and 12 to spare (at the largest text the arrows take 6 of them).
  */
-const BESIDE_NAMES = { words: 191, room: 164 }
+const BESIDE_NAMES = { words: 251, room: 128 }
 /**
  * The same where the menu stands as its sign: its words (87 px at the usual size) are not there, and the sign's
  * square takes 13 px more than the frame of its words did.

@@ -309,6 +309,28 @@ describe('what the bar does', () => {
     expect(ui().toasts.at(-1)?.message).toBe(atTheEnd('Today', -1))
   })
 
+  it('keeps both arrows in the picker at every phase, in both forms: at the first phase the arrow to the phase before rests and at the last the arrow to the phase after; with all phases at once neither rests', () => {
+    const phases = phasesOf(doc())
+    const resting = () => arrows().map((arrow) => arrow.hasAttribute('data-resting'))
+    for (const fits of [true, false]) {
+      const shown = (inHand: (typeof phases)[number] | undefined) => act(() => root.render(<Picker phases={phases} inHand={inHand} fits={fits} />))
+      expect([phases[0], phases[1], phases[2], undefined].map((inHand) => (shown(inHand), resting()))).toEqual([
+        [true, false],
+        [false, false],
+        [false, true],
+        [false, false],
+      ])
+    }
+  })
+
+  it('where one name stands with its place the name keeps the room of every line these phases can say, one a line: each phase with its place, and all of them at once', () => {
+    const phases = phasesOf(doc())
+    act(() => root.render(<Picker phases={phases} inHand={phases[1]} fits={false} />))
+    const name = find('phase-compact')!.querySelector('.ph-compact__at')!
+    expect(name.textContent).toBe('Pilot, 2 of 3')
+    expect(name.getAttribute('data-room')?.split('\n')).toEqual(['Today, 1 of 3', 'Pilot, 2 of 3', 'Scale, 3 of 3', 'All 3 phases'])
+  })
+
   it('stands three long names side by side, whole where the row has room, each cut to the letters it has room for where it has not, and told whole to a screen reader; a press on each picks its phase', () => {
     const long = ['Today as the teams work it now', 'Pilot with two teams in Europe', 'Scale to every team everywhere']
     const ids = [TODAY, PILOT, SCALE]

@@ -184,6 +184,14 @@ export function placeLine(name: string | undefined, at: number, count: number): 
   return name === undefined ? `All ${count} phases` : `${nameOnOneLine(shortName(name))}, ${placeOf(at, count)}`
 }
 
+/**
+ * Every line the picker of one name can say of these phases, one a line: each phase with its place, and all of
+ * them at once. The widest of them is the room the name keeps, so nothing beside it moves as the phases are stepped.
+ */
+export function placeLines(names: readonly string[]): string {
+  return [...names.map((name, at) => placeLine(name, at, names.length)), placeLine(undefined, -1, names.length)].join('\n')
+}
+
 export function everythingOf(name: string): string {
   return `Showing everything of ${nameInMarks(name)}.`
 }
