@@ -29,7 +29,8 @@ const WEIGHS: ReadonlyArray<readonly [ShapeKind, number]> = [
   ['art', 0],
 ]
 const KINDS = WEIGHS.map(([kind]) => kind)
-const OUTLINED: readonly ShapeKind[] = ['box', 'roundedBox', 'diamond', 'ellipse', 'hexagon', 'parallelogram', 'cloud']
+/** The kinds whose border the pen draws: the seven plain kinds, a can, a person, a standing figure and an image. A pipe is not one. */
+const OUTLINED: readonly ShapeKind[] = ['box', 'roundedBox', 'diamond', 'ellipse', 'hexagon', 'parallelogram', 'cloud', 'cylinder', 'person', 'actor', 'image']
 
 function shapes(count: number, kind: ShapeKind): Record<ID, NodeItem> {
   return Object.fromEntries(Array.from({ length: count }, (_, k) => [`shape-${k}`, { id: `shape-${k}`, kind } as NodeItem]))
@@ -81,9 +82,14 @@ describe('what a drawing weighs in the budget of lines by hand', () => {
     expect(freehandLoad({ nodes, edges: connectors(1) })).toBe(24)
   })
 
-  it('2,000 boxes with 3,000 connectors weigh 40,000, the whole budget', () => {
+  it('2,000 boxes with 3,000 connectors weigh 40,000, a fifth of the budget', () => {
     expect(freehandLoad({ nodes: shapes(2_000, 'box'), edges: connectors(3_000) })).toBe(40_000)
-    expect(FREEHAND_FULL).toBe(40_000)
+    expect(FREEHAND_FULL).toBe(5 * 40_000)
+  })
+
+  it('10,000 boxes with 15,000 connectors weigh 200,000, the whole budget', () => {
+    expect(freehandLoad({ nodes: shapes(10_000, 'box'), edges: connectors(15_000) })).toBe(200_000)
+    expect(FREEHAND_FULL).toBe(200_000)
   })
 
   it('the largest file, 20,000 rounded boxes with 40,000 connectors, weighs 1,320,000', () => {
@@ -171,11 +177,11 @@ describe('with shipped sets that say that their lines are drawn by hand', () => 
     expect((await theOnePlace()).freehandSet()).toBe('quill')
   })
 
-  it('2,000 boxes with 3,000 connectors get two passes, one connector more gets one', async () => {
+  it('10,000 boxes with 15,000 connectors get two passes, one connector more gets one', async () => {
     const on = await theOnePlace()
-    const nodes = shapes(2_000, 'box')
-    expect(on.freehandPlan({ shapeTheme: 'pen' }, on.freehandLoad({ nodes, edges: connectors(3_000) }))).toEqual({ passes: 2, hatch: false })
-    expect(on.freehandPlan({ shapeTheme: 'pen' }, on.freehandLoad({ nodes, edges: connectors(3_001) }))).toEqual({ passes: 1, hatch: false })
+    const nodes = shapes(10_000, 'box')
+    expect(on.freehandPlan({ shapeTheme: 'pen' }, on.freehandLoad({ nodes, edges: connectors(15_000) }))).toEqual({ passes: 2, hatch: false })
+    expect(on.freehandPlan({ shapeTheme: 'pen' }, on.freehandLoad({ nodes, edges: connectors(15_001) }))).toEqual({ passes: 1, hatch: false })
   })
 
   it.each([
@@ -194,13 +200,26 @@ describe('with shipped sets that say that their lines are drawn by hand', () => 
   it.each<FreehandPlan>([
     { passes: 2, hatch: false },
     { passes: 1, hatch: false },
-  ])('under the plan %j the outline of the seven plain kinds is by hand, and nothing else is', async (plan) => {
+  ])('under the plan %j the outline of eleven kinds and the line of a zone are by hand, and nothing else is: not the outline of a pipe', async (plan) => {
     const on = await theOnePlace()
     expect(KINDS.filter((kind) => on.byHand(plan, 'outline', kind))).toEqual(KINDS.filter((kind) => OUTLINED.includes(kind)))
+    expect(KINDS.filter((kind) => on.byHand(plan, 'outline', kind))).toHaveLength(11)
+    expect(on.byHand(plan, 'outline', 'pipe')).toBe(false)
     expect(on.byHand(plan, 'outline')).toBe(false)
     expect(on.byHand(plan, 'outline', 'constructor' as ShapeKind)).toBe(false)
-    const others = PARTS.filter((part) => part !== 'outline').flatMap((part) => [undefined, ...KINDS].map((kind) => on.byHand(plan, part, kind)))
-    expect(others).toHaveLength(5 * (KINDS.length + 1))
+    expect([undefined, ...KINDS].map((kind) => on.byHand(plan, 'zone', kind)).filter((answer) => !answer)).toEqual([])
+    const others = PARTS.filter((part) => part !== 'outline' && part !== 'zone').flatMap((part) => [undefined, ...KINDS].map((kind) => on.byHand(plan, part, kind)))
+    expect(others).toHaveLength(4 * (KINDS.length + 1))
     expect(others.filter(Boolean)).toEqual([])
+  })
+
+  it('the line round a shape is by hand for those eleven kinds and for a zone, never for a zone that says a dash, and never without a plan', async () => {
+    const on = await theOnePlace()
+    const plan: FreehandPlan = { passes: 2, hatch: false }
+    expect(KINDS.filter((kind) => on.lineByHand(plan, kind))).toEqual(KINDS.filter((kind) => OUTLINED.includes(kind) || kind === 'zone'))
+    expect((['dashed', 'dotted'] as const).map((dash) => on.lineByHand(plan, 'zone', dash))).toEqual([false, false])
+    // A dash is a word of a zone alone: on any other kind it changes nothing.
+    expect(on.lineByHand(plan, 'box', 'dashed')).toBe(true)
+    expect(KINDS.filter((kind) => on.lineByHand(null, kind))).toEqual([])
   })
 })

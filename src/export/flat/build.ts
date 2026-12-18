@@ -4,7 +4,7 @@ import { drawnHere } from '../../art/drawn'
 import type { Hears } from '../../art/drawn'
 import { bodyPicture } from './solid'
 import { lineColor } from '../../freehand/ink'
-import { byHand, freehandLoad, freehandPlan } from '../../freehand/on'
+import { freehandLoad, freehandPlan } from '../../freehand/on'
 import type { FreehandPlan } from '../../freehand/on'
 import { nodeFootprint, pointInOutline } from '../../geometry/outline'
 import { exactRoutes } from '../../geometry/routing'
@@ -36,7 +36,7 @@ import {
 } from './connectors'
 import { resolvePageBackground, shownDiagramName } from './deck'
 import type { PageBackground } from './deck'
-import { partsByHand } from './freehand'
+import { lineByHandInFlat, partsByHand } from './freehand'
 import { fadingFrom } from './halfShown'
 import { flatHomeLoops, homeLoopBox } from './homeLoops'
 import type { LineLabelMaker } from './homeLoops'
@@ -324,7 +324,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   const dashes = isZone && style.dash ? zoneDashes(width, depth, style.strokeWidth, style.dash) : undefined
   // A shape with a body of its own brings `solid`, the picture of its front (flat/solid.ts): no block is drawn under it.
   const strokeWidth = node.kind === 'text' || art || solid || dashes ? 0 : style.strokeWidth
-  const stroke = strokeWidth > 0 ? lineColor(node, inkBackground, byHand(plan, 'outline', node.kind)) : null
+  const stroke = strokeWidth > 0 ? lineColor(node, inkBackground, lineByHandInFlat(plan, node.kind, style.dash)) : null
   const { opacity } = style
   // A link to a diagram that is not there (any more) is no diagram inside.
   const diagram = typeof node.explodesTo === 'string' && Object.hasOwn(diagrams, node.explodesTo) ? diagrams[node.explodesTo] : null

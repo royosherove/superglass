@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { bodyOutlines } from '../geometry/shapes3d'
 import type { Vec2 } from '../model/types'
 import { freehandLoop } from './loop'
+import { freehandOutline } from './outline'
 
 /** The ring of a box, clockwise on screen from its upper left corner, a point every `piece` units. */
 function boxRing(width: number, depth: number, piece: number): Vec2[] {
@@ -130,6 +131,35 @@ const RINGS_OF_THE_APP: [string, Vec2[], [number, number], [number, number]][] =
   ['the head of a person of 80 by 100', bodyOutlines('person', 80, 100)[0]!, [9, 21], [9, 21]],
   ['the shoulders of a person of 80 by 100', bodyOutlines('person', 80, 100)[1]!, [10, 21], [9, 19]],
 ]
+
+/**
+ * An ellipse and a cloud as the app hands them in, from the usual size to far longer than deep: [the name, the
+ * ring, its width and depth, the cubics of the first pass and of the second, how near the ring the curve stays
+ * with nothing pushed].
+ */
+const LONG_RINGS: [string, Vec2[], [number, number], [number, number], number][] = (
+  [
+    ['an ellipse', 'ellipse', [160, 80], [13, 13], 1.5],
+    ['an ellipse', 'ellipse', [400, 64], [26, 26], 1.5],
+    ['an ellipse', 'ellipse', [2000, 64], [34, 31], 1.5],
+    ['an ellipse', 'ellipse', [64, 2000], [36, 33], 1.5],
+    ['an ellipse', 'ellipse', [100000, 64], [40, 37], 1.5],
+    ['a cloud', 'cloud', [160, 80], [24, 24], 1.5],
+    // not a long ring (23 steps of its own): it keeps the knots it had
+    ['a cloud', 'cloud', [400, 64], [38, 38], 2],
+    ['a cloud', 'cloud', [2000, 64], [48, 46], 1.5],
+    ['a cloud', 'cloud', [64, 2000], [45, 45], 1.5],
+    // the most knots of a pass hold a cloud of this length no nearer
+    ['a cloud', 'cloud', [100000, 64], [49, 49], 2],
+  ] as const
+).map(([what, kind, [width, depth], cubics, near]) => [`${what} of ${width} by ${depth}`, bodyOutlines(kind, width, depth)[0]!, [width, depth], [...cubics], near])
+
+/** The bytes of an outline as one number: two outlines that differ in one bit differ in it. */
+function fingerprint(outline: Float64Array): string {
+  let hash = 0x811c9dc5
+  for (const byte of new Uint8Array(outline.buffer, outline.byteOffset, outline.byteLength)) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0
+  return hash.toString(16).padStart(8, '0')
+}
 
 /** The same ring handed in the other way round, its list begun at another point. */
 function otherWayRound(ring: readonly Vec2[], from: number): Vec2[] {
@@ -455,6 +485,66 @@ describe('a loop by hand: how near the ring it stays', () => {
     let most = 0
     for (let seed = 1; seed <= 300; seed++) for (const second of [false, true]) most = Math.max(most, strays(ring, loopOf(ring, numbers(seed).next, second)))
     expect(most).toBeLessThanOrEqual(2 * 2.56 + 1.5)
+  })
+})
+
+describe('a loop by hand: a ring far longer than deep keeps its line on its outline', () => {
+  it.each(LONG_RINGS)('%s: the cubics of each pass are held, 49 at the most', (_name, ring, _size, cubics) => {
+    expect([false, true].map((second) => loopOf(ring, numbers().next, second).length / 8)).toEqual(cubics)
+    expect(Math.max(...cubics)).toBeLessThanOrEqual(49)
+  })
+
+  it.each(LONG_RINGS)('with nothing pushed the curve of %s stays as near the ring as a ring of the usual size, in both passes', (_name, ring, _size, _cubics, near) => {
+    for (const second of [false, true]) {
+      const loop = loopOf(ring, always(0.5), second)
+      expect(Math.max(...drawn(loop, 0, loop.length / 8 - 1).map((place) => offRing(ring, place)))).toBeLessThanOrEqual(near)
+      expect(strays(ring, loop)).toBeLessThanOrEqual(Math.max(1.9, near))
+    }
+  })
+
+  it.each(LONG_RINGS)('with 300 seeds and both passes the curve of %s stays within twice its push of 2.56 and 1.5 more, and within twice its push of its box', (_name, ring, [width, depth]) => {
+    let off = 0
+    let past = 0
+    for (let seed = 1; seed <= 300; seed++) {
+      for (const second of [false, true]) {
+        for (const place of drawn(loopOf(ring, numbers(seed).next, second))) {
+          off = Math.max(off, offRing(ring, place))
+          past = Math.max(past, Math.abs(place.x) - width / 2, Math.abs(place.z) - depth / 2)
+        }
+      }
+    }
+    expect(off).toBeLessThanOrEqual(2 * 2.56 + 1.5)
+    expect(past).toBeLessThanOrEqual(2 * 2.56)
+  })
+
+  it('the count of numbers of a long ring does not go by the numbers: 300 seeds take as many', () => {
+    const ring = bodyOutlines('ellipse', 2000, 64)[0]!
+    const counts = new Set<number>()
+    for (let seed = 1; seed <= 300; seed++) {
+      const counted = numbers(seed)
+      loopOf(ring, counted.next)
+      counts.add(counted.taken.length)
+    }
+    expect(counts.size).toBe(1)
+  })
+})
+
+describe('a loop by hand: a shape of a usual size is the line it was, to the bit', () => {
+  it.each([
+    ['box', 'ec5d9553', '52684699', 'c96ef479'],
+    ['roundedBox', '8839948a', '6bb012a4', 'c38198ca'],
+    ['diamond', 'c4bf0f87', '00b26b7d', '066c05cd'],
+    ['ellipse', '1f864c1a', '3cff4c8c', '2775dd43'],
+    ['hexagon', '371eb877', 'ff4288df', 'b02cc3f2'],
+    ['parallelogram', '4feada74', 'f6947ca0', '5e22e97f'],
+    ['cloud', '420b5217', '451f1025', '3932aac5'],
+  ] as const)('a %s of 160 by 64, of 160 by 80 and of 120 by 120, both passes', (kind, ...held) => {
+    const sizes = [[160, 64], [160, 80], [120, 120]] as const
+    expect(sizes.map(([width, depth]) => fingerprint(freehandOutline('n1', bodyOutlines(kind, width, depth), 2)))).toEqual(held)
+  })
+
+  it('a zone of 600 by 400, both passes', () => {
+    expect(fingerprint(freehandOutline('n1', bodyOutlines('zone', 600, 400), 2))).toBe('12221620')
   })
 })
 

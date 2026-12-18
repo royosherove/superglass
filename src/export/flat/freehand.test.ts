@@ -20,14 +20,6 @@ import type { FlatPart, FlatShape } from './types'
 const QUILL = 'quill'
 vi.mock('../../art/shippedSets', async (original) => ({ ...(await original<typeof import('../../art/shippedSets')>()), FREEHAND_SETS: new Set(['quill']) }))
 
-// The line of a zone is not by hand yet: the rows of a zone turn it on for themselves.
-const zoneByHand = vi.hoisted(() => ({ on: false }))
-vi.mock('../../freehand/on', async (original) => {
-  const real = await original<typeof import('../../freehand/on')>()
-  const byHand: typeof real.byHand = (plan, part, kind) => (zoneByHand.on && part === 'zone' ? plan !== null : real.byHand(plan, part, kind))
-  return { ...real, byHand }
-})
-
 /** The kinds whose border is drawn by hand, each at a usual size. */
 const OUTLINED: ReadonlyArray<readonly [ShapeKind, number, number]> = [
   ['box', 160, 64],
@@ -150,17 +142,43 @@ describe('the outline of a shape in the flat drawing, under a set that draws lin
   })
 
   const LEFT: ReadonlyArray<readonly [ShapeKind, string]> = [
-    ['cylinder', 'a can is a symbol of several parts'],
-    ['pipe', 'a pipe is a symbol of several parts'],
-    ['person', 'a figure is a symbol of several parts'],
-    ['actor', 'a figure is a symbol of several parts'],
+    ['cylinder', 'a can is a symbol seen from the side, not the ring of the stage'],
+    ['actor', 'a standing figure is a symbol seen from the side, not the ring of the stage'],
+    ['pipe', 'the outline of a pipe is not by hand'],
     ['note', 'its edge stays clean'],
     ['text', 'it has no line'],
-    ['image', 'its card is not by hand yet'],
+    ['image', 'its card has no line'],
   ]
   it.each(LEFT)('leaves a %s as it is drawn today: %s', (kind) => {
     const node = shapeOf('n-one', kind, 120, 90)
     expect(shapesOf(drawing([node]))[0]!.parts).toEqual(shapesOf(drawing([node], CLASSIC_THEME))[0]!.parts)
+  })
+
+  it('draws a person with ONE line by hand round its shoulders and its head, the rings of the stage, after their two clean fills', () => {
+    const node = shapeOf('n-one', 'person', 60, 60)
+    const [exact] = shapesOf(drawing([node], CLASSIC_THEME))
+    const [hand] = shapesOf(drawing([node]))
+    expect(exact!.parts.map((part) => part.role)).toEqual(['body', 'head'])
+    expect(hand!.parts.map((part) => part.role)).toEqual(['body', 'head', FREEHAND_ROLE])
+    expect(hand!.parts.slice(0, 2)).toEqual(exact!.parts.map((part) => ({ ...part, stroke: null, strokeWidth: 0 })))
+    const stroke = lineColor(node, drawing([node]).settings.background, true)
+    expect(hand!.parts[2]).toEqual({ role: FREEHAND_ROLE, path: cubicsPath(freehandOutline('n-one', bodyOutlines('person', 60, 60), 2)), fill: null, stroke, strokeWidth: 2, dash: null })
+    expect(hand!.stroke).toBe(stroke)
+  })
+
+  it('draws the card of an image that was given a line with that line by hand', () => {
+    const node = shapeOf('n-one', 'image', 160, 110)
+    const framed = { ...node, style: { ...node.style, strokeWidth: 2 } }
+    const [hand] = shapesOf(drawing([framed]))
+    expect(hand!.parts.map((part) => part.role)).toEqual(['frame', FREEHAND_ROLE])
+    expect(hand!.parts[1]!.path).toEqual(cubicsPath(freehandOutline('n-one', bodyOutlines('image', 160, 110), 2)))
+  })
+
+  it('keeps the line of a can and of a standing figure in the colour of the exact drawing: the ink is for a line that is by hand in the file', () => {
+    for (const kind of ['cylinder', 'actor'] as const) {
+      const node = shapeOf('n-one', kind, 120, 90)
+      expect(shapesOf(drawing([node]))[0]!.stroke).toBe(shapesOf(drawing([node], CLASSIC_THEME))[0]!.stroke)
+    }
   })
 
   it('makes no line by hand for a shape whose line has a width of nought', () => {
@@ -204,8 +222,8 @@ describe('the one plan of a drawing in the flat builder', () => {
     expect(once).toEqual(twice.slice(0, 8))
   })
 
-  it('makes exactly 80,000 cubics of 20,000 boxes, one pass each: the count is on the file, not on what is shown', () => {
-    const doc = drawing(Array.from({ length: 20_000 }, (_, at) => shapeOf(`n-${at}`, 'box', 160, 64, { position: { x: (at % 100) * 200, z: Math.floor(at / 100) * 100 } })))
+  it('makes exactly 120,000 cubics of 20,000 hexagons, one pass each: the count is on the file, not on what is shown', () => {
+    const doc = drawing(Array.from({ length: 20_000 }, (_, at) => shapeOf(`n-${at}`, 'hexagon', 160, 64, { position: { x: (at % 100) * 200, z: Math.floor(at / 100) * 100 } })))
     let cubics = 0
     let lines = 0
     for (const shape of shapesOf(doc)) {
@@ -215,11 +233,11 @@ describe('the one plan of a drawing in the flat builder', () => {
       }
     }
     expect(lines).toBe(20_000)
-    expect(cubics).toBe(80_000)
-    // Half of them shown: the half that is drawn has the one pass of the whole file.
+    expect(cubics).toBe(120_000)
+    // Half of them shown: the half alone would weigh 120,000 and get two passes, and it has the one pass of the whole file.
     const shown = shapesOf(doc, { shownNodeIds: Array.from({ length: 10_000 }, (_, at) => `n-${at}`) })
     expect(shown).toHaveLength(10_000)
-    expect(shown.reduce((sum, shape) => sum + byHandOf(shape).reduce((of, line) => of + cubicsOf(line), 0), 0)).toBe(40_000)
+    expect(shown.reduce((sum, shape) => sum + byHandOf(shape).reduce((of, line) => of + cubicsOf(line), 0), 0)).toBe(60_000)
   })
 
   // A side is one cubic a pass; a loop is 49 at the most (`LOOP.knotsMost` + 1 of src/freehand/loop.ts).
@@ -238,7 +256,6 @@ describe('the one plan of a drawing in the flat builder', () => {
     }
     expect(cubicsAt(100)).toBeLessThanOrEqual(most)
     expect(cubicsAt(100_000)).toBeLessThanOrEqual(most)
-    expect(cubicsAt(100_000)).toBeLessThanOrEqual(cubicsAt(2_000) + 2)
   })
 })
 
@@ -259,15 +276,26 @@ describe('a shape that the pen cannot draw', () => {
     expect(cubicsOf(byHandOf(shape!)[0]!)).toBe(8)
   })
 
-  it('is handed back as it came where there is no plan, where its line has no fill under it and where two parts have a line', () => {
+  it('is handed back as it came where there is no plan, where its line has no fill under it and where it is a symbol seen from the side', () => {
     const shape = { id: 'n-one', kind: 'box', width: 160, depth: 64 } as const
     const parts = [body]
     expect(partsByHand(parts, shape, null)).toBe(parts)
     const bare = [{ ...body, fill: null }]
     expect(partsByHand(bare, shape, plan)).toBe(bare)
     const two = [body, { ...body, role: 'cap' }]
-    expect(partsByHand(two, shape, plan)).toBe(two)
+    for (const kind of ['cylinder', 'actor', 'pipe'] as const) expect(partsByHand(two, { ...shape, kind }, plan)).toBe(two)
     expect(partsByHand(parts, shape, plan)).toHaveLength(2)
+  })
+
+  it('gives a shape of two parts with a line ONE line by hand, after the last of them, and both keep their fill', () => {
+    const two = [body, { ...body, role: 'cap' }, { ...body, role: 'mark', stroke: null }]
+    const drawn = partsByHand(two, { id: 'n-one', kind: 'person', width: 60, depth: 60 }, plan)
+    expect(drawn.map((part) => [part.role, part.fill, part.stroke])).toEqual([
+      ['body', body.fill, null],
+      ['cap', body.fill, null],
+      [FREEHAND_ROLE, null, body.stroke],
+      ['mark', body.fill, null],
+    ])
   })
 })
 
@@ -290,26 +318,37 @@ describe('the cubics of the pen as a path', () => {
 describe('a zone in the flat drawing', () => {
   const zone = () => shapeOf('z-one', 'zone', 600, 400)
 
-  it('keeps its wall and its floor as the parts of today while the line of a zone is not by hand', () => {
-    expect(shapesOf(drawing([zone()]))[0]!.parts).toEqual(shapesOf(drawing([zone()], CLASSIC_THEME))[0]!.parts)
+  it('keeps its wall and the fill of its floor, and gets the line of its floor by hand, over the wall', () => {
+    const [exact] = shapesOf(drawing([zone()], CLASSIC_THEME))
+    const [hand] = shapesOf(drawing([zone()]))
+    const [wall, floor] = exact!.parts
+    expect(hand!.parts.map((part) => part.role)).toEqual([wall!.role, floor!.role, FREEHAND_ROLE])
+    expect(hand!.parts[0]).toEqual(wall)
+    expect(hand!.parts[1]).toEqual({ ...floor!, stroke: null, strokeWidth: 0 })
+    expect(hand!.parts[2]).toEqual({ role: FREEHAND_ROLE, path: hand!.parts[2]!.path, fill: null, stroke: lineColor(zone(), drawing([zone()]).settings.background, true), strokeWidth: floor!.strokeWidth, dash: null })
+    expect(readBack(toSvgPath(hand!.parts[2]!.path, 6))).toHaveLength(freehandOutline('z-one', bodyOutlines('zone', 600, 400), 2).length)
   })
 
-  it('keeps its wall and the fill of its floor, and gets the line of its floor by hand, once the line of a zone is by hand', () => {
-    const [exact] = shapesOf(drawing([zone()], CLASSIC_THEME))
-    zoneByHand.on = true
-    try {
-      const [hand] = shapesOf(drawing([zone()]))
-      const [wall, floor] = exact!.parts
-      expect(hand!.parts.map((part) => part.role)).toEqual([wall!.role, floor!.role, FREEHAND_ROLE])
-      expect(hand!.parts[0]).toEqual(wall)
-      expect(hand!.parts[1]).toEqual({ ...floor!, stroke: null, strokeWidth: 0 })
-      expect(hand!.parts[2]).toMatchObject({ fill: null, stroke: floor!.stroke, strokeWidth: floor!.strokeWidth, dash: null })
-      expect(readBack(toSvgPath(hand!.parts[2]!.path, 6))).toHaveLength(freehandOutline('z-one', bodyOutlines('zone', 600, 400), 2).length)
-      // A zone that says a dash has no line on its floor: its dashes stay as they are.
-      const dashed = { ...zone(), style: { ...zone().style, dash: 'dashed' as const } }
+  it('that says a dash keeps its floor and its exact dashes: nothing of it is by hand', () => {
+    for (const dash of ['dashed', 'dotted'] as const) {
+      const dashed = { ...zone(), style: { ...zone().style, dash } }
       expect(shapesOf(drawing([dashed]))[0]!.parts).toEqual(shapesOf(drawing([dashed], CLASSIC_THEME))[0]!.parts)
-    } finally {
-      zoneByHand.on = false
     }
+  })
+
+  it('carries the strength of the line it is made from, and says none for a line of whole strength', () => {
+    const whole: FlatPart = { role: 'body', path: [], fill: '#ffffff', stroke: '#101010', strokeWidth: 2, dash: null }
+    const shape = { id: 'z-one', kind: 'zone' as const, width: 600, depth: 400 }
+    const faint = partsByHand([{ ...whole, strokeOpacity: 0.4 }], shape, { passes: 1, hatch: false })
+    expect(faint.map((part) => [part.role, part.stroke, part.strokeOpacity])).toEqual([
+      ['body', null, 0.4],
+      [FREEHAND_ROLE, '#101010', 0.4],
+    ])
+    expect(Object.hasOwn(partsByHand([whole], shape, { passes: 1, hatch: false })[1]!, 'strokeOpacity')).toBe(false)
+  })
+
+  it('with a line of nought has no line by hand either', () => {
+    const bare = { ...zone(), style: { ...zone().style, strokeWidth: 0 } }
+    expect(byHandOf(shapesOf(drawing([bare]))[0]!)).toEqual([])
   })
 })

@@ -7,7 +7,7 @@ import { useOfficialArt } from '../../art/official/useOfficialArt'
 import { stationLook } from '../../factory/stage'
 import { nodeFootprint } from '../../geometry/outline'
 import { artworkParts } from '../../geometry/shapes3d'
-import { zoneWalled } from '../../geometry/zoneWall'
+import { zoneLinePaint, zoneWalled } from '../../geometry/zoneWall'
 import { useLabelWithLink } from '../../ui/linkedDiagram/workspaceNames'
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
 import { lineColor } from '../../freehand/ink'
@@ -44,7 +44,7 @@ import {
   swollenScale,
 } from './constants'
 import { artFaceSpot, nameTop, standingFaceSpot, standingSize } from './labelLayout'
-import { outlineByHand, outlinePasses } from './freehandLine'
+import { keepsDetails, outlineByHand, outlinePasses } from './freehandLine'
 import type { OutlinePasses } from './freehandLine'
 import { useNameTyped } from './nameTyped'
 import { NodeArt } from './NodeArt'
@@ -170,11 +170,15 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   // A plain shape whose outline the drawing draws by hand wears the line of the pen in the place of its exact
   // border. Made once for a shape of its size and width: a move, a hover and a selection make nothing anew.
   const plain = !figure && !relief && !namesModel(node)
-  const { width, depth, height } = size
+  const { width, depth } = size
+  // What the outline of the shape is traced by: a zone's with its walls. Its line, its marks and its standing halo go round it.
+  const outlined = useMemo(() => (kind === 'zone' ? zoneWalled(size, walls, style.dash) : size), [kind, size, walls, style.dash])
+  const { height } = outlined
   const line = useMemo(
     () => (plain && passes ? outlineByHand(id, kind, { width, depth, height }, style.strokeWidth, passes) : null),
     [plain, passes, id, kind, width, depth, height, style.strokeWidth],
   )
+  const linePaint = useMemo(() => zoneLinePaint(kind, walls, rank), [kind, walls, rank])
 
   const group = useRef<Group>(null)
   /** Lights the shape up for a data-flow pulse; the body (or the relief) fills it in, since the materials are its own. */
@@ -284,8 +288,6 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
       : style.strokeWidth
   const stroke = lineColor(node, background, line !== null)
   const place = asItStands().position
-  // What the outline of the shape is traced by: a zone's with its walls. Its marks and its standing halo go round it.
-  const outlined = kind === 'zone' ? zoneWalled(size, walls, style.dash) : size
   /** What every ring of the shape is told of it. */
   const ringed = { parent: group, kind, size, footprint, relief: relief?.relief, opacity: dim, front: selected, light: !isDark(background), top: standing }
 
@@ -314,8 +316,10 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             fillOpacity={style.opacity * dim}
             wash={style.opacity}
             stroke={stroke}
-            // Under a line by hand the body has no border of its own: its fill takes the whole top edge.
-            strokeWidth={line ? 0 : strokeWidth}
+            // Under a line by hand the body has no border of its own: its fill takes the whole top edge, or the
+            // band of its border is painted as its fill where its details are built with the border.
+            strokeWidth={line ? (keepsDetails(kind) ? style.strokeWidth : 0) : strokeWidth}
+            bandAsFill={line !== null && keepsDetails(kind)}
             dash={style.dash}
             canvas={background}
             highlight={line ? null : highlight}
@@ -325,7 +329,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             rank={rank}
           />
         ) : null}
-        {line && <NodeFreehand ribbon={line} color={stroke} fill={style.fill} highlight={highlight} opacity={dim} pulse={lineFlash} />}
+        {line && <NodeFreehand ribbon={line} color={stroke} fill={style.fill} highlight={highlight} opacity={dim} paint={linePaint} pulse={lineFlash} />}
         {kind === 'image' && <PictureOf node={node}>{(shown) => <NodePicture src={shown.src} says={shown.says} size={size} fill={style.fill} opacity={style.opacity * dim} />}</PictureOf>}
         {pickable && <NodePickTarget kind={kind} size={size} footprint={footprint} top={standing} />}
         {/*
@@ -392,7 +396,7 @@ function LiveNode({ node }: { node: NodeItem }) {
   const background = useDoc((s) => s.doc.settings.background)
   const layerLocked = useDoc((s) => isLayerLocked(s.doc, layerId))
   const billboardLabels = useDoc((s) => s.doc.settings.labelMode === 'billboard')
-  const passes = useDoc((s) => outlinePasses(s.doc, node.kind))
+  const passes = useDoc((s) => outlinePasses(s.doc, node.kind, node.style.dash))
   const flags = useNodeFlags(id, layerId)
   const setting = useMemo(
     () => ({ elevation, rank, background, layerLocked, billboardLabels, passes }),
@@ -436,7 +440,7 @@ export const LeavingNodeMesh = memo(function LeavingNodeMesh({ node, doc, leavin
       background: doc.settings.background,
       layerLocked: true,
       billboardLabels: doc.settings.labelMode === 'billboard',
-      passes: outlinePasses(doc, node.kind),
+      passes: outlinePasses(doc, node.kind, node.style.dash),
     }),
     [doc, node],
   )

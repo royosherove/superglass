@@ -3,7 +3,7 @@ import type { RefObject } from 'react'
 import { DoubleSide, FrontSide } from 'three'
 import type { Material, Mesh, MeshStandardMaterial } from 'three'
 import { nodeParts, releaseNodeParts, retainNodeParts } from '../../geometry/shapes3d'
-import { isWalled, ZONE_WALL, zoneDashPaint, zoneWallOrders, zoneWallStrength } from '../../geometry/zoneWall'
+import { isWalled, zoneDashPaint, zoneLinePaint, zoneWallOrders, zoneWallStrength } from '../../geometry/zoneWall'
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
 import type { Color, ShapeDash, ShapeKind, Size3 } from '../../model/types'
 import { noRaycast, PULSE_GLOW, PULSE_RIM_GLOW, pulseLight, SHADOW_PRESENCE } from './constants'
@@ -27,6 +27,8 @@ export interface NodeBodyProps {
   canvas: Color
   /** When set, the border is drawn in this colour instead, flat and exact (hover / selection). */
   highlight: Color | null
+  /** Set under a line by hand (NodeFreehand) for a body that keeps its details: the band of the border is painted as the fill is, and the details keep the line's colour. */
+  bandAsFill?: boolean
   /** Opacity of the border and details: 1, or less when the shape is dimmed. */
   inkOpacity: number
   /** False for a shape that must not throw a shadow whatever it looks like (its layer is inert). */
@@ -53,7 +55,7 @@ const ROUGHNESS = 1
  * against, and a busy shape is lit most of the time.
  */
 export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
-  const { kind, size, fill, fillOpacity, wash, stroke, strokeWidth, dash, canvas, highlight, inkOpacity, shadow, pulse, rank = 0 } = props
+  const { kind, size, fill, fillOpacity, wash, stroke, strokeWidth, dash, canvas, highlight, bandAsFill = false, inkOpacity, shadow, pulse, rank = 0 } = props
   const { width, depth, height } = size
   const walls = useZoneWallsInUse()
   const parts = useMemo(() => nodeParts(kind, { width, depth, height }, strokeWidth, walls, dash), [kind, width, depth, height, strokeWidth, walls, dash])
@@ -80,8 +82,8 @@ export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
   // and the line on the wall's top the rim. Wall and line are see-through at every moment, selected or not, so
   // they are blended and never write depth: a connector, a name or a dot behind a wall is never cut by it. They
   // are drawn at orders of their own, before everything else that is see-through, the line after every wall.
-  const wall = isWalled(kind, walls) ? { ...zoneWallOrders(rank), strength: zoneWallStrength(wash) } : null
-  const lineStrength = wall ? ZONE_WALL.line : 1
+  const wall = isWalled(kind, walls) ? { order: zoneWallOrders(rank).wall, strength: zoneWallStrength(wash) } : null
+  const line = zoneLinePaint(kind, walls, rank)
   // With walls not shown a dashed zone's line lies ON its slab, where a solid one's is a part of the slab's surface: it is drawn a step nearer.
   const lineLaidOn = kind === 'zone' && !wall && dash !== undefined
   // A walled zone that says a dash has its dashes where the wall would be: painted as its line, not as a wall.
@@ -91,7 +93,7 @@ export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
     paintOpacity(fillMaterial.current, fillOpacity * shown)
     // A border in the hover or the selection colour is one of the shape's marks: it stays as strong as it is
     // on any shape, also on one that has stepped back for what is lit.
-    paintOpacity(rimMaterial.current, lineStrength * inkOpacity * (highlight ? marks : shown))
+    paintOpacity(rimMaterial.current, bandAsFill ? fillOpacity * shown : line.strength * inkOpacity * (highlight ? marks : shown))
     paintOpacity(trimMaterial.current, trimStrength * inkOpacity * shown)
     // A shape that has stepped back is faint for the moment like any other: its shadow goes with it.
     const casts = castsShadow && shown > SHADOW_PRESENCE
@@ -106,7 +108,7 @@ export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
       if (fillMaterial.current) fillMaterial.current.emissiveIntensity = strength * PULSE_GLOW
       // A hovered or selected shape's border is drawn flat in the highlight colour: that one does not flash.
       const rim = rimMaterial.current as Partial<MeshStandardMaterial> | null
-      if (rim && rim.emissiveIntensity !== undefined) rim.emissiveIntensity = strength * PULSE_RIM_GLOW
+      if (rim && rim.emissiveIntensity !== undefined) rim.emissiveIntensity = strength * (bandAsFill ? PULSE_GLOW : PULSE_RIM_GLOW)
     }
     return () => {
       pulse.current = null
@@ -115,20 +117,20 @@ export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
 
   return (
     <>
-      <mesh ref={fillMesh} geometry={parts.fill} renderOrder={wall?.wall ?? 0} castShadow={castsShadow} receiveShadow raycast={noRaycast}>
+      <mesh ref={fillMesh} geometry={parts.fill} renderOrder={wall?.order ?? 0} castShadow={castsShadow} receiveShadow raycast={noRaycast}>
         <meshStandardMaterial ref={fillMaterial} color={fill} roughness={ROUGHNESS} metalness={0} emissive={flash} emissiveIntensity={0} />
       </mesh>
       {parts.rim && (
-        <mesh ref={rimMesh} geometry={parts.rim} renderOrder={wall?.line ?? 0} castShadow={castsShadow} receiveShadow={!highlight} raycast={noRaycast}>
+        <mesh ref={rimMesh} geometry={parts.rim} renderOrder={line.order} castShadow={castsShadow} receiveShadow={!highlight} raycast={noRaycast}>
           {highlight ? (
             <meshBasicMaterial ref={setRim} color={highlight} toneMapped={false} polygonOffset={lineLaidOn} polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
           ) : (
-            <meshStandardMaterial ref={setRim} color={stroke} roughness={ROUGHNESS} metalness={0} emissive={flash} emissiveIntensity={0} polygonOffset={lineLaidOn} polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
+            <meshStandardMaterial ref={setRim} color={bandAsFill ? fill : stroke} roughness={ROUGHNESS} metalness={0} emissive={flash} emissiveIntensity={0} polygonOffset={lineLaidOn} polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
           )}
         </mesh>
       )}
       {parts.trim && (
-        <mesh ref={trimMesh} geometry={parts.trim} renderOrder={wall?.wall ?? 0} castShadow={castsShadow} receiveShadow raycast={noRaycast}>
+        <mesh ref={trimMesh} geometry={parts.trim} renderOrder={wall?.order ?? 0} castShadow={castsShadow} receiveShadow raycast={noRaycast}>
           {/* A wall is seen from both sides, in ONE draw: its faces have one colour and none writes depth, so which is blended first cannot be seen. */}
           {dashes ? (
             // Dashes are a line: flat and exact, so a face in the shade reads as the top does.

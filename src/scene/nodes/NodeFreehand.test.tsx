@@ -30,12 +30,13 @@ vi.mock('../../freehand/outline', async (original) => {
 })
 
 import { freehandSet } from '../../freehand/on'
+import { nodeParts, outlineHeight } from '../../geometry/shapes3d'
 import { lineColor } from '../../freehand/ink'
 import { hoverColor, selectionColor } from '../../model/colors'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { PULSE_RIM_GLOW } from './constants'
-import { LINE_BY_HAND } from './freehandLine'
+import { LINE_BY_HAND, LINE_LIFT } from './freehandLine'
 import { emphasis } from './ringLooks.testkit'
 import { closeStage, frame, mount, node, openStage, shape } from './ringStage.testkit'
 
@@ -70,13 +71,14 @@ describe('a plain shape under a set that draws lines by hand', () => {
     expect(pen.asked).toBe(3)
   })
 
-  it('leaves every other kind as it was: a can, a zone and a picture wear no line by hand', () => {
-    mount(['cylinder', 'zone', 'robot'])
-    const before = ['cylinder', 'zone'].map((id) => bodyOf(id).length)
+  it('leaves a picture shape and a pipe as they were: they wear no line by hand', () => {
+    act(() => void useDoc.getState().addNode({ id: 'pipe', kind: 'pipe', layerId: node('box').layerId, x: 2400 }))
+    mount(['robot', 'pipe'])
+    const before = bodyOf('pipe').length
     byHand()
     frame()
-    for (const id of ['cylinder', 'zone', 'robot']) expect(lineOf(id)).toBeUndefined()
-    expect(['cylinder', 'zone'].map((id) => bodyOf(id).length)).toEqual(before)
+    for (const id of ['robot', 'pipe']) expect(lineOf(id)).toBeUndefined()
+    expect(bodyOf('pipe')).toHaveLength(before)
     expect(pen.asked).toBe(0)
   })
 
@@ -170,5 +172,56 @@ describe('a plain shape under a set that draws lines by hand', () => {
     lineOf('box')!.geometry.addEventListener('dispose', () => gone++)
     mount([])
     expect(gone).toBe(1)
+  })
+})
+
+describe('a can, a person, a standing figure and an image under a set that draws lines by hand', () => {
+  /** The heights at which the line of a shape lies. */
+  const heightsOf = (id: string): number[] => [...new Set(Array.from(lineOf(id)!.geometry.getAttribute('position').array).filter((_, at) => at % 3 === 1))]
+
+  it('a can wears the line on its top edge; its bands and its lid ring keep the colour of the line, and the band of its border is painted and lit as its fill', () => {
+    mount(['cylinder'])
+    byHand()
+    frame()
+    const { size, style } = node('cylinder')
+    const parts = nodeParts('cylinder', size, style.strokeWidth)
+    const materialOf = (geometry: BufferGeometry | null) => ((shape('cylinder').children as Mesh[]).find((mesh) => mesh.geometry === geometry)!.material as MeshStandardMaterial)
+    const ink = lineColor(node('cylinder'), background(), true)
+    expect([parts.fill, parts.rim, parts.trim].map((part) => `#${materialOf(part).color.getHexString()}`)).toEqual([style.fill.toLowerCase(), style.fill.toLowerCase(), ink])
+    expect(colourOf('cylinder')).toBe(ink)
+    expect(heightsOf('cylinder')).toEqual([Math.fround(size.height + LINE_LIFT)])
+    expect(pen.asked).toBe(1)
+    pulses.set('cylinder', 1)
+    frame()
+    expect(materialOf(parts.rim).emissiveIntensity).toBe(materialOf(parts.fill).emissiveIntensity)
+    expect(materialOf(parts.fill).emissiveIntensity).toBeGreaterThan(0)
+    expect((lineOf('cylinder')!.material as MeshStandardMaterial).emissiveIntensity).toBe(PULSE_RIM_GLOW)
+  })
+
+  it('a person wears one line round its head and its shoulders, a standing figure one on its plate: each on a body with no border of its own', () => {
+    mount(['person', 'actor'])
+    expect(['person', 'actor'].map((id) => bodyOf(id).length)).toEqual([2, 2])
+    byHand()
+    frame()
+    expect(['person', 'actor'].map((id) => bodyOf(id).length)).toEqual([1, 1])
+    expect(heightsOf('person')).toEqual([Math.fround(node('person').size.height + LINE_LIFT)])
+    expect(heightsOf('actor')).toEqual([Math.fround(outlineHeight('actor', node('actor').size) + LINE_LIFT)])
+    expect(pen.asked).toBe(2)
+  })
+
+  it('an image wears a line where it was given one, and none at its usual width of nought', () => {
+    const layerId = node('box').layerId
+    act(() => {
+      useDoc.getState().addNode({ id: 'framed', kind: 'image', layerId, x: 2400, style: { strokeWidth: 2 } })
+      useDoc.getState().addNode({ id: 'bare', kind: 'image', layerId, x: 2800 })
+    })
+    expect(node('bare').style.strokeWidth).toBe(0)
+    mount(['framed', 'bare'])
+    byHand()
+    frame()
+    expect(lineOf('framed')).toBeDefined()
+    expect(heightsOf('framed')).toEqual([Math.fround(node('framed').size.height + LINE_LIFT)])
+    expect(lineOf('bare')).toBeUndefined()
+    expect(pen.asked).toBe(1)
   })
 })

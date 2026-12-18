@@ -5,6 +5,7 @@ import { distance, distanceToPolyline, pointAlong, polylineLength } from './conn
 import { homeLoopBox, homeLoopHeadPath } from './homeLoops'
 import { growBox, pathBox, unionBox } from './path'
 import type { Box, Pt } from './path'
+import { FREEHAND_ROLE } from './freehand'
 import { DASHES_ROLE, insideMark, symbolParts, ZONE_TITLE_INSET, zoneDashes } from './symbols'
 import type { FlatBounds, FlatConnector, FlatDiagram, FlatHomeLoop, FlatLabel, FlatShape } from './types'
 
@@ -96,7 +97,9 @@ function zoneInPart(zone: FlatShape, content: Box, frame: Box): FlatShape | null
   const line = zone.parts.find((part) => part.role === DASHES_ROLE)
   const dashes = zone.dash && line ? zoneDashes(width, height, line.strokeWidth, zone.dash) : undefined
   const outlines = symbolParts('zone', width, height, dashes)
-  const parts = zone.parts.map((part, index) => ({ ...part, path: (outlines[index] ?? outlines[0]).path, ...(part === line && dashes && { strokeWidth: dashes.wide, dash: dashes.pattern }) }))
+  // The pen drew the line of the whole zone: round what is left of it the line is exact, along the edge of its floor.
+  const edge = outlines.find((outline) => outline.role === 'body') ?? outlines[0]
+  const parts = zone.parts.map((part, index) => ({ ...part, path: (part.role === FREEHAND_ROLE ? edge : (outlines[index] ?? outlines[0])).path, ...(part === line && dashes && { strokeWidth: dashes.wide, dash: dashes.pattern }) }))
   let label = zone.label
   if (label) {
     // The title stays in the corner of what is left of the zone, wrapped to its new width.

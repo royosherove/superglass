@@ -1,9 +1,9 @@
 import { CUBIC } from '../../freehand/line'
-import { byHand } from '../../freehand/on'
+import { lineByHand } from '../../freehand/on'
 import type { FreehandPlan } from '../../freehand/on'
 import { freehandOutline } from '../../freehand/outline'
 import { bodyOutlines } from '../../geometry/shapes3d'
-import type { ID, ShapeKind } from '../../model/types'
+import type { ID, ShapeDash, ShapeKind } from '../../model/types'
 import type { PathCommand } from './path'
 import type { FlatPart } from './types'
 
@@ -36,6 +36,17 @@ export function cubicsPath(cubics: Float64Array): PathCommand[] {
   return path
 }
 
+/**
+ * The kinds that the flat drawing draws as a symbol seen from the side (a can, a standing figure), where the
+ * stage outlines what is seen from above: their parts are not the rings of the stage, and they stay exact.
+ */
+const SIDE_VIEWS: ReadonlySet<ShapeKind> = new Set<ShapeKind>(['cylinder', 'actor'])
+
+/** Whether the flat drawing draws the line round a shape by hand: where the stage does (src/freehand/on.ts), but for a symbol seen from the side. */
+export function lineByHandInFlat(plan: FreehandPlan | null, kind: ShapeKind, dash?: ShapeDash): boolean {
+  return lineByHand(plan, kind, dash) && !SIDE_VIEWS.has(kind)
+}
+
 /** What the pen needs of a shape: its id is the seed of its line, its kind and size give the rings. */
 export interface DrawnShape {
   id: ID
@@ -46,28 +57,27 @@ export interface DrawnShape {
 
 /**
  * The parts of a shape with its outline drawn by hand, where the plan of the drawing says so for its kind
- * (src/freehand/on.ts). The one part that has a fill and a line becomes two: the clean fill with no line, then
- * the line by hand with no fill, in the colour and the width that the part's line had.
+ * (`lineByHandInFlat`). Every part that has a fill and a line keeps its clean fill with no line; after the last
+ * of them comes ONE line by hand with no fill, round all the rings of the shape, in the colour, the width and
+ * the strength that their line had.
  *
  * The parts come back as they were handed in where there is no plan, where the kind is not drawn by hand, where
- * the size is not finite or nought, where the pen gives nothing, and where the symbol is not ONE outline with a
- * fill: a can or a figure is drawn in several parts, which are not the rings of the stage.
+ * the size is not finite or nought, where the pen gives nothing, and where no part has a fill and a line.
  */
 export function partsByHand(parts: FlatPart[], shape: DrawnShape, plan: FreehandPlan | null): FlatPart[] {
-  if (plan === null || !byHand(plan, shape.kind === 'zone' ? 'zone' : 'outline', shape.kind)) return parts
+  if (plan === null || !lineByHandInFlat(plan, shape.kind)) return parts
   const outlined = parts.filter((part) => part.fill !== null && part.stroke !== null && part.strokeWidth > 0)
-  if (outlined.length !== 1) return parts
-  const [body] = outlined
+  const [first] = outlined
+  if (!first) return parts
+  const last = outlined[outlined.length - 1]
   // A size that is no size has no ring: the geometry would draw one of its own smallest.
   if (!(shape.width > 0 && shape.depth > 0 && Number.isFinite(shape.width + shape.depth))) return parts
   const line = cubicsPath(freehandOutline(shape.id, bodyOutlines(shape.kind, shape.width, shape.depth), plan.passes))
   if (line.length === 0) return parts
-  return parts.flatMap((part) =>
-    part === body
-      ? [
-          { ...part, stroke: null, strokeWidth: 0 },
-          { role: FREEHAND_ROLE, path: line, fill: null, stroke: part.stroke, strokeWidth: part.strokeWidth, dash: null },
-        ]
-      : [part],
-  )
+  const byHand: FlatPart = { role: FREEHAND_ROLE, path: line, fill: null, stroke: first.stroke, strokeWidth: first.strokeWidth, dash: null, ...(first.strokeOpacity !== undefined && { strokeOpacity: first.strokeOpacity }) }
+  return parts.flatMap((part) => {
+    if (!outlined.includes(part)) return [part]
+    const clean: FlatPart = { ...part, stroke: null, strokeWidth: 0 }
+    return part === last ? [clean, byHand] : [clean]
+  })
 }

@@ -19,6 +19,8 @@ export interface NodeFreehandProps {
   highlight: Color | null
   /** Opacity of the line: 1, or less when the shape is dimmed. */
   opacity: number
+  /** How strong the line is at rest and in the colour of a mark, and when it is drawn: a walled zone's alone are its own (zoneWall.ts). */
+  paint?: { strength: number; order: number }
   /** Filled in with the function that lights the line up for a data-flow pulse of a given strength (0..1). */
   pulse: RefObject<((strength: number) => void) | null>
 }
@@ -34,6 +36,9 @@ function lineGeometry(ribbon: StrokeRibbon): BufferGeometry {
   return geometry
 }
 
+/** The paint of every line but a walled zone's: whole, drawn in its turn. */
+const WHOLE = { strength: 1, order: 0 } as const
+
 /** A line lies a hair above the face of its shape; the offset keeps it in front of that face at any distance. */
 const IN_FRONT = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } as const
 
@@ -41,8 +46,11 @@ const IN_FRONT = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUn
  * The outline of a plain shape drawn by hand: one object in the place of the border of its body. It is a part
  * of the shape as the border is: it fades and steps back with it, is lit by a pulse, and takes the colour of a
  * hover or a selection without growing wider. It is never picked.
+ *
+ * The line of a walled zone is see-through as its exact line is: it is blended, never writes depth and is drawn
+ * after every wall, so a connector behind a wall is not cut by it.
  */
-export const NodeFreehand = memo(function NodeFreehand({ ribbon, color, fill, highlight, opacity, pulse }: NodeFreehandProps) {
+export const NodeFreehand = memo(function NodeFreehand({ ribbon, color, fill, highlight, opacity, paint = WHOLE, pulse }: NodeFreehandProps) {
   const geometry = useMemo(() => lineGeometry(ribbon), [ribbon])
   useEffect(() => () => geometry.dispose(), [geometry])
 
@@ -50,7 +58,7 @@ export const NodeFreehand = memo(function NodeFreehand({ ribbon, color, fill, hi
   const material = useRef<Material | null>(null)
   const setMaterial = useCallback((made: Material | null) => void (material.current = made), [])
   // In the colour of a hover or a selection the line is one of the shape's marks: as strong as on any shape.
-  usePresencePaint((shown, marks) => paintOpacity(material.current, opacity * (highlight ? marks : shown)))
+  usePresencePaint((shown, marks) => paintOpacity(material.current, paint.strength * opacity * (highlight ? marks : shown)))
 
   useLayoutEffect(() => {
     pulse.current = (strength) => {
@@ -64,7 +72,7 @@ export const NodeFreehand = memo(function NodeFreehand({ ribbon, color, fill, hi
   })
 
   return (
-    <mesh name={LINE_BY_HAND} geometry={geometry} receiveShadow={!highlight} raycast={noRaycast}>
+    <mesh name={LINE_BY_HAND} geometry={geometry} renderOrder={paint.order} receiveShadow={!highlight} raycast={noRaycast}>
       {highlight ? (
         <meshBasicMaterial ref={setMaterial} color={highlight} toneMapped={false} {...IN_FRONT} />
       ) : (

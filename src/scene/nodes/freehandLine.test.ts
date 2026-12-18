@@ -22,10 +22,11 @@ import { FREEHAND_FULL } from '../../freehand/on'
 import { freehandOutline } from '../../freehand/outline'
 import { strokesOf } from '../../freehand/pieces'
 import { bodyOutlines, outlineHeight } from '../../geometry/shapes3d'
+import { NO_ZONE_WALLS, ZONE_WALLS_USUAL, zoneWalled, zoneWallTop } from '../../geometry/zoneWall'
 import { strokeRibbon } from '../../geometry/strokeRibbon'
 import { createDocument, createNode } from '../../model/defaults'
 import type { ArchDocument, ShapeKind } from '../../model/types'
-import { LINE_LIFT, outlineByHand, outlinePasses } from './freehandLine'
+import { keepsDetails, LINE_LIFT, outlineByHand, outlinePasses } from './freehandLine'
 
 /**
  * The line by hand round a plain shape on the stage, as numbers: which line it is, where it lies, and when
@@ -33,6 +34,8 @@ import { LINE_LIFT, outlineByHand, outlinePasses } from './freehandLine'
  */
 
 const SEVEN: readonly ShapeKind[] = ['box', 'roundedBox', 'diamond', 'ellipse', 'hexagon', 'parallelogram', 'cloud']
+/** The kinds beside the seven whose border the pen draws on the stage, as seen from above. */
+const FOUR: readonly ShapeKind[] = ['cylinder', 'person', 'actor', 'image']
 const SIZE = { width: 160, depth: 64, height: 24 }
 
 /** A drawing of `count` boxes under a set. */
@@ -47,14 +50,14 @@ function drawing(shapeTheme: string, count = 1): ArchDocument {
 }
 
 describe('the line by hand round a shape on the stage', () => {
-  it.each(SEVEN)('is the ribbon over the strokes of the pen for the rings of the body: %s', (kind) => {
+  it.each([...SEVEN, ...FOUR])('is the ribbon over the strokes of the pen for the rings of the body: %s', (kind) => {
     const ribbon = outlineByHand('n-one', kind, SIZE, 2, 2)
     const strokes = strokesOf(freehandOutline('n-one', bodyOutlines(kind, SIZE.width, SIZE.depth), 2))
     expect(ribbon).toEqual(strokeRibbon(strokes, 2, outlineHeight(kind, SIZE) + LINE_LIFT))
     expect(ribbon!.left).toBe(0)
   })
 
-  it.each(SEVEN)('asks the pen with what an exported drawing asks it with, so both hold one line: %s', (kind) => {
+  it.each([...SEVEN, 'person', 'image'] as const)('asks the pen with what an exported drawing asks it with, so both hold one line: %s', (kind) => {
     const body: FlatPart = { role: 'body', path: [], fill: '#ffffff', stroke: '#101010', strokeWidth: 2, dash: null }
     asked.length = 0
     outlineByHand('n-one', kind, SIZE, 2, 2)
@@ -75,6 +78,34 @@ describe('the line by hand round a shape on the stage', () => {
     expect(Array.from(ribbon.positions.subarray(0, once.positions.length))).toEqual(Array.from(once.positions))
   })
 
+  it.each([
+    ['the usual walls', ZONE_WALLS_USUAL, 16],
+    ['walls twice as large', 2, 32],
+    ['walls not shown', NO_ZONE_WALLS, 2],
+  ])('round a zone that is handed as tall as its wall, lies on the top of the wall, and on the floor where there is none: %s', (_, walls, top) => {
+    const zone = { width: 600, depth: 400, height: 2 }
+    expect(zoneWallTop(zone, walls)).toBe(top)
+    const ribbon = outlineByHand('z-one', 'zone', zoneWalled(zone, walls), 2, 2)!
+    expect([...new Set(Array.from(ribbon.positions).filter((_, at) => at % 3 === 1))]).toEqual([Math.fround(top + LINE_LIFT)])
+    // The same line at every size of walls: the pen is asked with the footprint alone.
+    expect(Array.from(ribbon.indices)).toEqual(Array.from(outlineByHand('z-one', 'zone', zone, 2, 2)!.indices))
+  })
+
+  it('round a person is ONE ribbon over two rings, the head and the shoulders; round a standing figure it lies on the plate', () => {
+    expect(bodyOutlines('person', 60, 60)).toHaveLength(2)
+    const person = outlineByHand('n-one', 'person', { width: 60, depth: 60, height: 6 }, 2, 1)!
+    expect(person).toEqual(strokeRibbon(strokesOf(freehandOutline('n-one', bodyOutlines('person', 60, 60), 1)), 2, 6 + LINE_LIFT))
+    const figure = { width: 44, depth: 44, height: 70 }
+    const plate = outlineHeight('actor', figure)
+    expect(plate).toBeGreaterThan(0)
+    expect(plate).toBeLessThan(figure.height / 4)
+    expect([...new Set(Array.from(outlineByHand('n-one', 'actor', figure, 2, 2)!.positions).filter((_, at) => at % 3 === 1))]).toEqual([Math.fround(plate + LINE_LIFT)])
+  })
+
+  it('a can alone keeps the width of its line for its body under a line by hand: its bands and its lid ring are built with its border', () => {
+    expect((['cylinder', ...SEVEN, 'person', 'actor', 'image', 'zone', 'pipe'] as const).filter(keepsDetails)).toEqual(['cylinder'])
+  })
+
   it('is the same line wherever the shape stands: nothing of a place is asked', () => {
     expect(outlineByHand('n-one', 'cloud', SIZE, 2, 2)).toEqual(outlineByHand('n-one', 'cloud', { ...SIZE }, 2, 2))
     expect(outlineByHand('n-one', 'cloud', SIZE, 2, 2)).not.toEqual(outlineByHand('n-two', 'cloud', SIZE, 2, 2))
@@ -93,10 +124,14 @@ describe('the line by hand round a shape on the stage', () => {
 })
 
 describe('how often a drawing draws the outline of a shape by hand', () => {
-  it('twice under a set that draws lines by hand, for the seven plain kinds and for no other', () => {
+  it('twice under a set that draws lines by hand, for the seven plain kinds, a can, a person, a standing figure, an image and a zone, and for no other', () => {
     const doc = drawing(QUILL)
-    for (const kind of SEVEN) expect(outlinePasses(doc, kind)).toBe(2)
-    for (const kind of ['cylinder', 'pipe', 'person', 'actor', 'image', 'zone', 'note', 'text', 'art'] as const) expect(outlinePasses(doc, kind)).toBe(0)
+    for (const kind of [...SEVEN, ...FOUR, 'zone'] as const) expect(outlinePasses(doc, kind)).toBe(2)
+    for (const kind of ['pipe', 'note', 'text', 'art'] as const) expect(outlinePasses(doc, kind)).toBe(0)
+  })
+
+  it('never for a zone that says a dash: its dashes stay exact', () => {
+    expect((['dashed', 'dotted'] as const).map((dash) => outlinePasses(drawing(QUILL), 'zone', dash))).toEqual([0, 0])
   })
 
   it('never under any other set', () => {

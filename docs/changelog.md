@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Cylinders, people, standing figures and images with a border are drawn by hand under the icon set Hand-drawn.
+  A pipe keeps its exact lines, and so do a cylinder and a standing figure in an SVG or a PDF.
+- Zones are drawn by hand under the icon set Hand-drawn: a pen line on the wall of a zone. A zone with a dashed
+  or dotted line keeps its exact dashes.
 - Text that you paste onto the canvas or type into a name drops control characters and a few invisible
   formatting characters, as a saved file does.
 - Boxes, ellipses, diamonds and clouds are drawn by hand under the icon set Hand-drawn, on the stage and in an

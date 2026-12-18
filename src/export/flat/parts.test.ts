@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
+import { freehandSet } from '../../freehand/on'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
 import { homeLoopsOf, patchedHomeLoop, putHomeLoop } from '../../model/homeLoop'
 import type { ArchDocument, EdgeItem, NodeItem, Vec3 } from '../../model/types'
 import { buildFlatDiagram, shapeExtent } from './build'
 import { distanceToPolyline, polylineLength } from './connectors'
+import { FREEHAND_ROLE } from './freehand'
 import { homeLoopBox, homeLoopHeadPath } from './homeLoops'
 import { clipPolyline, readableParts, typicalNameSize } from './parts'
 import { flatten, pathBox } from './path'
@@ -336,6 +338,28 @@ describe('readableParts', () => {
       // The wall's band is cut with its zone: it runs along the cut frame's own edge.
       expect(cut.parts.map((part) => part.role)).toEqual(['wall', 'body'])
       expect(Math.max(...cut.parts[0].path.flatMap((c) => ('x' in c ? [c.x] : [])))).toBeCloseTo(cut.width / 2, 6)
+    }
+  })
+
+  it('cuts a zone whose line is drawn by hand with an exact line round the cut frame, along the edge of its floor', () => {
+    const doc = grid(12, 1)
+    doc.settings.shapeTheme = freehandSet()!
+    const zone = createNode({ id: 'zone', layerId: 'x', kind: 'zone', x: 2200, z: 0, size: { width: 4800, depth: 300 }, label: 'Everything' })
+    doc.nodes.zone = { ...zone, layerId: doc.layers[0].id }
+    const flat = buildFlatDiagram(doc)
+    const whole = shapesOf(flat).find((s) => s.id === 'zone')!
+    expect(whole.parts.map((one) => one.role)).toEqual(['wall', 'body', FREEHAND_ROLE])
+    const parts = readableParts(flat, ROOM, MIN_SCALE)
+    expect(parts.length).toBeGreaterThan(1)
+    for (const part of parts) {
+      const cut = shapesOf(part).find((s) => s.id === 'zone')!
+      expect(cut.width).toBeLessThan(4800)
+      expect(cut.parts.map((one) => one.role)).toEqual(['wall', 'body', FREEHAND_ROLE])
+      const [, floor, line] = cut.parts
+      expect(line.path).toEqual(floor.path)
+      expect(pathBox(line.path)?.maxX).toBeCloseTo(cut.width / 2, 6)
+      expect(line).toMatchObject({ fill: null, stroke: whole.parts[2].stroke, strokeWidth: 2 })
+      expect(floor.stroke).toBeNull()
     }
   })
 

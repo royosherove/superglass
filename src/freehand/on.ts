@@ -1,5 +1,5 @@
 import { FREEHAND_SETS, SHIPPED_SETS } from '../art/shippedSets'
-import type { DocSettings, EdgeItem, ID, NodeItem, ShapeKind } from '../model/types'
+import type { DocSettings, EdgeItem, ID, NodeItem, ShapeDash, ShapeKind } from '../model/types'
 
 /**
  * THE ONE PLACE that says whether the lines of a drawing are drawn by hand, which of them, and how many passes
@@ -30,7 +30,7 @@ export interface FreehandPlan {
 }
 
 /** The whole budget: a drawing that weighs this or less has every line drawn twice, a heavier one once. */
-export const FREEHAND_FULL = 40_000
+export const FREEHAND_FULL = 200_000
 
 /**
  * What one shape weighs, by its kind: about the cubics that its outline takes. A note, a text and a picture
@@ -87,15 +87,19 @@ export function freehandPlan(settings: Pick<DocSettings, 'shapeTheme'>, load: nu
 /** What a painter may draw by hand: the border of a plain shape, the line of a zone, the line of a connector, an arrowhead that lies level, the foot and the uprights of a shape in 3D, the lines of a fill. */
 export type Part = 'outline' | 'zone' | 'connector' | 'head' | 'edges' | 'hatch'
 
-/** The kinds of plain shape whose border is drawn by hand. */
-const FREEHAND_KINDS: ReadonlySet<ShapeKind | undefined> = new Set<ShapeKind>(['box', 'roundedBox', 'diamond', 'ellipse', 'hexagon', 'parallelogram', 'cloud'])
+/**
+ * The kinds of plain shape whose border is drawn by hand, as seen from above. A pipe is not one of them: its
+ * outline lies on the ground under it, where a line by hand reads as a frame on the floor and not as the pipe.
+ */
+const FREEHAND_KINDS: ReadonlySet<ShapeKind | undefined> = new Set<ShapeKind>(['box', 'roundedBox', 'diamond', 'ellipse', 'hexagon', 'parallelogram', 'cloud', 'cylinder', 'person', 'actor', 'image'])
 
 const NO = (): boolean => false
+const YES = (): boolean => true
 
 /** Each part with whether it is drawn by hand under a plan: one line a part, and a part is "no" until its painter is there. */
 const BY_HAND: Readonly<Record<Part, (kind: ShapeKind | undefined) => boolean>> = {
   outline: (kind) => FREEHAND_KINDS.has(kind),
-  zone: NO,
+  zone: YES,
   connector: NO,
   head: NO,
   edges: NO,
@@ -105,6 +109,14 @@ const BY_HAND: Readonly<Record<Part, (kind: ShapeKind | undefined) => boolean>> 
 /** Whether a painter draws that part by hand: never without a plan; for an outline, by the kind of the shape. */
 export function byHand(plan: FreehandPlan | null, part: Part, kind?: ShapeKind): boolean {
   return plan !== null && BY_HAND[part](kind)
+}
+
+/**
+ * Whether the line round a shape is drawn by hand: the line of a zone for a zone, the border for every other
+ * kind. A zone that says a dash is a frame of dashes with no line of its own: its dashes stay exact.
+ */
+export function lineByHand(plan: FreehandPlan | null, kind: ShapeKind, dash?: ShapeDash): boolean {
+  return kind === 'zone' ? dash === undefined && byHand(plan, 'zone') : byHand(plan, 'outline', kind)
 }
 
 /** The set to choose for lines by hand: the first shipped set that says so, in the order of the choosers; null while none does. */

@@ -236,6 +236,14 @@ export function zoneWallOrders(rank: number): { wall: number; line: number } {
 }
 
 /**
+ * How the line of a shape is painted, exact or by hand: a walled zone's is see-through and drawn after every
+ * wall; every other line is whole and drawn in its turn.
+ */
+export function zoneLinePaint(kind: ShapeKind, walls: number, rank: number): { strength: number; order: number } {
+  return isWalled(kind, walls) ? { strength: ZONE_WALL.line, order: zoneWallOrders(rank).line } : { strength: 1, order: 0 }
+}
+
+/**
  * Where a press on a zone's wall is the FLOOR's and not the wall's: the one rule. A wall is see-through, and from
  * above the zone's own floor is seen through the near wall's top: a press there is aimed at what is in the zone
  * (a box begun just inside the wall), as it was before a zone had walls. So a ray that comes in over the zone,

@@ -15,6 +15,10 @@ const LOOP = {
   turn: 1.5,
   /** A point that turns by less than this stands on a straight run. */
   straight: 1e-9,
+  /** How far the curve between two knots may stand off the ring with nothing pushed; a span that stands further off gets one knot more. */
+  off: 1.5,
+  /** Into how many parts the curve of a span is cut to be held against the ring. */
+  parts: 16,
   /** The turn that a point where the ring doubles back is reckoned at. */
   turnMost: 1e6,
   /** Where the second pass starts, of the ring's length past the start of the first. */
@@ -25,6 +29,8 @@ const LOOP = {
   past: 0.5,
   /** How far the start and each knot by length may stand off their place along the ring, of a step. */
   slack: 0.1,
+  /** How far the first knot of a pass may move back, and the last on, of the way to the knot that the ring has next there. */
+  ends: 0.5,
   /** The most points read of a ring; a longer one is thinned evenly. */
   points: 2048,
   /** Two lengths or areas that differ by less than this share of the ring's own are taken as equal. */
@@ -56,6 +62,13 @@ interface Knot {
   point: number
 }
 
+/** The knots of one pass in the order the curve runs through them, and how far the ring's next knot stands behind the first and beyond the last. */
+interface Pass {
+  knots: Knot[]
+  back: number
+  ahead: number
+}
+
 /** The points of the ring in the order a pass meets them from its start. */
 interface Met {
   /** The station of the start. */
@@ -74,7 +87,8 @@ interface Met {
  * One pass of the outline of a round shape as a hand draws it: a curve through knots on the ring, each pushed a
  * little off it, that leaves and reaches every knot along the ring there. Knots stand about a step apart, and
  * where the ring turns: at each end of a side, at a dent, in the middle of a corner and wherever a span would
- * turn too far. So a side stays straight, a corner a corner and a lobe a lobe. The curve starts near the upper
+ * turn too far and, on a long ring, where its curve would leave the ring. So a side stays straight, a corner a
+ * corner and a lobe a lobe, and a ring that is far longer than deep keeps its line on its outline. The curve starts near the upper
  * left of the ring, runs once round and on past its start, and ends just inside, so it never closes.
  *
  * `ring` is the clean outline in the shape's own frame, either way round, closed or not. `next` gives numbers
@@ -107,12 +121,14 @@ export function freehandLoop(ring: readonly Vec2[], next: () => number, second: 
   const way = wayOf(read, width * depth)
   if (!way) return
 
-  const steps = Math.max(FREEHAND.knots[0], Math.min(FREEHAND.knots[1], Math.floor(((width + depth) * 2) / FREEHAND.step + 0.5)))
+  const asked = Math.floor(((width + depth) * 2) / FREEHAND.step + 0.5)
+  const steps = Math.max(FREEHAND.knots[0], Math.min(FREEHAND.knots[1], asked))
   const step = way.length / steps
   const push = FREEHAND.amp * calmOfBox(width, depth) * calm
   const upperLeft = nearestStation(way, corner, (width * width + depth * depth) * LOOP.even)
   const sides = sidesOf(way, step)
-  const knots = knotsOfPass(way, sides, upperLeft + (second ? way.length * LOOP.secondStart : 0), step)
+  const pass = knotsOfPass(way, sides, upperLeft + (second ? way.length * LOOP.secondStart : 0), step, asked > FREEHAND.knots[1])
+  const { knots } = pass
 
   const first = within(next, 1)
   bowSides(way, sides, knots[0]!.station, first, push)
@@ -123,8 +139,10 @@ export function freehandLoop(ring: readonly Vec2[], next: () => number, second: 
     const after = k < knots.length - 1 ? knots[k + 1]!.station - knot.station : Infinity
     // a knot nearer than a step to a neighbour moves less and is pushed less, by that share: three knots on one corner must not jag
     const reach = Math.min(1, before / step, after / step)
-    const along = knot.point < 0 ? (shift + within(next, LOOP.slack)) * step * reach : 0
     const last = k === knots.length - 1
+    const moved = knot.point < 0 ? (shift + within(next, LOOP.slack)) * step * reach : 0
+    // an end of a pass has no neighbour in it on one side, but the ring has a knot there: an end that moved past it would cut the ring short
+    const along = k === 0 ? Math.max(moved, -LOOP.ends * pass.back) : last ? Math.min(moved, LOOP.ends * pass.ahead) : moved
     const own = last ? -push * (LOOP.tail[0] + next() * (LOOP.tail[1] - LOOP.tail[0])) : within(next, push * reach)
     const bowed = bowAt(way, sides, knot, along)
     // the two ends of a pass stand inside the ring by the push at the most, on a side that bows inward too: an end that hangs further in reads as a hook
@@ -213,19 +231,23 @@ function turnsOf(points: readonly Vec2[], at: Float64Array): Float64Array {
  * square of a length) the upper one on screen wins, so the answer is the same wherever the ring's list begins.
  */
 function nearestStation(way: Way, to: Vec2, even: number): number {
-  const { points, at } = way
   let best = { square: Infinity, z: Infinity, station: 0 }
-  for (let i = 0; i < points.length; i++) {
-    const a = points[i]!
-    const b = points[(i + 1) % points.length]!
-    const piece = at[i + 1]! - at[i]!
-    const t = Math.max(0, Math.min(1, ((to.x - a.x) * (b.x - a.x) + (to.z - a.z) * (b.z - a.z)) / (piece * piece)))
-    const x = a.x + (b.x - a.x) * t
-    const z = a.z + (b.z - a.z) * t
-    const square = (x - to.x) * (x - to.x) + (z - to.z) * (z - to.z)
-    if (square < best.square - even || (square <= best.square + even && z < best.z)) best = { square, z, station: at[i]! + piece * t }
+  for (let i = 0; i < way.points.length; i++) {
+    const { square, z, on } = nearestOnPiece(way, i, to.x, to.z)
+    if (square < best.square - even || (square <= best.square + even && z < best.z)) best = { square, z, station: way.at[i]! + on }
   }
   return best.station
+}
+
+/** The place on a piece of the ring nearest a place: the square of how far off it is, how far down the screen it lies, and how far along the piece. */
+function nearestOnPiece(way: Way, piece: number, toX: number, toZ: number): { square: number; z: number; on: number } {
+  const a = way.points[piece]!
+  const b = way.points[(piece + 1) % way.points.length]!
+  const length = way.at[piece + 1]! - way.at[piece]!
+  const t = Math.max(0, Math.min(1, ((toX - a.x) * (b.x - a.x) + (toZ - a.z) * (b.z - a.z)) / (length * length)))
+  const x = a.x + (b.x - a.x) * t
+  const z = a.z + (b.z - a.z) * t
+  return { square: (x - toX) * (x - toX) + (z - toZ) * (z - toZ), z, on: length * t }
 }
 
 /** The points at which the ring turns, in its order. */
@@ -316,21 +338,21 @@ function wayOn(from: number, to: number, length: number): number {
  * The knots of one pass in the order the curve runs through them: from the start once round the ring to the
  * start again, then on through the same knots to the first that stands `LOOP.past` of a step or more beyond
  * it. Between two knots at fixed points the knots are laid by length, a step apart; a run that turns between
- * two fixed points has a knot in its middle; a span that turns too far has one more where it turns.
+ * two fixed points has a knot in its middle; a span that turns too far has one more where it turns. On a long
+ * ring (one whose size asks for more steps than a ring may have, so that its steps are longer than the table's)
+ * a span whose curve would leave the ring has one more where it leaves it, while the pass has room for one; a
+ * ring of a usual size keeps the knots it had.
  */
-function knotsOfPass(way: Way, sides: readonly Side[], from: number, step: number): Knot[] {
+function knotsOfPass(way: Way, sides: readonly Side[], from: number, step: number, long: boolean): Pass {
   const { at, length } = way
   const fixed = fixedPoints(way, sides)
-  // a pass that would start beside a fixed point starts at it
-  let start: Knot = { station: wayOn(0, from, length), point: -1 }
-  let nearest = step * LOOP.slack
-  for (const point of fixed) {
-    const on = wayOn(from, at[point]!, length)
-    if (Math.min(on, length - on) < nearest) {
-      nearest = Math.min(on, length - on)
-      start = { station: at[point]!, point }
-    }
-  }
+  // a knot that would be laid by length beside a point that turns too far for a span stands at that point: laid
+  // by length there it would take the way of one piece alone and cut the corner. A pass starts at a fixed point so too.
+  const fixedAt = new Set(fixed)
+  const sharp: number[] = []
+  for (let point = 0; point < way.turn.length; point++) if (!fixedAt.has(point) && Math.abs(way.turn[point]!) > LOOP.turn) sharp.push(point)
+  const first = pointBeside(way, [...fixed, ...sharp], from, step)
+  const start: Knot = first < 0 ? { station: wayOn(0, from, length), point: -1 } : { station: at[first]!, point: first }
   const met = pointsMet(way, start.station)
   const anchors = fixed.filter((point) => point !== start.point).map((point) => ({ station: start.station + wayOn(start.station, at[point]!, length), point }))
   anchors.sort((a, b) => a.station - b.station)
@@ -342,20 +364,118 @@ function knotsOfPass(way: Way, sides: readonly Side[], from: number, step: numbe
     const run = anchor.station - last.station
     const arc = last.point >= 0 && anchor.point >= 0 && turnOf(met, last.station, anchor.station) > LOOP.straight
     const spans = arc ? 2 * Math.max(1, Math.floor(run / (2 * step) + 0.5)) : Math.max(1, Math.floor(run / step + 0.5))
-    const first = last
+    const left = last
     for (let j = 1; j <= spans; j++) {
-      const knot = j < spans ? { station: first.station + (run * j) / spans, point: -1 } : anchor
+      let knot = anchor
+      if (j < spans) {
+        knot = { station: left.station + (run * j) / spans, point: -1 }
+        const beside = pointBeside(way, sharp, knot.station, step)
+        const station = beside < 0 ? knot.station : start.station + wayOn(start.station, at[beside]!, length)
+        if (station > last.station && station < anchor.station) knot = { station, point: beside }
+      }
       knotsByTurn(met, last.station, knot.station, round)
       round.push(knot)
       last = knot
     }
   }
+  if (long) knotsByStray(way, met, round, step)
   const once = round.length - 1
-  for (let k = 1; k < once; k++) {
-    round.push({ station: round[k]!.station + length, point: round[k]!.point })
-    if (round[k]!.station - start.station >= step * LOOP.past) break
+  const on = runsOn(round, step)
+  const back = round[once]!.station - round[once - 1]!.station
+  const ahead = round[on + 1]!.station - round[on]!.station
+  for (let k = 1; k <= on; k++) round.push({ station: round[k]!.station + length, point: round[k]!.point })
+  return { knots: thinned(round), back, ahead }
+}
+
+/** Through how many of its knots a pass runs on past its start: to the first that stands `LOOP.past` of a step or more beyond it. */
+function runsOn(round: readonly Knot[], step: number): number {
+  const once = round.length - 1
+  for (let k = 1; k < once; k++) if (round[k]!.station - round[0]!.station >= step * LOOP.past) return k
+  return Math.max(0, once - 1)
+}
+
+/** A span between two knots that follow one another: how far its curve stands off the ring with nothing pushed, as a square, and the knot that would halve that. */
+interface Stray {
+  square: number
+  knot: Knot | null
+}
+
+const UNBOWED: Bowed = { off: 0, leanIn: 0, leanOut: 0 }
+
+/**
+ * The curve between two knots as it is with nothing pushed, held against the pieces of the ring between them at
+ * `LOOP.parts` - 1 places: the place that stands off most, and the point of the ring between the two knots
+ * nearest it. A span with no point of the ring inside is a straight piece and stands off by nought.
+ */
+function strayOf(way: Way, met: Met, from: Knot, to: Knot): Stray {
+  const [first, end] = metBetween(met, from.station, to.station)
+  const stray: Stray = { square: 0, knot: null }
+  if (first === end) return stray
+  const q: number[] = []
+  placeKnot(way, from, 0, 0, UNBOWED, q)
+  placeKnot(way, to, 0, 0, UNBOWED, q)
+  const [x0, z0, x1, z1, x2, z2, x3, z3] = curveBetween(q, 0)
+  const count = way.points.length
+  let worst = { x: 0, z: 0 }
+  for (let k = 1; k < LOOP.parts; k++) {
+    const t = k / LOOP.parts
+    const u = 1 - t
+    const x = u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3
+    const z = u * u * u * z0 + 3 * u * u * t * z1 + 3 * u * t * t * z2 + t * t * t * z3
+    // the pieces of the span: the one that ends at its first point, then the one that begins at each of its points
+    let least = nearestOnPiece(way, (met.point[first]! + count - 1) % count, x, z).square
+    for (let j = first; j < end && least > stray.square; j++) least = Math.min(least, nearestOnPiece(way, met.point[j]!, x, z).square)
+    if (least > stray.square) {
+      stray.square = least
+      worst = { x, z }
+    }
   }
-  return thinned(round)
+  let nearest = Infinity
+  for (let j = first; j < end; j++) {
+    const p = way.points[met.point[j]!]!
+    const square = (p.x - worst.x) * (p.x - worst.x) + (p.z - worst.z) * (p.z - worst.z)
+    if (square < nearest) {
+      nearest = square
+      stray.knot = { station: met.from + met.gone[j]!, point: met.point[j]! }
+    }
+  }
+  return stray
+}
+
+/**
+ * Lays the knots that the curve asks for, into the knots once round: while a span stands further than `LOOP.off`
+ * from the ring with nothing pushed, the span that stands off most gets a knot at the point of the ring nearest
+ * the place where it does. So a long span that leaves a tip, where the ring turns at one end alone, keeps to the
+ * ring. It lays no knot beyond the most a pass may have, so no knot that a turn asked for is thinned for one.
+ */
+function knotsByStray(way: Way, met: Met, round: Knot[], step: number): void {
+  const spans: Stray[] = []
+  for (let k = 0; k + 1 < round.length; k++) spans.push(strayOf(way, met, round[k]!, round[k + 1]!))
+  for (;;) {
+    let worst = 0
+    for (let k = 1; k < spans.length; k++) if (spans[k]!.square > spans[worst]!.square) worst = k
+    const knot = spans[worst]?.knot
+    if (!knot || !(spans[worst]!.square > LOOP.off * LOOP.off)) return
+    // a knot laid before the one at which the pass ends is run through once more
+    const on = runsOn(round, step)
+    if (round.length + on + (worst < on ? 2 : 1) > LOOP.knotsMost + 2) return
+    round.splice(worst + 1, 0, knot)
+    spans.splice(worst, 1, strayOf(way, met, round[worst]!, knot), strayOf(way, met, knot, round[worst + 2]!))
+  }
+}
+
+/** The point among some of the ring's that stands nearest a station, within `LOOP.slack` of a step of it: -1 where none does. */
+function pointBeside(way: Way, among: readonly number[], station: number, step: number): number {
+  let beside = -1
+  let nearest = step * LOOP.slack
+  for (const point of among) {
+    const on = wayOn(station, way.at[point]!, way.length)
+    if (Math.min(on, way.length - on) < nearest) {
+      nearest = Math.min(on, way.length - on)
+      beside = point
+    }
+  }
+  return beside
 }
 
 /** At most `LOOP.knotsMost` knots round and two to close and to run on: of more, evenly spaced ones are kept, the first and the last among them. */
@@ -474,12 +594,15 @@ function leaning(x: number, z: number, slope: number): [number, number] {
  * neighbours: its controls stand a third of the way from knot to knot, along the ring's own way at each.
  */
 function curveThrough(q: readonly number[], out: number[]): void {
-  for (let i = 0; i + 6 < q.length; i += 6) {
-    const x0 = q[i]!
-    const z0 = q[i + 1]!
-    const x3 = q[i + 6]!
-    const z3 = q[i + 7]!
-    const third = Math.sqrt((x3 - x0) * (x3 - x0) + (z3 - z0) * (z3 - z0)) / 3
-    out.push(x0, z0, x0 + q[i + 4]! * third, z0 + q[i + 5]! * third, x3 - q[i + 8]! * third, z3 - q[i + 9]! * third, x3, z3)
-  }
+  for (let i = 0; i + 6 < q.length; i += 6) out.push(...curveBetween(q, i))
+}
+
+/** The cubic from the knot that begins at `i` of such a list to the next. */
+function curveBetween(q: readonly number[], i: number): [number, number, number, number, number, number, number, number] {
+  const x0 = q[i]!
+  const z0 = q[i + 1]!
+  const x3 = q[i + 6]!
+  const z3 = q[i + 7]!
+  const third = Math.sqrt((x3 - x0) * (x3 - x0) + (z3 - z0) * (z3 - z0)) / 3
+  return [x0, z0, x0 + q[i + 4]! * third, z0 + q[i + 5]! * third, x3 - q[i + 8]! * third, z3 - q[i + 9]! * third, x3, z3]
 }
