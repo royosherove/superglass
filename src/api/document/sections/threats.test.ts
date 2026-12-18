@@ -9,7 +9,8 @@ import { loadSample, SAMPLES } from '../../../samples'
 import { roomFor } from '../../../testing/time'
 import { checkThreatModel, ROWS_BOUND } from '../../../threats/check'
 import { NOT_READ, readOrNot } from '../../../threats/bound'
-import { chanceFrom, crossedWithIdle, housed, knot, onePlace, overlapped, sideBySide, soup } from '../../../threats/largeDrawings'
+import { chanceFrom, crossedWithIdle, housed, knot, onePlace, oneSquare, overlapped, sideBySide, soup } from '../../../threats/largeDrawings'
+import { lineIn } from '../../../threats/linesTesting'
 import { made as drawing } from '../../../threats/testing'
 import { designDocument, documentHtml, documentMarkdown, SECTIONS } from '..'
 import type { DocBlock, SectionId } from '..'
@@ -115,6 +116,26 @@ describe('what the two tables say', () => {
       ['street', 'vault', 'Nothing', 'into outer and inner'],
       ['vault', 'desk', 'Nothing', 'out of inner'],
     ])
+  })
+
+  it('a drawing whose one trust boundary is drawn as a line has the part: the line says that it has no inside, and a flow over it goes across it', () => {
+    const d = drawing()
+    d.zone('inner', 'ground', [0, 0, 400, 400])
+    d.shape('vault', 'ground', 0, 0)
+    d.shape('street', 'ground', 2000, 0)
+    lineIn(d, 'edge', 'ground', 1000, 0)
+    d.flow('street', 'vault')
+    expect(tables(partOf(d.doc)).map((table) => table.rows)).toEqual([
+      [
+        ['inner', 'vault', 'None'],
+        ['edge', 'Nothing: a line has two sides and no inside', 'None'],
+      ],
+      [['street', 'vault', 'Nothing', 'into inner; across edge']],
+    ])
+    delete d.doc.nodes.inner
+    const alone = partOf(d.doc)
+    expect(paragraphs(alone)[0]).toBe('The drawing shows 1 trust boundary, 2 shapes and 1 flow. 1 flow crosses a boundary. Read from the drawing on 27 November 2026: it says nothing about the system as built.')
+    expect(tables(alone)[1].rows).toEqual([['street', 'vault', 'Nothing', 'across edge']])
   })
 
   it('a boundary that holds nothing says so, and a drawing that no flow crosses has no table of flows', () => {
@@ -235,6 +256,19 @@ describe('a drawing that the reading of a threat model does not read', () => {
     const [boundaries] = tables(partOf(doc))
     expect(boundaries.rows.find(([boundary]) => boundary === 'r0')).toEqual(['r0', 'Nothing', 'None'])
     expect(boundaries.rows.find(([boundary]) => boundary === 'r29')).toEqual(['r29', expect.stringMatching(/ and 2988 more$/), 'None'])
+  })
+
+  it.each([
+    [336, 19_424, 67, 53],
+    [318, 19_325, 0, 102],
+    [324, 19_094, 0, 78],
+    [318, 19_472, 0, 88],
+    [320, 19_128, 0, 102],
+    [331, 19_321, 0, 108],
+  ])('reads %i boundaries that overlap on one place beside %i shapes that nearly none of them holds, with %i flows, where the list reads them', { timeout: roomFor(10) }, (boundaries, shapes, flows, seed) => {
+    const doc = oneSquare(boundaries, shapes, flows, seed)
+    expect(listReads(doc)).toBe(true)
+    expect(partReads(doc)).toBe(true)
   })
 
   /** Eighteen drawings near the most a file holds: many sizes, overlaps, one just under the bound, and twelve by chance. Each: boundaries, shapes, flows, the field, turned or not, the largest side as a power of two. */

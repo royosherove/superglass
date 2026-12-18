@@ -6,7 +6,7 @@ import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
 import { NOT_READ, NotRead, readOrNot, STEPS_BOUND, STEPS_TO_LOOK, stepsOf } from './bound'
 import { checkThreatModel } from './check'
 import { readingOf, readingsOf } from './crossings'
-import { chains, knot, onePlace, SIZES } from './largeDrawings'
+import { chains, GRIDS, knot, lanes, onePlace } from './largeDrawings'
 import { threatModelTold } from './told'
 
 /*
@@ -48,17 +48,28 @@ describe('the reading of trust boundaries has a bound', () => {
     expect(steps.taken).toBeLessThan(STEPS_BOUND)
   })
 
-  it.each([0, 18])('counts each square of a grid that it looks into, and a shape looks once: shapes in %i boundaries, far from boundaries of seventeen sizes', (round) => {
+  it.each([0, 18])('counts each square of a grid that it looks into, and a shape looks once: shapes in %i boundaries, far from boundaries of every pair of seventeen sizes', (round) => {
     const taken = (flows: number, sizes: boolean): number => {
       const steps = stepsOf()
       readingOf(onePlace(round, 2_000, flows, sizes), steps)
       return steps.taken
     }
-    // A shape is asked where a flow ends at it. The boundaries round the shapes are of one of the seventeen sizes.
+    // A shape is asked where a flow ends at it. The boundaries round the shapes are kept in one of the grids.
     const asked = (sizes: boolean): number => taken(2_000, sizes) - taken(0, sizes)
     const more = asked(true) - asked(false)
-    expect(more).toBeGreaterThanOrEqual(2_000 * (SIZES - 1) * STEPS_TO_LOOK)
-    expect(more).toBeLessThanOrEqual(2_000 * SIZES * STEPS_TO_LOOK * 1.01)
+    expect(more).toBeGreaterThanOrEqual(2_000 * (GRIDS - 1) * STEPS_TO_LOOK)
+    expect(more).toBeLessThanOrEqual(2_000 * GRIDS * STEPS_TO_LOOK * 1.01)
+  })
+
+  it.each([
+    [1_000, 100_000, 2, 4],
+    [200, 5_000, 20, 40],
+    [200, 100_000, 1, 4],
+  ])('%i lanes of %i by %i side by side, with 19,000 shapes on them and 40,000 flows, are read in under a tenth of the bound: a shape asks the lanes of its own narrow square', (count, long, wide, apart) => {
+    const steps = stepsOf()
+    const { flows } = readingOf(lanes(count, long, wide, apart, 19_000, 40_000), steps)
+    expect(flows.filter((flow) => flow.crosses.length === 2)).toHaveLength(40_000)
+    expect(steps.taken).toBeLessThan(STEPS_BOUND / 10)
   })
 
   it('a drawing beside boundaries of every size is read whole, in under a fifth of the bound', () => {

@@ -5,6 +5,7 @@
  * the two interfaces and nothing else: a place is its view's id, a plain string.
  */
 
+import { MORE, MORE_ICON_SET, SHAPE } from './leanNamed.ts'
 import { FULL, FULL_UI, leading } from './uiNames.ts'
 
 /** The button that holds the nine menus as one list; and what it says at a rest of the pointer, before the key that opens it. */
@@ -209,7 +210,7 @@ export const dragsAtRest = (selects: string, moves: string): string => `${select
  */
 
 /** The button; and the first line of its list, the list's name, with the place's own name: "More of Build". */
-export const MORE = 'More'
+export { MORE }
 export const moreOf = (place: string): string => `${MORE} of ${place}`
 /** The quiet heading of the list's first group: the pages that can stand at the right of the drawing. */
 export const AT_THE_RIGHT = 'At the right'
@@ -251,7 +252,7 @@ export const MORE_ROWS = {
   spotlight: 'Spotlight while presenting',
   counters: 'Packet counters',
   savedViews: 'Saved views as slides',
-  iconSet: 'Icon set',
+  iconSet: MORE_ICON_SET,
   nextIconSet: 'Next icon set',
 } as const
 
@@ -375,7 +376,7 @@ export const lettersStartNames = (find: string | undefined): string =>
 /** How a screen reader names the line. */
 export const TOOLS = 'Tools'
 /** The button that opens the list of commands and shapes; and what it says at a rest of the pointer. */
-export const SHAPE = 'Shape…'
+export { SHAPE }
 export const SHAPE_SAYS = 'Add a shape: type what you want in the list that opens.'
 /** What the button says instead where a typed letter starts the name of a shape: the name is typed in the list or on the drawing. */
 export const SHAPE_SAYS_TYPED = 'Add a shape: type its name here, or type on the drawing.'

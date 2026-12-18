@@ -314,7 +314,7 @@ export function startStoreSync(): () => void {
     }
     if (ui.hoveredNodeId && !shown.has(ui.hoveredNodeId)) patch.hoveredNodeId = null
     if (ui.hoveredEdgeId && !edgeShown(ui.hoveredEdgeId)) patch.hoveredEdgeId = null
-    const editedShown = (edited: EditingTarget): boolean => (edited.type === 'node' ? shown.has(edited.id) : edited.type === 'edge' ? edgeShown(edited.id) : loopInReach(doc, edited.id))
+    const editedShown = (edited: EditingTarget): boolean => (edited.type === 'node' ? shown.has(edited.id) : edited.type === 'loop' ? loopInReach(doc, edited.id) : edgeShown(edited.id))
     if (ui.editing && !editedShown(ui.editing)) patch.editing = null
     patchUI(patch)
     letGoOfLostPick()

@@ -2,7 +2,7 @@ import type { KindRow, KindWork } from '../kinds'
 import type { ViewContent } from './types'
 
 /**
- * The kind "view": a view of the AI factory that is described as data and stands on the strip beside the five
+ * The kind "view": a view of the AI factory that is described as data and stands on the strip beside the built-in ones
  * (the plan of "extend", sections 3 and 5). Laid as a stand-in by the seat of the mechanism; since then the
  * seat's that reads a described view. `src/extend/builtInKinds.ts` registers the kind from two names of this
  * file and nothing else of it:
@@ -12,12 +12,12 @@ import type { ViewContent } from './types'
  *   `viewWork`: what loads the work (./work.ts: the check, the sentence for the card, what a view would show).
  *               The tab calls it with the first use of the kind; the server waits for it once when it starts.
  *
- * The five views the app ships are listed here as the strip names them. They are written as code (a row and
+ * The views the app ships are listed here as the strip names them. They are written as code (a row and
  * parts) and have no content for the check to read: they are held to the contract of a row and its parts by the
  * test kit, with the host of added views as one more member.
  */
 
-/** The five views the app ships, as the strip names them. Pure: the server has no React to ask. A test holds it to `FACTORY_VIEW_INFO`. */
+/** The views the app ships, as the strip names them. Pure: the server has no React to ask. A test holds it to `FACTORY_VIEW_INFO`. */
 export const BUILT_IN_VIEWS: readonly { id: string; name: string }[] = [
   { id: 'build', name: 'Build' },
   { id: 'story', name: 'Story' },
@@ -28,12 +28,17 @@ export const BUILT_IN_VIEWS: readonly { id: string; name: string }[] = [
   { id: 'phases', name: 'Phases' },
 ]
 
+const NAMES = BUILT_IN_VIEWS.map((view) => view.name)
+
+/** The tabs a view stands beside, as a sentence lists them: every name of the list, so that none is left out. */
+export const BESIDE_THE_BUILT_IN = `${NAMES.slice(0, -1).join(', ')} and ${NAMES[NAMES.length - 1]}`
+
 export const viewKind: KindRow = {
   id: 'view',
   name: 'View',
   plural: 'Views',
   contract: 1,
-  about: 'A view of the AI factory: a tab beside Build, Story, Simulate, Observe and Bottleneck.',
+  about: `A view of the AI factory: a tab beside ${BESIDE_THE_BUILT_IN}.`,
   ask: 'add a view that ...',
   keeps: 10,
   builtIn: () => BUILT_IN_VIEWS,

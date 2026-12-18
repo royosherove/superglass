@@ -2,13 +2,14 @@ import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { Rect2 } from '../../../model/geometry'
+import { gridStyleOf } from '../../../model/gridLook'
 import type { Color, ID } from '../../../model/types'
 import { useUI } from '../../../store/uiStore'
 import { presenceOpacity } from '../../layerDive'
 import { stageView } from '../viewState'
 import { gridShader, gridUniforms } from './gridMaterial'
 import { noRaycast } from './noRaycast'
-import { gridColors, gridStyleOf } from './palette'
+import { gridColors } from './palette'
 
 /** How far under its layer's plane the grid lies, in world units: above the sheet, below everything else. */
 const GRID_DROP = 0.3

@@ -32,19 +32,24 @@ Then, in this order:
 
 1. **Use that address on every command**: write `--server <address>` on each one. (`SUPERGLASS_SERVER=<address>` in
    the environment does the same, but only where your shell keeps a variable from one command to the next, and
-   many agents' shells do not.) An app that a person started at `http://127.0.0.1:4317` is found without it; an
-   app on another port than 4317 is found no other way: a command without the address works on another server,
-   or on a folder of files, and the person sees nothing happen.
+   many agents' shells do not.) An app that a person started at `http://127.0.0.1:4317` is found without it, and
+   so is one that `superglass start` put on another port, but only while nothing else answers on 4317. The
+   address is the sure way: a command without it may work on another server, or on a folder of files, and the
+   person sees nothing happen. Give no `--dir` here: with it a command works on the files and asks no app.
 2. **See that your MCP tools speak to the same app**: the answer of `list_diagrams` ends with `App: <address>`.
    When that is another address, or the id is not in its list, the tools were set up without this app's
    address and started a server of their own, on another folder, where the person does not look. Use the
    command with `--server` instead, and tell the person that "Connect your own agent" has the entry that
    names this app.
 3. **Read the view first, every time**: `get_view {id}` / `superglass view <id>`. It says what is on their stage
-   (2D or 3D, the inner diagram that is open), what they have selected ("this", "these"), what is shown, and
+   (2D or 3D, the sub-diagram that is open), what they have selected ("this", "these"), what is shown, and
    whether a tab has the diagram open at all. Nobody tells you any of this: you ask.
 4. **Read the diagram again before each change**: `get_diagram {id}` / `superglass outline <id>`. The person changes
    it while you work, and nothing tells you what changed since you last read it.
+
+Undo is shared. ONE Undo of the person in the app takes back everything you did since their own last change. Your
+own `superglass undo <id>` / `undo_change` takes back the last stored change of anybody, theirs too, and there is
+no redo: read the outline first, and undo only what you just did.
 
 ## A diagram that lives only in the browser
 
@@ -60,8 +65,7 @@ a copy of it somewhere else. Instead:
 ## Showing, when the person is already looking
 
 When `get_view` / `superglass view <id>` says that a tab has the diagram open, every change is on their screen as you
-make it (new shapes arrive, moved ones glide), and ONE Undo of theirs takes back everything you did since their
-own last change. So:
+make it (new shapes arrive, moved ones glide). So:
 
 - **Open no second window.** Do not call `open_in_browser`, and do not run `superglass open <id>` without `--print`,
   for a diagram that a tab has open.
@@ -73,7 +77,7 @@ own last change. So:
   would fill their whole window): `set_view {id, frame: ["<new shape>", "<its neighbour>"]}` /
   `superglass view <id> frame "<new shape>" "<its neighbour>"`.
 - **While they present, their view is theirs.** When `get_view` / `superglass view <id>` says that the person
-  presents, selecting, showing only, focusing, framing and opening an inner diagram leave their view alone and say
+  presents, selecting, showing only, focusing, framing and opening a sub-diagram leave their view alone and say
   so. A scenario, the data flow, a message and a slide (`show_scenario {id, slide: "next"}` /
   `superglass view <id> present next`) are still taken.
 - **Say what you did** on their screen, in one short sentence: `say {id, message}` /
@@ -92,8 +96,8 @@ nobody saw what you did: give the person the address (`superglass open <id> --pr
 
 ## You and the chat inside the app
 
-The app has a chat of its own, the "Agent" tab. You have every tool that chat has, and may do what the last
-rows say it may not. What the app tells that chat by itself, you ask for:
+The app has a chat of its own, the "Agent" tab. You have every drawing and view tool that chat has, and may do
+what the last three rows say it may not. What the app tells that chat by itself, you ask for:
 
 | The chat inside the app | You |
 | --- | --- |
@@ -102,7 +106,7 @@ rows say it may not. What the app tells that chat by itself, you ask for:
 | works on a diagram that lives only in the browser: the app saves it first | the person presses "Save to the workspace" in "Connect your own agent" |
 | its words and each of its tool calls are shown beside the diagram | `say`, in one short sentence |
 | may not export a file, delete a diagram or open a browser window | `export_diagram`, `delete_diagram`, `open_in_browser` / `superglass export`, `superglass delete`, `superglass open`: when asked |
-| may not send live events: what a system outside is doing, lit on the shapes it names for a moment, nothing saved | `send_live_events {id, events}` / one JSON event a line piped into `superglass live <id>`: `{"from":"A","to":"B"}` or `{"node":"A"}`, by the names written on the shapes |
+| may not send live events: what a system outside is doing, lit on the shapes it names for a moment, nothing saved | `send_live_events {id, events}` / one JSON event a line piped into `superglass live <id>`: `{"from":"A","to":"B"}` or `{"node":"A"}`, by the names written on the shapes; the command sends when its input ends, so run it once for each handful of events |
 | cannot start or stop the server | `superglass serve --background`, `superglass stop`; the MCP tools start one when none runs |
 
 ## With neither tools nor the command: HTTP
@@ -132,5 +136,6 @@ curl -X POST <address>/api/diagrams/<id>/ui -H 'Content-Type: application/json' 
 - `GET <address>/api/connect` says which diagrams are open (above); `GET <address>/api/diagrams` lists every
   diagram of the workspace.
 - The app serves this skill: `GET <address>/api/skill` lists its files and `GET <address>/api/skill/<file>` gives
-  one as text (`SKILL.md`; `reference.md` with every operation and, in its table of tasks, the route for each;
+  one as text (`SKILL.md`; `reference.md` with every operation and, under "What an agent needs for a large
+  diagram", the route for many tasks;
   `LOCAL.md` with the command for this computer). The whole API is `docs/api.md` in the Superglass folder.

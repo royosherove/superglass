@@ -4,6 +4,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import type { Group } from 'three'
 import { paintedArtwork } from '../../art'
 import { useOfficialArt } from '../../art/official/useOfficialArt'
+import { marksOf } from '../../cornerMark/worn'
 import { stationLook } from '../../factory/stage'
 import { nodeFootprint } from '../../geometry/outline'
 import { artworkParts } from '../../geometry/shapes3d'
@@ -23,6 +24,7 @@ import { useDoc } from '../../store/docStore'
 import { useShapeOnStage } from '../../store/shapeOnStage'
 import { useNodeShown, useShapeFaint } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
+import { useCornerMark } from '../cornerMarks/CornerMarks'
 import { interaction } from '../interaction'
 import { presenceOpacity } from '../layerDive'
 import { shapeHaloInk, wearsHalo } from '../look/haloOfShape'
@@ -160,6 +162,8 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
     () => Math.max(nodeStandingHeight({ kind, size, art: artId, artSvg }), relief?.height ?? 0),
     [kind, size, artId, artSvg, relief],
   )
+  // The mark of its state is one of the marks of the stage, all of them one object: the shape tells it how it stands.
+  const tellMark = useCornerMark(marksOf(node)[0], kind, size, footprint, standing)
   // The room that wraps the name: the shape's as it stands on the stage, for the name stays level.
   const stands = useMemo(() => standingSize(node), [node])
   // Artwork may carry its name on its face instead of as a caption underneath.
@@ -216,6 +220,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
    * its place is read here and never from the shape that was handed down. One that is leaving stays where it stood.
    */
   const asItStands = (): NodeItem => (leaving ? node : shapesMoved.asItStands(node))
+  const dim = flags.faint ? DIMMED_OPACITY : 1
   /** Puts the shape in the state this moment asks for. True when how solid it is has changed. */
   const step = (): boolean => {
     // Arriving, a shape grows to its size with a small overshoot while it fades in; leaving, it shrinks a
@@ -275,6 +280,8 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
       flash.current?.(pulse)
       lineFlash.current?.(pulse)
     }
+    // Its mark moves, turns, grows and fades with it.
+    tellMark({ x, y: height, z, turn: -nodeRotationY(node), growth: scale, solid: shown * look.emphasis * dim })
     return changed
   }
   useFrame(({ invalidate }) => {
@@ -288,7 +295,6 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
     step()
   })
 
-  const dim = flags.faint ? DIMMED_OPACITY : 1
   const { selected, hovered } = flags
   // The shape that a view starts at is outlined as a selected one is, in the colour of the start; a selection of a person's own comes first.
   const outlinedWhole = selected || flags.start
@@ -422,7 +428,8 @@ function LiveNode({ node }: { node: NodeItem }) {
 
 /**
  * One shape in the scene: body (or, for artwork, relief), border, picture, label, the badge of a shape that opens into a diagram,
- * hover / selection marks and the ring of a lens, placed on its layer.
+ * hover / selection marks and the ring of a lens, placed on its layer. The mark of its state is drawn with those of every
+ * other shape (../cornerMarks): the shape says where it stands.
  * Subscribes to its own shape only, so dragging one shape does not re-render the others; and a shape that a
  * held drag only moves is not rendered either: its object is put where the document has it (shapesMoved.ts).
  * Pointer events are forwarded to the interaction controller; nothing is decided here, except that a shape

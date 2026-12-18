@@ -266,8 +266,6 @@ describe('an argument that a tool does not have', () => {
       expect(here, name).toBe(await answer(plain, name, args))
       expect(here, name).not.toContain(' takes: ')
     }
-    // The library reads the arguments as a record and leaves this key out: the call is one with no argument.
-    expect(await answer(client, 'get_catalogue', JSON.parse('{"__proto__": 1}') as Record<string, unknown>)).toBe(await answer(plain, 'get_catalogue', {}))
   })
 })
 

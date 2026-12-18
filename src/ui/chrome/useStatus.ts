@@ -42,6 +42,7 @@ import type { ConnectorHandle, HintContext } from './hints'
 import { keyNames } from './keyNames'
 import { noticeWith, useNoRoomNotice } from '../stageRoom/noRoomNotice'
 import { liveNoticeDrawn, liveNoticeIsUp, liveNoticeText, onLiveNotice } from './liveNotice'
+import { sankeyPickNow } from './sankeyPicked'
 import { raisedOf } from './statusText'
 import type { Counts, Raised } from './statusText'
 import { paletteKeyLabel } from './usePaletteChord'
@@ -174,6 +175,7 @@ function useHintContext(): HintContext {
   const gesture = useUI((s) => s.gesture)
   const viewMode = useUI((s) => s.viewMode)
   const editing = useUI((s) => s.editing !== null)
+  const typingAmount = useUI((s) => s.editing?.type === 'amount')
   const placing = useUI((s) => s.placing)
   const selection = useUI((s) => s.selection)
   // The handle stays pressed for the whole drag, so this is known before the gesture is and until after it.
@@ -252,6 +254,7 @@ function useHintContext(): HintContext {
     gesture,
     viewMode,
     editing,
+    typingAmount,
     placing,
     // Asked at each render: the interaction module marks the spec as the store takes it, before this runs.
     staysArmed: staysArmed(placing),
@@ -468,9 +471,20 @@ function useDotsVoice(teaches: boolean): string | null {
 }
 
 /**
+ * What the picked band, bar or whole Sankey carries (./sankeyPicked.ts). Read again when the selection or the
+ * drawing changes and when a hand lets go; the reader answers from memory while both stand.
+ */
+function useSankeyVoice(): string | null {
+  useUI((s) => s.selection)
+  useUI((s) => s.gesture === null)
+  return useDoc(() => sankeyPickNow())
+}
+
+/**
  * The sentence at the left of the status bar. In Basic it is what the pointer and the keys do, as it always
  * was, and one voice more: that zooming in brings the dots a shape holds back, once the pointer has rested on
- * such a shape with nothing selected, and nowhere else; and while the simple UI (UI-v2) is in use, what the keys
+ * such a shape with nothing selected, and nowhere else; what a picked band, bar or whole Sankey carries, in both
+ * interfaces; and while the simple UI (UI-v2) is in use, what the keys
  * do where the keyboard is: its own lists (the layers at the foot, "Said earlier") stand over a plain diagram
  * too. In the AI factory interface the open view, a dock that has the keyboard, the live
  * feed and what work waits for where the person is speak there too, in the order of `statusHint`
@@ -498,6 +512,7 @@ export function useStatusHint(): string {
   const viewRests = view === startsDrawing(paletteKeyLabel())
   // Build's sentence of rest alone gives way to how a connector is pulled: Basic's bar and the other views hear of held-back dots only.
   const dots = useDotsVoice(factory && viewRests)
-  const basic = lean ? { notice: noRoom, dots, drag, bendsAside, focus } : { notice: noRoom, dots, drag, bendsAside }
-  return statusHint(ctx, factory ? { notice, focus, wait, bendsAside, inside, dots, watch, view, phases, viewRests, drag } : basic)
+  const sankey = useSankeyVoice()
+  const basic = lean ? { notice: noRoom, dots, drag, bendsAside, sankey, focus } : { notice: noRoom, dots, drag, bendsAside, sankey }
+  return statusHint(ctx, factory ? { notice, focus, wait, bendsAside, inside, sankey, dots, watch, view, phases, viewRests, drag } : basic)
 }

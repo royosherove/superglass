@@ -1,5 +1,6 @@
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import { DEFAULT_FACTORY_DOC } from '../model/factory'
+import { group } from '../model/group'
 import { markNotMeantToRun } from '../model/notMeantToRun'
 import type { ArchDocument } from '../model/types'
 import { cutTo } from '../model/line'
@@ -35,7 +36,7 @@ export function pageNameOf(written: string, fileName: string, number: number): s
 /**
  * The diagram of the layers, shapes and connectors that were made of a file: named as the file without its ending,
  * each layer under its name, hidden or locked as the file says, the first at the bottom, and every shape on the
- * layer that it lay on, turned as `turn.ts` says. A layer with no name is named by its place, as the app names one. A shape and a connector
+ * layer that it lay on, turned as `turn.ts` says, a box and the marks that ride it one group. A layer with no name is named by its place, as the app names one. A shape and a connector
  * have the colours of the file where `looks.ts` keeps them, else the app's own, and the diagram is marked as a
  * picture that is not meant to run. Its ids are its own, in the order of
  * the file: no id of the file is kept.
@@ -45,11 +46,18 @@ export function documentOf(fileName: string, { layers, shapes, layerOf }: Placed
   doc.layers = layers.map(({ name, hidden, locked }, at) => ({ ...createLayer(name || `Layer ${at + 1}`, at, `l${at + 1}`), visible: !hidden, locked }))
   doc.groundLayerId = doc.layers[0].id
   const idOf = (shape: Shape): string => `n${shape.row}`
+  const groups = new Map<Shape, string[]>()
   for (const shape of shapes) {
     // A shape of the catalogue is made as the catalogue draws it, which a kind that is named would undo.
     const what = shape.concept ? { concept: shape.concept } : { kind: shape.kind }
-    doc.nodes[idOf(shape)] = createNode({ id: idOf(shape), layerId: doc.layers[layerOf(shape.cell)].id, ...what, label: shape.cell.value, x: shape.x, z: shape.z, ...standingOf(shape), style: shapeLook(shape) })
+    doc.nodes[idOf(shape)] = createNode({ id: idOf(shape), layerId: doc.layers[layerOf(shape.cell)].id, ...what, label: shape.words ?? shape.cell.value, x: shape.x, z: shape.z, ...standingOf(shape), style: shapeLook(shape) })
+    if (!shape.group) continue
+    const together = groups.get(shape.group)
+    if (together) together.push(idOf(shape))
+    else groups.set(shape.group, [idOf(shape)])
   }
+  // A box and the marks that ride it are one group, under a word of the box.
+  for (const [box, together] of groups) group(doc, together, `g${box.row}`)
   connectors.forEach(({ cell, source, target, label }, at) => {
     const id = `e${at + 1}`
     doc.edges[id] = createEdge({ id, source: idOf(source), target: idOf(target), label, routing: connectorRoute(cell.style), style: connectorLook(cell.style, label !== '') })

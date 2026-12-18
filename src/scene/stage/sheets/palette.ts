@@ -1,6 +1,5 @@
-import { GRID_STYLES } from '../../../model/choices'
-import { INK_DARK, INK_LIGHT, inkFor, isDark, luminance, mix } from '../../../model/colors'
-import type { Color, GridStyle } from '../../../model/types'
+import { INK_DARK, INK_LIGHT, inkFor, isDark, isHexColor, luminance, mix } from '../../../model/colors'
+import type { Color } from '../../../model/types'
 
 /**
  * Colours of a layer sheet, its border, its name tab and the grid. Everything is derived from the scene
@@ -268,18 +267,22 @@ export interface GridColors {
  */
 export const GRID_CONTRAST_FLOOR = 1.3
 
+/** True where the colour that a drawing says for its grid is a hex colour that reads on the canvas: the grid is drawn in it. */
+export function gridColourReads(background: Color, own: unknown): own is Color {
+  return isHexColor(own) && contrast(own, background) >= GRID_CONTRAST_FLOOR
+}
+
 /** The strengths of a grid in a colour of its own: every fifth step in the colour as it is said, every step at a share of it. */
 const OWN_STRENGTHS = { minor: 0.5, major: 1, dotMinor: 0.6, dotMajor: 1 }
 
-/** What the grid is drawn in: the colour that the drawing says where it reads on the canvas, else an ink reckoned from the canvas. */
+/**
+ * What the grid is drawn in: the colour that the drawing says where it is a hex colour that reads on the canvas,
+ * else an ink reckoned from the canvas. Settings laid by a step of the store pass no reader of a file, so what
+ * stands under the name is asked here.
+ */
 export function gridColors(background: Color, own?: Color): GridColors {
-  if (own !== undefined && contrast(own, background) >= GRID_CONTRAST_FLOOR) return { ink: own, ...OWN_STRENGTHS }
+  if (gridColourReads(background, own)) return { ink: own.trim(), ...OWN_STRENGTHS }
   return isDark(background)
     ? { ink: inkFor(background), minor: 0.055, major: 0.12, dotMinor: 0.22, dotMajor: 0.42 }
     : { ink: inkFor(background), minor: 0.06, major: 0.13, dotMinor: 0.24, dotMajor: 0.45 }
-}
-
-/** The style that a grid is drawn in: the word that the drawing says where it is one of the list, else lines. */
-export function gridStyleOf(word: string | undefined): GridStyle {
-  return GRID_STYLES.find((style) => style === word) ?? 'lines'
 }

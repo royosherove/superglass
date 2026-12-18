@@ -7,7 +7,7 @@ import { buildFlatDiagram, shownSet } from './flat/build'
 import { drawnOnPages, heldByDiagrams, shapesDrawn } from './flat/drawn'
 import { countDiagram, diagramNotes, fitInside, heroName, isImageDataUrl, resolvePageBackground, shownDiagramName, summaryLine } from './flat/deck'
 import type { HeroImage, PageBackground, Rect } from './flat/deck'
-import { addShape } from './flat/pptxShapes'
+import { addShape, addStatesKey } from './flat/pptxShapes'
 import { addLinkedShape, addLinkedText, addText, FREEFORM, hex, POINTS_PER_INCH, round, singleLine, slideLink } from './flat/pptxSlide'
 import type { Mapping, Slide } from './flat/pptxSlide'
 import { backPage, MIN_NAME_POINTS, planSection } from './flat/pages'
@@ -27,7 +27,8 @@ import type { FlatLayer } from './flat/types'
  * and no slide has a title: a slide holds the drawing alone. Everything on the diagram slides is a native
  * PowerPoint object that can be restyled and rearranged like any other: shapes carry their own text, connectors
  * are lines with real arrowheads, connector labels are small text boxes. A shape made of artwork is a picture
- * of the artwork with its name in a text box.
+ * of the artwork with its name in a text box. A shape that has a state wears the mark of the state at its
+ * bottom left, and a slide carries the key of the states that it shows under its drawing.
  *
  * A slide has to be readable. A diagram so large that the names on its shapes would come out under
  * `MIN_NAME_POINTS` when it is fitted to a slide is shown whole first, as the overview, and then in parts
@@ -192,6 +193,7 @@ function addDiagramSlide(deck: Deck, plan: PagePlan): Slide {
     minNamePoints: plan.readable ? MIN_NAME_POINTS : 0,
   }
   for (const layer of flat.layers) drawLayer(slide, layer, m, deck)
+  if (flat.states) addStatesKey(slide, flat.states, m)
   return slide
 }
 
@@ -318,9 +320,9 @@ export { picturesCounted } from './flat/solid'
 /** What a deck draws of a document, as the walk of src/export/flat/drawn.ts is asked: the layers that are asked for and, unless they are left out, the diagrams inside. */
 const walkOfDeck = (opts: Pick<PptxOptions, 'layerIds' | 'includeSubDiagrams'>) => [Array.isArray(opts.layerIds) ? opts.layerIds : undefined, opts.includeSubDiagrams !== false] as const
 
-/** How much the diagrams of a deck hold, read from the document alone before anything is laid out: the open diagram on the layers that are drawn and, unless they are left out, the diagrams inside its shapes. */
+/** How much the diagrams of a deck hold, read from the document alone before anything is laid out: the open diagram on the layers that are drawn and, unless they are left out, the diagrams inside its shapes, each with the marks and the key of its states. */
 export function heldByDeck(doc: ArchDocument, opts: Pick<PptxOptions, 'layerIds' | 'includeSubDiagrams'> = {}): number {
-  return heldByDiagrams(doc, ...walkOfDeck(opts))
+  return heldByDiagrams(doc, ...walkOfDeck(opts), true)
 }
 
 /** The shapes that a deck draws: those that `heldByDeck` counts. Their pictures are counted before one is painted. */
@@ -344,7 +346,7 @@ export async function buildPptx(doc: ArchDocument, opts: PptxOptions = {}): Prom
   const shown = shownSet(opts.shownNodeIds)
   const modelsInHand = await modelPictures(doc)
   const flatOf = (diagram: ArchDocument, isMain: boolean) =>
-    buildFlatDiagram(diagram, { layerIds: isMain ? layerIds : undefined, shownNodeIds: isMain ? opts.shownNodeIds : null, background, modelPictures: modelsInHand, whileWorking: opts.whileWorking, lines: 'exact' })
+    buildFlatDiagram(diagram, { layerIds: isMain ? layerIds : undefined, shownNodeIds: isMain ? opts.shownNodeIds : null, background, states: true, modelPictures: modelsInHand, whileWorking: opts.whileWorking, lines: 'exact' })
   const sections = collectSections(doc, title, flatOf, opts.includeSubDiagrams !== false)
   const [main] = sections
   const counts = countDiagram(doc, main.flat.layers.map((l) => l.id), shown)

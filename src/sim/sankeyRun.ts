@@ -3,6 +3,7 @@ import { readSankeys } from '../model/sankey'
 import { SANKEY_RUN, sankeyThemeDrawn } from '../model/sankeyStyle'
 import type { SankeyThemeWord } from '../model/sankeyStyle'
 import type { ArchDocument, ID } from '../model/types'
+import { barHue } from '../scene/sankey/barHue'
 import { sankeyDotsASecond, sankeyPace } from './sankeyPace'
 import type { SankeyPaceBand } from './sankeyPace'
 import type { FlowEdgeSpec, FlowNode, FlowNodeSpec, FlowTopology } from './topology'
@@ -18,7 +19,7 @@ import type { FlowEdgeSpec, FlowNode, FlowNodeSpec, FlowTopology } from './topol
 
 type Drawing = Pick<ArchDocument, 'nodes' | 'edges' | 'sankeys'>
 
-/** The colour themes under which the bars of a Sankey differ, so that a dot can wear the fill of the bar it left. */
+/** The colour themes under which the bars of a Sankey differ, so that a dot can wear the colour of the bar it left. */
 const BARS_DIFFER: ReadonlySet<SankeyThemeWord> = new Set<SankeyThemeWord>(['drawing', 'pastel'])
 
 export interface BandInRun {
@@ -125,9 +126,10 @@ function dotsOnTheWay(graph: FlowTopology): number {
  * The bars at the ends of the bands that play, by the id of the shape. `graph`: the same drawing with no bar
  * sending: it says the most dots of the drawing and where the other dots start. Each Sankey is paced by
  * itself, and several share the room of the drawing evenly. A bar sends its whole amount once a round; where
- * nothing flows in its Sankey it sends nothing.
+ * nothing flows in its Sankey it sends nothing. Where its bars differ, a dot wears the colour from which the
+ * stage paints the bands of the bar it left (`barHue`): the same under every look of the drawing.
  */
-export function barsInRun(doc: Drawing, playing: readonly BandPlaying[], graph: FlowTopology): Map<ID, BarInRun> {
+export function barsInRun(doc: Drawing & Pick<ArchDocument, 'settings'>, playing: readonly BandPlaying[], graph: FlowTopology): Map<ID, BarInRun> {
   const bySankey = new Map<ID, BandPlaying[]>()
   for (const band of playing) {
     const its = bySankey.get(band.sankey)
@@ -147,7 +149,7 @@ export function barsInRun(doc: Drawing, playing: readonly BandPlaying[], graph: 
     }
     const wearsFill = BARS_DIFFER.has(sankeyThemeDrawn(read.sankeyOf(sankey)?.theme))
     for (const [bar, amount] of leaves) {
-      const fill = doc.nodes[bar].style.fill
+      const fill = barHue(doc, doc.nodes[bar])
       bars.set(bar, {
         rate: pace ? sankeyDotsASecond(pace, amount) : 0,
         delay: 0,

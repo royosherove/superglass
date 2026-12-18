@@ -1,11 +1,12 @@
 import { conceptById, KINDS } from '../model/defaults'
 import { cutTo, oneLine } from '../model/line'
 import type { ShapeKind, Vec2 } from '../model/types'
-import type { Tally } from './kinds'
+import { legendsOf } from './legend'
 import { DRAWIO_LIMITS } from './limits'
 import { dashUnseen, wordsUnseen } from './looks'
 import type { Cell, Reading } from './read'
-import { readAsThreatModel } from './soft'
+import { rideOn, seatRiders } from './riders'
+import { isThreatModel, markIdOf, readAsThreatModel } from './soft'
 import { turnUnseen } from './turn'
 
 /** A shape that is made of a cell: its kind, the place of its middle and its sides, and which shape of the file it is. */
@@ -19,6 +20,12 @@ export interface Shape {
   z: number
   width: number
   depth: number
+  /** The box whose group it is of: a box that marks ride, and each of its marks (`riders.ts`). */
+  group?: Shape
+  /** What it is counted as, where it is drawn in place of something else: a legend takes back the count of what it reads (`legend.ts`). */
+  counted?: 'icons' | 'pictures' | 'otherShapes' | 'nowZones'
+  /** The words that it shows, where they are not the label of its cell: the name of a legend that is read of a table. */
+  words?: string
 }
 
 /** A layer of the diagram, as a layer of the file says it. */
@@ -80,14 +87,11 @@ const within = (value: number, bound: number): number => Math.max(-bound, Math.m
  * around what stands in it: a zone, whether or not anything lies on it. A text that is drawn with a fill or a
  * line around it is a small box.
  */
-function drawnAs({ style }: Cell, holds: boolean, tally: Tally): Pick<Shape, 'kind' | 'concept'> {
+function drawnAs({ style }: Cell, holds: boolean): Pick<Shape, 'kind' | 'concept' | 'counted'> {
   const ours = conceptById(style.ours || undefined)
   if (ours?.kind === 'zone') return { kind: 'zone' }
   if (ours && !holds) return { kind: ours.kind, concept: ours.id }
-  if (holds) {
-    if (style.outline !== 'plain' && style.outline !== 'zone') tally.nowZones++
-    return { kind: 'zone' }
-  }
+  if (holds) return style.outline !== 'plain' && style.outline !== 'zone' ? { kind: 'zone', counted: 'nowZones' } : { kind: 'zone' }
   switch (style.outline) {
     case 'plain':
       if (style.bare) return { kind: 'text' }
@@ -96,15 +100,12 @@ function drawnAs({ style }: Cell, holds: boolean, tally: Tally): Pick<Shape, 'ki
     case 'text':
       return { kind: style.fill || style.line ? 'box' : 'text' }
     case 'picture':
-      tally.pictures++
-      return { kind: 'box' }
+      return { kind: 'box', counted: 'pictures' }
     case 'icon':
-      tally.icons++
-      return { kind: 'box' }
+      return { kind: 'box', counted: 'icons' }
     case 'group':
     case 'other':
-      tally.otherShapes++
-      return { kind: 'box' }
+      return { kind: 'box', counted: 'otherShapes' }
     default:
       return { kind: style.outline }
   }
@@ -126,13 +127,16 @@ const liesOn = (one: Shape, other: Shape): boolean =>
 
 /**
  * A plain box that another shape of its layer lies wholly on is drawn as a zone: a box stands up and would hide
- * what was drawn on it. Each plain box is held against every shape: a file has a thousand shapes at the most.
+ * what was drawn on it. One on which nothing lies but shapes that ride stays a box, and they ride it. Each plain
+ * box is held against every shape: a file has a thousand shapes at the most.
  */
-function boxesUnderShapes({ shapes, layerOf }: Placed): void {
+function boxesUnderShapes({ shapes, layerOf }: Placed, rides: (one: Shape) => boolean): void {
   for (const under of shapes) {
     if (under.kind !== 'box' && under.kind !== 'roundedBox') continue
     if (under.cell.style.outline !== 'plain') continue
-    if (shapes.some((one) => one !== under && layerOf(one.cell) === layerOf(under.cell) && liesOn(one, under))) under.kind = 'zone'
+    const on = shapes.filter((one) => one !== under && layerOf(one.cell) === layerOf(under.cell) && liesOn(one, under))
+    if (on.some((one) => !rides(one))) under.kind = 'zone'
+    else for (const rider of on) rideOn(rider, under)
   }
 }
 
@@ -191,7 +195,8 @@ export function shapesOf(reading: Reading): Placed {
 
   /** A shape at the place and of the sides that its numbers say; where one of them is no number, of the usual size of its kind at the top left of its parent. */
   const shape = (cell: Cell, base: Stand): Shape => {
-    const drawn = drawnAs(cell, holding.has(cell), tally)
+    const drawn = drawnAs(cell, holding.has(cell))
+    if (drawn.counted) tally[drawn.counted]++
     const usual = KINDS[drawn.kind].size
     let asWritten = [cell.x, cell.y, cell.width, cell.height].every(Number.isFinite)
     const numbers = asWritten ? cell : { x: 0, y: 0, width: usual.width, height: usual.depth }
@@ -260,7 +265,12 @@ export function shapesOf(reading: Reading): Placed {
     if (made) made.row = placed.shapes.push(made)
     else if (stands.get(cell)?.leftOut) placed.leftOut.add(cell)
   }
-  boxesUnderShapes(placed)
+  // A mark is told from its own style, so the page is known to be a threat model before a box is held against it.
+  const threatModel = isThreatModel(placed.shapes)
+  boxesUnderShapes(placed, (one) => threatModel && markIdOf(one) !== '')
+  seatRiders(placed.shapes)
+  // A chip and a text that a legend makes of the words of its table lie where the legend lies.
+  if (threatModel) legendsOf(placed, reading, (part, legend) => stands.set(part, stands.get(legend) ?? null))
   readAsThreatModel(placed.shapes)
   // A shape whose style has a look that is not kept is counted once, when it is known what its words stand on.
   for (const made of placed.shapes) if (made.cell.style.looksNotCarried || dashUnseen(made) || wordsUnseen(made) || turnUnseen(made)) tally.styles++

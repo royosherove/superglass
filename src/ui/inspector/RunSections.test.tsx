@@ -12,6 +12,7 @@ import { registerInspectorSections } from '../factory/slots'
 import type { InspectorSections } from '../factory/slots'
 import { Inspector } from '../Inspector'
 import { forgetFolds } from './folds'
+import { GRID_COLOUR, GRID_STYLE } from './GridLookRow'
 import { DASHES, PATH } from './options'
 import { RUN_PROPERTIES_TO_COME } from './RunSections'
 
@@ -173,6 +174,15 @@ describe('the properties panel in the AI factory interface', () => {
           expect(toCome(), name).toBe(0)
         }
       }
+    })
+
+    it('says how the grid looks in one row directly under "Show grid", which is there only while the grid is shown', () => {
+      const afterShowGrid = () => fieldLabels()[fieldLabels().indexOf('Show grid') + 1]
+      expect(afterShowGrid()).toBe(GRID_STYLE)
+      act(() => useDoc.getState().updateSettings({ showGrid: false }))
+      expect(afterShowGrid()).toBe('Snap to grid')
+      expect(fieldLabels()).not.toContain(GRID_STYLE)
+      expect(shown().querySelector(`[aria-label^="${GRID_COLOUR}"]`)).toBeNull()
     })
 
     it('shows the settings of the diagram without its data flow when nothing is selected', () => {

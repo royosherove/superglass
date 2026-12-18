@@ -10,6 +10,7 @@ import { useUI } from '../../store/uiStore'
 import { registerSmallName } from '../names'
 import { FlatText } from '../nodes/NodeLabel'
 import { noRaycast } from '../stage/sheets/noRaycast'
+import { barHue } from './barHue'
 import { barWords, type BarWords } from './labelPlace'
 
 const { size: SIZE, platePad: PAD } = SANKEY_PICTURE.words
@@ -71,7 +72,7 @@ export function SankeyLabels({ id }: { id: ID }) {
       <Suspense fallback={null}>
         {drawn.map((words) => {
           const bar = doc.nodes[words.id]
-          const color = sankeyColours({ theme: laid.sankey.theme, style: laid.sankey.style, fill: bar.style.fill, canvas }).words
+          const color = sankeyColours({ theme: laid.sankey.theme, style: laid.sankey.style, fill: barHue(doc, bar), canvas }).words
           return (
             <BarWordsHandedOver key={words.id} id={words.id}>
               {words.plate && <Plate words={words} canvas={canvas} />}

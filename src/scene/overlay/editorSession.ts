@@ -1,3 +1,4 @@
+import { NO_AMOUNT } from '../../commands/defs/sankeyWords'
 import { passesOverEnter } from '../../commands/palette/enterPassed'
 import { chordFromEvent, commandsForChord, isEnabled, typedWithAltGr } from '../../commands/registry'
 import { getRoutes } from '../../geometry/routing'
@@ -15,6 +16,7 @@ import { wordsStayWhole } from '../nodes/labelText'
 import { NOTHING_TYPED, useNameTyped } from '../nodes/nameTyped'
 import type { WheelLike } from '../stage/input'
 import { drawnAtRest } from '../stage/Rig'
+import { amountFrame, amountRefused } from './amountField'
 import { cleanLabel, commitLabel, currentLabel, justCreatedText, justMade, keepLabel, takeBackCreation, wouldRemove } from './labelCommit'
 import { edgeLabelFrame, lineLabelFrame, nodeLabelFrame } from './labelFrame'
 import type { LabelFrame } from './labelFrame'
@@ -36,6 +38,10 @@ import { findCanvasHost, isPressHeld } from './stageDom'
  *
  * Escape never takes a shape's name away: where the field was emptied it closes on the name the shape last had
  * (Enter is the key that leaves a shape unnamed). A free text and a connector's text end emptied as with any key.
+ *
+ * THE AMOUNT OF A BAND OF A SANKEY is a number, and the ways out differ for it: Enter and Tab write it, and where
+ * what stands in the field is no amount they keep the field open and say why under it; Escape changes nothing;
+ * every other way out writes a number and leaves a text that is none. Nothing is kept while it is typed.
  *
  * The name of a shape that was only just laid opens by itself: nobody asked to change it. While it is as it
  * opened (nothing typed, the whole of it still selected) the key that opens the list of commands is no letter of
@@ -82,6 +88,7 @@ function frameOf(target: EditingTarget, text: string, low: boolean): LabelFrame 
     const node = doc.nodes[target.id]
     return node ? nodeLabelFrame(doc, node, { text, in3d: useUI.getState().viewMode === '3d', low }) : null
   }
+  if (target.type === 'amount') return amountFrame(doc, target.id)
   if (target.type === 'loop') {
     const ui = useUI.getState()
     const fontSize = homeLoopTextSize(doc.settings)
@@ -144,9 +151,17 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
     kept = false
     from = currentLabel(target) ?? from
   }
-  /** Puts the name the shape last had back into a field that was emptied, for Escape: see WAYS OUT. */
-  const putBackEmptiedName = () => {
-    if (target.type === 'node' && cleanLabel(input.value) === '' && !wouldRemove(target, input.value)) input.value = from
+  /** For Escape, see WAYS OUT: puts the name the shape last had back into a field that was emptied, and the amount a band has back into its field. */
+  const putBackForEscape = () => {
+    const emptiedName = target.type === 'node' && cleanLabel(input.value) === '' && !wouldRemove(target, input.value)
+    if (emptiedName || target.type === 'amount') input.value = from
+  }
+  /** Says under the field of an amount why what stands in it was not taken, or takes the sentence away. */
+  const sayRefused = (refused: boolean) => {
+    const says = box.querySelector('.so-editor__says')
+    if (says) says.textContent = refused ? NO_AMOUNT : ''
+    if (refused) input.setAttribute('aria-invalid', 'true')
+    else input.removeAttribute('aria-invalid')
   }
   /** Keeps what has been typed so far in the document, for the autosave. The edit goes on. */
   const keep = () => {
@@ -245,7 +260,8 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
       e.stopPropagation()
       return
     }
-    const plainEnter = e.key === 'Enter' && !e.shiftKey && !e.altKey
+    // An amount stands on one line: Enter with Shift or Option ends it too, and starts no second line.
+    const plainEnter = e.key === 'Enter' && ((!e.shiftKey && !e.altKey) || target.type === 'amount')
     if (plainEnter && justLaid && untouched() && passesOverEnter(target, input.value, e.repeat)) {
       // Kept from the field and from the app: the name stays open, whole selected, and nothing is written.
       e.preventDefault()
@@ -257,7 +273,8 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
       // clear the selection, nor Tab walk the focus into a panel.
       e.preventDefault()
       e.stopPropagation()
-      if (e.key === 'Escape') putBackEmptiedName()
+      if (e.key === 'Escape') putBackForEscape()
+      else if (target.type === 'amount' && amountRefused(target.id, input.value)) return sayRefused(true)
       close(true)
       return
     }
@@ -399,6 +416,7 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
   const onInput = () => {
     typed = true
     sayTyped()
+    if (target.type === 'amount') sayRefused(false)
     // The box is sized by an invisible copy of the text (see overlay.css).
     box.dataset.value = input.value
     // Its size, and for a label that shrinks to fit its font too, have just changed. Settle them before

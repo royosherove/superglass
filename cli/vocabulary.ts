@@ -33,9 +33,9 @@ export interface OpDoc {
 const SHAPE_STYLE = 'style {fill, stroke, strokeWidth, textColor, markColor (the colour of the sign on an icon tile or a picture, as the toolbar\'s "Mark colour" sets it: a colour, "auto" for the ink that reads on the fill, null for the picture\'s own colours), fontSize, bold, italic, opacity, font: mono|none (mono: the words of a text shape or a note in a monospace font, so that columns line up; none: the usual font again), iconMode: mono|none (how the shape\'s icon is drawn, as "Icons in one colour" sets it: mono for one colour, its sign in one ink on the shape\'s own fill; none for the icon as it was made; the ink is markColor where the shape has one, else the ink that reads on its fill), dash: dashed|dotted|solid (the outline in dashes or in dots: a zone is then a frame of dashes with no wall, any other shape keeps the word and draws its solid outline; solid takes the word off)}'
 const SHAPE_FLOW = 'flow {role: auto|source|process|sink, rate, delay, routing: random|all|roundRobin}'
 /** What the app does with the state of a shape: the end of what the help and the MCP tool say of `state`. */
-export const STATE_KEPT_NOT_DRAWN =
-  'kept in the file, read by rules and by show-only and said in the outline, but drawn nowhere on the stage or in a picture: keep a word such as "(planned)" in the label too, or tell the person'
-const SHAPE_STATE = `state (a short word of your own on where the shape stands, ${STATE_MAX_LENGTH} characters at the most: ${READY_STATES.map((word) => `"${word}"`).join(', ')} or any other; ${STATE_KEPT_NOT_DRAWN})`
+export const STATE_KEPT_AND_DRAWN =
+  'kept in the file, read by rules and by show-only, said in the outline, and drawn as a small mark at the bottom left of the shape: on the stage and in a picture of it wherever the shape is not too small on the screen (zoomed far out the mark is left out), and in SVG and PDF; slides and the 3D model file do not carry it'
+const SHAPE_STATE = `state (a short word of your own on where the shape stands, ${STATE_MAX_LENGTH} characters at the most: ${READY_STATES.map((word) => `"${word}"`).join(', ')} or any other; ${STATE_KEPT_AND_DRAWN})`
 const SHAPE_MARK = 'mark {color, glyph (an icon in place of its kind\'s), form: dot|diamond|triangle} (what leaves the shape is drawn this way through every later shape)'
 const LINE_STYLE = 'style {color, width, dash: solid|dashed|dotted, arrowStart, arrowEnd: none|arrow|dot|bar (a short line across the end) or null (on a connector that stands: the head goes back to the app), opacity, fontSize: 1 to 1000 (the size of the label; null goes back to the size of the drawing), textColor, textBackground: #rgb or #rrggbb (the colour of the label and of the plate under it; null goes back to the usual colour)}'
 const LINE_FLOW = 'flow {enabled, speed, weight, color, size}'
@@ -192,6 +192,8 @@ export const OPS: readonly OpDoc[] = [
       'showShadows',
       'gridSize',
       'snapToGrid',
+      'gridColor',
+      'gridStyle',
       'labelMode',
       'shapeTheme',
       'palette',
@@ -208,6 +210,8 @@ export const OPS: readonly OpDoc[] = [
       'showShadows',
       'gridSize',
       'snapToGrid',
+      'gridColor (# and three or six hex digits; null: the usual colour)',
+      'gridStyle: lines|dots (null: lines)',
       'labelMode: flat|billboard',
       'shapeTheme: tiles|notation|schematic|slate|pictograms|silhouettes|factory-floor|hand-drawn|classic (the pictures concept shapes are drawn with; switching restyles them all)',
       'palette: dark|neon|none (the whole drawing in a dark or a neon look: ordinary colours in every diagram, counted in the answer; a shape added or pasted while the look stands comes in the look; set it again to take in a block, or shapes copied in an older version of the app; none brings back every colour that the look turned and nobody changed since)',

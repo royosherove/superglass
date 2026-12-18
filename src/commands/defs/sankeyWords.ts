@@ -36,8 +36,15 @@ export const SANKEY_STARTER = {
   ],
 } as const
 
-/** After the starter was laid: what it is, and how a person makes one of their own. */
-export const STARTER_SAID = 'A starter Sankey. Paste rows of from, to and amount to make one from your own numbers.'
+/** After the starter was laid: what it is, the key that changes an amount (handed in as the keyboard names it), and how a person makes one of their own. */
+export const starterSaid = (enter: string): string => `A starter Sankey. Press ${enter} on a band to change its amount, or paste your own rows of from, to and amount.`
+
+/** The command that opens the amount of the picked band in place. */
+export const AMOUNT_TITLE = 'Change the amount of this band'
+
+/** Under the field of an amount, where what was typed is no amount. */
+export const NO_AMOUNT = 'An amount is a number, 0 or more.'
+
 
 /** “Add a Sankey” in a drawing that holds as many Sankeys as it can. */
 export const noRoomForSankey = (most: number): string => `This drawing holds ${most.toLocaleString('en')} Sankeys, the most it can, so none was added.`
@@ -76,3 +83,52 @@ export const STEPS_KEYWORDS = 'staircase stairs flat fall columns flow'
 
 /** Why a command of a Sankey is greyed: nothing of a Sankey is picked. */
 export const NO_SANKEY_PICKED = 'For a bar or a band of a Sankey'
+
+/** A bar that has no name, at the head of a sentence and inside one. */
+const A_BAR = { head: 'A bar', inside: 'a bar', again: 'that bar' } as const
+
+/**
+ * A part of a whole in percent, as a sentence says it: a whole number; "under 1%" and "over 99%" where it would
+ * round to nothing or to all. Null where there is nothing to say a share of: no part, or no whole.
+ */
+export function shareSaid(part: number, whole: number): string | null {
+  if (!(part > 0) || !(whole > 0)) return null
+  const percent = Math.round((part / whole) * 100)
+  if (percent === 0) return 'under 1%'
+  return percent >= 100 && part < whole ? 'over 99%' : `${Math.min(percent, 100)}%`
+}
+
+/**
+ * A picked band in the status line: `“Salary” to “Budget”: $80, 80% of what “Budget” takes in. Enter changes
+ * the amount.` The names come in their marks (null: a bar without a name), the amount as its writer writes it,
+ * the share from `shareSaid` (null: no share is said), and `key` is the key that changes the amount, written
+ * out; without one the last sentence is left out.
+ */
+export function pickedBand(from: string | null, to: string | null, amount: string, share: string | null, key: string | undefined): string {
+  const of = share === null ? '' : `, ${share} of what ${to ?? A_BAR.again} takes in`
+  return `${from ?? A_BAR.head} to ${to ?? A_BAR.inside}: ${amount}${of}.${key ? ` ${key} changes the amount.` : ''}`
+}
+
+/**
+ * A picked bar in the status line: `“Budget”: takes in $100, sends on $80. $20 goes no further.` A first bar
+ * only sends on and a last bar only takes in; a bar that sends on more than it takes in says what starts there.
+ * `said` writes an amount.
+ */
+export function pickedBar(name: string | null, takesIn: number, sendsOn: number, said: (amount: number) => string): string {
+  const both = takesIn > 0 && sendsOn > 0
+  const flows = both ? `takes in ${said(takesIn)}, sends on ${said(sendsOn)}` : sendsOn > 0 ? `sends on ${said(sendsOn)}` : `takes in ${said(takesIn)}`
+  // To the hundredth, as an amount is written: sums of amounts differ by less than that without meaning it.
+  const apart = Math.round(Math.abs(takesIn - sendsOn) * 100) / 100
+  const rest = both && apart > 0 ? ` ${said(apart)} ${takesIn > sendsOn ? 'goes no further' : 'starts here'}.` : ''
+  return `${name ?? A_BAR.head}: ${flows}.${rest}`
+}
+
+/**
+ * A whole picked Sankey in the status line: `Sankey: 9 bars, 8 bands, $100 in all. 3 bands are thinner than a
+ * line.` `inAll` is what enters it, as the writer of an amount writes it; `thin` counts its bands that carry an
+ * amount and are drawn as a line.
+ */
+export function pickedSankey(bars: number, bands: number, inAll: string, thin: number): string {
+  const thinner = thin === 0 ? '' : ` ${thin === 1 ? '1 band is' : `${counted(thin, 'band')} are`} thinner than a line.`
+  return `${SANKEY}: ${counted(bars, 'bar')}, ${counted(bands, 'band')}, ${inAll} in all.${thinner}`
+}

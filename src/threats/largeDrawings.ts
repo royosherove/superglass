@@ -84,6 +84,9 @@ function flowsAmong(d: Made, ids: readonly ID[], flows: number): void {
 /** How many sizes the longer side of the boundaries of `everySize` has. */
 export const SIZES = 17
 
+/** How many grids keep the boundaries of `everySize`: one for each size, and twelve for its lanes, whose squares are of every fourth size across and down. */
+export const GRIDS = SIZES + 12
+
 /** A trust boundary of every pair of sizes from 1 to 65,536 by doubling, 289 on one place, far from where the other drawings of this file stand. */
 function everySize(d: Made): void {
   for (let wide = 0; wide < SIZES; wide++) for (let deep = 0; deep < SIZES; deep++) d.zone(`g${wide}_${deep}`, 'ground', [-900_000, 900_000, 2 ** wide + 0.5, 2 ** deep + 0.5])
@@ -134,6 +137,16 @@ export function crossedWithIdle(idle: number): ArchDocument {
   return d.doc
 }
 
+/** So many trust boundaries side by side, each a lane so long and so wide, `apart` from one to the next, with so many shapes on them in turn and so many flows between the shapes. */
+export function lanes(count: number, long: number, wide: number, apart: number, shapes: number, flows: number): ArchDocument {
+  const d = made()
+  for (let at = 0; at < count; at++) d.zone(`lane${at}`, 'ground', [0, at * apart, long, wide])
+  const ids: ID[] = []
+  for (let at = 0; at < shapes; at++) ids.push(d.shape(`s${at}`, 'ground', ((at * 37) % long) - long / 2, (at % count) * apart))
+  flowsAmong(d, ids, flows)
+  return d.doc
+}
+
 /** Numbers from 0 to under 1 by chance, the same for the same seed. */
 export function chanceFrom(seed: number): () => number {
   let state = seed
@@ -141,6 +154,20 @@ export function chanceFrom(seed: number): () => number {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
     return state / 4294967296
   }
+}
+
+/**
+ * So many trust boundaries of about one size that overlap on one place, by chance, and beside them, where
+ * their squares of the grid reach, so many shapes that nearly none of them holds, with so many flows.
+ */
+export function oneSquare(boundaries: number, shapes: number, flows: number, seed: number): ArchDocument {
+  const d = made()
+  const chance = chanceFrom(seed)
+  for (let at = 0; at < boundaries; at++) d.zone(`b${at}`, 'ground', [400 + chance() * 60, 400 + chance() * 60, 513 + chance() * 500, 513 + chance() * 500])
+  const ids: ID[] = []
+  for (let at = 0; at < shapes; at++) ids.push(d.shape(`s${at}`, 'ground', 985 + (chance() - 0.5) * 60, 985 + (chance() - 0.5) * 60))
+  flowsAmong(d, ids, flows)
+  return d.doc
 }
 
 /**

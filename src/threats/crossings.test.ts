@@ -5,6 +5,7 @@ import { threatsAndFixes } from '../samples/bikeShare/threats'
 import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
 import { LEAST_TRUSTED_ON_TOP, readingOf, readingsOf } from './crossings'
 import type { Flow } from './crossings'
+import { lineIn } from './linesTesting'
 import { made } from './testing'
 import type { Made } from './testing'
 
@@ -223,5 +224,57 @@ describe('the cost of the reading', () => {
     const tenth = timeOf(many(100), 20)
     const whole = timeOf(many(1000), 5)
     expect(whole).toBeLessThan(Math.max(tenth, 1) * 40)
+  })
+})
+
+describe('a trust boundary drawn as a line in the reading', () => {
+  /** The boundary "dc" with "api" in it; outside it "shop" and "desk" in one row, the line "wall" between "dc" and "shop" and the line "edge" between "shop" and "desk". */
+  function divided(): Made {
+    const d = made(['ground', 'top'])
+    d.zone('dc', 'ground', [0, 0, 1000, 1000])
+    d.shape('api', 'ground', 0, 0)
+    d.shape('shop', 'ground', 2000, 0)
+    d.shape('desk', 'ground', 3000, 0)
+    lineIn(d, 'edge', 'ground', 2500, 0)
+    lineIn(d, 'wall', 'ground', 1500, 0)
+    return d
+  }
+  const flowsCrossed = (d: Made): string[][] => readingOf(d.doc).flows.map(crossed)
+
+  it('is named with the lines of its diagram in the order of the file, apart from the zones, which alone hold shapes', () => {
+    const reading = readingOf(divided().doc)
+    expect(reading.lines).toEqual(['edge', 'wall'])
+    expect(reading.boundaries.all).toEqual(['dc'])
+    expect(readingOf(made().doc).lines).toEqual([])
+  })
+
+  it('is crossed "over" by a flow whose two ends stand on its two sides: after the zones that the flow leaves and enters, in the order in which it meets the lines', () => {
+    const d = divided()
+    d.flow('api', 'desk')
+    d.flow('desk', 'api')
+    d.flow('shop', 'desk')
+    d.flow('api', 'api')
+    expect(flowsCrossed(d)).toEqual([['out dc', 'over wall', 'over edge'], ['in dc', 'over edge', 'over wall'], ['over edge'], []])
+  })
+
+  it('is not crossed by a flow from its layer to another: such a flow is read by its levels as before', () => {
+    const d = divided()
+    d.shape('above', 'top', 3000, 0)
+    d.flow('shop', 'above')
+    const flow = onlyFlow(d.doc)
+    expect(crossed(flow)).toEqual([])
+    expect(flow.move).toBe('climbs')
+  })
+
+  it('is read in each diagram inside a shape under the one count of steps', () => {
+    const main = divided()
+    const inner = divided()
+    inner.flow('shop', 'desk')
+    main.doc.nodes.api.explodesTo = 'inside'
+    main.doc.diagrams = { inside: { ...contentOf(inner.doc), id: 'inside', name: 'Inside api' } }
+    expect(readingsOf(main.doc).map((reading) => [reading.diagramId, reading.lines, reading.flows.map(crossed)])).toEqual([
+      [null, ['edge', 'wall'], []],
+      ['inside', ['edge', 'wall'], [['over edge']]],
+    ])
   })
 })

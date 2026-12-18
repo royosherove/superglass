@@ -9,6 +9,7 @@ import type { CSSProperties } from 'react'
 import { TEXT_FIELD } from '../../commands/defs/homeLoopWords'
 import { edgeTextColors, inkFor, labelOnBackground, resolveTextColor } from '../../model/colors'
 import { homeLoopsOf } from '../../model/homeLoop'
+import { isMoneySign } from '../../model/sankey'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { EditingTarget } from '../../store/uiStore'
@@ -17,12 +18,14 @@ import { tintOn } from '../edges/tint'
 import { labelFontFamily } from '../fonts'
 import { lineHeightOf } from '../nodes/textFit'
 import { useLowView } from '../nodes/labelView'
+import { amountUnit } from './amountField'
 import { runEditorSession, sameTarget, targetKey } from './editorSession'
 import { currentLabel } from './labelCommit'
 
 /**
  * The inline label editor: a text field laid exactly over the label of the shape or connector named by
- * `useUI.editing`, so typing feels like typing on the diagram itself.
+ * `useUI.editing`, so typing feels like typing on the diagram itself. The amount of a band of a Sankey is typed
+ * in it too, on the plate that says it: the unit of the Sankey stands beside the number and is not typed.
  *
  * This file is only the field and how it looks. What it does (where it sits, which keys it takes, when the
  * text is written to the document) is in editorSession.ts.
@@ -39,6 +42,9 @@ export function LabelEditor() {
   return <OpenEditor key={targetKey(editing)} target={editing} />
 }
 
+/** The place under the field of an amount where its session says why a text was not taken. */
+const AMOUNT_SAYS = 'so-editor-amount-says'
+
 /** A connector as it is drawn when nothing is going on: the text being typed is not dimmed or highlighted. */
 const PLAIN = { selected: false, hovered: false, dimmed: false }
 
@@ -47,9 +53,11 @@ function OpenEditor({ target: asked }: { target: EditingTarget }) {
   const trip = asked.type === 'loop' ? asked.trip : undefined
   // The store hands out a new object for every `setEditing` call; the session below should only restart
   // when it is really about a different item.
-  const target = useMemo<EditingTarget>(() => (trip === undefined ? { type: type as 'node' | 'edge', id } : { type: 'loop', id, trip }), [type, id, trip])
+  const target = useMemo<EditingTarget>(() => (trip === undefined ? { type: type as 'node' | 'edge' | 'amount', id } : { type: 'loop', id, trip }), [type, id, trip])
   const node = useDoc((s) => (type === 'node' ? s.doc.nodes[id] : undefined))
-  const edge = useDoc((s) => (type === 'edge' ? s.doc.edges[id] : undefined))
+  const amount = type === 'amount'
+  const edge = useDoc((s) => (type === 'edge' || amount ? s.doc.edges[id] : undefined))
+  const unit = useDoc((s) => (amount ? amountUnit(s.doc, id) : undefined))
   const homeLoop = useDoc((s) => (type === 'loop' ? homeLoopsOf(s.doc).find((one) => one.id === id) : undefined))
   const background = useDoc((s) => s.doc.settings.background)
   // Near level, the scene stands every name up; the field is told as the names are, so it stands where they do.
@@ -78,14 +86,15 @@ function OpenEditor({ target: asked }: { target: EditingTarget }) {
   // sets what follows from the item's style, and leaves the properties it does not name alone.
   const style: CSSProperties & Record<'--so-backing', string> & Partial<Record<'--so-tag' | '--so-tag-ink', string>> = {
     fontFamily: labelFontFamily(node?.style.font),
-    fontWeight: node?.style.bold ? 700 : 500,
+    // An amount is set as its plate sets it: bold, in the ink for the canvas, on the canvas's colour.
+    fontWeight: node?.style.bold || amount ? 700 : 500,
     // The monospace font has no slanted face: the scene draws its upright one, and so does the field.
     fontStyle: node?.style.italic && node.style.font !== 'mono' ? 'italic' : 'normal',
     // A frame in the monospace font stands at that font's own line distance on the stage, and so in the field.
     lineHeight: lineHeightOf(initial, node?.style.font),
-    color: nodeInk ?? (edge ? edgeLook(edge, background, PLAIN).label : homeLoop ? tintOn(homeLoop.color, background) : undefined),
+    color: nodeInk ?? (amount ? inkFor(background) : edge ? edgeLook(edge, background, PLAIN).label : homeLoop ? tintOn(homeLoop.color, background) : undefined),
     // What the text is read against, for when the field needs a backing of its own.
-    '--so-backing': node && !labelOnBackground(node) ? node.style.fill : edge ? edgeTextColors(edge, background).plate : background,
+    '--so-backing': node && !labelOnBackground(node) ? node.style.fill : edge && !amount ? edgeTextColors(edge, background).plate : background,
     // Standing up, a shape's name is on a tag in the shape's colour, in the ink for that (as NodeMesh hands
     // them to the label), also when lying down it is a caption read against the sheet.
     '--so-tag': node?.style.fill,
@@ -112,9 +121,16 @@ function OpenEditor({ target: asked }: { target: EditingTarget }) {
         autoCorrect="off"
         autoCapitalize="off"
         enterKeyHint="done"
-        placeholder={type === 'node' ? (node?.kind === 'text' ? 'Text' : undefined) : 'Label'}
-        aria-label={trip ? TEXT_FIELD[trip] : type === 'edge' ? 'Connector text' : 'Shape text'}
+        placeholder={type === 'node' ? (node?.kind === 'text' ? 'Text' : undefined) : amount ? 'Amount' : 'Label'}
+        aria-label={trip ? TEXT_FIELD[trip] : amount ? 'Amount' : type === 'edge' ? 'Connector text' : 'Shape text'}
+        aria-describedby={amount ? AMOUNT_SAYS : undefined}
       />
+      {amount && unit !== undefined && (
+        <span className="so-editor__unit" data-before={isMoneySign(unit) ? '' : undefined}>
+          {unit}
+        </span>
+      )}
+      {amount && <p id={AMOUNT_SAYS} className="so-editor__says" role="alert" />}
     </div>
   )
 }

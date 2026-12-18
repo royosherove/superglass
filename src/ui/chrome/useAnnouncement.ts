@@ -16,6 +16,7 @@ import { captionWords, settle, withWait } from './announce'
 import type { StageFacts } from './announce'
 import type { Keeping } from './keeping'
 import { placeLineStands } from './leanStands'
+import { sankeyPickNow } from './sankeyPicked'
 import { ASK_AGAIN_MS, waitVoiceNow } from './useStatus'
 
 /** Store wiring for the status region a screen reader hears (see `announce.ts`). */
@@ -95,6 +96,7 @@ function stageFacts(keeping: Keeping, lastNews: string | null, stopsCome: number
     connector: edge
       ? { from: nameOf(doc, edge.source.nodeId), to: nameOf(doc, edge.target.nodeId), label: oneLine(edge.label) }
       : null,
+    sankey: sankeyPickNow(),
     showing: shownIds
       ? { shown: shownIds.reduce((n, id) => (doc.nodes[id] ? n + 1 : n), 0), total: ui.phaseHolds?.shapes.length ?? Object.keys(doc.nodes).length }
       : null,

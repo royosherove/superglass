@@ -8,16 +8,20 @@ the work waits.
 **How the shapes go together.** A durable workflow is a zone that holds the steps of one workflow. Inside it, put agent steps and steps in code in the order
 they run. A wait parks the work, a batch passes items on together, and a join waits for every parallel branch.
 
-- Pack `workflows`: 6 shapes, all in the category Workflows (`superglass catalogue --group Workflows`).
-- In the app: the Library, under Workflows.
+- Pack `workflows`: 6 shapes, all in the category Workflows (`superglass catalogue --group Workflows`). `--group` lists a whole category, from every pack.
+- In the simple UI: the button "Shape…", under Workflows.
+- In the advanced UI: the Library, under Workflows.
 - From a terminal: `superglass catalogue --pack workflows` prints this page.
-- By id: `superglass add-shape <diagram> --concept agent-step`, or [the operation](../../docs/api.md#operations)
-  `{ "op": "addShape", "concept": "agent-step" }`.
-- What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
-- To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
-  [addShape](../../docs/api.md#addshape) for an operation.
+- To add a shape by its id: `superglass add-shape <diagram> --concept agent-step`. `<diagram>` is a diagram's id or name, or a file; `superglass new <name>`
+  makes one.
+- As an [operation](../../docs/api.md#operations) from a terminal: `echo '[{"op":"addShape","concept":"agent-step"}]' | superglass apply <diagram> -`.
+- With the MCP server: `get_catalogue` with `"pack": "workflows"` answers this pack and `add_shapes` adds its shapes ([mcp.md](../../docs/mcp.md)).
+- What can be set on one: `--kind`, `--label`, `--layer`, `--at`, `--zone`, `--size`, `--fill`, `--id`, `--in` (`superglass add-shape --help` says each).
+- To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,
+  [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - An agent here usually goes with: Memory (`long-term-memory`), Sandbox (`sandbox`), a trigger (`trigger`), Model (`model`), Tools (`mcp-server`).
 - Packs with shapes of the same category: [Cloudflare services](../cloudflare/README.md).
+- A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

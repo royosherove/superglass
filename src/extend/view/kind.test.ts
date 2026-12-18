@@ -14,7 +14,7 @@ import { costsExtension, exampleFiles } from './testing'
 describe('the kind "view"', () => {
   it('has a row that says what a person would ask for, and keeps ten earlier states of a view', () => {
     expect(viewKind).toMatchObject({ id: 'view', name: 'View', plural: 'Views', contract: 1, ask: 'add a view that ...', keeps: 10 })
-    expect(viewKind.about).toBe('A view of the AI factory: a tab beside Build, Story, Simulate, Observe and Bottleneck.')
+    expect(viewKind.about).toBe('A view of the AI factory: a tab beside Build, Story, Simulate, Observe, Bottleneck, Movie and Phases.')
   })
 
   it('lists the five views the app ships as the strip names them, in the strip\'s order', () => {

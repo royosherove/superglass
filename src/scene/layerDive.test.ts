@@ -364,6 +364,7 @@ describe('the fade is latched to the user\'s zooming', () => {
     expect([...pinnedLayers(doc, { ...NOTHING, editing: { type: 'node', id: 'top_500' } })]).toEqual(['top'])
     expect([...pinnedLayers(doc, { ...NOTHING, selection: { nodeIds: [], edgeIds: ['e'] } })].sort()).toEqual(['middle', 'top'])
     expect([...pinnedLayers(doc, { ...NOTHING, editing: { type: 'edge', id: 'e' } })].sort()).toEqual(['middle', 'top'])
+    expect([...pinnedLayers(doc, { ...NOTHING, editing: { type: 'amount', id: 'e' } })].sort()).toEqual(['middle', 'top'])
     expect([...pinnedLayers(doc, { ...NOTHING, tool: 'connect', activeLayerId: 'middle' })]).toEqual(['middle'])
     expect([...pinnedLayers(doc, { ...NOTHING, tool: 'place', placing: { kind: 'box' }, activeLayerId: 'top' })]).toEqual(['top'])
     expect([...pinnedLayers(doc, { ...NOTHING, gesture: 'move', activeLayerId: 'top', hoveredNodeId: 'middle_0' })].sort()).toEqual(['middle', 'top'])

@@ -1,7 +1,7 @@
 import { footprintBounds, footprintCorners, pointInFootprint } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import type { DiagramContent, ID, NodeItem, Vec2 } from '../model/types'
-import { STEPS_OF_A_CROSSING, STEPS_TO_ASK, STEPS_TO_LOOK, stepsOf } from './bound'
+import { STEPS_OF_A_CROSSING, STEPS_TO_ASK, STEPS_TO_LOOK, STEPS_TO_PASS, stepsOf } from './bound'
 import type { Steps } from './bound'
 
 /**
@@ -11,8 +11,9 @@ import type { Steps } from './bound'
  *
  * What it costs: each boundary keeps the one nearest boundary round it, and the list of all round a shape is
  * made only where it is asked. Boundaries that only nest or stand apart are found through grids of the plan,
- * one for the boundaries of about one size, so a drawing twice as large takes about twice the work and an
- * asking looks into no more grids than there are sizes. A boundary that a few others touch or overlap keeps
+ * one for the boundaries of about one size, and one for the lanes of about one length and one width, so a
+ * drawing twice as large takes about twice the work and an asking looks into no more grids than there are
+ * such sizes. A boundary that a few others touch or overlap keeps
  * those with its chain and asks them too; where they are many, it is asked of every boundary that shares its
  * squares of the grid, once for each shape: the boundaries that hold a shape are kept for the reading. Every
  * step is counted, and a reading that passes its bound stops (`Steps`).
@@ -62,13 +63,15 @@ interface Outline {
 }
 
 /**
- * The boundaries whose boxes are of about one size by their longer side, each in the squares of the plan that
- * its box meets (four at the most), in the order of their ranks. Two squares may share a list: that costs
- * reads, never an answer.
+ * The boundaries whose boxes are of about one size, each in the squares of the plan that its box meets (four
+ * at the most), in the order of their ranks. A box whose two sides are far apart is a lane: its squares are
+ * about as narrow as it is, so that only a few lanes side by side share one. Any other box has squares as
+ * wide as its longer side. Two squares may share a list: that costs reads, never an answer.
  */
 interface Grid {
-  /** How wide and how deep one square is: no less than the longer side of each box, and less than twice the longest. */
-  side: number
+  /** How wide and how deep one square is: no less than each box across and down, and less than twice the widest and the deepest. */
+  wide: number
+  deep: number
   squares: Map<number, Rank[]>
   /** The same, apart for each layer: a shape is held by boundaries of its own layer alone. */
   squaresOfLayer: Map<number, Rank[]>
@@ -81,17 +84,34 @@ interface Standing {
 }
 
 const SMALLEST_SIDE = -20
-const LARGEST_SIDE = 1000
+export const LARGEST_SIDE = 1000
 /** A grid serves a box that is no wider than its squares, but for the rounding. */
 const NEARLY = 1 - 1e-6
 const SQUARES_ACROSS = 3
+/** A box whose two sides are so many sizes apart is a lane: one side is over a hundred times the other. */
+const LANE = 8
+/** The squares of lanes are of every fourth size across and down: lanes of many lengths and widths share a few grids, and no more than sixteen lanes side by side share a square. */
+const LANE_SIZES = 4
+const laneSize = (size: number): number => Math.ceil(size / LANE_SIZES) * LANE_SIZES
+/** More than the sizes a side can have: the two sizes of a grid make one number. */
+const SIZES_APART = 2048
 /** How many boundaries that touch a chain are kept with it. */
 const MOST_TOUCHERS = 16
 const NO_ONE: readonly Rank[] = []
 
-const sideFor = (length: number): number => Math.max(SMALLEST_SIDE, Math.ceil(Math.log2(length)))
-const squareKey = (x: number, z: number, layer = 0): number => x * 73856093 + z * 19349663 + layer * 83492791
-const longerSide = (box: Rect2): number => Math.max(box.maxX - box.minX, box.maxZ - box.minZ)
+export const sideFor = (length: number): number => Math.max(SMALLEST_SIDE, Math.ceil(Math.log2(length)))
+/** A number from nought to under one by the generator of the system: no number that a run hands out tells the next. */
+const drawn = (): number => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32
+/**
+ * The key of a square of a grid, made anew with three odd numbers that one run alone knows: the squares of a
+ * drawing cannot be chosen so that a Map keeps their keys in one chain. Two squares may have one key: they
+ * share a list.
+ */
+export function squareKeys(chance: () => number = drawn): (x: number, z: number, layer?: number) => number {
+  const [across, down, storey] = [0, 1, 2].map(() => 2 ** 26 + 2 * Math.floor(chance() * 2 ** 25) + 1)
+  return (x, z, layer = 0) => x * across + z * down + layer * storey
+}
+export const squareKey = squareKeys()
 const boxesMeet = (a: Rect2, b: Rect2): boolean => a.minX <= b.maxX && b.minX <= a.maxX && a.minZ <= b.maxZ && b.minZ <= a.maxZ
 
 function outlineOf(zone: NodeItem): Outline {
@@ -111,8 +131,8 @@ function liesWithin(inner: Outline, outer: Outline): boolean {
 
 /** The squares of a grid that a box meets, as keys. */
 function squaresMeeting(grid: Grid, box: Rect2, layer?: number): number[] {
-  const [fromX, toX] = [Math.floor(box.minX / grid.side), Math.floor(box.maxX / grid.side)]
-  const [fromZ, toZ] = [Math.floor(box.minZ / grid.side), Math.floor(box.maxZ / grid.side)]
+  const [fromX, toX] = [Math.floor(box.minX / grid.wide), Math.floor(box.maxX / grid.wide)]
+  const [fromZ, toZ] = [Math.floor(box.minZ / grid.deep), Math.floor(box.maxZ / grid.deep)]
   const keys: number[] = []
   // Counted, not only compared: far out on the plan a square and the next are one number.
   for (let x = fromX, across = 0; x <= toX && across < SQUARES_ACROSS; x += 1, across += 1) {
@@ -157,9 +177,10 @@ export function boundariesOf(content: Pick<DiagramContent, 'nodes'>, steps: Step
   /**
    * Walks each list from its smallest boundary to the first that holds (`whole`: to its end) and answers the
    * holders, the larger first, and the boundaries met on the way that touch without holding (no more of them
-   * than tells that they are too many to keep).
+   * than tells that they are too many to keep). A boundary that `apart` tells from what is asked by its box
+   * alone is passed: it holds nothing of it and touches nothing.
    */
-  const walk = (lists: readonly Rank[][], under: Rank, holds: (larger: Rank) => boolean, touches: (larger: Rank) => boolean, whole: boolean): { holders: Rank[]; touchers: Rank[] } => {
+  const walk = (lists: readonly Rank[][], under: Rank, holds: (larger: Rank) => boolean, touches: (larger: Rank) => boolean, whole: boolean, apart: (larger: Rank) => boolean = never): { holders: Rank[]; touchers: Rank[] } => {
     const holders: Rank[] = []
     const touchers: Rank[] = []
     heldNot += 2
@@ -167,6 +188,10 @@ export function boundariesOf(content: Pick<DiagramContent, 'nodes'>, steps: Step
     for (const list of lists) {
       for (let at = list.length - 1; at >= 0; at -= 1) {
         const larger = list[at]
+        if (apart(larger)) {
+          steps.take(STEPS_TO_PASS)
+          continue
+        }
         steps.take(STEPS_TO_ASK)
         if (larger >= under || asked[larger] === heldNot) continue
         if (asked[larger] !== held) {
@@ -183,10 +208,13 @@ export function boundariesOf(content: Pick<DiagramContent, 'nodes'>, steps: Step
     return { holders: holders.sort((a, b) => a - b), touchers }
   }
   const gridFor = ({ box }: Outline): Grid | null => {
-    const side = sideFor(longerSide(box))
-    if (!Object.values(box).every(Number.isFinite) || side > LARGEST_SIDE) return null
-    const grid = grids.get(side) ?? { side: 2 ** side, squares: new Map(), squaresOfLayer: new Map() }
-    grids.set(side, grid)
+    const [across, down] = [sideFor(box.maxX - box.minX), sideFor(box.maxZ - box.minZ)]
+    const longer = Math.max(across, down)
+    if (!Object.values(box).every(Number.isFinite) || longer > LARGEST_SIDE) return null
+    const [wide, deep] = longer - Math.min(across, down) < LANE ? [longer, longer] : [laneSize(across), laneSize(down)]
+    const sizes = wide * SIZES_APART + deep
+    const grid = grids.get(sizes) ?? { wide: 2 ** wide, deep: 2 ** deep, squares: new Map(), squaresOfLayer: new Map() }
+    grids.set(sizes, grid)
     return grid
   }
   /** Adds the lists that are kept in some squares; each square that is looked up is counted, kept or not. */
@@ -208,8 +236,8 @@ export function boundariesOf(content: Pick<DiagramContent, 'nodes'>, steps: Step
   /** Every list that can name a boundary round this one: those of the grids whose squares are no smaller than its box. */
   const listsRound = (one: Outline): Rank[][] => {
     const lists = [loose]
-    const longer = longerSide(one.box) * NEARLY
-    for (const grid of grids.values()) if (grid.side >= longer) gather(lists, grid.squares, squaresMeeting(grid, one.box))
+    const [wide, deep] = [(one.box.maxX - one.box.minX) * NEARLY, (one.box.maxZ - one.box.minZ) * NEARLY]
+    for (const grid of grids.values()) if (grid.wide >= wide && grid.deep >= deep) gather(lists, grid.squares, squaresMeeting(grid, one.box))
     return lists
   }
   /** The lists of each shape that was asked: a shape looks into the grids once, however often it is asked. */
@@ -234,7 +262,14 @@ export function boundariesOf(content: Pick<DiagramContent, 'nodes'>, steps: Step
     (shape: NodeItem) =>
     (larger: Rank): boolean =>
       found[larger].zone.layerId === shape.layerId && pointInFootprint(found[larger].zone, shape.position)
-  const holdersOver = (shape: NodeItem, whole: boolean): Rank[] => walk(listsOver(shape), found.length, holdsCentreOf(shape), never, whole).holders
+  /** A boundary whose box does not hold the centre of a shape holds no part of the shape: four comparisons tell it. */
+  const boxApartFrom =
+    ({ position: { x, z } }: NodeItem) =>
+    (larger: Rank): boolean => {
+      const { box } = found[larger]
+      return x < box.minX || x > box.maxX || z < box.minZ || z > box.maxZ
+    }
+  const holdersOver = (shape: NodeItem, whole: boolean): Rank[] => walk(listsOver(shape), found.length, holdsCentreOf(shape), never, whole, boxApartFrom(shape)).holders
 
   /**
    * For a boundary that is read as a chain: the boundaries that touch it, or one of the chain above it,

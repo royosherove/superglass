@@ -7,15 +7,22 @@ Where agents' work waits, runs and is scored: a work queue, a sandbox, traces an
 **How the shapes go together.** A factory stage is a zone around one stage of the work. A sandbox is a zone around the agent that runs code in it. E2B is a box
 that the agent is joined to by a line. A work queue comes before an agent, and traces and evals score its runs.
 
-- Pack `tools`: 6 shapes, all in the category Tools (`superglass catalogue --group Tools`).
-- In the app: the Library, under Tools.
+- Pack `tools`: 6 shapes, all in the category Tools (`superglass catalogue --group Tools`). `--group` lists a whole category, from every pack.
+- In the simple UI: the button "Shape…", under Tools.
+- In the advanced UI: the Library, under Tools.
 - From a terminal: `superglass catalogue --pack tools` prints this page.
-- By id: `superglass add-shape <diagram> --concept work-queue`, or [the operation](../../docs/api.md#operations)
-  `{ "op": "addShape", "concept": "work-queue" }`.
-- What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
-- To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
-  [addShape](../../docs/api.md#addshape) for an operation.
+- To add a shape by its id: `superglass add-shape <diagram> --concept work-queue`. `<diagram>` is a diagram's id or name, or a file; `superglass new <name>`
+  makes one.
+- As an [operation](../../docs/api.md#operations) from a terminal: `echo '[{"op":"addShape","concept":"work-queue"}]' | superglass apply <diagram> -`.
+- With the MCP server: `get_catalogue` with `"pack": "tools"` answers this pack and `add_shapes` adds its shapes ([mcp.md](../../docs/mcp.md)).
+- What can be set on one: `--kind`, `--label`, `--layer`, `--at`, `--zone`, `--size`, `--fill`, `--id`, `--in` (`superglass add-shape --help` says each).
+- To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,
+  [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
+- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
+  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)). No shape of this pack starts work: add one that does, such as Trigger (`trigger`) of
+  the pack [Triggers](../triggers/README.md), and connect it to the shape that works first.
 - Packs with shapes of the same category: [Strands](../strands/README.md).
+- A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

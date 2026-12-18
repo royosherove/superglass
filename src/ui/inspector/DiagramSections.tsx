@@ -13,6 +13,7 @@ import { endGesture, patchSettings, setFlowSpeed, setShowCounters } from './edit
 import { useRegistryVersion } from '../rail/run'
 import { chordOf, oneUndoStep } from './bind'
 import { Lead, Tip } from './fields'
+import { GridLookRow } from './GridLookRow'
 import { KeptSection } from './KeptSection'
 import { LABEL_MODES } from './options'
 import { PictureStrip } from './pictures'
@@ -190,6 +191,7 @@ function Canvas() {
           <Switch checked={showGrid} aria-label="Show grid" onChange={(on) => patchSettings({ showGrid: on })} />
         </Tip>
       </Field>
+      {showGrid && <GridLookRow />}
       <Field label="Snap to grid">
         <Tip text="Shapes land on grid lines when you move or resize them" shortcut={chordOf('view.snap')}>
           <Switch checked={snapToGrid} aria-label="Snap to grid" onChange={(on) => patchSettings({ snapToGrid: on })} />

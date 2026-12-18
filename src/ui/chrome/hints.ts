@@ -56,6 +56,8 @@ export interface HintContext {
   viewMode: ViewMode
   /** A label is being typed on the stage. */
   editing: boolean
+  /** True while the field that is open types the amount of a band of a Sankey: a number on one line. */
+  typingAmount?: boolean
   placing: PlacingSpec | null
   /**
    * The armed shape stays armed after it is dropped (ARCHITECTURE.md section 4.18: its tile was pressed with
@@ -501,7 +503,7 @@ function busyHint(ctx: HintContext, keys: KeyNames): string | null {
   if (ctx.cut?.held) return cutSentence(ctx.cut)
   // A drag in progress wins: the modifiers that matter are the ones for that drag. A press that changes nothing is no drag.
   if (ctx.gesture && ctx.handle !== 'still') return gestureHint(ctx.gesture, ctx, keys)
-  if (ctx.editing) return 'Type the text. Enter finishes, Shift+Enter starts a new line.'
+  if (ctx.editing) return ctx.typingAmount ? 'Type the amount. Enter changes it, Escape leaves it as it was.' : 'Type the text. Enter finishes, Shift+Enter starts a new line.'
   if (ctx.adding && ctx.tool === 'select') return addingHint(ctx, keys)
 
   switch (ctx.tool) {
@@ -574,6 +576,12 @@ export interface HintVoices {
    */
   bendsAside?: string | null
   /**
+   * What a picked band, a picked bar or a whole picked Sankey carries (`sankeyPickNow` of ./sankeyPicked.ts): its
+   * amounts. It speaks in the place of the sentence that teaches the hands of a shape or of a connector, in both
+   * interfaces, after the wait, the bends and the ends of the connector.
+   */
+  sankey?: string | null
+  /**
    * What a plate at the rim of an open diagram would do if it were let go now, while one is dragged
    * (`useRimDragHint` of `src/ui/inside/useInsideHint.ts`). It is what the hands are
    * doing, so it speaks with them, before a notice and before "Inside {diagram}".
@@ -640,16 +648,16 @@ function afterPhases(phases: string | null, sentence: string | null): string | n
  *    diagram inside a shape that is open. Both change what Esc does, which the bar must not stop saying.
  * 6. What work waits for at the step that rests in Build, with nothing selected: the wait's own sentence.
  * 7. Why the one selected connector shows no bend point (`bendsAside`); then where it goes in or comes out of a
- *    diagram inside a shape (`inside`).
+ *    diagram inside a shape (`inside`); then what a picked band, bar or whole Sankey carries (`sankey`).
  * 8. The open view's hint, with what a run on the stage is of said before it, as before 4 (`phases`); but where that is the view's sentence of rest (`viewRests`), first what 9 says.
  * 9. With nothing selected: what the connection dots of the shape under the pointer say (`dots`: that zooming
  *    in brings those it holds back; in Build, how a connector is pulled out of one); then, while a run stands
  *    at a stop, how the values of the stop are found (`watch`).
  * 10. The sentence the bar always had for the selection.
  *
- * Without voices it is `contextHint`. Basic hears three voices, `dots`, `drag` and `bendsAside`: its bar is `contextHint` wherever
+ * Without voices it is `contextHint`. Basic hears four voices, `dots`, `drag`, `bendsAside` and `sankey`: its bar is `contextHint` wherever
  * every dot of the shape under the pointer is offered and nothing of a rim is in hand, and wherever something is selected
- * but such a connector.
+ * but such a connector or a part of a Sankey.
  */
 export function statusHint(ctx: HintContext, voices: HintVoices = {}): string {
   const keys = ctx.keys
@@ -670,6 +678,7 @@ export function statusHint(ctx: HintContext, voices: HintVoices = {}): string {
     said(voices.wait) ??
     said(voices.bendsAside) ??
     said(voices.inside) ??
+    said(voices.sankey) ??
     (voices.viewRests ? (dots ?? watch) : null) ??
     afterPhases(phases, said(voices.view)) ??
     (selected ? null : phases) ??

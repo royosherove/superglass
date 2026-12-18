@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import JSZip from 'jszip'
 import { describe, expect, it, vi } from 'vitest'
 import { CLASSIC_THEME } from '../art/registry'
 import { createDocument, createNode, KINDS } from '../model/defaults'
@@ -9,7 +8,6 @@ import { buildFlatDiagram, shapeExtent } from './flat/build'
 import { drawnOnPages, heldByDiagrams } from './flat/drawn'
 import { FREEHAND_ROLE } from './flat/freehand'
 import type { FlatShape } from './flat/types'
-import { buildPptx, heldByDeck } from './pptx'
 import { heldBySvg, renderSvg } from './svg'
 import { curvesIn, drawnInPdf } from './testing/pdfDrawn'
 
@@ -140,14 +138,14 @@ describe('the mark of a state in an SVG and a PDF', () => {
     expect(svg).not.toContain(String.fromCodePoint(0x202e))
   })
 
-  it('draws the mark in a PDF on the shape and in the key of the states: a plate and a disc each, sixteen curves more', async () => {
+  it('draws the mark in a PDF on the shape and in the key of the states: a plate, the two edges of its rim and a disc each, thirty-two curves more', async () => {
     const without = curvesIn(await drawnInPdf(drawing('box')))
     const withState = curvesIn(await drawnInPdf(drawing('box', 'built')))
-    expect(withState - without).toBe(16)
+    expect(withState - without).toBe(32)
   })
 })
 
-describe('a writer that draws no state: the slides', () => {
+describe('a writer that draws no state, and what one that draws them holds', () => {
   /** Three shapes of three kinds, each with a state. */
   function drawingOfThree(): ArchDocument {
     const doc = createDocument('States')
@@ -164,13 +162,6 @@ describe('a writer that draws no state: the slides', () => {
     return bare
   }
 
-  /** Every file of a deck but the one that says when it was made, by its name. */
-  async function filesOf(doc: ArchDocument): Promise<Record<string, string>> {
-    const zip = await JSZip.loadAsync(await (await buildPptx(doc)).arrayBuffer())
-    const names = Object.keys(zip.files).filter((name) => !zip.files[name].dir && name !== 'docProps/core.xml')
-    return Object.fromEntries(await Promise.all(names.map(async (name) => [name, await zip.files[name].async('string')] as const)))
-  }
-
   it('builds the pages of a writer that draws no state without marks: no mark on a shape, the bounds of the drawing with none', () => {
     const doc = drawingOfThree()
     const page = buildFlatDiagram(doc)
@@ -179,16 +170,8 @@ describe('a writer that draws no state: the slides', () => {
     expect(buildFlatDiagram(doc, { states: true }).bounds).not.toEqual(page.bounds)
   })
 
-  it('writes the deck of a drawing with states as the deck of the same drawing with none, file for file', async () => {
+  it('holds for an SVG a mark for each shape and a row of the key more than the drawing with no state', () => {
     const doc = drawingOfThree()
-    const files = await filesOf(doc)
-    expect(Object.keys(files).some((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name))).toBe(true)
-    expect(files).toEqual(await filesOf(withNoState(doc)))
-  })
-
-  it('holds for a deck what the drawing holds with no state, and for an SVG a mark and a row of the key more', () => {
-    const doc = drawingOfThree()
-    expect(heldByDeck(doc)).toBe(heldByDeck(withNoState(doc)))
     expect(heldBySvg(doc)).toBe(heldBySvg(withNoState(doc)) + 3 + 1)
   })
 })

@@ -3,7 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { CallToolRequestSchema, ErrorCode, GetPromptRequestSchema, ListToolsRequestSchema, McpError, ReadResourceRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
-import { didYouMean, distance, LONGEST_SHOWN, MOST_SHOWN, show, showSome } from '../src/api/fields'
+import { didYouMean, distance, isRecord, LONGEST_SHOWN, MOST_SHOWN, show, showSome } from '../src/api/fields'
 import { TECH } from '../src/name.mjs'
 
 /**
@@ -28,6 +28,20 @@ const unknownKeysSaid: z.core.$ZodErrorMap = (issue) =>
 export function sayUnknownKeysShort(): void {
   z.config({ customError: unknownKeysSaid })
 }
+
+/**
+ * A call of a tool, read as the library reads it but for the arguments: they are handed on as they were sent,
+ * by their own keys alone. The library's reading leaves a key called `__proto__` out of them, so that the schema
+ * of a tool never sees it and cannot refuse it; and a key that the arguments only inherit is none of theirs.
+ */
+const CallByOwnKeys = CallToolRequestSchema.extend({
+  params: CallToolRequestSchema.shape.params.extend({
+    arguments: z
+      .custom<Record<string, unknown>>(isRecord)
+      .transform((sent) => Object.fromEntries(Object.entries(sent)))
+      .optional(),
+  }),
+})
 
 type Handler = (request: unknown, extra: unknown) => unknown
 type Register = (name: string, ...rest: unknown[]) => unknown
@@ -275,6 +289,7 @@ export function sayUnknownNamesShort(server: McpServer): void {
     if (schema === ListToolsRequestSchema) list = handler
     const kind = answered.find((one) => one.schema === schema)
     const known = schema === CallToolRequestSchema ? sayingWhatIsThere(handler, listed) : handler
-    set(schema, kind ? (request, extra) => (kind.ours(request) ? known(request, extra) : kind.unknown(request, extra)) : handler)
+    const read = schema === CallToolRequestSchema ? CallByOwnKeys : schema
+    set(read, kind ? (request, extra) => (kind.ours(request) ? known(request, extra) : kind.unknown(request, extra)) : handler)
   }) as McpServer['server']['setRequestHandler']
 }

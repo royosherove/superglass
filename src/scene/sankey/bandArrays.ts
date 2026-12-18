@@ -1,13 +1,15 @@
 import { Color as Paint } from 'three'
-import { bandBetween, bandMiddle, bandPieces, bandPoint, type BandMiddle } from '../../geometry/sankeyBand'
+import { bandBetween, bandMiddle, bandPieces, bandPoint, type Band, type BandMiddle } from '../../geometry/sankeyBand'
 import { bandHeightAt, sankeyLaid, type SankeyLaid } from '../../geometry/sankeyLaid'
 import { sankeyColours } from '../../model/sankeyColours'
 import { SANKEY_PICTURE } from '../../model/sankeyStyle'
 import type { ArchDocument, Color, ID, Vec2, Vec3 } from '../../model/types'
+import { barHue } from './barHue'
 
 /**
  * The bands of one Sankey as the numbers of one mesh: a point for each corner of each piece of each band, a
- * colour for each point, and the order in which the pieces are painted.
+ * colour for each point, and the order in which the pieces are painted. The colour of a point is four numbers:
+ * its hue, and how strongly its band is drawn while a bar or a band is pointed at (`bandsLit`).
  *
  * EVERY BAND HAS THE SAME ROOM, in the order in which the bands were made: as many pieces as the longest band
  * may have. A band of fewer pieces fills its room from the start and ends it with its last two points, which
@@ -33,8 +35,10 @@ import type { ArchDocument, Color, ID, Vec2, Vec3 } from '../../model/types'
 const PIECES = SANKEY_PICTURE.mesh.most
 export const BAND_ROOM = { pieces: PIECES, points: (PIECES + 1) * 2, corners: PIECES * 6 } as const
 
-/** How many numbers the points, and the colours, of one room are. */
+/** How many numbers the points of one room are, and how many its colours. */
 const NUMBERS = BAND_ROOM.points * 3
+const COLOUR = 4
+const COLOURS = BAND_ROOM.points * COLOUR
 
 /** The fall of a band between two columns: the face of the column it leaves and the face of the one it reaches, toward the last column, each with the height of the band there. */
 export interface BandFall {
@@ -51,7 +55,7 @@ export interface BandDrawn {
   ends?: { from: Vec3; to: Vec3 }
   /** How wide the layout makes it. */
   width: number
-  /** The colour of each of its ends, before the strength of its style thins it. */
+  /** The colour of each of its ends, before the strength of its style thins it: that of the bar it leaves and that of the bar it reaches. Between them it turns evenly along its way. */
   colour: { from: Color; to: Color }
   /** Where it steps down, from the first column it touches toward the last: one fall for each gap it crosses. None where its two ends stand at one height or in one column. */
   falls?: readonly BandFall[]
@@ -76,6 +80,8 @@ export interface BandArrays {
   /** What the room of each band was last written for, and the rooms in the order in which they are painted. */
   said: string[]
   order: number[]
+  /** How strongly each band is drawn while something is pointed at, as its room says it: 1 until `bandsLit` says less. */
+  strong: number[]
 }
 
 /** What a writing of the bands did: the arrays (those handed in where they had the room), how many rooms were written, and which arrays hold something new. */
@@ -87,7 +93,7 @@ export interface BandsWritten {
   corners: boolean
 }
 
-/** What was last answered for a laid Sankey, and what it was answered for beside the layout: the canvas and how high its bands hang at each bar that is seen. */
+/** What was last answered for a laid Sankey, and what it was answered for beside the layout: the canvas, how high its bands hang at each bar that is seen, and the hue of each bar. */
 const answered = new WeakMap<SankeyLaid, { stands: string; bands: readonly BandDrawn[] }>()
 
 /**
@@ -101,21 +107,21 @@ export function bandsDrawn(doc: ArchDocument, id: ID): readonly BandDrawn[] {
   const canvas = doc.settings.background
   const shown = new Set(doc.layers.filter((layer) => layer.visible).map((layer) => layer.id))
   const heights = new Map(laid.bars.map((bar) => [bar.id, shown.has(bar.layerId) ? bandHeightAt(doc, bar) : null]))
-  const stands = `${canvas} ${laid.bars.map((bar) => `${heights.get(bar.id)} ${bar.style.fill}`).join(' ')}`
+  const hues = laid.bars.map((bar) => barHue(doc, bar))
+  const stands = `${canvas} ${laid.bars.map((bar, nth) => `${heights.get(bar.id)} ${hues[nth]}`).join(' ')}`
   const before = answered.get(laid)
   if (before?.stands === stands) return before.bands
 
   const { sankey, layout } = laid
   /** The middle of a slot in the drawing, as high as a band hangs at its bar. */
   const end = (slot: Vec2, height: number): Vec3 => ({ x: sankey.at.x + slot.x, y: height, z: sankey.at.z + slot.z })
-  /** Until a band blends the colours of its two ends, both ends wear the colour of the bar it leaves. */
-  const colours = new Map(laid.bars.map((bar) => [bar.id, sankeyColours({ theme: sankey.theme, style: sankey.style, fill: bar.style.fill, canvas }).band]))
+  /** The colour that a band wears at each bar. */
+  const colours = new Map(laid.bars.map((bar, nth) => [bar.id, sankeyColours({ theme: sankey.theme, style: sankey.style, fill: hues[nth], canvas }).band]))
   const along = columnsAlong(laid)
   const fallen = new Map<string, BandFall>()
   const bands = laid.bands.map((band): BandDrawn => {
-    const colour = colours.get(band.source.nodeId) ?? canvas
     const place = layout.bands.get(band.id)
-    const drawn: BandDrawn = { id: band.id, width: place?.width ?? 0, colour: { from: colour, to: colour } }
+    const drawn: BandDrawn = { id: band.id, width: place?.width ?? 0, colour: { from: colours.get(band.source.nodeId) ?? canvas, to: colours.get(band.target.nodeId) ?? canvas } }
     const from = heights.get(band.source.nodeId)
     const to = heights.get(band.target.nodeId)
     if (place && typeof from === 'number' && typeof to === 'number') {
@@ -251,35 +257,53 @@ function steppedGaps(laid: SankeyLaid, bands: readonly BandDrawn[]): GapDrawn[] 
 /** Whether a band that is seen is too thin to be seen as a band: thinner than a line, or of nought. */
 export const drawnThin = (band: BandDrawn): boolean => band.ends !== undefined && band.width < SANKEY_PICTURE.thinBand
 
-/** The points of a band's room, counted from an origin: at each cut the edge toward -z, then the edge toward +z. */
-function pointsOf(band: BandDrawn, origin: Vec3): Float32Array {
-  const points = new Float32Array(NUMBERS)
-  if (!band.ends || drawnThin(band)) return points
+/** A band where its room has an area: the band whole, and the share of its way at which each cut of the room stands. */
+interface RoomLaid {
+  whole: Band
+  shares: readonly number[]
+}
+
+const WHOLE = { from: 0, to: 1 } as const
+
+/** The room of a band as it is laid: its cuts even over the part of the band that the room holds, the cuts past its last piece at its end. None for a band that is not seen or is drawn as a line. */
+function roomLaid(band: BandDrawn): RoomLaid | null {
+  if (!band.ends || drawnThin(band)) return null
   const whole = bandBetween(band.ends.from, band.ends.to, band.width)
   const { from, to } = band.part ?? WHOLE
   const pieces = bandPieces(whole.middle.length * (to - from))
+  return { whole, shares: Array.from({ length: BAND_ROOM.pieces + 1 }, (_, cut) => from + ((to - from) * Math.min(cut, pieces)) / pieces) }
+}
+
+/** The points of a band's room, counted from an origin: at each cut the edge toward -z, then the edge toward +z. */
+function pointsOf(band: BandDrawn, laid: RoomLaid | null, origin: Vec3): Float32Array {
+  const points = new Float32Array(NUMBERS)
+  if (!laid) return points
   /** A point of an edge at a cut of the room, counted from the origin: on a band that steps down, as high as the staircase is where the point stands. */
   const corner = (cut: number, edge: -1 | 1): number[] => {
-    const at = bandPoint(whole, from + ((to - from) * Math.min(cut, pieces)) / pieces, edge)
+    const at = bandPoint(laid.whole, laid.shares[cut], edge)
     return [at.x - origin.x, (band.falls ? heightOn(band.falls, at.x) : at.y) - origin.y, at.z - origin.z]
   }
   for (let cut = 0; cut <= BAND_ROOM.pieces; cut++) points.set([...corner(cut, -1), ...corner(cut, 1)], cut * 6)
   return points
 }
 
-const WHOLE = { from: 0, to: 1 } as const
-
 const paint = new Paint()
 
-/** The colours of a band's room, as the card counts them: from the colour of one end to that of the other, even along the room. */
-function coloursOf(band: BandDrawn): Float32Array {
-  const colours = new Float32Array(NUMBERS)
+/**
+ * The colours of a band's room, as the card counts them: at each cut the colour of the band where the cut
+ * stands on its way, which turns evenly from the colour of the bar it leaves to that of the bar it reaches.
+ * So the parts of a band in two rooms meet in one colour, and a band that goes back turns along its own
+ * length. A room of no area wears the colour of the bar its band leaves. The fourth number of every point is
+ * how strongly the band is drawn while something is pointed at.
+ */
+function coloursOf(band: BandDrawn, laid: RoomLaid | null, strong: number): Float32Array {
+  const colours = new Float32Array(COLOURS)
   const from = paint.set(band.colour.from).toArray()
   const to = paint.set(band.colour.to).toArray()
   for (let cut = 0; cut <= BAND_ROOM.pieces; cut++) {
-    const share = cut / BAND_ROOM.pieces
+    const share = laid?.shares[cut] ?? 0
     const here = from.map((value, at) => value + (to[at] - value) * share)
-    colours.set([...here, ...here], cut * 6)
+    colours.set([...here, strong, ...here, strong], cut * 2 * COLOUR)
   }
   return colours
 }
@@ -325,14 +349,15 @@ export function bandArrays(bands: readonly BandDrawn[], held?: BandArrays, origi
   const kept = held?.bands === bands.length
   const arrays: BandArrays = kept
     ? held
-    : { bands: bands.length, points: new Float32Array(bands.length * NUMBERS), colours: new Float32Array(bands.length * NUMBERS), corners: new Uint32Array(bands.length * BAND_ROOM.corners), said: [], order: [] }
+    : { bands: bands.length, points: new Float32Array(bands.length * NUMBERS), colours: new Float32Array(bands.length * COLOURS), corners: new Uint32Array(bands.length * BAND_ROOM.corners), said: [], order: [], strong: bands.map(() => 1) }
   const written: BandsWritten = { arrays, rooms: kept ? 0 : bands.length, points: !kept, colours: !kept, corners: !kept }
   bands.forEach((band, room) => {
     const says = JSON.stringify([band.ends, band.width, band.colour, band.falls, band.part, origin])
     if (arrays.said[room] === says) return
     arrays.said[room] = says
-    const points = laidInto(arrays.points, pointsOf(band, origin), room * NUMBERS)
-    const colours = laidInto(arrays.colours, coloursOf(band), room * NUMBERS)
+    const laid = roomLaid(band)
+    const points = laidInto(arrays.points, pointsOf(band, laid, origin), room * NUMBERS)
+    const colours = laidInto(arrays.colours, coloursOf(band, laid, arrays.strong[room]), room * COLOURS)
     if (kept && (points || colours)) written.rooms++
     written.points ||= points
     written.colours ||= colours
@@ -343,5 +368,24 @@ export function bandArrays(bands: readonly BandDrawn[], held?: BandArrays, origi
     arrays.corners.set(cornersOf(order))
     written.corners = true
   }
+  return written
+}
+
+/**
+ * Writes how strongly each band is drawn while a bar or a band is pointed at: whole where the band is of the
+ * reach (`lit`), the faded share of the picture where it is not. Only the fourth number of the points of a
+ * band whose strength differs is written; the answer is how many bands were. With no reach nothing is
+ * written: what the rooms say stays, and the mesh draws every band whole while nothing is pointed at.
+ */
+export function bandsLit(arrays: BandArrays, bands: readonly BandDrawn[], lit: ReadonlySet<ID> | null): number {
+  if (!lit) return 0
+  let written = 0
+  bands.forEach((band, room) => {
+    const strong = lit.has(band.id) ? 1 : SANKEY_PICTURE.fade.rest
+    if (arrays.strong[room] === strong) return
+    arrays.strong[room] = strong
+    for (let point = 0; point < BAND_ROOM.points; point++) arrays.colours[(room * BAND_ROOM.points + point) * COLOUR + COLOUR - 1] = strong
+    written++
+  })
   return written
 }

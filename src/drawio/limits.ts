@@ -93,6 +93,12 @@ export const DRAWIO_LIMITS = {
   layers: LIMITS.layers,
   /** Characters of the diagram's name and of the name of each layer. */
   name: LIMITS.name,
+  /** Cells of the table rows of one label whose words are told apart: the label of a table with more is its words alone. */
+  tableCells: 240,
+  /** Rows of a legend, the row of its heads among them: a table with more stays what it was. */
+  legendRows: 30,
+  /** Letters of the id of a row of a legend: a first cell with more is words of its row. */
+  legendId: 12,
 } as const
 
 /** The looks that are not carried and that a person would miss: a shape or a connector whose style sets one of them is counted. */

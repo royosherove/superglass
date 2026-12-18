@@ -164,6 +164,7 @@ const WAYS: AgentWayTable['ways'] = {
   'edit.text': { op: 'updateShape' },
   'edit.drop': { op: 'addShape' },
   'edit.name': { op: 'updateShape' },
+  'edit.amount': { op: 'setSankey' },
   // Says only why Rename cannot run: it has the key of Rename, and its row.
   'edit.text.several': { op: 'updateShape' },
   'edit.nudge.left': { op: 'updateShape' },

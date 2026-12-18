@@ -3,8 +3,9 @@
 Read this when the person asks for something the APP should have, not the diagram: "add a view that lists every
 shape with what it costs", "give me a tab that shows where work waits". An **extension** is data that the app
 reads (a description), never a program. `superglass extension list` (over MCP: `get_extensions`) names the kinds
-this build can add; the first of them is a **view**: a tab of the AI factory beside Build, Story,
-Simulate, Observe and Bottleneck.
+this build can add: a **view** (a tab of the AI factory beside Build, Story, Simulate, Observe, Bottleneck, Movie and Phases), an icon set
+(pictures for the shapes) and a rule (what Build's list flags). The path is the same for each kind; the examples
+are of a view.
 
 ## The path, every time
 
@@ -26,7 +27,7 @@ Simulate, Observe and Bottleneck.
    Mend what the sentences say and try again, until it passes AND shows what the person asked for.
 
    ```bash
-   superglass extension try costs.superglass-ext.json --diagram "Ticket to merged pull request"
+   superglass extension try costs.superglass-ext.json --diagram <diagram>   # a diagram of the workspace, by id or name
    ```
 
    Over MCP: `try_extension` with `"extension"` and `"diagram"`.
@@ -37,7 +38,9 @@ Simulate, Observe and Bottleneck.
    superglass extension add costs.superglass-ext.json
    ```
 
-   Over MCP: `set_extension` with `"extension"`.
+   Over MCP: `set_extension` with `"extension"`. The command asks the running app when you give it
+   `--server <address>` or nothing, and the card shows at once. With `--dir` it writes the folder, and an open
+   page is not told. `contract` asks neither.
 
 5. **Tell the person where the button is**: a card on the stage of the app names what you made, and its button
    "Add to my app" adds it. Say what you made, and what it leaves out when the contract could not say all of
@@ -45,14 +48,18 @@ Simulate, Observe and Bottleneck.
 
 ## Offer; never accept
 
-The button is the person's. Offer what you made and say where the button is. Do not add an extension for the
-person in any other way, and do not write the workspace's folder `extensions/` yourself: what stands on a
-person's screen is theirs to decide. Over MCP no tool can accept, and the server refuses the attempt.
+The button is the person's. `add` only offers: offer what you made and say where the button is. Do not add an
+extension for the person in any way, by an option, by a request or by a file, and do not write the workspace's
+folder `extensions/` yourself: what stands on a person's screen is theirs to decide. Over MCP no tool can
+accept, and the server refuses the attempt. With the command and over HTTP the rule is yours to keep.
 
 ## After it is added
 
 - **A change** ("also show the tokens"): send the whole extension again with the same id (`superglass extension add`
-  again, or `set_extension`). The person sees the change at once and can put it back.
+  again, or `set_extension`); `superglass extension show x-costs` (`get_extensions` with `"id"`) prints it as it
+  is kept. The person sees the change at once, with no button: they said yes to this extension once, and they
+  can put the change back.
+- **Put back** what was there before the last change, switch or removal: `superglass extension undo x-costs`.
 - **Switch off, switch on, take out**, when the person asks: `superglass extension off x-costs`, `on x-costs`,
   `remove x-costs`; over MCP `set_extension` with `"id"` and `"on"`, and `remove_extension`. The person can put
   back what was taken out in File, Extensions.
@@ -67,4 +74,4 @@ contract's own words: make the nearest view that CAN be made and say in one sent
 nothing near can be made (a button, something that acts), make no view and say what the app has for it instead.
 Never press a wish into a table and call it done.
 
-More: `docs/extensions.md` in the package holds the same contract and what an extension is.
+More: `docs/extensions.md` in the Superglass folder holds the same contract and what an extension is.

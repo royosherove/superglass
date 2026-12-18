@@ -691,7 +691,7 @@ describe('catalogue', () => {
     expect(c4.code).toBe(EXIT.ok)
     expect(c4.out).toBe(asText(packPage(PACKS.find((pack) => pack.id === 'c4') as PackFacts), 'c4', 'npx superglass'))
     expect(c4.out.split('\n').slice(0, 3)).toEqual(['C4 model', '', 'The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment nodes.'])
-    expect(c4.out).toContain('\n- In the app: the Library, under C4 model.\n')
+    expect(c4.out).toContain('\n- In the simple UI: the button "Shape…", under C4 model.\n- In the advanced UI: the Library, under C4 model.\n')
     expect(c4.out).toMatch(/\n- Packs with shapes of the same category: Abstract bindings \(`abstract`\), Architecture \(`architecture`\)[,.]/)
     expect(c4.out).toContain('\n- C4 person (`c4-person`): Someone using the system you describe.\n  - Outline: person. Label: Person. Starts work when a diagram runs. Also found by: user actor role persona customer.\n')
     for (const written of ['C4 model', 'c4 MODEL', ' C4 ']) expect((await arch3d(['catalogue', '--pack', written])).out, written).toBe(c4.out)
@@ -706,7 +706,7 @@ describe('catalogue', () => {
 
   it('the page that --pack prints writes each command as it is typed in the folder the person stands in, leaves out the item that names --pack itself, and ends by saying whose folder its files are in', async () => {
     const c4 = (await arch3d(['catalogue', '--pack', 'c4'])).out
-    expect(c4).toMatch(/\n- Pack `c4`: \d+ shapes, all in the category Architecture \(`npx superglass catalogue --group Architecture`\)\.\n- In the app: the Library, under C4 model\.\n- By id: `npx superglass add-shape <diagram> --concept c4-person`, or the operation \[docs\/api\.md#operations\] /)
+    expect(c4).toMatch(/\n- Pack `c4`: \d+ shapes, all in the category Architecture \(`npx superglass catalogue --group Architecture`\)\. `--group` lists a whole category, from every pack\.\n- In the simple UI: [^\n]+\n- In the advanced UI: the Library, under C4 model\.\n- To add a shape by its id: `npx superglass add-shape <diagram> --concept c4-person`\. `<diagram>` is a diagram's id or name, or a file; `npx superglass new <name>` makes one\.\n- As an operation \[docs\/api\.md#operations\] from a terminal: `echo '[^']+' \| npx superglass apply <diagram> -`\.\n/)
     expect(c4).toContain('\n- All packs: `npx superglass catalogue --packs`.\n')
     expect(c4).not.toMatch(/`superglass |From a terminal/)
     expect(c4.endsWith('\n\nFiles in square brackets, and paths that begin builtin/, are in the Superglass folder, which is not always the folder you are in.')).toBe(true)

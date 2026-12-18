@@ -11,6 +11,7 @@ import type { ArchDocument } from '../model/types'
 import { NAME } from '../name.mjs'
 import { endsIn } from './endsIn'
 import type { ImportFormat } from './format'
+import { endsNeverRead } from './neverRead'
 import type { NeverRead } from './neverRead'
 import { leftOutLine, leftOutSays, neverReadSays, notChangedSays, readSays, refusedSays } from './words'
 
@@ -62,6 +63,13 @@ export const endsAsListed = (wanted: string, lists: Lists = LISTS): boolean => e
 /** The row that reads the largest file. A larger file is refused before a byte of it is read, and a pipe, which has no size, is read no further. */
 export const largestOf = (lists: Lists = LISTS): ImportFormat => lists.formats.reduce((largest, row) => (row.fileBytes > largest.fileBytes ? row : largest))
 
+/**
+ * Whether a file is held unread whatever it holds: the name that was given, or the real one where the path is a
+ * link, ends as a file that is told and never read ends. Its head is read once and no byte more, no diagram is
+ * made of it, and it is not refused by its size: what is said of it promises nothing of a smaller file.
+ */
+export const heldUnread = (names: readonly string[], lists: Lists = LISTS): boolean => names.some((name) => endsNeverRead(name, lists.neverRead))
+
 /** A file as a sentence names it, and how many bytes it holds. */
 type Said = { name: string; bytes: number }
 
@@ -78,12 +86,14 @@ export type Road = { to: 'reader'; format: ImportFormat } | { to: 'neverRead'; r
  * THE ROAD OF A FILE, by the one teller: its first bytes speak before its name, so a head of one format under the
  * ending of another is read as the head says. A file of which the teller knows nothing goes by its name to the
  * one row that ends so, whether or not that row's name tells its format elsewhere: a first element may begin
- * after the bytes that the teller is handed.
+ * after the bytes that the teller is handed. `real`: the name of the file that a link leads to. A file that is
+ * held unread (`heldUnread`) goes to no reader: it is asked by the name that ends so.
  */
-export function roadOf(head: Uint8Array, size: number, name: string, lists: Lists = LISTS): Road {
-  const lower = name.toLowerCase()
+export function roadOf(head: Uint8Array, size: number, name: string, lists: Lists = LISTS, real: string = name): Road {
+  const asked = [name, real].find((one) => heldUnread([one], lists)) ?? name
+  const lower = asked.toLowerCase()
   // A name that ends as any text does, or in nothing, tells no format: the teller is handed the bytes alone, and of each row its own endings.
-  const told = tell(head.subarray(0, TELL_BYTES), size, isOwnEnding(lower.slice(lower.lastIndexOf('.'))) ? name : '', withOwnEndings(lists))
+  const told = tell(head.subarray(0, TELL_BYTES), size, isOwnEnding(lower.slice(lower.lastIndexOf('.'))) ? asked : '', withOwnEndings(lists))
   const named = lists.formats.filter((one) => ownEndings(one).some((ending) => lower.endsWith(ending)))
   // Whoever hands a door a path names a diagram file: where the bytes tell nothing, the one row of that name reads it, and its reader says where it is none.
   const format = lists.formats.find((row) => row.word === told) ?? (told === 'unknown' && named.length === 1 ? named[0] : undefined)

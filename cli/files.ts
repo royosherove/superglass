@@ -111,8 +111,11 @@ export async function openPlain(file: string): Promise<FileHandle> {
   }
 }
 
+/** The refusal of a path at which nothing stands. */
+export const noFileAt = (file: string): CliError => new CliError(`There is no file at ${pathSaid(file)}.`, EXIT.notFound)
+
 /** The refusal of what stands at a path and is not read as a file: said by its kind. */
-function notAFile(file: string, found: Stats, taken: Taken): CliError {
+function notAFile(file: string, found: Stats, taken: Pick<Taken, 'what'>): CliError {
   const kind = found.isDirectory() ? 'folder' : found.isFIFO() ? 'pipe' : found.isSocket() ? 'socket' : 'device'
   return new CliError(`${pathSaid(file)} is a ${kind}, not ${taken.what}.`, EXIT.notFound)
 }
@@ -187,9 +190,21 @@ async function readOf<Read>(file: string, taken: Taken, upTo: (chunks: AsyncIter
     }
   } catch (error) {
     if (error instanceof CliError) throw error
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new CliError(`There is no file at ${pathSaid(file)}.`, EXIT.notFound)
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw noFileAt(file)
     throw new CliError(`${pathSaid(file)} cannot be read: ${failureSaid(error)}`)
   }
+}
+
+/**
+ * The look alone, for a door that refuses a file by its name and reads no byte of it: a path at which nothing
+ * stands and a folder are refused in the sentences of the reader. Whatever else stands there is the door's to refuse.
+ */
+export async function refuseNoFile(file: string, taken: Pick<Taken, 'what'>): Promise<void> {
+  const found = await stat(file).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') throw noFileAt(file)
+    return null
+  })
+  if (found?.isDirectory()) throw notAFile(file, found, taken)
 }
 
 /**

@@ -8,6 +8,7 @@ import { contractOf } from '../src/api/extensions'
 import { kinds } from '../src/extend/kinds'
 import type { Shelf } from '../src/extend/shelf'
 import costs from '../src/extend/view/examples/costs.superglass-ext.json'
+import { BESIDE_THE_BUILT_IN } from '../src/extend/view/kind'
 import { NAME, TECH } from '../src/name.mjs'
 import { loadSample } from '../src/samples'
 import { EXIT } from './errors'
@@ -283,6 +284,10 @@ describe('what the skill tells an agent that has a terminal', () => {
     const shown = [...text.matchAll(new RegExp(`${NAME.pattern.command} extension ([a-z]+)`, 'g'))].map((match) => match[1])
     expect(shown.length).toBeGreaterThan(4)
     for (const verb of shown) expect(['list', 'show', 'contract', 'try', 'add', 'on', 'off', 'remove', 'undo']).toContain(verb)
+  })
+
+  it('names every built-in tab that a view stands beside', async () => {
+    expect(await page('extensions.md')).toContain(`a tab of the AI factory beside ${BESIDE_THE_BUILT_IN}`)
   })
 
   it('is named by the skill\'s first page', async () => {

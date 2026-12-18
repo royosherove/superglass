@@ -1,5 +1,6 @@
 import { deletedSays, loopDeletedSays } from '../../factory/words/deleted'
 import { isNodeEditable } from '../../model/layers'
+import { readSankeys } from '../../model/sankey'
 import { leftEmptyTold } from '../../model/layersLeft'
 import { inSeveralPhases, phasesOf } from '../../model/phases'
 import type { ArchDocument, ID } from '../../model/types'
@@ -15,7 +16,7 @@ import { shownAlone } from '../../ui/layers/tickedOps'
 import { FROM_EVERY_PHASE, staysBeforeSays, undoPutsBack } from '../../ui/phases/words'
 import { applyBurst } from '../burst'
 import { canPasteAsText, copyFromMenu, cutFromMenu, duplicateSelection, PASTE_AS_TEXT, pasteAsTextInstead, pasteFromMenu } from '../clipboard'
-import { NO_PASTED_SANKEY } from './sankeyWords'
+import { AMOUNT_TITLE, NO_PASTED_SANKEY } from './sankeyWords'
 import { currentDoc, editableSelection, keyHint, phaseForNew, selectedNodes, toast } from '../context'
 import { commandUnavailable } from '../meta'
 import type { CommandDef } from '../meta'
@@ -208,6 +209,23 @@ function editText(): void {
   passOverRepeatsOfEnter()
 }
 
+/** The band of a Sankey that is the one thing selected, with no shape in the hand; else null. */
+function bandSelected(): ID | null {
+  const { nodeIds, edgeIds } = useUI.getState().selection
+  if (isArmed() || nodeIds.length !== 0 || edgeIds.length !== 1) return null
+  const content = currentDoc()
+  const edge = content.edges[edgeIds[0]]
+  return edge && readSankeys(content).isBand(edge) ? edge.id : null
+}
+
+/** "Change the amount of this band": the amount of the one selected band opens in place, on its plate, the number selected. */
+function editAmount(): void {
+  const id = bandSelected()
+  if (id === null) return
+  useUI.getState().setEditing({ type: 'amount', id })
+  passOverRepeatsOfEnter()
+}
+
 /** How many things are selected with no shape in the hand; none while one is (the keys of the rename drop that one). */
 function selectedOutOfHand(): number {
   if (isArmed()) return 0
@@ -366,6 +384,18 @@ export function editCommands(): CommandDef[] {
       hidden: true,
       run: dropShapeInHand,
       enabled: isArmed,
+    },
+    {
+      // On a band of a Sankey Enter is its amount, in both interfaces: nobody sets a width, the number is what a
+      // person changes. `edit.name` and `edit.options` stand behind it and keep Enter everywhere else; the label of
+      // a band opens by the rename's chords.
+      id: 'edit.amount',
+      title: AMOUNT_TITLE,
+      group: 'Edit',
+      keys: ['Enter'],
+      hidden: true,
+      run: editAmount,
+      enabled: () => bandSelected() !== null,
     },
     {
       // Where the name leads (the simple UI, in Build and on a plain diagram, one thing selected) Enter opens that

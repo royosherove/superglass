@@ -19,15 +19,16 @@ import {
   linePoints,
   nameGrowth,
   nameStyle,
+  ON_THE_PAGE,
   percent,
   round,
   singleLine,
   slideLink,
   tightBox,
 } from './pptxSlide'
-import type { LineProps, Mapping, ShapeName, Slide, SlideLink, TextOptions } from './pptxSlide'
+import type { LineProps, Mapping, Seat, ShapeName, Slide, SlideLink, TextOptions } from './pptxSlide'
 import { canCapRadius, DASHES_ROLE, LABEL_PAD, WALL_ROLE, ZONE_TITLE_INSET } from './symbols'
-import type { FlatImage, FlatInside, FlatLabel, FlatPart, FlatShape } from './types'
+import type { FlatImage, FlatKey, FlatLabel, FlatPart, FlatShape } from './types'
 
 /**
  * Shapes on a diagram slide.
@@ -43,6 +44,9 @@ import type { FlatImage, FlatInside, FlatLabel, FlatPart, FlatShape } from './ty
  *
  * A shape that has a diagram inside gets the stacked-sheets mark at its top-right corner. When that diagram has
  * a slide in the deck, the shape, its caption and the mark are all links to it.
+ *
+ * A shape that has a state wears the mark of the state at its bottom left, named after the shape with the state
+ * in brackets, which is where the selection pane says it. The key of the states of a slide lies under the drawing.
  */
 
 function fillOf(shape: FlatShape, color: Color | null, fillOpacity = shape.fillOpacity): PptxGenJS.ShapeFillProps | undefined {
@@ -214,7 +218,7 @@ function addFreeform(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink
  * A text box for a label that is not inside a shape: a caption below a pictogram, a name on artwork, the name of a
  * rotated shape, or free text. It lies level with the slide however its shape is rotated.
  */
-function addTextBox(slide: Slide, shape: FlatShape, label: FlatLabel, m: Mapping, name: string, link: SlideLink | null): void {
+function addTextBox(slide: Slide, shape: Seat, label: FlatLabel, m: Mapping, name: string, link: SlideLink | null): void {
   // A name that is set larger than the slide's scale makes it gets the room for it, about the same anchor.
   const grow = nameGrowth(label, m)
   // The lines are those of the drawing and PowerPoint breaks none of them again: the box is as wide as the
@@ -242,16 +246,24 @@ function addTextBox(slide: Slide, shape: FlatShape, label: FlatLabel, m: Mapping
   )
 }
 
-/** The stacked-sheets mark of a diagram inside the shape: a round plate and the sheets on it. */
-function addInsideMark(slide: Slide, shape: FlatShape, inside: FlatInside, m: Mapping, link: SlideLink | null): void {
-  const name = `${singleLine(shape.name)} (diagram inside)`
-  for (const part of inside.parts) {
+/** A small round mark: where its middle is, how far its plate reaches from there, and its parts, back to front: the `plate`, then what lies on it. */
+interface RoundMark {
+  x: number
+  y: number
+  radius: number
+  parts: readonly FlatPart[]
+}
+
+/**
+ * A small round mark, on a shape or on the page: its plate as an oval named `name`, and what lies on the plate
+ * as a freeform each, named after the plate with the role of the part.
+ */
+function addRoundMark(slide: Slide, seat: Seat, mark: RoundMark, name: string, m: Mapping, link: SlideLink | null): void {
+  for (const part of mark.parts) {
     const plate = part.role === 'plate'
-    const box = plate
-      ? { minX: inside.x - inside.radius, minY: inside.y - inside.radius, maxX: inside.x + inside.radius, maxY: inside.y + inside.radius }
-      : tightBox(part.path)
+    const box = plate ? { minX: mark.x - mark.radius, minY: mark.y - mark.radius, maxX: mark.x + mark.radius, maxY: mark.y + mark.radius } : tightBox(part.path)
     const options: PptxGenJS.ShapeProps = {
-      ...frameOf(shape, box, m),
+      ...frameOf(seat, box, m),
       objectName: plate ? name : `${name}, ${part.role}`,
       fill: part.fill ? { color: hex(part.fill) } : undefined,
       line: part.stroke ? { color: hex(part.stroke), width: linePoints(part.strokeWidth, m) } : undefined,
@@ -259,6 +271,32 @@ function addInsideMark(slide: Slide, shape: FlatShape, inside: FlatInside, m: Ma
     if (plate) addLinkedShape(slide, 'ellipse', options, link)
     else addLinkedShape(slide, FREEFORM, { ...options, points: freeformPoints(part.path, { x: box.minX, y: box.minY }, m) }, link)
   }
+}
+
+/**
+ * The marks of a shape: the stacked sheets of a diagram inside it, then the marks at its corners (the mark of
+ * its state). Each turns with the shape and is a link where the shape is one.
+ */
+function addMarks(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink | null): void {
+  const name = singleLine(shape.name)
+  if (shape.inside) addRoundMark(slide, shape, shape.inside, `${name} (diagram inside)`, m, link)
+  for (const mark of shape.marks ?? []) addRoundMark(slide, shape, mark, `${name} (${mark.role} ${singleLine(mark.word)})`, m, link)
+}
+
+/**
+ * The key of the states that a slide shows, where the page has it (./key.ts): its title, then for each state
+ * its mark and its words, and the line that says how many states more there are. Each is named after what it says.
+ */
+export function addStatesKey(slide: Slide, key: FlatKey, m: Mapping): void {
+  const words = (label: FlatLabel) => addTextBox(slide, ON_THE_PAGE, label, m, `Key: ${singleLine(label.text)}`, null)
+  words(key.title)
+  for (const row of key.rows) {
+    const plate = tightBox(row.parts[0].path)
+    const mark = { x: (plate.minX + plate.maxX) / 2, y: (plate.minY + plate.maxY) / 2, radius: (plate.maxX - plate.minX) / 2, parts: row.parts }
+    addRoundMark(slide, ON_THE_PAGE, mark, `Key: ${singleLine(row.word)}`, m, null)
+    words(row.label)
+  }
+  if (key.more) words(key.more)
 }
 
 export { artPictureKey }
@@ -361,5 +399,5 @@ export function addShape(
   // One link object for every piece of the shape: its mark is what registers the link on the slide.
   const link = shape.inside && target ? slideLink(target, insideTitle(shape.inside.diagramName)) : null
   addShapeBody(slide, shape, m, pictures, link)
-  if (shape.inside) addInsideMark(slide, shape, shape.inside, m, link)
+  addMarks(slide, shape, m, link)
 }

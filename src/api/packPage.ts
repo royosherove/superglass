@@ -1,3 +1,5 @@
+import { MORE, MORE_ICON_SET, SHAPE } from '../factory/words/leanNamed.ts'
+import { FULL_UI, SIMPLE_UI } from '../factory/words/uiNames.ts'
 import { OWN_PICTURE } from '../model/packFacts'
 import type { GoesWithFact, PackFacts, SetFacts, ShapeFacts } from '../model/packFacts'
 import { MAKERS_PAGE } from '../model/productFacts'
@@ -17,6 +19,15 @@ export const WRITES_THE_PAGES = 'npx vitest run src/api/packPages.test.ts -u'
 
 /** The interface's words that a page says. This folder may not read the interface: a test under src/ui holds each to the place that says it on the screen. */
 export const PAGE_SAYS = { library: 'Library', iconSet: 'Icon set' } as const
+
+/** The tools of the MCP server that a pack's page names. This folder may not read the server: a test under mcp holds each to the server's own list. */
+export const PAGE_TOOLS = { catalogue: 'get_catalogue', add: 'add_shapes' } as const
+
+/** What the command that adds a shape can set on it, as its help orders them. This folder may not read the commands: a test under cli holds the list to the command's own options. */
+export const SET_ON_A_SHAPE = ['kind', 'label', 'layer', 'at', 'zone', 'size', 'fill', 'id', 'in'] as const
+
+/** A shape that starts work wherever it stands, and its pack: what a page names where no shape of its own pack starts work. A test holds both to the packs' files. */
+export const STARTS_WORK = { shape: { id: 'trigger', name: 'Trigger' }, pack: { id: 'triggers', name: 'Triggers' } } as const
 
 /** The most characters of a made line. */
 const WIDTH = 160
@@ -92,6 +103,9 @@ function categories(pack: PackFacts): string {
   return `in the categories ${inWords(pack.groups.map((group, nth) => `${group} (${asOption(group, nth)})`), 'and')}`
 }
 
+/** What the option of a category lists: more than the pack's own shapes. */
+const WHOLE_CATEGORY = '`--group` lists a whole category, from every pack.'
+
 /** One thing that goes with an agent, with the id it is added as: "Memory (`long-term-memory`)", and "a trigger (`trigger`)" for one of several. */
 const withItsId = (fact: GoesWithFact): string => `${fact.oneOfSeveral ? `a ${fact.says.toLowerCase()}` : fact.says} (\`${fact.concept}\`)`
 
@@ -134,19 +148,34 @@ function besideAShape(pack: PackFacts): string[] {
 /** The item of a pack's page that names the command which prints the page. */
 const printsThisPage = (folder: string): string => `From a terminal: \`${NAME.command} catalogue --pack ${folder}\` prints this page.`
 
+/**
+ * How a diagram is run, on a page that says anything of a run. Where a shape of the pack takes part and none
+ * starts work, the item goes on to say what to add so that work starts.
+ */
+function howToRun(pack: PackFacts): string[] {
+  if (!pack.shapes.some((shape) => OF_A_RUN.some((factOf) => factOf(shape) !== undefined))) return []
+  const needsAStart = pack.shapes.some((shape) => !shape.takesNoPart) && !pack.shapes.some((shape) => shape.starts)
+  const toStart = `No shape of this pack starts work: add one that does, such as ${STARTS_WORK.shape.name} (\`${STARTS_WORK.shape.id}\`) of the pack ${linkTo(STARTS_WORK.pack, '../')}, and connect it to the shape that works first.`
+  return [`To run a diagram, which sends simulated work through its shapes: \`${NAME.command} run <diagram>\` ([Factories and scenarios](${DOCS}cli.md#factories-and-scenarios)).${needsAStart ? ` ${toStart}` : ''}`]
+}
+
 function bullets(pack: PackFacts): string[] {
   const first = pack.shapes[0].id
   return [
-    `Pack \`${pack.id}\`: ${counted(pack.shapes.length, 'shape')}, ${categories(pack)}.`,
-    `In the app: the ${PAGE_SAYS.library}, under ${pack.name}.`,
+    `Pack \`${pack.id}\`: ${counted(pack.shapes.length, 'shape')}, ${categories(pack)}. ${WHOLE_CATEGORY}`,
+    `In the ${SIMPLE_UI}: the button "${SHAPE}", under ${pack.name}.`,
+    `In the ${FULL_UI}: the ${PAGE_SAYS.library}, under ${pack.name}.`,
     printsThisPage(pack.id),
-    `By id: \`${NAME.command} add-shape <diagram> --concept ${first}\`, or [the operation](${DOCS}api.md#operations) \`{ "op": "addShape", "concept": "${first}" }\`.`,
-    `What can be set on one: \`${NAME.command} add-shape --help\` (label, layer, place, zone, size, colour).`,
-    `To join two shapes or put one inside a zone: [Drawing](${DOCS}cli.md#drawing) for the command line, [connect](${DOCS}api.md#connect) and [addShape](${DOCS}api.md#addshape) for an operation.`,
-    ...(pack.shapes.some((shape) => IN_A_RUN.some((factOf) => factOf(shape) !== undefined)) ? [`To run a diagram, which sends simulated work through its shapes: \`${NAME.command} run <diagram>\` ([Factories and scenarios](${DOCS}cli.md#factories-and-scenarios)).`] : []),
+    `To add a shape by its id: \`${NAME.command} add-shape <diagram> --concept ${first}\`. \`<diagram>\` is a diagram's id or name, or a file; \`${NAME.command} new <name>\` makes one.`,
+    `As an [operation](${DOCS}api.md#operations) from a terminal: \`echo '[{"op":"addShape","concept":"${first}"}]' | ${NAME.command} apply <diagram> -\`.`,
+    `With the MCP server: \`${PAGE_TOOLS.catalogue}\` with \`"pack": "${pack.id}"\` answers this pack and \`${PAGE_TOOLS.add}\` adds its shapes ([mcp.md](${DOCS}mcp.md)).`,
+    `What can be set on one: ${SET_ON_A_SHAPE.map((option) => `\`--${option}\``).join(', ')} (\`${NAME.command} add-shape --help\` says each).`,
+    `To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](${DOCS}cli.md#drawing) for the command line, [connect](${DOCS}api.md#connect) and [addShape](${DOCS}api.md#addshape) for an operation.`,
+    ...howToRun(pack),
     ...besideAShape(pack),
     ...(pack.alike.length > 0 ? [`Packs with shapes of the same ${pack.groups.length === 1 ? 'category' : 'categories'}: ${pack.alike.map((other) => linkTo(other, '../')).join(', ')}.`] : []),
     ...drawnAlike(pack.shapes),
+    `A pack of your own: [Packs](${DOCS}api.md#packs).`,
     `All packs: ${THE_PACKS}.`,
   ]
 }
@@ -169,7 +198,7 @@ const outlineOf: FactOf = (shape) => {
 
 const categoryOf: FactOf = (shape) => ({ own: `Category: ${shape.group}.`, ofEvery: `is in the category ${shape.group}` })
 
-/** What a new shape does when a diagram runs, in the order a shape's line says them: that it starts work, how work ends at it. A page that says one of them says how a diagram is run. */
+/** What a new shape does when a diagram runs, in the order a shape's line says them: that it starts work, how work ends at it. */
 const IN_A_RUN: readonly FactOf[] = [
   (shape) => (shape.starts ? whenRun('starts work') : undefined),
   (shape) => (shape.outcomes.length > 0 ? whenRun(`ends as ${inWords(shape.outcomes, 'or')}`) : undefined),
@@ -181,7 +210,7 @@ const takesNoPart: FactOf = (shape) => (shape.takesNoPart && !shape.zone ? whenR
 /** A zone that takes no part goes with the shapes that take none: its own line does not say so, and a sentence over the shapes does not name it apart. */
 const goesUnsaid = (factOf: FactOf, shape: ShapeFacts): boolean => factOf === takesNoPart && shape.zone && shape.takesNoPart
 
-/** Everything a shape's line says of a run, in its order. */
+/** Everything a shape's line says of a run, in its order. A page that says one of them says how a diagram is run. */
 const OF_A_RUN: readonly FactOf[] = [...IN_A_RUN, takesNoPart]
 
 /** What the shapes of a pack may share, in the order a shape's line says them: the outline, the category in a pack of several, what it does in a run. */
@@ -282,7 +311,7 @@ export function setPage(set: SetFacts): string {
     items([
       ...(set.grammar ? [`How to read its pictures: [${GRAMMAR}](${GRAMMAR}).`] : []),
       idOf(set),
-      `In the app: the ${PAGE_SAYS.library}, "${PAGE_SAYS.iconSet}".`,
+      `In the app: "${MORE}", then "${MORE_ICON_SET}" in the ${SIMPLE_UI}; the ${PAGE_SAYS.library}, "${PAGE_SAYS.iconSet}" in the ${FULL_UI}.`,
       `From a terminal: \`${NAME.command} catalogue --theme ${set.id}\` lists every shape at the size this set draws it.`,
       toSwitch(`\`echo '[{"op":"setSettings","shapeTheme":"${set.id}"}]' | ${NAME.command} apply <diagram> -\` ([setSettings](${DOCS}api.md#setsettings))`),
     ]),

@@ -3,6 +3,7 @@ import { useUI } from '../../store/uiStore'
 import { isBoundary } from '../../threats/boundaries'
 import { readOrNot } from '../../threats/bound'
 import { readingOf } from '../../threats/crossings'
+import { isBoundaryLine } from '../../threats/lines'
 import { currentDoc, toast } from '../context'
 import type { CommandDef } from '../meta'
 import { sayWhileItStandsOut } from './standsOutSaid'
@@ -38,14 +39,14 @@ export function crossingsOf(content: Diagram): { edgeIds: ID[]; nodeIds: ID[]; c
 }
 
 /**
- * Whether a list of shapes holds a trust boundary, kept by the list itself: the question is asked on every
+ * Whether a list of shapes holds a trust boundary, a zone or a line, kept by the list itself: the question is asked on every
  * change of the interface, an edit of a shape leaves a new list, and nothing is held of a drawing that is closed.
  */
 const holdsBoundary = new WeakMap<Diagram['nodes'], boolean>()
 
 function hasBoundary(): boolean {
   const { nodes } = currentDoc()
-  const known = holdsBoundary.get(nodes) ?? Object.values(nodes).some(isBoundary)
+  const known = holdsBoundary.get(nodes) ?? Object.values(nodes).some((shape) => isBoundary(shape) || isBoundaryLine(shape))
   holdsBoundary.set(nodes, known)
   return known
 }

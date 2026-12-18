@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { contentOf } from '../model/diagrams'
 import { threatsByTrust } from '../samples/bikeShare/threatsByTrust'
 import { checkThreatModel, ROWS_BOUND } from './check'
+import { lineIn } from './linesTesting'
+import { STORE_CONCEPTS } from './rules/store'
 import { made } from './testing'
 import type { Made } from './testing'
 import { BOUNDARIES_LISTED, threatCheckLines } from './text'
@@ -162,5 +164,49 @@ describe('the check of a threat model', () => {
     expect(rows).toHaveLength(ROWS_BOUND)
     expect(rows.at(-1)?.flows).toEqual([`out>s${ROWS_BOUND - 1}`])
     expect(unlisted).toBe(3)
+  })
+})
+
+describe('a trust boundary drawn as a line in the check', () => {
+  it('stands among the boundaries after the zones of its diagram, by its name or by its id where it has none, and is no shape of the count', () => {
+    const d = centre()
+    lineIn(d, 'edge', 'ground', 1500, 0)
+    lineIn(d, 'l2', 'ground', 5000, 0)
+    d.doc.nodes.l2.label = ' '
+    d.flow('shop', 'api')
+    d.flow('shop', 'desk')
+    expect(checkThreatModel(d.doc).read).toEqual({ boundaries: ['"dc"', '"edge"', '"l2"'], shapes: 3, flows: 2, crossing: 1 })
+  })
+
+  it('says a flow over it in the words of a flow through a zone: out of, into, then across', () => {
+    const d = centre()
+    lineIn(d, 'edge', 'ground', 1500, 0)
+    d.doc.edges[d.flow('api', 'shop')].label = 'HTTPS'
+    expect(checkThreatModel(d.doc).crossings).toEqual([{ diagramId: null, flow: 'api>shop', sentence: '"api" to "shop" says "HTTPS": out of "dc", across "edge".' }])
+  })
+
+  it('alone in a drawing: its flows are listed, and the rule of how a flow travels asks it as it asks a zone', () => {
+    const d = made()
+    lineIn(d, 'edge', 'ground', 50, 0)
+    d.shape('west', 'ground', 0, 0)
+    d.shape('east', 'ground', 100, 0)
+    d.flow('west', 'east')
+    const check = checkThreatModel(d.doc)
+    expect(check.read).toEqual({ boundaries: ['"edge"'], shapes: 2, flows: 1, crossing: 1 })
+    expect(check.crossings.map((crossing) => crossing.sentence)).toEqual(['"west" to "east" says nothing: across "edge".'])
+    expect(check.rows.map((row) => [row.code, row.sentence, row.flows, row.boundaries])).toEqual([['crossing-unsaid', '"west" to "east" crosses "edge" and does not say how it travels.', ['west>east'], ['edge']]])
+    expect(threatCheckLines(check).slice(0, 2)).toEqual(['Read from the drawing: 1 trust boundary, 2 shapes, 1 flow. 1 flow crosses a boundary.', 'Read as trust boundaries: "edge".'])
+  })
+
+  it('has no inside: a data store beside it that is reached over it has no row of a store reached from outside', () => {
+    const d = made()
+    lineIn(d, 'edge', 'ground', 50, 0)
+    d.shape('west', 'ground', 0, 0)
+    d.shape('store', 'ground', 100, 0)
+    d.doc.nodes.store.concept = STORE_CONCEPTS[0]
+    d.doc.edges[d.flow('west', 'store')].label = 'HTTPS'
+    const check = checkThreatModel(d.doc)
+    expect(check.read.crossing).toBe(1)
+    expect(check.rows).toEqual([])
   })
 })

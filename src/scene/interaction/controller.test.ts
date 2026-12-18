@@ -4367,6 +4367,20 @@ describe('a band of a Sankey under a press on the stage', () => {
     expect(edges()).toEqual(['ab'])
   })
 
+  it('two clicks on a band open its amount in place, with the band alone selected', () => {
+    select(['a'], ['riser'])
+    doubleClick(300, 500)
+    expect(ui().selection).toEqual({ nodeIds: [], edgeIds: ['ab'] })
+    expect(ui().editing).toEqual({ type: 'amount', id: 'ab' })
+    ui().setEditing(null)
+  })
+
+  it('two clicks beside a band open no amount', () => {
+    doubleClick(300, 560)
+    expect(ui().editing?.type).not.toBe('amount')
+    ui().setEditing(null)
+  })
+
   it('a press on a band that travels does what it does on empty space and selects nothing', () => {
     pressAndDrag(300, 500, 360, 560)
     fire('pointerup', 360, 560)

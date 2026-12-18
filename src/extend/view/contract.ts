@@ -1,5 +1,6 @@
 import { MEASURES } from '../../factory/engine'
 import agentsCost from './examples/asked/01-agents-cost.json'
+import { BESIDE_THE_BUILT_IN } from './kind'
 import costOfEachLayer from './examples/asked/07-cost-of-each-layer.json'
 import aButton from './examples/asked/11-a-button-that-adds-a-reviewer.json'
 import type { RowsOf } from './types'
@@ -73,7 +74,7 @@ export function viewContractText(): string {
   return [
     '## A view',
     '',
-    `A view is a tab of the AI factory beside Build, Story, Simulate, Observe and Bottleneck. A view that is added is a description: data (contract ${VIEW_CONTRACT}) that the app fills from the run on the stage. It reads the run and changes nothing in the drawing; no code of a description ever runs. Every number is the whole run's.`,
+    `A view is a tab of the AI factory beside ${BESIDE_THE_BUILT_IN}. A view that is added is a description: data (contract ${VIEW_CONTRACT}) that the app fills from the run on the stage. It reads the run and changes nothing in the drawing; no code of a description ever runs. Every number is the whole run's.`,
     '',
     '### The content',
     '',

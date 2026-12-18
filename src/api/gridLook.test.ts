@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest'
+import { createDocument } from '../model/defaults'
+import type { ArchDocument, DocSettings } from '../model/types'
+import { parseDocument, serializeDocument } from '../model/validate'
+import { describeChanges } from './diff'
+import { OpError } from './fields'
+import { applyOps } from './ops'
+import { describeDocument } from './outline'
+
+type Grid = Pick<DocSettings, 'gridColor' | 'gridStyle'>
+
+const blank = (): ArchDocument => createDocument('Drawing')
+const after = (doc: ArchDocument, ...settings: object[]): ArchDocument => applyOps(doc, settings.map((one) => ({ op: 'setSettings', ...one }))).doc
+const gridOf = (doc: ArchDocument): Grid => ({ gridColor: doc.settings.gridColor, gridStyle: doc.settings.gridStyle })
+const settingsLine = (doc: ArchDocument): string => describeDocument(doc).split('\n').find((line) => line.startsWith('Settings:')) ?? ''
+const said = (doc: ArchDocument, ...settings: object[]): string[] => describeChanges(doc, after(doc, ...settings))
+
+function refusal(settings: object, doc: ArchDocument = blank()): string {
+  try {
+    after(doc, settings)
+  } catch (error) {
+    expect(error).toBeInstanceOf(OpError)
+    return (error as OpError).message
+  }
+  return ''
+}
+
+/** Marks that no answer may carry, each made from its number: ESC, a turn of direction, a letter of no width. */
+const MARKS = [0x1b, 0x202e, 0x200b].map((code) => String.fromCodePoint(code))
+
+describe('setSettings "gridColor" and "gridStyle": the colour of the grid and how it is drawn', () => {
+  it('a colour of three or six hex digits and a style are written into the drawing', () => {
+    expect(gridOf(after(blank(), { gridColor: '#3d6dff', gridStyle: 'dots' }))).toEqual({ gridColor: '#3d6dff', gridStyle: 'dots' })
+    expect(gridOf(after(blank(), { gridColor: '#36f' }, { gridStyle: 'lines' }))).toEqual({ gridColor: '#36f', gridStyle: 'lines' })
+  })
+
+  it('a colour is laid without the blanks around it and in small letters', () => {
+    expect(after(blank(), { gridColor: ' #3D6DFF\t' }).settings.gridColor).toBe('#3d6dff')
+  })
+
+  it('null takes the setting off the drawing: no key is left, under either name and where there was none', () => {
+    const set = after(blank(), { gridColor: '#3d6dff', gridStyle: 'dots' })
+    const cleared = after(set, { gridColor: null, gridStyle: null })
+    expect(Object.keys(cleared.settings).filter((key) => key.startsWith('grid'))).toEqual(['gridSize'])
+    expect(Object.keys(after(set, { gridColor: null }).settings)).toContain('gridStyle')
+    expect(Object.keys(after(blank(), { gridColor: null, gridStyle: null }).settings).sort()).toEqual(Object.keys(blank().settings).sort())
+  })
+
+  it('another setting leaves both as they were, also a style of a file that this operation would not take', () => {
+    const set = after(blank(), { gridColor: '#3d6dff', gridStyle: 'dots' })
+    expect(gridOf(after(set, { showGrid: false, gridSize: 40 }))).toEqual({ gridColor: '#3d6dff', gridStyle: 'dots' })
+    const newer: ArchDocument = { ...blank(), settings: { ...blank().settings, gridStyle: 'scanlines' } }
+    expect(after(newer, { background: 'paper' }).settings.gridStyle).toBe('scanlines')
+  })
+
+  it.each([
+    ['the name of a colour', 'red'],
+    ['auto', 'auto'],
+    ['four digits', '#abcd'],
+    ['eight digits', '#3d6dff80'],
+    ['digits without their hash', '3d6dff'],
+    ['an empty text', ''],
+    ['a number', 7],
+    ['true', true],
+    ['a list', ['#3d6dff']],
+    ['an object', { color: '#3d6dff' }],
+    ['a colour with a mark in it', `#3d6${MARKS[0]}dff`],
+  ])('a colour that is %s is refused in one sentence that says what is taken, and nothing is changed', (_, wrong) => {
+    const set = after(blank(), { gridColor: '#102030' })
+    const sentence = refusal({ gridSize: 40, gridColor: wrong }, set)
+    expect(sentence).toBe('ops[0] (setSettings): "gridColor" must be a colour written as # and three or six hex digits, like "#3d6dff", or null for the usual colour.')
+    expect(() => after(set, { gridSize: 40, gridColor: wrong })).toThrow(OpError)
+  })
+
+  it.each([
+    ['another word', 'scanlines', ' not "scanlines".'],
+    ['a word in capitals', 'DOTS', ' not "DOTS". Did you mean "dots"?'],
+    ['an empty text', '', ' not "".'],
+    ['a number', 7, ' not 7.'],
+    ['true', true, ' not true.'],
+  ])('a style that is %s is refused in words that name the two styles', (_, wrong, tail) => {
+    expect(refusal({ gridStyle: wrong })).toBe(`ops[0] (setSettings): "gridStyle" must be one of "lines", "dots",${tail}`)
+  })
+
+  it('a refusal carries no mark of what was sent', () => {
+    for (const mark of MARKS) {
+      for (const sentence of [refusal({ gridStyle: `do${mark}ts` }), refusal({ gridColor: `#36f${mark}` })]) {
+        expect(sentence).not.toBe('')
+        expect(sentence).not.toContain(mark)
+      }
+    }
+  })
+
+  it('"gridStyle" is a field of the operation: nobody is asked whether they meant "gridSize"', () => {
+    expect(refusal({ gridStyle: 'dots' })).toBe('')
+    expect(refusal({ gridStyle: 'dashes' })).not.toContain('gridSize')
+    expect(refusal({ gridStyl: 'dots' })).toContain('Did you mean "gridStyle"?')
+  })
+
+  it('whatever the operation lays, the reader of a file keeps to the letter and says nothing of', () => {
+    for (const grid of [{ gridColor: '#3D6DFF', gridStyle: 'dots' }, { gridColor: ' #abc ', gridStyle: 'lines' }, { gridColor: '#000' }, { gridStyle: 'dots' }]) {
+      const set = after(blank(), grid)
+      const read = parseDocument(serializeDocument(set))
+      expect(read.warnings).toEqual([])
+      expect(gridOf(read.doc)).toEqual(gridOf(set))
+    }
+  })
+
+  it('the line "Settings:" of the outline says the two only where the drawing says them', () => {
+    expect(settingsLine(blank())).not.toContain('grid colour')
+    expect(settingsLine(blank())).not.toContain('grid style')
+    const set = after(blank(), { gridColor: '#3d6dff', gridStyle: 'dots' })
+    expect(settingsLine(set)).toContain(', grid colour #3d6dff, grid style dots')
+    expect(settingsLine(after(set, { gridColor: null }))).not.toContain('grid colour')
+    expect(settingsLine(after(set, { gridStyle: null }))).not.toContain('grid style')
+    expect(settingsLine(after(blank(), { gridStyle: 'lines' }))).toContain('grid style lines')
+  })
+
+  it('what changed says the colour and the style, and the way back to the usual grid', () => {
+    expect(said(blank(), { gridColor: '#3d6dff', gridStyle: 'dots' })).toEqual(['the grid colour is now #3d6dff', 'the grid is now drawn as dots'])
+    const set = after(blank(), { gridColor: '#3d6dff', gridStyle: 'dots' })
+    expect(said(set, { gridColor: null })).toEqual(['the grid is in its usual colour again'])
+    expect(said(set, { gridStyle: null })).toEqual(['the grid is now drawn as lines'])
+    expect(said(set, { gridColor: '#3d6dff', gridStyle: 'dots' })).toEqual([])
+  })
+})

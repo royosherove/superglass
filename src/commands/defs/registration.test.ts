@@ -414,6 +414,7 @@ const KEYS: Record<string, string[]> = {
   'edit.delete': ['Backspace', 'Delete'],
   'edit.text': ['Shift+Enter', 'F2'],
   'edit.drop': ['Enter', 'Shift+Enter', 'F2'],
+  'edit.amount': ['Enter'],
   'edit.name': ['Enter'],
   'edit.text.several': ['Shift+Enter', 'F2'],
   'edit.options': ['Enter'],
@@ -826,7 +827,7 @@ describe('default keys', () => {
       'Shift+ArrowDown': ['edit.homeLoop.point.nudgeBig.down', 'view.panPressed.shift', 'edit.nudgeBig.down'],
       // Enter drops the shape in the hand (a hidden command of its own); else, in the simple UI where a drawing is made, it
       // opens the name of the one selected thing in place (another); else it opens the options of what is selected.
-      Enter: ['run.stepForward.present', 'edit.drop', 'edit.name', 'edit.options', 'edit.options.several'],
+      Enter: ['run.stepForward.present', 'edit.drop', 'edit.amount', 'edit.name', 'edit.options', 'edit.options.several'],
       // Delete and Backspace remove the bend point in hand while there is one (it is the first that can run),
       // or the point of a picked loop in hand, and the selection otherwise; with nothing selected, the layer that
       // a click on its tab or its row has just put in hand (the hidden twin of `layer.delete`: ui/layers/keyTakes.ts).

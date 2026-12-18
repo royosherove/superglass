@@ -378,3 +378,26 @@ describe('captionWords: the caption on the stage, as a screen reader hears it', 
   })
 })
 
+
+describe('a picked band, bar or Sankey, read out', () => {
+  const SAID = '“Budget”: takes in $100, sends on $80. $20 goes no further.'
+  const bar = { selectedNodes: 1, selectionKey: 'Budget', shape: { name: 'Budget', kind: 'box', layer: 'Workflow' }, sankey: SAID }
+
+  it('says the words of the status line when it is picked, in the place of the sentence of a shape', () => {
+    expect(announcement(facts(), facts(bar))).toBe(SAID)
+    expect(announcement(facts(one), facts(bar))).toBe(SAID)
+  })
+
+  it('says them once a pick: not again while the pick stands, whatever its amounts become', () => {
+    expect(announcement(facts(bar), facts(bar))).toBeNull()
+    expect(announcement(facts(bar), facts({ ...bar, sankey: '“Budget”: takes in $100, sends on $100.' }))).toBeNull()
+  })
+
+  it('says a breakpoint on a picked bar as a sentence after them', () => {
+    expect(announcement(facts(), facts({ ...bar, breakpoints: 1 }))).toBe(`${SAID} Breakpoint set.`)
+  })
+
+  it('leaves a plain shape what it says today', () => {
+    expect(announcement(facts(), facts({ ...one, sankey: null }))).toBe('Decision model, diamond, layer Workflow, selected')
+  })
+})

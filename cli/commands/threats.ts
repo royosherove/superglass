@@ -13,11 +13,12 @@ export const threatsCommand: Command = {
   help: `Reads the diagram as a threat model and says what the drawing shows.
 
 First what was read: how many trust boundaries, shapes and flows, and the boundaries by their names. A trust
-boundary is a zone of the kind "Trust boundary" or "Boundary"; a zone of another kind is not read as one, so
-look at this line first.
+boundary is a zone of the kind "Trust boundary" or "Boundary", or a "Trust boundary line"; a zone of another
+kind is not read as one, so look at this line first.
 
-Then each flow that crosses a boundary: a connector with one end inside a boundary and the other outside it.
-The line names its two ends, the words on it, the boundaries it leaves and those it enters. 100 flows are
+Then each flow that crosses a boundary: a connector with one end inside a zone and the other outside it, or
+with its two ends on the two sides of a line. The line names its two ends, the words on it, the
+boundaries it leaves, those it enters and the boundary lines it goes across, in that order. 100 flows are
 listed at the most, and a count says how many more there are.
 
 Then what to look at, worth fixing first, then ideas: a flow that crosses a boundary and does not say how it

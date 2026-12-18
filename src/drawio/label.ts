@@ -1,4 +1,5 @@
-import { cleanText } from '../model/line'
+import { cleanText, oneLine } from '../model/line'
+import { DRAWIO_LIMITS } from './limits'
 
 /** What a reference in an HTML label is read as: the five of XML and the blank that does not break. */
 const REFERENCES: ReadonlyArray<readonly [name: string, read: string]> = [
@@ -17,6 +18,9 @@ const BLOCKS: ReadonlySet<string> = new Set(['p', 'div', 'li', 'ul', 'ol', 'h1',
 
 /** The cells of a table row, which stand side by side on its line. */
 const CELLS: ReadonlySet<string> = new Set(['td', 'th'])
+
+/** The tag of a table row. */
+const ROW = 'tr'
 
 /** The tags whose text is no word of the label. */
 const NOT_WORDS: ReadonlySet<string> = new Set(['script', 'style'])
@@ -49,6 +53,11 @@ function afterEndTag(html: string, name: string, from: number): number {
  */
 function linesOfWords() {
   const laid: string[] = []
+  let letters = 0
+  const lay = (text: string): void => {
+    laid.push(text)
+    letters += text.length
+  }
   let holdsWords = false
   let blankOwed = false
   let breaksOwed = 0
@@ -59,9 +68,9 @@ function linesOfWords() {
   return {
     words(text: string): void {
       if (text === '') return
-      if (holdsWords && blankOwed) laid.push(' ')
-      if (!holdsWords && laid.length > 0) laid.push('\n'.repeat(breaksOwed))
-      laid.push(text)
+      if (holdsWords && blankOwed) lay(' ')
+      if (!holdsWords && laid.length > 0) lay('\n'.repeat(breaksOwed))
+      lay(text)
       holdsWords = true
       blankOwed = false
       breaksOwed = 0
@@ -74,20 +83,41 @@ function linesOfWords() {
     blockEdge(): void {
       if (holdsWords) lineBreak()
     },
+    /** How many characters are laid. */
+    laid: (): number => letters,
     whole: (): string => laid.join(''),
   }
 }
+
+/** Where a cell of a table row begins in the words of a label: the row of the label that it is of, and how many characters were laid before it. */
+interface CellStart {
+  row: number
+  from: number
+}
+
+/**
+ * The words of a label as they were laid, before they are cleaned, and where the cells of its table rows begin in
+ * them: as many as are told apart, and one more of a label that has more.
+ */
+export interface TableRead {
+  words: string
+  starts: CellStart[]
+}
+
+export const newTable = (): TableRead => ({ words: '', starts: [] })
 
 /**
  * The words of an HTML label on the lines that it had. A block and a list item stand on a line of their own, the
  * cells of a table row side by side, a `br` and a line feed are a line break each. Every other tag is dropped
  * with its attributes; a script, a style and a comment are dropped with what stands in them, to the end of the
  * label where they have no end. A reference is read once (words that spell a tag after that stay words). One
- * pass: any other tag that never closes stays words, and is looked for no further.
+ * pass: any other tag that never closes stays words, and is looked for no further. `starts`: where each cell of a
+ * table row begins in those words is added to it, in the same pass.
  */
-export function wordsOfHtml(html: string): string {
+export function wordsOfHtml(html: string, starts?: CellStart[]): string {
   const lastClose = html.lastIndexOf('>')
   const lines = linesOfWords()
+  let row = 0
   let from = 0
   let at = 0
   /** Lays the words up to here and reads on from a later place. */
@@ -115,9 +145,13 @@ export function wordsOfHtml(html: string): string {
         readOnFrom(at < lastClose ? afterEndTag(html, name, html.indexOf('>', at) + 1) : html.length)
       } else if (at < lastClose && OPENS_A_TAG.test(html.charAt(at + 1))) {
         readOnFrom(html.indexOf('>', at) + 1)
+        if (!ends && name === ROW) row++
         if (BLOCKS.has(name)) lines.blockEdge()
         else if (!ends && name === 'br') lines.lineBreak()
-        else if (!ends && CELLS.has(name)) lines.blank()
+        else if (!ends && CELLS.has(name)) {
+          lines.blank()
+          if (starts && starts.length <= DRAWIO_LIMITS.tableCells) starts.push({ row, from: lines.laid() })
+        }
       } else at++
     } else if (mark === ' ' || mark === '\t') {
       readOnFrom(at + 1)
@@ -131,5 +165,30 @@ export function wordsOfHtml(html: string): string {
   return lines.whole()
 }
 
-/** A label as a diagram keeps it: the words of an HTML label or the value as it is, cleaned as every text of a diagram is. */
-export const labelOf = (value: string, html: boolean): string => cleanText(html ? wordsOfHtml(value) : value, 'label')
+/**
+ * A label as a diagram keeps it: the words of an HTML label or the value as it is, cleaned as every text of a
+ * diagram is. `table`: what the one pass over an HTML label says of its table rows is kept in it.
+ */
+export function labelOf(value: string, html: boolean, table?: TableRead): string {
+  const words = html ? wordsOfHtml(value, table?.starts) : value
+  if (table) table.words = words
+  return cleanText(words, 'label')
+}
+
+/**
+ * The words of the cells of the table rows of a label, a list for each row: each cell from where it begins up to
+ * the next, the last to the end of the label, cleaned as a label is and on one line. Words before the first cell
+ * are a row of their own. None of a label with no cell, and none of one with more cells than are told apart.
+ */
+export function rowsOf({ words, starts }: TableRead): string[][] {
+  if (starts.length === 0 || starts.length > DRAWIO_LIMITS.tableCells) return []
+  const piece = (from: number, to?: number): string => oneLine(labelOf(words.slice(from, to), false))
+  const before = piece(0, starts[0].from)
+  const rows: string[][] = before ? [[before]] : []
+  starts.forEach(({ row, from }, at) => {
+    const cell = piece(from, starts[at + 1]?.from)
+    if (at > 0 && starts[at - 1].row === row) rows[rows.length - 1].push(cell)
+    else rows.push([cell])
+  })
+  return rows
+}

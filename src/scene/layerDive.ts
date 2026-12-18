@@ -380,7 +380,7 @@ export function latchReveal(
 /** What `pinnedLayers` reads of the editor's state (a slice of `useUI`). */
 export interface PinState {
   selection: { nodeIds: readonly ID[]; edgeIds: readonly ID[] }
-  editing: { type: 'node' | 'edge' | 'loop'; id: ID } | null
+  editing: { type: 'node' | 'edge' | 'amount' | 'loop'; id: ID } | null
   gesture: string | null
   hoveredNodeId?: ID | null
   focusLayerIds: readonly ID[]
@@ -417,8 +417,9 @@ export function pinnedLayers(doc: ArchDocument, ui: PinState): Set<ID> {
   ui.selection.nodeIds.forEach(node)
   ui.selection.edgeIds.forEach(edge)
   if (ui.editing?.type === 'node') node(ui.editing.id)
-  else if (ui.editing?.type === 'edge') edge(ui.editing.id)
-  else if (ui.editing) loop(ui.editing.id)
+  else if (ui.editing?.type === 'loop') loop(ui.editing.id)
+  // The text of a connector and the amount of a band hold the layers of the connector's two ends.
+  else if (ui.editing) edge(ui.editing.id)
   for (const id of ui.focusLayerIds) out.add(id)
   if (ui.pinnedLayerId) out.add(ui.pinnedLayerId)
   // A gesture that moves the camera is not work on a layer.

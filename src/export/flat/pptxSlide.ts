@@ -145,12 +145,18 @@ export interface Frame {
   rotate: number
 }
 
+/** What a frame is counted from: the middle of a shape and its turn. */
+export type Seat = Pick<FlatShape, 'cx' | 'cy' | 'rotation'>
+
+/** The seat of what lies on the page and on no shape: its boxes are in the coordinates of the page, and nothing turns it. */
+export const ON_THE_PAGE: Seat = { cx: 0, cy: 0, rotation: 0 }
+
 /**
  * The slide frame of a box given in a shape's local coordinates. PowerPoint turns an object about the centre
  * of its own frame, so a part that is off the shape's centre has to be moved to where the shape's rotation
  * takes it, and then given the same rotation.
  */
-export function frameOf(shape: FlatShape, local: { minX: number; minY: number; maxX: number; maxY: number }, m: Mapping, extraRotation = 0): Frame {
+export function frameOf(shape: Seat, local: { minX: number; minY: number; maxX: number; maxY: number }, m: Mapping, extraRotation = 0): Frame {
   const width = local.maxX - local.minX
   const height = local.maxY - local.minY
   const centre = rotatePoint({ x: (local.minX + local.maxX) / 2, y: (local.minY + local.maxY) / 2 }, shape.rotation)

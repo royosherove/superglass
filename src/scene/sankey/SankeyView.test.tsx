@@ -10,13 +10,14 @@ import { inkFor } from '../../model/colors'
 import { createDocument, createEdge, swatch } from '../../model/defaults'
 import { sankeyOf, withSankey } from '../../model/sankey'
 import { bandStrengthOn } from '../../model/sankeyColours'
-import { SANKEY_ON_DARK, sankeyStyleOf } from '../../model/sankeyStyle'
+import { SANKEY_ON_DARK, SANKEY_PICTURE, sankeyStyleOf } from '../../model/sankeyStyle'
 import { budget, sankeyRecord, withSankeyOf, type Link } from '../../model/testing/sankeys'
 import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { EdgesView } from '../EdgesView'
 import { interaction } from '../interaction'
+import { setStageElement } from '../interaction/stage'
 import { noteDocumentChange, resetLiveChanges } from '../liveChanges'
 import { BAND_ROOM, gapsDrawn } from './bandArrays'
 import { barWords } from './labelPlace'
@@ -32,6 +33,10 @@ import { uneven } from './testing/thin'
 vi.mock('../nodes/NodeLabel', () => ({
   FlatText: ({ text, position }: { text: string; position: [number, number, number] }) => <group name={`words:${text}`} position={position} />,
 }))
+
+/** The band that the stage answers for the place of the pointer, and how often it was asked. */
+const under = vi.hoisted(() => ({ band: null as string | null, asked: 0 }))
+vi.mock('../interaction', async (original) => ({ ...(await original<typeof import('../interaction')>()), bandUnderPointer: () => (under.asked++, under.band) }))
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined
@@ -496,5 +501,135 @@ describe('the stage, asked which band lies under a press', () => {
     open(createDocument('Plain'))
     expect(told.mock.calls.map(([probe]) => (probe === null ? 'null' : typeof probe))).toEqual(['function', 'null'])
     told.mockRestore()
+  })
+})
+
+describe('pointing at a bar or a band of a Sankey', () => {
+  const FADED = SANKEY_PICTURE.fade.rest
+  /** How strongly each band of a mesh is drawn while something is pointed at: the fourth number of the colour of its first point. */
+  const strengths = (mesh: Mesh): number[] => Array.from({ length: mesh.userData.bands as number }, (_, room) => mesh.geometry.getAttribute('color').getW(room * BAND_ROOM.points))
+  /** The share by which the material of a mesh reads those numbers. */
+  const fadeOf = (mesh: Mesh): number => ((mesh.material as THREE.Material).userData.fade as { value: number }).value
+  const point = (nodeId: string | null) => act(() => useUI.getState().setHovered({ nodeId }))
+  const near = (wanted: number[]) => wanted.map((value) => expect.closeTo(value, 6))
+  /** The budget's bands in the order made, with what is up and down the flow from Rent left whole: the two incomes and the band to Rent. */
+  const BY_RENT = [1, 1, 1, FADED, FADED, FADED, FADED, FADED]
+
+  afterEach(() => {
+    act(() => useUI.setState({ hoveredNodeId: null, exporting: false }))
+    vi.unstubAllGlobals()
+  })
+
+  it('draws every band whole while nothing is pointed at', () => {
+    open(settledInto(budget()))
+    frame()
+    expect(strengths(bandsOf('sk1'))).toEqual(near([1, 1, 1, 1, 1, 1, 1, 1]))
+    expect(fadeOf(bandsOf('sk1'))).toBe(0)
+  })
+
+  it('fades every band that is not up or down the flow from the bar in one writing of the colours, and eases over the frames after with no buffer written', () => {
+    open(settledInto(budget()))
+    frame()
+    const mesh = bandsOf('sk1')
+    const [points, colours, corners] = versions(mesh)
+    point('Rent')
+    expect(strengths(mesh)).toEqual(near(BY_RENT))
+    expect(versions(mesh)).toEqual([points, colours + 1, corners])
+    frame()
+    expect(fadeOf(mesh)).toBeGreaterThan(0)
+    expect(fadeOf(mesh)).toBeLessThan(1)
+    for (let n = 0; n < 12; n++) frame()
+    expect(fadeOf(mesh)).toBe(1)
+    expect(versions(mesh)).toEqual([points, colours + 1, corners])
+  })
+
+  it('writes only the bands whose strength differs when the pointer goes from one bar to the next', () => {
+    open(settledInto(budget()))
+    point('Rent')
+    const mesh = bandsOf('sk1')
+    const written = mesh.userData.written as number
+    point('Food')
+    expect(mesh.userData.written).toBe(written + 2)
+    expect(strengths(mesh)).toEqual(near([1, 1, FADED, 1, FADED, FADED, FADED, FADED]))
+  })
+
+  it('ends when the pointer leaves: the share goes back to nought and no buffer is written', () => {
+    open(settledInto(budget()))
+    point('Rent')
+    for (let n = 0; n < 12; n++) frame()
+    const mesh = bandsOf('sk1')
+    const before = versions(mesh)
+    point(null)
+    frame()
+    expect(fadeOf(mesh)).toBeLessThan(1)
+    for (let n = 0; n < 12; n++) frame()
+    expect(fadeOf(mesh)).toBe(0)
+    expect(versions(mesh)).toEqual(before)
+  })
+
+  it('is there at the first frame for a person who asked for less motion, and gone at the first frame after', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    open(settledInto(budget()))
+    point('Rent')
+    frame()
+    expect(fadeOf(bandsOf('sk1'))).toBe(1)
+    point(null)
+    frame()
+    expect(fadeOf(bandsOf('sk1'))).toBe(0)
+  })
+
+  it('a shape that is no bar of the Sankey fades nothing, and nothing fades in a picture', () => {
+    open(settledInto(budget()))
+    const mesh = bandsOf('sk1')
+    const before = versions(mesh)
+    point('nobody')
+    act(() => useUI.setState({ exporting: true }))
+    point('Rent')
+    for (let n = 0; n < 3; n++) frame()
+    expect(versions(mesh)).toEqual(before)
+    expect(fadeOf(mesh)).toBe(0)
+  })
+
+  it('a picture taken while a bar is pointed at draws every band whole, with no frame between', () => {
+    open(settledInto(budget()))
+    point('Rent')
+    for (let n = 0; n < 12; n++) frame()
+    const mesh = bandsOf('sk1')
+    expect(fadeOf(mesh)).toBe(1)
+    act(() => useUI.setState({ exporting: true }))
+    expect(fadeOf(mesh)).toBe(0)
+    act(() => useUI.setState({ exporting: false }))
+    for (let n = 0; n < 12; n++) frame()
+    expect(fadeOf(mesh)).toBe(1)
+  })
+
+  it('fades by the band under the pointer: the stage is asked once however many moves come before a frame, and not while the pointer rests or is over a panel', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => frames.push(run))
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    const stage = document.body.appendChild(document.createElement('div'))
+    setStageElement(stage)
+    const moved = (over: Element) => over.dispatchEvent(new MouseEvent('pointermove', { bubbles: true }))
+    open(settledInto(budget()))
+    const mesh = bandsOf('sk1')
+    under.band = 'e-Budget-Rent'
+    under.asked = 0
+    for (let n = 0; n < 3; n++) moved(stage)
+    expect(frames).toHaveLength(1)
+    expect(under.asked).toBe(0)
+    act(() => frames.shift()!(0))
+    expect(under.asked).toBe(1)
+    expect(strengths(mesh)).toEqual(near(BY_RENT))
+    for (let n = 0; n < 12; n++) frame()
+    expect(fadeOf(mesh)).toBe(1)
+    expect(under.asked).toBe(1)
+    moved(document.body)
+    act(() => frames.shift()!(0))
+    expect(under.asked).toBe(1)
+    for (let n = 0; n < 12; n++) frame()
+    expect(fadeOf(mesh)).toBe(0)
+    under.band = null
+    setStageElement(null)
+    stage.remove()
   })
 })

@@ -1,10 +1,11 @@
-import { createServer } from 'node:http'
+import { createServer, maxHeaderSize } from 'node:http'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import type { AddressInfo, Socket } from 'node:net'
 import { afterAll, describe, expect, it } from 'vitest'
 import { headersSaying } from '../src/api/wire.mjs'
 import { TECH } from '../src/name.mjs'
 import { ArchClient, fileNameSent } from './client'
+import { EXIT, toCliError } from './errors'
 
 /**
  * The client beside a stand-in that answers as a server of today's technical word, or of an earlier one, would:
@@ -178,6 +179,35 @@ describe('the connection that a call goes out on', () => {
       })
       await expect(new ArchClient(address).list(), how).rejects.toMatchObject({ name: 'ServerUnreachable' })
       expect(requests, how).toBe(1)
+    }
+  })
+})
+
+describe('a call whose address is longer than a server reads', () => {
+  it('is not sent and is said as that, never as a server that does not answer', async () => {
+    let requests = 0
+    const address = await answering((_req, res) => {
+      requests += 1
+      res.writeHead(404, { 'Content-Type': 'application/json' }).end('{"error":"There is no diagram of that name."}')
+    })
+    const client = new ArchClient(address)
+    for (const letters of [maxHeaderSize + 1, 70_000, 1_000_000]) {
+      const refused = await client.get('a'.repeat(letters)).catch((error: unknown) => error)
+      expect(refused, String(letters)).toMatchObject({ name: 'AddressTooLong', status: 414 })
+      expect(toCliError(refused).exit, String(letters)).toBe(EXIT.refused)
+      expect((refused as Error).message, String(letters)).toBe(
+        `The address of this call is ${letters + '/api/diagrams/'.length} bytes long and a server reads ${maxHeaderSize} at the most: something that it names is too long. Nothing was sent to ${address}.`,
+      )
+    }
+    expect(requests).toBe(0)
+  })
+
+  it('an address that a server reads is sent, and one near the bound is answered by the server', async () => {
+    const address = await answering((_req, res) => res.writeHead(404, { 'Content-Type': 'application/json' }).end('{"error":"There is no diagram of that name."}'))
+    const client = new ArchClient(address)
+    await expect(client.get('a'.repeat(8000))).rejects.toMatchObject({ name: 'ServerError', message: 'There is no diagram of that name.' })
+    for (const letters of [maxHeaderSize - 600, maxHeaderSize - 200, maxHeaderSize - 20]) {
+      await expect(client.get('a'.repeat(letters)), String(letters)).rejects.toMatchObject({ name: 'ServerError' })
     }
   })
 })

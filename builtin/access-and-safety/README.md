@@ -8,17 +8,23 @@ stops it.
 **How the shapes go together.** Put a budget inside a zone: it limits what everything in that zone may spend. Calls to the network leave through the egress
 gateway, and the credential vault adds its secrets to them on the way out. For a sandbox, see Tools.
 
-- Pack `access-and-safety`: 8 shapes, all in the category Access and safety (`superglass catalogue --group "Access and safety"`).
-- In the app: the Library, under Access and safety.
+- Pack `access-and-safety`: 8 shapes, all in the category Access and safety (`superglass catalogue --group "Access and safety"`). `--group` lists a whole
+  category, from every pack.
+- In the simple UI: the button "Shape…", under Access and safety.
+- In the advanced UI: the Library, under Access and safety.
 - From a terminal: `superglass catalogue --pack access-and-safety` prints this page.
-- By id: `superglass add-shape <diagram> --concept access-policy`, or [the operation](../../docs/api.md#operations)
-  `{ "op": "addShape", "concept": "access-policy" }`.
-- What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
-- To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
-  [addShape](../../docs/api.md#addshape) for an operation.
+- To add a shape by its id: `superglass add-shape <diagram> --concept access-policy`. `<diagram>` is a diagram's id or name, or a file; `superglass new <name>`
+  makes one.
+- As an [operation](../../docs/api.md#operations) from a terminal: `echo '[{"op":"addShape","concept":"access-policy"}]' | superglass apply <diagram> -`.
+- With the MCP server: `get_catalogue` with `"pack": "access-and-safety"` answers this pack and `add_shapes` adds its shapes ([mcp.md](../../docs/mcp.md)).
+- What can be set on one: `--kind`, `--label`, `--layer`, `--at`, `--zone`, `--size`, `--fill`, `--id`, `--in` (`superglass add-shape --help` says each).
+- To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,
+  [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
-  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
+  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)). No shape of this pack starts work: add one that does, such as Trigger (`trigger`) of
+  the pack [Triggers](../triggers/README.md), and connect it to the shape that works first.
 - Packs with shapes of the same category: [Azure services](../azure/README.md), [Cloudflare services](../cloudflare/README.md).
+- A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

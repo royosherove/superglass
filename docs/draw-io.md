@@ -36,6 +36,11 @@ each page. Your draw.io file is not changed.
   or an OR node), a dashed frame with no fill as a Trust boundary, and a small text in the yellow, green or red
   of the draw.io shape library as a mark. A fill colour you chose yourself is kept. On any other page a circle
   stays a circle and a dashed frame stays a dashed zone, whatever its colour.
+- On a page that is read as a threat model, a rectangle with nothing on it but marks stays a rectangle. Each
+  mark stands just above or below it, at the corner where it was drawn, and is grouped with it, so the mark
+  moves with its shape. A legend table opens as one Legend with a chip and a text for each row, whether it
+  is drawn as a list of stacked rows or as an HTML table in one text. A legend has 30 rows at most: a longer
+  table opens as it does on any other page.
 - Where draw.io fills a label from the data of a shape or a connector, with a placeholder such as `%name%`,
   the label shows the value: the shape's own, or that of a group or a layer that it stands in and that the
   file writes before it. A placeholder that finds no value stays as written. A name that draw.io fills in by

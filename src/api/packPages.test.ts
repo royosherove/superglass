@@ -5,12 +5,14 @@ import { anchorsOf } from '../../scripts/name-guard.mjs'
 import { defaultShapeTheme, isOfficialArt, packArtIds, packArtwork, packPictureId, registerPackPictures, themeArtId } from '../art/registry'
 import { KEPT, picturesShownBy } from '../art/testing/setSizes'
 import { wearsPictureOf } from '../art/wears'
-import { CONCEPTS } from '../model/defaults'
+import { CONCEPTS, createDocument } from '../model/defaults'
 import type { ConceptSpec } from '../model/defaults'
 import { GOES_WITH } from '../model/goesWith'
 import { OWN_PICTURE, packFacts, setFacts, shapesShown } from '../model/packFacts'
 import type { PackFacts, SetFacts, ShapeFacts } from '../model/packFacts'
-import { asText, packForTools, packPage, packsList, setForTools, setPage, WRITES_THE_PAGES } from './packPage'
+import { factoryReport } from './factory'
+import { applyOps } from './ops'
+import { asText, packForTools, packPage, packsList, setForTools, setPage, STARTS_WORK, WRITES_THE_PAGES } from './packPage'
 
 /**
  * The page of every pack of shapes and of every icon set, builtin/<folder>/README.md, and the list of them in
@@ -39,6 +41,12 @@ function withList(page: string, list: string): string | undefined {
   const [, after, ...again] = rest?.split(END) ?? []
   return after === undefined || more.length + again.length > 0 ? undefined : `${before}${START}\n${list}\n${END}${after}`
 }
+
+/** A page with each item on one line. */
+const onOneLine = (page: string): string => page.replace(/\n {2,}(?!- )/g, ' ')
+
+/** What the item on a run goes on to say where a shape of the pack takes part and none starts work. */
+const NEEDS_A_START = 'No shape of this pack starts work: add one that does, such as Trigger (`trigger`) of the pack [Triggers](../triggers/README.md), and connect it to the shape that works first.'
 
 /** Where each link of a text leads, as the text writes it. */
 const linksOf = (text: string): string[] => [...text.matchAll(/\]\(([^)\s]+)\)/g)].map(([, to]) => to)
@@ -209,7 +217,7 @@ describe('what a page says of a pack, from the files that ship', () => {
     expect(page.match(/Category: [^.]+\./g)).toEqual(['Category: Extensions.'])
   })
 
-  it('says that a shape takes no part in a run where its file says so: on the page of one that is no zone, and with no line on how a diagram is run where the page had none', () => {
+  it('says that a shape takes no part in a run where its file says so: on the page of one that is no zone, with how a diagram is run, and with no line on a run on a page of zones alone', () => {
     expect(['open-factory-configuration', 'open-factory-scorer', 'open-factory-benchmark', 'sandbox', 'budget'].map((id) => shape(id).takesNoPart)).toEqual([true, true, true, true, true])
     expect(['open-factory-stage', 'open-factory-runner', 'agent', 'queue'].map((id) => shape(id).takesNoPart)).toEqual([false, false, false, false])
     const saying = (one: PackFacts): string[] => packPage(one).split('\n').filter((line) => line.includes('Takes no part when a diagram runs.'))
@@ -217,7 +225,10 @@ describe('what a page says of a pack, from the files that ship', () => {
     expect(packPage(pack('open-factory'))).toContain('\n  - Outline: rounded box. Takes no part when a diagram runs. Also found by: rubric.\n')
     const room: ShapeFacts = { ...shape('sandbox'), takesNoPart: true }
     expect(room.zone).toBe(true)
-    expect(packPage({ ...pack('c4'), shapes: [room, { ...shape('open-factory-scorer'), group: room.group }] })).not.toContain('To run a diagram')
+    expect(packPage({ ...pack('c4'), shapes: [room] })).not.toMatch(/To run a diagram|when a diagram runs/)
+    const withScorer = packPage({ ...pack('c4'), shapes: [room, { ...shape('open-factory-scorer'), group: room.group }] })
+    expect(withScorer).toContain('To run a diagram')
+    expect(withScorer).not.toContain(NEEDS_A_START)
   })
 
   it('says once that every shape takes no part in a run where each that is no zone says so, and names no zone of the pack apart: nobody expects a zone to work', () => {
@@ -227,13 +238,41 @@ describe('what a page says of a pack, from the files that ship', () => {
     expect(page).not.toContain('Takes no part when a diagram runs.')
   })
 
-  it('says how a diagram is run on the page of each pack that has a shape that starts work or ends in several ways, and on no other', () => {
-    const inARun = (one: PackFacts): boolean => one.shapes.some((each) => each.starts || each.outcomes.length > 0)
-    const says = PACKS.filter((one) => packPage(one).includes('\n- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`\n  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).\n'))
-    expect(says.map((one) => one.id)).toEqual(PACKS.filter(inARun).map((one) => one.id))
-    expect(says.map((one) => one.id)).toEqual(PACKS.filter((one) => packPage(one).replaceAll(/[Tt]akes no part when a diagram runs\./g, '').includes('when a diagram runs')).map((one) => one.id))
-    expect(says.map((one) => one.id)).toContain('triggers')
+  it('says how a diagram is run on the page of each pack that says what a shape does when a diagram runs, and on no other', () => {
+    const ofARun = (one: PackFacts): boolean => one.shapes.some((each) => each.starts || each.outcomes.length > 0 || (each.takesNoPart && !each.zone))
+    const says = PACKS.filter((one) => packPage(one).includes('\n- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`\n  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).'))
+    expect(says.map((one) => one.id)).toEqual(PACKS.filter(ofARun).map((one) => one.id))
+    expect(says.map((one) => one.id)).toEqual(PACKS.filter((one) => packPage(one).includes('when a diagram runs')).map((one) => one.id))
+    expect(says.map((one) => one.id)).toEqual(expect.arrayContaining(['triggers', 'programs', 'threat', 'tools']))
     expect(says.length).toBeLessThan(PACKS.length)
+  })
+
+  it('says what to add so that work starts on the page of each pack where a shape takes part in a run and none starts work: a drawing of such a pack has no start until the shape that the page names is connected to the shape that works first, which is a shape of the pack or one that calls it', () => {
+    const needs = (one: PackFacts): boolean => onOneLine(packPage(one)).includes('To run a diagram') && one.shapes.some((each) => !each.takesNoPart) && !one.shapes.some((each) => each.starts)
+    const says = PACKS.filter((one) => onOneLine(packPage(one)).includes(`#factories-and-scenarios)). ${NEEDS_A_START}\n`))
+    expect(says.map((one) => one.id)).toEqual(PACKS.filter(needs).map((one) => one.id))
+    expect(says.map((one) => one.id)).toEqual(expect.arrayContaining(['programs', 'tools']))
+    expect(PACKS.filter((one) => packPage(one).includes('No shape of this pack')).length).toBe(says.length)
+    expect(['threat', 'triggers'].filter((id) => says.includes(pack(id)))).toEqual([])
+    expect(shape(STARTS_WORK.shape.id)).toMatchObject({ name: STARTS_WORK.shape.name, starts: true })
+    expect(pack(STARTS_WORK.pack.id)).toMatchObject({ name: STARTS_WORK.pack.name, shapes: expect.arrayContaining([expect.objectContaining({ id: STARTS_WORK.shape.id })]) })
+    const noStart = (doc: ReturnType<typeof createDocument>): boolean => factoryReport(doc).problems.some((problem) => problem.code === 'noSource')
+    for (const one of says) {
+      const first = one.shapes.find((each) => !each.takesNoPart && !each.zone) as ShapeFacts
+      const alone = applyOps(createDocument('One shape'), [{ op: 'addShape', concept: first.id, id: 'first' }]).doc
+      const start = { op: 'addShape', concept: STARTS_WORK.shape.id, id: 'start' }
+      const toItself = applyOps(alone, [start, { op: 'connect', from: 'start', to: 'first' }]).doc
+      const toItsCaller = applyOps(alone, [start, { op: 'addShape', concept: 'orchestrator', id: 'caller' }, { op: 'connect', from: 'start', to: 'caller' }, { op: 'connect', from: 'caller', to: 'first' }]).doc
+      expect([noStart(alone), noStart(toItself) && noStart(toItsCaller)], one.id).toEqual([true, false])
+    }
+  })
+
+  it('counts the shapes of a pack on its page from the files of its folder', () => {
+    for (const one of PACKS) {
+      const files = readdirSync(resolve(BUILTIN, one.id, 'shapes')).filter((file) => file.endsWith('.json')).length
+      const said = readFileSync(resolve(BUILTIN, one.id, 'README.md'), 'utf8').match(/^- Pack `[^`]+`: (\d+) shapes?,/m)?.[1]
+      expect([one.id, said], one.id).toEqual([one.id, String(files)])
+    }
   })
 })
 
@@ -345,15 +384,21 @@ describe('a page, whatever pack it is of', () => {
 
 Two shapes to try a pack with.
 
-- Pack \`hello\`: 2 shapes, in the categories Agents (\`superglass catalogue --group Agents\`) and Tools (\`--group Tools\`).
-- In the app: the Library, under Hello pack.
+- Pack \`hello\`: 2 shapes, in the categories Agents (\`superglass catalogue --group Agents\`) and Tools (\`--group Tools\`). \`--group\` lists a whole category, from
+  every pack.
+- In the simple UI: the button "Shape…", under Hello pack.
+- In the advanced UI: the Library, under Hello pack.
 - From a terminal: \`superglass catalogue --pack hello\` prints this page.
-- By id: \`superglass add-shape <diagram> --concept planner\`, or [the operation](../../docs/api.md#operations) \`{ "op": "addShape", "concept": "planner" }\`.
-- What can be set on one: \`superglass add-shape --help\` (label, layer, place, zone, size, colour).
-- To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
-  [addShape](../../docs/api.md#addshape) for an operation.
+- To add a shape by its id: \`superglass add-shape <diagram> --concept planner\`. \`<diagram>\` is a diagram's id or name, or a file; \`superglass new <name>\` makes
+  one.
+- As an [operation](../../docs/api.md#operations) from a terminal: \`echo '[{"op":"addShape","concept":"planner"}]' | superglass apply <diagram> -\`.
+- With the MCP server: \`get_catalogue\` with \`"pack": "hello"\` answers this pack and \`add_shapes\` adds its shapes ([mcp.md](../../docs/mcp.md)).
+- What can be set on one: \`--kind\`, \`--label\`, \`--layer\`, \`--at\`, \`--zone\`, \`--size\`, \`--fill\`, \`--id\`, \`--in\` (\`superglass add-shape --help\` says each).
+- To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,
+  [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - To run a diagram, which sends simulated work through its shapes: \`superglass run <diagram>\`
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
+- A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes
@@ -473,10 +518,13 @@ Two shapes to try a pack with.
     expect(half.match(/Category:/g)).toHaveLength(4)
   })
 
-  it('says how a diagram is run where a shape says what it does when a diagram runs, and not on a page with no such shape', () => {
+  it('says how a diagram is run where a shape says what it does when a diagram runs, with what to add where a shape takes part and none starts work, and not on a page with no such shape', () => {
     const idle = { ...planner, starts: false }
     expect(packPage({ ...hello, shapes: [idle], groups: ['Agents'] })).not.toMatch(/To run a diagram|when a diagram runs/)
-    expect(packPage({ ...hello, shapes: [idle, room] })).toContain('for an operation.\n- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`\n  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).\n- All packs:')
+    const run = 'for an operation.\n- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>` ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).'
+    expect(onOneLine(packPage({ ...hello, shapes: [idle, room] }))).toContain(`${run} ${NEEDS_A_START}\n- A pack of your own:`)
+    expect(onOneLine(packPage(hello))).toContain(`${run}\n- A pack of your own:`)
+    expect(onOneLine(packPage({ ...hello, shapes: [{ ...idle, takesNoPart: true }], groups: ['Agents'] }))).toContain(`${run}\n- A pack of your own:`)
   })
 
   it('says how work ends once where the shapes that share it end the same ways, and at a shape that ends otherwise', () => {
@@ -538,7 +586,7 @@ shape's size can change with its picture: run \`superglass check <diagram>\` aft
 
 - How to read its pictures: [GRAMMAR.md](GRAMMAR.md).
 - Its id is \`chalk\`. A new diagram starts with another set, [Icon tiles](../tiles/README.md).
-- In the app: the Library, "Icon set".
+- In the app: "More", then "Icon set" in the simple UI; the Library, "Icon set" in the advanced UI.
 - From a terminal: \`superglass catalogue --theme chalk\` lists every shape at the size this set draws it.
 - To switch a diagram to it: \`echo '[{"op":"setSettings","shapeTheme":"chalk"}]' | superglass apply <diagram> -\` ([setSettings](../../docs/api.md#setsettings)).
 
@@ -586,13 +634,17 @@ One shape to try a pack with.
 
 When to use it. When a drawing needs a plan.
 
-- Pack \`hello\`: 1 shape, in the category Agents (\`superglass catalogue --group Agents\`).
-- In the app: the Library, under Hello pack.
-- By id: \`superglass add-shape <diagram> --concept planner\`, or the operation [docs/api.md#operations] \`{ "op": "addShape", "concept": "planner" }\`.
-- What can be set on one: \`superglass add-shape --help\` (label, layer, place, zone, size, colour).
-- To join two shapes or put one inside a zone: Drawing [docs/cli.md#drawing] for the command line, connect [docs/api.md#connect] and addShape [docs/api.md#addshape] for an operation.
+- Pack \`hello\`: 1 shape, in the category Agents (\`superglass catalogue --group Agents\`). \`--group\` lists a whole category, from every pack.
+- In the simple UI: the button "Shape…", under Hello pack.
+- In the advanced UI: the Library, under Hello pack.
+- To add a shape by its id: \`superglass add-shape <diagram> --concept planner\`. \`<diagram>\` is a diagram's id or name, or a file; \`superglass new <name>\` makes one.
+- As an operation [docs/api.md#operations] from a terminal: \`echo '[{"op":"addShape","concept":"planner"}]' | superglass apply <diagram> -\`.
+- With the MCP server: \`get_catalogue\` with \`"pack": "hello"\` answers this pack and \`add_shapes\` adds its shapes (mcp.md [docs/mcp.md]).
+- What can be set on one: \`--kind\`, \`--label\`, \`--layer\`, \`--at\`, \`--zone\`, \`--size\`, \`--fill\`, \`--id\`, \`--in\` (\`superglass add-shape --help\` says each).
+- To join two shapes or put one inside a zone, a shape that holds other shapes: Drawing [docs/cli.md#drawing] for the command line, connect [docs/api.md#connect] and addShape [docs/api.md#addshape] for an operation.
 - To run a diagram, which sends simulated work through its shapes: \`superglass run <diagram>\` (Factories and scenarios [docs/cli.md#factories-and-scenarios]).
 - Packs with shapes of the same category: Agents (\`agents\`).
+- A pack of your own: Packs [docs/api.md#packs].
 - All packs: \`superglass catalogue --packs\`.
 
 Shapes
@@ -607,7 +659,9 @@ Files in square brackets, and paths that begin builtin/, are in the Superglass f
     const typed = "node '/opt/my $& tools/cli/bin.js'"
     const page = asText(packPage({ ...hello, about: 'One shape to try superglass with.' }), 'hello', typed)
     expect(page).toContain(`(\`${typed} catalogue --group Agents\`)`)
-    expect(page).toContain(`- By id: \`${typed} add-shape <diagram> --concept planner\`, or the operation`)
+    expect(page).toContain(`- To add a shape by its id: \`${typed} add-shape <diagram> --concept planner\`. \`<diagram>\` is a diagram's id or name, or a file; \`${typed} new <name>\` makes one.`)
+    expect(page).toContain(`| ${typed} apply <diagram> -\`.`)
+    expect(page).toContain(`(\`${typed} add-shape --help\` says each)`)
     expect(page).toContain(`- All packs: \`${typed} catalogue --packs\`.`)
     expect(page).toContain('\n\nOne shape to try superglass with.\n\n')
     expect(page.replaceAll(typed, 'superglass')).toBe(asText(packPage({ ...hello, about: 'One shape to try superglass with.' }), 'hello', 'superglass'))

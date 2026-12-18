@@ -7,15 +7,20 @@ What an agent is given so it can do more: skills, plugins, tools, hooks, standin
 **How the shapes go together.** A plugin bundles skills, tools and settings. Skills are kept in the skill registry. Where there is a tool gateway, every call to
 a tool or an MCP server goes through it. A hook runs by itself at set points. Rules and steering always apply.
 
-- Pack `extensions`: 9 shapes, all in the category Extensions (`superglass catalogue --group Extensions`).
-- In the app: the Library, under Extensions.
+- Pack `extensions`: 9 shapes, all in the category Extensions (`superglass catalogue --group Extensions`). `--group` lists a whole category, from every pack.
+- In the simple UI: the button "Shape…", under Extensions.
+- In the advanced UI: the Library, under Extensions.
 - From a terminal: `superglass catalogue --pack extensions` prints this page.
-- By id: `superglass add-shape <diagram> --concept skill`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "skill" }`.
-- What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
-- To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
-  [addShape](../../docs/api.md#addshape) for an operation.
+- To add a shape by its id: `superglass add-shape <diagram> --concept skill`. `<diagram>` is a diagram's id or name, or a file; `superglass new <name>` makes
+  one.
+- As an [operation](../../docs/api.md#operations) from a terminal: `echo '[{"op":"addShape","concept":"skill"}]' | superglass apply <diagram> -`.
+- With the MCP server: `get_catalogue` with `"pack": "extensions"` answers this pack and `add_shapes` adds its shapes ([mcp.md](../../docs/mcp.md)).
+- What can be set on one: `--kind`, `--label`, `--layer`, `--at`, `--zone`, `--size`, `--fill`, `--id`, `--in` (`superglass add-shape --help` says each).
+- To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,
+  [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - A Tool gateway here usually goes with: Tools (`mcp-server`).
 - Packs with shapes of the same category: [Kiro](../kiro/README.md), [Strands](../strands/README.md).
+- A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

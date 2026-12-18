@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
-import { TELL_BYTES } from '../../src/drop/tell'
-import { largestOf, notMadeSays, readByRow, readsSaid, roadOf, tooLargeSays } from '../../src/import/door'
+import { LISTS, TELL_BYTES } from '../../src/drop/tell'
+import { heldUnread, largestOf, notMadeSays, readByRow, readsSaid, roadOf, tooLargeSays } from '../../src/import/door'
 import type { ImportFormat } from '../../src/import/format'
 import type { Parsed } from '../args'
 import type { Context } from '../command'
@@ -45,7 +45,7 @@ async function firstBytes(file: string, most: number): Promise<Uint8Array> {
  */
 export async function readFileOf(ctx: Context, args: Parsed, written: string): Promise<DrawioFileRead> {
   const typed = await fileToConvert(ctx, args, written, FROM)
-  const { file, name, said } = typed
+  const { file, name, real, said } = typed
   const tooLarge = (row: ImportFormat, bytes: number): string => tooLargeSays(row, { name: said, bytes })
   const within = (row: ImportFormat): Promise<Buffer> =>
     bytesOf(file, { most: row.fileBytes, what: 'a file', tooLargeFor: 'to open as a diagram', tooLarge: (bytes) => tooLarge(row, bytes ?? row.fileBytes + 1), pipeWithin: ctx.io.pipeWithin ?? PIPE_WITHIN })
@@ -53,11 +53,12 @@ export async function readFileOf(ctx: Context, args: Parsed, written: string): P
   const largest = largestOf()
   const found = await stat(file).catch(() => null)
   const size = found?.isFile() ? found.size : null
-  if (size !== null && size > largest.fileBytes) throw new CliError(tooLarge(largest, size), EXIT.refused)
+  // A file that is held unread by its name, or by the real one of a link, is not refused by its size: its head is read.
+  if (size !== null && size > largest.fileBytes && !heldUnread([name, real])) throw new CliError(tooLarge(largest, size), EXIT.refused)
   // Whatever is no plain file is read once: a pipe as it is written, and anything else is refused in the sentence of every file that is read.
   const came = size === null ? await within(largest) : undefined
   const head = came ?? (await firstBytes(file, TELL_BYTES).catch(() => within(largest)))
-  const road = roadOf(head, size ?? head.length, name)
+  const road = roadOf(head, size ?? head.length, name, LISTS, real)
   if (road.to !== 'reader') throw new CliError(notMadeSays(road, { name: said, bytes: size ?? head.length }), EXIT.refused)
   const { format } = road
   const bytes = came ?? (await within(format))

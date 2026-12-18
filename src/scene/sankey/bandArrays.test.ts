@@ -1,13 +1,16 @@
+import { Color as Paint } from 'three'
 import { describe, expect, it } from 'vitest'
-import { bandBetween, bandMiddle, bandOutline } from '../../geometry/sankeyBand'
+import { bandBetween, bandMiddle, bandOutline, bandPieces } from '../../geometry/sankeyBand'
 import { sankeyLaid } from '../../geometry/sankeyLaid'
 import { chain, settledInto } from '../../geometry/testing/sankeys'
+import { applyLook } from '../../look/palette'
 import { nodeBaseY } from '../../model/geometry'
+import { sankeyColours } from '../../model/sankeyColours'
 import { SANKEY_PICTURE } from '../../model/sankeyStyle'
-import { createDocument } from '../../model/defaults'
+import { createDocument, swatch } from '../../model/defaults'
 import { budget, sankeyRecord, withSankeyOf, type Link } from '../../model/testing/sankeys'
 import type { ArchDocument, ID } from '../../model/types'
-import { BAND_ROOM, bandArrays, bandsDrawn, gapsDrawn, paintOrder, type BandDrawn, type GapDrawn } from './bandArrays'
+import { BAND_ROOM, bandArrays, bandsDrawn, bandsLit, gapsDrawn, paintOrder, type BandArrays, type BandDrawn, type GapDrawn } from './bandArrays'
 import { uneven } from './testing/thin'
 
 /** The budget that the layout was checked against by hand, its bars and bands where the layout puts them. */
@@ -26,6 +29,12 @@ const painted = (corners: Uint32Array): number[] => Array.from({ length: corners
 
 const near = (said: number[], wanted: number[]) => said.forEach((value, at) => expect(value).toBeCloseTo(wanted[at], 2))
 
+/** A drawing with these fills in its bars. */
+function filled(doc: ArchDocument, fills: Record<ID, string>): ArchDocument {
+  const bars = Object.entries(fills).map(([id, fill]) => [id, { ...doc.nodes[id], style: { ...doc.nodes[id].style, fill } }])
+  return { ...doc, nodes: { ...doc.nodes, ...Object.fromEntries(bars) } }
+}
+
 describe('the room of a band in the mesh', () => {
   it('is 48 pieces for every band: 98 points and 288 corners', () => {
     expect(BAND_ROOM).toEqual({ pieces: SANKEY_PICTURE.mesh.most, points: 98, corners: 288 })
@@ -37,7 +46,7 @@ describe('the room of a band in the mesh', () => {
     expect(bands.map((band) => band.id)).toEqual(Object.keys(doc.edges))
     const { arrays } = bandArrays(bands)
     expect(arrays.points).toHaveLength(8 * BAND_ROOM.points * 3)
-    expect(arrays.colours).toHaveLength(8 * BAND_ROOM.points * 3)
+    expect(arrays.colours).toHaveLength(8 * BAND_ROOM.points * 4)
     expect(arrays.corners).toHaveLength(8 * BAND_ROOM.corners)
   })
 
@@ -124,13 +133,13 @@ describe('what is written', () => {
     expect(again).toMatchObject({ rooms: 0, points: false, colours: false, corners: false })
   })
 
-  it('a bar that changes its fill writes the colours of the bands that leave it and nothing else', () => {
+  it('a bar that changes its fill writes the colours of the bands that leave it or reach it and nothing else', () => {
     const doc = settledBudget()
     const first = bandArrays(bandsDrawn(doc, 'sk1'))
-    const other = doc.nodes.Other
-    const recoloured = { ...doc, nodes: { ...doc.nodes, Other: { ...other, style: { ...other.style, fill: '#22aa66' } } } }
-    const again = bandArrays(bandsDrawn(recoloured, 'sk1'), first.arrays)
+    const again = bandArrays(bandsDrawn(filled(doc, { Other: '#22aa66' }), 'sk1'), first.arrays)
     expect(again).toMatchObject({ rooms: 1, points: false, colours: true, corners: false })
+    const reached = bandArrays(bandsDrawn(filled(doc, { Other: '#22aa66', Rent: '#aa2266' }), 'sk1'), first.arrays)
+    expect(reached).toMatchObject({ rooms: 1, points: false, colours: true, corners: false })
   })
 
   it('a bar that stands higher writes the points of its bands and nothing else', () => {
@@ -312,5 +321,141 @@ describe('a Sankey that lies level is the flat glass', () => {
 
   it('has no gap where the drawing has no such Sankey', () => {
     expect(gapsDrawn(settledBudget(), 'sk9')).toEqual([])
+  })
+})
+
+describe('the colour of a band turns along its way', () => {
+  const RED = '#d6453d'
+  const BLUE = '#3d6fd6'
+
+  /** The colour that a band wears at a bar, as the card counts it. */
+  const wornAt = (doc: ArchDocument, bar: ID): number[] =>
+    new Paint(sankeyColours({ theme: 'drawing', style: 'ribbons', fill: doc.nodes[bar].style.fill, canvas: doc.settings.background }).band).toArray()
+
+  /** The colour between those of two bars, at a share of the way from the first to the second. */
+  const between = (from: number[], to: number[], share: number): number[] => from.map((value, at) => value + (to[at] - value) * share)
+
+  /** The colours of the two points of each cut of a band's room in a gap. */
+  function coloursIn(gap: GapDrawn, id: ID): number[][] {
+    const room = roomOf(gap.bands, id)
+    const { colours } = bandArrays(gap.bands, undefined, gap.at).arrays
+    return Array.from({ length: BAND_ROOM.points }, (_, nth) => [...colours.subarray((room * BAND_ROOM.points + nth) * 4, (room * BAND_ROOM.points + nth) * 4 + 3)])
+  }
+
+  const nearColour = (said: number[], wanted: number[]) => said.forEach((value, at) => expect(value).toBeCloseTo(wanted[at], 5))
+
+  it('starts in the colour of the bar it leaves and ends in the colour of the bar it reaches, even between, the same on both edges', () => {
+    const doc = filled(settledBudget(), { Salary: RED, Budget: BLUE })
+    const [gap] = gapsDrawn(doc, 'sk1')
+    const band = gap.bands[roomOf(gap.bands, 'e-Salary-Budget')]
+    const pieces = bandPieces(bandBetween(band.ends!.from, band.ends!.to, band.width).middle.length)
+    const [leaves, reaches] = [wornAt(doc, 'Salary'), wornAt(doc, 'Budget')]
+    expect(leaves).not.toEqual(reaches)
+    const worn = coloursIn(gap, 'e-Salary-Budget')
+    for (let cut = 0; cut <= BAND_ROOM.pieces; cut++) {
+      const wanted = between(leaves, reaches, Math.min(cut, pieces) / pieces)
+      nearColour(worn[cut * 2], wanted)
+      nearColour(worn[cut * 2 + 1], wanted)
+    }
+  })
+
+  it('a band over a column of a staircase turns by the share of its way, so its parts meet in one colour', () => {
+    const doc = filled(stairs(PASSING), { a: RED, c: BLUE })
+    const [first, second] = gapsDrawn(doc, 'sk1')
+    const [before, after] = [coloursIn(first, 'e-a-c'), coloursIn(second, 'e-a-c')]
+    const [leaves, reaches] = [wornAt(doc, 'a'), wornAt(doc, 'c')]
+    nearColour(before[0], leaves)
+    nearColour(after[BAND_ROOM.points - 1], reaches)
+    const meets = between(leaves, reaches, first.bands[1].part!.to)
+    nearColour(before[BAND_ROOM.points - 1], meets)
+    nearColour(after[0], meets)
+    expect(first.bands[1].part!.to).toBeGreaterThan(0.2)
+    expect(first.bands[1].part!.to).toBeLessThan(0.8)
+  })
+
+  it('a band that goes back turns along its own length: from the bar it leaves, in the last column, to the bar it reaches, in the first', () => {
+    const doc = filled(stairs(RING), { c: RED, a: BLUE })
+    const [first, second] = gapsDrawn(doc, 'sk1')
+    nearColour(coloursIn(second, 'e-c-a')[0], wornAt(doc, 'c'))
+    nearColour(coloursIn(first, 'e-c-a')[BAND_ROOM.points - 1], wornAt(doc, 'a'))
+    const level = filled(settledInto(withSankeyOf(createDocument('Ring'), RING)), { c: RED, a: BLUE })
+    const [whole] = gapsDrawn(level, 'sk1')
+    const band = whole.bands[roomOf(whole.bands, 'e-c-a')]
+    const pieces = bandPieces(bandBetween(band.ends!.from, band.ends!.to, band.width).middle.length)
+    const half = Math.floor(pieces / 2)
+    nearColour(coloursIn(whole, 'e-c-a')[half * 2], between(wornAt(level, 'c'), wornAt(level, 'a'), half / pieces))
+  })
+})
+
+describe('a band under a look of the whole drawing', () => {
+  /** Two colours of the app's own: a look stores another fill in a bar that wears one. */
+  const RED = swatch('red')
+  const BLUE = swatch('blue')
+
+  /** A drawing turned to Neon, with the record of the look in its settings as the store keeps it. */
+  function underNeon(doc: ArchDocument): ArchDocument {
+    const turned = applyLook(doc, 'neon').doc
+    return { ...turned, settings: { ...turned.settings, palette: 'neon' } }
+  }
+
+  it('wears the hues of its bars as they were drawn, not the fills that the look stores in them', () => {
+    const neon = underNeon(filled(settledBudget(), { Salary: RED, Budget: BLUE }))
+    expect(neon.nodes.Salary.style.fill).not.toBe(RED)
+    const canvas = neon.settings.background
+    const worn = (fill: string) => sankeyColours({ theme: 'drawing', style: 'ribbons', fill, canvas }).band
+    const band = bandsDrawn(neon, 'sk1').find((one) => one.id === 'e-Salary-Budget')!
+    expect(band.colour).toEqual({ from: worn(RED), to: worn(BLUE) })
+    expect(worn(RED)).not.toBe(worn(neon.nodes.Salary.style.fill))
+  })
+
+  it('is drawn anew when a bar under the look is given another hue', () => {
+    const first = bandArrays(bandsDrawn(underNeon(filled(settledBudget(), { Salary: RED })), 'sk1'))
+    const again = bandArrays(bandsDrawn(underNeon(filled(settledBudget(), { Salary: BLUE })), 'sk1'), first.arrays)
+    expect(again).toMatchObject({ rooms: 1, points: false, colours: true, corners: false })
+  })
+})
+
+describe('how strongly a band is drawn while something is pointed at', () => {
+  /** The fourth number of the colour of each point of a room. */
+  const strengths = (arrays: BandArrays, room: number): number[] => Array.from({ length: BAND_ROOM.points }, (_, nth) => arrays.colours[(room * BAND_ROOM.points + nth) * 4 + 3])
+  /** The three numbers of the hue of every point. */
+  const hues = (arrays: BandArrays): number[] => [...arrays.colours].filter((_, at) => at % 4 !== 3)
+  const all = (strength: number) => Array.from({ length: BAND_ROOM.points }, () => expect.closeTo(strength, 6))
+
+  it('is whole for every band that is written first', () => {
+    const { arrays } = bandArrays(bandsDrawn(settledBudget(), 'sk1'))
+    for (let room = 0; room < 8; room++) expect(strengths(arrays, room)).toEqual(all(1))
+  })
+
+  it('stays whole for the bands of the reach and is the faded share for every other; no hue is touched', () => {
+    const bands = bandsDrawn(settledBudget(), 'sk1')
+    const { arrays } = bandArrays(bands)
+    const before = hues(arrays)
+    expect(bandsLit(arrays, bands, new Set(['e-Salary-Budget', 'e-Budget-Rent']))).toBe(6)
+    bands.forEach((band, room) => expect(strengths(arrays, room)).toEqual(all(['e-Salary-Budget', 'e-Budget-Rent'].includes(band.id) ? 1 : SANKEY_PICTURE.fade.rest)))
+    expect(hues(arrays)).toEqual(before)
+  })
+
+  it('writes only the bands whose strength differs, and nothing where nothing is pointed at', () => {
+    const bands = bandsDrawn(settledBudget(), 'sk1')
+    const { arrays } = bandArrays(bands)
+    expect(bandsLit(arrays, bands, null)).toBe(0)
+    expect(bandsLit(arrays, bands, new Set(['e-Salary-Budget']))).toBe(7)
+    expect(bandsLit(arrays, bands, new Set(['e-Salary-Budget']))).toBe(0)
+    expect(bandsLit(arrays, bands, new Set(['e-Salary-Budget', 'e-Other-Budget']))).toBe(1)
+    const left = [...arrays.colours]
+    expect(bandsLit(arrays, bands, null)).toBe(0)
+    expect([...arrays.colours]).toEqual(left)
+  })
+
+  it('is kept by a band whose colours are written anew', () => {
+    const doc = settledBudget()
+    const bands = bandsDrawn(doc, 'sk1')
+    const { arrays } = bandArrays(bands)
+    bandsLit(arrays, bands, new Set(['e-Salary-Budget']))
+    const again = bandArrays(bandsDrawn(filled(doc, { Other: '#22aa66' }), 'sk1'), arrays)
+    expect(again).toMatchObject({ rooms: 1, colours: true })
+    expect(strengths(arrays, roomOf(bands, 'e-Other-Budget'))).toEqual(all(SANKEY_PICTURE.fade.rest))
+    expect(strengths(arrays, roomOf(bands, 'e-Salary-Budget'))).toEqual(all(1))
   })
 })

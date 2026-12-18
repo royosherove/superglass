@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { luminance } from '../../../model/colors'
 import { BACKGROUNDS, LAYER_COLORS } from '../../../model/defaults'
-import { ACTIVE, ACTIVE_BEFORE, GRID_CONTRAST_FLOOR, gridColors, gridStyleOf, INACTIVE, OUTLINE, sheetColors } from './palette'
+import type { Color } from '../../../model/types'
+import { ACTIVE, ACTIVE_BEFORE, GRID_CONTRAST_FLOOR, gridColors, gridColourReads, INACTIVE, OUTLINE, sheetColors } from './palette'
 
 /** WCAG contrast ratio of two colours. */
 function contrast(a: string, b: string): number {
@@ -214,7 +215,29 @@ describe('the colours of the grid', () => {
     for (const canvas of ['#000000', '#ffffff', '#000', '#fff']) expect(gridColors(canvas, canvas)).toEqual(gridColors(canvas))
   })
 
-  it('the style drawn is the word of the drawing where it is lines or dots, and lines for any other word and for none', () => {
-    expect(['dots', 'lines', undefined, 'hatch', 'DOTS', 'constructor'].map(gridStyleOf)).toEqual(['dots', 'lines', 'lines', 'lines', 'lines', 'lines'])
+  it.each([
+    ['null', null],
+    ['a number', 7],
+    ['an object', { trim: 'no' }],
+    ['a list', ['#3d6dff']],
+    ['the name of a colour', 'red'],
+    ['an empty text', ''],
+    ['four digits', '#abcd'],
+    ['eight digits', '#3d6dff80'],
+    ['digits without their hash', '3d6dff'],
+  ])('a value that is no hex colour (%s) draws the usual grid on every canvas', (_, value) => {
+    for (const canvas of [DARK, LIGHT, '#808080']) expect(gridColors(canvas, value as Color)).toEqual(gridColors(canvas))
+  })
+
+  it('a colour reads on a canvas exactly where the grid is drawn in it', () => {
+    for (const canvas of [DARK, LIGHT]) {
+      for (const own of [DARK, LIGHT, '#3d6dff', '#808080', 'red', null, undefined]) {
+        expect(gridColourReads(canvas, own), `${own} on ${canvas}`).toBe(gridColors(canvas, own as Color).major === 1)
+      }
+    }
+  })
+
+  it('a hex colour with blanks around it is drawn without them', () => {
+    expect(gridColors(LIGHT, ' #36f\t')).toEqual(gridColors(LIGHT, '#36f'))
   })
 })

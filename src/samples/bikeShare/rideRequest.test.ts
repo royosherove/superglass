@@ -118,8 +118,24 @@ describe('a ride request, hop by hop', () => {
     ])
   })
 
-  it('gives the list of a threat model its ten flows; a boundary drawn as a line is not among the boundaries that the list reads', () => {
-    expect(threatCheckLines(checkThreatModel(doc()))).toEqual(['Read from the drawing: no trust boundary, 10 shapes, 10 flows. No flow crosses a boundary.', 'No zone of the drawing was read as a trust boundary.', 'Nothing to look at.', 'Read from the drawing. It says nothing about the system as built.'])
+  it('gives the list of a threat model its four boundary lines and the eight flows that cross one: each hop over a line both ways, and the two that do not say how they are kept safe', () => {
+    expect(threatCheckLines(checkThreatModel(doc()))).toEqual([
+      'Read from the drawing: 4 trust boundaries, 6 shapes, 10 flows. 8 flows cross a boundary.',
+      'Read as trust boundaries: "Internet edge", "Service network", "Data tier" and "Provider edge".',
+      'Flows that cross a boundary',
+      '- "Rider\'s app" to "Gateway" says "HTTPS request unlock bike 12, session token": across "Internet edge".',
+      '- "Gateway" to "Rider\'s app" says "HTTPS response unlock code or refusal": across "Internet edge".',
+      '- "Gateway" to "Rentals" says "call start ride (rider, bike)": across "Service network".',
+      '- "Rentals" to "Gateway" says "reply ride, unlock code": across "Service network".',
+      '- "Rentals" to "Rentals data" says "SQL insert ride, read rider": across "Data tier".',
+      '- "Rentals data" to "Rentals" says "rows rider, open rides": across "Data tier".',
+      '- "Payments" to "Payment provider" says "HTTPS request card token, amount": across "Provider edge".',
+      '- "Payment provider" to "Payments" says "HTTPS response result": across "Provider edge".',
+      'Ideas',
+      '- Protection not said: 2 flows cross "Service network" and say what is sent, not how it is kept safe.',
+      '- Protection not said: 2 flows cross "Data tier" and say what is sent, not how it is kept safe.',
+      'Read from the drawing. It says nothing about the system as built.',
+    ])
   })
 
   it('keeps a view from the side and above, "Tilted", for the 3D view', () => {

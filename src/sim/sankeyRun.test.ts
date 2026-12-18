@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { withKept } from '../look/kept'
+import { applyLook } from '../look/palette'
+import type { Look } from '../look/palette'
 import { isDark } from '../model/colors'
 import { createEdge, createNode } from '../model/defaults'
 import { SANKEY_RUN } from '../model/sankeyStyle'
@@ -183,6 +186,21 @@ describe('the colour of a dot of a Sankey', () => {
     const doc = coloured('drawing', { Salary: 'no colour', Other: '#2fc55e' })
     const [first] = autoList(isDark(doc.settings.background))
     expect(autoOf(doc)).toEqual([first.color, '#2fc55e', null])
+  })
+
+  it('is the fill of its source bar as it was drawn where the whole drawing is in a look, in the line above the play bar too', () => {
+    /** The drawing laid into a look, as the store lays it: the look is written beside the drawing. */
+    const inLook = (look: Look): ArchDocument => {
+      const turn = applyLook(coloured('drawing'), look)
+      return { ...turn.doc, settings: withKept(turn.doc.settings, turn.kept) }
+    }
+    for (const look of ['dark', 'neon'] as const) {
+      const doc = inLook(look)
+      expect(autoOf(doc), look).toEqual(['#ff6b63', '#2fc55e', null])
+      expect(flowLines(doc.nodes, budgetGraph(doc), true).lines.map(({ color }) => color), look).toEqual(['#ff6b63', '#2fc55e'])
+    }
+    // Neon stores a fill of its own in a bar: under it the fill that is stored is not the one that was drawn.
+    expect(inLook('neon').nodes.Salary.style.fill).not.toBe('#FF6B63')
   })
 })
 

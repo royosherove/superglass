@@ -121,7 +121,7 @@ A failure prints `{ "error": "…", "exit": 4, "opIndex": 1 }` on standard error
 | `update_where` | `id`, `shapes?` or `connectors?` (a rule), `set`, `everywhere?`, `dryRun?`, `diagram?` | how many matched, and their ids |
 | `layout_diagram` | `id`, `layer?`, `shapes?`, `direction?`, `spacing?`, `force?`, `dryRun?`, `diagram?` | how many shapes moved, and what is left to fix |
 | `check_diagram` | `id`, `diagram` (`"main"`, or a sub-diagram's id or name: that one alone) | what is wrong with the picture, in words; it ends with which diagrams it checked (main and each sub-diagram) and what it found in each |
-| `get_threat_model` | `id`, `only?` (`"crossings"` or `"findings"`: one list alone) | what the drawing shows as a threat model: what was read as a trust boundary, each flow that crosses one (its two ends, its words, the boundaries it leaves and enters), then what to look at; 40 entries of each list and 24,000 letters at the most, the rest counted; every word of the drawing in quotes, as data |
+| `get_threat_model` | `id`, `only?` (`"crossings"` or `"findings"`: one list alone) | what the drawing shows as a threat model: what was read as a trust boundary, each flow that crosses one (its two ends, its words, the boundaries it leaves and enters and the lines it goes across), then what to look at; 40 entries of each list and 24,000 letters at the most, the rest counted; every word of the drawing in quotes, as data |
 | `undo_change` | `id` | takes back the last change |
 | `export_diagram` | `id`, `format`, `path?`, `options?` | the path of the file (default: `exports/` in the workspace); small SVG / JSON as text too |
 | `screenshot_diagram` | `id`, `view?` (`3d`, `2d`), `camera?`, `width?`, `height?`, `diagram?` | the picture, as an image you can see |
@@ -248,7 +248,7 @@ A list of JSON objects, each with an `op`. A batch is applied in order, as a who
 | `removeLoop` | `loop`! |
 | `setSankey` | `links`! (1 to 2,000 of `{ from!, to!, value!, label, color }`: an amount from one bar to another; a name makes a bar), `sankey` (lay the links onto this one: its id, a bar or a band; nothing is removed), `unit`, `style`: `ribbons` \| `paper` \| `outline` \| `labelled`, `theme`: `drawing` \| `pastel` \| `meaning` \| `one`, `fall` (0 to 200), `at` `{x, z}`, `size` `{width, depth}`, `layer`, `id` |
 | `removeSankey` | `sankey`!, `keepShapes` (true: the bars stay as shapes, the bands as plain connectors) |
-| `setSettings` | `background`, `layerSpacing` (0 to 2000; 0 flattens the stack), `showLayerPlanes`, `showGrid`, `showShadows`, `gridSize`, `snapToGrid`, `labelMode`: `flat` \| `billboard`, `shapeTheme`: `tiles` \| `notation` \| `schematic` \| `slate` \| `pictograms` \| `silhouettes` \| `factory-floor` \| `hand-drawn` \| `classic` (the pictures concept shapes are drawn with; switching restyles them all), `palette`: `dark` \| `neon` \| `none` (the whole drawing in a dark or a neon look; `none` brings back every colour that the look turned and nobody changed since), `dimLevel`: `auto` \| 0.1 to 0.9 (how far the rest steps back while a step of a scenario is lit; `auto` reckons it from the background; 0.25 is what every drawing had before), `connectorFontSize`: 1 to 1000 (the size of the label of every connector that says none of its own; `null` goes back to 13), `shapeFontSize`: 6 to 200 (the size of the text on the shapes of the drawing, as the size of the name on a plain box; every text on every shape gets larger or smaller by the same share; `null` goes back to 15), `sim` `{speed, maxPackets, seed, showCounters}` |
+| `setSettings` | `background`, `layerSpacing` (0 to 2000; 0 flattens the stack), `showLayerPlanes`, `showGrid`, `showShadows`, `gridSize`, `snapToGrid`, `gridColor` (`#` and three or six hex digits; `null`: the usual colour), `gridStyle`: `lines` \| `dots` (`null`: lines), `labelMode`: `flat` \| `billboard`, `shapeTheme`: `tiles` \| `notation` \| `schematic` \| `slate` \| `pictograms` \| `silhouettes` \| `factory-floor` \| `hand-drawn` \| `classic` (the pictures concept shapes are drawn with; switching restyles them all), `palette`: `dark` \| `neon` \| `none` (the whole drawing in a dark or a neon look; `none` brings back every colour that the look turned and nobody changed since), `dimLevel`: `auto` \| 0.1 to 0.9 (how far the rest steps back while a step of a scenario is lit; `auto` reckons it from the background; 0.25 is what every drawing had before), `connectorFontSize`: 1 to 1000 (the size of the label of every connector that says none of its own; `null` goes back to 13), `shapeFontSize`: 6 to 200 (the size of the text on the shapes of the drawing, as the size of the name on a plain box; every text on every shape gets larger or smaller by the same share; `null` goes back to 15), `sim` `{speed, maxPackets, seed, showCounters}` |
 | `rename` | `name`! (the document, or the sub-diagram named by `diagram`) |
 | `createSubDiagram` | `shape`!, `name` (returns the sub-diagram's id; `created: false` when the shape already had one) |
 | `linkSubDiagram` | `shape` or `shapes`, `to`! (a sub-diagram, or `null` to unlink; one nobody points at is removed) |
@@ -362,11 +362,13 @@ it can be used.
   `touches`, `routing`, `dash`, `color`, `crossLayer`, `means` (one word or a list: the connectors that say one of them). `"everywhere": true` covers every sub-diagram too.
   MCP: the tool `update_where`.
 - **`state` on a shape and `means` on a connector** are kept in the file, read by the rules above and by the
-  view's show-only (`state`), and said in the outline. The app draws neither: a state shows nowhere on the
-  stage or in a picture, and a connector that says `"trusts"` looks like any other relation (a new one is laid
-  as a relation is, and one that gets the word later keeps its look). So when you move a word such as
-  "(planned)" out of a label into `state`, tell the person that the drawing no longer shows it, or keep it in
-  the label too; a trust line keeps its label.
+  view's show-only (`state`), and said in the outline. A state is drawn: the shape wears a small mark at its
+  bottom left on the stage, in a picture of it and in SVG and PDF (dashes for planned, a dot for built, a dot
+  with a tick for tested, an open ring for open, a dot with a bar for closed, a square on its point for any
+  other word), so a word such as "(planned)" can move out of a label into `state`. Zoomed far out the mark is
+  left out, and slides and the 3D model file do not carry it. `means` is not drawn: a connector that says
+  `"trusts"` looks like any other relation (a new one is laid as a relation is, and one that gets the word
+  later keeps its look), so a trust line keeps its label.
 - **What a shape is**: `updateShape` with `concept` turns it into that concept, drawn as the diagram's theme draws
   it (its own label, size and colours are kept where they were changed by hand).
 - **The look of the whole diagram**: the shape theme. `{ "op": "setSettings", "shapeTheme": "classic" }` (or
@@ -704,6 +706,8 @@ The settings on the line `Settings:`, and what to send to `setSettings` for each
 | `grid hidden` | `"showGrid": false` |
 | `shadows on` | `"showShadows": true` |
 | `snapping off` | `"snapToGrid": false` |
+| `grid colour #3d6dff` | `"gridColor": "#3d6dff"` |
+| `grid style dots` | `"gridStyle": "dots"` |
 | `names float above the shapes` | `"labelMode": "billboard"` |
 | `while a step is lit the rest stays at 0.25` | `"dimLevel": 0.25` |
 | `text size on connectors 16` | `"connectorFontSize": 16` |

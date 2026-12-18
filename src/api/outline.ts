@@ -1,5 +1,5 @@
 import { CLASSIC_THEME } from '../art/registry'
-import { DRAWING_LOOKS, NODE_ROLES, NODE_ROUTINGS, PROJECTIONS } from '../model/choices'
+import { DRAWING_LOOKS, GRID_STYLES, NODE_ROLES, NODE_ROUTINGS, PROJECTIONS } from '../model/choices'
 import { isHexColor } from '../model/colors'
 import { conceptById, createLayer, createNode, DEFAULT_EDGE_STYLE, DEFAULT_NODE_SIM, DEFAULT_SETTINGS } from '../model/defaults'
 import { DIM_AUTO } from '../model/dimSetting'
@@ -238,7 +238,7 @@ function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
 }
 
 /** The settings that the line "Settings:" says after its first four: those of the drawing, and those of its data flow by `sim.` and their name. */
-type OtherSettings = Pick<DocSettings, 'showLayerPlanes' | 'showGrid' | 'showShadows' | 'snapToGrid' | 'labelMode' | 'dimLevel' | 'connectorFontSize' | 'shapeFontSize' | 'palette'> & {
+type OtherSettings = Pick<DocSettings, 'showLayerPlanes' | 'showGrid' | 'showShadows' | 'snapToGrid' | 'gridColor' | 'gridStyle' | 'labelMode' | 'dimLevel' | 'connectorFontSize' | 'shapeFontSize' | 'palette'> & {
   [Key in keyof SimSettings as `sim.${Key}`]: SimSettings[Key]
 }
 
@@ -248,6 +248,8 @@ export const SETTING_WORDS: Array<[keyof OtherSettings, string]> = [
   ['showGrid', 'grid hidden'],
   ['showShadows', 'shadows on'],
   ['snapToGrid', 'snapping off'],
+  ['gridColor', 'grid colour'],
+  ['gridStyle', 'grid style'],
   ['labelMode', 'names float above the shapes'],
   ['dimLevel', 'while a step is lit the rest stays at'],
   ['connectorFontSize', 'text size on connectors'],
@@ -278,6 +280,8 @@ function otherSettings(settings: DocSettings): string[] {
     showGrid: switched(settings.showGrid, usual.showGrid),
     showShadows: switched(settings.showShadows, usual.showShadows),
     snapToGrid: switched(settings.snapToGrid, usual.snapToGrid),
+    gridColor: settings.gridColor === undefined ? null : colour(settings.gridColor),
+    gridStyle: settings.gridStyle === undefined ? null : word(settings.gridStyle, GRID_STYLES),
     labelMode: settings.labelMode === 'billboard' ? true : null,
     // The word for "reckon it" is kept as nothing said, so it says nothing here.
     dimLevel: (settings.dimLevel as unknown) === DIM_AUTO ? null : numberSet(settings.dimLevel, usual.dimLevel),

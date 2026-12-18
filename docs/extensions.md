@@ -105,7 +105,7 @@ Each kind's contract is the text that `get_extensions` and `superglass extension
 <!-- contract:view:start -->
 ## A view
 
-A view is a tab of the AI factory beside Build, Story, Simulate, Observe and Bottleneck. A view that is added is a description: data (contract 1) that the app fills from the run on the stage. It reads the run and changes nothing in the drawing; no code of a description ever runs. Every number is the whole run's.
+A view is a tab of the AI factory beside Build, Story, Simulate, Observe, Bottleneck, Movie and Phases. A view that is added is a description: data (contract 1) that the app fills from the run on the stage. It reads the run and changes nothing in the drawing; no code of a description ever runs. Every number is the whole run's.
 
 ### The content
 

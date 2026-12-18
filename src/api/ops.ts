@@ -48,7 +48,7 @@ import { keptOf, LOOKS_ASKED, withKept } from '../look/kept'
 import { applyLook, shapeIntoLook, shapeOutOfLook } from '../look/palette'
 import type { LookAsked } from '../look/palette'
 import { leftToTheme, lookLaidSays } from '../look/words'
-import { MARK_FORMS } from '../model/choices'
+import { GRID_STYLES, MARK_FORMS } from '../model/choices'
 import { nameIn } from '../model/decisions'
 import type { Considered, DecisionState } from '../model/decisions'
 import { followDecisions } from '../model/decisionsFollow'
@@ -117,6 +117,7 @@ import type {
   EdgeStyle,
   Explanation,
   FactoryDoc,
+  GridStyle,
   HomeLoop,
   HomeLoopPatch,
   ID,
@@ -669,6 +670,10 @@ export interface SetSettingsOp {
   showShadows?: boolean
   gridSize?: number
   snapToGrid?: boolean
+  /** The colour of the grid, written as # and three or six hex digits; null goes back to the usual colour, which is reckoned from the canvas colour. A colour that does not read on the canvas is kept, and the grid is drawn in the usual one. */
+  gridColor?: Color | null
+  /** How the grid is drawn: `"lines"`, or `"dots"` for a dot where the lines would cross; null goes back to lines. */
+  gridStyle?: GridStyle | null
   labelMode?: LabelMode
   /**
    * The shape theme: which set of pictures concept shapes are drawn with (`tiles`, `notation`, `schematic`,
@@ -4225,6 +4230,8 @@ const setSettings: Handler = (c, f, scope) => {
   const showShadows = f.boolean('showShadows')
   const gridSize = f.number('gridSize', 1, 200)
   const snapToGrid = f.boolean('snapToGrid')
+  const gridColor = f.isNull('gridColor') ? null : f.hexColor('gridColor')
+  const gridStyle = f.isNull('gridStyle') ? null : f.oneOf('gridStyle', GRID_STYLES)
   const labelMode = f.oneOf('labelMode', LABEL_MODES)
   const shapeTheme = f.text('shapeTheme')
   if (shapeTheme !== undefined && !isShapeTheme(shapeTheme)) {
@@ -4253,6 +4260,10 @@ const setSettings: Handler = (c, f, scope) => {
   if (showShadows !== undefined) settings.showShadows = showShadows
   if (gridSize !== undefined) settings.gridSize = gridSize
   if (snapToGrid !== undefined) settings.snapToGrid = snapToGrid
+  if (gridColor === null) delete settings.gridColor
+  else if (gridColor !== undefined) settings.gridColor = gridColor
+  if (gridStyle === null) delete settings.gridStyle
+  else if (gridStyle !== undefined) settings.gridStyle = gridStyle
   if (labelMode !== undefined) settings.labelMode = labelMode
   if (shapeTheme !== undefined) {
     // The app's own theme switch: every concept shape of the document, in every diagram, is restyled.

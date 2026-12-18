@@ -397,6 +397,11 @@ export interface DocSettings {
   palette?: DrawingLook
   /** The canvas colour that the look replaced, for the way back. Absent where it replaced none. */
   paletteOver?: Color
+  /**
+   * Three or more curved connectors of one colour, width and dash between the same two zones or shapes are drawn
+   * side by side (src/geometry/bundles.ts). Absent: each connector is drawn alone. Never stored false.
+   */
+  bundles?: true
   sim: SimSettings
 }
 

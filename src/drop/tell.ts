@@ -8,7 +8,7 @@ import { headKind } from '../factory/traces/tell'
 import type { ImportFormat } from '../import/format'
 import { FORMATS } from '../import/formats'
 import type { ImportWord } from '../import/formats'
-import { NEVER_READ } from '../import/neverRead'
+import { endsNeverRead, isNeverRead, NEVER_READ } from '../import/neverRead'
 import type { NeverRead, NeverReadWord } from '../import/neverRead'
 import { marksPattern } from '../model/formatMarks'
 import { svgIsFirst } from './svgFirst'
@@ -306,10 +306,13 @@ function toldByBytes(head: Uint8Array, size: number, lower: string, lists: Lists
 /**
  * Tells a file. `head`: its first bytes (`TELL_BYTES` of them are enough; fewer where the file is shorter);
  * `size`: all its bytes; `name`: its name, of which only the end is asked: by a zipped format, by a file that is
- * never read, and where the bytes do not tell. `lists`: the formats and the files that are never read.
+ * never read, and where the bytes do not tell. `lists`: the formats and the files that are never read. A name that
+ * ends as a file that is never read ends is told as such a file or not at all, never as a format or a drawing.
  */
 export function tell(head: Uint8Array, size: number, name = '', lists: Lists = LISTS): Told {
   if (size === 0) return 'empty'
   const lower = lastOf(name)
-  return toldByBytes(head.subarray(0, TELL_BYTES), size, lower, lists) ?? byKnownName(lower, lists.neverRead)
+  const told = toldByBytes(head.subarray(0, TELL_BYTES), size, lower, lists) ?? byKnownName(lower, lists.neverRead)
+  // Under the ending of a file that is never read a file is told as such a file, as empty, or not at all: no door makes anything else of such a name.
+  return endsNeverRead(lower, lists.neverRead) && told !== 'empty' && !isNeverRead(told, lists.neverRead) ? 'unknown' : told
 }

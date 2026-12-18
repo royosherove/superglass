@@ -8,18 +8,23 @@ Glue and AWS Athena.
 **How the shapes go together.** A Signal catalog decodes MDF recordings into Parquet files in a Data lake. An Ingestion job loads them into a platform's tables;
 a Query engine reads them in place, using a Data catalog. A Dashboard or a Notebook reads the tables.
 
-- Pack `data-platforms`: 24 shapes, all in the category Architecture (`superglass catalogue --group Architecture`).
-- In the app: the Library, under Data platforms.
+- Pack `data-platforms`: 24 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
+  pack.
+- In the simple UI: the button "Shape…", under Data platforms.
+- In the advanced UI: the Library, under Data platforms.
 - From a terminal: `superglass catalogue --pack data-platforms` prints this page.
-- By id: `superglass add-shape <diagram> --concept data-catalog`, or [the operation](../../docs/api.md#operations)
-  `{ "op": "addShape", "concept": "data-catalog" }`.
-- What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
-- To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
-  [addShape](../../docs/api.md#addshape) for an operation.
+- To add a shape by its id: `superglass add-shape <diagram> --concept data-catalog`. `<diagram>` is a diagram's id or name, or a file; `superglass new <name>`
+  makes one.
+- As an [operation](../../docs/api.md#operations) from a terminal: `echo '[{"op":"addShape","concept":"data-catalog"}]' | superglass apply <diagram> -`.
+- With the MCP server: `get_catalogue` with `"pack": "data-platforms"` answers this pack and `add_shapes` adds its shapes ([mcp.md](../../docs/mcp.md)).
+- What can be set on one: `--kind`, `--label`, `--layer`, `--at`, `--zone`, `--size`, `--fill`, `--id`, `--in` (`superglass add-shape --help` says each).
+- To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,
+  [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - Packs with shapes of the same category: [Abstract bindings](../abstract/README.md), [Architecture](../architecture/README.md),
   [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md),
   [Google Cloud services](../gcp/README.md), [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md),
   [Files and programs](../programs/README.md), [Threat modelling](../threat/README.md).
+- A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

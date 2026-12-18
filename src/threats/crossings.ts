@@ -4,12 +4,13 @@ import { boundariesOf } from './boundaries'
 import { stepsOf } from './bound'
 import type { Steps } from './bound'
 import type { Boundaries } from './boundaries'
+import { boundaryLinesOf } from './lines'
 import { isTreeNode } from './tree'
 
 /**
  * Which trust boundaries each connector of a diagram crosses and which levels of trust it passes. A level of
- * trust is a layer. A flow crosses the boundaries that hold exactly one of its two ends: where its line runs
- * counts for nothing.
+ * trust is a layer. A flow crosses the boundaries that hold exactly one of its two ends, and the boundaries
+ * drawn as a line that have its two ends on their two sides: where its line runs counts for nothing.
  */
 
 /**
@@ -20,13 +21,13 @@ export const LEAST_TRUSTED_ON_TOP: boolean = true
 
 export interface Crossing {
   boundary: ID
-  /** `in`: the flow ends inside the boundary and begins outside it; `out`: the other way. */
-  way: 'in' | 'out'
+  /** `in`: the flow ends inside the boundary and begins outside it; `out`: the other way; `over`: the boundary is a line, and the flow begins on one side of it and ends on the other. */
+  way: 'in' | 'out' | 'over'
 }
 
 export interface Flow {
   connector: ID
-  /** In the order the flow meets them: the boundaries it leaves, the innermost first, then those it enters, the outermost first. */
+  /** In the order the flow meets them: the boundaries it leaves, the innermost first, then those it enters, the outermost first; then the boundary lines it crosses. */
   crosses: readonly Crossing[]
   /** The layer the flow begins on and the layer it ends on. */
   from: ID
@@ -41,6 +42,8 @@ export interface Flow {
 
 export interface Reading {
   boundaries: Boundaries
+  /** What was read as a trust boundary drawn as a line, in the order of the file. */
+  lines: readonly ID[]
   /** One for each connector whose two ends are there and are no nodes of an attack tree, in the order of the file. */
   flows: readonly Flow[]
 }
@@ -60,9 +63,10 @@ function passage(levels: readonly ID[], began: number, ended: number): Pick<Flow
   return { move, trust: TRUST_AFTER[move], past: Object.freeze(move === 'falls' ? between.reverse() : between) }
 }
 
-/** The boundaries and the flows of one diagram. The steps are counted, and past their bound the reading throws `NotRead`. */
+/** The boundaries, the boundary lines and the flows of one diagram. The steps are counted, and past their bound the reading throws `NotRead`. */
 export function readingOf(content: Diagram, steps: Steps = stepsOf()): Reading {
   const boundaries = boundariesOf(content, steps)
+  const lines = boundaryLinesOf(content, steps)
   // A layer that holds no shape is no level.
   const held = new Set(Object.values(content.nodes).map((shape) => shape.layerId))
   const levels = content.layers.map((layer) => layer.id).filter((layer) => held.has(layer))
@@ -87,10 +91,11 @@ export function readingOf(content: Diagram, steps: Steps = stepsOf()): Reading {
     if (isTreeNode(began) || isTreeNode(ended)) continue
     const [from, to] = [began.layerId, ended.layerId]
     const { left, entered } = boundaries.between(source.nodeId, target.nodeId)
-    const crosses = [...left.map((boundary): Crossing => ({ boundary, way: 'out' })), ...entered.map((boundary): Crossing => ({ boundary, way: 'in' }))]
+    const over = lines.between(began, ended)
+    const crosses = [...left.map((boundary): Crossing => ({ boundary, way: 'out' })), ...entered.map((boundary): Crossing => ({ boundary, way: 'in' })), ...over.map(({ line }): Crossing => ({ boundary: line, way: 'over' }))]
     flows.push({ connector: id, crosses, from, to, ...passageOf(from, to) })
   }
-  return { boundaries, flows }
+  return { boundaries, lines: lines.all, flows }
 }
 
 /**

@@ -7,18 +7,23 @@ Google Cloud's services as shapes drawn by Superglass: code, where it keeps thin
 **How the shapes go together.** A request comes through Cloud DNS, Cloud Load Balancing and Cloud CDN to Cloud Run, Kubernetes Engine or Compute Engine. The
 code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. BigQuery holds data for reports.
 
-- Pack `gcp`: 12 shapes, in the categories Environments (`superglass catalogue --group Environments`) and Architecture (`--group Architecture`).
-- In the app: the Library, under Google Cloud services.
+- Pack `gcp`: 12 shapes, in the categories Environments (`superglass catalogue --group Environments`) and Architecture (`--group Architecture`). `--group` lists
+  a whole category, from every pack.
+- In the simple UI: the button "Shape…", under Google Cloud services.
+- In the advanced UI: the Library, under Google Cloud services.
 - From a terminal: `superglass catalogue --pack gcp` prints this page.
-- By id: `superglass add-shape <diagram> --concept gcp-cloud-run`, or [the operation](../../docs/api.md#operations)
-  `{ "op": "addShape", "concept": "gcp-cloud-run" }`.
-- What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
-- To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
-  [addShape](../../docs/api.md#addshape) for an operation.
+- To add a shape by its id: `superglass add-shape <diagram> --concept gcp-cloud-run`. `<diagram>` is a diagram's id or name, or a file; `superglass new <name>`
+  makes one.
+- As an [operation](../../docs/api.md#operations) from a terminal: `echo '[{"op":"addShape","concept":"gcp-cloud-run"}]' | superglass apply <diagram> -`.
+- With the MCP server: `get_catalogue` with `"pack": "gcp"` answers this pack and `add_shapes` adds its shapes ([mcp.md](../../docs/mcp.md)).
+- What can be set on one: `--kind`, `--label`, `--layer`, `--at`, `--zone`, `--size`, `--fill`, `--id`, `--in` (`superglass add-shape --help` says each).
+- To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,
+  [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Architecture](../architecture/README.md),
   [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md),
   [Data platforms](../data-platforms/README.md), [Environments](../environments/README.md), [Network](../network/README.md),
   [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Threat modelling](../threat/README.md).
+- A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

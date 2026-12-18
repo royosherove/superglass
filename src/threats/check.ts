@@ -12,7 +12,7 @@ import { storeRows } from './rules/store'
 import { named } from './text'
 
 /**
- * The list of what a threat model shows: what was read as a trust boundary, the flows that cross one, and one
+ * The list of what a threat model shows: what was read as a trust boundary (a zone or a line), the flows that cross one, and one
  * row for each thing that the drawing shows and a person may want to look at. Pure: read from the drawing
  * alone. A row says what the drawing shows, never what a system does. A drawing whose reading passes its bound
  * has no list: `NotRead` is thrown (src/threats/bound.ts).
@@ -49,7 +49,7 @@ export interface Drawing {
 export interface ThreatCheck {
   /** What was read, over the main diagram and every diagram inside a shape. */
   read: {
-    /** Each trust boundary as a sentence names it, a diagram after the other, the outermost first: `ROWS_BOUND` at the most. */
+    /** Each trust boundary as a sentence names it, a diagram after the other: its zones, the outermost first, then its boundary lines in the order of the file: `ROWS_BOUND` at the most. */
     boundaries: readonly string[]
     /** How many more trust boundaries were read; only where `boundaries` does not list them all. */
     boundariesUnlisted?: number
@@ -108,7 +108,7 @@ export function checkOf(drawings: readonly Drawing[]): ThreatCheck {
   const found = drawings.flatMap((drawing) => RULES.flatMap((rule) => rule(drawing)))
   const rows = LEVELS.flatMap((level) => found.filter((row) => row.level === level))
   const crossing = drawings.flatMap((drawing) => drawing.reading.flows.filter((flow) => flow.crosses.length > 0).map((flow) => ({ drawing, flow })))
-  const boundaries = drawings.flatMap(({ content, reading }) => reading.boundaries.all.map((boundary) => content.nodes[boundary]))
+  const boundaries = drawings.flatMap(({ content, reading }) => [...reading.boundaries.all, ...reading.lines].map((boundary) => content.nodes[boundary]))
   return {
     read: {
       boundaries: boundaries.slice(0, ROWS_BOUND).map((boundary) => named(boundary.label, boundary.id)),

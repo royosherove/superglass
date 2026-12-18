@@ -2,6 +2,51 @@
 
 ## Unreleased
 
+- Play a Sankey in the look Neon and its dots wear the colours of its bars, on the bands and in the lines
+  above the play bar.
+- The help of `superglass export` and of `superglass screenshot` names `superglass doctor` as the command that
+  gives the line that adds Chromium for your copy. `superglass extension list` and `superglass extension contract
+  view` name all seven tabs that a view stands beside: Build, Story, Simulate, Observe, Bottleneck, Movie and
+  Phases.
+- In a threat model drawn in draw.io, a rectangle that wears marks opens as an External entity with its marks
+  beside it, grouped with it, so they move together. Each legend table opens as one Legend with a chip and a
+  text for every row.
+- A trust boundary drawn as a line is read as a threat model. `superglass threats`, the address
+  `GET /api/diagrams/:id/threat-model`, the tool `get_threat_model` and the part "Threat model" of the design
+  document name each "Trust boundary line" among the trust boundaries and list each flow that goes across
+  one: a flow whose two ends stand on the two sides of the line, on its layer. The example "A ride request,
+  hop by hop" lists its four boundary lines and the eight flows that cross one.
+- Drawings in which a state was set look different from today: a shape with a state wears a small mark at its
+  bottom left on the stage, in 2D and in 3D, and so in every picture, film and story slide. The marks are
+  those of an SVG: dashes for planned, a dot for built, a dot with a tick for tested, an open ring for open, a
+  dot with a bar for closed, a square on its point for any other word. The mark moves, turns and fades with
+  its shape. Zoom far out and the marks go where they would be too small to read; zoom in and they are back.
+  The dark form is a little smaller on its light disc than it was, in an SVG and a PDF too, so that a built
+  shape reads as a dot on a disc on a dark fill.
+- Select a band or a bar of a Sankey and the status line says its amounts. A band says how much it carries
+  and what share that is of what the bar it reaches takes in. A bar says what it takes in and what it sends
+  on. With every bar of a Sankey selected, the line counts its bars and bands and says what enters it. A
+  screen reader reads the same sentence once, when you select.
+- Point at a bar or a band of a Sankey and every band that does not flow into it or on from it fades, so you
+  see where an amount comes from and where it goes. Move the pointer away and all bands are back.
+- A band of a Sankey changes colour along its way: it starts in the colour of the bar it leaves and turns into
+  the colour of the bar it reaches. With the colours By meaning, the red or green of a bar shows on its bands.
+- In the look Neon the bands of a Sankey wear the colours of their bars.
+- A drawing whose file says `"bundles": true` under `settings` draws bundles: three or more curved connectors
+  of one colour, width and dash between the same two zones, or the same two shapes, draw together, run side by
+  side and part again, on the canvas and in every export. Nothing in the app sets it yet: you write it in the
+  file. A bundle is lines side by side, not one thick line, so you can still press each connector, name it and
+  follow it in a run.
+- Press Enter on a band of a Sankey, or double-click it, and type a new amount: the band, its bars and the
+  rest of the Sankey follow, and one Undo takes it back. You can type 45, 45.5, 1.2M or $45; anything that is
+  not a number from 0 up stays in the field with a note that says so, and Escape leaves the amount as it was.
+  A band you draw between two bars opens its amount right away, and Shift+Enter still edits the label of a band.
+- A file in Visio's old file format (`.vsd`, `.vst`, `.vss`, `.vdx`), a Lucid import file (`.lucid`) and a
+  Lucid backup (`.laf`) are named for what they are. Superglass does not open them: dropped on the drawing,
+  such a file is kept as a file, and "Open diagram", the command line and an agent's tool make no diagram
+  from it. They look only at the first 1,024 bytes of the file and tell you what it is when those bytes show
+  that. `superglass new --from-drawio` reads nothing of it and does not say what it is. See
+  [Files that do not open](import.md#files-that-do-not-open).
 - The design document says the state of a shape after its name, as in "Coding agent (planned)", and counts
   the states in one line under "At a glance": "States: planned (12), built (5)". Its pictures show the mark of
   each state and the key "States", as an exported SVG does.
@@ -9,12 +54,12 @@
   a dashed line, and a request and its answer cross it as two flows, each with its words. With it, all three
   kinds of threat model can be opened as examples: an attack tree, a data flow diagram and a process flow
   diagram. It opens in the flat view.
-- A shape that has a state wears a small mark at its bottom left in an SVG and a PDF: dashes for planned, a
-  dot for built, a dot with a tick for tested, an open ring for open, a dot with a bar for closed, and a square
-  on its point for any other word. A shape smaller than 28 units on a side wears no mark. A small key "States"
-  under the drawing shows each mark with its state and how many shapes have it; a page of one layer lists the
-  states of that layer. Rest the pointer on the mark in an SVG and the viewer says the state. Slides and the
-  stage do not show the mark yet.
+- A shape that has a state wears a small mark at its bottom left in an SVG, a PDF and a PowerPoint deck: dashes
+  for planned, a dot for built, a dot with a tick for tested, an open ring for open, a dot with a bar for
+  closed, and a square on its point for any other word. A shape smaller than 28 units on a side wears no mark.
+  A small key "States" under the drawing shows each mark with its state and how many shapes have it; a page or
+  a slide of one layer lists the states of that layer. Rest the pointer on the mark in an SVG and the viewer
+  says the state. In PowerPoint the selection pane names the mark after its shape, as "Orders (state planned)".
 - A pasted shape keeps its state. Copy shapes that have a state (planned, built, or a word of your own) and
   paste them into the same drawing or another one: each copy has the state of its original.
 - While you look at what a shape can reach in a threat model, the lines of the reach light up in red: thick for
@@ -41,8 +86,8 @@
   flow that crosses one with the words on it, and what to look at. `GET /api/diagrams/:id/threat-model` answers
   the same.
 - Right-click a bar or a band of a Sankey and choose Sankey, Colours: Drawing colours, By meaning or One colour.
-  By meaning turns every bar grey; a bar that you then colour green or red shows it on the bar alone, not yet
-  on its bands. Where the choice replaced colours of your own, it says how many, and Undo takes them back.
+  By meaning turns every bar grey; a bar that you then colour green or red shows it. Where the choice
+  replaced colours of your own, it says how many, and Undo takes them back.
 - A threat model drawn in draw.io opens with its plain shapes as shapes of the pack Threat modelling too:
   circles as Processes, double circles as Multi-processes, rectangles as External entities or, in an attack
   tree, Attack steps, dashed frames as Trust boundaries and the small coloured marks as marks. A fill colour
@@ -76,8 +121,10 @@
 - In Story, you choose what else lights at a step. Go to a step, select shapes or connectors and, in the Story
   tab under Also lit at this step, press Light the selection at this step. The work stays where it is, and
   Take the lights off removes them. The same is in the list of commands: Ctrl+K (Cmd+K on a Mac).
-- A drawing file can say how its grid looks. In its `settings`, `"gridColor": "#3d6dff"` draws the grid in that
-  colour and `"gridStyle": "dots"` draws dots in place of lines, in the flat view and in 3D.
+- The grid can have a colour of its own and be drawn as dots, in the flat view and in 3D. In the Design tab,
+  with nothing selected, the row Grid style under Show grid has Lines and Dots and a colour swatch; Auto there
+  goes back to the usual colour. An agent sends `setSettings` with `"gridColor": "#3d6dff"` and
+  `"gridStyle": "dots"`, and `null` takes either off. A drawing file says the same two in its `settings`.
 - The card of a shape says its state. Rest the pointer on a shape that has one and the card reads, for
   example, "State: planned". A shape with no state shows nothing new.
 - Properties shows the state of a selected shape under its name. Type a word of your own or choose a ready

@@ -109,3 +109,23 @@ with no diagram that opens in "Open diagram", nothing is opened.
 The command line and an agent's tool do not look for fenced blocks. The command line reads a file that ends
 in `.md` or `.markdown` only when the file is itself a diagram by its first bytes, such as a Mermaid file
 under that name, and reads it as that diagram. The agent's tool takes no path that ends so.
+
+## Files that do not open
+
+Superglass never opens a file whose name ends in one of the endings below, and makes no diagram from it,
+whatever is in the file. To tell what a file is that you choose, drop or name, it looks only at the first
+1,024 bytes of the file. If they show what the file is, it tells you:
+
+| File | File endings |
+| --- | --- |
+| A file in Visio's old file format | `.vsd`, `.vst`, `.vss`, `.vdx` |
+| A Lucid import file | `.lucid` |
+| A Lucid backup | `.laf` |
+
+Otherwise it says only that the file is not one it opens. `superglass new --from-drawio` reads nothing of
+such a file, so it never says what the file is. A pipe with such a name that you hand to
+`superglass new --from` is read as any pipe is, past its first 1,024 bytes, and no diagram is made.
+
+If you drop such a file on the drawing, it is kept as a file. "Open diagram", the command line and an
+agent's tool make no diagram. For the command line and an agent's tool, a link counts as such a file when
+its own name or the name of the file it leads to ends in one of them.

@@ -8,6 +8,15 @@
 /** Asking a boundary whether it holds a shape or another boundary counts as so many steps. */
 export const STEPS_TO_ASK = 10
 
+/** Passing a boundary whose box does not hold the place that is asked about counts as so many steps: four comparisons. */
+export const STEPS_TO_PASS = 1
+
+/** Meeting a boundary drawn as a line in a list that a flow walks counts as so many steps, each time the flow meets it: one comparison. */
+export const STEPS_TO_MEET_A_LINE = 1
+
+/** Asking a boundary drawn as a line on which of its sides the two ends of a flow stand counts as so many steps more, once for a flow: four sums. */
+export const STEPS_TO_ASK_A_LINE = 3
+
 /** Looking into one square of a grid of the plan for the boundaries kept there counts as so many steps. */
 export const STEPS_TO_LOOK = 10
 

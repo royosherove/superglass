@@ -6,7 +6,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { OPS, STATE_KEPT_NOT_DRAWN } from '../cli/vocabulary'
+import { OPS, STATE_KEPT_AND_DRAWN } from '../cli/vocabulary'
 import { Backend } from './backend'
 import { createMcpServer } from './server'
 
@@ -17,8 +17,8 @@ import { createMcpServer } from './server'
  */
 
 /** What the app does with a state, typed once here: the tool, the help of the command and the pages end on it. */
-const KEPT_NOT_DRAWN =
-  'kept in the file, read by rules and by show-only and said in the outline, but drawn nowhere on the stage or in a picture: keep a word such as "(planned)" in the label too, or tell the person'
+const KEPT_AND_DRAWN =
+  'kept in the file, read by rules and by show-only, said in the outline, and drawn as a small mark at the bottom left of the shape: on the stage and in a picture of it wherever the shape is not too small on the screen (zoomed far out the mark is left out), and in SVG and PDF; slides and the 3D model file do not carry it'
 
 /** A page of docs/ as one line: where its lines break is not what it says. */
 const page = (name: string): string => readFileSync(new URL(`../docs/${name}.md`, import.meta.url), 'utf8').replace(/\s+/g, ' ')
@@ -63,14 +63,14 @@ describe('the state of a shape, by the MCP tools', () => {
     expect(outline).not.toContain('state "')
   })
 
-  it('says wherever a shape is given a state that the app keeps it and draws it nowhere', async () => {
+  it('says wherever a shape is given a state that the app keeps it and where it draws its mark', async () => {
     const { tools } = await client.listTools()
     const shapes = tools.find((tool) => tool.name === 'add_shapes')!.inputSchema.properties as any
     const said: string = shapes.shapes.items.properties.state.description
-    expect(said.slice(said.indexOf('or any other'))).toBe(`or any other; ${KEPT_NOT_DRAWN}.`)
-    expect(OPS.find((doc) => doc.op === 'addShape')!.signature).toContain(`or any other; ${KEPT_NOT_DRAWN})`)
-    for (const name of ['api', 'mcp']) expect(page(name), `docs/${name}.md`).toContain(KEPT_NOT_DRAWN)
-    expect(STATE_KEPT_NOT_DRAWN).toBe(KEPT_NOT_DRAWN)
+    expect(said.slice(said.indexOf('or any other'))).toBe(`or any other; ${KEPT_AND_DRAWN}.`)
+    expect(OPS.find((doc) => doc.op === 'addShape')!.signature).toContain(`or any other; ${KEPT_AND_DRAWN})`)
+    for (const name of ['api', 'mcp']) expect(page(name), `docs/${name}.md`).toContain(KEPT_AND_DRAWN)
+    expect(STATE_KEPT_AND_DRAWN).toBe(KEPT_AND_DRAWN)
   })
 
   it('is named where add_shapes says what a shape takes and where update_where says its rule and its change', async () => {

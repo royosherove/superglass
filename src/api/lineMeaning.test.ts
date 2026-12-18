@@ -187,7 +187,8 @@ describe('what a connector means is read back', () => {
     ], BASIC).doc
     const outline = describeDocument(doc)
     expect(outline).toContain('(e8 "trusts", trusts, relation)')
-    expect(outline.split('\n').filter((row) => row.includes('e9'))).toHaveLength(1)
+    // The row of the connector alone: the id of the document is drawn by chance and may hold the same two letters.
+    expect(outline.split('\n').filter((row) => row.includes('(e9 '))).toHaveLength(1)
   })
 
   it('the lines of what changed say that a connector now means the word, no longer does, and count many', () => {

@@ -107,6 +107,9 @@ describe('what the files of a row end in, in the list, among the files that are 
     '.gliffy',
     '.mmd', '.mermaid',
     '.puml', '.plantuml',
+    // Told and never read: of a file that ends so the head alone is read, and one fixed sentence is said.
+    '.vsd', '.vst', '.vss', '.vdx',
+    '.lucid', '.laf',
   ]
   const notWritten = (rows: ReadonlyArray<{ endings: readonly string[] }>): string[] => rows.flatMap((row) => row.endings).filter((ending) => !OPEN_A_PATH.includes(ending))
 

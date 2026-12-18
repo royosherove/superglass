@@ -151,20 +151,25 @@ async function bare(page: Page, colour: number[], plain?: number[]): Promise<{ p
   return { places: all.filter((_, index) => isBare[index]), was: seen.filter((_, index) => isBare[Math.floor(index / 3)]) }
 }
 
+/** Zooms the flat view in until a step of the grid is forty pixels or more. */
+async function zoomedIn(page: Page): Promise<void> {
+  for (let zooms = 0; zooms < 12; zooms++) {
+    await viewAtRest(page)
+    const [from, to] = [await onPage(page, { x: 0, z: 0 }), await onPage(page, { x: STEP, z: 0 })]
+    if (Math.abs(to.x - from.x) >= 40) break
+    await page.evaluate(() => window.__app.runCommand('view.zoomIn'))
+  }
+}
+
 for (const [name, more] of Object.entries(INTERFACES)) {
   test(`a drawing that says a colour and dots for its grid is drawn so, flat and in 3D; a colour that does not read on the canvas is drawn as the usual grid; nothing of it is in a picture (${name})`, async ({ page }) => {
     test.setTimeout(240_000)
     const said = shadersSaid(page)
     const colour = rgb(COLOUR)
 
-    // The flat view, zoomed until a step is forty pixels or more.
+    // The flat view, with room between the crossings.
     const errors = await openApp(page, `sample=tiny&mode=2d${more}`)
-    for (let zooms = 0; zooms < 12; zooms++) {
-      await viewAtRest(page)
-      const [from, to] = [await onPage(page, { x: 0, z: 0 }), await onPage(page, { x: STEP, z: 0 })]
-      if (Math.abs(to.x - from.x) >= 40) break
-      await page.evaluate(() => window.__app.runCommand('view.zoomIn'))
-    }
+    await zoomedIn(page)
     const canvas = rgb(await page.evaluate(() => window.__app.useDoc.getState().doc.settings.background as string))
     const { places, was } = await bare(page, colour, canvas)
     expect(places.length).toBeGreaterThan(0)
@@ -207,3 +212,51 @@ for (const [name, more] of Object.entries(INTERFACES)) {
     expect(said).toEqual([])
   })
 }
+
+test('in the Design tab the row "Grid style" goes and comes with the grid, draws dots and a colour, and Lines and Auto bring the usual grid back', async ({ page }) => {
+  test.setTimeout(120_000)
+  const colour = rgb(COLOUR)
+  const errors = await openApp(page, 'sample=tiny&mode=2d')
+  const grid = () => page.evaluate(() => Object.entries(window.__app.useDoc.getState().doc.settings).filter(([name]) => name === 'gridColor' || name === 'gridStyle'))
+
+  // The rows of the canvas: the tab, and its fold where it is closed.
+  await page.getByRole('tab', { name: 'Design' }).click()
+  const fold = page.locator('[aria-expanded="false"]', { hasText: 'Look of the diagram' })
+  if (await fold.count()) await fold.first().click()
+  const styles = page.getByRole('radiogroup', { name: 'Grid style' })
+  const swatch = page.getByRole('button', { name: /^Grid colour/ })
+  const palette = page.getByRole('radiogroup', { name: 'Grid colour' })
+  const showGrid = page.getByRole('switch', { name: 'Show grid' })
+
+  await zoomedIn(page)
+  const canvas = rgb(await page.evaluate(() => window.__app.useDoc.getState().doc.settings.background as string))
+  // The places are read with the grid hidden: the row is gone with it, and comes back with it.
+  const { places, was } = await bare(page, colour, canvas)
+  expect(places.length).toBeGreaterThan(0)
+  const each = (shown: string[]) => places.map(() => shown)
+  await expect(styles).toHaveCount(0)
+  await expect(swatch).toHaveCount(0)
+  // The track of a switch lies over its input: the keyboard turns it.
+  await showGrid.focus()
+  await page.keyboard.press('Space')
+  await expect(styles.getByRole('radio', { name: 'Lines' })).toBeChecked()
+  await expect(swatch).toHaveAccessibleName('Grid colour: Auto')
+  const usual = await shows(page, places, was, colour)
+
+  await styles.getByRole('radio', { name: 'Dots' }).click()
+  await swatch.click()
+  await palette.getByRole('radio', { name: 'Blue' }).click()
+  await page.keyboard.press('Escape')
+  await expect(palette).toHaveCount(0)
+  expect(await grid()).toEqual([['gridStyle', 'dots'], ['gridColor', COLOUR]])
+  expect(await shows(page, places, was, colour)).toEqual(each(['the colour', 'as it was', 'as it was']))
+
+  await styles.getByRole('radio', { name: 'Lines' }).click()
+  expect(await shows(page, places, was, colour)).toEqual(each(['the colour', 'the colour', 'as it was']))
+  await swatch.click()
+  await palette.getByRole('radio', { name: 'Auto' }).click()
+  await page.keyboard.press('Escape')
+  expect(await grid()).toEqual([])
+  expect(await shows(page, places, was, colour)).toEqual(usual)
+  expect(errors).toEqual([])
+})

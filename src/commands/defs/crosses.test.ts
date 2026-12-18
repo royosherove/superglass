@@ -328,10 +328,10 @@ describe('the command over a trust boundary drawn as a line', () => {
 
   it('counts every flow and selects those that can be reached, and says how many it left', () => {
     const d = hops()
-    d.shape('auditor', 'top', 600, 0)
+    d.shape('auditor', 'ground', 600, 100)
     d.flow('auditor', 'rider')
     resetApp(d.doc)
-    ui().setFocusLayers(['ground'])
+    ui().showOnly(['rider', 'gateway', 'rentals', 'edge', 'inner'])
     select(['inner'])
     runCommand(CROSSING)
     expect(ui().selection).toEqual({ nodeIds: [], edgeIds: ['gateway>rentals', 'rentals>gateway', 'rider>rentals'] })

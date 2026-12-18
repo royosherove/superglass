@@ -781,6 +781,7 @@ describe('statusHint: who speaks in the status bar of the AI factory interface',
     for (const patch of busy) expect(statusHint(ctx(patch), all), JSON.stringify(patch)).toBe(contextHint(ctx(patch)))
     // Typing a label is a busy hand too: "A drag or typing still wins over it."
     expect(statusHint(ctx({ editing: true }), all)).toBe('Type the text. Enter finishes, Shift+Enter starts a new line.')
+    expect(statusHint(ctx({ editing: true, typingAmount: true }), all)).toBe('Type the amount. Enter changes it, Escape leaves it as it was.')
   })
 
   it('rung 2: the notice that stands for a few seconds comes next, selection or not', () => {
@@ -1084,5 +1085,31 @@ describe('a group in the status line', () => {
   it('gives way to a drag, as every sentence of a selection does', () => {
     const resting = contextHint(ctx({ selection: { nodes: 3, edges: 0, group: whole(3) } }))
     expect(contextHint(ctx({ gesture: 'move', selection: { nodes: 3, edges: 0, group: whole(3) } }))).not.toBe(resting)
+  })
+})
+
+describe('what a picked band, bar or Sankey carries, in the status line', () => {
+  const SAID = '“Salary” to “Budget”: $80, 80% of what “Budget” takes in.'
+  const band = ctx({ selection: { nodes: 0, edges: 1 } })
+  const bar = ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'box' } })
+
+  it('stands in the place of the sentence that teaches the hands of a shape or of a connector, before the open view', () => {
+    expect(statusHint(band, { sankey: SAID })).toBe(SAID)
+    expect(statusHint(bar, { sankey: SAID })).toBe(SAID)
+    expect(statusHint(band, { sankey: SAID, view: 'A view', phases: 'A run', dots: 'Zoom in.', watch: 'Open the values.', viewRests: true })).toBe(SAID)
+  })
+
+  it('leaves a plain shape and a plain connector what they say today', () => {
+    for (const plain of [band, bar]) {
+      expect(statusHint(plain, { sankey: null })).toBe(contextHint(plain))
+      expect(statusHint(plain, {})).toBe(contextHint(plain))
+    }
+    expect(contextHint(band)).toBe("Drag an end along a shape's edge to choose where it attaches, or to its middle to attach automatically. Double-click or press Enter for its options.")
+    expect(contextHint(bar)).toBe('Drag to move it. Double-click or press Enter for its options. Drag a side dot to connect it.')
+  })
+
+  it('gives way to what the hands are doing, a notice, a wait, the keyboard elsewhere, and what is said of the bends and the ends of the connector', () => {
+    expect(statusHint(ctx({ gesture: 'move', selection: bar.selection }), { sankey: SAID })).toBe(contextHint(ctx({ gesture: 'move', selection: bar.selection })))
+    for (const voice of ['drag', 'notice', 'wait', 'focus', 'bendsAside', 'inside'] as const) expect(statusHint(band, { sankey: SAID, [voice]: 'Said first.' }), voice).toBe('Said first.')
   })
 })

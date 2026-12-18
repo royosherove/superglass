@@ -2,11 +2,13 @@ import { decisionParts, homeLoopsCompared } from '../flags/whatChanged'
 import type { DecisionPart } from '../flags/whatChanged'
 import { inLookOf } from '../look/inLookOf'
 import { DRAWING_LOOKS } from '../model/choices'
+import { isHexColor } from '../model/colors'
 import { decisionsOf, tagOf } from '../model/decisions'
 import type { Decision } from '../model/decisions'
 import { conceptById } from '../model/defaults'
 import { writeParts } from '../solid/parts'
 import { flattenToRoot } from '../model/diagrams'
+import { gridStyleOf } from '../model/gridLook'
 import { sheetMark } from '../model/layerSheet'
 import { startViewOf } from '../model/startView'
 import { DEFAULT_EDGE_FACTORY, DEFAULT_NODE_FACTORY, factoryOf } from '../model/factory'
@@ -333,6 +335,8 @@ function settingsLines(before: ArchDocument, after: ArchDocument, lookWas: unkno
   if (a.labelMode !== b.labelMode) lines.push(b.labelMode === 'billboard' ? 'names now float above the shapes and face the viewer' : 'names now lie flat on the shapes')
   if (a.showShadows !== b.showShadows) lines.push(`shadows are now ${onOff(b.showShadows)}`)
   if (a.showGrid !== b.showGrid) lines.push(`the grid is now ${b.showGrid ? 'shown' : 'hidden'}`)
+  if (!same(a.gridColor, b.gridColor)) lines.push(b.gridColor === undefined ? 'the grid is in its usual colour again' : `the grid colour is now ${isHexColor(b.gridColor) ? b.gridColor.trim() : show(b.gridColor)}`)
+  if (!same(a.gridStyle, b.gridStyle)) lines.push(`the grid is now drawn as ${gridStyleOf(b.gridStyle)}`)
   if (a.showLayerPlanes !== b.showLayerPlanes) lines.push(`layer sheets are now ${b.showLayerPlanes ? 'shown' : 'hidden'}`)
   if (a.snapToGrid !== b.snapToGrid) lines.push(`snapping to the grid is now ${onOff(b.snapToGrid)}`)
   if (!same(a.sim, b.sim)) lines.push('changed the data flow settings of the document')

@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { deletedSays } from '../../factory/words/deleted'
-import { CONCEPTS } from '../../model/defaults'
+import { CONCEPTS, createEdge } from '../../model/defaults'
 import { leftEmptySentence, leftEmptyTold } from '../../model/layersLeft'
 import { cancelActiveGesture } from '../../scene/interaction'
 import { footprintBounds } from '../../model/geometry'
 import { thereIn, withShapesAsOf } from '../../model/phases'
 import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixture, phasesFixtureMoved } from '../../model/phasesFixture'
 import { movedFromPhaseOnBreaks } from '../../model/testing/placesByPhase'
+import { budget } from '../../model/testing/sankeys'
 import type { ArchDocument } from '../../model/types'
 import { movedShapeSays } from '../../scene/handles/bendRemoval'
 import { READ_AS_WRITTEN, readAgain } from '../../testing/readAgain'
@@ -22,6 +23,7 @@ import { paletteRows } from '../palette/model'
 import { allCommands, getCommand, installHotkeys, liveChord, runCommand, shortcutLabel } from '../registry'
 import { twinChords, withTwins } from '../twins'
 import { registerAllCommands } from './index'
+import { AMOUNT_TITLE } from './sankeyWords'
 import { doc, edge, node, position, press, resetApp, select, toasts, ui } from './testkit'
 import type { FakeCamera } from './testkit'
 
@@ -812,5 +814,53 @@ describe('lock', () => {
     runCommand('edit.unlockAll')
     expect(Object.values(doc().nodes).some((n) => n.locked)).toBe(false)
     expect(runCommand('edit.unlockAll')).toBe(false)
+  })
+})
+
+describe('Enter on a band of a Sankey', () => {
+  const SALARY = 'e-Salary-Budget'
+  const PLAIN = 'plain'
+  const AMOUNT = { type: 'amount', id: SALARY }
+
+  beforeEach(() => {
+    const drawing = budget()
+    drawing.edges[PLAIN] = createEdge({ id: PLAIN, source: 'Rent', target: 'Food' })
+    resetApp(drawing)
+  })
+  afterEach(() => startShell(null))
+
+  it('opens its amount in place by a hidden command of its own id', () => {
+    expect(getCommand('edit.amount')).toMatchObject({ title: AMOUNT_TITLE, group: 'Edit', keys: ['Enter'], hidden: true })
+    select([], [SALARY])
+    press('Enter')
+    expect([ui().editing, ui().dialog]).toEqual([AMOUNT, null])
+  })
+
+  it('opens its amount in the simple UI too, where Enter opens the text of a plain connector', () => {
+    startShell('lean')
+    select([], [SALARY])
+    press('Enter')
+    expect(ui().editing).toEqual(AMOUNT)
+    ui().setEditing(null)
+    select([], [PLAIN])
+    press('Enter')
+    expect(ui().editing).toEqual({ type: 'edge', id: PLAIN })
+  })
+
+  it('keeps Shift+Enter for the label of the band', () => {
+    select([], [SALARY])
+    press('Shift+Enter')
+    expect(ui().editing).toEqual({ type: 'edge', id: SALARY })
+  })
+
+  it('does on a plain connector, on a bar and on two bands what it did: no amount opens', () => {
+    for (const [nodeIds, edgeIds] of [[[], [PLAIN]], [['Salary'], []], [[], [SALARY, 'e-Other-Budget']]] as const) {
+      select([...nodeIds], [...edgeIds])
+      expect(getCommand('edit.amount')!.enabled?.(), JSON.stringify({ nodeIds, edgeIds })).toBeFalsy()
+      press('Enter')
+      expect(ui().editing?.type).not.toBe('amount')
+      ui().setEditing(null)
+      ui().openDialog(null)
+    }
   })
 })

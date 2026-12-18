@@ -5,9 +5,11 @@ import { cleanText, feedsAsBlanks } from '../../model/line'
 import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import type { EditingTarget } from '../../store/uiStore'
+import { amountTyped, commitAmount } from './amountField'
+import type { AmountCommit } from './amountField'
 
-/** What committing an inline edit did to the document. */
-export type CommitResult = 'missing' | 'unchanged' | 'changed' | 'removed'
+/** What committing an inline edit did to the document; `refused` is of an amount alone: what was typed is no amount. */
+export type CommitResult = AmountCommit | 'removed'
 
 /**
  * A label as stored: cleaned as a file's reader cleans a label (Unix line breaks, no characters that cannot be
@@ -23,6 +25,7 @@ export function cleanLabel(text: string): string {
 
 /** The text an inline edit starts from, or null when the item no longer exists. */
 export function currentLabel(target: EditingTarget): string | null {
+  if (target.type === 'amount') return amountTyped(target.id)
   const { doc } = useDoc.getState()
   if (target.type === 'loop') {
     const loop = homeLoopsOf(doc).find((one) => one.id === target.id)
@@ -116,9 +119,10 @@ export interface CommitOptions {
  * only just made is no step of its own: it goes into the step that made the shape (`goesWithItsMaking`).
  *
  * A free-text shape is nothing but its text, so emptying one removes it (see `wouldRemove`). The text of a trip of
- * a loop that ends empty leaves no property in the loop.
+ * a loop that ends empty leaves no property in the loop. An amount is a number and has its own rules (./amountField.ts).
  */
 export function commitLabel(target: EditingTarget, text: string, options: CommitOptions = {}): CommitResult {
+  if (target.type === 'amount') return commitAmount(target.id, text)
   const label = cleanLabel(text)
   if (options.from !== undefined && currentLabel(target) !== null && currentLabel(target) !== options.from) {
     setLabelQuietly(target, options.from)
@@ -167,11 +171,12 @@ export function commitLabel(target: EditingTarget, text: string, options: Commit
  * Keeps the text typed so far in the document while the edit goes on, so that the autosave has it should the
  * page go away mid-sentence (a reload, a closed tab, a crash). It is not an undo step: the edit still becomes
  * one step when it ends (hand `commitLabel` the label the edit began with). It never removes anything: a text
- * shape that is empty for the moment stays as it was.
+ * shape that is empty for the moment stays as it was. An amount is not kept: half a number moves every bar.
  *
  * @returns true when the document changed
  */
 export function keepLabel(target: EditingTarget, text: string): boolean {
+  if (target.type === 'amount') return false
   const label = cleanLabel(text)
   const stored = currentLabel(target)
   if (stored === null || stored === label || stored === text || wouldRemove(target, text)) return false

@@ -50,6 +50,8 @@ export interface Style {
   openRight: boolean
   openTop: boolean
   openBottom: boolean
+  /** It lays what stands on it in a stack, one under another, as the rows of a table. */
+  stacked: boolean
   /**
    * The id of the shape of the catalogue that it names: our own shape of the service of a cloud by its icon, or the
    * shape of the pack Threat modelling that a whole style is a sure sign of (`threat.ts`). Empty where it names none
@@ -108,6 +110,7 @@ export const NO_STYLE: Style = {
   openRight: false,
   openTop: false,
   openBottom: false,
+  stacked: false,
   ours: '',
   soft: '',
   rotated: 0,
@@ -299,6 +302,7 @@ export function styleOf(text: string, whole: boolean): Style {
     else if (key === 'right') style.openRight = value === '0'
     else if (key === 'top') style.openTop = value === '0'
     else if (key === 'bottom') style.openBottom = value === '0'
+    else if (key === 'childLayout') style.stacked = value === 'stackLayout'
     else if (key === 'strokeWidth') lineWidth = value
     else if (key === 'opacity') opacity = value
     else if (key === 'exitY') leaves = value

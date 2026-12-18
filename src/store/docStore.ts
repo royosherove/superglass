@@ -112,6 +112,9 @@ export type SettingsPatch = Partial<Omit<DocSettings, 'sim' | 'shapeFontSize' | 
 /** What `setSankeyLook` changes of a Sankey: the word of its style, the word of its colours, how far each column steps down in 3D. */
 export type SankeyLook = Pick<SankeyPatch, 'style' | 'theme' | 'fall'>
 
+/** The settings that `updateSettings` takes off the drawing where a patch says undefined for them. */
+const TAKEN_OFF = ['connectorFontSize', 'gridColor', 'gridStyle'] as const
+
 export interface DocState {
   doc: ArchDocument
   past: ArchDocument[]
@@ -904,8 +907,8 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     get().apply((d) => {
       const { sim, ...rest } = patch
       Object.assign(d.settings, rest)
-      // A drawing that says no size for the text on its connectors again keeps no such property.
-      if (d.settings.connectorFontSize === undefined) delete d.settings.connectorFontSize
+      // A drawing that says no size for the text on its connectors again, or no colour or style of its grid, keeps no such property.
+      for (const name of TAKEN_OFF) if (d.settings[name] === undefined) delete d.settings[name]
       if (sim) Object.assign(d.settings.sim, sim)
     }),
 

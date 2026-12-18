@@ -7,15 +7,21 @@ Kiro's interfaces as shapes: the IDE, the CLI, web and mobile sessions, a crew, 
 **How the shapes go together.** Take the shape of the interface where the work is done: the IDE, the CLI, a web session or Kiro inside another editor. Kiro
 headless is the CLI with no person at it. A Kiro Power is not an interface: it is what an agent loads.
 
-- Pack `kiro`: 9 shapes, in the categories Harnesses (`superglass catalogue --group Harnesses`) and Extensions (`--group Extensions`).
-- In the app: the Library, under Kiro.
+- Pack `kiro`: 9 shapes, in the categories Harnesses (`superglass catalogue --group Harnesses`) and Extensions (`--group Extensions`). `--group` lists a whole
+  category, from every pack.
+- In the simple UI: the button "Shape…", under Kiro.
+- In the advanced UI: the Library, under Kiro.
 - From a terminal: `superglass catalogue --pack kiro` prints this page.
-- By id: `superglass add-shape <diagram> --concept kiro-ide`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "kiro-ide" }`.
-- What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
-- To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
-  [addShape](../../docs/api.md#addshape) for an operation.
+- To add a shape by its id: `superglass add-shape <diagram> --concept kiro-ide`. `<diagram>` is a diagram's id or name, or a file; `superglass new <name>` makes
+  one.
+- As an [operation](../../docs/api.md#operations) from a terminal: `echo '[{"op":"addShape","concept":"kiro-ide"}]' | superglass apply <diagram> -`.
+- With the MCP server: `get_catalogue` with `"pack": "kiro"` answers this pack and `add_shapes` adds its shapes ([mcp.md](../../docs/mcp.md)).
+- What can be set on one: `--kind`, `--label`, `--layer`, `--at`, `--zone`, `--size`, `--fill`, `--id`, `--in` (`superglass add-shape --help` says each).
+- To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,
+  [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - An agent here usually goes with: Memory (`long-term-memory`), Sandbox (`sandbox`), a trigger (`trigger`), Model (`model`), Tools (`mcp-server`).
 - Packs with shapes of the same categories: [Extensions](../extensions/README.md), [Harnesses](../harnesses/README.md), [Strands](../strands/README.md).
+- A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

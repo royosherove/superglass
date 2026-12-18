@@ -12,6 +12,7 @@ import type { SankeysRead } from '../model/sankey'
 import { nextHue } from '../model/sankeyStyle'
 import type { DiagramContent, EdgeItem, ID, Sankey } from '../model/types'
 import { useDoc } from '../store/docStore'
+import { useUI } from '../store/uiStore'
 import { currentDoc, toast, transact } from './context'
 
 type Content = Pick<DiagramContent, 'nodes' | 'edges' | 'sankeys'>
@@ -100,7 +101,11 @@ export function connectedAsBand(sourceId: ID, targetId: ID, connect: () => ID | 
     if (made) useDoc.getState().apply((draft) => becomeBand(draft.edges[made], band))
     return made
   })
-  if (id) sayBandsDrawn([band])
+  if (id) {
+    sayBandsDrawn([band])
+    // The amount the band was given is a guess: its field opens with the number selected, to be typed over.
+    useUI.getState().setEditing({ type: 'amount', id })
+  }
   return id
 }
 

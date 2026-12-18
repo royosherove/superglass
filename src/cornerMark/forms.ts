@@ -1,7 +1,7 @@
 /**
  * The forms of the mark that says the state of a shape, as numbers that every painter reads. A mark is a round
- * light plate with one form in ink on it, and no colour: hollow or full says half of a state, and the cut says
- * the rest. Each form is one filled outline on a grid of 24, y downward, its middle at 12, 12.
+ * light plate with a thin rim and one form in ink on it, and no colour: hollow or full says half of a state,
+ * and the cut says the rest. Each form is one filled outline on a grid of 24, y downward, its middle at 12, 12.
  */
 
 /** The side of the grid that the forms are drawn on. */
@@ -24,12 +24,22 @@ export type Form = readonly (readonly FormStep[])[]
 /** The forms: one for each ready word, and one for any other word. */
 export type FormName = 'planned' | 'built' | 'tested' | 'open' | 'closed' | 'other'
 
-/** How far the ink reaches from the middle: the plate stays light round it. */
-const INK_REACH = 9.5
+/**
+ * How far the ink reaches from the middle: two thirds of the plate. The plate stays light round it as a broad
+ * rim, so that a full form is a dark disc on a light plate on a fill of any colour, and never a thin ring
+ * round a middle that a dark fill swallows.
+ */
+const INK_REACH = (PLATE_RADIUS * 2) / 3
 /** The inner edge of a ring. */
-const RING_INNER = 5.5
+const RING_INNER = INK_REACH / 2
 
 const disc: readonly FormStep[] = [{ radius: INK_REACH, from: 0, to: 360 }]
+
+/**
+ * The dot of a built shape: half as wide as the plate. The light of the plate is the wider part round it, so
+ * the eye reads a dot on a disc on a dark fill and a dot in a ring on a light one, and never a ring alone.
+ */
+const dot: readonly FormStep[] = [{ radius: PLATE_RADIUS / 2, from: 0, to: 360 }]
 
 /** A stretch of the ring between two angles. */
 function ringStretch(from: number, to: number): readonly FormStep[] {
@@ -50,7 +60,10 @@ const dashedRing: Form = Array.from({ length: DASHES }, (_, index) => {
   return ringStretch(middle - (step * DASH_SHARE) / 2, middle + (step * DASH_SHARE) / 2)
 })
 
-/** The tick that is cut out of a tested shape's disc: its corner low and left of the middle, its long arm up to the right. */
+/**
+ * The tick that is cut out of a tested shape's disc: its corner low and left of the middle, its long arm up to
+ * the right. It is as wide as the disc lets it be, a small bridge of ink left at each of its ends.
+ */
 const tick: readonly FormStep[] = [
   { x: 9.88, y: 17.44 },
   { x: 18.37, y: 8.95 },
@@ -68,19 +81,33 @@ const bar: readonly FormStep[] = [
   { x: 18.5, y: 10.2 },
 ]
 
-/** A square on its point: the form of a word that is not one of the ready ones. */
+/** A square on its point, as far out as the ink reaches: the form of a word that is not one of the ready ones. */
 const diamond: readonly FormStep[] = [
-  { x: 12, y: 1.5 },
-  { x: 22.5, y: 12 },
-  { x: 12, y: 22.5 },
-  { x: 1.5, y: 12 },
+  { x: FORM_GRID / 2, y: FORM_GRID / 2 - INK_REACH },
+  { x: FORM_GRID / 2 + INK_REACH, y: FORM_GRID / 2 },
+  { x: FORM_GRID / 2, y: FORM_GRID / 2 + INK_REACH },
+  { x: FORM_GRID / 2 - INK_REACH, y: FORM_GRID / 2 },
 ]
 
+/** How wide the rim of the plate is. */
+export const RIM_WIDTH = 1
+
+/**
+ * The rim of the plate, in ink: a thin line along its edge. On a light fill, where the plate itself is not
+ * seen, it bounds the mark: a full form is a disc inside a ring there, and never a bare dark dot that reads as
+ * a hole in its shape. On a dark fill it is not seen and the plate is.
+ */
+export const PLATE_RIM: Form = [
+  [{ radius: PLATE_RADIUS, from: 0, to: 360 }],
+  [{ radius: PLATE_RADIUS - RIM_WIDTH, from: 360, to: 0 }],
+]
+
+/** Everything of a mark that is ink: the rim of its plate first, then the form of its word. */
 export const FORMS: Readonly<Record<FormName, Form>> = {
-  planned: dashedRing,
-  built: [disc],
-  tested: [disc, tick],
-  open: [ringStretch(-5, 275)],
-  closed: [disc, bar],
-  other: [diamond],
+  planned: [...PLATE_RIM, ...dashedRing],
+  built: [...PLATE_RIM, dot],
+  tested: [...PLATE_RIM, disc, tick],
+  open: [...PLATE_RIM, ringStretch(-5, 275)],
+  closed: [...PLATE_RIM, disc, bar],
+  other: [...PLATE_RIM, diamond],
 }

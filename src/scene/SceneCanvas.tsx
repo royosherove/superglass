@@ -17,6 +17,7 @@ import { HoverFlow } from './hoverFlow/HoverFlow'
 import { PeekMark } from './peekMark/PeekMark'
 import { ReachMark } from './reach/ReachMark'
 import { bridge } from './bridge'
+import { CornerMarks } from './cornerMarks/CornerMarks'
 import { pointerIsOverStage } from './pointerOver'
 import { stageContent, useDiagramTransition } from './diagramTransition'
 import { EdgesView } from './EdgesView'
@@ -48,6 +49,7 @@ import { noteGraphicsRestored, stageName, stagePixelRatio } from './stageSurface
  *   EdgesView        connectors (line, arrowheads, label)
  *   SankeyView       the bands of every Sankey (its bars are shapes)
  *   NodesView        nodes (shape, outline, label)
+ *   CornerMarks      the marks that shapes wear at a corner (a state), all of them one object: nothing where no shape wears one
  *   PacketsView      data-flow packets travelling along connectors (the Basic interface)
  *   RunView          the work of a run, what shapes show, callouts and the caption (the AI factory interface)
  *   InteractionLayer in-scene editor visuals (guides, placement ghost, connection dots) + selection handles
@@ -275,7 +277,9 @@ export function SceneCanvas() {
           <SankeyView />
           <HomeLoopsView />
           <InsideLayer />
-          <NodesView />
+          <CornerMarks>
+            <NodesView />
+          </CornerMarks>
           <PacketsView />
           <RunView />
           <BreakMarks />

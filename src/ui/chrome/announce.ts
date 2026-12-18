@@ -34,6 +34,11 @@ export interface StageFacts {
   shape: { name: string; kind: string; layer: string } | null
   /** The one selected connector, when exactly one connector and nothing else is selected. */
   connector: { from: string; to: string; label: string } | null
+  /**
+   * What the picked band, bar or whole Sankey carries, in the words of the status line (`sankeyPickNow` of
+   * ./sankeyPicked.ts). Null or absent for every other selection.
+   */
+  sankey?: string | null
   /** "Show only" (section 4.17): how many shapes are on the stage out of how many; null while all are. */
   showing: { shown: number; total: number } | null
   /**
@@ -109,11 +114,16 @@ const viewName = (view: StageFacts['factoryView']): string => (isBuiltInView(vie
 /** The selection's sentence, and after it the breakpoints on what is selected: "Reconcile, agent, layer Agents, selected, breakpoint set". */
 function selectionSentence(facts: StageFacts): string {
   const set = facts.breakpoints ?? 0
-  return set > 0 ? `${whatIsSelected(facts)}, ${setOn(set, facts.selectedNodes)}` : whatIsSelected(facts)
+  if (set === 0) return whatIsSelected(facts)
+  const marked = setOn(set, facts.selectedNodes)
+  // What a part of a Sankey carries ends with its stop: the breakpoints on it are a sentence after it.
+  return facts.sankey ? `${facts.sankey} ${marked[0].toUpperCase()}${marked.slice(1)}.` : `${whatIsSelected(facts)}, ${marked}`
 }
 
 function whatIsSelected(facts: StageFacts): string {
   const { selectedNodes, selectedEdges, shape, connector } = facts
+  // A picked band, bar or whole Sankey is said as the status line says it: once, when it is picked.
+  if (facts.sankey) return facts.sankey
   if (shape) {
     // A shape that still carries the name of what it is ("Production issue", a production issue) says it once.
     const kind = shape.kind && shape.kind.toLowerCase() !== shape.name.toLowerCase() ? `, ${shape.kind}` : ''

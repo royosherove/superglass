@@ -90,6 +90,11 @@ export const SANKEY_PICTURE = {
   bandAbove: 3,
   /** A band thinner than this is a line of this thickness in the ink. */
   thinBand: 1,
+  /**
+   * While a bar or a band is pointed at: how strongly a band that is not up or down the flow from it is drawn,
+   * as a share of its strength, and how many seconds the change takes.
+   */
+  fade: { rest: 0.2, seconds: 0.15 },
   /** How far the words stand from their bar. */
   wordsAway: 6,
   /**

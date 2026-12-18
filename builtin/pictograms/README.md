@@ -13,7 +13,7 @@ An icon set changes how the shapes of a diagram look. A diagram has one set at a
 shape's size can change with its picture: run `superglass check <diagram>` afterwards.
 
 - Its id is `pictograms`. A new diagram starts with another set, [Icon tiles](../tiles/README.md).
-- In the app: the Library, "Icon set".
+- In the app: "More", then "Icon set" in the simple UI; the Library, "Icon set" in the advanced UI.
 - From a terminal: `superglass catalogue --theme pictograms` lists every shape at the size this set draws it.
 - To switch a diagram to it: `echo '[{"op":"setSettings","shapeTheme":"pictograms"}]' | superglass apply <diagram> -`
   ([setSettings](../../docs/api.md#setsettings)).

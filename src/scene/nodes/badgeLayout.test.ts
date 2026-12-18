@@ -192,6 +192,123 @@ describe('badgeSpot', () => {
   })
 })
 
+describe('a mark at the bottom left', () => {
+  /** Faces that look the same turned half round: what holds at one corner holds at the one across. */
+  const TURNED_ALIKE: ShapeKind[] = ['box', 'roundedBox', 'zone', 'diamond', 'ellipse', 'hexagon', 'parallelogram', 'cylinder']
+  /** The faces that do not reach the corners of their footprint. */
+  const NO_CORNER: ShapeKind[] = ['diamond', 'ellipse', 'hexagon', 'parallelogram', 'cloud', 'cylinder', 'person']
+  /** A round mark of 20 units, where the shape has the room. */
+  const round = (face: Size3) => Math.min(10, Math.min(face.width, face.depth) / 4)
+  /** Points round the edge of a round mark. */
+  const rim = (spot: { x: number; z: number; half: number }): Vec2[] =>
+    Array.from({ length: 16 }, (_, k) => ({ x: spot.x + spot.half * Math.cos((k * Math.PI) / 8), z: spot.z + spot.half * Math.sin((k * Math.PI) / 8) }))
+  /** The face a mark lies on: of a person the shoulders. */
+  const faceOf = (kind: ShapeKind, size: Size3) => bodyOutlines(kind, size.width, size.depth).at(-1) ?? []
+
+  it.each(TURNED_ALIKE)('lies on a %s where the chip lies, turned half round the middle', (kind) => {
+    for (const size of SIZES) {
+      const chip = badgeSpot(kind, size)
+      const mark = badgeSpot(kind, size, null, 'bottom-left')
+      expect(mark.x).toBeCloseTo(-chip.x, 6)
+      expect(mark.z).toBeCloseTo(-chip.z, 6)
+      expect({ y: mark.y, pressable: mark.pressable }).toEqual({ y: chip.y, pressable: chip.pressable })
+      expect(mark.half).toBeCloseTo(chip.half, 6)
+      // The chip keeps a share of the shape clear round its middle; a mark, which is no button, may grow over
+      // the middle: as wide as the shorter side, on its face.
+      expect(mark.room).toBeGreaterThanOrEqual(mark.half * 2)
+      expect(mark.room).toBeLessThanOrEqual(Math.min(size.width, size.depth) + 1e-6)
+    }
+  })
+
+  it('grows from its corner over the middle of a shape, and no further than a round mark stays on the face', () => {
+    const size: Size3 = { width: 160, depth: 100, height: 40 }
+    const shoulders = faceOf('person', size)
+    const mark = badgeSpot('person', size, null, 'bottom-left', round)
+    expect(mark.room).toBeGreaterThan(mark.half * 2)
+    // Grown to its room from its south-west corner, the mark still lies on the shoulders.
+    const grown = { x: mark.x - mark.half + mark.room / 2, z: mark.z + mark.half - mark.room / 2, half: mark.room / 2 - 1e-6 }
+    for (const p of rim(grown)) expect(pointInOutline(shoulders, p)).toBe(true)
+    // On a box it may grow from its corner as far as the far edge.
+    const box = badgeSpot('box', size, null, 'bottom-left', round)
+    expect(box.room).toBeCloseTo(size.depth / 2 + box.z + box.half, 6)
+    expect(box.room).toBeGreaterThan(size.depth / 2)
+  })
+
+  it.each(NO_CORNER)('lies wholly on the face of a %s, toward its south-west, with a rim of the face round it', (kind) => {
+    for (const size of SIZES) {
+      const spot = badgeSpot(kind, size, null, 'bottom-left', round)
+      expect(spot.pressable).toBe(true)
+      expect(spot.x).toBeLessThan(0)
+      expect(spot.z).toBeGreaterThan(0)
+      const face = faceOf(kind, size)
+      for (const p of rim({ ...spot, half: spot.half + 1 })) expect(pointInOutline(face, p)).toBe(true)
+      expect(spot.y).toBeCloseTo(size.height + BADGE_LIFT, 6)
+    }
+  })
+
+  it('lies on the shoulders of a person, where the chip stands beside the head; beside a standing figure, which covers its plinth from above, it takes the south-west corner of the footprint', () => {
+    const size: Size3 = { width: 80, depth: 80, height: 100 }
+    const person = badgeSpot('person', size, null, 'bottom-left', round)
+    expect(Math.hypot(person.x - person.half + 40, person.z + person.half - 40)).toBeGreaterThan(4)
+    expect(pointInOutline(faceOf('person', size), person)).toBe(true)
+    const chip = badgeSpot('actor', size)
+    const mark = badgeSpot('actor', size, null, 'bottom-left')
+    // No button, it may grow from its corner as wide as the footprint.
+    expect(mark).toEqual({ ...chip, x: -chip.x, z: -chip.z, room: 80 })
+    expect(mark.x - mark.half).toBeCloseTo(-40, 6)
+    expect(mark.z + mark.half).toBeCloseTo(40, 6)
+  })
+
+  it('lies on the crown of a pipe, at its west end', () => {
+    const size: Size3 = { width: 200, depth: 40, height: 40 }
+    const chip = badgeSpot('pipe', size)
+    const mark = badgeSpot('pipe', size, null, 'bottom-left')
+    // It may grow from its corner as far as the far side of the tube.
+    expect(mark).toEqual({ ...chip, x: -chip.x, room: 20 + chip.half })
+  })
+
+  it('takes the width it is given in place of the chip\'s, and is smaller only where the face is', () => {
+    expect(badgeSpot('ellipse', { width: 300, depth: 200, height: 20 }, null, 'bottom-left', () => 7).half).toBe(7)
+    const small = badgeSpot('diamond', { width: 44, depth: 44, height: 20 }, null, 'bottom-left', () => 7)
+    expect(small.half).toBeLessThan(7)
+    expect(small.half).toBeGreaterThanOrEqual(BADGE_SMALLEST_HALF)
+  })
+
+  it('has no place on a face too small to hold it out of the middle: a mark that is not a button, as the chip', () => {
+    const size: Size3 = { width: 10, depth: 10, height: 10 }
+    const { x, y, z, half } = badgeSpot('diamond', size)
+    expect(badgeSpot('diamond', size, null, 'bottom-left')).toMatchObject({ x, y, z, half, pressable: false })
+  })
+
+  describe('on a picture', () => {
+    const size: Size3 = { width: 96, depth: 96, height: 24 }
+    /** A picture whose outline is a disc. */
+    const disc: Vec2[] = Array.from({ length: 48 }, (_, k) => ({ x: 40 * Math.cos((k * Math.PI) / 24), z: 40 * Math.sin((k * Math.PI) / 24) }))
+    /** A picture with its south-west cut away deep: no place there is far enough inside every side. */
+    const star: Vec2[] = Array.from({ length: 16 }, (_, k) => {
+      const reach = k % 2 === 0 ? 46 : 8
+      return { x: reach * Math.cos((k * Math.PI) / 8), z: reach * Math.sin((k * Math.PI) / 8) }
+    })
+
+    it('lies inside the outline of the picture, level with the top of the relief', () => {
+      const spot = badgeSpot('art', size, { footprint: disc, top: 31 }, 'bottom-left', round)
+      expect(spot.y).toBeCloseTo(31 + BADGE_LIFT, 6)
+      expect(spot.x).toBeLessThan(0)
+      expect(spot.z).toBeGreaterThan(0)
+      for (const p of rim(spot)) expect(pointInOutline(disc, p)).toBe(true)
+    })
+
+    it('takes the south-west corner of the bounds of a picture whose outline does not hold it whole, as the chip takes the north-east', () => {
+      const spot = badgeSpot('art', size, { footprint: star, top: 31 }, 'bottom-left', round)
+      const chip = badgeSpot('art', size, { footprint: star, top: 31 }, 'top-right', round)
+      expect(spot.x - spot.half).toBeCloseTo(-46, 6)
+      expect(spot.z + spot.half).toBeCloseTo(46, 6)
+      expect(chip.x + chip.half).toBeCloseTo(46, 6)
+      expect(chip.z - chip.half).toBeCloseTo(-46, 6)
+    })
+  })
+})
+
 describe('badgeGrowth', () => {
   const box: Size3 = { width: 160, depth: 80, height: 28 }
   const roomy: Size3 = { width: 900, depth: 600, height: 4 }

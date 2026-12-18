@@ -1,3 +1,4 @@
+import { realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import type { ApplyResult } from '../../src/api'
 import { LONGEST_SHOWN } from '../../src/api/fields'
@@ -14,13 +15,14 @@ import {
   refusedSays,
   WRITES_THE_FILE_READ,
 } from '../../src/drawio/words'
+import { heldUnread, notMadeSays } from '../../src/import/door'
 import type { ArchDocument } from '../../src/model/types'
 import { USAGE } from '../../src/openFactory'
 import { flag, list, text } from '../args'
 import type { Parsed } from '../args'
 import type { Context, Outcome } from '../command'
 import { CliError, EXIT, UsageError } from '../errors'
-import { bytesOf, PIPE_WITHIN, sameFolder } from '../files'
+import { bytesOf, noFileAt, PIPE_WITHIN, refuseNoFile, sameFolder } from '../files'
 import { expandHome } from '../where'
 
 /** A name that is typed as the argument of `new` and ends so is the file of the diagram, as --file names one. */
@@ -68,11 +70,25 @@ const FROM_DRAWIO: ReadsAFile = { option: 'from-drawio', noFile: USAGE.noDrawioF
 /** Every option that names what a new diagram is made from: one of them in a command line. */
 const SOURCES = ['from-ops', 'from-open-factory', 'from-drawio', 'from']
 
-/** The file that an option of `new` reads, as it was typed: where it is, its own name, and its name as a sentence shows it. */
+/** The file that an option of `new` reads, as it was typed: where it is, its own name, the name of the file that it leads to where it is a link, and its name as a sentence shows it. */
 export interface FileToConvert {
   file: string
   name: string
+  real: string
   said: string
+}
+
+/**
+ * The name of the file that a path leads to: a link is held by it as by its own name. Where something that is no
+ * folder stands at the path and the system does not say its real path, the path is refused as one where no file
+ * is, as the agent's tool refuses it, and nothing is opened.
+ */
+async function realNameOf(file: string): Promise<string> {
+  const real = await realpath(file).catch(() => null)
+  if (real !== null) return path.basename(real)
+  const found = await stat(file).catch(() => null)
+  if (found !== null && !found.isDirectory()) throw noFileAt(file)
+  return path.basename(file)
 }
 
 /**
@@ -93,7 +109,7 @@ export async function fileToConvert(ctx: Context, args: Parsed, written: string,
 
   const name = path.basename(file)
   // Whoever runs the command typed the name: a sentence says as much of it as the command line says back of any text that it was handed.
-  return { file, name, said: cutName(name, LONGEST_SHOWN) }
+  return { file, name, real: await realNameOf(file), said: cutName(name, LONGEST_SHOWN) }
 }
 
 /** The bytes of a draw.io file as its reader reads them: the pages of which a diagram is made, or the one that --page names. Nothing in the file is run or fetched. */
@@ -126,6 +142,11 @@ export async function drawioRead({ file, name, said }: FileToConvert, bytes: Uin
  */
 export async function readDrawioFileOf(ctx: Context, args: Parsed, written: string): Promise<DrawioFileRead> {
   const typed = await fileToConvert(ctx, args, written, FROM_DRAWIO)
+  // A name that ends as a file that is told and never read ends is no draw.io file, whatever the file holds: it is looked at and no byte of it is read.
+  if (heldUnread([typed.name, typed.real])) {
+    await refuseNoFile(typed.file, { what: 'a file' })
+    throw new CliError(notMadeSays({ to: 'nowhere' }, { name: typed.said, bytes: 0 }), EXIT.refused)
+  }
   const bytes = await bytesOf(typed.file, { most: DRAWIO_LIMITS.fileBytes, what: 'a file', tooLargeFor: 'to open as a diagram', tooLarge: () => refusedSays(typed.said, { kind: 'tooLarge' }, 'made'), pipeWithin: ctx.io.pipeWithin ?? PIPE_WITHIN })
   return drawioRead(typed, bytes, args)
 }

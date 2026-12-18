@@ -7,7 +7,7 @@ import { budget, withSankeyOf } from '../model/testing/sankeys'
 import type { Link } from '../model/testing/sankeys'
 import type { ArchDocument, ID } from '../model/types'
 import { useDoc } from '../store/docStore'
-import { doc, edge, node, resetApp, toasts } from './defs/testkit'
+import { doc, edge, node, resetApp, toasts, ui } from './defs/testkit'
 import { addedAsBar, bandDrawnSays, barAddedSays, connectedAsBand, leftOver } from './sankeyConnect'
 
 vi.mock('../export', async () => (await import('./defs/standIns')).exportStandIn())
@@ -72,6 +72,11 @@ describe('a connector drawn between two bars of one Sankey', () => {
     expect(doc()).toBe(before)
   })
 
+
+  it('opens the amount of the new band in place, to be typed over', () => {
+    const id = drawn('Rent', 'Food')!
+    expect(ui().editing).toEqual({ type: 'amount', id })
+  })
   it('says its amount and where the amount comes from', () => {
     drawn('Rent', 'Food')
     expect(toasts()).toEqual([bandDrawnSays('30', true)])
@@ -127,6 +132,7 @@ describe('a connector that stays a plain connector', () => {
     const id = drawn('Tap0', 'Tap1')!
     expect(edge(id)).not.toHaveProperty('sankey')
     expect(toasts()).toEqual([])
+    expect(ui().editing).toBeNull()
   })
 })
 

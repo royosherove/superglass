@@ -124,6 +124,8 @@ interface PressedLoop {
 }
 /** The loop on whose line the latest press on the stage went down, with the DOM event of that press: a double-click there opens the text of that trip. */
 let loopPress: { event: Event; loop: PressedLoop } | null = null
+/** The latest press of the stage where it went down on a band of a Sankey: two clicks there open the amount of that band. */
+let bandPress: { event: Event; band: ID } | null = null
 /** Whether each of the last two presses on the stage went down on empty space: a double-click needs both. */
 let emptyPresses: [boolean, boolean] = [false, false]
 /** The DOM event of the press most recently counted as one on empty space. */
@@ -996,8 +998,9 @@ export type BandProbe = (clientX: number, clientY: number) => { id: ID; at: Vec3
 
 /**
  * Whoever draws the bands of the Sankeys says which band lies under a pointer position, or takes that back with
- * null. A band is no object of the scene that takes a press: it is found by numbers, and only by a press that
- * nothing in the scene claimed (`onStagePointerDown`), never while the pointer moves or rests.
+ * null. A band is no object of the scene that takes a press: it is found by numbers. The stage asks at a press
+ * that nothing in the scene claimed (`onStagePointerDown`) and never by itself while the pointer moves or
+ * rests; `bandUnderPointer` asks for whoever calls it.
  */
 export function setBandProbe(probe: BandProbe | null): void {
   bandProbe = probe
@@ -1026,7 +1029,7 @@ function bandUnder(ui: UIState, press: PointerSample): ID | null {
   return shapeInFrontOf(doc, ray, [found.at, found.at], (node) => isNodeShown(node.id)) ? null : found.id
 }
 
-/** The band of a Sankey whose connector a click where the pointer is now would select, or null: the menu of the stage asks, for a right click on a band. */
+/** The band of a Sankey whose connector a click where the pointer is now would select, or null: the menu of the stage asks, for a right click on a band, and the view of the bands when the pointer has moved, to fade the bands that are not of its flow. */
 export function bandUnderPointer(): ID | null {
   return pointer.known ? bandUnder(useUI.getState(), { clientX: pointer.x, clientY: pointer.y, mods: pointer.mods }) : null
 }
@@ -1235,6 +1238,7 @@ function onStagePointerDown(e: PointerEvent): void {
   }
   emptyPresses[1] = loop === null && band === null
   loopPress = loop && { event: e, loop }
+  bandPress = band === null ? null : { event: e, band }
   pickedLinePresses[1] = loop && ui.pickedHomeLoopId === loop.id ? loop.id : null
   emptyPressEvent = e
   // Option-drag belongs to the camera in the 3D view: it orbits.
@@ -1270,6 +1274,12 @@ function onStageDoubleClick(e: MouseEvent): void {
     if (pull) return layLoopPoint(loopPress.loop.id, pull)
     ui.pickHomeLoop(loopPress.loop.id)
     ui.setEditing({ type: 'loop', ...loopPress.loop })
+    return
+  }
+  // The second press went down on a band of a Sankey: the band alone is picked and its amount opens in place.
+  if (bandPress && bandPress.event === lastPresses[1]) {
+    ui.select({ edgeIds: [bandPress.band] })
+    ui.setEditing({ type: 'amount', id: bandPress.band })
     return
   }
   if (!emptyPresses[0] || !emptyPresses[1]) return

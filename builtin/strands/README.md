@@ -8,19 +8,25 @@ Strands' products as shapes: the harness and its SDK, a box, a shell, evals, a d
 in a Strands Shell. A Strands Decider routes and scores work. Strands Evals check an agent before it ships.
 
 - Pack `strands`: 9 shapes, in the categories Harnesses (`superglass catalogue --group Harnesses`), Decisions (`--group Decisions`), Context
-  (`--group Context`), Extensions (`--group Extensions`), Tools (`--group Tools`) and Tests (`--group Tests`).
-- In the app: the Library, under Strands.
+  (`--group Context`), Extensions (`--group Extensions`), Tools (`--group Tools`) and Tests (`--group Tests`). `--group` lists a whole category, from every
+  pack.
+- In the simple UI: the button "Shape…", under Strands.
+- In the advanced UI: the Library, under Strands.
 - From a terminal: `superglass catalogue --pack strands` prints this page.
-- By id: `superglass add-shape <diagram> --concept strands-factory`, or [the operation](../../docs/api.md#operations)
-  `{ "op": "addShape", "concept": "strands-factory" }`.
-- What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
-- To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
-  [addShape](../../docs/api.md#addshape) for an operation.
+- To add a shape by its id: `superglass add-shape <diagram> --concept strands-factory`. `<diagram>` is a diagram's id or name, or a file;
+  `superglass new <name>` makes one.
+- As an [operation](../../docs/api.md#operations) from a terminal: `echo '[{"op":"addShape","concept":"strands-factory"}]' | superglass apply <diagram> -`.
+- With the MCP server: `get_catalogue` with `"pack": "strands"` answers this pack and `add_shapes` adds its shapes ([mcp.md](../../docs/mcp.md)).
+- What can be set on one: `--kind`, `--label`, `--layer`, `--at`, `--zone`, `--size`, `--fill`, `--id`, `--in` (`superglass add-shape --help` says each).
+- To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,
+  [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
-  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
+  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)). No shape of this pack starts work: add one that does, such as Trigger (`trigger`) of
+  the pack [Triggers](../triggers/README.md), and connect it to the shape that works first.
 - An agent here usually goes with: Memory (`long-term-memory`), Sandbox (`sandbox`), a trigger (`trigger`), Model (`model`), Tools (`mcp-server`).
 - Packs with shapes of the same categories: [Context](../context/README.md), [Decisions](../decisions/README.md), [Extensions](../extensions/README.md),
   [Harnesses](../harnesses/README.md), [Kiro](../kiro/README.md), [Tests](../tests/README.md), [Tools](../tools/README.md).
+- A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

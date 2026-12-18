@@ -607,8 +607,8 @@ shapes, with the ones of more than one line.
 
 ### GET /api/diagrams/:id/threat-model
 
-Reads the drawing as a threat model: which zones are trust boundaries, which flows cross one, and what a
-person may want to look at. It reads no query word: one that is sent changes nothing.
+Reads the drawing as a threat model: which zones and lines are trust boundaries, which flows cross one, and
+what a person may want to look at. It reads no query word: one that is sent changes nothing.
 
 ```json
 { "id": "bike-share", "revision": 3,
@@ -625,17 +625,19 @@ person may want to look at. It reads no query word: one that is sent changes not
 ```
 
 - `read` is what was read, in the main diagram and in each diagram inside a shape. A trust boundary is a zone
-  of the kind "Trust boundary" (`threat-trust-boundary`) or "Boundary" (`boundary`); a zone of another kind is
-  not read as one. `boundaries` names each boundary, the outermost first: at most 100, and
-  `boundariesUnlisted` counts the rest (it is there only when some are not named). `shapes` counts the shapes
+  of the kind "Trust boundary" (`threat-trust-boundary`) or "Boundary" (`boundary`), or a "Trust boundary
+  line" (`threat-trust-line`); a zone of another kind is not read as one. `boundaries` names each boundary of
+  a diagram, the zones first, the outermost first, then the lines: at most 100, and `boundariesUnlisted`
+  counts the rest (it is there only when some are not named). `shapes` counts the shapes
   that are no boundary, `flows` the connectors between them, `crossing` the flows that cross a boundary.
-- `crossings` has one entry for each flow that crosses a boundary: a connector with one end inside a boundary
-  and the other outside it. The sentence names its two ends, the words on it, the boundaries it leaves and
-  those it enters. At most 100 are listed; `read.crossing` counts them all.
+- `crossings` has one entry for each flow that crosses a boundary: a connector with one end inside a zone and
+  the other outside it, or with its two ends on the two sides of a line, on the layer of the line and within
+  its length. The sentence names its two ends, the words on it, the boundaries it leaves, those it enters
+  and the lines it goes across. At most 100 are listed; `read.crossing` counts them all.
 - `rows` is what to look at, `"warning"` (worth fixing) before `"hint"` (an idea): a flow that crosses a
   boundary and does not say how it travels or names a protocol that is not encrypted, a flow that skips a
-  level of trust, a data store reached from outside its boundary. `flows` and `boundaries` are the ids of the
-  connectors and zones of the row, at most 100 of each: `flowsUnlisted` and `boundariesUnlisted` count the
+  level of trust, a data store reached from outside its boundary (a zone: a line has no inside). `flows` and
+  `boundaries` are the ids of the connectors and boundaries of the row, at most 100 of each: `flowsUnlisted` and `boundariesUnlisted` count the
   rest and are there only when a list is cut. `diagramId` is the diagram inside a shape the row was read in
   (`null`: the main one). At most 100 rows are listed; `unlisted` counts the rest.
 - `text` is the same list as plain lines: what was read, the flows that cross, what to look at. Its last line
@@ -827,7 +829,7 @@ its kind's; `form`, `dot | diamond | triangle`, in place of the usual tile. In B
 colour; where data starts at two or more shapes, a starting shape with no `mark` colours its dots by itself and the
 file says nothing of it), `locked`, `state` (a short word of your own on where the shape stands, 24 characters
 at the most: `planned`, `built`, `tested`, `open`, `closed` or any other; one line: where a line break, a tab or a
-control character was sent, a warning says the state that is kept. It is kept in the file, read by rules and by show-only and said in the outline, but drawn nowhere on the stage or in a picture: keep a word such as "(planned)" in the label too, or tell the person), `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`,
+control character was sent, a warning says the state that is kept. It is kept in the file, read by rules and by show-only, said in the outline, and drawn as a small mark at the bottom left of the shape: on the stage and in a picture of it wherever the shape is not too small on the screen (zoomed far out the mark is left out), and in SVG and PDF; slides and the 3D model file do not carry it), `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`,
 `phase`, `until` (below), `id`.
 
 `phase` and `until` say the [phases](phases.md) of the shape: the phase it comes in with and the phase it is gone
@@ -1376,10 +1378,17 @@ A bar is an ordinary shape and a band an ordinary connector: `updateShape` renam
 
 Document settings (no `diagram`): `background` (a colour, or `blueprint`, `paper`, `graphite`, `white`,
 `black`), `layerSpacing` (0 to 2000; 0 flattens the stack), `showLayerPlanes`, `showGrid`, `showShadows`,
-`gridSize` (1 to 200), `snapToGrid`, `labelMode` (`flat`, `billboard`), `shapeTheme`, `palette` (`"dark"`, `"neon"`, `"none"`), `dimLevel` (`"auto"`, or
+`gridSize` (1 to 200), `snapToGrid`, `gridColor` (`#` and three or six hex digits; `null` goes back to the usual colour),
+`gridStyle` (`"lines"`, `"dots"`; `null` goes back to lines), `labelMode` (`flat`, `billboard`), `shapeTheme`, `palette` (`"dark"`, `"neon"`, `"none"`), `dimLevel` (`"auto"`, or
 0.1 to 0.9), `connectorFontSize` (the size of the label of every connector that says none of its own, 1 to 1000; `null` goes back to 13),
 `shapeFontSize` (the size of the text on the shapes of the drawing, 6 to 200, as the size of the name on a plain box;
 every text on every shape gets larger or smaller by the same share; `null` goes back to 15), `sim` (`speed`, `maxPackets`, `seed`, `showCounters`).
+
+`gridColor` and `gridStyle` say how the grid looks: a colour of its own in place of the one reckoned from the
+canvas colour, and a dot where the lines would cross in place of the lines. Both travel with the file, and `null`
+takes either off the drawing. A colour too close to the canvas colour to show is kept, and the usual grid is
+drawn. In the app it is the row "Grid style" of the Design tab, under "Show grid" while the grid is shown: Lines
+or Dots, and a colour swatch whose "Auto" is the usual colour.
 
 `dimLevel` says how far the rest of the drawing steps back while a step of a scenario is lit (in Story, at a
 finding in Build, in a picture made with `scenario` and `beat`): `"auto"`, the default, reckons it from the
@@ -3037,6 +3046,8 @@ The settings on the line `Settings:`, and what to send to `setSettings` for each
 | `grid hidden` | `"showGrid": false` |
 | `shadows on` | `"showShadows": true` |
 | `snapping off` | `"snapToGrid": false` |
+| `grid colour #3d6dff` | `"gridColor": "#3d6dff"` |
+| `grid style dots` | `"gridStyle": "dots"` |
 | `names float above the shapes` | `"labelMode": "billboard"` |
 | `while a step is lit the rest stays at 0.25` | `"dimLevel": 0.25` |
 | `text size on connectors 16` | `"connectorFontSize": 16` |

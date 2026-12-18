@@ -8,14 +8,19 @@ repository, Work and code.
 **How the shapes go together.** A blueprint runs from Start through stages to End. Draw a line from a stage to its worker and its human gate, from a worker to
 its runner, from a webhook to its automation, and from an automation to Start or, with no blueprint, to a worker.
 
-- Pack `open-factory`: 12 shapes, all in the category Architecture (`superglass catalogue --group Architecture`).
-- In the app: the Library, under Open Factory Spec.
+- Pack `open-factory`: 12 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
+  pack.
+- In the simple UI: the button "Shape…", under Open Factory Spec.
+- In the advanced UI: the Library, under Open Factory Spec.
 - From a terminal: `superglass catalogue --pack open-factory` prints this page.
-- By id: `superglass add-shape <diagram> --concept open-factory-configuration`, or [the operation](../../docs/api.md#operations)
-  `{ "op": "addShape", "concept": "open-factory-configuration" }`.
-- What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
-- To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
-  [addShape](../../docs/api.md#addshape) for an operation.
+- To add a shape by its id: `superglass add-shape <diagram> --concept open-factory-configuration`. `<diagram>` is a diagram's id or name, or a file;
+  `superglass new <name>` makes one.
+- As an [operation](../../docs/api.md#operations) from a terminal:
+  `echo '[{"op":"addShape","concept":"open-factory-configuration"}]' | superglass apply <diagram> -`.
+- With the MCP server: `get_catalogue` with `"pack": "open-factory"` answers this pack and `add_shapes` adds its shapes ([mcp.md](../../docs/mcp.md)).
+- What can be set on one: `--kind`, `--label`, `--layer`, `--at`, `--zone`, `--size`, `--fill`, `--id`, `--in` (`superglass add-shape --help` says each).
+- To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,
+  [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - A Foreman or a Factory worker here usually goes with: Runner (`open-factory-runner`), Automation (`open-factory-automation`). A Blueprint stage here usually
@@ -24,6 +29,7 @@ its runner, from a webhook to its automation, and from an automation to Start or
   [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md),
   [Data platforms](../data-platforms/README.md), [Google Cloud services](../gcp/README.md), [Network](../network/README.md),
   [Files and programs](../programs/README.md), [Threat modelling](../threat/README.md).
+- A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

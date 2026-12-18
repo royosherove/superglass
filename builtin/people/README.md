@@ -8,15 +8,20 @@ production breaks.
 **How the shapes go together.** Take a reviewer for whoever approves a change, a human in the loop for whoever an agent waits on, and a domain owner where one
 named person must see every change to a sensitive area. A person fits any role that has no shape of its own.
 
-- Pack `people`: 9 shapes, all in the category People (`superglass catalogue --group People`).
-- In the app: the Library, under People.
+- Pack `people`: 9 shapes, all in the category People (`superglass catalogue --group People`). `--group` lists a whole category, from every pack.
+- In the simple UI: the button "Shape…", under People.
+- In the advanced UI: the Library, under People.
 - From a terminal: `superglass catalogue --pack people` prints this page.
-- By id: `superglass add-shape <diagram> --concept developer`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "developer" }`.
-- What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
-- To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
-  [addShape](../../docs/api.md#addshape) for an operation.
+- To add a shape by its id: `superglass add-shape <diagram> --concept developer`. `<diagram>` is a diagram's id or name, or a file; `superglass new <name>`
+  makes one.
+- As an [operation](../../docs/api.md#operations) from a terminal: `echo '[{"op":"addShape","concept":"developer"}]' | superglass apply <diagram> -`.
+- With the MCP server: `get_catalogue` with `"pack": "people"` answers this pack and `add_shapes` adds its shapes ([mcp.md](../../docs/mcp.md)).
+- What can be set on one: `--kind`, `--label`, `--layer`, `--at`, `--zone`, `--size`, `--fill`, `--id`, `--in` (`superglass add-shape --help` says each).
+- To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,
+  [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
+- A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

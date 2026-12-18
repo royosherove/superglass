@@ -1,6 +1,7 @@
 import { copyFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { notAnIdSaid } from '../cli/where'
 import { byMcp, byMcpInTurn, DIAGRAM, freshWorkspace, resourcesOfMcp, SCENARIO, toolsOfMcp } from './threeDoors'
 
 /**
@@ -28,7 +29,7 @@ describe('the id of a diagram that a tool found, in what the tool answers', () =
     expect((await byMcp(await workspaceWith(HIDDEN), { tool: 'get_factory', args: { id: HIDDEN } })).ok).toBe(true)
     expect((await byMcp(await workspaceWith('n'.repeat(120)), { tool: 'get_factory', args: { id: 'n'.repeat(120) } })).ok).toBe(true)
     const longer = await byMcp(await freshWorkspace(), { tool: 'get_factory', args: { id: 'n'.repeat(121) } })
-    expect(longer).toEqual({ ok: false, text: `There is no diagram called "${'n'.repeat(60)}…" in the workspace.` })
+    expect(longer).toEqual({ ok: false, text: notAnIdSaid('n'.repeat(121)) })
   })
 
   it('has its unseen marks written out under the factory\'s answer, after a batch, where nobody has it open and where it was deleted', async () => {

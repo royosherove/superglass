@@ -659,7 +659,9 @@ setSettings background: refused
 setSettings connectorFontSize: refused
 setSettings diagram: refused
 setSettings dimLevel: refused
+setSettings gridColor: refused
 setSettings gridSize: refused
+setSettings gridStyle: refused
 setSettings labelMode: refused
 setSettings layerSpacing: refused
 setSettings op: refused

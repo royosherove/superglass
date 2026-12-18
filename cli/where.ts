@@ -5,7 +5,7 @@ import { remember, saidOfAStep, stepBack, stepBackFromShut, withWayOut } from '.
 import type { ExportedFile, ExportRequestOptions } from '../server'
 import { applyOps, checkReport, factoryReport, isPictureAnswer, runScenario, scenarioList, summarize, withKeptRun, withKeptRunsOf, withLucks } from '../src/api'
 import type { CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, OpResult, RunAnswer, RunRequest, ScenarioInfo } from '../src/api'
-import { showId } from '../src/api/fields'
+import { LONGEST_FOUND_ID, show, showId, wellFormed } from '../src/api/fields'
 import { variableSet, variableValue, variableWritten } from '../src/api/variables.mjs'
 import { fileNameParts } from '../src/model/fileEnds'
 import { serializeDocument } from '../src/model/validate'
@@ -185,14 +185,27 @@ function isNotFound(error: unknown): boolean {
 }
 
 /**
+ * Whether a text can be the id of a diagram: no longer than an id that finds one, and well formed, since no
+ * address can be written with half of a pair of surrogates that stands alone.
+ */
+const canBeAnId = (written: string): boolean => written.length <= LONGEST_FOUND_ID && wellFormed(written) === written
+
+/** What is said of a text that can be the id of no diagram: the text short, in quotes and on one line, and what an id looks like. */
+export const notAnIdSaid = (written: string): string =>
+  `${show(written)} cannot be the id of a diagram: an id is well-formed text of ${LONGEST_FOUND_ID} characters at the most, such as "checkout-flow".`
+
+/**
  * Lets a diagram be named by its name as well as by its id: "Checkout flow" finds `checkout-flow`.
  *
  * What was written is tried as the id a diagram of that name is given (ids are lower case, with dashes), and
  * then exactly as written, which is how a file that was dropped into the folder under another name is reached.
  * The id-shaped form goes first because on a file system that ignores case `Checkout` would otherwise open
  * `checkout.superglass.json` under a second id. The id that worked is used from then on.
+ *
+ * @throws CliError `notAnIdSaid` for a text that can be the id of no diagram, before anything is asked for it
  */
 export function forgivingId(written: string): { current: () => string; run: <T>(action: (id: string) => Promise<T>) => Promise<T> } {
+  if (!canBeAnId(written)) throw new CliError(notAnIdSaid(written), EXIT.notFound)
   // Something that already has the shape of an id is an id, and nothing else is tried. Neither is a name with
   // no letter or digit in it: there is nothing to make an id from ("???" must not find a diagram called "diagram").
   const candidates = /^[a-z0-9][a-z0-9_-]*$/.test(written) || !/[a-z0-9]/i.test(written) ? [written] : [slugify(written), written]

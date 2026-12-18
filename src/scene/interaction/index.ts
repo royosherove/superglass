@@ -99,7 +99,7 @@ export function homeLoopUnderPointer(): ID | null {
   return controller.homeLoopUnderPointer()
 }
 
-/** The band of a Sankey whose connector a click where the pointer is now would select, or null: for a right click on a band, which is no object of the scene. */
+/** The band of a Sankey whose connector a click where the pointer is now would select, or null: for a right click on a band and for the band that the pointer is over, which is no object of the scene. */
 export function bandUnderPointer(): ID | null {
   return controller.bandUnderPointer()
 }

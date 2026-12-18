@@ -7,15 +7,20 @@ Where software and agents run: the environments from dev to production, and the 
 **How the shapes go together.** A change goes from the dev environment through preview and staging to production. A warm pool is a zone that holds cloud
 computers started ahead of need. A checkpoint is a saved image of a computer, to resume or roll back from.
 
-- Pack `environments`: 8 shapes, all in the category Environments (`superglass catalogue --group Environments`).
-- In the app: the Library, under Environments.
+- Pack `environments`: 8 shapes, all in the category Environments (`superglass catalogue --group Environments`). `--group` lists a whole category, from every
+  pack.
+- In the simple UI: the button "Shape…", under Environments.
+- In the advanced UI: the Library, under Environments.
 - From a terminal: `superglass catalogue --pack environments` prints this page.
-- By id: `superglass add-shape <diagram> --concept dev-environment`, or [the operation](../../docs/api.md#operations)
-  `{ "op": "addShape", "concept": "dev-environment" }`.
-- What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
-- To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
-  [addShape](../../docs/api.md#addshape) for an operation.
+- To add a shape by its id: `superglass add-shape <diagram> --concept dev-environment`. `<diagram>` is a diagram's id or name, or a file;
+  `superglass new <name>` makes one.
+- As an [operation](../../docs/api.md#operations) from a terminal: `echo '[{"op":"addShape","concept":"dev-environment"}]' | superglass apply <diagram> -`.
+- With the MCP server: `get_catalogue` with `"pack": "environments"` answers this pack and `add_shapes` adds its shapes ([mcp.md](../../docs/mcp.md)).
+- What can be set on one: `--kind`, `--label`, `--layer`, `--at`, `--zone`, `--size`, `--fill`, `--id`, `--in` (`superglass add-shape --help` says each).
+- To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,
+  [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - Packs with shapes of the same category: [Google Cloud services](../gcp/README.md).
+- A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

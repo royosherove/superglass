@@ -80,7 +80,7 @@ export const wordsUnseen = (shape: Shape): boolean => wordsOf(shape).unseen
 export const dashUnseen = ({ kind, concept, cell: { style } }: Shape): boolean => style.dashed && kind !== 'zone' && !drawnDashed(concept)
 
 /** The size at which a file draws words that say none: a text that is drawn as a small box is made for words of this size. */
-const SIZE_OF_A_FILE = 12
+export const SIZE_OF_A_FILE = 12
 
 /** How strong the floor of a frame is: that of a zone which is drawn as its line alone. */
 const FLOOR_OF_A_FRAME = 0.05

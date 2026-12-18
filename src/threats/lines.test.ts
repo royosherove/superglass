@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { ArchDocument } from '../model/types'
-import { countingItems } from '../testing/countingItems'
-import { BOUNDARY_LINE, flowsOverLine, isBoundaryLine } from './lines'
-import { lineIn, rowWithLines } from './linesTesting'
+import { NotRead, STEPS_BOUND, STEPS_OF_A_CROSSING, STEPS_TO_ASK_A_LINE, STEPS_TO_LOOK, STEPS_TO_MEET_A_LINE, stepsOf } from './bound'
+import { readingOf } from './crossings'
+import { BOUNDARY_LINE, boundaryLinesOf, flowsOverLine, isBoundaryLine } from './lines'
+import { fiftyLinesCrossed, lineIn, linesAlong, linesOverAField, overLineAskedAlone, overLineGathered, rowWithLines, seededWithLines } from './linesTesting'
 import { made } from './testing'
 import type { Made } from './testing'
 import { TREE_STEP } from './tree'
@@ -106,14 +107,14 @@ describe('a flow crosses a boundary line', () => {
     expect(crossing(d)).toEqual(['west>east'])
   })
 
-  it('is read on the plan: an end on another layer stands on the side it stands over', () => {
+  it('divides its own layer: a shape of another layer stands on no side of it, though it stands over one', () => {
     const d = divided()
     d.shape('above east', 'top', 200, 0)
     d.shape('above west', 'top', -200, 0)
     d.flow('west', 'above east')
     d.flow('above west', 'above east')
-    d.flow('west', 'above west')
-    expect(crossing(d)).toEqual(['west>above east', 'above west>above east'])
+    d.flow('west', 'east')
+    expect(crossing(d)).toEqual(['west>east'])
   })
 
   it('leaves out a line of an attack tree, as the reading of boundaries does', () => {
@@ -154,23 +155,168 @@ describe('a flow crosses a boundary line', () => {
   })
 })
 
-describe('what one boundary line costs to ask', () => {
-  /** How often the asking reads a field of a shape of this drawing, and what it answers. */
-  function asked(doc: ArchDocument, line: string): { reads: number; flows: string[] } {
-    let reads = 0
-    const flows = flowsOverLine({ ...doc, nodes: countingItems(doc.nodes, () => (reads += 1)) }, line).map((flow) => flow.connector)
-    return { reads, flows }
-  }
+describe('the boundary lines of a drawing, gathered once', () => {
+  /** What a flow from one shape to another crosses, as words: the line and the side it begins on. */
+  const over = (d: Made, from: string, to: string): string[] => boundaryLinesOf(d.doc).between(d.doc.nodes[from], d.doc.nodes[to]).map((one) => `${one.line} ${one.from}`)
 
-  it('in 20,000 shapes with 1,000 lines: under ten reads a connector, and no more than with one line', () => {
-    const among = asked(rowWithLines(20_000, 1_000), 'l500')
-    expect(among.flows).toEqual(['s500>s501'])
-    expect(among.reads).toBeLessThan(10 * 19_999)
-    // The one line that `rowWithLines` lays alone is `l0`: asked of it, the reads are the same but for the line's own.
-    expect(asked(rowWithLines(20_000, 1_000), 'l0').reads).toBe(asked(rowWithLines(20_000, 1), 'l0').reads)
+  it('are listed in the order of the file, whatever each divides', () => {
+    const d = divided()
+    lineIn(d, 'second', 'top', 500, 0)
+    lineIn(d, 'no number', 'ground', Number.NaN, 0)
+    expect(boundaryLinesOf(d.doc).all).toEqual(['line', 'second', 'no number'])
+    expect(boundaryLinesOf(made().doc).all).toEqual([])
   })
 
-  it('twice as many shapes take under 2.5 times the reads, as the reading of boundaries does', () => {
-    expect(asked(rowWithLines(2_000, 100), 'l50').reads).toBeLessThan(2.5 * asked(rowWithLines(1_000, 100), 'l50').reads)
+  it('answer the lines that a flow crosses in the order in which the stretch between its two ends meets them', () => {
+    const d = made()
+    for (const [id, x] of [['third', 250], ['first', 50], ['second', 150]] as const) lineIn(d, id, 'ground', x, 0)
+    d.shape('west', 'ground', 0, 0)
+    d.shape('east', 'ground', 300, 10)
+    expect(over(d, 'west', 'east')).toEqual(['first -1', 'second -1', 'third -1'])
+    expect(over(d, 'east', 'west')).toEqual(['third 1', 'second 1', 'first 1'])
+    expect(over(d, 'west', 'west')).toEqual([])
+  })
+
+  it('answer a line that is far longer than the others, one that lies a long way off and a flow that comes from far away', () => {
+    const d = made()
+    lineIn(d, 'short', 'ground', 0, 0)
+    lineIn(d, 'long', 'ground', 100, 0, { depth: 9_000_000 })
+    lineIn(d, 'far', 'ground', 4_000_000_000, 0)
+    d.shape('west', 'ground', -100, 0)
+    d.shape('east', 'ground', 200, 0)
+    d.shape('up', 'ground', 50, -4_000_000)
+    d.shape('down', 'ground', 150, -4_000_000)
+    d.shape('far east', 'ground', 5_000_000_000, 100)
+    expect(over(d, 'west', 'east')).toEqual(['short -1', 'long -1'])
+    expect(over(d, 'up', 'down')).toEqual(['long -1'])
+    expect(over(d, 'far east', 'west')).toEqual(['far 1', 'long 1', 'short 1'])
+  })
+
+  it('answer for 500 drawings made from a number what each line answers when it is asked alone, connector by connector, and so does the command over one line', () => {
+    let crossings = 0
+    for (let seed = 0; seed < 500; seed++) {
+      const doc = seededWithLines(seed)
+      const lines = boundaryLinesOf(doc)
+      for (const line of lines.all) {
+        const alone = overLineAskedAlone(doc, line)
+        expect(overLineGathered(doc, lines, line), `drawing ${seed}, ${line}, gathered`).toEqual(alone)
+        expect(flowsOverLine(doc, line), `drawing ${seed}, ${line}, the command`).toEqual(alone)
+        crossings += alone.length
+      }
+    }
+    // The drawings are no empty proof: their lines are crossed thousands of times.
+    expect(crossings).toBeGreaterThan(5_000)
+  })
+})
+
+describe('what the boundary lines of a drawing cost to read', () => {
+  /** The steps of gathering the lines of a drawing and asking every connector, and how many crossings were answered. */
+  function read(doc: ArchDocument, bound?: number): { steps: number; crossings: number } {
+    const steps = stepsOf(bound)
+    const lines = boundaryLinesOf(doc, steps)
+    let crossings = 0
+    for (const { source, target } of Object.values(doc.edges)) crossings += lines.between(doc.nodes[source.nodeId], doc.nodes[target.nodeId]).length
+    return { steps: steps.taken, crossings }
+  }
+
+  it('1,000 lines and 40,000 flows: each line is crossed once, in under 60 steps a flow; twice the lines and the flows take under 2.5 times the steps', () => {
+    const once = read(rowWithLines(40_001, 1_000, 40))
+    expect(once.crossings).toBe(1_000)
+    expect(once.steps).toBeLessThan(60 * 40_000)
+    const twice = read(rowWithLines(80_001, 2_000, 40))
+    expect(twice.crossings).toBe(2_000)
+    expect(twice.steps).toBeLessThan(2.5 * once.steps)
+  })
+
+  it('a flow that crosses no line near it asks no line that lies far from it: 1,000 lines cost one flow no more than ten', () => {
+    const near = (lines: number): number => {
+      const doc = rowWithLines(lines + 1, lines)
+      return read(doc).steps - read({ ...doc, edges: {} }).steps
+    }
+    expect(near(1_000) / 1_000).toBeLessThan(1.5 * (near(10) / 10))
+  })
+
+  it('counts every line that a flow asks and every crossing, and stops past the bound', () => {
+    const d = made()
+    for (let at = 0; at < 20; at++) lineIn(d, `l${at}`, 'ground', at, 0)
+    d.shape('west', 'ground', -100, 0)
+    d.shape('east', 'ground', 100, 0)
+    d.flow('west', 'east')
+    const { steps, crossings } = read(d.doc)
+    expect(crossings).toBe(20)
+    expect(steps).toBeGreaterThanOrEqual(20 * (STEPS_TO_ASK_A_LINE + STEPS_OF_A_CROSSING))
+    expect(() => read(d.doc, steps - 1)).toThrow(NotRead)
+  })
+
+  /** The steps of the command over one line of a drawing, and how many flows it answers. */
+  function asked(doc: ArchDocument, line: string): { steps: number; flows: number } {
+    const steps = stepsOf()
+    return { flows: flowsOverLine(doc, line, steps).length, steps: steps.taken }
+  }
+
+  it('the command over one line asks that line alone: 1,000 more lines, on the same place too, cost it no step more, and it stops past the bound', () => {
+    const d = made()
+    lineIn(d, 'picked', 'ground', 0, 0)
+    for (let at = 0; at < 50; at++) d.shape(`s${at}`, 'ground', at % 2 === 0 ? -100 - at : 100 + at, at)
+    for (let at = 1; at < 50; at++) d.flow(`s${at - 1}`, `s${at}`)
+    const alone = asked(d.doc, 'picked')
+    expect(alone.flows).toBe(49)
+    for (let at = 0; at < 1_000; at++) lineIn(d, `l${at}`, 'ground', at % 2 === 0 ? 0 : at, 0)
+    expect(asked(d.doc, 'picked')).toEqual(alone)
+    expect(() => flowsOverLine(d.doc, 'picked', stepsOf(alone.steps - 1))).toThrow(NotRead)
+  })
+
+  it('19,990 lines over a field with 40,000 flows far apart: the reading passes its bound, and the command over one line answers in under a fifth of it what the line answers alone', () => {
+    const doc = linesOverAField()
+    expect(() => read(doc)).toThrow(NotRead)
+    const steps = stepsOf()
+    const over = flowsOverLine(doc, 'between', steps)
+    expect(over).toEqual(overLineAskedAlone(doc, 'between'))
+    expect(over.length).toBeGreaterThan(1_000)
+    expect(steps.taken).toBeLessThan(STEPS_BOUND / 5)
+  })
+
+  it('counts a line each time a flow meets it: along four lines that lie one on another through ten squares, forty meetings and four lines asked', () => {
+    const doc = linesAlong(4, 5, 1, { shapes: 380 })
+    const flow = read(doc).steps - read({ ...doc, edges: {} }).steps
+    // Five columns by the two rows that share the edge z = 0: ten squares, and each keeps the four lines.
+    expect(flow).toBe(10 * STEPS_TO_LOOK + 40 * STEPS_TO_MEET_A_LINE + 4 * STEPS_TO_ASK_A_LINE)
+  })
+
+  // The squares a flow looks into: 64 wide in two rows that share the edge z = 0, or 128 wide where the mean length is over 64, and one row where the flows run beside the lines.
+  it.each([
+    [316, 60, 23_000, 0, 2 * 60],
+    [316, 62, 23_000, 0, 2 * 31],
+    [316, 62, 23_000, 0.5, 31],
+    [100, 190, 14_000, 0, 2 * 190],
+    [316, 62, 39_200, 0, 2 * 31],
+  ])('%i level lines of %i squares, one on another, among 20,000 shapes with %i flows along them, %d beside: every meeting is a counted step, and the drawing is not read', (lines, squares, flows, beside, looked) => {
+    const doc = linesAlong(lines, squares, flows, { beside })
+    const gathering = read({ ...doc, edges: {} }).steps
+    // A hundredth of the flows, counted whole: each meets every line in every square it looks into.
+    const few = Object.fromEntries(Object.entries(doc.edges).slice(0, flows / 100))
+    expect(read({ ...doc, edges: few }).steps - gathering).toBeGreaterThanOrEqual((flows / 100) * lines * looked)
+    expect(() => read(doc)).toThrow(NotRead)
+  })
+
+  it('reads 50 long lines among 18,000 shapes with 40,000 flows that each cross all fifty', () => {
+    const steps = stepsOf()
+    const { flows } = readingOf(fiftyLinesCrossed(), steps)
+    expect(flows.reduce((sum, flow) => sum + flow.crosses.length, 0)).toBe(50 * 40_000)
+    expect(steps.taken).toBeLessThan(STEPS_BOUND)
+  })
+
+  it('a far end costs a flow a few squares more and no longer way: it looks only where the lines of its layer lie', () => {
+    const d = made()
+    lineIn(d, 'line', 'ground', 0, 0)
+    d.shape('west', 'ground', -100, 0)
+    d.shape('east', 'ground', 100, 0)
+    d.shape('far', 'ground', 1e15, 0)
+    d.flow('west', 'east')
+    const near = read(d.doc).steps
+    d.doc.edges['west>east'].target.nodeId = 'far'
+    const far = read(d.doc)
+    expect(far.crossings).toBe(1)
+    expect(far.steps).toBeLessThan(near + 100)
   })
 })

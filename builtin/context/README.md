@@ -8,15 +8,19 @@ reads.
 **How the shapes go together.** A shared filesystem is a zone that holds folders. A memory index is the small part of memory that every session loads, and it
 points at the long-term memory behind it. Short-term memory lasts for one session or one task.
 
-- Pack `context`: 11 shapes, all in the category Context (`superglass catalogue --group Context`).
-- In the app: the Library, under Context.
+- Pack `context`: 11 shapes, all in the category Context (`superglass catalogue --group Context`). `--group` lists a whole category, from every pack.
+- In the simple UI: the button "Shape…", under Context.
+- In the advanced UI: the Library, under Context.
 - From a terminal: `superglass catalogue --pack context` prints this page.
-- By id: `superglass add-shape <diagram> --concept short-term-memory`, or [the operation](../../docs/api.md#operations)
-  `{ "op": "addShape", "concept": "short-term-memory" }`.
-- What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
-- To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
-  [addShape](../../docs/api.md#addshape) for an operation.
+- To add a shape by its id: `superglass add-shape <diagram> --concept short-term-memory`. `<diagram>` is a diagram's id or name, or a file;
+  `superglass new <name>` makes one.
+- As an [operation](../../docs/api.md#operations) from a terminal: `echo '[{"op":"addShape","concept":"short-term-memory"}]' | superglass apply <diagram> -`.
+- With the MCP server: `get_catalogue` with `"pack": "context"` answers this pack and `add_shapes` adds its shapes ([mcp.md](../../docs/mcp.md)).
+- What can be set on one: `--kind`, `--label`, `--layer`, `--at`, `--zone`, `--size`, `--fill`, `--id`, `--in` (`superglass add-shape --help` says each).
+- To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,
+  [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - Packs with shapes of the same category: [Strands](../strands/README.md).
+- A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

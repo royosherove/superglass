@@ -13,8 +13,8 @@ describe('the style sheet of the field in which a text is typed', () => {
       .map(([property]) => `${rule.head} { ${property} }`),
   )
 
-  it('lays the backing of a backed field, of the small field and of a tag as a colour and nothing more', () => {
-    expect(laid).toEqual(['.so-editor[data-backed] { background-color }', '.so-editor[data-cramped] { background-color }', '.so-editor[data-tag] { background-color }'])
+  it('lays the backing of a backed field, of the small field, of a tag and of the unit beside an amount as a colour and nothing more', () => {
+    expect(laid).toEqual(['.so-editor[data-backed] { background-color }', '.so-editor[data-cramped] { background-color }', '.so-editor[data-tag] { background-color }', '.so-editor__unit { background-color }'])
   })
 })
 

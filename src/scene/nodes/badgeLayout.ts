@@ -1,3 +1,4 @@
+import type { Corner } from '../../cornerMark/worn'
 import { bodyOutlines, outlineHeight } from '../../geometry/shapes3d'
 import { inkFor, mix } from '../../model/colors'
 import type { Color, ShapeKind, Size3, Vec2 } from '../../model/types'
@@ -9,6 +10,8 @@ import type { Color, ShapeKind, Size3, Vec2 } from '../../model/types'
  * about the same size on every shape, so it reads as the same mark everywhere, and smaller only where the
  * shape is: it never takes more than a fixed share of the shorter side. Zoomed far out it grows to stay
  * findable, but only within its corner: the middle of a shape is never the chip's.
+ *
+ * A mark that a shape wears at another corner is seated by the same rule, turned to that corner (`badgeSpot`).
  */
 
 /** Half the side of the chip on a shape with room to spare, in world units: at life size it is 22 pixels across. */
@@ -149,8 +152,20 @@ function badgeGap(half: number): number {
 }
 
 /** Kinds whose top face is an upright rectangle: the chip tucks squarely into the corner. */
-function isRectangular(kind: ShapeKind): boolean {
+export function isRectangular(kind: ShapeKind): boolean {
   return kind === 'box' || kind === 'roundedBox' || kind === 'note' || kind === 'image' || kind === 'zone' || kind === 'text'
+}
+
+/** Which way an outline runs: 1 where its inside is on the right of each side, -1 where it is on the left. */
+function turnOf(outline: readonly Vec2[]): 1 | -1 {
+  // Shoelace in (x, z): positive means clockwise on screen, which puts the inside on the right of each side.
+  let area = 0
+  for (let k = 0; k < outline.length; k++) {
+    const a = outline[k]
+    const b = outline[(k + 1) % outline.length]
+    area += a.x * b.z - b.x * a.z
+  }
+  return area >= 0 ? 1 : -1
 }
 
 /**
@@ -160,14 +175,7 @@ function isRectangular(kind: ShapeKind): boolean {
  */
 export function roomInside(outline: readonly Vec2[], distance: number): Vec2[] {
   const n = outline.length
-  // Shoelace in (x, z): positive means clockwise on screen, which puts the inside on the right of each side.
-  let area = 0
-  for (let k = 0; k < n; k++) {
-    const a = outline[k]
-    const b = outline[(k + 1) % n]
-    area += a.x * b.z - b.x * a.z
-  }
-  const turn = area >= 0 ? 1 : -1
+  const turn = turnOf(outline)
   let room: Vec2[] = outline.slice()
   for (let k = 0; k < n && room.length > 0; k++) {
     const a = outline[k]
@@ -194,18 +202,22 @@ export function roomInside(outline: readonly Vec2[], distance: number): Vec2[] {
   return room
 }
 
+/** Toward which side of a shape each corner lies: east (1) or west (-1), and south (1) or north (-1). */
+export const CORNER_TOWARD: Readonly<Record<Corner, { x: 1 | -1; z: 1 | -1 }>> = { 'top-right': { x: 1, z: -1 }, 'bottom-left': { x: -1, z: 1 } }
+
 /**
- * The point of a region that is furthest toward north-east, the two directions weighed by `east` and `north`.
- * Points that tie, like the two ends of a diamond's north-east side, are averaged.
+ * The point of a region that is furthest toward a corner, the two directions weighed by `east` and `south`
+ * (less than nought: toward west, toward north). Points that tie, like the two ends of a diamond's north-east
+ * side, are averaged.
  */
-function northEastPoint(region: readonly Vec2[], east: number, north: number): Vec2 | null {
+function furthestToward(region: readonly Vec2[], east: number, south: number): Vec2 | null {
   let best = -Infinity
-  for (const p of region) best = Math.max(best, p.x * east - p.z * north)
+  for (const p of region) best = Math.max(best, p.x * east + p.z * south)
   let x = 0
   let z = 0
   let count = 0
   for (const p of region) {
-    if (p.x * east - p.z * north < best - 1e-6) continue
+    if (p.x * east + p.z * south < best - 1e-6) continue
     x += p.x
     z += p.z
     count++
@@ -215,8 +227,9 @@ function northEastPoint(region: readonly Vec2[], east: number, north: number): V
 
 /**
  * How far the chip may reach from the corner it is tucked into before it comes too near the middle of what it
- * lies on. `east` and `north` are how far the chip's east and north edges lie from that middle; `halfWidth` and
- * `halfDepth` how far the thing itself reaches from it.
+ * lies on. `east` and `north` are how far the two edges of the chip that lie toward its corner (of the chip of
+ * a diagram inside: its east and north edges) lie from that middle; `halfWidth` and `halfDepth` how far the
+ * thing itself reaches from it.
  */
 function roomFrom(east: number, north: number, halfWidth: number, halfDepth: number, half: number): number {
   return Math.max(half * 2, Math.min(east - halfWidth * BADGE_MIDDLE_CLEAR, north - halfDepth * BADGE_MIDDLE_CLEAR))
@@ -236,18 +249,93 @@ export interface BadgeArt {
   top: number
 }
 
-/** Where the badge of a shape goes. `art` is given for a shape made of artwork. */
-export function badgeSpot(kind: ShapeKind, size: Size3, art?: BadgeArt | null): BadgeSpot {
+/** A place on a face for a chip of half-side `half`. */
+interface Tucked {
+  x: number
+  z: number
+  half: number
+}
+
+/**
+ * The place for a chip in a corner of a face: as far toward the corner as the whole chip, and a gap, lie inside
+ * the outline of the face. `upright` is for a face that is an upright rectangle. Null where the face holds no
+ * chip that keeps out of its middle, however small.
+ */
+function tuckedInto(outline: readonly Vec2[], upright: boolean, toward: Vec2, half: number, halfWidth: number, halfDepth: number): Tucked | null {
+  // On a small shape whose corner is far in, a chip of the usual size would lie over the middle, and a press
+  // in the middle of the shape would open its diagram. There the chip is smaller: as small as it takes.
+  const least = Math.min(half, BADGE_SMALLEST_HALF)
+  for (let side = half; side > 0 && side >= least; side *= BADGE_SHRINK) {
+    // Where the chip's centre may be: far enough inside the face for the whole chip, and a gap, to fit.
+    const room = roomInside(outline, (upright ? side : side * CORNER_REACH) + badgeGap(side))
+    // An upright rectangle has a corner to tuck into. Other faces are judged by their own proportions, so that
+    // a wide one does not pull the chip out to its east tip.
+    const spot = upright ? furthestToward(room, toward.x, toward.z) : furthestToward(room, toward.x / halfWidth, toward.z / halfDepth)
+    if (!spot || !Number.isFinite(spot.x) || !Number.isFinite(spot.z)) continue
+    if (overMiddle(spot.x, spot.z, side, halfWidth, halfDepth)) continue
+    return { x: spot.x, z: spot.z, half: side }
+  }
+  return null
+}
+
+/**
+ * How wide a round mark may grow on a face, from the corner of the square it is drawn in, before it comes
+ * nearer to a side of the face than half its own width. `mark` is the mark at its own size, on the face.
+ */
+function roomOnFace(outline: readonly Vec2[], toward: Vec2, mark: Tucked): number {
+  const n = outline.length
+  const turn = turnOf(outline)
+  let room = Infinity
+  for (let k = 0; k < n; k++) {
+    const a = outline[k]
+    const b = outline[(k + 1) % n]
+    const length = Math.hypot(b.x - a.x, b.z - a.z)
+    if (length < 1e-9) continue
+    const nx = (-(b.z - a.z) / length) * turn
+    const nz = ((b.x - a.x) / length) * turn
+    // How far the way into the face from this side leads toward the corner: the mark grows away from there.
+    const along = toward.x * nx + toward.z * nz
+    if (along <= -1 + 1e-9) continue
+    const depth = (mark.x - a.x) * nx + (mark.z - a.z) * nz
+    room = Math.min(room, (2 * (depth + mark.half * along)) / (1 + along))
+  }
+  return room
+}
+
+/**
+ * Where the badge of a shape goes. `art` is given for a shape made of artwork.
+ *
+ * `corner` is the corner it is tucked into: the north-east for the chip of a diagram inside. A mark at another
+ * corner is seated by the same rule turned to that corner, but for this: it lies on a face of the shape where
+ * one is seen from above (the shoulders of a person, the picture itself where its outline holds it whole),
+ * where the chip stands beside the head and over the corner of a picture; and it may grow further, for it is
+ * no button. `halfOf` says half the side of what is seated, on a face of a size: the chip's own unless it is given.
+ */
+export function badgeSpot(
+  kind: ShapeKind,
+  size: Size3,
+  art?: BadgeArt | null,
+  corner: Corner = 'top-right',
+  halfOf: (face: Size3) => number = badgeHalf,
+): BadgeSpot {
+  const toward = CORNER_TOWARD[corner]
+  const onFace = corner !== 'top-right'
   const halfWidth = Math.max(0.5, size.width / 2)
   const halfDepth = Math.max(0.5, size.depth / 2)
-  const at = (x: number, y: number, z: number, half: number): BadgeSpot => ({
+  // A mark is no button: zoomed far out it may grow from its corner over the middle, as wide as the shorter
+  // side of what it lies on.
+  const spotOn = (x: number, y: number, z: number, half: number, wide: number, deep: number): BadgeSpot => ({
     x,
     y,
     z,
     half,
-    room: roomFrom(x + half, half - z, halfWidth, halfDepth, half),
+    room: onFace ? Math.max(half * 2, Math.min(wide, deep) * 2) : roomFrom(toward.x * x + half, toward.z * z + half, wide, deep, half),
     pressable: true,
   })
+  const at = (x: number, y: number, z: number, half: number): BadgeSpot => spotOn(x, y, z, half, halfWidth, halfDepth)
+  // And it grows on its face and no further: the chip of a diagram inside keeps the room it always had.
+  const kept = (spot: BadgeSpot, face: readonly Vec2[]): BadgeSpot =>
+    onFace ? { ...spot, room: Math.max(spot.half * 2, Math.min(spot.room, roomOnFace(face, toward, spot))) } : spot
 
   if (art) {
     // A picture has no corner of its own to tuck the chip into: its outline goes in and out, and the place
@@ -275,41 +363,39 @@ export function badgeSpot(kind: ShapeKind, size: Size3, art?: BadgeArt | null): 
     // middle, not by the room the shape may have around it.
     const wide = (east - west) / 2
     const deep = (south - north) / 2
-    const half = badgeHalf({ width: wide * 2, depth: deep * 2, height: size.height })
-    return { x: east - half, y: art.top + BADGE_LIFT, z: north + half, half, room: roomFrom(wide, deep, wide, deep, half), pressable: true }
+    const half = halfOf({ width: wide * 2, depth: deep * 2, height: size.height })
+    const y = art.top + BADGE_LIFT
+    // A mark lies on the picture where its outline holds it whole and out of the middle, and else where the
+    // chip would: a mark made small enough for a picture that goes in and out would seldom be wide enough to draw.
+    const on = onFace ? tuckedInto(art.footprint, false, toward, half, wide, deep) : null
+    if (on && on.half === half) return kept(spotOn(on.x, y, on.z, on.half, wide, deep), art.footprint)
+    if (onFace) return spotOn(west + half, y, south - half, half, wide, deep)
+    return { x: east - half, y, z: north + half, half, room: roomFrom(wide, deep, wide, deep, half), pressable: true }
   }
 
-  const half = badgeHalf(size)
+  const half = halfOf(size)
   const gap = badgeGap(half)
   if (kind === 'pipe') {
     // The only flat-ish part of a lying tube is its crown: the chip sits on it, at the east end.
     const roundedEnd = Math.min(5, size.width * 0.05)
-    const x = halfWidth - roundedEnd - gap - half
-    // The chip grows along the crown, both ways across it: what limits it there is the width of the tube.
-    const room = Math.max(half * 2, Math.min(x + half - halfWidth * BADGE_MIDDLE_CLEAR, size.depth * BADGE_PIPE_SHARE))
+    const x = toward.x * (halfWidth - roundedEnd - gap - half)
+    // The chip grows along the crown, both ways across it: what limits it there is the width of the tube. A
+    // mark grows from its corner as far as the far side of the tube.
+    const room = Math.max(half * 2, onFace ? halfDepth + half : Math.min(x + half - halfWidth * BADGE_MIDDLE_CLEAR, size.depth * BADGE_PIPE_SHARE))
     return { x, y: size.height + BADGE_LIFT, z: 0, half, room, pressable: true }
   }
   const y = outlineHeight(kind, size) + BADGE_LIFT
-  if (kind === 'person' || kind === 'actor') {
-    // Figures have no face in that corner: the chip takes the corner of the footprint, beside the head.
-    return at(halfWidth - half, y, -halfDepth + half, half)
+  if (kind === 'actor' || (!onFace && kind === 'person')) {
+    // Figures have no face in that corner: the chip takes the corner of the footprint, beside the head. So
+    // does a mark beside a standing figure, which covers its own plinth from above.
+    return at(toward.x * (halfWidth - half), y, toward.z * (halfDepth - half), half)
   }
 
-  const outline = bodyOutlines(kind, size.width, size.depth)[0]
-  const upright = isRectangular(kind)
-  // On a small shape whose corner is far in, a chip of the usual size would lie over the middle, and a press
-  // in the middle of the shape would open its diagram. There the chip is smaller: as small as it takes.
-  const least = Math.min(half, BADGE_SMALLEST_HALF)
-  for (let side = half; side > 0 && side >= least; side *= BADGE_SHRINK) {
-    // Where the chip's centre may be: far enough inside the face for the whole chip, and a gap, to fit.
-    const room = roomInside(outline, (upright ? side : side * CORNER_REACH) + badgeGap(side))
-    // An upright rectangle has a corner to tuck into. Other faces are judged by their own proportions, so that
-    // a wide one does not pull the chip out to its east tip.
-    const spot = upright ? northEastPoint(room, 1, 1) : northEastPoint(room, 1 / halfWidth, 1 / halfDepth)
-    if (!spot || !Number.isFinite(spot.x) || !Number.isFinite(spot.z)) continue
-    if (overMiddle(spot.x, spot.z, side, halfWidth, halfDepth)) continue
-    return at(spot.x, y, spot.z, side)
-  }
+  // The face a badge lies on: of a person the shoulders, which are drawn after the head.
+  const faces = bodyOutlines(kind, size.width, size.depth)
+  const face = faces[faces.length - 1]
+  const on = tuckedInto(face, isRectangular(kind), toward, half, halfWidth, halfDepth)
+  if (on) return kept(at(on.x, y, on.z, on.half), face)
   // A shape too small or too thin to hold a chip anywhere but over its middle gets a mark there, and no button:
   // the middle of a shape is the shape's.
   return { ...at(0, y, 0, half), pressable: false }

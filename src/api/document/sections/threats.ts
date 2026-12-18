@@ -8,6 +8,7 @@ import { nameOf } from '../../../model/unwrap'
 import { readOrNot, stepsOf } from '../../../threats/bound'
 import { checkOf, drawingsOf, ROWS_BOUND } from '../../../threats/check'
 import type { ThreatCheck } from '../../../threats/check'
+import { WAYS_SAID } from '../../../threats/crossingSaid'
 import type { Crossing, Reading } from '../../../threats/crossings'
 import { listed } from '../../../threats/text'
 import type { Telling } from '../telling'
@@ -17,6 +18,9 @@ import { insideTitle } from './tell'
 
 /** The most names one cell of a table lists: the rest is a count. */
 const NAMES_IN_A_CELL = 12
+
+/** What the table of boundaries says stands in a boundary drawn as a line. */
+const NO_INSIDE = 'Nothing: a line has two sides and no inside'
 
 /** What the part reads of a telling. */
 type Told = Pick<Telling, 'doc' | 'made' | 'inside' | 'decisionsAt'>
@@ -35,10 +39,11 @@ interface Column<Row> {
   cell: (row: Row) => string
 }
 
-/** What stands next inside a boundary, by name: the shapes that are no boundary, and the boundaries. */
+/** What stands next inside a boundary, by name: the shapes that are no boundary, and the boundaries. A boundary drawn as a line has no inside (`line`). */
 interface Held {
   shapes: string[]
   boundaries: string[]
+  line?: true
 }
 
 /** One row of the table of boundaries, and one of the table of flows: the diagram it was read in, and the boundary or the connector. */
@@ -50,7 +55,7 @@ const names = (said: readonly string[], none: string): string => (said.length ==
 /** The diagrams of one reading in which a trust boundary was read, the main one first; one inside a shape is called as its own part of the document is headed. */
 function readOf({ doc, inside }: Told, drawings: ReturnType<typeof drawingsOf>): Read[] {
   return drawings
-    .filter(({ reading }) => reading.boundaries.all.length > 0)
+    .filter(({ reading }) => reading.boundaries.all.length + reading.lines.length > 0)
     .map(({ diagramId, content, reading }) => {
       if (diagramId === null) return { diagram: null, called: 'The main diagram', content, reading }
       const told = inside.find((one) => one.id === diagramId)
@@ -85,7 +90,7 @@ function diagramColumn(read: readonly Read[]): Column<Read>[] {
   return read.every(({ diagram }) => diagram === null) ? [] : [{ head: 'Diagram', cell: ({ called }) => called }]
 }
 
-/** The shapes and the boundaries of one diagram by the boundary each stands next inside, in reading order. */
+/** The shapes and the boundaries of one diagram by the boundary each stands next inside, in reading order; then the boundary lines, which hold nothing. */
 function heldBy({ content, reading }: Read): Map<ID, Held> {
   const boundaries = new Set(reading.boundaries.all)
   const held = new Map(reading.boundaries.all.map((boundary): [ID, Held] => [boundary, { shapes: [], boundaries: [] }]))
@@ -94,10 +99,11 @@ function heldBy({ content, reading }: Read): Map<ID, Held> {
     const holder = within === undefined ? undefined : held.get(within)
     if (holder) (boundaries.has(shape.id) ? holder.boundaries : holder.shapes).push(nameOf(shape))
   }
+  for (const line of reading.lines) held.set(line, { shapes: [], boundaries: [], line: true })
   return held
 }
 
-/** Each trust boundary, the outermost first: what stands in it and in no boundary inside it, and the boundaries next inside it. */
+/** Each trust boundary, the outermost first: what stands in it and in no boundary inside it, and the boundaries next inside it. A line stands after them and says that it is one. */
 function boundariesTable(read: readonly Read[]): DocBlock[] {
   const rows = read.flatMap((one) => [...heldBy(one)].map(([boundary, held]): BoundaryRow => ({ ...one, ...held, boundary })))
   return [
@@ -106,7 +112,7 @@ function boundariesTable(read: readonly Read[]): DocBlock[] {
       [
         ...diagramColumn(read),
         { head: 'Trust boundary', cell: ({ content, boundary }) => nameOf(content.nodes[boundary]) },
-        { head: 'What stands in it', cell: ({ shapes }) => names(shapes, 'Nothing') },
+        { head: 'What stands in it', cell: ({ shapes, line }) => names(shapes, line ? NO_INSIDE : 'Nothing') },
         { head: 'Boundaries inside it', cell: ({ boundaries }) => names(boundaries, 'None') },
       ],
       rows,
@@ -114,13 +120,12 @@ function boundariesTable(read: readonly Read[]): DocBlock[] {
   ]
 }
 
-/** What a flow leaves and what it enters, in the order it meets them: "out of A; into B and C". */
+/** What a flow leaves, what it enters and the lines it crosses, in the order it meets them: "out of A; into B and C; across D". */
 function crossedWords({ content, crosses }: FlowRow): string {
-  const side = (way: Crossing['way'], word: string): string[] => {
+  return WAYS_SAID.flatMap(([way, word]) => {
     const said = crosses.filter((crossing) => crossing.way === way).map(({ boundary }) => nameOf(content.nodes[boundary]))
     return said.length === 0 ? [] : [`${word} ${listed(said, NAMES_IN_A_CELL)}`]
-  }
-  return [...side('out', 'out of'), ...side('in', 'into')].join('; ')
+  }).join('; ')
 }
 
 /** Each flow that crosses a trust boundary, in the order of the file: its two ends, its words, what it crosses, and its decisions where one of them has some. */

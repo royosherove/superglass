@@ -14,12 +14,13 @@ import { FADED_ORDER } from '../edges/fade'
 import { pixelScale } from '../handles/pointer'
 import { interaction } from '../interaction'
 import { rayAt } from '../interaction/pointer'
-import { isSmall, lineWidth, nameFloor, ownSize, seenAcross } from '../names/nameRules'
+import { isSmall, nameFloor, ownSize, seenAcross } from '../names/nameRules'
 import type { Pt } from '../names/nameRules'
 import { FlatText } from '../nodes/NodeLabel'
 import { noRaycast } from '../stage/sheets/noRaycast'
-import { bandAt, bandEdges, bandsStanding, type BandEdges, type BandFound, type BandsStanding } from './bandAt'
-import { edgesBeside, outlineArrays, platePlace } from './pickedOutline'
+import { outlineOf, PLATE_GROWS, plateOver } from './amountPlate'
+import { bandAt, bandsStanding, type BandEdges, type BandFound } from './bandAt'
+import { outlineArrays } from './pickedOutline'
 
 const { size: SIZE, line: LINE, platePad: PAD } = SANKEY_PICTURE.words
 
@@ -27,12 +28,6 @@ const FLAT: [number, number, number] = [-Math.PI / 2, 0, 0]
 
 /** The outline is painted over the bands, wide and thin (./SankeyBandsView.tsx), and under every connector and its halo. */
 const PICKED_ORDER = FADED_ORDER.halo - 1
-
-/** How far over the band the plate with its amount lies: the band is see-through and must not be painted over the plate. */
-const PLATE_OVER = 1
-
-/** How many times its size the plate is drawn at the most, to be read: seen nearly from its edge a lying plate is read at no size. */
-const PLATE_GROWS = 3
 
 const point = new Vector3()
 
@@ -51,24 +46,20 @@ function bandUnder(clientX: number, clientY: number): BandFound | null {
   return ray && bandAt(bandsStanding(getDoc()), { ray, reach: (at) => Math.max(SANKEY_PICTURE.thinBand / 2 + PICK_MARGIN, PICK_PX * pixelScale(at)) })
 }
 
-/** The edges that the outline of a band runs along: its own two edges, or for a band drawn as a line the two beside it; none for a band that is not seen. */
-function outlineOf(standing: readonly BandsStanding[], id: ID): BandEdges | null {
-  const line = standing.flatMap(({ thin }) => thin).find((thin) => thin.id === id)
-  return line ? edgesBeside(line) : bandEdges(standing, id)
-}
-
 /**
  * The bands of the Sankeys for the hand: this view says to the stage which band lies under a press
  * (./bandAt.ts), so a click anywhere on a band selects its connector, and it marks every selected band,
  * `sankey-picked:<connector>`, with a dashed outline in the colour of the selection and a plate that says its
  * amount, `sankey-amount:<connector>`, in the flat and in the tilted view, on a staircase along its slide.
- * In front of a room and in a picture the marks are not drawn. Nothing is asked or written at a frame.
+ * In front of a room and in a picture the marks are not drawn, and a band whose amount is open in the field in
+ * place wears no plate: the field stands where the plate stood. Nothing is asked or written at a frame.
  */
 export function BandPicked() {
   const doc = useDoc((s) => s.doc)
   const picked = useUI((s) => s.selection.edgeIds)
   const plain = useUI((s) => s.presenting || s.exporting)
   const in3d = useUI((s) => s.viewMode === '3d')
+  const typed = useUI((s) => (s.editing?.type === 'amount' ? s.editing.id : null))
   useEffect(() => {
     interaction.setBandProbe(bandUnder)
     return () => interaction.setBandProbe(null)
@@ -84,7 +75,7 @@ export function BandPicked() {
         if (!band || !read.isBand(band)) return null
         const edges = outlineOf(standing, id)
         if (!edges) return null
-        return <PickedBand key={id} id={id} edges={edges} amount={amountSaid(band.value, read.sankeyOf(id)?.unit)} canvas={canvas} style={doc.nodes[band.source.nodeId].style} in3d={in3d} />
+        return <PickedBand key={id} id={id} edges={edges} amount={amountSaid(band.value, read.sankeyOf(id)?.unit)} canvas={canvas} style={doc.nodes[band.source.nodeId].style} in3d={in3d} plated={id !== typed} />
       })}
     </group>
   )
@@ -96,7 +87,7 @@ export function BandPicked() {
  * words (the readable names' rule, ../names/nameRules.ts: the height across the line as it is seen), the plate
  * is drawn that much larger, so the amount of a picked band is read at a small zoom and in the tilted view.
  */
-function PickedBand({ id, edges, amount, canvas, style, in3d }: { id: ID; edges: BandEdges; amount: string; canvas: Color; style: NodeStyle; in3d: boolean }) {
+function PickedBand({ id, edges, amount, canvas, style, in3d, plated }: { id: ID; edges: BandEdges; amount: string; canvas: Color; style: NodeStyle; in3d: boolean; plated: boolean }) {
   const mesh = useRef<Mesh>(null)
   const plate = useRef<Group>(null)
 
@@ -114,10 +105,8 @@ function PickedBand({ id, edges, amount, canvas, style, in3d }: { id: ID; edges:
     invalidate()
   }, [edges])
 
-  const width = lineWidth(amount, SIZE, 'bold')
-  // As high as the band stands under the plate at its largest.
-  const at = platePlace(edges, (width + PAD * 2) * PLATE_GROWS)
-  const y = at.y + PLATE_OVER
+  const { at, width } = plateOver(edges, amount)
+  const { y } = at
 
   useFrame(({ camera, size }) => {
     const group = plate.current
@@ -137,7 +126,7 @@ function PickedBand({ id, edges, amount, canvas, style, in3d }: { id: ID; edges:
         <bufferGeometry />
         <meshBasicMaterial color={selectionColor(canvas)} transparent depthWrite={false} side={DoubleSide} toneMapped={false} />
       </mesh>
-      <group ref={plate} position={[at.x, y, at.z]}>
+      <group ref={plate} position={[at.x, y, at.z]} visible={plated}>
         <mesh name={`sankey-amount:${id}`} rotation={FLAT} raycast={noRaycast}>
           <planeGeometry args={[width + PAD * 2, SIZE * LINE + PAD * 2]} />
           <meshBasicMaterial color={canvas} toneMapped={false} />

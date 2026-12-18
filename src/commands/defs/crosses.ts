@@ -29,14 +29,17 @@ function asBoundary(content: Diagram, zone: NodeItem): Diagram {
   return { layers: content.layers, edges: content.edges, nodes: { ...content.nodes, [zone.id]: { ...zone, concept: BOUNDARY_CONCEPTS[0] } } }
 }
 
+/** The two ways in which a flow crosses a zone: a boundary line alone is crossed "over". */
+type ZoneWay = Exclude<Crossing['way'], 'over'>
+
 /** The connectors that cross a zone, in the order of the file: those that go into it and those that come out of it. */
-export function flowsAcross(content: Diagram, zone: ID): Record<Crossing['way'], ID[]> {
-  const across: Record<Crossing['way'], ID[]> = { in: [], out: [] }
+export function flowsAcross(content: Diagram, zone: ID): Record<ZoneWay, ID[]> {
+  const across: Record<ZoneWay, ID[]> = { in: [], out: [] }
   // An id may be any word: the drawing's own entries alone are asked.
   if (!Object.hasOwn(content.nodes, zone)) return across
   for (const flow of readingOf(asBoundary(content, content.nodes[zone])).flows) {
     const crossing = flow.crosses.find((one) => one.boundary === zone)
-    if (crossing) across[crossing.way].push(flow.connector)
+    if (crossing && crossing.way !== 'over') across[crossing.way].push(flow.connector)
   }
   return across
 }

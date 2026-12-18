@@ -568,6 +568,9 @@ export function readState(value: unknown): string | undefined {
   return read.ok && isState(read.value) ? read.value : undefined
 }
 
+/** For a property that a file can only turn on: true, and nothing else is read as it. */
+const onlyTrue: Coerce<true> = (value) => (value === true ? { ok: true, value } : { ok: false, note: `was ${describe(value)}, not true` })
+
 function choice<T extends string>(allowed: readonly T[]): Coerce<T> {
   return (value) =>
     typeof value === 'string' && (allowed as readonly string[]).includes(value)
@@ -2162,6 +2165,8 @@ function buildSettings(report: Report, top: Reader): DocSettings {
   const palette = r.optional('palette', choice(DRAWING_LOOKS))
   const paletteOver = r.optional('paletteOver', color)
   if (paletteOver !== undefined && palette === undefined) r.warn('"paletteOver" is kept only beside "palette"; ignored.')
+  // A file can only turn it on: whatever else stands there is ignored and not written back.
+  const bundles = r.optional('bundles', onlyTrue)
   const s = r.child('sim', 'the data flow settings')
   const sim: SimSettings = {
     speed: s.required('speed', number(0.01, 100), d.sim.speed),
@@ -2178,6 +2183,7 @@ function buildSettings(report: Report, top: Reader): DocSettings {
   put(settings, 'shapeFontSize', shapeFontSize)
   put(settings, 'palette', palette)
   if (palette !== undefined) put(settings, 'paletteOver', paletteOver)
+  put(settings, 'bundles', bundles)
   r.finish(settings)
   return settings
 }
@@ -4614,7 +4620,7 @@ type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
 // of the main diagram; then the diagrams inside its shapes, each in the same order.
 const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'diagrams', 'files', 'factoryFolder'])
 const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys'])
-const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'sim'])
+const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'bundles', 'sim'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
 const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly'])
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start'])

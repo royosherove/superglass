@@ -4,8 +4,9 @@ import { laySankey, readSystemClipboard } from '../clipboard'
 import type { SankeyLaid } from '../clipboard'
 import { toast } from '../context'
 import type { CommandDef } from '../meta'
+import { keyWord } from '../registry'
 import { SANKEY_ADD } from './sankeyAddId'
-import { madeFromRows, noRoomForSankey, SANKEY_STARTER, STARTER_SAID } from './sankeyWords'
+import { madeFromRows, noRoomForSankey, SANKEY_STARTER, starterSaid } from './sankeyWords'
 
 /** A full drawing is said; of every other Sankey that was not laid the store has said why. */
 function saidWhere(laid: SankeyLaid, made: string): void {
@@ -26,7 +27,7 @@ export async function addSankey(): Promise<void> {
     return
   }
   const { from, to } = SANKEY_STARTER
-  saidWhere(laySankey(to.map(([name, value]) => ({ from, to: name, value }))), STARTER_SAID)
+  saidWhere(laySankey(to.map(([name, value]) => ({ from, to: name, value }))), starterSaid(keyWord('Enter')))
 }
 
 export function sankeyAddCommands(): CommandDef[] {

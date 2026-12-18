@@ -13,7 +13,7 @@ import { appDir } from './paths'
  *
  * JSON, SVG and PowerPoint are made right here. Everything else is rendered by the web app in headless
  * Chromium, which needs the app served somewhere: a server is started on a free port for the one export and
- * stopped again. It needs the built app (`npm run build`) and Chromium (`npx playwright install chromium`);
+ * stopped again. It needs the built app (`npm run build`) and Chromium (`doctor` gives the line that adds it);
  * the exporter says which is missing.
  */
 export async function exportLocally(document: ArchDocument, format: string, options: ExportRequestOptions = {}): Promise<ExportedFile> {

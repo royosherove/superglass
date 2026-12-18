@@ -8,9 +8,10 @@ import type { Sankey } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { PASTE_AS_TEXT } from '../clipboard'
 import { FIRST_ROWS } from '../palette/firstRows'
+import { keyWord } from '../registry'
 import { addSankey, sankeyAddCommands } from './sankeyAdd'
 import { SANKEY_ADD } from './sankeyAddId'
-import { noRoomForSankey, SANKEY_STARTER, STARTER_SAID } from './sankeyWords'
+import { noRoomForSankey, SANKEY_STARTER, starterSaid } from './sankeyWords'
 import { doc, resetApp, toasts, ui } from './testkit'
 
 vi.mock('../../scene/bridge', async (original) => ({
@@ -41,6 +42,9 @@ function clipboardHolds(text: string | Error): void {
 const STARTER_NAMES = [SANKEY_STARTER.from, ...SANKEY_STARTER.to.map(([name]) => name)]
 const STARTER_AMOUNTS = SANKEY_STARTER.to.map(([, amount]) => amount)
 
+/** What the starter says on this keyboard. */
+const STARTER = starterSaid(keyWord('Enter'))
+
 beforeEach(() => void resetApp())
 afterEach(() => vi.unstubAllGlobals())
 
@@ -50,14 +54,14 @@ describe('Add a Sankey', () => {
     await addSankey()
     expect(names()).toEqual(STARTER_NAMES)
     expect(amounts()).toEqual(STARTER_AMOUNTS)
-    expect(toasts()).toEqual([STARTER_SAID])
+    expect(toasts()).toEqual([STARTER])
   })
 
   it('lays the starter where the browser has no clipboard to read', async () => {
     vi.stubGlobal('navigator', {})
     await addSankey()
     expect(names()).toEqual(STARTER_NAMES)
-    expect(toasts()).toEqual([STARTER_SAID])
+    expect(toasts()).toEqual([STARTER])
   })
 
   it.each([
@@ -68,7 +72,7 @@ describe('Add a Sankey', () => {
     clipboardHolds(text)
     await addSankey()
     expect(names()).toEqual(STARTER_NAMES)
-    expect(toasts()).toEqual([STARTER_SAID])
+    expect(toasts()).toEqual([STARTER])
   })
 
   it('makes the Sankey of the table on the clipboard, said by its rows, with no offer of text', async () => {
@@ -142,7 +146,8 @@ describe('the row of Add a Sankey', () => {
     expect(AGENT_WAYS.ways[SANKEY_ADD]).toEqual({ op: 'setSankey' })
   })
 
-  it('the sentence of the starter fits the status line', () => {
-    expect(STARTER_SAID.length).toBeLessThanOrEqual(120)
+  it('the sentence of the starter says the key that changes an amount, as each keyboard names it, and fits the status line', () => {
+    expect(STARTER).toBe(`A starter Sankey. Press ${keyWord('Enter')} on a band to change its amount, or paste your own rows of from, to and amount.`)
+    for (const platform of ['mac', 'other'] as const) expect(starterSaid(keyWord('Enter', platform)).length).toBeLessThanOrEqual(120)
   })
 })

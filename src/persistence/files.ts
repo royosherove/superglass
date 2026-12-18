@@ -7,6 +7,7 @@ import { saidAlone, whileConverting } from '../drop/words'
 import { convertingBegins as convertingBeginsOf } from '../import/firstWords'
 import type { ImportFormat } from '../import/format'
 import { FORMATS } from '../import/formats'
+import { endsNeverRead } from '../import/neverRead'
 import type { Importer, ImportListener, Refused } from '../import/result'
 import { convertingSays, keptSays, leftOutSaid, neverReadSays, openedSays, refusedSays, tookTooLongSays } from '../import/words'
 import { HEAD } from '../factory/traces'
@@ -495,6 +496,8 @@ export async function showPicked(picked: PickedFile, lists: Lists = LISTS): Prom
       notify(neverReadSays(name, never, 'opened'), 'error')
       return false
     }
+    // A name that ends as such a file ends opens nothing, whatever the file holds: it is said as a file that is no diagram, and no byte past its head is read.
+    if (told !== 'empty' && endsNeverRead(name, lists.neverRead)) throw new DocumentError('A file whose name ends so is not opened.', 'not-a-diagram')
     const drawn = format ? await showDrawio(picked.file) : null
     if (drawn !== null) return drawn
     // Asked before the file is read. A drawing is held to its characters, and Save writes three bytes a character at the

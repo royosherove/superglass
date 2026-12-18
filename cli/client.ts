@@ -1,4 +1,4 @@
-import { request as httpRequest } from 'node:http'
+import { maxHeaderSize, request as httpRequest } from 'node:http'
 import type { IncomingHttpHeaders } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import type { Catalogue, CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, FactoryReport, OpResult, RunAnswer, RunRequest, ScenarioInfo, UiAction, ViewState } from '../src/api'
@@ -153,6 +153,17 @@ export class ServerUnreachable extends Error {
     super(`No ${NAME.display} server is answering at ${url} (${reason}). Start one with "${commandName()} serve --background".`)
     this.name = 'ServerUnreachable'
     this.url = url
+  }
+}
+
+/** A call whose address is longer than a server reads: it is not sent. */
+export class AddressTooLong extends Error {
+  /** What a server that read the address would answer. */
+  readonly status = 414
+
+  constructor(url: string, bytes: number) {
+    super(`The address of this call is ${bytes} bytes long and a server reads ${maxHeaderSize} at the most: something that it names is too long. Nothing was sent to ${url}.`)
+    this.name = 'AddressTooLong'
   }
 }
 
@@ -342,6 +353,10 @@ export class ArchClient {
 
   private send(method: string, pathname: string, options: CallOptions = {}): Promise<Answer> {
     const target = new URL(this.url + pathname)
+    // A server closes on an address that it cannot read, and a long one is then still on its way: that reads
+    // here as a server that is not there. So such an address is never sent.
+    const addressBytes = Buffer.byteLength(target.pathname + target.search)
+    if (addressBytes > maxHeaderSize) return Promise.reject(new AddressTooLong(this.url, addressBytes))
     const payload = options.bytes ?? (options.body === undefined ? undefined : Buffer.from(JSON.stringify(options.body), 'utf8'))
     const headers: Record<string, string | number> = { Accept: 'application/json', ...headersSaying({ client: this.label }), ...options.headers }
     if (payload) {

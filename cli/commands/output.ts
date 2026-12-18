@@ -262,8 +262,8 @@ of a piece of work, the factory as text, the bottleneck of its load, or the desi
                                    document: written directly, no browser needed
   pdf, png, jpeg, webp             rendered by the web app in headless Chromium: what the export dialog gives.
   gif, mp4, webm, glb              Needs the app built ("npm run build") and Chromium
-                                   ("npx playwright install chromium"). A PowerPoint with --include-view
-                                   and the slides of a story are rendered this way too.
+                                   ("${NAME.command} doctor" gives the line that adds it). A PowerPoint
+                                   with --include-view and the slides of a story are rendered this way too.
 
   --what diagram                   the diagram (the default): every format but md
   --what story                     the scenario told step by step: mp4, webm, gif, pptx, pdf, md
@@ -461,7 +461,7 @@ second ("${NAME.command} factory <diagram> --only movies" says each camera mark'
 ${CAPTION_LIMIT}
 
 Rendered by the web app in headless Chromium: needs the app built ("npm run build") and Chromium
-("npx playwright install chromium").
+("${NAME.command} doctor" gives the line that adds it).
 
 Arguments
 ${DIAGRAM_ARGUMENT}
