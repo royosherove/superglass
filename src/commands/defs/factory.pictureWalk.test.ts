@@ -2,6 +2,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { describeFactory } from '../../api/factoryText'
 import { takeRunOff, useRun } from '../../factory/runStore'
+import { resolveNodeFactory } from '../../model/factory'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import type { ArchDocument } from '../../model/types'
 import { loadSample, SAMPLES } from '../../samples'
@@ -62,7 +63,9 @@ describe('every example that is marked as a picture, not a factory', () => {
     for (const { id, doc } of MARKED) {
       const own = shapesWithNumbers(doc)
       const parts = partLines(doc).filter((line) => !own.some((shape) => line.trimStart().startsWith(`${shape} `)))
-      expect(parts.length, id).toBeGreaterThan(0)
+      // Such a line stands where a shape takes part in a run: in the attack tree none does.
+      const takesPart = Object.values(doc.nodes).some((node) => resolveNodeFactory(doc, node).role !== 'none')
+      expect(parts.length > 0, id).toBe(takesPart)
       // After who does the work there such a part says nothing, or what is marked "set" (who does the work, a kind).
       const usual = parts.flatMap((line) => line.split(' · ').slice(1)).filter((said) => !said.startsWith('set: '))
       expect(usual, id).toEqual([])

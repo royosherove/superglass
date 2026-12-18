@@ -119,6 +119,8 @@ const WAYS: AgentWayTable['ways'] = {
   'insert.aws': { tool: 'get_catalogue', chat: true },
   'insert.connectTo': { op: 'connect' },
   'insert.homeLoop': { op: 'addLoop' },
+  // The table of the clipboard is the person's; an agent sends its links.
+  'sankey.add': { op: 'setSankey' },
   // The arch and the shadow of a person are a trip of the loop for an agent: "hidden" says which.
   'edit.homeLoop.hideArch': { op: 'updateLoop' },
   'edit.homeLoop.hideShadow': { op: 'updateLoop' },

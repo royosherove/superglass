@@ -11,6 +11,7 @@ import { cleanText, cutTo, feedsAsBlanks } from '../model/line'
 import { SANKEY_LIMITS } from '../model/sankey'
 import { sankeyMade, withSankeyParts } from '../model/sankeyMade'
 import { readSankeyTable, SANKEY_TABLE_LIMITS } from '../model/sankeyTable'
+import type { SankeyTableRow } from '../model/sankeyTable'
 import type { ArchDocument, ID, Vec2 } from '../model/types'
 import { openFromFile, openFromText } from '../persistence'
 import { keepCarriedFiles } from '../remote/files'
@@ -292,11 +293,47 @@ export const PASTE_AS_TEXT = 'edit.pasteAsText'
 let madeSankey: { text: string; before: ArchDocument; made: ArchDocument } | null = null
 
 /**
- * A pasted table of from, to and amount becomes a Sankey on the layer for new shapes: its frame stands in the
- * next free spot, its bars come in the look of the drawing and with the phase in hand, and the store settles
- * their sizes and the sides of the bands in the one step that lays them. The bars and the bands are selected,
- * the view takes the whole Sankey in, and a toast says how many rows it was made from and offers to paste the
- * text as text instead; a row is named by its line, never by its words.
+ * What became of rows that were to be a new Sankey: `laid`; a drawing that is `full` of Sankeys; no `layer`
+ * that takes a new shape; `rows` that make none; or a `drawing` that took nothing and said why.
+ */
+export type SankeyLaid = 'laid' | 'full' | 'layer' | 'rows' | 'drawing'
+
+/**
+ * Lays a new Sankey of rows on the layer for new shapes: its frame stands in the next free spot, its bars come
+ * in the look of the drawing and with the phase in hand, and the store settles their sizes and the sides of the
+ * bands in the one step that lays them. The bars and the bands are selected and the view takes the whole Sankey
+ * in. It says no sentence: whoever asked says what was made.
+ */
+export function laySankey(rows: readonly SankeyTableRow[], unit?: string): SankeyLaid {
+  const layer = layerForNewShapes()
+  if (!layer) return 'layer'
+  const drawing = currentDoc()
+  const ask = { rows, layer: layer.id, newId, drawing: drawing.settings, ...(unit !== undefined && { unit }) }
+  // The maker is asked twice: once for the room of the frame, then for the Sankey at the free spot of that room.
+  const room = sankeyMade(drawing, { ...ask, at: { x: 0, z: 0 } })
+  if (!room.ok) return room.why === 'full' ? 'full' : 'rows'
+  const { along, across } = room.sankey
+  const middle = freeDropPoint(layer.id, { width: along, depth: across })
+  const made = sankeyMade(drawing, { ...ask, at: { x: middle.x - along / 2, z: middle.z - across / 2 } })
+  if (!made.ok) return 'rows'
+  const phase = phaseForNew()
+  const inPhase = phase === undefined ? {} : { phase }
+  const bars = made.bars.map((bar) => joinsLook({ ...bar, ...inPhase }, drawing.settings))
+  const bands = made.bands.map((band) => ({ ...band, ...inPhase }))
+  const laid = withSankeyParts(drawing, { ...made, bars, bands })
+  useDoc.getState().apply((draft) => void Object.assign(draft, laid))
+  // A drawing that holds no more shapes took none and said so.
+  if (currentDoc() === drawing) return 'drawing'
+  const created = { nodeIds: bars.map((bar) => bar.id), edgeIds: bands.map((band) => band.id) }
+  selectCreated(created)
+  // A Sankey is wider than the view of one shape: the camera takes all of it in, in the room that no bar of the page covers.
+  bridge.camera?.fit(created.nodeIds, { least: true })
+  return 'laid'
+}
+
+/**
+ * A pasted table of from, to and amount becomes a Sankey (`laySankey`), and a toast says how many rows it was
+ * made from and offers to paste the text as text instead; a row is named by its line, never by its words.
  *
  * A table past a bound (too long, or a drawing that is full of Sankeys) is a text shape, and a toast says why.
  * @returns null where the text is to be a text shape; else whether the paste was answered, as `pasteText` says
@@ -308,35 +345,16 @@ function addSankeyFromTable(text: string): boolean | null {
     if (past && beginsAsTable(text)) toast(tableTooLong(SANKEY_TABLE_LIMITS[past], past))
     return null
   }
-  const layer = layerForNewShapes()
-  if (!layer) return false
-  const drawing = currentDoc()
-  const ask = { rows: read.rows, layer: layer.id, newId, drawing: drawing.settings, ...(read.unit !== undefined && { unit: read.unit }) }
-  // The maker is asked twice: once for the room of the frame, then for the Sankey at the free spot of that room.
-  const room = sankeyMade(drawing, { ...ask, at: { x: 0, z: 0 } })
-  if (!room.ok) {
-    if (room.why === 'full') toast(drawingFullOfSankeys(MOST_SANKEYS))
-    return null
+  const before = currentDoc()
+  const laid = laySankey(read.rows, read.unit)
+  if (laid === 'full') toast(drawingFullOfSankeys(MOST_SANKEYS))
+  if (laid === 'full' || laid === 'rows') return null
+  if (laid === 'laid') {
+    madeSankey = { text, before, made: currentDoc() }
+    toast(madeFromRows(read.lines, read.leftOut.map((row) => row.line)), undefined, PASTE_AS_TEXT)
   }
-  const { along, across } = room.sankey
-  const middle = freeDropPoint(layer.id, { width: along, depth: across })
-  const made = sankeyMade(drawing, { ...ask, at: { x: middle.x - along / 2, z: middle.z - across / 2 } })
-  if (!made.ok) return null
-  const phase = phaseForNew()
-  const inPhase = phase === undefined ? {} : { phase }
-  const bars = made.bars.map((bar) => joinsLook({ ...bar, ...inPhase }, drawing.settings))
-  const bands = made.bands.map((band) => ({ ...band, ...inPhase }))
-  const laid = withSankeyParts(drawing, { ...made, bars, bands })
-  useDoc.getState().apply((draft) => void Object.assign(draft, laid))
-  // A drawing that holds no more shapes took none and said so: the paste is answered.
-  if (currentDoc() === drawing) return true
-  const created = { nodeIds: bars.map((bar) => bar.id), edgeIds: bands.map((band) => band.id) }
-  selectCreated(created)
-  // A Sankey is wider than the view of one shape: the camera takes all of it in, in the room that no bar of the page covers.
-  bridge.camera?.fit(created.nodeIds, { least: true })
-  madeSankey = { text, before: drawing, made: currentDoc() }
-  toast(madeFromRows(read.lines, read.leftOut.map((row) => row.line)), undefined, PASTE_AS_TEXT)
-  return true
+  // No layer takes a new shape: the paste is not answered. A drawing that took nothing said so: it is.
+  return laid !== 'layer'
 }
 
 /* ------------------------------------------ a pasted Sankey, as text instead */
@@ -508,7 +526,8 @@ interface SystemClipboard {
   image: Blob | null
 }
 
-async function readSystemClipboard(): Promise<SystemClipboard | null> {
+/** What the clipboard of the browser holds, or null where the browser has none or does not let the page read it. */
+export async function readSystemClipboard(): Promise<SystemClipboard | null> {
   const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
   if (!clipboard) return null
   try {

@@ -45,7 +45,7 @@ describe('setSankey makes a Sankey from links', () => {
     expect(warnings).toEqual([])
     expect(labels(doc)).toEqual(['Salary', 'Budget', 'Other', 'Rent', 'Food', 'Travel', 'Savings', 'Fun', 'Spending'])
     expect(bandsOf(doc, 'sk1').map((one) => one.value)).toEqual(BUDGET.map(([, , value]) => value))
-    expect(sankeyOf(doc, 'sk1')).toMatchObject({ unit: '$', style: 'ribbons', theme: 'drawing', fall: 0 })
+    expect(sankeyOf(doc, 'sk1')).toMatchObject({ unit: '$', style: 'ribbons', theme: 'drawing', fall: 70 })
     expect(withSankeysSettled(undefined, doc)).toBe(doc)
     expect(new Set(barsOf(doc, 'sk1').map((bar) => bar.layerId))).toEqual(new Set([doc.groundLayerId]))
   })

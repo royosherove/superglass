@@ -1,6 +1,7 @@
+import { nodeBaseY } from '../model/geometry'
 import { readSankeys, type Band, type SankeysRead } from '../model/sankey'
 import { SANKEY_PICTURE, sankeyStyleOf } from '../model/sankeyStyle'
-import type { DiagramContent, EdgeEnd, EdgeItem, ID, NodeItem, Sankey } from '../model/types'
+import type { ArchDocument, DiagramContent, EdgeEnd, EdgeItem, ID, NodeItem, Sankey } from '../model/types'
 import { sankeyLayout, type SankeyLayout } from './sankeyLayout'
 
 /**
@@ -29,7 +30,15 @@ export interface SankeyLaid {
   layout: SankeyLayout
 }
 
-/** What a bar holds once it is settled: its place, its size, no turn, and how high it stands on the staircase. */
+/**
+ * How high a band hangs at a bar of a drawing: as far under the top of the bar as a bar of the usual height
+ * stands over the place where its bands leave it. So on a staircase a band leaves a tall bar near its top.
+ */
+export function bandHeightAt(doc: ArchDocument, bar: NodeItem): number {
+  return nodeBaseY(doc, bar) + bar.size.height - SANKEY_PICTURE.barHeight + SANKEY_PICTURE.bandAbove
+}
+
+/** What a bar holds once it is settled: its place, its size, no turn and no lift. On a staircase it stands on its layer and is as much higher as its column stands over the last. */
 export type BarSettled = Pick<NodeItem, 'position' | 'size' | 'rotation' | 'lift'>
 
 /** What a band holds once it is settled: it leaves east and arrives west at the middle of its slot, curved; `back` only where the layout newly took it as the return of a ring. */
@@ -139,9 +148,9 @@ export function settledOf(content: Tables, id: ID): SankeySettled | undefined {
   for (const [bar, place] of layout.bars) {
     bars.set(bar, {
       position: { x: hundredth(sankey.at.x + place.x), z: hundredth(sankey.at.z + place.z) },
-      size: { width: thickness, depth: hundredth(place.length), height: SANKEY_PICTURE.barHeight },
+      size: { width: thickness, depth: hundredth(place.length), height: hundredth(SANKEY_PICTURE.barHeight + step * (last - place.column)) },
       rotation: 0,
-      lift: hundredth(step * (last - place.column)),
+      lift: 0,
     })
   }
 

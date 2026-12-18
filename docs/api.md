@@ -776,7 +776,7 @@ its kind's; `form`, `dot | diamond | triangle`, in place of the usual tile. In B
 colour; where data starts at two or more shapes, a starting shape with no `mark` colours its dots by itself and the
 file says nothing of it), `locked`, `state` (a short word of your own on where the shape stands, 24 characters
 at the most: `planned`, `built`, `tested`, `open`, `closed` or any other; one line: where a line break, a tab or a
-control character was sent, a warning says the state that is kept), `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`,
+control character was sent, a warning says the state that is kept. It is kept in the file, read by rules and by show-only and said in the outline, but drawn nowhere on the stage or in a picture: keep a word such as "(planned)" in the label too, or tell the person), `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`,
 `phase`, `until` (below), `id`.
 
 `phase` and `until` say the [phases](phases.md) of the shape: the phase it comes in with and the phase it is gone
@@ -1275,7 +1275,7 @@ the amount), and the bars and bands are sized and placed by the amounts. You set
 | `unit` | What is counted, said beside every amount: `"$"`, `"TWh"`, `"%"`. One line, 12 characters at the most. |
 | `style` | `"ribbons"` (the default), `"paper"`, `"outline"` or `"labelled"`. |
 | `theme` | Its colours: `"drawing"` (the default), `"pastel"`, `"meaning"` or `"one"`. |
-| `fall` | How far each column stands lower than the one before it in 3D, 0 to 200. Left out: 0, flat. |
+| `fall` | How far each column stands lower than the one before it in 3D, 0 to 200. Left out: 70. 0 lays it flat. |
 | `at` | `{ "x", "z" }`: the top left corner of its frame. Left out: under everything the diagram holds. |
 | `size` | `{ "width", "depth" }`: its frame along the flow and across it, each 80 to 40,000. Left out: room for its columns and its fullest column. |
 | `layer` | The layer of its bars. Left out: the ground layer. |
@@ -2888,6 +2888,10 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   which it is gone from, by the phase's id: `comes in with p2`, `gone from p3` (on a connector, among what stands
   in its brackets). The id, or the name as this line says it (a run of blanks as one), is what
   [a run](#post-apidiagramsidruns) takes as `phase`, and what an operation takes where it names a phase.
+- `States:` on the line after that one, only where a shape has a `state`: each state in use with how many
+  shapes have it, in every sub-diagram too (`States: "planned" 12, "built" 5`). The word is said as the first
+  shape that has it writes it, and two states are one word where their case and their blanks alone differ. The
+  ready words stand first, then the others from A to Z; eight are named, then `and 4 more`.
 - `Keeps a factory folder: 11 files, not shown here.` on the next line, where the drawing was made from a
   [factory folder](open-factory.md): the outline counts the files that the drawing keeps and shows nothing of them.
 - Layers from the top of the stack down. After the name and id: `top`, `ground`, `hidden`, `locked` where they

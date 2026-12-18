@@ -53,6 +53,7 @@ const ROWS: Row[] = [
   { who: 'src/pointer', rule: PURE, never: EITHER_SIDE },
   { who: 'src/visited', rule: PURE, never: EITHER_SIDE },
   { who: 'src/workMark', rule: PURE, never: EITHER_SIDE },
+  { who: 'src/cornerMark', rule: PURE, never: EITHER_SIDE },
   { who: 'src/hereMarker', rule: PURE, never: EITHER_SIDE },
   { who: 'src/stageRoom', rule: PURE, never: EITHER_SIDE },
   { who: 'src/runDebug', rule: PURE, never: EITHER_SIDE },

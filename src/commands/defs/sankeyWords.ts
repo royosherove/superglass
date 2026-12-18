@@ -25,3 +25,19 @@ export const drawingFullOfSankeys = (most: number): string => `This drawing hold
 
 /** Why “Paste as text instead” is greyed: the drawing does not stand as a paste that made a Sankey left it. */
 export const NO_PASTED_SANKEY = 'For a table that was just pasted as a Sankey'
+
+/** The Sankey that “Add a Sankey” lays where the clipboard holds no table: one bar that splits into three, 100 in all. */
+export const SANKEY_STARTER = {
+  from: 'Tickets',
+  to: [
+    ['Solved', 60],
+    ['Handed over', 30],
+    ['Closed', 10],
+  ],
+} as const
+
+/** After the starter was laid: what it is, and how a person makes one of their own. */
+export const STARTER_SAID = 'A starter Sankey. Paste rows of from, to and amount to make one from your own numbers.'
+
+/** “Add a Sankey” in a drawing that holds as many Sankeys as it can. */
+export const noRoomForSankey = (most: number): string => `This drawing holds ${most.toLocaleString('en')} Sankeys, the most it can, so none was added.`

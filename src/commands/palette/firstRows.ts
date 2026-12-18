@@ -2813,6 +2813,13 @@ const THE_NODES_OF_AN_ATTACK_TREE: readonly FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'or node', [c('threat-or'), 'insert.roundedBox'], A_NODE_LEADS_WHOLE),
 ]
 
+/**
+ * “Add a Sankey” (`sankey.add`): the word of the thing is the word of its command. “Paste as text instead” is
+ * found by the same word and stands under it, greyed until a table was pasted as a Sankey.
+ */
+const A_SANKEY_BY_ITS_WORD = 'the word of a Sankey leads with the command that adds one'
+const A_SANKEY: readonly FirstRows[] = inStates(['B0', 'B1', 'BASIC'], 'sankey', ['sankey.add', 'edit.pasteAsText'], A_SANKEY_BY_ITS_WORD, { greyed: ['edit.pasteAsText'], whole: true })
+
 export const FIRST_ROWS: readonly FirstRows[] = [
   ...ALL_LAYERS_PUT_BACK,
   ...HIDING_A_LAYER_HERE,
@@ -2831,6 +2838,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...A_PERSONS_PACKS,
   ...A_PERSONS_SETTINGS,
   ...A_QUESTIONS_OPENING_WORDS,
+  ...A_SANKEY,
   ...A_SHAPE_CONNECTED_TO_ITSELF,
   ...A_TABLE_AMONG_THE_SHAPES, ...MEASURES_UNDER_A_COMMAND, ...PROGRAMS_UNDER_A_COMMAND, ...DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE,
   ...THE_NODES_OF_AN_ATTACK_TREE,

@@ -1,7 +1,6 @@
 import { Color as Paint } from 'three'
-import { bandBetween, bandOutline } from '../../geometry/sankeyBand'
-import { sankeyLaid, type SankeyLaid } from '../../geometry/sankeyLaid'
-import { nodeBaseY } from '../../model/geometry'
+import { bandBetween, bandMiddle, bandPieces, bandPoint, type BandMiddle } from '../../geometry/sankeyBand'
+import { bandHeightAt, sankeyLaid, type SankeyLaid } from '../../geometry/sankeyLaid'
 import { sankeyColours } from '../../model/sankeyColours'
 import { SANKEY_PICTURE } from '../../model/sankeyStyle'
 import type { ArchDocument, Color, ID, Vec2, Vec3 } from '../../model/types'
@@ -20,7 +19,14 @@ import type { ArchDocument, Color, ID, Vec2, Vec3 } from '../../model/types'
  * band that grows wider than another changes the order and no point.
  *
  * A band lies where the layout of its Sankey puts its two slots (../../geometry/sankeyLaid.ts), each end as
- * far above the base of its bar as the picture says, at the height at which that bar stands now.
+ * high as a band hangs at its bar as that bar stands now: on a staircase, near the top of a tall bar.
+ *
+ * A SANKEY THAT STEPS DOWN IS ONE MESH FOR EACH GAP BETWEEN TWO COLUMNS (`gapsDrawn`). Between two columns
+ * every point of every band takes its height from where it stands along the flow, so all bands of a gap lie in
+ * one sloped surface and none cuts through another; seen from above no point moves. A band that passes over a
+ * column lies level over it and is cut there: each gap holds its part. The points of a gap are counted from
+ * the middle of the gap, where its mesh stands, so the card paints the far gaps before the near ones. A
+ * Sankey whose bars all stand at one height is one gap that holds every band whole.
  */
 
 /** The room of one band: its pieces, its points (two for each cut across it) and its corners (two triangles a piece). */
@@ -30,15 +36,34 @@ export const BAND_ROOM = { pieces: PIECES, points: (PIECES + 1) * 2, corners: PI
 /** How many numbers the points, and the colours, of one room are. */
 const NUMBERS = BAND_ROOM.points * 3
 
+/** The fall of a band between two columns: the face of the column it leaves and the face of the one it reaches, toward the last column, each with the height of the band there. */
+export interface BandFall {
+  /** The gap, counted from the first column. */
+  gap: number
+  from: { x: number; y: number }
+  to: { x: number; y: number }
+}
+
 /** A band as it is drawn. */
 export interface BandDrawn {
   id: ID
-  /** The middles of its two slots in the drawing, each above the base of its bar; none while it is not seen. */
+  /** The middles of its two slots in the drawing, each as high as a band hangs at its bar; none while it is not seen. */
   ends?: { from: Vec3; to: Vec3 }
   /** How wide the layout makes it. */
   width: number
   /** The colour of each of its ends, before the strength of its style thins it. */
   colour: { from: Color; to: Color }
+  /** Where it steps down, from the first column it touches toward the last: one fall for each gap it crosses. None where its two ends stand at one height or in one column. */
+  falls?: readonly BandFall[]
+  /** The share of its way that a room holds, where a room holds a part of it. */
+  part?: { from: number; to: number }
+}
+
+/** The bands of one gap between two columns, and where its mesh stands: the points of its bands are counted from there. */
+export interface GapDrawn {
+  at: Vec3
+  /** A room for each band that crosses the gap, in the order made. */
+  bands: readonly BandDrawn[]
 }
 
 /** The numbers of the mesh of one Sankey. */
@@ -62,7 +87,7 @@ export interface BandsWritten {
   corners: boolean
 }
 
-/** What was last answered for a laid Sankey, and what it was answered for beside the layout: the canvas and how high and whether each bar is seen. */
+/** What was last answered for a laid Sankey, and what it was answered for beside the layout: the canvas and how high its bands hang at each bar that is seen. */
 const answered = new WeakMap<SankeyLaid, { stands: string; bands: readonly BandDrawn[] }>()
 
 /**
@@ -75,43 +100,174 @@ export function bandsDrawn(doc: ArchDocument, id: ID): readonly BandDrawn[] {
   if (!laid) return []
   const canvas = doc.settings.background
   const shown = new Set(doc.layers.filter((layer) => layer.visible).map((layer) => layer.id))
-  const bases = new Map(laid.bars.map((bar) => [bar.id, shown.has(bar.layerId) ? nodeBaseY(doc, bar) : null]))
-  const stands = `${canvas} ${laid.bars.map((bar) => `${bases.get(bar.id)} ${bar.style.fill}`).join(' ')}`
+  const heights = new Map(laid.bars.map((bar) => [bar.id, shown.has(bar.layerId) ? bandHeightAt(doc, bar) : null]))
+  const stands = `${canvas} ${laid.bars.map((bar) => `${heights.get(bar.id)} ${bar.style.fill}`).join(' ')}`
   const before = answered.get(laid)
   if (before?.stands === stands) return before.bands
 
   const { sankey, layout } = laid
-  /** The middle of a slot in the drawing, above the base of its bar. */
-  const end = (slot: Vec2, base: number): Vec3 => ({ x: sankey.at.x + slot.x, y: base + SANKEY_PICTURE.bandAbove, z: sankey.at.z + slot.z })
+  /** The middle of a slot in the drawing, as high as a band hangs at its bar. */
+  const end = (slot: Vec2, height: number): Vec3 => ({ x: sankey.at.x + slot.x, y: height, z: sankey.at.z + slot.z })
   /** Until a band blends the colours of its two ends, both ends wear the colour of the bar it leaves. */
   const colours = new Map(laid.bars.map((bar) => [bar.id, sankeyColours({ theme: sankey.theme, style: sankey.style, fill: bar.style.fill, canvas }).band]))
+  const along = columnsAlong(laid)
+  const fallen = new Map<string, BandFall>()
   const bands = laid.bands.map((band): BandDrawn => {
     const colour = colours.get(band.source.nodeId) ?? canvas
     const place = layout.bands.get(band.id)
     const drawn: BandDrawn = { id: band.id, width: place?.width ?? 0, colour: { from: colour, to: colour } }
-    const from = bases.get(band.source.nodeId)
-    const to = bases.get(band.target.nodeId)
-    if (place && typeof from === 'number' && typeof to === 'number') drawn.ends = { from: end(place.from, from), to: end(place.to, to) }
+    const from = heights.get(band.source.nodeId)
+    const to = heights.get(band.target.nodeId)
+    if (place && typeof from === 'number' && typeof to === 'number') {
+      drawn.ends = { from: end(place.from, from), to: end(place.to, to) }
+      const falls = fallsOf(laid, along, band, drawn.ends, fallen)
+      if (falls.length > 0) drawn.falls = falls
+    }
     return drawn
   })
   answered.set(laid, { stands, bands })
   return bands
 }
 
+/** The columns of the two bars of a band, the nearer to the first column first, and whether the band runs from that one. */
+function columnsOf({ layout }: SankeyLaid, band: SankeyLaid['bands'][number]): { first: number; last: number; forward: boolean } {
+  const from = layout.bars.get(band.source.nodeId)?.column ?? 0
+  const to = layout.bars.get(band.target.nodeId)?.column ?? 0
+  return { first: Math.min(from, to), last: Math.max(from, to), forward: from <= to }
+}
+
+/** Where each column of a laid Sankey stands along the flow in the drawing: the middle of its bars. */
+function columnsAlong({ sankey, layout }: SankeyLaid): number[] {
+  const along: number[] = []
+  for (const place of layout.bars.values()) along[place.column] = sankey.at.x + place.x
+  return along
+}
+
+/**
+ * The falls of a band between its two ends, the columns standing at `along`: over the columns it passes it
+ * stands by even steps between the heights of its ends, so on a staircase of even steps it lies on every step.
+ * Two bands that fall alike through a gap are handed the very same fall.
+ */
+function fallsOf(laid: SankeyLaid, along: readonly number[], band: SankeyLaid['bands'][number], ends: { from: Vec3; to: Vec3 }, fallen: Map<string, BandFall>): BandFall[] {
+  const { first, last, forward } = columnsOf(laid, band)
+  const high = forward ? ends.from.y : ends.to.y
+  const low = forward ? ends.to.y : ends.from.y
+  if (first === last || high === low) return []
+  const heightAt = (column: number): number => (column === first ? high : column === last ? low : high + ((low - high) * (column - first)) / (last - first))
+  const falls: BandFall[] = []
+  for (let gap = first; gap < last; gap++) {
+    const fall: BandFall = { gap, from: { x: along[gap] + laid.thickness / 2, y: heightAt(gap) }, to: { x: along[gap + 1] - laid.thickness / 2, y: heightAt(gap + 1) } }
+    const says = JSON.stringify(fall)
+    const same = fallen.get(says)
+    if (!same) fallen.set(says, fall)
+    falls.push(same ?? fall)
+  }
+  return falls
+}
+
+/** The slope of a fall, as a band that runs straight along the flow from its one face to its other: the S of every band (../../geometry/sankeyBand.ts). */
+const slopes = new WeakMap<BandFall, BandMiddle>()
+
+function slopeOf(fall: BandFall): BandMiddle {
+  let slope = slopes.get(fall)
+  if (!slope) {
+    slope = bandMiddle({ x: fall.from.x, y: fall.from.y, z: 0 }, { x: fall.to.x, y: fall.to.y, z: 0 })
+    slopes.set(fall, slope)
+  }
+  return slope
+}
+
+/** How high a band of these falls lies where it stands at `x` along the flow: level before its first fall, over each column it passes and after its last. */
+function heightOn(falls: readonly BandFall[], x: number): number {
+  const fall = falls.find((one) => x <= one.to.x) ?? falls[falls.length - 1]
+  const run = fall.to.x - fall.from.x
+  return slopeOf(fall).pointAt(run > 0 ? (x - fall.from.x) / run : x < fall.from.x ? 0 : 1).y
+}
+
+/** The share of a band's way at which its middle line stands at `x` along the flow. */
+function shareAt(middle: BandMiddle, x: number): number {
+  const forward = middle.to.x >= middle.from.x
+  let low = 0
+  let high = 1
+  for (let round = 0; round < SHARE_ROUNDS; round++) {
+    const half = (low + high) / 2
+    if (middle.pointAt(half).x < x === forward) low = half
+    else high = half
+  }
+  return (low + high) / 2
+}
+
+/** How many times the stretch that holds a cut is halved: after them the cut is told to the last digits. */
+const SHARE_ROUNDS = 40
+
+const ORIGIN: Vec3 = { x: 0, y: 0, z: 0 }
+const NO_GAPS: readonly GapDrawn[] = []
+
+/** What was last answered for the bands of a Sankey as they are drawn. */
+const gapsAnswered = new WeakMap<readonly BandDrawn[], readonly GapDrawn[]>()
+
+/**
+ * The bands of a Sankey of a drawing by the gaps between its columns, the first gap first; none where the
+ * drawing has no such Sankey. A Sankey on which no band steps down is one gap at the origin of the drawing
+ * that holds every band whole. Asked again while the bands are drawn as they were, the very same gaps come back.
+ */
+export function gapsDrawn(doc: ArchDocument, id: ID): readonly GapDrawn[] {
+  const laid = sankeyLaid(doc, id)
+  if (!laid) return NO_GAPS
+  const bands = bandsDrawn(doc, id)
+  const before = gapsAnswered.get(bands)
+  if (before) return before
+  const gaps = bands.some((band) => band.falls) ? steppedGaps(laid, bands) : [{ at: ORIGIN, bands }]
+  gapsAnswered.set(bands, gaps)
+  return gaps
+}
+
+/** The gaps of a Sankey that steps down: each band in every gap that its columns span, cut at the middle of each column it passes; a band between two bars of one column whole in the gap after that column, or in the last. */
+function steppedGaps(laid: SankeyLaid, bands: readonly BandDrawn[]): GapDrawn[] {
+  const along = columnsAlong(laid)
+  const rooms: BandDrawn[][] = Array.from({ length: Math.max(1, along.length - 1) }, () => [])
+  laid.bands.forEach((band, nth) => {
+    const drawn = bands[nth]
+    const { first, last, forward } = columnsOf(laid, band)
+    if (last - first < 2) {
+      rooms[Math.min(first, rooms.length - 1)].push(drawn)
+      return
+    }
+    const middle = drawn.ends && bandMiddle(drawn.ends.from, drawn.ends.to)
+    /** The share of the band's way at the middle of each column it touches, from its first column to its last. */
+    const cuts = Array.from({ length: last - first + 1 }, (_, step) => (step === 0 ? (forward ? 0 : 1) : step === last - first ? (forward ? 1 : 0) : middle ? shareAt(middle, along[first + step]) : 0))
+    for (let gap = first; gap < last; gap++) {
+      const [one, other] = [cuts[gap - first], cuts[gap - first + 1]]
+      rooms[gap].push({ ...drawn, part: { from: Math.min(one, other), to: Math.max(one, other) } })
+    }
+  })
+  const across = laid.sankey.at.z + laid.sankey.across / 2
+  return rooms.map((room, gap) => {
+    const fall = room.flatMap((band) => band.falls ?? []).find((one) => one.gap === gap)
+    return { at: { x: (along[gap] + (along[gap + 1] ?? along[gap])) / 2, y: fall ? (fall.from.y + fall.to.y) / 2 : 0, z: across }, bands: room }
+  })
+}
+
 /** Whether a band that is seen is too thin to be seen as a band: thinner than a line, or of nought. */
 export const drawnThin = (band: BandDrawn): boolean => band.ends !== undefined && band.width < SANKEY_PICTURE.thinBand
 
-/** The points of a band's room: at each cut the edge toward -z, then the edge toward +z. */
-function pointsOf(band: BandDrawn): Float32Array {
+/** The points of a band's room, counted from an origin: at each cut the edge toward -z, then the edge toward +z. */
+function pointsOf(band: BandDrawn, origin: Vec3): Float32Array {
   const points = new Float32Array(NUMBERS)
   if (!band.ends || drawnThin(band)) return points
-  const { minus, plus } = bandOutline(bandBetween(band.ends.from, band.ends.to, band.width))
-  for (let cut = 0; cut <= BAND_ROOM.pieces; cut++) {
-    const at = Math.min(cut, minus.length - 1)
-    points.set([minus[at].x, minus[at].y, minus[at].z, plus[at].x, plus[at].y, plus[at].z], cut * 6)
+  const whole = bandBetween(band.ends.from, band.ends.to, band.width)
+  const { from, to } = band.part ?? WHOLE
+  const pieces = bandPieces(whole.middle.length * (to - from))
+  /** A point of an edge at a cut of the room, counted from the origin: on a band that steps down, as high as the staircase is where the point stands. */
+  const corner = (cut: number, edge: -1 | 1): number[] => {
+    const at = bandPoint(whole, from + ((to - from) * Math.min(cut, pieces)) / pieces, edge)
+    return [at.x - origin.x, (band.falls ? heightOn(band.falls, at.x) : at.y) - origin.y, at.z - origin.z]
   }
+  for (let cut = 0; cut <= BAND_ROOM.pieces; cut++) points.set([...corner(cut, -1), ...corner(cut, 1)], cut * 6)
   return points
 }
+
+const WHOLE = { from: 0, to: 1 } as const
 
 const paint = new Paint()
 
@@ -161,21 +317,21 @@ function laidInto(held: Float32Array, now: Float32Array, at: number): boolean {
 }
 
 /**
- * The bands written into the numbers of their mesh. Into the arrays handed in, where they have a room for
- * each band: then a band that is drawn as it was last written costs nothing, a room is written only where it
- * differs, and the order only where it changed. Else into new arrays.
+ * The bands written into the numbers of their mesh, their points counted from `origin`. Into the arrays handed
+ * in, where they have a room for each band: then a band that is drawn as it was last written costs nothing, a
+ * room is written only where it differs, and the order only where it changed. Else into new arrays.
  */
-export function bandArrays(bands: readonly BandDrawn[], held?: BandArrays): BandsWritten {
+export function bandArrays(bands: readonly BandDrawn[], held?: BandArrays, origin: Vec3 = ORIGIN): BandsWritten {
   const kept = held?.bands === bands.length
   const arrays: BandArrays = kept
     ? held
     : { bands: bands.length, points: new Float32Array(bands.length * NUMBERS), colours: new Float32Array(bands.length * NUMBERS), corners: new Uint32Array(bands.length * BAND_ROOM.corners), said: [], order: [] }
   const written: BandsWritten = { arrays, rooms: kept ? 0 : bands.length, points: !kept, colours: !kept, corners: !kept }
   bands.forEach((band, room) => {
-    const says = JSON.stringify([band.ends, band.width, band.colour])
+    const says = JSON.stringify([band.ends, band.width, band.colour, band.falls, band.part, origin])
     if (arrays.said[room] === says) return
     arrays.said[room] = says
-    const points = laidInto(arrays.points, pointsOf(band), room * NUMBERS)
+    const points = laidInto(arrays.points, pointsOf(band, origin), room * NUMBERS)
     const colours = laidInto(arrays.colours, coloursOf(band), room * NUMBERS)
     if (kept && (points || colours)) written.rooms++
     written.points ||= points

@@ -36,7 +36,7 @@ export const SANKEY_LIMITS = {
 } as const
 
 /** What a new Sankey says where it is told nothing. A record always says the three, so that another usual choice changes no drawing that is there. */
-export const SANKEY_USUAL = { style: 'ribbons', theme: 'drawing', fall: 0 } as const
+export const SANKEY_USUAL = { style: 'ribbons', theme: 'drawing', fall: 70 } as const
 
 /** A connector that is a band of a Sankey. */
 export type Band = EdgeItem & { value: number; sankey: ID }

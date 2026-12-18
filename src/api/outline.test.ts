@@ -9,6 +9,7 @@ import { homeLoopsOf } from '../model/homeLoop'
 import { group, groupWordByShape, ungroup } from '../model/group'
 import { phasesFixture } from '../model/phasesFixture'
 import { PNG } from '../model/testing/pictures'
+import { loadSample, SAMPLES } from '../samples'
 import { withShapeTextSize } from '../model/textSize'
 import type { ArchDocument, ShapeKind } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
@@ -308,6 +309,41 @@ describe('describeDocument, of a shape that links to another diagram', () => {
     const line = describeDocument(linked).split('\n').find((text) => text.includes('"Billing"'))!
     expect(line).toContain(`links to the diagram ${JSON.stringify(said)}`)
     expect(line).not.toContain('links to the diagram notes.json", locked')
+  })
+
+  it('has no line of states at its head where no shape has a state', () => {
+    expect(describeDocument(sample())).not.toContain('States:')
+    expect(describeDocument(createDocument('Empty'))).not.toContain('States:')
+  })
+
+  it.each(SAMPLES.map((sample) => sample.id))('%s: an example has no state, and its outline no line of states', (id) => {
+    const doc = loadSample(id)!
+    const shapes = [doc, ...Object.values(doc.diagrams ?? {})].flatMap((content) => Object.values(content.nodes))
+    expect(shapes.filter((shape) => shape.state !== undefined)).toEqual([])
+    expect(describeDocument(doc)).not.toMatch(/^\s*States:/m)
+  })
+
+  it('counts the states in use in one line behind the phases, a diagram inside counted too, the word as its first shape writes it', () => {
+    const doc = applyOps(sample(), [
+      { op: 'updateShape', shape: 'Orders', state: 'Built' },
+      { op: 'addShape', label: 'Ledger', state: 'in review' },
+      { op: 'addShape', label: 'Audit', state: 'built' },
+      { op: 'addShape', label: 'Scan', state: 'planned' },
+    ]).doc
+    const inside = Object.values(doc.diagrams!)[0]
+    Object.values(inside.nodes)[0].state = 'planned'
+    const lines = describeDocument(doc).split('\n')
+    expect(lines[3]).toMatch(/^Phases: /)
+    expect(lines[4]).toBe('States: "planned" 2, "Built" 2, "in review" 1')
+    expect(lines.filter((line) => line.includes('States:'))).toHaveLength(1)
+  })
+
+  it('names eight states at the most in that line and says how many more there are', () => {
+    const words = ['planned', ...Array.from({ length: 10 }, (_, at) => `w${String(at + 1).padStart(2, '0')}`)]
+    const doc = applyOps(createDocument('Many'), words.map((state) => ({ op: 'addShape' as const, label: state, state }))).doc
+    expect(describeDocument(doc).split('\n')[4]).toBe(
+      'States: "planned" 1, "w01" 1, "w02" 1, "w03" 1, "w04" 1, "w05" 1, "w06" 1, "w07" 1, and 3 more',
+    )
   })
 
   it('says the state of a shape on its line after "locked", only where the shape has one', () => {

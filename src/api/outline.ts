@@ -28,6 +28,7 @@ import { CONNECTOR_STYLE_WORDS, SHAPE_STYLE_WORDS } from './diff'
 import { connectorRunNotes, scenarioOutline, shapeRunNotes } from './factoryText'
 import { idToCopy, MOST_IDS_SHOWN, show } from './fields'
 import { colourSaid, homeLoopLine } from './homeLoopSaid'
+import { statesShown } from '../cornerMark/key'
 import { quotedWhole, sayShapeInside } from './labelSaid'
 import { farEndSaid, logicNoted } from './loopSaid'
 import { ADD_A_PHASE } from './phases'
@@ -490,6 +491,13 @@ function describeContent(doc: ArchDocument, content: DiagramContent, indent: str
   return lines
 }
 
+/** The states in use in the whole document as one line of the head: each word with how many shapes have it; no line where none has one. */
+function statesLine(contents: readonly DiagramContent[]): string[] {
+  const { rows, more } = statesShown(contents.flatMap((content) => Object.values(content.nodes)))
+  if (rows.length === 0) return []
+  return [`States: ${rows.map((row) => `${quotedWhole(row.word)} ${row.count}`).join(', ')}${more > 0 ? `, and ${more} more` : ''}`]
+}
+
 /** The outline of a document: the root diagram, then every sub-diagram, indented. */
 export function describeDocument(doc: ArchDocument): string {
   const flat = flattenToRoot(doc)
@@ -504,6 +512,7 @@ export function describeDocument(doc: ArchDocument): string {
     `Settings: ${[`shape theme ${shapeThemeOf(flat)}`, `background ${colour(flat.settings.background)}`, `grid size ${number(flat.settings.gridSize)}`, `layer spacing ${number(flat.settings.layerSpacing)}`, ...otherSettings(flat.settings)].join(', ')}`,
     // At the head: whoever reads the outline cut at a bound loses what stands last.
     phases.length > 0 ? `Phases: ${phases.map((phase) => `${phase.id} ${quotedWhole(phase.name)}`).join(', ')}` : `Phases: none. ${ADD_A_PHASE}`,
+    ...statesLine([flat, ...subs]),
     // The files that the drawing keeps from a factory folder are somebody else's words: counted, never shown.
     ...(keptFilesOf(flat).length > 0 ? [`Keeps a factory folder: ${plural(keptFilesOf(flat).length, 'file')}, not shown here.`] : []),
     // Whoever comes later learns of the mark here: the findings about running the drawing rest (src/factory/picture.ts).

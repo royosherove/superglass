@@ -5,13 +5,13 @@ import { nodeCount, openApp, viewAtRest } from './helpers.ts'
 /**
  * A table of from, to and amount becomes a Sankey when it is pasted by the key of the page: the text is put on
  * the clipboard of the browser and the paste is the real chord (Command and V on a Mac, Control and V elsewhere).
- * Held: the bands are one mesh and none of them is a line, the nine bars and the eight bands are selected, one
- * toast says it, and Undo takes all of it away; in the tilted view every bar is seen, under no bar or card of
- * the page. A text that is no table is a text shape as before, and a table
- * past its bound is a text shape with the reason said. The message of a pasted Sankey offers to paste the text
- * as text instead: taken by the keys through the list of commands, and by the pointer on the button beside the
- * message in each interface, the Sankey goes, the text stands as a text shape, and one Undo leaves the drawing
- * as it stood before the paste.
+ * Held: the bands are a mesh for each gap between their columns and none of them is a line, the nine bars and the
+ * eight bands are selected, one toast says it, and Undo takes all of it away; in the tilted view every bar is
+ * seen, under no bar or card of the page. A text that is no table is a text shape as before, and a table past its
+ * bound is a text shape with the reason said. The message of a pasted Sankey offers to paste the text as text
+ * instead: taken by the keys through the list of commands, and by the pointer on the button beside the message in
+ * each interface, the Sankey goes, the text stands as a text shape, and one Undo leaves the drawing as it stood
+ * before the paste.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -56,12 +56,12 @@ const standing = (page: Page) =>
 
 const kinds = (page: Page): Promise<string[]> => page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { kind: string }>).map((node) => node.kind))
 
-test('a pasted table of three columns becomes a Sankey: one mesh, its bars and bands selected, one toast, and Undo takes it away', async ({ page }) => {
+test('a pasted table of three columns becomes a Sankey: a mesh for each gap between its columns, its bars and bands selected, one toast, and Undo takes it away', async ({ page }) => {
   await openApp(page, 'sample=tiny&mode=2d')
   const shapes = await nodeCount(page)
   await paste(page, tableOf(BUDGET))
   await expect(page.getByText('Made a Sankey from 8 rows.')).toBeVisible()
-  await expect.poll(() => standing(page)).toEqual({ meshes: [['sankey-bands:sk1', 8]], bars: BARS, bands: 8, lines: 0, said: ['Made a Sankey from 8 rows.'] })
+  await expect.poll(() => standing(page)).toEqual({ meshes: [['sankey-bands:sk1', 2], ['sankey-bands:sk1:1', 6]], bars: BARS, bands: 8, lines: 0, said: ['Made a Sankey from 8 rows.'] })
   expect(await nodeCount(page)).toBe(shapes + BARS.length)
 
   await page.keyboard.press('ControlOrMeta+z')

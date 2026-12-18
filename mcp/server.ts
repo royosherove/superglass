@@ -20,7 +20,7 @@ import type { Opening } from '../cli/openOnce'
 import { pathSaid } from '../cli/pathSaid'
 import { packageVersion } from '../cli/paths'
 import { isReadAsInstructions } from '../cli/readAsInstructions'
-import { OPS_RULES, opsAsked } from '../cli/vocabulary'
+import { OPS_RULES, opsAsked, STATE_KEPT_NOT_DRAWN } from '../cli/vocabulary'
 import { expandHome, forgivingId } from '../cli/where'
 import { EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
@@ -420,7 +420,7 @@ const shapeSchema = z.looseObject({
   state: z
     .string()
     .optional()
-    .describe(`Where the shape stands, in a short word of your own, ${STATE_MAX_LENGTH} characters at the most: ${READY_STATES.map((word) => `"${word}"`).join(', ')} or any other. get_diagram says it on the line of the shape.`),
+    .describe(`Where the shape stands, in a short word of your own, ${STATE_MAX_LENGTH} characters at the most: ${READY_STATES.map((word) => `"${word}"`).join(', ')} or any other; ${STATE_KEPT_NOT_DRAWN}.`),
   id: z.string().optional().describe('Choose the id instead of getting the next free one (n1, n2…). Rarely needed.'),
 })
 
@@ -656,7 +656,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Read a diagram',
       description:
-        'Read a diagram. Returns a compact text outline by default: the phases of the drawing, each by its id and name (a drawing with none says there how to add one), then the layers from the top down, each shape with its id, label, [concept, kind] and position, the connectors that leave it, and on a shape or a connector that is not there in every phase the id of the phase it comes in with or is gone from, then the diagrams inside shapes, then its scenarios with their numbered steps, then its decisions with their tags. Every id in the outline can be used in an operation; a phase\'s is also what run_scenario takes as "phase". A look on a line is changed by its field, in "style" of updateShape or updateConnector: on a shape outline colour is stroke, outline width is strokeWidth, text colour is textColor, mark colour is markColor and text size is fontSize; on a connector colour is color, text size is fontSize, text colour is textColor and text background is textBackground; the others (fill, bold, italic, font, opacity, width) have the word as their field. A line that says dashed or dotted, of a shape or of a connector, has that word as the dash of its style. The line "Settings:" says the settings of the drawing: setSettings sets them, and get_catalogue with "operation": "setSettings" gives its fields. Read the outline before changing a diagram you did not just make. Ask for "json" only when you need the whole document: it is large, and its "phases" is the list of the phases, empty on a drawing with none. Where the diagram holds look properties that this version does not know and keeps, a last line names the first 50 of them and counts the rest.',
+        'Read a diagram. Returns a compact text outline by default: the phases of the drawing, each by its id and name (a drawing with none says there how to add one), where shapes have a state a line "States:" with how many shapes have each, then the layers from the top down, each shape with its id, label, [concept, kind] and position, the connectors that leave it, and on a shape or a connector that is not there in every phase the id of the phase it comes in with or is gone from, then the diagrams inside shapes, then its scenarios with their numbered steps, then its decisions with their tags. Every id in the outline can be used in an operation; a phase\'s is also what run_scenario takes as "phase". A look on a line is changed by its field, in "style" of updateShape or updateConnector: on a shape outline colour is stroke, outline width is strokeWidth, text colour is textColor, mark colour is markColor and text size is fontSize; on a connector colour is color, text size is fontSize, text colour is textColor and text background is textBackground; the others (fill, bold, italic, font, opacity, width) have the word as their field. A line that says dashed or dotted, of a shape or of a connector, has that word as the dash of its style. The line "Settings:" says the settings of the drawing: setSettings sets them, and get_catalogue with "operation": "setSettings" gives its fields. Read the outline before changing a diagram you did not just make. Ask for "json" only when you need the whole document: it is large, and its "phases" is the list of the phases, empty on a drawing with none. Where the diagram holds look properties that this version does not know and keeps, a last line names the first 50 of them and counts the rest.',
       inputSchema: z.strictObject({
         id: diagramId,
         format: z.enum(['outline', 'json']).optional().describe(`"outline" (default): the diagram as text. "json": the full ${NAME.display} document; a file that it keeps from a factory folder is named by its path and size, without its text.`),

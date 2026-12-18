@@ -67,7 +67,11 @@ describe('what the settle step writes into a Sankey', () => {
 
   it('stands each column one step higher than the column after it', () => {
     const doc = opened(chain(3, 40))
-    expect(['n0', 'n1', 'n2'].map((id) => doc.nodes[id].lift)).toEqual([80, 40, 0])
+    expect(['n0', 'n1', 'n2'].map((id) => [doc.nodes[id].size.height, doc.nodes[id].lift])).toEqual([
+      [108, 0],
+      [68, 0],
+      [28, 0],
+    ])
   })
 
   it('writes into each band the side and the place of both ends and a curved course', () => {

@@ -7,6 +7,7 @@ import { artTest } from './artTest'
 import type { CategoryId } from './categories'
 import { oneStation } from './abstract/oneStation'
 import { agentcoreOnAws } from './aws/agentcoreOnAws'
+import { attackTree } from './bikeShare/attackTree'
 import { c4Deployment } from './bikeShare/c4Deployment'
 import { c4InLayers } from './bikeShare/c4InLayers'
 import { c4Model } from './bikeShare/c4Model'
@@ -343,6 +344,15 @@ const REGISTRY: Sample[] = [
     // A flow between two trust levels is a line between two sheets: that is seen from the side, so it opens in 3D there.
     opens: { mode: '3d', view: 'From the side' },
     build: threatsByTrust,
+  },
+  {
+    id: 'attack-tree',
+    name: 'Ride without paying: an attack tree',
+    description: 'An attack tree of a bike share, one kind of threat model: the goal at the top, AND and OR nodes under it, and single steps at the bottom.',
+    category: 'security',
+    // One sheet on which every name can be read in the flat view, so it opens there.
+    opens: { mode: '2d' },
+    build: attackTree,
   },
   {
     id: 'c4-three-levels',

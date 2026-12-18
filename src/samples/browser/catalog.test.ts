@@ -114,7 +114,7 @@ describe('the tabs of the examples, as they are today', () => {
       ['Cloud', ['one-server-to-two-regions']],
       ['Network', ['stations-on-the-network']],
       ['Data', ['event-pipeline', 'when-an-event-fails', 'recordings-to-tables']],
-      ['Security', ['threats-and-fixes', 'threats-in-layers', 'threats-by-trust']],
+      ['Security', ['threats-and-fixes', 'threats-in-layers', 'threats-by-trust', 'attack-tree']],
       ['Process', ['workflow-3d', 'dev-workflow', 'whiteboard-workflow']],
       ['Operations', ['release-in-steps']],
     ])

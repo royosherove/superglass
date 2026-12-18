@@ -102,7 +102,7 @@ export const SANKEY_NEW = {
   across: { each: 56, least: 240, most: 900 },
   style: 'ribbons',
   theme: 'drawing',
-  fall: 40,
+  fall: 70,
 } as const satisfies { style: SankeyStyleWord; theme: SankeyThemeWord; [key: string]: unknown }
 
 /** The run of a Sankey: one speed and one dot size for all its bands. */

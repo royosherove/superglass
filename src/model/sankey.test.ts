@@ -98,13 +98,13 @@ describe('a new Sankey', () => {
   const frame = { at: { x: 0, z: 0 }, along: 600, across: 400 }
 
   it('always says its style, its colours and how far its columns step down', () => {
-    expect(createSankey(createDocument(), { id: 'sk1', ...frame })).toEqual(sankeyRecord())
+    expect(createSankey(createDocument(), { id: 'sk1', ...frame })).toEqual({ ...sankeyRecord(), fall: 70 })
     const said: Sankey = { id: 'sk1', ...frame, unit: '$', style: 'paper', theme: 'pastel', fall: 40, columns: { a: 2 } }
     expect(createSankey(createDocument(), said)).toEqual(said)
   })
 
   it('keeps a word of a style that this build does not know, and no columns where none is set', () => {
-    expect(createSankey(createDocument(), { id: 'sk1', ...frame, style: 'marble7', columns: {} })).toEqual({ ...sankeyRecord(), style: 'marble7' })
+    expect(createSankey(createDocument(), { id: 'sk1', ...frame, style: 'marble7', columns: {} })).toEqual({ ...sankeyRecord(), style: 'marble7', fall: 70 })
   })
 
   it.each<[string, Partial<Sankey>]>([

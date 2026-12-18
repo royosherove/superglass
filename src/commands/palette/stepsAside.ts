@@ -1668,4 +1668,9 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
       why: 'The names and the hints of the thirteen shapes of the pack "Threat modelling" begin with letters and hold words that led with other rows before the pack came: "ex" and "external" with External system, "proc" and "process" with older shapes, "mar" with a command, "security c" with Security scan, "leg" and "th" with older rows, "data" with Database, "data store" with the Cylinder, "store" with Save, "and" with Traces, "or" with MCP server, "no" with Note, "node" with the Rounded box. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once its whole name, the word that names it or an everyday word of its own is typed whole.',
     }),
   ),
+  {
+    commands: ['sankey.add'],
+    words: ['sankey', 'sankeys'],
+    why: 'The command that adds a Sankey has a title that begins with "Add a" and keywords that are everyday words: it led "add a", where the row that adds an extension leads, and in Story "add a s", where the row that adds a step leads. A new command takes no leading row from a typing that led before it came: it stands behind until "sankey" is typed whole, and on the way to that word it is in the list.',
+  },
 ]

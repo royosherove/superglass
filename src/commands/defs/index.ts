@@ -28,6 +28,7 @@ import { modeCommands } from './modes'
 import { readArrowCommands } from './readArrows'
 import { withReasons } from './reasons'
 import { roomLightCommands } from './roomLight'
+import { sankeyAddCommands } from './sankeyAdd'
 import { selectCommands } from './select'
 import { styleCommands } from './style'
 import { threatCommands } from './threats'
@@ -100,6 +101,8 @@ export function commandDefs(): CommandDef[] {
     ...presentingBlock(),
     ...toolCommands(),
     ...insertCommands(),
+    // “Add a Sankey”: of the table on the clipboard, else a starter.
+    ...sankeyAddCommands(),
     // Before the edit commands: Delete removes the bend point in hand while there is one, and not the selection.
     ...connectorKeyCommands(),
     // And so with the point of a loop in hand: Delete removes it and the arrow keys move it, and not the selection.

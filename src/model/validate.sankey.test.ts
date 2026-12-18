@@ -261,7 +261,7 @@ describe('the repairs of a Sankey when a file is read', () => {
     const read = parseDocument(file)
     expect(read.warnings).toEqual([OLDER])
     expect(said(read.doc)).toEqual(said(doc))
-    expect(only(read.doc)).toEqual({ id: 'sk1', at: { x: -280, z: -140 }, along: 660, across: 430, style: 'ribbons', theme: 'drawing', fall: 0 })
+    expect(only(read.doc)).toEqual({ id: 'sk1', at: { x: -280, z: -140 }, along: 660, across: 430, style: 'ribbons', theme: 'drawing', fall: 70 })
     expect(parseDocument(JSON.parse(serializeDocument(read.doc))).warnings).toEqual([])
   })
 

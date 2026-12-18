@@ -349,6 +349,7 @@ describe('the command set', () => {
         'PowerPoint',
         'WebP',
         'WebM',
+        'Sankey',
         // The product's own name, word by word.
         ...NAME.display.split(/\s+/),
       ]

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- The outline of a drawing that an agent reads counts the states in use in one line at its head, for example
+  `States: "planned" 12, "built" 5`. A drawing with no state has no such line.
+- A new example under "Security": "Ride without paying: an attack tree". The goal stands at the top, AND and
+  OR nodes under it and single steps at the bottom, drawn with the shapes of Threat modelling. It opens in the
+  flat view.
+- Type `sankey` in the command list and choose Add a Sankey: a small Sankey diagram is added, ready to change.
+  If you copied a table of from, to and amount first, the Sankey is made from your table instead.
+- While a Sankey diagram plays in Basic, a line above the play bar says what one dot stands for and how long
+  a round takes: "One dot is 2 TWh. A round takes 20 s." Where another connector feeds the Sankey, or it
+  loops back on itself, the line says "Dots follow the shares of the picture."
+- A new Sankey diagram steps down in 3D. Each column of bars stands taller than the one after it, and the
+  bands slide down between them like glass. From straight above it is the flat picture. An agent sets the
+  step with `fall` in [setSankey](api.md#setsankey); 0 lays it flat.
 - The page of a pack lists under each shape the everyday words that find it, after "Also found by". Search by
   one of them: `superglass catalogue --search tmux`, or `search` of the tool `get_catalogue`.
 - Cylinders, people, standing figures and images with a border are drawn by hand under the icon set Hand-drawn.

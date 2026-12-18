@@ -16,7 +16,7 @@ export const BUDGET: readonly Link[] = [
   ['Budget', 'Spending', 5],
 ]
 
-/** The record of a Sankey as a new one stands, with a frame of 600 by 400 at the corner (0, 0). */
+/** The record of a Sankey that lies flat, with a frame of 600 by 400 at the corner (0, 0): a new one says the same but for its fall. */
 export const sankeyRecord = (id: ID = 'sk1'): Sankey => ({ id, at: { x: 0, z: 0 }, along: 600, across: 400, style: 'ribbons', theme: 'drawing', fall: 0 })
 
 /** A connector that carries an amount for a Sankey: `e-<from>-<to>` where no id is given. */

@@ -4,7 +4,6 @@ import { linesPass } from '../model/crossed'
 import { endAttachY, footprintBounds, nodeBaseY, nodeTopY, unrotateLocal } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
-import { SANKEY_PICTURE } from '../model/sankeyStyle'
 import type { AnchorSide, ArchDocument, EdgeEnd, EdgeItem, ID, NodeItem, Vec2, Vec3 } from '../model/types'
 import { intoName, nameBox, nameOnStage, outOfName } from '../scene/nodes/labelLayout'
 import type { StageName } from '../scene/nodes/labelLayout'
@@ -39,7 +38,7 @@ import {
 import type { Obstacles, OrthogonalOptions, PlanEnd } from './path'
 import type { RoutedEdge } from './routeTypes'
 import { bandBetween, bandPieces } from './sankeyBand'
-import { sankeyLaid } from './sankeyLaid'
+import { bandHeightAt, sankeyLaid } from './sankeyLaid'
 
 /**
  * The connector router: how every connector runs through space.
@@ -1934,7 +1933,7 @@ function bandRoute(doc: ArchDocument, edge: EdgeItem): RoutedEdge | null {
   const own = doc.edges[edge.id]
   if (!laid || !place || own?.source.nodeId !== edge.source.nodeId || own.target.nodeId !== edge.target.nodeId) return null
   const { at } = laid.sankey
-  const end = (slot: Vec2, bar: ID): Vec3 => clean({ x: at.x + slot.x, y: finite(nodeBaseY(doc, doc.nodes[bar])) + SANKEY_PICTURE.bandAbove, z: at.z + slot.z })
+  const end = (slot: Vec2, bar: ID): Vec3 => clean({ x: at.x + slot.x, y: finite(bandHeightAt(doc, doc.nodes[bar])), z: at.z + slot.z })
   const from = end(place.from, edge.source.nodeId)
   const to = end(place.to, edge.target.nodeId)
   const known = bandsRouted.get(edge)

@@ -17,7 +17,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { EdgesView } from '../EdgesView'
 import { noteDocumentChange, resetLiveChanges } from '../liveChanges'
-import { BAND_ROOM } from './bandArrays'
+import { BAND_ROOM, gapsDrawn } from './bandArrays'
 import { barWords } from './labelPlace'
 import { SankeyView } from './SankeyView'
 import { uneven } from './testing/thin'
@@ -189,6 +189,57 @@ describe('nothing is written while nothing changes', () => {
     change((doc) => ({ ...doc, nodes: { ...doc.nodes, Other: { ...doc.nodes.Other, style: { ...doc.nodes.Other.style, fill: '#22aa66' } } } }))
     expect(mesh.userData.written).toBe(9)
     expect(versions(mesh)).toEqual([points, colours + 1, corners])
+  })
+})
+
+describe('a Sankey that steps down on the stage', () => {
+  /** The budget with each column 40 lower than the one before it: two bands in its first gap, six in its second. */
+  function steppedBudget(fall = 40): ArchDocument {
+    const doc = budget()
+    doc.sankeys = { sk1: { ...sankeyRecord(), fall } }
+    return settledInto(doc)
+  }
+  const gapMeshes = (): Mesh[] => bandMeshes(named('sankeys')!).map((name) => named(name) as Mesh)
+
+  it('is one mesh for each gap between two columns, each standing in the middle of its gap, where the card measures how far it is', () => {
+    const doc = steppedBudget()
+    open(doc)
+    const meshes = gapMeshes()
+    expect(meshes.map((mesh) => mesh.name)).toEqual(['sankey-bands:sk1', 'sankey-bands:sk1:1'])
+    expect(meshes.map((mesh) => mesh.userData.bands)).toEqual([2, 6])
+    gapsDrawn(doc, 'sk1').forEach((gap, nth) => {
+      expect(meshes[nth].position.toArray()).toEqual([gap.at.x, gap.at.y, gap.at.z])
+      expect(meshes[nth].geometry.boundingSphere!.center.toArray()).toEqual([0, 0, 0])
+    })
+    expect(meshes[0].position.x).toBeLessThan(meshes[1].position.x)
+    expect(new Set(meshes.map((mesh) => mesh.renderOrder)).size).toBe(1)
+    expect(new Set(meshes.map((mesh) => (mesh.material as THREE.Material).opacity)).size).toBe(1)
+  })
+
+  it('a frame writes no room of any gap, and a bar that changes its fill writes the rooms of its bands in their one gap', () => {
+    open(steppedBudget())
+    const [first, second] = gapMeshes()
+    const before = [versions(first), versions(second)]
+    for (let n = 0; n < 5; n++) frame()
+    change((doc) => ({ ...doc, name: 'Renamed' }))
+    expect([first.userData.written, second.userData.written]).toEqual([2, 6])
+    expect([versions(first), versions(second)]).toEqual(before)
+    change((doc) => ({ ...doc, nodes: { ...doc.nodes, Other: { ...doc.nodes.Other, style: { ...doc.nodes.Other.style, fill: '#22aa66' } } } }))
+    expect(gapMeshes()).toEqual([first, second])
+    expect([first.userData.written, second.userData.written]).toEqual([3, 6])
+    expect(versions(second)).toEqual(before[1])
+  })
+
+  it('is one mesh again once it is laid flat, and a mesh a gap once it steps down', () => {
+    open(steppedBudget(0))
+    expect(bandMeshes(named('sankeys')!)).toEqual(['sankey-bands:sk1'])
+    expect(bandsOf('sk1').position.toArray()).toEqual([0, 0, 0])
+    open(steppedBudget())
+    expect(bandMeshes(named('sankeys')!)).toEqual(['sankey-bands:sk1', 'sankey-bands:sk1:1'])
+    open(steppedBudget(0))
+    expect(bandMeshes(named('sankeys')!)).toEqual(['sankey-bands:sk1'])
+    expect(bandsOf('sk1').userData.bands).toBe(8)
+    expect(bandsOf('sk1').position.toArray()).toEqual([0, 0, 0])
   })
 })
 

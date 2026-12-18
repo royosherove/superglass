@@ -3,7 +3,7 @@ import { createDocument } from '../model/defaults'
 import { SANKEY_PICTURE } from '../model/sankeyStyle'
 import { BUDGET, budget, withSankeyOf, type Link } from '../model/testing/sankeys'
 import type { ArchDocument } from '../model/types'
-import { sankeyLaid, settledOf } from './sankeyLaid'
+import { hundredth, sankeyLaid, settledOf } from './sankeyLaid'
 import { chain, counted, settledInto, withBand } from './testing/sankeys'
 
 /** The budget with its frame of 600 by 400 at a corner that is not the middle of the page. */
@@ -19,7 +19,12 @@ const OTHER: readonly Link[] = [
   ['Grid', 'Homes', 40],
 ]
 
-const lifts = (doc: ArchDocument, id = 'sk1'): number[] => [...settledOf(doc, id)!.bars.values()].map((bar) => bar.lift)
+/** How much higher than a bar of the usual height each bar of a settled Sankey is: the step of its column over the last. No bar is lifted. */
+const steps = (doc: ArchDocument, id = 'sk1'): number[] =>
+  [...settledOf(doc, id)!.bars.values()].map((bar) => {
+    expect(bar.lift).toBe(0)
+    return hundredth(bar.size.height - SANKEY_PICTURE.barHeight)
+  })
 
 describe('a Sankey of a diagram as it lies now', () => {
   it('lays the budget out as the layout does: scale 3.4, the bars 340, 272 and 17 long', () => {
@@ -184,28 +189,30 @@ describe('what a Sankey holds once it is settled', () => {
 })
 
 describe('the heights of the bars of a Sankey', () => {
-  it('stands each column one fall lower than the one before it, the last on the ground', () => {
-    expect(lifts(chain(3, 40))).toEqual([80, 40, 0])
-    expect(lifts(chain(3, 0))).toEqual([0, 0, 0])
+  it('stands each column one fall higher than the one after it, every bar on the ground and the last of the usual height', () => {
+    expect(steps(chain(3, 40))).toEqual([80, 40, 0])
+    expect(steps(chain(3, 0))).toEqual([0, 0, 0])
   })
 
   it('gives the bars of one column one height', () => {
     const doc = budget()
     doc.sankeys = { sk1: { ...doc.sankeys!.sk1, fall: 40 } }
     const settled = settledOf(doc, 'sk1')!
-    expect(['Salary', 'Other'].map((bar) => settled.bars.get(bar)!.lift)).toEqual([80, 80])
-    expect(settled.bars.get('Budget')!.lift).toBe(40)
-    expect(['Rent', 'Spending'].map((bar) => settled.bars.get(bar)!.lift)).toEqual([0, 0])
+    const height = (bar: string) => settled.bars.get(bar)!.size.height
+    expect(['Salary', 'Other'].map(height)).toEqual([108, 108])
+    expect(height('Budget')).toBe(68)
+    expect(['Rent', 'Spending'].map(height)).toEqual([28, 28])
+    expect([...settled.bars.values()].map((bar) => bar.lift)).toEqual(Array(9).fill(0))
   })
 
   it('makes the steps smaller where the staircase would else stand higher than a staircase may', () => {
-    expect(lifts(chain(5, 60))).toEqual([200, 150, 100, 50, 0])
-    expect(lifts(chain(4, 200))).toEqual([200, 133.33, 66.67, 0])
+    expect(steps(chain(5, 60))).toEqual([200, 150, 100, 50, 0])
+    expect(steps(chain(4, 200))).toEqual([200, 133.33, 66.67, 0])
   })
 
-  it('never stands a bar higher than a staircase may, with as many columns as a Sankey has at the most', () => {
+  it('never stands a bar higher over the last column than a staircase may, with as many columns as a Sankey has at the most', () => {
     for (const fall of [1, 3.2, 40, 200]) {
-      const heights = lifts(chain(64, fall))
+      const heights = steps(chain(64, fall))
       expect(heights).toHaveLength(64)
       expect(Math.max(...heights)).toBeLessThanOrEqual(SANKEY_PICTURE.staircaseMost)
       expect(heights[0]).toBe(Math.min(fall * 63, SANKEY_PICTURE.staircaseMost))

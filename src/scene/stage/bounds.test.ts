@@ -5,11 +5,11 @@ import { getRoutes } from '../../geometry/routing'
 import { drawingOf, passing } from '../../geometry/testing/homeLoops'
 import { settledInto } from '../../geometry/testing/sankeys'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
-import { boxAround, contentBounds, sheetRect } from '../../model/geometry'
+import { boxAround, contentBounds, nodeBaseY, sheetRect } from '../../model/geometry'
 import type { Box3 } from '../../model/geometry'
 import { layerHeights } from '../../model/layerRoom'
 import { layerElevation } from '../../model/layers'
-import { budget } from '../../model/testing/sankeys'
+import { budget, sankeyRecord } from '../../model/testing/sankeys'
 import type { ArchDocument } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { shapesShownIn } from '../../store/selectors'
@@ -135,6 +135,19 @@ describe('what to frame', () => {
       expect(fit.min.x).toBeLessThanOrEqual(words.min.x)
       expect(fit.max.x).toBeGreaterThanOrEqual(words.max.x)
     }
+  })
+
+  it('everything visible holds a Sankey that steps down up to the top of its highest bars, and its bands with them', () => {
+    const flat = settledInto(budget())
+    const stepped = budget()
+    stepped.sankeys = { sk1: { ...sankeyRecord(), fall: 40 } }
+    const stairs = settledInto(stepped)
+    const [level, raised] = [fitBox(flat, undefined, true), fitBox(stairs, undefined, true)]
+    // Three columns: the first stands two steps over the last, and the bands leave it 3 above its base.
+    expect(raised.max.y - level.max.y).toBe(80)
+    expect(raised.max.y).toBeGreaterThan(nodeBaseY(stairs, stairs.nodes.Salary) + 3)
+    expect(raised.min.y).toBe(level.min.y)
+    expect([raised.min.x, raised.max.x, raised.min.z, raised.max.z]).toEqual([level.min.x, level.max.x, level.min.z, level.max.z])
   })
 
   it('2D: everything visible', () => {

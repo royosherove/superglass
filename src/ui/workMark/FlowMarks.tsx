@@ -3,7 +3,7 @@ import type { MouseEvent, RefObject } from 'react'
 import { keyWord } from '../../commands/registry'
 import { sameBut } from '../../geometry/routing'
 import type { ArchDocument } from '../../model/types'
-import { flowLines, THE_LOOPS } from '../../sim/flowLines'
+import { flowLines, sankeySays, THE_LOOPS } from '../../sim/flowLines'
 import type { FlowLine } from '../../sim/flowLines'
 import { colourShown, showAll, someShownAlone, useShownAlone } from '../../sim/shownAlone'
 import { useDoc } from '../../store/docStore'
@@ -31,6 +31,9 @@ import './flowMarks.css'
  * Where more flows than the list has lines for, the line that counts the rest is a button too: its press lists
  * them all, and the same button then folds the list again (./wholeList.ts keeps which). The whole list is no
  * higher than its bound (flowMarks.css); past it the lines scroll inside the block.
+ *
+ * While a Sankey plays, a first row of words says what one of its dots stands for and how long a round takes
+ * (`sankeySays` of sim/flowLines.ts); the block stands for that row alone where no colour has a line.
  */
 export function FlowMarks({ flowing }: { flowing: boolean }) {
   // Of a shape the list says its mark and its name: shapes that only moved are the shapes it has.
@@ -38,13 +41,17 @@ export function FlowMarks({ flowing }: { flowing: boolean }) {
   const nodes = useDoc(shapes)
   const whole = useListWhole()
   // At rest the list says the marked shapes alone: it reads neither the graph of the flow nor the loops.
-  const { lines, more } = flowLines(nodes, useFlowGraph(flowing), flowing, useLoopsTravel(flowing), whole)
+  const graph = useFlowGraph(flowing)
+  const { lines, more } = flowLines(nodes, graph, flowing, useLoopsTravel(flowing), whole)
+  // The amounts and the unit of a Sankey are read only while data flows.
+  const drawing = useDoc((s) => flowing && s.doc)
+  const says = drawing ? sankeySays(drawing, graph) : null
   const alone = useShownAlone()
   const block = useRef<HTMLDivElement>(null)
   // Open only where a fold would hide lines: a list that names them all anyway keeps the box of the folded one.
   const open = whole && more > 0
   const scrolls = useScrolls(block, open, lines.length)
-  if (lines.length === 0) return null
+  if (lines.length === 0 && says === null) return null
   const some = flowing && someShownAlone(alone)
   const mark = (line: FlowLine) => (
     <span key={line.key} className="flow-marks__mark" role="listitem">
@@ -69,6 +76,12 @@ export function FlowMarks({ flowing }: { flowing: boolean }) {
   return (
     // `data-stage-bar`: the selection toolbar keeps off whatever floats on the stage, as it does off the readout.
     <div ref={block} className={cx('flow-marks', open && 'is-whole', scrolls && 'is-scrolling')} role="list" aria-label={FLOW_MARKS} data-testid="flow-marks" data-stage-bar="">
+      {/* Words and no control, in a row of their own above the lines: what a dot of a Sankey stands for. */}
+      {says !== null && (
+        <span className="flow-marks__mark flow-marks__mark--all" role="listitem" data-testid="flow-says">
+          {says}
+        </span>
+      )}
       {lines.filter((line) => line.color !== THE_LOOPS).map(mark)}
       {/* Lines are counted only while data flows: the count is a button wherever it stands, the same one folded and whole. */}
       {more > 0 && (

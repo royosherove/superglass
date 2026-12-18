@@ -1,6 +1,6 @@
 import { freeze } from 'immer'
 import { describe, expect, it } from 'vitest'
-import { artworkFor, CLASSIC_THEME, defaultShapeTheme, shapeThemes, themeArtId } from '../art/registry'
+import { artworkFor, CLASSIC_THEME, defaultShapeTheme, packPictureId, shapeThemes, themeArtId } from '../art/registry'
 import robot from '../art/testing/robot.svg?raw'
 import { getRoutes } from '../geometry/routing'
 import { isHexColor } from '../model/colors'
@@ -228,6 +228,7 @@ describe('sample registry', () => {
       'threats-and-fixes',
       'threats-in-layers',
       'threats-by-trust',
+      'attack-tree',
       'c4-three-levels',
       'c4-deployment',
       'c4-in-layers',
@@ -283,13 +284,13 @@ describe('sample registry', () => {
     expect(loadSample(FIRST_RUN_SAMPLE)).not.toBeNull()
   })
 
-  it('says how an example opens where the stage it finds would say little: the reference, the delivery workflow in layers, the one station, the failed event, the threats in layers, the bike share in layers and what production sends back in 3D, each on its saved view of the whole, and the seven flat bike share drawings and the four examples of loop engineering in the flat view; the flat delivery workflow opens in the flat view too; the ticket line and the page line, each the drawing of a factory folder, open in 3D, where the stage frames their four sheets; the trust levels on storeys open in 3D from the side', () => {
+  it('says how an example opens where the stage it finds would say little: the reference, the delivery workflow in layers, the one station, the failed event, the threats in layers, the bike share in layers and what production sends back in 3D, each on its saved view of the whole, and the eight flat bike share drawings and the four examples of loop engineering in the flat view; the flat delivery workflow opens in the flat view too; the ticket line and the page line, each the drawing of a factory folder, open in 3D, where the stage frames their four sheets; the trust levels on storeys open in 3D from the side', () => {
     for (const id of [FIRST_RUN_SAMPLE, 'workflow-3d', 'abstract-one-station', 'when-an-event-fails', 'threats-in-layers', 'c4-in-layers', 'from-production']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '3d', view: 'Overview' })
-    for (const id of ['dev-workflow', 'bike-share-at-night', 'release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment', 'one-server-to-two-regions', 'stations-on-the-network', 'five-loops', 'inner-loop', 'failed-run', 'review-by-risk']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '2d' })
+    for (const id of ['dev-workflow', 'bike-share-at-night', 'release-in-steps', 'threats-and-fixes', 'attack-tree', 'c4-three-levels', 'c4-deployment', 'one-server-to-two-regions', 'stations-on-the-network', 'five-loops', 'inner-loop', 'failed-run', 'review-by-risk']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '2d' })
     expect(SAMPLES.find((s) => s.id === 'threats-by-trust')?.opens).toEqual({ mode: '3d', view: 'From the side' })
     // The drawing of a factory folder is its reader's and has no saved view: the stage frames it.
     for (const id of ['open-factory-ticket-line', 'open-factory-page-line']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '3d' })
-    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'workflow-3d', 'dev-workflow', 'abstract-one-station', 'open-factory-ticket-line', 'open-factory-page-line', 'bike-share-at-night', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'threats-in-layers', 'threats-by-trust', 'c4-three-levels', 'c4-deployment', 'c4-in-layers', 'one-server-to-two-regions', 'stations-on-the-network', 'five-loops', 'inner-loop', 'failed-run', 'review-by-risk', 'from-production'])
+    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'workflow-3d', 'dev-workflow', 'abstract-one-station', 'open-factory-ticket-line', 'open-factory-page-line', 'bike-share-at-night', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'threats-in-layers', 'threats-by-trust', 'attack-tree', 'c4-three-levels', 'c4-deployment', 'c4-in-layers', 'one-server-to-two-regions', 'stations-on-the-network', 'five-loops', 'inner-loop', 'failed-run', 'review-by-risk', 'from-production'])
     // A view an example opens on is one its document has, by that name.
     for (const sample of SAMPLES) {
       if (sample.opens?.view === undefined) continue
@@ -2310,7 +2311,8 @@ describe('shape themes', () => {
 
     it.each(EXAMPLES)('draws every concept shape of %s the theme has artwork for as that artwork, never stretched', (id) => {
       for (const node of everyNode(load(id, theme))) {
-        const artId = node.concept ? themeArtId(theme, node.concept) : null
+        // A shape that its own pack draws wears that drawing in every theme.
+        const artId = node.concept ? (packPictureId(node.concept) ?? themeArtId(theme, node.concept)) : null
         if (!artId) {
           expect(node.kind, node.id).not.toBe('art')
           continue

@@ -56,7 +56,7 @@ describe('a Sankey made from rows', () => {
   })
 
   it('the record says the frame of its columns and of its fullest column, and the usual look', () => {
-    expect(parts.sankey).toEqual({ id: 'sk1', at: AT, along: 660, across: 336, style: 'ribbons', theme: 'drawing', fall: 0 })
+    expect(parts.sankey).toEqual({ id: 'sk1', at: AT, along: 660, across: 336, style: 'ribbons', theme: 'drawing', fall: 70 })
     expect(partsOf(made([['A', 'B', 1]])).sankey).toMatchObject({ along: 440, across: 240 })
     expect(partsOf(made(fan(30))).sankey).toMatchObject({ along: 440, across: 900 })
   })
