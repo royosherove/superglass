@@ -42,6 +42,10 @@ of equal cells.
 
 Styles, classes, `click` links, icons and pictures are left out. The message after opening says how many.
 
+A Mermaid Sankey opens too: a file that begins with `sankey` or `sankey-beta`. Each name becomes a bar and
+each row a band with its amount. A row that cannot be read is left out, and the message after opening says
+how many.
+
 Other kinds of Mermaid diagram do not open. State, class, entity relationship, C4, architecture and block
 diagrams and mind maps do not open yet. Sequence diagrams, git graphs, Gantt charts and pie charts do not
 open. If you drop such a file on the drawing, it is kept as a file.

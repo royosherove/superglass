@@ -1,10 +1,13 @@
 import { quoted } from '../api/labelSaid'
 import type { ThreatCheck, ThreatRow } from './check'
+import { LEAST_TRUSTED_ON_TOP } from './crossings'
+import { LEVELS_NAMED } from './rules/skips'
 
 /**
  * The list of what a threat model shows, as plain lines: the one writer for every place that says the list as
- * text. It begins with what was read as a trust boundary, so that a zone that was not read is seen, and ends
- * with what the list is read from, so that an empty list is not taken for a safe system.
+ * text. It begins with what was read as a trust boundary, so that a zone that was not read is seen, then names
+ * the levels of trust where the drawing shows some, and ends with what the list is read from, so that an empty
+ * list is not taken for a safe system.
  */
 
 /** The most trust boundaries the second line names. */
@@ -41,6 +44,11 @@ export function listedBy<Thing>(things: readonly Thing[], name: (thing: Thing) =
 /** How many entries a list leaves out: "3 more rows are not listed.", and with no "more" where it lists none. */
 const notListed = (count: number, listed: number, one: string, several: string): string => `${count} ${listed === 0 ? '' : 'more '}${count === 1 ? one : several} not listed.`
 
+/** The line of the levels of trust, where the answer names some, for every place that says it: from the least trusted one on, `LEVELS_NAMED` at the most and a count of the rest. */
+export function levelsLines({ levels, levelsUnlisted }: ThreatCheck['read']): string[] {
+  return levels === undefined ? [] : [`Levels of trust, from the least trusted ${LEAST_TRUSTED_ON_TOP ? 'down' : 'up'}: ${listed(levels, LEVELS_NAMED, levelsUnlisted)}.`]
+}
+
 /** With `cut`, that one line stands before the last for what both lists leave out, and no count stands under a list. */
 export function threatCheckLines({ read, crossings, rows, unlisted }: ThreatCheck, cut?: string): string[] {
   const boundaries = read.boundaries.length + (read.boundariesUnlisted ?? 0)
@@ -49,6 +57,7 @@ export function threatCheckLines({ read, crossings, rows, unlisted }: ThreatChec
   return [
     `Read from the drawing: ${boundaries === 0 ? 'no trust boundary' : counted(boundaries, 'trust boundary', 'trust boundaries')}, ${counted(read.shapes, 'shape', 'shapes')}, ${counted(read.flows, 'flow', 'flows')}. ${crossing} a boundary.`,
     boundaries === 0 ? 'No zone of the drawing was read as a trust boundary.' : `Read as trust boundaries: ${listed(read.boundaries, BOUNDARIES_LISTED, read.boundariesUnlisted)}.`,
+    ...levelsLines(read),
     ...(crossings.length === 0 ? [] : ['Flows that cross a boundary', ...crossings.map(({ sentence }) => `- ${sentence}`)]),
     ...(notSaid === 0 || cut !== undefined ? [] : [notListed(notSaid, crossings.length, 'flow that crosses is', 'flows that cross are')]),
     ...(rows.length + unlisted === 0 ? ['Nothing to look at.'] : []),

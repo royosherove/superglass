@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Drag a shape away and bring it back to where you picked it up, and nothing has moved: it stands exactly
+  where it stood, on the grid or off it, and Undo has nothing to take back. The same holds for several
+  shapes at once, a zone, a bar of a Sankey, and the arrows and the square of the 3D handle.
+- A story step can change the state of a shape. Ask your agent to give a step a look with a state, such as
+  closed: in Story the shape wears the mark of that state from that step on and the States card counts it.
+  The drawing itself is not changed.
+- A Mermaid file that is a Sankey opens as a Sankey with its amounts: a `.mmd` or `.mermaid` file that begins
+  with `sankey` or `sankey-beta`. Choose it in File, Open diagram, drop it on the drawing, or hand it to
+  `superglass new --from` or to an agent. Such a block in a Markdown file opens by Open diagram or a drop.
+- A threat model drawn on layers now says its levels of trust. `superglass threats`, the tool
+  `get_threat_model` and the part "Threat model" of the design document name the levels from the least
+  trusted down and say of each flow that crosses a boundary whether it falls into more trust or climbs out.
+  Try it on File, Browse examples, Security, "A bike share's trust levels, on storeys".
+- Copy a table together with the sentences of the answer it came in, or with the lines of its code block, and
+  paste it onto a drawing: it becomes a Sankey diagram all the same. A code block is read as if you had copied
+  its content alone. Between sentences, three or more rows with commas, tabs or semicolons in one block are
+  read.
 - File, Browse examples has a twelfth tab, "Sankey", with four examples: a household budget for a month, a
   heat plant's year with its losses, a shop's funnel that does not add up on purpose and is fed by a shape
   outside the Sankey, and the tokens of an agent run on three layers, which opens in 3D. Each is made from a

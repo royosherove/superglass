@@ -9,8 +9,10 @@ import { readOrNot, stepsOf } from '../../../threats/bound'
 import { checkOf, drawingsOf, ROWS_BOUND } from '../../../threats/check'
 import type { ThreatCheck } from '../../../threats/check'
 import { WAYS_SAID } from '../../../threats/crossingSaid'
-import type { Crossing, Reading } from '../../../threats/crossings'
-import { listed } from '../../../threats/text'
+import type { Crossing, Flow, Reading } from '../../../threats/crossings'
+import { levelsShown } from '../../../threats/levels'
+import { moveSaid } from '../../../threats/moves'
+import { levelsLines, listed } from '../../../threats/text'
 import type { Telling } from '../telling'
 import type { DocBlock } from '../types'
 import { dayWords, oneLine } from '../words'
@@ -25,12 +27,13 @@ const NO_INSIDE = 'Nothing: a line has two sides and no inside'
 /** What the part reads of a telling. */
 type Told = Pick<Telling, 'doc' | 'made' | 'inside' | 'decisionsAt'>
 
-/** One diagram in which a trust boundary was read: which (null: the main one), what a row calls it, its content and its reading. */
+/** One diagram in which a trust boundary was read: which (null: the main one), what a row calls it, its content, its reading and whether it shows levels of trust. */
 interface Read {
   diagram: ID | null
   called: string
   content: DiagramContent
   reading: Reading
+  levels: boolean
 }
 
 /** One column of a table: its head, and what it says of a row. */
@@ -48,7 +51,7 @@ interface Held {
 
 /** One row of the table of boundaries, and one of the table of flows: the diagram it was read in, and the boundary or the connector. */
 type BoundaryRow = Read & Held & { boundary: ID }
-type FlowRow = Read & { connector: ID; crosses: readonly Crossing[] }
+type FlowRow = Read & { connector: ID; crosses: readonly Crossing[]; move: Flow['move'] }
 
 const names = (said: readonly string[], none: string): string => (said.length === 0 ? none : listed(said, NAMES_IN_A_CELL))
 
@@ -57,9 +60,10 @@ function readOf({ doc, inside }: Told, drawings: ReturnType<typeof drawingsOf>):
   return drawings
     .filter(({ reading }) => reading.boundaries.all.length + reading.lines.length > 0)
     .map(({ diagramId, content, reading }) => {
-      if (diagramId === null) return { diagram: null, called: 'The main diagram', content, reading }
+      const levels = levelsShown({ content, reading }).length > 0
+      if (diagramId === null) return { diagram: null, called: 'The main diagram', content, reading, levels }
       const told = inside.find((one) => one.id === diagramId)
-      return { diagram: diagramId, called: told ? insideTitle(told) : oneLine(subDiagramsOf(doc)[diagramId].name) || 'A diagram inside', content, reading }
+      return { diagram: diagramId, called: told ? insideTitle(told) : oneLine(subDiagramsOf(doc)[diagramId].name) || 'A diagram inside', content, reading, levels }
     })
 }
 
@@ -128,9 +132,9 @@ function crossedWords({ content, crosses }: FlowRow): string {
   }).join('; ')
 }
 
-/** Each flow that crosses a trust boundary, in the order of the file: its two ends, its words, what it crosses, and its decisions where one of them has some. */
+/** Each flow that crosses a trust boundary, in the order of the file: its two ends, its words, what it crosses, how it moves between the levels of trust where a diagram shows some, and its decisions where one of them has some. */
 function flowsTable(telling: Told, read: readonly Read[]): DocBlock[] {
-  const rows = read.flatMap((one) => one.reading.flows.filter((flow) => flow.crosses.length > 0).map((flow): FlowRow => ({ ...one, connector: flow.connector, crosses: flow.crosses })))
+  const rows = read.flatMap((one) => one.reading.flows.filter((flow) => flow.crosses.length > 0).map((flow): FlowRow => ({ ...one, connector: flow.connector, crosses: flow.crosses, move: flow.move })))
   if (rows.length === 0) return []
   const end = (which: 'source' | 'target') => ({ content, connector }: FlowRow): string => nameOf(content.nodes[content.edges[connector][which].nodeId])
   const decisions = ({ diagram, connector }: FlowRow): string[] => telling.decisionsAt(diagram, { edge: connector }).map((record) => headLine(telling.doc, record, inText))
@@ -144,6 +148,7 @@ function flowsTable(telling: Told, read: readonly Read[]): DocBlock[] {
         { head: 'To', cell: end('target') },
         { head: 'It says', cell: ({ content, connector }) => oneLine(content.edges[connector].label) || 'Nothing' },
         { head: 'It crosses', cell: crossedWords },
+        ...(read.some(({ levels }) => levels) ? [{ head: 'Level of trust', cell: ({ levels, move }: FlowRow) => (levels ? moveSaid(move) : 'None') }] : []),
         ...(decided ? [{ head: 'Decisions', cell: (row: FlowRow) => decisions(row).join('\n') || 'None' }] : []),
       ],
       rows,
@@ -162,8 +167,9 @@ function foundBlocks({ rows, unlisted }: ThreatCheck): DocBlock[] {
 }
 
 /**
- * The part "Threat model": what was read of the drawing as a threat model, each trust boundary with what stands
- * in it, each flow that crosses one, and what the list of the threat model found. Read from the drawing by the
+ * The part "Threat model": what was read of the drawing as a threat model, its levels of trust where it shows
+ * some, each trust boundary with what stands in it, each flow that crosses one, and what the list of the threat
+ * model found. Read from the drawing by the
  * one reading (src/threats), once, and said as what the drawing shows. Left out of a drawing in which no trust
  * boundary was read.
  */
@@ -194,6 +200,7 @@ function threatsRead(telling: Told): DocBlock[] {
       block: 'words',
       words: `The drawing shows ${countOf(boundaries, 'trust boundary', 'trust boundaries')}, ${countOf(shapes, 'shape', 'shapes')} and ${countOf(flows, 'flow', 'flows')}. ${crosses} a boundary. Read from the drawing on ${dayWords(telling.made)}: it says nothing about the system as built.`,
     },
+    ...levelsLines(check.read).map((words): DocBlock => ({ block: 'words', words })),
     ...boundariesTable(read),
     ...flowsTable(telling, read),
     ...foundBlocks(check),

@@ -58,6 +58,16 @@ describe('the reader of Markdown files', () => {
     )
   })
 
+  it('opens a first block that is a Mermaid Sankey as a Sankey, and the flowchart after a Sankey block that is refused', async () => {
+    const first = await read(page(fenced('mermaid', 'sankey-beta\nOrchard,Press,120\nOrchard,Market,45\n'), fenced('mermaid', FLOW)))
+    expect(first).toMatchObject({ counts: { parts: 2, shapes: 3, connectors: 2 }, part: 1 })
+    expect(labels(first)).toEqual(['Orchard', 'Press', 'Market'])
+    expect('doc' in first ? Object.keys(first.doc.sankeys ?? {}) : []).toHaveLength(1)
+    const second = await read(page(fenced('mermaid', 'sankey-beta\nPress,Press,5\n'), fenced('mermaid', FLOW)))
+    expect(second).toMatchObject({ counts: { parts: 2, shapes: 2, connectors: 1 }, part: 2 })
+    expect(labels(second)).toEqual(['Intake', 'Review'])
+  })
+
   it('says what the reader of the block left out in the words of that reader', async () => {
     const made = await read(page(fenced('mermaid', flowchart([link(node('A', 'Intake'), node('B', 'Review'), '--->')]))))
     expect('doc' in made && made.leftOut).toEqual([{ kind: 'mermaid.layoutHints', count: 1 }])

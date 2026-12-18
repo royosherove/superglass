@@ -10,7 +10,8 @@ import { gridStep, nodePosition, onPage, openApp, settled, viewAtRest } from './
  * back, and so does Escape while the drag is held; the arrow keys move the bar and its bands the same way, and
  * back again; a bar that is dragged down its own column past its neighbours changes places with them and
  * stands in the line of its column; a bar by hand, and the whole Sankey, that one hold takes out and back end
- * where they stood, with no step to undo. Held on a staircase in 3D: a bar that is dragged by its body takes its
+ * where they stood, with no step to undo; a bar that is brought back to where it was pressed with the grid on
+ * stands where its Sankey laid it. Held on a staircase in 3D: a bar that is dragged by its body takes its
  * bands along, stays where it is put, and one Undo gives it back.
  */
 
@@ -235,6 +236,32 @@ test('a bar by hand, and a Sankey carried whole, that one hold takes out and bac
   // Every bar selected: the Sankey is carried, every bar goes with the hand and comes back with it.
   await page.evaluate((nodeIds) => window.__app.useUI.getState().select({ nodeIds, edgeIds: [] }), Object.values(pasted.bars))
   await outAndBack(async () => void (await standsAwayFrom(page, budget, budgetLaid)))
+})
+
+test('a bar that is dragged out and brought back to where it was pressed, the grid on, stands where its Sankey laid it, with no step to undo', async ({ page }) => {
+  await openApp(page, 'sample=tiny&mode=2d')
+  const pasted = await layBudget(page, 0)
+  const rent = pasted.bars.Rent
+  const grid = await gridStep(page)
+  const laid = await nodePosition(page, rent)
+  const before = await steps(page)
+  const bandsLaid = await bandsDrawn(page)
+  const drawn = await page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
+
+  const pressed = await barOnPage(page, rent)
+  await hold(page, rent, await onPage(page, { x: laid.x - 6 * grid, z: laid.z + 2 * grid }))
+  await standsAwayFrom(page, rent, laid)
+  await expect.poll(() => bandsDrawn(page)).not.toBe(bandsLaid)
+
+  // Back on the pixel of the press nothing snaps: the bar stands where it was laid while it is still held.
+  await page.mouse.move(pressed.x, pressed.y, { steps: 4 })
+  await settled(page)
+  expect(await nodePosition(page, rent)).toEqual(laid)
+  await letGo(page)
+  expect(await nodePosition(page, rent)).toEqual(laid)
+  await expect.poll(() => bandsDrawn(page)).toBe(bandsLaid)
+  expect(await page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))).toBe(drawn)
+  expect(await steps(page)).toBe(before)
 })
 
 test('a bar that is dragged by its body stays where it is put on a staircase in 3D, and one Undo gives it back', async ({ page }) => {

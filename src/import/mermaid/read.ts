@@ -1,9 +1,13 @@
+import { headerOf } from './header'
 import { MERMAID_LIMITS } from './limits'
 import { walk } from './walk'
 import type { Walked } from './walk'
 
-/** What the bytes of a Mermaid file draw. A file over the bound is refused before a byte of it is read; bytes that are no UTF-8 text are refused. */
-export function drawnOf(bytes: Uint8Array): Walked {
+/**
+ * What the bytes of a Mermaid file draw, or the whole text of one that is a Sankey by its header. A file over the
+ * bound is refused before a byte of it is read; bytes that are no UTF-8 text are refused.
+ */
+export function drawnOf(bytes: Uint8Array): Walked | { sankey: string } {
   if (bytes.length > MERMAID_LIMITS.fileBytes) return { refused: { kind: 'tooLarge' } }
   let text: string
   try {
@@ -11,5 +15,6 @@ export function drawnOf(bytes: Uint8Array): Walked {
   } catch {
     return { refused: { kind: 'notText' } }
   }
-  return walk(text)
+  const header = headerOf(text, true)
+  return header?.kind === 'sankey' ? { sankey: text } : walk(text, header)
 }

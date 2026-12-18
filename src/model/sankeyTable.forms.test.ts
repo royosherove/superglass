@@ -24,6 +24,8 @@ const AMPERSAND = of(0x26)
 const THIN_BLANK = of(0x2009)
 const NARROW_BLANK = of(0x202f)
 const ARROW = of(0x2192)
+const BACKTICK = of(0x60)
+const TICKS = BACKTICK.repeat(3)
 
 type Cells = readonly string[]
 type Order = readonly [number, number, number]
@@ -67,6 +69,10 @@ const tagged = (rows: readonly Cells[]): string => {
 
 const objects = (from: string, to: string, amount: string): string => JSON.stringify(BUDGET_ROWS.map((row) => ({ [from]: row.from, [to]: row.to, [amount]: row.value })), null, 2)
 
+/** A text as the content of a code block: a line of backticks with a word or none, the text, a line of backticks. */
+const inCodeBlock = (content: string, word = '', ticks = TICKS): string => [`${ticks}${word}`, content, ticks].join('\n')
+const withArrows = ROWS.map(([from, to, amount]) => `${from} -> ${to}: ${amount}`).join('\n')
+
 const FORMS: ReadonlyArray<readonly [string, string]> = [
   ['rows between commas, as they were typed', BUDGET_BETWEEN_COMMAS],
   ['a table of plus and minus signs, as it was typed', BUDGET_IN_SIGNS],
@@ -107,6 +113,19 @@ const FORMS: ReadonlyArray<readonly [string, string]> = [
   ['a drawn table with a column of numbers under a heading', SIGNS([['#', ...HEADING], ...ROWS.map((cells, at) => [`${at + 1}.`, ...cells])])],
   ['a column of units behind the amount', between(',')(cellsIn().map((cells, at) => [...cells, at ? 'USD' : 'Unit']))],
   ['a column of notes behind the amount in a drawn table', BOX(cellsIn().map((cells, at) => [...cells, at ? 'each month' : 'Note']))],
+  ['rows between commas inside a code block of csv', inCodeBlock(BUDGET_BETWEEN_COMMAS, 'csv')],
+  ['rows between tabs under a heading inside a code block with no word', inCodeBlock(between(TAB)(cellsIn()))],
+  ['a code block that lost its last line', `${TICKS}csv\n${BUDGET_BETWEEN_COMMAS}`],
+  ['a code block of four backticks', inCodeBlock(BUDGET_BETWEEN_COMMAS, 'text', BACKTICK.repeat(4))],
+  ['a code block with two sentences above it and one below it', ['Here is the budget of the month.', 'Every amount is in dollars.', '', inCodeBlock(BUDGET_BETWEEN_COMMAS, 'csv'), '', 'Ask for more.'].join('\n')],
+  ['a list of JSON objects inside a code block of json', inCodeBlock(objects('from', 'to', 'value'), 'json')],
+  ['rows under sankey-beta inside a code block of mermaid', inCodeBlock(`sankey-beta\n${BUDGET_BETWEEN_COMMAS}`, 'mermaid')],
+  ['rows with arrows inside a code block', inCodeBlock(withArrows)],
+  ['a code block of a command first and the table in the second', [inCodeBlock('npm run budget', 'sh'), 'It prints:', inCodeBlock(BUDGET_BETWEEN_COMMAS)].join('\n')],
+  ['rows between commas between a sentence above and a sentence below, with empty lines between', ['Here is the budget:', '', BUDGET_BETWEEN_COMMAS, '', 'Ask for more.'].join('\n')],
+  ['rows between commas between a sentence above and a sentence below, with no empty line', ['Here is the budget:', BUDGET_BETWEEN_COMMAS, 'Ask for more.'].join('\n')],
+  ['rows between tabs under their heading under a sentence', ['Here is the budget:', between(TAB)(cellsIn())].join('\n')],
+  ['rows between semicolons under two sentences, with a sentence of two commas under an empty line', ['Here is the budget.', 'It is made up.', between(';')(cellsIn(USUAL, null)), '', 'Ask for more, or less, or nothing.'].join('\n')],
 ]
 
 describe('one table in every form in which it is copied', () => {
@@ -253,6 +272,82 @@ describe('a row that is no row of the table', () => {
   })
 })
 
+describe('a table inside a code block', () => {
+  const NO_ROW_AT_1 = { ok: false, why: 'row', line: 1, fault: 'cells' }
+
+  it('tells a row of totals inside a code block under two sentences by its line of the whole text', () => {
+    const read = tableOf(['Here is the budget.', 'The last row adds it up.', `${TICKS}csv`, 'a,b,3', 'b,c,4', 'Total,,7', TICKS].join('\n'))
+    expect(read.lines).toBe(2)
+    expect(read.leftOut).toEqual([{ line: 6, fault: 'total' }])
+  })
+
+  it('reads two rows inside a code block, as two rows alone are read, and tells nothing of the words round it', () => {
+    const read = tableOf(['Two rows:', inCodeBlock('a,b,3\nb,c,4'), 'Is that all, or more, 5'].join('\n'))
+    expect(read).toEqual(tableOf('a,b,3\nb,c,4'))
+  })
+
+  it.each([
+    ['a line of words stands among its rows', inCodeBlock('a,b,3\nwords\nb,c,4')],
+    ['it holds one row', inCodeBlock('a,b,3', 'csv')],
+    ['a backtick stands behind the backticks of its first line', [`${TICKS}csv${TICKS}`, 'a,b,3', 'b,c,4'].join('\n')],
+    ['a line of backticks with a word stands among its rows', [TICKS, 'a,b,3', `${TICKS}csv`, 'b,c,4', TICKS].join('\n')],
+    ['the backticks are two', inCodeBlock('a,b,3\nb,c,4', 'csv', BACKTICK.repeat(2))],
+  ])('answers as it did before where %s', (_what, text) => {
+    expect(readSankeyTable(text)).toEqual(NO_ROW_AT_1)
+  })
+
+  it('keeps a table that a form held of the whole text where no code block is a table', () => {
+    const people = ['| Name | City | Age |', '| --- | --- | --- |', '| Ada | London | 36 |', '| Alan | Wilmslow | 41 |'].join('\n')
+    expect(readSankeyTable([people, inCodeBlock('one line of words')].join('\n'))).toEqual(readSankeyTable(people))
+    expect(readSankeyTable(people)).toHaveProperty('kept')
+  })
+
+  it('reads the word behind the backticks by no rule: a control, a mark of direction and a letter of no width in it reach no answer', () => {
+    const marks = [0x07, 0x202e, 0x200b, 0x2066].map(of)
+    const read = tableOf(inCodeBlock('a,b,3\nb,c,4', `c${marks.join('s')}v`))
+    expect(read).toEqual(tableOf('a,b,3\nb,c,4'))
+    for (const mark of marks) expect(JSON.stringify(read)).not.toContain(mark)
+  })
+})
+
+describe('a table between the sentences of a text', () => {
+  const NO_ROW_AT_1 = { ok: false, why: 'row', line: 1, fault: 'cells' }
+
+  it('tells a row of totals of the block by its line of the whole text, and nothing of the words round the block', () => {
+    const read = tableOf(['Here is the budget.', '', 'a,b,3', 'b,c,4', 'c,d,5', 'Total,,12', '', 'Ask for more.'].join('\n'))
+    expect(read).toEqual({ ...tableOf('a,b,3\nb,c,4\nc,d,5'), leftOut: [{ line: 6, fault: 'total' }] })
+  })
+
+  it('reads the first line of the block as its heading where its amount is no number', () => {
+    expect(tableOf(['The flows:', 'Count,Origin,Destination', '3,a,b', '4,b,c', '5,c,d'].join('\n')).rows).toEqual(tableOf('a,b,3\nb,c,4\nc,d,5').rows)
+  })
+
+  it.each([
+    ['two rows stand between two sentences', ['Two rows:', 'a,b,3', 'b,c,4', 'No more.']],
+    ['the rows stand in two blocks', ['First:', 'a,b,3', 'b,c,4', 'c,d,5', '', 'Then:', 'd,e,6', 'e,f,7', 'f,g,8']],
+    ['a line of cells of the block does not read', ['Here:', 'a,b,3', 'b,c,4', 'c,d,some', 'd,e,5']],
+    ['a row stands apart from the block', ['Here:', 'a,b,3', 'b,c,4', 'c,d,5', 'and', 'd,e,6']],
+    ['an empty line parts the rows into blocks of two', ['Here:', 'a,b,3', 'b,c,4', '', 'c,d,5', 'd,e,6']],
+  ])('answers as it did before where %s', (_what, lines) => {
+    expect(readSankeyTable(lines.join('\n'))).toEqual(NO_ROW_AT_1)
+  })
+
+  it.each([
+    ['rows with arrows', withArrows],
+    ['amounts in square brackets', ROWS.map(([from, to, amount]) => `${from} [${amount}] ${to}`).join('\n')],
+  ])('answers as it did before where %s stand under a sentence and in no code block', (_form, rows) => {
+    expect(readSankeyTable(`Here is the budget:\n${rows}`)).toEqual({ ok: false, why: 'separator' })
+  })
+
+  it('answers as it did before where every cell stands on a line of its own under a sentence', () => {
+    expect(readSankeyTable(`Our budget\n${BUDGET_BETWEEN_COMMAS.replaceAll(',', '\n')}`)).toEqual({ ok: false, why: 'separator' })
+  })
+
+  it('reads a block in another separator beside it as words: no line outside the block is a row of it', () => {
+    expect(tableOf(['a,b,3', 'b,c,4', 'c,d,5', '', `x${TAB}y${TAB}6`, `y${TAB}z${TAB}7`, 'so it goes'].join('\n')).lines).toBe(3)
+  })
+})
+
 describe('an amount in a cell', () => {
   const one = (amount: string, form: (rows: readonly Cells[]) => string): number => tableOf(form([HEADING, ['Salary', 'Budget', amount], ['Budget', 'Rent', '1'], ['Budget', 'Food', '1']])).rows[0].value
 
@@ -395,11 +490,28 @@ describe('a text of a stranger in a form of a table', () => {
     ['minus signs', (length) => filled('-', length)],
     ['blanks between letters', (length) => filled('a  ', length)],
     ['quotes', (length) => filled('"', length)],
+    ['lines of three backticks alone', (length) => filled(`${TICKS}\n`, length)],
+    ['code blocks that never end, one opened in every line', (length) => filled(`${TICKS}a\n`, length)],
+    ['code blocks of one row each', (length) => filled(`${TICKS}\na,b,1\n${TICKS}\n`, length)],
+    ['code blocks whose every line is an open square bracket', (length) => filled(`${TICKS}\n[\n[\n[\n${TICKS}\n`, length)],
+    ['one line of backticks', (length) => filled(BACKTICK, length)],
+    ['rows in blocks of two with a line of words between every two blocks', (length) => filled('a,b,1\nb,c,2\nwords\n', length)],
+    // Fewer lines than the most rows of a table, each long: so these are read line by line, past the count of their rows.
+    ['code blocks of one long row each', (length) => filled(`${TICKS}\n${'a'.repeat(150)},b,1\n${TICKS}\n`, length)],
+    ['code blocks of three long rows of which the last is no row', (length) => filled(`${TICKS}\n${'a'.repeat(150)},b,1\n${'b'.repeat(150)},c,2\nc,d,e\n${TICKS}\n`, length)],
+    ['blocks of three long lines of cells of which the last is no row', (length) => filled(`${'a'.repeat(150)},b,1\n${'b'.repeat(150)},c,2\nc,d,e\n\n`, length)],
+    ['long sentences with a block of a heading and two rows between every two', (length) => filled(`${'words '.repeat(40)}\nh,h,h\na,b,1\nb,c,2\n`, length)],
   ]
 
   it.each(HOSTILE)('answers that %s to the bound of a table are no table', (_what, text) => {
     expect(text(MOST).length).toBeLessThanOrEqual(MOST)
     expect(readSankeyTable(text(MOST)).ok).toBe(false)
+  })
+
+  it('reads the long lines of those texts line by line: none of them is answered by the count of its rows', () => {
+    const long = HOSTILE.filter(([what]) => what.includes('long')).map(([, text]) => readSankeyTable(text(MOST)))
+    expect(long).toHaveLength(4)
+    for (const read of long) expect(read).toMatchObject({ ok: false, why: 'row' })
   })
 
   it.each(HOSTILE)('reads nothing of a megabyte of %s', (_what, text) => {

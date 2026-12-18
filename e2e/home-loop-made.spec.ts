@@ -709,6 +709,28 @@ test('a shape or a corner dragged away and brought back adds no step of Undo; le
     expect(await pickedShapes()).toEqual(['n_a'])
   })
 
+  await test.step('the same shape standing off the grid, carried away and back to two pixels beside where it was pressed: it stands off the grid as it stood, with no step of Undo more', async () => {
+    await page.evaluate(() => {
+      const { useDoc } = window.__app
+      const { x, z } = useDoc.getState().doc.nodes.n_a.position as { x: number; z: number }
+      useDoc.getState().updateNode('n_a', { position: { x: x + 7.3, z: z + 3.1 } })
+    })
+    const [steps, shapesOffTheGrid] = [await undoSteps(page), await shapesNow()]
+    const shape = await shapeOnPage(page, 'n_a')
+    await page.mouse.move(shape.x, shape.y, { steps: 4 })
+    await page.mouse.down()
+    await page.mouse.move(shape.x + 130, shape.y + 60, { steps: 8 })
+    await expect.poll(() => shapesNow()).not.toBe(shapesOffTheGrid)
+    await page.mouse.move(shape.x + 2, shape.y, { steps: 8 })
+    await expect.poll(() => shapesNow()).toBe(shapesOffTheGrid)
+    await page.mouse.up()
+    await dragEnded()
+    expect([await undoSteps(page), await shapesNow()]).toEqual([steps, shapesOffTheGrid])
+    // The shape goes back on the grid for the steps that follow.
+    await page.evaluate(() => window.__app.useDoc.getState().undo())
+    expect(await shapesNow()).toBe(shapesAsOpened)
+  })
+
   await test.step('the corner handle of the selected shape dragged away and back to where it was pressed: no step of Undo and the size as it was', async () => {
     const steps = await undoSteps(page)
     await expect.poll(() => handle(page, 'resize:se')).not.toBeNull()

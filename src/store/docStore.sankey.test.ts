@@ -123,6 +123,27 @@ describe('a Sankey in the store', () => {
     expect(s().inGesture()).toBe(false)
   })
 
+  it.each([
+    ['the step by hand first', true],
+    ['the step that is no hand\'s first', false],
+  ])('keeps in one bracket the bar that a step by hand moved, and lays again the bar that a step without the word moved: %s', (_name, handFirst) => {
+    // What the hand alone leaves: Rent by hand, and Food where the layout lays it beside that.
+    s().begin()
+    drag(['Rent'], { x: -120, z: 40 })
+    s().commit()
+    const byHandAlone = { hand: doc().sankeys!.sk1.hand, rent: place('Rent'), food: place('Food') }
+    s().setDocument(budget())
+
+    s().begin()
+    const steps: ReadonlyArray<[bar: ID, byHand: boolean]> = handFirst ? [['Rent', true], ['Food', false]] : [['Food', false], ['Rent', true]]
+    for (const [bar, byHand] of steps) drag([bar], { x: -120, z: 40 }, byHand)
+    // Held: the record says the bar of the hand alone, and the other bar waits where its step put it.
+    expect(Object.keys(doc().sankeys!.sk1.hand ?? {})).toEqual(['Rent'])
+    expect(place('Food')).not.toEqual(byHandAlone.food)
+    s().commit()
+    expect({ hand: doc().sankeys!.sk1.hand, rent: place('Rent'), food: place('Food') }).toEqual(byHandAlone)
+  })
+
   it('keeps a bar where a step by hand outside a bracket puts it, and lays it again after a step that is no hand\'s', () => {
     const stood = place('Rent')
     drag(['Rent'], { x: -20, z: 0 })

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createNode } from './defaults'
 import { asOne, choiceOf, DIFFER_COLOURS, DIFFER_THINGS, differing, differsGiven, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, emptyName, LOOK_LETS_IN, lookWritten, placeMoved, placesMoved, readDiffers, withDiffers, saysPlace } from './shapeDiffers'
 import type { DifferFields, ShapeDiffers } from './shapeDiffers'
+import { STATE_MAX_LENGTH } from './shapeState'
 import type { LaterShape, NodeItem } from './types'
 
 /**
@@ -120,7 +121,7 @@ describe('readDiffers', () => {
 
   it('names the three colours in one list', () => {
     expect(DIFFER_COLOURS).toEqual(['fill', 'stroke', 'textColor'])
-    expect(DIFFER_THINGS).toEqual(['position', 'label', 'size', 'fill', 'stroke', 'textColor'])
+    expect(DIFFER_THINGS).toEqual(['position', 'label', 'state', 'size', 'fill', 'stroke', 'textColor'])
   })
 })
 
@@ -181,8 +182,37 @@ describe('what a shape says of a later phase', () => {
 })
 
 describe('a look of a story step', () => {
-  it('lets in the name and the fill colour and nothing else of what may differ', () => {
-    expect(LOOK_LETS_IN).toEqual(['label', 'fill'])
+  it('lets in the name, the state and the fill colour and nothing else of what may differ', () => {
+    expect(LOOK_LETS_IN).toEqual(['label', 'state', 'fill'])
+  })
+
+  it('writes a state between the name and the style, and alone: only a state that a shape keeps as it is written', () => {
+    const held = { style: { fill: '#112233' }, state: 'closed', label: 'A', node: 'n' }
+    expect(JSON.stringify(lookWritten(held))).toBe('{"node":"n","label":"A","state":"closed","style":{"fill":"#112233"}}')
+    expect(JSON.stringify(lookWritten({ state: 'closed', node: 'n' }))).toBe('{"node":"n","state":"closed"}')
+    const lineBreak = String.fromCharCode(10)
+    for (const state of [7, null, '', ' ', ' closed', `in${lineBreak}review`, 'x'.repeat(STATE_MAX_LENGTH + 1), String.fromCodePoint(0x200b), ['closed']]) {
+      expect(lookWritten({ node: 'n', state })).toBeUndefined()
+      expect(lookWritten({ node: 'n', label: 'A', state })).toEqual({ node: 'n', label: 'A' })
+    }
+    expect(lookWritten({ node: 'n', state: 'x'.repeat(STATE_MAX_LENGTH) })?.state).toHaveLength(STATE_MAX_LENGTH)
+    expect(lookWritten({ node: 'n', asDrawn: true, state: 'closed' })).toBeUndefined()
+  })
+
+  it('a state is laid on a shape as a name is: the shape itself where it has that state to the letter', () => {
+    const open: NodeItem = { ...shape(), state: 'open' }
+    expect(withDiffers(open, { state: 'open' })).toBe(open)
+    expect(differing(open, { state: 'open', label: open.label })).toEqual({ differs: {}, went: 2 })
+    expect(withDiffers(open, { state: 'closed' })).toEqual({ ...open, state: 'closed' })
+    expect(withDiffers(shape(), { state: 'closed' }).state).toBe('closed')
+    expect(open.state).toBe('open')
+  })
+
+  it('no phase lets a state in: an entry is written without it and two entries become one without it', () => {
+    expect(LATER_LETS_IN).toEqual(['position'])
+    expect(LATER_KEYS).toEqual(['from', 'concept', 'kind', 'position'])
+    expect(laterWritten({ from: 'p_a', position: { x: 1, z: 2 }, state: 'closed' })).toEqual({ from: 'p_a', position: { x: 1, z: 2 } })
+    expect(laterWritten({ from: 'p_a', state: 'closed' })).toBeUndefined()
   })
 
   it('is written by its own keys in one order and by nothing else that is held there', () => {
@@ -228,7 +258,7 @@ describe('differsGiven', () => {
   })
 
   it('reads a thing given as null as taken back, each colour alone or the three together', () => {
-    expect(differsGiven({ position: null, label: null, size: null, style: null }, DIFFER_THINGS, drawn)).toEqual({ differs: {}, takenBack: [...DIFFER_THINGS] })
+    expect(differsGiven({ position: null, label: null, state: null, size: null, style: null }, DIFFER_THINGS, drawn)).toEqual({ differs: {}, takenBack: [...DIFFER_THINGS] })
     expect(differsGiven({ label: 'Read', style: { fill: null, stroke: '#000000' } }, DIFFER_THINGS, drawn)).toEqual({ differs: { label: 'Read', style: { stroke: '#000000' } }, takenBack: ['fill'] })
   })
 

@@ -2636,13 +2636,16 @@ function severalLooks(fell: readonly number[]): string {
 }
 
 /** What a look holds, for whoever wrote one that says nothing. */
-const LOOK_HOLDS = 'a look says a name ("label"), a fill colour ("style" with "fill") or both, or "asDrawn": true alone'
+const LOOK_HOLDS = 'a look says a name ("label"), a state ("state"), a fill colour ("style" with "fill") or several of them, or "asDrawn": true alone'
 
 /** Why something that a look of a step says cannot stand as it is written: said once for a step, of one look by its number in the list and of several by their count and their numbers. */
 const LOOK_FAULTS = {
   object: [(at: number) => `look ${at} of "looks" was not written as an object; removed it`, (fell: readonly number[]) => `${severalLooks(fell)} were not written as objects; removed them`],
   asDrawn: [(at: number) => `look ${at} of "looks" wrote "asDrawn" as something other than true; ignored that`, (fell: readonly number[]) => `${severalLooks(fell)} wrote "asDrawn" as something other than true; ignored that`],
-  both: [(at: number) => `look ${at} of "looks" said "asDrawn" and a name or a colour beside it, where "asDrawn" stands alone; removed it`, (fell: readonly number[]) => `${severalLooks(fell)} said "asDrawn" and a name or a colour beside it, where "asDrawn" stands alone; removed them`],
+  both: [
+    (at: number) => `look ${at} of "looks" said "asDrawn" and a name, a state or a colour beside it, where "asDrawn" stands alone; removed it`,
+    (fell: readonly number[]) => `${severalLooks(fell)} said "asDrawn" and a name, a state or a colour beside it, where "asDrawn" stands alone; removed them`,
+  ],
   label: [
     (at: number) => `look ${at} of "looks" had a name ("label") that was empty or was not a text of ${count(LIMITS.label)} characters at the most, free of control characters; removed the name`,
     (fell: readonly number[]) => `${severalLooks(fell)} had a name ("label") that was empty or was not a text of ${count(LIMITS.label)} characters at the most, free of control characters; removed the names`,
@@ -2665,18 +2668,23 @@ const LOOK_FIELDS: DifferFields = {
   },
 }
 
+/** What a look says that stands only as it is written: its name and its fill colour. */
+const LOOK_UNMENDED = LOOK_LETS_IN.filter((thing) => thing !== 'state')
+
 /**
  * One look as written, checked key by key: the look that stands, why each thing of it that does not stand
- * cannot, or why it points at no shape. Only true says `asDrawn`, and it stands alone; a name or a colour that
- * falls leaves the other standing. A look is never held against its shape. Each key that nobody knows is said.
+ * cannot, or why it points at no shape. Only true says `asDrawn`, and it stands alone; a name, a state or a
+ * colour that falls leaves the others standing. The name and the colour stand only as they are written; the
+ * state is read as the state of a shape is, cleaned and cut, and `stateSaid` is what its reader says of it. A
+ * look is never held against its shape. Each key that nobody knows is said.
  */
-function lookRead(report: Report, where: string, written: unknown, to: Pointing): { look?: StepLook; faults: LookFault[]; pointsNowhere?: string } {
+function lookRead(report: Report, where: string, written: unknown, to: Pointing): { look?: StepLook; faults: LookFault[]; stateSaid?: string; pointsNowhere?: string } {
   if (!isRecord(written)) return { faults: ['object'] }
   // As it is written: null is a value here, and it is no name, no colour and not true.
   const wrote = (key: string): unknown => (Object.hasOwn(written, key) ? written[key] : undefined)
   const r = new Reader(report, where, LOOK_NOUN, written)
   const found = pointed(r, 'node', to)
-  for (const key of ['label', 'style', 'asDrawn']) r.peek(key)
+  for (const key of ['label', 'state', 'style', 'asDrawn']) r.peek(key)
   r.finish()
   const style = wrote('style')
   if (isRecord(style)) {
@@ -2686,13 +2694,16 @@ function lookRead(report: Report, where: string, written: unknown, to: Pointing)
   }
   if (!found.ok) return { faults: [], pointsNowhere: found.why }
   const drawn = wrote('asDrawn')
-  if (drawn === true) return wrote('label') === undefined && style === undefined ? { look: { ...found.ref, asDrawn: true }, faults: [] } : { faults: ['both'] }
-  const { differs, fell } = readDiffers(written, LOOK_LETS_IN, LOOK_FIELDS)
+  if (drawn === true) return wrote('label') === undefined && wrote('state') === undefined && style === undefined ? { look: { ...found.ref, asDrawn: true }, faults: [] } : { faults: ['both'] }
+  const { differs, fell } = readDiffers(written, LOOK_UNMENDED, LOOK_FIELDS)
+  const state = wrote('state') === undefined ? undefined : stateText(wrote('state'))
   const faults: LookFault[] = drawn === undefined ? [] : ['asDrawn']
   for (const thing of fell) if (thing === 'label' || thing === 'fill') faults.push(thing)
   // A style that is no object holds no colour: the reader passes over it, so it is said here.
   if (style !== undefined && !isRecord(style)) faults.push('fill')
-  return Object.keys(differs).length > 0 ? { look: { ...found.ref, ...differs }, faults } : { faults: [...faults, 'nothing'] }
+  const look = lookWritten({ ...found.ref, ...differs, ...(state?.ok ? { state: state.value } : {}) })
+  const stateSaid = state === undefined || state.ok ? state?.note : `${state.note}; ignored`
+  return look ? { look, faults, stateSaid } : { faults: [...faults, 'nothing'], stateSaid }
 }
 
 function buildStep(report: Report, scenario: string, raw: Raw, id: ID, to: Pointing): ScenarioStep {
@@ -2774,6 +2785,12 @@ function buildStep(report: Report, scenario: string, raw: Raw, id: ID, to: Point
       read.forEach((one, index) => {
         if (one.pointsNowhere !== undefined) r.warn(`look ${index + 1} of "looks" was removed: ${one.pointsNowhere}.`)
       })
+      // What the reader of a state says of a look's state, in the words it says of a shape's, once for the looks that it says alike.
+      const saidOfState = new Map<string, number[]>()
+      read.forEach(({ stateSaid }, index) => {
+        if (stateSaid !== undefined) saidOfState.set(stateSaid, [...(saidOfState.get(stateSaid) ?? []), index + 1])
+      })
+      for (const [said, at] of saidOfState) r.warn(`${at.length === 1 ? `look ${at[0]} of "looks"` : severalLooks(at)}: "state" ${said}.`)
       for (const [fault, [one, several]] of Object.entries(LOOK_FAULTS)) {
         const fell = read.flatMap((look, index) => (look.faults.some((why) => why === fault) ? [index + 1] : []))
         if (fell.length > 0) r.warn(`${fell.length === 1 ? one(fell[0]) : several(fell)}.`)

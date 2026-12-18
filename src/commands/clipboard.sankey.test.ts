@@ -390,8 +390,8 @@ describe('a table pasted in the form of an answer or of a page', () => {
   const tag = (name: string, words: string): string => `${LESS}${name}>${words}${LESS}/${name}>`
   const rowsInTags = (rows: ReadonlyArray<readonly [string, string, number]>): string => tag('table', rows.map((row) => tag('tr', row.map((cell) => tag('td', String(cell))).join(''))).join(''))
   const BUDGET_IN_TAGS = tag('p', 'Our budget') + rowsInTags(BUDGET_ROWS.map((row) => [row.from, row.to, row.value]))
-  /** What a browser copies of a page where the selection holds a sentence above the table: no table as plain text. */
-  const WITH_A_SENTENCE = `Our budget\n${BUDGET_BETWEEN_COMMAS.replaceAll(',', TAB)}`
+  /** What a browser copies of a page where the selection holds a sentence above the table and every cell stands on a line of its own: no table as plain text. */
+  const WITH_A_SENTENCE = `Our budget\n${BUDGET_BETWEEN_COMMAS.replaceAll(',', '\n')}`
   const bandsSaid = (): Array<[string, string, number | undefined]> => madeBands().map((band) => [node(band.source.nodeId).label, node(band.target.nodeId).label, band.value])
   const BUDGET_BANDS = BUDGET_ROWS.map((row) => [row.from, row.to, row.value])
 

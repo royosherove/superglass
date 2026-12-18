@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { SANKEY_TABLE_LIMITS } from '../../model/sankeyTable'
 import { onOneLine, partUnder, read, tableRowsOf } from '../../testing/pages'
 import { IMPORT_LIMITS } from '../limits'
 import { mermaid } from './format'
+import { SANKEY_WORDS } from './kinds'
 import { MERMAID_LIMITS } from './limits'
 
 const counted = (figure: number): string => figure.toLocaleString('en-US')
@@ -31,10 +33,17 @@ describe('what the pages say of a Mermaid file', () => {
     expect(figuresIn(section.replaceAll('C4', ''))).toEqual([])
   })
 
+  it('docs/import.md says in its section that a Sankey opens, by each of its header words, and that a row that cannot be read is left out', () => {
+    expect(section).toContain(`A Mermaid Sankey opens too: a file that begins with ${SANKEY_WORDS.map((word) => `\`${word}\``).join(' or ')}.`)
+    expect(section).toContain('A row that cannot be read is left out, and the message after opening says how many.')
+  })
+
   it('SECURITY.md says the same bounds, and that nothing of a front block, a directive, a click or a style is read, followed or run', () => {
     const [, said] = rowOf(partUnder(read('SECURITY.md'), 'What Superglass reads from a file of another diagram tool'))
     expect(said).toContain(`A file of ${megabytes} at the most, with ${ofEach} shapes and ${ofEach} connectors at the most.`)
     expect(said).toContain('A front block, a directive, a `click` and a style are skipped: nothing in them is read, followed or run.')
-    expect(figuresIn(said)).toEqual([megabytes.split(' ')[0], ofEach, ofEach])
+    const [characters, rows] = [counted(SANKEY_TABLE_LIMITS.characters), counted(SANKEY_TABLE_LIMITS.rows)]
+    expect(said).toContain(`Only a flowchart and a Sankey are read. A Sankey is read as a table of ${characters} characters and ${rows} rows at the most.`)
+    expect(figuresIn(said)).toEqual([megabytes.split(' ')[0], ofEach, ofEach, characters, rows])
   })
 })

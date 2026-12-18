@@ -6,6 +6,7 @@ import { stepsOf } from './bound'
 import type { Steps } from './bound'
 import { readingsOf } from './crossings'
 import type { Reading } from './crossings'
+import { levelsShown } from './levels'
 import { crossingRows } from './rules/crossing'
 import { skipsRows } from './rules/skips'
 import { storeRows } from './rules/store'
@@ -53,6 +54,10 @@ export interface ThreatCheck {
     boundaries: readonly string[]
     /** How many more trust boundaries were read; only where `boundaries` does not list them all. */
     boundariesUnlisted?: number
+    /** The levels of trust of the main diagram as a sentence names them, from the least trusted one on: `ROWS_BOUND` at the most. Only where the main diagram shows levels (src/threats/levels.ts). */
+    levels?: readonly string[]
+    /** How many more levels the main diagram shows; only where `levels` does not name them all. */
+    levelsUnlisted?: number
     /** The shapes that are no trust boundary. */
     shapes: number
     flows: number
@@ -67,7 +72,7 @@ export interface ThreatCheck {
   unlisted: number
 }
 
-/** The most entries of each list: the rows, the flows that cross, the boundaries that were read, the flows and the boundaries of one row. */
+/** The most entries of each list: the rows, the flows that cross, the boundaries that were read, the levels, the flows and the boundaries of one row. */
 export const ROWS_BOUND = 100
 
 /** How many entries of a list stand past the bound, under the name given; nothing where the list is whole, so that a short list is answered as it always was. */
@@ -84,6 +89,14 @@ function bounded(row: ThreatRow): ThreatRow {
     ...unlistedOf('flowsUnlisted', row.flows.length),
     ...unlistedOf('boundariesUnlisted', row.boundaries.length),
   }
+}
+
+/** The levels of the main diagram as the answer names them; nothing where it shows none, so that such a drawing is answered as it always was. */
+function levelsRead(main: { drawing: Drawing; levels: readonly ID[] } | undefined): Pick<ThreatCheck['read'], 'levels' | 'levelsUnlisted'> {
+  if (!main || main.levels.length === 0) return {}
+  const { drawing, levels } = main
+  const names = new Map(drawing.content.layers.map((layer) => [layer.id, layer.name]))
+  return { levels: levels.slice(0, ROWS_BOUND).map((level) => named(names.get(level) ?? '', level)), ...unlistedOf('levelsUnlisted', levels.length) }
 }
 
 /** Every rule of the list, in the order in which the rows of one diagram are listed. */
@@ -107,17 +120,20 @@ export function checkThreatModel(doc: ArchDocument): ThreatCheck {
 export function checkOf(drawings: readonly Drawing[]): ThreatCheck {
   const found = drawings.flatMap((drawing) => RULES.flatMap((rule) => rule(drawing)))
   const rows = LEVELS.flatMap((level) => found.filter((row) => row.level === level))
-  const crossing = drawings.flatMap((drawing) => drawing.reading.flows.filter((flow) => flow.crosses.length > 0).map((flow) => ({ drawing, flow })))
+  // The levels that each diagram shows: asked once of each.
+  const asked = drawings.map((drawing) => ({ drawing, levels: levelsShown(drawing) }))
+  const crossing = asked.flatMap(({ drawing, levels }) => drawing.reading.flows.filter((flow) => flow.crosses.length > 0).map((flow) => ({ drawing, flow, levels: levels.length > 0 })))
   const boundaries = drawings.flatMap(({ content, reading }) => [...reading.boundaries.all, ...reading.lines].map((boundary) => content.nodes[boundary]))
   return {
     read: {
       boundaries: boundaries.slice(0, ROWS_BOUND).map((boundary) => named(boundary.label, boundary.id)),
       ...unlistedOf('boundariesUnlisted', boundaries.length),
+      ...levelsRead(asked.find(({ drawing }) => drawing.diagramId === null)),
       shapes: sum(drawings, ({ content }) => Object.keys(content.nodes).length) - boundaries.length,
       flows: sum(drawings, ({ reading }) => reading.flows.length),
       crossing: crossing.length,
     },
-    crossings: crossing.slice(0, ROWS_BOUND).map(({ drawing, flow }) => crossingSaid(drawing, flow)),
+    crossings: crossing.slice(0, ROWS_BOUND).map(({ drawing, flow, levels }) => crossingSaid(drawing, flow, levels)),
     rows: rows.slice(0, ROWS_BOUND).map(bounded),
     unlisted: Math.max(0, rows.length - ROWS_BOUND),
   }

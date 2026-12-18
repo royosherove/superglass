@@ -136,6 +136,17 @@ describe('create_diagram with "fromFile": every format of the list, by its own s
     expect(answer.text).not.toContain(sample.word)
     expect((await readFile(file)).equals(Buffer.from(sample.bytes))).toBe(true)
   })
+
+  it('Mermaid: makes of a file that is a Sankey a diagram of its bars and bands and counts a row left out; one with no row that reads makes nothing', async () => {
+    await written('flows.mmd', 'sankey-beta\nOrchard,Press,120\nOrchard,Market,45\nPress,Press,5\n')
+    const answer = await call('create_diagram', { name: 'Flows', id: 'flows', fromFile: { path: 'flows.mmd' } })
+    expect(answer.isError, answer.text).toBeFalsy()
+    const lines = answer.text.split('\n')
+    expect(lines[0]).toBe('Created "flows" ("Flows"): 1 layer, 3 shapes, 2 connectors.')
+    expect(lines).toContain('Left out: 1 row that could not be read.')
+    await written('none.mmd', 'sankey-beta\nPress,Press,5\n')
+    expect(await refusal({ name: 'No', fromFile: { path: 'none.mmd' } })).toMatch(/^“none\.mmd” has nothing drawn on it that .+ can open, so nothing was made\.$/)
+  })
 })
 
 describe('create_diagram with "fromFile": a draw.io file goes the road of "fromDrawio"', () => {

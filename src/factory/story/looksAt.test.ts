@@ -82,10 +82,20 @@ describe('what the shapes of a diagram wear at a beat of a story', () => {
     expect(looksAt(inside, beatsOf(['st1']), 0, 'g2')).toBe(NOTHING_WORN)
   })
 
-  it('lays the name and the fill colour alone, whatever else memory holds on a look', () => {
-    const more = { node: 'a', label: 'A: closed', style: { fill: GREY, stroke: RED }, position: { x: 900, z: 900 }, size: { width: 5 } } as unknown as StepLook
-    const broken = [{ node: 'b', label: 7 }, { node: 'b', asDrawn: true, label: 'both' }, { label: 'no shape' }, null] as unknown as StepLook[]
-    expect(worn(story(step('st1', { node: 'b', label: 'B: open' }, more, ...broken)), beatsOf(['st1']), 0)).toEqual({ a: { label: 'A: closed', style: { fill: GREY } }, b: { label: 'B: open' } })
+  it('lays the name, the state and the fill colour alone, whatever else memory holds on a look', () => {
+    const more = { node: 'a', label: 'A: closed', state: 'closed', style: { fill: GREY, stroke: RED }, position: { x: 900, z: 900 }, size: { width: 5 } } as unknown as StepLook
+    const broken = [{ node: 'b', label: 7 }, { node: 'b', state: 7 }, { node: 'b', asDrawn: true, label: 'both' }, { node: 'b', asDrawn: true, state: 'open' }, { label: 'no shape' }, null] as unknown as StepLook[]
+    expect(worn(story(step('st1', { node: 'b', label: 'B: open' }, more, ...broken)), beatsOf(['st1']), 0)).toEqual({ a: { label: 'A: closed', state: 'closed', style: { fill: GREY } }, b: { label: 'B: open' } })
+  })
+
+  it('a state holds from its step until a later look says another state: a look that says a name or a colour alone leaves it, and "asDrawn" takes it off with the rest', () => {
+    const told = story(step('st1', { node: 'a', state: 'open' }), step('st2', { node: 'a', label: 'A: late' }), step('st3', { node: 'a', state: 'closed', style: { fill: GREY } }), step('st4', { node: 'a', asDrawn: true }))
+    expect(worn(told, oneEach, 0)).toEqual({ a: { state: 'open' } })
+    expect(worn(told, oneEach, 1)).toEqual({ a: { label: 'A: late', state: 'open' } })
+    expect(worn(told, oneEach, 2)).toEqual({ a: { label: 'A: late', state: 'closed', style: { fill: GREY } } })
+    expect(looksAt(told, oneEach, 3, null)).toBe(NOTHING_WORN)
+    // A jump to a beat says what the walk to it says.
+    expect(worn(told, beatsOf(['st1', 'st2', 'st3']), 0)).toEqual(worn(told, oneEach, 2))
   })
 
   it('writes neither the story nor its looks', () => {

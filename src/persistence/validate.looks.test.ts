@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ScenarioStep, StepLook } from '../model/types'
+import { STATE_MAX_LENGTH } from '../model/shapeState'
 import { DocumentError, FACTORY_LIMITS, parseDocument, serializeDocument } from '../model/validate'
 import { at, clone, expectSound, full } from './testing/documents'
 import type { Raw } from './testing/documents'
@@ -14,7 +15,7 @@ import type { Raw } from './testing/documents'
 const HEAD = 'Scenario "s_main", step "st_1"'
 const SHAPE = { node: 'n_a', diagram: 'g_inside' }
 const GREY = { fill: '#8a8f98' }
-const SAYS = 'a look says a name ("label"), a fill colour ("style" with "fill") or both, or "asDrawn": true alone'
+const SAYS = 'a look says a name ("label"), a state ("state"), a fill colour ("style" with "fill") or several of them, or "asDrawn": true alone'
 
 const stepOf = (input: unknown): Raw => at(input, 'factory', 'scenarios', 0, 'steps', 0)
 
@@ -89,12 +90,38 @@ describe('the looks of a story step in a file', () => {
     })
   })
 
-  it('leaves out whole a look that says "asDrawn" and a name or a colour: neither is guessed', () => {
-    expect(read([{ ...SHAPE, asDrawn: true, label: 'A: closed' }, { ...SHAPE, asDrawn: true, style: GREY }, { ...SHAPE, asDrawn: true }])).toEqual({
+  it('leaves out whole a look that says "asDrawn" and a name, a state or a colour: none is guessed', () => {
+    expect(read([{ ...SHAPE, asDrawn: true, label: 'A: closed' }, { ...SHAPE, asDrawn: true, style: GREY }, { ...SHAPE, asDrawn: true, state: 'closed' }, { ...SHAPE, asDrawn: true }])).toEqual({
       looks: [{ ...SHAPE, asDrawn: true }],
-      warnings: [`${HEAD}: 2 looks (1 and 2) said "asDrawn" and a name or a colour beside it, where "asDrawn" stands alone; removed them.`],
+      warnings: [`${HEAD}: 3 looks (1, 2 and 3) said "asDrawn" and a name, a state or a colour beside it, where "asDrawn" stands alone; removed them.`],
     })
-    expect(read([{ ...SHAPE, asDrawn: true, label: 7 }]).warnings).toEqual([`${HEAD}: look 1 of "looks" said "asDrawn" and a name or a colour beside it, where "asDrawn" stands alone; removed it.`])
+    expect(read([{ ...SHAPE, asDrawn: true, label: 7 }]).warnings).toEqual([`${HEAD}: look 1 of "looks" said "asDrawn" and a name, a state or a colour beside it, where "asDrawn" stands alone; removed it.`])
+    expect(read([{ ...SHAPE, asDrawn: true, state: null }]).warnings).toEqual([`${HEAD}: look 1 of "looks" said "asDrawn" and a name, a state or a colour beside it, where "asDrawn" stands alone; removed it.`])
+  })
+
+  it('keeps a state of a look, alone or beside a name and a colour, says nothing and writes it between the name and the style', () => {
+    const looks = [{ ...SHAPE, state: 'closed' }, { ...SHAPE, label: 'A: late', state: 'in review', style: GREY }, { ...SHAPE, state: 'x'.repeat(STATE_MAX_LENGTH) }]
+    expect(read(looks)).toEqual({ looks, warnings: [] })
+    const text = serializeDocument(parseDocument(fileWith(looks)).doc)
+    expect(JSON.stringify(stepOf(JSON.parse(text)).looks)).toContain('{"node":"n_a","diagram":"g_inside","label":"A: late","state":"in review","style":{"fill":"#8a8f98"}}')
+    expect(serializeDocument(parseDocument(text).doc)).toBe(text)
+  })
+
+  it('reads a state as the state of a shape is read, cleaned and cut, and says it in the words said of a shape, once for the looks that are said alike; what stands beside it stays', () => {
+    const cut = 'y'.repeat(STATE_MAX_LENGTH)
+    const got = read([{ ...SHAPE, label: 'A: closed', state: 7 }, { ...SHAPE, state: `${cut}y`, style: GREY }, { ...SHAPE, label: 'A: open', state: ' wrapped ' }, { ...SHAPE, label: 'A: late', state: null }, { ...SHAPE, state: `${cut}yy` }])
+    expect(got).toEqual({
+      looks: [{ ...SHAPE, label: 'A: closed', state: '7' }, { ...SHAPE, state: cut, style: GREY }, { ...SHAPE, label: 'A: open', state: 'wrapped' }, { ...SHAPE, label: 'A: late' }, { ...SHAPE, state: cut }],
+      warnings: [
+        `${HEAD}: look 1 of "looks": "state" was 7, read as text.`,
+        `${HEAD}: 2 looks (2 and 5): "state" was too long, shortened to 24 characters.`,
+        `${HEAD}: look 4 of "looks": "state" was empty, not text; ignored.`,
+      ],
+    })
+    expect(got.warnings.join(' ')).not.toMatch(/wrapped|yyy/)
+    const alone = read([{ ...SHAPE, state: '' }])
+    expect(alone.looks).toBeUndefined()
+    expect(alone.warnings).toEqual([`${HEAD}: look 1 of "looks": "state" was empty; ignored.`, `${HEAD}: look 1 of "looks" was left saying nothing and was removed: ${SAYS}.`])
   })
 
   it('drops a name or a colour that is no such value and says so by a count, never by what the file wrote; what stands beside it stays', () => {

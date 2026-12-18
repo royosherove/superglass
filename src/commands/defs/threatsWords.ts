@@ -1,5 +1,6 @@
 import { nameInMarks } from '../../api/labelSaid'
 import type { Flow } from '../../threats/crossings'
+import { MOVES } from '../../threats/moves'
 import { listed } from '../../threats/text'
 
 /** The words of "Show the flows that cross a boundary": its id, its title and what it says. */
@@ -23,13 +24,6 @@ export interface Crossings {
 
 /** The most flows that skip a level that the sentence names by their two ends. */
 const SKIPS_NAMED = 2
-
-/** How a crossing flow moves, as the sentence says it of one flow and of several, in the order it says them. */
-const MOVES: readonly { move: Flow['move']; one: string; several: string }[] = [
-  { move: 'falls', one: 'falls into more trust', several: 'fall into more trust' },
-  { move: 'climbs', one: 'climbs out', several: 'climb out' },
-  { move: 'stays', one: 'stays on its level', several: 'stay on their level' },
-]
 
 function crossSays(all: number, crossing: number): string {
   if (crossing === 0) return 'No flow crosses a boundary.'

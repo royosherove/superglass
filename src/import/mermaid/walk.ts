@@ -67,9 +67,8 @@ function afterBraces(text: string, from: number): number {
  * starts again. A statement that is not read is counted and nothing of it is kept. Nothing that the text asks to
  * fetch, to follow or to run is kept or done.
  */
-export function walk(text: string): Walked {
-  const header = headerOf(text, true)
-  if (!header) return { refused: { kind: 'notThis' } }
+export function walk(text: string, header = headerOf(text, true)): Walked {
+  if (!header || header.kind === 'sankey') return { refused: { kind: 'notThis' } }
   if (header.kind === 'other') return { refused: { kind: 'own', key: header.key } }
 
   const most = IMPORT_LIMITS.laidOfEach

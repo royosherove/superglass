@@ -67,8 +67,21 @@ export function dragThreshold(pointerType: string): number {
   return pointerType === 'touch' ? CAMERA_DRAG_THRESHOLD.touch : pointerType === 'pen' ? 4 : 3
 }
 
-export function travelled(from: PointerSample, to: PointerSample): number {
+/** Where a pointer is on the screen. */
+type ScreenSpot = Pick<PointerSample, 'clientX' | 'clientY'>
+
+export function travelled(from: ScreenSpot, to: ScreenSpot): number {
   return Math.hypot(to.clientX - from.clientX, to.clientY - from.clientY)
+}
+
+/**
+ * Whether the pointer of a hold is where it pressed: within `slop`, the distance in pixels under which a press
+ * is no drag yet (`dragThreshold` for a press on a shape; a handle has its own). One rule for the beginning and
+ * the end of a hold: a press that has not left the slop is a click, and a drag of shapes that left it and came
+ * back has moved nothing and asks no snap, so what is brought back to where it was picked up stands where it stood.
+ */
+export function backAtPress(press: ScreenSpot, now: ScreenSpot, slop: number): boolean {
+  return travelled(press, now) < slop
 }
 
 /**

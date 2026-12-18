@@ -13,11 +13,16 @@ const TAB = of(0x09)
 const AT = of(0x40)
 const NUL = of(0x00)
 const LESS = of(0x3c)
+const TICKS = of(0x60).repeat(3)
 const isTable = (text: string): boolean => readSankeyTable(text).ok
 const rowsOf = (text: string): unknown => {
   const read = readSankeyTable(text)
   return read.ok ? read.rows : read
 }
+/** A text as the content of a code block, with a word behind the backticks or none. */
+const inCodeBlock = (text: string, word = ''): string => [`${TICKS}${word}`, text, TICKS].join('\n')
+/** A text between a sentence above it and one below it, with empty lines between or with none. No mark of a table stands in the sentences. */
+const amongWords = (text: string, gap = ''): string => ['Here is what you asked for', text, 'Tell me where it is wrong'].join(`\n${gap}`)
 const titled = (texts: readonly string[]): Array<readonly [string, string]> => texts.map((text) => [JSON.stringify(text), text])
 
 const ORDINARY: readonly string[] = [
@@ -133,6 +138,39 @@ describe('an ordinary text', () => {
   it('that is a table of three columns of people drawn under a rule is held as the table of its rows: its paste can offer the Sankey', () => {
     const held = ORDINARY.filter(underARule).map((text) => readSankeyTable(text)).filter((read) => 'kept' in read)
     expect(held).toEqual([expect.objectContaining({ ok: false, kept: expect.objectContaining({ why: 'heading' }) })])
+  })
+
+  it.each(titled(ORDINARY))('%s is no table inside a code block, with a word behind the backticks or with none', (_said, text) => {
+    expect(readSankeyTable(inCodeBlock(text, 'text'))).toEqual(readSankeyTable(inCodeBlock(text)))
+    expect(isTable(inCodeBlock(text))).toBe(false)
+  })
+
+  it.each(titled(BETWEEN_COMMAS))('%s is the same table inside a code block', (_said, text) => {
+    expect(readSankeyTable(inCodeBlock(text, 'csv'))).toEqual(readSankeyTable(text))
+  })
+
+  it('of seeded lines of words is a table inside a code block exactly where it is one alone, with the same rows: 500 texts', () => {
+    const next = seeded(4242)
+    const texts = Array.from({ length: 500 }, () => linesOfWords(next))
+    const tables = texts.filter(isTable)
+    expect(texts.filter((text) => isTable(inCodeBlock(text)))).toEqual(tables)
+    expect(tables.map((text) => rowsOf(inCodeBlock(text)))).toEqual(tables.map(rowsOf))
+  })
+
+  it.each(titled(ORDINARY))('%s is no table between a sentence above it and one below it, with empty lines between or with none', (_said, text) => {
+    expect(isTable(amongWords(text))).toBe(false)
+    expect(isTable(amongWords(text, '\n'))).toBe(false)
+  })
+
+  it.each(titled(BETWEEN_COMMAS))('%s is no table between two sentences: three rows are asked there and it holds two', (_said, text) => {
+    expect(isTable(amongWords(text))).toBe(false)
+    expect(isTable(amongWords(text, '\n'))).toBe(false)
+  })
+
+  it('of seeded lines of words is a table between two sentences only where it is one alone: 500 texts', () => {
+    const next = seeded(4242)
+    const texts = Array.from({ length: 500 }, () => linesOfWords(next))
+    expect(texts.filter((text) => !isTable(text) && (isTable(amongWords(text)) || isTable(amongWords(text, '\n'))))).toEqual([])
   })
 
   it('of seeded lines of words holds no table that a rule kept a text: 500 texts', () => {

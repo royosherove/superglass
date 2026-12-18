@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ArchDocument, ScenarioStep, StepLook } from '../model/types'
-import { LIMITS, parseDocument, serializeDocument } from '../model/validate'
+import { LIMITS, parseDocument, readState, serializeDocument } from '../model/validate'
 import { at, full, problems } from './testing/documents'
 import type { Raw } from './testing/documents'
 
@@ -122,9 +122,36 @@ describe('hostile looks of a story step', () => {
       looks: undefined,
       warnings: [
         `${HEAD}: look 1 of "looks" wrote "asDrawn" as something other than true; ignored that.`,
-        `${HEAD}: look 1 of "looks" was left saying nothing and was removed: a look says a name ("label"), a fill colour ("style" with "fill") or both, or "asDrawn": true alone.`,
+        `${HEAD}: look 1 of "looks" was left saying nothing and was removed: a look says a name ("label"), a state ("state"), a fill colour ("style" with "fill") or several of them, or "asDrawn": true alone.`,
       ],
     })
+  })
+
+  const CLEANED = 'contained control characters, which were removed'
+  it.each([
+    ['a number', '7', '7', 'was 7, read as text'],
+    ['null', 'null', undefined, 'was empty, not text; ignored'],
+    ['a list', '["closed"]', undefined, 'was a list, not text; ignored'],
+    ['an object', '{"state":"closed"}', undefined, 'was an object, not text; ignored'],
+    ['an empty text', '""', undefined, 'was empty; ignored'],
+    ['a mark of no width alone', '"\\u200b"', undefined, 'was empty; ignored'],
+    ['a half of a pair of surrogates', '"clo\\ud83dsed"', 'closed', CLEANED],
+    ['a text with a line break', '"in\\nreview"', 'in review', CLEANED],
+    ['a text with a control character', '"clo\\u0007sed"', 'closed', CLEANED],
+    ['a text with a space around it', '" closed"', 'closed', undefined],
+    ['25 characters', `"${'s'.repeat(25)}"`, 's'.repeat(24), 'was too long, shortened to 24 characters'],
+  ])('a state that is %s is kept as the state of a shape is, said by the number of its look and never by what the file wrote, and the name stays', (_, state, kept, said) => {
+    const got = read(`[{${A},"label":"A: closed","state":${state}}]`)
+    expect(readState(JSON.parse(state))).toBe(kept)
+    expect(got.looks).toEqual([{ ...SHAPE, label: 'A: closed', ...(kept === undefined ? {} : { state: kept }) }])
+    expect(got.warnings).toEqual(said === undefined ? [] : [`${HEAD}: look 1 of "looks": "state" ${said}.`])
+  })
+
+  it('"__proto__" as the key of a state gives the look no state, and a state of the prototype chain is no state', () => {
+    const got = read(`[{${A},"label":"A: closed","__proto__":{"state":"closed"}},{${A},"state":"constructor"}]`)
+    expect(got.looks).toEqual([{ ...SHAPE, label: 'A: closed' }, { ...SHAPE, state: 'constructor' }])
+    expect(Object.keys(got.looks?.[0] ?? {})).toEqual(['node', 'diagram', 'label'])
+    expect(got.warnings).toEqual(['Ignored the unknown property "__proto__" on a look of a step.'])
   })
 
   it('"__proto__" and "constructor" as keys of a look and of its style are keys that nobody knows, and give the look nothing', () => {
@@ -137,7 +164,7 @@ describe('hostile looks of a story step', () => {
       'Ignored the unknown property "constructor" on a look of a step.',
       'Ignored the unknown property "__proto__" on the style of a look of a step.',
       'Ignored the unknown property "constructor" on the style of a look of a step.',
-      `${HEAD}: look 2 of "looks" was left saying nothing and was removed: a look says a name ("label"), a fill colour ("style" with "fill") or both, or "asDrawn": true alone.`,
+      `${HEAD}: look 2 of "looks" was left saying nothing and was removed: a look says a name ("label"), a state ("state"), a fill colour ("style" with "fill") or several of them, or "asDrawn": true alone.`,
     ])
     expect(({} as Raw).label).toBeUndefined()
   })

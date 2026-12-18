@@ -6,10 +6,12 @@ import { soFar, teller } from '../progress'
 import type { Importer } from '../result'
 import { OTHER_KINDS } from './kinds'
 import { drawnOf } from './read'
+import { SANKEY_SAYS, sankeyOfFile } from './sankey'
 
 /**
- * The reader of Mermaid files: a flowchart becomes a diagram that is laid out here, in the app's own colours. It
- * reads the bytes that it is handed and nothing else: it opens no file, asks no address and runs nothing.
+ * The reader of Mermaid files: a flowchart becomes a diagram that is laid out here, in the app's own colours, and
+ * a Sankey becomes a Sankey. It reads the bytes that it is handed and nothing else: it opens no file, asks no
+ * address and runs nothing.
  */
 export const importer: Importer = {
   async read(bytes, fileName, options) {
@@ -18,6 +20,11 @@ export const importer: Importer = {
     await tell?.(0, told(0, 0))
     const read = drawnOf(bytes)
     if ('refused' in read) return read
+    if ('sankey' in read) {
+      const opened = sankeyOfFile(fileName, read.sankey)
+      if (!('refused' in opened)) await tell?.(bytes.length, told(opened.counts.shapes, opened.counts.connectors), true)
+      return opened
+    }
     const counts = { shapes: read.drawn.shapes.length + read.drawn.zones.length, connectors: read.drawn.connectors.length }
     await tell?.(bytes.length, told(counts.shapes, counts.connectors))
     const laid = laidOut(fileName, read.drawn)
@@ -30,6 +37,10 @@ export const importer: Importer = {
     merged: { one: '1 subgraph, merged into the one around it', several: (n) => `${n} subgraphs, merged into the one around them` },
     layoutHints: { one: '1 hint for the layout', several: (n) => `${n} hints for the layout` },
     inside: { one: '1 diagram inside the diagram, now a plain box', several: (n) => `${n} diagrams inside the diagram, now plain boxes` },
+    ...SANKEY_SAYS.leftOut,
   },
-  refusals: Object.fromEntries(OTHER_KINDS.map(({ key, phrase, yet }) => [key, { why: `is ${phrase}, which ${NAME.display} does not open${yet ? ' yet' : ''}` }])),
+  refusals: {
+    ...Object.fromEntries(OTHER_KINDS.map(({ key, phrase, yet }) => [key, { why: `is ${phrase}, which ${NAME.display} does not open${yet ? ' yet' : ''}` }])),
+    ...SANKEY_SAYS.refusals,
+  },
 }

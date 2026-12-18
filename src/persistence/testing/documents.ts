@@ -7,6 +7,7 @@ import { CONNECTOR_DRAWN, NO_MARK_COLOUR, SHAPE_DRAWN } from '../../model/drawn'
 import { conceptById, createDocument, createEdge, createLayer, createNode, DEFAULT_SETTINGS, KINDS } from '../../model/defaults'
 import { COVER_LIMITS } from '../../model/cover'
 import { TODAY_LIMITS, TODAY_NUMBERS, type Today } from '../../model/today'
+import { isState } from '../../model/shapeState'
 import { asTextSizeField } from '../../model/textSize'
 import { flattenToRoot } from '../../model/diagrams'
 import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, NodeRef, NodeStyle, RunSummary, Sankey, ScenarioStep, ShapeKind, SubDiagram } from '../../model/types'
@@ -58,12 +59,12 @@ type CompleteFactory = CompleteFields<Omit<FactoryDoc, 'today'>> & { today: Requ
 /**
  * A step that leaves nothing out but `startsAgain`: every hop of the fixture names the diagram inside the first
  * shape, and only a step of one hop in the main diagram says that the work starts again.
- * validate.startsAgain.test.ts holds that field. Its looks are of both forms: one that says a name and a colour,
- * and one that says the shape as drawn. Its lights are of both kinds: a shape and a connector.
+ * validate.startsAgain.test.ts holds that field. Its looks are of both forms: one that says a name, a state and a
+ * colour, and one that says the shape as drawn. Its lights are of both kinds: a shape and a connector.
  */
 type CompleteStep = CompleteFields<Omit<ScenarioStep, 'startsAgain' | 'looks'>> & {
   startsAgain?: never
-  looks: [Required<NodeRef> & { label: string; style: { fill: string } }, Required<NodeRef> & { asDrawn: true }]
+  looks: [Required<NodeRef> & { label: string; state: string; style: { fill: string } }, Required<NodeRef> & { asDrawn: true }]
 }
 
 /**
@@ -234,7 +235,7 @@ const FACTORY_DOC = {
           notes: 'Say why the ticket was opened.',
           shows: [{ node: 'n_a', diagram: 'g_inside' }],
           looks: [
-            { node: 'n_a', diagram: 'g_inside', label: 'A: closed', style: { fill: '#8a8f98' } },
+            { node: 'n_a', diagram: 'g_inside', label: 'A: closed', state: 'closed', style: { fill: '#8a8f98' } },
             { node: 'n_a', diagram: 'g_inside', asDrawn: true },
           ],
           lights: [
@@ -1168,16 +1169,17 @@ export function problems(doc: ArchDocument): string[] {
           for (const shown of Array.isArray(step.shows) ? step.shows : []) pointsAt(shown, `${w} step shows`, 'node')
         }
         // How shapes look from the step on: one look at least; each points at a shape that is there and holds a
-        // name, a fill colour or both, or says the shape as drawn and nothing else.
+        // name, a state, a fill colour or several of them, or says the shape as drawn and nothing else.
         if ('looks' in step) {
           check(Array.isArray(step.looks) && step.looks.length >= 1 && step.looks.length <= 200, `${w} step looks count`)
           for (const look of Array.isArray(step.looks) ? step.looks : []) {
-            pointsAt(look, `${w} step look`, 'node', ['label', 'style', 'asDrawn'])
+            pointsAt(look, `${w} step look`, 'node', ['label', 'state', 'style', 'asDrawn'])
             if (typeof look !== 'object' || look === null) continue
             const said = look as Raw
-            if ('asDrawn' in said) check(said.asDrawn === true && !('label' in said) && !('style' in said), `${w} step look as drawn alone`)
-            else check('label' in said || 'style' in said, `${w} step look says something`)
+            if ('asDrawn' in said) check(said.asDrawn === true && !('label' in said) && !('state' in said) && !('style' in said), `${w} step look as drawn alone`)
+            else check('label' in said || 'state' in said || 'style' in said, `${w} step look says something`)
             if ('label' in said) check(label(said.label), `${w} step look name`)
+            if ('state' in said) check(isState(said.state), `${w} step look state`)
             if ('style' in said && plain(said.style, `${w} step look style`, ['fill'])) check(hex(said.style.fill), `${w} step look fill`)
           }
         }

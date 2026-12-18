@@ -44,6 +44,8 @@ export interface Reading {
   boundaries: Boundaries
   /** What was read as a trust boundary drawn as a line, in the order of the file. */
   lines: readonly ID[]
+  /** The levels of trust from the lowest up: the layers that hold a shape, in the order of the file. */
+  levels: readonly ID[]
   /** One for each connector whose two ends are there and are no nodes of an attack tree, in the order of the file. */
   flows: readonly Flow[]
 }
@@ -95,7 +97,7 @@ export function readingOf(content: Diagram, steps: Steps = stepsOf()): Reading {
     const crosses = [...left.map((boundary): Crossing => ({ boundary, way: 'out' })), ...entered.map((boundary): Crossing => ({ boundary, way: 'in' })), ...over.map(({ line }): Crossing => ({ boundary: line, way: 'over' }))]
     flows.push({ connector: id, crosses, from, to, ...passageOf(from, to) })
   }
-  return { boundaries, lines: lines.all, flows }
+  return { boundaries, lines: lines.all, levels, flows }
 }
 
 /**

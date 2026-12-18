@@ -12,7 +12,7 @@ import { useUI } from './uiStore'
  * a later phase on; while that phase holds the stage, the stage draws it so, as an export of that phase does. The document of the store stays
  * the file: nothing here writes it, and every edit goes to the shape of the file.
  *
- * While a story is told, a shape also wears the name and the fill colour that the steps told so far give it
+ * While a story is told, a shape also wears the name, the state and the fill colour that the steps told so far give it
  * (`looksAt`, src/factory/story/looksAt.ts), laid over the shape as the phase draws it: the file, then the
  * phase, then the step. A look says no place and no size, so every measure of a shape is as the phase draws it.
  *
@@ -41,7 +41,7 @@ export function wearOnStage(now: LooksWorn): void {
   const next = new Map<ID, ShapeDiffers>()
   for (const [id, look] of now) {
     const before = worn.get(id)
-    next.set(id, before && before.label === look.label && before.style?.fill === look.style?.fill ? before : look)
+    next.set(id, before && before.label === look.label && before.state === look.state && before.style?.fill === look.style?.fill ? before : look)
   }
   if (next.size === worn.size && [...next].every(([id, look]) => worn.get(id) === look)) return
   worn = next.size > 0 ? next : NOTHING_WORN

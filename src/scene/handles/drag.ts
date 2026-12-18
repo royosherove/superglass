@@ -6,6 +6,7 @@ import { useUI } from '../../store/uiStore'
 import type { GestureKind } from '../../store/uiStore'
 import { bridge } from '../bridge'
 import { interaction } from '../interaction'
+import { backAtPress } from '../interaction/pointer'
 import { setDragCursor } from './cursor'
 import { useHandleState } from './handleStore'
 import { refreshHoverSoon } from './hover'
@@ -37,6 +38,8 @@ export interface DragInput {
   alt: boolean
   /** ⌘ on macOS, Ctrl elsewhere. */
   mod: boolean
+  /** Whether the pointer is where it pressed, within the slop of a press on a handle: a handle that moves shapes has then moved nothing. */
+  back: boolean
 }
 
 export type DragOutcome = 'commit' | 'cancel'
@@ -95,13 +98,18 @@ let offStore: (() => void) | null = null
 
 const MODIFIER_KEYS = new Set(['Shift', 'Alt', 'Meta', 'Control', 'AltGraph', 'CapsLock'])
 
-function inputFrom(e: { clientX: number; clientY: number; shiftKey: boolean; altKey: boolean; metaKey: boolean; ctrlKey: boolean }): DragInput {
+/** Where the pointer is and which keys are down, held against the press of the drag. */
+function inputFrom(
+  e: { clientX: number; clientY: number; shiftKey: boolean; altKey: boolean; metaKey: boolean; ctrlKey: boolean },
+  press: Pick<Session, 'downX' | 'downY' | 'threshold'>,
+): DragInput {
   return {
     clientX: e.clientX,
     clientY: e.clientY,
     shift: e.shiftKey,
     alt: e.altKey,
     mod: IS_MAC ? e.metaKey : e.ctrlKey,
+    back: backAtPress({ clientX: press.downX, clientY: press.downY }, e, press.threshold),
   }
 }
 
@@ -199,9 +207,9 @@ function onPointerDown(e: PointerEvent): void {
 function onPointerMove(e: PointerEvent): void {
   const s = session
   if (!s || e.pointerId !== s.pointerId) return
-  s.last = inputFrom(e)
+  s.last = inputFrom(e, s)
   if (!s.started) {
-    if (Math.hypot(e.clientX - s.downX, e.clientY - s.downY) < s.threshold) return
+    if (s.last.back) return
     start(s)
   }
   apply(s)
@@ -215,7 +223,7 @@ function onPointerUp(e: PointerEvent): void {
     s.spec.tap?.()
     return
   }
-  s.last = inputFrom(e)
+  s.last = inputFrom(e, s)
   endAsReleased(s)
 }
 
@@ -284,17 +292,8 @@ export function beginHandleDrag(e: ThreeEvent<PointerEvent>, spec: DragSpec): bo
   if (session || !isHandlePress(e)) return false
   interaction.claimPointer(e)
   e.stopPropagation()
-  session = {
-    spec,
-    pointerId: e.pointerId,
-    downX: e.clientX,
-    downY: e.clientY,
-    threshold: DRAG_THRESHOLD[e.pointerType === 'touch' ? 'touch' : e.pointerType === 'pen' ? 'pen' : 'mouse'],
-    started: false,
-    cameraHeld: false,
-    restPose: null,
-    last: inputFrom(e),
-  }
+  const press = { downX: e.clientX, downY: e.clientY, threshold: DRAG_THRESHOLD[e.pointerType === 'touch' ? 'touch' : e.pointerType === 'pen' ? 'pen' : 'mouse'] }
+  session = { spec, pointerId: e.pointerId, ...press, started: false, cameraHeld: false, restPose: null, last: inputFrom(e, press) }
   // A finger leaves the camera listening until it starts to drag: it may be the first finger of a pinch.
   if (e.pointerType === 'touch') session.restPose = bridge.camera?.getPose() ?? null
   else holdCamera(session)

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ThreatCheck, ThreatRow } from './check'
 import type { CrossingFlow } from './crossingSaid'
+import { LEAST_TRUSTED_ON_TOP } from './crossings'
+import { LEVELS_NAMED } from './rules/skips'
 import { BOUNDARIES_LISTED, threatCheckLines } from './text'
 
 const row = (level: ThreatRow['level'], name: string, sentence: string): ThreatRow => ({ code: 'crossing-unsaid', name, level, sentence, diagramId: null, flows: [], boundaries: [] })
@@ -93,5 +95,24 @@ describe('the list of what a threat model shows, as plain lines', () => {
     [12, '12 more rows are not listed.'],
   ])('says at the bound how many rows are not listed (%i)', (unlisted, last) => {
     expect(threatCheckLines(check({}, [row('warning', 'Not encrypted', 'A sentence.')], unlisted)).at(-2)).toBe(last)
+  })
+})
+
+describe('the line of the levels of trust', () => {
+  const HEAD = `Levels of trust, from the least trusted ${LEAST_TRUSTED_ON_TOP ? 'down' : 'up'}: `
+
+  it('is the third line, after the trust boundaries and before the flows that cross, where the answer names levels', () => {
+    const lines = threatCheckLines(check({ levels: ['"Outside"', '"Bike share cloud"', '"Data tier"'] }, [], 0, [crossing('A flow.')]))
+    expect(lines.slice(1, 4)).toEqual(['Read as trust boundaries: "Internet" and "Data centre".', `${HEAD}"Outside", "Bike share cloud" and "Data tier".`, 'Flows that cross a boundary'])
+  })
+
+  it(`names ${LEVELS_NAMED} levels at the most and counts the rest, with those that the answer does not name`, () => {
+    const levels = Array.from({ length: LEVELS_NAMED + 3 }, (_, at) => `"l${at}"`)
+    expect(threatCheckLines(check({ levels }))[2]).toBe(`${HEAD}${levels.slice(0, LEVELS_NAMED).join(', ')} and 3 more.`)
+    expect(threatCheckLines(check({ levels, levelsUnlisted: 40 }))[2]).toBe(`${HEAD}${levels.slice(0, LEVELS_NAMED).join(', ')} and 43 more.`)
+  })
+
+  it('is not there where the answer names no level', () => {
+    expect(threatCheckLines(check({}, [], 0, [crossing('A flow.')]))[2]).toBe('Flows that cross a boundary')
   })
 })

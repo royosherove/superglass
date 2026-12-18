@@ -5,7 +5,7 @@ import { DEFAULT_FACTORY_DOC } from '../../model/factory'
 import { markNotMeantToRun } from '../../model/notMeantToRun'
 import { footprintBounds } from '../../model/geometry'
 import { cleanText, cutTo } from '../../model/line'
-import type { ArchDocument, EdgeStyle, ID, NodeItem } from '../../model/types'
+import type { ArchDocument, EdgeStyle, ID, Layer, NodeItem } from '../../model/types'
 import { IMPORT_LIMITS } from '../limits'
 import type { LeftOut, Refused } from '../result'
 import type { Drawn, End } from './drawn'
@@ -30,6 +30,17 @@ function nameOf(fileName: string): string | undefined {
     line += code < 32 || code === 127 ? ' ' : sign
   }
   return cutTo(cleanText(line, 'name').replace(/\s+/g, ' ').trim(), IMPORT_LIMITS.name).trim() || undefined
+}
+
+/** The empty diagram that the drawing of a file starts from: named after the file, with one layer, marked as not meant to run as a factory. */
+export function drawingOfFile(fileName: string): { doc: ArchDocument; layer: Layer } {
+  const doc = createDocument(nameOf(fileName))
+  const layer = createLayer('Layer 1', 0, 'l1')
+  doc.layers = [layer]
+  doc.groundLayerId = layer.id
+  doc.factory = { scenarios: [], kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }
+  markNotMeantToRun(doc.factory, true)
+  return { doc, layer }
 }
 
 const placeIn = (value: unknown, below: number): boolean => Number.isInteger(value) && (value as number) >= 0 && (value as number) < below
@@ -105,12 +116,7 @@ export function laidOut(fileName: string, drawn: Drawn): { doc: ArchDocument; le
   const refused = refusal(drawn)
   if (refused) return { refused }
 
-  const doc = createDocument(nameOf(fileName))
-  const layer = createLayer('Layer 1', 0, 'l1')
-  doc.layers = [layer]
-  doc.groundLayerId = layer.id
-  doc.factory = { scenarios: [], kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }
-  markNotMeantToRun(doc.factory, true)
+  const { doc, layer } = drawingOfFile(fileName)
 
   // Every label is cleaned as a label of the model is and cut at a whole letter: to what a diagram keeps of one, and
   // to what it keeps of all the labels of a file together, shapes first: a later one is empty. Each cut is counted.

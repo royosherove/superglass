@@ -28,7 +28,7 @@ import { diagramIn, ownEntry } from '../model/ownEntry'
 import { editFromPhase } from '../model/phaseEdit'
 import { earliestOf, layPhases, layRemoval, phaseOfNew, planRemovePhase, planSetPhaseOf, planSetPhases, withoutStrayChanges } from '../model/phases'
 import type { MarksPlanned, MergeInto, PhaseInput, PhasesPlanned, RemovalPlanned } from '../model/phases'
-import { barsOf, patchedSankey, sankeyOf, sankeysCarried, sankeysOf, withSankey } from '../model/sankey'
+import { barsOf, patchedSankey, sankeyOf, sankeysCarried, sankeysHeld, sankeysOf, withSankey } from '../model/sankey'
 import { themeDealt } from '../model/sankeyColours'
 import type { SankeyPatch } from '../model/sankey'
 import { shapesBecome } from '../model/shapesBecome'
@@ -88,7 +88,8 @@ import { useUI } from './uiStore'
  * With `laysLook` the step is the look of the whole drawing being laid: every colour that it writes is the
  * look's, and what the look keeps beside one stays (look/hand.ts).
  * With `byHand` the step is a hand that moves shapes: a step of a drag that is held, or an arrow key. A bar of
- * a Sankey that it moves stays where it is put (geometry/sankeySettle.ts); moved by any other step it is laid again.
+ * a Sankey that it moves stays where it is put (geometry/sankeySettle.ts); moved by any other step it is laid
+ * again, also by a step of the same bracket: the word is of the step.
  * Outside a bracket such a step that leaves the drawing saying what it said records nothing, and with `history`
  * off one that brings the drawing back to what the last step of the history holds takes that step back.
  * For continuous gestures (dragging, sliders) wrap the changes in `begin()` … `commit()` so the
@@ -701,14 +702,31 @@ export function beforeGesture(): ArchDocument | null {
 /** The base of the open bracket while it holds a preview alone (`previewHeld`). */
 let previewOf: ArchDocument | null = null
 
-/** Whether a step of the open bracket said that a hand moves shapes (`apply` with `byHand`): the bars of a Sankey that it moved stay where they are put. */
-let handMoves = false
+/**
+ * The shapes that the steps of a hand moved in the open bracket (`apply` with `byHand`), none while no step said
+ * the word: the bars of a Sankey among them stay where they are put, and a bar that another step of the bracket
+ * moved is laid again.
+ */
+let movedByHand: Set<ID> | null = null
+
+/**
+ * `moved` with every shape that stands elsewhere in `next` than in `prev`. Only a Sankey asks which step moved a
+ * shape: the shapes of a drawing without one are not walked.
+ */
+function withShapesMoved(moved: Set<ID>, prev: ArchDocument, next: ArchDocument): Set<ID> {
+  if (sankeysHeld(next) === 0 || prev.nodes === next.nodes) return moved
+  for (const [id, shape] of Object.entries(next.nodes)) {
+    const stood = Object.hasOwn(prev.nodes, id) ? prev.nodes[id] : undefined
+    if (stood && stood !== shape && (stood.position.x !== shape.position.x || stood.position.z !== shape.position.z)) moved.add(id)
+  }
+  return moved
+}
 
 /** The bracket is closed, however it ended: what was said of it is said no longer. */
 function bracketClosed(): void {
   gestureBase = null
   previewOf = null
-  handMoves = false
+  movedByHand = null
 }
 
 /**
@@ -802,8 +820,8 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     // A Sankey follows last, so that its places win. Not while a drag is held: it follows once when the drag is
     // let go (`commit`). Until then the record alone says where the bars stand that a hand moves, from the
     // drawing as it stood when the drag began: their bands and their words go with them.
-    if (gestureBase && opts?.byHand) handMoves = true
-    const next = gestureBase ? (handMoves ? withBarsInHand(gestureBase, stepped) : stepped) : withSankeysSettled(prev, stepped, opts?.byHand)
+    if (gestureBase && opts?.byHand) movedByHand = withShapesMoved(movedByHand ?? new Set(), prev, stepped)
+    const next = gestureBase ? (movedByHand ? withBarsInHand(gestureBase, stepped, movedByHand) : stepped) : withSankeysSettled(prev, stepped, opts?.byHand)
     if (next === prev) return
     // A hand outside a bracket ends as a bracket does (`commit`): a step that leaves the drawing saying what it
     // said is no step, and one that amends the step before it back to where that one began takes it back.
@@ -841,7 +859,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     const base = gestureBase
     const held = get().doc
     // The drag is let go: the Sankeys follow what it left, once, from the drawing as it stood when the drag began.
-    const doc = base && base !== held ? withSankeysSettled(base, held, handMoves) : held
+    const doc = base && base !== held ? withSankeysSettled(base, held, movedByHand ?? false) : held
     // A gesture that ends with the document saying what it said at `begin()` ends as a cancelled one: no undo
     // step, the steps to redo wait, and the "unsaved changes" mark is what it was.
     if (base && sameInEveryValue(base, doc)) return get().cancel()

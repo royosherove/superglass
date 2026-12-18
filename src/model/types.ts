@@ -804,11 +804,12 @@ export interface ScenarioStart {
 }
 
 /**
- * How a shape looks from a step of a story on: its name, its fill colour or both, under the shape's own keys, or
- * `asDrawn` alone, which shows the shape as the drawing has it again. A look never writes the shape.
+ * How a shape looks from a step of a story on: its name, its state, its fill colour or several of them, under
+ * the shape's own keys, or `asDrawn` alone, which shows the shape as the drawing has it again. A look says a
+ * state or says none. A look never writes the shape.
  */
 export type StepLook = NodeRef &
-  ((Pick<ShapeDiffers, 'label'> & { style?: Pick<NonNullable<ShapeDiffers['style']>, 'fill'>; asDrawn?: undefined }) | { asDrawn: true; label?: undefined; style?: undefined })
+  ((Pick<ShapeDiffers, 'label' | 'state'> & { style?: Pick<NonNullable<ShapeDiffers['style']>, 'fill'>; asDrawn?: undefined }) | { asDrawn: true; label?: undefined; state?: undefined; style?: undefined })
 
 /** A shape or a connector that takes part in a step of a story beside the work, of that step alone: the work is not moved and no run reads it. */
 export type StepLight = NodeRef | EdgeRef

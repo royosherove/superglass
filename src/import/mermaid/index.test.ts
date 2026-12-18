@@ -141,7 +141,7 @@ describe('a file that the Mermaid reader does not open', () => {
         expect(await refusal(bytesOf(`${word}\n  A\n`))).toEqual({ kind: 'own', key: kind.key })
         expect(importer.refusals?.[kind.key]?.why).toBe(`is ${kind.phrase}, which ${NAME.display} does not open${kind.yet ? ' yet' : ''}`)
       }
-    expect(Object.keys(importer.refusals ?? {})).toHaveLength(OTHER_KINDS.length)
+    expect(Object.keys(importer.refusals ?? {})).toHaveLength(OTHER_KINDS.length + 2)
   })
 
   it('says each refusal of its own word for word', () => {
@@ -159,6 +159,8 @@ describe('a file that the Mermaid reader does not open', () => {
       gitGraph: `is a Mermaid git graph, which ${name} does not open`,
       gantt: `is a Mermaid Gantt chart, which ${name} does not open`,
       pie: `is a Mermaid pie chart, which ${name} does not open`,
+      sankeyCharacters: 'is too long for a Sankey (100,000 characters at the most)',
+      sankeyRows: 'is too long for a Sankey (2,000 rows at the most)',
     })
   })
 
@@ -168,6 +170,7 @@ describe('a file that the Mermaid reader does not open', () => {
       merged: ['1 subgraph, merged into the one around it', '3 subgraphs, merged into the one around them'],
       layoutHints: ['1 hint for the layout', '3 hints for the layout'],
       inside: ['1 diagram inside the diagram, now a plain box', '3 diagrams inside the diagram, now plain boxes'],
+      rows: ['1 row that could not be read', '3 rows that could not be read'],
     })
   })
 })

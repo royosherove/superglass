@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { resetApp } from '../../commands/defs/testkit'
+import { NOTHING_WORN } from '../../factory/story/looksAt'
 import { useDoc } from '../../store/docStore'
+import { wearOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { pressRow } from './press'
 import { statesOnStage } from './rows'
@@ -16,6 +18,8 @@ beforeEach(() => {
   resetApp(doc)
   useUI.setState({ shownNodeIds: null, shownBy: null, phaseHolds: null, toasts: [] })
 })
+
+afterEach(() => wearOnStage(NOTHING_WORN))
 
 describe('a press on a row of the card States', () => {
   it('shows only the shapes of that state, as a person who shows a part alone, and says how many and the ways back', () => {
@@ -48,6 +52,13 @@ describe('a press on a row of the card States', () => {
     pressRow(planned, true)
     expect(shown()).toEqual(there)
     expect(useUI.getState().shownBy).toBe('phase')
+  })
+
+  it('while a story is told shows the shapes that wear that state on the stage, and says how many', () => {
+    wearOnStage(new Map([[idOf(doc, 'Shape 1'), { state: 'built' }], [idOf(doc, 'Shape 4'), { state: 'planned' }]]))
+    pressRow(planned, false)
+    expect(shown()).toEqual(ids('Shape 3', 'Shape 4'))
+    expect(said()).toEqual(['Showing only 2 of 4 shapes: planned. Esc or the same row again shows everything.'])
   })
 
   it('changes nothing of the drawing: there is nothing to undo', () => {

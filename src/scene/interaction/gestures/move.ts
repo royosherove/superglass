@@ -14,7 +14,7 @@ import { moveStartsIn, movesFromPhaseOn, placeRefused, settleDragged } from '../
 import { activeGrid, sayEdgeOnMove } from '../create'
 import { standingHeight } from '../footprint'
 import type { Gesture } from '../gesture'
-import { dragThreshold, planePoint, rayAt, sightSine, travelled, unitsPerPixelAt } from '../pointer'
+import { backAtPress, dragThreshold, planePoint, rayAt, sightSine, unitsPerPixelAt } from '../pointer'
 import type { PointerSample, PressInfo } from '../pointer'
 import { nodeReacts } from '../reach'
 import { shapesMoved } from '../../shapesMoved'
@@ -98,6 +98,8 @@ interface Drag {
   toleranceZ: number
   guidesY: number
   applied: Vec2
+  /** Whether the pointer was last heard back where it pressed: everything then stands where it began. */
+  back: boolean
   /** The selection to put back when a duplicating drag is cancelled. */
   restore: Selection | null
 }
@@ -122,6 +124,9 @@ interface Drag {
  * Option does not take the copy back, so it does not matter which is released first, the key or the button.
  * A drag that copies and ends with every copy where its original stands makes nothing: it ends as a drag that
  * was called off.
+ *
+ * A pointer that is back where it pressed, within the slop of a press, has moved nothing (`backAtPress`): no snap
+ * is asked there, every shape stands where it began, and a drag that ends there ends as a drag that was called off.
  *
  * A finger leaves the camera listening until it starts to drag (`ownsCamera`): it may be the first finger of
  * a pinch, and the camera can only make a pinch of fingers it has seen land.
@@ -154,6 +159,8 @@ export function createMoveGesture(
   let dragging = false
   let dead = false
   let last: PointerSample = press
+  /** Whether the pointer is within the slop of the press: no drag yet before one began, and nothing moved once one did. */
+  const inSlop = (p: PointerSample): boolean => backAtPress(press, p, dragThreshold(press.pointerType))
 
   const begin = (p: PointerSample): void => {
     dragging = true
@@ -251,6 +258,7 @@ export function createMoveGesture(
       toleranceZ: Math.min(MAX_ALIGN_UNITS, ALIGN_PIXELS * (scale?.z ?? 1)),
       guidesY: layerElevation(doc, grab.layerId),
       applied: { x: 0, z: 0 },
+      back: false,
       restore,
     }
     useUI.getState().setGesture('move')
@@ -287,11 +295,49 @@ export function createMoveGesture(
     clearGuides()
   }
 
-  /** Whether the drag made copies that all stand on their originals at its end: it is then called off, and true is answered. */
+  /**
+   * Whether the drag moved nothing at its end: the pointer is back where it pressed, or the drag made copies
+   * that all stand on their originals. It is then called off, and true is answered.
+   */
   const madeNothing = (held: Drag): boolean => {
-    if (!held.restore || !copiesOnOriginals(held.starts, held.fromPhaseOn)) return false
+    if (!held.back && !(held.restore && copiesOnOriginals(held.starts, held.fromPhaseOn))) return false
     callOff(held)
     return true
+  }
+
+  /**
+   * One step of the drag: every moving shape, and every bend point between two of them, is written at `at` of
+   * where it began. The routes between shapes that moved together move with them until the drag ends.
+   */
+  const put = (held: Drag, at: (start: Vec2) => Vec2): void => {
+    const { starts, bends } = held
+    shapesMoved.step((d) => {
+      for (const [id, start] of starts) {
+        const node = d.nodes[id]
+        if (!node) continue
+        const { x, z } = at(start)
+        node.position.x = x
+        node.position.z = z
+      }
+      for (const [id, start] of bends) {
+        const waypoints = d.edges[id]?.waypoints
+        if (!waypoints || waypoints.length !== start.length) continue
+        waypoints.forEach((w, i) => {
+          const { x, z } = at(start[i])
+          w.x = x
+          w.z = z
+        })
+      }
+    }, held.fromPhaseOn)
+  }
+
+  /** The pointer is back where it pressed: no snap is asked, and everything stands where it began, to the last digit. */
+  const standAsBegun = (held: Drag): void => {
+    clearGuides()
+    if (held.back) return
+    held.back = true
+    held.applied = { x: 0, z: 0 }
+    put(held, (start) => start)
   }
 
   const update = (p: PointerSample): void => {
@@ -300,6 +346,8 @@ export function createMoveGesture(
       restart(p)
       if (!drag) return
     }
+    if (inSlop(p)) return standAsBegun(drag)
+    drag.back = false
     const follow = drag.follow
     let raw: Vec2
     if (follow.on === 'plane') {
@@ -326,24 +374,7 @@ export function createMoveGesture(
     showGuides(guides, drag.guidesY)
     if (delta.x === drag.applied.x && delta.z === drag.applied.z) return
     drag.applied = delta
-    const { starts, bends } = drag
-    // The routes between shapes that moved together move with them until the drag ends.
-    shapesMoved.step((d) => {
-      for (const [id, start] of starts) {
-        const node = d.nodes[id]
-        if (!node) continue
-        node.position.x = tidy(start.x + delta.x)
-        node.position.z = tidy(start.z + delta.z)
-      }
-      for (const [id, start] of bends) {
-        const waypoints = d.edges[id]?.waypoints
-        if (!waypoints || waypoints.length !== start.length) continue
-        waypoints.forEach((w, i) => {
-          w.x = tidy(start[i].x + delta.x)
-          w.z = tidy(start[i].z + delta.z)
-        })
-      }
-    }, drag.fromPhaseOn)
+    put(drag, (start) => ({ x: tidy(start.x + delta.x), z: tidy(start.z + delta.z) }))
   }
 
   /** The drag as a rest over another shape needs it (scene/dropInto): none before it begins, under a marquee or once dead. */
@@ -363,7 +394,7 @@ export function createMoveGesture(
       last = p
       if (dead) return
       if (!dragging) {
-        if (travelled(press, p) < dragThreshold(press.pointerType)) return
+        if (inSlop(p)) return
         begin(p)
       }
       if (marquee) marquee.move(p)

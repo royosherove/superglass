@@ -274,8 +274,8 @@ export function looksOf(steps: readonly ScenarioStep[]): Map<ID, readonly unknow
 
 /**
  * A look as an operation reads one, as a text that two looks share only where they are the same look: the shape,
- * its diagram and the name to the letter, and the fill without regard to capitals or the spaces around it. A file
- * keeps "#8A8F98" and an operation writes "#8a8f98": the same look.
+ * its diagram, the name and the state to the letter, and the fill without regard to capitals or the spaces
+ * around it. A file keeps "#8A8F98" and an operation writes "#8a8f98": the same look.
  */
 function lookRead(look: unknown): string {
   const written = lookWritten(look)

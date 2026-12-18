@@ -4,6 +4,7 @@ import { addDecision } from '../../../model/decisions'
 import { marksLeftIn, withMarksThatGo } from '../../../model/testing/unseenMarks'
 import type { ArchDocument } from '../../../model/types'
 import { nameOf } from '../../../model/unwrap'
+import { contentOf } from '../../../model/diagrams'
 import { parseDocument, serializeDocument } from '../../../model/validate'
 import { loadSample, SAMPLES } from '../../../samples'
 import { roomFor } from '../../../testing/time'
@@ -11,7 +12,8 @@ import { checkThreatModel, ROWS_BOUND } from '../../../threats/check'
 import { NOT_READ, readOrNot } from '../../../threats/bound'
 import { chanceFrom, crossedWithIdle, housed, knot, onePlace, oneSquare, overlapped, sideBySide, soup } from '../../../threats/largeDrawings'
 import { lineIn } from '../../../threats/linesTesting'
-import { made as drawing } from '../../../threats/testing'
+import { made as drawing, storeys } from '../../../threats/testing'
+import { threatCheckLines } from '../../../threats/text'
 import { designDocument, documentHtml, documentMarkdown, SECTIONS } from '..'
 import type { DocBlock, SectionId } from '..'
 import { idWritten } from '../testkit'
@@ -86,8 +88,10 @@ describe('the part "Threat model" of an example that holds a trust boundary', ()
     const [boundaries, flows] = tables(blocks)
     expect(boundaries.head).toEqual(['Trust boundary', 'What stands in it', 'Boundaries inside it'])
     expect(boundaries.rows.find(([name]) => name === 'Trust boundary: the data tier')).toEqual(['Trust boundary: the data tier', 'Audit log and Rentals database', 'None'])
-    expect(flows.head).toEqual(['From', 'To', 'It says', 'It crosses'])
-    expect(flows.rows).toContainEqual(['Dock', 'Rentals database', 'Plain SQL', 'out of Trust boundary: outside; into Trust boundary: the data tier'])
+    expect(paragraphs(blocks)[1]).toBe('Levels of trust, from the least trusted down: "Outside", "Bike share cloud" and "Data tier".')
+    expect(flows.head).toEqual(['From', 'To', 'It says', 'It crosses', 'Level of trust'])
+    expect(flows.rows).toContainEqual(['Dock', 'Rentals database', 'Plain SQL', 'out of Trust boundary: outside; into Trust boundary: the data tier', 'falls into more trust'])
+    expect(flows.rows.map((row) => row[4])).toEqual(['falls into more trust', 'climbs out', 'falls into more trust', 'falls into more trust', 'falls into more trust'])
     expect(flows.rows).toHaveLength(5)
   })
 
@@ -100,6 +104,61 @@ describe('the part "Threat model" of an example that holds a trust boundary', ()
     expect(paragraphs(blocks)[0]).toContain(`${check.read.shapes} shapes and ${check.read.flows} flows`)
     expect(lists(blocks).flat()).toEqual(check.rows.map((row) => `${row.name}: ${row.sentence}`))
     expect(headings(blocks).slice(3)).toEqual(['What to look at', ...(['warning', 'hint'] as const).filter((level) => check.rows.some((row) => row.level === level)).map((level) => GROUP_WORDS[level])])
+  })
+})
+
+describe('the levels of trust in the part', () => {
+  it('says the line of the levels as the list says it, as its second paragraph, and of each flow that crosses how it moves', () => {
+    const d = storeys()
+    d.shape('kiosk', 'outside', 12000, 0)
+    d.flow('kiosk', 'user')
+    const blocks = partOf(d.doc)
+    expect(paragraphs(blocks)[1]).toBe(threatCheckLines(checkThreatModel(d.doc))[2])
+    expect(paragraphs(blocks)[1]).toMatch(/^Levels of trust, /)
+    const [, flows] = tables(blocks)
+    expect(flows.head).toEqual(['From', 'To', 'It says', 'It crosses', 'Level of trust'])
+    expect(flows.rows.map((row) => [row[0], row[1], row[4]])).toEqual([
+      ['user', 'api', 'falls into more trust'],
+      ['api', 'store', 'falls into more trust'],
+      ['api', 'user', 'climbs out'],
+      ['kiosk', 'user', 'stays on its level'],
+    ])
+  })
+
+  it('says neither of a drawing that shows no levels: one paragraph before the tables and four columns', () => {
+    const blocks = partOf(nested())
+    expect(blocks.findIndex((block) => block.block === 'words')).toBe(1)
+    expect(blocks[2].block).toBe('heading')
+    expect(tables(blocks)[1].head).toEqual(['From', 'To', 'It says', 'It crosses'])
+    const notes = storeys()
+    delete notes.doc.nodes.street
+    expect(paragraphs(partOf(notes.doc)).filter((words) => words.startsWith('Levels'))).toEqual([])
+    expect(tables(partOf(notes.doc))[1].head).toEqual(['From', 'To', 'It says', 'It crosses'])
+  })
+
+  it('has the column for a diagram inside a shape that shows levels, and says "None" of a flow of a diagram that shows none', () => {
+    const doc = nested()
+    doc.nodes.vault.explodesTo = 'inside'
+    doc.diagrams = { inside: { ...contentOf(storeys().doc), id: 'inside', name: 'Inside vault' } }
+    const blocks = partOf(doc)
+    expect(paragraphs(blocks).filter((words) => words.startsWith('Levels'))).toEqual([])
+    const [, flows] = tables(blocks)
+    expect(flows.head.at(-1)).toBe('Level of trust')
+    expect(flows.rows.map((row) => row.at(-1))).toEqual(['None', 'None', 'falls into more trust', 'falls into more trust', 'climbs out'])
+  })
+
+  it('keeps the name of a level words in the Markdown and in the HTML: nothing makes an element, a link or a heading', () => {
+    const d = storeys()
+    const [lineBreak, quote] = [String.fromCodePoint(10), String.fromCodePoint(34)]
+    d.doc.layers[2].name = '<script>alert(1)</script>'
+    d.doc.layers[1].name = `[a](javascript:1)${lineBreak}# Head${quote}`
+    const made = designDocument(d.doc, { made: MADE, sections: [PART] })
+    expect(paragraphs(partOf(d.doc))[1]).toContain('alert(1)')
+    const markdown = documentMarkdown(made)
+    expect(markdown).not.toMatch(/<script|[^\\]\]\(javascript|^#+ Head/m)
+    const html = documentHtml(made)
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+    expect(html).not.toMatch(/<script|href="javascript|<h\d[^>]*>Head/)
   })
 })
 

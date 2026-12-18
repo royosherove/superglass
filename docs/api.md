@@ -630,12 +630,17 @@ what a person may want to look at. It reads no query word: one that is sent chan
   of the kind "Trust boundary" (`threat-trust-boundary`) or "Boundary" (`boundary`), or a "Trust boundary
   line" (`threat-trust-line`); a zone of another kind is not read as one. `boundaries` names each boundary of
   a diagram, the zones first, the outermost first, then the lines: at most 100, and `boundariesUnlisted`
-  counts the rest (it is there only when some are not named). `shapes` counts the shapes
+  counts the rest (it is there only when some are not named). `levels` names the levels of trust of the main
+  diagram, the least trusted first (at most 100; `levelsUnlisted` counts the rest), and is there only when
+  that diagram shows levels: it lies on several layers, each layer that holds a shape holds a trust boundary,
+  and a flow that crosses a boundary ends on another layer than it began on. `shapes` counts the shapes
   that are no boundary, `flows` the connectors between them, `crossing` the flows that cross a boundary.
 - `crossings` has one entry for each flow that crosses a boundary: a connector with one end inside a zone and
   the other outside it, or with its two ends on the two sides of a line, on the layer of the line and within
   its length. The sentence names its two ends, the words on it, the boundaries it leaves, those it enters
-  and the lines it goes across. At most 100 are listed; `read.crossing` counts them all.
+  and the lines it goes across; in a diagram that shows levels of trust it then says `It falls into more
+  trust.` of a flow that ends on a lower layer and `It climbs out.` of one that ends on a higher layer. At
+  most 100 are listed; `read.crossing` counts them all.
 - `rows` is what to look at, `"warning"` (worth fixing) before `"hint"` (an idea): a flow that crosses a
   boundary and does not say how it travels or names a protocol that is not encrypted, a flow that skips a
   level of trust, a data store reached from outside its boundary (a zone: a line has no inside). `flows` and
@@ -1879,7 +1884,8 @@ A step with `say` alone is a caption with nothing moving (`"at"`: the shape it p
 hop with no caption. A step also takes `title` (a short name for lists and slides), `notes` (for whoever
 presents, 2,000 characters at most), `shows` (shapes that come onto the stage with this step, by id or by
 what is written on them, 200 at most: a story can bring a drawing in part by part), `looks` (how shapes look
-from this step on: `[{ "node": "Account A", "label": "A: closed", "style": { "fill": "#8a8f98" } }]`, or
+from this step on:
+`[{ "node": "Account A", "label": "A: closed", "state": "closed", "style": { "fill": "#8a8f98" } }]`, or
 `{ "node": "Account A", "asDrawn": true }`, 200 at most), `lights` (the shapes and connectors that take part in
 this step while the work stays where it is: `[{ "node": "Controller" }, { "connector": "Controller -> Account A" }]`,
 200 at most), `shot` (the camera a
@@ -1890,10 +1896,12 @@ goes red", take the connector that asks for `failed`.
 A shape that a step names under `shows` comes onto the stage at that step and stays to the end; a shape that
 no step names is on the stage throughout; no step takes a shape off.
 
-A shape that a step names under `looks` is drawn in Story with that name or fill colour from that step to the
-end, or until a later step gives it another; `"asDrawn": true` puts it back as the drawing has it. A look says
-a name, a colour or both, and a later step changes only what it says. A name has at least one letter: an empty
-`label` is refused. The drawing itself is not changed: in
+A shape that a step names under `looks` is drawn in Story with that name, state or fill colour from that step
+to the end, or until a later step gives it another; `"asDrawn": true` puts it back as the drawing has it. A
+look says a name, a colour, a state or several of them, and a later step changes only what it says. A name has
+at least one letter: an empty `label` is refused. A state is a short word, as the `state` of a shape, 24
+characters at most: the shape wears its mark from that step on and the card States counts it. The drawing
+itself is not changed: in
 every other view, and in the file, the shape is as it was drawn. Given `steps` whole, or `looks` in `setStep`, a
 step holds the looks it is given and no others: a look that it held and is not given again goes, and the answer
 says how many went.

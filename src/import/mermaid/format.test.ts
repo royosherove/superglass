@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { timesAsked, unitsAsked } from '../../fromFile/testing/asked'
 import type { ImportFormat } from '../format'
 import { mermaid } from './format'
-import { OTHER_KINDS } from './kinds'
+import { OTHER_KINDS, SANKEY_WORDS } from './kinds'
 import { MERMAID_LIMITS } from './limits'
 import { sample } from './testing/sample'
 import { flowchart } from './testing/text'
@@ -76,6 +76,11 @@ describe('the row of Mermaid in the list of import formats', () => {
     const plain = OTHER_KINDS.filter((kind) => !kind.sure).flatMap((kind) => kind.words)
     expect(plain).toEqual(['architecture', 'architecture-beta', 'mindmap', 'block', 'gantt', 'pie'])
     for (const word of plain) expect(told(`${word}\n  title Pets\n`)).toBe(false)
+  })
+
+  it('leaves the header word of a Sankey, which plain text may begin with, to the ending of the name', () => {
+    expect(SANKEY_WORDS).toEqual(['sankey', 'sankey-beta'])
+    for (const word of SANKEY_WORDS) expect(told(`${word}\nOrchard,Press,120\n`)).toBe(false)
   })
 
   it('tells nothing of a head that is cut where the header could still go on', () => {

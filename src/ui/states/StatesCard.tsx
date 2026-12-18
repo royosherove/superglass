@@ -4,7 +4,7 @@ import { FORM_GRID, FORMS, PLATE_RADIUS } from '../../cornerMark/forms'
 import type { FormName } from '../../cornerMark/forms'
 import type { StatesKey } from '../../cornerMark/key'
 import { INK_DARK, INK_LIGHT } from '../../model/colors'
-import { useDoc } from '../../store/docStore'
+import { usePartOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { LEGEND_GAP, LEGEND_LINE } from '../factory/legendContent'
 import { cardRoom, keyWithRoom } from './room'
@@ -18,7 +18,8 @@ import './states.css'
  * The card "States": the key to the marks that the shapes of the stage wear at their bottom left. One row a
  * state: its mark, the word and how many shapes have it (./rows.ts, ./words.ts). It stands at the bottom left
  * of the stage, above the row of the playback bar, only while a shape that the stage draws has a state: a
- * drawing with no state mounts nothing.
+ * drawing with no state mounts nothing. It counts the shapes as the stage draws them: while a story is told, a
+ * shape counts under the state that the steps told so far give it.
  *
  * A row is a button: a press shows only the shapes of that state (./press.ts), a press on another row those
  * of that one, and a press on the row that is on, or Escape, shows everything again. Which row is on is read
@@ -58,16 +59,17 @@ function Mark({ form }: { form: FormName }) {
 
 /**
  * The key of the stage and the word of the row that is on (null: none). The key is the same object for as
- * long as it says the same: a shape that is moved or a run that plays draws nothing here again.
+ * long as it says the same: a shape that is moved, a run that plays or a step of a story that turns no state
+ * draws nothing here again.
  */
 function useStatesOnStage(): { states: StatesKey; on: string | null } {
   const shownNodeIds = useUI((ui) => ui.shownNodeIds)
   const alone = useUI((ui) => (ui.shownBy === 'person' ? ui.shownNodeIds : null))
   const there = useUI((ui) => ui.phaseHolds?.shapes ?? null)
-  const on = useDoc(({ doc }) => rowOn(doc, alone, there)?.word ?? null)
+  const on = usePartOnStage((drawn) => rowOn(drawn, alone, there)?.word ?? null)
   const last = useRef<StatesKey | null>(null)
-  const states = useDoc(({ doc }) => {
-    const next = statesOnStage(doc, on === null ? shownNodeIds : there)
+  const states = usePartOnStage((drawn) => {
+    const next = statesOnStage(drawn, on === null ? shownNodeIds : there)
     if (!last.current || !sameKey(last.current, next)) last.current = next
     return last.current
   })

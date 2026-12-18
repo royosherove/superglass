@@ -15,7 +15,7 @@ export const SHOWS_ADDS =
 
 /** What "looks" does: it changes how a shape is drawn while the story is told, and never the drawing. */
 export const LOOKS_WORN =
-  'A shape that a step names under "looks" is drawn in Story with that name ("label") or fill colour ("style": { "fill": … }) from that step to the end, or until a later step gives it another or puts it back ("asDrawn": true); the drawing itself is not changed.'
+  'A shape that a step names under "looks" is drawn in Story with that name ("label"), state ("state") or fill colour ("style": { "fill": … }) from that step to the end, or until a later step gives it another or puts it back ("asDrawn": true); the drawing itself is not changed.'
 
 /** What "lights" does: which shapes and connectors a step lights in Story beside what the work touches, and nothing of the work. */
 export const LIGHTS_BESIDE =

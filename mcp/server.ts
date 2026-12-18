@@ -128,7 +128,7 @@ const THREAT_ENTRIES_MOST = 40
 /**
  * The most letters that get_threat_model says. Both lists of an ordinary drawing fit whole (80 entries of 250
  * letters and what was read), and a drawing whose names are written out mark by mark, where what was read can
- * take 6,000 letters and one entry 4,400, still shows four entries.
+ * take 7,800 letters with its line of levels of trust and one entry 4,400, still shows an entry of each list.
  */
 const THREAT_LETTERS_MOST = 24_000
 /** The shapes that a picture shows alone, where they stand in the picture of the whole diagram: the field of both picture tools. */

@@ -98,6 +98,8 @@ describe('setScenario and the looks of a step', () => {
       { node: second, style: { fill: '#8A8F98' } },
       { node: first, label: 'Two lines\nand a\ttab', style: { fill: ' #fff ' } },
       { node: second, label: 7 },
+      { node: first, state: 'closed' },
+      { node: second, style: { fill: GREY }, state: ' in review ', label: 'B: late' },
       { node: first, asDrawn: true },
     ]
     const laid = said(doc, { setStep: { step: 'st2', looks: given } }).doc
@@ -107,11 +109,50 @@ describe('setScenario and the looks of a step', () => {
       { node: second, style: { fill: GREY } },
       { node: first, label: 'Two lines\nand a\ttab', style: { fill: '#fff' } },
       { node: second, label: '7' },
+      { node: first, state: 'closed' },
+      { node: second, label: 'B: late', state: 'in review', style: { fill: GREY } },
       { node: first, asDrawn: true },
     ])
+    expect(JSON.stringify(held?.[5])).toBe(`{"node":"${second}","label":"B: late","state":"in review","style":{"fill":"${GREY}"}}`)
     const read = parseDocument(serializeDocument(laid))
     expect(read.warnings).toEqual([])
     expect(steps(read.doc)[1].looks).toEqual(held)
+  })
+
+  it('keeps a state on one line and says what it kept, and counts a look that differs in its state alone as another look', () => {
+    const doc = ticketLine()
+    const [first] = Object.keys(doc.nodes)
+    const tab = String.fromCharCode(9)
+    const applied = applyOps(doc, [{ op: 'setScenario', scenario: NAME, setStep: { step: 'st2', looks: [{ node: first, state: `in${tab}review` }, { node: first, state: `in${tab}review` }] } }])
+    expect(steps(applied.doc)[1].looks).toEqual([{ node: first, state: 'in review' }, { node: first, state: 'in review' }])
+    expect(applied.warnings.filter((line) => line.includes('.state'))).toEqual([
+      'ops[0] (setScenario): "setStep.looks[0].state" is kept as "in review": a state is one line of text, so a line break or a tab in it becomes a blank and a control character is taken out.',
+      'ops[0] (setScenario): "setStep.looks[1].state" is kept as "in review": a state is one line of text, so a line break or a tab in it becomes a blank and a control character is taken out.',
+    ])
+    // The same look again is no other look; the same shape and name with another state is.
+    const before = said(doc, { setStep: { step: 'st2', looks: [{ node: first, label: 'A', state: 'open' }] } }).doc
+    expect(said(before, { setStep: { step: 'st2', looks: [{ node: first, label: 'A', state: 'open' }] } }).say).not.toContain('went')
+    expect(said(before, { setStep: { step: 'st2', looks: [{ node: first, label: 'A', state: 'closed' }] } }).say).toContain(`1 look of a shape that the step held went: ${AGAIN}`)
+    expect(said(before, { setStep: { step: 'st2', looks: [{ node: first, label: 'A' }] } }).say).toContain(`1 look of a shape that the step held went: ${AGAIN}`)
+  })
+
+  it('null takes the state off a look at every door that sets one, as it takes the state off a shape: the look says nothing of the state', () => {
+    const doc = ticketLine()
+    const [node] = Object.keys(doc.nodes)
+    const looks = [{ node, label: 'A', state: null }, { node, state: null, style: { fill: GREY } }]
+    const kept: StepLook[] = [{ node, label: 'A' }, { node, style: { fill: GREY } }]
+    expect(steps(said(doc, { steps: [{ say: 'The ticket is picked up.', looks }] }).doc)[0].looks).toEqual(kept)
+    expect(steps(said(doc, { addStep: { say: 'Done.', looks } }).doc).at(-1)?.looks).toEqual(kept)
+    expect(steps(said(doc, { setStep: { step: 'st2', looks } }).doc)[1].looks).toEqual(kept)
+    const another = applyOps(doc, [{ op: 'setScenario', scenario: 'Another story', steps: [{ say: 'One.', looks }] }]).doc
+    expect(another.factory?.scenarios.find((scenario) => scenario.name === 'Another story')?.steps?.[0].looks).toEqual(kept)
+    // A state that the step held goes, and nothing is said of a state that was kept as another text.
+    const held = said(doc, { setStep: { step: 'st2', looks: [{ node, label: 'A', state: 'open' }] } }).doc
+    const off = applyOps(held, [{ op: 'setScenario', scenario: NAME, setStep: { step: 'st2', looks: [{ node, label: 'A', state: null }] } }])
+    expect(steps(off.doc)[1].looks).toEqual([{ node, label: 'A' }])
+    expect(off.warnings.filter((line) => line.includes('.state'))).toEqual([])
+    const shape = applyOps(applyOps(doc, [{ op: 'updateShape', shape: node, state: 'open' }]).doc, [{ op: 'updateShape', shape: node, state: null }]).doc.nodes[node]
+    expect(Object.hasOwn(shape, 'state')).toBe(false)
   })
 
   it('keeps two looks of one shape in one step in their order; an empty list and null lay none', () => {
@@ -185,7 +226,7 @@ describe('setScenario and the looks of a step', () => {
   it('refuses and never mends, each in one sentence that names its field and says what to send', () => {
     const doc = ticketLine()
     const [node] = Object.keys(doc.nodes)
-    const SAYS = 'a name ("label"), a fill colour ("style": { "fill": "#8a8f98" }) or both, or "asDrawn": true alone'
+    const SAYS = 'a name ("label"), a state ("state": "closed"), a fill colour ("style": { "fill": "#8a8f98" }) or several of them, or "asDrawn": true alone'
     const refused = (looks: unknown): string => refusal(doc, { setStep: { step: 'st3', looks } }).replace('ops[0] (setScenario): ', '')
     expect(refused('grey')).toBe('"setStep.looks" must be a list of looks, like [{ "node": "Account A", "label": "A: closed", "style": { "fill": "#8a8f98" } }], not "grey".')
     expect(refused(Array.from({ length: 201 }, () => ({ node, label: 'A' })))).toBe('"setStep.looks" holds 201 looks; a step takes 200 at most.')
@@ -198,13 +239,18 @@ describe('setScenario and the looks of a step', () => {
     expect(refused([{ node, style: { fill: 'crimson' } }])).toContain('"setStep.looks[0].style.fill" must be a colour like "#3d6dff"')
     expect(refused([{ node, style: 'grey' }])).toBe('"setStep.looks[0].style" must be an object, not "grey".')
     for (const drawn of [false, 1, 'yes', null]) {
-      expect(refused([{ node, asDrawn: drawn }])).toBe(`"setStep.looks[0].asDrawn" must be true (the shape is drawn as the drawing has it again from this step on), not ${JSON.stringify(drawn)}. Leave it out of a look that says a name or a colour.`)
+      expect(refused([{ node, asDrawn: drawn }])).toBe(`"setStep.looks[0].asDrawn" must be true (the shape is drawn as the drawing has it again from this step on), not ${JSON.stringify(drawn)}. Leave it out of a look that says a name, a state or a colour.`)
     }
-    for (const beside of [{ label: 'A' }, { style: { fill: GREY } }, { style: {} }]) {
-      expect(refused([{ node, asDrawn: true, ...beside }])).toBe('"setStep.looks[0]" says "asDrawn" and a name or a colour: "asDrawn": true stands alone. Send one or the other.')
+    for (const beside of [{ label: 'A' }, { style: { fill: GREY } }, { style: {} }, { state: 'closed' }]) {
+      expect(refused([{ node, asDrawn: true, ...beside }])).toBe('"setStep.looks[0]" says "asDrawn" and a name, a state or a colour: "asDrawn": true stands alone. Send one or the other.')
     }
+    expect(refused([{ node, state: null }])).toBe('"setStep.looks[0]" says nothing: "state": null takes the state off this look, and the look says nothing else. Leave the look out of the list, or send "asDrawn": true alone to show the shape as drawn again from this step on.')
+    expect(refused([{ node, state: null, asDrawn: true }])).toBe('"setStep.looks[0]" says "asDrawn" and a name, a state or a colour: "asDrawn": true stands alone. Send one or the other.')
+    for (const [state, shown] of [[7, '7'], [true, 'true'], [['closed'], 'a list']] as const) expect(refused([{ node, state }])).toBe(`"setStep.looks[0].state" must be text, not ${shown}.`)
+    for (const state of ['', ' ', String.fromCodePoint(0x200b)]) expect(refused([{ node, label: 'A', state }])).toBe('"setStep.looks[0].state" must not be empty: give a short word such as "planned", or leave "state" out to keep the state that the shape has.')
+    expect(refused([{ node, state: 's'.repeat(25) }])).toBe('"setStep.looks[0].state" is too long (25 characters; the limit is 24).')
     for (const nothing of [{ node }, { node, style: {} }, { node, label: null }]) expect(refused([nothing])).toBe(`"setStep.looks[0]" says nothing: give ${SAYS}.`)
-    expect(refused([{ node, label: 'A', position: { x: 1, z: 1 } }])).toContain('unknown field "setStep.looks[0].position". Fields here: "node", "diagram", "label", "style", "asDrawn".')
+    expect(refused([{ node, label: 'A', position: { x: 1, z: 1 } }])).toContain('unknown field "setStep.looks[0].position". Fields here: "node", "diagram", "label", "state", "style", "asDrawn".')
     expect(refused([{ node, style: { fill: GREY, stroke: GREY } }])).toContain('unknown field "setStep.looks[0].style.stroke". Fields here: "fill".')
     expect(refusal(doc, { steps: [{ say: 'One.' }, { say: 'Two.', looks: [{ node }] }] })).toContain('"steps[1].looks[0]" says nothing')
     expect(refusal(doc, { addStep: { say: 'Done.', looks: [{ node }] } })).toContain('"addStep.looks[0]" says nothing')

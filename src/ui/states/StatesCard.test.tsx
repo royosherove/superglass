@@ -7,10 +7,13 @@ import { applyOps } from '../../api/ops'
 import { createDocument } from '../../model/defaults'
 import { INK_DARK, INK_LIGHT } from '../../model/colors'
 import type { ArchDocument } from '../../model/types'
+import { NOTHING_WORN } from '../../factory/story/looksAt'
 import { useDoc } from '../../store/docStore'
+import { wearOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { StatesCard } from './StatesCard'
 import { drawing, handed, HOSTILE, idOf, oneLineOnly } from './testkit'
+import { showingOnlySaid } from './words'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -40,6 +43,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   host.remove()
+  wearOnStage(NOTHING_WORN)
   useUI.setState({ shownNodeIds: null, shownBy: null, phaseHolds: null, toasts: [] })
 })
 
@@ -165,6 +169,31 @@ describe('the card States of the stage', () => {
     show(applyOps(doc, [{ op: 'updateShape', shape: 'Shape 1', state: 'tested' }]).doc)
     expect(draws).toBe(drawn + 1)
     expect(rows()).toEqual(['built, 1 shape', 'tested, 1 shape'])
+  })
+
+  it('counts the states that the stage wears while a story is told: drawn again when a step turns a state that it counts, and not when a beat turns none', () => {
+    const doc = drawing(['planned', 'built', undefined])
+    const [first, third] = [idOf(doc, 'Shape 1'), idOf(doc, 'Shape 3')]
+    show(doc)
+    const drawn = draws
+    act(() => wearOnStage(new Map([[first, { state: 'built' }], [third, { state: 'closed' }]])))
+    expect(rows()).toEqual(['built, 2 shapes', 'closed, 1 shape'])
+    expect(draws).toBe(drawn + 1)
+    // The next beat says the same in objects of its own, and the one after turns a name alone.
+    act(() => wearOnStage(new Map([[first, { state: 'built' }], [third, { state: 'closed' }]])))
+    act(() => wearOnStage(new Map([[first, { state: 'built', label: 'Renamed' }], [third, { state: 'closed' }]])))
+    expect(draws).toBe(drawn + 1)
+    // A press shows the shape that wears the state now, and the row is on.
+    press(1)
+    expect(useUI.getState().shownNodeIds).toEqual([third])
+    expect(pressed()).toEqual(['false', 'true'])
+    expect(useUI.getState().toasts.at(-1)?.message).toBe(showingOnlySaid('closed', { shown: 1, total: 3 }))
+    press(1)
+    expect(useUI.getState().shownNodeIds).toBeNull()
+    // The step that puts the shapes back: the card says the drawing again.
+    act(() => wearOnStage(NOTHING_WORN))
+    expect(rows()).toEqual(['planned, 1 shape', 'built, 1 shape'])
+    expect(useDoc.getState().doc).toBe(doc)
   })
 
   it('shows a word of a stranger as one line', () => {

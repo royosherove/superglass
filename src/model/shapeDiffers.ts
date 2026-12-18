@@ -1,3 +1,4 @@
+import { isState } from './shapeState'
 import type { ID, KindChoice, LaterShape, NodeItem, NodeRef, NodeStyle, ShapeKind, Size3, StepLook, Vec2 } from './types'
 
 /** The three colours of a shape that may differ. */
@@ -5,31 +6,32 @@ export const DIFFER_COLOURS = ['fill', 'stroke', 'textColor'] as const satisfies
 export type DifferColour = (typeof DIFFER_COLOURS)[number]
 
 /**
- * WHAT OF A SHAPE MAY DIFFER, by the shape's own keys: its place, its name, its size (each measure alone or
- * together) and its three colours (each alone or together). What is not said is what the shape has.
+ * WHAT OF A SHAPE MAY DIFFER, by the shape's own keys: its place, its name, its state, its size (each measure
+ * alone or together) and its three colours (each alone or together). What is not said is what the shape has.
  */
 export interface ShapeDiffers {
   position?: Vec2
   label?: string
+  state?: string
   size?: Partial<Size3>
   style?: Partial<Pick<NodeStyle, DifferColour>>
 }
 
-/** Each thing that may differ, by one word: the place, the name, the size and each colour. */
-export const DIFFER_THINGS = ['position', 'label', 'size', ...DIFFER_COLOURS] as const
+/** Each thing that may differ, by one word: the place, the name, the state, the size and each colour. */
+export const DIFFER_THINGS = ['position', 'label', 'state', 'size', ...DIFFER_COLOURS] as const
 export type DifferThing = (typeof DIFFER_THINGS)[number]
 
 /** What an entry of a shape's `later` may say beside its phase and its change of shape. */
 export const LATER_LETS_IN: readonly DifferThing[] = ['position']
 
-/** What a look of a story step says of its shape: the name and the fill colour. */
-export const LOOK_LETS_IN: readonly DifferThing[] = ['label', 'fill']
+/** What a look of a story step says of its shape: the name, the state and the fill colour. */
+export const LOOK_LETS_IN: readonly DifferThing[] = ['label', 'state', 'fill']
 
 /** A name that a look cannot say: one with no letter in it. Whoever reads, takes or writes a look asks here. */
 export const emptyName = (name: string): boolean => name.trim() === ''
 
 /** The key of a shape under which each thing is written. */
-const KEY_OF: Record<DifferThing, keyof ShapeDiffers> = { position: 'position', label: 'label', size: 'size', fill: 'style', stroke: 'style', textColor: 'style' }
+const KEY_OF: Record<DifferThing, keyof ShapeDiffers> = { position: 'position', label: 'label', state: 'state', size: 'size', fill: 'style', stroke: 'style', textColor: 'style' }
 
 /** Every key that an entry of a shape's `later` may have. */
 export const LATER_KEYS: readonly string[] = ['from', 'concept', 'kind', ...new Set(LATER_LETS_IN.map((thing) => KEY_OF[thing]))]
@@ -65,8 +67,9 @@ const saysNothing = (said: object): boolean => Object.keys(said).length === 0
 /**
  * THE ONE READER of what differs, from whatever is written or held: of `things`, each that is said and that
  * `as` takes, by the shape's own keys in one order, and each that is said and is no such value. A place stands
- * only whole, an x and a z; of a size and of the colours each stands alone. Total: it reads own keys alone and
- * hands back new objects.
+ * only whole, an x and a z; of a size and of the colours each stands alone. A state has one reader whoever
+ * asks: it stands where a shape keeps it as it is written (`isState`). Total: it reads own keys alone and hands
+ * back new objects.
  */
 export function readDiffers(written: unknown, things: readonly DifferThing[], as: DifferFields): { differs: ShapeDiffers; fell: DifferThing[] } {
   const differs: ShapeDiffers = {}
@@ -85,6 +88,12 @@ export function readDiffers(written: unknown, things: readonly DifferThing[], as
     const read = as.label(label)
     if (read !== undefined) differs.label = read
     else fell.push('label')
+  }
+
+  const state = said('state')
+  if (state !== undefined) {
+    if (isState(state)) differs.state = state
+    else fell.push('state')
   }
 
   const size = said('size')
@@ -119,6 +128,7 @@ export interface DiffersGiven {
   /** One of the two numbers of a place, or both. */
   position?: Partial<Vec2> | null
   label?: string | null
+  state?: string | null
   size?: Partial<Size3> | null
   style?: { [Colour in DifferColour]?: string | null } | null
 }
@@ -130,7 +140,7 @@ export interface DiffersGiven {
  */
 export function differsGiven(given: DiffersGiven, things: readonly DifferThing[], drawn: Pick<NodeItem, 'position'>): { differs: ShapeDiffers; takenBack: DifferThing[] } {
   const { position, style } = given
-  const isNull = (thing: DifferThing): boolean => (thing === 'position' || thing === 'label' || thing === 'size' ? given[thing] === null : style === null || style?.[thing] === null)
+  const isNull = (thing: DifferThing): boolean => (thing === 'position' || thing === 'label' || thing === 'state' || thing === 'size' ? given[thing] === null : style === null || style?.[thing] === null)
   const place = position && (position.x !== undefined || position.z !== undefined) ? { x: position.x ?? drawn.position.x, z: position.z ?? drawn.position.z } : undefined
   return { differs: readDiffers({ ...given, position: place }, things, HELD).differs, takenBack: things.filter(isNull) }
 }
@@ -162,13 +172,17 @@ function withoutSame<Part extends object>(said: Partial<Part> | undefined, has: 
 export function differing(shape: Differing, said: ShapeDiffers): { differs: ShapeDiffers; went: number } {
   const { differs, fell } = readDiffers(said, DIFFER_THINGS, HELD)
   let went = fell.length
-  const { position, label, size, style } = differs
+  const { position, label, state, size, style } = differs
   if (position && position.x === shape.position.x && position.z === shape.position.z) {
     delete differs.position
     went++
   }
   if (label !== undefined && label === shape.label) {
     delete differs.label
+    went++
+  }
+  if (state !== undefined && state === shape.state) {
+    delete differs.state
     went++
   }
   went += withoutSame(size, shape.size) + withoutSame(style, shape.style)
@@ -221,6 +235,7 @@ export function lostToFirst(first: LaterShape, second: LaterShape): LaterShape |
   const lost: ShapeDiffers = {}
   if (stands.position && said.position) lost.position = said.position
   if (stands.label !== undefined && said.label !== undefined) lost.label = said.label
+  if (stands.state !== undefined && said.state !== undefined) lost.state = said.state
   const [size, style] = [saidByBoth(said.size, stands.size), saidByBoth(said.style, stands.style)]
   if (size) lost.size = size
   if (style) lost.style = style
@@ -266,7 +281,7 @@ export function laterWritten(held: unknown): LaterShape | undefined {
 /**
  * A look of a story step as a file holds it: the shape that it names, then what a look lets in or `asDrawn`,
  * each only as a value that a file can hold, by its keys in one order and by nothing else that is held there.
- * Undefined where it names no shape, says nothing, or says `asDrawn` beside a name or a colour.
+ * Undefined where it names no shape, says nothing, or says `asDrawn` beside a name, a state or a colour.
  */
 export function lookWritten(held: unknown): StepLook | undefined {
   const [node, diagram] = [own(held, 'node'), own(held, 'diagram')]

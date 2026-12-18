@@ -1,8 +1,8 @@
-import { KIND_OF_WORD } from './kinds'
+import { KIND_OF_WORD, SANKEY_WORDS } from './kinds'
 import { endsLine, isBlank, lineEndFrom, pastBlanks, pastSpace } from './signs'
 
-/** What the first statement of a Mermaid text says that it is: a flowchart, with where its statements begin, or another kind by its key. */
-export type Header = { kind: 'flowchart'; direction: Direction | ''; body: number } | { kind: 'other'; key: string; sure: boolean }
+/** What the first statement of a Mermaid text says that it is: a flowchart, with where its statements begin, a Sankey, or another kind by its key. */
+export type Header = { kind: 'flowchart'; direction: Direction | ''; body: number } | { kind: 'sankey' } | { kind: 'other'; key: string; sure: boolean }
 
 const DIRECTIONS = ['TB', 'TD', 'BT', 'RL', 'LR'] as const
 export type Direction = (typeof DIRECTIONS)[number]
@@ -59,6 +59,7 @@ export function headerOf(text: string, whole: boolean): Header | null {
   if (at >= text.length && !whole) return null
   const other = KIND_OF_WORD.get(word)
   if (other) return endsWord(text[at]) ? { kind: 'other', key: other.key, sure: other.sure } : null
+  if (SANKEY_WORDS.includes(word)) return endsWord(text[at]) ? { kind: 'sankey' } : null
   if (!FLOWCHARTS.has(word)) return null
   at = pastBlanks(text, at)
   const direction = DIRECTIONS.find((one) => text.startsWith(one, at) && (endsWord(text[at + one.length]) || text[at + one.length] === ';')) ?? ''
@@ -69,8 +70,8 @@ export function headerOf(text: string, whole: boolean): Header | null {
   return { kind: 'flowchart', direction, body: Math.min(text.length, at + 1) }
 }
 
-/** Whether the first bytes of a file, as text, are a Mermaid file for sure. */
+/** Whether the first bytes of a file, as text, are a Mermaid file for sure. A Sankey never is: plain text may begin with its word. */
 export function tellsMermaid(text: string, whole: boolean): boolean {
   const header = headerOf(text, whole)
-  return header !== null && (header.kind === 'flowchart' || header.sure)
+  return header !== null && (header.kind === 'flowchart' || (header.kind === 'other' && header.sure))
 }

@@ -42,3 +42,18 @@ export function made(layers: readonly ID[] = ['ground']): Made {
     },
   }
 }
+
+/** Three layers, named from the lowest up, with a trust boundary and one shape in it on each, a flow down from each to the next and one back up. */
+export function storeys(): Made {
+  const d = made(['data', 'services', 'outside'])
+  d.zone('vault', 'data', [0, 0, 1000, 1000])
+  d.shape('store', 'data', 0, 0)
+  d.zone('cloud', 'services', [4000, 0, 1000, 1000])
+  d.shape('api', 'services', 4000, 0)
+  d.zone('street', 'outside', [8000, 0, 1000, 1000])
+  d.shape('user', 'outside', 8000, 0)
+  d.flow('user', 'api')
+  d.flow('api', 'store')
+  d.flow('api', 'user')
+  return d
+}

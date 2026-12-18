@@ -6440,12 +6440,15 @@ function readNodeRef(c: Context, value: unknown, field: string, where: Places, i
 }
 
 /** What a look of a step holds, in the words of a refusal. */
-const LOOK_SAYS = 'a name ("label"), a fill colour ("style": { "fill": "#8a8f98" }) or both, or "asDrawn": true alone'
+const LOOK_SAYS = 'a name ("label"), a state ("state": "closed"), a fill colour ("style": { "fill": "#8a8f98" }) or several of them, or "asDrawn": true alone'
 
 /**
- * One look of a step, as a file holds it: the shape that it is of, then its name, its fill colour or both, or
- * "asDrawn" alone. The name and the fill are read as a shape's own are, and nothing is mended: a name that the
- * cleaning of a label would change is refused, so that the drawing holds at once what its file keeps.
+ * One look of a step, as a file holds it: the shape that it is of, then its name, its state, its fill colour or
+ * several of them, or "asDrawn" alone. The name and the fill are read as a shape's own are, and nothing is
+ * mended: a name that the cleaning of a label would change is refused, so that the drawing holds at once what
+ * its file keeps. The state is read as the state of a shape is (`readState`): kept on one line, and said where
+ * it is kept as another text than the one sent. Null takes the state off the look: the look then says nothing
+ * of the state.
  */
 function readLook(c: Context, written: unknown, field: string, where: Places, inside: Inside): StepLook {
   if (!isRecord(written)) return c.fail(`"${field}" must be a look: an object that names its shape under "node" and says ${LOOK_SAYS}, not ${show(written)}.`)
@@ -6455,14 +6458,17 @@ function readLook(c: Context, written: unknown, field: string, where: Places, in
   const label = f.text('label', { max: LABEL_MAX })
   if (label !== undefined && cleanText(label, 'label') !== label) c.fail(`"${field}.label" holds a character that a name does not keep (a control character, or a line end that is not a line feed). Send the name without it.`)
   if (label !== undefined && emptyName(label)) c.fail(`"${field}.label" is empty: a look says a name of at least one letter, or no name. Leave "label" out to keep the name that the shape has.`)
+  const noState = f.isNull('state')
+  const state = readState(c, f, 'leave "state" out to keep the state that the shape has')
   const style = f.object('style')
   const fill = style?.color('fill', { names: PALETTE })
   style?.finish()
   const drawn = f.wrote('asDrawn')
   f.finish()
-  if (drawn && written.asDrawn !== true) c.fail(`"${field}.asDrawn" must be true (the shape is drawn as the drawing has it again from this step on), not ${show(written.asDrawn)}. Leave it out of a look that says a name or a colour.`)
-  if (drawn && (f.wrote('label') || f.wrote('style'))) c.fail(`"${field}" says "asDrawn" and a name or a colour: "asDrawn": true stands alone. Send one or the other.`)
-  const look = lookWritten({ ...ref, ...(label === undefined ? {} : { label }), ...(fill === undefined ? {} : { style: { fill } }), ...(drawn ? { asDrawn: true } : {}) })
+  if (drawn && written.asDrawn !== true) c.fail(`"${field}.asDrawn" must be true (the shape is drawn as the drawing has it again from this step on), not ${show(written.asDrawn)}. Leave it out of a look that says a name, a state or a colour.`)
+  if (drawn && (f.wrote('label') || f.wrote('state') || f.wrote('style'))) c.fail(`"${field}" says "asDrawn" and a name, a state or a colour: "asDrawn": true stands alone. Send one or the other.`)
+  const look = lookWritten({ ...ref, ...(label === undefined ? {} : { label }), ...(state === undefined ? {} : { state }), ...(fill === undefined ? {} : { style: { fill } }), ...(drawn ? { asDrawn: true } : {}) })
+  if (look === undefined && noState) c.fail(`"${field}" says nothing: "state": null takes the state off this look, and the look says nothing else. Leave the look out of the list, or send "asDrawn": true alone to show the shape as drawn again from this step on.`)
   return look ?? c.fail(`"${field}" says nothing: give ${LOOK_SAYS}.`)
 }
 

@@ -315,47 +315,62 @@ function optionOnGizmo(nodeIds: readonly ID[]) {
   }
 }
 
+/** Where what began at `start` stands after the step `by`: with no step at all where it began, to the last digit. */
+function steppedFrom(start: Vec2, by: Vec2 | null): Vec2 {
+  return by ? { x: tidy(start.x + by.x), z: tidy(start.z + by.z) } : { ...start }
+}
+
 /**
  * Puts every mover at its start plus `delta`: one step of a drag of shapes, whose routes move along where both
  * their shapes do. With `carry` off, zone contents go back to where they started. Bend points that stand where
  * the step puts them are left as they are, so that a step that moves nothing leaves the document the one it was.
+ * With no `delta` nothing has moved: the pointer is back where the handle was pressed.
  */
-function applyPlanMove(movers: PlanMovers, delta: Vec2, carry: boolean): void {
+function applyPlanMove(movers: PlanMovers, delta: Vec2 | null, carry: boolean): void {
   // A move from the phase in hand on writes into the drawing of that phase, which is read there.
   const standing = movers.fromPhaseOn ? null : useDoc.getState().doc.edges
+  /** The step of what stays behind while the rest moves. */
+  const stays = delta && { x: 0, z: 0 }
   shapesMoved.step((d) => {
-    const place = (starts: Map<ID, Vec2>, by: Vec2) => {
+    const place = (starts: Map<ID, Vec2>, by: Vec2 | null) => {
       for (const [id, start] of starts) {
         const node = d.nodes[id]
         if (!node) continue
-        node.position.x = tidy(start.x + by.x)
-        node.position.z = tidy(start.z + by.z)
+        const { x, z } = steppedFrom(start, by)
+        node.position.x = x
+        node.position.z = z
       }
     }
     place(movers.base, delta)
-    place(movers.passengers, carry ? delta : { x: 0, z: 0 })
+    place(movers.passengers, carry ? delta : stays)
     for (const [id, start] of movers.bends) {
       const edge = d.edges[id]
       if (!edge) continue
       // With a zone's contents left behind, only connectors between two of the shapes that do move take their bends.
       const together = carry || (movers.base.has(edge.source.nodeId) && movers.base.has(edge.target.nodeId))
-      const by = together ? delta : { x: 0, z: 0 }
-      const bends = start.map((w) => ({ x: tidy(w.x + by.x), z: tidy(w.z + by.z) }))
+      const bends = start.map((w) => steppedFrom(w, together ? delta : stays))
       if (!sameWaypoints(standing?.[id]?.waypoints ?? edge.waypoints, bends)) edge.waypoints = bends
     }
   }, movers.fromPhaseOn)
 }
 
+/** The pointer is back where the handle was pressed (`DragInput.back`): no snap is asked, and nothing has moved. */
+function standAsBegun(option: ReturnType<typeof optionOnGizmo>, input: DragInput): void {
+  const movers = option.movers(input.alt)
+  if (movers) applyPlanMove(movers, null, option.carry(input.alt))
+}
+
 /**
  * The release of a move by an arrow or by the square. A bend point beside a shape that moved alone is given back
  * where the line would loop, as after a drag of the shape: asked of the routes once the drag has ended. A move
- * from the phase in hand on then leaves the file as a file is read (`settleDragged`). A drag whose copies all
- * stand on their originals is cancelled instead: nothing is given back, said or settled.
+ * from the phase in hand on then leaves the file as a file is read (`settleDragged`). A drag that is let go
+ * back where the handle was pressed, or whose copies all stand on their originals, is cancelled instead:
+ * nothing is given back, said or settled.
  */
 function releasePlanMove(option: ReturnType<typeof optionOnGizmo>, input: DragInput): DragOutcome {
   shapesMoved.end()
   const movers = option.movers(false)
-  if (movers && option.copied() && copiesOnOriginals(movers.base, movers.fromPhaseOn)) return 'cancel'
+  if (input.back || (movers && option.copied() && copiesOnOriginals(movers.base, movers.fromPhaseOn))) return 'cancel'
   const outcome = releaseBesideMoved(movers, option.carry(input.alt))
   if (movers) settleDragged(movers.fromPhaseOn, movers.base)
   return outcome
@@ -380,6 +395,7 @@ export function startAxisMove(
     gesture: 'move',
     cursor,
     update: (input) => {
+      if (input.back) return standAsBegun(option, input)
       const ray = rayAt(input.clientX, input.clientY)
       const along = ray ? closestOnAxis(ray, origin, direction) : null
       if (along === null) return
@@ -405,6 +421,7 @@ export function startPlaneMove(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID
     gesture: 'move',
     cursor: 'move',
     update: (input) => {
+      if (input.back) return standAsBegun(option, input)
       const p = planePoint(input.clientX, input.clientY, origin.y)
       if (!p || Math.hypot(p.x - down.x, p.z - down.z) > MAX_REACH) return
       const movers = option.movers(input.alt)

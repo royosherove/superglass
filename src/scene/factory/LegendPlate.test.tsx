@@ -34,9 +34,11 @@ vi.mock('../../factory', async () => {
 })
 
 import { useRun } from '../../factory'
+import { NOTHING_WORN } from '../../factory/story/looksAt'
 import { createDocument } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { wearOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { drawing, idOf } from '../../ui/states/testkit'
 import { invalidate } from '../bridge'
@@ -575,6 +577,18 @@ describe('the legend\'s plate with what work waits for', () => {
       act(() => useDoc.getState().setDocument({ ...doc, layers: doc.layers.map((layer) => ({ ...layer, visible: false })) }))
       expect(await paintedAnew()).toEqual([])
       expect(state().scene.children).toEqual([])
+    })
+
+    it('counts the state that a step of a story gives a shape, as the stage draws it, and the states of the drawing again once nothing is worn', async () => {
+      act(() => useUI.getState().setAppMode('basic'))
+      const doc = stated()
+      await mount(doc, <PicturePlate />)
+      act(() => wearOnStage(new Map([[idOf(doc, 'Shape 3'), { state: 'closed' }]])))
+      expect(await paintedAnew()).toEqual([...KEY, 'closed', '1'])
+      act(() => wearOnStage(new Map([[idOf(doc, 'Shape 1'), { state: 'built' }]])))
+      expect(await paintedAnew()).toEqual(['States', 'planned', '1', 'built', '2'])
+      act(() => wearOnStage(NOTHING_WORN))
+      expect(await paintedAnew()).toEqual(KEY)
     })
 
     it('goes where the plate goes: to the top right in a slide of a story, and into no corner of a film of a movie', async () => {

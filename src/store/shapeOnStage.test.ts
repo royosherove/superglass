@@ -251,6 +251,31 @@ describe('a shape that wears a look of a story step, as the stage draws it', () 
     act(() => root.unmount())
   })
 
+  it('a beat that turns the state of a shape alone tells its hearers, the same state again tells nobody, and a state that the shape has is the shape of the file itself', () => {
+    let drawn = 0
+    const Shape = () => {
+      useShapeOnStage(REVIEW)
+      drawn++
+      return null
+    }
+    const stated = (state: string): ReadonlyMap<ID, ShapeDiffers> => new Map([[REVIEW, { state }]])
+    const root = createRoot(document.body.appendChild(document.createElement('div')))
+    act(() => root.render(createElement(Shape)))
+    act(() => wearOnStage(stated('open')))
+    expect(drawn).toBe(2)
+    expect(shapeOnStage(doc(), review())).toEqual({ ...review(), state: 'open' })
+    act(() => wearOnStage(stated('open')))
+    expect(drawn).toBe(2)
+    act(() => wearOnStage(stated('closed')))
+    expect(drawn).toBe(3)
+    expect(shapeOnStage(doc(), review()).state).toBe('closed')
+    expect(review().state).toBeUndefined()
+    act(() => root.unmount())
+    useDoc.getState().setDocument({ ...doc(), nodes: { ...doc().nodes, [REVIEW]: { ...review(), state: 'closed' } } })
+    expect(shapeOnStage(doc(), review())).toBe(review())
+    expect(withShapesOnStage(doc())).toBe(doc())
+  })
+
   it('passes over a look of a shape that the drawing does not hold', () => {
     wearOnStage(new Map([['no_such_shape', { label: 'Nobody' }]]))
     expect(withShapesOnStage(doc())).toBe(doc())

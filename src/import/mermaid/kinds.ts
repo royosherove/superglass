@@ -27,5 +27,8 @@ export const OTHER_KINDS: readonly OtherKind[] = [
   { key: 'pie', words: ['pie'], phrase: 'a Mermaid pie chart', yet: false, sure: false },
 ]
 
+/** The header words of a Mermaid Sankey, which opens: the same words that the reader of Sankey tables takes as its heading. */
+export const SANKEY_WORDS: readonly string[] = ['sankey', 'sankey-beta']
+
 /** The kind that a header word begins, where it begins one. */
 export const KIND_OF_WORD: ReadonlyMap<string, OtherKind> = new Map(OTHER_KINDS.flatMap((kind) => kind.words.map((word) => [word, kind] as const)))

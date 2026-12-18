@@ -171,16 +171,17 @@ interface LeftByHand {
  * - Every other bar that moved stands where it was put: the record says how far that is from its laid place.
  *
  * A height by hand stays as it is said. Undefined where no bar moved and where the drawing under the hand no
- * longer holds the Sankey or one of its bars.
+ * longer holds the Sankey or one of its bars. With `byHand` only those shapes count as moved by the hand: a
+ * bar that stands elsewhere and is none of them is left to the layout.
  */
-function leftByHand(start: Diagram, held: Diagram, laid: SankeyLaid, reach: Reach): LeftByHand | undefined {
+function leftByHand(start: Diagram, held: Diagram, laid: SankeyLaid, reach: Reach, byHand?: ReadonlySet<ID>): LeftByHand | undefined {
   const { sankey } = laid
   const bars: NodeItem[] = []
   for (const { id } of laid.bars) {
     if (!Object.hasOwn(held.nodes, id)) return undefined
     bars.push(held.nodes[id])
   }
-  const moved = bars.filter((bar) => differs(bar.position, start.nodes[bar.id].position))
+  const moved = bars.filter((bar) => byHand?.has(bar.id) !== false && differs(bar.position, start.nodes[bar.id].position))
   if (moved.length === 0) return undefined
   const ids = moved.map((bar) => bar.id)
   const step = oneStep(start, bars)
@@ -261,15 +262,17 @@ function followedAsSet(start: SankeyLaid, now: SankeyLaid | undefined, moved: re
  * Where a bar cannot be kept where it was put (a place past the bound, one that the layout does not follow,
  * one that ends the place by hand of another bar), the record says what it said at the start, and with
  * `release` the bars that the hand moved stand where they stood. `held` itself where nothing differs.
+ * `byHand` names the shapes that the hand moved, where other steps moved shapes between `start` and `held` too;
+ * without it every shape that stands elsewhere was moved by the hand.
  */
-function withLeftByHand<T extends Diagram>(start: Diagram, held: T, reach: Reach, release: boolean): T {
+function withLeftByHand<T extends Diagram>(start: Diagram, held: T, reach: Reach, release: boolean, byHand?: ReadonlySet<ID>): T {
   if (start.nodes === held.nodes) return held
   const began = atStart(start)
   const asked = began.own
   const inHand = new Map<ID, SankeyLaid>()
   for (const [id, bar] of Object.entries(held.nodes)) {
     const stood = Object.hasOwn(start.nodes, id) ? start.nodes[id] : undefined
-    if (!stood || stood === bar || !differs(stood.position, bar.position)) continue
+    if (!stood || stood === bar || byHand?.has(id) === false || !differs(stood.position, bar.position)) continue
     const laid = sankeyLaid(asked, id)
     if (laid) inHand.set(laid.sankey.id, laid)
   }
@@ -280,7 +283,7 @@ function withLeftByHand<T extends Diagram>(start: Diagram, held: T, reach: Reach
   const lefts: Left[] = []
   for (const laid of inHand.values()) {
     const stands = under.sankeyOf(laid.sankey.id)
-    const left = stands && leftByHand(start, held, laid, reach)
+    const left = stands && leftByHand(start, held, laid, reach, byHand)
     if (stands && left) lefts.push({ ...left, laid, stands })
   }
   /** `held` with a record for each Sankey in hand, where the record under the hand does not say the same. */
@@ -315,16 +318,17 @@ function withLeftByHand<T extends Diagram>(start: Diagram, held: T, reach: Reach
 /**
  * One diagram with its Sankeys settled: `next` itself where nothing differs. `before` is the same diagram as it
  * stood before the edit; without it nothing is taken as carried. With `byHand` a hand moved the bars that stand
- * elsewhere than before, and they stay as the one writer says (`leftByHand`).
+ * elsewhere than before (those of `moved` alone, where it is given), and they stay as the one writer says
+ * (`leftByHand`).
  *
  * The layout forgets what it remembered for these tables first, so it answers for them as they are now even
  * where they were changed in place since somebody last asked with them (the operations change their copy of a
  * drawing in place). What it then works stays remembered for whoever asks after the edit.
  */
-function settled<T extends Diagram>(before: Diagram | undefined, next: T, byHand?: Reach): T {
+function settled<T extends Diagram>(before: Diagram | undefined, next: T, byHand?: Reach, moved?: ReadonlySet<ID>): T {
   if (before && sameSankeyTables(before, next)) return next
   sankeysForgotten(next)
-  const asked = withBarsByHandAlone(before ? withCarried(before, byHand ? withLeftByHand(before, next, byHand, true) : next) : next)
+  const asked = withBarsByHandAlone(before ? withCarried(before, byHand ? withLeftByHand(before, next, byHand, true, moved) : next) : next)
 
   let nodes = asked.nodes
   let edges = asked.edges
@@ -360,10 +364,11 @@ const sameOpen = (prev: ArchDocument | undefined, next: ArchDocument): prev is A
  * Sankey says of them once the hand lets go (`leftByHand`), so that the bands and the words of a bar, which ask
  * the layout, go with it at every step. `start` is the drawing as it stood when the hand took hold. Nothing
  * else is written: the places and the sizes follow once, at release (`withSankeysSettled` with `byHand`).
+ * `moved` names the shapes that the hand moved, where steps that are no hand's moved shapes since `start` too.
  * `held` itself where nothing differs.
  */
-export function withBarsInHand<T extends ArchDocument>(start: ArchDocument, held: T): T {
-  return sameOpen(start, held) ? withLeftByHand(start, held, reachOf(held.settings), false) : held
+export function withBarsInHand<T extends ArchDocument>(start: ArchDocument, held: T, moved?: ReadonlySet<ID>): T {
+  return sameOpen(start, held) ? withLeftByHand(start, held, reachOf(held.settings), false, moved) : held
 }
 
 /**
@@ -379,14 +384,16 @@ export function withBarsInHand<T extends ArchDocument>(start: ArchDocument, held
  *
  * With `byHand` the edit is a hand's: a drag that was let go, or an arrow key. A bar of the open diagram that
  * it moved stays where it was put, and the record says so (`leftByHand`). Without it such a bar is laid again.
+ * Where the edit holds steps that are no hand's as well, `byHand` is the shapes that the hand moved: every
+ * other bar is laid again.
  *
  * `next` itself comes back where nothing differs, so a second pass changes nothing; otherwise a document of
  * its own, in which only the tables that hold a changed item are new.
  */
-export function withSankeysSettled<T extends ArchDocument>(prev: ArchDocument | undefined, next: T, byHand = false): T {
+export function withSankeysSettled<T extends ArchDocument>(prev: ArchDocument | undefined, next: T, byHand: boolean | ReadonlySet<ID> = false): T {
   // The tables at the top are those of the diagram that is open: they say the same diagram only while it stays open.
   const open = sameOpen(prev, next) ? prev : undefined
-  let made = settled(open, next, byHand ? reachOf(next.settings) : undefined)
+  let made = settled(open, next, byHand ? reachOf(next.settings) : undefined, typeof byHand === 'boolean' ? undefined : byHand)
   const { trail, diagrams } = next
   if (trail && trail !== prev?.trail) {
     const frames = trail.map((frame, at) => settled(prev?.trail?.[at]?.diagramId === frame.diagramId ? prev.trail[at] : undefined, frame))

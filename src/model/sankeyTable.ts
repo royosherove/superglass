@@ -94,6 +94,7 @@ const NINE = 0x39
 const SMALL_E = 0x65
 const CAPITAL_E = 0x45
 const MINUS_SIGN = 0x2212
+const BACKTICK = 0x60
 
 /** The three separators, the one that wins first. */
 const SEPARATORS = ['\t', ',', ';'] as const
@@ -618,6 +619,127 @@ function readInForms(cleaned: string, forms: typeof TABLE_FORMS): SankeyTableRow
   return kept
 }
 
+/** The fewest backticks of a line that opens or closes a code block. */
+const TICKS_OF_A_FENCE = 3
+
+/**
+ * What a line is to a code block, blanks aside: `bare` where it is three and more backticks and nothing else,
+ * `worded` where something without a backtick stands behind them (csv, json: read by no rule, kept nowhere),
+ * and nothing where it is any other line. The backticks are counted from the left, once.
+ */
+function fenceOf(line: string): 'bare' | 'worded' | undefined {
+  const begin = afterBlanks(line, 0)
+  let end = begin
+  while (line.charCodeAt(end) === BACKTICK) end += 1
+  if (end - begin < TICKS_OF_A_FENCE) return undefined
+  if (afterBlanks(line, end) === line.length) return 'bare'
+  return line.includes('`', end) ? undefined : 'worded'
+}
+
+/**
+ * The code blocks of a text, each by the lines of its content: from the line under the one that opens it to
+ * the next bare line of backticks, or to the end of the text where none follows (a copy that lost its last
+ * line). One pass from the first line: a line stands in one block at the most, and a block holds no block.
+ */
+function codeBlocks(lines: readonly string[]): Array<{ from: number; to: number }> {
+  const blocks: Array<{ from: number; to: number }> = []
+  let from = -1
+  for (const [at, line] of lines.entries()) {
+    const fence = fenceOf(line)
+    if (from < 0 && fence !== undefined) from = at + 1
+    else if (from >= 0 && fence === 'bare') {
+      blocks.push({ from, to: at })
+      from = -1
+    }
+  }
+  if (from >= 0) blocks.push({ from, to: lines.length })
+  return blocks
+}
+
+/**
+ * Lines read as a text of its own: as rows between separators, else in the other forms of a table, with the
+ * table that a form kept a text where one did.
+ */
+function readAlone(lines: readonly string[], text = lines.join('\n')): SankeyTableRead {
+  const plain = rowsRead(lines)
+  if (plain.ok) return plain
+  const formed = readInForms(text, TABLE_FORMS)
+  if (formed === undefined) return plain
+  return 'ok' in formed ? formed : { ...plain, kept: formed }
+}
+
+/**
+ * The table of the first code block whose content is one, read as the same lines are read alone; nothing
+ * where no block holds a table. Each block is read once. Where rows of the table are left out, it is read a
+ * second time under as many empty lines as stand above it in the text, which every form passes over: so a
+ * row is told by its line of the whole text.
+ */
+function readInCodeBlocks(lines: readonly string[]): SankeyTableRows | undefined {
+  for (const { from, to } of codeBlocks(lines)) {
+    const content = lines.slice(from, to)
+    const read = readAlone(content)
+    if (!read.ok) continue
+    if (read.leftOut.length === 0) return read
+    const placed = readAlone([...lines.slice(0, from).map(() => ''), ...content])
+    return placed.ok ? placed : read
+  }
+  return undefined
+}
+
+/** The fewest rows of a table that stands between the sentences of a text. */
+const ROWS_AMONG_WORDS = 3
+
+/** Whether a line holds three and more cells between tabs, between commas or between semicolons, quotes read as in a row. */
+function isLineOfCells(line: string): boolean {
+  return SEPARATORS.some((cut) => (cellsOf(line, cut, USUAL.cells)?.cells.length ?? 0) >= USUAL.cells)
+}
+
+/**
+ * The blocks of a text: each run of lines of cells with no other line between them, by its first line and the
+ * line behind its last. An empty line, a line of words and a line of backticks each end a block. One pass.
+ */
+function blocksOfCells(lines: readonly string[]): Array<{ from: number; to: number }> {
+  const blocks: Array<{ from: number; to: number }> = []
+  let from = 0
+  for (let at = 0; at <= lines.length; at += 1) {
+    if (at < lines.length && fenceOf(lines[at]) === undefined && isLineOfCells(lines[at])) continue
+    if (at > from) blocks.push({ from, to: at })
+    from = at + 1
+  }
+  return blocks
+}
+
+/** How the rows of a block are written, told from its own lines as `rowsRead` tells it: its separator, its columns and its writing. */
+function writtenIn(block: readonly string[]): RowsWritten | undefined {
+  const rowLines = [...block.keys()]
+  const cut = separatorOf(block.map((line) => line.trim()))
+  if (cut === undefined) return undefined
+  const columns = columnsNamed(block[0], cut) ?? columnsByPlace(block, rowLines, cut)
+  return { cut, columns, writing: writingOf(block, rowLines, cut, columns).writing }
+}
+
+/**
+ * The table that stands between the sentences of a text: the first block that, read alone as rows between
+ * separators, is a table of three and more rows. Nothing where there is none, and nothing where a line
+ * outside that block reads as a row of it: rows in two blocks or a row apart are no table, so that no row is
+ * lost without a word. Each block is read once, and each line outside the one that answers once as a row.
+ * The rows left out are told by their lines of the whole text.
+ */
+function readAmongWords(lines: readonly string[]): SankeyTableRows | undefined {
+  for (const { from, to } of blocksOfCells(lines)) {
+    if (to - from < ROWS_AMONG_WORDS) continue
+    const block = lines.slice(from, to)
+    const read = rowsRead(block)
+    if (!read.ok || read.lines < ROWS_AMONG_WORDS) continue
+    const how = writtenIn(block)
+    if (how === undefined) return undefined
+    const isRowOutside = (line: string, at: number): boolean => (at < from || at >= to) && typeof rowOf(line, how.cut, how.writing, how.columns) !== 'string'
+    if (lines.some(isRowOutside)) return undefined
+    return { ...read, leftOut: read.leftOut.map(({ line, fault }) => ({ line: line + from, fault })) }
+  }
+  return undefined
+}
+
 /**
  * A text read as a table of from, to and amount.
  *
@@ -635,6 +757,19 @@ function readInForms(cleaned: string, forms: typeof TABLE_FORMS): SankeyTableRow
  * rows between separators do, so that a sentence, a listing or a table of something else stays a text: a
  * heading of it names a from, a to and an amount, and a form that is not drawn as a table holds three rows.
  *
+ * A text that is no table so, and not for its count of rows, may hold its table in a code block, as an answer
+ * of an agent does: between a line that begins with three and more backticks and the next line of backticks
+ * alone. The content of each block is read as if it had been given alone, by every rule above, and the first
+ * block that is a table answers: what stands outside it is no part of the table. A row left out is told by
+ * its line of the whole text.
+ *
+ * Where no code block answers, the table may stand between sentences: three and more rows between tabs,
+ * commas or semicolons in one unbroken block, under their heading where one stands right above them. The
+ * block is read as if it had been given alone, and it answers only where no line outside it reads as a row of
+ * it: two rows, rows in two blocks, a block with a line of cells that does not read, and rows in another form
+ * (arrows, square brackets, columns of blanks, JSON) with sentences round them stay no table. Where neither
+ * a code block nor a block of rows is a table, the answer is the one of the whole text.
+ *
  * A sheet that writes decimal commas copies its cells between tabs and saves them between semicolons: there,
  * "1.234,5" and "12,5" are numbers, and where one amount is written so, every amount of the table is read so
  * ("1,250" is one and a quarter). A table that holds both writings fails at the row of the second.
@@ -642,11 +777,10 @@ function readInForms(cleaned: string, forms: typeof TABLE_FORMS): SankeyTableRow
 export function readSankeyTable(text: string): SankeyTableRead {
   if (text.length > SANKEY_TABLE_LIMITS.characters) return { ok: false, why: 'long' }
   const cleaned = cleanText(text, 'label')
-  const plain = rowsRead(cleaned.split('\n'))
-  if (plain.ok) return plain
-  const formed = readInForms(cleaned, TABLE_FORMS)
-  if (formed === undefined) return plain
-  return 'ok' in formed ? formed : { ...plain, kept: formed }
+  const lines = cleaned.split('\n')
+  const whole = readAlone(lines, cleaned)
+  if (whole.ok || whole.why === 'rows') return whole
+  return readInCodeBlocks(lines) ?? readAmongWords(lines) ?? whole
 }
 
 /**

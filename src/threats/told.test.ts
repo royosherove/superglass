@@ -12,8 +12,8 @@ const rowsOf = (count: number): ThreatRow[] =>
 const crossingsOf = (count: number): CrossingFlow[] => Array.from({ length: count }, (_, at): CrossingFlow => ({ diagramId: null, flow: `e${at + 1}`, sentence: `Flow ${at + 1}.` }))
 
 /** What the door answers for a drawing with that many flows that cross and that many rows, `unlisted` more rows past the door's own bound. */
-function told(crossings: number, rows: number, unlisted = 0): ThreatModelTold {
-  const check: ThreatCheck = { read: { boundaries: ['"Internet"'], shapes: 5, flows: crossings + 1, crossing: crossings }, crossings: crossingsOf(crossings), rows: rowsOf(rows), unlisted }
+function told(crossings: number, rows: number, unlisted = 0, read: Partial<ThreatCheck['read']> = {}): ThreatModelTold {
+  const check: ThreatCheck = { read: { boundaries: ['"Internet"'], shapes: 5, flows: crossings + 1, crossing: crossings, ...read }, crossings: crossingsOf(crossings), rows: rowsOf(rows), unlisted }
   return { ...check, text: `${threatCheckLines(check).join('\n')}\n` }
 }
 
@@ -82,6 +82,13 @@ describe('the answer about a threat model, cut for a reader with little room', (
   it('keeps what was read and the last line where no entry fits', () => {
     const whole = told(3, 3)
     expect(threatModelCut(whole, { most: 40, letters: 1 })).toBe(withBody(whole, [CUT(3, 3)]))
+  })
+
+  it('keeps the line of the levels of trust with what was read, however the answer is cut', () => {
+    const whole = told(3, 3, 0, { levels: ['"Outside"', '"Inside"'] })
+    const head = whole.text.split('\n').slice(0, HEAD + 1)
+    expect(head[HEAD]).toMatch(/^Levels of trust, from the least trusted \w+: "Outside" and "Inside"\.$/)
+    for (const cut of [{ most: 40, letters: 1 }, { most: 1 }, { most: 40, only: 'crossings' }, { most: 40, only: 'findings' }] as const) expect(threatModelCut(whole, cut).split('\n').slice(0, HEAD + 1)).toEqual(head)
   })
 
   it('says that there is nothing to look at only where no row is left out', () => {

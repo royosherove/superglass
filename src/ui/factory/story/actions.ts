@@ -1259,8 +1259,9 @@ export type LookChange = { name: string } | { fill: string } | { asDrawn: true }
  * undo step; the drawing is not written.
  *
  * A name is kept as a file keeps the name of a shape. A name or a colour that the shape would wear without
- * this step, and an empty name, are not said: a look left saying nothing goes. As drawn takes the looks of
- * this step off the shape, and says `asDrawn` where an earlier step still dresses it.
+ * this step, and an empty name, are not said: a look left saying nothing goes. A state that this step gives
+ * the shape stays as it is beside a name or a colour that changes, and alone. As drawn takes the looks of this
+ * step off the shape, its state too, and says `asDrawn` where an earlier step still dresses it.
  */
 export function setLook(node: ID, change: LookChange): void {
   if (refused('look')) return
@@ -1286,7 +1287,7 @@ export function setLook(node: ID, change: LookChange): void {
     if (fill !== undefined && !isHexColor(fill)) return
     const label = name === undefined || emptyName(name) || name === (without?.label ?? shape.label) ? undefined : name
     const style = fill === undefined || fill === (without?.style?.fill ?? shape.style.fill).toLowerCase() ? undefined : { fill }
-    look = label === undefined && style === undefined ? undefined : { ...ref, ...(label === undefined ? {} : { label }), ...(style === undefined ? {} : { style }) }
+    look = lookWritten({ ...ref, ...(label === undefined ? {} : { label }), ...(mine?.state === undefined ? {} : { state: mine.state }), ...(style === undefined ? {} : { style }) })
   }
 
   const first = held.findIndex((one) => sameShape(one, ref))

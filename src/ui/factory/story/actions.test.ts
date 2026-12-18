@@ -645,6 +645,22 @@ describe('how a shape looks from the step in hand on: setLook', () => {
     expect(looksOf(2)).toEqual([{ node: 'ci', label: 'CI: red', style: { fill: RED } }])
   })
 
+  it('keeps the state that the step gives a shape where its name or its colour is changed by hand, and takes it off with the rest by "as drawn"', () => {
+    lay(3, [{ node: 'ci', state: 'closed' }])
+    at(3)
+    setLook('ci', { name: 'CI: red' })
+    expect(looksOf(3)).toEqual([{ node: 'ci', label: 'CI: red', state: 'closed' }])
+    setLook('ci', { fill: RED })
+    expect(JSON.stringify(looksOf(3))).toBe(JSON.stringify([{ node: 'ci', label: 'CI: red', state: 'closed', style: { fill: RED } }]))
+    // The name and the colour typed back to those of the drawing: the look is left with its state alone, and stays.
+    setLook('ci', { name: doc().nodes.ci.label })
+    setLook('ci', { fill: doc().nodes.ci.style.fill })
+    expect(looksOf(3)).toEqual([{ node: 'ci', state: 'closed' }])
+    setLook('ci', { asDrawn: true })
+    expect('looks' in openScenario().steps[3]).toBe(false)
+    expect(doc().nodes.ci.state).toBeUndefined()
+  })
+
   it('takes a look off where a name is typed back to what the shape would wear without this step, where the name is empty, and by "as drawn"', () => {
     at(3)
     const step = onStage().step

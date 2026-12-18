@@ -21,6 +21,10 @@ with its two ends on the two sides of a line. The line names its two ends, the w
 boundaries it leaves, those it enters and the boundary lines it goes across, in that order. 100 flows are
 listed at the most, and a count says how many more there are.
 
+A drawing on several layers shows levels of trust where each layer that holds a shape holds a trust boundary
+and a flow that crosses a boundary ends on another layer: a third line names the levels, the least trusted first,
+and such a flow ends with "It falls into more trust." or "It climbs out."
+
 Then what to look at, worth fixing first, then ideas: a flow that crosses a boundary and does not say how it
 travels or names a protocol that is not encrypted, a flow that skips a level of trust, a data store reached
 from outside its boundary. 100 rows are listed at the most.
@@ -40,7 +44,8 @@ ${DIAGRAM_ARGUMENT}
 ${GLOBAL_HELP}
                          (with --json: { read: { boundaries, shapes, flows, crossing },
                          crossings: [{ diagramId, flow, sentence }],
-                         rows: [{ code, name, level, sentence, diagramId, flows, boundaries }], unlisted };
+                         rows: [{ code, name, level, sentence, diagramId, flows, boundaries }], unlisted },
+                         with read.levels where the drawing shows levels of trust;
                          a drawing that was not read: { notRead } and no list)
 
 Examples

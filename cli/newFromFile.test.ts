@@ -119,6 +119,16 @@ describe('superglass new --from: every format of the list, by its own sample', (
     expect(await everyFile(path.dirname(file))).toEqual([sample.name])
     expect(JSON.parse((await from(file, '--dry-run', '--json')).out)).toMatchObject({ format: row.word, made: false })
   })
+
+  it('Mermaid: makes of a file that is a Sankey a diagram of its bars and bands and counts a row left out; one with no row that reads makes nothing (exit 4)', async () => {
+    const file = await fileOf('sankey-beta\nOrchard,Press,120\nOrchard,Market,45\nPress,Press,5\n', 'flows.mmd')
+    const made = await from(file)
+    expect(made).toMatchObject({ exit: EXIT.ok, err: '' })
+    expect(made.out.split('\n').slice(0, 2)).toEqual(['Read “flows.mmd”: 1 diagram, 3 shapes, 2 connectors.', 'Left out: 1 row that could not be read.'])
+    expect(await shapesOf(workspaceOf(file), 'flows')).toEqual(['Orchard', 'Press', 'Market'])
+    const none = await fileOf('sankey-beta\nPress,Press,5\n', 'flows.mmd')
+    expect(await refused(none)).toEqual([EXIT.refused, sentence(`“flows.mmd” has nothing drawn on it that ${NAME.display} can open, so nothing was made.`)])
+  })
 })
 
 describe('superglass new --from: a draw.io file goes the road of --from-drawio', () => {
