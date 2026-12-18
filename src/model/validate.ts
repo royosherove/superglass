@@ -74,6 +74,7 @@ import { MARK_THENS, MARK_WAYS, MOVIE_LIMITS, MOVIE_MODES, MOVIE_SHAPES, MOVIE_S
 import type { CameraMark, MarkAt, MarkFrame, MarkOrbit, MarkView, Movie, MovieAngle, PlaysRun, PlaysStory } from './movie'
 import { canBeLater, cleanPhases, readItemPhases, readPhases } from './phases'
 import type { FieldReader } from './phases'
+import { isAmount, SANKEY_LIMITS } from './sankey'
 import { emptyName, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, LOOK_LETS_IN, lookWritten, readDiffers, unknownInPlace } from './shapeDiffers'
 import type { DifferFields } from './shapeDiffers'
 import { isState, STATE_MAX_LENGTH, stateOf } from './shapeState'
@@ -1498,6 +1499,9 @@ function buildNode(
   // A glow of 0 is no glow: the style then has no such property.
   const glow = style?.optional('glow', number(GLOW_BOUNDS.least, GLOW_BOUNDS.most))
   if (glow) node.style.glow = glow
+  // A solid outline is no dash: the style then has no such property.
+  const dash = style?.optional('dash', choice(DASHES))
+  if (dash !== undefined && dash !== 'solid') node.style.dash = dash
   if (style) readDrawn(report, style, node.style, SHAPE_DRAWN)
   if (conceptId !== undefined) node.concept = conceptId
   const sim = buildNodeSim(r)
@@ -1815,6 +1819,24 @@ export function documentAnswered(doc: ArchDocument): ArchDocument {
   return inside || under ? { ...out, ...(inside ? { diagrams: Object.fromEntries(diagrams) } : {}), ...(under ? { trail } : {}) } : out
 }
 
+/**
+ * What a connector says as a band of a Sankey (`EdgeItem.value`, `sankey`, `back`; ./sankey.ts): each as it is
+ * written or not at all, for half a value is a wrong value. An amount is a number within its bound, never a
+ * text read as one and never a number below nought without its sign; the Sankey is named by an id as every id of
+ * a file is (`isUsableId`); that the band goes back is said by true alone, and false says what no word says.
+ */
+function readBand(r: Reader, edge: EdgeItem): void {
+  const amount = r.peek('value')
+  if (isAmount(amount)) edge.value = asWritten(amount)
+  else if (amount !== undefined) r.warn(`"value" was ${describe(amount)}, not a number from 0 to ${SANKEY_LIMITS.amount}; ignored.`)
+  const sankey = r.peek('sankey')
+  if (typeof sankey === 'string' && isUsableId(sankey)) edge.sankey = sankey
+  else if (sankey !== undefined) r.warn(`"sankey" was ${describe(sankey)}, not the id of a Sankey; ignored.`)
+  const back = r.peek('back')
+  if (back === true) edge.back = true
+  else if (back !== undefined && back !== false) r.warn(`"back" was ${describe(back)}, not true; ignored.`)
+}
+
 /** Null when the connector cannot be kept: an end is missing. Both ends may be the same shape: a loop. */
 function buildEdge(
   report: Report,
@@ -1896,6 +1918,7 @@ function buildEdge(
   const shows = explanations.namedBy(r)
   if (shows !== undefined) edge.explainedBy = shows
   readItemPhases(r, edge)
+  readBand(r, edge)
   if (r.optional(SIDES_KEY, choice([SIDES_OF_STAGE])) === undefined && saved) {
     edge.source = tiedToStage(nodes[edge.source.nodeId], edge.source)
     edge.target = tiedToStage(nodes[edge.target.nodeId], edge.target)
@@ -4394,8 +4417,8 @@ type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
 
 // Small, document-level things first, so they are in view when the file is opened in an editor; then the content
 // of the main diagram; then the diagrams inside its shapes, each in the same order.
-const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'diagrams', 'files', 'factoryFolder'])
-const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops'])
+const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'diagrams', 'files', 'factoryFolder'])
+const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys'])
 const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'sim'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
 const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly'])
@@ -4404,10 +4427,10 @@ const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoo
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
-const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn'])
+const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn'])
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
-const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until'])
+const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back'])
 const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'wide', 'outBends', 'backBends', 'outLabel', 'backLabel', 'hidden'])
 const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'rise', 'inside', 'insideAt'])
 const INSIDE_PLACE_KEYS = keysOf<InsidePlace>()(['side', 'offset'])
@@ -4612,6 +4635,9 @@ function orderedEdge(edge: EdgeItem): EdgeItem {
   if (out.waypoints !== undefined) out.waypoints = each(out.waypoints, (point) => ordered(point, VEC2_KEYS))
   // Only a loop says a logic: a connector that came to join two shapes, as a merge can leave one, writes none.
   if (out.logic !== undefined && !isLoop(out)) delete out.logic
+  // Only what the reader takes is written: an amount within its bound, and that a band goes back by true alone.
+  if (out.value !== undefined && !isAmount(out.value)) delete out.value
+  if (out.back !== undefined && out.back !== true) delete out.back
   return out
 }
 

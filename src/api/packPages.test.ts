@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { anchorsOf } from '../../scripts/name-guard.mjs'
-import { defaultShapeTheme, isOfficialArt, packArtIds, packArtwork, themeArtId } from '../art/registry'
+import { defaultShapeTheme, isOfficialArt, packArtIds, packArtwork, registerPackPictures, themeArtId } from '../art/registry'
 import { KEPT, picturesShownBy } from '../art/testing/setSizes'
 import { wearsPictureOf } from '../art/wears'
 import { CONCEPTS } from '../model/defaults'
@@ -182,6 +182,19 @@ describe('what a page says of a pack, from the files that ship', () => {
     expect(packPage(pack('abstract'))).not.toContain('icon set')
   })
 
+  it("says of a shape that its pack brings a picture of that its outline is its own picture, where it would name the outline", () => {
+    const person = shape('c4-person')
+    expect(packPage(pack('c4'))).toContain(`\n  - Outline: ${person.outline}. Label: ${person.label}.`)
+    const takeBack = registerPackPictures('c4', new Map([['c4-person', '<svg viewBox="0 0 80 90"><rect x="2" y="2" width="76" height="86" fill="#b9a4ff" data-role="body"/></svg>']]))
+    try {
+      const page = packPage(packFacts().find((one) => one.id === 'c4')!)
+      expect(page).toContain(`\n  - Outline: its own picture. Label: ${person.label}.`)
+      expect(page).not.toContain(`Outline: ${person.outline}.`)
+    } finally {
+      takeBack()
+    }
+  })
+
   it('says once over the triggers that all but two are ellipses and all but the listener start work, and at no trigger that shares it', () => {
     const page = packPage(pack('triggers'))
     expect(page).toContain('\n## Shapes\n\nEvery shape here but Event stream and Listener has the same outline: ellipse. Every shape here but Listener starts work when a diagram runs.\n\n- **Trigger**')
@@ -207,11 +220,18 @@ describe('what a page says of a pack, from the files that ship', () => {
     expect(packPage({ ...pack('c4'), shapes: [room, { ...shape('open-factory-scorer'), group: room.group }] })).not.toContain('To run a diagram')
   })
 
+  it('says once that every shape takes no part in a run where each that is no zone says so, and names no zone of the pack apart: nobody expects a zone to work', () => {
+    const page = packPage(pack('threat'))
+    expect(pack('threat').shapes.filter((one) => one.zone).map((one) => one.takesNoPart)).toEqual([true])
+    expect(page).toContain('\nEvery shape here takes no part when a diagram runs.\n')
+    expect(page).not.toContain('Takes no part when a diagram runs.')
+  })
+
   it('says how a diagram is run on the page of each pack that has a shape that starts work or ends in several ways, and on no other', () => {
     const inARun = (one: PackFacts): boolean => one.shapes.some((each) => each.starts || each.outcomes.length > 0)
     const says = PACKS.filter((one) => packPage(one).includes('\n- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`\n  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).\n'))
     expect(says.map((one) => one.id)).toEqual(PACKS.filter(inARun).map((one) => one.id))
-    expect(says.map((one) => one.id)).toEqual(PACKS.filter((one) => packPage(one).replaceAll('Takes no part when a diagram runs.', '').includes('when a diagram runs')).map((one) => one.id))
+    expect(says.map((one) => one.id)).toEqual(PACKS.filter((one) => packPage(one).replaceAll(/[Tt]akes no part when a diagram runs\./g, '').includes('when a diagram runs')).map((one) => one.id))
     expect(says.map((one) => one.id)).toContain('triggers')
     expect(says.length).toBeLessThan(PACKS.length)
   })

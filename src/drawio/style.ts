@@ -44,6 +44,20 @@ export interface Style {
   bare: boolean
   /** The id of our own shape of the service of a cloud that its icon names: empty where it names none that we have. */
   ours: string
+  /** The degrees that `rotation` turns it by, clockwise, where it says a quarter turn: 0, 90, 180 or 270. A turn that is no quarter is 0, and counted. */
+  rotated: number
+  /** The degrees that `direction` turns its outline by, clockwise, inside the box of the file: 0 where it points east or says no way. */
+  pointing: number
+  /** The width of its line where the style says one in plain digits, over nought and up to the widest that a connector has: else 0. */
+  lineWidth: number
+  /** How solid it is drawn, from the least that is seen up to 1, where the style says how see-through it is: else undefined. */
+  solid?: number
+  /** It says a width of its line, or how see-through it is, that is not kept as it is said. */
+  lineCut: boolean
+  /** Its line is a curve, which a connector carries. */
+  curved: boolean
+  /** It is a line that is drawn as a body in its fill, with its line as the rim. */
+  filledLine: boolean
 }
 
 /** The heads of a connector where the file names none: none at its start, and at its end an arrow, which a diagram draws as its own. */
@@ -63,6 +77,12 @@ export const NO_STYLE: Style = {
   locked: false,
   bare: false,
   ours: '',
+  rotated: 0,
+  pointing: 0,
+  lineWidth: 0,
+  lineCut: false,
+  curved: false,
+  filledLine: false,
 }
 
 /** The values by which a style says that a look is off. */
@@ -86,12 +106,57 @@ const HEADS: ReadonlyMap<string, ArrowHead> = new Map<string, ArrowHead>([
   ['oval', 'dot'],
 ])
 
-/** A number as a size of words is read: decimal digits, with one point and digits after it at the most. No sign, no exponent, no other base. */
+/** A number as a style says one: decimal digits, with one point and digits after it at the most. No sign, no exponent, no other base. */
 const PLAIN_NUMBER = /^\d+(\.\d+)?$/
+
+/** The number that a value says in plain digits, within the characters of a number that are read: else no number. */
+const plainNumberOf = (value: string): number => (value.length <= DRAWIO_LIMITS.numberCharacters && PLAIN_NUMBER.test(value) ? Number(value) : Number.NaN)
+
+/** The widest line that is read, which is the widest that a diagram holds of a connector. */
+const WIDEST_LINE = 100
+
+/** How see-through a style says a line is: parts of a hundred that are solid. */
+const WHOLLY_SOLID = 100
+
+/** The least solid that a line is drawn: what a file hides more could not be found on the stage. */
+const LEAST_SOLID = 0.2
+
+/** The shape that names a line drawn as a body in its fill, and the route of a connector that fans out of its shape and is drawn as a curve. */
+const FILLED_LINE = 'filledEdge'
+const FAN_OUT = 'entityRelationEdgeStyle'
+
+/** Writes into a style what it keeps of the width of its line and of how see-through it is, as each is said last. */
+function keepLine(style: Style, width: string, opacity: string): void {
+  const wide = plainNumberOf(width)
+  const share = plainNumberOf(opacity) / WHOLLY_SOLID
+  const seen = share <= 1
+  if (wide > 0) style.lineWidth = Math.min(wide, WIDEST_LINE)
+  if (seen) style.solid = Math.max(Math.round(share * 100) / 100, LEAST_SOLID)
+  style.lineCut = (width !== '' && !(wide > 0 && wide <= WIDEST_LINE)) || (opacity !== '' && !(seen && share >= LEAST_SOLID))
+}
 
 /** The bits of `fontStyle`. */
 const BOLD = 1
 const ITALIC = 2
+
+const QUARTER_TURN = 90
+const FULL_TURN = 360
+
+/** A turn as it is read: whole degrees of three digits at the most, either way. No exponent and no other base, and a longer number turns nothing. */
+const TURN = /^-?\d{1,3}(\.0+)?$/
+
+/** The degrees of a turn within one full turn where it is a quarter turn: else undefined. */
+function quarterOf(value: string): number | undefined {
+  const degrees = TURN.test(value) ? Number(value) : Number.NaN
+  return degrees % QUARTER_TURN === 0 ? ((degrees % FULL_TURN) + FULL_TURN) % FULL_TURN : undefined
+}
+
+/** The turn of an outline that points each way, clockwise from east, the way that a style means where it names none. */
+const WAYS: ReadonlyMap<string, number> = new Map([
+  ['south', QUARTER_TURN],
+  ['west', 2 * QUARTER_TURN],
+  ['north', 3 * QUARTER_TURN],
+])
 
 const ICON_SET = 'mxgraph.'
 
@@ -137,8 +202,8 @@ function outlineOf(name: string, picture: boolean): Outline {
 /**
  * A style, which is words and `key=value` pairs between semicolons. The outline is what `shape` names, or else the
  * first word. Of a picture nothing but that it is one is read. `whole` false: the text was cut or lost a reference,
- * and is read up to its last whole key; no colour and no size of words of it is kept, since a value that lost a
- * reference reads as its two halves joined.
+ * and is read up to its last whole key; no colour, no size of words, no turn, no width of its line and no see-through of it is kept, since a value that
+ * lost a reference reads as its two halves joined. Of a key that is written twice the last holds.
  */
 export function styleOf(text: string, whole: boolean): Style {
   const style = { ...NO_STYLE }
@@ -147,6 +212,10 @@ export function styleOf(text: string, whole: boolean): Style {
   let picture = false
   let icon = ''
   let noFill = false
+  let rotation = ''
+  let lineWidth = ''
+  let opacity = ''
+  let fansOut = false
   /** A colour in the form that a diagram takes; else none, and counted where the style names one in another form. */
   const colour = (value: string): string => {
     if (!whole) return ''
@@ -164,8 +233,8 @@ export function styleOf(text: string, whole: boolean): Style {
   /** A size of words that is kept, written as plain decimal digits; else none, and counted where the style says one. */
   const size = (value: string): number => {
     if (!whole) return 0
-    const said = PLAIN_NUMBER.test(value) ? Number(value) : Number.NaN
-    if (value.length <= DRAWIO_LIMITS.numberCharacters && said >= DRAWIO_LIMITS.leastTextSize && said <= TEXT_SIZE_FIELD.most) return said
+    const said = plainNumberOf(value)
+    if (said >= DRAWIO_LIMITS.leastTextSize && said <= TEXT_SIZE_FIELD.most) return said
     if (value) style.looksNotCarried = true
     return 0
   }
@@ -181,6 +250,10 @@ export function styleOf(text: string, whole: boolean): Style {
     else if (key === 'html') style.html = value === '1'
     else if (key === 'locked') style.locked = value === '1'
     else if (key === 'dashed') style.dashed = value === '1'
+    else if (key === 'curved') style.curved = value === '1'
+    else if (key === 'edgeStyle') fansOut = value === FAN_OUT
+    else if (key === 'strokeWidth') lineWidth = value
+    else if (key === 'opacity') opacity = value
     else if (key === 'fillColor') {
       style.fill = colour(value)
       noFill = value === NONE
@@ -195,8 +268,17 @@ export function styleOf(text: string, whole: boolean): Style {
     } else if (key === 'fontSize') style.textSize = size(value)
     else if (key === 'endArrow') style.arrowEnd = head(value, NO_STYLE.arrowEnd)
     else if (key === 'startArrow') style.arrowStart = head(value, NO_STYLE.arrowStart)
+    else if (key === 'rotation') rotation = value
+    else if (key === 'direction') style.pointing = (whole && WAYS.get(value)) || 0
     else if ((LOOKS_NOT_CARRIED as readonly string[]).includes(key) && !OFF.includes(value)) style.looksNotCarried = true
   }
+  const quarter = whole ? quarterOf(rotation) : undefined
+  if (quarter !== undefined) style.rotated = quarter
+  else if (!OFF.includes(rotation)) style.looksNotCarried = true
+  // Neither is kept of a style that is not whole.
+  if (whole && (lineWidth || opacity)) keepLine(style, lineWidth, opacity)
+  style.curved ||= fansOut
+  style.filledLine = shape === FILLED_LINE
   style.outline = outlineOf(shape || word, picture)
   style.bare = noFill && style.noLine
   if (style.outline === 'icon') style.ours = ourShapeOf(icon) ?? ourShapeOf(shape) ?? ''

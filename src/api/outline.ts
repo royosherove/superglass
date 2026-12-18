@@ -351,6 +351,8 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   if (node.style.font !== undefined) parts.push(`font ${node.style.font}`)
   // The way a person or an agent has the shape's icon drawn (style.iconMode): absent, as it was made.
   if (node.style.iconMode !== undefined) parts.push(`icon ${node.style.iconMode}`)
+  // An outline in dashes (style.dash), by the word a connector's has: absent, a solid line.
+  if (node.style.dash !== undefined) parts.push(node.style.dash)
   // A picture that names no concept is made as its kind is, not as a plain box: its looks are held against that.
   parts.push(...shapeLooks(doc, node.style, node.kind === 'art' && concept === undefined ? createNode({ kind: 'art', layerId: node.layerId }).style : fresh.style))
   if (node.lift !== 0) parts.push(`lift ${number(node.lift)}`)

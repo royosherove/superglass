@@ -1,4 +1,4 @@
-import { defaultShapeTheme, isOfficialArt, packArtIds, themeArtId } from '../art/registry'
+import { defaultShapeTheme, isOfficialArt, packArtIds, packPictureId, themeArtId } from '../art/registry'
 import { SHIPPED_SETS } from '../art/shippedSets'
 import { wearsPictureOf } from '../art/wears'
 import { CONCEPT_GROUPS, CONCEPTS, createDocument, createNode, KINDS, SHIPPED_PACKS } from './defaults'
@@ -24,7 +24,7 @@ export interface ShapeFacts {
   name: string
   /** What it is, as its file says it. */
   hint: string
-  /** Its outline's name, in small letters. */
+  /** Its outline's name, in small letters; "its own picture" where its pack draws it. */
   outline: string
   /** True for a zone, which holds other shapes. */
   zone: boolean
@@ -111,6 +111,11 @@ function wordsOf(name: string): string[] {
   return name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word !== '')
 }
 
+/** What a page says of a shape's outline: the outline's name in small letters, or that its pack draws the shape itself. */
+export function outlineWord(shape: Pick<ConceptSpec, 'id' | 'kind'>): string {
+  return packPictureId(shape.id) !== null ? 'its own picture' : KINDS[shape.kind].name.toLowerCase()
+}
+
 function shapeFacts(shape: ConceptSpec, packWords: readonly string[], doc: ArchDocument): ShapeFacts {
   const run = resolveNodeFactory(doc, createNode({ concept: shape.id, layerId: 'layer' }))
   const outcomes = Object.keys(run.outcomes)
@@ -120,7 +125,7 @@ function shapeFacts(shape: ConceptSpec, packWords: readonly string[], doc: ArchD
     id: shape.id,
     name: shape.name,
     hint: shape.hint,
-    outline: KINDS[shape.kind].name.toLowerCase(),
+    outline: outlineWord(shape),
     zone: shape.kind === 'zone',
     group: shape.group,
     ...(shape.label !== shape.name && { label: shape.label }),

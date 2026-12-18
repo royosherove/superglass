@@ -228,6 +228,8 @@ export interface ShapeStyleInput {
   fill?: ColorInput
   stroke?: ColorInput | 'auto'
   strokeWidth?: number
+  /** The outline in dashes or dots, drawn on a zone: any other shape keeps the word and its solid line. "solid" takes it off. */
+  dash?: DashStyle
   textColor?: ColorInput | 'auto'
   /**
    * The colour of the mark drawn on the shape (the sign of an icon tile, a picture's own drawing): a colour, "auto"
@@ -1760,6 +1762,9 @@ function readShapeStyle(f: Fields | undefined): Partial<NodeStyle> | undefined {
   if (stroke !== undefined) style.stroke = stroke
   const strokeWidth = f.number('strokeWidth', 0, 100)
   if (strokeWidth !== undefined) style.strokeWidth = strokeWidth
+  // A solid outline is said by no word: "solid" takes the field away.
+  const dash = f.oneOf('dash', DASHES)
+  if (dash !== undefined) style.dash = dash === 'solid' ? undefined : dash
   const textColor = f.color('textColor', { names: LINE_COLORS, auto: true })
   if (textColor !== undefined) style.textColor = textColor
   // null gives a picture back the colours it was drawn in: the field is taken away.

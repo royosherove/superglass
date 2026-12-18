@@ -10,6 +10,7 @@ import { cycleOrder, edgeReadingOrder, flowOrder, pickInDirection, stepIn } from
 import { keyWord, shortcutLabel } from '../registry'
 import { directionVector } from '../screenAxes'
 import type { ScreenDirection } from '../screenAxes'
+import { crossingCommands } from './crosses'
 
 function hasShapes(): boolean {
   // Cheap on purpose: this is asked on every UI change. Whether any shape is reachable is checked when it runs.
@@ -268,6 +269,8 @@ export function selectCommands(): CommandDef[] {
       run: selectConnectors,
       enabled: () => useUI.getState().selection.nodeIds.length > 0,
     },
+    // With one zone selected: the flows that cross it, and one sentence that counts them.
+    ...crossingCommands(),
     {
       id: 'select.sameKind',
       title: 'Select all shapes of the same kind',

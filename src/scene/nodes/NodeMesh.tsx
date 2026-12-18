@@ -265,7 +265,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   const stroke = resolveStroke(node, background)
   const place = asItStands().position
   // What the outline of the shape is traced by: a zone's with its walls. Its marks and its standing halo go round it.
-  const outlined = kind === 'zone' ? zoneWalled(size, walls) : size
+  const outlined = kind === 'zone' ? zoneWalled(size, walls, style.dash) : size
   /** What every ring of the shape is told of it. */
   const ringed = { parent: group, kind, size, footprint, relief: relief?.relief, opacity: dim, front: selected, light: !isDark(background), top: standing }
 
@@ -295,6 +295,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             wash={style.opacity}
             stroke={stroke}
             strokeWidth={strokeWidth}
+            dash={style.dash}
             highlight={highlight}
             inkOpacity={dim}
             shadow={!flags.inert}

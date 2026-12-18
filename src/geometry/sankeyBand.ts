@@ -1,0 +1,214 @@
+import { SANKEY_PICTURE } from '../model/sankeyStyle'
+import type { Vec2, Vec3 } from '../model/types'
+
+/**
+ * The band of a Sankey in space: its middle line, its two edges and any point on it. One pure place that says
+ * where a band lies, for whoever draws it, points at it, moves a dot along it or writes it into a file.
+ *
+ * A band runs from the middle of its slot on one bar to the middle of its slot on another. The flow runs toward
+ * +x, the slots lie across it (z), and each end has a height of its own (y), so a band can step down from a
+ * higher bar to a lower one.
+ *
+ * THE MIDDLE LINE is one S: a cubic curve whose two control points stand halfway along the run, one at each
+ * end's place across and at each end's height. So it leaves its bar level and lands level, and its height goes
+ * from one end to the other by the same S as its place across.
+ *
+ * ITS WAY IS MEASURED AS SEEN FROM ABOVE: `length`, and the share that `pointAt`, `tangentAt` and `headingAt`
+ * take, are of the line on the ground. A band between two heights is then, from above, point for point the
+ * band between the same two slots on one height: the flat picture is the tilted one seen from above.
+ *
+ * THE BAND KEEPS ITS TRUE WIDTH: each edge is the middle line moved by half the width, square to the line as
+ * seen from above, at the height of the middle line there. Where the line turns tighter than half the width,
+ * such an edge would fold over itself; that band is drawn the simple way: each edge is the middle line moved
+ * across the flow by half the width. It gets thinner where it is steep and never folds.
+ */
+
+/** How many pieces the mesh of a band has along its way: one for every so many units of its length, between the fewest (a short band is still a smooth S) and the most. */
+const MESH = SANKEY_PICTURE.mesh
+
+/** At how many even steps of the curve its way is measured and its tightest turn is looked for: twice the most pieces of a mesh. */
+const STEPS = MESH.most * 2
+
+/** How many times the stretch that holds the tightest turn is cut by a third: after them it is told to the last digits. */
+const ROUNDS = 40
+
+/** The middle line of a band. A share is a part of its way from 0 (the start) to 1 (the end); past them it is the nearer of the two. */
+export interface BandMiddle {
+  /** The middle of the slot the band leaves. */
+  from: Vec3
+  /** The middle of the slot the band reaches. */
+  to: Vec3
+  /** The length of the line as seen from above, in world units. */
+  length: number
+  /** The tightest turn of the line as seen from above, as 1 over the radius of the turn: 0 for a straight line, without bound where the line turns on the spot. */
+  turn: number
+  /** The point at a share of the way. */
+  pointAt: (share: number) => Vec3
+  /** The unit direction of travel in space at a share of the way. */
+  tangentAt: (share: number) => Vec3
+  /** The unit direction of travel as seen from above at a share of the way; where the line has none, the flow's own. */
+  headingAt: (share: number) => Vec2
+}
+
+/** A band: its middle line, how wide it is, and which way its edges are made. */
+export interface Band {
+  middle: BandMiddle
+  /** The width in world units: nought or more. */
+  width: number
+  /** Whether the band is drawn the simple way, because its true edges would fold. */
+  simple: boolean
+}
+
+/** The two edges of a band, each from the start to the end, with as many points as the mesh has pieces and one more. */
+export interface BandOutline {
+  /** The edge toward -z at both ends. */
+  minus: Vec3[]
+  /** The edge toward +z at both ends. */
+  plus: Vec3[]
+}
+
+/** The S that takes a band across and up or down: 0 at the start, 1 at the end, level at both. */
+const ease = (u: number): number => u * u * (3 - 2 * u)
+const easeSlope = (u: number): number => 6 * u * (1 - u)
+const easeBend = (u: number): number => 6 - 12 * u
+
+/** How much of the run lies behind at `u`, with both control points halfway along the run: 0 at the start, 1 at the end. */
+const reach = (u: number): number => u * (1.5 - 1.5 * u + u * u)
+const reachSlope = (u: number): number => 1.5 - 3 * u + 3 * u * u
+const reachBend = (u: number): number => 6 * u - 3
+
+/** The value at a share of the way from `a` to `b`: the two ends to the last digit, and `a` all the way where both are one. */
+const between = (a: number, b: number, share: number): number => (share <= 0 || a === b ? a : share >= 1 ? b : a + (b - a) * share)
+
+/** A share of a way: from 0 to 1, and 0 where it is no number. */
+const shareOf = (value: number): number => (value > 0 ? Math.min(value, 1) : 0)
+
+/** The middle line of the band between two ends: the middle of each slot as a point in space. */
+export function bandMiddle(from: Vec3, to: Vec3): BandMiddle {
+  const run = to.x - from.x
+  const over = to.z - from.z
+  const rise = to.y - from.y
+  /** Where the line stands still it has no direction of its own: there it goes as the flow does (+x), or against it. */
+  const flow = run < 0 ? -1 : 1
+
+  const pointOn = (u: number): Vec3 => ({ x: between(from.x, to.x, reach(u)), y: between(from.y, to.y, ease(u)), z: between(from.z, to.z, ease(u)) })
+
+  /** The turn of the line at `u` as seen from above, as 1 over its radius: without bound where the line stands still though its ends are apart. */
+  const turnOn = (u: number): number => {
+    const dx = run * reachSlope(u)
+    const dz = over * easeSlope(u)
+    const cube = Math.hypot(dx, dz) ** 3
+    if (cube > 0) return Math.abs(dx * over * easeBend(u) - dz * run * reachBend(u)) / cube
+    return run !== 0 || over !== 0 ? Infinity : 0
+  }
+
+  /** The way behind at each even step of the curve, as seen from above; and the step at which the line turns tightest. */
+  const ways = [0]
+  let tightest = 0
+  let most = turnOn(0)
+  let last = from
+  for (let step = 1; step <= STEPS; step++) {
+    const here = pointOn(step / STEPS)
+    ways.push(ways[step - 1] + Math.hypot(here.x - last.x, here.z - last.z))
+    last = here
+    const turns = turnOn(step / STEPS)
+    if (turns > most) {
+      most = turns
+      tightest = step
+    }
+  }
+  const length = ways[STEPS]
+
+  /** The tightest turn lies between the two steps beside that step: the stretch is cut by a third, on the side that turns less, until it is one place. */
+  let low = Math.max(0, tightest - 1) / STEPS
+  let high = Math.min(STEPS, tightest + 1) / STEPS
+  for (let round = 0; round < ROUNDS; round++) {
+    const third = (high - low) / 3
+    if (turnOn(low + third) < turnOn(high - third)) low += third
+    else high -= third
+  }
+  const turn = Math.max(most, turnOn((low + high) / 2))
+
+  /** Where on the curve a share of the way lies. */
+  const curveAt = (share: number): number => {
+    const part = shareOf(share)
+    if (!(length > 0)) return part
+    const way = part * length
+    let step = 0
+    let end = STEPS
+    while (end - step > 1) {
+      const half = (step + end) >> 1
+      if (ways[half] <= way) step = half
+      else end = half
+    }
+    const span = ways[step + 1] - ways[step]
+    return (step + (span > 0 ? (way - ways[step]) / span : 0)) / STEPS
+  }
+
+  const headingOn = (u: number): Vec2 => {
+    const dx = run * reachSlope(u)
+    const dz = over * easeSlope(u)
+    const speed = Math.hypot(dx, dz)
+    return speed > 0 ? { x: dx / speed, z: dz / speed } : { x: flow, z: 0 }
+  }
+
+  const tangentOn = (u: number): Vec3 => {
+    const dx = run * reachSlope(u)
+    const dy = rise * easeSlope(u)
+    const dz = over * easeSlope(u)
+    const speed = Math.hypot(dx, dy, dz)
+    return speed > 0 ? { x: dx / speed, y: dy / speed, z: dz / speed } : { x: flow, y: 0, z: 0 }
+  }
+
+  return {
+    from,
+    to,
+    length,
+    turn,
+    pointAt: (share) => pointOn(curveAt(share)),
+    tangentAt: (share) => tangentOn(curveAt(share)),
+    headingAt: (share) => headingOn(curveAt(share)),
+  }
+}
+
+/**
+ * The band between two ends with its width. A width that is no number above nought is nought. The band is drawn
+ * the simple way where its middle line turns tighter than half the width.
+ */
+export function bandBetween(from: Vec3, to: Vec3, width: number): Band {
+  const middle = bandMiddle(from, to)
+  const wide = Number.isFinite(width) && width > 0 ? width : 0
+  return { middle, width: wide, simple: wide > 0 && (middle.turn * wide) / 2 > 1 }
+}
+
+/** How many pieces the mesh of a band of this length has. */
+export function bandPieces(length: number): number {
+  return length > 0 ? Math.min(MESH.most, Math.max(MESH.least, Math.ceil(length / MESH.every))) : MESH.least
+}
+
+/**
+ * The point of a band at a share of its way (0 the start, 1 the end) and a share of its width (-1 the edge
+ * toward -z at the ends, 0 the middle line, 1 the edge toward +z), at the height of the middle line there.
+ * Past an end or an edge it is the end or the edge; a share of the width that is no number is the middle.
+ */
+export function bandPoint(band: Band, along: number, across: number): Vec3 {
+  const { middle } = band
+  const aside = ((Number.isNaN(across) ? 0 : Math.max(-1, Math.min(1, across))) * band.width) / 2
+  const on = middle.pointAt(along)
+  if (band.simple) return { x: on.x, y: on.y, z: on.z + aside }
+  const heading = middle.headingAt(along)
+  /** The edge toward +z lies to the right of the travel, and to its left on a band that runs against the flow: a band keeps its sides. */
+  const right = middle.to.x < middle.from.x ? -aside : aside
+  return { x: on.x - heading.z * right, y: on.y, z: on.z + heading.x * right }
+}
+
+/** The two edges of a band as the mesh takes them: a point on each at every piece. */
+export function bandOutline(band: Band): BandOutline {
+  const pieces = bandPieces(band.middle.length)
+  const outline: BandOutline = { minus: [], plus: [] }
+  for (let piece = 0; piece <= pieces; piece++) {
+    outline.minus.push(bandPoint(band, piece / pieces, -1))
+    outline.plus.push(bandPoint(band, piece / pieces, 1))
+  }
+  return outline
+}

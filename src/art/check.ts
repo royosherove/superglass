@@ -264,6 +264,16 @@ function checkPicture(concept: string, text: string, problems: string[]): string
 }
 
 /**
+ * The faults of a picture that a pack of the app brings beside a shape (builtin/<pack>/shapes/<id>.svg), each a
+ * sentence; empty for one that passes. It is held to what a picture of a built-in set is held to.
+ */
+export function checkShapePicture(shape: string, text: string): string[] {
+  const problems: string[] = []
+  checkPicture(shape, text, problems)
+  return problems
+}
+
+/**
  * Reads a set's content: own properties only, one known field at a time, into fresh objects, every fault a
  * sentence. `content` is null when there is a fault.
  */

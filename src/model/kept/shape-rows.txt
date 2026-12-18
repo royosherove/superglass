@@ -390,6 +390,13 @@ dataset c9792af737e23b23
 edelbyte f0a1099f15dcf073
 edelbyte-table d9c6b60bad09424f
 edelbyte-lake-table e811fa2a060c7236
+threat-external-entity c2290067759352cb
+threat-process 4ed3c8d53bcbb8c9
+threat-asset c5cd0d178e8d7a1b
+threat-control f6818c40a2283444
+threat-actor c2962195f46d6d69
+threat-legend e5559cc9e43ee8dd
+threat-step 5a944b5b65e6c19f
 aws-bedrock-agents 6be37801f8d530bd
 aws-bedrock-knowledge-bases ce550ef4728e4cc8
 aws-bedrock-guardrails 5efb342509054851

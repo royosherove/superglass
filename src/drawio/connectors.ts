@@ -35,7 +35,8 @@ export function connectorsOf(reading: Reading, placed: Placed): Connector[] {
     else if (!shows(on) && shows(source.cell) && shows(target.cell)) tally.notRead++
     else {
       const label = cell.value || (placed.labels.get(cell) ?? '')
-      if (cell.style.looksNotCarried || lineUnseen(cell.style, label !== '')) tally.styles++
+      // A connector has no turn: the one that its style says is counted. So is a width, or a see-through, that is not kept as said.
+      if (cell.style.looksNotCarried || cell.style.lineCut || cell.style.rotated !== 0 || lineUnseen(cell.style, label !== '')) tally.styles++
       // The points that a connector bends at are not read.
       if (cell.bends) tally.notRead++
       connectors.push({ cell, source, target, label })

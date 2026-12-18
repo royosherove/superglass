@@ -3,6 +3,7 @@ import { READS } from '../look/palette'
 import { contrast } from '../model/colors'
 import { conceptById, createEdge, createNode, DEFAULT_SETTINGS, SHIPPED_PACKS } from '../model/defaults'
 import type { NodeStyle, ShapeKind } from '../model/types'
+import { parseDocument } from '../model/validate'
 import { DRAWIO_LIMITS } from './limits'
 import { ourShapeOf } from './ours'
 import { arrow, box, cell, drawn, geometry, holdsOfEveryFixture, opened } from './testing/file'
@@ -314,6 +315,90 @@ describe('the colours and the lines of a draw.io file', () => {
       { ...usual, arrowStart: 'arrow', arrowEnd: 'none' },
     ])
     expect(leftOut).toEqual([{ kind: 'styles', count: 2 }])
+  })
+
+  /** A connector from Alpha to Beta of each style, in the order given. */
+  const lines = (...styles: string[]) =>
+    opened(drawn(box('a', 'Alpha', 0, 0), box('b', 'Beta', 300, 0), ...styles.map((style, at) => arrow(`c${at}`, 'a', 'b', style))))
+
+  const USUAL = createEdge({ source: 'n1', target: 'n2' })
+
+  it('keeps the width of a connector that is wider than the line of the app, up to the widest that a diagram holds; one that is as thin or thinner opens as the line of the app, and none is counted', async () => {
+    const { edges, leftOut } = await lines('', 'strokeWidth=;', 'strokeWidth=1;', 'strokeWidth=2.5;', 'strokeWidth=3;', 'strokeWidth=4;', 'strokeWidth=20;', 'strokeWidth=60.5;', 'strokeWidth=100;', 'strokeWidth=7;strokeWidth=9;')
+    expect(USUAL.style.width).toBe(2.5)
+    expect(edges.map((edge) => edge.style.width)).toEqual([2.5, 2.5, 2.5, 2.5, 3, 4, 20, 60.5, 100, 9])
+    expect(leftOut).toEqual([])
+  })
+
+  it('cuts a width past the widest to the widest and takes none that is nought or no plain number: no sign, no exponent, no other base, no word, no longer number than is read; each is counted', async () => {
+    const cut = ['100.5', '250', '9'.repeat(DRAWIO_LIMITS.numberCharacters)]
+    const notTaken = ['0', '0.0', '-5', '+5', '1e2', '0x20', 'NaN', 'Infinity', '1,5', '5px', '.5', '5.', `${'0'.repeat(DRAWIO_LIMITS.numberCharacters)}5`]
+    const { edges, leftOut } = await lines(...[...cut, ...notTaken].map((said) => `strokeWidth=${said};`))
+    expect(edges.map((edge) => edge.style.width)).toEqual([...cut.map(() => 100), ...notTaken.map(() => USUAL.style.width)])
+    expect(leftOut).toEqual([{ kind: 'styles', count: cut.length + notTaken.length }])
+  })
+
+  it('reads as the widest line the widest that a diagram holds: a diagram with a wider connector is repaired when it is read', async () => {
+    const { doc } = await lines('strokeWidth=100;')
+    const wider = JSON.parse(JSON.stringify(doc)) as typeof doc
+    wider.edges.e1.style.width += 0.5
+    expect([parseDocument(JSON.parse(JSON.stringify(doc))).repairs, parseDocument(wider).repairs]).toEqual([0, 1])
+  })
+
+  it('keeps how see-through a connector is, from a fifth of solid up, as a share to the hundredth; one that the file hides more shows a fifth and is counted, and a share that is no plain number up to 100 is not taken, and counted', async () => {
+    const kept = await lines('', 'opacity=;', 'opacity=100;', 'opacity=40;', 'opacity=33.333;', 'opacity=20;')
+    expect(kept.edges.map((edge) => edge.style.opacity)).toEqual([1, 1, 1, 0.4, 0.33, 0.2])
+    expect(kept.leftOut).toEqual([])
+    const lost = await lines('opacity=19;', 'opacity=0;', 'opacity=140;', 'opacity=-3;', 'opacity=5e1;', 'opacity=half;')
+    expect(lost.edges.map((edge) => edge.style.opacity)).toEqual([0.2, 0.2, 1, 1, 1, 1])
+    expect(lost.leftOut).toEqual([{ kind: 'styles', count: 6 }])
+  })
+
+  it('draws a connector as a curve where the file draws one, by the key curved or by the route that fans out; any other is the line with elbows that a new connector has', async () => {
+    const { edges, leftOut } = await lines(
+      '',
+      'curved=1;',
+      'edgeStyle=entityRelationEdgeStyle;',
+      'edgeStyle=orthogonalEdgeStyle;curved=1;',
+      'curved=0;',
+      'curved=yes;',
+      'edgeStyle=orthogonalEdgeStyle;',
+      'edgeStyle=elbowEdgeStyle;elbow=vertical;',
+      'curved=1;curved=0;',
+    )
+    expect(USUAL.routing).toBe('orthogonal')
+    expect(edges.map((edge) => edge.routing)).toEqual(['orthogonal', 'curved', 'curved', 'curved', 'orthogonal', 'orthogonal', 'orthogonal', 'orthogonal', 'orthogonal'])
+    expect(leftOut).toEqual([])
+  })
+
+  it('gives a connector that the file draws filled the colour of its body, which is its fill, and not that of its rim; the fill of any other connector is not its colour, and a body is kept by the rule of a line', async () => {
+    const { edges, leftOut } = await lines(
+      'shape=filledEdge;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=30;',
+      'shape=filledEdge;strokeColor=#82b366;',
+      'shape=filledEdge;fillColor=none;strokeColor=#82b366;',
+      'fillColor=#d5e8d4;strokeColor=#82b366;',
+      'shape=filledEdge;fillColor=#ffffff;strokeColor=#82b366;',
+      'shape=filledEdge;fillColor=#0b0f1a;strokeColor=#82b366;',
+    )
+    expect(edges.map((edge) => edge.style.color)).toEqual(['#d5e8d4', '#82b366', '#82b366', '#82b366', 'auto', 'auto'])
+    expect(edges[0].style.width).toBe(30)
+    expect(leftOut).toEqual([{ kind: 'styles', count: 1 }])
+  })
+
+  it('keeps no width and no see-through of a style that lost a reference of XML, and counts the style as not read alone', async () => {
+    const { edges, leftOut } = await lines('strokeWidth=4&bogus;0;opacity=4&bogus;0;curved=1;', 'strokeWidth=40;opacity=40;fillColor=#abc&bogus;def;')
+    expect(edges.map((edge) => [edge.style.width, edge.style.opacity, edge.routing])).toEqual([
+      [USUAL.style.width, 1, 'curved'],
+      [USUAL.style.width, 1, 'orthogonal'],
+    ])
+    expect(leftOut).toEqual([{ kind: 'notRead', count: 2 }])
+  })
+
+  it('makes of as many connectors as a file may hold, each of which says every look, a diagram whose every width and share is a number within the bounds of a diagram', async () => {
+    const said = ['strokeWidth=100;opacity=40;curved=1;', 'strokeWidth=1e400;opacity=NaN;', 'shape=filledEdge;fillColor=#d5e8d4;strokeWidth=99999;opacity=0;']
+    const { edges } = await lines(...Array.from({ length: DRAWIO_LIMITS.ofEach }, (_, at) => said[at % said.length]))
+    expect(edges.length).toBe(DRAWIO_LIMITS.ofEach)
+    expect(edges.every(({ style: { width, opacity } }) => width >= USUAL.style.width && width <= 100 && opacity >= 0.2 && opacity <= 1)).toBe(true)
   })
 
   it('labels a connector that has no label of its own by the first cell that stands on it as its label, and counts as not read a second such cell, a hidden one, an empty one and one on a connector that has a label', async () => {

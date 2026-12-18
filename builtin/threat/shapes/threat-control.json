@@ -1,0 +1,13 @@
+{
+  "name": "Security control mark",
+  "label": "C01",
+  "hint": "Marks where a control guards a shape or a boundary",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#2fc55e" },
+  "size": { "width": 56, "depth": 28, "height": 12 },
+  "words": "countermeasure safeguard",
+  "run": { "role": "none" },
+  "order": 4640
+}

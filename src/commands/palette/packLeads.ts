@@ -26,7 +26,8 @@ const MEASURES: ReadonlySet<string> = new Set(['gauge', 'metric', 'counter', 'ra
 /** The packs that came last, the ten shapes of the pack "Files and programs" (builtin/programs) after the measures. A walk of an older pack reads no shape of them, in the list as it is now either: what that walk says is what its pack moved. */
 /** The sixteen shapes of the pack "Data platforms" (builtin/data-platforms), which came after the pack "Files and programs": their ids share no beginning, so they are read from the pack. */
 const DATA_PLATFORMS: ReadonlySet<string> = new Set(SHIPPED_PACKS.find((pack) => pack.id === 'data-platforms')?.shapes.map((shape) => shape.id))
-const ofThePackThatCameLast = (shape: string): boolean => shape.startsWith('net-') || MEASURES.has(shape) || shape.startsWith('programs-') || DATA_PLATFORMS.has(shape)
+/** The seven shapes of the pack "Threat modelling" (builtin/threat), which came after the pack "Data platforms": every id begins `threat-`. */
+const ofThePackThatCameLast = (shape: string): boolean => shape.startsWith('net-') || MEASURES.has(shape) || shape.startsWith('programs-') || DATA_PLATFORMS.has(shape) || shape.startsWith('threat-')
 const shapeCameLater = (shape: string): boolean => MAKERS_SHAPES.has(shape) || ofThePackThatCameLast(shape)
 const shapeOf = (command: Command): string => command.id.replace('insert.concept.', '')
 const cameLater = (command: Command): boolean => shapeCameLater(shapeOf(command))

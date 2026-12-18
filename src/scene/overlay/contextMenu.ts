@@ -1,3 +1,4 @@
+import { CROSSING } from '../../commands/defs/crossesWords'
 import { ADD_HOME_LOOP, HIDE_LOOP_PART, twoShapesAlone } from '../../commands/defs/homeLoop'
 import { LOOP_COLOURS, REVERSE_LOOP } from '../../commands/defs/homeLoopChange'
 import { ADD_POINT, PLAIN_SHAPE } from '../../commands/defs/homeLoopShape'
@@ -255,6 +256,8 @@ function shapeMenu(at: Point): MenuItem[] {
     [...present([ofRegistry(WORK_MARK, at)]), ...breakpointRows(at)],
   ])
   const more = grouped([
+    // The flows that cross a zone, selected and counted: the command's row, in the command's words, while one zone alone is selected.
+    present([ofRegistry(CROSSING, at)]).filter((row) => !row.disabled),
     [command('edit.cut', 'Cut', at), ...present([ofRegistry('file.copyImage.selection', at)])],
     [
       // What usually goes with this shape (ui/suggest), then a sandbox, a runtime or another zone drawn round the

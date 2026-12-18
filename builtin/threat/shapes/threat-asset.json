@@ -1,0 +1,12 @@
+{
+  "name": "Asset mark",
+  "label": "A01",
+  "hint": "Marks where something worth protecting is kept or passes",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#ffd23f" },
+  "size": { "width": 56, "depth": 28, "height": 12 },
+  "run": { "role": "none" },
+  "order": 4630
+}

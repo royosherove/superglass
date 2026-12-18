@@ -73,6 +73,8 @@ export interface NodeStyle {
   stroke: AutoColor
   /** Outline width in world units. 0 hides the outline. */
   strokeWidth: number
+  /** The outline in dashes or dots. Absent: a solid line. Never stored as solid. Drawn on a zone; any other shape keeps the word. */
+  dash?: ShapeDash
   /** Label colour. `'auto'` picks black or white for contrast against the fill (or the background for text/zone/person). */
   textColor: AutoColor
   /** The colour of the mark drawn on a picture. Absent: the picture's own colours. */
@@ -250,6 +252,8 @@ export interface InsidePlace {
 
 export type EdgeRouting = 'straight' | 'orthogonal' | 'curved'
 export type DashStyle = 'solid' | 'dashed' | 'dotted'
+/** The dashes a shape's outline can have: a solid outline is said by no word. */
+export type ShapeDash = Exclude<DashStyle, 'solid'>
 /** What an end of a connector wears. A bar is a short line across the end, lying against the shape. */
 export type ArrowHead = 'none' | 'arrow' | 'dot' | 'bar'
 
@@ -315,6 +319,12 @@ export interface EdgeItem {
   phase?: ID
   /** The phase this connector is gone from: not there as of it nor after. Absent: it stays. */
   until?: ID
+  /** The amount that the connector carries (./sankey.ts): a number from 0 up, as written. Absent: it carries none. Without `sankey` it is kept and read by nothing. */
+  value?: number
+  /** The id of the Sankey that the connector is a band of, where it also says a `value` and joins two different shapes. Absent: a plain connector. */
+  sankey?: ID
+  /** The band is the one that goes back in its ring. Never stored false. */
+  back?: true
 }
 
 export interface Layer {
@@ -456,7 +466,32 @@ export interface HomeLoop {
 /** What can be changed of a loop that is there. `hidden: 'none'` draws both trips again. A text that is null, empty or blanks alone takes the text of that trip away. A width that is null gives the usual width again. The points of a side that are null are taken away: that side is plain again; a list stands in the place of the points of that side, held to the one rule of the points of a loop. */
 export type HomeLoopPatch = Partial<Pick<HomeLoop, 'home' | 'end' | 'color'>> & { hidden?: NonNullable<HomeLoop['hidden']> | 'none'; outLabel?: string | null; backLabel?: string | null; wide?: number | null; outBends?: readonly HomeLoopBendPoint[] | null; backBends?: readonly HomeLoopBendPoint[] | null }
 
-/** The content of one diagram: its layers, shapes, connectors, loops and saved views. */
+/**
+ * A Sankey: a picture of amounts that flow from bar to bar. Its bars are ordinary shapes and its bands are
+ * ordinary connectors that carry an amount (`EdgeItem.value`) and name it (`EdgeItem.sankey`); this record holds
+ * the rest and lists no members. Read through model/sankey.ts, which holds every bound.
+ */
+export interface Sankey {
+  id: ID
+  /** The corner of its frame toward the top left of the page. */
+  at: Vec2
+  /** The frame's length along the flow, which runs toward +x. */
+  along: number
+  /** The frame's room across the flow (z). */
+  across: number
+  /** What is counted ("$", "TWh", "%"): one line. Left out: plain numbers. */
+  unit?: string
+  /** The word of its style. A word that this build does not know is kept as written. Left out: read as `ribbons`. */
+  style?: string
+  /** The word of its colours, kept as `style` is. Left out: read as `drawing`. */
+  theme?: string
+  /** How many units each column stands lower than the one before it in 3D. Left out: 0, flat. */
+  fall?: number
+  /** A bar's column where somebody set it, by the id of its shape. Left out where none is set: never an empty record. */
+  columns?: Record<ID, number>
+}
+
+/** The content of one diagram: its layers, shapes, connectors, loops, Sankeys and saved views. */
 export interface DiagramContent {
   /** Ordered bottom → top. */
   layers: Layer[]
@@ -466,6 +501,8 @@ export interface DiagramContent {
   edges: Record<ID, EdgeItem>
   /** In the order they were made. Left out (or undefined) when there is none; read through model/homeLoop.ts. */
   loops?: Record<ID, HomeLoop>
+  /** In the order they were made. Left out (or undefined) when there is none; read through model/sankey.ts alone. */
+  sankeys?: Record<ID, Sankey>
   views: SavedView[]
 }
 

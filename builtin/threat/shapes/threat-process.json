@@ -1,0 +1,13 @@
+{
+  "name": "Threat model process",
+  "label": "Process",
+  "hint": "Code that handles data, in a data flow diagram",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "plain": true,
+  "style": { "fill": "#45b6ff" },
+  "size": { "width": 110, "depth": 110 },
+  "words": "dfd",
+  "run": { "role": "none" },
+  "order": 4620
+}

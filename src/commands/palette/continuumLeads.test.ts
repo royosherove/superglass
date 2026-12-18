@@ -203,8 +203,8 @@ const IN_AWS_SERVICES: Record<string, readonly string[]> = {
 }
 const IN_THE_LIBRARY: Record<string, readonly string[]> = {
   'aws-audit-manager': ['aws conti', 'aws contin', 'aws continu', 'conti', 'contin', 'continu'],
-  'aws-bedrock-cohere': ['for thr'],
-  'aws-guardduty': ['threat', 'threats'],
+  // “threat” and “for thr” light a shape of the pack “Threat modelling” since it came: the Library lights a shape of the catalogue before a service of AWS.
+  'aws-guardduty': ['threats'],
   'aws-inspector': ['vu', 'vul', 'vuln', 'vulne', 'vulner', 'vulnera', 'vulnerab', 'vulnerabi', 'vulnerabil', 'vulnerabili', 'vulnerabilit', 'vulnerabiliti', 'vulnerabilitie', 'vulnerabilities'],
   'aws-launch-wizard': ['software su'],
   'aws-q': ['for sof', 'for soft', 'for softw', 'for softwa', 'for softwar', 'for software'],

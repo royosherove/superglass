@@ -6,7 +6,7 @@ import { nodeParts, releaseNodeParts, retainNodeParts } from '../../geometry/sha
 import { isWalled, ZONE_WALL, zoneWallOrders, zoneWallStrength } from '../../geometry/zoneWall'
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
 import { mix } from '../../model/colors'
-import type { Color, ShapeKind, Size3 } from '../../model/types'
+import type { Color, ShapeDash, ShapeKind, Size3 } from '../../model/types'
 import { noRaycast, PULSE_GLOW, PULSE_RIM_GLOW, SHADOW_PRESENCE } from './constants'
 import { paintOpacity, usePresencePaint } from './presence'
 
@@ -22,6 +22,8 @@ export interface NodeBodyProps {
   stroke: Color
   /** Border width in world units, as seen from above. 0 means no border. */
   strokeWidth: number
+  /** A zone's line in dashes (`style.dash`). Absent: a solid line. */
+  dash?: ShapeDash
   /** When set, the border is drawn in this colour instead, flat and exact (hover / selection). */
   highlight: Color | null
   /** Opacity of the border and details: 1, or less when the shape is dimmed. */
@@ -50,10 +52,10 @@ const ROUGHNESS = 1
  * against, and a busy shape is lit most of the time.
  */
 export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
-  const { kind, size, fill, fillOpacity, wash, stroke, strokeWidth, highlight, inkOpacity, shadow, pulse, rank = 0 } = props
+  const { kind, size, fill, fillOpacity, wash, stroke, strokeWidth, dash, highlight, inkOpacity, shadow, pulse, rank = 0 } = props
   const { width, depth, height } = size
   const walls = useZoneWallsInUse()
-  const parts = useMemo(() => nodeParts(kind, { width, depth, height }, strokeWidth, walls), [kind, width, depth, height, strokeWidth, walls])
+  const parts = useMemo(() => nodeParts(kind, { width, depth, height }, strokeWidth, walls, dash), [kind, width, depth, height, strokeWidth, walls, dash])
   useEffect(() => {
     retainNodeParts(parts)
     return () => releaseNodeParts(parts)
@@ -79,6 +81,8 @@ export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
   // are drawn at orders of their own, before everything else that is see-through, the line after every wall.
   const wall = isWalled(kind, walls) ? { ...zoneWallOrders(rank), strength: zoneWallStrength(wash) } : null
   const lineStrength = wall ? ZONE_WALL.line : 1
+  // With walls not shown a dashed zone's line lies ON its slab, where a solid one's is a part of the slab's surface: it is drawn a step nearer.
+  const lineLaidOn = kind === 'zone' && !wall && dash !== undefined
   const trimStrength = wall ? wall.strength : 1
   usePresencePaint((shown, marks) => {
     paintOpacity(fillMaterial.current, fillOpacity * shown)
@@ -115,9 +119,9 @@ export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
       {parts.rim && (
         <mesh ref={rimMesh} geometry={parts.rim} renderOrder={wall?.line ?? 0} castShadow={castsShadow} receiveShadow={!highlight} raycast={noRaycast}>
           {highlight ? (
-            <meshBasicMaterial ref={setRim} color={highlight} toneMapped={false} />
+            <meshBasicMaterial ref={setRim} color={highlight} toneMapped={false} polygonOffset={lineLaidOn} polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
           ) : (
-            <meshStandardMaterial ref={setRim} color={stroke} roughness={ROUGHNESS} metalness={0} emissive={flash} emissiveIntensity={0} />
+            <meshStandardMaterial ref={setRim} color={stroke} roughness={ROUGHNESS} metalness={0} emissive={flash} emissiveIntensity={0} polygonOffset={lineLaidOn} polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
           )}
         </mesh>
       )}

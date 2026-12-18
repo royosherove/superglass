@@ -171,6 +171,9 @@ const IN_A_RUN: readonly FactOf[] = [
 /** That a new shape takes no part when a diagram runs: said of a shape that is no zone, since nobody expects a zone to work. */
 const takesNoPart: FactOf = (shape) => (shape.takesNoPart && !shape.zone ? whenRun('takes no part') : undefined)
 
+/** A zone that takes no part goes with the shapes that take none: its own line does not say so, and a sentence over the shapes does not name it apart. */
+const goesUnsaid = (factOf: FactOf, shape: ShapeFacts): boolean => factOf === takesNoPart && shape.zone && shape.takesNoPart
+
 /** Everything a shape's line says of a run, in its order. */
 const OF_A_RUN: readonly FactOf[] = [...IN_A_RUN, takesNoPart]
 
@@ -193,7 +196,7 @@ function saidOnce(shapes: readonly ShapeFacts[], severalCategories: boolean): Sa
     const sharing = (fact: Fact): number => facts.filter((one) => one?.own === fact.own).length
     const [most] = facts.filter((fact) => fact !== undefined).sort((one, other) => sharing(other) - sharing(one))
     if (most === undefined) return []
-    const apart = shapes.filter((_, nth) => facts[nth]?.own !== most.own)
+    const apart = shapes.filter((shape, nth) => facts[nth]?.own !== most.own && !goesUnsaid(factOf, shape))
     if (apart.length > MOST_APART || sharing(most) < SHARING_FOR_ONE_APART * Math.max(apart.length, 1)) return []
     const but = apart.length === 0 ? '' : ` but ${inWords(apart.map((shape) => shape.name), 'and')}`
     return [{ sentence: `Every shape here${but} ${most.ofEvery}.`, inPlaceOf: most.own }]

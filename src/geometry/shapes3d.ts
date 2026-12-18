@@ -1,9 +1,10 @@
 import { BufferGeometry, Color as LinearColor, Float32BufferAttribute, ShapeUtils, Vector2, Vector3 } from 'three'
 import { artworkFor, buildRelief, paintOf } from '../art'
 import type { ArtElement, Artwork, Relief, ReliefRegion } from '../art'
-import type { Color, NodeItem, ShapeKind, Size3, Vec2 } from '../model/types'
+import type { Color, NodeItem, ShapeDash, ShapeKind, Size3, Vec2 } from '../model/types'
 import { cornerRadius, footprintOutline, nodeFootprint, personIcon, pointInOutline } from './outline'
-import { isWalled, ZONE_WALLS_USUAL, zoneWallProfile } from './zoneWall'
+import { isWalled, ZONE_WALLS_USUAL, zoneDashSection, zoneDashThick, zoneLineDashes, zoneWallProfile } from './zoneWall'
+import type { DashedOutline, DashPlace } from './zoneWall'
 
 /**
  * 3D bodies for every shape kind, as plain three.js geometry (no React): shared by the scene and the exporters.
@@ -399,6 +400,60 @@ function sweep(out: Builders, recipe: Recipe, box: UvBox): void {
   }
 }
 
+/**
+ * The dashes of a zone's frame (zoneWall.ts): on each run of sides of the `cut` outline that is no gap, the
+ * cross-section `places` is carried along; one of more than two places is a solid, closed at both ends. A dash
+ * has ONE point for each place at each point of its run: its faces, its top and its ends share them, and a face
+ * shades from the top's light down to its foot. That is what keeps a dashed zone about as light as a solid one.
+ */
+function sweepDashes(mesh: MeshBuilder, cut: DashedOutline, places: readonly DashPlace[], box: UvBox): void {
+  if (places.length < 2) return
+  const contour = prepareContour(cut.outline)
+  const count = contour.points.length
+  const rings = new Map(places.map(({ inset }) => [inset, ringAt(contour, 1, inset)]))
+  const along = new Map(contour.columns.map((column) => [column.point, column.u]))
+  const perPoint = places.length
+
+  const dash = (start: number, sides: number, ends: boolean) => {
+    const first = mesh.positions.length / 3
+    for (let step = 0; step <= sides; step++) {
+      const at = (start + step) % count
+      const point = contour.points[at]
+      // The miter points inward and is longer than 1 at a corner: a foot looks level, straight away from the dash.
+      const reach = Math.hypot(point.mx, point.mz) || 1
+      for (const place of places) {
+        const { x, z } = rings.get(place.inset)![at]
+        const level = place.looks === 'up' ? 0 : (place.looks === 'out' ? -1 : 1) / reach
+        mesh.vertex(x, place.height, z, point.mx * level, place.looks === 'up' ? 1 : 0, point.mz * level, along.get(at) ?? 0, box.height > 0 ? place.height / box.height : 0)
+      }
+    }
+    for (let step = 0; step < sides; step++) {
+      for (let place = 0; place + 1 < perPoint; place++) {
+        const here = first + step * perPoint + place
+        mesh.triangle(here, here + 1, here + perPoint + 1)
+        mesh.triangle(here, here + perPoint + 1, here + perPoint)
+      }
+    }
+    if (!ends) return
+    const last = first + sides * perPoint
+    for (let place = 1; place + 1 < perPoint; place++) {
+      mesh.triangle(first, first + place + 1, first + place)
+      mesh.triangle(last, last + place, last + place + 1)
+    }
+  }
+
+  // An outline with no gap is one ring with no end. Otherwise the walk begins at a gap, so no dash is met in its middle.
+  const firstGap = cut.gaps.indexOf(true)
+  if (firstGap < 0) return dash(0, count, false)
+  for (let walked = 0; walked < count; ) {
+    const side = (firstGap + walked) % count
+    let sides = 0
+    while (walked + sides < count && !cut.gaps[(side + sides) % count]) sides++
+    if (sides > 0) dash(side, sides, perPoint > 2)
+    walked += Math.max(1, sides)
+  }
+}
+
 /* ----------------------------------------------------------------- profiles */
 
 function point(s: number, i: number, y: number, ds: number, di: number, dy: number): ProfilePoint {
@@ -490,9 +545,14 @@ interface PrismOptions {
 }
 
 /** An outline extruded straight up, with a rounded top edge. */
+/** How wide the line on a body's top is: the width asked for, never over three tenths of the body's shorter side. */
+function lineOn(strokeWidth: number, minDimension: number): number {
+  return Math.min(Math.max(0, strokeWidth), minDimension * 0.3)
+}
+
 function prism(outline: readonly Vec2[], height: number, minDimension: number, strokeWidth: number, options: PrismOptions = {}): Recipe {
   const bevel = bevelRadius(height, minDimension)
-  const stroke = Math.min(Math.max(0, strokeWidth), minDimension * 0.3)
+  const stroke = lineOn(strokeWidth, minDimension)
   const detail: BodyPart = stroke > 0 ? 'trim' : 'fill'
   const runs: Run[] = []
 
@@ -746,7 +806,7 @@ function toParts(builders: Builders): NodeParts {
   }
 }
 
-function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: number): NodeParts {
+function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: number, dash: ShapeDash | undefined): NodeParts {
   const { width, depth, height } = size
   if (kind === 'text') return { fill: new BufferGeometry(), rim: null, trim: null }
   let parts: NodeParts
@@ -755,6 +815,7 @@ function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: nu
   } else {
     const m = Math.min(width, depth)
     let recipes: Recipe[]
+    let dashes: { part: BodyPart; cut: DashedOutline; places: DashPlace[] } | null = null
     if (kind === 'cylinder') recipes = [cylinder(size, strokeWidth)]
     else if (kind === 'actor') recipes = [actor(size, strokeWidth)]
     else if (kind === 'person') {
@@ -763,16 +824,26 @@ function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: nu
       const shoulders = Math.min(width, depth / 2 - (icon.head.cz + icon.head.r))
       const thinnest = Math.min(icon.head.r * 2, shoulders)
       recipes = personOutlines(width, depth).map((outline) => prism(outline, height, thinnest, strokeWidth))
-    } else if (isWalled(kind, walls)) {
+    } else if (kind === 'zone') {
       // A zone is its floor (the slab it always was, with no line on it) and the low wall round it: one ring
       // swept round the same outline, whose numbers and cross-section are zoneWall.ts's. A zone whose walls
       // are not shown is the frame it was: the slab with its line, as every prism.
+      // A zone that says a dash is its floor and its dashes (zoneWall.ts), with no wall and no line between them:
+      // each dash a solid of its own in the wall's place, or, with walls not shown, a strip of the line laid on the slab.
       const outline = shapeOutline(kind, width, depth)
-      const wall = zoneWallProfile(size, strokeWidth, walls).map(({ part, from, to }) => straight(part, [1, ...from], [1, ...to]))
-      recipes = [prism(outline, height, m, 0), { contour: prepareContour(outline), runs: wall, caps: [] }]
+      if (dash) {
+        const walled = isWalled(kind, walls)
+        const wide = walled ? zoneDashThick(size, strokeWidth, walls) : lineOn(strokeWidth, m)
+        recipes = [prism(outline, height, m, 0)]
+        dashes = { part: walled ? 'trim' : 'rim', cut: zoneLineDashes(outline, wide, dash), places: zoneDashSection(size, wide, walls) }
+      } else if (isWalled(kind, walls)) {
+        const wall = zoneWallProfile(size, strokeWidth, walls).map(({ part, from, to }) => straight(part, [1, ...from], [1, ...to]))
+        recipes = [prism(outline, height, m, 0), { contour: prepareContour(outline), runs: wall, caps: [] }]
+      } else recipes = [prism(outline, height, m, strokeWidth)]
     } else recipes = [prism(shapeOutline(kind, width, depth), height, m, strokeWidth)]
     const builders = newBuilders()
     for (const recipe of recipes) sweep(builders, recipe, size)
+    if (dashes) sweepDashes(builders[dashes.part], dashes.cut, dashes.places, size)
     parts = toParts(builders)
   }
   inkNormals(parts.rim)
@@ -834,13 +905,14 @@ export function kindHasBody(kind: ShapeKind): boolean {
  * The body of a shape split into separately paintable parts that tile its surface (see the file header).
  * `strokeWidth` is the border width in world units, as seen from above; 0 gives a body with no rim or trim.
  * `walls` is how large a zone's walls are (zoneWall.ts): the usual for whoever hands nothing.
- * Cached by kind, rounded size, stroke width and a zone's walls: the same arguments return the same objects.
- * Do not modify or dispose them.
+ * `dash` is a zone's line in dashes (`style.dash`): a solid line for whoever hands nothing, and on every other kind.
+ * Cached by kind, rounded size, stroke width and a zone's walls and dashes: the same arguments return the same
+ * objects. Do not modify or dispose them.
  */
-export function nodeParts(kind: ShapeKind, size: Size3, strokeWidth = 0, walls = ZONE_WALLS_USUAL): NodeParts {
+export function nodeParts(kind: ShapeKind, size: Size3, strokeWidth = 0, walls = ZONE_WALLS_USUAL, dash?: ShapeDash): NodeParts {
   const rounded = roundSize(size)
   const stroke = Math.max(0, Math.round((Number.isFinite(strokeWidth) ? strokeWidth : 0) * 10) / 10)
-  const key = `${kind}|${rounded.width}|${rounded.depth}|${rounded.height}|${stroke}|${kind === 'zone' ? walls : ''}`
+  const key = `${kind}|${rounded.width}|${rounded.depth}|${rounded.height}|${stroke}|${kind === 'zone' ? `${walls}|${dash ?? ''}` : ''}`
   let entry = cache.get(key)
   if (entry) {
     // Re-insert so the entry counts as recently used.
@@ -848,7 +920,7 @@ export function nodeParts(kind: ShapeKind, size: Size3, strokeWidth = 0, walls =
     cache.set(key, entry)
     return entry.parts
   }
-  entry = { parts: buildParts(kind, rounded, stroke, walls), holds: 0 }
+  entry = { parts: buildParts(kind, rounded, stroke, walls, dash), holds: 0 }
   entryOf.set(entry.parts, entry)
   cache.set(key, entry)
   trimCache()

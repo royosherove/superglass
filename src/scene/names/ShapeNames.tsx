@@ -46,6 +46,7 @@ import type { LineAsk, LinesPlaced } from './linesAfter'
 import type { SmallName } from './index'
 import { barredPlaces, barsAfter, barsAsLinesStand, barsBefore, drawingBegins, drawingLaidOut, NO_BARS, STAGE_UNSEEN, triesAgainAt } from './nameBars'
 import type { NameBars, StageStood } from './nameBars'
+import { readableName } from './firstLine'
 import { linkSaid, nameBlocks } from './nameLink'
 import { loadNameFonts, measureName, NAME_BLEED, paintName, plateOffset } from './namePaint'
 import type { NameWords } from './namePaint'
@@ -119,6 +120,8 @@ interface Named {
   text: string
   /** What it says of its shape's link on a line under its own (`linkSaid`); null for a name that says none. */
   link: string | null
+  /** Its words are less than its shape's label (`readableName`): the label stays drawn beside it. */
+  labelStays: boolean
   lies: 'under' | 'face' | 'corner'
   bold: boolean
   italic: boolean
@@ -359,7 +362,9 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
     const at = index++
     // Free text and notes are their own words, not names: the shapes that no name lies on either (`textAndNoteBoxes`).
     if (wordsAreAll(node)) continue
-    const own = displayText(node.label)
+    const label = displayText(node.label)
+    // The title of a zone is whole in its own corner; any other label of many lines is named by its first.
+    const { text: own, whole } = node.kind === 'zone' ? { text: label, whole: true } : readableName(label)
     const said = linkSaid(node, links)
     // A Diagram shape with no name of its own is named by its link, as under the shape.
     const text = own === '' ? (said ?? '') : own
@@ -383,6 +388,7 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       node,
       text,
       link,
+      labelStays: !whole,
       lies,
       bold: node.style.bold,
       italic: node.style.italic,
@@ -1046,6 +1052,7 @@ function Names() {
         // Lit in front of a room its shape wears a ring: the name begins outside it, by as much as the shape is lit.
         clear: look.lit ? litNameClear(width) * look.lit : undefined,
         upright: in3d && !small.lies,
+        labelStays: named.labelStays,
         sign: look.wait !== undefined,
         line,
         // From the order alone while nothing is kept.
@@ -1349,10 +1356,11 @@ function Names() {
       setPlate(plate, { opacity: strength })
       plate.mesh.userData = { box: next.put.box, place: next.put.place, hand: next.put.hand, near: next.put.near, strength, forced: next.put.forced, out: next.put.out ?? 0, shown: next.shown, tie: named.tie, lines }
       if (next.put.hand) inHand.push(next.put.box)
-      // The drawing's own name is what the readable one leaves of it; at nothing it leaves the drawing.
+      // The drawing's own name is what the readable one leaves of it; at nothing it leaves the drawing. A label
+      // that holds more than its readable name says stays whole.
       if (named.stepped && named.stepped !== small) paintSmall(named.stepped, 1)
       named.stepped = small
-      const left = 1 - next.shown
+      const left = named.labelStays ? 1 : 1 - next.shown
       if (small.object.visible !== left > 0) again = true
       paintSmall(small, left)
     }

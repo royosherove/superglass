@@ -23,7 +23,7 @@ its runner, from a webhook to its automation, and from an automation to Start or
 - Packs with shapes of the same category: [Abstract bindings](../abstract/README.md), [Architecture](../architecture/README.md),
   [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md),
   [Data platforms](../data-platforms/README.md), [Google Cloud services](../gcp/README.md), [Network](../network/README.md),
-  [Files and programs](../programs/README.md).
+  [Files and programs](../programs/README.md), [Threat modelling](../threat/README.md).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

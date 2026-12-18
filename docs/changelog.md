@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- Zoomed out, a shape whose label has three lines or more keeps the label inside it and is named beside it by
+  the label's first line, at a size you can read. A label of one or two lines is read whole.
+- A thick connector of a draw.io file opens thick, a curved one curved and a see-through one see-through. A
+  filled connector opens in the colour of its fill.
+- A shape that a draw.io file turns by 90, 180 or 270 degrees opens turned the same way.
+- A zone's outline can be dashed or dotted. An agent or a diagram file says `"style": { "dash": "dashed" }` on
+  the zone, `"dotted"` for dots and `"solid"` to take it off. A dashed zone has no wall: its frame is
+  the dashes alone, in 2D and in 3D. An exported SVG, PDF, PPTX or 3D model still draws a solid line.
+- A new pack, Threat modelling, has seven shapes for threat models: External entity, Process, three small
+  marks (asset, security control, threat actor), a legend and Attack step. Find it in the Library under its
+  name, or type threat, asset or attack after "/". It stays off the left bar until you tick it in the Library.
+- A new example under "Security": "A bike share's trust levels, on storeys". Each trust boundary of a threat
+  model stands on a layer of its own, the least trusted on top. From the side in 3D a flow into more trust
+  falls, a flow out of it climbs, and the one flow from the street straight to the database is a long red
+  line that passes the access policy by. In the flat view the three levels are three frames in a row.
+- Select one zone, such as a trust boundary, and run "Select the flows that cross this boundary": it is
+  under More in the right-click menu of the zone and in the list of commands. Every connector with one
+  end inside the zone and the other outside is selected, and a message counts them, for example
+  `7 flows cross “Bike share cloud”: 5 go in, 2 come out.`
 - A draw.io file whose labels are written with placeholders, such as `%name%`, opens with the values in
   its labels. The C4 shapes of draw.io are written this way.
 - `superglass start` asks about the skill and the tools (MCP) of your agents BEFORE it starts the app or

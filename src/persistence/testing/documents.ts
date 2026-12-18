@@ -103,9 +103,10 @@ type CompleteConnector = CompleteFields<Omit<EdgeItem, 'logic'>> & { logic?: nev
  * drawn before a trip could be hidden: validate.homeLoops.hidden.test.ts holds that field. And it says no text
  * (`outLabel`, `backLabel`): validate.homeLoops.labels.test.ts holds those two. And it says no width (`wide`):
  * validate.homeLoops.wide.test.ts holds that one. And no point bends a side of it (`outBends`, `backBends`):
- * validate.homeLoops.bends.test.ts holds those two.
+ * validate.homeLoops.bends.test.ts holds those two. Nor does it hold the record of a Sankey (`sankeys`): its
+ * connectors say what a band says, and src/model/sankey.test.ts holds the record.
  */
-type CompleteDiagram<T extends DiagramContent> = CompleteFields<Omit<T, 'loops'>> & { loops?: Record<ID, Required<Omit<HomeLoop, 'out' | 'back' | 'wide' | 'outBends' | 'backBends' | 'hidden' | 'outLabel' | 'backLabel'>> & { out?: never; back?: never; wide?: never; outBends?: never; backBends?: never; hidden?: never; outLabel?: never; backLabel?: never }> }
+type CompleteDiagram<T extends DiagramContent> = CompleteFields<Omit<T, 'loops' | 'sankeys'>> & { sankeys?: never } & { loops?: Record<ID, Required<Omit<HomeLoop, 'out' | 'back' | 'wide' | 'outBends' | 'backBends' | 'hidden' | 'outLabel' | 'backLabel'>> & { out?: never; back?: never; wide?: never; outBends?: never; backBends?: never; hidden?: never; outLabel?: never; backLabel?: never }> }
 
 /**
  * A layer that leaves nothing out. Its sheet has a number or is outline only, never both (`Layer.outlineOnly`),
@@ -347,6 +348,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         fill: '#FFD23F',
         stroke: '#000000',
         strokeWidth: 0,
+        dash: 'dashed',
         textColor: '#16181d',
         markColor: '#fefefe',
         fontSize: 13,
@@ -385,6 +387,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         fill: '#fff',
         stroke: 'auto',
         strokeWidth: 2.5,
+        dash: 'dotted',
         textColor: 'auto',
         markColor: 'auto',
         fontSize: 20,
@@ -424,6 +427,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         fill: '#ff6b63',
         stroke: '#101010',
         strokeWidth: 1,
+        dash: 'dashed',
         textColor: '#fafafa',
         markColor: '#101010',
         fontSize: 12,
@@ -472,6 +476,9 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       explainedBy: 'x_shared',
       phase: 'p_pilot',
       until: 'p_scale',
+      value: 12.5,
+      sankey: 'sk_ab',
+      back: true,
     },
   },
   loops: {
@@ -542,6 +549,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             fill: '#45b6ff',
             stroke: '#112233',
             strokeWidth: 1,
+            dash: 'dotted',
             textColor: '#fff',
             markColor: '#ffd23f',
             fontSize: 11,
@@ -581,6 +589,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             fill: '#9a7df2',
             stroke: 'auto',
             strokeWidth: 3,
+            dash: 'dashed',
             textColor: 'auto',
             markColor: '#0b1f4d',
             fontSize: 18,
@@ -620,6 +629,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             fill: '#1fc8b8',
             stroke: 'auto',
             strokeWidth: 0,
+            dash: 'dotted',
             textColor: 'auto',
             markColor: 'auto',
             fontSize: 13,
@@ -665,6 +675,9 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
           explainedBy: 'x_rest',
           phase: 'p_pilot',
           until: 'p_scale',
+          value: 3.5,
+          sankey: 'sk_ab',
+          back: true,
         },
       },
       loops: {
@@ -693,6 +706,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             fill: '#ffe066',
             stroke: '#000',
             strokeWidth: 0.5,
+            dash: 'dashed',
             textColor: '#111111',
             markColor: '#ffffff',
             fontSize: 14,
@@ -1374,13 +1388,14 @@ export function problems(doc: ArchDocument): string[] {
           check(num(node.size.width, 1, 1e5) && num(node.size.depth, 1, 1e5) && num(node.size.height, 0, 1e5), `${w} size values`)
         }
         check(num(node.rotation, -1e6, 1e6), `${w} rotation`)
-        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['markColor', 'font', 'iconMode', 'glow', ...Object.values(SHAPE_DRAWN)], true)) {
+        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['dash', 'markColor', 'font', 'iconMode', 'glow', ...Object.values(SHAPE_DRAWN)], true)) {
           const s = node.style
           check(hex(s.fill), `${w} fill`)
           check(auto(s.stroke) && auto(s.textColor), `${w} stroke / text colour`)
           if ('markColor' in s) check(auto(s.markColor), `${w} mark colour`)
           if ('font' in s) check(s.font === 'mono', `${w} font`)
           if ('iconMode' in s) check(s.iconMode === 'mono' || s.iconMode === 'outline', `${w} icon mode`)
+          if ('dash' in s) check(s.dash === 'dashed' || s.dash === 'dotted', `${w} dash`)
           if ('glow' in s) check(num(s.glow, 0, 1) && s.glow !== 0, `${w} glow`)
           const kept = s as Record<string, unknown>
           // A shape that a shape theme draws holds no colour from before the look, and only a zone holds a wash.
@@ -1437,8 +1452,12 @@ export function problems(doc: ArchDocument): string[] {
       totals.connectors += Object.keys(d.edges).length
       for (const [key, edge] of Object.entries(d.edges)) {
         const w = `${of}connector ${key}`
-        if (!plain(edge, w, ['id', 'source', 'target', 'routing', 'label', 'style'], ['labelAlong', 'logic', 'means', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until'], true)) continue
+        if (!plain(edge, w, ['id', 'source', 'target', 'routing', 'label', 'style'], ['labelAlong', 'logic', 'means', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back'], true)) continue
         check(edge.id === key && id(key), `${w} id`)
+        // What a band of a Sankey says: an amount, the id of its Sankey, and true where it goes back.
+        if ('value' in edge) check(num(edge.value, 0, 1e15), `${w} amount`)
+        if ('sankey' in edge) check(id(edge.sankey), `${w} Sankey`)
+        if ('back' in edge) check(edge.back === true, `${w} goes back`)
         explains(edge, w)
         phased(edge, w)
         for (const end of [edge.source, edge.target]) {

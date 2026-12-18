@@ -15,6 +15,7 @@ import { stationsOnTheNetwork } from './bikeShare/network'
 import { bikeShareAtNight } from './bikeShare/night'
 import { releaseInSteps } from './bikeShare/release'
 import { threatsAndFixes, threatsInLayers } from './bikeShare/threats'
+import { threatsByTrust } from './bikeShare/threatsByTrust'
 import { RECORDINGS_TO_TABLES_CARD_NAME, recordingsToTables } from './dataPlatforms/recordingsToTables'
 import { eventPipeline, whenAnEventFails } from './eventPipeline'
 import { agentPlatform } from './factory/agentPlatform'
@@ -333,6 +334,15 @@ const REGISTRY: Sample[] = [
     // What was found stands on a sheet over the system: that is seen where the sheets stand apart, so it opens in 3D.
     opens: { mode: '3d', view: 'Overview' },
     build: threatsInLayers,
+  },
+  {
+    id: 'threats-by-trust',
+    name: "A bike share's trust levels, on storeys",
+    description: 'A threat model of a bike share on three layers, the least trusted on top: a flow into more trust falls, a flow out of it climbs, and one flow goes from the street straight to the data.',
+    category: 'security',
+    // A flow between two trust levels is a line between two sheets: that is seen from the side, so it opens in 3D there.
+    opens: { mode: '3d', view: 'From the side' },
+    build: threatsByTrust,
   },
   {
     id: 'c4-three-levels',

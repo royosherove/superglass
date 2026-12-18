@@ -10,25 +10,22 @@ const BUILTIN = resolve(import.meta.dirname, '../../builtin')
 
 const byId = (a: { id: string }, b: { id: string }): number => (a.id < b.id ? -1 : 1)
 
-/** The packs of builtin/ as the folder holds them on disk: each folder with a small file, and its shapes' files by their ids. */
+/** The packs of builtin/ as the folder holds them on disk: each folder with a small file, and its shapes' files and the pictures beside them by their ids. */
 function onDisk() {
   return readdirSync(BUILTIN)
     .filter((id) => existsSync(resolve(BUILTIN, id, 'superglass-pack.json')))
     .sort()
     .map((id) => {
       const folder = resolve(BUILTIN, id, 'shapes')
-      const files = existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith('.json')) : []
-      return {
-        id,
-        manifest: readFileSync(resolve(BUILTIN, id, 'superglass-pack.json'), 'utf8'),
-        shapes: files.map((name) => ({ id: name.slice(0, -'.json'.length), text: readFileSync(resolve(folder, name), 'utf8') })).sort(byId),
-      }
+      const files = (ending: string) =>
+        (existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith(ending)) : []).map((name) => ({ id: name.slice(0, -ending.length), text: readFileSync(resolve(folder, name), 'utf8') })).sort(byId)
+      return { id, manifest: readFileSync(resolve(BUILTIN, id, 'superglass-pack.json'), 'utf8'), shapes: files('.json'), pictures: files('.svg') }
     })
 }
 
 describe('the packs that come with the app', () => {
-  it('are the folders of builtin/, each with the text of its small file and of every file of a shape', () => {
-    const found = shippedPacks().map((pack) => ({ ...pack, shapes: [...pack.shapes].sort(byId) }))
+  it('are the folders of builtin/, each with the text of its small file, of every file of a shape and of every picture beside one', () => {
+    const found = shippedPacks().map((pack) => ({ ...pack, shapes: [...pack.shapes].sort(byId), pictures: [...(pack.pictures ?? [])].sort(byId) }))
     expect(found).toEqual(onDisk())
     expect(found.some((pack) => pack.shapes.length > 0)).toBe(true)
   })

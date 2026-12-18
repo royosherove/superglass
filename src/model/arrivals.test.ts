@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrivalOf, CAME_LATER, leadsOnlyTypedWhole } from './arrivals'
+import { arrivalOf, CAME_LATER, leadsOnlyTypedWhole, leavesEverydayWords } from './arrivals'
 import { CONCEPTS, SHIPPED_PACKS } from './defaults'
 
 describe('when a shape came', () => {
@@ -22,7 +22,8 @@ describe('when a shape came', () => {
     expect(['ephemeral-agent', 'agent-loop', 'audit-log', 'database'].map(arrivalOf)).toEqual([0, 0, 0, 0])
     expect(arrivalOf('c4-container')).toBe(1)
     expect(arrivalOf('programs-log-file')).toBe(CAME_LATER.indexOf('programs') + 1)
-    expect(arrivalOf('data-catalog')).toBe(CAME_LATER.length)
+    expect(arrivalOf('data-catalog')).toBe(CAME_LATER.indexOf('data-platforms') + 1)
+    expect(arrivalOf('threat-step')).toBe(CAME_LATER.length)
   })
 
   it('is nothing for a shape that no pack of the app brings', () => {
@@ -33,5 +34,11 @@ describe('when a shape came', () => {
     const held = CAME_LATER.filter((pack) => SHIPPED_PACKS.find((taken) => taken.id === pack)?.shapes.every((shape) => leadsOnlyTypedWhole(arrivalOf(shape.id) ?? 0)))
     expect(held).toEqual(CAME_LATER.slice(CAME_LATER.indexOf('data-platforms')))
     expect([0, CAME_LATER.indexOf('programs') + 1].map(leadsOnlyTypedWhole)).toEqual([false, false])
+  })
+
+  it('leaves everyday words to older shapes from the pack “Threat modelling” on, and with no shape before', () => {
+    const leaving = CAME_LATER.filter((pack) => SHIPPED_PACKS.find((taken) => taken.id === pack)?.shapes.every((shape) => leavesEverydayWords(arrivalOf(shape.id) ?? 0)))
+    expect(leaving).toEqual(CAME_LATER.slice(CAME_LATER.indexOf('threat')))
+    expect([0, CAME_LATER.indexOf('data-platforms') + 1].map(leavesEverydayWords)).toEqual([false, false])
   })
 })

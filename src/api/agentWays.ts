@@ -68,6 +68,7 @@ const WAYS: AgentWayTable['ways'] = {
   'select.add': { view: 'select' },
   'select.layer': { view: 'select' },
   'select.connectors': { view: 'select' },
+  'select.crossing': { view: 'select' },
   'select.sameKind': { view: 'select' },
   'select.byName': { view: 'select' },
   'diagram.open': { view: 'openDiagram' },

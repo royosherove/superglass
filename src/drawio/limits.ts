@@ -96,4 +96,4 @@ export const DRAWIO_LIMITS = {
 } as const
 
 /** The looks that are not carried and that a person would miss: a shape or a connector whose style sets one of them is counted. */
-export const LOOKS_NOT_CARRIED = ['rotation', 'gradientColor', 'shadow', 'sketch', 'flipH', 'flipV'] as const
+export const LOOKS_NOT_CARRIED = ['gradientColor', 'shadow', 'sketch', 'flipH', 'flipV'] as const

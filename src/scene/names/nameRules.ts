@@ -289,6 +289,11 @@ export interface NameAsk {
   clear?: number
   /** Today's name stands up over its shape (the low view; names that face the camera). */
   upright?: boolean
+  /**
+   * The name says less than its shape's label (`readableName` of firstLine.ts), so the label stays drawn and the
+   * name never stands where the label is (`labelPlace`). Not said of a zone, whose title is whole.
+   */
+  labelStays?: boolean
   /** Its shape carries a sign of what work waits for: the south corner is the sign's. */
   sign?: boolean
   /** Its shape wears a line: the size of that line's plate. */
@@ -353,6 +358,11 @@ export function besideSign(over: Box, room: Box): Array<{ box: Box; out: number 
   return slides
 }
 
+/** The place of a name at which a shape's own label is drawn: over a shape it stands up over, else on the face or under the shape, where it lies. */
+function labelPlace(ask: Pick<NameAsk, 'lies' | 'upright'>): NamePlace {
+  return ask.upright ? 'over' : ask.lies === 'face' ? 'face' : 'under'
+}
+
 /**
  * The places a name tries, in their order, each 3 px clear of its shape's box, or as far as the ring round a lit
  * shape reaches (`NameAsk.clear`). `stack`: a shape that wears a line may have its name under it, the line hung
@@ -389,6 +399,10 @@ export function namePlaces(ask: NameAsk, stack = false, room: Box | null = null,
   let places: Array<{ place: NamePlace; box: Box }> = ask.sign ? [over, right, left, under] : ask.upright ? [over, under, right, left] : [under, over, right, left]
   if (ask.line && !stack) places = places.filter((entry) => entry.place !== 'under')
   if (ask.lies === 'face' && width <= shape.width && height <= shape.height) places.unshift({ place: 'face', box: at(middleX - width / 2, middleY - height / 2) })
+  if (ask.labelStays) {
+    const label = labelPlace(ask)
+    places = places.filter((entry) => entry.place !== label)
+  }
   const stood = ask.was === 'by-sign'
   if (room !== null && (boxesMeet(over.box, room, NAME_AIR) || (stands && stood))) places.push({ place: 'by-sign', box: { ...over.box, x: Math.ceil(rightOf(room) + NAME_AIR) - (stood ? (ask.wasOut ?? 0) : 0) } })
   return places

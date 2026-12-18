@@ -54,6 +54,7 @@ import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
 import { selectionIsTheStorys } from '../storySelection'
 import { heldConnectorLook, heldShapeStyle, holdStyle } from '../styleOps'
 import { registerViewCommands } from './factory'
+import { ONE_ZONE_FIRST } from './crossesWords'
 import { NO_END, PICK_LOOP_FIRST, PLAIN_ALREADY, SELECT_FIRST } from './homeLoopWords'
 import { registerAllCommands } from './index'
 import { doc, edge, node, resetApp, select, stageSelects, ui } from './testkit'
@@ -307,6 +308,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   // "What is this shape?" (ui/whatIs): the one selected item has no card: no sentence of its kind, no diagram inside and no explanation.
   [/^This shape has nothing to say$/, () => shapes().length === 1 && connectors().length === 0 && !shapes()[0].explainedBy && !shapes()[0].explodesTo],
   [/^This connector has nothing to say$/, () => shapes().length === 0 && connectors().length === 1 && !connectors()[0].explainedBy],
+  // "Select the flows that cross this boundary" (./crosses.ts): one zone and nothing else.
+  [new RegExp(`^${ONE_ZONE_FIRST}$`), () => connectors().length > 0 || shapes().length !== 1 || shapes()[0].kind !== 'zone'],
   // "Add a loop" (./homeLoop.ts): one or two shapes that the keyboard reaches and nothing else, zones among them or not; with one, a shape to go to.
   [new RegExp(`^${SELECT_FIRST}$`), () => connectors().length > 0 || ![1, 2].includes(shapes().length) || shapes().some((shape) => !reachableNodes().some((reached) => reached.id === shape.id))],
   [

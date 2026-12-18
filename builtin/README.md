@@ -82,6 +82,8 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   the Factory.
 - [Tests](tests/README.md) (`tests`, 12 shapes): Kinds of test, from unit to acceptance tests and evals of AI output, and a twin of an outside service to test
   against.
+- [Threat modelling](threat/README.md) (`threat`, 7 shapes): The shapes of a threat model: data flow diagrams with trust boundaries, process flow diagrams and
+  attack trees.
 - [Tools](tools/README.md) (`tools`, 6 shapes): Where agents' work waits, runs and is scored: a work queue, a sandbox, traces and evals, a stage of a software
   factory.
 - [Triggers](triggers/README.md) (`triggers`, 18 shapes): What starts a run: a message, a new ticket, a schedule, a webhook, a code push, a failed build, an
@@ -116,6 +118,7 @@ not affiliated with Google or endorsed by it.
 builtin/<pack>/
   superglass-pack.json     the pack's small file: its name and its sentence
   shapes/<shape id>.json   one shape (kiro/shapes/kiro-ide.json, …)
+  shapes/<shape id>.svg    may: the pack's own picture of that shape
   README.md                the pack's page, made from the files above
 ```
 
@@ -160,6 +163,12 @@ a shape by its id, so a file is not renamed. The file itself holds no id. What i
 
 A file is data, never code. A property the app does not know is left and said, and a file with a fault gives no
 shape and says why in a sentence (`readShape` in `src/packs/shape.ts`).
+
+A pack here may draw a shape itself: `shapes/<id>.svg` beside `shapes/<id>.json`, in the format of
+[A picture](#a-picture), with a body, 24 elements at the most and sides of 40 to 260 units. The shape is then
+that picture in every icon set and in Classic shapes, at the picture's size, and a `fill` in the shape's file
+paints the picture's body. A picture with a fault is left and said, and the shape is its outline. A zone shows no
+picture. `npx vitest run src/art/check.test.ts` holds each such file to these rules.
 
 Adding a shape:
 

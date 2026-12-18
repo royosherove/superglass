@@ -37,8 +37,12 @@ each page. Your draw.io file is not changed.
   Superglass has one with the same name. A cloud icon with a general name, such as a database or a queue, opens
   as Superglass's general shape of that name. The frame of a cloud group opens as a zone.
 - Shapes keep their fill, line and text colours, bold and italic text, and a text size of 8 or more. Connectors
-  keep their label, their colour and their arrowheads, and stay dashed if they were dashed. A connector that is
-  not tied to a shape at both ends is left out.
+  keep their label, their colour and their arrowheads, and stay dashed if they were dashed. A thick connector
+  stays thick, up to a width of 100, and a curved one stays curved. A see-through connector stays see-through,
+  but never fainter than one fifth. A filled connector gets the colour of its fill. A connector that is not
+  tied to a shape at both ends is left out.
+- A shape that is turned by 90, 180 or 270 degrees opens turned the same way. A turn by any other angle is left
+  out, and free text and the shapes of cloud services are not turned.
 - Three exceptions for colours: a colour that Superglass cannot read is replaced by its own; a black, white or
   grey connector or free text gets Superglass's own colour, so that you can read it on a dark background; and
   a text colour that does not read against the fill of its shape, or against the canvas for free text and a

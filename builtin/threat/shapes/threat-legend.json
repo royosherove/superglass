@@ -1,0 +1,9 @@
+{
+  "name": "Threat model legend",
+  "label": "Legend",
+  "hint": "The key to the marks: one row for each, with what it stands for",
+  "group": "Architecture",
+  "kind": "zone",
+  "run": { "role": "none" },
+  "order": 4660
+}

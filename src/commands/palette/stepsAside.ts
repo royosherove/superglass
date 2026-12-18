@@ -1329,6 +1329,22 @@ const DATA_PLATFORMS: ReadonlyArray<readonly [shape: string, ownWords: readonly 
 ]
 
 /**
+ * The seven shapes of the pack "Threat modelling" (builtin/threat), each with the words that are its own: "threat", the pack's word, for the three
+ * whose names begin with it; "asset" and "attack", which name the Asset mark and the Attack step and led with a service of a cloud maker; and the
+ * everyday words that found nothing before the shapes came. "process", "external", "entity", "control", "security", "actor", "mark", "legend" and
+ * "step" lead with what they led with. IN THE PACK'S OWN ORDER, as the shapes of the pack "Network".
+ */
+const THREAT: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
+  ['external-entity', ['interactor', 'modelling']],
+  ['process', ['threat', 'dfd']],
+  ['asset', ['asset']],
+  ['control', ['countermeasure', 'safeguard']],
+  ['actor', ['threat', 'attacker', 'adversary']],
+  ['legend', ['threat']],
+  ['step', ['attack']],
+]
+
+/**
  * The seven zones of the pack "Cloud" (builtin/cloud), each with the words that are its own. A word of its name, where its whole name finds other rows
  * too and must lead with the zone: "cloud account", "region", "virtual network". And "vnet", which finds nothing else. The other four have none: their
  * whole names find nothing else.
@@ -1607,6 +1623,13 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
       commands: [`insert.concept.${shape}`],
       words,
       why: 'The names and the hints of the shapes of the pack "Data platforms" begin with letters and hold words that led with other rows before the pack came: "data" with Database, "delta" with AWS Elemental Delta, "table" with Table, "lake", "catalog" and "explorer" with services of AWS, "signal" and "files" with older shapes, "format" and "column" with commands. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once the name of its product or format, or an everyday word of its own, is typed whole.',
+    }),
+  ),
+  ...THREAT.map(
+    ([shape, words]): StandsBehind => ({
+      commands: [`insert.concept.threat-${shape}`],
+      words,
+      why: 'The names and the hints of the seven shapes of the pack "Threat modelling" begin with letters and hold words that led with other rows before the pack came: "ex" and "external" with External system, "proc" and "process" with older shapes, "mar" with a command, "security c" with Security scan, "leg" and "th" with older rows. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once its whole name, the word that names it or an everyday word of its own is typed whole.',
     }),
   ),
 ]

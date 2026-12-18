@@ -734,3 +734,10 @@ Query engine	query-engine
 Data warehouse	data-warehouse
 Dashboard	dashboard
 Notebook	notebook
+External entity	threat-external-entity
+Threat model process	threat-process
+Asset mark	threat-asset
+Security control mark	threat-control
+Threat actor mark	threat-actor
+Threat model legend	threat-legend
+Attack step	threat-step

@@ -1,0 +1,13 @@
+{
+  "name": "Threat actor mark",
+  "label": "TA01",
+  "hint": "Marks what an attacker of one kind can reach",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#c92a2a" },
+  "size": { "width": 56, "depth": 28, "height": 12 },
+  "words": "attacker adversary",
+  "run": { "role": "none" },
+  "order": 4650
+}

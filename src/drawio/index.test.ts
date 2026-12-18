@@ -163,7 +163,7 @@ describe('a draw.io file read into a diagram', () => {
     const usual = 'rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;fontColor=#333333;shadow=0;dashed=0;rotation=0;sketch=0;gradientColor=none;'
     const plain = await opened(drawn(box('a', 'Alpha', 0, 0, usual), box('b', 'Beta', 200, 0, usual), arrow('c', 'a', 'b', 'endArrow=classic;startArrow=none;html=1;')))
     expect(plain.leftOut).toEqual([])
-    const looks = ['rotation=90;', 'dashed=1;', 'gradientColor=#ffffff;', 'shadow=1;', 'sketch=1;', 'flipH=1;', 'flipV=1;']
+    const looks = ['rotation=45;', 'dashed=1;', 'gradientColor=#ffffff;', 'shadow=1;', 'sketch=1;', 'flipH=1;', 'flipV=1;']
     const missed = await opened(drawn(...looks.map((style, at) => box(`s${at}`, 'Alpha', 0, 100 * at, style)), arrow('c', 's0', 's1', 'startArrow=oval;'), arrow('d', 's0', 's1', 'endArrow=block;'), arrow('e', 's0', 's1', 'endArrow=none;')))
     // The seven looks of the shapes: the heads of the two connectors are kept.
     expect(missed.leftOut).toEqual([{ kind: 'styles', count: 7 }])

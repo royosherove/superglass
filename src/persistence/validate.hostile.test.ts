@@ -258,7 +258,7 @@ describe('parseDocument survives a wrong value in any place', () => {
         // no mark, and that is said. And so may the colour of the mark on its picture: the picture is then drawn
         // in its own colours. And so may the font of its words: they are then set in the usual font. And so may
         // the way its icon is drawn: it is then drawn as its picture was made.
-        '(diagrams\\.\\w+\\.)?nodes\\.\\w+\\.(id|concept|sim(\\.\\w+)?|imageSrc|locked|state|art|style\\.(markColor|font|iconMode|glow|fillDrawn|markColorDrawn|opacityDrawn|strokeDrawn|textColorDrawn)|mark(\\.(glyph|form))?|startPoint|endPoint)' +
+        '(diagrams\\.\\w+\\.)?nodes\\.\\w+\\.(id|concept|sim(\\.\\w+)?|imageSrc|locked|state|art|style\\.(dash|markColor|font|iconMode|glow|fillDrawn|markColorDrawn|opacityDrawn|strokeDrawn|textColorDrawn)|mark(\\.(glyph|form))?|startPoint|endPoint)' +
         // A link to a diagram may go where no connector says a shape of that diagram at this shape. Where one
         // does (the fixture's two "e_ab", at both their ends), the way it said goes with the link, and that is
         // said: one repair for each.
@@ -269,7 +269,8 @@ describe('parseDocument survives a wrong value in any place', () => {
         // So are the colour of its text and of the plate under it: a connector that says none has the colour of its line and of the page.
         // The place of an end on the shape inside is optional as a whole; the shape inside itself is not counted here: every
         // end of this document keeps a place on it, which names nothing once the shape is not said, and that is reported.
-        '|(diagrams\\.\\w+\\.)?edges\\.\\w+\\.(id|labelAlong|means|headsSaid|style\\.(fontSize|textColor|textBackground|glow|colorDrawn)|flow(\\.\\w+)?|waypoints|(source|target)\\.(offset|rise|insideAt))' +
+        // And what a band of a Sankey says: a connector that says none of it is a plain connector.
+        '|(diagrams\\.\\w+\\.)?edges\\.\\w+\\.(id|labelAlong|means|headsSaid|value|sankey|back|style\\.(fontSize|textColor|textBackground|glow|colorDrawn)|flow(\\.\\w+)?|waypoints|(source|target)\\.(offset|rise|insideAt))' +
         // The main diagram's connector, which nothing points at. (The one inside the first shape is what the
         // scenario's step travels and one of its changes names: with it gone, they go, and that is said.)
         '|edges\\.\\w+' +

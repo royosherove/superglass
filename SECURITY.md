@@ -551,12 +551,12 @@ never written.
 
 - **What is read.** Only the first 12 pages are read. Of each page: its name; its layers, with their names and
   whether each is hidden or locked; its shapes, with their place, size, label, kind, colours, bold, italic and
-  text size; and its connectors, with their label, colour, arrowheads and dashes. A connector that is not tied
+  text size; and its connectors, with their label, colour, arrowheads, dashes, width, curve and how see-through they are. A connector that is not tied
   to a shape at both ends is left out. A colour is kept only when it is written as `#` and three or six hex
   digits; any other is dropped. A text colour that does not read against the fill of its own shape, or against the
   canvas for free text and a connector, is dropped too, and so is a text size that is too small to read or not
   written in plain digits: Superglass then draws the text in its own ink and size. A style that was cut or damaged keeps no
-  colour and no text size. Of an icon only the name is read, to find Superglass's own shape of the same AWS,
+  colour, no text size, no width of a line and no see-through. Of an icon only the name is read, to find Superglass's own shape of the same AWS,
   Azure or Google Cloud service, or its general shape of that name. Pictures and links are not read. Of the other data of a shape or a connector, only the values that
   its label names between percent signs are read, as words of that label or, for a layer, of its name: its own,
   or those of a shape, a layer or the root cell of the page that it stands in and that the file writes

@@ -1,5 +1,5 @@
 import { CLASSIC_THEME } from '../../art'
-import { arrivalOf, leadsOnlyTypedWhole } from '../../model/arrivals'
+import { arrivalOf, leadsOnlyTypedWhole, leavesEverydayWords } from '../../model/arrivals'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, conceptLook, KINDS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import { aProductGivesWay, aWholeLabelLeads } from '../../model/productShapes'
@@ -229,6 +229,8 @@ interface Match {
   halfTyped: boolean
   /** Each typed word is a whole word of its name, which says more than them: an older shape named so keeps the lead. */
   inItsName: boolean
+  /** Each typed word is one of its everyday words, whole: it keeps the lead over a later shape that leaves such words (`leavesEverydayWords`). */
+  everyday: boolean
 }
 
 /** Whether `a` came before `b`, or with it and is the closer match. */
@@ -245,12 +247,16 @@ function first(found: readonly Match[], before: (a: Match, b: Match) => boolean,
 
 /**
  * The match that Enter picks, −1 where nothing matches: the closest, but for a half-typed shape where a shape that came before it matches too. Where
- * each typed word is a whole word of its name, the eldest match that is named so.
+ * each typed word is a whole word of its name, the eldest match that is named so; and where that one leaves everyday words (`leavesEverydayWords`),
+ * the eldest shape before it that has each typed word among its own.
  */
 function lit(found: readonly Match[]): number {
   const earliest = found.reduce((least, match) => Math.min(least, match.since), Number.POSITIVE_INFINITY)
   const closest = first(found, (a, b) => closer(a.fit, b.fit), (match) => !match.halfTyped || match.since === earliest)
-  return (closest?.inItsName ? first(found, elder, (match) => match.inItsName) : closest)?.at ?? -1
+  if (!closest?.inItsName) return closest?.at ?? -1
+  const named = first(found, elder, (match) => match.inItsName) ?? closest
+  const known = leavesEverydayWords(named.since) ? first(found, elder, (match) => match.everyday && match.since < named.since) : undefined
+  return (known ?? named).at
 }
 
 /** Whether each typed word is one of these words, whole. */
@@ -289,6 +295,10 @@ export interface LibrarySearch {
  * stay with the shape that led before the pack came: "cat" is Context graph, "catalog" is Data catalog. And where the name of a shape that came before
  * says every typed word whole too, that shape leads: "log" is Audit log though Log file begins so. Shapes that came together keep their order.
  *
+ * A shape of a pack that leaves everyday words (`leavesEverydayWords`) and holds the typed words only in a longer name gives the lead to a shape that
+ * came before it and has each of them among its everyday words: "actor" is User, which people call so, though Threat actor mark says the word. Its
+ * whole name still lights it.
+ *
  * In a list by pack a row found only by its pack's name stands behind every row found without it, and rows
  * that fit alike go by their place by category: so the closest match is the row that the list by category
  * lights, wherever that list finds one.
@@ -319,7 +329,8 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
     const since = arrivalOf(entry.id) ?? 0
     const inItsName = !typedOut && named && saysWhole(words(entry.name), terms)
     const halfTyped = !typedOut && leadsOnlyTypedWhole(since) && !saysWhole(ownWords(entry), terms)
-    found.push({ at: matches.length, fit: { byTitle, score, place: entry.rank ?? matches.length }, since, halfTyped, inItsName })
+    const everyday = saysWhole(words(everydayWords(entry.id)), terms)
+    found.push({ at: matches.length, fit: { byTitle, score, place: entry.rank ?? matches.length }, since, halfTyped, inItsName, everyday })
     matches.push(entry)
   }
   return { entries: matches, best: lit(found) }

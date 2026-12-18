@@ -1,5 +1,7 @@
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { builtInFolderConcepts, checkIconSet, readIconSet, SET_RULES, setCounts } from './check'
+import { builtInFolderConcepts, checkIconSet, checkShapePicture, readIconSet, SET_RULES, setCounts } from './check'
 import { drawableConcepts } from './grammar'
 import { parseArtwork, ROOT_SAYS, serializeArtwork } from './parse'
 import { packArtwork, registerShapeTheme, shapeThemes } from './registry'
@@ -209,5 +211,29 @@ describe('a set that is added', () => {
     expect(drawn?.elements.map((element) => element.tag)).toEqual(['rect'])
     expect(serializeArtwork(drawn!)).not.toMatch(/script|onclick|foreignObject|image|href|alert/)
     giveBack()
+  })
+})
+
+describe('a picture that a pack brings beside a shape', () => {
+  /** Each `builtin/<pack>/shapes/<id>.svg`, by its path from this folder. */
+  const BESIDE = import.meta.glob('../../builtin/*/shapes/*.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+  const idOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1, -'.svg'.length)
+
+  it('is held to the rules of a picture of a built-in set: clean artwork with a body, 24 elements at most and sides of 40 to 260 units', () => {
+    expect(checkShapePicture('made-up-store', picture())).toEqual([])
+    expect(checkShapePicture('made-up-store', picture('', 'viewBox="0 0 300 100"'))).toEqual(['The picture for "made-up-store" is 300 units wide: a side is 40 to 260 units.'])
+    expect(checkShapePicture('made-up-store', '<svg viewBox="0 0 100 100"><rect x="1" y="1" width="98" height="98" fill="#0b3d91"/></svg>')).toEqual([
+      'The picture for "made-up-store" has no body: mark the element that takes the shape\'s own colour with data-role="body".',
+    ])
+    expect(checkShapePicture('made-up-store', picture('<circle cx="50" cy="50" r="3" fill="#ffffff"/>'.repeat(SET_RULES.maxElements)))).toEqual([
+      `The picture for "made-up-store" has ${SET_RULES.maxElements + 1} elements: ${SET_RULES.maxElements} at most.`,
+    ])
+    expect(checkShapePicture('made-up-store', 'no picture at all').length).toBeGreaterThan(0)
+  })
+
+  it('every picture under the shapes of a pack that comes with the app passes them, and stands beside the file of its shape', () => {
+    const faults = Object.entries(BESIDE).flatMap(([path, text]) => checkShapePicture(idOf(path), text))
+    expect(faults).toEqual([])
+    expect(Object.keys(BESIDE).filter((path) => !existsSync(resolve(import.meta.dirname, `${path.slice(0, -'.svg'.length)}.json`)))).toEqual([])
   })
 })

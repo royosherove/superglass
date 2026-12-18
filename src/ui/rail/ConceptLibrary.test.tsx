@@ -426,6 +426,19 @@ describe('the packs of cloud makers’ services, in one area that ends the index
       type('')
     }
   })
+  it.each([
+    ['actor', 'user'],
+    ['entity', 'table'],
+    ['mark', 'threat-asset'],
+  ])('lights for “%s” the older shape that people call so, or the shape named so where no older shape is called so, by pack and by category', (typed, shape) => {
+    open()
+    for (const listing of LISTINGS) {
+      choose(listing)
+      type(typed)
+      expect(lit(), listing).toBe(shape)
+      type('')
+    }
+  })
 })
 
 describe('the row “Show on left bar…” at the foot of the index, and the list that it opens', () => {

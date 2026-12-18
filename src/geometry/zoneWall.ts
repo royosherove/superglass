@@ -1,5 +1,5 @@
 import { DEFAULT_NODE_STYLE, KINDS } from '../model/defaults'
-import type { ShapeKind, Size3, Vec2 } from '../model/types'
+import type { ShapeDash, ShapeKind, Size3, Vec2 } from '../model/types'
 import { pointInOutline } from './outline'
 import type { BodyPart } from './shapes3d'
 
@@ -60,9 +60,9 @@ export function zoneWallThick(size: Size3, walls = ZONE_WALLS_USUAL): number {
   return Math.min(ZONE_WALL.thick * walls, Math.min(size.width, size.depth) / 5)
 }
 
-/** A zone as tall as its wall: what goes round the top of a zone (the outline of a selected one, the solid a press hits) is handed this. */
-export function zoneWalled(size: Size3, walls = ZONE_WALLS_USUAL): Size3 {
-  return { ...size, height: zoneWallTop(size, walls) }
+/** A zone as tall as its wall, or as its dashes where it says a `dash`: what goes round the top of a zone (the outline of a selected one) is handed this. */
+export function zoneWalled(size: Size3, walls = ZONE_WALLS_USUAL, dash?: ShapeDash): Size3 {
+  return { ...size, height: dash ? zoneDashTop(size, walls) : zoneWallTop(size, walls) }
 }
 
 /** A straight stretch of the wall's cross-section, between two places given as how far in from the zone's outline and how high. */
@@ -86,6 +86,114 @@ export function zoneWallProfile(size: Size3, lineWidth: number, walls = ZONE_WAL
   if (line < thick) stretches.push({ part: 'trim', from: [line, top], to: [thick, top] })
   stretches.push({ part: 'trim', from: [thick, top], to: [thick, size.height] })
   return stretches
+}
+
+/**
+ * A zone's outline in dashes (`style.dash`), in widths of what is dashed: how long a dash and the gap after it are.
+ * The widths are the drawing's units, so the dashes stay where they are as the camera moves. A frame is read from
+ * afar: its dashes are longer than a connector's; its dots are a connector's.
+ */
+export const ZONE_LINE_DASH = {
+  dashed: { ink: 5, gap: 3 },
+  dotted: { ink: 1.3, gap: 2 },
+} as const
+
+/**
+ * A zone that says a dash is a dashed frame and nothing else: it has no wall and no line. Each dash is a low
+ * solid of its own with a gap to the next, in the wall's colour and strength, standing on the outline over the
+ * zone's floor. With walls not shown the frame is the line it was, where a dash is, laid on the slab.
+ */
+export const ZONE_DASH_FRAME = {
+  /** How wide the usual frame is, seen from above: three of the kind's lines, well under the wall, so it reads as a line and not as a band. */
+  thick: 6,
+  /** How far the usual frame's dashes stand over the zone's floor: a kerb, a quarter of the wall. Seen from the side a row of low dashes reads as a dashed line; dashes as high as the wall read as a fence. */
+  over: 4,
+  /** The most dashes round a zone, for each point of its outline: with three for every four a dashed zone stays under one and a half usual solid zones, in triangles and in bytes. */
+  aPoint: 0.75,
+} as const
+
+/** How high a zone's dashes stand over its foot: a kerb over its floor, larger with larger walls; with walls not shown, the zone's own top. */
+export function zoneDashTop(size: Size3, walls = ZONE_WALLS_USUAL): number {
+  return size.height + ZONE_DASH_FRAME.over * Math.max(NO_ZONE_WALLS, walls)
+}
+
+/** How wide the dashes of a walled zone's frame are: the usual times the walls, as wide as a line that is wider, never wider than the wall. */
+export function zoneDashThick(size: Size3, lineWidth: number, walls = ZONE_WALLS_USUAL): number {
+  return Math.min(zoneWallThick(size, walls), Math.max(ZONE_DASH_FRAME.thick * walls, lineWidth))
+}
+
+/** A corner of a dash's cross-section: how far in from the zone's outline, how high, and which way its surface looks there. */
+export interface DashPlace {
+  inset: number
+  height: number
+  looks: 'out' | 'up' | 'in'
+}
+
+/**
+ * The cross-section of a dash `wide` wide, carried along the outline from one gap to the next. A walled zone's is
+ * a kerb: up the outer face, inward across the top, down the inner face to the floor, as the wall's
+ * (`zoneWallProfile`) and lower. With walls not shown it is the top alone: a flat strip on the zone's own top. No
+ * width, no dash.
+ */
+export function zoneDashSection(size: Size3, wide: number, walls = ZONE_WALLS_USUAL): DashPlace[] {
+  if (!(wide > 0)) return []
+  const top = zoneDashTop(size, walls)
+  const across: DashPlace[] = [
+    { inset: 0, height: top, looks: 'up' },
+    { inset: wide, height: top, looks: 'up' },
+  ]
+  return walls > NO_ZONE_WALLS ? [{ inset: 0, height: 0, looks: 'out' }, ...across, { inset: wide, height: size.height, looks: 'in' }] : across
+}
+
+/** Two places of an outline nearer than this are one: no dash ends in a sliver. */
+const DASH_SLIVER = 1e-3
+
+/** An outline cut where its dashes begin and end: `gaps[k]` says whether the side from point k to the next is a gap. */
+export interface DashedOutline {
+  outline: Vec2[]
+  gaps: boolean[]
+}
+
+/**
+ * A zone's `outline` (clockwise, as it is made) with a point at each end of each dash of a frame `wide` wide.
+ * The dashes are whole and alike: the pattern is stretched a little until it closes, and its first dash lies with
+ * its middle on the outline's first point. A frame thinner than the kind's line is measured as that line. No point
+ * of the outline is lost and none stands twice. A zone too large for the most dashes (`aPoint`) has longer ones.
+ * An outline with no length, or with one that is no finite number, comes back whole with no gap.
+ */
+export function zoneLineDashes(outline: readonly Vec2[], wide: number, dash: ShapeDash): DashedOutline {
+  const points = outline.filter((p, k) => Math.hypot(p.x - outline[(k + 1) % outline.length].x, p.z - outline[(k + 1) % outline.length].z) > DASH_SLIVER)
+  const lengths = points.map((p, k) => Math.hypot(points[(k + 1) % points.length].x - p.x, points[(k + 1) % points.length].z - p.z))
+  const around = lengths.reduce((sum, length) => sum + length, 0)
+  const { ink, gap } = ZONE_LINE_DASH[dash]
+  const measure = Math.max(wide, KINDS.zone.style.strokeWidth ?? DEFAULT_NODE_STYLE.strokeWidth)
+  const count = Math.max(2, Math.min(Math.floor(points.length * ZONE_DASH_FRAME.aPoint), Math.round(around / ((ink + gap) * measure))))
+  const period = around / count
+  if (!(period > 0) || !Number.isFinite(period)) return { outline: [...outline], gaps: outline.map(() => false) }
+  const inked = (period * ink) / (ink + gap)
+  // How far into its period a place along the outline is, counted from the start of the dash it is in or after.
+  const intoPeriod = (along: number) => (((along + inked / 2) % period) + period) % period
+  const cut: DashedOutline = { outline: [], gaps: [] }
+  let travelled = 0
+  points.forEach((from, k) => {
+    const to = points[(k + 1) % points.length]
+    // The places on this side where a dash begins or ends, each as how far along the side.
+    const stops = [0]
+    for (let turn = Math.floor((travelled + inked / 2) / period); ; turn++) {
+      const begins = turn * period - inked / 2 - travelled
+      const ends = begins + inked
+      if (begins >= lengths[k] - DASH_SLIVER) break
+      for (const stop of [begins, ends]) if (stop > stops[stops.length - 1] + DASH_SLIVER && stop < lengths[k] - DASH_SLIVER) stops.push(stop)
+    }
+    stops.forEach((stop, at) => {
+      const share = stop / lengths[k]
+      cut.outline.push(stop === 0 ? from : { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share })
+      const middle = travelled + (stop + (stops[at + 1] ?? lengths[k])) / 2
+      cut.gaps.push(intoPeriod(middle) >= inked)
+    })
+    travelled += lengths[k]
+  })
+  return cut
 }
 
 /**

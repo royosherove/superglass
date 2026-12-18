@@ -90,14 +90,14 @@ describe('the search of the examples dialog', () => {
     expect(cards()).toEqual([])
   })
 
-  it('finds the threats to a rider’s app first by “security”, a word of its sentence, before the same drawing in layers and the six examples that hold a shape of that name; the two alone by “threat”, a word of both names, and by “boundary”, a word of the names of their two zones', () => {
+  it('finds the threats to a rider’s app first by “security”, a word of its sentence, before the same drawing in layers, the trust levels on storeys and the six examples that hold a shape of that name; the three alone by “threat”, a word of two names and of the third’s sentence, and by “boundary”, a word of the names of their zones', () => {
     open()
     type('security')
-    expect([found(), shown()[0]]).toEqual(['8 examples match', 'threats-and-fixes'])
+    expect([found(), shown()[0]]).toEqual(['9 examples match', 'threats-and-fixes'])
     for (const word of ['threat', 'boundary']) {
       press('Escape')
       type(word)
-      expect([word, found(), shown()]).toEqual([word, '2 examples match', ['threats-and-fixes', 'threats-in-layers']])
+      expect([word, found(), shown()]).toEqual([word, '3 examples match', ['threats-and-fixes', 'threats-in-layers', 'threats-by-trust']])
     }
   })
 

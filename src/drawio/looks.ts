@@ -1,7 +1,7 @@
 import { READS } from '../look/palette'
 import { contrast, labelOnBackground, parseHex } from '../model/colors'
-import { DEFAULT_SETTINGS } from '../model/defaults'
-import type { EdgeStyle, NodeStyle } from '../model/types'
+import { DEFAULT_EDGE_STYLE, DEFAULT_SETTINGS } from '../model/defaults'
+import type { EdgeRouting, EdgeStyle, NodeStyle } from '../model/types'
 import type { Shape } from './shapes'
 import type { Style } from './style'
 
@@ -40,11 +40,16 @@ function wordsOf({ kind, concept, cell: { style } }: Shape): Kept {
   return { colour: seen ? style.ink : '', unseen: !seen }
 }
 
-/** The colour of a connector: kept unless it is a colour of ink, where it is read on the canvas as a line, and as words where the connector has a label. */
+/**
+ * The colour of a connector, which is that of its line, or of its body where the file draws it filled and names a
+ * fill: kept unless it is a colour of ink, where it is read on the canvas as a line, and as words where the
+ * connector has a label. A connector has one colour: the rim of a filled one is not kept.
+ */
 function lineOf(style: Style, labelled: boolean): Kept {
-  if (!style.line || isInk(style.line)) return NOT_KEPT
-  const seen = reads(style.line, CANVAS, labelled ? 'words' : 'line')
-  return { colour: seen ? style.line : '', unseen: !seen }
+  const said = (style.filledLine && style.fill) || style.line
+  if (!said || isInk(said)) return NOT_KEPT
+  const seen = reads(said, CANVAS, labelled ? 'words' : 'line')
+  return { colour: seen ? said : '', unseen: !seen }
 }
 
 /** A shape whose words the file draws in a colour that a person could not read on what they stand on: counted, and drawn in the app's ink. */
@@ -75,11 +80,21 @@ export function shapeLook(shape: Shape): Partial<NodeStyle> {
   return look
 }
 
-/** THE LOOK THAT A CONNECTOR KEEPS OF ITS FILE: its heads, a dashed line, and its colour where `lineOf` keeps it. `labelled`: it has a label. */
+/**
+ * THE LOOK THAT A CONNECTOR KEEPS OF ITS FILE: its heads, a dashed line, its colour where `lineOf` keeps it, how
+ * see-through it is, and its width where that is wider than the line of the app: the usual line of a file is
+ * thinner than ours, so a thinner one is drawn as ours, as a connector that says no width is. `labelled`: it has a
+ * label.
+ */
 export function connectorLook(style: Style, labelled: boolean): Partial<EdgeStyle> {
   const look: Partial<EdgeStyle> = { arrowStart: style.arrowStart, arrowEnd: style.arrowEnd }
   if (style.dashed) look.dash = 'dashed'
   const line = lineOf(style, labelled).colour
   if (line) look.color = line
+  if (style.lineWidth > DEFAULT_EDGE_STYLE.width) look.width = style.lineWidth
+  if (style.solid !== undefined) look.opacity = style.solid
   return look
 }
+
+/** THE ROUTE THAT A CONNECTOR KEEPS OF ITS FILE: a curve where the file draws one. Else none is said, and it is the route of a new connector. */
+export const connectorRoute = (style: Style): EdgeRouting | undefined => (style.curved ? 'curved' : undefined)

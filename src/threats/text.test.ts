@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest'
+import type { ThreatCheck, ThreatRow } from './check'
+import { BOUNDARIES_LISTED, threatCheckLines } from './text'
+
+const row = (level: ThreatRow['level'], name: string, sentence: string): ThreatRow => ({ code: 'crossing-unsaid', name, level, sentence, diagramId: null, flows: [], boundaries: [] })
+
+const check = (read: Partial<ThreatCheck['read']>, rows: readonly ThreatRow[] = [], unlisted = 0): ThreatCheck => ({
+  read: { boundaries: ['"Internet"', '"Data centre"'], shapes: 5, flows: 4, crossing: 3, ...read },
+  rows,
+  unlisted,
+})
+
+describe('the list of what a threat model shows, as plain lines', () => {
+  it('begins with what was read, then says each row under the heading of its group', () => {
+    const rows = [
+      row('warning', 'Protection not said', '"Web shop" to "Orders API" crosses "Data centre" and does not say how it travels.'),
+      row('warning', 'Not encrypted', '"Web shop" to "Orders API" crosses "Internet" as HTTP, which anyone on the way can read and change.'),
+      row('hint', 'Protection not said', '2 flows cross "Data centre" and say what is sent, not how it is kept safe.'),
+    ]
+    expect(threatCheckLines(check({}, rows))).toEqual([
+      'Read from the drawing: 2 trust boundaries, 5 shapes, 4 flows. 3 flows cross a boundary.',
+      'Read as trust boundaries: "Internet" and "Data centre".',
+      'Worth fixing',
+      '- Protection not said: "Web shop" to "Orders API" crosses "Data centre" and does not say how it travels.',
+      '- Not encrypted: "Web shop" to "Orders API" crosses "Internet" as HTTP, which anyone on the way can read and change.',
+      'Ideas',
+      '- Protection not said: 2 flows cross "Data centre" and say what is sent, not how it is kept safe.',
+    ])
+  })
+
+  it('a group with no row has no heading', () => {
+    const lines = threatCheckLines(check({}, [row('hint', 'Protection not said', 'A sentence.')]))
+    expect(lines.slice(2)).toEqual(['Ideas', '- Protection not said: A sentence.'])
+  })
+
+  it('one of each is said as one', () => {
+    expect(threatCheckLines(check({ boundaries: ['"Internet"'], shapes: 1, flows: 1, crossing: 1 }))).toEqual([
+      'Read from the drawing: 1 trust boundary, 1 shape, 1 flow. 1 flow crosses a boundary.',
+      'Read as trust boundaries: "Internet".',
+      'Nothing to list.',
+    ])
+  })
+
+  it('says that no zone was read as a trust boundary, so that a miss is seen', () => {
+    expect(threatCheckLines(check({ boundaries: [], crossing: 0 }))).toEqual([
+      'Read from the drawing: no trust boundary, 5 shapes, 4 flows. No flow crosses a boundary.',
+      'No zone of the drawing was read as a trust boundary.',
+      'Nothing to list.',
+    ])
+  })
+
+  it(`names ${BOUNDARIES_LISTED} boundaries at the most and counts the rest`, () => {
+    const boundaries = Array.from({ length: BOUNDARIES_LISTED + 4 }, (_, at) => `"b${at}"`)
+    const [first, second] = threatCheckLines(check({ boundaries }))
+    expect(first).toContain(`${BOUNDARIES_LISTED + 4} trust boundaries`)
+    expect(second).toBe(`Read as trust boundaries: ${boundaries.slice(0, BOUNDARIES_LISTED).join(', ')} and 4 more.`)
+  })
+
+  it.each([
+    [1, '1 more row is not listed.'],
+    [12, '12 more rows are not listed.'],
+  ])('says at the bound how many rows are not listed (%i)', (unlisted, last) => {
+    expect(threatCheckLines(check({}, [row('warning', 'Not encrypted', 'A sentence.')], unlisted)).at(-1)).toBe(last)
+  })
+})

@@ -5,6 +5,7 @@ import type { Tally } from './kinds'
 import { DRAWIO_LIMITS } from './limits'
 import { wordsUnseen } from './looks'
 import type { Cell, Reading } from './read'
+import { turnUnseen } from './turn'
 
 /** A shape that is made of a cell: its kind, the place of its middle and its sides, and which shape of the file it is. */
 export interface Shape {
@@ -240,6 +241,6 @@ export function shapesOf(reading: Reading): Placed {
   }
   boxesUnderShapes(placed)
   // A shape whose style has a look that is not kept is counted once, when it is known what its words stand on.
-  for (const made of placed.shapes) if (made.cell.style.looksNotCarried || made.cell.style.dashed || wordsUnseen(made)) tally.styles++
+  for (const made of placed.shapes) if (made.cell.style.looksNotCarried || made.cell.style.dashed || wordsUnseen(made) || turnUnseen(made)) tally.styles++
   return placed
 }

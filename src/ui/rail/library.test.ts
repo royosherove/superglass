@@ -1066,6 +1066,33 @@ describe('a shape of a pack that came later, in the real catalogue', () => {
   it('of a pack that came before “Data platforms” keeps the half-typed words that it took: "conf" is Config file', () => {
     expect(best('conf')).toBe('programs-config-file')
   })
+
+  it.each([
+    ['actor', 'user', 'threat-actor'],
+    ['entity', 'table', 'threat-external-entity'],
+  ])('of the pack “Threat modelling” leaves "%s" with the older shape that has it among its everyday words, and is still found by it', (typed, older, later) => {
+    expect(everydayWords(older).split(' ')).toContain(typed)
+    expect(best(typed)).toBe(older)
+    expect(searchLibrary(libraryEntries(), typed).entries.map((entry) => entry.id)).toContain(later)
+  })
+
+  it('of the pack “Threat modelling” leads for "mark", a whole word of its name that no older shape has among its everyday words: File context only begins "markdown" so', () => {
+    expect(everydayWords('file-context').split(' ')).not.toContain('mark')
+    expect(best('mark')).toBe('threat-asset')
+  })
+
+  it.each([
+    ['threat actor mark', 'threat-actor'],
+    ['external entity', 'threat-external-entity'],
+    ['attacker', 'threat-actor'],
+  ])('of the pack “Threat modelling” leads for "%s", its whole name or an everyday word of its own', (typed, later) => {
+    expect(best(typed)).toBe(later)
+  })
+
+  it('of a pack that came before “Threat modelling” keeps a word of its name that an older shape has among its everyday words: "account" is Cloud account', () => {
+    expect(everydayWords('aws-context').split(' ')).toContain('account')
+    expect(best('account')).toBe('cloud-account')
+  })
 })
 
 describe('the library by pack', () => {

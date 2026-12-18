@@ -58,6 +58,7 @@ const ROWS: Row[] = [
   { who: 'src/runDebug', rule: PURE, never: EITHER_SIDE },
   { who: 'src/flags', rule: PURE, never: EITHER_SIDE },
   { who: 'src/startEnd', rule: PURE, never: EITHER_SIDE },
+  { who: 'src/threats', rule: PURE, never: EITHER_SIDE },
   { who: 'src/solid', rule: PURE, never: EITHER_SIDE },
   { who: 'src/files', rule: PURE, never: EITHER_SIDE },
   { who: 'src/drop', rule: PURE, never: EITHER_SIDE },

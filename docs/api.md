@@ -763,7 +763,10 @@ a maker's picture, a picture of its own), as the command "Icons in one colour" s
 its sign in one ink on the shape's own fill, and `"none"` for the icon as it was made; the ink is `markColor`
 where the shape has one, else the ink that reads on its fill, and one of AWS's icons is then painted in its
 `fill`; on a shape that is not drawn as an icon it is not set, an icon mode that such a shape had (from a file)
-is taken off, and a warning says which; `get_diagram` says it back as `icon mono`),
+is taken off, and a warning says which; `get_diagram` says it back as `icon mono`; `dash`, `"dashed"` or
+`"dotted"` for the outline in dashes or in dots: a zone is then a frame of dashes with no wall, in 2D and in
+3D, and any other shape keeps the word and draws its solid outline; `"solid"` takes the word off; an exported
+SVG, PDF, PPTX or 3D model draws a solid line; `get_diagram` says it back as `dashed` or `dotted`),
 `lift` (height of its base above the layer), `rotation` (degrees, clockwise from above), `flow` (data-flow
 behaviour: `role` `auto | source | process | sink`, `rate` packets per second, `delay` seconds, `routing`
 `random | all | roundRobin`), `mark` (how what leaves the shape is drawn from there on, through every later shape,

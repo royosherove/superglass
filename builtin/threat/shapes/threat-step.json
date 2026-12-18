@@ -1,0 +1,13 @@
+{
+  "name": "Attack step",
+  "label": "Step",
+  "hint": "One concrete thing an attacker does: a leaf of an attack tree",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#dfe5ee" },
+  "size": { "width": 150, "depth": 90 },
+  "words": "leaf",
+  "run": { "role": "none" },
+  "order": 4670
+}

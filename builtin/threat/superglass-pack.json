@@ -1,0 +1,11 @@
+{
+  "format": "superglass-pack",
+  "version": 1,
+  "name": "Threat modelling",
+  "about": "The shapes of a threat model: data flow diagrams with trust boundaries, process flow diagrams and attack trees.",
+  "use": "To find what can go wrong in a system: where data crosses a trust boundary and how an attacker could reach a goal. For a freer drawing, see Architecture.",
+  "together": "Lines join Processes and External entities and say what data flows. An Asset mark, a Security control mark and a Threat actor mark stand on the shape they mark; the Legend says what each means. An Attack step is one thing an attacker does.",
+  "bar": false,
+  "release": "1.0.0",
+  "brings": { "shapes": { "contract": 1 } }
+}

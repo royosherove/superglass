@@ -390,6 +390,13 @@ dataset
 edelbyte
 edelbyte-table
 edelbyte-lake-table
+threat-external-entity
+threat-process
+threat-asset
+threat-control
+threat-actor
+threat-legend
+threat-step
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails

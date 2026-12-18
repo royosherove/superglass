@@ -18,7 +18,7 @@ code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. 
 - Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Architecture](../architecture/README.md),
   [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md),
   [Data platforms](../data-platforms/README.md), [Environments](../environments/README.md), [Network](../network/README.md),
-  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md).
+  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Threat modelling](../threat/README.md).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

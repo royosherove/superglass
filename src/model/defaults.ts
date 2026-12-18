@@ -1,4 +1,4 @@
-import { artworkFor, artworkFromText, CLASSIC_THEME, defaultShapeTheme, lookArtwork, packArtwork, setTileSource, themeArtId } from '../art/registry'
+import { artworkFor, artworkFromText, CLASSIC_THEME, defaultShapeTheme, lookArtwork, packArtwork, packPictureId, registerPackPictures, setTileSource, themeArtId } from '../art/registry'
 import type { ShapeParts } from '../solid/parts'
 import { baseOf, solidOf } from '../solid/solid'
 import { fallbackTile } from '../art/tile'
@@ -391,6 +391,8 @@ do {
   SHIPPED_PACKS.length = 0
   for (const found of FOLDERS) SHIPPED_PACKS.push(takePack(found, 'shipped', SHAPE_LISTS))
 } while (shapesTaken().length > takenBefore.length && shapesTaken().length < FILES)
+// A picture that a pack draws a shape of its own with is that shape's look in every icon set (`conceptLook`).
+for (const pack of SHIPPED_PACKS) registerPackPictures(pack.id, pack.pictures)
 
 /** A shape that comes with the app, by its id: the shapes a file can say it is like, whatever folder each is in. */
 function shippedShape(id: string): ShapeSaid<ShapeKind, ConceptGroup> | undefined {
@@ -599,18 +601,24 @@ export function nodeLabelPlacement(node: Pick<NodeItem, 'kind' | 'art' | 'artSvg
  * own, the registry answers the theme's id for the concept with the `tiles` picture, else with a tile made at
  * run time (`fallbackTile`), so the look is an artwork shape that names its picture in its own theme. A concept
  * with no glyph is as it was (docs/design/ai-factory-spec.md, 7.2).
+ *
+ * A shape that its own pack draws (a picture beside its file: `packPictureId`) is an artwork shape with that
+ * picture in EVERY theme, the classic one and a set that is not there too, whether or not it stays plain: the
+ * same look whatever the theme, so a switch of theme leaves it. What its file says of its style holds over the
+ * picture's body colour, as a person's colour does.
  */
 export function conceptLook(concept: ConceptSpec, themeId: string): ConceptLook {
-  const artId = themeArtId(themeId, concept.aws?.wears ?? concept.id)
+  const ownId = packPictureId(concept.id)
+  const artId = ownId ?? themeArtId(themeId, concept.aws?.wears ?? concept.id)
   const artwork = lookArtwork(artId)
-  // A zone is a region that holds other shapes: it stays a region whatever a theme draws for it. A shape that
-  // stays plain stays its outline likewise.
-  if (artId && artwork && concept.kind !== 'zone' && !concept.plain) {
+  // A zone is a region that holds other shapes: it stays a region whatever is drawn for it. A shape that stays
+  // plain stays its outline likewise, but for the picture of its own pack.
+  if (artId && artwork && concept.kind !== 'zone' && (ownId !== null || !concept.plain)) {
     return {
       kind: 'art',
       art: artId,
       size: { width: artwork.width, depth: artwork.depth, height: artwork.height ?? KINDS.art.size.height },
-      style: { ...DEFAULT_NODE_STYLE, ...KINDS.art.style, fill: artwork.bodyFill },
+      style: { ...DEFAULT_NODE_STYLE, ...KINDS.art.style, fill: artwork.bodyFill, ...(ownId !== null && concept.style) },
     }
   }
   const spec = KINDS[concept.kind]

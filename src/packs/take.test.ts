@@ -168,3 +168,48 @@ describe('the shapes of several packs as one list', () => {
     expect([...takePack(more, 'shipped', LISTS).orders]).toEqual([['sorter', 15], ['level', 20]])
   })
 })
+
+describe('a picture beside a shape', () => {
+  const PICTURE = '<svg viewBox="0 0 120 80"><rect x="2" y="2" width="116" height="76" fill="#825cf6" data-role="body"/></svg>'
+  const WITH_ZONE: ShapeLists<'box' | 'zone', 'Agents' | 'Tools'> = { kinds: ['box', 'zone'], groups: ['Agents', 'Tools'], hasGlyph: () => false }
+  const drawn = (pictures: PackFound['pictures']): PackFound => ({ ...HELLO, pictures })
+
+  it("is handed on under its shape's id on the shipped road, as the text that its file holds", () => {
+    const taken = takePack(drawn([{ id: 'planner', text: PICTURE }]), 'shipped', LISTS)
+    expect([...taken.pictures]).toEqual([['planner', PICTURE]])
+    expect(taken.left).toEqual([])
+    expect(taken.shapes.map((one) => one.id)).toEqual(['planner', 'router'])
+  })
+
+  it('that the format does not read whole is left with one sentence, and its shape is taken without it', () => {
+    const taken = takePack(drawn([{ id: 'planner', text: '<svg viewBox="0 0 120 80"><text>Planner</text></svg>' }, { id: 'router', text: 'no picture at all' }]), 'shipped', LISTS)
+    expect([...taken.pictures]).toEqual([])
+    expect(taken.shapes.map((one) => one.id)).toEqual(['planner', 'router'])
+    expect(taken.left).toHaveLength(2)
+    expect(taken.left[0]).toMatch(/^shapes\/planner\.svg was left and its shape is drawn as its outline: \S.*\.$/)
+    expect(taken.left[1]).toMatch(/^shapes\/router\.svg was left and its shape is drawn as its outline: \S.*\.$/)
+  })
+
+  it('with no file of a shape beside it is said and not handed on', () => {
+    const taken = takePack(drawn([{ id: 'ghost', text: PICTURE }]), 'shipped', LISTS)
+    expect([...taken.pictures]).toEqual([])
+    expect(taken.left).toEqual(['shapes/ghost.svg was left: it is the picture of a shape, and no shape was taken from shapes/ghost.json.'])
+  })
+
+  it('beside a zone is left: a zone is a region whatever stands beside its file', () => {
+    const found: PackFound = { ...HELLO, shapes: [{ id: 'area', text: shape('Area', { kind: 'zone' }) }], pictures: [{ id: 'area', text: PICTURE }] }
+    const taken = takePack(found, 'shipped', WITH_ZONE)
+    expect([...taken.pictures]).toEqual([])
+    expect(taken.left).toEqual(['shapes/area.svg was left: a zone is drawn as a region and shows no picture.'])
+  })
+
+  it('is not read on the copied road, whatever the folder was found with: nothing is handed on and nothing is said of it', () => {
+    const copied = takePack(drawn([{ id: 'planner', text: PICTURE }, { id: 'ghost', text: PICTURE }]), 'copied', LISTS)
+    expect([...copied.pictures]).toEqual([])
+    expect(copied.left).toEqual(takePack(HELLO, 'copied', LISTS).left)
+  })
+
+  it('a pack with a fault, and a pack that brings no shapes, hand on none', () => {
+    expect([...takePack({ ...drawn([{ id: 'planner', text: PICTURE }]), manifest: '{' }, 'shipped', LISTS).pictures]).toEqual([])
+  })
+})

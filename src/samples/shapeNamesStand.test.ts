@@ -39,7 +39,7 @@ describe('the names of shapes on the examples', () => {
     const low = keptViews()
       .filter(({ down }) => isLowView(down, false))
       .map(({ view, down }) => `${view} (${down.toFixed(1)})`)
-    expect(low).toEqual(['whiteboard-workflow: From the start (17.0)'])
+    expect(low).toEqual(['whiteboard-workflow: From the start (17.0)', 'threats-by-trust: From the side (14.0)'])
   })
 
   it('stay as they were in a kept view between the two marks: lying when it is reached from above, standing from below', () => {

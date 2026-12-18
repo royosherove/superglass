@@ -68,6 +68,12 @@ import { wearsPictureOf } from './wears'
  * export of such a drawing waits that long (`officialArtReady`): no picture is made with a stand-in for a set
  * that is a moment away.
  *
+ * A PICTURE OF A PACK'S OWN. A pack that comes with the app may draw a shape itself: a picture beside the
+ * shape's file (builtin/<pack>/shapes/<id>.svg). Such a picture is no set's: it goes by ONE id,
+ * "<pack>/<shape id>", and is the shape's look in every theme, in a set that is not there and in the classic
+ * theme (`conceptLook` of src/model/defaults.ts asks `packPictureId`), so a switch of theme leaves the shape as
+ * it is. It is laid by whoever read the pack (`registerPackPictures`), and is none of `packArtIds`.
+ *
  * Every set comes in through ONE call, `registerShapeTheme`: the seven folders at the foot of this file's
  * state, a set that is added later the same way. It answers the function that takes the set back, and whoever
  * draws is told (`subscribeShapeThemes`, `shapeThemesVersion`).
@@ -105,6 +111,10 @@ export function isOutsideSet(id: unknown): id is string {
 }
 
 const text = new Map<string, string>() // "<theme>/<concept>" → svg text
+/** The pictures that packs draw their own shapes with: "<pack>/<shape id>" → svg text. */
+const packPictures = new Map<string, string>()
+/** The id that the picture of a pack's own goes by, by the id of its shape. */
+const packPictureIds = new Map<string, string>()
 /** Every shape theme, in menu order. The classic theme is there from the start and stays last. */
 const themes: ShapeTheme[] = [{ id: CLASSIC_THEME, name: 'Classic shapes', description: 'Plain boxes, diamonds, clouds and cylinders.' }]
 /** The maker a set brought for what it has not drawn, by the set's id. */
@@ -206,7 +216,8 @@ function standInId(concept: string): string {
 
 /**
  * The artwork text behind an id: the official picture of its concept where it has one (before the theme's own
- * file is looked at: the one rule of the head of this file); else the theme's own file, else what stands in for
+ * file is looked at: the one rule of the head of this file); else the picture of a pack's own that goes by the
+ * id; else the theme's own file, else what stands in for
  * it. Something stands in only in a theme that is there and is not the classic one, and only for a concept that
  * has a fall-back: the `tiles` picture of the concept, else the tile made at run time; and for a concept that
  * no set has drawn yet, the picture it wears.
@@ -214,6 +225,8 @@ function standInId(concept: string): string {
 function textOf(id: string): string | undefined {
   const official = officialPicture(id)
   if (official !== undefined) return officialText(official)
+  const ofPack = packPictures.get(id)
+  if (ofPack !== undefined) return ofPack
   const own = text.get(id)
   if (own !== undefined) return own
   const cut = id.indexOf('/')
@@ -242,6 +255,36 @@ function tell(): void {
 }
 
 const NOTHING_TO_TAKE_BACK = (): void => undefined
+
+/**
+ * Lays the pictures that a pack draws its own shapes with, by the ids of the shapes, as artwork text that was
+ * read whole (the loader of a pack hands on no other: src/packs/take.ts). Each goes by "<pack>/<shape id>" from
+ * then on. Answers the function that takes them back.
+ */
+export function registerPackPictures(pack: string, pictures: ReadonlyMap<string, string>): () => void {
+  if (pictures.size === 0) return NOTHING_TO_TAKE_BACK
+  const laid = [...pictures].map(([shape, svg]) => {
+    const id = `${pack}/${shape}`
+    packPictures.set(id, svg)
+    packPictureIds.set(shape, id)
+    packCache.delete(id)
+    return [shape, id] as const
+  })
+  tell()
+  return () => {
+    for (const [shape, id] of laid) {
+      if (packPictureIds.get(shape) === id) packPictureIds.delete(shape)
+      packPictures.delete(id)
+      packCache.delete(id)
+    }
+    tell()
+  }
+}
+
+/** The id that a shape's picture of its pack's own goes by ("<pack>/<shape id>"), or null for a shape whose pack draws none. */
+export function packPictureId(shapeId: string): string | null {
+  return packPictureIds.get(shapeId) ?? null
+}
 
 /**
  * Adds a shape theme (or adds artwork to one that is there): `artworks` maps concept ids to artwork text, and

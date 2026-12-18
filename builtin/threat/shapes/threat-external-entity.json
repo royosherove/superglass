@@ -1,0 +1,12 @@
+{
+  "name": "External entity",
+  "hint": "A person or a system outside the model that the team does not control",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#667085" },
+  "size": { "width": 150, "depth": 70 },
+  "words": "interactor modelling",
+  "run": { "role": "none" },
+  "order": 4610
+}
