@@ -23,26 +23,26 @@ work on; when the agent must ask a person, it waits. Memory consolidation and dr
 Every shape here but Session has the same outline: ellipse.
 
 - **Agent loop** (`agent-loop`): Think, act, look at the result, repeat until the job is done.
-  - Also found in the app by: react cycle.
+  - Also found by: react cycle.
 - **Planning** (`planning`): Breaks a goal into steps before acting.
 - **Tool call** (`tool-call`): Calls a tool and reads what comes back.
-  - Also found in the app by: function calling.
+  - Also found by: function calling.
 - **Reflection** (`reflection`): Checks its own work and tries again when it falls short.
-  - Also found in the app by: critique retry.
+  - Also found by: critique retry.
 - **Self-learning loop** (`self-learning-loop`): Studies its own results and updates its skills, rules or memory.
 - **Dreaming** (`dreaming`): Off-hours replay of past work to consolidate memory and find better ways.
 - **Memory consolidation** (`memory-consolidation`): Turns what happened into lasting memory.
 - **Context compaction** (`context-compaction`): Summarises a long conversation to make room for more.
-  - Label: Compaction. Also found in the app by: summary compact.
+  - Label: Compaction. Also found by: summary compact.
 - **Spawn sub-agents** (`spawn-sub-agents`): Starts helper agents to work in parallel.
-  - Also found in the app by: subagents fan out workers.
+  - Also found by: subagents fan out workers.
 - **Handoff** (`handoff`): Passes the work to another agent or to a person.
-  - Also found in the app by: delegate transfer escalate.
+  - Also found by: delegate transfer escalate.
 - **Session** (`agent-session`): The agent's own record of one run: every model turn and every tool call.
-  - Outline: box. Also found in the app by: transcript log trace.
+  - Outline: box. Also found by: transcript log trace.
 - **Post to conversation** (`post-message`): The agent tells people something, through a tool call.
-  - Also found in the app by: reply say announce.
+  - Also found by: reply say announce.
 - **Ask a person** (`ask-person`): The agent raises a question or an approval request and waits.
-  - Also found in the app by: escalate.
+  - Also found by: escalate.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

@@ -23,9 +23,9 @@ result in the artifact registry. A deploy pipeline goes on to deploy and release
 ## Shapes
 
 - **CI/CD system** (`cicd-system`): Whatever runs your pipelines.
-  - Outline: rounded box. Label: CI/CD. Ends as passed or failed when a diagram runs. Also found in the app by: pipeline.
+  - Outline: rounded box. Label: CI/CD. Ends as passed or failed when a diagram runs. Also found by: pipeline.
 - **GitHub Actions** (`github-actions`): Pipelines on GitHub Actions.
-  - Outline: rounded box. Ends as passed or failed when a diagram runs. Also found in the app by: gha workflow.
+  - Outline: rounded box. Ends as passed or failed when a diagram runs. Also found by: gha workflow.
 - **GitLab CI** (`gitlab-ci`): Pipelines on GitLab CI/CD.
   - Outline: rounded box. Ends as passed or failed when a diagram runs.
 - **Jenkins** (`jenkins`): Pipelines on Jenkins.
@@ -33,33 +33,33 @@ result in the artifact registry. A deploy pipeline goes on to deploy and release
 - **Azure Pipelines** (`azure-pipelines`): Pipelines on Azure DevOps.
   - Outline: rounded box. Ends as passed or failed when a diagram runs.
 - **AWS CodePipeline** (`codepipeline`): Pipelines on AWS CodePipeline and CodeBuild.
-  - Outline: rounded box. Ends as passed or failed when a diagram runs. Also found in the app by: codebuild.
+  - Outline: rounded box. Ends as passed or failed when a diagram runs. Also found by: codebuild.
 - **CI pipeline** (`ci-pipeline`): Builds, tests and checks every change.
   - Outline: rounded box. Ends as passed or failed when a diagram runs.
 - **Deploy pipeline** (`cd-pipeline`): Takes a passing build through the environments to production.
-  - Outline: rounded box. Also found in the app by: delivery release.
+  - Outline: rounded box. Also found by: delivery release.
 - **Build** (`build`): Compile and bundle the change.
-  - Outline: rounded box. Also found in the app by: compile.
+  - Outline: rounded box. Also found by: compile.
 - **Lint** (`lint`): Style and static checks.
-  - Outline: rounded box. Also found in the app by: eslint format.
+  - Outline: rounded box. Also found by: eslint format.
 - **Security scan** (`security-scan`): Dependency, secret and code scanning.
-  - Outline: rounded box. Also found in the app by: sast dast.
+  - Outline: rounded box. Also found by: sast dast.
 - **Package** (`package`): Turn the build into an image or a release bundle.
-  - Outline: rounded box. Also found in the app by: docker image container.
+  - Outline: rounded box. Also found by: docker image container.
 - **Artifact registry** (`artifact-registry`): Where images and packages are stored.
-  - Outline: cylinder. Label: Registry. Also found in the app by: ecr docker npm.
+  - Outline: cylinder. Label: Registry. Also found by: ecr docker npm.
 - **Deploy** (`deploy`): Roll the change out to an environment.
-  - Outline: rounded box. Also found in the app by: rollout ship.
+  - Outline: rounded box. Also found by: rollout ship.
 - **Octopus Deploy** (`octopus-deploy`): Rolls a release out to its environments with Octopus Deploy.
   - Outline: rounded box.
 - **Release** (`release`): The change is live for users.
-  - Outline: parallelogram. Also found in the app by: launch ship.
+  - Outline: parallelogram. Also found by: launch ship.
 - **Rollback** (`rollback`): Undo a bad release.
-  - Outline: rounded box. Also found in the app by: revert.
+  - Outline: rounded box. Also found by: revert.
 - **Feature flag** (`feature-flag`): Turn a change on for some users without redeploying.
-  - Outline: rounded box. Also found in the app by: toggle experiment.
+  - Outline: rounded box. Also found by: toggle experiment.
 - **Monitoring** (`monitoring`): Metrics, logs and alarms watching what runs.
-  - Outline: box. Also found in the app by: observability dashboards alerts.
+  - Outline: box. Also found by: observability dashboards alerts.
 - **Datadog** (`datadog`): Metrics, logs and alarms on Datadog.
   - Outline: box.
 

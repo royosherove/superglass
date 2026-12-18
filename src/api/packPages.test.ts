@@ -199,7 +199,7 @@ describe('what a page says of a pack, from the files that ship', () => {
     const page = packPage(pack('triggers'))
     expect(page).toContain('\n## Shapes\n\nEvery shape here but Event stream and Listener has the same outline: ellipse. Every shape here but Listener starts work when a diagram runs.\n\n- **Trigger**')
     expect(page).not.toMatch(/Outline: ellipse|Starts work/)
-    expect(page).toContain('  - Outline: pipe. Also found in the app by: cdc firehose sse.')
+    expect(page).toContain('  - Outline: pipe. Also found by: cdc firehose sse.')
     expect(page).toContain('- **Manual run** (`manual-run`): A person starts it by hand.\n- **Handoff from an agent**')
   })
 
@@ -214,7 +214,7 @@ describe('what a page says of a pack, from the files that ship', () => {
     expect(['open-factory-stage', 'open-factory-runner', 'agent', 'queue'].map((id) => shape(id).takesNoPart)).toEqual([false, false, false, false])
     const saying = (one: PackFacts): string[] => packPage(one).split('\n').filter((line) => line.includes('Takes no part when a diagram runs.'))
     expect(PACKS.filter((one) => saying(one).length > 0).map((one) => [one.id, saying(one).length])).toEqual([['access-and-safety', 3], ['architecture', 5], ['open-factory', 3], ['programs', 4], ['tools', 2]])
-    expect(packPage(pack('open-factory'))).toContain('\n  - Outline: rounded box. Takes no part when a diagram runs. Also found in the app by: rubric.\n')
+    expect(packPage(pack('open-factory'))).toContain('\n  - Outline: rounded box. Takes no part when a diagram runs. Also found by: rubric.\n')
     const room: ShapeFacts = { ...shape('sandbox'), takesNoPart: true }
     expect(room.zone).toBe(true)
     expect(packPage({ ...pack('c4'), shapes: [room, { ...shape('open-factory-scorer'), group: room.group }] })).not.toContain('To run a diagram')
@@ -359,7 +359,7 @@ Two shapes to try a pack with.
 ## Shapes
 
 - **Planner** (\`planner\`): Breaks a goal into steps.
-  - Outline: cloud. Category: Agents. Starts work when a diagram runs. Also found in the app by: plan.
+  - Outline: cloud. Category: Agents. Starts work when a diagram runs. Also found by: plan.
 - **Hello room** (\`hello-room\`): Where the planners work.
   - Outline: zone, which holds other shapes. Category: Tools. Label: Room. Ends as kept, dropped or parked when a diagram runs.
 
@@ -374,7 +374,7 @@ Two shapes to try a pack with.
     expect(page).toContain(`- **Planner** (\`planner\`): Breaks a goal into steps.
   - Planner One is an assistant that plans a day of work from a list of goals and from the calendars that a person connects to it. It asks before it moves a
     meeting. Its maker's page: https://planner.example/the/page/of/the/maker/
-  - Outline: cloud. Category: Agents. Starts work when a diagram runs. Also found in the app by: plan.
+  - Outline: cloud. Category: Agents. Starts work when a diagram runs. Also found by: plan.
 `)
     expect(page).not.toContain('](https://')
     expect(packPage(hello)).not.toContain('maker')
@@ -446,7 +446,7 @@ Two shapes to try a pack with.
 
   it('says once over the shapes what every shape shares, and at no shape then', () => {
     const page = packPage({ ...hello, shapes: planners(3), groups: ['Agents'] })
-    expect(page).toContain('\n## Shapes\n\nEvery shape here has the same outline: cloud. Every shape here starts work when a diagram runs.\n\n- **One** (`one`): Breaks a goal into steps.\n  - Also found in the app by: plan.\n')
+    expect(page).toContain('\n## Shapes\n\nEvery shape here has the same outline: cloud. Every shape here starts work when a diagram runs.\n\n- **One** (`one`): Breaks a goal into steps.\n  - Also found by: plan.\n')
     expect(page).not.toMatch(/Outline:|Starts work/)
   })
 
@@ -455,7 +455,7 @@ Two shapes to try a pack with.
     const pipe = { ...five, outline: 'pipe', starts: false }
     const page = packPage({ ...hello, shapes: [one, two, three, four, pipe], groups: ['Agents'] })
     expect(page).toContain('\nEvery shape here but Five has the same outline: cloud. Every shape here but Five starts work when a diagram runs.\n')
-    expect(page).toContain('- **Five** (`five`): Breaks a goal into steps.\n  - Outline: pipe. Also found in the app by: plan.\n')
+    expect(page).toContain('- **Five** (`five`): Breaks a goal into steps.\n  - Outline: pipe. Also found by: plan.\n')
     const half = packPage({ ...hello, shapes: [one, two, three, pipe, { ...pipe, id: 'six', name: 'Six' }], groups: ['Agents'] })
     expect(half).not.toContain('Every shape here')
     expect(half.match(/Outline: cloud\. Starts work when a diagram runs\./g)).toHaveLength(3)
@@ -466,7 +466,7 @@ Two shapes to try a pack with.
     const [one, two, three, four] = planners(4)
     const page = packPage({ ...hello, shapes: [one, two, three, { ...four, group: 'Tools' }], groups: ['Agents', 'Tools'] })
     expect(page).toContain('\nEvery shape here has the same outline: cloud. Every shape here but Four is in the category Agents. Every shape here starts work when a diagram runs.\n')
-    expect(page).toContain('- **Four** (`four`): Breaks a goal into steps.\n  - Category: Tools. Also found in the app by: plan.\n')
+    expect(page).toContain('- **Four** (`four`): Breaks a goal into steps.\n  - Category: Tools. Also found by: plan.\n')
     expect(page.match(/Category:/g)).toHaveLength(1)
     const half = packPage({ ...hello, shapes: [one, two, { ...three, group: 'Tools' }, { ...four, group: 'Tools' }], groups: ['Agents', 'Tools'] })
     expect(half).not.toContain('is in the category')
@@ -483,7 +483,7 @@ Two shapes to try a pack with.
     const ends = planners(4).map((one) => ({ ...one, starts: false, outcomes: ['passed', 'failed'] }))
     const page = packPage({ ...hello, shapes: [...ends, { ...planner, starts: false, outcomes: ['kept', 'dropped'] }], groups: ['Agents'] })
     expect(page).toContain('Every shape here but Planner ends as passed or failed when a diagram runs.')
-    expect(page).toContain('- **Planner** (`planner`): Breaks a goal into steps.\n  - Ends as kept or dropped when a diagram runs. Also found in the app by: plan.\n')
+    expect(page).toContain('- **Planner** (`planner`): Breaks a goal into steps.\n  - Ends as kept or dropped when a diagram runs. Also found by: plan.\n')
   })
 
   it('breaks a long line at a blank, behind two blanks, and never inside a span of code or a link', () => {
@@ -598,7 +598,7 @@ When to use it. When a drawing needs a plan.
 Shapes
 
 - Planner (\`planner\`): Breaks a goal into steps.
-  - Outline: cloud. Starts work when a diagram runs. Also found in the app by: plan.
+  - Outline: cloud. Starts work when a diagram runs. Also found by: plan.
 
 Files in square brackets, and paths that begin builtin/, are in the Superglass folder, which is not always the folder you are in.`)
   })
@@ -662,7 +662,7 @@ Add one with the tool that adds shapes.
 Shapes
 
 - Planner (\`planner\`): Breaks a goal into steps.
-  - Outline: cloud. Starts work when a diagram runs. Also found in the app by: plan.`)
+  - Outline: cloud. Starts work when a diagram runs. Also found by: plan.`)
   })
 
   it('says what usually goes with an agent of the pack, each by the id it is added as, between how the shapes go together and the line on adding a shape', () => {

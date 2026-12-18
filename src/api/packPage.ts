@@ -221,7 +221,7 @@ function shapeLines(shape: ShapeFacts, severalCategories: boolean, once: readonl
     ...(severalCategories ? own(categoryOf) : []),
     ...(shape.label === undefined ? [] : [`Label: ${shape.label}.`]),
     ...OF_A_RUN.flatMap(own),
-    ...(shape.words.length > 0 ? [`Also found in the app by: ${shape.words.join(' ')}.`] : []),
+    ...(shape.words.length > 0 ? [`Also found by: ${shape.words.join(' ')}.`] : []),
   ]
   // The address ends its item, so that no full stop and no next word stands against it.
   const product = shape.product === undefined ? '' : `${shape.product.is} ${MAKERS_PAGE}: ${shape.product.page}`

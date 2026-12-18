@@ -31,7 +31,7 @@ Every shape here but Kiro Power has the same outline: box. Every shape here but 
 - **Kiro in an ACP editor** (`kiro-acp`): Kiro inside JetBrains, Zed or another editor, over the Agent Client Protocol.
   - Label: Kiro ACP editor.
 - **Kiro headless** (`kiro-headless`): Kiro CLI run without a person, in a CI/CD pipeline or an automation script.
-  - Also found in the app by: ci cd pipeline automation.
+  - Also found by: ci cd pipeline automation.
 - **Kiro Power** (`kiro-power`): A Kiro Power: tools and know-how packaged together and loaded on demand.
   - Outline: rounded box. Category: Extensions.
 

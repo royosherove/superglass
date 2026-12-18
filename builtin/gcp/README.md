@@ -26,29 +26,29 @@ code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. 
 Every shape here but Google Cloud Compute Engine is in the category Architecture.
 
 - **Google Cloud Run** (`gcp-cloud-run`): Containers that Google Cloud runs and scales when requests come in.
-  - Outline: rounded box. Label: Cloud Run. Also found in the app by: gcp.
+  - Outline: rounded box. Label: Cloud Run. Also found by: gcp.
 - **Google Cloud Run functions** (`gcp-cloud-run-functions`): Code that runs on Google Cloud when an event or a request comes in.
-  - Outline: rounded box. Label: Cloud Run functions. Also found in the app by: gcp.
+  - Outline: rounded box. Label: Cloud Run functions. Also found by: gcp.
 - **Google Kubernetes Engine** (`gcp-kubernetes-engine`): A Kubernetes cluster that Google Cloud runs: containers on a group of machines.
-  - Outline: rounded box. Label: Kubernetes Engine. Also found in the app by: gke gcp.
+  - Outline: rounded box. Label: Kubernetes Engine. Also found by: gke gcp.
 - **Google Cloud Compute Engine** (`gcp-compute-engine`): A virtual machine on Google Cloud.
-  - Outline: box. Category: Environments. Label: Compute Engine. Also found in the app by: gcp.
+  - Outline: box. Category: Environments. Label: Compute Engine. Also found by: gcp.
 - **Google Cloud Storage** (`gcp-cloud-storage`): Object storage on Google Cloud: files of any size kept in buckets.
-  - Outline: box. Label: Cloud Storage. Also found in the app by: gcp.
+  - Outline: box. Label: Cloud Storage. Also found by: gcp.
 - **Google Cloud SQL** (`gcp-cloud-sql`): A relational database on Google Cloud, queried with SQL.
-  - Outline: cylinder. Label: Cloud SQL. Also found in the app by: gcp.
+  - Outline: cylinder. Label: Cloud SQL. Also found by: gcp.
 - **Google Cloud Firestore** (`gcp-firestore`): A database of documents on Google Cloud, kept in collections.
-  - Outline: cylinder. Label: Firestore. Also found in the app by: gcp.
+  - Outline: cylinder. Label: Firestore. Also found by: gcp.
 - **Google Cloud BigQuery** (`gcp-bigquery`): A data warehouse on Google Cloud for queries over very large tables.
-  - Outline: cylinder. Label: BigQuery. Also found in the app by: gcp.
+  - Outline: cylinder. Label: BigQuery. Also found by: gcp.
 - **Google Cloud Pub/Sub** (`gcp-pubsub`): Topics on Google Cloud that send each message to every subscriber.
-  - Outline: pipe. Label: Pub/Sub. Also found in the app by: gcp.
+  - Outline: pipe. Label: Pub/Sub. Also found by: gcp.
 - **Google Cloud Load Balancing** (`gcp-cloud-load-balancing`): Spreads incoming traffic on Google Cloud over several servers.
-  - Outline: hexagon. Label: Cloud Load Balancing. Also found in the app by: gcp.
+  - Outline: hexagon. Label: Cloud Load Balancing. Also found by: gcp.
 - **Google Cloud CDN** (`gcp-cloud-cdn`): Copies of your content kept near the people who ask for it, on Google's network.
-  - Outline: hexagon. Label: Cloud CDN. Also found in the app by: gcp.
+  - Outline: hexagon. Label: Cloud CDN. Also found by: gcp.
 - **Google Cloud DNS** (`gcp-cloud-dns`): Domain names on Google Cloud, answered as addresses.
-  - Outline: hexagon. Label: Cloud DNS. Also found in the app by: gcp.
+  - Outline: hexagon. Label: Cloud DNS. Also found by: gcp.
 
 Google Cloud and the names of its services are trademarks of Google. The shapes in this pack are Superglass's own drawings, not Google's icons. Superglass is
 not affiliated with Google or endorsed by it.

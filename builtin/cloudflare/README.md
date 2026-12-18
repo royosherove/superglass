@@ -99,8 +99,7 @@ R2, D1, KV and Queues, and calls Workers AI through AI Gateway.
 - **Cloudflare AI Gateway** (`cloudflare-ai-gateway`): One way in for an app's calls to AI models: counts them, keeps answers and limits the rate.
   - Outline: hexagon. Category: Models. Label: AI Gateway.
 - **Cloudflare Client-Side Security** (`cloudflare-client-side-security`): Watches the scripts that run in visitors' browsers and warns when one changes.
-  - Outline: hexagon. Category: Access and safety. Label: Client-Side Security. Ends as allowed or denied when a diagram runs. Also found in the app by: page
-    shield.
+  - Outline: hexagon. Category: Access and safety. Label: Client-Side Security. Ends as allowed or denied when a diagram runs. Also found by: page shield.
 - **Cloudflare WARP** (`cloudflare-warp`): An app on a person's device that sends its traffic through Cloudflare's network.
   - Outline: rounded box. Category: Architecture. Label: WARP.
 - **Cloudflare Browser Isolation** (`cloudflare-browser-isolation`): Opens websites in a browser on Cloudflare's network, so their code runs off the device.

@@ -693,7 +693,7 @@ describe('catalogue', () => {
     expect(c4.out.split('\n').slice(0, 3)).toEqual(['C4 model', '', 'The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment nodes.'])
     expect(c4.out).toContain('\n- In the app: the Library, under C4 model.\n')
     expect(c4.out).toMatch(/\n- Packs with shapes of the same category: Abstract bindings \(`abstract`\), Architecture \(`architecture`\)[,.]/)
-    expect(c4.out).toContain('\n- C4 person (`c4-person`): Someone using the system you describe.\n  - Outline: person. Label: Person. Starts work when a diagram runs. Also found in the app by: user actor role persona customer.\n')
+    expect(c4.out).toContain('\n- C4 person (`c4-person`): Someone using the system you describe.\n  - Outline: person. Label: Person. Starts work when a diagram runs. Also found by: user actor role persona customer.\n')
     for (const written of ['C4 model', 'c4 MODEL', ' C4 ']) expect((await arch3d(['catalogue', '--pack', written])).out, written).toBe(c4.out)
     const tiles = await arch3d(['catalogue', '--pack', 'tiles'])
     expect(tiles.out).toBe(asText(setPage(SETS.find((set) => set.id === 'tiles') as SetFacts), 'tiles', 'npx superglass'))

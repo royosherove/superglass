@@ -26,22 +26,22 @@ scenarios are acceptance tests kept from the agent that is graded. A service twi
 Every shape here but Service twin has the same outline: rounded box. Every shape here but Service twin ends as passed or failed when a diagram runs.
 
 - **Unit tests** (`unit-tests`): Fast checks of small pieces in isolation.
-  - Also found in the app by: jest vitest.
+  - Also found by: jest vitest.
 - **Integration tests** (`integration-tests`): Checks that parts work together.
 - **End-to-end tests** (`e2e-tests`): Checks whole user journeys through the running system.
-  - Also found in the app by: e2e playwright cypress.
+  - Also found by: e2e playwright cypress.
 - **Smoke tests** (`smoke-tests`): A quick check that a deployment is alive.
 - **Regression tests** (`regression-tests`): Checks that what worked before still works.
 - **Contract tests** (`contract-tests`): Checks that services keep their promises to each other.
 - **Performance tests** (`performance-tests`): Load, stress and latency checks.
-  - Also found in the app by: benchmark.
+  - Also found by: benchmark.
 - **Security tests** (`security-tests`): Penetration, fuzzing and abuse-case checks.
 - **Acceptance tests** (`acceptance-tests`): Checks that it does what the customer asked for.
 - **Evals** (`evals`): Scored test sets for the quality of AI output.
-  - Also found in the app by: evaluation benchmark.
+  - Also found by: evaluation benchmark.
 - **Holdout scenarios** (`holdout-scenarios`): Acceptance scenarios kept where the agent that is graded cannot see or edit them.
-  - Also found in the app by: hidden held.
+  - Also found by: hidden held.
 - **Service twin** (`service-twin`): A behavioural copy of an outside service, to test against safely.
-  - Outline: cloud. Also found in the app by: mock fake stub simulator digital.
+  - Outline: cloud. Also found by: mock fake stub simulator digital.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

@@ -25,27 +25,27 @@ a Query engine reads them in place, using a Data catalog. A Dashboard or a Noteb
 ## Shapes
 
 - **Data catalog** (`data-catalog`): Says where each table is and what its columns are: a metastore.
-  - Outline: rounded box. Also found in the app by: hive unity.
+  - Outline: rounded box. Also found by: hive unity.
 - **Ingestion job** (`ingestion-job`): A job that loads or transforms data on a schedule.
-  - Outline: rounded box. Also found in the app by: airflow dbt etl.
+  - Outline: rounded box. Also found by: airflow dbt etl.
 - **Topic** (`topic`): A named stream that producers append to and consumers read in order.
-  - Outline: pipe. Also found in the app by: kafka.
+  - Outline: pipe. Also found by: kafka.
 - **Query engine** (`query-engine`): Runs SQL over files where they lie, without loading them.
-  - Outline: rounded box. Also found in the app by: trino duckdb.
+  - Outline: rounded box. Also found by: trino duckdb.
 - **Data warehouse** (`data-warehouse`): A database built for analytics over large tables.
-  - Outline: cylinder. Also found in the app by: snowflake.
+  - Outline: cylinder. Also found by: snowflake.
 - **Dashboard** (`dashboard`): Charts and figures on one screen, where the analytics reach a person.
   - Outline: rounded box.
 - **Notebook** (`notebook`): Where an analyst works on data: text, code and results in cells.
-  - Outline: sticky note. Also found in the app by: jupyter.
+  - Outline: sticky note. Also found by: jupyter.
 - **Data lake** (`data-lake`): A frame round the files and tables that one lake holds.
   - Outline: zone, which holds other shapes.
 - **ClickHouse** (`clickhouse`): A column-store database built for analytics over very many rows.
-  - Outline: cylinder. Also found in the app by: olap column store.
+  - Outline: cylinder. Also found by: olap column store.
 - **ClickHouse table** (`clickhouse-table`): A table in ClickHouse (MergeTree): one shape for each table.
   - Outline: rounded box.
 - **Databricks** (`databricks`): The lakehouse platform: one workspace.
-  - Outline: cylinder. Also found in the app by: spark.
+  - Outline: cylinder. Also found by: spark.
 - **Databricks managed table** (`databricks-managed-table`): A Delta table that Unity Catalog manages.
   - Outline: rounded box.
 - **Databricks foreign catalog** (`databricks-foreign-catalog`): Tables of another catalog, such as Glue or Hive, that Unity Catalog reads in place.
@@ -55,15 +55,15 @@ a Query engine reads them in place, using a Data catalog. A Dashboard or a Noteb
 - **Azure Data Explorer table** (`azure-data-explorer-table`): A table in Azure Data Explorer (ADX): its own, or an external table over files.
   - Outline: rounded box.
 - **Iceberg table** (`iceberg-table`): A table in Apache Iceberg: data files and metadata, read in place by many engines and platforms.
-  - Outline: rounded box. Also found in the app by: open format.
+  - Outline: rounded box. Also found by: open format.
 - **Delta table** (`delta-table`): A Delta Lake table: data files with a log of changes, an open table format.
   - Outline: rounded box.
 - **Parquet files** (`parquet-files`): A folder or prefix of Apache Parquet files: one dataset kept in columns.
-  - Outline: sticky note. Also found in the app by: columnar.
+  - Outline: sticky note. Also found by: columnar.
 - **MDF recording** (`mdf-recording`): Measurement recordings in ASAM MDF (MF4) from vehicles or test benches, such as CAN logs.
   - Outline: sticky note.
 - **Signal catalog** (`signal-catalog`): A mapping from raw frames to named signals: a DBC, an ARXML or a list of signals.
-  - Outline: sticky note. Also found in the app by: database.
+  - Outline: sticky note. Also found by: database.
 - **Dataset** (`dataset`): A data file or a set of files, where no shape for its format fits.
   - Outline: sticky note.
 - **Edelbyte** (`edelbyte`): A unified data platform for real-time applications, AI and analytics.

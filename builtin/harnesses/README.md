@@ -24,25 +24,25 @@ program would do. Kiro and Strands have packs of their own.
 Every shape here has the same outline: box.
 
 - **Claude Code** (`claude-code`): Claude as a coding agent in the terminal, IDE, desktop or web.
-  - Also found in the app by: anthropic.
+  - Also found by: anthropic.
 - **Claude Desktop** (`claude-desktop`): The Claude desktop app.
-  - Also found in the app by: anthropic.
+  - Also found by: anthropic.
 - **ChatGPT Desktop** (`chatgpt-desktop`): The ChatGPT desktop app.
-  - Also found in the app by: openai gpt.
+  - Also found by: openai gpt.
 - **Codex CLI** (`codex-cli`): OpenAI Codex as a coding agent in the terminal.
-  - Also found in the app by: openai.
+  - Also found by: openai.
 - **DeepSeek harness** (`deepseek-harness`): A coding harness driving DeepSeek models.
 - **Gemini CLI** (`gemini-cli`): Gemini as a coding agent in the terminal.
-  - Also found in the app by: google.
+  - Also found by: google.
 - **Cursor** (`cursor`): Agentic coding in the Cursor editor.
 - **VS Code with Copilot** (`vscode-copilot`): GitHub Copilot agents inside VS Code.
-  - Label: VS Code + Copilot. Also found in the app by: github microsoft.
+  - Label: VS Code + Copilot. Also found by: github microsoft.
 - **Windsurf** (`windsurf`): Agentic coding in the Windsurf editor.
 - **OpenCode** (`opencode`): An open-source coding agent for the terminal.
 - **IDE** (`ide`): Any editor with an agent built in.
-  - Also found in the app by: editor.
+  - Also found by: editor.
 - **Terminal agent** (`terminal-agent`): Any coding agent that runs in a terminal.
-  - Label: CLI agent. Also found in the app by: shell command line.
+  - Label: CLI agent. Also found by: shell command line.
 - **Cloud agent session** (`cloud-session`): An agent working in a hosted sandbox, away from anyone's laptop.
   - Label: Cloud session.
 

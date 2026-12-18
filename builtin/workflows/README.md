@@ -23,16 +23,16 @@ they run. A wait parks the work, a batch passes items on together, and a join wa
 ## Shapes
 
 - **Agent step** (`agent-step`): A step done by an agent's judgement: its time varies and it uses tokens.
-  - Outline: rounded box. Also found in the app by: llm.
+  - Outline: rounded box. Also found by: llm.
 - **Step in code** (`code-step`): Ordinary code: the same result every time, no tokens.
-  - Outline: rounded box. Also found in the app by: deterministic function.
+  - Outline: rounded box. Also found by: deterministic function.
 - **Wait** (`wait`): Parks the work until a time, a message or a person; costs nothing meanwhile.
-  - Outline: ellipse. Also found in the app by: sleep delay timer pause.
+  - Outline: ellipse. Also found by: sleep delay timer pause.
 - **Batch** (`batch`): Collects items and passes them on together.
-  - Outline: rounded box. Also found in the app by: buffer.
+  - Outline: rounded box. Also found by: buffer.
 - **Join** (`join`): Waits for every parallel branch before going on.
-  - Outline: diamond. Also found in the app by: barrier gather fan in sync.
+  - Outline: diamond. Also found by: barrier gather fan in sync.
 - **Durable workflow** (`durable-workflow`): Steps written as code that survive crashes and long waits.
-  - Outline: zone, which holds other shapes. Also found in the app by: temporal saga orchestration.
+  - Outline: zone, which holds other shapes. Also found by: temporal saga orchestration.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

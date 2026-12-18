@@ -27,12 +27,12 @@ availability zones with public and private subnets. A security group stands roun
 Every shape here has the same outline: zone, which holds other shapes.
 
 - **Cloud account** (`cloud-account`): Everything one team or one project runs in a cloud and pays for on one bill.
-  - Also found in the app by: subscription.
+  - Also found by: subscription.
 - **Region** (`cloud-region`): One part of the world where a cloud runs, and everything that runs there.
 - **Virtual network** (`cloud-virtual-network`): A private network in a cloud, with its subnets and everything that runs in them.
-  - Also found in the app by: vpc vnet.
+  - Also found by: vpc vnet.
 - **Availability zone** (`cloud-availability-zone`): One group of data centres in a region: it keeps running when another zone fails.
-  - Also found in the app by: az.
+  - Also found by: az.
 - **Public subnet** (`cloud-public-subnet`): A part of a virtual network that the internet can reach.
 - **Private subnet** (`cloud-private-subnet`): A part of a virtual network that the internet cannot reach.
 - **Security group** (`cloud-security-group`): The machines and services that share one set of rules for what may connect to them.

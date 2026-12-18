@@ -146,10 +146,10 @@ A batch is applied as a whole or not at all; a refusal says which operation, whi
 
 ## Concepts worth knowing
 
-Ready-made shapes, by section. Prefer a concept to a bare kind: it brings shape, colour, size and label.
+Ready-made shapes, by section. Prefer a concept to a bare kind: it brings shape, colour, size and label. What runs on one machine and the files it reads and writes is the pack Files and programs: `programs-script`, `programs-system-service`, `programs-process`, `programs-cli-tool`, `programs-timer`, `programs-terminal-session`, `programs-config-file`, `programs-data-file`, `programs-log-file`, `programs-environment-variable`. A search finds a shape by its everyday words too: `superglass catalogue --search tmux` (tool `get_catalogue {search: "tmux"}`) answers `programs-terminal-session`, and `kpi` answers `metric`.
 
 <!-- concepts:start -->
-- **Architecture**: `client`, `gateway`, `service`, `function`, `database`, `table`, `cache`, `queue`, `storage`, `model`, `external`, `boundary`
+- **Architecture**: `client`, `gateway`, `service`, `function`, `database`, `table`, `cache`, `queue`, `storage`, `model`, `external`, `gauge`, `metric`, `counter`, `rate`, `threshold`, `boundary`
 - **Agents**: `orchestrator`, `always-on-agent`, `ephemeral-agent` · **Flow**: `step`, `decision`, `agent`, `result`
 - **Harnesses**: `claude-code`, `kiro-cli`, `kiro-ide`, `codex-cli`, `cursor`, `vscode-copilot`, `gemini-cli`, `terminal-agent`
 - **People**: `developer`, `product-person`, `reviewer`, `user`, `human-in-the-loop` · **Channels**: `slack`, `teams`, `email`, `web-chat`

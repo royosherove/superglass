@@ -27,24 +27,24 @@ components inside it. An external system stands outside the system you describe.
 ## Shapes
 
 - **C4 person** (`c4-person`): Someone using the system you describe.
-  - Outline: person. Label: Person. Starts work when a diagram runs. Also found in the app by: user actor role persona customer.
+  - Outline: person. Label: Person. Starts work when a diagram runs. Also found by: user actor role persona customer.
 - **C4 software system** (`c4-software-system`): The system you describe, with its container diagram inside it.
-  - Outline: rounded box. Label: Software system. Also found in the app by: application product service.
+  - Outline: rounded box. Label: Software system. Also found by: application product service.
 - **C4 external system** (`c4-external-system`): A system that others build; the one you describe depends on it.
-  - Outline: rounded box. Label: External system. Also found in the app by: third party saas vendor partner.
+  - Outline: rounded box. Label: External system. Also found by: third party saas vendor partner.
 - **C4 container** (`c4-container`): An app or a database that runs on its own, with its component diagram inside it.
-  - Outline: rounded box. Label: Container. Also found in the app by: service microservice api backend frontend web spa browser mobile function.
+  - Outline: rounded box. Label: Container. Also found by: service microservice api backend frontend web spa browser mobile function.
 - **C4 database** (`c4-database`): A container that keeps data: a database or files.
   - Outline: cylinder. Label: Database.
 - **C4 message queue** (`c4-queue`): A queue or a topic: a container that others write to and read from.
   - Outline: pipe. Label: Queue.
 - **C4 component** (`c4-component`): A unit of a container that does one job.
-  - Outline: box. Label: Component. Also found in the app by: controller.
+  - Outline: box. Label: Component. Also found by: controller.
 - **C4 boundary** (`c4-boundary`): One system, one container or one organisation, with its parts inside.
   - Outline: zone, which holds other shapes. Label: System boundary.
 - **C4 deployment node** (`c4-deployment-node`): A machine or a cloud region that runs a container or holds another node.
-  - Outline: zone, which holds other shapes. Label: Deployment node. Also found in the app by: host docker kubernetes environment cluster.
+  - Outline: zone, which holds other shapes. Label: Deployment node. Also found by: host docker kubernetes environment cluster.
 - **C4 infrastructure node** (`c4-infrastructure-node`): A part of a deployment that runs no container.
-  - Outline: box. Label: Infrastructure node. Also found in the app by: network.
+  - Outline: box. Label: Infrastructure node. Also found by: network.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

@@ -26,27 +26,27 @@ Take a named product where the drawing is about that product: in a run it does w
 Every shape here but Agent runtime has the same outline: cloud.
 
 - **Ephemeral agent** (`ephemeral-agent`): Spins up for one task, then goes away.
-  - Also found in the app by: temporary worker subagent job.
+  - Also found by: temporary worker subagent job.
 - **Always-on agent** (`always-on-agent`): Runs all the time and picks up work as it arrives (OpenClaw style).
-  - Also found in the app by: daemon persistent background.
+  - Also found by: daemon persistent background.
 - **Orchestrator** (`orchestrator`): Plans the work and hands it out to other agents.
-  - Also found in the app by: planner coordinator supervisor router lead.
+  - Also found by: planner coordinator supervisor router lead.
 - **Chief of staff** (`chief-of-staff`): An agent that runs the other agents and keeps the whole factory on course.
-  - Also found in the app by: cos manager boss director head supervisor oversees governs runs factory.
+  - Also found by: cos manager boss director head supervisor oversees governs runs factory.
 - **Agent runtime** (`agent-runtime`): One agent's own isolated runtime: its loop, its state and its session, walled off from the others.
-  - Outline: zone, which holds other shapes. Also found in the app by: isolation.
+  - Outline: zone, which holds other shapes. Also found by: isolation.
 - **Swarm** (`swarm`): Many copies of one agent working in parallel on one goal.
-  - Also found in the app by: fleet.
+  - Also found by: fleet.
 - **Reviewer agent** (`reviewer-agent`): Checks another agent's work, usually in one lane: correctness, security or tests.
   - Ends as approved or changed when a diagram runs.
 - **Triage agent** (`triage-agent`): Sorts incoming work: removes duplicates, reproduces, labels, routes or parks.
-  - Also found in the app by: intake dedupe sorter.
+  - Also found by: intake dedupe sorter.
 - **CI fixer** (`ci-fixer-agent`): Follows a pull request, fixes CI failures and answers review comments, up to a limit.
-  - Also found in the app by: autofix babysit.
+  - Also found by: autofix babysit.
 - **Verifier agent** (`verifier-agent`): Proves a change by using the product, and attaches the evidence.
-  - Ends as passed or failed when a diagram runs. Also found in the app by: qa tester proof.
+  - Ends as passed or failed when a diagram runs. Also found by: qa tester proof.
 - **Watchdog** (`watchdog`): Notices work that is stalled or going the wrong way, and resumes it or tells a person.
-  - Also found in the app by: supervisor stuck heartbeat.
+  - Also found by: supervisor stuck heartbeat.
 - **OpenClaw** (`openclaw`): An open-source assistant on your own computer that you message from your chat apps.
   - OpenClaw is an open-source AI assistant that runs on your own computer, where it can open your files, drive your browser and run your tools. You message it
     from WhatsApp, Telegram, Slack, Discord and other chat apps. Its maker's page: https://openclaw.ai/
@@ -56,16 +56,16 @@ Every shape here but Agent runtime has the same outline: cloud.
 - **NanoClaw** (`nanoclaw`): A small open-source assistant on your own computer, with each agent in its own container.
   - NanoClaw is a small open-source assistant that you run on your own machine; each agent runs in its own container, on the harness you choose. You talk to it
     from Slack, WhatsApp, Telegram, Discord and more, and its scheduled jobs message you back. Its maker's page: https://github.com/nanocoai/nanoclaw
-  - Also found in the app by: nanoco.
+  - Also found by: nanoco.
 - **Hermes Agent** (`hermes-agent`): An open-source agent by Nous Research that remembers and writes its own skills.
   - Hermes Agent is an open-source agent by Nous Research that runs on your own server or computer, or on a cloud machine, and is reached from Telegram,
     Discord, Slack, WhatsApp, Signal, email or a terminal. It keeps a memory across sessions, writes skills from what it has done and runs tasks on a schedule.
     Its maker's page: https://github.com/NousResearch/hermes-agent
-  - Also found in the app by: nous research.
+  - Also found by: nous research.
 - **Instinct** (`instinct`): A personal assistant that you text or call, and that checks with you before it buys.
   - Instinct is a personal assistant that you text or call; it connects to your email, calendar and apps and uses a phone and a computer as you would. It lets
     you know if your flight is delayed and checks with you before it buys. Its maker's page: https://instinct.com/
-  - Also found in the app by: spear street.
+  - Also found by: spear street.
 - **Claude Duet** (`claude-duet`): An agent for work by Anthropic that briefs you each morning and works while you are away.
   - Claude Duet is an app by Anthropic in which Claude works as a proactive agent: it sends you a brief each morning, picks up tasks before you ask and keeps
     working while you are away. It uses its own computer in the cloud and is designed to check with you before actions like sending a sensitive message or

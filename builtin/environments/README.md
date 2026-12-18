@@ -23,20 +23,20 @@ computers started ahead of need. A checkpoint is a saved image of a computer, to
 Every shape here but Checkpoint and Warm pool has the same outline: box.
 
 - **Dev environment** (`dev-environment`): Where changes are built and tried first.
-  - Label: Dev. Also found in the app by: development local.
+  - Label: Dev. Also found by: development local.
 - **Preview environment** (`preview-environment`): A short-lived environment for one change.
-  - Label: Preview. Also found in the app by: ephemeral review.
+  - Label: Preview. Also found by: ephemeral review.
 - **Staging** (`staging`): A rehearsal copy of production.
-  - Also found in the app by: preprod uat.
+  - Also found by: preprod uat.
 - **Production** (`production`): The live system your users rely on.
-  - Also found in the app by: prod live.
+  - Also found by: prod live.
 - **Cloud computer** (`computer`): A machine an agent works on. There are only so many.
-  - Also found in the app by: vm instance devbox.
+  - Also found by: vm instance devbox.
 - **Checkpoint** (`checkpoint`): A saved machine image, to clone, suspend, resume, fork or roll back from.
-  - Outline: cylinder. Also found in the app by: snapshot restore.
+  - Outline: cylinder. Also found by: snapshot restore.
 - **Warm pool** (`warm-pool`): Computers started ahead of demand.
-  - Outline: zone, which holds other shapes. Also found in the app by: prewarmed standby.
+  - Outline: zone, which holds other shapes. Also found by: prewarmed standby.
 - **Local computer** (`local-computer`): A person's own machine that an agent may use. It works only while it is on.
-  - Also found in the app by: laptop desktop.
+  - Also found by: laptop desktop.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

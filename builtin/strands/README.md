@@ -26,7 +26,7 @@ in a Strands Shell. A Strands Decider routes and scores work. Strands Evals chec
 ## Shapes
 
 - **Strands Factory** (`strands-factory`): An open source software factory built on Strands: its agents turn issues into tested pull requests.
-  - Outline: box. Category: Harnesses. Also found in the app by: software autonomous.
+  - Outline: box. Category: Harnesses. Also found by: software autonomous.
 - **Strands Harness** (`strands-harness`): A ready-made agent harness from Strands, with tested defaults.
   - Outline: box. Category: Harnesses.
 - **Strands Harness SDK** (`strands-harness-sdk`): A harness of your own built with the Strands Harness SDK: your loop, tools, model and memory.
@@ -36,7 +36,7 @@ in a Strands Shell. A Strands Decider routes and scores work. Strands Evals chec
 - **Strands Stash** (`strands-stash`): Memory, knowledge bases and tools mounted as files that an agent reads when it needs them.
   - Outline: sticky note. Category: Context.
 - **Strands Labs** (`strands-labs`): An experimental project from Strands Labs, such as a benchmark harness or a harness optimizer.
-  - Outline: rounded box. Category: Extensions. Also found in the app by: experimental experiment benchmark.
+  - Outline: rounded box. Category: Extensions. Also found by: experimental experiment benchmark.
 - **Strands Shell** (`strands-shell`): A virtual shell from Strands that an agent can use safely.
   - Outline: box. Category: Extensions.
 - **Strands Evals** (`strands-evals`): Evaluators, detectors, red teaming and simulators that check an agent before it ships.

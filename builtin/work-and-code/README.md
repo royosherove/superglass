@@ -23,32 +23,32 @@ passes code review and waits in the merge queue. An artifact is what ships. Sour
 ## Shapes
 
 - **Production issue** (`production-issue`): Something broke in production and needs fixing.
-  - Outline: rounded box. Starts work when a diagram runs. Also found in the app by: bug incident outage alert.
+  - Outline: rounded box. Starts work when a diagram runs. Also found by: bug incident outage alert.
 - **Customer need** (`customer-need`): Something a customer asked for.
-  - Outline: rounded box. Starts work when a diagram runs. Also found in the app by: request feature ask.
+  - Outline: rounded box. Starts work when a diagram runs. Also found by: request feature ask.
 - **Task item** (`task-item`): A ticket in Jira, Linear, GitHub Issues or similar.
-  - Outline: rounded box. Label: Task. Also found in the app by: story issue backlog.
+  - Outline: rounded box. Label: Task. Also found by: story issue backlog.
 - **Pull request** (`pull-request`): A proposed change waiting for review and checks.
-  - Outline: rounded box. Also found in the app by: pr merge mr.
+  - Outline: rounded box. Also found by: pr merge mr.
 - **Code review** (`code-review`): A person or an agent reads the change before it merges.
-  - Outline: rounded box. Ends as approved or changed when a diagram runs. Also found in the app by: approve.
+  - Outline: rounded box. Ends as approved or changed when a diagram runs. Also found by: approve.
 - **Source control** (`source-control`): Where the code lives: GitHub, GitLab, Azure DevOps…
-  - Outline: box. Also found in the app by: git vcs scm.
+  - Outline: box. Also found by: git vcs scm.
 - **GitHub** (`github`): Source control on GitHub.
-  - Outline: box. Also found in the app by: git.
+  - Outline: box. Also found by: git.
 - **GitLab** (`gitlab`): Source control on GitLab.
-  - Outline: box. Also found in the app by: git.
+  - Outline: box. Also found by: git.
 - **Azure DevOps** (`azure-devops`): Source control and boards on Azure DevOps.
-  - Outline: box. Also found in the app by: ado git.
+  - Outline: box. Also found by: ado git.
 - **Repository** (`repo`): One repository the factory works on.
-  - Outline: box. Label: Repo. Also found in the app by: git source.
+  - Outline: box. Label: Repo. Also found by: git source.
 - **Artifact** (`artifact`): What the factory ships: a build, a release or a report.
-  - Outline: parallelogram. Also found in the app by: deliverable output.
+  - Outline: parallelogram. Also found by: deliverable output.
 - **Task board** (`task-board`): The shared list of tasks that a team or a swarm claims from.
-  - Outline: box. Also found in the app by: kanban backlog.
+  - Outline: box. Also found by: kanban backlog.
 - **GitHub Issues** (`github-issues`): Tasks and bugs tracked in GitHub Issues.
   - Outline: box.
 - **Merge queue** (`merge-queue`): Finished changes waiting their turn to land, each tested on top of those ahead.
-  - Outline: pipe. Ends as passed or failed when a diagram runs. Also found in the app by: train.
+  - Outline: pipe. Ends as passed or failed when a diagram runs. Also found by: train.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

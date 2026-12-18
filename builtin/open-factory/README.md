@@ -29,11 +29,11 @@ its runner, from a webhook to its automation, and from an automation to Start or
 ## Shapes
 
 - **Factory configuration** (`open-factory-configuration`): The factory's name, its repositories and what every worker starts with.
-  - Outline: sticky note. Label: Factory. Takes no part when a diagram runs. Also found in the app by: repositories definition.
+  - Outline: sticky note. Label: Factory. Takes no part when a diagram runs. Also found by: repositories definition.
 - **Blueprint stage** (`open-factory-stage`): One step of a blueprint: the work a worker does before the task moves on.
-  - Outline: rounded box. Label: Stage. Also found in the app by: step.
+  - Outline: rounded box. Label: Stage. Also found by: step.
 - **Human gate** (`open-factory-gate`): Where a stage waits for a person's answer before the task moves on.
-  - Outline: hexagon. Also found in the app by: blueprint approval.
+  - Outline: hexagon. Also found by: blueprint approval.
 - **Blueprint start** (`open-factory-start`): Where a task comes into a blueprint.
   - Outline: ellipse. Label: Start.
 - **Blueprint end** (`open-factory-end`): Where a task leaves a blueprint.
@@ -41,16 +41,16 @@ its runner, from a webhook to its automation, and from an automation to Start or
 - **Foreman** (`open-factory-foreman`): The one worker that takes tasks in by default and hands work to the others.
   - Outline: cloud.
 - **Factory worker** (`open-factory-worker`): An agent of a factory with its own prompt, model and skills.
-  - Outline: cloud. Label: Worker. Also found in the app by: agent.
+  - Outline: cloud. Label: Worker. Also found by: agent.
 - **Factory automation** (`open-factory-automation`): Sends work to the foreman, a worker or a stage when its trigger fires.
-  - Outline: ellipse. Label: Automation. Starts work when a diagram runs. Also found in the app by: trigger event cron.
+  - Outline: ellipse. Label: Automation. Starts work when a diagram runs. Also found by: trigger event cron.
 - **Webhook source** (`open-factory-webhook`): Sends events from outside, checked against a secret; joined to an automation, it starts no work itself.
   - Outline: pipe. Label: Webhook. Starts work when a diagram runs.
 - **Factory runner** (`open-factory-runner`): The sandbox a worker runs in: its operating system, image and size.
-  - Outline: box. Label: Runner. Also found in the app by: sandbox.
+  - Outline: box. Label: Runner. Also found by: sandbox.
 - **Scorer** (`open-factory-scorer`): A judge that grades finished work against a rubric.
-  - Outline: rounded box. Takes no part when a diagram runs. Also found in the app by: rubric.
+  - Outline: rounded box. Takes no part when a diagram runs. Also found by: rubric.
 - **Factory benchmark** (`open-factory-benchmark`): A suite of tasks that are run again to compare models and setups.
-  - Outline: box. Label: Benchmark. Takes no part when a diagram runs. Also found in the app by: suite.
+  - Outline: box. Label: Benchmark. Takes no part when a diagram runs. Also found by: suite.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

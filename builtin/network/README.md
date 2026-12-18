@@ -35,7 +35,7 @@ Load balancer stands in front of several Servers. A Site holds Racks; a VLAN goe
 - **Server** (`net-server`): A machine that answers requests from other machines.
   - Outline: box.
 - **Access point** (`net-access-point`): Lets devices join the network by Wi-Fi.
-  - Outline: ellipse. Also found in the app by: wifi wlan.
+  - Outline: ellipse. Also found by: wifi wlan.
 - **Modem** (`net-modem`): Joins a site to the line of its internet provider.
   - Outline: rounded box.
 - **Internet** (`net-internet`): Every network outside your own.

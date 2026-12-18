@@ -59,6 +59,11 @@ describe('the bands of a Sankey in a run', () => {
     expect(budgetGraph(doc).edges.get('e-Salary-Budget')!.weight).toBe(SANKEY_RUN.weight)
   })
 
+  it('says in the graph which connectors are bands, so that the run can hold a bar to its amounts', () => {
+    const graph = buildTopology(withPlainLine(drawingOf([['a', 'b', 2]]), ['p', 'q']), routesOf(100))
+    expect([...graph.edges.values()].map((edge) => [edge.id, edge.band])).toEqual([['e-a-b', true], ['p-q', false]])
+  })
+
   it('weighs nothing where every amount is nought, and divides by nothing', () => {
     const graph = buildTopology(drawingOf([['a', 'b', 0], ['a', 'c', 0]]), routesOf(100))
     expect([...graph.edges.values()].map((edge) => edge.weight)).toEqual([0, 0])

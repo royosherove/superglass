@@ -25,24 +25,24 @@ file and Environment variables, works on Data files and writes a Log file. A per
 ## Shapes
 
 - **Script** (`programs-script`): Commands that run one after another, from a file or as typed.
-  - Outline: rounded box. Also found in the app by: bash zsh.
+  - Outline: rounded box. Also found by: bash zsh.
 - **System service** (`programs-system-service`): A program that the system starts and keeps running in the background.
-  - Outline: hexagon. Also found in the app by: daemon systemd.
+  - Outline: hexagon. Also found by: daemon systemd.
 - **Config file** (`programs-config-file`): Settings that a program reads when it starts.
-  - Outline: sticky note. Takes no part when a diagram runs. Also found in the app by: yaml toml.
+  - Outline: sticky note. Takes no part when a diagram runs. Also found by: yaml toml.
 - **Data file** (`programs-data-file`): A file of records that programs read and write.
-  - Outline: sticky note. Takes no part when a diagram runs. Also found in the app by: csv.
+  - Outline: sticky note. Takes no part when a diagram runs. Also found by: csv.
 - **Log file** (`programs-log-file`): Lines that a program writes as things happen, to be read later.
   - Outline: sticky note. Takes no part when a diagram runs.
 - **Terminal session** (`programs-terminal-session`): An open terminal where commands are typed and their output is read.
-  - Outline: box. Also found in the app by: tmux.
+  - Outline: box. Also found by: tmux.
 - **CLI tool** (`programs-cli-tool`): A program that is run by typing its name and options.
   - Outline: rounded box.
 - **Process** (`programs-process`): One program while it is running.
-  - Outline: box. Also found in the app by: pid.
+  - Outline: box. Also found by: pid.
 - **Timer** (`programs-timer`): Starts a program when a set time has passed, once or again and again.
   - Outline: ellipse.
 - **Environment variable** (`programs-environment-variable`): A named value that a program reads from where it runs.
-  - Outline: box. Takes no part when a diagram runs. Also found in the app by: env.
+  - Outline: box. Takes no part when a diagram runs. Also found by: env.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

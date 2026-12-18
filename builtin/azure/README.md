@@ -30,7 +30,7 @@ Every shape here but Azure Key Vault is in the category Architecture.
 - **Azure Functions** (`azure-functions`): Code that runs on Azure when an event or a request comes in.
   - Outline: rounded box. Label: Functions.
 - **Azure Kubernetes Service** (`azure-kubernetes-service`): A Kubernetes cluster that Azure runs: containers on a group of machines.
-  - Outline: rounded box. Label: Kubernetes Service. Also found in the app by: aks.
+  - Outline: rounded box. Label: Kubernetes Service. Also found by: aks.
 - **Azure Container Apps** (`azure-container-apps`): Containers that Azure runs and scales without a cluster of your own.
   - Outline: rounded box. Label: Container Apps.
 - **Azure Blob Storage** (`azure-blob-storage`): Object storage on Azure: files of any size kept in containers.

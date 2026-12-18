@@ -25,18 +25,18 @@ three products for it) or to an inference endpoint you run yourself (the SageMak
 Every shape here but LLM gateway has the same outline: rounded box.
 
 - **LLM inference** (`llm-inference`): Hosted model calls, such as AWS Bedrock or OpenRouter.
-  - Also found in the app by: completion chat tokens.
+  - Also found by: completion chat tokens.
 - **AWS Bedrock** (`bedrock`): LLM inference on AWS Bedrock.
 - **OpenRouter** (`openrouter`): LLM inference through OpenRouter.
 - **Claude Platform** (`claude-platform`): LLM inference on the Claude Platform.
 - **LLM gateway** (`llm-gateway`): One front door for model calls: routing, keys, quotas and logging.
-  - Outline: hexagon. Also found in the app by: proxy router litellm.
+  - Outline: hexagon. Also found by: proxy router litellm.
 - **Inference endpoint** (`inference-endpoint`): A model you host yourself, such as a SageMaker endpoint or a Bedrock custom model.
-  - Also found in the app by: self hosted serving.
+  - Also found by: self hosted serving.
 - **SageMaker endpoint** (`sagemaker-endpoint`): A model served from AWS SageMaker.
-  - Also found in the app by: aws.
+  - Also found by: aws.
 - **Ollama** (`ollama`): A model served on your own machine by Ollama.
 - **Embedding model** (`embedding-model`): Turns text into vectors for search.
-  - Label: Embeddings. Also found in the app by: embed.
+  - Label: Embeddings. Also found by: embed.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

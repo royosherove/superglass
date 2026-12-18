@@ -33,7 +33,7 @@ export interface CatalogueQuery {
    * case, and by its beginning ("arch" finds Architecture, "artificial" Artificial Intelligence).
    */
   group?: string
-  /** Words to look for in a concept's id, name, label, section or hint: concepts matching all of them first, then some. */
+  /** Words to look for in a concept's id, name, label, section, hint or everyday words: concepts matching all of them first, then some. */
   search?: string
 }
 
@@ -384,13 +384,14 @@ Options
                          of AWS's categories ("Artificial Intelligence", Compute, Storage…): what each
                          of its concepts is. A beginning is enough ("arch", "artificial").
   --search <words>       what matches the words, best first: everything that matches all of them, then
-                         what matches some. Everyday words work ("nightly" finds schedule). AWS's
-                         services are looked through as well: "lambda" finds aws-lambda and then
-                         function. After them come AWS's resource icons that every word names (a
-                         bucket, a role, a table: "s3 bucket"), forty at the most. Written as AWS
-                         writes a resource type ("AWS::S3"), it also lists that service's types of
-                         AWS CloudFormation, forty at the most. A search has 200 letters at the
-                         most. Exits with 3 when nothing matches.
+                         what matches some. Everyday words work ("nightly" finds schedule). A shape is
+                         also found by the words that the page of its pack lists after "Also found by"
+                         ("tmux"). AWS's services are looked through as well: "lambda" finds
+                         aws-lambda and then function. After them come AWS's resource icons that every
+                         word names (a bucket, a role, a table: "s3 bucket"), forty at the most.
+                         Written as AWS writes a resource type ("AWS::S3"), it also lists that
+                         service's types of AWS CloudFormation, forty at the most. A search has 200
+                         letters at the most. Exits with 3 when nothing matches.
   --kinds                only the shape kinds
   --theme <theme>        sizes as this shape theme draws the concepts: tiles (the default for new
                          diagrams), notation, schematic, slate, pictograms, silhouettes,

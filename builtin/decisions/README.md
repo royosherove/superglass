@@ -26,16 +26,16 @@ sends risky ones to an approval gate. There the work waits for a yes: the person
 Every shape here but Guardrail has the same outline: diamond.
 
 - **Decision model** (`decision-model`): Decides what happens next, such as JEV or a Strands decider.
-  - Also found in the app by: router classifier.
+  - Also found by: router classifier.
 - **Evaluator** (`evaluator`): Judges the output: tests, evals or a model acting as judge.
-  - Ends as passed or failed when a diagram runs. Also found in the app by: grader check.
+  - Ends as passed or failed when a diagram runs. Also found by: grader check.
 - **Guardrail** (`guardrail`): Stops unsafe or off-policy input and output.
-  - Outline: hexagon. Ends as allowed or denied when a diagram runs. Also found in the app by: safety policy filter moderation.
+  - Outline: hexagon. Ends as allowed or denied when a diagram runs. Also found by: safety policy filter moderation.
 - **Approval gate** (`approval-gate`): Work waits here until someone or something approves it.
-  - Label: Approval. Ends as approved or rejected when a diagram runs. Also found in the app by: manual signoff hold.
+  - Label: Approval. Ends as approved or rejected when a diagram runs. Also found by: manual signoff hold.
 - **Filter** (`filter`): A rule in code that keeps or drops an item.
-  - Ends as kept or dropped when a diagram runs. Also found in the app by: predicate.
+  - Ends as kept or dropped when a diagram runs. Also found by: predicate.
 - **Risk router** (`risk-router`): Classes each change by risk and sends it to merge by itself or to the right gate.
-  - Ends as routine or risky when a diagram runs. Also found in the app by: tier classify auto.
+  - Ends as routine or risky when a diagram runs. Also found by: tier classify auto.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

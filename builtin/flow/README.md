@@ -21,19 +21,19 @@ the work one way or another, and a result ends it. The diagram shape opens anoth
 ## Shapes
 
 - **Step** (`step`): A step in a flow.
-  - Outline: rounded box. Also found in the app by: task activity process action.
+  - Outline: rounded box. Also found by: task activity process action.
 - **Human step** (`human-step`): Work done by a person.
-  - Outline: rounded box. Label: Person does. Also found in the app by: manual people task.
+  - Outline: rounded box. Label: Person does. Also found by: manual people task.
 - **System step** (`system-step`): An artefact or system of record.
-  - Outline: rounded box. Label: System. Also found in the app by: record artifact tool ticket.
+  - Outline: rounded box. Label: System. Also found by: record artifact tool ticket.
 - **Automation** (`automation`): An automated stage such as CI or a deploy pipeline.
-  - Outline: rounded box. Label: Pipeline. Also found in the app by: ci cd build deploy job workflow.
+  - Outline: rounded box. Label: Pipeline. Also found by: ci cd build deploy job workflow.
 - **Decision** (`decision`): Routes work one way or another.
-  - Outline: diamond. Also found in the app by: branch condition if choice rule.
+  - Outline: diamond. Also found by: branch condition if choice rule.
 - **AI agent** (`agent`): An AI agent doing the work.
-  - Outline: cloud. Label: Agent. Also found in the app by: llm bot assistant copilot.
+  - Outline: cloud. Label: Agent. Also found by: llm bot assistant copilot.
 - **Result** (`result`): An outcome of the flow.
-  - Outline: parallelogram. Also found in the app by: output outcome end done.
+  - Outline: parallelogram. Also found by: output outcome end done.
 - **Diagram** (`linked-diagram`): Links to another diagram of this workspace and opens it in a tab.
   - Outline: sticky note.
 

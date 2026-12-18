@@ -55,6 +55,8 @@ export interface FlowEdge {
   ownColor: boolean
   /** Packet radius in world units. */
   size: number
+  /** True for a band of a Sankey: its weight is its amount, as a share of the largest of its Sankey. */
+  band: boolean
 }
 
 /** A colour that data wears as it comes into a diagram from the diagram above (comesIn.ts). */
@@ -128,6 +130,8 @@ export interface FlowEdgeSpec {
   /** A person set `color` for this connector's packets. */
   ownColor?: boolean
   size?: number
+  /** The connector is a band of a Sankey, and `weight` its amount as a share. */
+  band?: boolean
 }
 
 function bounded(value: number | undefined, fallback: number, min: number, max: number): number {
@@ -174,6 +178,7 @@ export function assembleTopology(
       color: spec.color ?? '#ffffff',
       ownColor: spec.ownColor === true,
       size: bounded(spec.size, DEFAULT_EDGE_FLOW.size, FLOW_LIMITS.minPacketSize, FLOW_LIMITS.maxPacketSize),
+      band: spec.band === true,
     })
     touched.add(spec.from)
     touched.add(spec.to)

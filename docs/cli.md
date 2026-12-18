@@ -530,6 +530,7 @@ same of AWS CloudFormation's resource types, which are concepts by AWS's own nam
 superglass catalogue --group AWS                         # their ids, one line a category, Artificial Intelligence first
 superglass catalogue --group "Artificial Intelligence"   # what each concept of a category is; a beginning is enough: --group storage
 superglass catalogue --search lambda                     # both lists: aws-lambda first, then function
+superglass catalogue --search tmux                       # an everyday word of a shape: programs-terminal-session; --pack programs lists them ("Also found by")
 superglass catalogue --search "AWS::S3"                  # the service, then its resource types: forty at the most, and how many more
 superglass add-shape agent-flow --concept aws-bedrock-agentcore-runtime --label "Agent runtime"
 ```

@@ -21,16 +21,16 @@ that the agent is joined to by a line. A work queue comes before an agent, and t
 ## Shapes
 
 - **Work queue** (`work-queue`): Tickets or tasks waiting for an agent.
-  - Outline: pipe. Also found in the app by: backlog jobs issues.
+  - Outline: pipe. Also found by: backlog jobs issues.
 - **Traces and evals** (`traces`): Where runs are recorded and scored.
-  - Outline: box. Label: Traces. Also found in the app by: observability logs telemetry.
+  - Outline: box. Label: Traces. Also found by: observability logs telemetry.
 - **Sandbox** (`sandbox`): An isolated workspace where an agent runs code.
-  - Outline: zone, which holds other shapes. Also found in the app by: container vm.
+  - Outline: zone, which holds other shapes. Also found by: container vm.
 - **E2B** (`e2b`): An isolated workspace on E2B where an agent runs code.
   - Outline: box. Takes no part when a diagram runs.
 - **Docker Sandboxes** (`docker-sandboxes`): An isolated workspace on your own machine where an agent runs code, in Docker Sandboxes.
   - Outline: box. Takes no part when a diagram runs.
 - **Factory stage** (`factory-stage`): One stage of the factory: plan, build, verify or ship.
-  - Outline: zone, which holds other shapes. Label: Stage. Also found in the app by: phase lane step.
+  - Outline: zone, which holds other shapes. Label: Stage. Also found by: phase lane step.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

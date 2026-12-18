@@ -20,6 +20,9 @@ import type { FlowEdge, FlowNode, FlowTopology } from './topology'
  * - traffic, emitted by sources while the simulation plays. Pausing freezes it where it is.
  * - free packets, injected from outside (a live event, a burst sent while paused). They keep moving while the
  *   simulation is paused, which is how a live feed animates a diagram that is not playing.
+ *
+ * A bar of a Sankey is held to the amounts of its bands (see `barsOf`): it keeps what it takes in and does not
+ * send on, makes what it sends on and does not take in, and sends nothing down a band of nought.
  */
 
 export { PULSE_SECONDS } from './pulses'
@@ -237,6 +240,102 @@ interface Emitter {
   untilNext: number
 }
 
+/** What the amounts of a Sankey say of one of its bars: a shape of the topology with a band at it. */
+interface Bar {
+  /** Its connectors out that weigh more than nought: a band of nought carries no dot. */
+  ways: readonly ID[]
+  /** The chance that a dot that arrives ends here: the share of what its bands bring that they do not take on. */
+  keeps: number
+  /** The share of its rate that it sends by itself: the share of what its bands take on that they do not bring. */
+  makes: number
+}
+
+const NO_BARS: ReadonlyMap<ID, Bar> = new Map()
+
+/**
+ * The bars of a topology, by the id of the shape; none where it has no band. What a bar takes in and sends on
+ * is summed over the bands that play, by their weights: within one Sankey the weights stand as the amounts do.
+ * A bar is held to its amounts where its bands carry something both in and out. A bar at the start or the end
+ * of its Sankey plays as every shape does: the first sends all that leaves it where it is a starting point,
+ * and both pass on whatever a plain connector brings or takes.
+ */
+function barsOf(topo: FlowTopology): ReadonlyMap<ID, Bar> {
+  const sums = new Map<ID, { taken: number; sent: number }>()
+  const sumAt = (id: ID) => {
+    let sum = sums.get(id)
+    if (!sum) sums.set(id, (sum = { taken: 0, sent: 0 }))
+    return sum
+  }
+  for (const edge of topo.edges.values()) {
+    if (!edge.band) continue
+    sumAt(edge.from).sent += edge.weight
+    sumAt(edge.to).taken += edge.weight
+  }
+  if (sums.size === 0) return NO_BARS
+  const bars = new Map<ID, Bar>()
+  for (const [id, { taken, sent }] of sums) {
+    const node = topo.nodes.get(id)!
+    const ways = node.out.filter((edgeId) => topo.edges.get(edgeId)!.weight > 0)
+    bars.set(id, {
+      ways: ways.length === node.out.length ? node.out : ways,
+      keeps: taken > sent && sent > 0 ? (taken - sent) / taken : 0,
+      makes: sent > taken && (taken > 0 || node.role === 'source') ? (sent - taken) / sent : 0,
+    })
+  }
+  return bars
+}
+
+/** A shape that sends packets by itself, and how many a second. */
+interface Start {
+  id: ID
+  rate: number
+}
+
+/**
+ * The shapes of a topology that send by themselves: its sources, each at its rate. Among bars the amounts say
+ * it instead: a bar sends the share of its rate that it makes, whether or not it is a source. A source bar
+ * that makes nothing (the starter of a ring in which every bar is in balance) sends at its rate as every
+ * source does, but only where no packet of another sender can reach it: else the ring would carry more than
+ * its amounts.
+ */
+function startsOf(topo: FlowTopology, bars: ReadonlyMap<ID, Bar>): Start[] {
+  if (bars.size === 0) return topo.sources.map((id) => ({ id, rate: topo.nodes.get(id)!.rate }))
+  const sources = new Set(topo.sources)
+  const starts: Start[] = []
+  const idle: ID[] = []
+  for (const node of topo.nodes.values()) {
+    const bar = bars.get(node.id)
+    if (!bar) {
+      if (sources.has(node.id)) starts.push({ id: node.id, rate: node.rate })
+    } else if (node.role !== 'sink' && node.rate * bar.makes > 0) {
+      starts.push({ id: node.id, rate: node.rate * bar.makes })
+    } else if (sources.has(node.id) && bar.ways.length > 0) {
+      idle.push(node.id)
+    }
+  }
+  const reached = new Set<ID>()
+  const reach = (from: ID): void => {
+    const work = [from]
+    for (let id = work.pop(); id !== undefined; id = work.pop()) {
+      const node = topo.nodes.get(id)!
+      if (node.role === 'sink' && id !== from) continue
+      for (const edgeId of bars.get(id)?.ways ?? node.out) {
+        const to = topo.edges.get(edgeId)!.to
+        if (reached.has(to)) continue
+        reached.add(to)
+        work.push(to)
+      }
+    }
+  }
+  for (const { id } of starts) reach(id)
+  for (const id of idle) {
+    if (reached.has(id)) continue
+    starts.push({ id, rate: topo.nodes.get(id)!.rate })
+    reach(id)
+  }
+  return starts
+}
+
 function batchSize(count: number | undefined): number {
   if (count === undefined) return 1
   if (!Number.isFinite(count)) return 0
@@ -266,6 +365,8 @@ export class FlowEngine {
   private weights = new Map<ID, number[]>()
   /** The shapes nothing can leave for good, worked out on first use and dropped when the topology changes. */
   private closed: ReadonlySet<ID> | null = null
+  /** The bars of the topology's Sankeys, worked out on first use and dropped when the topology changes. */
+  private bars: ReadonlyMap<ID, Bar> | null = null
   /** Fades in real time, whatever the speed multiplier: it is a visual, not part of the simulated system. */
   private pulses = new Pulses()
   /** Deliveries per simulated second. */
@@ -432,14 +533,13 @@ export class FlowEngine {
 
     const running = new Map<ID, Emitter>()
     for (const emitter of this.emitters) running.set(emitter.nodeId, emitter)
-    this.emitters = next.sources.map((id) => {
-      const node = next.nodes.get(id)!
+    this.emitters = startsOf(next, this.barsOf()).map(({ id, rate }) => {
       const emitter = running.get(id)
-      if (!emitter) return this.newEmitter(node)
-      if (emitter.rate !== node.rate) {
+      if (!emitter) return this.newEmitter(id, rate)
+      if (emitter.rate !== rate) {
         // Keep its place in the cycle: without this, raising a very slow rate would still wait out the old gap.
-        emitter.untilNext *= emitter.rate / node.rate
-        emitter.rate = node.rate
+        emitter.untilNext *= emitter.rate / rate
+        emitter.rate = rate
       }
       return emitter
     })
@@ -482,7 +582,7 @@ export class FlowEngine {
     this.refused = 0
     this.rate.clear()
     this.rng.reseed(this.topo.seed)
-    this.emitters = this.topo.sources.map((id) => this.newEmitter(this.topo.nodes.get(id)!))
+    this.emitters = startsOf(this.topo, this.barsOf()).map(({ id, rate }) => this.newEmitter(id, rate))
   }
 
   /**
@@ -572,7 +672,7 @@ export class FlowEngine {
     const node = this.topo.nodes.get(nodeId)
     const n = batchSize(count)
     if (!node || n === 0) return 0
-    if (node.out.length === 0) {
+    if (this.waysOut(node).length === 0) {
       // Nothing to send along, but show that the shape was poked: no packet is made, so the pulse is of no colour.
       this.pulses.bump(nodeId, SEND_PULSE)
       return 0
@@ -706,7 +806,7 @@ export class FlowEngine {
   private onEmit(emitter: Emitter, at: number): void {
     const node = this.topo.nodes.get(emitter.nodeId)!
     this.send(node, at, TRAFFIC)
-    emitter.untilNext = this.gap(node)
+    emitter.untilNext = this.gap(emitter.rate)
     this.scheduleEmitter(emitter, at)
   }
 
@@ -724,15 +824,22 @@ export class FlowEngine {
     if (!arrived) this.arrivals.set(nodeId, (arrived = new Map()))
     arrived.set(colour, this.time)
     // Back at the shape that sent it: a reply reaching whoever asked, or a lap of a loop reaching its starter,
-    // is a completed round trip, not something to pass on again.
-    const home = nodeId === flight.origin
-    if (flight.terminal || flight.reverse || home || node.role === 'sink' || node.out.length === 0) {
+    // is a completed round trip, not something to pass on again. Not so what a band of a Sankey brings: a ring
+    // of bands carries its amounts round, so that packet goes on, here and at a bar it has been through.
+    const home = nodeId === flight.origin && !edge.band
+    const bar = this.barsOf().get(nodeId)
+    if (flight.terminal || flight.reverse || home || node.role === 'sink' || (bar ? bar.ways : node.out).length === 0) {
+      this.deliver()
+      return
+    }
+    // What a bar takes in and does not send on stays with it: that share of the packets ends here.
+    if (bar && bar.keeps > 0 && this.rng.next() < bar.keeps) {
       this.deliver()
       return
     }
     let seen = flight.seen
     let via: ID = ''
-    if (this.noWayOut().has(nodeId)) {
+    if (!edge.band && this.noWayOut().has(nodeId)) {
       // From here on the packet can only go round: there is no way to a sink or a dead end any more. Coming
       // back to a shape it has been through is a reply reaching the shape that passed the request on (user →
       // API ⇄ database), or one lap of a ring that something outside feeds.
@@ -788,7 +895,7 @@ export class FlowEngine {
       this.alive--
       const node = this.topo.nodes.get(wait.nodeId)!
       // The shape may have become an end point while the packet was dwelling in it.
-      if (node.role === 'sink' || node.out.length === 0) this.deliver()
+      if (node.role === 'sink' || this.waysOut(node).length === 0) this.deliver()
       else this.forward(node, wait, at)
       return
     }
@@ -948,7 +1055,7 @@ export class FlowEngine {
 
   /** The connectors a packet leaving `node` takes: all of them, or the one whose turn / luck it is. */
   private outputs(node: FlowNode): readonly ID[] {
-    const out = node.out
+    const out = this.waysOut(node)
     if (out.length <= 1 || node.routing === 'all') return out
     if (node.routing === 'roundRobin') {
       const turn = (this.turns.get(node.id) ?? 0) % out.length
@@ -963,6 +1070,16 @@ export class FlowEngine {
     }
     this.single[0] = out[weightedIndex(weights, this.rng.next())]
     return this.single
+  }
+
+  /** The connectors a packet can leave `node` by: all of them, but from a bar only those that weigh more than nought. */
+  private waysOut(node: FlowNode): readonly ID[] {
+    return this.barsOf().get(node.id)?.ways ?? node.out
+  }
+
+  private barsOf(): ReadonlyMap<ID, Bar> {
+    this.bars ??= barsOf(this.topo)
+    return this.bars
   }
 
   private deliver(): void {
@@ -985,6 +1102,7 @@ export class FlowEngine {
   private forgetRouting(): void {
     this.weights.clear()
     this.closed = null
+    this.bars = null
   }
 
   private count(nodeId: ID, n: number): void {
@@ -993,13 +1111,13 @@ export class FlowEngine {
 
   /* ---------------------------------------------------------- bookkeeping */
 
-  private newEmitter(node: FlowNode): Emitter {
-    return { nodeId: node.id, rate: node.rate, untilNext: (FIRST_GAP * this.rng.next()) / node.rate }
+  private newEmitter(nodeId: ID, rate: number): Emitter {
+    return { nodeId, rate, untilNext: (FIRST_GAP * this.rng.next()) / rate }
   }
 
-  /** Seconds until a source's next packet: its period, give or take the jitter (which averages out to zero). */
-  private gap(node: FlowNode): number {
-    return (1 + GAP_JITTER * (2 * this.rng.next() - 1)) / node.rate
+  /** Seconds until the next packet of a sender of that rate: its period, give or take the jitter (which averages out to zero). */
+  private gap(rate: number): number {
+    return (1 + GAP_JITTER * (2 * this.rng.next() - 1)) / rate
   }
 
   /** Drops finished packets and waits from the lists (keeping their order) and recounts. */

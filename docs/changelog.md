@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The page of a pack lists under each shape the everyday words that find it, after "Also found by". Search by
+  one of them: `superglass catalogue --search tmux`, or `search` of the tool `get_catalogue`.
 - Cylinders, people, standing figures and images with a border are drawn by hand under the icon set Hand-drawn.
   A pipe keeps its exact lines, and so do a cylinder and a standing figure in an SVG or a PDF.
 - Zones are drawn by hand under the icon set Hand-drawn: a pen line on the wall of a zone. A zone with a dashed

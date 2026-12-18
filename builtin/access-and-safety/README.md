@@ -24,20 +24,20 @@ gateway, and the credential vault adds its secrets to them on the way out. For a
 ## Shapes
 
 - **Access policy** (`access-policy`): Who, or which agent, may read or write which folders and call which tools.
-  - Outline: hexagon. Ends as allowed or denied when a diagram runs. Also found in the app by: permissions iam acl rbac authz rules.
+  - Outline: hexagon. Ends as allowed or denied when a diagram runs. Also found by: permissions iam acl rbac authz rules.
 - **Identity** (`identity`): Who an agent is to the tools and services it calls, and who it acts for.
-  - Outline: rounded box. Takes no part when a diagram runs. Also found in the app by: oauth login.
+  - Outline: rounded box. Takes no part when a diagram runs. Also found by: oauth login.
 - **Secrets** (`secret`): Keys and passwords kept as files in the tree.
-  - Outline: sticky note. Also found in the app by: credentials tokens env.
+  - Outline: sticky note. Also found by: credentials tokens env.
 - **Credential vault** (`credential-vault`): Holds secrets outside the sandbox and adds them to outgoing calls.
-  - Outline: cylinder. Also found in the app by: kms.
+  - Outline: cylinder. Also found by: kms.
 - **Egress gateway** (`egress-gateway`): The only way out of a sandbox to the network: everything is refused unless allowed.
-  - Outline: hexagon. Ends as allowed or denied when a diagram runs. Also found in the app by: firewall allowlist outbound.
+  - Outline: hexagon. Ends as allowed or denied when a diagram runs. Also found by: firewall allowlist outbound.
 - **Audit log** (`audit-log`): The record of who did what, and on whose authority.
-  - Outline: box. Also found in the app by: trail history compliance.
+  - Outline: box. Also found by: trail history compliance.
 - **Budget** (`budget`): A limit on what everything in its zone may spend.
-  - Outline: box. Takes no part when a diagram runs. Also found in the app by: cost tokens money.
+  - Outline: box. Takes no part when a diagram runs. Also found by: cost tokens money.
 - **Kill switch** (`kill-switch`): A way for a person to stop an agent, a branch or the whole line at once.
-  - Outline: hexagon. Takes no part when a diagram runs. Also found in the app by: halt abort emergency pause off.
+  - Outline: hexagon. Takes no part when a diagram runs. Also found by: halt abort emergency pause off.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

@@ -25,7 +25,7 @@ export interface BandInRun {
   sankey: ID
   amount: number
   /** What the band plays by in the place of its own flow. */
-  plays: Required<Pick<FlowEdgeSpec, 'speed' | 'weight' | 'size'>>
+  plays: Required<Pick<FlowEdgeSpec, 'speed' | 'weight' | 'size' | 'band'>>
 }
 
 /** A band that the graph of a run plays, with the length of its route. */
@@ -54,7 +54,7 @@ export function bandsInRun(doc: Drawing): Map<ID, BandInRun> {
     for (const band of its) largest = Math.max(largest, band.value)
     for (const band of its) {
       const weight = largest > 0 ? (band.value / largest) * SANKEY_RUN.weight : 0
-      bands.set(band.id, { sankey, amount: band.value, plays: { speed: SANKEY_RUN.speed, weight, size: SANKEY_RUN.dotRadius } })
+      bands.set(band.id, { sankey, amount: band.value, plays: { speed: SANKEY_RUN.speed, weight, size: SANKEY_RUN.dotRadius, band: true } })
     }
   }
   return bands

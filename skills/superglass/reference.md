@@ -346,13 +346,23 @@ it can be used.
   { "op": "updateWhere", "shapes": { "concept": "database" }, "set": { "style": { "fill": "teal" } } }
   { "op": "updateWhere", "shapes": { "family": "Agents", "layer": "Workers" }, "set": { "concept": "always-on-agent" } }
   { "op": "updateWhere", "connectors": { "to": { "concept": "queue" } }, "set": { "style": { "dash": "dashed" } } }
+  { "op": "updateWhere", "shapes": { "kind": "zone", "labelMatches": "account" }, "set": { "concept": "aws-account" } }
   ```
+
+  The last one turns every zone whose label holds "account" into the zone AWS account in one call: each keeps
+  its label, size, colour and place, and the shapes in it stay.
 
   Rules for shapes: `concept`, `kind`, `family` (a catalogue section), `does` (who works there: `"agent"`,
   `"code"`, `"person"`, `"system"`), `layer`, `label` (`"*DB"`), `labelMatches` (a regular expression; no look-around, no back reference),
   `fill`, `in`, `connected`, `hasSubDiagram`, `locked`, `state`, `among`, `not`. For connectors: `label`, `from`, `to`,
   `touches`, `routing`, `dash`, `color`, `crossLayer`, `means` (one word or a list: the connectors that say one of them). `"everywhere": true` covers every sub-diagram too.
   MCP: the tool `update_where`.
+- **`state` on a shape and `means` on a connector** are kept in the file, read by the rules above and by the
+  view's show-only (`state`), and said in the outline. The app draws neither: a state shows nowhere on the
+  stage or in a picture, and a connector that says `"trusts"` looks like any other relation (a new one is laid
+  as a relation is, and one that gets the word later keeps its look). So when you move a word such as
+  "(planned)" out of a label into `state`, tell the person that the drawing no longer shows it, or keep it in
+  the label too; a trust line keeps its label.
 - **What a shape is**: `updateShape` with `concept` turns it into that concept, drawn as the diagram's theme draws
   it (its own label, size and colours are kept where they were changed by hand).
 - **The look of the whole diagram**: the shape theme. `{ "op": "setSettings", "shapeTheme": "classic" }` (or
@@ -515,7 +525,7 @@ as a zone, a region that holds other shapes; `"kind": "roundedBox"` beside the c
 - **Environments**: `dev-environment`, `preview-environment`, `staging`, `production`
 - **Access and safety**: `identity`, `access-policy`, `secret`, `credential-vault`, `egress-gateway`, `audit-log`, `budget`, `kill-switch`
 - **Flow**: `step`, `human-step`, `system-step`, `automation`, `decision`, `agent`, `result`
-- **Architecture**: `client`, `gateway`, `service`, `function`, `database`, `table`, `cache`, `queue`, `storage`, `model`, `external`, `boundary`
+- **Architecture**: `client`, `gateway`, `service`, `function`, `database`, `table`, `cache`, `queue`, `storage`, `model`, `external`, `gauge`, `metric`, `counter`, `rate`, `threshold`, `boundary`
 <!-- concepts:end -->
 
 The list grows; when an id is refused, the message suggests the nearest one, and the catalogue command is the truth.

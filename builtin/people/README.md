@@ -24,22 +24,22 @@ named person must see every change to a sensitive area. A person fits any role t
 Every shape here but User has the same outline: person.
 
 - **Developer** (`developer`): Someone who writes and reviews code.
-  - Also found in the app by: engineer programmer coder dev.
+  - Also found by: engineer programmer coder dev.
 - **Product person** (`product-person`): Someone who decides what gets built and why.
-  - Label: Product. Starts work when a diagram runs. Also found in the app by: pm manager owner.
+  - Label: Product. Starts work when a diagram runs. Also found by: pm manager owner.
 - **Person** (`person`): A person involved in a step.
-  - Also found in the app by: human someone.
+  - Also found by: human someone.
 - **User** (`user`): Someone using the system.
-  - Outline: standing figure. Starts work when a diagram runs. Also found in the app by: actor customer role.
+  - Outline: standing figure. Starts work when a diagram runs. Also found by: actor customer role.
 - **Reviewer** (`reviewer`): Someone who reviews and approves changes.
-  - Ends as approved or changed when a diagram runs. Also found in the app by: approver.
+  - Ends as approved or changed when a diagram runs. Also found by: approver.
 - **On-call engineer** (`on-call`): Whoever is paged when production breaks.
-  - Label: On call. Also found in the app by: oncall pager sre ops.
+  - Label: On call. Also found by: oncall pager sre ops.
 - **Human in the loop** (`human-in-the-loop`): A person who approves, corrects or unblocks the work of agents.
-  - Ends as approved, changed or rejected when a diagram runs. Also found in the app by: hitl approval review.
+  - Ends as approved, changed or rejected when a diagram runs. Also found by: hitl approval review.
 - **Domain owner** (`domain-owner`): The named person who must see any change to a sensitive area: sign-in, money, schemas, migrations.
-  - Ends as approved or changed when a diagram runs. Also found in the app by: codeowner approver steward.
+  - Ends as approved or changed when a diagram runs. Also found by: codeowner approver steward.
 - **Factory engineer** (`factory-engineer`): Someone who builds and tunes the factory itself: its skills, prompts, gates and budgets.
-  - Also found in the app by: platform harness devex.
+  - Also found by: platform harness devex.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

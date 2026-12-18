@@ -23,20 +23,20 @@ a tool or an MCP server goes through it. A hook runs by itself at set points. Ru
 - **Skill** (`skill`): Packaged know-how an agent loads when it needs it.
   - Outline: rounded box.
 - **Plugin** (`plugin`): A bundle of skills, tools and settings an agent can install.
-  - Outline: rounded box. Also found in the app by: extension addon.
+  - Outline: rounded box. Also found by: extension addon.
 - **Tool or MCP server** (`mcp-server`): A capability agents can call: an MCP server, an API or a CLI.
-  - Outline: box. Label: MCP server. Also found in the app by: integration function.
+  - Outline: box. Label: MCP server. Also found by: integration function.
 - **Hook** (`hook`): Code that runs by itself at set points in an agent's work.
   - Outline: rounded box.
 - **Rules and steering** (`steering`): Standing instructions the agent always follows.
-  - Outline: rounded box. Label: Rules. Also found in the app by: instructions guidelines.
+  - Outline: rounded box. Label: Rules. Also found by: instructions guidelines.
 - **Command** (`saved-command`): A saved prompt people run by name.
-  - Outline: rounded box. Also found in the app by: slash prompt.
+  - Outline: rounded box. Also found by: slash prompt.
 - **Custom agent** (`custom-agent`): A named agent with its own instructions and tools.
-  - Outline: rounded box. Also found in the app by: persona subagent.
+  - Outline: rounded box. Also found by: persona subagent.
 - **Tool gateway** (`tool-gateway`): One governed door to every tool, with tool search in place of loading every description.
-  - Outline: hexagon. Also found in the app by: mcp proxy.
+  - Outline: hexagon. Also found by: mcp proxy.
 - **Skill registry** (`skill-registry`): The shared, versioned library of skills, with review and evals.
-  - Outline: cylinder. Also found in the app by: catalog marketplace.
+  - Outline: cylinder. Also found by: catalog marketplace.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

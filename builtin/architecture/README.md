@@ -26,40 +26,40 @@ cache, a queue or storage. A boundary and a tenant are zones: each holds the par
 ## Shapes
 
 - **Client app** (`client`): A browser, mobile or desktop client.
-  - Outline: rounded box. Label: Web app. Starts work when a diagram runs. Also found in the app by: browser mobile frontend ui spa.
+  - Outline: rounded box. Label: Web app. Starts work when a diagram runs. Also found by: browser mobile frontend ui spa.
 - **API gateway** (`gateway`): The front door for requests.
-  - Outline: hexagon. Also found in the app by: ingress proxy load balancer router edge.
+  - Outline: hexagon. Also found by: ingress proxy load balancer router edge.
 - **Service** (`service`): A deployable service.
-  - Outline: rounded box. Also found in the app by: microservice backend api server.
+  - Outline: rounded box. Also found by: microservice backend api server.
 - **Function** (`function`): A small serverless function.
-  - Outline: rounded box. Also found in the app by: lambda serverless faas.
+  - Outline: rounded box. Also found by: lambda serverless faas.
 - **Database** (`database`): A database.
-  - Outline: cylinder. Also found in the app by: db sql postgres store table.
+  - Outline: cylinder. Also found by: db sql postgres store table.
 - **Table** (`table`): A table of a database: one shape for the whole table.
-  - Outline: box. Also found in the app by: rows columns entity.
+  - Outline: box. Also found by: rows columns entity.
 - **Cache** (`cache`): An in-memory cache.
-  - Outline: cylinder. Also found in the app by: redis memcached memory.
+  - Outline: cylinder. Also found by: redis memcached memory.
 - **Queue** (`queue`): A queue, topic or event stream.
-  - Outline: pipe. Also found in the app by: topic stream kafka events bus pubsub.
+  - Outline: pipe. Also found by: topic stream kafka events bus pubsub.
 - **Storage** (`storage`): Object or file storage.
-  - Outline: box. Also found in the app by: bucket blob files s3 disk.
+  - Outline: box. Also found by: bucket blob files s3 disk.
 - **AI model** (`model`): A hosted AI model.
-  - Outline: cloud. Label: Model. Also found in the app by: llm ml inference.
+  - Outline: cloud. Label: Model. Also found by: llm ml inference.
 - **External system** (`external`): Something outside your control.
-  - Outline: cloud. Also found in the app by: third party saas vendor partner.
+  - Outline: cloud. Also found by: third party saas vendor partner.
 - **Gauge** (`gauge`): Shows one reading, such as load or how full something is.
-  - Outline: ellipse. Takes no part when a diagram runs. Also found in the app by: meter.
+  - Outline: ellipse. Takes no part when a diagram runs. Also found by: meter.
 - **Metric** (`metric`): One number that is measured over time, such as response time.
-  - Outline: rounded box. Takes no part when a diagram runs. Also found in the app by: kpi measure.
+  - Outline: rounded box. Takes no part when a diagram runs. Also found by: kpi measure.
 - **Counter** (`counter`): A count of how often something happens.
-  - Outline: box. Takes no part when a diagram runs. Also found in the app by: tally.
+  - Outline: box. Takes no part when a diagram runs. Also found by: tally.
 - **Rate** (`rate`): How often something happens in a given time, such as per second.
-  - Outline: rounded box. Takes no part when a diagram runs. Also found in the app by: frequency.
+  - Outline: rounded box. Takes no part when a diagram runs. Also found by: frequency.
 - **Threshold** (`threshold`): A limit that a measure must be under or over.
   - Outline: hexagon. Takes no part when a diagram runs.
 - **Boundary** (`boundary`): A network, account, team or bounded context.
-  - Outline: zone, which holds other shapes. Also found in the app by: zone group vpc network account team context region.
+  - Outline: zone, which holds other shapes. Also found by: zone group vpc network account team context region.
 - **Tenant** (`tenant`): One customer's part of the platform.
-  - Outline: zone, which holds other shapes. Also found in the app by: org account.
+  - Outline: zone, which holds other shapes. Also found by: org account.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

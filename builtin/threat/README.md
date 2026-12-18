@@ -29,23 +29,23 @@ Marks stand on shapes; the Legend explains them. An attack tree's goal needs all
 Every shape here takes no part when a diagram runs.
 
 - **External entity** (`threat-external-entity`): A person or a system outside the model that the team does not control.
-  - Outline: box. Also found in the app by: interactor.
+  - Outline: box. Also found by: interactor.
 - **Threat model process** (`threat-process`): Code that handles data, in a data flow diagram.
-  - Outline: ellipse. Label: Process. Also found in the app by: dfd.
+  - Outline: ellipse. Label: Process. Also found by: dfd.
 - **Multi-process** (`threat-multi-process`): Several processes drawn as one, in a data flow diagram: its own diagram can stand inside it.
-  - Outline: its own picture. Also found in the app by: dfd subprocess.
+  - Outline: its own picture. Also found by: dfd subprocess.
 - **Threat model data store** (`threat-data-store`): Where data rests, in a data flow diagram: two lines with its name between them.
-  - Outline: its own picture. Label: Data store. Also found in the app by: dfd.
+  - Outline: its own picture. Label: Data store. Also found by: dfd.
 - **Trust boundary** (`threat-trust-boundary`): A zone of trust, in a data flow diagram: what stands inside it is trusted alike.
-  - Outline: zone, which holds other shapes. Also found in the app by: dmz perimeter privilege.
+  - Outline: zone, which holds other shapes. Also found by: dmz perimeter privilege.
 - **Trust boundary line** (`threat-trust-line`): A trust boundary drawn as a line that flows cross, in a process flow diagram.
-  - Outline: its own picture. Label: Boundary. Also found in the app by: pfd divider.
+  - Outline: its own picture. Label: Boundary. Also found by: pfd divider.
 - **Asset mark** (`threat-asset`): Marks where something worth protecting is kept or passes.
   - Outline: box. Label: A01.
 - **Security control mark** (`threat-control`): Marks where a control guards a shape or a boundary.
-  - Outline: box. Label: C01. Also found in the app by: countermeasure safeguard.
+  - Outline: box. Label: C01. Also found by: countermeasure safeguard.
 - **Threat actor mark** (`threat-actor`): Marks what an attacker of one kind can reach.
-  - Outline: box. Label: TA01. Also found in the app by: attacker adversary.
+  - Outline: box. Label: TA01. Also found by: attacker adversary.
 - **Threat model legend** (`threat-legend`): The key to the marks: one row for each, with what it stands for.
   - Outline: zone, which holds other shapes. Label: Legend.
 - **AND node** (`threat-and`): A goal of an attack tree that needs every way under it.
@@ -53,6 +53,6 @@ Every shape here takes no part when a diagram runs.
 - **OR node** (`threat-or`): A goal of an attack tree that any one way under it reaches.
   - Outline: its own picture. Label: OR.
 - **Attack step** (`threat-step`): One concrete thing an attacker does: a leaf of an attack tree.
-  - Outline: box. Label: Step. Also found in the app by: leaf.
+  - Outline: box. Label: Step. Also found by: leaf.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

@@ -168,6 +168,10 @@ connectors that are; a step that cannot happen on the drawing is accepted and re
 another shape, as a walk through a drawing part by part does, put `"startsAgain": true` on the step that
 leaves that shape, a step of one hop: the work starts again there and nothing travels to it. `shows` adds
 shapes to the stage: a shape comes on at the step that names it and stays, and no step takes a shape off.
+`looks` changes how a shape looks in Story from a step on, with another name, another fill colour or both:
+`[{ "node": "Account A", "label": "A: closed", "style": { "fill": "#8a8f98" } }]`. It stays so to the end, or until
+a later step gives it another look or puts it back as the drawing has it:
+`[{ "node": "Account A", "asDrawn": true }]`. The drawing itself is not changed.
 `lights` names the shapes and connectors that are lit in Story at a step, with what the work touches, while
 the work stays where it is:
 `[{ "node": "Controller" }, { "connector": "Controller -> Account A" }]`. The list is of that step alone.
