@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { artworkFor, hasOfficialArt } from '../../art'
 import { MAX_HEIGHT, MIN_HEIGHT } from '../../commands/arrange'
 import { HEIGHT_ROW, layerReached, standsThrough, TEXT_HAS_NO_HEIGHT } from '../../commands/heightSays'
+import { barLength, isSankeyBar } from '../../geometry/sankeyBar'
 import { kindHasBody } from '../../geometry/shapes3d'
 import { ACCOUNT_ID_MAX_LENGTH, isAccountZone } from '../../model/accountId'
 import { resolveStroke, resolveTextColor } from '../../model/colors'
@@ -37,6 +38,7 @@ import {
   setSize,
 } from './edits'
 import { ACCOUNT_ID_ROW, accountIdFull, AWS_ACCOUNT_ID_FORM, NO_ACCOUNT_ID } from './accountIdWords'
+import { BAR_LENGTH, barLengthHint, barLengthSaid } from './barWords'
 import { chordOf, colorProps, oneUndoStep } from './bind'
 import { FractionSlider, LABEL_KEYS_CLOSING, LabelField, Tip, WordField } from './fields'
 import { describeFlowPart, flowPart } from './flowHints'
@@ -385,30 +387,37 @@ function useWhyFrozen(nodes: readonly NodeItem[]): string | null {
   return nodes.length === 1 ? 'Its layer is locked or hidden.' : 'Their layers are locked or hidden.'
 }
 
-export function Geometry({ nodes, ids }: GroupProps) {
+export function Geometry({ nodes, ids, view }: GroupProps & { view: PartView }) {
   useCloseUndoStepOnUnmount()
   const whyFrozen = useWhyFrozen(nodes)
   const frozen = whyFrozen !== null
+  // A bar of a Sankey keeps the place and the height that a hand gives it, and its Sankey lays the rest of it:
+  // how long it is stands in words, and a width, a depth, a turn and a lift are those of the other shapes.
+  const doc = useDoc((s) => s.doc)
+  const bars = nodes.filter((n) => isSankeyBar(doc, n.id))
+  const own = bars.length === 0 ? nodes : nodes.filter((n) => !bars.includes(n))
+  const ownIds = own === nodes ? ids : own.map((n) => n.id)
+  const length = bars.length === 1 && nodes.length === 1 ? barLength(doc, bars[0].id) : null
 
   // X and Y are the place at which the stage draws each shape: that of the phase shown.
   const drawn = useDocWithShapesOnStage().nodes
   const x = commonNumber(nodes, (n) => (drawn[n.id] ?? n).position.x, 1)
   const z = commonNumber(nodes, (n) => (drawn[n.id] ?? n).position.z, 1)
-  const width = commonNumber(nodes, (n) => n.size.width, 1)
-  const depth = commonNumber(nodes, (n) => n.size.depth, 1)
+  const width = commonNumber(own, (n) => n.size.width, 1)
+  const depth = commonNumber(own, (n) => n.size.depth, 1)
   // Free text lies flat: the height is that of the shapes that have one, and a number typed is theirs alone.
   const bodies = nodes.filter((n) => kindHasBody(n.kind))
   const height = commonNumber(bodies, (n) => n.size.height, 1)
   // So the field is greyed where none of THEM may be changed, as the two commands are (commands/defs/arrange.ts).
   // Beside a text that may be changed the other fields stay in hand, and the reason stands under this one;
-  // where nothing of the selection may be changed the section's last line says it of every field.
+  // where nothing of the selection may be changed the section's last line says it of every field (for bars alone that line is this one).
   const whyBodiesFrozen = useWhyFrozen(bodies)
   const noHeight = bodies.length === 0 ? `${TEXT_HAS_NO_HEIGHT}.` : frozen ? null : whyBodiesFrozen
   const through = useDoc((s) => (nodes.length === 1 ? layerReached(s.doc, nodes[0]) : null))
   // An official picture is not turned (AWS's own rule for its icons): the field is about the other shapes.
-  const turnable = nodes.filter((n) => !hasOfficialArt(n))
+  const turnable = own.filter((n) => !hasOfficialArt(n))
   const rotation = commonNumber(turnable, (n) => n.rotation, 1)
-  const lift = commonNumber(nodes, (n) => n.lift, 1)
+  const lift = commonNumber(own, (n) => n.lift, 1)
 
   const number = { step: 1, precision: 1, disabled: frozen, ...oneUndoStep }
   // No further than a file can hold (model/validate.ts), so what is typed here survives a reload as typed.
@@ -434,28 +443,35 @@ export function Geometry({ nodes, ids }: GroupProps) {
           <NumberField label="Y" aria-label="Y position" value={unmix(z, null)} onChange={(v) => setPosition(ids, 'z', v)} {...place} />
         </Tip>
       </Row>
-      <Row gap={1}>
-        <Tip text={`Width: left to right${together}`}>
-          <NumberField
-            label="W"
-            aria-label="Width"
-            value={unmix(width, null)}
-            min={1}
-            onChange={(v) => setSize(ids, 'width', v, free)}
-            {...extent}
-          />
-        </Tip>
-        <Tip text={`Depth: front to back (top to bottom on a flat page)${together}`}>
-          <NumberField
-            label="D"
-            aria-label="Depth"
-            value={unmix(depth, null)}
-            min={1}
-            onChange={(v) => setSize(ids, 'depth', v, free)}
-            {...extent}
-          />
-        </Tip>
-      </Row>
+      {own.length > 0 && (
+        <Row gap={1}>
+          <Tip text={`Width: left to right${together}`}>
+            <NumberField
+              label="W"
+              aria-label="Width"
+              value={unmix(width, null)}
+              min={1}
+              onChange={(v) => setSize(ownIds, 'width', v, free)}
+              {...extent}
+            />
+          </Tip>
+          <Tip text={`Depth: front to back (top to bottom on a flat page)${together}`}>
+            <NumberField
+              label="D"
+              aria-label="Depth"
+              value={unmix(depth, null)}
+              min={1}
+              onChange={(v) => setSize(ownIds, 'depth', v, free)}
+              {...extent}
+            />
+          </Tip>
+        </Row>
+      )}
+      {bars.length > 0 && (
+        <Field label={BAR_LENGTH} hint={barLengthHint(length, view === 'dialog' && nodes.length === 1)}>
+          <span className="insp-end__shape">{barLengthSaid(length)}</span>
+        </Field>
+      )}
       {artwork && (
         <Field
           label="Keep proportions"
@@ -472,7 +488,7 @@ export function Geometry({ nodes, ids }: GroupProps) {
         </Field>
       )}
       {/* The height has its word and a line of its own, directly under what belongs to W and D, and a class by which a double click on its handle finds it. */}
-      <Field label="Height" className={HEIGHT_ROW} hint={noHeight ?? (through ? standsThrough(through) : undefined)}>
+      <Field label="Height" className={HEIGHT_ROW} hint={noHeight ?? (own.length === 0 ? whyFrozen : null) ?? (through ? standsThrough(through) : undefined)}>
         <Tip
           text={allArtwork ? 'Height: how tall the base of the picture stands in 3D' : 'Height: how tall it stands in 3D'}
           shortcut={chordOf('arrange.taller')}
@@ -502,11 +518,13 @@ export function Geometry({ nodes, ids }: GroupProps) {
           </Tip>
         </Field>
       )}
-      <Field label="Lift" hint={whyFrozen ?? undefined}>
-        <Tip text="How far it floats above its layer">
-          <NumberField aria-label="Lift" value={unmix(lift, null)} min={0} onChange={(v) => setLift(ids, v)} {...extent} />
-        </Tip>
-      </Field>
+      {own.length > 0 && (
+        <Field label="Lift" hint={whyFrozen ?? undefined}>
+          <Tip text="How far it floats above its layer">
+            <NumberField aria-label="Lift" value={unmix(lift, null)} min={0} onChange={(v) => setLift(ownIds, v)} {...extent} />
+          </Tip>
+        </Field>
+      )}
     </>
   )
 }

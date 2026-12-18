@@ -7,6 +7,7 @@ import { useUI } from '../store/uiStore'
 import { ExplainSection } from './explain/ExplainSection'
 import { useGroupHeld } from './groups/heldNow'
 import { WaysList } from './inside/WaysList'
+import { bandsTitle, useAllBands } from './inspector/bands'
 import { ConnectorSections } from './inspector/ConnectorSections'
 import { DiagramSections, WholeDocumentNote } from './inspector/DiagramSections'
 import { HeaderHint } from './inspector/HeaderHint'
@@ -70,11 +71,12 @@ export function Inspector() {
   const hint = factory ? selectionHint(nodes, edges) : ''
   const pack = factory ? selectionPack(nodes, edges) : ''
   const group = useGroupHeld()
+  const bands = useAllBands(edges)
 
   return (
     <section ref={root} className="insp" aria-label="Properties" data-testid="inspector">
       <header className="insp__head">
-        <h2 className="insp__title">{selectionTitle(nodes.length, edges.length, group)}</h2>
+        <h2 className="insp__title">{bands && nodes.length === 0 ? bandsTitle(edges.length) : selectionTitle(nodes.length, edges.length, group)}</h2>
         {detail && <span className="insp__detail">{detail}</span>}
       </header>
       {/* Pinned like the header it qualifies: it must not scroll away from the settings it is about. */}

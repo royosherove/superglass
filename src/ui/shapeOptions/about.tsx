@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { EdgeItem, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { allBands } from '../inspector/bands'
 import { ConnectorPartBody } from '../inspector/ConnectorPartBody'
 import { CONNECTOR_PART } from '../inspector/connectorParts'
 import type { ConnectorSelection } from '../inspector/connectorParts'
@@ -62,7 +63,7 @@ export function useAbout({ of, ids }: Subject): About {
   if (of === 'connector') {
     return {
       whole,
-      title: connectorOptionsTitle(edges),
+      title: connectorOptionsTitle(edges, allBands(doc, edges)),
       description: selectionDetail(NO_NODES, edges, doc.nodes, '') || undefined,
       head: CONNECTOR_HEAD_PARTS.map((part) => <ConnectorPartBody key={part} part={part} selection={connector} view="dialog" />),
       named: CONNECTOR_PART.label,

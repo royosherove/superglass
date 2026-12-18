@@ -23,7 +23,7 @@ import { RESET } from './words'
 /**
  * A part of Settings that says the one interface in which it stands (`onlyIn`): in the other interface it is not
  * drawn, and the reset of its tab neither counts nor resets it. A row lays the fact on a part of the list that
- * stands in both, for its own length: on "Card of a shape", which stands on "Mouse" and keeps its choice in this
+ * stands in both, for its own length: on "Card of a shape", which stands on "General" and keeps its choice in this
  * browser. The one part of the list that says so itself, "Typing on the drawing", has its rows in its own file.
  */
 
@@ -81,21 +81,21 @@ afterEach(() => {
 })
 
 describe('a part of Settings that stands in one interface only', () => {
-  it('is not drawn in the other interface: no section and no heading of it is in the page, "Mouse" shows its other part alone, and the four tabs hold 1, 10, 3 and 1 sections', () => {
+  it('is not drawn in the other interface: no section and no heading of it is in the page, "General" shows its other two parts, and the four tabs hold 2, 9, 3 and 1 sections', () => {
     open('full', 'lean')
     expect(inThePage(CARD_STAY_PART)).toBe(false)
-    expect(headings()).toEqual([['Mouse and track pad'], expect.not.arrayContaining([CARD_STAY_TITLE]), expect.not.arrayContaining([CARD_STAY_TITLE]), []])
-    expect(sections()).toEqual([1, 10, 3, 1])
+    expect(headings()).toEqual([['Interface text size', 'Mouse and track pad'], expect.not.arrayContaining([CARD_STAY_TITLE]), expect.not.arrayContaining([CARD_STAY_TITLE]), []])
+    expect(sections()).toEqual([2, 9, 3, 1])
   })
 
-  it('is not counted there: with its choice away from its default the reset on "Mouse" stays greyed and the line beside it stays empty', () => {
+  it('is not counted there: with its choice away from its default the reset on "General" stays greyed and the line beside it stays empty', () => {
     act(() => chooseCardStay('five'))
     open('full', 'lean')
     expect(greyed()).toBe(true)
     expect(beside()).toBe('')
   })
 
-  it('is not reset there: a press on the reset brings the other part of "Mouse" back and leaves its choice as it was, in what this browser keeps too', () => {
+  it('is not reset there: a press on the reset brings another part of "General" back and leaves its choice as it was, in what this browser keeps too', () => {
     act(() => {
       chooseCardStay('five')
       chooseGesture('pan', 'modDrag')
@@ -112,8 +112,8 @@ describe('a part of Settings that stands in one interface only', () => {
   it('in the interface that it names is drawn where it stands today, lights the reset and is brought back by it', () => {
     act(() => chooseCardStay('five'))
     open('lean', 'lean')
-    expect(headings()[0]).toEqual(['Mouse and track pad', 'Typing on the drawing', CARD_STAY_TITLE])
-    expect(sections()).toEqual([3, 10, 3, 1])
+    expect(headings()[0]).toEqual(['Interface text size', 'Typing on the drawing', 'Mouse and track pad', CARD_STAY_TITLE])
+    expect(sections()).toEqual([4, 9, 3, 1])
     expect(greyed()).toBe(false)
     press(reset())
     expect(cardStay()).toBe(USUAL_STAY)
@@ -128,7 +128,7 @@ describe('a part of Settings that stands in one interface only', () => {
     putInUse('full')
     expect([inThePage(CARD_STAY_PART), greyed()]).toEqual([false, true])
     expect(cardStay()).toBe('five')
-    expect(tabThatShows()).toBe('Mouse')
+    expect(tabThatShows()).toBe('General')
   })
 
   it('comes into the page when its interface comes into use under an open Settings, and a choice then made in it lights the reset at once', () => {
@@ -140,13 +140,14 @@ describe('a part of Settings that stands in one interface only', () => {
     expect(greyed()).toBe(false)
   })
 
-  it('asked to open at it where it is not there, Settings opens on its tab with the keyboard on the first row of that tab: "Look" for "Marker on what is selected"', () => {
+  it('asked to open at it where it is not there, Settings opens on its tab with the keyboard on the first row of that tab that is there: on "Look", the part under "Marker on what is selected"', () => {
     MARKER_PART.onlyIn = 'lean'
     act(() => openSettingsAt(MARKER_PART.id))
     const look = SETTINGS_TABS.find((tab) => tab.parts.includes(MARKER_PART.id))!
     expect(tabThatShows()).toBe(look.title)
     expect(inThePage(MARKER_PART)).toBe(false)
-    expect(document.activeElement?.closest<HTMLElement>('[data-settings-part]')?.dataset.settingsPart).toBe(look.parts[0])
+    expect(look.parts[0]).toBe(MARKER_PART.id)
+    expect(document.activeElement?.closest<HTMLElement>('[data-settings-part]')?.dataset.settingsPart).toBe(look.parts[1])
   })
 
   it('is asked at each call, not once: every part at once neither counts nor resets it in the other interface, and counts and resets it once its interface is in use', () => {
@@ -163,12 +164,12 @@ describe('a part of Settings that stands in one interface only', () => {
 })
 
 describe('the parts of the list that stand in both interfaces', () => {
-  it('stand under the same headings on the same tabs in the simple interface as in the advanced one: fifteen parts and the two headings that hold five of them; the simple one has "Typed letters" on "Mouse" besides, before "Card of a shape"', () => {
+  it('stand under the same headings on the same tabs in the simple interface as in the advanced one: fifteen parts and the two headings that hold five of them; the simple one has "Typing on the drawing" on "General" besides, right under the interface text size', () => {
     open('full')
     const advanced = headings()
     act(() => useUI.getState().openDialog(null))
     open('lean')
     expect(headings()).toEqual([[advanced[0][0], 'Typing on the drawing', ...advanced[0].slice(1)], ...advanced.slice(1)])
-    expect(advanced.map((tab) => tab.length)).toEqual([2, 12, 3, 0])
+    expect(advanced.map((tab) => tab.length)).toEqual([3, 11, 3, 0])
   })
 })

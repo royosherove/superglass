@@ -1,8 +1,7 @@
 import { expect, it } from 'vitest'
 import { saidAlone } from '../../drop/words'
 import { parseDocument } from '../../model/validate'
-import { readDrawio } from '../index'
-import { leftOutInAll } from '../index'
+import { leftOutInAll, readDrawio, sankeysAmong } from '../index'
 import type { DrawioRead } from '../index'
 import { LEFT_OUT_KINDS } from '../kinds'
 import type { LeftOutKind } from '../kinds'
@@ -25,6 +24,13 @@ export const arrow = (id: string, source: string, target: string, style = '', la
 
 /** An element that wraps one cell which carries a link or details: `UserObject` or `object`, with the id and the label of the cell. */
 export const wrapped = (name: string, attributes: string, inside = ''): string => `<${name} ${attributes}>${inside}</${name}>`
+
+/** A text as the value of an attribute. */
+export const written = (text: string): string => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/\n/g, '&#10;')
+
+/** A picture as draw.io draws one of a Mermaid text: its wrapper carries what the text was kept as, and its cell the picture. */
+export const mermaidPicture = (id: string, kept: string, y = 0, name = 'UserObject'): string =>
+  wrapped(name, `label="" mermaidData="${written(kept)}" id="${id}"`, cell('style="shape=image;image=data:image/svg+xml,PHN2Zy8+" vertex="1" parent="1"', geometry(0, y, 600, 400)))
 
 /** A shape whose label is written with two placeholders, and the label that a diagram keeps of it. */
 export const FILLED = {
@@ -106,7 +112,7 @@ export async function refused(fixture: string | Uint8Array, name?: string) {
 }
 
 const said = ({ name, read: answer }: Seen): string =>
-  'refused' in answer ? refusedSays(name, answer.refused, 'opened') : openedSays(name, { inFile: answer.inFile, opened: answer.pages.length, notOpened: answer.notOpened }, leftOutInAll(answer.pages))
+  'refused' in answer ? refusedSays(name, answer.refused, 'opened') : openedSays(name, { inFile: answer.inFile, opened: answer.pages.length, notOpened: answer.notOpened, asSankey: sankeysAmong(answer.pages) }, leftOutInAll(answer.pages))
 
 /** An answer with the ids of its diagrams taken out: every reading gives a diagram an id of its own. */
 export const withoutIds = (answer: DrawioRead): unknown => ('refused' in answer ? answer : { ...answer, pages: answer.pages.map((page) => ({ ...page, doc: { ...page.doc, id: '' } })) })
@@ -117,8 +123,13 @@ function wordsOf(bytes: Uint8Array): string[] {
   return [...text.matchAll(/\b(?:value|id|label|link|tooltip)="([^"]*)"/g)].flatMap(([, written]) => written.match(/[A-Za-z_]{3,}/g) ?? [])
 }
 
-/** The rows that hold of every fixture of a file. They stand last in it. */
-export function holdsOfEveryFixture(): void {
+/** The rows that hold of every fixture of a file. They stand last in it. `sankeyPages`: how many pages of its fixtures the file writes to open as a Sankey. */
+export function holdsOfEveryFixture(sankeyPages = 0): void {
+  it(`opens ${sankeyPages === 0 ? 'no page' : `${sankeyPages} pages`} of its fixtures as a Sankey`, () => {
+    const pages = seen.flatMap(({ read: answer }) => ('refused' in answer ? [] : answer.pages))
+    expect(pages.filter((one) => one.sankey).length).toBe(sankeyPages)
+  })
+
   it('makes of every fixture a refusal or a diagram that is read back as it is, with no repair and no warning', { timeout: 120_000 }, () => {
     expect(seen.length).toBeGreaterThan(0)
     for (const { read: answer } of seen) {

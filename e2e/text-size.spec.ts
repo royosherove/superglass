@@ -126,7 +126,7 @@ for (const app of INTERFACES) {
       const stage = await stageBox(page)
 
       await page.keyboard.press('ControlOrMeta+Comma')
-      await toSettingsTab(page, 'Look')
+      await toSettingsTab(page, 'General')
       await expect(part(page)).toBeAttached()
       // Tab goes from choice to choice until the row of sizes holds the keyboard.
       const usual = option(page, 'Usual')
@@ -176,7 +176,7 @@ for (const app of INTERFACES) {
     test('a size pressed by the pointer stays under the pointer: a second press at the same point lands on the same size', async ({ page }) => {
       await openApp(page, `sample=tiny&mode=2d&app=${app}`)
       await page.keyboard.press('ControlOrMeta+Comma')
-      await toSettingsTab(page, 'Look')
+      await toSettingsTab(page, 'General')
       await part(page).scrollIntoViewIfNeeded()
       for (const [name, step] of [
         ['130%', '130'],
@@ -241,7 +241,7 @@ for (const [shell, query] of Object.entries({ classic: 'sample=tiny&mode=2d', si
     await page.addInitScript((key) => window.localStorage.setItem(key, '{"step":"150"}'), KEY)
     await openApp(page, query)
     await page.keyboard.press('ControlOrMeta+Comma')
-    await toSettingsTab(page, 'Look')
+    await toSettingsTab(page, 'General')
     await pageAtRest(page)
     expect(await sizes(page)).toEqual(TABLE['150'])
     const atTheLargest = await roomOverTheSizes(page)
@@ -276,12 +276,12 @@ const whereScrollBarsTakeRoom = test.extend({
   launchOptions: [async ({ launchOptions }, use) => use({ ...launchOptions, args: launchOptions.args?.filter((arg) => arg !== '--hide-scrollbars'), ignoreDefaultArgs: ['--hide-scrollbars'] }), { scope: 'worker' }],
 })
 
-whereScrollBarsTakeRoom('with the rows of the marker open, the dialog’s head, its strip of tabs and the row of sizes take the same room at each of the four sizes, whether or not the tab’s rows fit at that size', async ({ page }) => {
+whereScrollBarsTakeRoom('with the rows of the card of a shape open, the dialog’s head, its strip of tabs and the row of sizes take the same room at each of the four sizes, whether or not the tab’s rows fit at that size', async ({ page }) => {
   await page.addInitScript((key) => window.localStorage.setItem(key, '{"step":"150"}'), KEY)
   await openApp(page, 'sample=tiny&mode=2d')
   await page.keyboard.press('ControlOrMeta+Comma')
-  await toSettingsTab(page, 'Look')
-  await page.getByRole('button', { name: 'Marker on what is selected', exact: true }).click()
+  await toSettingsTab(page, 'General')
+  await page.getByRole('button', { name: 'Card of a shape', exact: true }).click()
   // Rows that open come into sight; the row of sizes is measured with the tab at its top, as it opens.
   await part(page).evaluate((section) => void (section.closest('[role="tabpanel"]')!.scrollTop = 0))
   await pageAtRest(page)

@@ -9,7 +9,7 @@ import { allSlots } from '../definition/needs'
 import { NeedsBody } from '../definition/NeedsPart'
 import { foldTitle } from '../decisions/words'
 import { SECTION } from '../explain/words'
-import { hasSheet } from '../sankeySheet/rows'
+import { barsHaveSheet } from '../sankeySheet/rows'
 import { BarAmounts } from '../sankeySheet/SankeySheet'
 import { AMOUNTS } from '../sankeySheet/words'
 import { AboutBody, DecisionsBody, ExplainBody, FileBody, FlowBody, InsideBody, LinkedBody, RunBody } from './partBodies'
@@ -82,7 +82,7 @@ export const SHAPE_PARTS: readonly ShapePart[] = [
   // AI factory has no trace of the data flow, as Basic has none of a run.
   { id: PART.flow, title: PART_TITLE.flow, shows: (selection) => alone(selection) && !selection.factory, Body: FlowBody },
   // A sheet is the size of the dialog: the right bar keeps to what it showed of a bar.
-  { id: PART.amounts, title: AMOUNTS, shows: (selection, doc) => single(selection) && hasSheet(doc, { of: 'bar', id: selection.ids[0] }), Body: BarAmounts, only: 'dialog' },
+  { id: PART.amounts, title: AMOUNTS, shows: (selection, doc) => alone(selection) && barsHaveSheet(doc, selection.ids), Body: BarAmounts, only: 'dialog' },
 ]
 
 /** The parts that a view draws for the selection, by id, in the list's order; none where no shape is selected. */

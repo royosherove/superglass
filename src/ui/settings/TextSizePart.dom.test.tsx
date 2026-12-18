@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryStorage } from '../../store/testkit'
 import { useUI } from '../../store/uiStore'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { DEFAULT_GESTURES } from '../../pointer/gestures'
 import { chooseGesture, gesturesInUse, resetGestures } from './choices'
+import { chooseLoopArch, loopArchAtDefault, resetLoopArch } from './loopArchChoices'
 import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 import { TEXT_STEPS, USUAL } from './textSizeChoice'
@@ -33,11 +35,8 @@ const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement
 const press = (el: HTMLElement): void => act(() => el.click())
 const key = (name: string): void => act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })))
 const kept = () => JSON.parse(localStorage.getItem(KEY) ?? 'null') as unknown
-/** Draws the dialog and shows the tab that the part stands on. */
-const draw = (): void => {
-  act(() => page.root.render(<SettingsDialog />))
-  press([...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.textContent === 'Look')!)
-}
+/** Draws the dialog, which opens on the tab that the part stands on. */
+const draw = (): void => act(() => void page.root.render(<SettingsDialog />))
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', memoryStorage())
@@ -49,6 +48,7 @@ beforeEach(() => {
   act(() => {
     resetTextSize()
     resetGestures()
+    resetLoopArch()
   })
   page = placeInPage()
   act(() => useUI.getState().openDialog('settings'))
@@ -64,7 +64,7 @@ afterEach(() => {
 describe('the part "Interface text size" of Settings', () => {
   beforeEach(draw)
 
-  it('stands last of the choices about the window itself, before the text sizes on a drawing’s lines and shapes, the drawing look and the agent\'s three parts, and first on the tab "Look", under its heading; at the usual size it says no sentence', () => {
+  it('stands last of the choices about the window itself, before the text sizes on a drawing’s lines and shapes, the drawing look and the agent\'s three parts, and first on the tab "General", which Settings opens on, under its heading; at the usual size it says no sentence', () => {
     expect(SETTINGS_PARTS.at(-7)?.title).toBe(TEXT_SIZE_TITLE)
     expect(document.querySelector('[role="tabpanel"]:not([hidden])')?.firstElementChild).toBe(part())
     expect(part().querySelector('.settings__part-head')?.textContent).toBe('Interface text size')
@@ -140,14 +140,16 @@ describe('the part "Interface text size" of Settings', () => {
     expect(gesturesInUse().pan).toBe('modDrag')
   })
 
-  it('goes back to the usual size by the foot’s "Reset to defaults" on its own tab, and a choice of the mouse stays', () => {
+  it('goes back to the usual size by the foot’s "Reset to defaults" on its own tab, where a choice of the mouse goes back with it, and a choice of "Look" stays', () => {
     act(() => {
       chooseTextSize('130')
       chooseGesture('pan', 'modDrag')
+      chooseLoopArch('wayBack')
     })
     press(button(RESET))
     expect(textSizeInUse()).toEqual(USUAL)
-    expect(gesturesInUse().pan).toBe('modDrag')
+    expect(gesturesInUse()).toEqual(DEFAULT_GESTURES)
+    expect(loopArchAtDefault()).toBe(false)
     expect(document.querySelector('.settings__defaults')?.textContent).toBe('The defaults are back.')
   })
 })

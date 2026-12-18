@@ -431,6 +431,8 @@ export const layerTakesNone = (layer: string, why: 'hidden' | 'locked'): string 
 export const noShapeFound = (typed: string, door: string): string => `No shape is found by “${typed}”. Try “database”, “queue” or “agent”, or look in “${door}”.`
 /** Said after it where a typed letter starts the name of a shape, and the word may have been meant for the list of commands; `key`: the key of the foot's button of that list, left out with its brackets where it has none. */
 export const underFind = (key: string | undefined): string => `A command, or a shape that is on the drawing, is under “${FIND}”${key ? ` (${key})` : ''}.`
+/** Said last there: where typing is made to find a shape of the drawing instead. `settings`: the name of the dialog; `key`: the key that opens it, left out with its brackets where it has none; `part`: the heading of its part, as the dialog draws it. */
+export const typingCanFind = (settings: string, key: string | undefined, part: string): string => `To make typing find shapes on the drawing instead, open ${settings}${key ? ` (${key})` : ''}, “${part}”.`
 /** How a screen reader names the families' names at the list's left. */
 export const FAMILIES = 'Families'
 /** The list's keys, which the foot line says while the keyboard is in the list, with the word of the Enter key as it is handed. */

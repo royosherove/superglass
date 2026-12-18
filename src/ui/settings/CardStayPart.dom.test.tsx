@@ -93,11 +93,11 @@ describe('the part "Card of a shape" of Settings', () => {
     expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
   })
 
-  it('the command "Card of a shape…" opens Settings on "Mouse" with the two rows open and the keyboard on the heading’s line', () => {
+  it('the command "Card of a shape…" opens Settings on "General" with the two rows open and the keyboard on the heading’s line', () => {
     act(() => useUI.getState().openDialog(null))
     act(() => void settingsCommands().find((command) => command.id === OPEN_CARD_STAY)!.run())
 
-    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Mouse')
+    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('General')
     expect([line().getAttribute('aria-expanded'), rowsHidden()]).toEqual(['true', [false, false]])
     expect(document.activeElement).toBe(line())
   })

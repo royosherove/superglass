@@ -1,4 +1,4 @@
-import { bandBetween, bandPieces, bandPoint } from '../../geometry/sankeyBand'
+import { bandBetween, bandPieces, bandPoint, thinBandBow, type Band } from '../../geometry/sankeyBand'
 import { sankeyLaid, type SankeyLaid } from '../../geometry/sankeyLaid'
 import { SANKEY_PICTURE } from '../../model/sankeyStyle'
 import type { ArchDocument, ID, Vec2, Vec3 } from '../../model/types'
@@ -15,6 +15,9 @@ import { bandsDrawn, drawnThin, type BandDrawn } from './bandArrays'
  * The line is only moved across its bar until its whole thickness lies on what the bands of that side of the
  * bar fill, so nothing is drawn on the bare part of a bar or past its end. Where the bands of a side are
  * together thinner than a line, the line lies at that place within the bar.
+ *
+ * A THIN BAND WHOSE CONNECTOR SAYS A BEND is a bent line where a band as wide as the line with the outline of a
+ * picked band beside it keeps its width with that bend, else a straight one (`thinLine`).
  */
 
 /** How thick a thin line is drawn. */
@@ -29,6 +32,8 @@ export interface ThinBand {
   kind: 'hairline' | 'nought'
   from: Vec3
   to: Vec3
+  /** The bend that its connector says, across the flow; none where it says none. */
+  bow?: number
 }
 
 /** The numbers of the mesh of the thin bands of one Sankey. */
@@ -96,14 +101,29 @@ function linesOf(laid: SankeyLaid, thin: readonly BandDrawn[]): readonly ThinBan
     const place = laid.layout.bars.get(bar)
     return place && { top: place.z - place.length / 2, end: place.z + place.length / 2 }
   }
-  const ends = new Map(laid.bands.map((band) => [band.id, { from: band.source.nodeId, to: band.target.nodeId }]))
+  const ends = new Map(laid.bands.map((band) => [band.id, { from: band.source.nodeId, to: band.target.nodeId, bow: band.bow }]))
   return thin.flatMap((band): ThinBand[] => {
     const place = laid.layout.bands.get(band.id)
     const bars = ends.get(band.id)
     if (!band.ends || !place || !bars) return []
     const at = (end: Vec3, slot: Vec2, bar: ID): Vec3 => ({ ...end, z: end.z + moved(slot, filled(bar, slot), barAcross(bar)) })
-    return [{ id: band.id, kind: band.width > 0 ? 'hairline' : 'nought', from: at(band.ends.from, place.from, bars.from), to: at(band.ends.to, place.to, bars.to) }]
+    const line: ThinBand = { id: band.id, kind: band.width > 0 ? 'hairline' : 'nought', from: at(band.ends.from, place.from, bars.from), to: at(band.ends.to, place.to, bars.to) }
+    if (bars.bow !== undefined) line.bow = bars.bow
+    return [line]
   })
+}
+
+/** The line of each thin band as it is drawn: a line is measured once, however many ask where it lies. */
+const drawn = new WeakMap<ThinBand, Band>()
+
+/** A thin band as the strip that is drawn for it: as thick as a line, with the bend that a band drawn as a line takes of the one its connector says. */
+export function thinLine(line: ThinBand): Band {
+  let band = drawn.get(line)
+  if (!band) {
+    band = bandBetween(line.from, line.to, THICK, thinBandBow(line.from, line.to, line.bow))
+    drawn.set(line, band)
+  }
+  return band
 }
 
 /** The count for the status line: how many bands are drawn as a hairline and how many as dots. */
@@ -131,7 +151,7 @@ export function thinArrays(lines: readonly ThinBand[]): ThinArrays {
   const points: number[] = []
   const corners: number[] = []
   for (const line of lines) {
-    const band = bandBetween(line.from, line.to, THICK)
+    const band = thinLine(line)
     for (const strip of stripsOf(line.kind, band.middle.length)) {
       strip.forEach((share, cut) => {
         const first = points.length / 3

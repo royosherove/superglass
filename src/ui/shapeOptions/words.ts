@@ -1,5 +1,6 @@
 import { kindName } from '../../model/shapeWords'
 import type { EdgeItem, NodeItem } from '../../model/types'
+import { bandsTitle } from '../inspector/bands'
 import { firstLine, selectionTitle } from '../inspector/summary'
 
 /** The command's title, the word a person asks for it by. */
@@ -37,9 +38,12 @@ export function optionsTitle(nodes: readonly NodeItem[]): string {
   return titled(whose)
 }
 
-/** The same for a connector, by the text on it: "merged: options"; one that wears no text as "Connector: options". */
-export function connectorOptionsTitle(edges: readonly EdgeItem[]): string {
-  return titled((edges.length === 1 && firstLine(edges[0].label)) || selectionTitle(0, edges.length))
+/**
+ * The same for a connector, by the text on it: "merged: options"; one that wears no text as "Connector: options".
+ * A band of a Sankey (`bands`) draws no text and is called what it is: "Sankey band: options".
+ */
+export function connectorOptionsTitle(edges: readonly EdgeItem[], bands = false): string {
+  return titled(bands ? bandsTitle(edges.length) : (edges.length === 1 && firstLine(edges[0].label)) || selectionTitle(0, edges.length))
 }
 
 const titled = (whose: string): string => `${whose}: options`

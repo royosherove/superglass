@@ -9,7 +9,7 @@ import { commandHint } from '../../commands/meta'
 import { PICK_ON_ITS_OWN_CHORD } from '../../commands/palette/pickLands'
 import { FIND_A_COMMAND } from '../../commands/defs/help'
 import { allCommands, formatChord, getCommand, keyWord, registerCommands, runCommand, setSingleKeysEnabled, shortcutLabel } from '../../commands/registry'
-import { landsConnected, landsInTheMiddle, landsWhereThePointerIs, layerTakesNone, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_SAYS, SHAPE_SAYS_TYPED, shapeListKeys, SHAPES, underFind } from '../../factory/words/leanLines'
+import { landsConnected, landsInTheMiddle, landsWhereThePointerIs, layerTakesNone, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_SAYS, SHAPE_SAYS_TYPED, shapeListKeys, SHAPES, typingCanFind, underFind } from '../../factory/words/leanLines'
 import { SHIPPED_PACKS } from '../../model/defaults'
 import { standInStage } from '../../scene/overlay/testing/fakeStage'
 import { pointerIsOverStage } from '../../scene/pointerOver'
@@ -27,6 +27,9 @@ import { forgetLastUsed } from '../rail/lastUsed'
 import { RECENT_SECTION } from '../rail/library'
 import { CLOUD_AREA, heardAsDoor, makerAlone, OPENS } from '../rail/packGroups'
 import { forgetRecentConcepts } from '../rail/recent'
+import { OPEN_SETTINGS } from '../settings/commands'
+import { TYPED_LETTERS_PART } from '../settings/TypedLettersPart'
+import { SETTINGS } from '../settings/words'
 import { ShapeList } from './ShapeList'
 import { oneLetterTakenBack } from './lettersSaid'
 import { familiesOf, namesOf, stripOf, typedKinds } from './shapeRows'
@@ -58,6 +61,8 @@ const lands = () => list()?.querySelector('.lean-shapes__lands')?.textContent
 const press = (on: Element) => act(() => void on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
 const key = (name: string, held: KeyboardEventInit = {}) => act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...held })))
 const shapes = (): number => Object.keys(doc().nodes).length
+/** Where typing is made to find a shape, as the list says it: the dialog's name and key, and the heading of its part. */
+const whereTypingFinds = (): string => typingCanFind(SETTINGS, shortcutLabel(OPEN_SETTINGS), TYPED_LETTERS_PART.title)
 const draw = () => act(() => page.root.render(<ShapeList />))
 /** What the page hears of a pointer: its press goes down on an element, and the window hears it move and end. */
 const pointer = (type: string, pointerType = 'mouse', x = 0, y = 0) => Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y }), { pointerId: 1, pointerType })
@@ -234,25 +239,35 @@ describe('“Shape…” and the list of shapes it opens', () => {
     expect(toasts().at(-1)).toMatch(/^Base is hidden\./)
   })
 
-  it('says that no shape is found where the letters fit none, with the letters, three words to try and AWS’s door by its name', () => {
+  it('says that no shape is found where the letters fit none, with the letters, three words to try and AWS’s door by its name; with nothing typed and where a kind fits it says nothing; the sentence has the room of the strip, which has no lit kind to say', () => {
     draw()
     press(button())
+    const none = () => list()!.querySelector('.lean-shapes__none')?.textContent
+    const strips = () => list()!.querySelectorAll('.lean-shapes__strip').length
+    expect([none(), strips()], 'nothing typed').toEqual([undefined, 1])
+    type('agent')
+    expect([rows().length > 0, none(), strips()], 'a kind fits').toEqual([true, undefined, 1])
     type('  zzqx ')
-    expect([rows(), list()!.querySelector('.lean-shapes__none')?.textContent]).toEqual([[], `${noShapeFound('zzqx', getCommand(AWS_DOOR)!.title)} ${underFind(shortcutLabel(FIND_A_COMMAND))}`])
+    expect(strips()).toBe(0)
+    expect([rows(), none()]).toEqual([[], `${noShapeFound('zzqx', getCommand(AWS_DOOR)!.title)} ${underFind(shortcutLabel(FIND_A_COMMAND))} ${whereTypingFinds()}`])
     expect(noShapeFound('zzqx', 'AWS services')).toBe('No shape is found by “zzqx”. Try “database”, “queue” or “agent”, or look in “AWS services”.')
   })
 
-  it('says in the tip of “Shape…” and after the sentence of no shape that a typed word is the name of a shape only where a typed letter starts one, with the key that the registry prints for the list of commands; given the letters to the shortcuts and with single-key shortcuts off each says what it said before; in a place where a run is read each says what it says where a drawing is made; and both turn at once while the list is open', () => {
+  it('says in the tip of “Shape…” and after the sentence of no shape that a typed word is the name of a shape only where a typed letter starts one, with the key that the registry prints for the list of commands, and ends with where typing is made to find a shape: the dialog by its name and its key, and the part by its heading; given the letters to the shortcuts, where letters find a shape and with single-key shortcuts off each says what it said before; in a place where a run is read each says what it says where a drawing is made; and both turn at once while the list is open', () => {
     draw()
     press(button())
     type('zzqx')
     const before = noShapeFound('zzqx', getCommand(AWS_DOOR)!.title)
-    const typed = [SHAPE_SAYS_TYPED, `${before} ${underFind(shortcutLabel(FIND_A_COMMAND))}`]
+    const typed = [SHAPE_SAYS_TYPED, `${before} ${underFind(shortcutLabel(FIND_A_COMMAND))} ${whereTypingFinds()}`]
     const says = () => [button().title, list()!.querySelector('.lean-shapes__none')?.textContent]
-    expect(shortcutLabel(FIND_A_COMMAND), 'the list of commands has a key').toBeTruthy()
+    expect([shortcutLabel(FIND_A_COMMAND), shortcutLabel(OPEN_SETTINGS)].map(Boolean), 'the list of commands and Settings have a key').toEqual([true, true])
+    expect(whereTypingFinds()).toBe(`To make typing find shapes on the drawing instead, open Settings (${shortcutLabel(OPEN_SETTINGS)}), “Typing on the drawing”.`)
+    expect(typingCanFind('Options', undefined, 'Keys')).toBe('To make typing find shapes on the drawing instead, open Options, “Keys”.')
     expect(says(), 'a letter starts a name').toEqual(typed)
     act(() => chooseTypedLetters('shortcuts'))
     expect(says(), 'the letters run shortcuts').toEqual([SHAPE_SAYS, before])
+    act(() => chooseTypedLetters('find'))
+    expect(says(), 'the letters find a shape').toEqual([SHAPE_SAYS, before])
     act(() => chooseTypedLetters('shape'))
     expect(says(), 'given back to the names').toEqual(typed)
     act(() => setSingleKeysEnabled(false))
@@ -265,7 +280,7 @@ describe('“Shape…” and the list of shapes it opens', () => {
     expect(says(), 'back where a drawing is made').toEqual(typed)
     // Where the registry prints no key for the list of commands (the command and its twin for a field have none), the button is named without brackets.
     act(() => registerCommands(allCommands().filter((command) => command.id === FIND_A_COMMAND || command.id.startsWith(`${FIND_A_COMMAND}.`)).map((command) => ({ ...command, keys: [] }))))
-    expect(says()).toEqual([SHAPE_SAYS_TYPED, `${before} ${underFind(undefined)}`])
+    expect(says()).toEqual([SHAPE_SAYS_TYPED, `${before} ${underFind(undefined)} ${whereTypingFinds()}`])
   })
 
   it('tells that one letter was taken back where Esc closes the list that one typed letter opened while its field holds that letter alone; it tells nothing for a first text of two letters, a field that was changed or emptied, a list that the button opened, or an Esc that an input method takes', () => {

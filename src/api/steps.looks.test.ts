@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { ArchDocument, ScenarioStep, StepLook } from '../model/types'
 import { FACTORY_LIMITS, parseDocument, serializeDocument } from '../model/validate'
+import { describeScenario } from './factoryText'
 import { applyOps, createFromOps } from './ops'
 
 /*
@@ -401,6 +402,37 @@ describe('setScenario and the looks of a step', () => {
       expect(past({ looks: [look] })).toContain('"steps" would bring the names of the looks of shapes in this document to 1,747,627 characters in all')
       expect(past({})).toContain('"starts" would bring the scenarios of this document to 200,001 starts in all')
     })
+  })
+})
+
+describe('the state that the looks of a step give, said back', () => {
+  const told = (doc: ArchDocument): string => describeScenario(doc, doc.factory!.scenarios.find((one) => one.name === NAME)!)
+  const TURN = String.fromCodePoint(0x202e)
+
+  it('the text of a story says beside each shape of "looks" the state that the step gives it, and no name or colour of a look', () => {
+    const looks = [{ node: 'CI', label: 'CI: red', state: 'closed' }, { node: 'Reviewer', style: { fill: GREY } }, { node: 'Merged', state: 'built' }, { node: 'Merged', label: 'Done', state: 'tested' }]
+    const text = told(said(ticketLine(), { setStep: { step: 'st3', looks } }).doc)
+    expect(text).toContain('    looks: n3 "closed", n4, n5 "tested"\n')
+    expect(text).not.toMatch(/CI: red|Done|8a8f98/)
+  })
+
+  it('says no state for a shape that a later look of the step puts back as drawn, and every state by its marks that are not seen written out', () => {
+    const back = [{ node: 'CI', state: 'closed' }, { node: 'CI', asDrawn: true }, { node: 'Merged', state: `clo${TURN}sed` }]
+    const text = told(said(ticketLine(), { setStep: { step: 'st3', looks: back } }).doc)
+    expect(text).toContain('    looks: n3, n5 "clo\\u202esed"\n')
+    expect(text).not.toContain(TURN)
+  })
+
+  it('the answers of "setStep" and "addStep" say the state that the looks give each shape, and nothing of states where they give none', () => {
+    const doc = ticketLine()
+    const looks = [{ node: 'CI', label: 'CI: red', state: 'closed' }, { node: 'Reviewer', style: { fill: GREY } }, { node: 'Merged', state: `clo${TURN}sed` }]
+    const GIVE = 'Its looks give n3 the state “closed”, n5 the state “clo\\u202esed”.'
+    const changed = said(doc, { setStep: { step: 'st3', looks } }).say
+    expect(changed).toContain(`Step 3 (st3) has its looks of shapes as given. ${UNCHANGED} ${GIVE}`)
+    expect(changed).not.toContain(TURN)
+    expect(said(doc, { addStep: { say: 'Done.', looks } }).say).toContain(` ${GIVE}`)
+    expect(said(doc, { setStep: { step: 'st3', looks: [{ node: 'CI', label: 'CI: red' }] } }).say).not.toContain('the state')
+    expect(said(doc, { addStep: { say: 'Done.' } }).say).not.toContain('the state')
   })
 })
 

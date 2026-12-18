@@ -32,11 +32,18 @@ const LEFT_OUT: Record<LeftOutKind, { one: string; several: (n: string) => strin
 /** One kind that was left out, as a message counts it. */
 export const leftOutSays = ({ kind, count: n }: LeftOut): string => (n === 1 ? LEFT_OUT[kind].one : LEFT_OUT[kind].several(count(n)))
 
-/** The pages of a file as a door opened them: how many the file has, how many were opened, and the pages that were read and are no diagram. */
+/** A page that was opened as a Sankey from the table that a cell of it keeps: its number, from 1, and how many bands the table gave it. */
+export interface SankeyPage {
+  number: number
+  bands: number
+}
+
+/** The pages of a file as a door opened them: how many the file has, how many were opened, the pages that were read and are no diagram, and those among the opened that were opened as a Sankey. */
 export interface PagesOpened {
   inFile: number
   opened: number
   notOpened: readonly PageNotOpened[]
+  asSankey?: readonly SankeyPage[]
 }
 
 /** Why a page that was read is not opened, after "page 3, which". */
@@ -73,10 +80,11 @@ function notOpenedSays({ inFile, opened, notOpened }: PagesOpened): string {
  */
 export function openedSays(fileName: string, pages: PagesOpened, leftOut: readonly LeftOut[]): string {
   const file = saidAlone(fileName, `a ${FORMAT} file`)
-  const { inFile, opened } = pages
+  const { inFile, opened, asSankey = [] } = pages
   const as = inFile === 1 ? `${file} as a new diagram` : `${opened < inFile ? `${count(opened)} of the` : 'the'} ${count(inFile)} pages of ${file} as ${opened === 1 ? 'a tab' : 'tabs'}`
   const left = leftOut.length > 0 ? ` Left out${opened > 1 ? ' in all' : ''}: ${leftOut.map(leftOutSays).join('; ')}.` : ''
-  return `Opened ${as}.${notOpenedSays(pages)}${left} The ${FORMAT} file stays as it is.`
+  const sankeys = asSankey.map((page) => ` ${sankeySays(page, 'opened')}`).join('')
+  return `Opened ${as}.${sankeys}${notOpenedSays(pages)}${left} The ${FORMAT} file stays as it is.`
 }
 
 /** One kind as the bar counts it: nothing where there is none of it. */
@@ -95,6 +103,12 @@ export function convertingSays(fileName: string, at: { shapes: number; connector
 
 /** How the one sentence of a refusal ends, by where it is said: where a file is opened, and where a diagram is made of one. */
 const NOTHING = { opened: 'so nothing was opened', made: 'so nothing was made' }
+
+/** What was done with a page, by where it is said: a door of the app opens it, and a command reads it. */
+const DONE = { opened: 'Opened', made: 'Read' } satisfies Record<keyof typeof NOTHING, string>
+
+/** THE ONE SENTENCE of a page that is a Sankey by the table in the file. */
+export const sankeySays = ({ number, bands }: SankeyPage, where: keyof typeof NOTHING): string => `${DONE[where]} page ${count(number)} as a Sankey from the table in the file: ${some(bands, 'band')}.`
 
 /**
  * What a file holds too many of: the count that is over the most, or both where both are. The cells that are no

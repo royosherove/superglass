@@ -96,7 +96,8 @@ describe('what a band says in a file', () => {
 
 describe('the bend of a band in a file', () => {
   const FARTHEST = SANKEY_LIMITS.frameMost
-  const NO_BEND = `not a number within ${FARTHEST} either way that is not 0; ignored.`
+  const LEAST = SANKEY_LIMITS.bowLeast
+  const NO_BEND = `not a number from ${LEAST} to ${FARTHEST} either way; ignored.`
 
   /** The bend of every connector of a document that says one, by its id. */
   const bends = (from: ArchDocument) => Object.fromEntries(Object.values(from.edges).flatMap((edge) => ('bow' in edge ? [[edge.id, edge.bow]] : [])))
@@ -123,7 +124,7 @@ describe('the bend of a band in a file', () => {
     expect(bends(parseDocument(JSON.parse(text)).doc)).toEqual({})
   })
 
-  it.each([FARTHEST, -FARTHEST, 1e-9, -1e-9])('a bend of %s is read as it is written', (bow) => {
+  it.each([FARTHEST, -FARTHEST, LEAST, -LEAST])('a bend of %s is read as it is written', (bow) => {
     const { id, file } = fileWith({ bow })
     const read = parseDocument(file)
     expect([read.doc.edges[id].bow, read.warnings]).toEqual([bow, []])
@@ -132,6 +133,9 @@ describe('the bend of a band in a file', () => {
   it.each<[string, unknown, string]>([
     ['nought', 0, '0'],
     ['nought below nought', -0, '0'],
+    ['a number nearer nought than a hundredth', 0.005, '0.005'],
+    ['such a number below nought', -0.005, '-0.005'],
+    ['the least number above nought', Number.MIN_VALUE, '5e-324'],
     ['a number past the bound', FARTHEST + 0.01, '40000.01'],
     ['a number past the bound the other way', -FARTHEST - 0.01, '-40000.01'],
     ['no number', Number.NaN, 'NaN'],
@@ -204,8 +208,9 @@ describe('the bend of a band in a file', () => {
 
   it('the writer writes no bend that the reader would not take', () => {
     const doc = budget()
-    const [nought, far, none, plain] = Object.keys(doc.edges)
+    const [nought, far, none, plain, small] = Object.keys(doc.edges)
     doc.edges[nought].bow = 0
+    doc.edges[small].bow = LEAST / 2
     doc.edges[far].bow = FARTHEST + 1
     doc.edges[none].bow = Number.NaN
     const { sankey: _sankey, ...rest } = doc.edges[plain]

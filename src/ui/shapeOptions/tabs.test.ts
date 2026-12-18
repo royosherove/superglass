@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createNode } from '../../model/defaults'
-import { budget } from '../../model/testing/sankeys'
+import { budget, withSankeyOf } from '../../model/testing/sankeys'
 import type { NodeItem } from '../../model/types'
 import { CONNECTOR_PART } from '../inspector/connectorParts'
 import { PART, PART_TITLE } from '../inspector/partNames'
@@ -38,14 +38,15 @@ describe('the tabs of a shape\'s options', () => {
     expect(tabOf(PART.needs)).toBe('needs')
   })
 
-  it('"Amounts" is a tab of its own, the first, for one bar of a Sankey and for one band, in both interfaces; two bars have no such tab', () => {
-    const doc = budget()
+  it('"Amounts" is a tab of its own, the first, for one bar of a Sankey, for several bars of one Sankey and for one band, in both interfaces; bars of two Sankeys have no such tab', () => {
+    const doc = withSankeyOf(budget(), [['Mill', 'Flour', 40]], 'sk2')
     const bars = (ids: string[], factory: boolean) => tabsShown({ nodes: ids.map((id) => doc.nodes[id]), ids, factory, together: false }, doc)
     const band = (factory: boolean) => connectorTabsShown({ edges: [doc.edges['e-Salary-Budget']], ids: ['e-Salary-Budget'], factory, together: false }, doc)
     for (const factory of [true, false]) {
       expect(bars(['Budget'], factory)[0], String(factory)).toEqual({ id: 'amounts', title: AMOUNTS, parts: [{ id: PART.amounts, heading: null }] })
       expect(band(factory)[0], String(factory)).toEqual({ id: 'amounts', title: AMOUNTS, parts: [{ id: CONNECTOR_PART.amounts, heading: null }] })
-      expect(bars(['Budget', 'Rent'], factory).map((tab) => tab.id), String(factory)).not.toContain('amounts')
+      expect(bars(['Budget', 'Rent'], factory)[0], String(factory)).toEqual(bars(['Budget'], factory)[0])
+      expect(bars(['Budget', 'Mill'], factory).map((tab) => tab.id), String(factory)).not.toContain('amounts')
     }
     expect(tabOf(PART.amounts)).toBe('amounts')
   })

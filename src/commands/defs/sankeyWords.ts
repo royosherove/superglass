@@ -136,7 +136,10 @@ export const STEPS_KEYWORDS = 'staircase stairs flat fall columns flow'
 export const NO_SANKEY_PICKED = 'For a bar or a band of a Sankey'
 
 /** A bar that has no name, at the head of a sentence and inside one. */
-const A_BAR = { head: 'A bar', inside: 'a bar', again: 'that bar' } as const
+export const A_BAR = { head: 'A bar', inside: 'a bar', again: 'that bar' } as const
+
+/** What a bar sends on, as a sentence of it and the head of its group in the sheet of amounts say it. */
+export const sendsOnSaid = (amount: string): string => `sends on ${amount}`
 
 /**
  * A part of a whole in percent, as a sentence says it: a whole number; "under 1%" and "over 99%" where it would
@@ -168,7 +171,7 @@ export function pickedBand(from: string | null, to: string | null, amount: strin
  */
 export function pickedBar(name: string | null, takesIn: number, sendsOn: number, said: (amount: number) => string, apartSaid = true): string {
   const both = takesIn > 0 && sendsOn > 0
-  const flows = both ? `takes in ${said(takesIn)}, sends on ${said(sendsOn)}` : sendsOn > 0 ? `sends on ${said(sendsOn)}` : `takes in ${said(takesIn)}`
+  const flows = both ? `takes in ${said(takesIn)}, ${sendsOnSaid(said(sendsOn))}` : sendsOn > 0 ? sendsOnSaid(said(sendsOn)) : `takes in ${said(takesIn)}`
   // To the hundredth, as an amount is written: sums of amounts differ by less than that without meaning it.
   const apart = Math.round(Math.abs(takesIn - sendsOn) * 100) / 100
   const rest = apartSaid && both && apart > 0 ? ` ${said(apart)} ${takesIn > sendsOn ? 'goes no further' : 'starts here'}.` : ''

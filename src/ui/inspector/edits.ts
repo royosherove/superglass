@@ -144,7 +144,8 @@ export function movableIds(ids: readonly ID[]): ID[] {
  * Puts every movable shape at the same X (`x`) or Y (`z`: a 2D diagram's "down the page") on its layer, in one
  * step of Undo. With a later phase in hand the shapes stand there from that phase on and earlier phases keep
  * them where they were: that axis alone is set, of the place that the stage draws, and each shape is then held to
- * what a file is held to. A zone is one in every phase and carries nothing along.
+ * what a file is held to. A zone is one in every phase and carries nothing along. The row is a hand (the store's
+ * word `byHand`): a bar of a Sankey stays where it is put, as after a drag.
  */
 export function setPosition(ids: readonly ID[], axis: 'x' | 'z', value: number): void {
   const targets = movableIds(ids)
@@ -152,7 +153,7 @@ export function setPosition(ids: readonly ID[], axis: 'x' | 'z', value: number):
   const to = clampTo(value, -POSITION_LIMIT, POSITION_LIMIT)
   transact(() => {
     const store = useDoc.getState()
-    store.apply((draft) => void targets.forEach((id) => (draft.nodes[id].position[axis] = to)), { fromPhaseOn: true })
+    store.apply((draft) => void targets.forEach((id) => (draft.nodes[id].position[axis] = to)), { fromPhaseOn: true, byHand: true })
     store.apply(movedSettled(targets))
   })
 }
@@ -200,12 +201,16 @@ export function resized(node: NodeItem, dimension: keyof Size3, value: number, f
   return size
 }
 
-/** Sets one dimension of every movable shape (see `resized` for what that does to each, and for `free`). */
+/**
+ * Sets one dimension of every movable shape (see `resized` for what that does to each, and for `free`). The row
+ * is a hand (the store's word `byHand`): a bar of a Sankey stands as tall as it is made; its Sankey lays its
+ * width and its depth again.
+ */
 export function setSize(ids: readonly ID[], dimension: keyof Size3, value: number, free = false): void {
   if (!Number.isFinite(value)) return
   const targets = movableIds(ids)
   if (targets.length === 0) return
-  useDoc.getState().updateNodes(targets, (node) => ({ size: resized(node, dimension, value, free) }))
+  useDoc.getState().apply((draft) => void targets.forEach((id) => Object.assign(draft.nodes[id].size, resized(draft.nodes[id], dimension, value, free))), { byHand: true })
 }
 
 /** Degrees clockwise seen from above, kept within one turn (0 up to, not including, 360). */

@@ -6,8 +6,9 @@ import type { Shape } from './shapes'
 /**
  * WHETHER A PAGE OF A draw.io FILE IS A SANKEY. One of two marks says so. The table: a cell carries the Mermaid
  * text of a Sankey, and then its rows are the diagram and nothing is guessed. The bands: enough of the connectors
- * of the page are wide, of more than one width; that is sure where at some shape as much comes in as goes out, and
- * only a guess where at none. Nothing is written here: the answer is for whoever opens the page.
+ * of the page are wide, of more than one width, and enough of those have no arrowhead; that is sure where at some
+ * shape as much comes in as goes out, and only a guess where at none. Nothing is written here: the answer is for
+ * whoever opens the page.
  */
 
 /** A connector that is a band of a Sankey: where it comes from, where it goes, and its width, which is its amount as drawn. */
@@ -66,11 +67,13 @@ const PLAIN_WIDTH = 1
 /**
  * A page of bands has this many at the least, they say this many widths, and they are this share of its
  * connectors. A width that a band does not say is none of those: it is the same 1 on every line that was left as
- * it came.
+ * it came. And this share of them has no head at either end: an arrow that was thickened keeps its head, and a
+ * flowchart of such arrows is no Sankey.
  */
 const FEWEST_BANDS = 3
 const FEWEST_WIDTHS = 2
 const SHARE_OF_CONNECTORS = 0.5
+const SHARE_WITH_NO_HEAD = 0.5
 
 /** How far from the edge of a shape the point of a free end still stands on it: under one step of the grid of draw.io. */
 const NEAR = 8
@@ -88,28 +91,31 @@ const MOST_LOOKS = 2 * DRAWIO_LIMITS.ofEach ** 2
 /** An end of a connector that joins two shapes is its shape. */
 const endOf = (end: Shape | End): End => ('cell' in end ? { shape: end } : end)
 
-/** The bands among the connectors of a page, and the widths that they say, each once. */
+/** The bands among the connectors of a page, the widths that they say, each once, and how many of them have no head at either end. */
 interface Drawn {
   bands: DrawnBand[]
   widths: Set<number>
+  headless: number
 }
 
 /** The bands of a page: each connector that is drawn filled, or is wide enough. One walk, which reads each connector once. */
 function bandsOf({ joined, free }: Connectors): Drawn {
-  const drawn: Drawn = { bands: [], widths: new Set() }
+  const drawn: Drawn = { bands: [], widths: new Set(), headless: 0 }
   for (const connectors of [joined, free]) {
     for (const connector of connectors) {
-      const { filledLine, lineWidth } = connector.cell.style
+      const { filledLine, lineWidth, arrowStart, arrowEnd } = connector.cell.style
       if (!filledLine && lineWidth < BAND_WIDTH) continue
       if (lineWidth > 0) drawn.widths.add(lineWidth)
+      if (arrowStart === 'none' && arrowEnd === 'none') drawn.headless++
       drawn.bands.push({ connector, source: endOf(connector.source), target: endOf(connector.target), width: lineWidth || PLAIN_WIDTH })
     }
   }
   return drawn
 }
 
-/** The bands are enough to make a page a Sankey: so many, such a share of all its connectors, and not all of one width. */
-const enough = ({ bands, widths }: Drawn, connectors: number): boolean => bands.length >= FEWEST_BANDS && bands.length >= SHARE_OF_CONNECTORS * connectors && widths.size >= FEWEST_WIDTHS
+/** The bands are enough to make a page a Sankey: so many, such a share of all its connectors, not all of one width, and such a share of them with no head. */
+const enough = ({ bands, widths, headless }: Drawn, connectors: number): boolean =>
+  bands.length >= FEWEST_BANDS && bands.length >= SHARE_OF_CONNECTORS * connectors && widths.size >= FEWEST_WIDTHS && headless >= SHARE_WITH_NO_HEAD * bands.length
 
 /** How far a point lies from the edge of a shape: outside, from the nearest of its sides and corners; inside, from its nearest side. */
 function fromEdge({ x, z, width, depth }: Shape, at: Vec2): number {

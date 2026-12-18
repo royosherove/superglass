@@ -190,7 +190,7 @@ describe('your packs', () => {
     press(tab('Icon packs'))
     await answered()
     expect(asked).toEqual(['/api/packs'])
-    press(tab('Mouse'))
+    press(tab('General'))
     await answered()
     expect(asked).toEqual(['/api/packs'])
     press(tab('Icon packs'))

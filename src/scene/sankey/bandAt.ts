@@ -1,11 +1,11 @@
-import { bandMiddle, bandPieces } from '../../geometry/sankeyBand'
+import { bandPieces } from '../../geometry/sankeyBand'
 import { sankeysOf } from '../../model/sankey'
 import type { ArchDocument, ID, Vec3 } from '../../model/types'
 import type { LineOfSight } from '../homeLoops/homeLoopAt'
 import { rayToPolyline } from '../interaction/pick'
 import type { Ray3 } from '../interaction/pick'
 import { BAND_ROOM, bandArrays, drawnThin, gapsDrawn, type GapDrawn } from './bandArrays'
-import { thinBands, type ThinBand } from './thinBands'
+import { thinBands, thinLine, type ThinBand } from './thinBands'
 
 /**
  * Which band of a Sankey lies under the pointer, and where a band lies as it is drawn.
@@ -134,7 +134,7 @@ const lines = new WeakMap<ThinBand, Vec3[]>()
 function lineOf(thin: ThinBand): Vec3[] {
   let line = lines.get(thin)
   if (!line) {
-    const middle = bandMiddle(thin.from, thin.to)
+    const { middle } = thinLine(thin)
     const pieces = bandPieces(middle.length)
     line = Array.from({ length: pieces + 1 }, (_, cut) => middle.pointAt(cut / pieces))
     lines.set(thin, line)

@@ -68,11 +68,31 @@ function anyShape(): boolean {
   return false
 }
 
-/** True where a shape of the open diagram is on the stage: it can be gone to, in hand or not (a locked, a dimmed or a faded layer). Asked by the command below and by a letter that finds a shape (src/ui/lean/leanCommands.ts). */
-export function anyOnStage(): boolean {
+/** True where a shape of the open diagram is on the stage: it can be gone to, in hand or not (a locked, a dimmed or a faded layer). One walk of the drawing. */
+function anyOnStage(): boolean {
   const doc = currentDoc()
   const kept = keptFromHand(doc)
   return Object.values(doc.nodes).some((node) => !offStage(kept(node)))
+}
+
+/** True while a caller that has just seen a shape on the stage runs the command that goes to one: its run takes that answer. */
+let seenOnStage = false
+
+/**
+ * Runs `go`, which runs the command that goes to a shape, where a shape of the open diagram is on the stage, and
+ * answers whether one is. The drawing is walked once, here: the command opens its dialog on this answer. For a
+ * caller that does something of its own where the answer is no, with nothing said: a letter that finds a shape
+ * (src/ui/lean/leanCommands.ts).
+ */
+export function goWhereOnStage(go: () => void): boolean {
+  if (!anyOnStage()) return false
+  seenOnStage = true
+  try {
+    go()
+  } finally {
+    seenOnStage = false
+  }
+  return true
 }
 
 /** The two commands, for the app's list (`commandDefs`). */
@@ -94,7 +114,7 @@ export function connectToCommands(): CommandDef[] {
       keywords: BY_NAME_KEYWORDS,
       enabled: anyShape,
       // Which shapes are on the stage is read when it runs: a dialog whose every row is greyed would be a dead end.
-      run: () => (anyOnStage() ? useUI.getState().openDialog('shapeByName') : toast(NONE_ON_STAGE)),
+      run: () => (seenOnStage || anyOnStage() ? useUI.getState().openDialog('shapeByName') : toast(NONE_ON_STAGE)),
       meta: { hint: BY_NAME_HINT, unavailable: NO_SHAPES },
     },
   ]

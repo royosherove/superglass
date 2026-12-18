@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import { nodeBaseY } from '../model/geometry'
 import { SANKEY_PICTURE } from '../model/sankeyStyle'
-import { budget, sankeyRecord } from '../model/testing/sankeys'
+import { budget, sankeyRecord, withSankeyOf } from '../model/testing/sankeys'
 import type { ArchDocument, EdgeItem, ID, Vec2, Vec3 } from '../model/types'
 import { getRoutes, routeEdge } from './routing'
-import { bandBetween, bandPieces, type Band } from './sankeyBand'
+import { THIN_ROOM, bandBetween, bandBowHeld, bandPieces, type Band } from './sankeyBand'
 import { sankeyLaid } from './sankeyLaid'
 import { chain, counted, settledInto } from './testing/sankeys'
 
@@ -165,5 +165,54 @@ describe('what the routes cost with Sankeys about', () => {
     const few = readsOfSankeys(settledInto(chain(3, 0)))
     expect(few).toBeGreaterThan(0)
     expect(readsOfSankeys(settledInto(chain(41, 0)))).toBe(few)
+  })
+})
+
+describe('the route of a band whose connector says a bend', () => {
+  const straight = settledBudget()
+  const { middle, width } = bandIn(straight, SALARY)
+  const largest = bandBowHeld(middle.from, middle.to, width, 1e9)
+  const bentBy = (doc: ArchDocument, id: ID, bow: number): ArchDocument => withEdge(doc, { ...doc.edges[id], bow })
+
+  it.each([1, -1, 0.5])('is the bent middle line of the band with %s of the largest bend that keeps its width, and says the bend', (share) => {
+    const bow = largest * share
+    expect(Math.abs(bow)).toBeGreaterThan(1)
+    const bent = bandBetween(middle.from, middle.to, width, bow)
+    const route = getRoutes(bentBy(straight, SALARY, bow)).get(SALARY)!
+    expect([route.bow, route.reach, route.length]).toEqual([bow, width / 2, bent.middle.length])
+    expect(route.points).toEqual([middle.from, middle.to])
+    for (const share of SHARES) {
+      expect(route.pointAt(share)).toEqual(bent.middle.pointAt(share))
+      expect(route.tangentAt(share)).toEqual(bent.middle.tangentAt(share))
+    }
+    const pieces = bandPieces(bent.middle.length)
+    expect(numbersOf(route.samples)).toEqual(numbersOf(Array.from({ length: pieces + 1 }, (_, piece) => bent.middle.pointAt(piece / pieces))))
+    expect(route.labelAt).toEqual(bent.middle.pointAt(0.5))
+  })
+
+  it.each([
+    ['a hair past the largest that keeps its width', largest * 1.001],
+    ['as far as a bend goes, the other way', -40_000],
+    ['smaller than a hundredth', 0.005],
+  ])('with a bend %s it is the route of the straight band and says no bend', (_what, bow) => {
+    const before = getRoutes(straight).get(SALARY)!
+    const route = getRoutes(bentBy(straight, SALARY, bow)).get(SALARY)!
+    expect(['bow' in before, 'bow' in route]).toEqual([false, false])
+    expect([route.length, ...numbersOf(route.samples)]).toEqual([before.length, ...numbersOf(before.samples)])
+  })
+
+  it('a band that is drawn as a line bends where a band as wide as that line with its outline keeps its width, and no farther', () => {
+    const SMALL = 'e-Small-Hub'
+    const thin = settledInto(withSankeyOf(createDocument('Uneven'), [['Big', 'Hub', 1_000_000], ['Small', 'Hub', 3], ['Hub', 'Out', 500_000]]))
+    const line = bandIn(thin, SMALL)
+    expect(line.width).toBeLessThan(SANKEY_PICTURE.thinBand)
+    const most = bandBowHeld(line.middle.from, line.middle.to, THIN_ROOM, 1e9)
+    const own = bandBowHeld(line.middle.from, line.middle.to, line.width, 1e9)
+    expect(own).toBeGreaterThan(most * 1.01)
+    expect(getRoutes(bentBy(thin, SMALL, most)).get(SMALL)!.bow).toBe(most)
+    expect(getRoutes(bentBy(thin, SMALL, most)).get(SMALL)!.pointAt(0.5)).toEqual(bandBetween(line.middle.from, line.middle.to, line.width, most).middle.pointAt(0.5))
+    const past = getRoutes(bentBy(thin, SMALL, most * 1.01)).get(SMALL)!
+    expect('bow' in past).toBe(false)
+    expect(numbersOf(past.samples)).toEqual(numbersOf(getRoutes(thin).get(SMALL)!.samples))
   })
 })

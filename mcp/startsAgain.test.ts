@@ -23,8 +23,8 @@ describe('what an agent is told of a step that starts the work again, and of "sh
   it('the description of the steps of set_scenario and the signature of setScenario say what "looks" does, in one sentence', async () => {
     const tools = await toolsOfMcp(await freshWorkspace())
     const steps: string = tools.find((tool) => tool.name === 'set_scenario')?.inputSchema.properties?.steps.description ?? ''
-    expect(steps).toContain(`{ "node": "Account A", "asDrawn": true } to put one back. ${LOOKS_WORN})`)
-    expect(OPS.find((doc) => doc.op === 'setScenario')!.signature).toContain(`looks [{node, label, style: {fill}} or {node, asDrawn: true}] (${LOOKS_WORN})`)
+    expect(steps).toContain(`[{ "node": "Account A", "label": "A: closed", "state": "closed", "style": { "fill": "#8a8f98" } }], or { "node": "Account A", "asDrawn": true } to put one back. ${LOOKS_WORN})`)
+    expect(OPS.find((doc) => doc.op === 'setScenario')!.signature).toContain(`looks [{node, label, state, style: {fill}} or {node, asDrawn: true}] (${LOOKS_WORN})`)
   })
 
   it('the description of the steps of set_scenario and the signature of setScenario say what "lights" does, in one sentence', async () => {

@@ -1,8 +1,8 @@
-import { bandBetween, bandOutline } from '../../geometry/sankeyBand'
+import { THIN_ROOM, bandBetween, bandOutline } from '../../geometry/sankeyBand'
 import { SANKEY_PICTURE } from '../../model/sankeyStyle'
 import type { Vec3 } from '../../model/types'
 import type { BandEdges } from './bandAt'
-import type { ThinBand } from './thinBands'
+import { thinLine, type ThinBand } from './thinBands'
 
 /**
  * The dashed outline of a picked band as the numbers of one mesh: dashes along its two edges, as thick as the
@@ -25,9 +25,9 @@ export interface OutlineArrays {
   corners: Uint32Array
 }
 
-/** The edges that the outline of a band drawn as a line runs along: beside the line, the thickness of the outline away from it. */
+/** The edges that the outline of a band drawn as a line runs along: beside the line as it is drawn, the thickness of the outline away from it. */
 export function edgesBeside(line: ThinBand): BandEdges {
-  return bandOutline(bandBetween(line.from, line.to, SANKEY_PICTURE.thinBand + THICK * 3))
+  return bandOutline(bandBetween(line.from, line.to, THIN_ROOM, thinLine(line).bow))
 }
 
 /** The dashes along one edge, laid into the numbers: a whole number of dashes and gaps, the first dash at the start of the edge. */

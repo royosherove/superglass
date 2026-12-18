@@ -60,6 +60,7 @@ import type { SankeysSaid } from './sankeyRead'
  *
  *   changed the amount of band e1 (n1 "Salary" to n2 "Budget") from $80 to $90
  *   added band e9 from n2 "Budget" to n10 "Pets", $4, to the Sankey sk1
+ *   set the bend of band e9 (n2 "Budget" to n10 "Pets") to 40
  *   band e8 (n2 "Budget" to n9 "Spending") of the Sankey sk1 is a plain connector now
  *   laid out the Sankey sk1 anew: its bars and bands stand where the amounts put them
  *
@@ -584,6 +585,13 @@ function wayLines(before: DiagramContent, after: DiagramContent, doc: ArchDocume
   return lines
 }
 
+/** The bend of a band that was set, changed or taken off, with the bend it had. */
+function bendChanged(band: EdgeItem, route: string, was: number | undefined): string {
+  const whose = `band ${band.id} (${route})`
+  if (band.bow === undefined) return `took the bend of ${number(was ?? 0)} off ${whose}`
+  return was === undefined ? `set the bend of ${whose} to ${number(band.bow)}` : `changed the bend of ${whose} from ${number(was)} to ${number(band.bow)}`
+}
+
 function connectorLines(before: DiagramContent, after: DiagramContent, sankeys: SankeysCompared, doc?: ArchDocument): string[] {
   const lines: string[] = []
   const end = (content: DiagramContent, id: ID) => (content.nodes[id] ? shapeName(content.nodes[id]) : id)
@@ -641,6 +649,11 @@ function connectorLines(before: DiagramContent, after: DiagramContent, sankeys: 
       }),
       ({ band, was, unit }) => amountChanged(band, route(after, band), was, unit),
       (all) => bandsCounted('changed the amounts of', all.length),
+    ),
+    ...listed(
+      kept.filter((p) => sankeys.is.sankeyOfBand(p.now.id) && !same(p.old.bow, p.now.bow)),
+      (p) => bendChanged(p.now, route(after, p.now), p.old.bow),
+      (all) => `changed the bends of ${all.length} bands`,
     ),
     ...listed(
       kept.flatMap((p) => {

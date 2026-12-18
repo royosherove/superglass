@@ -6,6 +6,7 @@ import { splitDefs } from '../../commands/meta'
 import { pressPhase } from '../../commands/phaseShownTestkit'
 import { registerCommands } from '../../commands/registry'
 import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixtureMoved } from '../../model/phasesFixture'
+import { budget } from '../../model/testing/sankeys'
 import type { EdgeItem, ID, NodeItem } from '../../model/types'
 import { loadSample } from '../../samples'
 import { useDoc } from '../../store/docStore'
@@ -402,6 +403,20 @@ describe('the options of one connector', () => {
     })
     return first
   }
+
+  it('of a band of a Sankey is headed by what a band is, offers no text to type, and opens with the keyboard on the tab shown', () => {
+    act(() => {
+      useDoc.getState().setDocument(budget())
+      useUI.setState({ appMode: 'basic' })
+      ui().select({ nodeIds: [], edgeIds: ['e-Budget-Rent'] })
+      openShapeOptions()
+    })
+    expect(title()).toBe('Sankey band: options')
+    expect(dialog()!.querySelector('[data-part~="label"]')).toBeNull()
+    expect(dialog()!.querySelector('.shape-options__head')!.childElementCount).toBe(0)
+    expect(shown()).toBe('Amounts')
+    expect(document.activeElement).toBe(tab('Amounts'))
+  })
 
   it('is named after the text on it, says which two shapes it joins, and opens with the text in hand, selected whole', () => {
     const first = openLine()

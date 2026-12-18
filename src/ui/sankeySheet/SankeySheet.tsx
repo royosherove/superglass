@@ -1,28 +1,33 @@
 import { useId, useMemo, useState } from 'react'
-import type { CSSProperties, UIEvent } from 'react'
-import { NO_AMOUNT, shareSaid } from '../../commands/defs/sankeyWords'
+import { NO_AMOUNT, sendsOnSaid, shareSaid } from '../../commands/defs/sankeyWords'
+import { oneLine } from '../../model/line'
+import { amountSaid, isSankeyUnit, SANKEY_LIMITS } from '../../model/sankey'
 import type { ID } from '../../model/types'
 import { commitAmount } from '../../scene/overlay/amountField'
 import { useDoc } from '../../store/docStore'
 import { sankeyPickSays } from '../chrome/sankeyPicked'
-import { cx } from '../kit/cx'
-import { AmountCell } from './AmountCell'
-import { linesMounted, MOUNTED_MOST, sheetOf } from './rows'
-import type { BandLine, SheetSubject } from './rows'
-import { amountHead, amountOf, AMOUNTS, rowName, SHARE_HEAD, SIDE } from './words'
+import { Segmented } from '../kit/Segmented'
+import { SheetRows } from '../kit/SheetRows'
+import { TextField } from '../kit/TextField'
+import { sheetOf } from './rows'
+import type { BandLine, Reach, SheetLine, SheetSubject } from './rows'
+import { SheetCell } from './SheetCell'
+import { amountHead, amountOf, AMOUNTS, barNamed, FIND, ONE, REACH, rowName, rowUnder, SHARE_HEAD, showing, SIDE, UNIT, unitTooLong, WHOLE } from './words'
 import './sankeySheet.css'
 
 /**
- * THE AMOUNTS OF A BAR OR OF A BAND OF A SANKEY, AS A SMALL SHEET: a row a band, its amount as a field, its share,
- * and under the rows the sums in the sentence that the status line says of a picked bar. The dialog of the
- * options alone draws it (the lists of parts say so).
+ * THE AMOUNTS OF A SANKEY AS A SMALL SHEET: a row a band, its amount as a field, its share, and under the rows
+ * the sums in the sentence that the status line says. A switch says how far it reaches: the bar or the band
+ * that the options are about, or the whole Sankey, every band under the bar that it leaves, with the unit of
+ * the Sankey as a field. Several bars of one Sankey have the whole sheet alone. The dialog of the options alone
+ * draws it (the lists of parts say so).
  *
  * An amount is written by the field in place's own writer (`commitAmount`): one reader of what is typed, one
  * step of the store, one Undo. A text that is no amount stays in its cell over the field in place's sentence.
- * Of a long sheet only the lines near those in sight are mounted (`linesMounted`).
+ * Of a long sheet only the lines near those in sight are mounted (`SheetRows`).
  */
 
-/** What was typed into the cell of a band and is not kept. */
+/** What was typed into a field and is not kept. */
 interface Typed {
   text: string
   refused: boolean
@@ -30,24 +35,62 @@ interface Typed {
 
 const NOTHING_TYPED: ReadonlyMap<ID, Typed> = new Map()
 
-/** How many lines high the room is that stands in the place of lines that are not mounted (sankeySheet.css). */
-const linesHigh = (lines: number) => ({ '--sankey-sheet-lines': lines }) as CSSProperties
+/** How many columns the sheet has: the name, the amount, the share. */
+const COLUMNS = 3
 
-/** The sums of a bar, in the sentence of the status line. */
-function Sums({ bar }: { bar: ID }) {
-  const says = useDoc((s) => sankeyPickSays(s.doc, { nodeIds: [bar], edgeIds: [] }, undefined))
+/** The sums of a bar, or of all the bars of a Sankey together, in the sentence of the status line. */
+function Sums({ bars }: { bars: readonly ID[] }) {
+  const says = useDoc((s) => sankeyPickSays(s.doc, { nodeIds: bars, edgeIds: [] }, undefined))
   return says === null ? null : <p className="sankey-sheet__sums">{says}</p>
+}
+
+/** What the Sankey counts, as a field: kept by Enter and on leaving in one step of the store; emptied, the amounts are plain numbers. */
+function UnitField({ sankey, unit }: { sankey: ID; unit: string | undefined }) {
+  const [typed, setTyped] = useState<Typed>()
+  const refusalId = useId()
+  const refused = typed?.refused === true
+  const keep = (text: string): void => {
+    const said = oneLine(text)
+    if (said !== '' && !isSankeyUnit(said)) return setTyped({ text, refused: true })
+    useDoc.getState().setSankeyUnit(sankey, said === '' ? null : said)
+    setTyped(undefined)
+  }
+  return (
+    <>
+      <label className="sankey-sheet__unit">
+        {UNIT}
+        <SheetCell
+          className="sankey-sheet__unit-field"
+          label={UNIT}
+          held={unit ?? ''}
+          typed={typed?.text}
+          refused={refused}
+          describedBy={refused ? refusalId : undefined}
+          onType={(text) => setTyped({ text, refused: false })}
+          onKeep={keep}
+          onGiveBack={() => setTyped(undefined)}
+        />
+      </label>
+      {refused && (
+        <p id={refusalId} className="sankey-sheet__unit-refusal" role="alert">
+          {unitTooLong(SANKEY_LIMITS.unit)}
+        </p>
+      )}
+    </>
+  )
 }
 
 interface BandRowProps {
   line: BandLine
+  /** The row stands under the head of the bar that its band leaves: it shows the bar that the band reaches. */
+  under: boolean
   /** A name of its own on the page, for what describes its field. */
   id: string
   typed: Typed | undefined
   onTyped: (band: ID, typed: Typed | undefined) => void
 }
 
-function BandRow({ line, id, typed, onTyped }: BandRowProps) {
+function BandRow({ line, under, id, typed, onTyped }: BandRowProps) {
   const name = rowName(line.names, line.back)
   const [shareId, refusalId] = [`${id}-share`, `${id}-refusal`]
   const refused = typed?.refused === true
@@ -57,12 +100,13 @@ function BandRow({ line, id, typed, onTyped }: BandRowProps) {
     <>
       <tr className="sankey-sheet__line" data-band={line.band}>
         <th scope="row" className="sankey-sheet__name">
-          {name}
+          {under ? rowUnder(line.names[line.names.length - 1], line.back) : name}
         </th>
         <td>
-          <AmountCell
+          <SheetCell
+            className="sankey-sheet__amount"
             label={amountOf(name)}
-            amount={String(line.value)}
+            held={String(line.value)}
             typed={typed?.text}
             refused={refused}
             describedBy={refused ? `${shareId} ${refusalId}` : shareId}
@@ -77,7 +121,7 @@ function BandRow({ line, id, typed, onTyped }: BandRowProps) {
       </tr>
       {refused && (
         <tr className="sankey-sheet__refusal">
-          <td id={refusalId} colSpan={3} role="alert">
+          <td id={refusalId} colSpan={COLUMNS} role="alert">
             {NO_AMOUNT}
           </td>
         </tr>
@@ -86,19 +130,24 @@ function BandRow({ line, id, typed, onTyped }: BandRowProps) {
   )
 }
 
-export function SankeySheet({ of, id }: SheetSubject) {
+interface SankeySheetProps extends SheetSubject {
+  /** Several bars of the Sankey are what the options are about: the sheet is of the whole Sankey and has no switch. */
+  whole?: boolean
+}
+
+export function SankeySheet({ of, id, whole = false }: SankeySheetProps) {
   const doc = useDoc((s) => s.doc)
   const { nodes, edges, sankeys } = doc
-  const sheet = useMemo(() => sheetOf({ nodes, edges, sankeys }, { of, id }), [nodes, edges, sankeys, of, id])
+  const [chosen, setChosen] = useState<Reach>('one')
+  const reach = whole ? 'whole' : chosen
+  /** The letters that a bar is looked for by. */
+  const [find, setFind] = useState('')
+  const sheet = useMemo(() => sheetOf({ nodes, edges, sankeys }, { of, id }, { reach, find }), [nodes, edges, sankeys, of, id, reach, find])
   const [typed, setTyped] = useState(NOTHING_TYPED)
-  /** The first line in sight of a long sheet, as its box is scrolled. */
-  const [top, setTop] = useState(0)
   const rowId = useId()
   if (!sheet) return null
 
-  const { lines } = sheet
-  const long = lines.length > MOUNTED_MOST
-  const { from, to } = linesMounted(lines.length, top)
+  const { unit } = sheet
   const onTyped = (band: ID, now: Typed | undefined): void =>
     setTyped((held) => {
       const next = new Map(held)
@@ -106,58 +155,73 @@ export function SankeySheet({ of, id }: SheetSubject) {
       else next.delete(band)
       return next
     })
-  /** The box of a long sheet was scrolled: another line is the first in sight. */
-  const onScroll = (e: UIEvent<HTMLDivElement>): void => {
-    const box = e.currentTarget
-    const line = box.querySelector('.sankey-sheet__line')?.getBoundingClientRect().height
-    if (line) setTop(Math.floor(box.scrollTop / line))
+  const head = (
+    <tr>
+      <td />
+      <th scope="col">{amountHead(unit)}</th>
+      <th scope="col" className="sankey-sheet__share">
+        {SHARE_HEAD}
+      </th>
+    </tr>
+  )
+  const drawn = (line: SheetLine, at: number) => {
+    const key = `${line.kind} ${line.key}`
+    if (line.kind === 'band') return <BandRow key={key} line={line} under={reach === 'whole'} id={`${rowId}-${at}`} typed={typed.get(line.band)} onTyped={onTyped} />
+    if (line.kind === 'head') {
+      return (
+        <tr key={key} className="sankey-sheet__line">
+          <th scope="rowgroup" colSpan={COLUMNS} className="sankey-sheet__side">
+            {SIDE[line.side]}
+          </th>
+        </tr>
+      )
+    }
+    return (
+      <tr key={key} className="sankey-sheet__line" data-bar={line.bar}>
+        <th scope="rowgroup" className="sankey-sheet__bar">
+          {barNamed(line.name)}
+        </th>
+        <td colSpan={COLUMNS - 1} className="sankey-sheet__sends">
+          {sendsOnSaid(amountSaid(line.sendsOn, unit))}
+        </td>
+      </tr>
+    )
   }
 
   return (
     <div className="sankey-sheet" data-testid="sankey-sheet">
-      <div className={cx('sankey-sheet__box', long && 'sankey-sheet__box--long')} onScroll={long ? onScroll : undefined}>
-        <table className="sankey-sheet__rows" aria-label={AMOUNTS}>
-          <thead>
-            <tr>
-              <td />
-              <th scope="col">{amountHead(sheet.unit)}</th>
-              <th scope="col" className="sankey-sheet__share">
-                {SHARE_HEAD}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {from > 0 && (
-              <tr className="sankey-sheet__room" style={linesHigh(from)} aria-hidden="true">
-                <td colSpan={3} />
-              </tr>
-            )}
-            {lines.slice(from, to).map((line, at) =>
-              line.kind === 'head' ? (
-                <tr key={line.key} className="sankey-sheet__line">
-                  <th scope="rowgroup" colSpan={3} className="sankey-sheet__side">
-                    {SIDE[line.side]}
-                  </th>
-                </tr>
-              ) : (
-                <BandRow key={line.key} line={line} id={`${rowId}-${from + at}`} typed={typed.get(line.band)} onTyped={onTyped} />
-              ),
-            )}
-            {to < lines.length && (
-              <tr className="sankey-sheet__room" style={linesHigh(lines.length - to)} aria-hidden="true">
-                <td colSpan={3} />
-              </tr>
-            )}
-          </tbody>
-        </table>
+      <div className="sankey-sheet__over">
+        {!whole && (
+          <Segmented
+            size="sm"
+            aria-label={REACH}
+            value={reach}
+            options={[
+              { value: 'one', label: ONE[of] },
+              { value: 'whole', label: WHOLE },
+            ]}
+            onChange={setChosen}
+          />
+        )}
+        {sheet.finds && <TextField size="sm" className="sankey-sheet__find" aria-label={FIND} placeholder={FIND} value={find} onChange={setFind} />}
+        {reach === 'whole' && <UnitField sankey={sheet.sankey} unit={unit} />}
       </div>
-      {sheet.sums.map((bar) => (
-        <Sums key={bar} bar={bar} />
+      {/* Other lines start at their top: the sheet of another reach, the rows that are found. */}
+      <SheetRows key={`${reach} ${find}`} label={AMOUNTS} className="sankey-sheet__rows" head={head} columns={COLUMNS} lines={sheet.lines}>
+        {drawn}
+      </SheetRows>
+      {sheet.finds && find.trim() !== '' && (
+        <p className="sankey-sheet__showing" role="status">
+          {showing(sheet.bands, sheet.of)}
+        </p>
+      )}
+      {sheet.sums.map((bars) => (
+        <Sums key={bars[0]} bars={bars} />
       ))}
     </div>
   )
 }
 
-/** The sheet as a part of what a shape has, and of what a connector has: of the one selected bar, of the one selected band. */
-export const BarAmounts = ({ ids }: { ids: readonly ID[] }) => <SankeySheet of="bar" id={ids[0]} />
+/** The sheet as a part of what a shape has, and of what a connector has: of the one selected bar (of several bars, their whole Sankey), of the one selected band. */
+export const BarAmounts = ({ ids }: { ids: readonly ID[] }) => <SankeySheet of="bar" id={ids[0]} whole={ids.length > 1} />
 export const BandAmounts = ({ ids }: { ids: readonly ID[] }) => <SankeySheet of="band" id={ids[0]} />

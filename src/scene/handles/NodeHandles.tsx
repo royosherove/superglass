@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { hasOfficialArt } from '../../art'
 import { nodeFootprint } from '../../geometry/outline'
+import { isSankeyBar } from '../../geometry/sankeyBar'
 import { kindHasBody } from '../../geometry/shapes3d'
 import { footprintBounds, footprintCorners, rotateLocal } from '../../model/geometry'
 import { layerElevation } from '../../model/layers'
@@ -63,6 +64,8 @@ function resizeCursor(node: NodeItem, handle: ResizeHandle, at: Vec3): string {
  * own outline does not already do that), the rotate knob, and in the 3D view the height's handle, the lift arrow
  * and the gizmo.
  * A shape made of artwork has the four corner handles and no side ones: they scale it as a whole (Shift frees it).
+ * A bar of a Sankey wears the handles that move it and no other: its Sankey lays its size, and it is neither
+ * turned nor lifted (geometry/sankeyBar.ts).
  *
  * Pressing on the shape itself always moves it (crowding.ts): the handles thin out as it gets small on screen,
  * over the shape they grab only on what is drawn of them, and the 3D controls stand beside it, not on it.
@@ -74,6 +77,7 @@ export function NodeHandles({ nodeId, vertical, gizmo }: NodeHandlesProps) {
     const n = s.doc.nodes[nodeId]
     return n ? layerElevation(s.doc, n.layerId) : 0
   })
+  const bar = useDoc((s) => isSankeyBar(s.doc, nodeId))
   const palette = useHandlePalette()
   const get = useThree((s) => s.get)
   const dragging = useHandleState((s) => handleFamily(draggedHandle(s)))
@@ -143,7 +147,7 @@ export function NodeHandles({ nodeId, vertical, gizmo }: NodeHandlesProps) {
   const stand = gizmoStand(bounds)
   const gizmoAnchor = { x: stand.corner.x, y: top, z: stand.corner.z }
   const gizmoOffset = { x: stand.outset.x, y: 0, z: stand.outset.z }
-  const tall = vertical && kindHasBody(node.kind)
+  const tall = vertical && !bar && kindHasBody(node.kind)
   /**
    * On which side of the knob its angle stands under a resting pointer: clear of the height's capsule, which
    * stands beside the knob in the view 3D opens with (heightStand.ts `knobSaysSide`).
@@ -164,7 +168,8 @@ export function NodeHandles({ nodeId, vertical, gizmo }: NodeHandlesProps) {
         </>
       )}
 
-      {(idle || dragging === 'resize') &&
+      {!bar &&
+        (idle || dragging === 'resize') &&
         resizeHandlesFor(node.kind).map((handle) => {
           const p = resizeHandlePoint(node, handle)
           const at = { x: p.x, y: top, z: p.z }
@@ -185,7 +190,7 @@ export function NodeHandles({ nodeId, vertical, gizmo }: NodeHandlesProps) {
           )
         })}
 
-      {(idle || dragging === 'rotate') && !hasOfficialArt(node) && ( // an official picture is not turned: no knob
+      {(idle || dragging === 'rotate') && !hasOfficialArt(node) && !bar && ( // an official picture is not turned, and neither is a bar: no knob
         <Grip
           id="rotate"
           at={ne}
@@ -205,12 +210,13 @@ export function NodeHandles({ nodeId, vertical, gizmo }: NodeHandlesProps) {
         <HeightHandle nodeIds={[nodeId]} node={node} dragged={dragging === 'height'} />
       )}
 
-      {vertical && dragging !== 'resize' && dragging !== 'rotate' && (
+      {vertical && (gizmo || !bar) && dragging !== 'resize' && dragging !== 'rotate' && (
         <MoveGizmo
           nodeIds={[nodeId]}
           anchor={gizmoAnchor}
           offset={gizmoOffset}
           axes={gizmo}
+          lifts={!bar}
           single={node}
           overBody={overBody}
           dragging={dragging}

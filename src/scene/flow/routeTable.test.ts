@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RoutedEdge } from '../../geometry/routeTypes'
-import { bandBetween, bandPoint } from '../../geometry/sankeyBand'
+import { bandBetween, bandBowHeld, bandPoint } from '../../geometry/sankeyBand'
 import type { Vec3 } from '../../model/types'
 import { straightRoute } from '../../sim/testkit'
 import { buildRouteTable, routeTable, sampleBetween, sampleRoute, shiftAcross } from './routeTable'
@@ -219,6 +219,20 @@ describe('the table of a band of a Sankey', () => {
     const [x, z] = step(table.segments / 2)
     expect(x).toBeLessThan(-5)
     expect(z).toBeLessThan(19)
+  })
+
+  it('carries the steps of the bent band where its route says a bend: half the width, square to the bent line', () => {
+    const bow = Math.floor(bandBowHeld(from, to, 40, 1e9) / 2)
+    expect(bow).toBeGreaterThan(5)
+    const band = bandBetween(from, to, 40, bow)
+    const bent = buildRouteTable(bandRouteBetween('band', from, to, 40, bow))
+    expect([band.bow, bent.reach]).toEqual([bow, 20])
+    for (let i = 0; i <= bent.segments; i++) {
+      const [middle, edge] = [bandPoint(band, i / bent.segments, 0), bandPoint(band, i / bent.segments, 1)]
+      expect(bent.points[i * 3 + 2]).toBeCloseTo(middle.z, 3)
+      expect(bent.across![i * 2]).toBeCloseTo(edge.x - middle.x, 3)
+      expect(bent.across![i * 2 + 1]).toBeCloseTo(edge.z - middle.z, 3)
+    }
   })
 
   it('moves a point to its share of the width, where the band itself has that share', () => {

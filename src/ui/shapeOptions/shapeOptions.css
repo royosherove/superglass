@@ -63,6 +63,11 @@ body:has(.shape-options) .seltool {
   gap: var(--sp-2) var(--sp-4);
 }
 
+/* Where nothing stands over the tabs (a band of a Sankey has no text to type) the head takes no room. */
+.shape-options__head:empty {
+  display: none;
+}
+
 .shape-options__head > [data-part] > * {
   flex: 1 1 200px;
 }

@@ -10,7 +10,7 @@ import { nextCommandIndex } from '../../commands/palette/model'
 import type { PaletteItem } from '../../commands/palette/model'
 import { allCommands, keyWord, onCommandsChanged, runCommand, shortcutLabel } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
-import { FAMILIES, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_SAYS, SHAPE_SAYS_TYPED, shapeListKeys, SHAPES, underFind } from '../../factory/words/leanLines'
+import { FAMILIES, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_SAYS, SHAPE_SAYS_TYPED, shapeListKeys, SHAPES, typingCanFind, underFind } from '../../factory/words/leanLines'
 import { onPointerCrossesStage } from '../../scene/pointerOver'
 import { useDoc } from '../../store/docStore'
 import { useActiveLayer } from '../../store/selectors'
@@ -30,6 +30,9 @@ import { CLOUD_AREA, cloudMakerPacks, heardAsDoor, makerAlone, OPENS } from '../
 import { recentConcepts } from '../rail/recent'
 import { ShapeIcon } from '../rail/ShapeIcon'
 import { useShapeTheme } from '../rail/themes'
+import { OPEN_SETTINGS } from '../settings/commands'
+import { TYPED_LETTERS_PART } from '../settings/TypedLettersPart'
+import { SETTINGS } from '../settings/words'
 import { AwsHolder } from './AwsHolder'
 import { useCutEdges } from './cutEdges'
 import { useLetterStartsAName } from './letterStarts'
@@ -174,6 +177,17 @@ function Door({ door, typed, close }: { door: CommandState; typed: string; close
   )
 }
 
+/**
+ * What the list says where no kind fits what was typed. While a typed letter starts the name of a shape the word
+ * may have been meant for a shape that is on the drawing, so it goes on with where one is found, and ends with
+ * where typing is made to find one: the dialog by its name and its key, and the part by its heading.
+ */
+function noneSays(typed: string, door: string, typing: boolean): string {
+  const none = noShapeFound(typed, door)
+  if (!typing) return none
+  return [none, underFind(shortcutLabel(FIND_A_COMMAND)), typingCanFind(SETTINGS, shortcutLabel(OPEN_SETTINGS), TYPED_LETTERS_PART.title)].join(' ')
+}
+
 /** The open list: the field, the line of where a press lands, the families' names, the rows and the strip. `first`: the text that its field begins with, where the door was handed one. */
 function List({ close, first }: { close: () => void; first: string }) {
   const plain = useUI((s) => s.appMode !== 'factory')
@@ -197,6 +211,7 @@ function List({ close, first }: { close: () => void; first: string }) {
   const searching = typed.trim() !== ''
   const adds = useMemo(() => kindRows(commands), [commands])
   const kinds = useMemo(() => (searching ? typedKinds(commands, typed) : familyRows(names.find((family) => family.name === shown) ?? names[0], adds)), [searching, commands, typed, names, shown, adds])
+  const noneFits = searching && kinds.length === 0
   const listId = useId()
   const landsId = useId()
   const stripId = useId()
@@ -357,9 +372,10 @@ function List({ close, first }: { close: () => void; first: string }) {
             {kinds.map((row, index) => (
               <Row key={row.command.id} row={row} entry={entryOf(row, families)} family={searching ? familyOf(row) : undefined} id={rowId(index)} lit={index === at} says={stripId} onLight={() => setLit(index)} onPress={(e) => follow(e, row)} onLand={(keep) => land(row, { keep })} />
             ))}
-            {kinds.length === 0 && searching && <p className="lean-shapes__none">{[noShapeFound(typed.trim(), door.title ?? ''), ...(typing ? [underFind(shortcutLabel(FIND_A_COMMAND))] : [])].join(' ')}</p>}
+            {noneFits && <p className="lean-shapes__none">{noneSays(typed.trim(), door.title ?? '', typing)}</p>}
           </div>
-          <Strip id={stripId} row={kinds[at]} />
+          {/* Where no kind fits there is no lit kind to say: the sentence has the strip's room too. */}
+          {!noneFits && <Strip id={stripId} row={kinds[at]} />}
         </div>
       </div>
     </div>

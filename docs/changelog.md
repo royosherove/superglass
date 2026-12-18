@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- Settings opens on a new first tab, General. It holds Interface text size first, then Typing on the drawing
+  (in the simple interface), Mouse and track pad, and Card of a shape. The keyboard starts on the text size,
+  so Ctrl+Comma (Cmd+Comma on a Mac) and then the Right arrow make the words one step larger. Reset to
+  defaults on General brings the usual text size back too. Look now starts with Marker on what is selected.
+  Every setting is still there.
+- The tab "Amounts" of a Sankey bar or band has a switch: "This bar" or "Whole Sankey". The whole Sankey
+  lists every band under the bar it leaves, so you can type all the amounts in one place, and has a field
+  for the unit, such as $ or TWh. From 13 rows on, type in "Find a bar" to show only the rows of that bar.
+  Select two or more bars of a Sankey and their options open on the whole sheet.
+- Type where a bar of a Sankey stands and how tall it is, under Position and size, and it stays: X, Y and
+  Height hold what you type, in the right bar and in its options, and Undo gives it back. In place of a
+  width and a depth, Length says how long the bar is drawn and the amount that makes it so. A selected bar
+  shows only the handles that move it. The options of a band are headed "Sankey band" and have no field
+  Text, which a band never drew.
+- A draw.io page that holds a Sankey made from Mermaid text opens as a Sankey with its amounts. draw.io keeps
+  the text with the picture, and Superglass makes the Sankey from the rows of that text. The picture itself is
+  not drawn. The message says which page opened as a Sankey and how many bands it has.
+- In the simple interface, when you type a name and the list of shapes finds no shape for it, the list
+  now also says where to make typing find the shapes on your drawing: Settings, "Typing on the drawing".
 - Drag a shape away and bring it back to where you picked it up, and nothing has moved: it stands exactly
   where it stood, on the grid or off it, and Undo has nothing to take back. The same holds for several
   shapes at once, a zone, a bar of a Sankey, and the arrows and the square of the 3D handle.
@@ -27,7 +46,7 @@
   other shapes clear of the frame of the Sankey, and says in a warning how many bars of how many Sankeys it
   left.
 - In the simple interface, typing on the drawing can find a shape that is already there. Open Settings and,
-  on the tab "Mouse", set "Typing on the drawing" to "Finds a shape": type a letter and "Go to" opens with
+  on the tab "General", set "Typing on the drawing" to "Finds a shape": type a letter and "Go to" opens with
   what you typed, the best match lit and ringed on the drawing; the arrow keys walk the matches and Enter goes
   to the shape. "Adds a shape" is the default; "Runs shortcuts" makes a letter run its shortcut.
 - Escape in "Go to" puts the view back where you had placed it. The view follows the shape that is lit as

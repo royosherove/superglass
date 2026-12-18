@@ -11,7 +11,7 @@ import { toMenuItems } from '../chrome/menuItems'
 import { commandIdsIn, resolveMenu } from '../chrome/menuModel'
 import type { MenuRow } from '../chrome/menuModel'
 import { menusFor } from '../chrome/menuSpec'
-import { BY_NAME, CONNECT_TO, connectTo, connectToCommands, othersOf } from './commands'
+import { BY_NAME, CONNECT_TO, connectTo, connectToCommands, goWhereOnStage, othersOf } from './commands'
 import { BY_NAME_TITLE, NO_OTHER, NO_SHAPES, NONE_ON_STAGE, SELECT_ONE, TITLE } from './words'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
@@ -120,6 +120,25 @@ describe('"Select a shape by its name…" in the list of commands', () => {
     runCommand(BY_NAME)
     expect(ui().dialog).toBeNull()
     expect(toasts().at(-1)).toBe(NONE_ON_STAGE)
+  })
+
+  it('is run by a caller that asks first whether a shape is on the stage: where none is, nothing runs and nothing is said; where one is, the caller’s run opens the dialog; and the answer is the caller’s for that run alone, also where the run fails', () => {
+    const hideAll = () => doc().layers.forEach((layer) => useDoc.getState().updateLayer(layer.id, { visible: false }))
+    const showAll = () => doc().layers.forEach((layer) => useDoc.getState().updateLayer(layer.id, { visible: true }))
+    const go = vi.fn(() => void runCommand(BY_NAME))
+    hideAll()
+    expect([goWhereOnStage(go), go.mock.calls.length, ui().dialog, toasts()]).toEqual([false, 0, null, []])
+    showAll()
+    expect([goWhereOnStage(go), go.mock.calls.length, ui().dialog]).toEqual([true, 1, 'shapeByName'])
+    ui().openDialog(null)
+    expect(() =>
+      goWhereOnStage(() => {
+        throw new Error('the run fails')
+      }),
+    ).toThrow('the run fails')
+    hideAll()
+    runCommand(BY_NAME)
+    expect([ui().dialog, toasts().at(-1)]).toEqual([null, NONE_ON_STAGE])
   })
 
   it('is found first by the words a person has for it', () => {

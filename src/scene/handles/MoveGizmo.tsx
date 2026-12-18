@@ -51,6 +51,8 @@ export interface MoveGizmoProps {
   offset: Vec3
   /** Show the X and Z arrows and the plane square (the 3ds Max gizmo), not only the lift arrow. */
   axes: boolean
+  /** Show the lift arrow: off for a shape that is not lifted, a bar of a Sankey. On where it is not said. */
+  lifts?: boolean
   /** The one shape these controls belong to, when it is one: the lift arrow says its lift, and where its height is changed. */
   single?: NodeItem
   /**
@@ -69,7 +71,7 @@ export interface MoveGizmoProps {
  * is where a person looks for "taller", so under a resting pointer it says where the height is changed
  * (HeightHandle.tsx).
  */
-export function MoveGizmo({ nodeIds, anchor, offset, axes, single, overBody, dragging }: MoveGizmoProps) {
+export function MoveGizmo({ nodeIds, anchor, offset, axes, lifts = true, single, overBody, dragging }: MoveGizmoProps) {
   const palette = useHandlePalette()
   const get = useThree((s) => s.get)
   const hot = useHandleState(hotHandle)
@@ -111,7 +113,7 @@ export function MoveGizmo({ nodeIds, anchor, offset, axes, single, overBody, dra
 
   return (
     <>
-      {showArrows && (
+      {lifts && showArrows && (
         <Arrow
           id="lift"
           origin={anchor}

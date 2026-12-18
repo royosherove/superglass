@@ -22,7 +22,6 @@ import { CONCEPT_GROUPS } from '../model/defaults'
 import { flattenToRoot } from '../model/diagrams'
 import { BUILT_IN_SCENARIOS, DEFAULT_FACTORY_DOC, factoryOf, isTour, kindsOf, loadWords, nodeFactoryDefaults, resolveEdgeFactory, WORK_KINDS } from '../model/factory'
 import { cleanerOf } from '../model/line'
-import { lookWritten } from '../model/shapeDiffers'
 import type {
   ArchDocument,
   DiagramContent,
@@ -48,6 +47,7 @@ import type {
 import { idSaid } from '../factory/advice/askedCall'
 import { MOST_IDS_SHOWN, showSome } from './fields'
 import { quoted as quotedCut, quotedWhole, saidBare, textSaid } from './labelSaid'
+import { statesOfLooks } from './lookStates'
 import { logicNoted } from './loopSaid'
 import { LIGHTS_BESIDE, SHOWS_ADDS, STARTS_AGAIN_FOR_AGENT } from './stepWords'
 import { workToFollow } from './view'
@@ -694,7 +694,8 @@ function litIds(doc: ArchDocument, lights: unknown): string[] {
 
 /**
  * What a step holds beside its line, each part by the name of its field as an operation takes it: the shapes it
- * brings onto the stage, the shapes that it gives another look (each once, and no name or colour of a look),
+ * brings onto the stage, the shapes that it gives another look (each once, with the state that the step gives
+ * it, and no name or colour of a look),
  * the shapes and connectors that take part in it beside the work,
  * the beginning of its notes and its camera in words. Empty for a step that has none. The whole of each stays
  * in the document.
@@ -702,13 +703,13 @@ function litIds(doc: ArchDocument, lights: unknown): string[] {
 function besideStep(doc: ArchDocument, step: ScenarioStep): string {
   // A document made in memory may hold anything here: what is no list, no reference to a shape or no text is not said.
   const shows = Array.isArray(step.shows) ? step.shows.filter((ref) => typeof ref?.node === 'string') : []
-  const looks = new Map((Array.isArray(step.looks) ? step.looks : []).flatMap((held) => lookWritten(held) ?? []).map((look) => [broughtId(doc, look), look]))
+  const looks = statesOfLooks(step.looks)
   const lights = litIds(doc, step.lights)
   const notes = typeof step.notes === 'string' ? step.notes.trim() : ''
   const shot = step.shot === 'whole' ? 'whole' : step.shot && typeof step.shot === 'object' ? 'a camera of its own' : ''
   return [
     shows.length > 0 ? `shows: ${showSome(shows, (ref) => broughtId(doc, ref), MOST_IDS_SHOWN)}` : '',
-    looks.size > 0 ? `looks: ${showSome([...looks.keys()], (id) => id, MOST_IDS_SHOWN)}` : '',
+    looks.length > 0 ? `looks: ${showSome(looks, ({ ref, state }) => `${broughtId(doc, ref)}${state === undefined ? '' : ` ${quotedWhole(state)}`}`, MOST_IDS_SHOWN)}` : '',
     lights.length > 0 ? `lights: ${showSome(lights, (id) => id, MOST_IDS_SHOWN)}` : '',
     notes ? `notes: ${quotedCut(notes)}` : '',
     shot ? `shot: ${shot}` : '',

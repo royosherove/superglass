@@ -23,4 +23,6 @@ export interface RoutedEdge {
    * side of that line, half its width. No other route says it.
    */
   reach?: number
+  /** For the band of a Sankey that is drawn bent: its bend across the flow. No straight band and no other route says it. */
+  bow?: number
 }

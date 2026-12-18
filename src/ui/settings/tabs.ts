@@ -1,4 +1,4 @@
-import { IN_THE_3D_VIEW, TAB_AGENT, TAB_LOOK, TAB_MOUSE, TAB_PACKS, TEXT_SIZES_IN_DRAWING } from './words'
+import { IN_THE_3D_VIEW, TAB_AGENT, TAB_GENERAL, TAB_LOOK, TAB_PACKS, TEXT_SIZES_IN_DRAWING } from './words'
 
 /** A heading of a tab with the parts that stand behind it: its line opens and closes them, and they are closed as Settings opens. */
 export interface PartsBehindHeading {
@@ -17,21 +17,22 @@ export type TabLine = string | PartsBehindHeading
  * exactly one row. The last tab holds no part: it shows what the app has, and sets nothing.
  */
 const TABS = [
-  { id: 'mouse', title: TAB_MOUSE, lines: ['pointer', 'typedLetters', 'cardStay'] },
-  // The text size stands first: no part is over its row of sizes, and the dialog's head and its strip of tabs keep
-  // their height (./settings.css), so the size that a person pressed stays under the pointer. The choices that are
-  // set once, for a drawing or for the 3D view, stand behind two headings: the tab shows whole without them.
+  // The tab that Settings opens on begins with the two things that a person changes more than once. The text size
+  // stands first: no part is over its row of sizes, and the dialog's head and its strip of tabs keep their height
+  // (./settings.css), so the size that a person pressed stays under the pointer.
+  { id: 'general', title: TAB_GENERAL, lines: ['textSize', 'typedLetters', 'pointer', 'cardStay'] },
+  // What marks the drawing while a person works stands first. The choices that are set once, for the 3D view or
+  // for a drawing, stand behind two headings.
   {
     id: 'look',
     title: TAB_LOOK,
     lines: [
-      'textSize',
-      { heading: TEXT_SIZES_IN_DRAWING, parts: ['lineTextSize', 'shapeTextSize'] },
-      'drawingLook',
       'marker',
       'zoneWalls',
       'startEnd',
       { heading: IN_THE_3D_VIEW, parts: ['layerNames', 'sheetFit', 'loopArch'] },
+      { heading: TEXT_SIZES_IN_DRAWING, parts: ['lineTextSize', 'shapeTextSize'] },
+      'drawingLook',
     ],
   },
   { id: 'agent', title: TAB_AGENT, lines: ['connections', 'agentVoice', 'agentStyle'] },
@@ -63,7 +64,7 @@ export const PACKS_TAB: SettingsTabId = 'packs'
  * tab of the agent has none: a reset does not change which agent answers, and it never takes a person's text
  * away. The tab of the icon packs sets nothing.
  */
-const WITH_RESET: readonly SettingsTabId[] = ['mouse', 'look']
+const WITH_RESET: readonly SettingsTabId[] = ['general', 'look']
 
 /** What the reset reaches where a foot has none: one list, the same each time it is asked for. */
 const NO_PARTS: readonly string[] = []

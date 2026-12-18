@@ -16,7 +16,6 @@ import { resetAll } from './parts'
 import { standInBrowser } from './pictureTestkit'
 import { SAMPLE_WORD } from './sampleSketch'
 import { SettingsDialog } from './SettingsDialog'
-import { TEXT_SIZE_PART_ID } from './TextSizePart'
 import { DEFAULTS_ARE_BACK, DRAWINGS_OWN_LOOK, RESET } from './words'
 import { DEFAULT_WALLS } from './zoneWallChoice'
 import { chooseZoneWalls, zoneWalls } from './zoneWallChoices'
@@ -75,9 +74,9 @@ afterEach(() => {
 })
 
 describe('the part "Text size on lines in this drawing" of Settings', () => {
-  it('is the part after "Interface text size" on "Look", and the sentence about what the Design tab holds still ends the tab', () => {
+  it('is the first of the two text sizes of a drawing on "Look", with the drawing look the last part under them, and the sentence about what the Design tab holds still ends the tab', () => {
     const parts = [...look().querySelectorAll<HTMLElement>('[data-settings-part]')].map((one) => one.dataset.settingsPart)
-    expect(parts.slice(0, 2)).toEqual([TEXT_SIZE_PART_ID, LINE_TEXT_SIZE_PART_ID])
+    expect(parts.slice(-3)).toEqual([LINE_TEXT_SIZE_PART_ID, 'shapeTextSize', 'drawingLook'])
     expect(look().lastElementChild?.textContent).toBe(DRAWINGS_OWN_LOOK)
   })
 

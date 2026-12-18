@@ -243,7 +243,7 @@ describe('the picture of the walls', () => {
     aFramePasses()
     expect(paintings()).toBe(3)
 
-    press(tab('Mouse'))
+    press(tab('General'))
     aFramePasses()
     aFramePasses()
     expect(paintings()).toBe(3)

@@ -10,7 +10,7 @@ import type { PageTold } from './sankey'
 import { shapesOf } from './shapes'
 import type { Shape } from './shapes'
 import { styleOf } from './style'
-import { arrow, box, bytesOf, cell, drawn, geometry, wrapped } from './testing/file'
+import { arrow, box, bytesOf, cell, drawn, geometry, mermaidPicture } from './testing/file'
 
 interface Page {
   connectors: Connectors
@@ -232,6 +232,26 @@ describe('a draw.io page that is no Sankey', () => {
     expect(told(drawn(intake, sorting, arrow('e1', 'a', 'b', ribbon(30)), ...unsaid))).toEqual(NO)
   })
 
+  it('says no of a flowchart whose arrows were thickened to 5 and 6 and keep their heads, though as much comes into a box as goes out', () => {
+    const [intake, sorting, packing, returns] = FOUR
+    const thickened = drawn(intake, sorting, packing, returns, arrow('e1', 'a', 'b', 'strokeWidth=5'), arrow('e2', 'b', 'c', 'strokeWidth=5'), arrow('e3', 'c', 'd', 'strokeWidth=6'))
+    expect(told(thickened)).toEqual(NO)
+  })
+
+  it('says no where fewer than half of the bands have no head at either end, and tells the bands where just half have none', () => {
+    const [intake, sorting, packing, returns] = FOUR
+    const headed = 'strokeWidth=6'
+    const four = (...styles: string[]): string => drawn(intake, sorting, packing, returns, arrow('e1', 'a', 'b', styles[0]), arrow('e2', 'b', 'c', styles[1]), arrow('e3', 'b', 'd', styles[2]), arrow('e4', 'c', 'd', styles[3]))
+    expect(told(four(wide(12), headed, headed, headed))).toEqual(NO)
+    expect(told(four(wide(12), wide(8), headed, headed)).sankey).toBe('bands')
+  })
+
+  it('takes a head at the start of a band for a head as one at its end', () => {
+    const [intake, sorting, packing] = FOUR
+    const backwards = 'strokeWidth=9;startArrow=classic;endArrow=none'
+    expect(told(drawn(intake, sorting, packing, arrow('e1', 'a', 'b', backwards), arrow('e2', 'b', 'c', backwards), arrow('e3', 'a', 'c', wide(30))))).toEqual(NO)
+  })
+
   it('says no of a page with no connector, and of nothing at all', () => {
     expect(told(drawn(...FOUR))).toEqual(NO)
     expect(sankeyOf({ joined: [], free: [] }, [], [])).toEqual(NO)
@@ -241,18 +261,9 @@ describe('a draw.io page that is no Sankey', () => {
 /** The Mermaid text of a Sankey as draw.io keeps it: settings first, then the word, then the rows. */
 const CIDER = '---\nconfig:\n  sankey:\n    showValues: false\n---\nsankey\n\nOrchard,Press,120\nPress,Cider,84\nPress,Pulp,36\n'
 
-/** A text as the value of an attribute. */
-const written = (text: string): string => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\n/g, '&#10;')
-
 describe('a draw.io page that is a Sankey by the Mermaid text of a table', () => {
   /** One picture, which draw.io drew of the text that the same cell carries. */
-  const picture = drawn(
-    wrapped(
-      'UserObject',
-      `label="" mermaidData="${written(JSON.stringify({ data: CIDER }))}" id="m"`,
-      cell('style="shape=image;image=data:image/svg+xml,PHN2Zy8+" vertex="1" parent="1"', geometry(0, 0, 600, 400)),
-    ),
-  )
+  const picture = drawn(mermaidPicture('m', JSON.stringify({ data: CIDER })))
 
   it('answers with the text where a cell carries one that begins with the word after its settings, and no where the page has none', () => {
     expect(told(picture, [CIDER])).toEqual({ sankey: 'table', text: CIDER })

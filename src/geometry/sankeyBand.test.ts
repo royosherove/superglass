@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { SANKEY_LIMITS } from '../model/sankey'
 import type { Vec3 } from '../model/types'
-import { bandBetween, bandBowHeld, bandMiddle, bandOutline, bandPieces, bandPoint } from './sankeyBand'
+import { THIN_ROOM, bandBetween, bandBowHeld, bandMiddle, bandOutline, bandPieces, bandPoint, thinBandBow } from './sankeyBand'
 import type { Band, BandMiddle } from './sankeyBand'
 
 /** A point in space by its place along the flow, its place across it and its height. */
@@ -710,6 +710,40 @@ describe('a bent band', () => {
     expect(bandBowHeld(at(40, 100), at(340, 260), 0, -FAR)).toBe(-SANKEY_LIMITS.frameMost)
     expect(everyNumber([...edge(band, -1, 200), ...edge(band, 1, 200)])).toBe(true)
     expect(Number.isFinite(band.middle.length)).toBe(true)
+  })
+
+  it('a bend smaller than a hundredth is none: the band is the straight one to the last bit, measured once', () => {
+    const [from, to] = [at(40, 100), at(340, 260)]
+    const least = SANKEY_LIMITS.bowLeast
+    const straight = bandBetween(from, to, 30)
+    for (const bow of [Number.MIN_VALUE, -Number.MIN_VALUE, 1e-9, least / 2, -least / 2]) {
+      const band = bandBetween(from, to, 30, bow)
+      expect(band.bow).toBe(0)
+      expect(answersOf(band)).toEqual(answersOf(straight))
+      expect(bandMiddle(from, to, bow).pointAt(0.5)).toEqual(straight.middle.pointAt(0.5))
+      expect(bandBowHeld(from, to, 30, bow)).toBe(0)
+    }
+    expect(measuresOf(() => bandBetween(from, to, 30, least / 2))).toBe(measuresOf(() => bandBetween(from, to, 30)))
+    expect([bandBetween(from, to, 30, least).bow, bandBetween(from, to, 30, -least).bow]).toEqual([least, -least])
+  })
+
+  it('where the largest bend that keeps the width is smaller than a hundredth, asking answers nought', () => {
+    const [from, to] = [at(0, 0), at(140, 240)]
+    const hair = (2 / bandMiddle(from, to).turn) * (1 - 1e-7)
+    expect(bandBetween(from, to, hair).simple).toBe(false)
+    expect(bandBetween(from, to, hair, 5).bow).toBe(0)
+    expect([bandBowHeld(from, to, hair, 5), bandBowHeld(from, to, hair, -5)]).toEqual([0, 0])
+  })
+
+  it('a band drawn as a line takes a bend where a band as wide as the line with its outline keeps its width with it, else none', () => {
+    const [from, to] = [at(40, 100), at(340, 260)]
+    const most = bandBowHeld(from, to, THIN_ROOM, FAR)
+    expect(most).toBeGreaterThan(1)
+    expect([most, -most, most * 1.001, -most * 1.001, NaN, 0.005].map((bow) => thinBandBow(from, to, bow))).toEqual([most, -most, 0, 0, 0, 0])
+    expect(thinBandBow(from, to)).toBe(0)
+    expect(bandBetween(from, to, THIN_ROOM / 7, most).bow).toBe(most)
+    expect(measuresOf(() => thinBandBow(from, to, 0.005))).toBe(0)
+    expect(measuresOf(() => thinBandBow(from, to, most))).toBe(measuresOf(() => bandBetween(from, to, 30)))
   })
 
   it('is measured once when it is made, as a straight band is; the largest bend is looked for only where it is asked', () => {

@@ -166,13 +166,13 @@ describe('the part "Agent\'s style guide" of Settings', () => {
     expect(set).toHaveBeenCalledTimes(1)
   })
 
-  it('says nothing of the dialog\'s "Reset to defaults" under a person\'s text: its tab has no such button, and the reset of the tab "Mouse" leaves the text alone', async () => {
+  it('says nothing of the dialog\'s "Reset to defaults" under a person\'s text: its tab has no such button, and the reset of the tab "General" leaves the text alone', async () => {
     server = MINE
     await draw()
     expect(said().join(' ')).not.toContain(RESET)
     expect(button(RESET)).toBeUndefined()
     act(() => void chooseGesture('pan', 'modDrag'))
-    show('Mouse')
+    show('General')
     expect(greyed(RESET)).toBe(false)
     act(() => button(RESET).click())
     await settle()

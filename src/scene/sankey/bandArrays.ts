@@ -33,6 +33,10 @@ import { barHue } from './barHue'
  * A BAR THAT STANDS BY HAND, or is as high as a hand set it, moves the bands of no other bar: the line of its
  * column stays where the layout lays it. Its own bands fall between the faces of their own two bars (`fallsOf`),
  * so they leave the one surface of their gap.
+ *
+ * A BAND WHOSE CONNECTOR SAYS A BEND is drawn bent where it keeps its width with that bend, else straight: the
+ * line of the band says which (../../geometry/sankeyBand.ts), measured once, and no larger or smaller bend is
+ * looked for. Its points, its cuts at the columns it passes and its height on a staircase are those of that line.
  */
 
 /** The room of one band: its pieces, its points (two for each cut across it) and its corners (two triangles a piece). */
@@ -59,6 +63,8 @@ export interface BandDrawn {
   ends?: { from: Vec3; to: Vec3 }
   /** How wide the layout makes it. */
   width: number
+  /** The bend that its connector says, across the flow; none where it says none. */
+  bow?: number
   /** The colour of each of its ends, before the strength of its style thins it: that of the bar it leaves and that of the bar it reaches. Between them it turns evenly along its way. */
   colour: { from: Color; to: Color }
   /** Where it steps down, from the first column it touches toward the last: one fall for each gap it crosses. None where its two ends stand at one height or in one column. */
@@ -126,6 +132,7 @@ export function bandsDrawn(doc: ArchDocument, id: ID): readonly BandDrawn[] {
   const bands = laid.bands.map((band): BandDrawn => {
     const place = layout.bands.get(band.id)
     const drawn: BandDrawn = { id: band.id, width: place?.width ?? 0, colour: { from: colours.get(band.source.nodeId) ?? canvas, to: colours.get(band.target.nodeId) ?? canvas } }
+    if (band.bow !== undefined) drawn.bow = band.bow
     const from = heights.get(band.source.nodeId)
     const to = heights.get(band.target.nodeId)
     if (place && typeof from === 'number' && typeof to === 'number') {
@@ -262,7 +269,7 @@ function steppedGaps(laid: SankeyLaid, bands: readonly BandDrawn[]): GapDrawn[] 
       rooms[Math.min(first, rooms.length - 1)].push(drawn)
       return
     }
-    const middle = drawn.ends && bandMiddle(drawn.ends.from, drawn.ends.to)
+    const middle = drawn.ends && bandBetween(drawn.ends.from, drawn.ends.to, drawn.width, drawn.bow).middle
     /** The share of the band's way at the middle of each column it touches, from its first column to its last. */
     const cuts = Array.from({ length: last - first + 1 }, (_, step) => (step === 0 ? (forward ? 0 : 1) : step === last - first ? (forward ? 1 : 0) : middle ? shareAt(middle, along[first + step]) : 0))
     for (let gap = first; gap < last; gap++) {
@@ -291,7 +298,7 @@ const WHOLE = { from: 0, to: 1 } as const
 /** The room of a band as it is laid: its cuts even over the part of the band that the room holds, the cuts past its last piece at its end. None for a band that is not seen or is drawn as a line. */
 function roomLaid(band: BandDrawn): RoomLaid | null {
   if (!band.ends || drawnThin(band)) return null
-  const whole = bandBetween(band.ends.from, band.ends.to, band.width)
+  const whole = bandBetween(band.ends.from, band.ends.to, band.width, band.bow)
   const { from, to } = band.part ?? WHOLE
   const pieces = bandPieces(whole.middle.length * (to - from))
   return { whole, shares: Array.from({ length: BAND_ROOM.pieces + 1 }, (_, cut) => from + ((to - from) * Math.min(cut, pieces)) / pieces) }
@@ -375,7 +382,7 @@ export function bandArrays(bands: readonly BandDrawn[], held?: BandArrays, origi
     : { bands: bands.length, points: new Float32Array(bands.length * NUMBERS), colours: new Float32Array(bands.length * COLOURS), corners: new Uint32Array(bands.length * BAND_ROOM.corners), said: [], order: [], strong: bands.map(() => 1) }
   const written: BandsWritten = { arrays, rooms: kept ? 0 : bands.length, points: !kept, colours: !kept, corners: !kept }
   bands.forEach((band, room) => {
-    const says = JSON.stringify([band.ends, band.width, band.colour, band.falls, band.part, origin])
+    const says = JSON.stringify([band.ends, band.width, band.colour, band.falls, band.part, origin, band.bow])
     if (arrays.said[room] === says) return
     arrays.said[room] = says
     const laid = roomLaid(band)

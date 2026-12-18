@@ -561,7 +561,10 @@ never written.
   Azure or Google Cloud service, or its general shape of that name. Pictures and links are not read. Of the other data of a shape or a connector, only the values that
   its label names between percent signs are read, as words of that label or, for a layer, of its name: its own,
   or those of a shape, a layer or the root cell of the page that it stands in and that the file writes
-  before it. The message that follows says what was
+  before it. One more value is read: the Mermaid text that draw.io keeps with a picture that it drew from
+  such a text. It is read as data, only when it is no longer than what is read of a label, and it is used only
+  when it is a Sankey: the page then opens as that Sankey, made from the rows of the text within the bounds of a
+  Mermaid Sankey file, and nothing else on the page is drawn. The message that follows says what was
   left out and which pages were not opened.
 - **The bounds.** A file of more than 32 MB is not opened. A page that would bring the pages of a file together
   to more than 1,000 shapes or 1,000 connectors is not opened, and the other pages are. A page saved in draw.io's

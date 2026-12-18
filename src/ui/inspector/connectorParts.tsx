@@ -7,6 +7,7 @@ import { SECTION } from '../explain/words'
 import { hasSheet } from '../sankeySheet/rows'
 import { BandAmounts } from '../sankeySheet/SankeySheet'
 import { AMOUNTS } from '../sankeySheet/words'
+import { allBands } from './bands'
 import { DecisionsBody, Ends, ExplainBody, Flow, LineLabel, LineLook, RunBody } from './connectorBodies'
 import type { ConnectorBodyProps } from './connectorBodies'
 import { drawnBy, PART_TITLE } from './partNames'
@@ -79,7 +80,8 @@ export const CONNECTOR_PARTS: readonly ConnectorPart[] = [
     Body: DecisionsBody,
   },
   { id: CONNECTOR_PART.run, title: PART_TITLE.run, shows: inFactory, Body: RunBody },
-  { id: CONNECTOR_PART.label, title: PART_TITLE.colours, shows: alone, Body: LineLabel },
+  // A band of a Sankey draws no text: its name and its amount stand beside its bars.
+  { id: CONNECTOR_PART.label, title: PART_TITLE.colours, shows: (selection, doc) => alone(selection) && !allBands(doc, selection.edges), Body: LineLabel },
   { id: CONNECTOR_PART.line, title: PART_TITLE.colours, shows: alone, Body: LineLook },
   { id: CONNECTOR_PART.ends, title: ENDS_TITLE, shows: alone, Body: Ends },
   // AI factory has no trace of the data flow, as Basic has none of a run.

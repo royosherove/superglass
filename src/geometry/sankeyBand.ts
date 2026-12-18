@@ -26,7 +26,7 @@ import type { Vec2, Vec3 } from '../model/types'
  * A BEND pulls the middle of the line across the flow by so many units, toward +z above nought. Both ends stay
  * on their slots, the line still leaves and lands level, and every place of it keeps its place along the flow
  * and its height. A band takes a bend as it is set or not at all: with a bend that would make an edge fold it
- * is the straight band. So a bent band always has its true width.
+ * is the straight band. So a bent band always has its true width. A bend smaller than the least is none.
  */
 
 /** How many pieces the mesh of a band has along its way: one for every so many units of its length, between the fewest (a short band is still a smooth S) and the most. */
@@ -38,7 +38,8 @@ const STEPS = MESH.most * 2
 /** How many times a stretch is cut smaller while a place in it is looked for (the tightest turn by a third, the largest bend by half): after them it is told to the last digits. */
 const ROUNDS = 40
 
-/** The farthest a bend goes, each way: as far as the longest frame reaches. */
+/** The least bend that is one, and the farthest a bend goes, each way: as far as the longest frame reaches. */
+const LEAST = SANKEY_LIMITS.bowLeast
 const FARTHEST = SANKEY_LIMITS.frameMost
 
 /** The middle line of a band. A share is a part of its way from 0 (the start) to 1 (the end); past them it is the nearer of the two. */
@@ -96,8 +97,8 @@ const humpBend = (u: number): number => 32 * (1 - 6 * u + 6 * u * u)
 /** `value` and `more` together; `value` itself, to the last bit, where there is nothing to add. */
 const plus = (value: number, more: number): number => (more === 0 ? value : value + more)
 
-/** A bend as a line takes it: nought where it is no number, and no farther than the farthest. */
-const bendOf = (bow: number): number => (Number.isFinite(bow) ? Math.max(-FARTHEST, Math.min(FARTHEST, bow)) : 0)
+/** A bend as a line takes it: nought where it is no number or smaller than the least, and no farther than the farthest. */
+const bendOf = (bow: number): number => (Number.isFinite(bow) && Math.abs(bow) >= LEAST ? Math.max(-FARTHEST, Math.min(FARTHEST, bow)) : 0)
 
 /** A width as a band takes it: nought where it is no number above nought. */
 const widthOf = (width: number): number => (Number.isFinite(width) && width > 0 ? width : 0)
@@ -219,11 +220,23 @@ export function bandBetween(from: Vec3, to: Vec3, width: number, bow = 0): Band 
   return { middle, width: wide, bow: 0, simple: folds(middle, wide) }
 }
 
+/** How much room across a band that is drawn as a line takes: the line with the outline of a picked band beside it. */
+export const THIN_ROOM = SANKEY_PICTURE.thinBand + SANKEY_PICTURE.pickedOutline * 3
+
+/**
+ * The bend that a band drawn as a line takes of the one it is given: the bend itself where a band as wide as
+ * the room of the line keeps its true width with it, else nought. So the line, the outline beside it and its
+ * route are bent together or not at all.
+ */
+export function thinBandBow(from: Vec3, to: Vec3, bow = 0): number {
+  return bendOf(bow) === 0 ? 0 : bandBetween(from, to, THIN_ROOM, bow).bow
+}
+
 /**
  * The bend that a band takes of the one asked for: the bend itself where the band keeps its true width with it,
  * else the largest toward it that does, found by halving. Nought where the straight band is drawn the simple
- * way, and where the bend asked for is no number. Each halving measures a line: this is for a hand that pulls a
- * band and for an operation that sets a bend, not for drawing.
+ * way, where the bend asked for is no number, and where the largest is smaller than the least bend. Each halving
+ * measures a line: this is for a hand that pulls a band and for an operation that sets a bend, not for drawing.
  */
 export function bandBowHeld(from: Vec3, to: Vec3, width: number, asked: number): number {
   const wide = widthOf(width)
@@ -238,7 +251,7 @@ export function bandBowHeld(from: Vec3, to: Vec3, width: number, asked: number):
     if (keeps(half)) held = half
     else past = half
   }
-  return held
+  return bendOf(held)
 }
 
 /** How many pieces the mesh of a band of this length has. */

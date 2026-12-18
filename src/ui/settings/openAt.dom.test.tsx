@@ -73,11 +73,11 @@ describe('Settings opened at a part', () => {
     expect(document.activeElement?.textContent).toBe(LOOK)
   })
 
-  it('opens on its first part again once it has closed', () => {
+  it('opens on the first part of its first tab again once it has closed', () => {
     act(() => openSettingsAt(ZONE_WALLS_PART))
     act(() => useUI.getState().openDialog(null))
     act(() => useUI.getState().openDialog('settings'))
-    expect(partWithTheKeyboard()).toBe(SETTINGS_PARTS[0].title)
+    expect(partWithTheKeyboard()).toBe(SETTINGS_PARTS.find((part) => part.id === SETTINGS_TABS[0].parts[0])?.title)
   })
 })
 

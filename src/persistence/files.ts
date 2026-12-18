@@ -355,7 +355,7 @@ async function showDrawio(file: File): Promise<boolean | null> {
       notify(readerNotLoaded(file.name), 'error')
       return false
     }
-    const { convertingSays, leftOutInAll, openedSays, readDrawio, refusedSays, tooLargeFor } = reader
+    const { convertingSays, leftOutInAll, openedSays, readDrawio, refusedSays, sankeysAmong, tooLargeFor } = reader
     // Asked before the file is read: of a larger one no byte more is read, and the bar goes with no report.
     const tooLarge = tooLargeFor(file.size)
     if (tooLarge) {
@@ -370,8 +370,9 @@ async function showDrawio(file: File): Promise<boolean | null> {
       showMade(
         pages.map((page) => parseDocument(page.doc).doc),
         (opened) => {
-          const leftOut = leftOutInAll(pages.slice(0, opened))
-          return { message: openedSays(file.name, { inFile, opened, notOpened }, leftOut), tone: leftOut.length === 0 && opened === inFile ? 'success' : 'info' }
+          const shown = pages.slice(0, opened)
+          const leftOut = leftOutInAll(shown)
+          return { message: openedSays(file.name, { inFile, opened, notOpened, asSankey: sankeysAmong(shown) }, leftOut), tone: leftOut.length === 0 && opened === inFile ? 'success' : 'info' }
         },
       )
       opened = true

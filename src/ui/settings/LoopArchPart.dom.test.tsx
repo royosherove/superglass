@@ -54,10 +54,10 @@ afterEach(() => {
 })
 
 describe('the part "In 3D, the arch of a loop is" of Settings', () => {
-  it('is the last part of "Look", after "In 3D, a layer sheet fits", and the sentence about what the Design tab holds still ends the tab', () => {
+  it('is the last part behind the heading "In the 3D view" of "Look", after "In 3D, a layer sheet fits" and before the text sizes of a drawing, and the sentence about what the Design tab holds still ends the tab', () => {
     const parts = [...look().querySelectorAll('[data-settings-part]')]
-    expect(parts.slice(-2).map((one) => one.getAttribute('data-settings-part'))).toEqual(['sheetFit', 'loopArch'])
-    expect(part().closest('[role="tabpanel"] > *')?.nextElementSibling).toBe(look().lastElementChild)
+    expect(parts.slice(4, 7).map((one) => one.getAttribute('data-settings-part'))).toEqual(['sheetFit', 'loopArch', 'lineTextSize'])
+    expect(part().closest('[role="tabpanel"] > *')?.lastElementChild?.lastElementChild).toBe(part())
     expect(look().lastElementChild?.textContent).toBe(DRAWINGS_OWN_LOOK)
   })
 

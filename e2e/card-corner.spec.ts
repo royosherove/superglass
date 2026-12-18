@@ -148,7 +148,7 @@ async function standsBesideThePointer(page: Page, find = shapeOnPage): Promise<v
 async function chooseBesideTheShape(page: Page): Promise<void> {
   await page.keyboard.press('ControlOrMeta+Comma')
   await expect(dialog(page)).toBeVisible()
-  await toSettingsTab(page, 'Mouse')
+  await toSettingsTab(page, 'General')
   const row = dialog(page).locator('.k-field', { hasText: 'A shape’s card appears' }).locator('.k-select')
   const tabTo = async (stop: Locator): Promise<void> => {
     const there = (): Promise<boolean> => stop.evaluate((el) => el === document.activeElement || el.contains(document.activeElement))
@@ -195,7 +195,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await standsBesideThePointer(page)
       await page.mouse.move(first.x - 40, first.y - 60)
       await page.keyboard.press('ControlOrMeta+Comma')
-      await toSettingsTab(page, 'Mouse')
+      await toSettingsTab(page, 'General')
       await expect(dialog(page).locator('.k-field', { hasText: 'A shape’s card appears' }).locator('.k-select')).toContainText('Beside the shape')
       expect(errors).toEqual([])
     })

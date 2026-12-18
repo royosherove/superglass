@@ -3,14 +3,16 @@ import type { FactoryGraph } from '../factory/engine'
 import { stationAt } from '../factory/engine/toldSteps'
 import { hopsInWords, shapeName } from '../factory/story/captions'
 import { insertSteps, removeSteps } from '../factory/story/path'
+import { idSaid } from '../factory/advice/askedCall'
 import { nameNow } from '../factory/words/callWaits'
 import { lookWritten } from '../model/shapeDiffers'
 import { STEP_REF_LISTS, type StepRefList } from '../model/stepFields'
 import type { ArchDocument, ID, Scenario, ScenarioStep, WhatIf } from '../model/types'
 import { FACTORY_LIMITS } from '../model/validate'
 import { describeScenario, leftBy } from './factoryText'
-import { didYouMean, insideCurlyMarks, isRecord, LONGEST_SHOWN, show, showLines } from './fields'
+import { didYouMean, insideCurlyMarks, isRecord, LONGEST_SHOWN, MOST_IDS_SHOWN, show, showLines, showSome } from './fields'
 import type { Fail, Fields } from './fields'
+import { statesOfLooks } from './lookStates'
 
 /**
  * ONE step of a story added, changed, moved or removed, and ONE what-if taken away, the scenario's others left
@@ -325,6 +327,12 @@ function looksOfStepWentSaid(was: ScenarioStep, now: ScenarioStep): string {
   return ` ${looksCounted(went)} that the step held went: "looks" gives the looks of a step whole, so to keep one that the step holds, send it again with the others.`
 }
 
+/** For the answer of an operation that laid the looks of a step: the state that they give each shape, by the id of the shape. Nothing where they give none. */
+function statesGivenSaid(step: ScenarioStep): string {
+  const given = statesOfLooks(step.looks).flatMap(({ ref, state }) => (state === undefined ? [] : [`${idSaid(ref.node)}${ref.diagram === undefined ? '' : ` in ${idSaid(ref.diagram)}`} the state ${quoted(state)}`]))
+  return given.length > 0 ? ` Its looks give ${showSome(given, (one) => one, MOST_IDS_SHOWN)}.` : ''
+}
+
 const wrote = (fields: Record<string, unknown>, key: string): boolean => Object.hasOwn(fields, key) && fields[key] !== undefined
 
 /**
@@ -371,7 +379,7 @@ function changedWords(was: ScenarioStep, now: ScenarioStep, fields: Record<strin
   if (given.has('id') && was.id !== now.id) parts.push(`was ${was.id} before`)
   const kept = keptWords(was, now).filter(([key]) => !given.has(key)).map(([, words]) => words)
   const said = sentence(parts.length > 0 ? `${called(place)} ${listed(parts)}.` : `${called(place)} is as it was: the fields given change nothing of it.`)
-  return `${kept.length > 0 ? `${said} Its ${listed(kept)} are unchanged.` : said}${given.has('looks') ? looksOfStepWentSaid(was, now) : ''}`
+  return `${kept.length > 0 ? `${said} Its ${listed(kept)} are unchanged.` : said}${given.has('looks') ? `${statesGivenSaid(now)}${looksOfStepWentSaid(was, now)}` : ''}`
 }
 
 /** The next free id of the form st<number>: one past the highest the story has. */
@@ -526,7 +534,7 @@ function changedAndMovedWords({ was, now, from, to }: Changed, { fields, after }
 function addedWords(graph: FactoryGraph, steps: readonly ScenarioStep[], place: Place): string {
   const before = place.number > 1 ? steps[place.number - 2] : undefined
   const where = before ? `after ${before.say.trim() ? quoted(before.say) : `step ${place.number - 1} (${before.id})`}` : steps.length === 1 ? 'as the first step' : 'first'
-  return `Step ${place.number} of ${steps.length} (${place.id}${rowWords(place)}) added ${where}: ${stepWords(graph, steps[place.number - 1])}.`
+  return `Step ${place.number} of ${steps.length} (${place.id}${rowWords(place)}) added ${where}: ${stepWords(graph, steps[place.number - 1])}.${statesGivenSaid(steps[place.number - 1])}`
 }
 
 /** The ids of all steps in order, which is how an agent learns them, and what a row is where one step has none of its own. */

@@ -246,7 +246,7 @@ test('the picture of the walls in Settings rests while it is not seen: nothing i
 
   await page.keyboard.press('Enter')
   await expect.poll(rests).toBe(false)
-  await toSettingsTab(page, 'Mouse')
+  await toSettingsTab(page, 'General')
   await expect(picture).toBeHidden()
   await expect.poll(rests).toBe(true)
 })

@@ -52,9 +52,9 @@ afterEach(() => {
 })
 
 describe('the part "Layer names when sheets are hidden" of Settings', () => {
-  it('is the last part of "Look" but two, before what a layer sheet fits and the arch of a loop, and the sentence about what the Design tab holds still ends the tab', () => {
+  it('is the fourth part of "Look", after the flags and before what a layer sheet fits and the arch of a loop, and the sentence about what the Design tab holds still ends the tab', () => {
     const parts = [...look().querySelectorAll('[data-settings-part]')]
-    expect(parts[parts.length - 3]).toBe(part())
+    expect(parts.slice(2, 4).map((one) => one.getAttribute('data-settings-part'))).toEqual(['startEnd', part().getAttribute('data-settings-part')])
     expect(look().lastElementChild?.textContent).toBe(DRAWINGS_OWN_LOOK)
   })
 

@@ -405,12 +405,15 @@ describe('the bend of a band', () => {
   const FARTHEST = SANKEY_LIMITS.frameMost
 
   it('reaches as far as the longest frame, each way', () => {
-    expect([FARTHEST, -FARTHEST, 40, -0.5, Number.MIN_VALUE].map(isBandBow)).toEqual([true, true, true, true, true])
+    expect([FARTHEST, -FARTHEST, 40, -0.5, SANKEY_LIMITS.bowLeast, -SANKEY_LIMITS.bowLeast].map(isBandBow)).toEqual([true, true, true, true, true, true])
   })
 
   it.each<[string, unknown]>([
     ['nought', 0],
     ['nought below nought', -0],
+    ['a number nearer nought than a hundredth', 0.0099],
+    ['such a number below nought', -0.0099],
+    ['the least number above nought', Number.MIN_VALUE],
     ['a number past the bound', FARTHEST + 0.01],
     ['a number past the bound the other way', -FARTHEST - 0.01],
     ['no number', Number.NaN],

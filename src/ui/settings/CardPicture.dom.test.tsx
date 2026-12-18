@@ -290,7 +290,7 @@ describe('the picture of the card of a shape, behind the heading "Card of a shap
     press(tab('Look'))
     framesPass(20)
     expect(paintings).toHaveLength(resting + 1)
-    press(tab('Mouse'))
+    press(tab('General'))
     framesPass(0)
     expect([paintings.length, framesAsked()]).toEqual([resting + 2, 0])
   })

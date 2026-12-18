@@ -1,19 +1,48 @@
 /*
- * The sheet of the amounts of a bar or a band of a Sankey, in the dialog of the options: a row a band. A line
- * has one height, so the room of the lines of a long sheet that are not mounted is that height times their count.
+ * The sheet of the amounts of a Sankey, in the dialog of the options: a row a band. A line has one height,
+ * which the rows of a long sheet reckon with (src/ui/kit/sheetRows.css).
  */
 .sankey-sheet {
-  --sankey-sheet-line: calc(var(--control-h-sm) + var(--sp-1));
+  --sheet-rows-line: calc(var(--control-h-sm) + var(--sp-1));
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
   min-width: 0;
 }
 
-/* A long sheet scrolls in a box of twelve lines under its column heads; the sums stay in sight under the box. */
-.sankey-sheet__box--long {
-  max-height: calc(var(--sankey-sheet-line) * 13);
-  overflow-y: auto;
+/* Over the rows: the switch at the left, the unit at the right; in a narrow window each takes a line of its own. */
+.sankey-sheet__over {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.sankey-sheet__find {
+  flex: 1 1 8em;
+  max-width: 14em;
+}
+
+.sankey-sheet__unit {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Twelve characters and the room of a wide letter. */
+.sankey-sheet__unit-field {
+  width: 9em;
+}
+
+.sankey-sheet__unit-refusal {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-sm);
+  text-align: right;
 }
 
 .sankey-sheet__rows {
@@ -34,7 +63,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  height: var(--sankey-sheet-line);
+  height: var(--sheet-rows-line);
   background: var(--bg-panel);
   color: var(--text-muted);
   font-size: var(--text-sm);
@@ -42,7 +71,7 @@
 }
 
 .sankey-sheet__line {
-  height: var(--sankey-sheet-line);
+  height: var(--sheet-rows-line);
 }
 
 /* The names take the room that is left: an amount stands beside its share, each under its head. */
@@ -91,11 +120,20 @@
   text-align: right;
 }
 
-.sankey-sheet__rows .sankey-sheet__room td {
-  height: calc(var(--sankey-sheet-line) * var(--sankey-sheet-lines));
-  padding: 0;
+/* The head of a group of the whole Sankey: the bar, and at the right what it sends on. */
+.sankey-sheet__rows .sankey-sheet__bar {
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
+.sankey-sheet__rows .sankey-sheet__sends {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sankey-sheet__showing,
 .sankey-sheet__sums {
   margin: 0;
 }

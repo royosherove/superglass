@@ -7,8 +7,9 @@ import { hundredth, sameSankeyTables, sankeyLaid, sankeysForgotten, sankeysLaid,
  * edit changes an amount, removes a band or moves a bar, and this one step, the last of every edit, writes
  * what the layout then says (./sankeyLaid.ts) into the bars, the bands and the records.
  *
- * A bar stands by hand only where a hand put it: a drag that is held and the arrow keys say so (`byHand`), and
- * one function here (`leftByHand`) then works what the record says of the bar. Every other edit that moves a
+ * A bar stands by hand only where a hand put it: a drag that is held, the arrow keys and a row of its options
+ * say so (`byHand`), and one function here (`leftByHand`) then works what the record says of the bar: where it
+ * stands, and how tall. Every other edit that moves a
  * bar leaves the record as it is, and the bar is laid again.
  *
  * It costs nothing where it has nothing to do. A diagram without Sankeys is not read, and neither is one whose
@@ -20,6 +21,9 @@ import { hundredth, sameSankeyTables, sankeyLaid, sankeysForgotten, sankeysLaid,
 type Diagram = Pick<DiagramContent, 'nodes' | 'edges' | 'sankeys'>
 
 const differs = (one: Vec2, other: Vec2): boolean => one.x !== other.x || one.z !== other.z
+
+/** Whether a shape stands elsewhere than it stood, or taller or less tall: the two things that a hand sets of a bar. */
+const setAnew = (stood: NodeItem, now: NodeItem): boolean => differs(stood.position, now.position) || stood.size.height !== now.size.height
 
 function barDiffers(bar: NodeItem, { position, size, rotation, lift }: BarSettled): boolean {
   return differs(bar.position, position) || bar.size.width !== size.width || bar.size.depth !== size.depth || bar.size.height !== size.height || bar.rotation !== rotation || bar.lift !== lift
@@ -150,7 +154,7 @@ function pastANeighbour({ layout, hand }: SankeyLaid, bar: ID, z: number): boole
 
 /** What a hand that moved bars of one Sankey leaves of it. */
 interface LeftByHand {
-  /** The bars that the hand moved. */
+  /** The bars that the hand set anew: moved, or made taller or less tall. */
   bars: readonly ID[]
   /** The record as the hand leaves it; null where a bar cannot be kept where it was put. */
   record: Sankey | null
@@ -170,8 +174,11 @@ interface LeftByHand {
  * - A bar put within reach of its laid place is laid again: the record no longer says it along or across.
  * - Every other bar that moved stands where it was put: the record says how far that is from its laid place.
  *
- * A height by hand stays as it is said. Undefined where no bar moved and where the drawing under the hand no
- * longer holds the Sankey or one of its bars. With `byHand` only those shapes count as moved by the hand: a
+ * - A bar that the hand made taller or less tall stands that tall: the record says the height. A bar that it
+ *   did not move stays along and across as the record said it; one that it moved keeps the height that was said.
+ *
+ * Undefined where the hand set no bar anew and where the drawing under the hand no longer holds the Sankey or
+ * one of its bars. With `byHand` only those shapes count as moved by the hand: a
  * bar that stands elsewhere and is none of them is left to the layout.
  */
 function leftByHand(start: Diagram, held: Diagram, laid: SankeyLaid, reach: Reach, byHand?: ReadonlySet<ID>): LeftByHand | undefined {
@@ -181,19 +188,27 @@ function leftByHand(start: Diagram, held: Diagram, laid: SankeyLaid, reach: Reac
     if (!Object.hasOwn(held.nodes, id)) return undefined
     bars.push(held.nodes[id])
   }
-  const moved = bars.filter((bar) => byHand?.has(bar.id) !== false && differs(bar.position, start.nodes[bar.id].position))
-  if (moved.length === 0) return undefined
-  const ids = moved.map((bar) => bar.id)
+  const inHand = bars.filter((bar) => byHand?.has(bar.id) !== false && setAnew(start.nodes[bar.id], bar))
+  if (inHand.length === 0) return undefined
+  const ids = inHand.map((bar) => bar.id)
+  const moved = new Set(inHand.filter((bar) => differs(bar.position, start.nodes[bar.id].position)))
   const step = oneStep(start, bars)
   if (step) return { bars: ids, record: carriedBy(sankey, step) ?? null, carried: true }
 
   const hands = new Map(Object.entries(sankey.hand ?? {}))
-  for (const { id, position } of moved) {
+  /** How far a bar that the hand moved stands from its laid place; nothing where it is laid again. */
+  const awayFromLaid = ({ id, position }: NodeItem): Partial<Vec2> => {
     const from = laidAt(laid, id)
     const by = { x: hundredth(position.x - from.x), z: hundredth(position.z - from.z) }
-    const changesPlaces = moved.length === 1 && Math.abs(by.x) <= reach.lane && pastANeighbour(laid, id, position.z - sankey.at.z)
+    const changesPlaces = moved.size === 1 && Math.abs(by.x) <= reach.lane && pastANeighbour(laid, id, position.z - sankey.at.z)
     const isLaid = changesPlaces || (Math.abs(by.x) <= reach.laid && Math.abs(by.z) <= reach.laid)
-    const says = sankeyHandOf({ ...(!isLaid && by), height: hands.get(id)?.height })
+    return isLaid ? {} : by
+  }
+  for (const bar of inHand) {
+    const { id, size } = bar
+    const said = hands.get(id)
+    const { x, z } = moved.has(bar) ? awayFromLaid(bar) : (said ?? {})
+    const says = sankeyHandOf({ x, z, height: size.height !== start.nodes[id].size.height ? hundredth(size.height) : said?.height })
     if (says === null) return { bars: ids, record: null, carried: false }
     if (says) hands.set(id, says)
     else hands.delete(id)
@@ -253,7 +268,7 @@ function followedAsSet(start: SankeyLaid, now: SankeyLaid | undefined, moved: re
 
 /**
  * The diagram as a hand that moved bars leaves its Sankeys: `held` with the record of each Sankey of which a
- * bar stands at another place than in `start`, as the one writer says it (`leftByHand`), and with the corner
+ * bar stands at another place than in `start`, or taller or less tall, as the one writer says it (`leftByHand`), and with the corner
  * and the bars by hand of the start in every other one, so the way that a hand took to a place never shows.
  * Only the Sankeys in hand are laid, as they lay at the start, once for all the steps of a gesture; a gesture
  * that moved no bar lays none. A step reads the drawing under the hand once, and asks the layout once more for
@@ -272,7 +287,7 @@ function withLeftByHand<T extends Diagram>(start: Diagram, held: T, reach: Reach
   const inHand = new Map<ID, SankeyLaid>()
   for (const [id, bar] of Object.entries(held.nodes)) {
     const stood = Object.hasOwn(start.nodes, id) ? start.nodes[id] : undefined
-    if (!stood || stood === bar || byHand?.has(id) === false || !differs(stood.position, bar.position)) continue
+    if (!stood || stood === bar || byHand?.has(id) === false || !setAnew(stood, bar)) continue
     const laid = sankeyLaid(asked, id)
     if (laid) inHand.set(laid.sankey.id, laid)
   }

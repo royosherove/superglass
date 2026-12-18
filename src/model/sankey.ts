@@ -27,6 +27,8 @@ export const SANKEY_LIMITS = {
   /** The least and the most of a frame's length along the flow and of its room across it. */
   frameLeast: 80,
   frameMost: 40_000,
+  /** The least bend of a band, each way: a smaller one is none. */
+  bowLeast: 0.01,
   /** The characters of a unit. */
   unit: 12,
   /** The letters of the word of a style or of colours. */
@@ -122,11 +124,11 @@ function isHand(value: unknown): value is Record<ID, SankeyHand> {
 }
 
 /**
- * The bend of a band: how far its middle is pulled across the flow, each way no farther than the longest frame
- * reaches. Nought says nothing and is no bend.
+ * The bend of a band: how far its middle is pulled across the flow, each way from the least bend to as far as
+ * the longest frame reaches. Nought, and a number nearer nought than the least bend, says nothing and is no bend.
  */
 export function isBandBow(value: unknown): value is number {
-  return value !== 0 && isWithin(value, -SANKEY_LIMITS.frameMost, SANKEY_LIMITS.frameMost)
+  return isWithin(value, -SANKEY_LIMITS.frameMost, SANKEY_LIMITS.frameMost) && Math.abs(value) >= SANKEY_LIMITS.bowLeast
 }
 
 /** The amount of a band: a number from 0 to the bound. A number below nought is none, never its size without the sign. */

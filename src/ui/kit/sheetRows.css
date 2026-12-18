@@ -1,0 +1,15 @@
+/*
+ * The rows of a sheet (SheetRows.tsx). A line has one height, which the sheet says as --sheet-rows-line, so the
+ * room of the lines of a long sheet that are not mounted is that height times their count.
+ */
+
+/* A long sheet scrolls in a box of twelve lines under its column heads. */
+.sheet-rows--long {
+  max-height: calc(var(--sheet-rows-line) * 13);
+  overflow-y: auto;
+}
+
+.sheet-rows__room td {
+  height: calc(var(--sheet-rows-line) * var(--sheet-rows-lines));
+  padding: 0;
+}

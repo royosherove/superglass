@@ -21,6 +21,8 @@ const ROWS = { pan: 'Pan the view', orbit: 'Rotate the 3D view', box: 'Select wi
 const dialog = (page: Page): Locator => page.locator('.k-dialog.settings')
 const picture = (page: Page): Locator => dialog(page).locator('canvas.settings__gesture')
 const choice = (page: Page, row: string): Locator => page.getByRole('combobox', { name: row })
+/** The stop that takes the keyboard as Settings opens: the chosen size of the interface text, the first row of the tab. */
+const firstStop = (page: Page): Locator => dialog(page).locator('[data-settings-part="textSize"] [role="radio"][aria-checked="true"]')
 const cardPicture = (page: Page): Locator => dialog(page).locator('canvas.settings__card-sketch')
 const markerPart = (page: Page): Locator => dialog(page).locator(`section[aria-label="${MARKER.heading}"]`)
 const painted = (page: Page, on = picture(page)): Promise<string> => on.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
@@ -85,14 +87,14 @@ for (const [name, query] of Object.entries(INTERFACES)) {
   test(`in the ${name} interface, in Settings the picture of the mouse rows stands still as the dialog opens, plays the gesture of the row that is pointed at, plays once for the row that Tab comes to and for a choice, rests while another tab shows, and stands still where less motion is asked`, async ({ page }) => {
     const errors = await openApp(page, query)
     await page.keyboard.press('ControlOrMeta+Comma')
-    await expect(choice(page, ROWS.pan)).toBeFocused()
+    await expect(firstStop(page)).toBeFocused()
     const keptAsItOpens = await keptKeys(page)
 
-    // As Settings opens nothing moves, and at the usual text size the rows of the tab are no higher than their panel.
+    // As Settings opens nothing moves, and the picture is whole in sight.
     await shows(page, 'pan', 'drag', 'no')
     expect(await rests(page)).toBe(true)
     const still = await painted(page)
-    expect(await dialog(page).locator('[role="tabpanel"]:not([hidden])').evaluate((panel) => panel.scrollHeight <= panel.clientHeight)).toBe(true)
+    await expect(picture(page)).toBeInViewport({ ratio: 1 })
 
     // The row under the pointer plays again and again; when the pointer leaves, the play ends and the picture stands.
     await pointAt(page, ROWS.orbit)
@@ -131,7 +133,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     await toSettingsTab(page, 'Look')
     await expect(picture(page)).toBeHidden()
     expect(await rests(page)).toBe(true)
-    await toSettingsTab(page, 'Mouse')
+    await toSettingsTab(page, 'General')
     await expect(picture(page)).toBeVisible()
     await shows(page, 'pan', 'rightDrag', 'no')
     expect(await painted(page)).toBe(stood)
@@ -157,14 +159,14 @@ for (const [name, query] of Object.entries(INTERFACES)) {
   test(`in the ${name} interface, in Settings the picture of the mouse rows shows what scrolling does when Scrolling on the diagram is pointed at or Tab comes to it, follows the choice of that row, and stands still where less motion is asked`, async ({ page }) => {
     const errors = await openApp(page, query)
     await page.keyboard.press('ControlOrMeta+Comma')
-    await expect(choice(page, ROWS.pan)).toBeFocused()
+    await expect(firstStop(page)).toBeFocused()
     const keptAsItOpens = await keptKeys(page)
     const keptSince = async (): Promise<string[]> => (await keptKeys(page)).filter((key) => !keptAsItOpens.includes(key))
 
-    // As Settings opens the picture shows the pan and nothing moves; the rows of the tab are no higher than their panel.
+    // As Settings opens the picture shows the pan and nothing moves; it is whole in sight.
     await shows(page, 'pan', 'drag', 'no')
     expect(await rests(page)).toBe(true)
-    expect(await dialog(page).locator('[role="tabpanel"]:not([hidden])').evaluate((panel) => panel.scrollHeight <= panel.clientHeight)).toBe(true)
+    await expect(picture(page)).toBeInViewport({ ratio: 1 })
 
     // The pointer on the row of scrolling: the same picture plays what a scroll does, again and again, until the pointer leaves.
     await expect(dialog(page).locator('canvas.settings__gesture')).toHaveCount(1)
@@ -222,7 +224,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     await page.addInitScript(() => window.localStorage.setItem('superglass.cardAppears', '{"appears":"corner"}'))
     const errors = await openApp(page, query)
     await page.keyboard.press('ControlOrMeta+Comma')
-    await expect(choice(page, ROWS.pan)).toBeFocused()
+    await expect(firstStop(page)).toBeFocused()
     /** Which of the two choices of the part the browser keeps. */
     const keptOfTheCard = async (): Promise<string[]> => (await keptKeys(page)).filter((key) => ['superglass.card', 'superglass.cardAppears'].includes(key))
     const card = cardPicture(page)

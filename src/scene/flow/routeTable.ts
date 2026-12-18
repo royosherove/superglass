@@ -52,12 +52,13 @@ function unsampled(length: number): RouteTable {
 
 /**
  * The steps across a band for the sample points of its table (see `RouteTable.across`), or null for a route
- * that is no band of some width. The band is the one between the two ends of the route, twice its reach wide.
+ * that is no band of some width. The band is the one between the two ends of the route, twice its reach wide,
+ * with the bend that the route says.
  */
 function bandSteps(route: RoutedEdge, segments: number): Float32Array | null {
   const reach = route.reach ?? 0
   if (!(reach > 0) || !Number.isFinite(reach)) return null
-  const band = bandBetween(route.points[0], route.points[route.points.length - 1], reach * 2)
+  const band = bandBetween(route.points[0], route.points[route.points.length - 1], reach * 2, route.bow)
   const steps = new Float32Array((segments + 1) * 2)
   for (let i = 0; i <= segments; i++) {
     const middle = bandPoint(band, i / segments, 0)

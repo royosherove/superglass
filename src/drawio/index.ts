@@ -4,6 +4,7 @@
  * read. Pure: the same answer in a browser and in Node. The file is read and never written or kept; of its words a
  * diagram keeps the labels, the names of the layers, the name of its page and the file's name without its ending.
  */
+import { sankeyOfFile } from '../import/mermaid/sankey'
 import type { ArchDocument } from '../model/types'
 import { XmlWalk } from '../solid/model/xml'
 import { connectorsOf, leftOutFree } from './connectors'
@@ -15,22 +16,28 @@ import { soFar, stepOf, teller } from './progress'
 import type { DrawioListener } from './progress'
 import { Reading } from './read'
 import type { Waiting } from './read'
+import { sankeyOf } from './sankey'
 import { shapesOf } from './shapes'
 import { unpack, unpackingRoom } from './unpack'
 import type { UnpackingRoom } from './unpack'
-import type { PageNotOpened, Refused } from './words'
+import type { PageNotOpened, Refused, SankeyPage } from './words'
 
 export type { LeftOut } from './kinds'
 export type { DrawioListener, DrawioProgress } from './progress'
 export { convertingSays, openedSays, refusedSays } from './words'
-export type { PageNotOpened } from './words'
+export type { PageNotOpened, SankeyPage } from './words'
 export type { Refused } from './words'
 
-/** A page of a file as a diagram: its number in the file, from 1, the diagram under the name of its page, how many shapes and connectors were made, and what was left out. */
+/**
+ * A page of a file as a diagram: its number in the file, from 1, the diagram under the name of its page, how many
+ * shapes and connectors were made, and what was left out. `sankey`: the page is one Sankey, made of the table that
+ * a cell of it keeps as Mermaid text, with so many bands; its bars are its shapes and its bands its connectors.
+ */
 export interface DrawioPage {
   number: number
   doc: ArchDocument
   counts: { shapes: number; connectors: number }
+  sankey?: { bands: number }
   leftOut: LeftOut[]
 }
 
@@ -48,6 +55,9 @@ export function leftOutInAll(pages: readonly DrawioPage[]): LeftOut[] {
   return leftOutOf(tally)
 }
 
+/** The pages among these that are a Sankey, as a sentence says each. */
+export const sankeysAmong = (pages: readonly DrawioPage[]): SankeyPage[] => pages.flatMap(({ number, sankey }) => (sankey ? [{ number, ...sankey }] : []))
+
 /** What a walk of a draw.io file is asked: as many bytes of a value as a label or a style is read of, and numbered references. */
 const ASKS = { valueBytes: Math.max(DRAWIO_LIMITS.labelBytes, DRAWIO_LIMITS.styleBytes), numbered: true }
 
@@ -56,13 +66,34 @@ interface Made extends DrawioPage {
   written: string
 }
 
+/**
+ * The page in hand as the one Sankey of a table that a cell of it keeps: the text goes to the maker of the Sankey
+ * of a Mermaid file, which reads its rows once and within its own bounds. The picture that draw.io drew of the
+ * text is not drawn, and neither is anything else of the page: `others` counts that, and it is left out with the
+ * rows that were. Nothing where the maker makes no Sankey of the text, or where its bars and bands are more than
+ * the pages of the file may still hold together: the page is then drawn as any other.
+ */
+function sankeyPage(reading: Reading, fileName: string, text: string, others: number): Made | null {
+  const made = sankeyOfFile(fileName, text)
+  if ('refused' in made) return null
+  const { shapes, connectors } = made.counts
+  if (!reading.takenAs(shapes, connectors)) return null
+  const notRead = made.leftOut.reduce((all, { count }) => all + count, others)
+  return { number: reading.number, written: reading.name, doc: made.doc, counts: { shapes, connectors }, sankey: { bands: connectors }, leftOut: leftOutOf({ ...emptyTally(), notRead }) }
+}
+
 /** The diagram of the page in hand, named as the file; or why the page is none. */
 function pageOf(reading: Reading, fileName: string): Made | Refused {
   if (Math.max(reading.others, reading.connectors) > DRAWIO_LIMITS.ofEach) return { kind: 'tooMany', shapes: reading.others, connectors: reading.connectors }
   const placed = shapesOf(reading)
   if (placed.shapes.length === 0) return { kind: 'nothingDrawn' }
-  const { joined: connectors, free } = connectorsOf(reading, placed)
-  // No page is told as a Sankey yet, where a connector with a free end gets a shape there.
+  const found = connectorsOf(reading, placed)
+  const { joined: connectors, free } = found
+  const told = sankeyOf(found, placed.shapes, reading.mermaidTexts())
+  // The cell that keeps the table is one of what the page holds.
+  const ofTable = told.sankey === 'table' ? sankeyPage(reading, fileName, told.text, placed.shapes.length + connectors.length + free.length - 1) : null
+  if (ofTable) return ofTable
+  // A page of bands is not opened as a Sankey yet, where a connector with a free end gets a shape there.
   leftOutFree(free, reading, placed)
   const counts = { shapes: placed.shapes.length, connectors: connectors.length }
   return { number: reading.number, written: reading.name, doc: documentOf(fileName, placed, connectors), counts, leftOut: leftOutOf(reading.tally) }

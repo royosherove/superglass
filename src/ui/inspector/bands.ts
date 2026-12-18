@@ -1,5 +1,5 @@
-import { amountSaid, readSankeys } from '../../model/sankey'
-import type { EdgeItem } from '../../model/types'
+import { amountSaid, readSankeys, sankeysHeld } from '../../model/sankey'
+import type { ArchDocument, EdgeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { common, unmix } from './mixed'
 
@@ -9,10 +9,16 @@ import { common, unmix } from './mixed'
  * a band reads and nothing of a line that a band does not draw.
  */
 
-/** True while every one of these connectors is a band of a Sankey of the drawing; false for none. */
+/** Whether every one of these connectors is a band of a Sankey of the drawing; false for none. */
+export const allBands = (doc: ArchDocument, edges: readonly EdgeItem[]): boolean => edges.length > 0 && sankeysHeld(doc) > 0 && edges.every(readSankeys(doc).isBand)
+
+/** The same, while it is so. */
 export function useAllBands(edges: readonly EdgeItem[]): boolean {
-  return useDoc((s) => edges.length > 0 && edges.every(readSankeys(s.doc).isBand))
+  return useDoc((s) => allBands(s.doc, edges))
 }
+
+/** What bands are called at the head of what is offered for them, where a connector is called "Connector": a band draws no text to be called by. */
+export const bandsTitle = (bands: number): string => (bands === 1 ? 'Sankey band' : `${bands} Sankey bands`)
 
 /** The amount these bands share, as a person reads it with the unit of its Sankey; null where they say different amounts or one of them is no band. */
 export function useAmountOfBands(edges: readonly EdgeItem[]): string | null {

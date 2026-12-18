@@ -8,7 +8,7 @@ import { appIsUp, chordOf, openApp, settled, ui } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
 /*
- * The line "Typing on the drawing" of Settings, which the simple UI alone has on the tab "Mouse": what a letter
+ * The line "Typing on the drawing" of Settings, which the simple UI alone has on the tab "General": what a letter
  * typed on the drawing does, as three choices with one sentence under them. It is the choice that the command of the typed
  * letters turns. By real keys and a real pointer, at 1280 by 720 unless a case says another size.
  */
@@ -26,8 +26,8 @@ const TEXT_LARGER = 'settings.textLarger'
 const KEPT = { letters: 'superglass.lean.letters', said: 'superglass.lean.lettersSaid', singleKeys: 'superglass.singleKeys' }
 const [ADDS_A_SHAPE, FINDS_A_SHAPE, RUNS_SHORTCUTS] = ['Adds a shape', 'Finds a shape', 'Runs shortcuts']
 const SCROLLING = 'Scrolling on the diagram'
-/** The lines of “Mouse” over and under the line: the fold that ends the mouse's rows, and the heading that opens the card's. */
-const [ALWAYS_THE_SAME, CARD_OF_A_SHAPE] = ['Always the same', 'Card of a shape']
+/** The stops of “General” over and under the line: the usual size of the interface text, and the first row of the mouse. */
+const [USUAL_SIZE, PAN_THE_VIEW] = ['Usual', /^Pan the view\b/]
 const LIST = '.lean-shapes'
 
 const dialog = (page: Page): Locator => page.locator('.k-dialog.settings')
@@ -45,7 +45,7 @@ const partsShown = (page: Page): Promise<Array<string | null>> => dialog(page).l
 /** The key of the list of commands as the foot's button “Find” prints it, its caps joined as a sentence joins them. */
 const findKey = async (page: Page): Promise<string> => (await page.locator('.lean-foot__find .k-kbd__key').allTextContents()).join(process.platform === 'darwin' ? '' : '+')
 
-/** Before `openApp`: the card of a shape appears where it does in a browser that kept nothing, so that “Reset to defaults” on “Mouse” is greyed as Settings opens. */
+/** Before `openApp`: the card of a shape appears where it does in a browser that kept nothing, so that “Reset to defaults” on “General” is greyed as Settings opens. */
 async function cardWhereItUsuallyAppears(page: Page): Promise<void> {
   await page.addInitScript(() => window.localStorage.setItem('superglass.cardAppears', '{"appears":"corner"}'))
 }
@@ -76,18 +76,18 @@ const stands = (page: Page) =>
   })
 const footTop = (page: Page): Promise<number> => dialog(page).locator('.k-dialog__foot').evaluate((foot) => Math.round(foot.getBoundingClientRect().top))
 
-test('in the simple UI Settings opens on “Mouse” with the line “Typing on the drawing” over “Card of a shape”, in sight, “Adds a shape” chosen and the sentence of the command under it; “Finds a shape” holds at once, is kept as its own word and leaves the command unticked; “Runs shortcuts” holds at once, is the one word the browser keeps, ticks the command and stays after a reload; the command turns the line back; “Reset to defaults” brings “Find a shape” back and forgets nothing else', async ({ page }) => {
+test('in the simple UI Settings opens on “General” with the line “Typing on the drawing” second, under “Interface text size” and over the mouse, in sight, “Adds a shape” chosen and the sentence of the command under it; “Finds a shape” holds at once, is kept as its own word and leaves the command unticked; “Runs shortcuts” holds at once, is the one word the browser keeps, ticks the command and stays after a reload; the command turns the line back; “Reset to defaults” brings “Find a shape” back and forgets nothing else', async ({ page }) => {
   await page.addInitScript((said) => window.localStorage.setItem(said, 'on'), KEPT.said)
   await cardWhereItUsuallyAppears(page)
   await openApp(page, SIMPLE)
   const find = await findKey(page)
   await openSettings(page)
-  expect(await partsShown(page)).toEqual(['pointer', 'typedLetters', 'cardStay'])
+  expect(await partsShown(page)).toEqual(['textSize', 'typedLetters', 'pointer', 'cardStay'])
   await expect(line(page).getByRole('heading', { name: 'Typing on the drawing', exact: true })).toBeVisible()
-  // In sight as the dialog opens: the rows of the tab are no higher than their panel, so nothing scrolls, and the whole line is above the foot.
-  expect(await dialog(page).locator('[role="tabpanel"]:not([hidden])').evaluate((panel) => panel.scrollHeight <= panel.clientHeight)).toBe(true)
+  // In sight as the dialog opens: the tab stands at its top with the line second, whole and above the foot. The rows of the mouse under it are higher than the rest of the panel, so the last heading of the tab comes by a scroll.
+  expect(await dialog(page).locator('[role="tabpanel"]:not([hidden])').evaluate((panel) => panel.scrollTop)).toBe(0)
   expect(await stands(page)).toEqual({ onOneLine: true, cut: [], aboveFoot: true })
-  await expect(dialog(page).getByRole('button', { name: CARD_OF_A_SHAPE, exact: true })).toBeInViewport({ ratio: 1 })
+  await expect(line(page)).toBeInViewport({ ratio: 1 })
   await expect(choice(page, ADDS_A_SHAPE)).toHaveAttribute('aria-checked', 'true')
   // The sentence comes with the simple UI's own files.
   await expect(sentence(page)).toHaveText(LETTERS_START_A_NAME)
@@ -149,10 +149,10 @@ test('with single-key shortcuts off all three choices are greyed with the one th
   await expect(choice(page, ADDS_A_SHAPE)).toHaveAttribute('aria-checked', 'true')
   expect(await kept(page, KEPT.letters)).toBeNull()
 
-  // Tab from the line above, the fold that ends the rows of the mouse, goes on to the heading under the line.
-  await dialog(page).getByRole('button', { name: ALWAYS_THE_SAME, exact: true }).focus()
+  // Tab from the row above, the sizes of the interface text, goes on to the first row of the mouse under the line.
+  await dialog(page).locator('[data-settings-part="textSize"]').getByRole('radio', { name: USUAL_SIZE, exact: true }).focus()
   await page.keyboard.press('Tab')
-  await expect(dialog(page).getByRole('button', { name: CARD_OF_A_SHAPE, exact: true })).toBeFocused()
+  await expect(dialog(page).getByRole('combobox', { name: PAN_THE_VIEW })).toBeFocused()
 
   // A choice of the mouse lights the reset: Enter opens the list of the row and a real pointer presses another choice.
   await expect(reset(page)).toHaveAttribute('aria-disabled', 'true')
@@ -169,12 +169,12 @@ test('with single-key shortcuts off all three choices are greyed with the one th
   expect([await ticked(page, SINGLE_KEYS), await kept(page, KEPT.singleKeys)]).toEqual([false, 'off'])
 })
 
-test('in the advanced UI “Mouse” has its two parts and no “Typing on the drawing”; in a browser that keeps “Runs shortcuts” its “Reset to defaults” is greyed and the kept word is still kept after the dialog closes', async ({ page }) => {
+test('in the advanced UI “General” has the interface text size, the mouse and the card of a shape, and no “Typing on the drawing”; in a browser that keeps “Runs shortcuts” its “Reset to defaults” is greyed and the kept word is still kept after the dialog closes', async ({ page }) => {
   await page.addInitScript((letters) => window.localStorage.setItem(letters, 'shortcuts'), KEPT.letters)
   await cardWhereItUsuallyAppears(page)
   await openApp(page, ADVANCED)
   await openSettings(page)
-  expect(await partsShown(page)).toEqual(['pointer', 'cardStay'])
+  expect(await partsShown(page)).toEqual(['textSize', 'pointer', 'cardStay'])
   await expect(line(page)).toHaveCount(0)
   await expect(dialog(page).getByText('Typing on the drawing')).toHaveCount(0)
   await expect(reset(page)).toHaveAttribute('aria-disabled', 'true')

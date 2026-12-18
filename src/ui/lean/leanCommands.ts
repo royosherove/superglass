@@ -26,7 +26,7 @@ import { chooseTypedLetters, typedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
 import { classicBarsHere, placeNow, setClassicBars } from '../chrome/leanPlace'
 import { openShapes, placeLineStands } from '../chrome/leanStands'
-import { anyOnStage, BY_NAME } from '../connectTo/commands'
+import { BY_NAME, goWhereOnStage } from '../connectTo/commands'
 import { BY_NAME_DIALOG } from '../connectTo/words'
 import { layLettersSay } from '../settings/typedLettersSay'
 import { sheetPage, sidePanelOnScreen } from '../sidePanel/away'
@@ -77,10 +77,10 @@ function lettersSay(): string {
  * whole call (the name is laid once the command has run): its field holds the letter and the keyboard is the
  * dialog's, so the next key of a fast hand is the field's. Where no shape of the open diagram can be gone to, the
  * letter opens the list of shapes as where letters add: no key is dead, and nothing is said at each letter.
+ * Whether one can is asked once, and the command runs on that answer.
  */
 function goToByLetter(letter: string): boolean {
-  if (!anyOnStage()) return openShapes(letter)
-  flushSync(() => runWithName(BY_NAME, letter))
+  if (!goWhereOnStage(() => flushSync(() => runWithName(BY_NAME, letter)))) return openShapes(letter)
   return useUI.getState().dialog === 'shapeByName'
 }
 

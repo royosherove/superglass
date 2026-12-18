@@ -255,7 +255,7 @@ describe('the picture of the gesture that a row of the mouse has', () => {
     secondsPass(2)
     expect(paintings).toHaveLength(resting)
 
-    press(tab('Mouse'))
+    press(tab('General'))
     secondsPass(0)
     expect(says()).toEqual(['orbit', 'drag', 'no'])
     expect(paintings).toHaveLength(resting + 1)

@@ -7,6 +7,34 @@ const headingOf = (id: string) => SETTINGS_PARTS.find((part) => part.id === id)?
 /** A line of a tab in words: the heading of a part, or a heading with the headings of the parts behind it. */
 const said = (line: TabLine) => (typeof line === 'string' ? headingOf(line) : [line.heading, ...line.parts.map(headingOf)])
 
+/** The parts of "Look", behind a heading or not, top to bottom. */
+const NINE_OF_LOOK = ['marker', 'zoneWalls', 'startEnd', 'layerNames', 'sheetFit', 'loopArch', 'lineTextSize', 'shapeTextSize', 'drawingLook']
+
+/**
+ * How many things a person can set in each part: a list, a switch, a number, a field or a row of choices is one;
+ * a button that resets, a picture, a fold and a search that narrows a list are none. The mouse: three gestures
+ * and the scrolling. The marker and the flags: the switch and five rows each. The walls: the switch and the size.
+ * The card: how long and where. The connections: agent, model, effort. The voice: the switch and which voice.
+ */
+const SETTINGS_OF: Record<string, number> = {
+  textSize: 1,
+  typedLetters: 1,
+  pointer: 4,
+  cardStay: 2,
+  marker: 6,
+  zoneWalls: 2,
+  startEnd: 6,
+  layerNames: 1,
+  sheetFit: 1,
+  loopArch: 1,
+  lineTextSize: 1,
+  shapeTextSize: 1,
+  drawingLook: 1,
+  connections: 3,
+  agentVoice: 2,
+  agentStyle: 1,
+}
+
 describe('the tabs of Settings', () => {
   it('hold every part of the list on exactly one tab', () => {
     expect(SETTINGS_TABS.flatMap((tab) => tab.parts).sort()).toEqual(SETTINGS_PARTS.map((part) => part.id).sort())
@@ -19,18 +47,17 @@ describe('the tabs of Settings', () => {
     expect(['lineTextSize', 'shapeTextSize', 'layerNames', 'sheetFit', 'loopArch'].map((id) => says[id])).toEqual(Array(5).fill('picture'))
   })
 
-  it('are "Mouse" with the mouse, the typed letters and the card of a shape; "Look" with the text size first, then the heading "Text sizes in this drawing" with the text size on lines and on shapes behind it, the drawing look, the marker, the zone walls, the flags, and the heading "In the 3D view" with the names of the layers, what a layer sheet fits and the arch of a loop behind it; "Agent" with the connections, the agent’s voice and the style guide; "Icon packs" with no part of the list', () => {
+  it('are "General" with the interface text size first, then the typing on the drawing, the mouse and the card of a shape; "Look" with the marker first, then the zone walls, the flags, the heading "In the 3D view" with the names of the layers, what a layer sheet fits and the arch of a loop behind it, the heading "Text sizes in this drawing" with the text size on lines and on shapes behind it, and the drawing look; "Agent" with the connections, the agent’s voice and the style guide; "Icon packs" with no part of the list', () => {
     expect(SETTINGS_TABS.map((tab) => [tab.title, ...tab.lines.map(said)])).toEqual([
-      ['Mouse', 'Mouse and track pad', 'Typing on the drawing', 'Card of a shape'],
+      ['General', 'Interface text size', 'Typing on the drawing', 'Mouse and track pad', 'Card of a shape'],
       [
         'Look',
-        'Interface text size',
-        ['Text sizes in this drawing', 'Text size on lines in this drawing', 'Text size on shapes in this drawing'],
-        'Drawing look',
         'Marker on what is selected',
         'Zone walls',
         'Start and end flags',
         ['In the 3D view', 'Layer names when sheets are hidden', 'In 3D, a layer sheet fits', 'In 3D, the arch of a loop is'],
+        ['Text sizes in this drawing', 'Text size on lines in this drawing', 'Text size on shapes in this drawing'],
+        'Drawing look',
       ],
       ['Agent', 'Connections', 'The agent’s voice', 'Agent’s style guide'],
       ['Icon packs'],
@@ -38,13 +65,28 @@ describe('the tabs of Settings', () => {
   })
 
   it('say which tab holds a part, and none for a word that is no part', () => {
-    expect([tabOf('pointer'), tabOf('zoneWalls'), tabOf('agentStyle')]).toEqual(['mouse', 'look', 'agent'])
+    expect([tabOf('textSize'), tabOf('pointer'), tabOf('zoneWalls'), tabOf('agentStyle')]).toEqual(['general', 'general', 'look', 'agent'])
     expect(tabOf('packs')).toBeUndefined()
   })
 
-  it('count a part behind a heading as a part of its tab: "Look" holds all ten, in the order they are drawn, and its reset reaches all ten', () => {
-    const ten = ['textSize', 'lineTextSize', 'shapeTextSize', 'drawingLook', 'marker', 'zoneWalls', 'startEnd', 'layerNames', 'sheetFit', 'loopArch']
-    expect(ten.map(tabOf)).toEqual(ten.map(() => 'look'))
-    expect(resetReaches('look')).toEqual(ten)
+  it('count a part behind a heading as a part of its tab: "Look" holds all nine, in the order they are drawn', () => {
+    expect(SETTINGS_TABS[1].parts).toEqual(NINE_OF_LOOK)
+    expect(NINE_OF_LOOK.map(tabOf)).toEqual(NINE_OF_LOOK.map(() => 'look'))
+  })
+
+  it('the reset of a foot reaches the parts of its own tab: on "General" the interface text size, the typing, the mouse and the card of a shape; on "Look" its nine; on "Agent" and "Icon packs", which have no reset, none', () => {
+    expect(SETTINGS_TABS.map((tab) => [tab.title, resetReaches(tab.id)])).toEqual([
+      ['General', ['textSize', 'typedLetters', 'pointer', 'cardStay']],
+      ['Look', NINE_OF_LOOK],
+      ['Agent', []],
+      ['Icon packs', []],
+    ])
+  })
+
+  it('hold the 16 parts of the list with their 34 settings, each on one tab: 4 parts with 8 settings on "General", 9 with 20 on "Look", 3 with 6 on "Agent", none on "Icon packs"', () => {
+    expect(Object.keys(SETTINGS_OF).sort()).toEqual(SETTINGS_PARTS.map((part) => part.id).sort())
+    const settingsOn = (parts: readonly string[]) => parts.reduce((sum, id) => sum + SETTINGS_OF[id], 0)
+    expect(SETTINGS_TABS.map((tab) => [tab.parts.length, settingsOn(tab.parts)])).toEqual([[4, 8], [9, 20], [3, 6], [0, 0]])
+    expect([SETTINGS_PARTS.length, settingsOn(SETTINGS_PARTS.map((part) => part.id))]).toEqual([16, 34])
   })
 })

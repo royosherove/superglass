@@ -1900,8 +1900,9 @@ A shape that a step names under `looks` is drawn in Story with that name, state 
 to the end, or until a later step gives it another; `"asDrawn": true` puts it back as the drawing has it. A
 look says a name, a colour, a state or several of them, and a later step changes only what it says. A name has
 at least one letter: an empty `label` is refused. A state is a short word, as the `state` of a shape, 24
-characters at most: the shape wears its mark from that step on and the card States counts it. The drawing
-itself is not changed: in
+characters at most: the shape wears its mark from that step on and the card States counts it.
+`"state": null` takes the state off a look, as it takes the state off a shape: the look then says nothing of
+the state. The drawing itself is not changed: in
 every other view, and in the file, the shape is as it was drawn. Given `steps` whole, or `looks` in `setStep`, a
 step holds the looks it is given and no others: a look that it held and is not given again goes, and the answer
 says how many went.
@@ -3063,7 +3064,8 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   not a hand-off and what it asks for (`call x8`, `uses`, `relation`, `on failed`, `share 30%`); and at the
   end a block `Scenarios:` with each of the document's scenarios, what it sends and its numbered steps. Under a
   step that has them, a line says the shapes the step brings onto the stage (`shows`: the ids of the first
-  twelve, then how many more), the shapes that it gives another look (`looks`: their ids, counted the same
+  twelve, then how many more), the shapes that it gives another look (`looks`: their ids, each with the state
+  that the step gives it in quotes, as `n3 "closed"`, counted the same
   way), the shapes and connectors that take part beside the work (`lights`: their ids, a connector with the word
   `connector` before it, counted the same way), the first 48 letters of its notes in quotes (`notes`) and its camera (`shot`);
   the whole of each is in the document (`GET /api/diagrams/:id`). The text of a scenario says the same. For the

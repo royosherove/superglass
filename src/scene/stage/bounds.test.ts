@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { goesRoundItsPair, layoutHomeLoops } from '../../geometry/homeLoopLayout'
 import { getRoutes } from '../../geometry/routing'
+import { bandBowHeld } from '../../geometry/sankeyBand'
 import { drawingOf, passing } from '../../geometry/testing/homeLoops'
 import { settledInto } from '../../geometry/testing/sankeys'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
@@ -134,6 +135,22 @@ describe('what to frame', () => {
       const fit = fitBox(doc, undefined, spatial)
       expect(fit.min.x).toBeLessThanOrEqual(words.min.x)
       expect(fit.max.x).toBeGreaterThanOrEqual(words.max.x)
+    }
+  })
+
+  it('everything visible holds a bent band of a Sankey where it leaves the two ends of its line: as far as its line goes and half its width more', () => {
+    const flat = settledInto(budget())
+    const lowest = Object.keys(flat.edges).reduce((best, id) => (getRoutes(flat).get(id)!.points[1].z > getRoutes(flat).get(best)!.points[1].z ? id : best))
+    const straight = getRoutes(flat).get(lowest)!
+    const bow = bandBowHeld(straight.points[0], straight.points[1], straight.reach! * 2, 1e9)
+    const doc = { ...flat, edges: { ...flat.edges, [lowest]: { ...flat.edges[lowest], bow } } }
+    const bent = getRoutes(doc).get(lowest)!
+    const farthest = Math.max(...bent.samples.map((point) => point.z)) + bent.reach!
+    for (const spatial of [false, true]) {
+      const [before, fit] = [fitBox(flat, undefined, spatial), fitBox(doc, undefined, spatial)]
+      expect(farthest).toBeGreaterThan(before.max.z)
+      expect(fit.max.z).toBeGreaterThanOrEqual(farthest)
+      expect([fit.min.x, fit.max.x, fit.min.z, fit.min.y, fit.max.y]).toEqual([before.min.x, before.max.x, before.min.z, before.min.y, before.max.y])
     }
   })
 

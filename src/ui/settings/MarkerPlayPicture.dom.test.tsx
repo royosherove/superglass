@@ -239,7 +239,7 @@ describe('the picture of the marker, behind the heading "Marker on what is selec
 
     showRows()
     expect([says(), browser.paintings.length, browser.framesAsked()]).toEqual([['arriving', 'going', 'always', 'no'], resting + 1, 0])
-    press(tab('Mouse'))
+    press(tab('General'))
     browser.framesPass(20)
     expect(browser.paintings).toHaveLength(resting + 1)
     press(tab('Look'))

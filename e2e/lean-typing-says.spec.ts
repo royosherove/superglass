@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { lettersStartNames, noShapeFound, SHAPE, SHAPE_SAYS, SHAPE_SAYS_TYPED, TYPE_ADDS_A_SHAPE, underFind, MENU as MENU_WORD } from '../src/factory/words/leanLines.ts'
+import { lettersStartNames, noShapeFound, SHAPE, SHAPE_SAYS, SHAPE_SAYS_TYPED, TYPE_ADDS_A_SHAPE, typingCanFind, underFind, MENU as MENU_WORD } from '../src/factory/words/leanLines.ts'
+import { SETTINGS } from '../src/ui/settings/words.ts'
 import { appIsUp, nodeCount, openApp, viewAtRest } from './helpers.ts'
 import { PLAY_KEY } from './keys.ts'
 import { ADVANCED_WITH_SHAPES, BUILD_WITH_SHAPES, CHAT, FIELD, findKey, LETTERS, LINE, LIST, plays, SENTENCE, SINGLE_KEYS, ticked, titleOf } from './leanTyping.ts'
@@ -20,6 +21,16 @@ const SHAPE_BUTTON = `${LINE} button:has(.k-btn__label:text-is("${SHAPE}"))`
 const NONE = `${LIST} .lean-shapes__none`
 /** A word that finds no shape. */
 const NO_SHAPE = 'zzqx'
+/** The part of Settings that says what a typed letter does, by its heading. */
+const TYPING_PART = 'Typing on the drawing'
+const PART_HEADINGS = '.k-dialog.settings [role="tabpanel"]:not([hidden]) .settings__part-head'
+/** Whether the list's sentence stands whole: its box needs no scroll in either direction, and it ends inside the window. */
+const noneIsWhole = (page: Page): Promise<boolean> =>
+  page.evaluate((none) => {
+    const said = document.querySelector(none)!
+    const box = said.parentElement!
+    return box.scrollHeight <= box.clientHeight && box.scrollWidth <= box.clientWidth && said.getBoundingClientRect().bottom <= window.innerHeight
+  }, NONE)
 /** Under which key the browser keeps the size of the interface's text. */
 const TEXT_SIZE = 'superglass.textSize'
 
@@ -33,7 +44,7 @@ async function emptied(page: Page): Promise<void> {
   await viewAtRest(page)
 }
 
-test('where a typed letter starts the name of a shape the foot of an empty drawing, the tip of “Shape…” and the list that finds no shape say so; after the command that gives the letters to the shortcuts each says what it said before; at 1280 by 720 at the usual text the foot’s sentence stands whole, and at the largest text in a window of 1,024 px a rest of the pointer says it whole', async ({ page }) => {
+test('where a typed letter starts the name of a shape the foot of an empty drawing, the tip of “Shape…” and the list that finds no shape say so, and the list ends with where typing is made to find a shape: Settings with the key that opens it, and the part that the dialog then shows; after the command that gives the letters to the shortcuts each says what it said before; at 1280 by 720 at the usual text the foot’s sentence stands whole, and at the largest text in a window of 1,024 px a rest of the pointer says it whole, and in 1,024 by 640 the list’s sentence stands whole', async ({ page }) => {
   await openApp(page, BUILD)
   await emptied(page)
   const typed = `${TYPE_ADDS_A_SHAPE}, or double-click the stage and type.`
@@ -48,9 +59,17 @@ test('where a typed letter starts the name of a shape the foot of an empty drawi
   await expect(page.locator(SHAPE_BUTTON)).toHaveAttribute('title', SHAPE_SAYS_TYPED)
   await page.keyboard.type(NO_SHAPE)
   await expect(page.locator(FIELD)).toHaveValue(NO_SHAPE)
-  await expect(page.locator(NONE)).toHaveText(`${none} ${underFind(key)}`)
+  // The key of Settings is read off the sentence, and pressed below: the sentence is held by what it leads to.
+  const settingsKey = /\(([^()]+)\), “[^“”]+”\.$/.exec((await page.locator(NONE).textContent()) ?? '')?.[1]
+  expect(settingsKey, 'the sentence prints a key for Settings').toBeTruthy()
+  const whole = `${none} ${underFind(key)} ${typingCanFind(SETTINGS, settingsKey, TYPING_PART)}`
+  await expect(page.locator(NONE)).toHaveText(whole)
   await page.keyboard.press('Escape')
   await expect(page.locator(LIST)).toHaveCount(0)
+  await page.keyboard.press('ControlOrMeta+Comma')
+  await expect(page.locator(PART_HEADINGS).filter({ hasText: TYPING_PART })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.k-dialog.settings')).toHaveCount(0)
 
   // The letters are the shortcuts': each says what it said before, with no reload.
   expect(await page.evaluate((id) => window.__app.runCommand(id) as boolean, LETTERS)).toBe(true)
@@ -78,6 +97,12 @@ test('where a typed letter starts the name of a shape the foot of an empty drawi
   await expect(page.locator(SENTENCE)).toHaveText(typed)
   await page.locator(SENTENCE).hover()
   await expect(page.getByRole('tooltip')).toHaveText(typed)
+
+  // The list's sentence at that text, in the lowest window the app is held to.
+  await page.setViewportSize({ width: 1024, height: 640 })
+  await page.keyboard.type(NO_SHAPE)
+  await expect(page.locator(NONE)).toHaveText(whole)
+  await expect.poll(() => noneIsWhole(page), 'the list’s sentence stands whole').toBe(true)
 })
 
 /** What the place line says at its right; and under which key the browser keeps that the sentence of the letters was said. */

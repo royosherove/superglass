@@ -7,6 +7,8 @@ import { useUI } from '../../store/uiStore'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { chooseGesture, gesturesInUse, resetGestures } from './choices'
 import { SettingsDialog } from './SettingsDialog'
+import { USUAL } from './textSizeChoice'
+import { chooseTextSize, resetTextSize, textSizeInUse } from './textSizeChoices'
 import { DEFAULTS_ARE_BACK, DONE, RESET } from './words'
 import { DEFAULT_WALLS } from './zoneWallChoice'
 import { chooseZoneWalls, resetZoneWalls, zoneWalls } from './zoneWallChoices'
@@ -38,6 +40,7 @@ beforeEach(() => {
   act(() => {
     resetGestures()
     resetZoneWalls()
+    resetTextSize()
   })
   page = placeInPage()
   act(() => useUI.getState().openDialog('settings'))
@@ -52,7 +55,7 @@ afterEach(() => {
 })
 
 describe('the reset in the foot of Settings', () => {
-  it('stays greyed on "Mouse" after a choice on "Look", and a press on it there changes nothing', () => {
+  it('stays greyed on "General" after a choice on "Look", and a press on it there changes nothing', () => {
     act(() => chooseZoneWalls('size', 'small'))
     expect(greyed()).toBe(true)
     press(reset())
@@ -60,7 +63,7 @@ describe('the reset in the foot of Settings', () => {
     expect(foot()).toEqual(['', RESET, DONE])
   })
 
-  it('on "Look" brings back the parts of "Look" and leaves a choice of "Mouse" as it is', () => {
+  it('on "Look" brings back the parts of "Look" and leaves a choice of "General" as it is', () => {
     act(() => {
       chooseZoneWalls('size', 'small')
       chooseGesture('pan', 'modDrag')
@@ -71,8 +74,21 @@ describe('the reset in the foot of Settings', () => {
     expect(zoneWalls()).toEqual(DEFAULT_WALLS)
     expect(gesturesInUse().pan).toBe('modDrag')
     expect(greyed()).toBe(true)
-    show('Mouse')
+    show('General')
     expect(greyed()).toBe(false)
+  })
+
+  it('on "General" is lit by a larger interface text size and brings the usual size back; on "Look" that size leaves it greyed and a press there leaves the size', () => {
+    act(() => chooseTextSize('130'))
+    show('Look')
+    expect(greyed()).toBe(true)
+    press(reset())
+    expect(textSizeInUse().step).toBe('130')
+    show('General')
+    expect(greyed()).toBe(false)
+    press(reset())
+    expect(textSizeInUse()).toEqual(USUAL)
+    expect(foot()).toEqual([DEFAULTS_ARE_BACK, RESET, DONE])
   })
 
   it('says "The defaults are back." on the tab whose reset was pressed and on no other, and not again when that tab comes back', () => {
@@ -80,7 +96,7 @@ describe('the reset in the foot of Settings', () => {
     show('Look')
     press(reset())
     expect(foot()).toEqual([DEFAULTS_ARE_BACK, RESET, DONE])
-    show('Mouse')
+    show('General')
     expect(foot()).toEqual(['', RESET, DONE])
     show('Look')
     expect(foot()).toEqual(['', RESET, DONE])

@@ -117,6 +117,38 @@ describe('a letter typed on the drawing where letters find a shape', () => {
     expect([ui().dialog, shapesAsked, toasts(), pressed]).toEqual([null, ['s', 't', 'o', 'r', 'e'], [], Array(5).fill(true)])
   })
 
+  it('walks a drawing of twenty thousand shapes once before the dialog is drawn: it asks no more of the shapes than the command “Go to” asks by itself', () => {
+    // Every layer is locked: a walk then asks each shape for its layer once, so the count is the count of walks.
+    doc().layers.forEach((layer) => useDoc.getState().updateLayer(layer.id, { locked: true }))
+    let walked = 0
+    const one = doc().nodes.a
+    const counted = (id: string) =>
+      new Proxy(
+        { ...one, id },
+        {
+          get(shape, key, receiver) {
+            if (key === 'layerId') walked++
+            return Reflect.get(shape, key, receiver)
+          },
+        },
+      )
+    const ids = Array.from({ length: 20_000 }, (_, at) => `s${at}`)
+    // Laid as the store holds it: a drawing that is taken in is settled into shapes of its own.
+    act(() => useDoc.setState({ doc: { ...doc(), nodes: Object.fromEntries(ids.map((id) => [id, counted(id)])), edges: {} } }))
+    const walkedBy = (opens: () => void): number => {
+      walked = 0
+      opens()
+      const steps = walked
+      expect(ui().dialog).toBe('shapeByName')
+      act(() => useUI.getState().openDialog(null))
+      return steps
+    }
+    const byTheCommand = walkedBy(() => act(() => void runCommand(BY_NAME)))
+    const byALetter = walkedBy(() => void key('s'))
+    expect(byALetter).toBeGreaterThanOrEqual(ids.length)
+    expect(byALetter).toBeLessThanOrEqual(byTheCommand)
+  })
+
   it('where nothing can be gone to and the list of shapes has no door, the letter does nothing: no dialog, no message, and the press is left as it is', () => {
     doc().layers.forEach((layer) => useDoc.getState().updateLayer(layer.id, { visible: false }))
     layDoors({ shapes: undefined })

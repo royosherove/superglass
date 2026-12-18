@@ -1901,7 +1901,7 @@ function readBand(r: Reader, edge: EdgeItem): void {
   else if (back !== undefined && back !== false) r.warn(`"back" was ${describe(back)}, not true; ignored.`)
   const bow = r.peek('bow')
   if (bow === undefined) return
-  if (!isBandBow(bow)) r.warn(`"bow" was ${describe(bow)}, not a number within ${SANKEY_LIMITS.frameMost} either way that is not 0; ignored.`)
+  if (!isBandBow(bow)) r.warn(`"bow" was ${describe(bow)}, not a number from ${SANKEY_LIMITS.bowLeast} to ${SANKEY_LIMITS.frameMost} either way; ignored.`)
   else if (edge.sankey === undefined) r.warn('"bow" was said by a connector that names no Sankey; ignored.')
   else edge.bow = bow
 }

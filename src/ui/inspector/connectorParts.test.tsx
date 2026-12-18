@@ -102,6 +102,35 @@ describe.each([
   })
 })
 
+describe('the text of a band of a Sankey', () => {
+  it('is no part of bands in either view: a band draws no text; every other connector has it as before', () => {
+    const drawing = budget()
+    const bands = (...ids: ID[]): ConnectorSelection => ({ edges: ids.map((id) => drawing.edges[id]), ids, factory: false, together: false })
+    const plain = selectionOf(lines().slice(0, 1), false)
+    for (const view of ['bar', 'dialog'] as const) {
+      expect(connectorPartsShown(bands('e-Salary-Budget'), drawing, view)).not.toContain(CONNECTOR_PART.label)
+      expect(connectorPartsShown(bands('e-Salary-Budget', 'e-Other-Budget'), drawing, view)).not.toContain(CONNECTOR_PART.label)
+      expect(connectorPartsShown(plain, doc(), view)).toContain(CONNECTOR_PART.label)
+    }
+  })
+})
+
+describe('the head of the right bar over bands of a Sankey', () => {
+  it('says what they are, where a connector is headed "Connector"', () => {
+    const head = (bar: Element) => bar.querySelector('.insp__title')?.textContent
+    select([], lines().slice(0, 1))
+    const bar = mount(<Inspector />)
+    expect(head(bar)).toBe('Connector')
+    act(() => useDoc.getState().setDocument(budget()))
+    select([], ['e-Salary-Budget'])
+    expect(head(bar)).toBe('Sankey band')
+    select([], ['e-Salary-Budget', 'e-Other-Budget'])
+    expect(head(bar)).toBe('2 Sankey bands')
+    select(['Rent'], ['e-Salary-Budget'])
+    expect(head(bar)).toBe('1 shape, 1 connector')
+  })
+})
+
 describe('the amount of a band of a Sankey', () => {
   it('is a part that the list has for the dialog alone, of one band: the right bar is told what it was told of a band', () => {
     const drawing = budget()

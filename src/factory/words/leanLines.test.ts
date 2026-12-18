@@ -213,6 +213,7 @@ describe('the words of the simple UI’s two lines', () => {
       layerTakesNone: expect.any(Function),
       noShapeFound: expect.any(Function),
       underFind: expect.any(Function),
+      typingCanFind: expect.any(Function),
       FAMILIES: 'Families',
       shapeListKeys: expect.any(Function),
       typeItsName: expect.any(Function),

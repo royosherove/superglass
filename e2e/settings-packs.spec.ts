@@ -125,7 +125,7 @@ async function openPacksOf(page: Page, query: string, listed: Listed): Promise<s
   await openApp(page, query)
   await expect.poll(() => asked).toEqual(['/api/packs'])
   await showSettings(page)
-  await expect(dialog(page).getByRole('combobox', { name: /^Pan the view\b/ })).toBeFocused()
+  await expect(dialog(page).locator('[data-settings-part="textSize"] [role="radio"][aria-checked="true"]')).toBeFocused()
   expect(asked).toEqual(['/api/packs'])
   await toSettingsTab(page, PACKS)
   await expect(list(page).locator('.k-copyline__text')).toHaveText(FOLDER)

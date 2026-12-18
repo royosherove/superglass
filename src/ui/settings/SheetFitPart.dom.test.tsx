@@ -56,7 +56,7 @@ afterEach(() => {
 describe('the part "In 3D, a layer sheet fits" of Settings', () => {
   it('stands on "Look" right after "Layer names when sheets are hidden" and before the arch of a loop', () => {
     const parts = [...look().querySelectorAll('[data-settings-part]')]
-    expect(parts.slice(-3).map((one) => one.getAttribute('data-settings-part'))).toEqual(['layerNames', 'sheetFit', 'loopArch'])
+    expect(parts.slice(3, 6).map((one) => one.getAttribute('data-settings-part'))).toEqual(['layerNames', 'sheetFit', 'loopArch'])
   })
 
   it('is one line and one small picture under it: its heading with two choices beside it, named by the heading, "Its own shapes" chosen as the app opens; no fold, no sentence, no row and no button of its own', () => {

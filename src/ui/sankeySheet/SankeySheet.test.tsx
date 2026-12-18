@@ -3,19 +3,19 @@ import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NO_AMOUNT } from '../../commands/defs/sankeyWords'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
-import { patchedSankey, SANKEY_LIMITS, withSankey } from '../../model/sankey'
+import { patchedSankey, SANKEY_LIMITS, sankeyOf, withSankey } from '../../model/sankey'
 import { BUDGET, withSankeyOf } from '../../model/testing/sankeys'
 import type { Link } from '../../model/testing/sankeys'
 import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { sankeyPickSays } from '../chrome/sankeyPicked'
-import { key, leave, mount, prepare, type, undoSteps, unmountAll } from '../factory/build/panel/testkit'
+import { click, enter, key, leave, mount, prepare, type, undoSteps, unmountAll } from '../factory/build/panel/testkit'
 import { Inspector } from '../Inspector'
 import { ShapeOptionsDialog } from '../shapeOptions/ShapeOptionsDialog'
 import { forgetShapeOptions, openShapeOptions } from '../shapeOptions/store'
-import { MOUNTED_MOST } from './rows'
-import { AMOUNTS } from './words'
+import { MOUNTED_MOST } from '../kit/linesMounted'
+import { AMOUNTS, FIND, ONE, showing, UNIT, unitTooLong, WHOLE } from './words'
 
 /*
  * The amounts of a bar and of a band of a Sankey in the dialog of their options, on the real stores: what the
@@ -38,7 +38,7 @@ const shown = () => document.querySelector('[role="tab"][aria-selected="true"]')
 const sheet = () => dialog()?.querySelector<HTMLElement>('[data-testid="sankey-sheet"]') ?? null
 /** The lines of the sheet as a person reads them down: a heading by its words, a row by its name, the amount in its field and its share. */
 const lines = (): string[] =>
-  [...sheet()!.querySelectorAll('tbody tr:not(.sankey-sheet__room)')].map((row) => {
+  [...sheet()!.querySelectorAll('tbody tr:not(.sheet-rows__room)')].map((row) => {
     const cell = row.querySelector('input')
     return cell ? `${row.querySelector('th')?.textContent} [${cell.value}] ${row.querySelector('.sankey-sheet__share')?.textContent}` : (row.textContent ?? '')
   })
@@ -47,6 +47,18 @@ const cell = (band: ID): HTMLInputElement => sheet()!.querySelector<HTMLInputEle
 const cells = (): HTMLInputElement[] => [...sheet()!.querySelectorAll<HTMLInputElement>('tr[data-band] input')]
 /** Lets what a key decided after its field was left be drawn. */
 const settle = () => act(async () => {})
+/** The switch of the sheet: its choices as they read, the one that is on marked. */
+const reach = () => sheet()!.querySelector<HTMLElement>('[role="radiogroup"]')
+const reaches = (): string[] => [...(reach()?.querySelectorAll('[role="radio"]') ?? [])].map((one) => `${one.textContent}${one.getAttribute('aria-checked') === 'true' ? ' (on)' : ''}`)
+const choose = (words: string): void => click([...reach()!.querySelectorAll('[role="radio"]')].find((one) => one.textContent === words)!)
+/** The lines of the whole sheet: the head of a group as its cells, a row as `lines` reads it. */
+const wholeLines = (): string[] =>
+  [...sheet()!.querySelectorAll('tbody tr:not(.sheet-rows__room)')].map((row) => {
+    const field = row.querySelector('input')
+    return field ? `${row.querySelector('th')?.textContent} [${field.value}] ${row.querySelector('.sankey-sheet__share')?.textContent}` : [...row.children].map((one) => one.textContent).join(' | ')
+  })
+const field = (label: string) => sheet()!.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)
+const head = () => sheet()!.querySelector('thead')!.textContent
 
 function open(nodeIds: ID[], edgeIds: ID[] = [], factory = false): void {
   act(() => {
@@ -93,6 +105,141 @@ describe.each([
     expect(shown()).toBe(AMOUNTS)
     expect(lines()).toEqual(['Salary to Budget [80] 80%'])
     expect(sums()).toEqual(['“Salary”: sends on $80.', '“Budget”: takes in $100, sends on $65. $35 goes no further.'])
+  })
+})
+
+describe('the switch of the sheet', () => {
+  it('stands over the rows of a bar, on "This bar"; "Whole Sankey" shows every band under the bar that it leaves, over the sentence of the whole Sankey', () => {
+    open(['Budget'])
+    expect(reaches()).toEqual([`${ONE.bar} (on)`, WHOLE])
+    expect([ONE.bar, ONE.band, WHOLE]).toEqual(['This bar', 'This band', 'Whole Sankey'])
+    choose(WHOLE)
+    expect(reaches()).toEqual([ONE.bar, `${WHOLE} (on)`])
+    expect(wholeLines()).toEqual(['Salary | sends on $80', 'to Budget [80] 100%', 'Other | sends on $20', 'to Budget [20] 100%', 'Budget | sends on $65', 'to Rent [30] 46%', 'to Food [10] 15%', 'to Savings [25] 38%'])
+    expect(sums()).toEqual(['Sankey: 6 bars, 5 bands, $100 in all.'])
+    // A screen reader hears a row by both its bars: the head of its group is not said with the field.
+    expect(cell('e-Budget-Rent').getAttribute('aria-label')).toBe('Amount, Budget to Rent')
+    choose(ONE.bar)
+    expect(lines()[0]).toBe('Comes in')
+    expect(sums()).toEqual(['“Budget”: takes in $100, sends on $65. $35 goes no further.'])
+  })
+
+  it('of a band says "This band"', () => {
+    open([], ['e-Salary-Budget'])
+    expect(reaches()).toEqual([`${ONE.band} (on)`, WHOLE])
+    choose(WHOLE)
+    expect(wholeLines()).toHaveLength(8)
+    choose(ONE.band)
+    expect(lines()).toEqual(['Salary to Budget [80] 80%'])
+  })
+
+  it('keeps an amount that is typed in the whole sheet in one step of Undo: its group and the sentence follow', () => {
+    open(['Budget'])
+    choose(WHOLE)
+    const before = undoSteps()
+    enter(cell('e-Salary-Budget'), '90')
+    expect(amount('e-Salary-Budget')).toBe(90)
+    expect(undoSteps()).toBe(before + 1)
+    expect(wholeLines().slice(0, 2)).toEqual(['Salary | sends on $90', 'to Budget [90] 100%'])
+    expect(sums()).toEqual(['Sankey: 6 bars, 5 bands, $110 in all.'])
+  })
+})
+
+describe('two or more bars', () => {
+  it('of one Sankey open the whole sheet on "Amounts", with no switch', () => {
+    open(['Budget', 'Rent'])
+    expect(shown()).toBe(AMOUNTS)
+    expect(reach()).toBeNull()
+    expect(wholeLines()).toHaveLength(8)
+    expect(wholeLines()[0]).toBe('Salary | sends on $80')
+    expect(sums()).toEqual(['Sankey: 6 bars, 5 bands, $100 in all.'])
+  })
+
+  it('of two Sankeys have no tab "Amounts"', () => {
+    act(() => useDoc.getState().setDocument(withSankeyOf(inDollars(), [['Mill', 'Flour', 40]], 'sk2')))
+    open(['Budget', 'Mill'])
+    expect(dialog()).not.toBeNull()
+    expect(tabs()).not.toContain(AMOUNTS)
+  })
+})
+
+describe('the unit of the Sankey', () => {
+  const unit = () => field(UNIT)!
+  const unitHeld = () => sankeyOf(doc(), 'sk1')?.unit
+
+  it('is a field of the whole sheet alone, kept by Enter or on leaving in one step of Undo; emptied, the amounts are plain numbers', () => {
+    open(['Budget'])
+    expect(field(UNIT)).toBeNull()
+    choose(WHOLE)
+    expect(unit().value).toBe('$')
+    const before = undoSteps()
+    enter(unit(), 'TWh')
+    expect([unitHeld(), undoSteps()]).toEqual(['TWh', before + 1])
+    expect(head()).toBe('Amount (TWh)Share')
+    expect(wholeLines()[0]).toBe('Salary | sends on 80 TWh')
+    key(unit(), 'Enter')
+    expect(undoSteps()).toBe(before + 1)
+    act(() => useDoc.getState().undo())
+    expect(unit().value).toBe('$')
+    type(unit(), '  ')
+    leave(unit())
+    expect([unitHeld(), undoSteps()]).toEqual([undefined, before + 1])
+    expect(head()).toBe('AmountShare')
+    expect(unit().value).toBe('')
+  })
+
+  it('of 13 characters stays in its field over its sentence and writes nothing; Escape gives the unit back and the options stand', async () => {
+    open(['Budget'])
+    choose(WHOLE)
+    const [before, held] = [undoSteps(), doc()]
+    const long = 'x'.repeat(SANKEY_LIMITS.unit + 1)
+    enter(unit(), long)
+    expect(unit().value).toBe(long)
+    expect(unit().getAttribute('aria-invalid')).toBe('true')
+    const said = sheet()!.querySelector('[role="alert"]')!
+    expect(said.textContent).toBe(unitTooLong(SANKEY_LIMITS.unit))
+    expect(unitTooLong(12)).toBe('A unit is 12 characters at the most, like $ or TWh.')
+    expect(unit().getAttribute('aria-describedby')).toBe(said.id)
+    expect([undoSteps(), doc()]).toEqual([before, held])
+    key(unit(), 'Escape')
+    await settle()
+    expect(dialog()).not.toBeNull()
+    expect(unit().value).toBe('$')
+    expect(unit().hasAttribute('aria-invalid')).toBe(false)
+    expect(sheet()!.querySelector('[role="alert"]')).toBeNull()
+    expect([undoSteps(), doc()]).toEqual([before, held])
+  })
+})
+
+describe('"Find a bar"', () => {
+  /** A grid that takes in gas and sends on to thirteen towns: fourteen bands. */
+  const grid = (): ArchDocument => withSankeyOf(createDocument('Grid'), [['Gas', 'Grid', 91], ...Array.from({ length: 13 }, (_, at): Link => ['Grid', `Town ${at + 1}`, at + 1])])
+  const said = () => sheet()!.querySelector('.sankey-sheet__showing')?.textContent ?? null
+
+  it('stands over a sheet of 13 rows or more: the rows of the bars with the typed letters show, counted under them, in both reaches', () => {
+    act(() => useDoc.getState().setDocument(grid()))
+    open(['Grid'])
+    expect(said()).toBeNull()
+    type(field(FIND)!, 'town 1')
+    expect(lines()).toEqual(['Goes out', 'Town 1 [1] 1%', 'Town 10 [10] 11%', 'Town 11 [11] 12%', 'Town 12 [12] 13%', 'Town 13 [13] 14%'])
+    expect(said()).toBe('Showing 5 of 14 bands.')
+    expect(said()).toBe(showing(5, 14))
+    choose(WHOLE)
+    expect(field(FIND)!.value).toBe('town 1')
+    expect(wholeLines()).toEqual(['Grid | sends on 91', 'to Town 1 [1] 1%', 'to Town 10 [10] 11%', 'to Town 11 [11] 12%', 'to Town 12 [12] 13%', 'to Town 13 [13] 14%'])
+    type(field(FIND)!, 'gas')
+    expect(wholeLines()).toEqual(['Gas | sends on 91', 'to Grid [91] 100%'])
+    expect(said()).toBe('Showing 1 of 14 bands.')
+    type(field(FIND)!, '')
+    expect(said()).toBeNull()
+    expect(wholeLines()).toHaveLength(16)
+  })
+
+  it('is not there over a sheet of 12 rows or fewer', () => {
+    open(['Budget'])
+    expect(field(FIND)).toBeNull()
+    choose(WHOLE)
+    expect(field(FIND)).toBeNull()
   })
 })
 
@@ -178,7 +325,7 @@ describe('an amount typed into its cell', () => {
 })
 
 describe('the tab "Amounts"', () => {
-  it('is not there for a plain shape, for a plain connector, nor for two bars, of one Sankey or of two; a bar picked with its band has it, the options being of the bar', () => {
+  it('is not there for a plain shape, for a plain connector, nor for bars of two Sankeys; a bar picked with its band has it, the options being of the bar', () => {
     act(() => {
       const drawing = withSankeyOf(inDollars(), [['Gas', 'Homes', 5]], 'sk2')
       drawing.nodes.plain = createNode({ id: 'plain', layerId: drawing.layers[0].id, x: 0, z: 0, label: 'A box' })
@@ -189,7 +336,7 @@ describe('the tab "Amounts"', () => {
     expect(shown()).toBe(AMOUNTS)
     expect(lines()[0]).toBe('Comes in')
     act(() => useUI.getState().openDialog(null))
-    for (const [nodeIds, edgeIds] of [[['plain'], []], [[], ['line']], [['Budget', 'Gas'], []], [['Budget', 'Rent'], []]] as Array<[ID[], ID[]]>) {
+    for (const [nodeIds, edgeIds] of [[['plain'], []], [[], ['line']], [['Budget', 'Gas'], []]] as Array<[ID[], ID[]]>) {
       open(nodeIds, edgeIds)
       expect(dialog(), `${nodeIds} ${edgeIds}`).not.toBeNull()
       expect(tabs(), `${nodeIds} ${edgeIds}`).not.toContain(AMOUNTS)
@@ -242,8 +389,8 @@ describe('a bar of as many bands as a Sankey holds', () => {
     // A DOM without layout gives a line no height: each is 28 high, as the stylesheet makes it.
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 28))
   })
-  const mounted = () => sheet()!.querySelectorAll('tbody tr:not(.sankey-sheet__room)').length
-  const box = () => sheet()!.querySelector<HTMLElement>('.sankey-sheet__box--long')!
+  const mounted = () => sheet()!.querySelectorAll('tbody tr:not(.sheet-rows__room)').length
+  const box = () => sheet()!.querySelector<HTMLElement>('.sheet-rows--long')!
   function scrollTo(line: number): void {
     act(() => {
       box().scrollTop = line * 28
@@ -268,6 +415,18 @@ describe('a bar of as many bands as a Sankey holds', () => {
     expect(mountedBands()).toBe('e-s1960-All to e-s1999-All')
     expect(sums()).toEqual(['“All”: takes in 2000.'])
     expect(box().contains(sheet()!.querySelector('.sankey-sheet__sums'))).toBe(false)
+  })
+
+  it('mounts 40 rows of the whole Sankey of 2,000 bands too, wherever its 4,000 lines are scrolled to', () => {
+    open(['All'])
+    choose(WHOLE)
+    expect(mounted()).toBe(MOUNTED_MOST)
+    expect(cells()).toHaveLength(MOUNTED_MOST / 2)
+    scrollTo(2001)
+    expect(mounted()).toBe(MOUNTED_MOST)
+    scrollTo(2 * SANKEY_LIMITS.bands)
+    expect(mounted()).toBe(MOUNTED_MOST)
+    expect(sums()).toEqual(['Sankey: 2,001 bars, 2,000 bands, 2000 in all. 2,000 bands are thinner than a line.'])
   })
 
   it('keeps what was typed into a cell that scrolls out of the mounted lines and back', () => {

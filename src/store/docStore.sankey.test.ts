@@ -23,6 +23,15 @@ const drag = (ids: readonly ID[], step: Vec2, byHand = true): void =>
     { byHand },
   )
 
+/** Sets how tall shapes stand: as a hand does, or with `byHand` off as a command does. */
+const tall = (ids: readonly ID[], height: number, byHand = true): void =>
+  s().apply(
+    (d) => {
+      for (const id of ids) d.nodes[id].size.height = height
+    },
+    { byHand },
+  )
+
 beforeEach(() => s().setDocument(budget()))
 
 describe('a Sankey in the store', () => {
@@ -153,6 +162,35 @@ describe('a Sankey in the store', () => {
     drag(['Rent'], { x: 60, z: 0 }, false)
     expect(place('Rent')).toEqual({ x: stood.x - 20, z: stood.z })
     expect(doc().sankeys!.sk1.hand).toEqual({ Rent: { x: -20 } })
+  })
+
+  it('keeps the height that a step by hand gives a bar, beside its place by hand, and lays it again after a step that is no hand\'s', () => {
+    const before = doc()
+    drag(['Rent'], { x: -20, z: 0 })
+    tall(['Rent'], 60)
+    expect(doc().nodes.Rent.size.height).toBe(60)
+    expect(doc().sankeys!.sk1.hand).toEqual({ Rent: { x: -20, height: 60 } })
+    expect(steps()).toBe(2)
+    tall(['Rent'], 90, false)
+    expect(doc().nodes.Rent.size.height).toBe(60)
+    tall(['Food'], 30, false)
+    expect(doc().nodes.Food).toEqual(before.nodes.Food)
+    expect(doc().sankeys!.sk1.hand).toEqual({ Rent: { x: -20, height: 60 } })
+  })
+
+  it('keeps the height that a held hand gives a bar: the record says it at every step, and one Undo gives it back', () => {
+    const before = doc()
+    s().begin()
+    tall(['Rent'], 40)
+    expect(doc().sankeys!.sk1.hand).toEqual({ Rent: { height: 40 } })
+    tall(['Rent'], 70)
+    s().commit()
+    expect(doc().nodes.Rent.size.height).toBe(70)
+    expect(doc().nodes.Rent.position).toEqual(before.nodes.Rent.position)
+    expect(doc().sankeys!.sk1.hand).toEqual({ Rent: { height: 70 } })
+    expect(steps()).toBe(1)
+    s().undo()
+    expect(doc()).toBe(before)
   })
 
   it('leaves no step to undo where a step by hand outside a bracket ends where it stood', () => {

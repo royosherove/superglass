@@ -4,6 +4,7 @@ import { linesPass } from '../model/crossed'
 import { endAttachY, footprintBounds, nodeBaseY, nodeTopY, unrotateLocal } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
+import { SANKEY_PICTURE } from '../model/sankeyStyle'
 import { connectorTextSize } from '../model/textSize'
 import type { AnchorSide, ArchDocument, EdgeEnd, EdgeItem, ID, NodeItem, Vec2, Vec3 } from '../model/types'
 import { intoName, nameBox, nameOnStage, outOfName } from '../scene/nodes/labelLayout'
@@ -41,7 +42,7 @@ import {
 } from './path'
 import type { Obstacles, OrthogonalOptions, PlanEnd } from './path'
 import type { RoutedEdge } from './routeTypes'
-import { bandBetween, bandPieces } from './sankeyBand'
+import { bandBetween, bandPieces, thinBandBow } from './sankeyBand'
 import { bandHeightAt, sankeyLaid } from './sankeyLaid'
 
 /**
@@ -1981,6 +1982,9 @@ function samePoint(p: Vec3, q: Vec3): boolean {
  * and the shares of its way are the middle line's own, as seen from above, so a band that steps down is as
  * long as the same band on the flat. It stays the very route for as long as the connector, its two ends and
  * its width do. A drawing whose connectors name no Sankey is asked nothing here.
+ *
+ * A band whose connector says a bend has the bent line for its route where the band is drawn bent: where it
+ * keeps its width with that bend, and a band that is drawn as a line where that line does (`thinBandBow`).
  */
 function bandRoute(doc: ArchDocument, edge: EdgeItem): RoutedEdge | null {
   if (typeof edge.sankey !== 'string') return null
@@ -1994,7 +1998,7 @@ function bandRoute(doc: ArchDocument, edge: EdgeItem): RoutedEdge | null {
   const to = end(place.to, edge.target.nodeId)
   const known = bandsRouted.get(edge)
   if (known && known.width === place.width && samePoint(known.from, from) && samePoint(known.to, to)) return known.route
-  const { middle, width } = bandBetween(from, to, place.width)
+  const { middle, width, bow } = bandBetween(from, to, place.width, place.width < SANKEY_PICTURE.thinBand ? thinBandBow(from, to, edge.bow) : edge.bow)
   const pieces = bandPieces(middle.length)
   const route: RoutedEdge = {
     id: edge.id,
@@ -2009,6 +2013,7 @@ function bandRoute(doc: ArchDocument, edge: EdgeItem): RoutedEdge | null {
     targetSide: 'w',
     reach: width / 2,
   }
+  if (bow !== 0) route.bow = bow
   bandsRouted.set(edge, { from, to, width: place.width, route })
   return route
 }

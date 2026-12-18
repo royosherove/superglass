@@ -78,14 +78,18 @@ function connectorsBox(doc: ArchDocument, shown: ReadonlySet<ID> | null = null):
   const min = { x: Infinity, y: Infinity, z: Infinity }
   const max = { x: -Infinity, y: -Infinity, z: -Infinity }
   for (const edge of edges) {
-    // The drawn path rounds these corners off, so it stays inside them.
-    for (const point of routes.get(edge.id)?.points ?? []) {
-      min.x = Math.min(min.x, point.x)
+    const route = routes.get(edge.id)
+    // The drawn path rounds these corners off, so it stays inside them. A bent band of a Sankey leaves the two
+    // ends of its line: it is wherever its line goes, and half its width to each side of that.
+    const bent = route?.bow !== undefined
+    const reach = bent ? (route.reach ?? 0) : 0
+    for (const point of (bent ? route.samples : route?.points) ?? []) {
+      min.x = Math.min(min.x, point.x - reach)
       min.y = Math.min(min.y, point.y)
-      min.z = Math.min(min.z, point.z)
-      max.x = Math.max(max.x, point.x)
+      min.z = Math.min(min.z, point.z - reach)
+      max.x = Math.max(max.x, point.x + reach)
       max.y = Math.max(max.y, point.y)
-      max.z = Math.max(max.z, point.z)
+      max.z = Math.max(max.z, point.z + reach)
     }
   }
   return Number.isFinite(min.x) ? { min, max } : null

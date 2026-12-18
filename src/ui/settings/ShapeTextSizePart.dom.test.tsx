@@ -98,7 +98,7 @@ afterEach(() => {
 describe('the part "Text size on shapes in this drawing" of Settings', () => {
   it('stands right under the text size on lines, on "Look"', () => {
     const parts = [...look().querySelectorAll<HTMLElement>('[data-settings-part]')].map((one) => one.dataset.settingsPart)
-    expect(parts.slice(1, 3)).toEqual([LINE_TEXT_SIZE_PART_ID, SHAPE_TEXT_SIZE_PART_ID])
+    expect(parts.slice(6, 8)).toEqual([LINE_TEXT_SIZE_PART_ID, SHAPE_TEXT_SIZE_PART_ID])
   })
 
   it('is one line and one sentence: the heading, at its end one number field that the heading names, which shows 15 where the drawing says nothing, and under the line the sentence, one small picture and no other word but the sample word of the picture', () => {

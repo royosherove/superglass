@@ -16,7 +16,7 @@ import { layLettersSay } from './typedLettersSay'
 import { RESET } from './words'
 
 /**
- * The part "Typing on the drawing" of Settings, as the dialog draws it on "Mouse" in the simple interface: the heading
+ * The part "Typing on the drawing" of Settings, as the dialog draws it on "General" in the simple interface: the heading
  * with three choices beside it and one line under them, which says what its sayer answers; what a choice keeps;
  * the choices while single-key shortcuts are off; the reset of the tab's foot; and the advanced interface,
  * where the part is not in the page.
@@ -42,7 +42,7 @@ const keptKeys = () => Array.from({ length: localStorage.length }, (_, at) => lo
 /** A sayer that stands in for the simple interface's: it answers by the choice and by the switch, as that one does. */
 const standIn = (): string => `${typedLetters()} while single keys are ${singleKeysEnabled() ? 'on' : 'off'}`
 
-/** Settings opened in an interface, on "Mouse", which shows first. */
+/** Settings opened in an interface, on "General", which shows first. */
 function open(inUse: Shell): void {
   act(() => startShell(inUse))
   act(() => useUI.getState().openDialog('settings'))
@@ -76,9 +76,9 @@ afterEach(() => {
 })
 
 describe('the part "Typing on the drawing" of Settings, in the simple interface', () => {
-  it('stands on "Mouse" between the mouse and "Card of a shape": its heading with three choices beside it, named by the heading, "Adds a shape" chosen in a browser that kept nothing, and one polite line under them that is empty until its sayer is laid; no fold, no row and no button of its own', () => {
+  it('stands on "General" between the interface text size and the mouse: its heading with three choices beside it, named by the heading, "Adds a shape" chosen in a browser that kept nothing, and one polite line under them that is empty until its sayer is laid; no fold, no row and no button of its own', () => {
     open('lean')
-    expect([...mouse().querySelectorAll('[data-settings-part]')].map((one) => one.getAttribute('data-settings-part'))).toEqual(['pointer', 'typedLetters', 'cardStay'])
+    expect([...mouse().querySelectorAll('[data-settings-part]')].map((one) => one.getAttribute('data-settings-part'))).toEqual(['textSize', 'typedLetters', 'pointer', 'cardStay'])
     const [line, under] = [...part().children]
     expect(part().children).toHaveLength(2)
     expect([line.className, line.children.length, line.firstElementChild?.tagName, line.firstElementChild?.textContent]).toEqual(['settings__part-line', 2, 'H3', 'Typing on the drawing'])
@@ -87,7 +87,7 @@ describe('the part "Typing on the drawing" of Settings, in the simple interface'
     expect(choices().map((one) => one.textContent)).toEqual(['Adds a shape', 'Finds a shape', 'Runs shortcuts'])
     expect(under).toBe(says())
     expect([under.tagName, under.textContent, under.getAttribute('role'), under.getAttribute('aria-live')]).toEqual(['P', '', 'status', 'polite'])
-    // The class by which the stylesheet keeps the line close to the rows over it and its sentence close under it.
+    // The class by which the stylesheet keeps the line close to the line over it and its sentence close under it.
     expect(under.className).toBe('settings__flag-whose settings__letters-say')
     expect(part().querySelectorAll('button, [role="switch"], input, select, p')).toHaveLength(4)
     expect([chosen(), typedLetters(), localStorage.getItem(KEPT)]).toEqual(['Adds a shape', 'shape', null])
@@ -141,7 +141,7 @@ describe('the part "Typing on the drawing" of Settings, in the simple interface'
     expect(chosen()).toBe('Adds a shape')
   })
 
-  it('"Reset to defaults" on "Mouse" is lit by "Finds a shape" and by "Runs shortcuts", also while single-key shortcuts are off, and brings "Adds a shape" back with nothing kept; it leaves single-key shortcuts off, and what the browser keeps of the sentence said once neither lights it nor is forgotten by it', () => {
+  it('"Reset to defaults" on "General" is lit by "Finds a shape" and by "Runs shortcuts", also while single-key shortcuts are off, and brings "Adds a shape" back with nothing kept; it leaves single-key shortcuts off, and what the browser keeps of the sentence said once neither lights it nor is forgotten by it', () => {
     localStorage.setItem(SAID, 'on')
     open('lean')
     expect(greyed()).toBe(true)
@@ -158,7 +158,7 @@ describe('the part "Typing on the drawing" of Settings, in the simple interface'
 })
 
 describe('the part "Typing on the drawing" of Settings, in the advanced interface', () => {
-  it.each(['shortcuts', 'find'])('is not in the page: "Mouse" has no section and no heading of it; with `%s` kept in the browser the reset is greyed, and a reset that another part lit leaves the kept word as it is', (kept) => {
+  it.each(['shortcuts', 'find'])('is not in the page: "General" has no section and no heading of it; with `%s` kept in the browser the reset is greyed, and a reset that another part lit leaves the kept word as it is', (kept) => {
     localStorage.setItem(KEPT, kept)
     open('full')
     expect(part()).toBeNull()

@@ -121,6 +121,26 @@ export interface Read {
   whole: boolean
 }
 
+/** The name under which draw.io keeps, on the wrapper of a picture, the Mermaid text that it drew the picture of. */
+const MERMAID = 'mermaidData'
+
+/**
+ * The Mermaid text that a value keeps: the value is JSON, and the text stands under `data`. Nothing where the
+ * walk did not hand the value whole, which is asked before a byte of it is read; where its bytes are no UTF-8
+ * or no JSON; and where no text stands there. What is read is data: nothing of it is run or looked up.
+ */
+function mermaidOf(value: Held): string | null {
+  const written = value.whole ? textOf(value) : null
+  if (written === null) return null
+  try {
+    const kept: unknown = JSON.parse(written)
+    const text = typeof kept === 'object' && kept !== null && Object.hasOwn(kept, 'data') ? (kept as { data: unknown }).data : undefined
+    return typeof text === 'string' ? text : null
+  } catch {
+    return null
+  }
+}
+
 const NOTHING_READ: Read = { text: '', whole: true }
 
 /** What is read of a label or a style: its first `most` bytes at the most, back to a whole character; nothing where its bytes are no UTF-8. */
@@ -222,6 +242,20 @@ export class Reading implements XmlListener {
     this.ended = ended
   }
 
+  /**
+   * The Mermaid texts that the cells of the page in hand carry, in the order of the file. They are read here, of
+   * the values that the page holds as bytes: so of the cells that are kept, and within what a page may hold.
+   */
+  mermaidTexts(): string[] {
+    const texts: string[] = []
+    for (const values of this.values.values()) {
+      const kept = values.get(MERMAID)
+      const text = kept ? mermaidOf(kept) : null
+      if (text !== null) texts.push(text)
+    }
+    return texts
+  }
+
   begins(name: Held): boolean {
     const place = this.placeOf(name, this.depth === 0 ? OUTSIDE : this.places[this.depth - 1])
     if (place === OUTSIDE) return false
@@ -298,6 +332,17 @@ export class Reading implements XmlListener {
   givesBack(): void {
     this.connectors = this.connectorsBefore
     this.others = this.othersBefore
+  }
+
+  /**
+   * The page in hand is taken as so many shapes and connectors in place of its cells, as a page is whose table
+   * makes it: whether the pages of the file may hold them together. Where they may, they are what the page counts.
+   */
+  takenAs(shapes: number, connectors: number): boolean {
+    if (this.othersBefore + shapes > DRAWIO_LIMITS.ofEach || this.connectorsBefore + connectors > DRAWIO_LIMITS.ofEach) return false
+    this.others = this.othersBefore + shapes
+    this.connectors = this.connectorsBefore + connectors
+    return true
   }
 
   /** A page begins: nothing is in hand of the one before it. */

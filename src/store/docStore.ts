@@ -87,8 +87,9 @@ import { useUI } from './uiStore'
  * phase in hand, the recipe runs on the document itself.
  * With `laysLook` the step is the look of the whole drawing being laid: every colour that it writes is the
  * look's, and what the look keeps beside one stays (look/hand.ts).
- * With `byHand` the step is a hand that moves shapes: a step of a drag that is held, or an arrow key. A bar of
- * a Sankey that it moves stays where it is put (geometry/sankeySettle.ts); moved by any other step it is laid
+ * With `byHand` the step is a hand that moves shapes or sets how tall they stand: a step of a drag that is held,
+ * an arrow key, a row of the options. A bar of a Sankey that it moves stays where it is put, and as tall as it
+ * is made (geometry/sankeySettle.ts); moved by any other step it is laid
  * again, also by a step of the same bracket: the word is of the step.
  * Outside a bracket such a step that leaves the drawing saying what it said records nothing, and with `history`
  * off one that brings the drawing back to what the last step of the history holds takes that step back.
@@ -245,6 +246,8 @@ export interface DocState {
    * bar as it was drawn where the drawing is in a look. Answers how many colours of a person's own they replaced.
    */
   setSankeyLook: (ids: readonly ID[], look: SankeyLook) => number
+  /** Writes what a Sankey of the open diagram counts, in one undo step; null says plain numbers again. Whether it changed: not a unit past its bound, nor the one that stands. */
+  setSankeyUnit: (id: ID, unit: string | null) => boolean
 
   /* bulk */
   removeItems: (nodeIds: readonly ID[], edgeIds: readonly ID[]) => void
@@ -703,21 +706,21 @@ export function beforeGesture(): ArchDocument | null {
 let previewOf: ArchDocument | null = null
 
 /**
- * The shapes that the steps of a hand moved in the open bracket (`apply` with `byHand`), none while no step said
- * the word: the bars of a Sankey among them stay where they are put, and a bar that another step of the bracket
- * moved is laid again.
+ * The shapes that the steps of a hand moved or gave a height in the open bracket (`apply` with `byHand`), none
+ * while no step said the word: the bars of a Sankey among them stay where and as tall as they are put, and a bar
+ * that another step of the bracket moved is laid again.
  */
 let movedByHand: Set<ID> | null = null
 
 /**
- * `moved` with every shape that stands elsewhere in `next` than in `prev`. Only a Sankey asks which step moved a
- * shape: the shapes of a drawing without one are not walked.
+ * `moved` with every shape that stands elsewhere in `next` than in `prev`, or taller or less tall. Only a Sankey
+ * asks which step moved a shape: the shapes of a drawing without one are not walked.
  */
 function withShapesMoved(moved: Set<ID>, prev: ArchDocument, next: ArchDocument): Set<ID> {
   if (sankeysHeld(next) === 0 || prev.nodes === next.nodes) return moved
   for (const [id, shape] of Object.entries(next.nodes)) {
     const stood = Object.hasOwn(prev.nodes, id) ? prev.nodes[id] : undefined
-    if (stood && stood !== shape && (stood.position.x !== shape.position.x || stood.position.z !== shape.position.z)) moved.add(id)
+    if (stood && stood !== shape && (stood.position.x !== shape.position.x || stood.position.z !== shape.position.z || stood.size.height !== shape.size.height)) moved.add(id)
   }
   return moved
 }
@@ -1256,6 +1259,18 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
       { laysLook: doc.settings.palette !== undefined && styles.size > 0 },
     )
     return own
+  },
+
+  setSankeyUnit: (id, unit) => {
+    const doc = get().doc
+    const sankey = patchedSankey(doc, id, { unit })
+    // A patch that changes nothing hands back the very record.
+    if (!sankey || sankeysOf(doc).includes(sankey)) return false
+    const laid = sankeysCarried(withSankey(doc, sankey))
+    get().apply((d) => {
+      Object.assign(d, laid)
+    })
+    return true
   },
 
   insertFragment: (fragment, opts) => {

@@ -137,12 +137,14 @@ describe('the list of what a shape has', () => {
     expect(partsShown(selectionOf([], true), doc())).toEqual([])
   })
 
-  it('has the amounts of one bar of a Sankey for the dialog alone: the right bar is told what it was told of a bar', () => {
+  it('has the amounts of one bar of a Sankey, and of several bars of one Sankey, for the dialog alone: the right bar is told what it was told of a bar', () => {
     const drawing = budget()
     const bars = (...ids: ID[]): PartSelection => ({ nodes: ids.map((id) => drawing.nodes[id]), ids, factory: false, together: false })
     expect(partsShown(bars('Budget'), drawing, 'dialog')).toEqual([...partsShown(bars('Budget'), drawing), PART.amounts])
     expect(partsShown(bars('Budget'), drawing)).not.toContain(PART.amounts)
-    expect(partsShown(bars('Budget', 'Rent'), drawing, 'dialog')).not.toContain(PART.amounts)
+    expect(partsShown(bars('Budget', 'Rent'), drawing, 'dialog')).toEqual([...partsShown(bars('Budget', 'Rent'), drawing), PART.amounts])
+    expect(partsShown(bars('Budget', 'Rent'), drawing)).not.toContain(PART.amounts)
+    expect(partsShown({ ...bars('Budget', 'Rent'), together: true }, drawing, 'dialog')).not.toContain(PART.amounts)
     expect(partsShown(selectionOf([agent()], false), doc(), 'dialog')).toEqual(partsShown(selectionOf([agent()], false), doc()))
   })
 })

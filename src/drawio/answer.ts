@@ -1,7 +1,8 @@
 import { cutName } from '../drop/words'
+import { sankeysAmong } from './index'
 import type { DrawioPage, DrawioRead } from './index'
 import { DRAWIO_LIMITS } from './limits'
-import { leftOutLine, noPageSays, pageNotReadSays, pagePastSays, pageReadSays, pageRefusedSays, pagesPastSays, pagesReadSays, readSays } from './words'
+import { leftOutLine, noPageSays, pageNotReadSays, pagePastSays, pageReadSays, pageRefusedSays, pagesPastSays, pagesReadSays, readSays, sankeySays } from './words'
 
 /** A file that was read into diagrams. */
 export type DrawioPages = Exclude<DrawioRead, { refused: unknown }>
@@ -9,7 +10,7 @@ export type DrawioPages = Exclude<DrawioRead, { refused: unknown }>
 /** A page of which a command or a tool makes a diagram, with what its answer says of the page, a sentence a line. */
 export interface PageAnswered {
   page: DrawioPage
-  /** What was read of the page, then each kind that was left out. */
+  /** What was read of the page, that it is a Sankey where it is one, then each kind that was left out. */
   lines: string[]
 }
 
@@ -46,7 +47,7 @@ export function answerOf(read: DrawioPages, file: string, chosen?: DrawioPage): 
   const one = chosen !== undefined || read.inFile === 1
   const lineOf = ({ number, counts }: DrawioPage): string => (one ? readSays(file, { page: number, pages: read.inFile, ...counts }) : pageReadSays(number, counts))
   return {
-    pages: (chosen ? [chosen] : read.pages).map((page) => ({ page, lines: [lineOf(page), ...page.leftOut.map(leftOutLine)] })),
+    pages: (chosen ? [chosen] : read.pages).map((page) => ({ page, lines: [lineOf(page), ...sankeysAmong([page]).map((one) => sankeySays(one, 'made')), ...page.leftOut.map(leftOutLine)] })),
     before: one ? [] : [pagesReadSays(file, read.inFile)],
     after: one ? [] : [...read.notOpened.map(pageNotReadSays), ...pagesPastSays(read.inFile)],
   }

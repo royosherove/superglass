@@ -86,13 +86,15 @@ function OpenOptions() {
   const refusal = asking && refused?.isConnected ? refused : null
   const question = !asking ? null : refusal ? notKept(fieldName(refusal)) : factUnkept(ids) ? NOT_ADDED : null
 
-  // At opening: the keyboard in the name, its text selected (or on the door the options were left by), and the side.
+  // At opening: the keyboard in the name, its text selected (on the tab shown where what the options are about
+  // has no name to type: a band of a Sankey; or on the door the options were left by), and the side.
   useLayoutEffect(() => {
     const el = root.current
     if (!el) return
     surface.current = surfaceOf(el)
     const door = doorLeftBy()
-    hand(door ? (doorIn(el, door) ?? el.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')) : el.querySelector<HTMLElement>(`[data-part~="${named}"] textarea`))
+    const tabShown = (): HTMLElement | null => el.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+    hand(door ? (doorIn(el, door) ?? tabShown()) : (el.querySelector<HTMLElement>(`[data-part~="${named}"] textarea`) ?? tabShown()))
     const dialog = surface.current
     if (dialog) {
       // Where it would stand at the stage's left edge is measured and not worked out: the sheet lays it there for
