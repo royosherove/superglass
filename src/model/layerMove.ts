@@ -4,7 +4,7 @@ import type { SheetBox } from './layerSheet'
 import { applyMoves, bendsUnder, tidy } from './lineUp'
 import { rectSheetBox, sheetPlaces } from './sheetPlace'
 import type { ArchDocument, DiagramContent, ID, Layer, Vec2 } from './types'
-import { WORLD } from './validate'
+import { EXTENT, WORLD } from './validate'
 
 /**
  * A layer moved across its plane: its shapes go, each by the same distance, in every phase, and the bend points
@@ -14,8 +14,8 @@ import { WORLD } from './validate'
  * that keeps none is given the box its sheet has.
  *
  * The layer goes whole and stays in the world: a move ends where the first place it carries reaches the furthest
- * a file may say (`WORLD`), so what a move writes is what a file gives back. A locked shape stays where it is and
- * is counted. Pure functions of the drawing.
+ * a file may say (`WORLD`), and it goes by whole thousandths, never further than was asked, so what a move writes
+ * is what a file gives back. A locked shape stays where it is and is counted. Pure functions of the drawing.
  */
 
 const NOWHERE: Readonly<Vec2> = Object.freeze({ x: 0, z: 0 })
@@ -38,15 +38,28 @@ function called(layer: Pick<Layer, 'name'>): string {
   return `“${layer.name.trim() || 'Unnamed layer'}”`
 }
 
-/** Why the layer cannot be moved across its plane, in one sentence; null where it can. */
-export function layerMoveRefusal(doc: Pick<DiagramContent, 'layers' | 'nodes'>, layerId: ID): string | null {
+/** What holds a layer where it is: the layer is locked, it is hidden, or every shape of it is locked. */
+export type LayerHeldBy = 'locked' | 'hidden' | 'shapesLocked'
+
+/** What holds the layer where it is; null where a move can take it, and for a layer that is not there. */
+export function layerHeldBy(doc: Pick<DiagramContent, 'layers' | 'nodes'>, layerId: ID): LayerHeldBy | null {
   const layer = layerById(doc, layerId)
   if (!layer) return null
-  if (layer.locked) return `${called(layer)} is locked: unlock it to move it`
-  if (!layer.visible) return `${called(layer)} is hidden: show it to move it`
+  if (layer.locked) return 'locked'
+  if (!layer.visible) return 'hidden'
   const { goes, stayed } = layerMoveSet(doc, layerId)
   // A layer with no shape at all is moved by the box of its sheet.
-  return goes.length === 0 && stayed > 0 ? `Every shape of ${called(layer)} is locked: unlock one to move the layer` : null
+  return goes.length === 0 && stayed > 0 ? 'shapesLocked' : null
+}
+
+/** Why the layer cannot be moved across its plane, in one sentence for a person; null where it can. */
+export function layerMoveRefusal(doc: Pick<DiagramContent, 'layers' | 'nodes'>, layerId: ID): string | null {
+  const layer = layerById(doc, layerId)
+  const held = layerHeldBy(doc, layerId)
+  if (!layer || !held) return null
+  if (held === 'locked') return `${called(layer)} is locked: unlock it to move it`
+  if (held === 'hidden') return `${called(layer)} is hidden: show it to move it`
+  return `Every shape of ${called(layer)} is locked: unlock one to move the layer`
 }
 
 /**
@@ -77,11 +90,58 @@ function carried(draft: Pick<DiagramContent, 'nodes' | 'edges'>, goes: readonly 
   return [...places, ...bends, ...(box ? [box] : [])]
 }
 
+/** That distance in whole thousandths, toward nought: never further than the distance, and as far to either side. */
+function thousandths(distance: number): number {
+  const nearest = tidy(distance)
+  return Math.abs(nearest) > Math.abs(distance) ? tidy(nearest - Math.sign(distance) / 1000) : nearest
+}
+
+/** A distance as a move of a layer takes it: each part in whole thousandths, toward nought. */
+export function layerStep(by: Vec2): Vec2 {
+  return { x: thousandths(by.x), z: thousandths(by.z) }
+}
+
 /** How far of `by` those places can go along one axis and all stay in the world; a place that is outside it already holds nothing back the other way. */
 function withinWorld(at: readonly number[], by: number): number {
-  const back = Math.min(0, -WORLD - Math.min(...at))
-  const on = Math.max(0, WORLD - Math.max(...at))
-  return tidy(Math.min(Math.max(by, back), on))
+  // One pass: a list of very many places is more than a call takes as arguments.
+  let [least, most] = [Infinity, -Infinity]
+  for (const place of at) {
+    if (place < least) least = place
+    if (place > most) most = place
+  }
+  const back = Math.min(0, -WORLD - least)
+  const on = Math.max(0, WORLD - most)
+  return thousandths(Math.min(Math.max(by, back), on))
+}
+
+/** The box of a sheet as a layer may keep it: no wider and no deeper than a file may say. */
+function keepable(box: SheetBox): SheetBox {
+  return { ...box, width: Math.min(box.width, EXTENT), depth: Math.min(box.depth, EXTENT) }
+}
+
+/** A move of a layer before anything is written: the shapes that go, the box that goes, and how far. */
+interface LayerMovePlan {
+  layer: Layer
+  goes: ID[]
+  box: SheetBox | null
+  went: Readonly<Vec2>
+}
+
+/** What a move of the layer by that distance would do; null where it would write nothing. */
+function layerMovePlan(doc: Pick<ArchDocument, 'layers' | 'nodes' | 'edges' | 'settings'>, layerId: ID, by: Vec2, own: boolean): LayerMovePlan | null {
+  const layer = layerById(doc, layerId)
+  if (!layer || layerDistanceRefusal(by) !== null) return null
+  const { goes, stayed } = layerMoveSet(doc, layerId)
+  const worked = goes.length + stayed === 0 ? sheetPlaces(doc, own).layers.get(layerId) : undefined
+  const box = sheetBoxKept(layer) ?? (worked ? keepable(rectSheetBox(worked)) : null)
+  const places = carried(doc, goes, box)
+  const went = { x: withinWorld(places.map((at) => at.x), by.x), z: withinWorld(places.map((at) => at.z), by.z) }
+  return places.length === 0 || (went.x === 0 && went.z === 0) ? null : { layer, goes, box, went }
+}
+
+/** How far a move of the layer by that distance would go, with nothing written: what `moveLayer` answers. */
+export function layerMoveReach(doc: Pick<ArchDocument, 'layers' | 'nodes' | 'edges' | 'settings'>, layerId: ID, by: Vec2, own: boolean): Readonly<Vec2> {
+  return layerMovePlan(doc, layerId, by, own)?.went ?? NOWHERE
 }
 
 /**
@@ -90,18 +150,14 @@ function withinWorld(at: readonly number[], by: number): number {
  * box of the sheet it has is kept first, which is the one drawn where `own` says what a person chose a sheet to
  * fit (`sheetPlaces`).
  *
- * Answers how far the layer went: less than `by` where the world ends, and nought, with nothing written, where
- * the distance is no number (`layerDistanceRefusal`), where it is nought and where nothing of the layer can go.
+ * Answers how far the layer went: `by` in whole thousandths (`layerStep`), less where the world ends, and nought,
+ * with nothing written, where the distance is no number (`layerDistanceRefusal`), where it is under a thousandth
+ * and where nothing of the layer can go.
  */
 export function moveLayer(draft: Pick<ArchDocument, 'layers' | 'nodes' | 'edges' | 'settings'>, layerId: ID, by: Vec2, own: boolean): Readonly<Vec2> {
-  const layer = layerById(draft, layerId)
-  if (!layer || layerDistanceRefusal(by) !== null) return NOWHERE
-  const { goes, stayed } = layerMoveSet(draft, layerId)
-  const worked = goes.length + stayed === 0 ? sheetPlaces(draft, own).layers.get(layerId) : undefined
-  const box = sheetBoxKept(layer) ?? (worked ? rectSheetBox(worked) : null)
-  const places = carried(draft, goes, box)
-  const went = { x: withinWorld(places.map((at) => at.x), by.x), z: withinWorld(places.map((at) => at.z), by.z) }
-  if (places.length === 0 || (went.x === 0 && went.z === 0)) return NOWHERE
+  const plan = layerMovePlan(draft, layerId, by, own)
+  if (!plan) return NOWHERE
+  const { layer, goes, box, went } = plan
   moveLayerShapes(draft, goes, went)
   if (box) keepSheetBox(layer, { ...box, x: tidy(box.x + went.x), z: tidy(box.z + went.z) })
   return went

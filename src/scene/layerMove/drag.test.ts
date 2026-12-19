@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { applyOps } from '../../api/ops'
 import { registerAllCommands } from '../../commands/defs'
 import { doc, press, resetApp, sampleDocument, select, toasts, ui } from '../../commands/defs/testkit'
 import { installHotkeys } from '../../commands/registry'
 import { createEdge } from '../../model/defaults'
 import { layerElevation } from '../../model/layers'
+import { keepSheetBox } from '../../model/layerSheet'
 import type { Vec2 } from '../../model/types'
 import { parseDocument, serializeDocument, WORLD } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
@@ -290,5 +292,31 @@ describe('a drag of the name of a layer, where the world ends and where nothing 
     } finally {
       fitSheetsToOwnShapes(chosen)
     }
+  })
+})
+
+describe('a drag of the name of a layer and the operation that moves a layer', () => {
+  it('give one drawing from one drawing, to the byte of the saved file', () => {
+    // A locked shape, a bend between two shapes that go, a place from a later phase on and a kept box.
+    store().apply((draft) => {
+      draft.nodes.c.locked = true
+      draft.phases = [
+        { id: 'p1', name: 'Today' },
+        { id: 'p2', name: 'Pilot' },
+      ]
+      draft.nodes.a.later = [{ from: 'p2', position: { x: draft.nodes.a.position.x + 40, z: draft.nodes.a.position.z + 80 } }]
+      const between = Object.values(draft.edges).find((edge) => edge.source.nodeId === 'a' && edge.target.nodeId === 'b') ?? draft.edges[Object.keys(draft.edges)[0]]
+      between.waypoints = [{ x: 100, z: 60 }]
+      keepSheetBox(draft.layers[0], { x: 100, z: 0, width: 1200, depth: 800 })
+    })
+    const from = doc()
+    const by = { x: 3 * step(), z: -2 * step() }
+    pressName()
+    dragBy(by)
+    send('pointerup', by)
+    const byOperation = applyOps(from, [{ op: 'updateLayer', layer: 'base', moveBy: by }])
+    expect(byOperation.results[0]).toMatchObject({ movedBy: by, moved: 2, stayed: 1 })
+    expect(serializeDocument(doc())).not.toBe(serializeDocument(from))
+    expect(serializeDocument(byOperation.doc)).toBe(serializeDocument(doc()))
   })
 })

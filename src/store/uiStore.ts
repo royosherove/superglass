@@ -101,7 +101,7 @@ export interface DockState {
 export type EditingTarget = { type: 'node' | 'edge' | 'amount'; id: ID } | { type: 'loop'; id: ID; trip: HomeLoopTrip }
 
 /** A pointer gesture in progress on the stage (drives the cursor and the status-bar hint). */
-export type GestureKind = 'move' | 'marquee' | 'connect' | 'homeLoop' | 'resize' | 'rotate' | 'lift' | 'layerRaise' | 'layerMove' | 'pan' | 'orbit'
+export type GestureKind = 'move' | 'marquee' | 'connect' | 'homeLoop' | 'resize' | 'rotate' | 'lift' | 'layerRaise' | 'layerMove' | 'layerSize' | 'pan' | 'orbit'
 
 /** The phase on the stage and what of the open diagram is there as of it (the model's `thereIn`). */
 export interface PhaseHolds {

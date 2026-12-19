@@ -20,7 +20,7 @@ export const FIGURE: Example = { superglass: 'shape/1', name: 'Kiosk', parts: [{
 /** What each operation of the app's list is sent here: together the examples of an operation give every field of it that holds fields of its own. */
 export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
   addLayer: [{ id: 'l9', name: 'Nine' }],
-  updateLayer: [{ layer: 'top', name: 'Roof' }],
+  updateLayer: [{ layer: 'top', name: 'Roof' }, { layer: 'top', moveBy: { x: 40, z: -20 } }],
   removeLayer: [{ layer: 'top' }],
   mergeLayers: [{ layers: ['top', 'Layer 1'], into: 'Layer 1' }],
   addShape: [

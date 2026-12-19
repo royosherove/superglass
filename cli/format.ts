@@ -117,7 +117,7 @@ export function resultLine(result: OpResult): string {
     case 'addLayer':
       return `added layer ${result.id}`
     case 'updateLayer':
-      return `updated layer ${result.id}`
+      return `updated layer ${result.id}${said(result) ? `; ${said(result)}` : ''}`
     case 'removeLayer': {
       const gone = [plural(result.removedShapes?.length ?? 0, 'shape'), plural(result.removedConnectors?.length ?? 0, 'connector')]
       // Its loops are said only where one went: "with 2 shapes, 1 connector and 1 loop".

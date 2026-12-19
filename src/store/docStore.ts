@@ -22,6 +22,8 @@ import type { SaidHeads } from '../model/headsSaid'
 import { newId } from '../model/ids'
 import { withoutLostInsides } from '../model/insideEnds'
 import { applyLayerMerge, layerIndex, planLayerMerge } from '../model/layers'
+import { keepSheetBox } from '../model/layerSheet'
+import type { SheetBox } from '../model/layerSheet'
 import { dropEmptyLayers, layersLeftEmpty, thingsOnLayers } from '../model/layersLeft'
 import { nameTyped } from '../model/line'
 import type { Movie } from '../model/movie'
@@ -191,6 +193,11 @@ export interface DocState {
   addLayer: (opts?: { relativeTo?: ID; where?: 'above' | 'below'; name?: string }) => ID
   removeLayer: (id: ID) => void
   updateLayer: (id: ID, patch: LayerPatch) => void
+  /**
+   * Makes those layers keep that box of their sheet, or none (null): a sheet with none is worked out from its
+   * shapes. A locked layer among them keeps what it has: its sheet is sized by no caller.
+   */
+  keepLayerSheetBox: (ids: readonly ID[], box: SheetBox | null) => void
   /** Moves a layer to a new index in the bottom → top stack. */
   moveLayer: (id: ID, toIndex: number) => void
   /**
@@ -1046,6 +1053,13 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     get().apply((d) => {
       const layer = d.layers.find((l) => l.id === id)
       if (layer) Object.assign(layer, patch)
+    }),
+
+  keepLayerSheetBox: (ids, box) =>
+    get().apply((d) => {
+      for (const layer of d.layers) {
+        if (ids.includes(layer.id) && !layer.locked) keepSheetBox(layer, box)
+      }
     }),
 
   moveLayer: (id, toIndex) =>

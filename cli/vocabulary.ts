@@ -76,9 +76,9 @@ export const OPS: readonly OpDoc[] = [
   {
     op: 'updateLayer',
     does: 'rename, recolour, hide, lock or move a layer, or make its sheet solid or outline only',
-    fields: ['layer', 'name', 'color', 'visible', 'locked', 'index', 'ground', 'solid', 'outlineOnly'],
+    fields: ['layer', 'name', 'color', 'visible', 'locked', 'index', 'ground', 'solid', 'outlineOnly', 'moveBy'],
     signature:
-      'layer!, name, color, visible, locked, index (place in the stack, 0 = bottom), ground: true, solid (its sheet in the 3D view: 0 see-through … 1 solid), outlineOnly: true (nothing of its sheet but a striped outer edge and its name; false, or a number for solid, brings the sheet back)',
+      'layer!, name, color, visible, locked, index (place in the stack, 0 = bottom), ground: true, solid (its sheet in the 3D view: 0 see-through … 1 solid), outlineOnly: true (nothing of its sheet but a striped outer edge and its name; false, or a number for solid, brings the sheet back), moveBy: { x, z } (moves the layer across its plane with its shapes, as a drag of its name does)',
     example: { op: 'updateLayer', layer: 'Layer 1', name: 'Clients', color: 'teal' },
   },
   {

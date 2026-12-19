@@ -11,6 +11,7 @@ import { layerPresence, presenceOpacity } from '../../layerDive'
 import { FIELD, standAbout } from '../../layerMotion/field'
 import { sheetField, sheetSlide } from '../../layerMotion/motion'
 import { sheetGive } from '../../layerRaise/sheetGive'
+import { SheetSides } from '../../layerSize/SheetSides'
 import { WordsToCome } from '../../nodes/WordsToCome'
 import { stageView } from '../viewState'
 import type { NameColumn } from './namePlate'
@@ -27,6 +28,8 @@ import { keepsOut, SHEET_DROP } from './solid'
 const SHEET_RENDER_ORDER = -1000
 /** The wash, the shadows, the line of light of the active sheet, the border, the tab and its name. */
 const ORDERS_PER_SHEET = 6
+/** The side of the sheet in hand that is under the pointer or dragged: over the border, under the tab. */
+const SIDE_ORDER = 3.5
 /** What a solid sheet hides is cut out after everything of the sheet itself is drawn, and before the next sheet up. */
 const MASK_ORDER = 5.5
 
@@ -105,7 +108,8 @@ export interface LayerSheetProps {
  *
  * The sheet of the active layer is told from the others at a glance (palette.ts, `ACTIVE`): a stronger wash of
  * its colour, a wide border at full strength with a soft line of light along it, and a tab filled with its
- * colour. At the moment its layer becomes the active one it pulses once (pulse.ts).
+ * colour. At the moment its layer becomes the active one it pulses once (pulse.ts). Its sides take the pointer:
+ * a drag of one sizes the sheet, and `sheet-side` is that side drawn wide (scene/layerSize).
  *
  * A layer can make its sheet SOLID (palette.ts, `solidFill`; solid.ts): the wash turns, in even steps, into a
  * floor in the tone the glass has over the bare ground, and what lies under the sheet from the camera's eye goes
@@ -306,6 +310,8 @@ export function LayerSheet({ layerId, rect, elevation, name, tint, background, a
             renderOrder={order + 3}
             {...stripes}
           />
+          {/* The sides of the sheet in hand take the pointer: a drag of one sizes the sheet. */}
+          {active && !gone && <SheetSides layerId={layerId} rect={rect} color={look.border} lineWidth={look.borderWidth} renderOrder={order + SIDE_ORDER} />}
           {/* The second rim of a field, there for as long as the field's look is: it runs after the first as a ripple follows a wave. */}
           {lit && (
             <Line ref={echo} name="sheet-echo" points={outline} color={look.border} lineWidth={look.borderWidth} transparent depthWrite={false} raycast={noRaycast} renderOrder={order + 3} {...stripes} />

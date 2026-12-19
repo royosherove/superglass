@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- In the 3D view, size the sheet of a layer by hand. Click the layer's name, bring the pointer to a side of
+  its sheet until it becomes a two-way arrow, and drag: the side moves in steps of the grid and stops one
+  step of the grid from the shapes of the layer. Esc puts it back, and one Undo takes the drag back. To let
+  the sheet fit its shapes again, right-click the layer's name and choose "Automatic size".
+- Ask your agent to move a whole layer across its plane: the operation `updateLayer` takes `moveBy`
+  (`{ "x": 40, "z": -20 }`) and moves the shapes of the layer that are not locked, with the bend points
+  between them, as a drag of the layer's name does. The answer says how many shapes moved and how many
+  locked ones stayed. A move that would take a place further than 1,000,000 from the middle of the drawing
+  is refused, and the refusal says how far the layer can go. A layer moves by whole thousandths of a unit,
+  never further than asked.
 - In AI factory, where Build's list says that findings about running a drawing are not listed, the line now
   has a button, List them. Press it, or reach it with Tab and press Enter, and they are listed until you open
   another drawing. Fixing one keeps the others listed, and nothing is saved in the file. The line is not shown

@@ -762,6 +762,10 @@ updateLayer ground: refused
 updateLayer index: refused
 updateLayer layer: refused
 updateLayer locked: refused
+updateLayer moveBy (a name): refused
+updateLayer moveBy.x: refused
+updateLayer moveBy.z: refused
+updateLayer moveBy: refused
 updateLayer name: kept
 updateLayer op: refused
 updateLayer outlineOnly: refused

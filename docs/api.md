@@ -786,11 +786,29 @@ bottom), `ground: true` (make it the ground layer), `solid` (how solid the layer
 0 is the see-through sheet every layer starts with, 1 a floor that hides what lies under it, anything between a mix;
 the outline says `solid` or `60% solid` of such a layer), `outlineOnly: true` (nothing of the layer's sheet is drawn
 but a striped outer edge and its name tag, the far left of the pane's slider; it takes the place of a number, and
-`false`, or a number in `solid`, brings the sheet back; the outline says `outline only` of such a layer).
+`false`, or a number in `solid`, brings the sheet back; the outline says `outline only` of such a layer),
+`moveBy` (`{ "x": 40, "z": -20 }`: moves the layer across its plane by that distance, as a drag of its name does;
+one of the two left out is 0).
 
 ```json
 { "op": "updateLayer", "layer": "Layer 1", "name": "Clients", "color": "teal" }
 ```
+
+`moveBy` moves the shapes of the layer that are not locked, in every phase, with the bend points between them
+and the box the layer keeps of its sheet. It is done after the other fields of the operation, so one operation
+can unlock a layer and move it. An operation that locks or hides the layer cannot move it as well: send the move
+first. The answer says `movedBy` (how far the layer went), `moved` (how many shapes went with it), `stayed` (how
+many locked shapes stayed where they were) and a sentence in `say`. A layer with no shape moves by its sheet,
+which keeps its place and size from then on. Where a Sankey has bars that did not move with the layer, its bars
+are laid again as its layout says: `moved` does not count them, and `say` names up to three such Sankeys and
+says how many more there are. The move is refused, with nothing written, where the layer is locked or hidden,
+where every shape of it is locked, and where it would take a place further than 1,000,000 from the middle of
+the drawing: the refusal says how far the layer can go.
+
+Moving a layer counts towards the arranging that one batch may do, as its layouts do: each `moveBy` counts fifty
+for every shape and connector of its diagram. A batch past that is refused whole; the same moves go through in
+smaller batches. One batch takes 10,000 moves on a drawing of 200 shapes and connectors, and 33 on the largest
+drawing that a file holds.
 
 In the file of a drawing a layer may also say where its sheet lies and how large it is: `sheetX` and `sheetZ`
 (the middle of the sheet) with `sheetWidth` and `sheetDepth`, all four together. The 3D view then draws that

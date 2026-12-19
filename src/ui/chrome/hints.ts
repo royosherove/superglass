@@ -108,6 +108,8 @@ export interface HintContext {
    * reports a resize too, so the gesture alone does not say. Null or absent while no such corner is dragged.
    */
   frameCorner?: 'held' | 'least' | null
+  /** True while the side of a sheet in hand is pulled to where a drawing could not keep the sheet (scene/layerSize/sideBeyond.ts): the side waits there. */
+  sideBeyond?: boolean
   /**
    * True while a square that sets the width of a picked loop is dragged (scene/handles/loopWidth.ts). It reports
    * a resize too, and the keys of a shape's resize do nothing for a loop.
@@ -284,6 +286,10 @@ function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): st
       return 'Drag up or down to raise the layer with the layers above it. Esc puts it back.'
     case 'layerMove':
       return layerMoveSays(ctx.layerInHand ?? '', keys.shift)
+    case 'layerSize':
+      if (ctx.sideBeyond) return 'The side waits here: a drawing keeps no sheet that large or that far out. Esc puts it back.'
+      // The simple UI cuts a line that is short of room at its end: what the drag does and the way back come first.
+      return `Drag to size this sheet; Esc puts it back. It stops at the shapes of its layer. Hold ${keys.mod} to ignore the grid.`
     case 'pan':
       // The Hand tool pans wherever the press lands and draws no box: there the sentence is whole.
       if (ctx.tool === 'hand') return PAN_BY_DRAG

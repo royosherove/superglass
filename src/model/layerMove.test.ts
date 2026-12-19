@@ -4,7 +4,7 @@ import { layerDistanceRefusal, layerMoveRefusal, layerMoveSet, moveLayer, moveLa
 import { keepSheetBox, sheetBoxKept } from './layerSheet'
 import { rectSheetBox, sheetPlaces } from './sheetPlace'
 import type { ArchDocument, DiagramContent, NodeItem, Vec2 } from './types'
-import { WORLD } from './validate'
+import { EXTENT, WORLD, parseDocument, serializeDocument } from './validate'
 
 /** Two layers: three shapes on the lower one, one of them locked, and one shape on the upper one. */
 function twoLayers(): DiagramContent {
@@ -209,5 +209,79 @@ describe('a move of a layer and the box it keeps of its sheet', () => {
     const before = structuredClone(doc)
     moveLayer(doc, 'nowhere', { x: 40, z: 60 }, true)
     expect(doc).toEqual(before)
+  })
+})
+
+describe('a move of a layer to a thousandth, at the end of the world and with very many places', () => {
+  const drawing = (): ArchDocument => ({ ...createDocument('test'), ...twoLayers() })
+
+  it.each([
+    [0.0006, 0],
+    [-0.0006, 0],
+    [0.0015, 0.001],
+    [-0.0015, -0.001],
+    [1.001, 1.001],
+    [-1.001, -1.001],
+    [20, 20],
+    [-20, -20],
+  ])('a distance of %f goes %f: the thousandths it holds, as far to either side', (by, goes) => {
+    const doc = drawing()
+    expect(moveLayer(doc, 'low', { x: by, z: -by }, true)).toEqual({ x: goes, z: -goes + 0 })
+    expect(doc.nodes.a.position).toEqual({ x: goes, z: -goes + 0 })
+  })
+
+  it.each([
+    ['the far end', 1],
+    ['the near end', -1],
+  ])('a place said with four decimals stays in the world when its layer is moved to %s, and the file gives it back', (_end, side) => {
+    const doc = drawing()
+    const furthest = side * 73568.6905
+    doc.nodes.a.position = { x: side * 400, z: furthest }
+    doc.phases = [{ id: 'p1', name: 'Today' }, { id: 'p2', name: 'Pilot' }]
+    doc.nodes.a.later = [{ from: 'p2', position: { x: furthest, z: 0 } }]
+    doc.edges.within.waypoints = [{ x: furthest, z: furthest }]
+    doc.nodes.b.position = { x: side * 200, z: 0 }
+    moveLayer(doc, 'low', { x: side * 5_000_000, z: side * 5_000_000 }, true)
+    // The furthest place along each axis stands at the bound or a thousandth before it, as a shape, a later place and a bend.
+    const reached = [doc.nodes.a.position.z, doc.nodes.a.later[0].position!.x, doc.edges.within.waypoints[0].x, doc.edges.within.waypoints[0].z].map((place) => place * side)
+    expect(Math.max(...reached)).toBeLessThanOrEqual(WORLD)
+    expect(Math.min(...reached)).toBeGreaterThan(WORLD - 0.002)
+    const text = serializeDocument(doc)
+    const read = parseDocument(text)
+    expect([read.warnings, serializeDocument(read.doc)]).toEqual([[], text])
+  })
+
+  it('gives a layer with no shape, in a drawing wider than a sheet may be, a box that a file gives back', () => {
+    const doc = drawing()
+    doc.layers.push(createLayer('Empty', 2, 'bare'))
+    doc.nodes.b.position = { x: 150_000, z: 0 }
+    doc.nodes.above.position = { x: 0, z: 180_000 }
+    expect(moveLayer(doc, 'bare', { x: 40, z: 60 }, false)).toEqual({ x: 40, z: 60 })
+    expect(sheetBoxKept(doc.layers[2])).toMatchObject({ width: EXTENT, depth: EXTENT })
+    const text = serializeDocument(doc)
+    const read = parseDocument(text)
+    expect([read.warnings, serializeDocument(read.doc)]).toEqual([[], text])
+  })
+
+  it('moves a layer that carries 150,000 places, and reads each of them a few times at the most', () => {
+    const [shapes, laterEach] = [25_000, 6]
+    let reads = 0
+    /** A place of a later phase that counts how often its x is read. */
+    const counted = (x: number): Vec2 => ({
+      get x() {
+        reads++
+        return x
+      },
+      z: 0,
+    })
+    const doc = drawing()
+    for (let n = 0; n < shapes; n++) {
+      const node = createNode({ id: `many${n}`, layerId: 'high', x: n, z: 0 })
+      node.later = Array.from({ length: laterEach }, (_, phase) => ({ from: `p${phase}`, position: counted(n) }))
+      doc.nodes[node.id] = node
+    }
+    expect(moveLayer(doc, 'high', { x: 40, z: 0 }, true)).toEqual({ x: 40, z: 0 })
+    expect(doc.nodes.many7.later?.map((entry) => entry.position)).toEqual(Array.from({ length: laterEach }, () => ({ x: 47, z: 0 })))
+    expect(reads).toBeLessThanOrEqual(4 * shapes * laterEach)
   })
 })

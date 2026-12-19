@@ -71,6 +71,7 @@ import { applyLayerMerge, isNodeEditable, planLayerMerge } from '../model/layers
 import { alignPositions, applyMoves, bendsThatTravel, bendsUnder, canChange, distributePositions, fixedBlocksStay, oneDistanceABlock, planMoves, tidy } from '../model/lineUp'
 import type { AlignEdge, Axis } from '../model/lineUp'
 import { dropEmptyLayers, layersLeftEmpty, leftEmptySentence, thingsOnLayers, type Stack } from '../model/layersLeft'
+import { layerHeldBy, layerMoveReach, layerMoveSet, layerStep, moveLayer, stayedSays } from '../model/layerMove'
 import { keepSheet } from '../model/layerSheet'
 import { applyWrap, planWrap, wrapShape } from '../model/wrap'
 import { layCopies, shiftOnto, storeysLacking } from '../model/copy'
@@ -170,7 +171,7 @@ import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
 import { CONNECTOR_TEXT_COLOURS } from './diff'
 import type { DecisionDoor } from './decisions'
 import { explanationField, heldByHandAlone } from './explanationField'
-import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, MOST_IDS_SHOWN, OpError, show, showLines, showWhole } from './fields'
+import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, MOST_IDS_SHOWN, OpError, show, showLines, showSome, showWhole } from './fields'
 import { HIDDEN_WORDS, homeLoopAdded, homeLoopListed, homeLoopPassesNoMore, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, moreLeftHomeLoops, MOST_LEFT_SAID, noHomeLoopBetween, noLoopWide, noHomeLoopCalled, noHiddenTrip, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
 import type { LoopShapesSaid, NoPassed, ShapeSaid } from './homeLoopSaid'
 import { behindSays, readBy, sayAsRead } from './connectorRead'
@@ -252,7 +253,7 @@ import {
 } from './sankeySaid'
 import { barsOfSankeys, type BarsOfSankeys } from './sankeyBarsAmong'
 import type { BarSaid, LinksLeftOut } from './sankeySaid'
-import { barsNotFollowed, handOfBar } from './sankeyRead'
+import { barsNotFollowed, handOfBar, sankeyNamed } from './sankeyRead'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
 import { SIDES_WORK_AT_MOST, sidesNotChosen } from './reroute'
@@ -411,6 +412,12 @@ export interface UpdateLayerOp extends Targeted {
    * it is. True takes the place of a number; false, or a number in `solid`, brings the sheet back.
    */
   outlineOnly?: boolean
+  /**
+   * Moves the layer across its plane by this distance, in units of the drawing: its shapes that are not locked, in
+   * every phase, the bend points between them and the box it keeps of its sheet. One of the two left out is 0.
+   * Done after the other fields of the operation. Refused where it would take a place past the end of the world.
+   */
+  moveBy?: { x?: number; z?: number }
 }
 
 export interface RemoveLayerOp extends Targeted {
@@ -1388,6 +1395,12 @@ export interface OpResult {
   matched?: number
   /** mergeLayers: the layers that went (`id` is the one that stays, `ids` the shapes that moved to it). */
   removedLayers?: ID[]
+  /** updateLayer with "moveBy": how far the layer went. */
+  movedBy?: Vec2
+  /** updateLayer with "moveBy": how many shapes of the layer moved. */
+  moved?: number
+  /** updateLayer with "moveBy": how many locked shapes of the layer stayed where they were; absent where none did. */
+  stayed?: number
   /**
    * connect, updateConnector: where the connector's label stands along its line (0 its start … 1 its end), as it
    * is stored, where the operation put it there or turned it round with the connector (`reverse`). Absent
@@ -1396,7 +1409,8 @@ export interface OpResult {
   labelAlong?: number
   /**
    * What the operation did, in one sentence, where the ids alone do not say it. mergeLayers: which layer stays
-   * and how many shapes moved. adoptWhatIf: what was written, as the app's toast says it (`id` is the scenario,
+   * and how many shapes moved. updateLayer: only with "moveBy": how far the layer went with how many shapes, the
+   * locked shapes that stayed, and each Sankey whose bars were laid again. adoptWhatIf: what was written, as the app's toast says it (`id` is the scenario,
    * `ids` what was written; none when the what-if names nothing that is there: it then stays). wrapShapes and
    * unwrapShape (`ids`: the shapes that came out): what was wrapped or unwrapped. connect and updateConnector:
    * only where the operation made the connector a loop (both its ends on one shape) or said or took off the
@@ -3118,7 +3132,11 @@ const updateLayer: Handler = (c, f, scope) => {
   const ground = f.boolean('ground')
   const solid = f.number('solid', 0, 1)
   const outlineOnly = f.boolean('outlineOnly')
+  const moveBy = f.object('moveBy')
+  const by = moveBy && { x: moveBy.number('x', -LAYER_STEP_AT_MOST, LAYER_STEP_AT_MOST), z: moveBy.number('z', -LAYER_STEP_AT_MOST, LAYER_STEP_AT_MOST) }
+  moveBy?.finish()
   f.finish()
+  if (by && by.x === undefined && by.z === undefined) c.fail(`"moveBy" needs "x" or "z": how far the layer goes across its plane, in units of the drawing, like ${MOVE_BY_EXAMPLE}.`)
   if (ground === false) c.fail('"ground" can only be true: to move the ground, make another layer the ground layer.')
   if (outlineOnly && solid) c.fail('"outlineOnly" and "solid" cannot both be set: a sheet that is outline only has no surface, so it keeps no number. Send one of the two.')
   if (name !== undefined) {
@@ -3126,6 +3144,7 @@ const updateLayer: Handler = (c, f, scope) => {
     layer.name = name
   }
   if (color !== undefined) layer.color = color
+  const stood = { locked: layer.locked, visible: layer.visible }
   if (visible !== undefined) layer.visible = visible
   if (locked !== undefined) layer.locked = locked
   // A see-through sheet keeps no number (`Layer.solid`), so a layer made see-through again is as it was. A number
@@ -3137,7 +3156,88 @@ const updateLayer: Handler = (c, f, scope) => {
     layers.splice(index, 0, layer)
   }
   if (ground) scope.content.groundLayerId = layer.id
-  return { op: 'updateLayer', id: layer.id }
+  const result: OpResult = { op: 'updateLayer', id: layer.id }
+  return by ? { ...result, ...layerMovedBy(c, scope.content, layer, { x: by.x ?? 0, z: by.z ?? 0 }, stood) } : result
+}
+
+/** The longest step of "moveBy" along one axis: from one end of the world to the other. */
+const LAYER_STEP_AT_MOST = 2 * WORLD
+const MOVE_BY_EXAMPLE = '{ "x": 40, "z": -20 }'
+
+/**
+ * Where no browser says how a sheet fits, each sheet fits the shapes of its own layer, as in a picture that the
+ * server makes: a layer with no shape that keeps no box is moved by that sheet.
+ */
+const SHEETS_FIT_OWN_SHAPES = true
+
+/**
+ * `updateLayer` with "moveBy": the layer moved across its plane as a drag of its name moves it, by the model's
+ * one move (`moveLayer`). What holds a layer under a hand holds it here, each said with the operation that
+ * frees it, or with what to send where this operation itself holds the layer (`stood`: the layer before the
+ * operation's other fields); and where a hand's drag stops at the end of the world, the operation is refused
+ * whole, with how far the layer can go. Each move tells the budget of arranging of its batch before it reads
+ * the diagram (`LAYER_MOVE_READINGS`).
+ */
+function layerMovedBy(c: Context, content: DiagramContent, layer: Layer, by: Vec2, stood: Pick<Layer, 'locked' | 'visible'>): Pick<OpResult, 'movedBy' | 'moved' | 'stayed' | 'say'> {
+  tellSankeyWork(c, content, LAYER_MOVE_READINGS)
+  const drawing = { layers: content.layers, nodes: content.nodes, edges: content.edges, settings: c.doc.settings }
+  const way = (fields: string): string => `{ "op": "updateLayer", "layer": ${JSON.stringify(layer.id)}, ${fields} }`
+  const heldHere = (field: string, verb: string): string => `this operation ${verb}s layer ${nameLayer(layer)}, so its "moveBy" cannot move it: send the move without "${field}", and ${verb} the layer in an operation after it.`
+  const held = layerHeldBy(drawing, layer.id)
+  if (held === 'locked') c.fail(stood.locked ? `layer ${nameLayer(layer)} is locked, so "moveBy" cannot move it: unlock it in this operation or before it with ${way('"locked": false')}.` : heldHere('locked', 'lock'))
+  if (held === 'hidden') c.fail(stood.visible ? heldHere('visible', 'hide') : `layer ${nameLayer(layer)} is hidden, so "moveBy" cannot move it: show it in this operation or before it with ${way('"visible": true')}.`)
+  if (held === 'shapesLocked') c.fail(`every shape of layer ${nameLayer(layer)} is locked, so "moveBy" has nothing to move: unlock one with { "op": "updateShape", "shape": "<its id>", "locked": false }.`)
+  const [asked, reach] = [layerStep(by), layerMoveReach(drawing, layer.id, by, SHEETS_FIT_OWN_SHAPES)]
+  if (reach.x !== asked.x || reach.z !== asked.z) {
+    c.fail(`"moveBy" would take layer ${nameLayer(layer)} past the end of the world, where no place may be further than ${WORLD} from the middle: of that distance the layer can go ${reach.x} along x and ${reach.z} along z.`)
+  }
+  const { goes, stayed } = layerMoveSet(drawing, layer.id)
+  const movedBy = { ...moveLayer(drawing, layer.id, by, SHEETS_FIT_OWN_SHAPES) }
+  const locked = stayed > 0 ? { stayed } : {}
+  if (movedBy.x === 0 && movedBy.z === 0) return { movedBy, moved: 0, ...locked, say: `Layer ${nameLayer(layer)} stays where it is: that distance is less than a thousandth of a unit.` }
+  const laidAgain = sankeysNotWhole(c, content, goes)
+  // The bars that are laid again do not go by `movedBy`: "moved" counts the shapes that did.
+  const moved = goes.length - laidAgain.bars
+  const went = `Moved layer ${nameLayer(layer)} by ${movedBy.x},${movedBy.z}`
+  const withShapes = moved === 0 ? 'with none of its shapes' : `with ${counted(moved)} ${moved === 1 ? 'shape' : 'shapes'}`
+  const said = [
+    goes.length + stayed === 0 ? `${went}: it has no shape, so its sheet moved and keeps its place and size now.` : `${went} ${withShapes}.`,
+    ...(stayed > 0 ? [`${stayedSays(stayed)}.`] : []),
+    ...(laidAgain.ids.length > 0 ? [barsLaidAgain(laidAgain.ids)] : []),
+  ]
+  return { movedBy, moved, ...locked, say: said.join(' ') }
+}
+
+/**
+ * What one "moveBy" tells the budget of arranging of its batch, in readings of the shapes and the connectors of
+ * its diagram (`tellSankeyWork`): a move reads them all several times, whichever layer it moves. On the largest
+ * drawing that a file holds (20,000 shapes and 40,000 connectors) a batch is carried out for 33 moves and
+ * refused at the 34th; 10,000 moves on a drawing of 200 shapes and connectors are carried out.
+ */
+const LAYER_MOVE_READINGS = 5
+
+/** The most Sankeys that the answer of a move names one by one. */
+const SANKEYS_NAMED_AT_MOST = 3
+
+/** One sentence for the Sankeys whose bars a move did not carry: the first few by their ids, then how many more. */
+function barsLaidAgain(ids: readonly ID[]): string {
+  const [has, its, says] = ids.length === 1 ? ['has', 'its', 'its layout says'] : ['have', 'their', 'their layouts say']
+  return `${showSome(ids, sankeyNamed, SANKEYS_NAMED_AT_MOST)} ${has} bars that did not move with the layer, so ${its} bars were laid again as ${says}.`
+}
+
+/**
+ * The Sankeys with a bar among the shapes that a move takes and a bar that it leaves, and how many of the
+ * shapes that the move takes are their bars: such a Sankey is not carried, and the end of the batch lays its
+ * bars again.
+ */
+function sankeysNotWhole(c: Context, content: DiagramContent, goes: readonly ID[]): { ids: ID[]; bars: number } {
+  if (sankeysHeld(content) === 0) return { ids: [], bars: 0 }
+  const moved = new Set(goes)
+  const touched = new Set(barsAmong(c, content, goes.map((id) => content.nodes[id])).map((bar) => bar.sankey))
+  const sankeyOf = c.barsSought.get(content)?.sankeyOf ?? new Map<ID, ID>()
+  const split = new Set<ID>()
+  for (const [bar, sankey] of sankeyOf) if (touched.has(sankey) && !moved.has(bar)) split.add(sankey)
+  return { ids: [...split], bars: goes.filter((id) => split.has(sankeyOf.get(id) ?? '')).length }
 }
 
 /** The document's own AI factory part, whole, made the first time something is put in it. */

@@ -17,6 +17,7 @@ import { LOOP_WIDTH } from '../../scene/handles/loopWidth'
 import { dropBarSentence, useDropInto } from '../../scene/dropInto/offer'
 import { useVisuals } from '../../scene/interaction/visuals'
 import { carryBarSentence, useLayerCarry } from '../../scene/layerCarry/carry'
+import { useSideBeyond } from '../../scene/layerSize/sideBeyond'
 import { staysArmed, useDotsWords } from '../../scene/interaction'
 import { cutIn } from '../../scene/stage/sheets/layerCut'
 import { laidHomeLoops } from '../../sim/loopsPlay'
@@ -188,6 +189,7 @@ function useHintContext(): HintContext {
   const handle = useHandleState((s) => connectorHandle(s.pressed))
   // A corner of the frame of a group in hand, and whether its shapes have stopped at their least size.
   const corner = useHandleState(frameCorner)
+  const sideBeyond = useSideBeyond((s) => s.beyond)
   // A square of a picked loop in hand: it reports a resize, as the handles of a shape do.
   const loopWidth = useHandleState((s) => handleFamily(s.pressed) === LOOP_WIDTH)
   // A point of a picked loop in hand: it reports a move, as the handles of a connector do.
@@ -278,6 +280,7 @@ function useHintContext(): HintContext {
     cut,
     handle,
     frameCorner: corner,
+    sideBeyond,
     loopWidth,
     loopPoint,
     loopPoints,

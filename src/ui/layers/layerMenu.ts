@@ -1,9 +1,12 @@
+import { toast } from '../../commands/context'
 import { HIDE_LAYER_HERE, HIDE_LAYER_HERE_HINT, listCannotStand } from '../../commands/defs/layerHide'
 import { layerById, nodesOnLayer } from '../../model/layers'
+import { sheetBoxKept } from '../../model/layerSheet'
 import type { ID, Layer } from '../../model/types'
 import { bringLayerBack, hideLayersAsPerson } from '../../remote/viewReach'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { lockedSheetSays, lockedSheetsSay, sizeKeptSays } from '../../scene/layerSize/sizeRefusals'
 import { pinCut, toggleCut } from '../../scene/stage/sheets/layerCut'
 import type { MenuItem } from '../kit'
 import { BRING_BACK, HIDE_HERE } from '../layersHidden/words'
@@ -77,6 +80,39 @@ function sheetItem(targets: readonly ID[], look: SheetLook): MenuItem {
 function sheetItems(layers: readonly Layer[], targets: readonly ID[]): MenuItem[] {
   const sheets = layers.filter((layer) => targets.includes(layer.id))
   return SHEET_LOOKS.filter((look) => sheets.some((layer) => !hasLook(layer, look))).map((look) => sheetItem(targets, look))
+}
+
+/** What the item that lets a sheet be worked out from its shapes again is called. */
+export const AUTOMATIC_SIZE = 'Automatic size'
+
+/** Why "Automatic size" has nothing to do for those layers, which each keep a size: they are all locked. Null where one is not. */
+function automaticSizeRefusal(kept: readonly Layer[]): string | null {
+  if (kept.some((layer) => !layer.locked)) return null
+  return kept.length === 1 ? lockedSheetSays(kept[0]) : lockedSheetsSay(kept.length)
+}
+
+/**
+ * The item that takes the kept size from the sheets of `targets`, so that each is worked out from its shapes
+ * again: only where one of those layers keeps a size. A locked layer keeps its size: where every one that keeps
+ * a size is locked the item is greyed out with the reason under it, else a toast says how many stayed.
+ */
+function automaticSizeItems(layers: readonly Layer[], targets: readonly ID[]): MenuItem[] {
+  const kept = layers.filter((layer) => targets.includes(layer.id) && sheetBoxKept(layer) !== null)
+  if (kept.length === 0) return []
+  const free = kept.filter((layer) => !layer.locked).map((layer) => layer.id)
+  const why = automaticSizeRefusal(kept)
+  return [
+    {
+      id: 'automatic-size',
+      label: targets.length > 1 ? `${AUTOMATIC_SIZE} for the ${targets.length} ticked sheets` : AUTOMATIC_SIZE,
+      description: why ?? undefined,
+      disabled: why !== null,
+      onSelect: () => {
+        useDoc.getState().keepLayerSheetBox(free, null)
+        if (free.length < kept.length) toast(sizeKeptSays(kept.length - free.length))
+      },
+    },
+  ]
 }
 
 /**
@@ -194,6 +230,7 @@ export function layerMenuItems(id: ID): MenuItem[] {
     },
     // Its sheet in the 3D view, or the ticked layers' sheets where it is ticked among others (the items then say how many).
     ...sheetItems(doc.layers, sheetIds),
+    ...automaticSizeItems(doc.layers, sheetIds),
     { type: 'separator' },
     {
       id: 'focus',

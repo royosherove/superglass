@@ -1167,3 +1167,13 @@ describe('what a picked band, bar or Sankey carries, in the status line', () => 
     for (const voice of ['drag', 'notice', 'wait', 'focus', 'bendsAside', 'inside'] as const) expect(statusHint(band, { sankey: SAID, [voice]: 'Said first.' }), voice).toBe('Said first.')
   })
 })
+
+describe('the line while a side of the sheet of a layer is in hand', () => {
+  it('says what the drag does, and why the side waits where its pull would give a sheet that a drawing cannot keep', () => {
+    const held = contextHint(ctx({ viewMode: '3d', gesture: 'layerSize' }))
+    const beyond = contextHint(ctx({ viewMode: '3d', gesture: 'layerSize', sideBeyond: true }))
+    expect(held.startsWith('Drag to size this sheet')).toBe(true)
+    expect(beyond).toBe('The side waits here: a drawing keeps no sheet that large or that far out. Esc puts it back.')
+    expect(beyond.length).toBeLessThanOrEqual(120)
+  })
+})
