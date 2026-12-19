@@ -225,7 +225,7 @@ describe('parseDocument survives a wrong value in any place', () => {
     // the shapes it brings onto the stage (and the diagram of one of them), the looks of its shapes (and of one
     // look the diagram of its shape, its name, its state and its colour, while it still says one of them), what takes part
     // in it beside the work (and the diagram of one of those) and its camera. In a kept run: the
-    // what-if it was made with and how many starts a person sent while watching, and
+    // what-if it was made with, how many starts a person sent while watching and what it had outgrown, and
     // nothing else of what the revision added: a kept run of version 2 says its
     // part, how much flawed work escaped and what a shape held, caught and waited while closed, and one that
     // does not say its version is of version 1, whose time has four other parts (so the fixture's run, with
@@ -242,6 +242,7 @@ describe('parseDocument survives a wrong value in any place', () => {
     const kept =
       'whatIf' +
       '|sent' +
+      '|outgrew' +
       '|totals\\.(leadTime|costPerDone|bottleneck)' +
       '|stations\\.\\w+(\\.busy|\\.outcomes\\.\\w+)?' +
       '|checks\\.\\d+\\.(value|passed)'

@@ -1,6 +1,5 @@
 import { readFactory, readRun, simulate } from '../../factory/engine'
 import type { FactoryGraph, RunReader, SimulateOptions } from '../../factory/engine'
-import { partWhileMarked } from '../../factory/picture'
 import { scorecard, verdict, verdictText } from '../../factory/simulate'
 import type { Scorecard } from '../../factory/simulate'
 import { constraintOf } from '../../factory/waits'
@@ -10,7 +9,6 @@ import { hasLoad } from '../../model/factory'
 import { docAsOf } from '../../model/phases'
 import { asSentence } from '../../model/shapeWords'
 import type { ArchDocument, FactoryRun, ID, Scenario } from '../../model/types'
-import { FactoryRequestError } from '../factory'
 import type { RunPart } from '../factory'
 import { stripWords } from '../factoryText'
 import { planRoadmap, roadmapOf } from '../roadmap'
@@ -84,12 +82,9 @@ function ranOn(graph: FactoryGraph, scenario: Scenario, options: SimulateOptions
 
 /**
  * One part of a scenario, worked out once, as the doors' own run asks the engine for it (`runScenario` of
- * ../factory: the scenario's own changes, no what-if, its own seed), with that run's one sentence. A load is
- * refused of a drawing that is marked as not meant to run, in the sentence that every door says.
+ * ../factory: the scenario's own changes, no what-if, its own seed), with that run's one sentence.
  */
-function ranBy(doc: ArchDocument, graph: FactoryGraph, scenario: Scenario, part: RunPart, room: Room | undefined): Answered {
-  const marked = partWhileMarked(doc, part)
-  if (marked && 'refused' in marked) throw new FactoryRequestError(marked.refused)
+function ranBy(graph: FactoryGraph, scenario: Scenario, part: RunPart, room: Room | undefined): Answered {
   const ran = ranOn(graph, scenario, { part, asDrawn: false }, room)
   return { ...ran, headline: stripWords(ran.run, graph).text }
 }
@@ -106,22 +101,17 @@ function cardOf({ run, graph, reader }: Ran, doc: ArchDocument): Scorecard {
 
 /**
  * Runs one scenario for the document: the load where it has one, else the lead; no what-if; the scenario's own
- * seed; each part once. It never throws because a run was refused: the refusal is the answer. A run that ends
- * with nothing done has no figure to quote: the door's own sentence of it is the answer too.
+ * seed; each part once. A run that ends with nothing done has no figure to quote: the door's own sentence of it
+ * is the answer.
  * @throws DocumentOutgrown
  */
 export function runFor(doc: ArchDocument, scenario: Scenario, room?: Room): ScenarioRun {
-  try {
-    const graph = readFactory(flattenToRoot(docAsOf(doc, null)))
-    const lead = ranBy(doc, graph, scenario, 'lead', room)
-    const main = hasLoad(scenario) ? ranBy(doc, graph, scenario, 'load', room) : lead
-    const card = cardOf(main, doc)
-    if (main.run.totals.done === 0) return { scenario, refused: asSentence(main.headline) || (card.verdict.kind === 'workingOut' ? card.verdict.say : verdictText(card.verdict)) }
-    return { scenario, ran: { ...main, card, constraint: constraintIn(main, scenario) }, lead }
-  } catch (error) {
-    if (error instanceof FactoryRequestError) return { scenario, refused: error.message }
-    throw error
-  }
+  const graph = readFactory(flattenToRoot(docAsOf(doc, null)))
+  const lead = ranBy(graph, scenario, 'lead', room)
+  const main = hasLoad(scenario) ? ranBy(graph, scenario, 'load', room) : lead
+  const card = cardOf(main, doc)
+  if (main.run.totals.done === 0) return { scenario, refused: asSentence(main.headline) || (card.verdict.kind === 'workingOut' ? card.verdict.say : verdictText(card.verdict)) }
+  return { scenario, ran: { ...main, card, constraint: constraintIn(main, scenario) }, lead }
 }
 
 /**

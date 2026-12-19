@@ -3,6 +3,7 @@ import { lightsOf } from '../../model/stepFields'
 import type { FactoryRun, ID, LinkId, NodeRef, RunItem, RunSpan, RunTotals, ScenarioStep, Seconds, StationId, StationTotals, WorkKindId } from '../../model/types'
 import { budgetAt, caseTimes, changesBudgets, emptyTimeSplit, finalItem, hoursAt, indexTally, officeOpenAt, recordEnd, shiftsOf, tallyRun, unitGivenBack, workersAt } from './measures'
 import type { Shift, TallyIndex } from './measures'
+import { grown, ListsById } from './placeLists'
 import { budgetWatches } from './problems'
 import { stationIdOf } from './stationId'
 import type { Beat, CaseSummary, Cursor, FactoryGraph, LinkNow, MovingItem, RestingItem, RunFrame, RunReader, Station, StationNow } from './types'
@@ -95,13 +96,6 @@ const PASSES_BEFORE_INDEX = 2
 
 const DOING = ['waiting', 'working', 'held'] as const
 
-function grown<T extends Int32Array | Float64Array | Uint8Array>(array: T, need: number): T {
-  if (need <= array.length) return array
-  const next = new (array.constructor as new (length: number) => T)(Math.max(need, array.length * 2, 1024))
-  next.set(array)
-  return next
-}
-
 /** How many of a sorted list are at or before a moment. */
 function countUpTo(times: ArrayLike<number>, time: number, length = times.length): number {
   let low = 0
@@ -149,9 +143,9 @@ class Happenings {
     const size = this.times.length
     if (size === 0 || first >= this.times[size - 1]) {
       this.stale = Math.min(this.stale, size)
-      for (const i of order) {
-        this.times.push(this.lateTimes[i])
-        this.refs.push(this.lateRefs[i])
+      for (let o = 0; o < late; o++) {
+        this.times.push(this.lateTimes[order[o]])
+        this.refs.push(this.lateRefs[order[o]])
       }
     } else {
       const keep = countUpTo(this.times, first)
@@ -244,6 +238,8 @@ class Reader implements RunReader {
   private bornInOrder = true
   /** The place of each item by its id, kept only for a record whose ids are not places. */
   private itemOfId: Map<number, number> | null = null
+  /** How many items at the head of the record have their place as their id: all of them, in a record the engine made. */
+  private idsAtPlaces = 0
   private openItems: number[] = []
   private openCases: number[] = []
   /** The units each item holds, as far as the record says: not given back yet. */
@@ -295,8 +291,9 @@ class Reader implements RunReader {
   /** What the spans still under way carry so far: counted when the record ends, as measures.ts counts it. */
   private openCost = 0
   private openTokens = 0
-  private caseSpans = new Map<number, number[]>()
-  private caseItems = new Map<number, number[]>()
+  /** The spans and the items of each piece of work, in the order of the record. */
+  private caseSpans = new ListsById()
+  private caseItems = new ListsById()
   private stepMoves = new Map<ID, number[]>()
 
   /* the items alive at moments spread through the run */
@@ -439,20 +436,20 @@ class Reader implements RunReader {
           this.itemOfId = new Map()
           for (let j = 0; j < k; j++) this.itemOfId.set(items[j].id, j)
         }
-        this.itemOfId?.set(item.id, k)
-        this.born[k] = item.born
+        if (this.itemOfId) this.itemOfId.set(item.id, k)
+        else this.idsAtPlaces = k + 1
+        const born = item.born
+        this.born[k] = born
         this.ended[k] = Infinity
         this.gathered[k] = Infinity
         this.caseId[k] = item.case
         this.isCall[k] = item.call ? 1 : 0
         this.firstSpan[k] = this.lastSpan[k] = this.hint[k] = -1
-        if (k > 0 && item.born < this.born[k - 1]) this.bornInOrder = false
+        if (k > 0 && born < this.born[k - 1]) this.bornInOrder = false
         this.openItems.push(k)
-        const list = this.caseItems.get(item.case)
-        if (list) list.push(k)
-        else this.caseItems.set(item.case, [k])
+        this.caseItems.add(item.case, k, this.idsAtPlaces)
         if (item.parent === null) {
-          this.rootBorn.push(item.born)
+          this.rootBorn.push(born)
           this.openCases.push(k)
         }
         // A list of who is alive, every so often, so that a picture need not look at every item.
@@ -482,12 +479,11 @@ class Reader implements RunReader {
           for (let j = 0; j < i; j++) this.spanOfId.set(spans[j].id, j)
         }
         if (!this.idsArePlaces) this.spanOfId.set(span.id, i)
-        this.start[i] = span.start
+        const start = span.start
+        this.start[i] = start
         this.next[i] = -1
         const k = this.indexOf(span.item)
-        const ofCase = this.caseSpans.get(span.case)
-        if (ofCase) ofCase.push(i)
-        else this.caseSpans.set(span.case, [i])
+        this.caseSpans.add(span.case, i, this.idsAtPlaces)
         if (span.via !== undefined) {
           // A unit in use: beside the item's own spans, at the shape that lends it.
           const at = this.placeOf(span.at, false)
@@ -496,10 +492,10 @@ class Reader implements RunReader {
           this.place[i] = at
           this.aux[i] = via
           this.prev[i] = -1
-          this.begins[at].push(span.start)
-          ;(this.unitStarts[at] ??= []).push(span.start)
-          ;(this.unitStarts[via] ??= []).push(span.start)
-          if (k < 0) this.giveBack(i, Math.max(span.end, span.start))
+          this.begins[at].push(start)
+          ;(this.unitStarts[at] ??= []).push(start)
+          ;(this.unitStarts[via] ??= []).push(start)
+          if (k < 0) this.giveBack(i, Math.max(span.end, start))
           else {
             // Held until its own end, the end of the visit that took it or the end of its item says otherwise.
             const pending = this.pendingUnits.get(k)
@@ -521,12 +517,12 @@ class Reader implements RunReader {
         }
         this.aux[i] = moves ? i : before >= 0 ? this.aux[before] : -1
         const held = k < 0 ? undefined : this.pendingUnits.get(k)
-        if (held) this.releaseUnits(k, held, at, moves, span.start)
+        if (held) this.releaseUnits(k, held, at, moves, start)
         if (moves) {
-          this.begins[at].push(span.start)
+          this.begins[at].push(start)
           // A hop into a shape is an arrival there, whether or not a span follows at it.
           const to = this.hopTo(i, k)
-          if (to >= 0) this.begins[to].push(span.start)
+          if (to >= 0) this.begins[to].push(start)
           if (span.step !== undefined) {
             const ofStep = this.stepMoves.get(span.step)
             if (ofStep) ofStep.push(i)
@@ -552,10 +548,10 @@ class Reader implements RunReader {
               const stack = this.doorways.get(k)
               if (stack) stack.push(before)
               else this.doorways.set(k, [before])
-            } else this.endVisit(before, Math.max(spans[before].end, spans[before].start))
+            } else this.endVisit(before, Math.max(spans[before].end, this.start[before]))
           }
         }
-        if (!moves && !sameVisit && cameTo !== at) this.begins[at].push(span.start)
+        if (!moves && !sameVisit && cameTo !== at) this.begins[at].push(start)
       }
       this.spanCount = to
     }
@@ -565,9 +561,12 @@ class Reader implements RunReader {
     let openTokens = 0
     if (this.openItems.length > 0) {
       const still: number[] = []
-      for (const k of this.openItems) {
+      const open = this.openItems
+      for (let o = 0; o < open.length; o++) {
+        const k = open[o]
         const item = items[k]
-        if (item.ended === null) {
+        const ended = item.ended
+        if (ended === null) {
           still.push(k)
           // Its last span is still under way. What that carries so far (in light detail: what the visit's
           // answered calls came to) is counted when the record ends: only then will the span say no more.
@@ -579,7 +578,7 @@ class Reader implements RunReader {
           continue
         }
         changed = true
-        this.ended[k] = item.ended
+        this.ended[k] = ended
         const doors = this.doorways.get(k)
         if (doors) {
           for (const door of doors) this.leaveDoorway(door)
@@ -590,7 +589,7 @@ class Reader implements RunReader {
           this.spend(last)
           // Its last visit ends with it, unless it became part of another item, which carries the visit on.
           if (item.fate !== 'merged' && item.fate !== 'open') {
-            const time = Math.max(item.ended, this.start[last])
+            const time = Math.max(ended, this.start[last])
             if ((this.kind[last] & 15) !== MOVE) this.endVisit(last, time)
             else {
               const to = this.hopTo(last, k)
@@ -605,22 +604,25 @@ class Reader implements RunReader {
         }
         if (item.fate === 'merged' && item.into !== null) {
           const into = this.indexOf(item.into)
-          if (into >= 0 && item.ended < this.gathered[into]) this.gathered[into] = item.ended
+          if (into >= 0 && ended < this.gathered[into]) this.gathered[into] = ended
         }
       }
       this.openItems = still
     }
     if (this.openCases.length > 0) {
       const still: number[] = []
-      for (const k of this.openCases) {
+      const open = this.openCases
+      for (let o = 0; o < open.length; o++) {
+        const k = open[o]
         const last = finalItem(run, items[k], this.indexOf)
         const fate = last.fate === 'done' ? 0 : last.fate === 'failed' ? 1 : last.fate === 'dropped' ? 2 : -1
-        if (last.ended === null || fate < 0) {
+        const ended = last.ended
+        if (ended === null || fate < 0) {
           still.push(k)
           continue
         }
         changed = true
-        this.caseEnds.add(last.ended, k * 4 + fate)
+        this.caseEnds.add(ended, k * 4 + fate)
       }
       this.openCases = still
     }
@@ -659,7 +661,7 @@ class Reader implements RunReader {
 
   private leaveDoorway(span: number): void {
     const spans = this.run.spans
-    this.ends[this.place[span]].add(Math.max(spans[span].end, spans[span].start), spans[span].outcome !== undefined ? span : -1)
+    this.ends[this.place[span]].add(Math.max(spans[span].end, this.start[span]), spans[span].outcome !== undefined ? span : -1)
   }
 
   /** Remembers who is alive just before item `k` came to be. */
@@ -672,7 +674,8 @@ class Reader implements RunReader {
       if (ended === null || ended >= time) alive.push(i)
     }
     const count = this.markItem.length
-    if (count > 0) for (const i of this.markAlive[count - 1]) keep(i)
+    const before = count > 0 ? this.markAlive[count - 1] : []
+    for (let a = 0; a < before.length; a++) keep(before[a])
     for (let i = count > 0 ? this.markItem[count - 1] : 0; i < k; i++) keep(i)
     this.markItem.push(k)
     this.markTime.push(time)
@@ -683,7 +686,7 @@ class Reader implements RunReader {
   /** The money and tokens of a span count from the moment it closes. */
   private spend(i: number): void {
     const span = this.run.spans[i]
-    if (span.cost || span.tokens) this.spent.add(Math.max(span.end, span.start), i)
+    if (span.cost || span.tokens) this.spent.add(Math.max(span.end, this.start[i]), i)
   }
 
   /** A visit has ended: at the shape of span `last`, at `time`. */
@@ -1692,7 +1695,7 @@ class Reader implements RunReader {
       }
       return k
     }
-    for (const i of this.caseSpans.get(caseId) ?? []) {
+    for (let i = this.caseSpans.first(caseId); i >= 0; i = this.caseSpans.next(i)) {
       if ((this.kind[i] & 15) !== MOVE) continue
       const k = this.indexOf(spans[i].item)
       if (k < 0) continue
@@ -1775,7 +1778,7 @@ class Reader implements RunReader {
       else if (spans[i].outcome !== undefined) times.push(Math.max(spans[i].end, this.start[i]))
     }
     if (caseId === undefined) for (let i = 0; i < this.spanCount; i++) take(i)
-    else for (const i of this.caseSpans.get(caseId) ?? []) take(i)
+    else for (let i = this.caseSpans.first(caseId); i >= 0; i = this.caseSpans.next(i)) take(i)
     for (const mark of this.run.marks ?? []) {
       if (caseId === undefined || mark.item === undefined) times.push(mark.time)
       else if (this.run.items[this.indexOf(mark.item)]?.case === caseId) times.push(mark.time)
@@ -1827,11 +1830,11 @@ class Reader implements RunReader {
     let inOrder = true
     for (let k = 0; k < this.itemCount; k++) {
       if (items[k].parent !== null) continue
-      if (roots.length > 0 && items[k].born < items[roots[roots.length - 1]].born) inOrder = false
+      if (roots.length > 0 && this.born[k] < this.born[roots[roots.length - 1]]) inOrder = false
       roots.push(k)
     }
     // A record the engine made lists its work as it entered; one that does not is put in that order.
-    if (!inOrder) roots.sort((a, b) => items[a].born - items[b].born || a - b)
+    if (!inOrder) roots.sort((a, b) => this.born[a] - this.born[b] || a - b)
     /** The shape an item's first or last span is at; for a span along a connector, where it starts or where it leads. */
     const placeAt = (k: number, last: boolean): number => {
       const i = k < 0 ? -1 : last ? this.lastSpan[k] : this.firstSpan[k]
@@ -1844,6 +1847,16 @@ class Reader implements RunReader {
     const { lead, named } = this.leadOf(roots, sources)
     const { touches, laps } = this.visitCounts()
     const times = caseTimes(run, this.graph)
+    /** What comes before the number in the name of work that ended as a kind: the kind's name with a capital, made once a kind. */
+    const calledBy = new Map<WorkKindId, string>()
+    const called = (endedAs: WorkKindId): string => {
+      let before = calledBy.get(endedAs)
+      if (before === undefined) {
+        const said = this.graph.kinds.get(endedAs)?.name ?? endedAs
+        calledBy.set(endedAs, (before = `${said.charAt(0).toUpperCase()}${said.slice(1)} `))
+      }
+      return before
+    }
     const out: CaseSummary[] = []
     for (let r = 0; r < roots.length; r++) {
       const k = roots[r]
@@ -1857,20 +1870,19 @@ class Reader implements RunReader {
       const at = placeAt(this.indexOf(end.id), true)
       let cost = 0
       let tokens = 0
-      for (const j of this.caseItems.get(item.case) ?? [k]) {
+      for (let j = this.caseItems.first(item.case); j >= 0; j = this.caseItems.next(j)) {
         cost += items[j].cost
         tokens += items[j].tokens
       }
-      const said = this.graph.kinds.get(endedAs)?.name ?? endedAs
       out.push({
         case: item.case,
         number,
-        name: named.get(k) || item.label?.trim() || `${said.charAt(0).toUpperCase()}${said.slice(1)} ${number}`,
+        name: named.get(k) || item.label?.trim() || `${called(endedAs)}${number}`,
         lead: k === lead,
         kind,
         endedAs,
         source,
-        born: item.born,
+        born: this.born[k],
         ended: fate === 'open' ? null : end.ended,
         fate,
         at: at < 0 ? source : this.placeId[at],
@@ -2055,7 +2067,7 @@ class Reader implements RunReader {
     this.sync()
     const items = this.run.items
     const spans = this.run.spans
-    return { items: (this.caseItems.get(caseId) ?? []).map((k) => items[k]), spans: (this.caseSpans.get(caseId) ?? []).map((i) => spans[i]) }
+    return { items: this.caseItems.of(caseId).map((k) => items[k]), spans: this.caseSpans.of(caseId).map((i) => spans[i]) }
   }
 
   /**

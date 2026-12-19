@@ -97,6 +97,7 @@ export const WHAT_IF_MAKERS = choices<NonNullable<WhatIf['by']>>({ agent: true }
 
 export const RUN_SOURCES = choices<FactoryRun['source']>({ simulated: true, recorded: true })
 export const RUN_ENDINGS = choices<FactoryRun['stopped']>({ finished: true, timeUp: true, stalled: true, tooBig: true })
+export const RUN_OUTGREW = choices<NonNullable<FactoryRun['outgrew']>>({ items: true, spans: true, events: true, alive: true, held: true, depth: true, seconds: true, workingTime: true, size: true })
 export const FATES = choices<RunItem['fate']>({ done: true, dropped: true, failed: true, merged: true, open: true })
 export const SPAN_KINDS = choices<RunSpan['kind']>({ move: true, wait: true, work: true, hold: true })
 export const HOLD_REASONS = choices<NonNullable<RunSpan['reason']>>({ answer: true, machine: true, hours: true, parts: true, batch: true, budget: true, crash: true, timer: true })

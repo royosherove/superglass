@@ -35,6 +35,7 @@ import {
   RECORDED_WHAT,
   ROUTINGS,
   RUN_ENDINGS,
+  RUN_OUTGREW,
   RUN_PARTS,
   RUN_SOURCES,
   SENDS,
@@ -3354,6 +3355,8 @@ function summaryOf(s: Strict, raw: Raw, given: { id: ID; name: string; scenarios
   if (!old) {
     put(summary, 'whatIf', triedIn(s, raw, noun))
     put(summary, 'sent', s.orNothing(raw, 'sent', '', serial))
+    // What the run had outgrown when it was kept: one of its words is kept as it was written; anything else is left out.
+    put(summary, 'outgrew', RUN_OUTGREW.find((word) => word === own(raw, 'outgrew')))
   }
   s.only(raw, noun, old ? OLD_SUMMARY_KEYS : RUN_SUMMARY_KEYS)
   return summary
@@ -4724,6 +4727,10 @@ function readRun(input: unknown): FactoryRun {
   // out, and the record then reads as one written before the word existed does: 'full'.
   const detail = own(value, 'detail')
   if (detail === 'light' || detail === 'full') run.detail = detail
+  // What a run that stopped as too big outgrew: one of its words is kept as it was written, on such a run alone;
+  // anything else is left out, and the record then reads as one written before the word existed does.
+  const outgrew = RUN_OUTGREW.find((word) => word === own(value, 'outgrew'))
+  if (run.stopped === 'tooBig' && outgrew !== undefined) run.outgrew = outgrew
   // What a recorded run says of itself. A simulated run has no such part: one that carries the key is read without
   // it, as with any property the model does not define.
   const recorded = own(value, 'recorded')
@@ -4840,7 +4847,7 @@ const PHASE_KEYS = keysOf<Phase>()(['id', 'name', 'about', 'changes'])
 type ChangeTarget = Partial<NodeRef & EdgeRef & { concept: string }>
 const CHANGE_TARGET_KEYS = keysOf<ChangeTarget>()(['node', 'edge', 'concept', 'diagram'])
 const CHECK_KEYS = keysOf<ScenarioCheck>()(['measure', 'at', 'is', 'value', 'say'])
-const RUN_SUMMARY_KEYS = keysOf<RunSummary & Sent>()(['id', 'name', 'version', 'scenarioId', 'scenarioName', 'part', 'whatIf', 'sent', 'keptAt', 'seed', 'asDrawn', 'basis', 'totals', 'stations', 'checks'])
+const RUN_SUMMARY_KEYS = keysOf<RunSummary & Sent>()(['id', 'name', 'version', 'scenarioId', 'scenarioName', 'part', 'whatIf', 'sent', 'keptAt', 'seed', 'asDrawn', 'basis', 'totals', 'stations', 'checks', 'outgrew'])
 const KEPT_CHECK_KEYS = keysOf<RunSummary['checks'][number]>()(['say', 'value', 'passed'])
 /** The what-if a kept run or a run was made with. */
 const TRIED_KEYS = keysOf<NonNullable<RunSummary['whatIf']>>()(['id', 'name'])
@@ -4851,7 +4858,7 @@ const TIME_SPENT_KEYS = keysOf<TimeSplit>()(['working', 'withPeople', 'forPeople
 const OLD_TIME_KEYS: readonly string[] = ['working', 'inLine', 'onPeople', 'onMachines']
 const STATION_TOTALS_KEYS = keysOf<StationTotals>()(['arrived', 'finished', 'outcomes', 'waited', 'waitedClosed', 'held', 'longestWait', 'longestLine', 'worked', 'busy', 'cost', 'tokens', 'caught'])
 // A run in a file of its own: what it was first, then what it came to, then how it went.
-const RUN_KEYS = keysOf<FactoryRun>()(['format', 'version', 'id', 'source', 'engine', 'part', 'whatIf', 'sent', 'seed', 'asDrawn', 'basis', 'ended', 'stopped', 'detail', 'scenario', 'totals', 'stations', 'checks', 'recorded', 'marks', 'names', 'items', 'spans'])
+const RUN_KEYS = keysOf<FactoryRun>()(['format', 'version', 'id', 'source', 'engine', 'part', 'whatIf', 'sent', 'seed', 'asDrawn', 'basis', 'ended', 'stopped', 'outgrew', 'detail', 'scenario', 'totals', 'stations', 'checks', 'recorded', 'marks', 'names', 'items', 'spans'])
 const RECORDED_KEYS = keysOf<RecordedFacts>()(['startedAt', 'from', 'file', 'madeUp', 'traces', 'spans', 'placed', 'shapes', 'tokens', 'unknown', 'cut', 'names', 'noConnector'])
 const RECORDED_TOKENS_KEYS = keysOf<RecordedFacts['tokens']>()(['in', 'out', 'other'])
 const RECORDED_CUT_KEYS = keysOf<RecordedFacts['cut']>()(['spans', 'names', 'deep'])

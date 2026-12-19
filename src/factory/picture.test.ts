@@ -5,7 +5,7 @@ import { DEFAULT_FACTORY_DOC } from '../model/factory'
 import type { ArchDocument } from '../model/types'
 import { sourcesOf } from '../testing/imports'
 import { withoutComments } from '../testing/quotedTexts'
-import { NO_RUN_WHILE_MARKED, notDoneWhileMarked, partWhileMarked, playStartsNoRun, runHasNoPlace, saysNumbersUnderName, setsNumberOfLine } from './picture'
+import { NO_LOAD_SHOWN, partWhileMarked, playStartsNoRun, runHasNoPlace, saysNumbersUnderName, setsNumberOfLine } from './picture'
 
 const MARKED: Pick<ArchDocument, 'factory'> = { factory: { ...DEFAULT_FACTORY_DOC, picture: true } }
 const RUNS: Pick<ArchDocument, 'factory'> = { factory: { ...DEFAULT_FACTORY_DOC } }
@@ -51,24 +51,34 @@ describe('whether a number of the line under a shape was set on the shape', () =
   })
 })
 
-describe('what a run is answered where no part is asked of a marked drawing', () => {
-  it('says the mark, that no run is worked out and no time or cost is said, how the lead is asked for and how the mark is taken off', () => {
-    expect(NO_RUN_WHILE_MARKED).toBe(
-      'This drawing is marked as not meant to run as a factory, so no run is worked out and no time or cost is said. For the scenario\'s first piece of work alone: "part": "lead". To run it as a factory: { "op": "setFactory", "picture": false }.',
-    )
+describe('which part of a scenario is worked out where nothing in the drawing says how work runs', () => {
+  /** Words that name a kind of drawing or the operation of the mark; "a picture of it" is an image of the stage. */
+  const NAMES_A_KIND = /marked|not meant to run|setFactory|"picture"|is a picture|picture, not/
+
+  it('with no part asked the lead is taken, in one sentence that says how a load is asked', () => {
+    expect(partWhileMarked(MARKED as ArchDocument, undefined)).toEqual({
+      part: 'lead',
+      says: 'Nothing in this drawing says how work runs, so this is the scenario\'s first piece of work alone: a load is worked out only where "part": "load" asks for it.',
+    })
+    expect(partWhileMarked(MARKED as ArchDocument, null)).toEqual(partWhileMarked(MARKED as ArchDocument, undefined))
   })
 
-  it('is followed by one sentence where a keep, a moment or both were asked and not done, and by nothing where neither was', () => {
-    expect(notDoneWhileMarked(true, false)).toBe('Nothing was kept: no run was worked out.')
-    expect(notDoneWhileMarked(false, true)).toBe('No moment is told: no run was worked out.')
-    expect(notDoneWhileMarked(true, true)).toBe('Nothing was kept and no moment is told: no run was worked out.')
-    expect(notDoneWhileMarked(false, false)).toBe('')
+  it('a load asked by name is worked out, in one sentence that says it rests on the usual numbers', () => {
+    expect(partWhileMarked(MARKED as ArchDocument, 'load')).toEqual({
+      part: 'load',
+      says: 'Nothing in this drawing says how work runs: this load rests on the usual numbers of each kind of shape, which nobody set.',
+    })
   })
 
-  it('ends as the refusal of a load ends', () => {
-    const refused = partWhileMarked(MARKED as ArchDocument, 'load')
-    const ending = NO_RUN_WHILE_MARKED.slice(NO_RUN_WHILE_MARKED.indexOf('For the scenario'))
-    expect(refused).toEqual({ refused: `This drawing is marked as not meant to run as a factory, so no load is worked out for it. ${ending}` })
+  it('the lead asked by name, and every part of a drawing that says how work runs, go on with no sentence', () => {
+    expect(partWhileMarked(MARKED as ArchDocument, 'lead')).toBeNull()
+    for (const asked of ['lead', 'load', undefined] as const) expect(partWhileMarked({ factory: {} } as ArchDocument, asked), String(asked)).toBeNull()
+  })
+
+  it('no sentence of a part names a kind of drawing or an operation that would turn one', () => {
+    const said = [partWhileMarked(MARKED as ArchDocument, undefined)!.says, partWhileMarked(MARKED as ArchDocument, 'load')!.says, NO_LOAD_SHOWN]
+    for (const sentence of said) expect(sentence, sentence).not.toMatch(NAMES_A_KIND)
+    for (const sentence of said) expect(sentence.startsWith('Nothing in this drawing says how work runs'), sentence).toBe(true)
   })
 })
 

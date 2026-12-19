@@ -14,13 +14,14 @@ import {
   factoryReport,
   FactoryRequestError,
   importRun,
-  isPictureAnswer,
+  LineFullError,
+  placeInLine,
   readCheckAsked,
   readFactoryAsked,
   readImportRequest,
   readViewState,
   resolveUiActions,
-  runScenario,
+  runScenarioInSlices,
   scenarioList,
   scenarioNamed,
   summarize,
@@ -30,6 +31,8 @@ import {
   workAsked,
   workToFollow,
 } from '../src/api'
+import { REQUEST_SECONDS } from '../src/api/inTurn'
+import type { Place } from '../src/api/inTurn'
 import type { UiAction, UiFactoryView, UiFollow, ViewState } from '../src/api'
 import { wellFormed } from '../src/api/fields'
 import { TO_ONE_PAGE, UI_ACTION_TYPES, addedViewPlays, addedViewRefused, didSomething, innerDiagram, isAddedViewId, personNowSees, readDid } from '../src/api/view'
@@ -38,7 +41,7 @@ import type { UiView } from '../src/api/view'
 import { variableValue } from '../src/api/variables.mjs'
 import { headerNames, headersSaying, healthNameWritten, sentHeader } from '../src/api/wire.mjs'
 import { hasLoad } from '../src/model/factory'
-import type { ArchDocument } from '../src/model/types'
+import type { ArchDocument, Scenario, WhatIf } from '../src/model/types'
 import { isMark } from '../src/model/formatMarks'
 import { documentAnswered } from '../src/model/validate'
 import { MAX_TABS } from '../src/docTabs/tabs'
@@ -61,7 +64,7 @@ import { packInstallRoute } from './packInstall/planRoute'
 import { logWithinSpan } from './logSpan'
 import { failureFromWorkspaceOn, wholeForLog } from './pathFromWorkspace'
 import { makePacksFolder, packRoute } from './packs'
-import { Exporter, ExportError, followedOn, noStepThere, stagedRun, stepsOn } from './render'
+import { Exporter, ExportError, followedOn, noStepThere, RUN_NOT_HELD, runEndedEarly, stagedRunInTurn, stepsOn } from './render'
 import type { ExportRequestOptions, StagedRun } from './render'
 import { readRunAsked } from './runs'
 import { hasApp, serveStatic } from './static'
@@ -255,6 +258,16 @@ const ofATab = (label: string | null): boolean => label !== null && label.starts
  */
 const browserSaysOwnPage = (req: IncomingMessage): boolean => (req.headers['sec-fetch-site'] === 'same-origin' || req.headers.origin !== undefined) && fromOwnPage(req)
 
+/** How many seconds an asker that found the line of runs full is told to wait before it asks again (`Retry-After`). */
+const LINE_ASK_AGAIN_SECONDS = 5
+
+/**
+ * How long a connection that a client keeps open may stay silent before the server closes it, in milliseconds:
+ * six times the working time of a request. It outlasts any one piece of work on the thread, so a request that
+ * arrives on such a connection while the thread works is read and answered once the thread is free.
+ */
+const KEPT_CONNECTION_SILENT_MS = 6 * REQUEST_SECONDS * 1000
+
 /** The most that a page sends to say which diagrams stand in its tabs behind the one in front, in bytes: a few ids. */
 const TABS_BEHIND_BODY = 8 * 1024
 
@@ -297,9 +310,16 @@ function standsLike(view: UiView | undefined): UiFactoryView | undefined {
  * hand (else the one the tab says it has, else the diagram's first), of the part the list asks for (else
  * the one the view plays: Simulate and Bottleneck the load, Build and Story the lead, Observe the one the tab
  * says is on its stage) and with the what-if the list or the tab names. While a piece of work is followed the steps
- * are its own hops, as on the stage. The first step is always let through.
+ * are its own hops, as on the stage. The first step is always let through. `stagedFor` works a run out, and
+ * answers null for one that the working time of the request does not reach: nothing is held against that run,
+ * and the list is answered with the sentence that says so.
  */
-export function followedAfter(document: ArchDocument, actions: readonly UiAction[], tabSays: ViewState | undefined): { name: string | null; note?: string } | undefined {
+async function heldAgainstRuns(
+  document: ArchDocument,
+  actions: readonly UiAction[],
+  tabSays: ViewState | undefined,
+  stagedFor: (scenario: Scenario, part: 'lead' | 'load', whatIf: WhatIf | null) => Promise<StagedRun | null>,
+): Promise<{ name?: string | null; note?: string } | undefined> {
   let inHand = tabSays?.scenario ?? undefined
   let view = standsLike(tabSays?.factoryView)
   let part: 'lead' | 'load' | undefined
@@ -310,7 +330,8 @@ export function followedAfter(document: ArchDocument, actions: readonly UiAction
   // What the last `follow` of the list comes to on that run: the piece of work that will be followed, and a
   // sentence when that is not what was asked for.
   let following: { name: string | null; note?: string } | undefined
-  const worked = new Map<string, StagedRun>()
+  const worked = new Map<string, StagedRun | null>()
+  let notHeld: string | null = null
   for (const action of actions) {
     if (action.type === 'factory') {
       // Another scenario in hand has no what-if on the stage until one is asked for.
@@ -345,8 +366,17 @@ export function followedAfter(document: ArchDocument, actions: readonly UiAction
     const plays = part ?? (view === 'simulate' || view === 'bottleneck' ? (hasLoad(scenario) ? 'load' : 'lead') : view === 'observe' && tabSays ? tabSays.part : 'lead')
     const tried = whatIf === null ? null : ((scenario.whatIfs ?? []).find((one) => one.id === whatIf) ?? (scenario.whatIfs ?? []).find((one) => one.name === whatIf) ?? null)
     const key = `${scenario.id} ${plays} ${tried?.id ?? ''}`
-    const staged = worked.get(key) ?? stagedRun(document, scenario, plays, tried)
+    const staged = worked.has(key) ? worked.get(key)! : await stagedFor(scenario, plays, tried)
     worked.set(key, staged)
+    if (staged === null) {
+      notHeld ??= RUN_NOT_HELD
+      continue
+    }
+    // A run that ended too big at a bound of its size is held against nothing either, and says which bound.
+    if (staged.run.stopped === 'tooBig') {
+      notHeld ??= runEndedEarly(staged.run)
+      continue
+    }
     // A run too large to count here is the app's to count: it works it out in less detail.
     if (staged.light) continue
     // Which part a tab has on its stage is known when the list says it or a tab has said it. With neither,
@@ -380,7 +410,23 @@ export function followedAfter(document: ArchDocument, actions: readonly UiAction
     if (beat < steps) continue
     throw new HttpError(400, noStepThere('"beat"', beat, scenario, steps, followed), { steps, ...(followed ? { following: showBare(followed.name) } : {}) })
   }
-  return following
+  return notHeld === null ? following : { ...following, note: following?.note === undefined ? notHeld : `${following.note} ${notHeld}` }
+}
+
+/**
+ * `heldAgainstRuns` for a request of the server: its runs are worked out as a request for a run is, in one
+ * place in the line of runs with one working time for the whole list. The place is asked of `takePlace` at the
+ * first run that the list needs and given back at the end: a list that needs no run waits for nothing.
+ *
+ * @throws LineFullError at once where the list needs a run and the line of runs is full
+ */
+export async function followedAfter(document: ArchDocument, actions: readonly UiAction[], tabSays: ViewState | undefined, takePlace: () => Place): Promise<{ name?: string | null; note?: string } | undefined> {
+  let place: Place | undefined
+  try {
+    return await heldAgainstRuns(document, actions, tabSays, (scenario, part, whatIf) => stagedRunInTurn((place ??= takePlace()), document, scenario, part, whatIf))
+  } finally {
+    place?.leave()
+  }
 }
 
 function contentDisposition(filename: string): string {
@@ -721,33 +767,52 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if (action === 'runs') {
       allow('POST')
       const body = await readJson(req, maxBody)
-      const stored = await workspace.get(id)
-      // Worked out here, without a browser: the engine needs no geometry. A what-if is set beside the same run
-      // without it unasked, as the stage does.
-      let report
-      let lucks: number | undefined
-      try {
-        const asked = readRunAsked(body)
-        lucks = asked.lucks
-        // A request with "import" is a recorded run's: the text of a trace file is read here (`importRun`), nothing
-        // is worked out, and every other field beside it but "trace" is refused by its name.
-        const imported = readImportRequest(asked)
-        report = imported === null ? runScenario(stored.document, asked) : importRun(stored.document, imported)
-      } catch (error) {
-        if (error instanceof FactoryRequestError) throw new HttpError(400, error.message)
-        throw error
+      const gone = (): boolean => req.socket.destroyed
+      const refusedAs400 = <Made>(read: () => Made): Made => {
+        try {
+          return read()
+        } catch (error) {
+          if (error instanceof FactoryRequestError) throw new HttpError(400, error.message)
+          throw error
+        }
       }
-      // Of a picture asked for no part no run was worked out: nothing is kept and nothing is counted.
-      if (isPictureAnswer(report)) return send(res, 200, { id, revision: stored.revision, ...report }, { ETag: `"${stored.revision}"` })
-      // Keeping a run adds its summary to the document: a new revision, and not a step to undo.
-      const revision = report.kept ? (await workspace.keepRun(id, report.kept, { by: clientOf(req) })).revision : stored.revision
-      // A count over many runs ("lucks": 40) is worked out after the kept run is written, a slice of a run at a
-      // time, so that other requests are answered meanwhile; a second count waits for the first. It is of the run
-      // as it was read above: a change made to the diagram meanwhile changes neither the count nor the revision
-      // this answer names, and nothing of a count is written. A count whose asker has hung up is called off, so
-      // that the count asked next does not wait behind one that nobody reads.
-      await withLucks(report, lucks, () => req.socket.destroyed)
-      return send(res, 200, { id, revision, ...report }, { ETag: `"${revision}"` })
+      // Read at once: a request that cannot be read is refused before it waits for anything.
+      const asked = refusedAs400(() => readRunAsked(body))
+      // A request with "import" is a recorded run's: the text of a trace file is read here (`importRun`), nothing
+      // is worked out, and every other field beside it but "trace" is refused by its name.
+      const imported = refusedAs400(() => readImportRequest(asked))
+      // A run holds one place in the line from here until it is answered, its count over lucks with it; a
+      // recorded run waits for nothing.
+      const place = imported === null ? placeInLine(gone) : null
+      try {
+        let stored = imported === null ? null : await workspace.get(id)
+        // Worked out here, without a browser: the engine needs no geometry. A what-if is set beside the same run
+        // without it unasked, as the stage does. The run is worked out a slice at a time, so that other requests
+        // are answered meanwhile, and for a bounded time; the diagram is read once the request's turn has come.
+        const report = await (async () => {
+          try {
+            if (imported !== null && stored !== null) return importRun(stored.document, imported)
+            return await runScenarioInSlices(async () => (stored = await workspace.get(id)).document, asked, { gone, ...(place ? { place } : {}) })
+          } catch (error) {
+            if (error instanceof FactoryRequestError) throw new HttpError(400, error.message)
+            throw error
+          }
+        })()
+        // The asker hung up before the run was done: nobody reads an answer.
+        if (report === null || stored === null) return
+        // Keeping a run adds its summary to the document: a new revision, and not a step to undo.
+        const revision = report.kept ? (await workspace.keepRun(id, report.kept, { by: clientOf(req) })).revision : stored.revision
+        // A count over many runs ("lucks": 40) is worked out after the kept run is written, a slice of a run at a
+        // time, so that other requests are answered meanwhile, against what is left of the working time of this
+        // request; a second count waits for the first. It is of the run
+        // as it was read above: a change made to the diagram meanwhile changes neither the count nor the revision
+        // this answer names, and nothing of a count is written. A count whose asker has hung up is called off, so
+        // that the count asked next does not wait behind one that nobody reads.
+        await withLucks(report, asked.lucks, gone, place?.worked)
+        return send(res, 200, { id, revision, ...report }, { ETag: `"${revision}"` })
+      } finally {
+        place?.leave()
+      }
     }
 
     if (action === 'undo') {
@@ -766,9 +831,23 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if (beside.length > 0) {
         throw new HttpError(400, `An export takes "format" and "options" and nothing beside them; got ${beside.map((key) => JSON.stringify(key)).join(', ')}. What is exported and how goes inside "options", like { "format": "md", "options": { "what": "story" } }.`)
       }
-      const stored = await workspace.get(id)
-      appBuilt = await hasApp(appDir)
-      const file = await exporter.export(stored.document, body.format, (body.options ?? {}) as ExportRequestOptions, () => req.socket.destroyed)
+      const options = (body.options ?? {}) as ExportRequestOptions
+      const gone = (): boolean => req.socket.destroyed
+      // An export that works a run out holds a place in the line of runs from here, before the diagram is read, as
+      // a request for a run does; any other export waits for nothing.
+      const place = Exporter.worksRun(body.format, options) ? placeInLine(gone) : undefined
+      let reading: ReturnType<typeof workspace.get> | undefined
+      const read = (): ReturnType<typeof workspace.get> => (reading ??= workspace.get(id))
+      const drawing = async (): Promise<ArchDocument> => {
+        const { document } = await read()
+        appBuilt = await hasApp(appDir)
+        return document
+      }
+      // A text of a run is written in the turn of its request, and its diagram is read in that turn; a picture is
+      // drawn by a browser after the turn of its run, so its diagram is read here.
+      const made = place && body.format === 'md' ? exporter.exportInTurn(drawing, body.format, options, place) : drawing().then((document) => exporter.export(document, body.format, options, gone, place))
+      const file = await made.finally(() => place?.leave())
+      const stored = await read()
       res.writeHead(200, {
         'Content-Type': file.mime,
         'Content-Length': file.bytes.byteLength,
@@ -847,7 +926,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       // A breakpoint is kept by the page, and a diagram opens among the tabs of one: a list that holds such an action goes to the one page whose view is held here, the one that the caller was shown.
       const onePage = actions.some((action) => TO_ONE_PAGE.includes(action.type)) ? (views.get(id)?.by ?? null) : undefined
       if (onePage !== undefined && (onePage === null || ![...(followers.get(id) ?? [])].some((follower) => follower.client === onePage))) throw new HttpError(409, coming === undefined ? NO_PAGE_FOR_BREAKPOINT : NO_PAGE_FOR_DRAWING)
-      const following = followedAfter(stored.document, actions, views.get(id)?.view)
+      const following = await followedAfter(stored.document, actions, views.get(id)?.view, () => placeInLine(() => req.socket.destroyed))
       // `"report": true`: the request is numbered, and answered when a page has said what it did (docs/api.md, "The view").
       // Only where a page that answers has reported: a page of a build before it never says what it did, and nobody waits for it.
       const request = isRecord(body) && body.report === true && views.get(id)?.view.hand !== undefined ? viewAnswers.number() : undefined
@@ -873,7 +952,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       // `moved`: the tab that reported last was showing another diagram and has been taken to the one named.
       const moved = named !== undefined && tabs > 0 && diagram !== open
       // `following`: the piece of work the tab follows after a `follow`, as the run says it (null: none); `note`: when that is not the one asked for.
-      const follows = following === undefined ? {} : { following: following.name, ...(following.note === undefined ? {} : { note: following.note }) }
+      const follows = following === undefined ? {} : { ...(following.name === undefined ? {} : { following: following.name }), ...(following.note === undefined ? {} : { note: following.note }) }
       return send(res, 200, { id, revision: stored.revision, actions, tabs, ...follows, ...(named === undefined ? {} : { diagram: diagram ?? 'root', moved }), ...toldBack })
     }
 
@@ -928,6 +1007,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         res.destroy()
         return
       }
+      // The line of runs is full: the asker is told when to ask again.
+      if (error instanceof LineFullError) return send(res, 503, { error: error.message }, { 'Retry-After': String(LINE_ASK_AGAIN_SECONDS) })
       if (error instanceof HttpError) {
         const headers: Record<string, string> = Array.isArray(error.details.allow) ? { Allow: (error.details.allow as string[]).join(', ') } : {}
         const steps = typeof error.details.steps === 'number' ? { steps: error.details.steps, ...(typeof error.details.following === 'string' ? { following: error.details.following } : {}) } : {}
@@ -948,6 +1029,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
 
   const newer = newerRelease(options.updateCheck)
   const server = createServer(answeringAlways(handle))
+  server.keepAliveTimeout = KEPT_CONNECTION_SILENT_MS
   /** The port that was asked for: the one the server listens on, and the one a refusal names. */
   const askedPort = options.port ?? Number(variableValue(process.env, 'PORT') ?? DEFAULT_PORT)
   await new Promise<void>((resolve, reject) => {

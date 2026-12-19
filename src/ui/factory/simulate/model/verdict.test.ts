@@ -1689,6 +1689,33 @@ describe('notes: the first two that apply', () => {
     expect(notes(moments, graph, false)[1]).toBe(`Stopped at its limit of 4,000 moments, on day ${Math.floor(moments.ended / DAY) + 1}.`)
   })
 
+  it('a run that ended at the count of work under way at once says that count in its note', () => {
+    const graph = readFactory(line)
+    const piled = simulate(graph, scenarioOf({ load: 'stream', clock: { lasts: 5 * DAY } }), { limits: { alive: 2 } })
+    expect(piled.stopped).toBe('tooBig')
+    expect(notes(piled, graph, false)).toContain('Stopped at its limit of 2 pieces of work and calls under way at once, on day 1.')
+  })
+
+  it('and says with the count at which shape most of that work waits', () => {
+    const graph = readFactory(line)
+    const piled = simulate(graph, scenarioOf({ load: 'stream', clock: { lasts: 5 * DAY } }), { limits: { alive: 10 } })
+    expect(notes(piled, graph, false)).toContain('Stopped at its limit of 10 pieces of work and calls under way at once, on day 1: most of them waiting at Reviewer (7).')
+  })
+
+  it('a run that ended at the count of held work says that count and the shape that held the most in its note', () => {
+    const graph = readFactory(factoryDoc([{ id: 'in', role: 'source', every: 60 }, { id: 'pack', label: 'Pack', takes: 30, gathers: 50 }, { id: 'end' }], [{ id: 'e1', from: 'in', to: 'pack' }, { id: 'e2', from: 'pack', to: 'end' }]))
+    const held = simulate(graph, scenarioOf({ load: 'stream', clock: { lasts: 5 * DAY } }), { limits: { held: 120 } })
+    expect(held.stopped).toBe('tooBig')
+    expect(notes(held, graph, false)).toContain('Stopped at its limit of 120 pieces of work held, on day 1: most of them at Pack (120).')
+  })
+
+  it('a run that ended at its working time says so in its note', () => {
+    const graph = readFactory(line)
+    const slow = simulate(graph, scenarioOf({ load: 'stream', clock: { lasts: 5 * DAY } }), { workingTime: { most: 10, spent: () => 11 } })
+    expect(slow.stopped).toBe('tooBig')
+    expect(notes(slow, graph, false)).toContain('Stopped on day 1: it takes more than 10 seconds to work out here.')
+  })
+
   it('a run that a circle stopped says so in the engine\'s words, not "a limit"', () => {
     // Two shapes that hand the work to each other and take no time: the second piece of work never leaves the circle.
     const doc = factoryDoc(

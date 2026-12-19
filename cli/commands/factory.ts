@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import { readRunAsked } from '../../server'
-import { AskedError, FactoryRequestError, IMPORT_WORDS, importRun, isPictureAnswer, readFactoryAsked, readImportRequest, STANDARD_INPUT, traceFileName } from '../../src/api'
+import { AskedError, FactoryRequestError, IMPORT_WORDS, importRun, readFactoryAsked, readImportRequest, STANDARD_INPUT, traceFileName } from '../../src/api'
 import { CAPTION_LIMIT } from '../../src/factory/story/captionFit'
 import type { OpResult } from '../../src/api'
 import { show, showSome } from '../../src/api/fields'
@@ -43,7 +43,8 @@ that is meant to be so is marked as intended on its shape: updateShape with
 
 A drawing that is not meant to run as a factory (an architecture drawing) is marked with one operation,
 { "op": "setFactory", "picture": true }: the findings about running it rest, what a story cannot do is
-still said, and no load is worked out. { "op": "setFactory", "picture": false } takes the mark off.
+still said, and no load is worked out unasked. { "op": "setFactory", "picture": false } takes the
+mark off.
 
 Arguments
 ${DIAGRAM_ARGUMENT}
@@ -423,8 +424,9 @@ first piece of work it sends, as the Build and Story views play it) and a load (
 Simulate plays it): --part chooses; without it, the load when the scenario has one.
 
 Exits with 0, and with 4 when one of the scenario's checks ("expects") failed, so a script can stop on it.
-A drawing marked "A picture, not a factory" is not run unless --part lead asks for its story: one line
-says so, and the command exits with 0.
+Every drawing is run. Where nothing in the drawing says how work runs, no load is worked out unasked:
+without --part the scenario's first piece of work is run, --part load works the load out on the usual
+numbers of each kind of shape, and the first line says which.
 
 With --import nothing is simulated. The file is a trace of a run that really happened (OpenTelemetry's
 traces as JSON, or what AWS X-Ray's BatchGetTraces answers; docs/traces.md says how to come by one), and
@@ -482,10 +484,9 @@ Options
   --as-drawn             leave the scenario's changes out: the factory as it is drawn
   --keep <name>          keep this run's summary in the diagram under this name, to compare with later
 ${GLOBAL_HELP}
-                         (with --json: { scenario, part, whatIf, seed, asDrawn, stopped, ended, headline,
-                         totals, stations, checks, problems, cases, comparison, kept, bottleneck, plays,
-                         waiting, trials, text }; of a drawing marked as a picture, without --part:
-                         { picture: true, scenario, problems, text } alone;
+                         (with --json: { scenario, part, whatIf, seed, asDrawn, stopped, outgrew, ended,
+                         headline, totals, stations, checks, problems, cases, comparison, kept, bottleneck,
+                         plays, waiting, trials, notTried, text };
                          with --import: no comparison, kept, bottleneck, plays,
                          waiting or trials, and recorded: { startedAt, from, file, traces, spans, placed,
                          shapes, tokens, names: [{ what, name, spans, shape, how }], noConnector, unknown,
@@ -559,8 +560,7 @@ Examples
       if (error instanceof FactoryRequestError || (error instanceof ServerError && error.status === 400)) throw new CliError(inFlags(error.message), EXIT.refused)
       throw error
     }
-    // Where no run was worked out no check is failed: a picture asked for no part ends with 0.
-    const failed = !isPictureAnswer(report) && report.checks.some((check) => check.passed === false)
+    const failed = report.checks.some((check) => check.passed === false)
     return { json: { ...identity(handle), ...report }, text: report.text.trimEnd(), exit: failed ? EXIT.refused : EXIT.ok }
   },
 }

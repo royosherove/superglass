@@ -1,7 +1,7 @@
 import { maxHeaderSize, request as httpRequest } from 'node:http'
 import type { IncomingHttpHeaders } from 'node:http'
 import { request as httpsRequest } from 'node:https'
-import type { Catalogue, CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, FactoryReport, OpResult, RunAnswer, RunRequest, ScenarioInfo, UiAction, ViewState } from '../src/api'
+import type { Catalogue, CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, FactoryReport, OpResult, RunReport, RunRequest, ScenarioInfo, UiAction, ViewState } from '../src/api'
 import { isRecord, OpError, show } from '../src/api/fields'
 import type { LivePassed } from '../src/api/liveMessage'
 import type { ViewReport } from '../src/api/view'
@@ -285,7 +285,7 @@ export interface DiagramScenarios {
 }
 
 /** What `POST /api/diagrams/:id/runs` answers: what the run came to, as data and as `text`; of a picture asked for no part, the answer that holds no run. */
-export type DiagramRun = RunAnswer & { id: string; revision: number }
+export type DiagramRun = RunReport & { id: string; revision: number }
 
 export interface DiagramOutline {
   id: string

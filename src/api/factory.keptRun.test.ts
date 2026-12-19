@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument, FactoryDoc, RunSummary } from '../model/types'
 import { FACTORY_DOC_KEYS, parseDocument, serializeDocument } from '../model/validate'
-import { withKeptRun, withKeptRunsOf } from './factory'
-import { runScenario } from '../testing/workedRun'
+import { runScenario, withKeptRun, withKeptRunsOf } from './factory'
 import { applyOps } from './ops'
 
 /**

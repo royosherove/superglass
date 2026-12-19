@@ -132,34 +132,28 @@ export function markedOpening(resting: number): string {
  */
 export const PLAYS_NO_RUN_WHILE_MARKED = `${MARKED}, so nothing is played or stepped in Build or Phases: its stories play in the Story view, and ${TAKE_OFF} runs it as a factory.`
 
-/** How the part that is still told is asked for, and how the mark is taken off: what a door that works nothing out ends with. */
-const ASK_THE_LEAD = `For the scenario's first piece of work alone: "part": "lead". To run it as a factory: ${TAKE_OFF}.`
+/** What every sentence of a part begins with: said of the drawing, with no word of a kind of drawing. */
+const NOTHING_SAYS_WORK = 'Nothing in this drawing says how work runs'
+
+/** The sentence that heads a run where no part was asked: the lead was taken, and how a load is asked. */
+const LEAD_ALONE = `${NOTHING_SAYS_WORK}, so this is the scenario's first piece of work alone: a load is worked out only where "part": "load" asks for it.`
+
+/** The sentence that heads a load that was asked by name: what its figures rest on. */
+const LOAD_ON_USUAL_NUMBERS = `${NOTHING_SAYS_WORK}: this load rests on the usual numbers of each kind of shape, which nobody set.`
 
 /**
- * The one line a run is answered with where no part was asked of a marked drawing: no run is worked out, so no
- * time and no cost is said. The lead is still told to whoever asks for it by name.
+ * What a door that shows a stage (the tab's action, a picture of a run) answers where it is asked for a load: the
+ * app works none out on its stage for such a drawing, and the sentence says where one is worked out.
  */
-export const NO_RUN_WHILE_MARKED = `${MARKED}, so no run is worked out and no time or cost is said. ${ASK_THE_LEAD}`
+export const NO_LOAD_SHOWN = `${NOTHING_SAYS_WORK}, so no load is shown on its stage or in a picture of it: leave "part" out for the scenario's first piece of work, or ask a run for "part": "load", which works it out.`
 
 /**
- * What follows that line where the request also asked to keep the run, or what work waits for at a moment:
- * one sentence that says it was not done and why, with no word of the request. Nothing where neither was asked.
+ * THE ONE ANSWER to "which part of a scenario is worked out, and what is said before it" for a drawing in which
+ * nothing says how work runs, for every door that asks one. Null: the drawing says how work runs, or the lead was
+ * asked: the door goes on as it always did. Else the part and the one sentence that heads the answer: with
+ * nothing asked the lead, since no load is worked out unasked; a load asked by name is worked out.
  */
-export function notDoneWhileMarked(keep: boolean, at: boolean): string {
-  const why = 'no run was worked out.'
-  if (keep && at) return `Nothing was kept and no moment is told: ${why}`
-  if (keep) return `Nothing was kept: ${why}`
-  return at ? `No moment is told: ${why}` : ''
-}
-
-/**
- * THE ONE ANSWER to "which part of a scenario is worked out" for a drawing that may be marked, for every door
- * that asks one. Null: the drawing is not marked, or the lead was asked: the door goes on as it always did.
- * `refused`: a load was asked of a marked drawing, with the mark, how to take it off and the part that is told.
- * `lead`: nothing was asked, so the lead is taken, and the line says why.
- */
-export function partWhileMarked(doc: ArchDocument, asked: 'lead' | 'load' | null | undefined): { refused: string } | { lead: string } | null {
+export function partWhileMarked(doc: ArchDocument, asked: 'lead' | 'load' | null | undefined): { part: 'lead' | 'load'; says: string } | null {
   if (!notMeantToRun(doc) || asked === 'lead') return null
-  if (asked === 'load') return { refused: `${MARKED}, so no load is worked out for it. ${ASK_THE_LEAD}` }
-  return { lead: `${MARKED}: this is the scenario's lead alone, no load is worked out. To run it as a factory: ${TAKE_OFF}.` }
+  return asked === 'load' ? { part: 'load', says: LOAD_ON_USUAL_NUMBERS } : { part: 'lead', says: LEAD_ALONE }
 }

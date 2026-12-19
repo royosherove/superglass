@@ -57,6 +57,10 @@ export interface EngineLimits {
   items: number
   spans: number
   events: number
+  /** How many pieces of work and calls may be under way at one moment: what bounds a run whose work piles up, which is few spans a piece. */
+  alive: number
+  /** How many pieces of work a run may hold in all to gather a batch or to wait for their other parts. */
+  held: number
   /** How many diagrams deep work may go. */
   depth: number
   /** How many shapes and connectors a drawing may come to as a factory, every copy of a diagram inside counted. */
@@ -151,6 +155,16 @@ export interface SimulateOptions {
   /** 'full': every call is an item with spans of its own. 'light': a call's time, tokens and cost are added to the visit that made it. */
   detail?: 'full' | 'light'
   limits?: Partial<EngineLimits>
+  /** For an asker that works the run out in slices and may not be held: how long the run may be worked on. Absent: as long as it takes. */
+  workingTime?: WorkingTime
+}
+
+/** A bound on the time a run is worked on, read at the head of each slice: past it the run ends as too big and says so. */
+export interface WorkingTime {
+  /** The seconds the run may take. */
+  most: number
+  /** The seconds spent on it so far, by its asker's clock. */
+  spent: () => number
 }
 
 /** The same, a piece at a time, for a run too long to work out between two frames. */

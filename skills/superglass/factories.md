@@ -369,8 +369,9 @@ what the agent gave up on, the outcome by its name (`gaveUp`: `superglass factor
 For the list alone: `superglass factory <diagram> --only findings` (`get_factory` with `"only": "findings"`), and
 with `--scenario <name>` the drawing's findings and that scenario's. **A drawing that is not meant to run as a
 factory** (an architecture drawing) is marked with ONE operation, `{ "op": "setFactory", "picture": true }`:
-the findings about running it rest, what a story cannot do is still said, and no load is worked out
-(`"picture": false` takes the mark off). Do not set `intended.<code>` facts one by one for such a drawing.
+the findings about running it rest, what a story cannot do is still said, and no load is worked out unasked
+(a run is still answered: its first piece of work, or with `"part": "load"` the load on the usual numbers;
+`"picture": false` takes the mark off). Do not set `intended.<code>` facts one by one for such a drawing.
 Do not reverse a connector to quiet a finding when the person drew it that way, in a picture they gave you or in
 their own drawing: leave it and tell them what the finding says.
 

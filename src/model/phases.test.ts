@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { describeChanges } from '../api/diff'
-import { runScenario } from '../testing/workedRun'
+import { runScenario } from '../api/factory'
 import { checkScenario, readFactory } from '../factory/engine/graph'
 import { whatChanged } from '../flags/whatChanged'
 import { createDocument, createEdge, createNode } from './defaults'

@@ -1346,4 +1346,40 @@ describe('its row of 5.5: the bottleneck and its findings in 5 ms, 30 ms for a w
     // Measured: 2.4 reads an entry.
     expect(day.reads / day.entries, `the rule and its findings read the ${day.entries} entries of a working day ${day.reads} times`).toBeLessThanOrEqual(3)
   })
+
+  /** The line at the reviewer as a record that counts the reads of its spans and of its items, with its drawing and a reader of its own. */
+  function countedLine(read: () => void): { run: FactoryRun; graph: FactoryGraph; reader: RunReader } {
+    const { run, graph } = lineAtReviewer()
+    const counted: FactoryRun = { ...run, spans: countingList(run.spans, read), items: countingList(run.items, read) }
+    return { run: counted, graph, reader: readRun(counted, graph) }
+  }
+
+  it('asked again for one record with the same drawing, reader and verdict, it reads the record no more', () => {
+    let reads = 0
+    const { run, graph, reader } = countedLine(() => reads++)
+    const said = { kind: 'fallsBehind', at: 'reviewer' }
+    const first = constraintOf(run, graph, reader, said)
+    expect(reads, 'reads of the record by the first asking').toBeGreaterThan(0)
+    reads = 0
+    expect(constraintOf(run, graph, reader, said)).toEqual(first)
+    expect(reads, 'reads of the record by the second asking').toBe(0)
+  })
+
+  it('hands every asker one answer that none of them can change, with what it holds', () => {
+    const { run, graph, reader } = countedLine(() => {})
+    const said = { kind: 'fallsBehind', at: 'reviewer' }
+    const first = constraintOf(run, graph, reader, said)
+    const told = JSON.stringify(first)
+    expect([Object.isFrozen(first), Object.isFrozen(first.room), first.also === null || Object.isFrozen(first.also)]).toEqual([true, true, true])
+    expect(() => void ((first as { at: string | null }).at = 'elsewhere')).toThrow(TypeError)
+    expect(() => void (first.room as string[]).push('elsewhere')).toThrow(TypeError)
+    const again = constraintOf(run, graph, reader, said)
+    expect([again === first, JSON.stringify(again)]).toEqual([true, told])
+  })
+
+  it('asked for one record with another verdict, it answers for that verdict', () => {
+    const { run, graph, reader } = countedLine(() => {})
+    expect(constraintOf(run, graph, reader, { kind: 'fallsBehind', at: 'reviewer' }).none).toBeNull()
+    expect(constraintOf(run, graph, reader, { kind: 'nothingArrives' }).none).toBe('nothing')
+  })
 })

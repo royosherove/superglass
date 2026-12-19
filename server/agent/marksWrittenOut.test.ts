@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { applyOps } from '../../src/api'
-import { withKeptRun } from '../../src/api/factory'
+import { runScenario, withKeptRun } from '../../src/api/factory'
 import { createDocument } from '../../src/model/defaults'
 import type { ArchDocument } from '../../src/model/types'
-import { runScenario } from '../../src/testing/workedRun'
 import { readUi, tutorialPrompt } from './context'
 import { firstTurn } from './testkit'
 

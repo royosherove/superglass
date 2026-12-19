@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { HAND_WAIT_MS, REPORT_WAIT_MS, SEEN_HOLDS_MS, SETTLE_MS, UI_ACTION_TYPES } from '../src/api/view'
 import type { ViewState } from '../src/api/view'
 import { createDocument } from '../src/model/defaults'
+import { placeInLine } from '../src/api/inTurn'
 import { followedAfter, startServer } from './app'
 import type { RunningServer } from './app'
 import { answeringPage, PAGE_SHOWS } from './testing/answeringPage'
@@ -285,7 +286,9 @@ describe('POST /api/diagrams/:id/ui with "report": true', () => {
 })
 
 describe('a list of view actions held against the run it asks of', () => {
-  it('holds a list with no playback action against no run', () => {
-    expect(followedAfter(createDocument('Plain'), [{ type: 'showAll' }], undefined)).toBeUndefined()
+  it('holds a list with no playback action against no run, and takes no place in the line of runs for it', async () => {
+    const takePlace = vi.fn(placeInLine)
+    expect(await followedAfter(createDocument('Plain'), [{ type: 'showAll' }], undefined, takePlace)).toBeUndefined()
+    expect(takePlace).not.toHaveBeenCalled()
   })
 })

@@ -399,7 +399,7 @@ export const OPS: readonly OpDoc[] = [
   },
   {
     op: 'setFactory',
-    does: 'what holds for the whole document as a factory: its office hours (when shapes whose hours are "office" work), and the mark of a drawing that is not meant to run as a factory ("picture": true: the findings about running it rest and no load is worked out; false takes the mark off). One of the two at least (takes no "diagram")',
+    does: 'what holds for the whole document as a factory: its office hours (when shapes whose hours are "office" work), and the mark of a drawing that is not meant to run as a factory ("picture": true: the findings about running it rest and no load is worked out unasked; false takes the mark off). One of the two at least (takes no "diagram")',
     fields: ['office', 'picture'],
     signature: 'office {from, to (hours of the day, 0..24), weekends}, picture (true|false)',
     example: { op: 'setFactory', office: { from: 8, to: 18, weekends: false } },

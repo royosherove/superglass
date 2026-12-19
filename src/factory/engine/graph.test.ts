@@ -6,6 +6,7 @@ import type { ArchDocument, EdgeFactory, NodeFactory, SubDiagram } from '../../m
 import { parseDocument } from '../../model/validate'
 import { loadSample } from '../../samples'
 import { countingShapes } from '../../model/testing/countingShapes'
+import { NOTE_TYPED_ON_ONE_LINE, NOTE_WORDS, stickyNote } from '../../model/testing/documentNote'
 import { readingOrder } from '../advice/read'
 import { checkScenario, fingerprintOf, readFactory } from './graph'
 import { PROBLEM_TITLES } from './problems'
@@ -1325,5 +1326,19 @@ describe('checkScenario: levels, what-ifs and what to light', () => {
       ['error', 'stepWithoutConnector', { scenario: 's', step: '4' }, undefined],
       ['warning', 'stepCannotHappen', { scenario: 's', step: '2' }, { nodes: ['b'], edges: ['e3'] }],
     ])
+  })
+})
+
+describe('what a sticky note is called in a run', () => {
+  const called = (as: 'document' | 'plain'): string | undefined => {
+    const doc = createDocument('Notes')
+    const note = stickyNote(doc.groundLayerId, as)
+    doc.nodes[note.id] = note
+    return [...readFactory(doc).stations.values()].find((station) => station.nodeId === note.id)?.label
+  }
+
+  it('is its words on one line where it is a small document, and its text as typed where it is plain', () => {
+    expect(called('document')).toBe(NOTE_WORDS)
+    expect(called('plain')).toBe(NOTE_TYPED_ON_ONE_LINE)
   })
 })

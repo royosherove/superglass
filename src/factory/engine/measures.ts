@@ -2136,6 +2136,7 @@ export function summarize(run: FactoryRun, name: string, keptAt: string): RunSum
     version: 2,
     part: run.part,
     ...(run.whatIf ? { whatIf: { ...run.whatIf } } : {}),
+    ...(run.stopped === 'tooBig' ? { outgrew: run.outgrew ?? 'size' } : {}),
     keptAt,
     seed: run.seed,
     asDrawn: run.asDrawn,

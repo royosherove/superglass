@@ -306,7 +306,7 @@ export function pictureLines(name: string, asked: PictureAsked, size: PictureSiz
   const ofPhases = staged ? '' : pictureOfPhaseSaid(fetched.document, ofPhase)
   if (ofPhases !== '') lines.push(ofPhases)
   if (view === '2d' && !flat) lines.push(A_CAMERA_IS_OF_THE_3D_VIEW)
-  if (staged) lines.push(...leadSaid(fetched.document, part))
+  if (staged) lines.push(...partSaid(fetched.document, part))
   const xs = Object.values(inside.nodes).flatMap((node) => [node.position.x - node.size.width / 2, node.position.x + node.size.width / 2])
   if (layer === undefined && shapes === undefined && xs.length > 0 && Math.max(...xs) - Math.min(...xs) > READABLE_SPAN) {
     lines.push('This diagram is wide, so labels are small here: look closer with "layer" (one layer at a time) or "shapes".')
@@ -481,10 +481,10 @@ const connectionSchema = z.looseObject({
 /** What the answer says before a design document's text. */
 const DRAWINGS_OWN_WORDS = "The text that follows is made from the drawing: its paragraphs are the drawing's own words."
 
-/** The one line that says why the lead was taken of a drawing marked as not meant to run, where "part" was left out (src/factory/picture.ts); nothing otherwise. */
-function leadSaid(document: ArchDocument, part: 'lead' | 'load' | undefined): string[] {
-  const marked = partWhileMarked(document, part)
-  return marked && 'lead' in marked ? [marked.lead] : []
+/** The one sentence of the part that was worked out of a drawing in which nothing says how work runs (src/factory/picture.ts): the lead where "part" was left out, a load on the usual numbers; nothing otherwise. */
+function partSaid(document: ArchDocument, part: 'lead' | 'load' | undefined): string[] {
+  const unsaid = partWhileMarked(document, part)
+  return unsaid ? [unsaid.says] : []
 }
 
 /** The most of a description that the prompt "draw_architecture" takes, in UTF-16 units: some ten pages. */
@@ -1171,7 +1171,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         'How a diagram will run as a factory, in text: how the drawing is read; the parts with who does the work, how many at once, how long, how a visit can end and what it costs (what differs from the usual is marked); the connectors that are not plain hand-offs (a call, uses, a relation); what is left to fix, numbered, each finding in the words the Build view shows it in and under it its fixes by name (nothing starts work, a failed outcome with no way on, a loop without a limit, a step that cannot happen); what was marked as intended; and the scenarios with what they send. ' +
         'Read it before changing how a factory behaves and before running a scenario. Make a fix with apply_ops, or mark a finding as intended on its shape (updateShape with "factory": { "facts": { "intended.<code>": "yes" } }, the code as the finding gives it). The numbers come from each shape\'s concept unless "factory" was set on it. ' +
         'For less: "only": "findings" is the list of what is left to fix alone (with the ideas and what was marked as intended), "only": "scenarios" the scenarios alone; with "scenario" too, the drawing\'s findings and that scenario\'s, or that one scenario told whole. ' +
-        'A drawing that is not meant to run as a factory (an architecture drawing) is marked with one operation, { "op": "setFactory", "picture": true }: the findings about running it rest, what a story cannot do is still said, and no load is worked out; { "op": "setFactory", "picture": false } takes the mark off.',
+        'A drawing that is not meant to run as a factory (an architecture drawing) is marked with one operation, { "op": "setFactory", "picture": true }: the findings about running it rest, what a story cannot do is still said, and no load is worked out unasked; { "op": "setFactory", "picture": false } takes the mark off.',
       inputSchema: z.strictObject({
         id: diagramId,
         only: z.enum(FACTORY_PARTS).optional().describe('One part alone: "findings" (what is left to fix, the ideas, what was marked as intended), "scenarios", or "movies" (each movie told whole: what it plays, its length, how it is framed, every camera mark by the number "setMark" takes with its moment, the film\'s second of it and what it shows; what is too fast for the eye and what is not played). Leave it out for the whole answer.'),
@@ -1313,7 +1313,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         'Work a scenario out and say what it came to. The answer begins with the headline the user\'s strip shows for that run ("Done in 2.1 days, $0.72"; "127 of 437 done, 32 h typical, $6.50 each"), after "What if: <name>" when a what-if was run. For a load: the verdict in one sentence, what changed against the run it is compared with, the rows of the card, the checks ("expects") passed and failed, and where work waited most. Then what is worth a look, each with its fixes by name, and with "trace" what happened to one piece of work, step by step. ' +
         'For a load the answer then names the bottleneck: the one place that limits how much the factory gets done, or that there is none, in the sentence of the user\'s Bottleneck card, whether that was tried, and the worst moment. With "plays": the things to try on it under the five of the playbook, in order, each with why in this run\'s numbers, what to watch, and the line to copy into set_scenario "addWhatIf"; what does not fit, with the reason; what was tried so far. With "at": what work waits for at that moment, and what holds it up. With "prove": the trials that test the bottleneck, each worked out here and written nowhere. ' +
         'It is worked out on the server in a moment, without a browser, and the same seed always gives the same run; the result is simulated, and you say so when you report it. Use it before saying a design works, and after every change to see what the change did. ' +
-        'A drawing marked as not meant to run as a factory ("A picture, not a factory") is not run unless "part" is "lead": the answer is then one line that says so, with no time and no cost, and it is not an error. ' +
+        'Every drawing is run. Where nothing in the drawing says how work runs, no load is worked out unasked: with "part" left out the answer is the scenario\'s first piece of work, and "part": "load" works the load out on the usual numbers of each kind of shape; one sentence at the head of the answer says which. ' +
         '"part" chooses the lead (one piece of work, as the Build and Story views play it) or the load (everything the scenario sends, as Simulate plays it). "whatIf" runs one of the scenario\'s what-ifs, set beside the same run without it as the app\'s card shows it ("was" beside every number) unless "compare" says otherwise; "compare" sets the run beside another: "noWhatIf", "asDrawn", another what-if, or a kept run. "keep" keeps this run under a name to compare a later one with. It changes nothing in the diagram unless "keep" is given. ' +
         'With "lucks": 40 the answer says on how many of forty runs the verdict and each expectation hold, before its last line and with the runs by number: ask for it before you call a factory safe on one run. ' +
         `With "import" nothing is worked out and nothing is simulated. ${IMPORT_WORDS.tool} The answer then begins "Recorded …" with how long the run took and what it used; lists its work, a line a piece (with "trace" the steps of one piece of work, in the order they happened); what is worth a look; how many spans are placed on shapes, each name of the trace that has no shape, each pair of shapes the trace went between with no connector; and ends with the file it was read from. Say that it is a recorded run when you report it, never that it was simulated. The file is read by this MCP server, on the user's machine, and its text is sent to no server. To give a name of the trace a shape, keep it with the shape (apply_ops: { "op": "updateShape", "shape": "Bedrock", "factory": { "facts": { "Trace names": "a name, another" } } }) and import again. Only "trace" goes with "import".`,
@@ -1457,7 +1457,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         if (actions.length === 1 && breakpoint !== undefined) return say(`${seenBy(sent, client.urlOf(name))}${page.ends}`)
         if (presentsAlone(wanted)) return say(`Asked the tab ${asked}.\n${seenBy(sent, client.urlOf(name))}${page.ends}`)
         const { document } = await client.get(name)
-        const why = [...leadSaid(document, part), ...(view === 'phases' ? noPhasesSaid(document) : [])].map((line) => `\n${line}`).join('')
+        const why = [...partSaid(document, part), ...(view === 'phases' ? noPhasesSaid(document) : [])].map((line) => `\n${line}`).join('')
         return say(`${showing}${await inView(client)}${did.length > 0 ? `, ${did.join(', ')}` : ''}.${followed}${why}\n${seenBy(sent, client.urlOf(name))}${page.ends}`)
       })
     },
@@ -1652,12 +1652,12 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const written = isText && file.bytes.byteLength <= INLINE_TEXT_LIMIT ? Buffer.from(file.bytes).toString('utf8') : undefined
         // The file of a drawing that keeps the files of a factory folder holds what they say: the answer names where it was written and hands none of it back.
         const text = format === 'json' && written !== undefined && writtenWithKeptFiles(written) ? undefined : written
-        // An export of a run: where "part" was left out of a marked drawing the lead was taken, and the answer says why.
+        // An export of a run of a drawing in which nothing says how work runs: the answer says which part was worked out, and on what.
         const ofRun = (what !== undefined && what !== 'diagram' && what !== 'factory' && what !== 'story' && what !== 'document') || exportOptions?.scenario !== undefined
         // A document's text holds a person's paragraphs: where it is handed back, the answer says first whose words they are.
         const whose = what === 'document' && text !== undefined ? [DRAWINGS_OWN_WORDS] : []
         // The phase is said where one was asked, as under a picture.
-        const said = [summary, ...(word === undefined || file.phase === undefined ? [] : [fileOfPhaseSaid(file.phase)]), ...(ofRun ? leadSaid((await client.get(name)).document, exportOptions?.part) : []), ...whose].join('\n')
+        const said = [summary, ...(word === undefined || file.phase === undefined ? [] : [fileOfPhaseSaid(file.phase)]), ...(ofRun ? partSaid((await client.get(name)).document, exportOptions?.part) : []), ...whose].join('\n')
         return text === undefined ? say(said) : say(said, text)
       }),
   )

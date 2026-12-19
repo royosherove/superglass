@@ -19,8 +19,8 @@ import type { Constraint, ConstraintKind } from './types'
  * the longest line stands in front of the FIRST of two full shapes, and what gets done is set by the later one.
  * Where the run keeps up it names no bottleneck, and says where most of the waiting is instead. It reads the
  * verdict, the totals the record holds, the reader of what work waits for at the end of the run (`waitingAt`),
- * and the engine's own readings; it changes nothing and keeps nothing but one small reading of the end of a
- * record, by the record object.
+ * and the engine's own readings; it changes nothing and keeps nothing but its last answer for a record and one
+ * small reading of the end of a record, by the record object.
  */
 
 const HOUR = 3600
@@ -627,8 +627,33 @@ export const KEEPS_UP: ReadonlySet<string> = new Set(['keepsUp', 'littleToSpare'
  * for the other parts is followed to where the missing parts stand; where what the work at the verdict's shape
  * waits for is on its way or being worked on, the largest line that grew to the end of the run is where the rule
  * starts, and with no such line none is named (`none: 'unknown'`): the run says nothing of where work would wait.
+ *
+ * One record is asked several times for one answer (the scorecard, the lines of the bottleneck, the text of a
+ * run): the answer is kept by the record object and said again to whoever asks with the same drawing, reader and
+ * verdict, for as long as the record stands as it was. It is one object for all of them, so it is frozen with
+ * what it holds: no asker changes what the next is told.
  */
 export function constraintOf(run: FactoryRun, graph: FactoryGraph, reader: RunReader, verdict: { kind: string; at?: StationId }): Constraint {
+  const spans = Array.isArray(run.spans) ? run.spans.length : 0
+  const known = NAMED.get(run)
+  if (known && known.spans === spans && Object.is(known.ended, run.ended) && known.graph === graph && known.reader === reader && known.kind === verdict.kind && known.at === verdict.at) return known.constraint
+  const constraint = unchanging(firstMatch(run, graph, reader, verdict))
+  NAMED.set(run, { spans, ended: run.ended, graph, reader, kind: verdict.kind, at: verdict.at, constraint })
+  return constraint
+}
+
+/** The answer frozen, with the list and the second shape it holds. */
+function unchanging(constraint: Constraint): Constraint {
+  Object.freeze(constraint.room)
+  if (constraint.also !== null) Object.freeze(constraint.also)
+  return Object.freeze(constraint)
+}
+
+/** The bottleneck a record was last asked for, with what it was asked with, kept by the record object. */
+const NAMED = new WeakMap<FactoryRun, { spans: number; ended: Seconds; graph: FactoryGraph; reader: RunReader; kind: string; at: StationId | undefined; constraint: Constraint }>()
+
+/** The rows of T4.1 in their order, read from the record. */
+function firstMatch(run: FactoryRun, graph: FactoryGraph, reader: RunReader, verdict: { kind: string; at?: StationId }): Constraint {
   if (run.part === 'lead') return noneNamed('lead')
   if (verdict.kind === 'nothingTakesPart' || verdict.kind === 'nothingArrives') return noneNamed('nothing')
   const reading: Reading = { run, graph, reader, end: Number.isFinite(run.ended) ? run.ended : 0 }

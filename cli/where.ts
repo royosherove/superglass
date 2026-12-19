@@ -3,8 +3,8 @@ import path from 'node:path'
 import { diagramFile, refuseLyingTwice, slugify, Workspace } from '../server'
 import { remember, saidOfAStep, stepBack, stepBackFromShut, withWayOut } from '../server/history'
 import type { ExportedFile, ExportRequestOptions } from '../server'
-import { applyOps, checkReport, factoryReport, isPictureAnswer, runScenario, scenarioList, summarize, withKeptRun, withKeptRunsOf, withLucks } from '../src/api'
-import type { CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, OpResult, RunAnswer, RunRequest, ScenarioInfo } from '../src/api'
+import { applyOps, checkReport, factoryReport, runScenario, scenarioList, summarize, withKeptRun, withKeptRunsOf, withLucks } from '../src/api'
+import type { CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, OpResult, RunReport, RunRequest, ScenarioInfo } from '../src/api'
 import { LONGEST_FOUND_ID, show, showId, wellFormed } from '../src/api/fields'
 import { variableSet, variableValue, variableWritten } from '../src/api/variables.mjs'
 import { fileNameParts } from '../src/model/fileEnds'
@@ -166,8 +166,8 @@ export interface DiagramHandle {
   scenarios: () => Promise<{ scenarios: ScenarioInfo[]; text: string }>
   /** What it shows as a threat model: what was read as a trust boundary, the flows that cross one and what to look at. */
   threatModel: () => Promise<ThreatModelTold>
-  /** Works a scenario out (no browser needed) and says what it came to. A run that is kept is written to the diagram. Of a picture asked for no part no run is worked out and nothing is written. */
-  run: (request: RunRequest) => Promise<RunAnswer>
+  /** Works a scenario out (no browser needed) and says what it came to. A run that is kept is written to the diagram. */
+  run: (request: RunRequest) => Promise<RunReport>
   /**
    * Takes back the last change made through Superglass. Returns how many more steps back are kept. `note`: a
    * sentence to say with the answer, where the earlier state could not be removed or nothing was changed;
@@ -321,7 +321,6 @@ function folderHandle(workspace: Workspace, written: string, cwd: string): Diagr
     threatModel: () => id.run(async (name) => threatModelTold((await workspace.get(name)).document)),
     run: (request) => id.run(async (name) => {
       const report = runScenario((await workspace.get(name)).document, request)
-      if (isPictureAnswer(report)) return report
       if (report.kept) await workspace.keepRun(name, report.kept, { by: 'cli' })
       // The count over many lucks comes after the kept run is written, and writes nothing.
       return withLucks(report, request.lucks)
@@ -424,7 +423,6 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
     run: async (request) => {
       const { document } = await readFile(file)
       const report = runScenario(document, request)
-      if (isPictureAnswer(report)) return report
       // A kept run is a record of what was seen, not design: it is written, and it is not a step to undo.
       if (report.kept) await writeDiagramFile(file, withKeptRun(document, report.kept))
       // The count over many lucks comes after the kept run is written, and writes nothing.

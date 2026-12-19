@@ -3,6 +3,7 @@ import { flattenToRoot, subDiagramsOf } from '../../model/diagrams'
 import { AUTO_SOURCE, callKind, factoryOf, kindsOf, readyWhenUsed, resolveEdgeFactory, resolveNodeFactory, zoneOfNode } from '../../model/factory'
 import { shortLabel } from '../../model/labelCut'
 import { shapeIn } from '../../model/neighbours'
+import { labelWords } from '../../model/noteDocPlain'
 import { diagramIn } from '../../model/ownEntry'
 import type { ArchDocument, DiagramContent, ID, LinkId, NodeItem, Scenario, ScenarioChange, ScenarioStep, StationId, WorkKind, WorkKindId } from '../../model/types'
 import { insideLeftOut, shapeOfDoor, tooMuchInside } from './bound'
@@ -29,7 +30,7 @@ function oneLine(text: string): string {
 
 /** What a shape is called in a run: its own words on one line, else what it is. */
 function labelOf(node: NodeItem): string {
-  return oneLine(node.label) || conceptById(node.concept)?.name || KINDS[node.kind]?.label || ''
+  return oneLine(labelWords(node)) || conceptById(node.concept)?.name || KINDS[node.kind]?.label || ''
 }
 
 const ROLES: readonly string[] = ['source', 'work', 'wait', 'none']

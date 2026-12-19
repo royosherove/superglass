@@ -8,7 +8,7 @@ import { hasLoad, isTour, scenarioIdFromOutside, scenariosOf } from '../model/fa
 import { diagramIn } from '../model/ownEntry'
 import { PROJECTIONS } from '../model/choices'
 import type { ArchDocument, DiagramContent, ID, NodeItem, Projection, Scenario, Seconds } from '../model/types'
-import { partWhileMarked } from '../factory/picture'
+import { NO_LOAD_SHOWN, partWhileMarked } from '../factory/picture'
 import { AT_THIS_STOP } from '../factory/words/watch'
 import { NAME } from '../name.mjs'
 import { stopCount } from '../runDebug/words'
@@ -947,9 +947,6 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         const ofScenario = scenario ? `the scenario ${show(scenario.name)} (${scenario.id})` : 'the scenario in hand'
         if (raw.part !== undefined) {
           if (raw.part !== 'lead' && raw.part !== 'load') return fail(`"part" must be "lead" (the scenario's first piece of work, alone) or "load" (everything the scenario sends), not ${show(raw.part)}.`)
-          // A drawing marked as not meant to run has no load worked out, at this door as at every other (src/factory/picture.ts).
-          const marked = partWhileMarked(doc, raw.part)
-          if (marked && 'refused' in marked) return fail(marked.refused)
           if (raw.part === 'load' && scenario && !hasLoad(scenario)) {
             // A tour tells the drawing and has no lead either (2.3): it sends nothing until it is given a stream.
             const sends = isTour(scenario) ? 'it is a tour, which tells the drawing and sends no work, so there is no load to put on the stage' : 'it sends one piece of work, so only its lead can be on the stage'
@@ -958,6 +955,8 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
                 `Give it a load first, with the operation { "op": "setScenario", "scenario": "${scenario.id}", "load": "stream" } or with more than one piece of work in its "starts"; or leave "part" out.`,
             )
           }
+          // The tab works no load out where nothing in the drawing says how work runs (src/factory/picture.ts): an action that asks one would show the lead.
+          if (partWhileMarked(doc, raw.part)?.part === 'load') return fail(NO_LOAD_SHOWN)
           action.part = raw.part
         }
         if (raw.whatIf !== undefined) {

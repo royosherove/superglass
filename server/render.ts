@@ -1,13 +1,17 @@
 import type { Browser } from 'playwright-core'
-import { describeFactory, FACTORY_LENS_IDS, FactoryRequestError, readFollow, scenarioNamed, whatWasTried, workAsked, workToFollow } from '../src/api'
-import type { UiAction, UiFactoryLens, UiFactoryView, UiFollow } from '../src/api'
+import { describeFactory, FACTORY_LENS_IDS, FactoryRequestError, readFollow, scenarioNamed, whatWasTriedAsking, workAsked, workedOutInSlices, workToFollow } from '../src/api'
+import type { RunWanted, UiAction, UiFactoryLens, UiFactoryView, UiFollow } from '../src/api'
+import { withBlock } from '../src/api/factoryText'
+import { placeInLine, REQUEST_SECONDS } from '../src/api/inTurn'
+import { cutShort, notCompared, notTried, whyApart, whyCut } from '../src/api/runCut'
+import type { Place } from '../src/api/inTurn'
 import { fileTooLong } from '../src/api/tooLongSaid'
 import { variableValue } from '../src/api/variables.mjs'
-import { partWhileMarked } from '../src/factory/picture'
+import { NO_LOAD_SHOWN, partWhileMarked } from '../src/factory/picture'
 import { OFFICIAL_ART_FAILED, officialArtOf } from '../src/art'
 import { documentFileName, exportFileName, nameAsOf } from '../src/export/download'
 import { bottleneckDocument, inLineAt } from '../src/factory/bottleneck'
-import { readFactory, readRun, simulate } from '../src/factory/engine'
+import { readFactory, readRun } from '../src/factory/engine'
 import type { CaseSummary, FactoryGraph, RunReader, SimulateOptions } from '../src/factory/engine'
 import { traceText } from '../src/factory/observe'
 import { resultsText, verdict } from '../src/factory/simulate'
@@ -498,11 +502,9 @@ function scenarioOf(doc: ArchDocument, written: unknown): Scenario {
   }
 }
 
-/** The part asked for, or null where none was. Of a drawing marked as not meant to run no load is worked out (src/factory/picture.ts): one asked is refused, and with none asked the lead is taken. */
+/** The part asked for, or null where none was. Where nothing in the drawing says how work runs no load is worked out unasked (src/factory/picture.ts): with none asked the lead is taken. */
 function partOf(doc: ArchDocument, written: unknown): 'lead' | 'load' | null {
-  const marked = partWhileMarked(doc, written === 'load' || written === 'lead' ? written : undefined)
-  if (marked && 'refused' in marked) throw new ExportError(marked.refused)
-  if (written === undefined) return marked ? 'lead' : null
+  if (written === undefined) return partWhileMarked(doc, written)?.part ?? null
   if (written !== 'lead' && written !== 'load') throw new ExportError(`"options.part" must be "lead" (the scenario's first piece of work alone) or "load" (everything it sends), not ${show(written)}.`)
   return written
 }
@@ -536,7 +538,7 @@ function workOf(written: unknown): NonNullable<ReturnType<typeof readFollow>> | 
  * The run an export puts on the page's stage, and the scenario it is of: neither where a diagram is exported and no
  * option names a run. @throws ExportError for an option that is not one, and for a step or a piece of work the run does not have
  */
-function runAsked(doc: ArchDocument, what: ExportWhat, format: ExportFormat, options: ExportRequestOptions, given: (typeof RUN_OPTIONS)[number] | undefined, filmed: Film | null): { run: PageJob['run']; told: Scenario | null } {
+async function runAsked(doc: ArchDocument, what: ExportWhat, format: ExportFormat, options: ExportRequestOptions, given: (typeof RUN_OPTIONS)[number] | undefined, filmed: Film | null, asker: PictureAsker): Promise<{ run: PageJob['run']; told: Scenario | null; notHeld?: string }> {
   if (given === undefined && what === 'diagram') return { run: null, told: null }
   if (options.diagram !== undefined) throw new ExportError(`"options.${given}" shows a run on the main diagram: leave "options.diagram" out.`)
   if (what === 'diagram' && !['png', 'jpeg', 'webp', 'mp4', 'webm', 'gif'].includes(format)) throw new ExportError(`A scenario's work is drawn by the app on the stage, so it can be shown in a picture or a video (png, jpeg, webp, gif, mp4, webm), not in ${format}.`)
@@ -548,6 +550,8 @@ function runAsked(doc: ArchDocument, what: ExportWhat, format: ExportFormat, opt
   const scenario = scenarioOf(doc, filmed ? filmed.scenario : options.scenario)
   // All of it is checked here, before a browser is asked: a part, a what-if, a lens or a piece of work that is not one.
   const part = partOf(doc, options.part)
+  // The page works no load out where nothing in the drawing says how work runs (src/factory/picture.ts): a picture of one would show the lead.
+  if (part === 'load' && partWhileMarked(doc, part)) throw new ExportError(NO_LOAD_SHOWN)
   const whatIf = whatIfOf(scenario, options.whatIf)
   const lens = lensOf(options.lens)
   const work = workOf(options.work)
@@ -558,25 +562,13 @@ function runAsked(doc: ArchDocument, what: ExportWhat, format: ExportFormat, opt
   // The view the page opens in: the lead told step by step in Story, the load at a moment in Simulate.
   const view = (part ?? entry ?? (options.time === undefined ? 'lead' : 'load')) === 'lead' ? 'story' : 'simulate'
   const beat = options.beat ?? 0
-  if (beat > 0 || work !== null) {
-    // The same run, worked out here first: what is not in it is refused before a browser is asked.
-    const staged = stagedRun(doc, scenario, plays, whatIf)
-    // A piece of work the run does not have (a number past the last, the lead of a tour) cannot be followed:
-    // the picture would be of the stage with nothing followed, and nobody would be told.
-    if (work !== null && workToFollow(staged.reader.cases(), work, staged.run.ended) === undefined) {
-      const asked = workAsked(staged.run, staged.reader, work)
-      throw new ExportError(`"options.work" ${show(options.work)} names no piece of work of this run to follow.${'none' in asked ? ` ${asked.none}` : ''}`)
-    }
-    // A step that is not there has no picture: the app would stop at the last one and nobody would be told.
-    // While a piece of work is followed the steps are its own hops, as on the stage. The first step is
-    // always let through (a run in which nothing travels is still a stage to look at), and so is any step
-    // of a run too large to count here (the app works it out in less detail).
-    const followed = work === null ? undefined : followedOn(staged, scenario, view, work)
-    const steps = stepsOn(staged, followed)
-    if (beat > 0 && !staged.light && beat >= steps) {
-      throw new ExportError(noStepThere('"options.beat"', beat, scenario, steps, followed, '. Leave "options.beat" out for a picture of the stage'), 400, { steps, following: followed?.name })
-    }
-  }
+  // The same run, worked out here first: what is not in it is refused before a browser is asked. Where the
+  // working time of the request does not reach it, nothing of it is counted: the picture is of the stage as the
+  // app draws it, and whoever asked is told that the step and the piece of work were not checked. So it is
+  // where the run ended too big at a bound of its size.
+  const staged = beat > 0 || work !== null ? await stagedRunOfPicture(asker, doc, scenario, plays, whatIf) : undefined
+  const notHeld = staged === null ? RUN_NOT_HELD : staged && cutShort(staged.run) ? runEndedEarly(staged.run) : undefined
+  if (staged && notHeld === undefined) heldAgainstRun(staged, scenario, view, work, beat, options.work)
   const run: PageJob['run'] = {
     scenario: scenario.id,
     beat: options.beat ?? null,
@@ -589,7 +581,29 @@ function runAsked(doc: ArchDocument, what: ExportWhat, format: ExportFormat, opt
     lens,
     follow: work === null ? null : { type: 'playback', do: 'pause', follow: work },
   }
-  return { run, told: scenario }
+  return { run, told: scenario, ...(notHeld === undefined ? {} : { notHeld }) }
+}
+
+/**
+ * Refuses what a picture asks of a run that the run does not have.
+ * @throws ExportError for a piece of work that cannot be followed and for a step that is not there
+ */
+function heldAgainstRun(staged: StagedRun, scenario: Scenario, view: UiFactoryView, work: UiFollow | null, beat: number, workWritten: unknown): void {
+  // A piece of work the run does not have (a number past the last, the lead of a tour) cannot be followed:
+  // the picture would be of the stage with nothing followed, and nobody would be told.
+  if (work !== null && workToFollow(staged.reader.cases(), work, staged.run.ended) === undefined) {
+    const asked = workAsked(staged.run, staged.reader, work)
+    throw new ExportError(`"options.work" ${show(workWritten)} names no piece of work of this run to follow.${'none' in asked ? ` ${asked.none}` : ''}`)
+  }
+  // A step that is not there has no picture: the app would stop at the last one and nobody would be told.
+  // While a piece of work is followed the steps are its own hops, as on the stage. The first step is
+  // always let through (a run in which nothing travels is still a stage to look at), and so is any step
+  // of a run too large to count here (the app works it out in less detail).
+  const followed = work === null ? undefined : followedOn(staged, scenario, view, work)
+  const steps = stepsOn(staged, followed)
+  if (beat > 0 && !staged.light && beat >= steps) {
+    throw new ExportError(noStepThere('"options.beat"', beat, scenario, steps, followed, '. Leave "options.beat" out for a picture of the stage'), 400, { steps, following: followed?.name })
+  }
 }
 
 /** What the file of an entry of an AI factory is named after, as the app names it (13: "after the scenario"). */
@@ -598,6 +612,119 @@ function entryName(what: Exclude<ExportWhat, 'diagram' | 'document'>, doc: ArchD
   const name = scenario.name.trim()
   const named = name === '' || name.toLowerCase() === doc.name.trim().toLowerCase() ? doc.name : `${doc.name} - ${name}`
   return what === 'story' ? named : `${named} - ${what}`
+}
+
+/** The format that an export asks, read with its options before anything else. @throws ExportError for a format or options that are none */
+function formatAsked(format: unknown, options: unknown): ExportFormat {
+  if (!isExportFormat(format)) {
+    throw new ExportError(`"format" must be one of ${Object.keys(EXPORT_FORMATS).join(', ')}; got ${show(format)}.`)
+  }
+  if (typeof options !== 'object' || options === null || Array.isArray(options)) throw new ExportError('"options" must be an object.')
+  return format
+}
+
+/** The drawing of an export made ready, with what its options ask of it. */
+interface Readied<What extends ExportWhat = ExportWhat> {
+  doc: ArchDocument
+  phase: Phase | null
+  inHand: Awaited<ReturnType<typeof withStoredPictures>>
+  /** The shapes that the picture is framed on; none: the whole drawing. */
+  focus: Set<string>
+  what: What
+  /** The option of a run that the request gives, where it gives one. */
+  given: (typeof RUN_OPTIONS)[number] | undefined
+  only: ReturnType<typeof onlyAsked>
+  filmed: Film | null
+}
+
+/** A drawing made ready for an export that is drawn. */
+type ToDraw = Readied<Exclude<ExportWhat, 'document'>>
+
+/** The writer of a text of a run: it hands out the runs that it needs and comes to the file. */
+type TextOfRun = () => Generator<RunWanted, ExportedFile, FactoryRun>
+
+/**
+ * What an export comes to before any run is worked out: the file itself of a text that needs no run (the design
+ * document, the factory as text), the writer of a text of a run, or the drawing as it was made ready, to be drawn.
+ * @throws ExportError for an option that a text does not take
+ */
+function textOrDrawing(ready: Readied, format: ExportFormat, options: ExportRequestOptions): ExportedFile | TextOfRun | ToDraw {
+  const { doc, what, given } = ready
+  // Every text of the table is written here, with no browser.
+  const asText = (words: string, filename: string): ExportedFile => ({ bytes: new TextEncoder().encode(words), mime: EXPORT_FORMATS.md.mime, filename, renderer: 'node' })
+  // Named as the app names the file that it saves. Its own sentence refuses a diagram inside, with every other option.
+  if (what === 'document') return asText(documentText(doc, besideDocument(options, given)), documentFileName(doc.name, 'md'))
+  if (what !== 'diagram' && options.diagram !== undefined) throw new ExportError(`${isOrAre(what)} of the main diagram and the run on it: leave "options.diagram" out.`)
+  if (what === 'diagram' || format !== 'md') return { ...ready, what }
+  const scenario = what === 'factory' ? null : scenarioOf(doc, options.scenario)
+  projectionChecked(options, what, format, doc.views)
+  const filename = exportFileName(entryName(what, doc, scenario), 'md')
+  // The factory as text is of the drawing alone and is written at once; a text of a run waits its turn in the line of runs.
+  if (what === 'factory' || scenario === null) return asText(describeFactory(doc), filename)
+  return function* () {
+    return asText(yield* factoryText(doc, what, scenario, options), filename)
+  }
+}
+
+/** What an export has in hand once the runs of its text are worked out: the file of a text, else the drawing made ready, to be drawn. */
+function* afterRuns(made: ExportedFile | TextOfRun | ToDraw): Generator<RunWanted, ExportedFile | ToDraw, FactoryRun> {
+  return typeof made === 'function' ? yield* made() : made
+}
+
+/**
+ * What a text of a run comes to, whose writer hands out the runs it needs: worked out as a request for a run is
+ * (a place in the line of runs, its turn, slices against the one working time of a request), so that the server
+ * answers others meanwhile.
+ *
+ * In the place that the asker holds in that line where they hold one; else in one taken and given back here.
+ *
+ * @throws LineFullError at once where the line of runs is full and the asker holds no place
+ */
+async function workedOutFor<Made>(gone: (() => boolean) | undefined, place: Place | undefined, begin: () => Generator<RunWanted, Made, FactoryRun> | Promise<Generator<RunWanted, Made, FactoryRun>>): Promise<Made> {
+  const made = await workedOutInSlices(begin, { ...(gone ? { gone } : {}), ...(place ? { place } : {}) })
+  if (made === null) throw askerGone()
+  return made
+}
+
+/**
+ * What an asker is told where the working time of its request ran out before the run that it asked a step or a
+ * piece of work of was whole: nothing was held against that run.
+ */
+export const RUN_NOT_HELD = `The run takes more than ${REQUEST_SECONDS} seconds to work out here, so the step and the piece of work that were asked for were not checked against it.`
+
+/** `RUN_NOT_HELD` of a run that ended too big at a bound of its size: it names the bound, and nothing was held against that run either. */
+export function runEndedEarly(run: FactoryRun): string {
+  return `${whyCut(run.outgrew, 'this').slice(0, -1)}, so the step and the piece of work that were asked for were not checked against it.`
+}
+
+/**
+ * The staged run of a request of the server, in the place that the request holds in the line of runs: worked out
+ * in its turn, a slice at a time, against the working time of the request. Null where that time ran out before
+ * the run was whole: nothing is counted of such a run.
+ */
+export async function stagedRunInTurn(place: Place, document: ArchDocument, scenario: Scenario, part: 'lead' | 'load', whatIf: WhatIf | null = null): Promise<StagedRun | null> {
+  const staged = await workedOutFor(undefined, place, () => stagedRunAsking(document, scenario, part, whatIf))
+  const { most, spent } = place.worked.time
+  return staged.run.stopped === 'tooBig' && spent() > most ? null : staged
+}
+
+/** Who asks for a picture: `gone` answers yes once they went away; `place` is the place that they hold in the line of runs already. */
+interface PictureAsker {
+  gone?: () => boolean
+  place?: Place
+}
+
+/**
+ * The run that a picture is held against, in the asker's place in the line of runs, else in one taken here.
+ * The place is given back with the run: the browser that draws the picture has a line of its own.
+ */
+async function stagedRunOfPicture(asker: PictureAsker, document: ArchDocument, scenario: Scenario, part: 'lead' | 'load', whatIf: WhatIf | null): Promise<StagedRun | null> {
+  const place = asker.place ?? placeInLine(asker.gone)
+  try {
+    return await stagedRunInTurn(place, document, scenario, part, whatIf)
+  } finally {
+    place.leave()
+  }
 }
 
 /** A run of a scenario worked out here, with the graph it ran on and its reader. `light`: it outgrew the engine's limits and was worked out in less detail. */
@@ -613,13 +740,17 @@ export interface StagedRun {
  * whole run, as the app asks for a run of one. Worked out here with the engine alone, so that what is asked of
  * a picture or of a tab (a step, a piece of work) can be held against the same record before a browser is
  * asked. A record that outgrew the engine's limits is worked out again in less detail, as the stage does.
+ * Each run it needs is handed out to whoever works them out, a slice at a time against the working time of a
+ * request. Where the run in less detail comes less far than the first (the working time was spent on the
+ * first), the first record stands.
  */
-export function stagedRun(document: ArchDocument, scenario: Scenario, part: 'lead' | 'load', whatIf: WhatIf | null = null): StagedRun {
+function* stagedRunAsking(document: ArchDocument, scenario: Scenario, part: 'lead' | 'load', whatIf: WhatIf | null = null): Generator<RunWanted, StagedRun, FactoryRun> {
   const graph = readFactory(flattenToRoot(document))
-  const asked: SimulateOptions = whatIf ? { part, whatIf: whatIf.id, extra: { changes: whatIf.changes.map(({ from: _from, until: _until, ...change }) => change) } } : { part }
-  const full = simulate(graph, scenario, asked)
-  const light = full.stopped === 'tooBig'
-  const run = light ? simulate(graph, scenario, { ...asked, detail: 'light' }) : full
+  const options: SimulateOptions = whatIf ? { part, whatIf: whatIf.id, extra: { changes: whatIf.changes.map(({ from: _from, until: _until, ...change }) => change) } } : { part }
+  const full = yield { graph, scenario, options }
+  const less = full.stopped === 'tooBig' ? yield { graph, scenario, options: { ...options, detail: 'light' } } : null
+  const light = less !== null && less.ended >= full.ended
+  const run = light ? less : full
   return { graph, run, reader: readRun(run, graph), light }
 }
 
@@ -659,22 +790,23 @@ export function noStepThere(field: string, beat: number, scenario: Scenario, ste
 }
 
 /**
- * The story, the results, the trace, the factory as text (13) or the bottleneck (ai-factory-toc.md, T8.2):
- * Markdown, each by the one function that writes it for the app too, on a run the engine works out here. The
+ * The story, the results, the trace (13) or the bottleneck (ai-factory-toc.md, T8.2): Markdown, each by the one
+ * function that writes it for the app too, on a run of the engine that is handed out to whoever asks. The
  * story is of the lead; the results of the load; the bottleneck and the trace of the load when the scenario has
  * one, else of its one piece of work (of which the bottleneck's text says what holds it, as the card and a run's
  * text do), unless `part` says otherwise. With a what-if the results and the bottleneck stand beside the same run
  * without it. A trace is of the piece of work `work` names, else one line for each. The bottleneck lists what
- * was tried: every what-if of the scenario, worked out here (`whatWasTried`).
+ * was tried: every what-if of the scenario, each a run handed out too (`whatWasTriedAsking`). A run that ended too
+ * big, whatever it outgrew, is set beside no other and is no row of what was tried: the text says in its place
+ * that the two were not compared, or what was not tried, and why (src/api/runCut).
  */
-function factoryText(doc: ArchDocument, what: Exclude<ExportWhat, 'diagram' | 'document'>, scenario: Scenario | null, options: ExportRequestOptions): string {
-  if (what === 'factory' || scenario === null) return describeFactory(doc)
+export function* factoryText(doc: ArchDocument, what: Exclude<ExportWhat, 'diagram' | 'document' | 'factory'>, scenario: Scenario, options: ExportRequestOptions): Generator<RunWanted, string, FactoryRun> {
   const whatIf = whatIfOf(scenario, options.whatIf)
   // The bottleneck is of the part the Bottleneck view plays, as the browser's export takes it: the load where the
   // scenario has one, else its one piece of work, of which the export says what the card and the run's text
   // say. A tour has no lead: nothing arrives in it, and its text stays the verdict's own sentence (T4.1, row 2).
   const part = partOf(doc, options.part) ?? (what === 'story' ? 'lead' : what === 'results' || hasLoad(scenario) || (what === 'bottleneck' && isTour(scenario)) ? 'load' : 'lead')
-  const { graph, run, reader } = stagedRun(doc, scenario, part, whatIf)
+  const { graph, run, reader } = yield* stagedRunAsking(doc, scenario, part, whatIf)
   if (what === 'story') return storyScript(buildStoryboard(doc, graph, run, reader, reader.beats()))
   if (what === 'results') {
     // What is worth a look is one list wherever it is shown whole (ai-factory-toc.md, T6.2):
@@ -682,11 +814,18 @@ function factoryText(doc: ArchDocument, what: Exclude<ExportWhat, 'diagram' | 'd
     // (the one rule, with the verdict of the run alone), so that the results, the trace, a run's text and the
     // bottleneck's document list the same findings. Never of one piece of work: no bottleneck is read from it (T4.3).
     const constraint = hasLoad(scenario) && run.part === 'load' && run.totals.started > 0 ? constraintOf(run, graph, reader, verdict(run, graph, reader)) : null
-    return resultsText(run, graph, reader, { was: whatIf ? stagedRun(doc, scenario, part).run : null, whatIf, doc, ...(constraint ? { constraint } : {}) })
+    const beside = whatIf ? (yield* stagedRunAsking(doc, scenario, part)).run : null
+    // A run that ended too big is no figure to set beside another: the text says so instead.
+    const apart = whyApart(run, beside)
+    const was = apart === null ? beside : null
+    const results = resultsText(run, graph, reader, { was, whatIf, doc, ...(constraint ? { constraint } : {}) })
+    return beside && apart !== null ? withBlock(results, notCompared(apart)) : results
   }
   if (what === 'bottleneck') {
     // The one writer of the export (T8.2), for a person: the verdict as the results say it, beside the run with no what-if.
-    const beside = whatIf ? stagedRun(doc, scenario, part) : null
+    const asked = whatIf ? yield* stagedRunAsking(doc, scenario, part) : null
+    const apart = asked ? whyApart(run, asked.run) : null
+    const beside = apart === null ? asked : null
     const was = beside ? beside.run : null
     // Of a load made with a what-if, set beside the same load with no what-if: how many stood in line at the end
     // of each, at the shape work waited at for longest in this one, so that a line that moved is said with both
@@ -697,10 +836,13 @@ function factoryText(doc: ArchDocument, what: Exclude<ExportWhat, 'diagram' | 'd
       run.part === 'load' && run.whatIf && beside && !beside.run.whatIf && !beside.run.asDrawn && longest !== null
         ? { now: inLineAt(run, graph, reader, longest, run.ended), was: inLineAt(beside.run, beside.graph, beside.reader, longest, beside.run.ended) }
         : null
-    const words = bottleneckDocument(run, graph, reader, verdict(run, graph, reader, was), { doc, scenario, trials: whatWasTried(doc, scenario, run, { whatIf, was }), ...(lines ? { lines } : {}) })
+    const { rows: trials, why } = yield* whatWasTriedAsking(doc, scenario, run, { whatIf, was })
+    const words = bottleneckDocument(run, graph, reader, verdict(run, graph, reader, was), { doc, scenario, trials, ...(lines ? { lines } : {}) })
     // A run of which its writer says nothing has no file: an empty one would say so to nobody.
     if (words.trim() === '') throw new ExportError(`There is nothing to say about the bottleneck of ${show(scenario.name)} in this run, so there is no file to make.`)
-    return words
+    // What ended too big or was not reached is said, not left out in silence.
+    const unreached = [...(apart === null ? [] : [notCompared(apart)]), ...(why === null ? [] : [notTried(why)])]
+    return unreached.length > 0 ? withBlock(words, unreached.join('\n')) : words
   }
   const work = workOf(options.work)
   // The bottleneck of a load's record is handed in, as the app's own trace has it (the
@@ -1090,15 +1232,44 @@ export class Exporter {
   }
 
   /**
+   * True where an export of this form works a run out here: a text of a run, or a picture that is held against a
+   * run (a step past the first, a piece of work to follow). Read from the request alone, before any drawing: who
+   * takes a place in the line of runs for an export asks by it.
+   */
+  static worksRun(format: unknown, options: unknown): boolean {
+    if (typeof options !== 'object' || options === null) return false
+    const { what = 'diagram', beat, work } = options as ExportRequestOptions
+    if (what === 'document' || what === 'factory') return false
+    return (format === 'md' && what !== 'diagram') || (typeof beat === 'number' && beat > 0) || work !== undefined
+  }
+
+  /**
    * `gone` is for an asker who may go away while the browser makes the file (a client of the server that hangs
    * up): once it answers yes, an export that waits its turn is not started and one that runs is stopped, so that
-   * the export asked next begins. Leave it out where the caller waits for the file whatever it takes.
+   * the export asked next begins. Leave it out where the caller waits for the file whatever it takes. `place` is
+   * the place that the asker holds in the line of runs for an export that works a run out (`worksRun`); one is
+   * taken here when not given.
    */
-  async export(source: ArchDocument, format: unknown, options: ExportRequestOptions = {}, gone?: () => boolean): Promise<ExportedFile> {
-    if (!isExportFormat(format)) {
-      throw new ExportError(`"format" must be one of ${Object.keys(EXPORT_FORMATS).join(', ')}; got ${show(format)}.`)
-    }
-    if (typeof options !== 'object' || options === null || Array.isArray(options)) throw new ExportError('"options" must be an object.')
+  async export(source: ArchDocument, format: unknown, options: ExportRequestOptions = {}, gone?: () => boolean, place?: Place): Promise<ExportedFile> {
+    const asked = formatAsked(format, options)
+    const made = textOrDrawing(await this.readied(source, asked, options), asked, options)
+    if (typeof made === 'function') return workedOutFor(gone, place, made)
+    return 'bytes' in made ? made : this.drawn(made, asked, options, gone, place)
+  }
+
+  /**
+   * `export` for an asker that holds a place in the line of runs: the diagram is read with `read` and made ready
+   * in the turn of the request, and a text of a run is written in that same turn, as the answer of a run is.
+   * Until that turn nothing of the diagram is read: what waits holds its request alone.
+   */
+  async exportInTurn(read: () => Promise<ArchDocument>, format: unknown, options: ExportRequestOptions, place: Place): Promise<ExportedFile> {
+    const asked = formatAsked(format, options)
+    const made = await workedOutFor(undefined, place, async () => afterRuns(textOrDrawing(await this.readied(await read(), asked, options), asked, options)))
+    return 'bytes' in made ? made : this.drawn(made, asked, options, place.gone, place)
+  }
+
+  /** The drawing of an export made ready: what the options ask of it, each read against it. @throws ExportError for an option that is not one */
+  private async readied(source: ArchDocument, format: ExportFormat, options: ExportRequestOptions): Promise<Readied> {
     // An exporter reads a picture where it builds, without waiting: a stored picture is put in its hand here.
     const root = flattenToRoot(source)
     const phase = phaseAsked(root, format, options)
@@ -1143,16 +1314,13 @@ export class Exporter {
     const given = RUN_OPTIONS.find((key) => options[key] !== undefined)
     const only = onlyAsked(doc, format, options, what, given, phase)
     const filmed = what === 'movie' ? filmAsked(doc, format, options) : null
-    // Every text of the table is written here, with no browser.
-    const asText = (words: string, filename: string): ExportedFile => ({ bytes: new TextEncoder().encode(words), mime: EXPORT_FORMATS.md.mime, filename, renderer: 'node' })
-    // Named as the app names the file that it saves. Its own sentence refuses a diagram inside, with every other option.
-    if (what === 'document') return asText(documentText(doc, besideDocument(options, given)), documentFileName(doc.name, 'md'))
-    if (what !== 'diagram' && options.diagram !== undefined) throw new ExportError(`${isOrAre(what)} of the main diagram and the run on it: leave "options.diagram" out.`)
-    if (what !== 'diagram' && format === 'md') {
-      const scenario = what === 'factory' ? null : scenarioOf(doc, options.scenario)
-      projectionChecked(options, what, format, doc.views)
-      return asText(factoryText(doc, what, scenario, options), exportFileName(entryName(what, doc, scenario), 'md'))
-    }
+    return { doc, phase, inHand, focus, what, given, only, filmed }
+  }
+
+  /** The file of an export that is drawn, of a drawing made ready: by the app in a browser, or here where the format needs none. */
+  private async drawn(ready: ToDraw, format: ExportFormat, options: ExportRequestOptions, gone: (() => boolean) | undefined, place: Place | undefined): Promise<ExportedFile> {
+    const { phase, inHand, focus, what, given, only, filmed } = ready
+    let doc = ready.doc
     // A deck is written with the name of its font as it is given: a value that is no font name is refused before anything is made.
     if (format === 'pptx' && options.fontFace !== undefined && fontName(options.fontFace) === null) {
       throw new ExportError(`"options.fontFace" must be the name of a font, such as "Calibri" or "Segoe UI": ${FONT_NAME_HOLDS}; got ${show(options.fontFace)}.`)
@@ -1162,7 +1330,7 @@ export class Exporter {
     if (format === 'pptx' && what === 'diagram' && options.slideTitles === false && options.includeView === true) {
       throw new ExportError('A deck without its title slide has no place for the picture of the view: leave "options.includeView" out, or "options.slideTitles".')
     }
-    const { run, told } = runAsked(doc, what, format, options, given, filmed)
+    const { run, told, notHeld } = await runAsked(doc, what, format, options, given, filmed, { ...(gone ? { gone } : {}), ...(place ? { place } : {}) })
     if (options.labelMode !== undefined) {
       if (!isLabelsAsked(options.labelMode)) throw new ExportError('"options.labelMode" must be "flat", "billboard" or "document".')
       doc = withLabelsAsked(doc, options.labelMode)
@@ -1171,7 +1339,8 @@ export class Exporter {
     projectionChecked(options, what, format, doc.views)
     const { extension, mime } = EXPORT_FORMATS[format]
     const filename = exportFileName(what === 'diagram' ? (phase ? nameAsOf(doc.name, phase) : doc.name) : filmed ? filmed.movie.name : entryName(what, doc, told), extension)
-    const said = { ...inHand.told, ...(phase ? { phase: phase.name } : {}) }
+    const toldWith = [inHand.told.said, notHeld].filter((one) => one !== undefined)
+    const said = { ...(toldWith.length > 0 ? { said: toldWith.join(' ') } : {}), ...(phase ? { phase: phase.name } : {}) }
 
     if (!Exporter.needsBrowser(format, options)) {
       const bytes = await this.inNode(doc, format, options)

@@ -975,11 +975,19 @@ function limitWords(run: FactoryRun): string {
   const day = `on day ${formatCount(Math.floor(run.ended / DAY) + 1)}`
   const circle = /: ([^.:]+ in a circle without taking any time)\./.exec(mark)?.[1]
   if (circle) return `Stopped ${day}: ${circle}.`
+  const slow = /: (it takes more than [^.:]+ to work out here)\./.exec(mark)?.[1]
+  if (slow) return `Stopped ${day}: ${slow}.`
   const size = /more than ([\d,]+)/.exec(mark)?.[1]
+  // Where work piles up is said with the count, in the mark's own words ("most of them waiting at Review (118,204)").
+  const piled = /under way at once, (.+ of them waiting at .+ \([\d,]+\))\. It stopped here\./.exec(mark)?.[1]
+  if (mark.includes('under way at once') && size) return `Stopped at its limit of ${size} pieces of work and calls under way at once, ${day}${piled ? `: ${piled}` : ''}.`
   if (mark.includes('stretches of time')) return `Stopped at its limit of ${size ?? formatCount(run.spans.length)} spans, ${day}.`
   if (mark.includes('pieces of work and calls')) return `Stopped at its limit of ${size ?? formatCount(run.items.length)} pieces of work and calls, ${day}.`
   if (mark.includes('moments') && size) return `Stopped at its limit of ${size} moments, ${day}.`
   if (mark.includes('days at most')) return `Stopped at its limit of ${formatSpan(run.ended)}.`
+  // Where work was held is said with the count, in the mark's own words ("most of them at Batch (61,204)").
+  const held = /pieces of work held [^,.]+, (.+ of them at .+ \([\d,]+\))\. It stopped here\./.exec(mark)?.[1]
+  if (mark.includes('pieces of work held') && size) return `Stopped at its limit of ${size} pieces of work held, ${day}${held ? `: ${held}` : ''}.`
   return `Stopped at a limit, ${day}.`
 }
 

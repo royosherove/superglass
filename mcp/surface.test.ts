@@ -439,7 +439,7 @@ describe('a picture and a file of a run', () => {
     // The results of the same drawing are of a run: there the answer says which part was taken, and why.
     const results = await call('export_diagram', { id: 'not-run', format: 'md', what: 'results' })
     expect((results.content[0].text ?? '').split('\n').length).toBeGreaterThan(1)
-    expect(results.content[0].text).toContain('lead')
+    expect(results.content[0].text).toContain('this is the scenario\'s first piece of work alone')
   })
 
   it('export_diagram refuses the design document of a drawing that would take more than one request works out, and writes no file', async () => {

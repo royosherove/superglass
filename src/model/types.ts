@@ -1043,6 +1043,8 @@ export interface RunSummary {
   version: 2
   part: 'lead' | 'load'
   whatIf?: { id: ID; name: string }
+  /** Of a run that had stopped as too big when it was kept: what it had outgrown. Its figures say how far it got, and no run is compared with it. */
+  outgrew?: RunOutgrew
 }
 
 /** The AI factory part of a document. Absent in documents that have never used it; see `factoryOf`. */
@@ -1185,6 +1187,14 @@ export interface RecordedFacts {
   cut: { spans: number; names: number; deep: number }
 }
 
+/**
+ * What a run outgrew where it stopped as too big: one of the engine's counts (pieces of work, spans, events, pieces
+ * of work and calls under way at once), a circle that takes no time (`depth`), the length a run may have
+ * (`seconds`), the working time of the request it was worked out for (`workingTime`), or a drawing too large to
+ * run at all (`size`). A run that outgrew the working time says how far it got, not what the run comes to.
+ */
+export type RunOutgrew = 'items' | 'spans' | 'events' | 'alive' | 'held' | 'depth' | 'seconds' | 'workingTime' | 'size'
+
 export interface FactoryRun {
   /** The mark of a run, as it is written (`markWritten('run')` of model/formatMarks.ts). */
   format: string
@@ -1209,6 +1219,8 @@ export interface FactoryRun {
   ended: Seconds
   /** Why it stopped: the work ended, its time was up, nothing could move any more, or it outgrew a limit. */
   stopped: 'finished' | 'timeUp' | 'stalled' | 'tooBig'
+  /** What it outgrew, where it stopped as too big; on no other run. */
+  outgrew?: RunOutgrew
   /**
    * How much of it is in the record. 'full': every call is an item with spans of its own. 'light': a run too
    * large for that, worked out again with each call's time, tokens and cost added to the visit that made it.

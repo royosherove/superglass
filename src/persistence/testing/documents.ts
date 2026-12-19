@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { parseArtwork, serializeArtwork } from '../../art/parse'
 import { packArtwork } from '../../art/registry'
 import { readParts } from '../../solid/parts'
-import { DRAWING_LOOKS } from '../../model/choices'
+import { DRAWING_LOOKS, RUN_OUTGREW } from '../../model/choices'
 import { CONNECTOR_DRAWN, NO_MARK_COLOUR, SHAPE_DRAWN } from '../../model/drawn'
 import { conceptById, createDocument, createEdge, createLayer, createNode, DEFAULT_SETTINGS, KINDS } from '../../model/defaults'
 import { COVER_LIMITS } from '../../model/cover'
@@ -218,6 +218,7 @@ const KEPT_RUN = {
     n_b: { arrived: 10, finished: 9, outcomes: { approved: 8, changed: 1 }, waited: 400, waitedClosed: 60, held: 10, longestWait: 120, longestLine: 4, worked: 800, busy: 0.6, cost: 3.2, tokens: 1000, caught: 1 },
   },
   checks: [{ say: 'Done within the hour', value: 1200, passed: true }],
+  outgrew: 'alive',
 } satisfies Complete<RunSummary> & { sent: number }
 
 /**
@@ -1325,7 +1326,7 @@ export function problems(doc: ArchDocument): string[] {
     const keptIds = new Set<unknown>()
     check(Array.isArray(value.kept) && value.kept.length <= 20, 'kept run count')
     for (const run of Array.isArray(value.kept) ? value.kept : []) {
-      if (!plain(run, 'kept run', ['id', 'name', 'version', 'scenarioId', 'scenarioName', 'part', 'keptAt', 'seed', 'asDrawn', 'basis', 'totals', 'stations', 'checks'], ['whatIf', 'sent'])) continue
+      if (!plain(run, 'kept run', ['id', 'name', 'version', 'scenarioId', 'scenarioName', 'part', 'keptAt', 'seed', 'asDrawn', 'basis', 'totals', 'stations', 'checks'], ['whatIf', 'sent', 'outgrew'])) continue
       const w = `kept run ${String(run.id)}`
       check(id(run.id) && !keptIds.has(run.id), `${w} id`)
       keptIds.add(run.id)
@@ -1334,6 +1335,8 @@ export function problems(doc: ArchDocument): string[] {
       if ('whatIf' in run && plain(run.whatIf, `${w} what-if`, ['id', 'name'])) check(id(run.whatIf.id) && line(run.whatIf.name, 60), `${w} what-if values`)
       // How many of the scenario's starts a person sent while watching: a whole number from 0 up.
       if ('sent' in run) check(whole(run.sent, 0, Number.MAX_SAFE_INTEGER), `${w} sent`)
+      // What the run had outgrown when it was kept: one of the words of a run that stopped as too big.
+      if ('outgrew' in run) check(RUN_OUTGREW.some((word) => word === run.outgrew), `${w} outgrew`)
       check(typeof run.keptAt === 'string' && ISO_MOMENT.test(run.keptAt) && Number.isFinite(Date.parse(run.keptAt)), `${w} date`)
       check(num(run.seed, -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER) && bool(run.asDrawn) && line(run.basis, 200), `${w} seed, as drawn, basis`)
       runTotals(run.totals, `${w} totals`)

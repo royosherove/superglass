@@ -7,6 +7,8 @@ import type { StationId } from '../model/types'
 import { askedOf, readRunRequest } from './factory'
 import type { RunAsked, RunReport } from './factory'
 import { withBlock } from './factoryText'
+import { inLine, OUT_OF_TIME, turn } from './inTurn'
+import type { WorkMeter } from './inTurn'
 
 /**
  * Many lucks at once, for a program: a run request may name a
@@ -96,21 +98,6 @@ export interface LucksNone {
 /** What a run's answer says of many lucks (`RunReport.lucks`): the count, or why there is none. */
 export type LucksReport = LucksCounted | LucksNone
 
-/** One count at a time in a process: the next waits for the one before it, whoever asked for it. */
-let line: Promise<unknown> = Promise.resolve()
-
-/**
- * A turn of the event loop: whatever else waits (another request of the server) is answered before the next
- * slice of a run. Node's own turn where there is one, else a timer.
- */
-function turn(): Promise<void> {
-  const immediate = (globalThis as { setImmediate?: (callback: () => void) => unknown }).setImmediate
-  return new Promise((resolve) => {
-    if (typeof immediate === 'function') immediate(() => resolve())
-    else setTimeout(resolve, 0)
-  })
-}
-
 /** What `sayNoLuck` begins with, from that one writer: "No runs were counted. " */
 const NOT_COUNTED = sayNoLuck().slice(0, -(NO_LUCK.length + 1))
 
@@ -148,16 +135,22 @@ export interface LucksTallies {
  * @throws FactoryRequestError when `lucks` is not a whole number from 2 to 200, in the words of `readRunRequest`
  */
 export async function countLucks(report: RunReport, lucks: number): Promise<LucksTallies | null> {
-  // With nobody to call it off a count is worked out to its end.
-  return (await counting(report, lucks)) || null
+  // With nobody to call it off and no working time to run out, a count is worked out to its end.
+  const counted = await counting(report, lucks)
+  return counted === false || counted === 'late' ? null : counted
 }
+
+/** What a count is told where the working time of its request ran out before every luck was worked out. */
+const LUCKS_OUT_OF_TIME = `${OUT_OF_TIME}: ask for fewer lucks, or a shorter time.`
 
 /**
  * `countLucks`, for an asker who may go away: `gone` is asked between two slices of a run, and once it answers
  * true the count is called off and answers false, so that the count asked next does not wait behind one that
- * nobody reads. A count that waits its turn when its asker goes is not begun.
+ * nobody reads. A count that waits its turn when its asker goes is not begun. `worked` is the working time of
+ * the request that the count is part of: every luck is worked out against it, and once it is spent the count is
+ * called off and answers 'late'.
  */
-async function counting(report: RunReport, lucks: number, gone?: () => boolean): Promise<LucksTallies | null | false> {
+async function counting(report: RunReport, lucks: number, gone?: () => boolean, worked?: WorkMeter): Promise<LucksTallies | null | false | 'late'> {
   const of = readRunRequest({ lucks }).lucks as number
   const asked = askedOf(report)
   if (!asked) throw new Error('A count over many runs is made of a run that runScenario worked out: hand it the very report runScenario returned.')
@@ -166,26 +159,29 @@ async function counting(report: RunReport, lucks: number, gone?: () => boolean):
   const first = scenario.clock?.seed ?? 1
   const seeds = Array.from({ length: of }, (_, index) => first + index)
   const { whatIf: _whatIf, ...bare } = options
-  const asks: RunAsk[] = seeds.map((seed) => ({ key: seed, options: { ...options, seed } }))
-  if (asked.beside) for (const seed of seeds) asks.push({ key: `w${seed}`, options: { ...bare, seed } })
-  const work = async (): Promise<LucksTallies | false> => {
+  const timed = worked ? { workingTime: worked.time } : {}
+  const asks: RunAsk[] = seeds.map((seed) => ({ key: seed, options: { ...options, seed, ...timed } }))
+  if (asked.beside) for (const seed of seeds) asks.push({ key: `w${seed}`, options: { ...bare, seed, ...timed } })
+  const late = (): boolean => worked !== undefined && worked.time.spent() > worked.time.most
+  const work = async (): Promise<LucksTallies | false | 'late'> => {
     const own: LuckSummary[] = []
     const none: LuckSummary[] = []
+    worked?.resume()
     const whole = await countRuns(graph, scenario, asks, {
       each: (key, summary) => {
         if (summary === null) throw new Error(`Run ${String(key).replace(/^w/, '')} could not be worked out.`)
         if (typeof key === 'number') own.push(summary)
         else none.push(summary)
       },
-      pause: turn,
-      dropped: gone,
+      pause: worked ? worked.giveWay : turn,
+      dropped: () => late() || gone?.() === true,
     })
+    if (late()) return 'late'
     if (!whole) return false
     return { tally: tallyOf(own, scenario), without: asked.beside ? tallyOf(none, scenario) : null }
   }
-  const mine = line.then(work)
-  line = mine.catch(() => undefined)
-  return mine
+  // One count at a time in a process, and no run of a request beside it: the next waits for the one before it.
+  return inLine(work)
 }
 
 /** The verdict's count as data, the most common group first; of two alike, the worse (the order its sentence says them in). */
@@ -272,12 +268,21 @@ function besideLucks(text: string, counted = false): string {
  * between two slices of a run, and once it answers true the count is called off and the report is answered as
  * it is, with no count, so that the count asked next does not wait behind it.
  *
+ * `worked` is the working time of the request that the report was made for (the `worked` of its place in the
+ * line, ./inTurn): the lucks are worked out against what is left of it, and where it runs out nothing is counted
+ * and `lucks` is `{ of: 0, why }` with the sentence of the time.
+ *
  * @throws FactoryRequestError when `lucks` is not a whole number from 2 to 200
  */
-export async function withLucks<Report extends RunReport>(report: Report, lucks: number | null | undefined, gone?: () => boolean): Promise<Report> {
+export async function withLucks<Report extends RunReport>(report: Report, lucks: number | null | undefined, gone?: () => boolean, worked?: WorkMeter): Promise<Report> {
   if (lucks === undefined || lucks === null) return report
-  const counted = await counting(report, lucks, gone)
+  const counted = await counting(report, lucks, gone, worked)
   if (counted === false) return report
+  if (counted === 'late') {
+    report.lucks = { of: 0, why: LUCKS_OUT_OF_TIME }
+    report.text = withBlock(besideLucks(report.text), `${NOT_COUNTED}${LUCKS_OUT_OF_TIME}`)
+    return report
+  }
   const asked = askedOf(report) as RunAsked
   // A luck in which nothing takes part is not counted: a count of none says the run's own verdict.
   if (counted === null || counted.tally.of === 0) {

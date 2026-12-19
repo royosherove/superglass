@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { withLucks } from '../src/api'
 import { itByTheClock } from '../src/testing/time'
-import { runScenario } from '../src/testing/workedRun'
+import { runScenario } from '../src/api/factory'
 import type { LucksCounted, RunReport, RunRequest } from '../src/api'
 import type { ArchDocument, RunSummary } from '../src/model/types'
 import { serializeDocument } from '../src/model/validate'
@@ -18,7 +18,7 @@ import { readRunAsked } from './runs'
 
 /**
  * Many lucks at once and the local server: `POST …/runs`
- * with "lucks". The route works the one run out in its own turn and writes a kept run as it always did; then it
+ * with "lucks". The route works the one run out a slice at a time and writes a kept run as it always did; then it
  * counts, a slice of a run at a time, so that other requests are answered meanwhile, one count at a time; and
  * the answer is of the run as it was read, whatever was changed while the count was worked out.
  */

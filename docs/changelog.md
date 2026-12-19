@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+- A run that ended as too big, whatever limit it stopped at, is set beside no other run and is no trial, in
+  every answer of the API, the command line and the tools: in place of its figures the answer says "Not
+  compared" or "Not tried" with the run and the limit, in its text, in its JSON (`comparison.why`,
+  `notTried`) and in an exported text. A run that is kept after it ended so keeps
+  `outgrew`, and a later run is not compared with it. A picture or a playback action at a step of such a run
+  is still made, with one sentence that says that the step was not checked against it.
+- `run_scenario`, `POST …/runs` and `superglass run` answer a run on every drawing. On a drawing marked as
+  not meant to run, a run with no part is the scenario's first piece of work, and `"part": "load"`
+  (`--part load`) works the load out on the usual numbers of each kind of shape; the first line of the answer
+  says which. The answer no longer has the key `picture`: a script that read it reads the keys of a run,
+  `scenario`, `problems` and `text` among them. A text of a load is exported too. `superglass run` exits
+  with 4 on such a drawing too when an expectation of the scenario is not met, where it exited with 0;
+  without `--part` the expectations are checked against the first piece of work alone.
+- A run that gathers batches or joins parts ends early once it has held more than 250,000 pieces of work in
+  all, and says which shape held the most.
+- A picture at a step of a run, and a step or a piece of work asked of an open tab, wait their turn among
+  the sixteen requests for a run, and the server answers other requests while it works them out. Where a run
+  is too heavy to check in its 10 seconds you still get the picture or the step, with a sentence that says
+  that it was not checked.
+- Where the 10 seconds that a request has for working out its runs do not reach the run it is compared with,
+  a trial or a what-if, the answer says "Not compared" or "Not tried" with the reason in place of figures: in
+  its text, in its JSON (`comparison.why`, `notTried`) and in an exported text. A run that ended as too big
+  says what it outgrew (`outgrew`). A request for a run that has waited 60 seconds for its turn is answered
+  `503` with `Retry-After`.
+- A run of a drawing that sends far more work than its shapes can take ends early and says that it is too
+  big to work out: it stops at 125,000 pieces of work and calls under way at once, and says at which shape
+  most of that work waits. The server works runs out in small slices, one request at a time, so it keeps
+  answering other requests meanwhile. A request has 10 seconds of working time for all of it (the run, a
+  comparison, trials, lucks, the runs of an export), and sixteen requests wait their turn at the most: one
+  more is answered `503` with `Retry-After`.
 - A class or an entity of a PlantUML file opens with its fields and methods as lines in its box, so a database
   diagram shows the columns of each table. See [PlantUML](import.md#plantuml).
 - In Settings, a folded line now says what is set behind it while it is closed. Mouse and track pad, Card of

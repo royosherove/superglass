@@ -274,9 +274,10 @@ What the flags of `superglass run` do:
 
 `superglass run` exits with 0, with 4 when one of the scenario's expectations is not met (so a script can stop on
 it) or when a what-if, a scenario or a kept run is not there (the message lists the names that are), and with 2
-for a part or a trace that is not one. A drawing marked "A picture, not a factory" is not run unless
-`--part lead` asks for its story: one line says so, the exit is 0, and `--json` prints
-`{ picture: true, scenario, problems, text }` with the diagram's `id` or `file`.
+for a part or a trace that is not one. Every drawing is run. Where nothing in the drawing says how work runs,
+no load is worked out unasked: without `--part` the scenario's first piece of work is run, `--part load` works
+the load out on the usual numbers of each kind of shape, and the first line says which. `--json` prints the
+keys of a run in every case.
 
 **Movies.** Two operations of `superglass apply` make and change a movie, a film of a story with its camera:
 `{ "op": "setMovie", "movie": "Launch film", "story": "<a story>", "make": "auto" }` makes one as the app's one
@@ -1029,7 +1030,7 @@ $ superglass apply checkout ops.json --json
 | `factory` | `{ id \| file, shapes, apart, connectors, kinds, office, entries, problems, kept, basis, text }`: `problems` are the findings, each `{ level, group, code, title, say, at, fixes, canBeIntended }` ([GET …/factory](api.md#get-apidiagramsidfactory)) |
 | `scenarios`, `scenario` | `{ id \| file, scenarios }`; `{ id \| file, scenario }`: each scenario as it is stored, with `builtIn`, `problems` and `text` |
 | `check` | `{ id \| file, findings, checked, notChecked, keptProperties, keptPropertiesCount, factory }`: the picture's findings, the diagrams that were checked and (with `--in`) those that were not, the names of the look properties that the drawing keeps without knowing them, and `factory`, the findings about the factory (left out with `--in`) |
-| `run` | `{ id \| file, scenario, part, whatIf, seed, asDrawn, stopped, ended, basis, headline, totals, stations, checks, problems, cases, text }`, with `comparison` when the run was compared, `kept` when it was kept, `bottleneck` for a load, and `plays`, `waiting`, `trials` when `--plays`, `--at`, `--prove` asked for them ([POST …/runs](api.md#post-apidiagramsidruns)); with `--import`: none of those six, and `recorded` ([a recorded run](api.md#a-recorded-run-import)) |
+| `run` | `{ id \| file, scenario, part, whatIf, seed, asDrawn, stopped, ended, basis, headline, totals, stations, checks, problems, cases, text }`, with `outgrew` when the run ended as too big, `comparison` when the run was compared, `kept` when it was kept, `bottleneck` for a load, `plays`, `waiting`, `trials` when `--plays`, `--at`, `--prove` asked for them, and `notTried` where a trial or a what-if was not worked out whole ([POST …/runs](api.md#post-apidiagramsidruns)); with `--import`: none of those six, and `recorded` ([a recorded run](api.md#a-recorded-run-import)) |
 | `open` | `{ id, url, opened }` |
 | `status` | `{ running, url, workspace, diagrams, app }` or `{ running: false, url, folder }` |
 | `update --check` | `{ package, version, installed, check, state, latest, asked, registry, line }`: `state` is `current`, `newer` or `unknown` (no answer); `line` is the command that updates your copy, or `null`; `folder` is where to type it, when it runs in one folder only. With the check switched off: `check` is `off`, `state` is `null` and `why` says why: `variable`, and from [GET /api/update](api.md#get-apiupdate) also `flag` (`--no-update-check`), `ci` (`CI` is set), `listening` (the server listens beyond this computer: `--host` with anything but `127.0.0.1`, `localhost` or `::1`), `program` (`superglass mcp` or an export started the server for itself) or `installed` (not installed with npm). `registry` is `null` where nobody was to be asked. |

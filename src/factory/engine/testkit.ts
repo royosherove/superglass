@@ -71,6 +71,16 @@ export function scenario(input: Partial<Omit<Scenario, 'clock'>> & { clock?: Par
   }
 }
 
+/** The most pieces of work and calls of a record that were under way at one moment. */
+export function mostUnderWay(run: FactoryRun): number {
+  const changes = run.items.flatMap((item): Array<[number, number]> => [[item.born, 1], [item.ended ?? Infinity, -1]])
+  changes.sort((a, b) => a[0] - b[0] || b[1] - a[1])
+  let now = 0
+  let most = 0
+  for (const [, by] of changes) most = Math.max(most, (now += by))
+  return most
+}
+
 /** The spans of one item, or of everything at one shape or connector, in the order of the record. */
 export function spansOf(run: FactoryRun, where: { item?: number; at?: string; kind?: RunSpan['kind'] }): RunSpan[] {
   return run.spans.filter(

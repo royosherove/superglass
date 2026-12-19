@@ -18,9 +18,11 @@ export type Ran = { run: FactoryRun; graph: FactoryGraph } | { refused: string }
 /**
  * The run of a scenario for the business case: THE RUN ON THE STAGE where it is this scenario's load (so the
  * page says, to the letter, what Simulate's card says, a what-if on the stage with it); else the scenario is
- * run as the design document runs it: its load where it has one, no what-if, its own run number.
+ * run as the design document runs it: its load where it has one, no what-if, its own run number. Of a drawing
+ * that is marked as not meant to run nothing is worked out: `caseOf` says the sentence of the mark.
  */
 export function ranFor(doc: ArchDocument, scenario: Scenario): Ran {
+  if (notMeantToRun(doc)) return { refused: '' }
   const stage = useRun.getState()
   if (stage.status === 'ready' && stage.run !== null && stage.run.part === 'load' && stage.run.scenario.id === scenario.id) return { run: stage.run, graph: factoryGraph() }
   const { ran, lead, refused } = runFor(doc, scenario)

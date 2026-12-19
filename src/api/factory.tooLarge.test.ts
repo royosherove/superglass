@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { TOO_LARGE_TO_RUN } from '../factory/words/tooLarge'
 import { factoryOf } from '../model/factory'
 import { LONG_NAME, LONG_NAME_SAID, tooLarge, tooLargeSentence } from '../testing/tooLarge'
-import { isPictureAnswer, runScenario } from './factory'
+import { runScenario } from './factory'
 import type { RunReport } from './factory'
 import { describeFactory } from './factoryText'
 
 const times = (text: string, part: string): number => text.split(part).length - 1
 /** Words of the sentence that no name of these rows holds. */
 const FIXED = 'and a run takes 100,000 at the most'
-const ran = (opening: number, label?: string): RunReport => runScenario(tooLarge(opening, label)) as RunReport
+const ran = (opening: number, label?: string): RunReport => runScenario(tooLarge(opening, label))
 
 describe('what an agent reads of a drawing too large to run', () => {
   const said = tooLargeSentence()
@@ -55,13 +55,16 @@ describe('what an agent reads of a drawing too large to run', () => {
     expect(text.startsWith(`${tooLargeSentence(LONG_NAME_SAID)}\n`)).toBe(true)
   })
 
-  it('answers a marked drawing as it did: no run, and the problems of the scenario alone', () => {
+  it('answers a marked drawing as every other, whichever part is asked: the sentence first, nothing worked out and no word of a part', () => {
     const marked = tooLarge()
     marked.factory = { ...factoryOf(marked), picture: true }
-    const answer = runScenario(marked)
-    expect(isPictureAnswer(answer)).toBe(true)
-    expect(answer.problems).toEqual([])
-    expect(answer.text).not.toContain(FIXED)
+    for (const part of [undefined, 'lead', 'load'] as const) {
+      const answer = runScenario(marked, part === undefined ? {} : { part })
+      expect(answer.problems, String(part)).toEqual([said])
+      expect(answer.text.startsWith(`${said}\n\nNo work entered\n`), String(part)).toBe(true)
+      expect(answer.text, String(part)).not.toContain('Nothing in this drawing says how work runs')
+      expect(answer, String(part)).toMatchObject({ stopped: 'tooBig', headline: 'No work entered', totals: { started: 0 } })
+    }
   })
 
   it('answers as it did with one shape fewer opening the diagram', () => {

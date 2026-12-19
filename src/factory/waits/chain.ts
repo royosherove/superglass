@@ -4,6 +4,7 @@ import { budgetAt, comesFrom, gathersAt, goesTo, hoursAt, lenderOf, officeOpenAt
 import type { FactoryGraph, RunReader, Shift, Station } from '../engine'
 import { outOf } from '../engine/graph'
 import { hopTarget, itemIndexer, recordEnd } from '../engine/measures'
+import { grown, ListsById, PlaceLists } from '../engine/placeLists'
 import { budgetWatches } from '../engine/problems'
 import { servedBy, THRESHOLDS } from '../findings'
 import type { Stop, Wait, WaitCause, WaitEnd, Waiting } from './types'
@@ -39,18 +40,25 @@ import type { Stop, Wait, WaitCause, WaitEnd, Waiting } from './types'
  * stands still for that shape.
  *
  * THE INDEX. One a record, kept here in a WeakMap keyed by the record object (the record gains no field): the
- * spans of each item in order, its units, its calls, and the spans that are not hops with a list, every so many
- * of them, of those that may still be under way there. It is keyed by the place of a span in the record, which
- * does not change once the span is written, and it never keeps the end of a span: a span still open is read
- * anew at every moment asked. So a record that grows is indexed from where the index stopped, never again from
- * its start. A moment then costs the spans under way at it, not the record.
+ * spans of each item in order, its units, its calls, and the spans that are not hops with a mark at every so many
+ * of them. It is keyed by the place of a span in the record, which does not change once the span is written, and
+ * it never keeps the end of a span: a span still open is read anew at every moment asked. So a record that grows
+ * is indexed from where the index stopped, never again from its start. A moment then costs the spans under way
+ * at it, not the record.
+ *
+ * WHICH SPANS LIVE ACROSS A MARK. Each span that is not a hop is written down once, however many marks it lives
+ * across, so the index takes steps in line with the record also where most of its work waits at once. While its
+ * end may still lie past the last mark it stands in one list, in the record's order. Once it has ended before
+ * the last mark it is filed under the marks it lived across: in a tree over the marks, in the fewest lists that
+ * cover them (two a level at the most). A moment reads the first list up to its mark and the lists that cover
+ * its mark, one a level.
  */
 
 /** A chain is this many links at the most (T2.1). */
 const LINKS = 8
 /** How many asks deep a chain is followed before it is given up: far past the eight links that are told. */
 const DEEPEST = 32
-/** Every so many spans that are not hops, the index notes which of those before may still be under way. */
+/** Every so many spans that are not hops, the index sets a mark: a moment reads on from the mark before it. */
 const EVERY = 256
 /** How a visit leaves a shape whose zone is over budget: the engine's own outcome (R15). */
 const OVER_BUDGET = 'overBudget'
@@ -98,16 +106,24 @@ interface Index {
   /** How many items and spans of the record are in it. */
   items: number
   spans: number
+  /** How many items at the head of the record have their place as their id (see `ListsById`). */
+  idsAtPlaces: number
   /** By the place of an item: its own spans (not the units it holds), its units, its calls, each in the record's order. */
-  own: number[][]
-  units: number[][]
-  calls: number[][]
+  own: PlaceLists
+  units: PlaceLists
+  calls: PlaceLists
+  /** By the place of a span that is one of an item's own: the place of that item, plus one. */
+  owner: Int32Array
   /** By piece of work: the places of its items, calls included. */
-  cases: Map<number, number[]>
+  cases: ListsById
   /** The spans that are not hops, in the record's order. */
   still: number[]
-  /** For every `EVERY`th of them: the ones before it that may be under way when it starts. */
-  under: number[][]
+  /** When every `EVERY`th of them starts: the marks. */
+  marks: Seconds[]
+  /** The places in `still` of those whose end may lie past the last mark, in the record's order. */
+  unfiled: number[]
+  /** Those that ended before the last mark and lived across a mark. By level: a list for each stretch of two to the level marks that a span lived across whole. */
+  across: Array<Map<number, number[]>>
   /** The visits that left as over budget: when, where, and whose. */
   refused: Array<{ time: Seconds; at: StationId; case: number }>
   /** The waits that were open when they were indexed: one of them may yet end as over budget (the one thing written to a span after its end). */
@@ -132,7 +148,7 @@ export function indexesMade(): number {
 
 function newIndex(graph: FactoryGraph): Index {
   made++
-  return { graph, items: 0, spans: 0, own: [], units: [], calls: [], cases: new Map(), still: [], under: [], refused: [], pending: [], shifts: new Map(), lender: null, lenderSpans: -1, drawn: new Map() }
+  return { graph, items: 0, spans: 0, idsAtPlaces: 0, own: new PlaceLists(true), units: new PlaceLists(), calls: new PlaceLists(), owner: new Int32Array(0), cases: new ListsById(), still: [], marks: [], unfiled: [], across: [], refused: [], pending: [], shifts: new Map(), lender: null, lenderSpans: -1, drawn: new Map() }
 }
 
 /** The index of a record, extended by what the record has gained since it was last asked. */
@@ -147,56 +163,100 @@ function indexOf(run: FactoryRun, graph: FactoryGraph, place: (id: number) => nu
   const spans = run.spans
   for (let k = ix.items; k < items.length; k++) {
     const item = items[k]
-    ix.own.push([])
-    ix.units.push([])
-    ix.calls.push([])
-    const mates = ix.cases.get(item.case)
-    if (mates) mates.push(k)
-    else ix.cases.set(item.case, [k])
+    if (ix.idsAtPlaces === k && item.id === k) ix.idsAtPlaces = k + 1
+    ix.cases.add(item.case, k, ix.idsAtPlaces)
     if (item.call && item.parent !== null) {
       const caller = place(item.parent)
-      if (caller >= 0 && caller < k) ix.calls[caller].push(k)
+      if (caller >= 0 && caller < k) ix.calls.add(caller, k)
     }
   }
   ix.items = items.length
   const edge = recordEnd(run)
   const growing = isGrowing(run)
+  const marksBefore = ix.marks.length
   // The waits that were open the last time: how each ended is written when it ends (R15: the budget ran out while it waited).
   if (ix.pending.length > 0) {
     let kept = 0
-    for (const i of ix.pending) {
+    for (let p = 0; p < ix.pending.length; p++) {
+      const i = ix.pending[p]
       const span = spans[i]
       if (span.outcome === OVER_BUDGET) ix.refused.push({ time: Math.max(span.start, span.end), at: span.at, case: span.case })
       else if (growing && span.end >= edge) ix.pending[kept++] = i
     }
     ix.pending.length = kept
   }
+  ix.owner = grown(ix.owner, spans.length)
   for (let i = ix.spans; i < spans.length; i++) {
     const span = spans[i]
     const k = place(span.item)
     if (k < 0 || k >= ix.items) continue
-    if (span.via !== undefined) ix.units[k].push(i)
-    else ix.own[k].push(i)
+    if (span.via !== undefined) ix.units.add(k, i)
+    else {
+      ix.own.add(k, i)
+      ix.owner[i] = k + 1
+    }
     if (span.kind === 'move') continue
     if (span.outcome === OVER_BUDGET) ix.refused.push({ time: Math.max(span.start, span.end), at: span.at, case: span.case })
     else if (growing && span.kind === 'wait' && span.end >= edge) ix.pending.push(i)
-    if (ix.still.length % EVERY === 0) {
-      // Those before this one that have not ended by the time it starts. A span that is open ends at the edge of
-      // the record for now, which is not before any start in it: it is kept, and read anew when it is asked about.
-      const before: number[] = []
-      const at = ix.still.length
-      const earlier = at > 0 ? ix.under[ix.under.length - 1] : []
-      for (const one of earlier) if (spans[one].end >= span.start || spans[one].end >= edge) before.push(one)
-      for (let q = Math.max(0, at - EVERY); q < at; q++) {
-        const one = ix.still[q]
-        if (spans[one].end >= span.start || spans[one].end >= edge) before.push(one)
-      }
-      ix.under.push(before)
-    }
+    if (ix.still.length % EVERY === 0) ix.marks.push(span.start)
+    ix.unfiled.push(ix.still.length)
     ix.still.push(i)
   }
   ix.spans = spans.length
+  if (ix.marks.length > marksBefore) fileEnded(ix, spans, edge)
   return ix
+}
+
+/**
+ * Files the spans whose end is now known to lie before the last mark. A span that is open ends at the edge of
+ * the record for now, which is not before any start in it: it stays in the list, and is read anew when it is
+ * asked about. So does one that ended at or after the last mark: a mark that is still to come may start before
+ * its end.
+ */
+function fileEnded(ix: Index, spans: readonly RunSpan[], edge: Seconds): void {
+  const last = ix.marks[ix.marks.length - 1]
+  let kept = 0
+  for (let u = 0; u < ix.unfiled.length; u++) {
+    const q = ix.unfiled[u]
+    const end = spans[ix.still[q]].end
+    if (end >= edge || end >= last) ix.unfiled[kept++] = q
+    else fileAcross(ix, ix.still[q], Math.floor(q / EVERY) + 1, marksBy(ix.marks, end))
+  }
+  ix.unfiled.length = kept
+}
+
+/** How many marks start at or before a moment. */
+function marksBy(marks: readonly Seconds[], time: Seconds): number {
+  let low = 0
+  let high = marks.length
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (marks[middle] <= time) low = middle + 1
+    else high = middle
+  }
+  return low
+}
+
+/** Files a span under the marks from `from` up to, not with, `to`: the stretches of two to the level marks that lie whole among them, the widest that fit. */
+function fileAcross(ix: Index, span: number, from: number, to: number): void {
+  for (let level = 0, low = from, high = to; low < high; level++, low >>= 1, high >>= 1) {
+    if (level === ix.across.length) ix.across.push(new Map())
+    if (low & 1) add(ix.across[level], low++, span)
+    if (high & 1) add(ix.across[level], --high, span)
+  }
+}
+
+/** The spans before a mark that may be under way at it or after it, in the record's order. */
+function livedAcross(ix: Index, mark: number): number[] {
+  const found: number[] = []
+  const first = mark * EVERY
+  for (let u = 0; u < ix.unfiled.length && ix.unfiled[u] < first; u++) found.push(ix.still[ix.unfiled[u]])
+  const unfiled = found.length
+  for (let level = 0; level < ix.across.length; level++) {
+    const filed = ix.across[level].get(mark >> level)
+    if (filed) for (let f = 0; f < filed.length; f++) found.push(filed[f])
+  }
+  return found.length > unfiled ? found.sort((a, b) => a - b) : found
 }
 
 /** Everything a moment is read with. */
@@ -238,8 +298,7 @@ function isOpen(m: Moment, i: number): boolean {
   if (k < 0 || m.run.items[k].ended !== null) return false
   if (span.via !== undefined) return true
   if (span.kind === 'move') return false
-  const own = m.ix.own[k]
-  if (own[own.length - 1] === i) return true
+  if (m.ix.own.last(k) === i) return true
   return span.kind === 'work' && m.graph.stations.get(span.at)?.inner !== undefined
 }
 
@@ -301,7 +360,7 @@ function momentOf(run: FactoryRun, graph: FactoryGraph, reader: RunReader, time:
     if (span.kind === 'hold' && (span.reason === 'machine' || span.reason === 'crash')) add(m.seats, span.at, i)
     m.stands.push(i)
   }
-  for (const i of ix.under[block]) see(i)
+  for (const i of livedAcross(ix, block)) see(i)
   for (let q = block * EVERY; q < count; q++) see(ix.still[q])
   return m
 }
@@ -333,33 +392,29 @@ function limitAt(m: Moment, id: StationId): number {
   return station ? workersAt(station, shiftsAt(m, station), m.time) : 0
 }
 
-/** The place of a span among its item's own spans. */
-function placeIn(own: readonly number[], i: number): number {
-  let low = 0
-  let high = own.length - 1
-  while (low <= high) {
-    const middle = (low + high) >> 1
-    if (own[middle] === i) return middle
-    if (own[middle] < i) low = middle + 1
-    else high = middle - 1
-  }
-  return -1
+/** The span after a span among an item's own spans: -1 after the last of them, and for a span that is not one of them. */
+function ownAfter(m: Moment, k: number, i: number): number {
+  return m.ix.owner[i] === k + 1 ? m.ix.own.next(i) : -1
+}
+
+/** The last of an item's own spans that starts at or before the moment asked about; -1 where none does. */
+function startedLast(m: Moment, k: number): number {
+  const spans = m.run.spans
+  let i = m.ix.own.last(k)
+  while (i >= 0 && spans[i].start > m.time) i = m.ix.own.previous(i)
+  return i
 }
 
 /** The span of its own an item is in at the moment asked about; -1 when it is in none (on its way, not yet there, ended). */
 function nowOf(m: Moment, k: number): number {
-  const own = m.ix.own[k]
-  const count = startedBy(m.run.spans, own, m.time)
-  if (count === 0) return -1
-  const i = own[count - 1]
-  return underWay(m, i) ? i : -1
+  const i = startedLast(m, k)
+  return i >= 0 && underWay(m, i) ? i : -1
 }
 
 /** Where an item's next hop after one of its spans leads, as the record has it. */
 function nextHop(m: Moment, k: number, i: number): Step | null {
-  const own = m.ix.own[k]
-  const at = placeIn(own, i)
-  const next = at >= 0 && at + 1 < own.length ? m.run.spans[own[at + 1]] : undefined
+  const after = ownAfter(m, k, i)
+  const next = after >= 0 ? m.run.spans[after] : undefined
   if (!next || next.kind !== 'move') return null
   const to = hopTarget(next, m.run.items[k], m.graph)
   return to === undefined ? null : { link: next.at, to }
@@ -370,9 +425,8 @@ function nextPlace(m: Moment, i: number): StationId | null {
   const span = m.run.spans[i]
   const k = m.place(span.item)
   if (k < 0) return null
-  const own = m.ix.own[k]
-  const at = placeIn(own, i)
-  const next = at >= 0 && at + 1 < own.length ? m.run.spans[own[at + 1]] : undefined
+  const after = ownAfter(m, k, i)
+  const next = after >= 0 ? m.run.spans[after] : undefined
   if (!next) return null
   if (next.kind !== 'move') return next.at
   return hopTarget(next, m.run.items[k], m.graph) ?? null
@@ -482,9 +536,8 @@ function wayTo(m: Moment, at: StationId, link: LinkId | null, to: StationId, mor
  */
 function restsAfterVisit(m: Moment, k: number, i: number): boolean {
   const spans = m.run.spans
-  const own = m.ix.own[k]
-  for (let at = placeIn(own, i) - 1; at >= 0; at--) {
-    const before = spans[own[at]]
+  for (let b = m.ix.owner[i] === k + 1 ? m.ix.own.previous(i) : -1; b >= 0; b = m.ix.own.previous(b)) {
+    const before = spans[b]
     if (before.kind === 'move') return false
     if (before.kind === 'work' && before.at === spans[i].at) return true
   }
@@ -498,7 +551,7 @@ function restsAfterVisit(m: Moment, k: number, i: number): boolean {
  */
 function keepsOf(m: Moment, k: number, at: StationId, place = false): StationId[] {
   const keeps: StationId[] = place || limitAt(m, at) > 0 ? [at] : []
-  for (const unit of m.ix.units[k]) {
+  for (let unit = m.ix.units.first(k); unit >= 0; unit = m.ix.units.next(unit)) {
     if (!underWay(m, unit)) continue
     const lender = m.run.spans[unit].at
     if (!keeps.includes(lender)) keeps.push(lender)
@@ -621,8 +674,7 @@ function keeperOf(m: Moment, seat: number, at: StationId, depth: number, trail: 
 function wayOf(m: Moment, k: number, upTo: number): Step[] {
   const spans = m.run.spans
   const way: Step[] = []
-  for (const i of m.ix.own[k]) {
-    if (i >= upTo) break
+  for (let i = m.ix.own.first(k); i >= 0 && i < upTo; i = m.ix.own.next(i)) {
     const span = spans[i]
     if (span.kind !== 'move') continue
     const to = hopTarget(span, m.run.items[k], m.graph)
@@ -637,7 +689,7 @@ function wayOf(m: Moment, k: number, upTo: number): Step[] {
 /** A call of an item that is out at the moment asked about, with the span it is in: the first that `takes`. */
 function callOut(m: Moment, k: number, takes: (call: number, span: number) => boolean): void {
   const items = m.run.items
-  for (const call of m.ix.calls[k]) {
+  for (let call = m.ix.calls.first(k); call >= 0; call = m.ix.calls.next(call)) {
     const item = items[call]
     if (item.born > m.time) break
     if (item.ended !== null && item.ended <= m.time) continue
@@ -687,7 +739,7 @@ function answering(m: Moment, k: number, depth: number): Step[] | null {
 /** True where splits lie inside one another in a piece of work: a copy of a copy. Which part a join waits for is then a guess. */
 function splitsNest(m: Moment, caseId: number): boolean {
   const items = m.run.items
-  for (const k of m.ix.cases.get(caseId) ?? []) {
+  for (let k = m.ix.cases.first(caseId); k >= 0; k = m.ix.cases.next(k)) {
     const item = items[k]
     if (item.call || item.parent === null) continue
     const from = m.place(item.parent)
@@ -714,7 +766,7 @@ function partsOf(m: Moment, k: number, i: number, depth: number, trail: Set<Stat
   let coming = 0
   let astray = 0
   let gone = 0
-  for (const other of m.ix.cases.get(span.case) ?? []) {
+  for (let other = m.ix.cases.first(span.case); other >= 0; other = m.ix.cases.next(other)) {
     const item = items[other]
     if (other === k || item.call || item.born > m.time || (item.ended !== null && item.ended <= m.time)) continue
     const now = nowOf(m, other)
@@ -723,13 +775,14 @@ function partsOf(m: Moment, k: number, i: number, depth: number, trail: Set<Stat
       held++
       continue
     }
-    const own = m.ix.own[other]
     let arrives = Infinity
     const way: number[] = []
-    for (let at = now >= 0 ? placeIn(own, now) + 1 : startedBy(spans, own, m.time); at < own.length; at++) {
-      const next = spans[own[at]]
+    // From its first span that has not started.
+    const started = now >= 0 ? now : startedLast(m, other)
+    for (let ahead = started >= 0 ? m.ix.own.next(started) : m.ix.own.first(other); ahead >= 0; ahead = m.ix.own.next(ahead)) {
+      const next = spans[ahead]
       if (next.kind !== 'move') continue
-      way.push(own[at])
+      way.push(ahead)
       if (hopTarget(next, item, m.graph) === join) {
         arrives = next.start
         break
@@ -953,14 +1006,13 @@ function budgetAtMoment(m: Moment, scope: StationId | undefined, show: (id: Stat
 /** How long the visit a wait leads to takes: from its first work to its last, less the time it was held for an answer in between. */
 function visitTook(m: Moment, k: number, i: number): Seconds {
   const spans = m.run.spans
-  const own = m.ix.own[k]
   const at = spans[i].at
   let first: RunSpan | null = null
   let last: RunSpan | null = null
   let away = 0
   let since = 0
-  for (let n = placeIn(own, i) + 1; n < own.length; n++) {
-    const span = spans[own[n]]
+  for (let n = m.ix.owner[i] === k + 1 ? m.ix.own.next(i) : m.ix.own.first(k); n >= 0; n = m.ix.own.next(n)) {
+    const span = spans[n]
     if (span.kind === 'move' || span.at !== at) break
     if (span.kind === 'work') {
       first ??= span
@@ -1379,20 +1431,18 @@ export function heldLongest(run: FactoryRun, graph: FactoryGraph, reader: RunRea
   if (!(n > 0)) return []
   const place = itemIndexer(run)
   const ix = indexOf(run, graph, place)
-  const mine = ix.cases.get(caseId)
-  if (!mine) return []
+  if (ix.cases.first(caseId) < 0) return []
   const spans = run.spans
   const edge = recordEnd(run)
   const items: readonly RunItem[] = run.items
   /** The stretches in which an item of the piece of work stood still, worth telling, the longest first. */
   const stretches: Array<{ start: Seconds; length: Seconds }> = []
   // (A wait is read at its middle: what it waited for most of its time, not what stood in its way as it began.)
-  for (const k of mine) {
-    const own = ix.own[k]
-    for (let at = 0; at < own.length; at++) {
-      const span = spans[own[at]]
+  for (let k = ix.cases.first(caseId); k >= 0; k = ix.cases.next(k)) {
+    for (let i = ix.own.first(k); i >= 0; i = ix.own.next(i)) {
+      const span = spans[i]
       if (span.kind !== 'wait' && span.kind !== 'hold') continue
-      const open = span.end >= edge && items[k].ended === null && at === own.length - 1
+      const open = span.end >= edge && items[k].ended === null && i === ix.own.last(k)
       const length = (open ? edge : span.end) - span.start
       if (worthTelling(length, Infinity)) stretches.push({ start: span.start, length })
     }

@@ -196,6 +196,22 @@ describe('serializeRun and parseRun', () => {
     expect('detail' in parseRun(inherited)).toBe(false)
   })
 
+  it('keep what a run that stopped as too big outgrew, on such a run alone, and leave out a word that is not one', () => {
+    const stopped: FactoryRun = { ...clone(RUN), stopped: 'tooBig' }
+    for (const outgrew of ['workingTime', 'alive', 'held', 'size'] as const) {
+      const made: FactoryRun = { ...clone(stopped), outgrew }
+      const text = serializeRun(made)
+      expect(text).toContain(`\n  "stopped": "tooBig",\n  "outgrew": "${outgrew}",\n  "scenario": {`)
+      const back = parseRun(text)
+      expect(back).toEqual(made)
+      expect(serializeRun(back)).toBe(text)
+    }
+    expect(serializeRun(stopped)).not.toContain('"outgrew"')
+    for (const wrong of ['time', 'ALIVE', '', 7, true, null, ['alive']]) expect(parseRun({ ...clone(stopped), outgrew: wrong })).toEqual(stopped)
+    // A run that did not stop as too big outgrew nothing, whatever its file says.
+    expect(parseRun({ ...clone(RUN), outgrew: 'alive' })).toEqual(RUN)
+  })
+
   it('read a run file longer than a diagram may be, up to the limit of a run', () => {
     // The engine lets a run grow to 1,500,000 spans, about 350 million characters: more than a diagram's file.
     expect(RUN_LIMITS.text).toBeGreaterThan(3 * LIMITS.text)

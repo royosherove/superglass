@@ -106,6 +106,7 @@ is simply made. Revisions are counted in memory: after the server restarts they 
 | 422 | the file exists but is not a readable Superglass diagram | |
 | 500 | an export failed in the app, or something unexpected | |
 | 503 | the export needs the built web app or headless Chromium, and it is missing | |
+| 503 | sixteen requests for a run are at work or wait their turn, or this one has waited 60 seconds for its turn (`Retry-After` says when to ask again) | |
 | 504 | the export took too long | |
 
 **Who is asking.** Send `X-Superglass-Client: <label>` (letters, digits, `. : @ - _` and spaces, 60 at most) to
@@ -2278,11 +2279,12 @@ with no way on, the ideas): `GET …/factory` opens with
 `This drawing is marked as not meant to run as a factory: nothing is worked out about running it (4 findings rest); …`
 and lists none of them. What a story cannot do is still said (a step that cannot happen, a step whose
 connector is gone), and so is a connector's end that names a shape inside that is not there. A scenario is
-still made, told, shown, pictured and exported. NO LOAD IS WORKED OUT: `POST …/runs`, `run_scenario` and
-`superglass run`, and `show_scenario`, `export_diagram` and `screenshot_diagram` with `"part": "load"`, refuse it
-in one sentence that names the mark, `"part": "lead"` and the operation that takes the mark off; with no
-`part`, `POST …/runs`, `run_scenario` and `superglass run` work no run out and answer one line that says why,
-with no time and no cost, and the other three tell the lead and one line says why; a recorded run brought in
+still made, told, shown, pictured and exported. NO LOAD IS WORKED OUT UNASKED: with no `part`,
+`POST …/runs`, `run_scenario` and `superglass run` run the scenario's first piece of work, and
+`show_scenario`, `export_diagram` and `screenshot_diagram` tell it; one sentence says so. `"part": "load"` is
+worked out by `POST …/runs`, `run_scenario`, `superglass run` and a text of `export_diagram`, on the usual
+numbers of each kind of shape, under one sentence that says what it rests on; `show_scenario` and a picture of
+a run show no load and say in one sentence where one is worked out; a recorded run brought in
 (`import`) is still read. The
 outline (`get_diagram`) and `superglass check` say the mark in one line, so that whoever comes later learns of it.
 The file holds `"factory": { "picture": true, … }` only while the mark stands.
@@ -2662,10 +2664,11 @@ the work ended), `timeUp`, `stalled` or `tooBig`; `basis` (not shown) is the fin
 on; `totals` and `stations` (by the shape's id; `waited`, `longestWait`, `longestLine`, `worked`, `busy`,
 `cost`, `tokens`, `caught`) are `RunTotals` and `StationTotals` of `src/model/types.ts`; `checks` are the
 scenario's expectations (`expects`) with what was measured; `cases` the numbers of the pieces of work that entered (for
-`trace`). Of a drawing that is marked as not meant to run as a factory, asked with no `part`, no run is worked
-out: the answer is `{ id, revision, picture: true, scenario, problems, text }` with status 200 and holds no
-other field, `text` begins with one line that says why and names `"part": "lead"`, and nothing is kept: where
-`keep` or `at` was sent, the next sentence of `text` says that it was not done. `text` says it
+`trace`). Every drawing is answered with a run. Where nothing in the drawing says how work runs (it carries
+the mark of [`setFactory`](#setfactory)), no load is worked out unasked: with no `part` the run is of the
+scenario's first piece of work, and `"part": "load"` works the load out on the usual numbers of each kind of
+shape. Where that changes what is answered, `text` begins with one sentence that says so; `keep`, `at` and
+`compare` are done as on every drawing, and no answer holds a key `picture`. `text` says it
 for a reader, **the headline first**:
 
 ```
@@ -2857,6 +2860,51 @@ names that are); a `part` that is not `lead` or `load`; `asDrawn` together with 
 piece of work. Still read, from before: `"trace": "first"` (the lead), and for a scenario the id
 `builtin:one` and the name of the built-in scenario there was before (both as `builtin:day`, "A working
 day").
+
+**A run that is too large to work out** ends early: `stopped` is `tooBig`, `outgrew` says what it outgrew
+and `text` says where it stopped. A run ends so with more than 125,000 pieces of work and calls under way at
+once (`outgrew` is `alive`: work arrives faster than the shapes take it, and the text names the shape where
+most of it waits), or once the runs of its request have been worked on for 10 seconds (`outgrew` is
+`workingTime`). The 10 seconds are of working out the runs of one request alone: the run, the run it is
+compared with, the trials of `plays` and `prove` and every luck of `lucks` share them, and so do the runs of
+an export (the results, the bottleneck, a trace, the story). Reading the runs and writing the text and the
+figures comes after them and takes its own time, so the answer of a heavy request arrives later than that,
+and later still on a slow machine.
+
+A run that ended as too big is set beside no other run and is no trial, whatever it outgrew. The run itself
+says where it stopped. A comparison with it has no `rows` and says `why`, and the text says "Not compared:" with that
+reason. A trial or a what-if whose run ended as too big, or that the 10 seconds do not reach, is in no row:
+the answer has `notTried: { why }` and the text says "Not tried:" with the reason. The reason of the 10
+seconds is "It takes more than 10 seconds to work out here."; of any other limit it names the run and the
+limit, as in "The run it would be set beside stopped at its limit of 125,000 pieces of work and calls under
+way at once." An exported text says the same two sentences. A run that is kept with `keep` after it ended
+as too big keeps `outgrew`, and a later run is not compared with it: the comparison has no `rows` and says
+`why`. A count over lucks that the 10 seconds do not reach says that nothing was counted. The server works
+these runs out in small slices,
+one request at a time, so it answers other requests meanwhile. While heavy runs are worked out, another
+request may wait some seconds for its answer; it is not refused for that.
+A run also ends as too big once it has held more than 250,000 pieces of work in all to gather batches or to
+wait for their other parts (`outgrew` is `held`): the text names the shape that held the most.
+
+**Sixteen requests for a run** are worked out or wait their turn at a time. One more is answered `503` with
+`Retry-After: 5` and is not worked out: ask again after that many seconds. So is a request that has waited
+60 seconds for its turn: it is not begun. A request whose asker has hung up leaves the line.
+
+**A picture at a step and a playback action at a step** take a place among the sixteen too. An export with
+`options.beat` past 0 or with `options.work`, and a list of view actions (`POST …/ui`) whose `playback` has a
+`beat` past 0 or a `follow`, are checked against the run first; that run is worked out in the same slices and
+within the same 10 seconds. An export that works a run out (such a picture, or the results, the bottleneck,
+a trace or the story as Markdown) takes its place before the diagram is read, and is answered `503` with
+`Retry-After: 5` while the line is full. An export that asks no run does not wait in this line. Where the 10
+seconds do not reach the run, the step and the piece of work are not checked: the picture is still made and
+the list still goes to the tab, and the answer says so in one sentence, in the header `X-Superglass-Said` of
+the export and in `note` of the view's answer: `The run takes more than 10 seconds to work out here, so the
+step and the piece of work that were asked for were not checked against it.` It is the same where the run
+ended as too big at another limit: the sentence then names the limit, as in `This run stopped at its limit of
+250,000 pieces of work held, so the step and the piece of work that were asked for were not checked against
+it.`
+
+A connection that a client keeps open stays open through 60 seconds of silence.
 
 #### Many runs at once: `lucks`
 

@@ -41,7 +41,7 @@ import { callWaitsWords } from '../words/callWaits'
  * in order of time. Pure and seeded: the same graph, scenario and seed give the same record, object for object.
  */
 
-export const ENGINE_LIMITS: EngineLimits = { items: 400_000, spans: 1_500_000, events: 5_000_000, depth: 3, placed: 100_000, seconds: 366 * 86_400 }
+export const ENGINE_LIMITS: EngineLimits = { items: 400_000, spans: 1_500_000, events: 5_000_000, alive: 125_000, held: 250_000, depth: 3, placed: 100_000, seconds: 366 * 86_400 }
 
 const HOUR = 3600
 const DAY = 86_400
@@ -80,12 +80,24 @@ const nth = (n: number): string => ORDINALS[n - 1] ?? `${n}th`
 const stackRanOut = (error: unknown): boolean =>
   error instanceof Error && (error.name === 'RangeError' || error.name === 'InternalError') && /call stack|recursion/i.test(error.message)
 
+/** The counts that a run can outgrow while it is worked out. */
+type Count = 'items' | 'spans' | 'events' | 'alive' | 'held'
+
+/** What a run that outgrew a count has too many of, as its last sentence names them. */
+const TOO_MANY: Record<Count, string> = {
+  items: 'pieces of work and calls',
+  spans: 'stretches of time',
+  events: 'moments',
+  alive: 'pieces of work and calls under way at once',
+  held: 'pieces of work held to gather a batch or to wait for their other parts',
+}
+
 /** Thrown from anywhere in a run that outgrew a limit; `advance` turns it into a run that stopped as `tooBig`. */
 class Outgrown extends Error {
-  what: keyof EngineLimits
+  what: Count | 'depth'
   /** A piece of work went round and round within one moment (`SPIN`). */
   round: boolean
-  constructor(what: keyof EngineLimits, round = false) {
+  constructor(what: Count | 'depth', round = false) {
     super(`The run outgrew a limit (${what}).`)
     this.what = what
     this.round = round
@@ -206,6 +218,8 @@ interface St {
   line: Request[]
   head: number
   waiting: number
+  /** How many pieces of work the shape has held in all to gather a batch or to wait for their other parts. */
+  held: number
   /** A waiting place: how many pieces of work are in it. */
   inside: number
   wake: boolean
@@ -436,6 +450,8 @@ function build(graph: FactoryGraph, asked: Scenario, opts: SimulateOptions): Eng
   let done = false
   let computedTo = 0
   let openItems = 0
+  /** How many pieces of work the run has held in all to gather a batch or to wait for their other parts. */
+  let heldInAll = 0
   /** Arrivals that are still to come: a run is not over while one is due (R17). */
   let due = 0
   let grantDepth = 0
@@ -461,6 +477,7 @@ function build(graph: FactoryGraph, asked: Scenario, opts: SimulateOptions): Eng
       line: [],
       head: 0,
       waiting: 0,
+      held: 0,
       inside: 0,
       wake: false,
       ticking: false,
@@ -653,6 +670,9 @@ function build(graph: FactoryGraph, asked: Scenario, opts: SimulateOptions): Eng
     }
     if (!ghost) {
       if (items.length >= limits.items) throw new Outgrown('items')
+      // R17: a piece of work that goes round in no time and leaves a copy or a call under way at each round
+      // comes to this count long before `SPIN`: it is said as the circle that it is.
+      if (openItems >= limits.alive) throw parent !== null && parent.hopAt === now && parent.hops > SPIN / 10 ? new Outgrown('depth', true) : new Outgrown('alive')
       items.push(item)
       openItems++
     }
@@ -681,6 +701,14 @@ function build(graph: FactoryGraph, asked: Scenario, opts: SimulateOptions): Eng
       hopAt: -1,
       hops: 0,
     }
+  }
+
+  /** A shape holds one more piece of work to gather a batch or to wait for its other parts: counted for the run and for the shape. */
+  const holdOneMore = (state: St, live: Live): void => {
+    if (live.ghost) return
+    if (heldInAll >= limits.held) throw new Outgrown('held')
+    heldInAll++
+    state.held++
   }
 
   const addSpan = (live: Live, kind: RunSpan['kind'], at: StationId | LinkId, start: Seconds, extra?: Partial<RunSpan>): RunSpan => {
@@ -1391,6 +1419,7 @@ function build(graph: FactoryGraph, asked: Scenario, opts: SimulateOptions): Eng
         const group = splits.get(key) as Split
         let waiting = group.joins.get(id)
         if (!waiting) group.joins.set(id, (waiting = []))
+        holdOneMore(state, live)
         waiting.push(live)
         holding.add(key)
         const parts = openLazy(live, 'hold', id, { reason: 'parts', lap })
@@ -1417,6 +1446,7 @@ function build(graph: FactoryGraph, asked: Scenario, opts: SimulateOptions): Eng
           })
         }
       }
+      holdOneMore(state, live)
       state.batch.push(live)
       const batch = openLazy(live, 'hold', id, { reason: 'batch', lap })
       live.wake = []
@@ -2286,7 +2316,16 @@ function build(graph: FactoryGraph, asked: Scenario, opts: SimulateOptions): Eng
   /** Set for a graph whose diagrams inside were left out: the one problem that says why. */
   const tooLarge = insideLeftOut(graph)
 
-  const finish = (stopped: FactoryRun['stopped'], at: Seconds, outgrown?: keyof EngineLimits, round = false): void => {
+  /** The shape with the most of a count, by its name; null where no shape has any. */
+  const shapeWithMost = (count: (state: St) => number): { name: string; count: number } | null => {
+    let most: { name: string; count: number } | null = null
+    for (const [id, state] of st) {
+      if (count(state) > (most?.count ?? 0)) most = { name: nameOf(graph.stations.get(id)), count: count(state) }
+    }
+    return most
+  }
+
+  const finish = (stopped: FactoryRun['stopped'], at: Seconds, outgrown?: Count | 'depth' | 'seconds' | 'workingTime', round = false): void => {
     try {
       flushLazy()
     } catch (error) {
@@ -2298,20 +2337,27 @@ function build(graph: FactoryGraph, asked: Scenario, opts: SimulateOptions): Eng
     if (tooLarge) {
       mark('problem', tooLarge.say)
     } else if (stopped === 'tooBig') {
+      // Where work piles up: the shape with the longest line of work that waits for it.
+      const piled = outgrown === 'alive' ? shapeWithMost((state) => state.waiting) : null
+      const holder = outgrown === 'held' ? shapeWithMost((state) => state.held) : null
       const what =
         outgrown === 'seconds'
           ? `it may last ${lengthInWords(limits.seconds)} at most`
+          : outgrown === 'workingTime'
+            ? `it takes more than ${lengthInWords(opts.workingTime?.most ?? 0)} to work out here`
           : outgrown === 'depth'
             ? round
               ? 'a piece of work goes round in a circle without taking any time'
               : 'calls or copies lead round in a circle without taking any time'
             : outgrown === undefined
             ? 'it is too large'
-            : `it has more than ${limits[outgrown].toLocaleString('en-US')} ${outgrown === 'events' ? 'moments' : outgrown === 'items' ? 'pieces of work and calls' : 'stretches of time'}`
-      mark('problem', `This run is too big to work out whole: ${what}. It stopped here. ${round ? 'Give a shape in the circle a time, or the circle a way out.' : 'Try a shorter time, or fewer arrivals.'}`)
+            : `it has more than ${limits[outgrown].toLocaleString('en-US')} ${TOO_MANY[outgrown]}${piled ? `, ${piled.count * 2 > openItems ? 'most' : 'the longest line'} of them waiting at ${piled.name} (${piled.count.toLocaleString('en-US')})` : ''}${holder ? `, ${holder.count * 2 > heldInAll ? 'most' : 'the most'} of them at ${holder.name} (${holder.count.toLocaleString('en-US')})` : ''}`
+      const toTry = round ? 'Give a shape in the circle a time, or the circle a way out.' : piled ? `Try a shorter time, fewer arrivals, or more at once at ${piled.name}.` : holder ? `Try a shorter time, or fewer arrivals at ${holder.name}.` : 'Try a shorter time, or fewer arrivals.'
+      mark('problem', `This run is too big to work out whole: ${what}. It stopped here. ${toTry}`)
     }
     run.ended = now
     run.stopped = stopped
+    if (stopped === 'tooBig') run.outgrew = tooLarge ? 'size' : (outgrown ?? 'size')
     // One pass over the record gives the totals of the run and of every shape.
     const tally = tallyRun(run, graph)
     run.totals = tally.totals
@@ -2325,6 +2371,10 @@ function build(graph: FactoryGraph, asked: Scenario, opts: SimulateOptions): Eng
 
   const advance = (until: Seconds, maxEvents = Infinity): void => {
     if (done) return
+    if (opts.workingTime && opts.workingTime.spent() > opts.workingTime.most) {
+      finish('tooBig', now, 'workingTime')
+      return
+    }
     let left = maxEvents
     try {
       for (;;) {
