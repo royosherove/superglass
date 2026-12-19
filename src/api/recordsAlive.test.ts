@@ -10,7 +10,7 @@ const NOW = '2026-01-01T00:00:00.000Z'
 /** The records of the runs that were worked out, each as long as something holds it, and how many were held as each run began. */
 const seen = vi.hoisted(() => ({ records: [] as WeakRef<object>[], alive: [] as number[], first: undefined as object | undefined }))
 
-// Every run of a request begins here: the records worked out before it are counted then, after a collection asked
+// Every run of a request begins here: the records worked out before it are counted then, after collections asked
 // for by name, so that what nothing holds any more is gone. The first run takes the bounds of `seen.first`.
 vi.mock('../factory/engine', async (actual) => {
   const engine = await actual<typeof import('../factory/engine')>()
@@ -19,6 +19,8 @@ vi.mock('../factory/engine', async (actual) => {
   v8.setFlagsFromString('--expose-gc')
   const collect = vm.runInNewContext('gc') as () => void
   const held = (): number => {
+    // Twice: a collection that was under way already keeps what it had marked while that was still held.
+    collect()
     collect()
     return seen.records.filter((record) => record.deref() !== undefined).length
   }
@@ -83,7 +85,11 @@ describe('the records that a request for a run holds', () => {
     const { held, answer } = await heldAsEachRunBegan(asked)
     expect(answer.comparison?.rows.length).toBeGreaterThan(0)
     expect(held.length).toBeGreaterThanOrEqual(runs)
-    expect(held).toEqual([0, ...held.slice(1).map(() => 1)])
+    // Its own record, and at most one more that the collector has not let go yet. A request that kept every run
+    // held three and four of them here.
+    expect(held[0]).toBe(0)
+    expect(Math.min(...held.slice(1))).toBeGreaterThanOrEqual(1)
+    expect(Math.max(...held)).toBeLessThanOrEqual(2)
   })
 
   it.each<[string, RunRequest]>([

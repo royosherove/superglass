@@ -53,7 +53,7 @@ dev-workflow/inside/g_inside_pipeline 21503 0f697a107fd29a42
 dev-workflow/slides 9 274256 b2cf26b740465ef1
 dev-workflow/check 0 2 4f53cda18c2baa0c
 dev-workflow/texts 10 1294 d5497186b39cacd9
-factory-pack/drawing 311450 f7d11b4791fa3c93
+factory-pack/drawing 311416 29141540381cfb99
 factory-pack/slides 10 676542 7797c48216be3c1b
 factory-pack/check 8 1613 4cacf385335ba58e
 factory-pack/texts 0 2 4f53cda18c2baa0c

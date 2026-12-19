@@ -22,16 +22,16 @@ export const KEPT: readonly string[] = folder.filter((concept) => !drawable.incl
 
 /**
  * The files Icon tiles holds on top of a built-in folder's: shapes that it has drawn and that wear another
- * shape's picture in a set that has not drawn them. The one list by hand, from A to Z: it gains a name when
- * Icon tiles draws such a shape.
+ * shape's picture in a set that has not drawn them, and shapes of a product whose file here every set shows.
+ * The one list by hand, from A to Z: it gains a name when Icon tiles draws such a shape.
  */
 export const MORE_IN_ICON_TILES: readonly string[] = [
   'abstract-definition', 'abstract-gate-binding-change', 'abstract-gate-deploy', 'abstract-gate-merge',
   'abstract-gate-production-action', 'abstract-gate-spec', 'abstract-slot', 'abstract-station-accept',
   'abstract-station-build', 'abstract-station-intake', 'abstract-station-learn', 'abstract-station-release',
   'abstract-station-specify', 'abstract-station-verify', 'azure-data-explorer', 'clickhouse', 'counter', 'dashboard', 'data-catalog', 'data-warehouse',
-  'databricks', 'databricks-foreign-catalog', 'dataset', 'delta-table', 'edelbyte', 'gauge', 'iceberg-table', 'ingestion-job', 'kiro-acp', 'kiro-crew', 'kiro-headless', 'kiro-mobile',
-  'kiro-vscode', 'mdf-recording', 'metric', 'net-access-point', 'net-firewall', 'net-internet', 'net-load-balancer',
+  'databricks', 'databricks-foreign-catalog', 'dataset', 'delta-table', 'edelbyte', 'gauge', 'iceberg-table', 'ingestion-job', 'jira', 'kiro-acp', 'kiro-crew', 'kiro-headless', 'kiro-mobile',
+  'kiro-vscode', 'linear', 'mdf-recording', 'metric', 'net-access-point', 'net-firewall', 'net-internet', 'net-load-balancer',
   'net-modem', 'net-router', 'net-server', 'net-switch', 'notebook', 'open-factory-automation', 'open-factory-benchmark', 'open-factory-configuration',
   'open-factory-end', 'open-factory-foreman', 'open-factory-gate', 'open-factory-runner', 'open-factory-scorer',
   'open-factory-stage', 'open-factory-start', 'open-factory-webhook', 'open-factory-worker', 'parquet-files',

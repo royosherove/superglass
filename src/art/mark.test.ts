@@ -38,7 +38,7 @@ describe('which pictures have a mark', () => {
     // The ids of the pack "Data platforms" share no beginning: they are read from the pack. Its five plain tables and its zone have no tile.
     const ofDataPlatforms = new Set(SHIPPED_PACKS.find((pack) => pack.id === 'data-platforms')?.shapes.map((shape) => shape.id))
     const byBeginning = CONCEPTS.filter((concept) => concept.id.startsWith('abstract-') || concept.id.startsWith('open-factory-') || (concept.id.startsWith('net-') && concept.kind !== 'zone') || concept.id.startsWith('programs-') || (ofDataPlatforms.has(concept.id) && !concept.plain && concept.kind !== 'zone')).map((concept) => concept.id)
-    const made = [...byBeginning, 'gauge', 'metric', 'counter', 'rate', 'threshold'].map((id) => `${id}: 1`)
+    const made = [...byBeginning, 'gauge', 'metric', 'counter', 'rate', 'threshold', 'jira', 'linear'].map((id) => `${id}: 1`)
     expect([...linesApart].sort()).toEqual([...made, 'ephemeral-agent: 2', 'preview-environment: 2', 'service-twin: 1'].sort())
   })
 

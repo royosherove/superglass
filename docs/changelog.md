@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Jira and Linear show a drawing of ours that recalls their logo, in every icon set: three stepped corners
+  for Jira, a disc with a striped half for Linear. Your saved drawings are not changed: a drawing saved
+  before opens with the new pictures. The pictures are our own drawings, not the makers' logo files; to use
+  a logo you have the right to: Insert, From a file.
 - Superglass tells you more about what it leaves out. When you write a factory folder, it counts the shapes
   whose state or account id the folder has no place for. When you open a DOT, hand-drawn or Gliffy file, the
   message counts the shapes that carried details it did not read. And when you change a shape into another

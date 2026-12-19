@@ -1467,6 +1467,7 @@ tiles/inference-endpoint
 tiles/ingestion-job
 tiles/integration-tests
 tiles/jenkins
+tiles/jira
 tiles/join
 tiles/kill-switch
 tiles/kiro-acp
@@ -1478,6 +1479,7 @@ tiles/kiro-mobile
 tiles/kiro-power
 tiles/kiro-vscode
 tiles/kiro-web
+tiles/linear
 tiles/lint
 tiles/listener
 tiles/llm-gateway

@@ -60,4 +60,8 @@ passes code review and waits in the merge queue. An artifact is what ships. Sour
 - **Merge queue** (`merge-queue`): Finished changes waiting their turn to land, each tested on top of those ahead.
   - Outline: pipe. Ends as passed or failed when a diagram runs. Also found by: train.
 
+Jira, Linear and the other product names and logos belong to their owners. The shapes in this pack are Superglass's own drawings, not the makers' logo files;
+the pictures of Jira and Linear recall the logo so that you can tell the product. Superglass is not affiliated with the makers or endorsed by them. To use a
+logo that you have the right to use: Insert, From a file.
+
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

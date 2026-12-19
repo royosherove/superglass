@@ -125,6 +125,6 @@ open that port to a network. Superglass sends no telemetry. It does ask npm whic
 
 [MIT](LICENSE). The AWS Architecture Icons in `src/art/official/aws/` belong to AWS and are not under MIT: see
 the [notice](src/art/official/aws/NOTICE.md) there. Third-party work keeps its own license terms:
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Product names are trademarks of their owners, used to label
-what a diagram shows. Apart from AWS's icons, the pictures of named products are our own drawings, not logos.
-Superglass is not endorsed by any of them.
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Product names and logos belong to their owners; Superglass is
+not affiliated with or endorsed by them. Other product pictures are our own drawings, not the makers' logo
+files; some recall a logo so you can tell the product. To use a logo you have the right to: Insert, From a file.
