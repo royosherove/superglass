@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { RIM_SIDES } from './gridRim'
 
 /**
  * The grid, drawn by a fragment shader on a single quad: lines stay one pixel wide and crisp at any zoom, fade out
@@ -8,6 +9,9 @@ import * as THREE from 'three'
  * Lines sit on multiples of the grid step in world space, with a stronger line every fifth step. Zoomed far out,
  * when single steps are too fine to draw, the fifth-step lines become the fine grid and every twenty-fifth
  * becomes the strong one, so there is always a grid to judge distances by.
+ *
+ * In the 3D view the grid ends at the box of its sheet (`uRect`) and, where that sheet has an outline of its own, at
+ * its rim (`uSides`, ./gridRim.ts).
  *
  * As dots the same grid is a round dot where two of those lines would cross and nothing between them: a dot
  * keeps its size on the screen as a line keeps its width, and fades with the lines it stands for.
@@ -32,6 +36,8 @@ const fragmentShader = /* glsl */ `
   uniform vec4 uRect;
   uniform float uConfine;
   uniform float uOpacity;
+  uniform vec3 uSides[${RIM_SIDES}];
+  uniform int uSideCount;
   varying vec2 vPlane;
 
   // Half the width of a dot, in pixels of the screen.
@@ -60,6 +66,21 @@ const fragmentShader = /* glsl */ `
     return vec2(mix(line, disc(coord), uDots), smoothstep(5.0, 12.0, cell));
   }
 
+  // How far inside the rim of its sheet this pixel lies, in pixels of the screen: the least over the sides of the rim.
+  float withinRim() {
+    vec2 fromMiddle = vPlane - (uRect.xy + uRect.zw) * 0.5;
+    vec2 right = dFdx(vPlane);
+    vec2 down = dFdy(vPlane);
+    float least = 1e6;
+    for (int i = 0; i < ${RIM_SIDES}; i++) {
+      if (i >= uSideCount) break;
+      vec2 outward = uSides[i].xy;
+      float pixel = max(abs(dot(outward, right)) + abs(dot(outward, down)), 1e-6);
+      least = min(least, (uSides[i].z - dot(outward, fromMiddle)) / pixel);
+    }
+    return least;
+  }
+
   void main() {
     vec2 fine = marks(uStep);
     vec2 fifth = marks(uStep * 5.0);
@@ -74,6 +95,7 @@ const fragmentShader = /* glsl */ `
     vec2 low = (vPlane - uRect.xy) / pixel;
     vec2 high = (uRect.zw - vPlane) / pixel;
     float inside = clamp(min(min(low.x, low.y), min(high.x, high.y)) + 0.5, 0.0, 1.0);
+    if (uSideCount > 0) inside = min(inside, clamp(withinRim() + 0.5, 0.0, 1.0));
     alpha *= mix(1.0, inside, uConfine) * uOpacity;
 
     if (alpha < 0.003) discard;
@@ -94,6 +116,10 @@ export interface GridUniforms {
   /** 0 = endless, 1 = only inside `uRect`. */
   uConfine: THREE.IUniform<number>
   uOpacity: THREE.IUniform<number>
+  /** The sides of the rim of a sheet with an outline of its own (./gridRim.ts, `rimSides`), three numbers each. */
+  uSides: THREE.IUniform<Float32Array>
+  /** How many sides `uSides` says: none for a grid that ends at its box. */
+  uSideCount: THREE.IUniform<number>
 }
 
 /** Constructor parameters for one grid `ShaderMaterial`, with its own set of uniforms. */
@@ -107,6 +133,8 @@ export function gridShader(): THREE.ShaderMaterialParameters {
     uRect: { value: new THREE.Vector4(-1, -1, 1, 1) },
     uConfine: { value: 0 },
     uOpacity: { value: 1 },
+    uSides: { value: new Float32Array(RIM_SIDES * 3) },
+    uSideCount: { value: 0 },
   }
   return { uniforms: { ...uniforms }, vertexShader, fragmentShader }
 }

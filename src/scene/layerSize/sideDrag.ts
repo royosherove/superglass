@@ -14,13 +14,14 @@ import { sideIsBeyond } from './sideBeyond'
 import { sideGives } from './sideGive'
 import { sideAxis } from './sides'
 import type { Side } from './sides'
-import { boxToWrite, holdSide, sheetAtShapes, sideDragged } from './sideStop'
+import { boxToWrite, holdSideOf, sideDragged } from './sideStop'
 import { lockedSheetSays, sheetBeyondSays } from './sizeRefusals'
 
 /**
  * A drag of a side of the sheet of the layer in hand, in the 3D view, sizes that sheet: the side follows the
  * pointer across the plane in steps of the grid and the layer keeps the box of its sheet (model/layerSheet.ts).
- * The side stops where the shapes of the layer are, with the margin of a kept sheet around them (./sideStop.ts), and
+ * The side stops where the shapes of the layer are, with the margin of a kept sheet around them, and on a sheet with
+ * an outline of its own where a shape would pass the rim (./sideStop.ts), and
  * gives a little there (./sideGive.ts); it goes no further out than a file can say. The first drag of a sheet
  * that was worked out from its shapes writes the whole box.
  *
@@ -48,7 +49,7 @@ export function beginSideDrag(e: ThreeEvent<PointerEvent>, layerId: ID, side: Si
     return false
   }
   const drawn = docOnStage(useDoc.getState().doc)
-  const hold = holdSide(layerSheet(drawn, layerId), side, sheetAtShapes(drawn, layerId), drawn.settings.gridSize)
+  const hold = holdSideOf(drawn, layerId, layerSheet(drawn, layerId), side)
   const before = sheetBoxKept(layer)
   const axis = sideAxis(side)
   const at = { x: e.point.x, y: e.point.y, z: e.point.z }

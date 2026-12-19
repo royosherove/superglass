@@ -38,7 +38,7 @@ export const NOT_ANSWERED = 'The packs of this workspace could not be read: the 
 export const serverSays = (pack: Pick<Pack, 'faults' | 'left'>): string[] => (pack.faults.length > 0 ? pack.faults.slice(0, 1) : pack.left)
 
 /** The line that ends in the button "My shapes…", while a pack is listed. */
-export const PLACE_FROM = 'Place their icons from'
+export const PLACE_FROM = 'Place their pictures from'
 
 /** The heading over the icon sets that a person added, and what the row of one that is switched off says. */
 export const YOUR_SETS = 'Your icon sets'
@@ -48,7 +48,7 @@ export const SWITCHED_OFF = 'switched off'
 export const ADD_MORE = 'Add more'
 export const INSTALL_FROM = 'Packs from a folder on GitHub:'
 export const INSTALL_FROM_ADDRESS = 'Install from an address…'
-export const ADD_A_PACK = 'A pack of icons: copy a folder of SVG pictures into the folder of your packs, then'
+export const ADD_A_PACK = 'A folder of pictures: copy it into the folder of your packs, then'
 export const ADD_A_SET = 'An icon set: ask the agent “make me a set of icons like ...”, or'
 export const ADD_FROM_FILE = 'Add from a file…'
 

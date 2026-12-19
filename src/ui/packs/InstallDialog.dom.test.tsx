@@ -178,10 +178,10 @@ describe('the dialog “Install packs from GitHub”', () => {
     await looked(planOf(FOUR, ['One folder is no pack: “notes”.']))
     expect(dialog()!.querySelector('.pack-install__from')?.textContent).toBe('From github.com/octo/shapes@main, folder sets:')
     expect(rows()).toEqual([
-      '“New pack” | 3 icons, 2 shapes | One picture is left: it is no SVG.',
-      '“Old pack” | 3 icons, 2 shapes | Replaces the pack “old” in packs/. That one is moved to packs/.removed.',
-      'Pack “Here pack” | 3 icons, 2 shapes | Installed already: nothing would change.',
-      `Pack “C4” | 3 icons, 2 shapes | ${OWN}`,
+      '“New pack” | 3 pictures, 2 shapes | One picture is left: it is no SVG.',
+      '“Old pack” | 3 pictures, 2 shapes | Replaces the pack “old” in packs/. That one is moved to packs/.removed.',
+      'Pack “Here pack” | 3 pictures, 2 shapes | Installed already: nothing would change.',
+      `Pack “C4” | 3 pictures, 2 shapes | ${OWN}`,
     ])
     expect(ticks().map((tick) => [tick.closest('label')?.textContent, tick.checked])).toEqual([['“New pack”', true], ['“Old pack”', false]])
     expect([...dialog()!.querySelectorAll('.pack-install__says')].map((one) => one.textContent)).toEqual(['One folder is no pack: “notes”.'])

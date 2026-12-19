@@ -1,10 +1,11 @@
 import { footprintUnion, LEAST_SHEET, rectUnion, sheetAround, snap } from '../../model/geometry'
 import type { Rect2 } from '../../model/geometry'
+import { keepSheetBox, sheetShapeOf } from '../../model/layerSheet'
 import type { SheetBox } from '../../model/layerSheet'
 import { rectSheetBox, sheetPlaces } from '../../model/sheetPlace'
-import type { ArchDocument, ID } from '../../model/types'
+import type { ArchDocument, ID, Layer } from '../../model/types'
 import { EXTENT, WORLD } from '../../model/validate'
-import { across, outward, sideAxis } from './sides'
+import { across, outward, sideAxis, SIDES } from './sides'
 import type { Side } from './sides'
 
 /**
@@ -13,6 +14,9 @@ import type { Side } from './sides'
  * and the side stops there, so the box that is written is the sheet that is drawn. It goes no further out than a
  * file can say. Every number that is written is whole. Pure functions of the drawing: the stop is found once, at
  * the press, and each move of the pointer is reckoned from it.
+ *
+ * A sheet with an outline of its own lies in its box, and its shapes must lie inside the outline: a side of such a
+ * sheet stops where the outline in the box, the other three sides as they stand, still holds them (`holdSideOf`).
  */
 
 /** The part of a drawing that says where its sheets lie. */
@@ -91,6 +95,41 @@ export function holdSide(drawn: Rect2, side: Side, atShapes: Rect2 | null, gridS
   // As wide as a file can say, with its middle no further out than a file can say.
   const far = out > 0 ? Math.min(opposite + EXTENT, 2 * WORLD - opposite) : Math.max(opposite - EXTENT, -2 * WORLD - opposite)
   return out * (far - stop) < 0 ? null : { side, pressed: drawn[side], from, stop, far }
+}
+
+/** True where the model draws the sheet of a layer that keeps that box as the box itself: the outline of the sheet holds every shape of the layer there. */
+function drawnAsKept(doc: Drawn, layer: Layer, rect: Rect2): boolean {
+  const kept = { ...layer }
+  keepSheetBox(kept, rectSheetBox(rect))
+  const sheet = sheetPlaces({ layers: [kept], nodes: doc.nodes, settings: doc.settings }, true).layers.get(layer.id)
+  return !!sheet && SIDES.every((side) => sheet[side] === rect[side])
+}
+
+/**
+ * Takes a side of the sheet of a layer in hand, as a press finds it; `drawn` is that sheet as it is drawn. A
+ * square sheet has the stop of its box (`holdSide`). A sheet with an outline of its own that bears shapes stops
+ * at the nearest to its middle that the side comes while the model still draws the box that would be written:
+ * nearer than that a shape would pass the rim. Null as for `holdSide`.
+ */
+export function holdSideOf(doc: Drawn, layerId: ID, drawn: Rect2, side: Side): SideHold | null {
+  const atShapes = sheetAtShapes(doc, layerId)
+  const layer = doc.layers.find((l) => l.id === layerId)
+  if (!layer || !atShapes || sheetShapeOf(layer) === 'square') return holdSide(drawn, side, atShapes, doc.settings.gridSize)
+  // The sheet as it is drawn holds its shapes inside its outline: the hold counts from that box, not from the least one.
+  const hold = holdSide(drawn, side, null, doc.settings.gridSize)
+  if (!hold) return null
+  const fits = (at: number) => drawnAsKept(doc, layer, { ...hold.from, [side]: at })
+  // The box at the press holds the shapes, and a box that is pulled in holds them until one passes the rim, then
+  // no more: the stop is the last whole number, from the press inward, at which it does.
+  let stop = hold.from[side]
+  let short = hold.from[across(side)] + outward(side)
+  if (!fits(stop)) return { ...hold, stop }
+  while (Math.abs(stop - short) > 1) {
+    const between = Math.round((stop + short) / 2)
+    if (fits(between)) stop = between
+    else short = between
+  }
+  return { ...hold, stop }
 }
 
 /** A held side as the pointer has it. */

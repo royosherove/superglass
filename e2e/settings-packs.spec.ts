@@ -284,7 +284,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     test('with a pack in the workspace: the server is asked when the tab shows, not as Settings opens; the pack is a row; “Copy” puts the folder’s whole path on the clipboard; “My shapes…” opens that dialog', async ({ page, context }) => {
       await context.grantPermissions(['clipboard-read', 'clipboard-write'])
       await openPacksOf(page, query, { packs: [HELLO] })
-      expect(await rowsOf(list(page).getByRole('list', { name: 'Your packs', exact: true }))).toEqual(['Hello pack 3 icons hello/'])
+      expect(await rowsOf(list(page).getByRole('list', { name: 'Your packs', exact: true }))).toEqual(['Hello pack 3 pictures hello/'])
 
       // Tab: the list, the fold, then the button that copies the folder.
       for (let stop = 0; stop < 3; stop++) await page.keyboard.press('Tab')
@@ -351,7 +351,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       answerNow()
       await expect(look).toHaveText('Look again')
       await expect(look).not.toHaveAttribute('aria-disabled')
-      expect(await rowsOf(list(page).getByRole('list', { name: 'Your packs', exact: true }))).toEqual(['Hello pack 3 icons hello/'])
+      expect(await rowsOf(list(page).getByRole('list', { name: 'Your packs', exact: true }))).toEqual(['Hello pack 3 pictures hello/'])
       await expect(list(page).getByRole('button', { name: 'My shapes…', exact: true })).toBeVisible()
       await expect(look).toBeFocused()
       expect(asked).toEqual(['/api/packs', '/api/packs', '/api/packs'])
@@ -443,10 +443,10 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       expect(installs.sent).toEqual([{ address: 'octo/shapes/sets@main' }])
 
       expect(await planRows(page)).toEqual([
-        '“New pack” | 3 icons',
-        '“Old pack” | 3 icons | Replaces the pack “old” in packs/. That one is moved to packs/.removed.',
-        'Pack “Here pack” | 3 icons | Installed already: nothing would change.',
-        `Pack “C4 model” | 3 icons | ${OWN_C4}`,
+        '“New pack” | 3 pictures',
+        '“Old pack” | 3 pictures | Replaces the pack “old” in packs/. That one is moved to packs/.removed.',
+        'Pack “Here pack” | 3 pictures | Installed already: nothing would change.',
+        `Pack “C4 model” | 3 pictures | ${OWN_C4}`,
       ])
       expect(await ticks(page).evaluateAll((all) => all.map((tick) => [tick.closest('label')?.textContent, (tick as HTMLInputElement).checked]))).toEqual([['“New pack”', true], ['“Old pack”', false]])
       await page.keyboard.press('Tab')

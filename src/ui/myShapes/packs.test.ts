@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { EXTENSION_LIMITS } from '../../extend/format'
 import { ICONS_A_REQUEST } from '../../extend/packs/client'
 import type { Pack } from '../../extend/packs/client'
-import { iconCount, NO_TILES, noPackYet, ownSentenceShown, packBrings, packNameOf, packsAreReadFrom, packSays, packTitle, readWaiting, tilesSay, withMoreIcons } from './packs'
+import { pictureCount, NO_TILES, noPackYet, ownSentenceShown, packBrings, packNameOf, packsAreReadFrom, packSays, packTitle, readWaiting, tilesSay, withMoreIcons } from './packs'
 import type { IconRoads } from './packs'
 
 const pack = (over: Partial<Pack> = {}): Pack => ({ id: 'hello', name: 'Hello pack', byHand: true, icons: [], shapes: [], mark: 'm1', left: [], faults: [], ...over })
@@ -228,14 +228,14 @@ describe('what a pack is called in the list', () => {
     })
   })
 
-  it('how many icons it has, in words', () => {
-    expect([iconCount(0), iconCount(1), iconCount(2000)]).toEqual(['0 icons', '1 icon', '2,000 icons'])
+  it('how many pictures it has, in words', () => {
+    expect([pictureCount(0), pictureCount(1), pictureCount(2000)]).toEqual(['0 pictures', '1 picture', '2,000 pictures'])
   })
 })
 
 describe('what a pack\'s row says after its name', () => {
-  it('how many icons it brings', () => {
-    expect([packBrings(pack()), packBrings(pack({ icons: ['router', 'queue'] }))]).toEqual(['0 icons', '2 icons'])
+  it('how many pictures it brings', () => {
+    expect([packBrings(pack()), packBrings(pack({ icons: ['router', 'queue'] }))]).toEqual(['0 pictures', '2 pictures'])
   })
 
   it.each([
@@ -260,24 +260,24 @@ describe('what a pack\'s row says after its name', () => {
     expect(packBrings(pack({ left: [left, 'A second sentence.'] }))).toBe(says)
   })
 
-  it('how many shapes it brings, beside its icons and alone', () => {
-    expect(packBrings(pack({ icons: ['crate', 'lighthouse', 'router'], shapes: ['router', 'crate'] }))).toBe('3 icons, 2 shapes')
+  it('how many shapes it brings, beside its pictures and alone', () => {
+    expect(packBrings(pack({ icons: ['crate', 'lighthouse', 'router'], shapes: ['router', 'crate'] }))).toBe('3 pictures, 2 shapes')
     expect(packBrings(pack({ shapes: ['router'], left: ['"shapes/odd.json" was left: it is not JSON.'] }))).toBe('1 shape')
     expect(packBrings(pack({ shapes: Array.from({ length: 2000 }, (_, index) => `shape-${index}`) }))).toBe('2,000 shapes')
   })
 
-  it('how many icons it brings where it brings some, whatever was left of it', () => {
-    expect(packBrings(pack({ icons: ['router'], left: ['1 link was passed over: a pack brings its own files.'] }))).toBe('1 icon')
+  it('how many pictures it brings where it brings some, whatever was left of it', () => {
+    expect(packBrings(pack({ icons: ['router'], left: ['1 link was passed over: a pack brings its own files.'] }))).toBe('1 picture')
   })
 })
 
 describe('what an open pack says of itself, a sentence each', () => {
-  it('nothing where it brings icons and nothing of it was left', () => {
+  it('nothing where it brings pictures and nothing of it was left', () => {
     expect(packSays(pack({ icons: ['router'] }))).toEqual([])
   })
 
-  it('that it has no icons, where the server says no reason', () => {
-    expect(packSays(pack())).toEqual(['This pack has no icons.'])
+  it('that it has no pictures to place, where the server says no reason', () => {
+    expect(packSays(pack())).toEqual(['This pack has no pictures to place.'])
   })
 
   it('what the server left of it, whole, in place of that and under its icons', () => {
@@ -315,7 +315,7 @@ describe('what the list says of packs', () => {
   })
 
   it('where a pack is copied to, while there is none', () => {
-    expect(noPackYet('/home/me/superglass-diagrams/packs')).toBe('No pack of icons here yet. Copy a folder of SVG pictures into /home/me/superglass-diagrams/packs and open this list again: its icons stand here.')
+    expect(noPackYet('/home/me/superglass-diagrams/packs')).toBe('No pack here yet. Copy a folder of SVG pictures into /home/me/superglass-diagrams/packs and open this list again: its pictures stand here.')
   })
 
   it('where packs are read from, while there are some', () => {

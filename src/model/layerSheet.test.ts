@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createLayer } from './defaults'
-import { keepSheet, keepSheetBox, keepSheetShape, OUTLINE_ONLY, SHEET_BOX_NAMES, SHEET_SHAPES, sheetBoxKept, sheetKept, sheetMark, sheetShapeOf } from './layerSheet'
+import { keepSheet, keepSheetBox, keepSheetShape, layerCopied, OUTLINE_ONLY, SHEET_BOX_NAMES, SHEET_SHAPES, sheetBoxKept, sheetKept, sheetMark, sheetShapeOf } from './layerSheet'
 
 describe('what a layer keeps of its sheet', () => {
   // What is said of a sheet (by a file, an operation, another layer), what a layer keeps of it, and its mark.
@@ -94,5 +94,23 @@ describe('the outline that a layer keeps of its sheet', () => {
     expect(layer).toMatchObject({ solid: 0.6, sheetShape: 'hexagon', sheetWidth: 300 })
     keepSheet(layer, { outlineOnly: true })
     expect(layer.sheetShape).toBe('hexagon')
+  })
+})
+
+describe('the copy of a layer that another diagram gains', () => {
+  it('has its name, its colour, the look and the outline of its sheet, under a new id, shown and unlocked', () => {
+    const layer = { ...createLayer('Mid', 1, 'mid'), visible: false, locked: true, solid: 0.6, sheetShape: 'circle' }
+    expect(layerCopied(layer, 'copy')).toEqual({ id: 'copy', name: 'Mid', color: layer.color, visible: true, locked: false, solid: 0.6, sheetShape: 'circle' })
+  })
+
+  it('keeps no box of its sheet: the sheet of the copy is worked out from what went with it', () => {
+    const layer = createLayer('Mid', 1, 'mid')
+    keepSheetBox(layer, { x: 1, z: 2, width: 300, depth: 200 })
+    expect(layerCopied(layer, 'copy')).toEqual({ id: 'copy', name: 'Mid', color: layer.color, visible: true, locked: false })
+  })
+
+  it('keeps a word of the outline that this build does not know, and writes none for the square', () => {
+    expect(layerCopied({ ...createLayer('Mid', 1, 'mid'), sheetShape: 'star' }, 'copy').sheetShape).toBe('star')
+    expect('sheetShape' in layerCopied({ ...createLayer('Mid', 1, 'mid'), sheetShape: 'square' }, 'copy')).toBe(false)
   })
 })

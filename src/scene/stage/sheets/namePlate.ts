@@ -1,5 +1,7 @@
+import { outlineExit } from '../../../geometry/outline'
 import { rectUnion } from '../../../model/geometry'
 import type { Rect2 } from '../../../model/geometry'
+import type { Vec2 } from '../../../model/types'
 import { TAB, tabGrowth } from './tabSlide'
 
 /**
@@ -19,6 +21,12 @@ import { TAB, tabGrowth } from './tabSlide'
  * corner (`LEAVE`), where all of it is left of every sheet of the stack and on no shape. Half way to the next side
  * it glides along the rim to the next corner (`GLIDE`). Each of these is a matter of the angle alone, so a slow
  * hand sees a slow move and a still hand a still name.
+ *
+ * On a sheet whose outline turns at every place where a name hangs (a rounded sheet, a circle: sheetBox.ts,
+ * `nameRim`) the plate hangs from the rim, not from the box around it: its place is where the line from the middle of the sheet through its place on the box leaves the rim,
+ * and it hangs under that place by as much as the rim falls, on the screen, over the stretch of the name and of
+ * the button at its end (`rimFall`). So its head touches the rim, or lies a little under it where the button
+ * needs the room, and none of it is over the sheet, from every side.
  *
  * The names of layers whose sheets lie on one plane (a stack with no space between its layers) would hang on each
  * other: they stand as a column (`nameColumns`), each plate under the one before, down the line of its letters.
@@ -63,6 +71,8 @@ export interface SheetName {
   rect: Rect2
   y: number
   width: number
+  /** The rim of that sheet where its name hangs from one (sheetBox.ts, `nameRim`). */
+  rim?: readonly Vec2[] | null
 }
 
 /** Where a name hangs among the names of its plane. All in the units of a plate before it grows. */
@@ -75,27 +85,30 @@ export interface NameColumn {
   down: number
   /** How far under the first plate the last one hangs. */
   tall: number
+  /** The rim that the plate hangs from: that of its own sheet, for a name alone on its plane whose sheet has such a rim. */
+  rim?: readonly Vec2[]
 }
 
 /**
  * Where each name hangs among the names of its plane: `names` in the order of the layers, the lowest first. A
  * name alone on its plane hangs from its own sheet. The names of one plane stand as a column at one corner, that
  * of the box around their sheets: the name of the top layer first, each further one a plate's height and a gap
- * under the one before, so that no plate meets another and the column is no wider than its widest name.
+ * under the one before, so that no plate meets another and the column is no wider than its widest name. A column
+ * hangs from the box around its sheets, whatever their outlines.
  */
 export function nameColumns(names: readonly SheetName[]): NameColumn[] {
-  const planes = new Map<number, { rect: Rect2; widest: number; names: number }>()
-  for (const { rect, y, width } of names) {
+  const planes = new Map<number, { rect: Rect2; widest: number; names: number; rim?: readonly Vec2[] }>()
+  for (const { rect, y, width, rim } of names) {
     const plane = planes.get(y)
-    planes.set(y, plane ? { rect: rectUnion(plane.rect, rect), widest: Math.max(plane.widest, width), names: plane.names + 1 } : { rect, widest: width, names: 1 })
+    planes.set(y, plane ? { rect: rectUnion(plane.rect, rect), widest: Math.max(plane.widest, width), names: plane.names + 1 } : { rect, widest: width, names: 1, ...(rim ? { rim } : {}) })
   }
   const pitch = TAB.height + TAB.gap
   const laid = new Map<number, number>()
   return names.map(({ y }) => {
-    const { rect, widest, names: inColumn } = planes.get(y)!
+    const { rect, widest, names: inColumn, rim } = planes.get(y)!
     const below = laid.get(y) ?? 0
     laid.set(y, below + 1)
-    return { rect, widest, down: (inColumn - 1 - below) * pitch, tall: (inColumn - 1) * pitch }
+    return { rect, widest, down: (inColumn - 1 - below) * pitch, tall: (inColumn - 1) * pitch, ...(rim ? { rim } : {}) }
   })
 }
 
@@ -113,6 +126,13 @@ const QUARTER = 90
 const LEAVE = 15
 /** A plate goes on to the next corner over this many degrees of the camera's turn, from half way to the next side on. */
 const GLIDE = 10
+
+/**
+ * How far past the end of a plate that hangs from a rim the rim is kept clear, in the units of a plate before it
+ * grows: the room of the button that stands at the end of the plate (tabButtons.ts), so that it lies on the
+ * sheet as little as the plate does.
+ */
+const PAST_PLATE = TAB.height * 1.25
 
 const RADIANS = Math.PI / 180
 const part = (value: number): number => Math.min(Math.max(value, 0), 1)
@@ -135,13 +155,49 @@ function rimOf(rect: Rect2): { x: number; z: number; alongX: number; alongZ: num
   ]
 }
 
+/** Where the line from the middle of a sheet through a place on the edge of its box leaves the rim of the sheet. */
+function onRim(rect: Rect2, rim: readonly Vec2[], at: Vec2): Vec2 {
+  const x = (rect.minX + rect.maxX) / 2
+  const z = (rect.minZ + rect.maxZ) / 2
+  const exit = outlineExit(
+    rim.map((corner) => ({ x: corner.x - x, z: corner.z - z })),
+    at.x - x,
+    at.z - z,
+  )
+  return { x: x + exit.x, z: z + exit.z }
+}
+
+/**
+ * How far a rim falls on the screen under a place of it, over the stretch of a name that reaches from `from` to
+ * `to` along the camera's right, counted from that place: the lowest that any part of the rim over that stretch
+ * lies under the place, and nothing where none does.
+ */
+function rimFall(rim: readonly Vec2[], head: Vec2, axes: ScreenAxes, from: number, to: number): number {
+  const along = (corner: Vec2) => (corner.x - head.x) * axes.right.x + (corner.z - head.z) * axes.right.z
+  const under = (corner: Vec2) => -((corner.x - head.x) * axes.up.x + (corner.z - head.z) * axes.up.z)
+  let fall = 0
+  rim.forEach((corner, i) => {
+    const next = rim[(i + 1) % rim.length]
+    const [a, b] = [along(corner), along(next)]
+    const [first, last] = [Math.max(from, Math.min(a, b)), Math.min(to, Math.max(a, b))]
+    if (first > last) return
+    // The side between the two corners, where it enters the stretch and where it leaves it.
+    for (const at of [first, last]) {
+      const part = a === b ? 0 : (at - a) / (b - a)
+      fall = Math.max(fall, under(corner) + (under(next) - under(corner)) * part, a === b ? under(next) : 0)
+    }
+  })
+  return fall
+}
+
 /**
  * The plate of a name on the sheet `rect` for a camera with these screen axes. `wide` is how wide the name is
  * before it grows, `widest` how wide the widest name of its column is (`nameColumns`: its own where it hangs
  * alone). `pixelsAt` says how many screen pixels a world unit covers at a place on the rim: the plate grows until
- * its letters are readable there.
+ * its letters are readable there. `rim`: the rim that the plate hangs from (`NameColumn.rim`);
+ * left out for a plate that hangs from the box of its sheet.
  */
-export function namePlate(axes: ScreenAxes, rect: Rect2, wide: number, pixelsAt: (place: RimPlace) => number, widest = wide): NamePlate {
+export function namePlate(axes: ScreenAxes, rect: Rect2, wide: number, pixelsAt: (place: RimPlace) => number, widest = wide, rim?: readonly Vec2[]): NamePlate {
   const quarters = turnRound(axes.right) / QUARTER
   const side = Math.floor(quarters)
   const past = (quarters - side) * QUARTER
@@ -150,8 +206,9 @@ export function namePlate(axes: ScreenAxes, rect: Rect2, wide: number, pixelsAt:
   const next = glided === 1
   const edge = rimOf(rect)[(side + (next ? 1 : 0)) % 4]
   const gone = next ? 0 : glided
+  const onBox = { x: edge.x + edge.alongX * edge.length * gone, z: edge.z + edge.alongZ * edge.length * gone }
   const place: RimPlace = {
-    head: { x: edge.x + edge.alongX * edge.length * gone, z: edge.z + edge.alongZ * edge.length * gone },
+    head: rim ? onRim(rect, rim, onBox) : onBox,
     along: { x: edge.alongX, z: edge.alongZ },
     left: edge.length * (1 - gone),
   }
@@ -164,7 +221,7 @@ export function namePlate(axes: ScreenAxes, rect: Rect2, wide: number, pixelsAt:
   const beyond = Math.max(wide, widest) * growth * (1 - moved)
   // Looked down on, an edge falls by as much of its run as the sine of how steeply the camera looks down.
   const lookingDown = Math.max(0, axes.right.z * axes.up.x - axes.right.x * axes.up.z)
-  const drop = lookingDown * Math.max(0, Math.min(beyond * Math.tan(slant * RADIANS), place.left * Math.sin(slant * RADIANS)))
+  const drop = rim ? rimFall(rim, place.head, axes, -back, beyond + PAST_PLATE * growth) : lookingDown * Math.max(0, Math.min(beyond * Math.tan(slant * RADIANS), place.left * Math.sin(slant * RADIANS)))
   return { ...place, right: axes.right, up: axes.up, growth, back, beyond, drop }
 }
 

@@ -340,7 +340,7 @@ export function LayerSheet({ layerId, rect, shape, elevation, name, tint, backgr
             {...stripes}
           />
           {/* The sides of the sheet in hand take the pointer: a drag of one sizes the sheet. */}
-          {active && !gone && <SheetSides layerId={layerId} rect={rect} color={look.border} lineWidth={look.borderWidth} renderOrder={order + SIDE_ORDER} />}
+          {active && !gone && <SheetSides layerId={layerId} rect={rect} rim={rim} color={look.border} lineWidth={look.borderWidth} renderOrder={order + SIDE_ORDER} />}
           {/* The second rim of a field, there for as long as the field's look is: it runs after the first as a ripple follows a wave. */}
           {lit && (
             <Line ref={echo} name="sheet-echo" points={outline} color={look.border} lineWidth={look.borderWidth} transparent depthWrite={false} raycast={noRaycast} renderOrder={order + 3} {...stripes} />

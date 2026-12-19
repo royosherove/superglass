@@ -1,4 +1,4 @@
-import type { Layer } from './types'
+import type { ID, Layer } from './types'
 
 /**
  * What a layer keeps of its sheet in the 3D view, and how that is said. A layer keeps a number (`Layer.solid`,
@@ -7,9 +7,11 @@ import type { Layer } from './types'
  * an operation, the outline and the diff a script reads, and the Layers pane keep it and say it by these lines.
  *
  * Apart from how its sheet looks, a layer may keep the box of its sheet (`SheetBox`): where the sheet lies and
- * how large it is. A copy of a layer in another diagram takes the look (`sheetKept`) and not the box.
+ * how large it is.
  *
  * And a layer may keep the outline of its sheet (`SheetShape`) as one word: no word is the square.
+ *
+ * A copy of a layer in another diagram (`layerCopied`) takes the look and the outline, and not the box.
  */
 
 /** What a layer keeps of its sheet: nothing (the see-through sheet), a number, or that it is outline only. Never both. */
@@ -88,6 +90,17 @@ export function sheetShapeOf(layer: Pick<Layer, 'sheetShape'>): SheetShape {
 export function keepSheetShape(layer: Layer, shape: string | undefined): void {
   if (shape === undefined || shape === SHEET_SHAPES[0]) delete layer.sheetShape
   else layer.sheetShape = shape
+}
+
+/**
+ * The copy of a layer that another diagram gains, under that id: its name and its colour, shown and unlocked, with
+ * the look and the outline of its sheet. Not the box that the layer keeps of its sheet: the sheet of the copy is
+ * worked out from what went with it.
+ */
+export function layerCopied(layer: Layer, id: ID): Layer {
+  const copy: Layer = { id, name: layer.name, visible: true, locked: false, color: layer.color, ...sheetKept(layer) }
+  keepSheetShape(copy, layer.sheetShape)
+  return copy
 }
 
 /**

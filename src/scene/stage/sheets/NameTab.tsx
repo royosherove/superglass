@@ -257,7 +257,7 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
     // While its layer is dragged by it the name hangs where it hung before the drag, and so goes up and down the page with the pointer (nameInHand.ts).
     const held = nameDragged() === layerId ? hung.current : null
     const hangs = held?.column ?? column
-    const { head, along, left, right, up, growth, back, beyond, drop } = namePlate(axes, hangs.rect, width, pixelsWhere, hangs.widest)
+    const { head, along, left, right, up, growth, back, beyond, drop } = namePlate(axes, hangs.rect, width, pixelsWhere, hangs.widest, hangs.rim)
     tab.current.scale.setScalar(growth)
     // The lower edge of the last plate of the column runs beside the edge of the sheet, down the screen from it:
     // the plates of a column slide along the edge as one, and keep clear of each other so.

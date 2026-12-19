@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Packs: the pictures that a pack brings are called pictures in My shapes, in the Packs tab of Settings,
+  in the dialog that installs packs and on the card of a new pack: "3 pictures, 2 shapes" where they said
+  "3 icons, 2 shapes". The word icon is kept for icon sets. Typing "icons" in the list of commands still
+  finds My shapes, and the folder of a pack that holds its pictures is still named `icons`.
+- A 3D model file (GLB) shows the sheet of each layer in its shape: a rounded, circle, diamond or hexagon
+  sheet is exported with that outline, a square sheet as a flat box.
+- A layer sheet that has a shape now acts by that shape. Its grid ends at its edge, a solid sheet hides only
+  what is under it, and you can drag any point of its edge to size it. The name of a round or rounded sheet
+  hangs at its edge. A layer that goes into another diagram keeps the shape of its sheet.
 - `superglass pack check` now opens each picture of a pack. It says `Left out:` of a picture that has
   nothing the app draws, with why, and `To look at:` of one that the app redraws if it can: open the pack
   in My shapes to see that one. It also says when a shape's name, hint or label is longer than the app

@@ -55,7 +55,7 @@ export function customCommands(): CommandDef[] {
       group: 'Insert',
       keywords: 'pack packs icons import custom own kept saved reuse again library favourites drawing figure picture logo lego place',
       run: () => useUI.getState().openDialog('myShapes'),
-      meta: { hint: 'Your own shapes, the ones you kept, and the packs of icons in your workspace' },
+      meta: { hint: 'Your own shapes, the ones you kept, and the pictures of your packs' },
     },
     {
       id: 'insert.keepShape',

@@ -9,7 +9,7 @@ const alone = (over: Partial<Pack> = {}) => cardOf([pack(over)], [pack(over)])
 
 describe('the words of the card for one new pack', () => {
   it('are the heading, the name in quotation marks after the word Pack, what the pack brings as My shapes says it, what a press does, and the folder that the press shows', () => {
-    expect(alone()).toEqual({ heading: 'New pack installed', names: 'Pack “Hello pack”', brings: '3 icons, 2 shapes', press: 'Show in My shapes', folder: 'hello' })
+    expect(alone()).toEqual({ heading: 'New pack installed', names: 'Pack “Hello pack”', brings: '3 pictures, 2 shapes', press: 'Show in My shapes', folder: 'hello' })
   })
 
   it('promise the pack and no tiles where it brings shapes and no icon', () => {

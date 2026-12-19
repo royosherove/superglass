@@ -16,7 +16,7 @@ import { nameOnStage } from '../scene/nodes/labelLayout'
 import { wordsComingSince } from '../scene/nodes/wordsComing'
 import { boxCorners, loopsBox } from '../scene/stage/bounds'
 import { nameTabsOnStage } from '../scene/stage/sheets/nameTabs'
-import { layerSheet } from '../scene/stage/sheets/sheetBox'
+import { layerSheet, nameRim } from '../scene/stage/sheets/sheetBox'
 import { nameColumns, namePlate, plateCorners } from '../scene/stage/sheets/namePlate'
 import { roughTabWidth, tabLabel } from '../scene/stage/sheets/tabSlide'
 import { stillOnStage, useDoc } from '../store/docStore'
@@ -432,13 +432,13 @@ function namePoints(doc: ArchDocument, absent: ReadonlySet<ID>, seenBy: { camera
   // The names of sheets on one plane stand as a column at one corner (`nameColumns`).
   const named = doc.layers
     .filter((layer) => layer.visible && !absent.has(layer.id))
-    .map((layer) => ({ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)) }))
-  nameColumns(named).forEach(({ rect, widest, down }, index) => {
+    .map((layer) => ({ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)), rim: nameRim(doc, layer.id) }))
+  nameColumns(named).forEach(({ rect, widest, down, rim }, index) => {
     const { y, width } = named[index]
     // Where the camera will stand on its turn is the clip's to say: there a name is as large as at the middle of its sheet.
     const middle = pixelsAt(camera, stage, (rect.minX + rect.maxX) / 2, y, (rect.minZ + rect.maxZ) / 2)
     for (const axes of stands) {
-      const plate = namePlate(axes, rect, width, ({ head }) => (turning ? middle : pixelsAt(camera, stage, head.x, y, head.z)), widest)
+      const plate = namePlate(axes, rect, width, ({ head }) => (turning ? middle : pixelsAt(camera, stage, head.x, y, head.z)), widest, rim)
       for (const corner of plateCorners(plate, y, width, down)) points.push(new THREE.Vector3(corner.x, corner.y, corner.z))
     }
   })

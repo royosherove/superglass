@@ -8,7 +8,7 @@ import type { ArchDocument } from '../../model/types'
 import { EXTENT, WORLD } from '../../model/validate'
 import { SIDES } from './sides'
 import type { Side } from './sides'
-import { boxToWrite, holdSide, sheetAtShapes, sideDragged } from './sideStop'
+import { boxToWrite, holdSide, holdSideOf, sheetAtShapes, sideDragged } from './sideStop'
 
 /** A drawing with two shapes on its ground layer and an upper layer with none. */
 function drawing(gridSize = 20): ArchDocument {
@@ -167,5 +167,56 @@ describe('the numbers that a drag of a side writes', () => {
     expect(holdSide(drawn(doc, 'l_ground'), 'maxX', sheetAtShapes(doc, 'l_ground'), 20)).toBeNull()
     // Across the other way the same sheet cannot be said either: no side of it is held.
     expect(holdSide(drawn(doc, 'l_ground'), 'maxZ', sheetAtShapes(doc, 'l_ground'), 20)).toBeNull()
+  })
+})
+
+describe('the stop of a side of a sheet with an outline of its own', () => {
+  /** The drawing with a round ground sheet. */
+  function round(): ArchDocument {
+    const doc = drawing()
+    doc.layers[0].sheetShape = 'circle'
+    return doc
+  }
+
+  /** The sheet of the ground layer as the model draws it once the layer keeps that box. */
+  function keeping(doc: ArchDocument, rect: Rect2): Rect2 {
+    const kept = structuredClone(doc)
+    keepSheetBox(kept.layers[0], { x: (rect.minX + rect.maxX) / 2, z: (rect.minZ + rect.maxZ) / 2, width: rect.maxX - rect.minX, depth: rect.maxZ - rect.minZ })
+    return drawn(kept, 'l_ground')
+  }
+
+  it.each(SIDES)('is the nearest that the side comes while the outline in the box still holds the shapes (%s)', (side) => {
+    const doc = round()
+    const hold = holdSideOf(doc, 'l_ground', drawn(doc, 'l_ground'), side)!
+    const out = side === 'maxX' || side === 'maxZ' ? 1 : -1
+    // At the stop the sheet that is written is the sheet that is drawn; one unit nearer the model draws a larger one.
+    const atStop = { ...hold.from, [side]: hold.stop }
+    expect(keeping(doc, atStop)).toEqual(atStop)
+    const nearer = { ...hold.from, [side]: hold.stop - out }
+    expect(keeping(doc, nearer)).not.toEqual(nearer)
+    expect(out * (hold.from[side] - hold.stop)).toBeGreaterThanOrEqual(0)
+  })
+
+  it('lets a pull far inward bring the side to that stop and no nearer', () => {
+    const doc = round()
+    const hold = holdSideOf(doc, 'l_ground', drawn(doc, 'l_ground'), 'maxX')!
+    const { rect } = sideDragged(hold, FAR_IN, 20)
+    expect(rect.maxX - hold.stop).toBeGreaterThanOrEqual(0)
+    expect(rect.maxX - hold.stop).toBeLessThanOrEqual(1)
+    expect(keeping(doc, rect)).toEqual(rect)
+  })
+
+  it('comes nearer to the shapes on a sheet that a hand made deeper than on the least sheet around them', () => {
+    const doc = round()
+    const least = drawn(doc, 'l_ground')
+    const deeper = keeping(doc, { ...least, minZ: least.minZ - 2000, maxZ: least.maxZ + 2000 })
+    const kept = structuredClone(doc)
+    keepSheetBox(kept.layers[0], { x: (deeper.minX + deeper.maxX) / 2, z: (deeper.minZ + deeper.maxZ) / 2, width: deeper.maxX - deeper.minX, depth: deeper.maxZ - deeper.minZ })
+    expect(holdSideOf(kept, 'l_ground', deeper, 'maxX')!.stop).toBeLessThan(holdSideOf(doc, 'l_ground', least, 'maxX')!.stop)
+  })
+
+  it.each(SIDES)('is the stop of the box for a square sheet, as it was (%s)', (side) => {
+    const doc = drawing()
+    expect(holdSideOf(doc, 'l_ground', drawn(doc, 'l_ground'), side)).toEqual(held(doc, 'l_ground', side))
   })
 })

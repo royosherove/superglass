@@ -11,6 +11,7 @@ import { marksWritten } from './flat/symbols'
 import { modelMesh, solidMesh } from './glbModel'
 import { modelsInHand } from './modelsInHand'
 import type { ModelsInHand } from './modelsInHand'
+import { paneCutBy } from './sheetGlass'
 import type { Artwork } from '../art'
 import { nodeFootprint } from '../geometry/outline'
 import { exactRoutes } from '../geometry/routing'
@@ -24,8 +25,10 @@ import { KINDS } from '../model/defaults'
 import { openDiagramName } from '../model/diagrams'
 import { nodeRotationY } from '../model/geometry'
 import { layerElevation, visibleEdges } from '../model/layers'
+import { sheetShapeOf } from '../model/layerSheet'
 import { nodeStandingHeight } from '../model/nodeStanding'
 import { labelWords } from '../model/noteDocPlain'
+import { sheetOutline } from '../model/sheetPlace'
 import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument, EdgeItem, ID, Layer, NodeItem } from '../model/types'
 import { CELL_PIXELS, paintMark, PLATE_SHARE } from '../scene/cornerMarks/markPaint'
@@ -1123,14 +1126,19 @@ function buildEdge(kit: Kit, edge: EdgeItem, route: RoutedEdge, sheets: readonly
   return group.children.length > 0 ? group : null
 }
 
-/** A layer's sheet: a thin pane of tinted glass under the layer's plane, with the layer's name on a tab at its north-west corner. */
+/**
+ * A layer's sheet: a thin pane of tinted glass under the layer's plane, with the layer's name on a tab at its
+ * north-west corner. A layer that says an outline of its sheet has the pane cut by it, as the stage draws it; the
+ * name hangs at the corner of the box of the sheet either way.
+ */
 function buildSheet(kit: Kit, layer: Layer, withName: boolean, ofOneSize: boolean): THREE.Object3D[] {
   const rect = ofOneSize ? stackSheet(kit.doc) : layerSheet(kit.doc, layer.id)
   const width = rect.maxX - rect.minX
   const depth = rect.maxZ - rect.minZ
   const out: THREE.Object3D[] = []
 
-  const geometry = scaled(new THREE.BoxGeometry(width, SHEET_THICKNESS, depth))
+  const rim = sheetOutline(sheetShapeOf(layer), { minX: -width / 2, maxX: width / 2, minZ: -depth / 2, maxZ: depth / 2 })
+  const geometry = scaled(rim ? paneCutBy(rim, SHEET_THICKNESS) : new THREE.BoxGeometry(width, SHEET_THICKNESS, depth))
   kit.owned.push(geometry)
   const sheet = new THREE.Mesh(geometry, kit.solid(layer.color, SHEET_OPACITY))
   sheet.name = `${layer.name} sheet`

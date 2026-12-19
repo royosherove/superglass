@@ -5,7 +5,7 @@ import type { Rect2 } from './geometry'
 import { newId } from './ids'
 import { insideShape } from './insideEnds'
 import { layLayers } from './layerList'
-import { sheetKept } from './layerSheet'
+import { layerCopied } from './layerSheet'
 import { nameByWords } from './nameByWords'
 import { placesMoved } from './shapeDiffers'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, SubDiagram, Vec2 } from './types'
@@ -326,7 +326,7 @@ function carryOut(content: Pick<DiagramContent, 'layers' | 'groundLayerId' | 'no
   const layers = layersInside(content, plan.makes ? undefined : inner, going)
   const layerOf = new Map<ID, ID>()
   for (const [from, to] of layers.same) layerOf.set(from, to.id)
-  const added: Layer[] = layers.added.map((layer, i) => ({ id: newIds.layers[i], name: layer.name, visible: true, locked: false, color: layer.color, ...sheetKept(layer) }))
+  const added = layers.added.map((layer, i) => layerCopied(layer, newIds.layers[i]))
   layers.added.forEach((layer, i) => layerOf.set(layer.id, added[i].id))
   // The ground layer of a new G: the copy of C's when that is among them, else the lowest (the wrap's rule 2).
   if (plan.makes) inner.groundLayerId = layerOf.get(content.groundLayerId) ?? added[0].id

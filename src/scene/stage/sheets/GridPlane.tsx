@@ -3,12 +3,13 @@ import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { Rect2 } from '../../../model/geometry'
 import { gridStyleOf } from '../../../model/gridLook'
-import type { Color, ID } from '../../../model/types'
+import type { Color, ID, Vec2 } from '../../../model/types'
 import { useUI } from '../../../store/uiStore'
 import { presenceOpacity } from '../../layerDive'
 import { stageView } from '../viewState'
 import { gridShader, gridUniforms } from './gridMaterial'
 import type { GridUniforms } from './gridMaterial'
+import { RIM_SIDES, rimSides } from './gridRim'
 import { noRaycast } from './noRaycast'
 import { gridColors } from './palette'
 
@@ -22,6 +23,8 @@ export interface GridPlaneProps {
   layerId: ID
   /** The grid's extent in the 3D view: the sheet of its layer, or the box of every sheet that shows where it lies on the ground. */
   rect: Rect2
+  /** The rim of that sheet where it has an outline of its own (sheetBox.ts, `layerRim`): the grid ends there. */
+  rim?: readonly Vec2[] | null
   /** Grid step in world units. */
   step: number
   background: Color
@@ -51,7 +54,7 @@ export interface GridPlaneProps {
  * A grid of the stage: confined to `rect` in the 3D view, endless in the 2D view, and something in between while
  * the view is switching. It fades to a ghost with its layer when the camera dives through it.
  */
-export function GridPlane({ layerId, rect, step, background, gridColor, gridStyle, sheet, elevation, floor, hasSheet, ground = false }: GridPlaneProps) {
+export function GridPlane({ layerId, rect, rim = null, step, background, gridColor, gridStyle, sheet, elevation, floor, hasSheet, ground = false }: GridPlaneProps) {
   const mesh = useRef<THREE.Mesh>(null)
   const material = useRef<THREE.ShaderMaterial>(null)
   const shader = useMemo(() => gridShader(), [])
@@ -79,7 +82,10 @@ export function GridPlane({ layerId, rect, step, background, gridColor, gridStyl
     u.uDots.value = dots ? 1 : 0
     u.uStep.value = Math.max(step, 1)
     u.uRect.value.set(rect.minX, rect.minZ, rect.maxX, rect.maxZ)
-  }, [layLook, dots, step, rect])
+    const sides = rimSides(rim, rect).slice(0, RIM_SIDES * 3)
+    u.uSides.value.set(sides)
+    u.uSideCount.value = sides.length / 3
+  }, [layLook, dots, step, rect, rim])
 
   useFrame(() => {
     const plane = mesh.current

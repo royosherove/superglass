@@ -6,7 +6,7 @@ import type { Rect2 } from './geometry'
 import { followNewIds } from './decisionsFollow'
 import { newId } from './ids'
 import { addLayerAt, layLayers } from './layerList'
-import { sheetKept } from './layerSheet'
+import { layerCopied } from './layerSheet'
 import { boundByHolder } from './phases'
 import { placesMoved } from './shapeDiffers'
 import { eachListedRef } from './stepFields'
@@ -263,7 +263,7 @@ export function planUnwrap(doc: ArchDocument, content: DiagramContent, shapeId: 
       layerOf.set(layer.id, shape.layerId)
       crowdedLayers.add(layer.id)
     } else {
-      const added: Layer = { id: make('l'), name: layer.name, visible: true, locked: false, color: layer.color, ...sheetKept(layer) }
+      const added = layerCopied(layer, make('l'))
       layersAdded.push({ layer: added, at: at++ })
       layerOf.set(layer.id, added.id)
     }

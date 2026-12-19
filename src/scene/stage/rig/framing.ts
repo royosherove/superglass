@@ -13,7 +13,7 @@ import { clamp, frameCorners, partFrame, scaleForDistance, targetAtScale, viewBa
 import type { Framing, Placement, StagePart, Viewport } from '../math'
 import { nameTabsOnStage } from '../sheets/nameTabs'
 import { nameColumns, namePlate, NAMES_BACK_OFF, plateCorners } from '../sheets/namePlate'
-import { layerSheet } from '../sheets/sheetBox'
+import { layerSheet, nameRim } from '../sheets/sheetBox'
 import { roughTabWidth, tabLabel } from '../sheets/tabSlide'
 import { shownSet } from './dive'
 import { largestScale, scaleOnGround } from './keep'
@@ -110,7 +110,7 @@ function namePlates(doc: ArchDocument, view: Placement, viewport: Viewport, tanH
   const point = new THREE.Vector3()
   const plates: THREE.Vector3[][] = []
   // The names of sheets on one plane stand as a column at one corner (sheets/namePlate.ts, `nameColumns`).
-  const shown = doc.layers.filter((layer) => layer.visible).map((layer) => ({ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)) }))
+  const shown = doc.layers.filter((layer) => layer.visible).map((layer) => ({ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)), rim: nameRim(doc, layer.id) }))
   nameColumns(shown).forEach((column, index) => {
     const { y, width } = shown[index]
     // A place behind the lens is not in the picture, and so no name is drawn there.
@@ -125,6 +125,7 @@ function namePlates(doc: ArchDocument, view: Placement, viewport: Viewport, tanH
         return at?.pixels ?? 1
       },
       column.widest,
+      column.rim,
     )
     if (inSight) plates.push(plateCorners(plate, y, width, column.down).map((corner) => new THREE.Vector3(corner.x, corner.y, corner.z)))
   })

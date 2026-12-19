@@ -210,25 +210,25 @@ describe('your packs', () => {
     expect(folderLine()).toEqual(['~/diagrams/packs', 'Copy this folder’s path'])
     await act(async () => packs().querySelector<HTMLButtonElement>('.k-copyline button')!.click())
     expect(copied).toEqual([FOLDER])
-    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 icons, 2 shapes hello/'])
+    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 pictures, 2 shapes hello/'])
     expect(says()).toEqual([])
   })
 
   it('a pack that is not read says so in its row, with the server’s sentence whole under it', async () => {
     await shownWith(listOf([HELLO, BROKEN]))
-    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 icons, 2 shapes hello/', `Broken not read: Its small file is not JSON broken/ ${NOT_JSON}`])
+    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 pictures, 2 shapes hello/', `Broken not read: Its small file is not JSON broken/ ${NOT_JSON}`])
   })
 
   it('say “None yet.” where the workspace has none, and offer “My shapes…” only while a pack is listed: it opens that dialog', async () => {
     await shownWith(listOf([]))
     expect(says()).toEqual(['None yet.'])
-    expect(steps()).toEqual(['Packs from a folder on GitHub: | Install from an address…', 'A pack of icons: copy a folder of SVG pictures into the folder of your packs, then | Look again', 'An icon set: ask the agent “make me a set of icons like ...”, or | Add from a file…', MAKE_YOUR_OWN])
+    expect(steps()).toEqual(['Packs from a folder on GitHub: | Install from an address…', 'A folder of pictures: copy it into the folder of your packs, then | Look again', 'An icon set: ask the agent “make me a set of icons like ...”, or | Add from a file…', MAKE_YOUR_OWN])
 
     answer = answers(listOf([HELLO]))
     press(button('Look again'))
     await answered()
     expect(says()).toEqual([])
-    expect(steps()[0]).toBe('Place their icons from | My shapes…')
+    expect(steps()[0]).toBe('Place their pictures from | My shapes…')
     press(button('My shapes…'))
     expect(useUI.getState().dialog).toBe('myShapes')
   })
@@ -268,7 +268,7 @@ describe('your packs', () => {
     press(button('Look again'))
     await answered()
     expect(says()).toEqual([])
-    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 icons, 2 shapes hello/'])
+    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 pictures, 2 shapes hello/'])
   })
 })
 
@@ -336,7 +336,7 @@ describe('add more', () => {
     await act(async () => answerNow())
     await answered()
     expect(button('Look again').getAttribute('aria-disabled')).toBeNull()
-    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 icons, 2 shapes hello/'])
+    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 pictures, 2 shapes hello/'])
   })
 
   it('“Install from an address…” opens the dialog “Install packs from GitHub” over Settings with the keyboard in its one field, asks the server nothing, and “Not now” hands the keyboard back to the button', async () => {

@@ -221,6 +221,15 @@ describe('shapes that go together', () => {
     readsBack(next)
   })
 
+  it('give the layer that the diagram gains the outline of the sheet they stood on', () => {
+    const doc = yard()
+    doc.layers.push({ ...createLayer('Upper', 1, 'up'), sheetShape: 'diamond' })
+    doc.nodes.b.layerId = 'up'
+    const { next, ids } = moved(doc, ['a', 'b'], 't')
+    expect(inside(next, 't').layers[1]).toEqual({ id: ids.layers[0], name: 'Upper', visible: true, locked: false, color: doc.layers[1].color, sheetShape: 'diamond' })
+    readsBack(next)
+  })
+
   it('stand on the layer named as their own, and the diagram gains a copy of a layer it has none for, above its own', () => {
     const doc = yard()
     doc.layers.push({ ...createLayer('Upper', 1, 'up'), outlineOnly: true })
