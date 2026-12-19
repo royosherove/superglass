@@ -63,8 +63,8 @@ plain box.
 
 A PlantUML file opens when it holds a component, deployment, use case, class, object or entity relationship
 diagram. The file does not say where its shapes stand, so Superglass lays them out. Groups become zones. A
-class or an entity becomes one box, with its fields and methods as lines under its name. Notes, colours and text
-styles are left out.
+class or an entity becomes one box, with its fields and methods as lines under its name, also when the file
+declares it more than once. Notes, colours and text styles are left out.
 
 If the file holds several diagrams, the first one that begins with `@startuml` opens. A `.puml` or `.plantuml`
 file with no `@startuml` line is read as one diagram. A `.pu` or `.iuml` file opens only when it begins with

@@ -22,7 +22,7 @@ import { layerSheet } from '../scene/stage/sheets/sheetBox'
 import { useLoopsAlone } from '../sim/loopsPlay'
 import { wouldPlayAlone } from '../sim/playsAlone'
 import { basicIsAway } from '../sim/runtime'
-import { endPlayingAlone, flowEngine, playAlone, prerollFlow, restoreFlow, snapshotFlow, useSim, waveFilmedByClip, waveUnderWay } from '../sim/simStore'
+import { clipFilmsWave, clipSendsWave, endPlayingAlone, flowEngine, playAlone, prerollFlow, restoreFlow, snapshotFlow, useSim, waveFilmedByClip, waveUnderWay } from '../sim/simStore'
 import { buildTopology } from '../sim/topology'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -1181,12 +1181,21 @@ export function takesWave(run: boolean, restore: Array<() => void>): boolean {
 
 /**
  * Sends the wave of a clip again from its start once it has ended, by itself or at its bound: the clip shows
- * dots for as long as it lasts. Only while Basic is away: in Basic the dots are of its own run, which a clip
- * that began in AI factory leaves as it is. Asked before each frame of a clip that films a wave. (Exported for
- * its tests.)
+ * dots for as long as it lasts. Only while the wave is the clip's to send (`clipSendsWave`): in Basic the dots
+ * are of its own run, which a clip that began in AI factory leaves as it is; a run on the stage has the stage;
+ * and where no shape sends any more nothing is started in the place of the wave. Asked before each frame of a
+ * clip that films a wave. (Exported for its tests.)
  */
 export function waveAgain(): void {
-  if (basicIsAway() && !useLoopsAlone.getState().flows) playAlone()
+  if (!useLoopsAlone.getState().flows && clipSendsWave()) playAlone()
+}
+
+/**
+ * True where a clip that films a wave ends before the frame `index`: a person has ended what it films, and the
+ * clip keeps the frames it has, of which there is one at the least. (Exported for its tests.)
+ */
+export function endsShort(filmsWave: boolean, index: number): boolean {
+  return filmsWave && index > 0 && !clipFilmsWave()
 }
 
 /**
@@ -2156,6 +2165,11 @@ async function record(
           began = telling.began()
         }
         if (began && holdsStill && index > 0 && !useRun.getState().playing) {
+          toldOut = true
+          break
+        }
+        // A person paused what the clip films, or took it back to the start: the clip ends with the frame before.
+        if (endsShort(filmsWave, index)) {
           toldOut = true
           break
         }

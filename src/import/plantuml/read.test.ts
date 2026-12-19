@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LAID_SIZES } from '../laid/sizes'
+import { LAID_SIZES, LETTERS_ACROSS } from '../laid/sizes'
 import { SHAPE_WORDS } from './kinds'
 import { PLANTUML_LIMITS } from './limits'
 import { diagramOf, drawnOf, fileOf, leftOutOfFile, refusalOf, walked } from './testing/text'
@@ -274,9 +274,10 @@ describe('a PlantUML file of components, as a drawing with no places', () => {
   it('keeps the first 20 lines of the members of a box and the first 200 signs of a member, and counts a class that lost any of them once', () => {
     const members = (count: number): string[] => Array.from({ length: count }, (_, at) => `m${at}`)
     const pair = String.fromCodePoint(0x1f600)
-    const file = diagramOf('class Full {', ...members(20), '--', '', "' said", '}', 'class Over {', ...members(25), '}', 'class Wide {', 'w'.repeat(200), '}', 'class Wider {', 'w'.repeat(201), `${'v'.repeat(199)}${pair}`, '}', 'class Broken {', ...members(19), 'a\\nb\\nc', '}')
+    const wide = 'word '.repeat(40).replace(/ $/, 's')
+    const file = diagramOf('class Full {', ...members(20), '--', '', "' said", '}', 'class Over {', ...members(25), '}', 'class Wide {', wide, '}', 'class Wider {', `${wide}w`, `${wide.slice(0, 199)}${pair}`, '}', 'class Broken {', ...members(19), 'a\\nb\\nc', '}')
     const twenty = members(20).join('\n')
-    expect(labels(file)).toEqual([`Full\n${twenty}`, `Over\n${twenty}`, `Wide\n${'w'.repeat(200)}`, `Wider\n${'w'.repeat(200)}\n${'v'.repeat(199)}`, `Broken\n${members(19).join('\n')}\na`])
+    expect(labels(file)).toEqual([`Full\n${twenty}`, `Over\n${twenty}`, `Wide\n${wide}`, `Wider\n${wide}\n${wide.slice(0, 199)}`, `Broken\n${members(19).join('\n')}\na`])
     expect(leftOutOfFile(file)).toEqual({ members: 3 })
   })
 
@@ -293,6 +294,55 @@ describe('a PlantUML file of components, as a drawing with no places', () => {
   it('gives the lines of a body to the shape that a link made of the name before', () => {
     const file = diagramOf('Order --> Line', 'class Order {', '+id', '}')
     expect(labels(file)).toEqual(['Order\n+id', 'Line'])
+  })
+
+  it('keeps the fields and methods of a class that is declared again with no body or with an empty one', () => {
+    const file = diagramOf('class Order {', '+id', '+total()', '}', 'class Order', 'entity Line {', '*sku', '}', 'entity Line <<row>> #red', 'interface Paid {', 'pay()', '}', 'interface Paid {', '}')
+    expect(labels(file)).toEqual(['Order\n+id\n+total()', 'Line\n*sku', 'Paid\npay()'])
+    expect(leftOutOfFile(file)).toEqual({ styles: 1 })
+  })
+
+  it('wears the name of the last declaration over the lines of an earlier body', () => {
+    expect(labels(diagramOf('class o {', '+id', '}', 'class "Order of a day" as o'))).toEqual(['Order of a day\n+id'])
+  })
+
+  it('joins two bodies of one class in the order of the file under the bounds of one box, and counts a class that is cut short once', () => {
+    const members = (letter: string, count: number): string[] => Array.from({ length: count }, (_, at) => `${letter}${at}`)
+    const joined = diagramOf('class Order {', ...members('m', 15), '}', 'component Between', 'class Order {', ...members('n', 10), '}')
+    expect(labels(joined)).toEqual([['Order', ...members('m', 15), ...members('n', 5)].join('\n'), 'Between'])
+    expect(leftOutOfFile(joined)).toEqual({ members: 1 })
+    const whole = diagramOf('class Order {', '+id', '}', 'class Order {', '+total()', '}')
+    expect(labels(whole)).toEqual(['Order\n+id\n+total()'])
+    expect(leftOutOfFile(whole)).toEqual({})
+    expect(leftOutOfFile(diagramOf('class Order {', ...members('m', 25), '}', 'class Order {', ...members('n', 25), '}'))).toEqual({ members: 1 })
+  })
+
+  it('counts the label of a shape that is declared again once against the most of all labels', () => {
+    const body = ['class Order {', ...Array.from({ length: 20 }, (_, at) => `${at} ${'word '.repeat(39)}`), '}']
+    const often = diagramOf(...Array.from({ length: 480 }, () => body).flat(), 'component After')
+    expect(labels(often).map((label) => label.split('\n').length)).toEqual([21, 1])
+    expect(leftOutOfFile(often)).toEqual({ members: 1 })
+    const long = `component Wide [${'word '.repeat(1_999)}]`
+    const again = diagramOf(...Array.from({ length: 150 }, () => long))
+    expect(labels(again)).toEqual(['word '.repeat(1_999).trim()])
+    expect(leftOutOfFile(again)).toEqual({})
+  })
+
+  it('counts a member that is cleaned to nothing and counted as nothing else as not read', () => {
+    const controls = String.fromCodePoint(0x1b, 0x07, 0x9b)
+    const file = diagramOf('class Order {', controls, '+id', `${controls} ${controls}`, '}')
+    expect(labels(file)).toEqual(['Order\n+id'])
+    expect(leftOutOfFile(file)).toEqual({ notRead: 2 })
+    expect(leftOutOfFile(diagramOf('class Order {', '<b></b>', '[[http://127.0.0.1:9/a]]', '}'))).toEqual({ styles: 1, links: 1 })
+  })
+
+  it('cuts a word of a member that one line of the widest box cannot hold at that line, three dots at its end, and counts the class as cut short', () => {
+    const fits = 'w'.repeat(LETTERS_ACROSS)
+    const cut = `${'w'.repeat(LETTERS_ACROSS - 3)}...`
+    const pair = String.fromCodePoint(0x1f600)
+    const file = diagramOf('class Fits {', fits, `+id: ${fits} kept`, '}', 'class Long {', `${fits}w`, `+id: ${'w'.repeat(190)} kept`, `${'w'.repeat(LETTERS_ACROSS - 4)}${pair}www`, '}')
+    expect(labels(file)).toEqual([`Fits\n${fits}\n+id: ${fits} kept`, `Long\n${cut}\n+id: ${cut} kept\n${'w'.repeat(LETTERS_ACROSS - 4)}...`])
+    expect(leftOutOfFile(file)).toEqual({ members: 1 })
   })
 
   it('counts a note and reads none of its lines; a link to a note is part of it', () => {

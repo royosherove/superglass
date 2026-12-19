@@ -27,7 +27,7 @@ export const LAID_SIZES = {
 } as const
 
 /** As many letters as one line of the widest shape holds: a longer line counts as the lines it wraps to. */
-const LETTERS_ACROSS = Math.floor((LAID_SIZES.mostWidth - LAID_SIZES.besideLine) / LAID_SIZES.letter)
+export const LETTERS_ACROSS = Math.floor((LAID_SIZES.mostWidth - LAID_SIZES.besideLine) / LAID_SIZES.letter)
 
 const steps = (value: number): number => Math.ceil(value / LAID_SIZES.step) * LAID_SIZES.step
 

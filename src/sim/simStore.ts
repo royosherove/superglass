@@ -15,6 +15,7 @@ import { sourcesNamed } from './flowNamed'
 import type { SourcesNamed } from './flowNamed'
 import { layHandle } from './handle'
 import { playRefused, useLoopsAlone, whyNoLoopTravels } from './loopsPlay'
+import { flowsWouldPlay } from './playsAlone'
 import type { NoLoopTravels } from './loopsPlay'
 import { showAll, showExactly } from './shownAlone'
 import {
@@ -503,19 +504,37 @@ export const waveUnderWay = (): boolean => waveCutAt !== null
 /** How many clips film the wave now (../export/video.ts): each sends it again before a frame that finds it ended. */
 let clipsOfWave = 0
 
+/** True once a person has ended what the clip films (`endClipOfWave`), until that clip is made. */
+let clipEnded = false
+
 /** Says that a clip films the wave from here on; what comes back says that this clip is made. */
 export function waveFilmedByClip(): () => void {
   clipsOfWave += 1
   return () => {
     clipsOfWave -= 1
+    if (clipsOfWave === 0) clipEnded = false
   }
+}
+
+/** True while a clip films the wave and no person has ended it. */
+export const clipFilmsWave = (): boolean => clipsOfWave > 0 && !clipEnded
+
+/**
+ * A person pauses what plays, or takes it back to the start, in mid clip: the clip that films the wave ends with
+ * the frame it has, and sends no wave again. True where such a clip was being filmed.
+ */
+export function endClipOfWave(): boolean {
+  if (!clipFilmsWave()) return false
+  clipEnded = true
+  return true
 }
 
 /**
  * True while a clip would send the wave again before its next frame, so that nothing else can pause it: a clip
- * films the wave, the interface is not Basic, and no run has the stage (`playAlone`).
+ * films the wave, the interface is not Basic, no run has the stage (`playAlone`), and a shape still sends along
+ * a connector that carries data.
  */
-export const clipSendsWave = (): boolean => clipsOfWave > 0 && basicIsAway() && useRun.getState().run === null
+export const clipSendsWave = (): boolean => clipFilmsWave() && basicIsAway() && useRun.getState().run === null && flowsWouldPlay()
 
 /** Whether a band of a Sankey plays in the graph: its dots say an amount by how many they are. */
 const bandPlays = (topology: FlowTopology): boolean => [...topology.edges.values()].some((edge) => edge.band)

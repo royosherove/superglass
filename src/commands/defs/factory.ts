@@ -15,7 +15,7 @@ import type { FactoryRun, ID, Scenario, ScenarioChange, ScenarioStart, ScenarioS
 import { FACTORY_LIMITS, LIMITS } from '../../model/validate'
 import { saveRunToFile } from '../../persistence'
 import { useLoopsAlone } from '../../sim/loopsPlay'
-import { endPlayingAlone, playAlone } from '../../sim/simStore'
+import { clipFilmsWave, endClipOfWave, endPlayingAlone, playAlone } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { FACTORY_LENSES, FACTORY_VIEWS, isBuiltInView, useUI } from '../../store/uiStore'
 import type { AnyView, FactoryLens, FactoryView } from '../../store/uiStore'
@@ -26,6 +26,7 @@ import { playFirstOrInStory, playStartsNoRunHere, sayOfPicture, unlessFirstRunOf
 import { PLAY_STARTS_NO_RUN } from '../../ui/factory/picture/words'
 import { isBuiltInScenario, openScenarioPicker, renameScenarioInHand } from '../../ui/factory/shell'
 import { NO_LOAD_TO_PLAY, PLAY_ALL_TITLE } from '../../factory/words/loadTitles'
+import { VIDEO_ENDS_HERE, VIDEO_GOES_ON } from '../../factory/words/midClip'
 import { LESS_MOTION_HOLDS_LOOPS } from '../../factory/words/nothingPlays'
 import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
 import { stopWords } from '../../factory/words/stops'
@@ -1486,6 +1487,17 @@ function shellCommands(): CommandDef[] {
   ]
 }
 
+/** Whether Play is lit: a run plays, or the flows and the loops play alone. */
+const playIsLit = (): boolean => useRun.getState().playing || useLoopsAlone.getState().playing
+
+/**
+ * A person paused what plays, or took it back to the start, while a video films the flows as a wave: the video
+ * ends there with what it has filmed, sends no wave again, and one sentence says so.
+ */
+function endVideoInHand(): void {
+  if (endClipOfWave()) toast(VIDEO_ENDS_HERE)
+}
+
 /**
  * Play or pause, the key Space: what plays is paused, the run and what plays alone alike. Where nothing plays, a
  * drawing marked as a picture with no run on the stage starts none (../../factory/picture.ts), and on every other
@@ -1493,7 +1505,8 @@ function shellCommands(): CommandDef[] {
  * no run is to be made the flows and the loops of the drawing play alone (`playAlone` of ../../sim/simStore.ts):
  * dots along every connector that carries data and arrowheads round every loop that would travel. Where neither
  * would move, a loop that is held says what holds it, a picture says in one sentence why nothing runs, and on
- * every other drawing the run's own Play answers.
+ * every other drawing the run's own Play answers. While a video films the flows as a wave, a pause ends the
+ * video there (`endVideoInHand`), and a press that sets something playing says that the video goes on.
  */
 function playOrPause(): void {
   const run = useRun.getState()
@@ -1506,13 +1519,20 @@ function playOrPause(): void {
     if (held === 'lessMotion') toast(LESS_MOTION_HOLDS_LOOPS)
     else if (held === 'none' && picture) sayOfPicture(PLAY_STARTS_NO_RUN)
     else if (held === 'none') run.play()
+    if (clipFilmsWave() && playIsLit()) toast(VIDEO_GOES_ON)
+    return
   }
+  endVideoInHand()
 }
 
-/** Back to the start, Shift+P. What played alone stops, and no run is made for that: a run is taken back where one is on the stage, or nothing played. */
+/**
+ * Back to the start, Shift+P. What played alone stops, and no run is made for that: a run is taken back where one
+ * is on the stage, or nothing played. A video that films the flows as a wave ends there (`endVideoInHand`).
+ */
 function backToStart(): void {
   const alonePlayed = endPlayingAlone()
   if (!alonePlayed || useRun.getState().run) useRun.getState().restart()
+  endVideoInHand()
 }
 
 /**
@@ -1530,7 +1550,7 @@ function runCommands(): CommandDef[] {
       keywords: 'start stop run simulate simulation animate work playback resume halt story',
       duringSwap: true,
       run: playOrPause,
-      checked: () => useRun.getState().playing || useLoopsAlone.getState().playing,
+      checked: playIsLit,
       // "play" typed whole is this command, the key Space's, as before "Play all the work from the start" came with its shorter title.
       meta: { hint: () => `“${openScenario().name}”`, names: ['Play'] },
     },

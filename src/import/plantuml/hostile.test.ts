@@ -140,7 +140,7 @@ describe('a PlantUML file with a body of very many or very long lines', () => {
   })
 
   it('keeps no more than a million characters of the labels of 450 classes of twenty members of 200 signs, and refuses 1,000 of them as a file that is too large', () => {
-    const member = 'w'.repeat(PLANTUML_LIMITS.memberCharacters)
+    const member = 'word '.repeat(PLANTUML_LIMITS.memberCharacters / 5).replace(/ $/, 's')
     const classes = (count: number): Uint8Array => diagramOf(...Array.from({ length: count }, (_, at) => [`class C${at} {`, ...Array.from({ length: PLANTUML_LIMITS.memberLines }, () => member), '}']).flat())
     const drawn = drawnOf(classes(450))
     const kept = drawn.shapes.reduce((sum, shape) => sum + shape.label.length, 0)

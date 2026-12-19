@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import type { Object3D } from 'three'
 import { letGo, openByKeys, said, TAB, tabs } from './fileKit.ts'
 import { openApp, viewAtRest } from './helpers.ts'
 
@@ -42,6 +43,13 @@ const BOXES = [
   ['Round', ...ROUND.slice(0, 20)].join('\n'),
   'Slip',
 ]
+
+/** Twenty members, each one word with no blank that is far longer than a line of the widest box. */
+const ENTRIES = Array.from({ length: 20 }, (_, at) => `+entry${at}${'OfTheLongestLedgerInTheDepot'.repeat(7)}`)
+const LEDGER = file('class Above', 'class Ledger {', ...ENTRIES, '}', 'class Below', 'Above --> Ledger', 'Ledger --> Below')
+const LEDGER_OPENED = 'Opened “ledger.puml” as a new diagram, laid out by Superglass in its own colours. Left out: the fields and methods of 1 class, cut short. The PlantUML file stays as it is.'
+/** As many signs as the box keeps of such a word, the three dots among them. */
+const WORD_KEPT = 48
 
 const ON_STAGE = { name: 'orders', labels: ['Buyer', 'Checkout', 'Orders', 'Pay', 'Receipt\n+total', 'Shop'], connectors: 3, unsaved: true }
 
@@ -133,3 +141,39 @@ for (const [ui, shell] of [
     expect(errors).toEqual([])
   })
 }
+
+/**
+ * How far the words of a box stand past it on the ground, across and in depth, in whole units of the drawing: 0
+ * where they lie inside. Null until the stage has laid the words out.
+ */
+const wordsPastTheirBox = (page: Page, name: string) =>
+  page.evaluate((name) => {
+    const { bridge, useDoc } = window.__app
+    const nodes = useDoc.getState().doc.nodes as Record<string, { label: string; size: { width: number; depth: number } }>
+    const [id, node] = Object.entries(nodes).find(([, one]) => one.label.startsWith(`${name}\n`))!
+    const box = bridge.root!.scene.getObjectByName(`node:${id}`)!
+    let past: { across: number; deep: number } | null = null
+    box.traverse((object: Object3D) => {
+      const words = object as Object3D & { text?: unknown; textRenderInfo?: { blockBounds: number[]; parameters: { text: string } } | null }
+      if (words.text !== node.label || words.textRenderInfo?.parameters.text !== node.label) return
+      const [left, bottom, right, top] = words.textRenderInfo.blockBounds
+      const corners = [[left, bottom], [right, top]].map(([x, y]) => box.worldToLocal(object.localToWorld(object.position.clone().set(x, y, 0))))
+      const farthest = (axis: 'x' | 'z', room: number): number => Math.max(0, Math.ceil(Math.max(...corners.map((corner) => Math.abs(corner[axis]))) - room / 2))
+      past = { across: farthest('x', node.size.width), deep: farthest('z', node.size.depth) }
+    })
+    return past
+  }, name)
+
+test('a PlantUML class whose members are words with no blank, each far longer than its box is wide, opens with every word cut to one line of the box, and the words lie inside the box', async ({ page }, testInfo) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
+  await viewAtRest(page)
+
+  await letGo(page, [{ name: 'ledger.puml', text: LEDGER }])
+  await expect(said(page, 'full', 'ledger.puml')).toContainText(LEDGER_OPENED, { timeout: 60_000 })
+  const ledger = ['Ledger', ...ENTRIES.map((entry) => `${entry.slice(0, WORD_KEPT - 3)}...`)].join('\n')
+  await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual({ name: 'ledger', labels: ['Above', 'Below', ledger], connectors: 2, unsaved: true })
+  await viewAtRest(page)
+  await expect.poll(() => wordsPastTheirBox(page, 'Ledger'), { timeout: 60_000 }).toEqual({ across: 0, deep: 0 })
+  await page.screenshot({ path: testInfo.outputPath('long-word-2d.png') })
+  expect(errors).toEqual([])
+})
