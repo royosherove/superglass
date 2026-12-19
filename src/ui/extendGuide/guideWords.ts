@@ -1,6 +1,7 @@
 import { kinds } from '../../extend/kinds'
 import type { WayRow } from '../../extend/ways'
 import { NAME } from '../../name.mjs'
+import { COPY_PROMPT } from '../connect/words'
 
 /** The words of the dialog that says what a person can add of their own. Its title is the command's (`./guideCommand`). */
 
@@ -22,5 +23,9 @@ export function whoMakesSays(row: Pick<WayRow, 'whoMakes' | 'ask'>): string {
 
 /** What a row's button is called for someone who hears it: three rows open the same manager. */
 export const doorFor = (door: string, name: string): string => `${door}: ${name}`
+
+/** The quiet button of a row, by the name that the app's other button of a prompt bears, and for someone who hears it. */
+export { COPY_PROMPT }
+export const copyFor = (name: string): string => doorFor(COPY_PROMPT, name)
 
 export const CLOSE = 'Close'

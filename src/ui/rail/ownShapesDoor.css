@@ -1,0 +1,10 @@
+/* The sentence and its button on one line where there is room, the button under the sentence where there is none. */
+.own-shapes-door {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

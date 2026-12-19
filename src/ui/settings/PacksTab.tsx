@@ -11,6 +11,7 @@ import { packsAreMarked } from '../../extend/packs/marked'
 import { workspaceLabel } from '../../extend/workspace'
 import { SHIPPED_PACKS } from '../../model/defaults'
 import { Boundary } from '../Boundary'
+import { EXTEND_GUIDE, EXTEND_GUIDE_TITLE } from '../extendGuide/guideCommand'
 import { useConnect } from '../connect/store'
 import { Button } from '../kit'
 import { CopyLine } from '../kit/CopyLine'
@@ -19,7 +20,7 @@ import { MY_SHAPES } from '../myShapes/kept'
 import { packBrings, packNameOf } from '../myShapes/packs'
 import { openInstall, useInstallOpen } from '../packs/installOpen'
 import { Fold } from './Fold'
-import { ADD_A_PACK, ADD_A_SET, ADD_FROM_FILE, ADD_MORE, COMES_WITH, COPY_FOLDER, folderSays, ICON_SETS, INSTALL_FROM, INSTALL_FROM_ADDRESS, LOOK_AGAIN, LOOKING, NO_SERVER, NONE_YET, NOT_ANSWERED, PLACE_FROM, serverSays, shapesInPacks, shapesSay, SWITCHED_OFF, YOUR_PACKS, YOUR_SETS } from './packsWords'
+import { ADD_A_PACK, ADD_A_SET, ADD_FROM_FILE, ADD_MORE, COMES_WITH, COPY_FOLDER, folderSays, ICON_SETS, INSTALL_FROM, INSTALL_FROM_ADDRESS, LOOK_AGAIN, LOOKING, MAKE_YOUR_OWN, NO_SERVER, NONE_YET, NOT_ANSWERED, PLACE_FROM, serverSays, shapesInPacks, shapesSay, SWITCHED_OFF, YOUR_PACKS, YOUR_SETS } from './packsWords'
 import { PACKS_TAB } from './tabs'
 import { TAB_PACKS } from './words'
 
@@ -250,7 +251,8 @@ function YourSets({ folder }: { folder?: string }) {
 /**
  * How to add more, each way a line that ends in the button that does its last step. The ways of a pack end at
  * the server, so they are left out on a page that has none: `packs` is given only where one is. The first of
- * them opens a dialog over Settings, which takes the address of a folder of packs.
+ * them opens a dialog over Settings, which takes the address of a folder of packs. The last line leads to the
+ * dialog that says how a pack or an icon set is made: it needs no server, and opens in place of Settings.
  */
 function AddMore({ packs }: { packs?: Pick<Looked, 'looking' | 'look'> }) {
   const installs = useInstallOpen((s) => s.open)
@@ -281,6 +283,11 @@ function AddMore({ packs }: { packs?: Pick<Looked, 'looking' | 'look'> }) {
       <Step says={ADD_A_SET}>
         <Button size="sm" onClick={() => runCommand('extend.addFile')}>
           {ADD_FROM_FILE}
+        </Button>
+      </Step>
+      <Step says={MAKE_YOUR_OWN}>
+        <Button size="sm" onClick={() => runCommand(EXTEND_GUIDE)}>
+          {EXTEND_GUIDE_TITLE}
         </Button>
       </Step>
     </Block>

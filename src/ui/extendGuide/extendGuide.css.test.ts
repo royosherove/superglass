@@ -16,6 +16,12 @@ describe('the rows of what a person can add', () => {
     for (const words of ['.xg__about', '.xg__who']) expect(declarations(CSS, words).get('overflow-wrap'), words).toBe('anywhere')
   })
 
+  it('stand a row’s two buttons one above the other at the row’s end, a step of the scale apart', () => {
+    const doors = declarations(CSS, '.xg__doors')
+    expect([doors.get('display'), doors.get('flex-direction'), doors.get('align-items')]).toEqual(['flex', 'column', 'flex-end'])
+    expect(doors.get('gap')).toMatch(/^var\(--sp-[0-9]\)$/)
+  })
+
   it('set every size and colour by a token', () => {
     for (const selector of ['.xg__name', '.xg__about', '.xg__who']) {
       for (const [property, value] of declarations(CSS, selector)) {

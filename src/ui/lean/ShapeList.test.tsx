@@ -21,10 +21,12 @@ import { useUI } from '../../store/uiStore'
 import { PACKS_OFF_THE_BAR } from '../../testing/makerPacks'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { asWhereNoFolderCame, openShapes } from '../chrome/leanStands'
+import { EXTEND_GUIDE } from '../extendGuide/guideCommand'
 import { AWS_SECTION, awsForLibrary, awsListed, searchAws } from '../rail/aws'
 import { BASIC_SHAPES, basicEntries, GENERAL_GROUPS } from '../rail/families'
 import { forgetLastUsed } from '../rail/lastUsed'
 import { RECENT_SECTION } from '../rail/library'
+import { OWN_SHAPES } from '../rail/OwnShapesDoor'
 import { CLOUD_AREA, heardAsDoor, makerAlone, OPENS } from '../rail/packGroups'
 import { forgetRecentConcepts } from '../rail/recent'
 import { OPEN_SETTINGS } from '../settings/commands'
@@ -251,6 +253,22 @@ describe('“Shape…” and the list of shapes it opens', () => {
     expect(strips()).toBe(0)
     expect([rows(), none()]).toEqual([[], `${noShapeFound('zzqx', getCommand(AWS_DOOR)!.title)} ${underFind(shortcutLabel(FIND_A_COMMAND))} ${whereTypingFinds()}`])
     expect(noShapeFound('zzqx', 'AWS services')).toBe('No shape is found by “zzqx”. Try “database”, “queue” or “agent”, or look in “AWS services”.')
+  })
+
+  it('says where no kind fits, in the place of the strip and outside the rows, that a person can add their own shapes, with one button that bears the title of the command that says how; a press closes the list and runs that command; where a kind fits there is no such line', () => {
+    const ran: string[] = []
+    act(() => registerCommands([{ ...getCommand(EXTEND_GUIDE)!, run: () => void ran.push(EXTEND_GUIDE) }]))
+    draw()
+    press(button())
+    const door = () => list()!.querySelector<HTMLElement>('[data-own-shapes-door]')
+    type('agent')
+    expect([rows().length > 0, door()], 'a kind fits').toEqual([true, null])
+    type('zzqx')
+    expect([door()?.firstChild?.textContent, door()?.className, door()?.closest('[role="listbox"]'), door()?.previousElementSibling?.getAttribute('role')]).toEqual([OWN_SHAPES, 'own-shapes-door lean-shapes__own', null, 'listbox'])
+    const buttons = [...list()!.querySelectorAll<HTMLButtonElement>('.lean-shapes__kinds button')]
+    expect(buttons.map((one) => [one.textContent, one.parentElement])).toEqual([[getCommand(EXTEND_GUIDE)!.title, door()]])
+    press(buttons[0]!)
+    expect([ran, list()]).toEqual([[EXTEND_GUIDE], null])
   })
 
   it('says in the tip of “Shape…” and after the sentence of no shape that a typed word is the name of a shape only where a typed letter starts one, with the key that the registry prints for the list of commands, and ends with where typing is made to find a shape: the dialog by its name and its key, and the part by its heading; given the letters to the shortcuts, where letters find a shape and with single-key shortcuts off each says what it said before; in a place where a run is read each says what it says where a drawing is made; and both turn at once while the list is open', () => {

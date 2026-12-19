@@ -16,6 +16,7 @@ import { memoryStorage } from '../../store/testkit'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { useConnect } from '../connect/store'
 import { extendCommands } from '../extend/commands'
+import { EXTEND_GUIDE_TITLE, extendGuideCommands } from '../extendGuide/guideCommand'
 import { useExtendUi } from '../extend/open'
 import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
@@ -93,7 +94,10 @@ async function shownWith(list: unknown): Promise<void> {
   await answered()
 }
 
-const COMMANDS = [...customCommands(), ...extendCommands()]
+const COMMANDS = [...customCommands(), ...extendCommands(), ...extendGuideCommands()]
+
+/** The line of “Add more” that leads to how the app is extended: its button is named as that command. */
+const MAKE_YOUR_OWN = `Make your own: | ${EXTEND_GUIDE_TITLE}`
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', memoryStorage())
@@ -218,7 +222,7 @@ describe('your packs', () => {
   it('say “None yet.” where the workspace has none, and offer “My shapes…” only while a pack is listed: it opens that dialog', async () => {
     await shownWith(listOf([]))
     expect(says()).toEqual(['None yet.'])
-    expect(steps()).toEqual(['Packs from a folder on GitHub: | Install from an address…', 'A pack of icons: copy a folder of SVG pictures into the folder of your packs, then | Look again', 'An icon set: ask the agent “make me a set of icons like ...”, or | Add from a file…'])
+    expect(steps()).toEqual(['Packs from a folder on GitHub: | Install from an address…', 'A pack of icons: copy a folder of SVG pictures into the folder of your packs, then | Look again', 'An icon set: ask the agent “make me a set of icons like ...”, or | Add from a file…', MAKE_YOUR_OWN])
 
     answer = answers(listOf([HELLO]))
     press(button('Look again'))
@@ -243,12 +247,12 @@ describe('your packs', () => {
     expect(listUnder('Your packs')).toBeNull()
   })
 
-  it('with no server behind the page say so, with no folder line, ask nothing, and keep of “Add more” the icon set’s line alone', async () => {
+  it('with no server behind the page say so, with no folder line, ask nothing, and keep of “Add more” the icon set’s line and the line that leads to making your own', async () => {
     press(tab('Icon packs'))
     await answered()
     expect(says()).toEqual(['Packs are read by the app’s server, and this page has none behind it.'])
     expect(folderLine()).toEqual([undefined, undefined])
-    expect(steps()).toEqual(['An icon set: ask the agent “make me a set of icons like ...”, or | Add from a file…'])
+    expect(steps()).toEqual(['An icon set: ask the agent “make me a set of icons like ...”, or | Add from a file…', MAKE_YOUR_OWN])
     expect(asked).toEqual([])
   })
 
@@ -357,6 +361,14 @@ describe('add more', () => {
     press(button('Add from a file…'))
     expect(useUI.getState().dialog).toBe('extensions')
     expect(useExtendUi.getState().pick).toBe(true)
+  })
+
+  it('ends with the line “Make your own”, whose button runs the command that says how the app is extended: that dialog stands in place of Settings', () => {
+    press(tab('Icon packs'))
+    expect(steps().at(-1)).toBe(MAKE_YOUR_OWN)
+    press(button(EXTEND_GUIDE_TITLE))
+    expect(useUI.getState().dialog).toBe('extendGuide')
+    expect(document.querySelector('.k-dialog.settings')).toBeNull()
   })
 })
 

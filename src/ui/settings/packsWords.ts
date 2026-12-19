@@ -52,6 +52,9 @@ export const ADD_A_PACK = 'A pack of icons: copy a folder of SVG pictures into t
 export const ADD_A_SET = 'An icon set: ask the agent “make me a set of icons like ...”, or'
 export const ADD_FROM_FILE = 'Add from a file…'
 
+/** The last line: it ends in the button that opens the dialog which says how a pack or an icon set is made. The words of File, Extensions. */
+export { MAKE_YOUR_OWN } from '../extend/words'
+
 /** The button that asks the server for the packs again, and what it reads while the server is asked. */
 export const LOOK_AGAIN = 'Look again'
 export const LOOKING = 'Looking'

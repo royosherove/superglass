@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Extend Superglass, in Help, has a Copy the prompt button in each row. It copies three lines to paste to
+  your own agent: what to make, the page of the Superglass skill to read first, and where to stop. The
+  agent stops at an offer or at a checked folder: you add or install it yourself.
+- When a search in the Library finds no shape, a line under it says that you can add your own shapes, with
+  a button that opens Extend Superglass. The list of shapes in the simple interface has the same button
+  where a word finds no shape.
+- File, Extensions and Settings, Icon packs each have a new line, "Make your own", with a button that
+  opens Extend Superglass: what you can add of your own and who makes each.
 - `superglass extend` lists at a terminal what you can add of your own: a pack of shapes and icons, an icon
   set, a view, a rule. For each it says who makes it, the command that checks it and where the steps are.
   `superglass extend --page` prints the skill's page with the steps, and `--json` gives the list as data.

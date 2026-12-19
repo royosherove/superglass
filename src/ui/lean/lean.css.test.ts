@@ -289,6 +289,11 @@ describe('the sheet of the simple UI’s two lines', () => {
     expect(selectors.filter((selector) => selector.includes('.lean-shapes__opens'))).toEqual(['.lean-shapes__opens'])
   })
 
+  it('lays the line of shapes of one’s own right under the sentence of a list that finds no kind: the rows are then no taller than their sentence; at the largest text the line is its button alone, so that the sentence keeps its room in a low window', () => {
+    expect([declared('.lean-shapes__rows:has(> .lean-shapes__none)'), declared('.lean-shapes__own')]).toEqual([{ flex: '0 1 auto' }, { flex: 'none', padding: 'var(--sp-2) var(--sp-2) 0' }])
+    expect([declared(":root[data-text-size='150'] .lean-shapes__own > span"), declared('.lean-shapes__own > span')]).toEqual([{ display: 'none' }, {}])
+  })
+
   it('keeps each line of the strip of the list of shapes on one line while a larger text is in force, cut where it has no room: the list is then narrower than its sentences, and a line more would be sliced at the strip’s foot; at the usual text the lines are as they were', () => {
     expect(declared(':root[data-text-size] .lean-shapes__strip > *')).toEqual({ flex: 'none', overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' })
     expect(declared('.lean-shapes__strip > *')).toEqual({})

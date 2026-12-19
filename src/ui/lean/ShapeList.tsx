@@ -26,6 +26,7 @@ import { ArtIcon } from '../rail/ArtIcon'
 import { AwsRowSign } from '../rail/AwsRowSign'
 import { releaseCapture } from '../rail/carry'
 import type { LibraryEntry } from '../rail/library'
+import { OwnShapesDoor } from '../rail/OwnShapesDoor'
 import { CLOUD_AREA, cloudMakerPacks, heardAsDoor, makerAlone, OPENS } from '../rail/packGroups'
 import { recentConcepts } from '../rail/recent'
 import { ShapeIcon } from '../rail/ShapeIcon'
@@ -374,8 +375,8 @@ function List({ close, first }: { close: () => void; first: string }) {
             ))}
             {noneFits && <p className="lean-shapes__none">{noneSays(typed.trim(), door.title ?? '', typing)}</p>}
           </div>
-          {/* Where no kind fits there is no lit kind to say: the sentence has the strip's room too. */}
-          {!noneFits && <Strip id={stripId} row={kinds[at]} />}
+          {/* Where no kind fits there is no lit kind to say: in the strip's place stands the way to shapes of one's own. */}
+          {noneFits ? <OwnShapesDoor leave={close} className="lean-shapes__own" /> : <Strip id={stripId} row={kinds[at]} />}
         </div>
       </div>
     </div>

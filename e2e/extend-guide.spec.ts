@@ -6,7 +6,7 @@ import { openApp } from './helpers.ts'
  * Help, its last row: the dialog that says what a person can add of their own.
  *
  * Opened from Help and from the list of commands, in the full and in the simple interface. Four rows, each with
- * one button that opens where its last step is done; Escape closes and the focus comes back; nothing of the
+ * one button that opens where its last step is done and a quiet one that copies three lines for an agent; Escape closes and the focus comes back; nothing of the
  * dialog is in the page before it is asked for.
  */
 
@@ -78,28 +78,28 @@ test('nothing of the dialog is in the page before it is asked for; Help ends wit
   expect(errors).toEqual([])
 })
 
-test('the four rows are the pack and the three kinds, each with one button; Tab reaches every button and stays in the dialog', async ({ page }) => {
+test('the four rows are the pack and the three kinds, each with its two buttons; Tab reaches every button and stays in the dialog', async ({ page }) => {
   const errors = await openApp(page, FULL)
   await page.evaluate((command) => window.__app.runCommand(command), COMMAND)
   await guideStands(page)
   expect(await page.locator(ROWS).evaluateAll((rows) => rows.map((row) => [row.getAttribute('data-extend-way'), row.querySelectorAll('button').length]))).toEqual([
-    ['pack', 1],
-    ['view', 1],
-    ['icons', 1],
-    ['rule', 1],
+    ['pack', 2],
+    ['view', 2],
+    ['icons', 2],
+    ['rule', 2],
   ])
   // The row of the pack names no chat: the agent of the chat writes no file.
   await expect(page.locator(`${ROWS}[data-extend-way="pack"]`)).not.toContainText(/chat/i)
   for (const kind of ['view', 'icons', 'rule']) await expect(page.locator(`${ROWS}[data-extend-way="${kind}"] .xg__who`)).toContainText('Ask in the chat: ')
 
   const reached = new Set<string>()
-  for (let press = 0; press < 8; press++) {
+  for (let press = 0; press < 12; press++) {
     await page.keyboard.press('Tab')
     reached.add(await focused(page))
     expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null), 'the focus stays in the dialog').toBe(true)
   }
   const doors = await page.locator(`${ROWS} button`).evaluateAll((buttons) => buttons.map((button) => `button ${button.getAttribute('aria-label')}`))
-  expect(doors).toHaveLength(4)
+  expect(doors).toHaveLength(8)
   for (const door of [...doors, 'button Close']) expect([...reached], door).toContain(door)
   expect(errors).toEqual([])
 })
@@ -110,7 +110,7 @@ test('each row’s button closes the dialog and opens where its last step is don
   for (const way of ['pack', 'view', 'icons', 'rule']) {
     await page.evaluate((command) => window.__app.runCommand(command), COMMAND)
     await guideStands(page)
-    await page.locator(`${ROWS}[data-extend-way="${way}"] button`).click()
+    await page.locator(`${ROWS}[data-extend-way="${way}"] [data-extend-door]`).click()
     await expect(page.locator(GUIDE)).toHaveCount(0)
     if (way === 'pack') {
       await expect(page.getByRole('tab', { name: 'Icon packs', exact: true })).toHaveAttribute('aria-selected', 'true')
@@ -122,6 +122,39 @@ test('each row’s button closes the dialog and opens where its last step is don
     await page.keyboard.press('Escape')
     await expect(dialog(page)).toHaveCount(0)
   }
+  expect(errors).toEqual([])
+})
+
+test('each row’s quiet button copies three lines for an agent: what is asked, the page to read first, where it stops; it says “Copied” and keeps the focus', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const errors = await openApp(page, FULL)
+  await page.evaluate((command) => window.__app.runCommand(command), COMMAND)
+  await guideStands(page)
+  const copies = page.locator(`${ROWS} [data-extend-copy]`)
+  await expect(copies).toHaveCount(4)
+  const copied: string[][] = []
+  for (const at of [0, 1, 2, 3]) {
+    const copy = copies.nth(at)
+    await expect(copy).toHaveText('Copy the prompt')
+    // By the keyboard, as by the pointer: the button holds the focus before and after.
+    await copy.focus()
+    await page.keyboard.press('Enter')
+    await expect(copy).toHaveText('Copied')
+    await expect(copy).toBeFocused()
+    copied.push((await page.evaluate(() => navigator.clipboard.readText())).split('\n'))
+  }
+  for (const lines of copied) {
+    expect(lines).toHaveLength(3)
+    expect(lines[1]).toMatch(/^Read first: /)
+    expect(lines[2]).toMatch(/^Stop when /)
+    expect(lines.join(' ')).not.toMatch(/--yes|--accept/)
+  }
+  // The pack ends at a folder that the person installs, a kind at an offer that the person adds.
+  expect(copied.map((lines) => /Do not install it/.test(lines[2]))).toEqual([true, false, false, false])
+  expect(copied.map((lines) => /Do not add it/.test(lines[2]))).toEqual([false, true, true, true])
+  expect(new Set(copied.map((lines) => lines[0])).size).toBe(4)
+  // Nothing opened and nothing closed: the four rows stand.
+  await guideStands(page)
   expect(errors).toEqual([])
 })
 

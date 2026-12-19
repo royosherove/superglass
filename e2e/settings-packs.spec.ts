@@ -212,7 +212,7 @@ async function lookAt(page: Page, address: string): Promise<void> {
 
 for (const [name, query] of Object.entries(INTERFACES)) {
   test.describe(`in the ${name} interface`, () => {
-    test('by keys alone to “Icon packs”: the icon sets that come with the app, each by its name and its folder’s name, “Done” alone in the foot, and no request for the packs', async ({ page }) => {
+    test('by keys alone to “Icon packs”: the icon sets that come with the app, each by its name and its folder’s name, “Done” alone in the foot, and no request for the packs; the last line of “Add more” leads to the dialog that says how the app is extended', async ({ page }) => {
       await pageMarked(page, false)
       const asked = packRequests(page)
       await openSettings(page, query)
@@ -230,6 +230,17 @@ for (const [name, query] of Object.entries(INTERFACES)) {
         'Hand-drawn hand-drawn/',
       ])
       await expect(dialog(page).locator('.k-dialog__foot button')).toHaveText(['Done'])
+      expect(asked).toEqual([])
+
+      // Its button is named as its command, read and never typed. By keys: that dialog stands in place of Settings, and Escape leaves none.
+      const guide = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === 'help.extend')!.title)
+      await expect(list(page).locator('.settings-packs__step').last()).toHaveText(`Make your own:${guide}`)
+      await list(page).getByRole('button', { name: guide, exact: true }).focus()
+      await page.keyboard.press('Enter')
+      await expect(page.locator('[data-extend-guide]')).toBeVisible()
+      await expect(dialog(page)).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
       expect(asked).toEqual([])
     })
 
@@ -391,7 +402,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect(list(page).locator('.k-copyline')).toHaveCount(0)
       await expect(list(page).getByRole('button', { name: 'Look again', exact: true })).toHaveCount(0)
 
-      // Tab: the list, the fold, then the one button of “Add more”.
+      // Tab: the list, the fold, then the first button of “Add more”.
       for (let stop = 0; stop < 3; stop++) await page.keyboard.press('Tab')
       await expect(list(page).getByRole('button', { name: 'Add from a file…', exact: true })).toBeFocused()
       const chooser = page.waitForEvent('filechooser')

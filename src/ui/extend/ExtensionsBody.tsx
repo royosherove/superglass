@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { runCommand } from '../../commands/registry'
 import { saidName } from '../../drop/words'
 import { accept, add, keptForThePageOnly, putBack, putNewer, readAgain, setOn, takeOut } from '../../extend/client'
 import { EXTENSION_SUFFIX, tooLongToRead } from '../../extend/format'
@@ -10,11 +11,12 @@ import { SHIPPED_PACKS } from '../../model/defaults'
 import { comesWith } from '../../packs/said'
 import { useUI } from '../../store/uiStore'
 import { Button, Dialog, MenuButton, Switch, Tooltip } from '../kit'
+import { EXTEND_GUIDE, EXTEND_GUIDE_TITLE } from '../extendGuide/guideCommand'
 import { focusInto, tabbables } from '../kit/focus'
 import { useKinds, useListed } from './follow'
 import { lookFirst, useKindsWithLook } from './look'
 import { closeExtensions, pickAsked, useExtendUi } from './open'
-import { addedToast, headOf, madeBy, offeredSaid, PAGE_ONLY, takenOutSaid, troubleSaid } from './words'
+import { addedToast, headOf, MAKE_YOUR_OWN, madeBy, offeredSaid, PAGE_ONLY, takenOutSaid, troubleSaid } from './words'
 import './extend.css'
 
 interface Example {
@@ -192,8 +194,18 @@ export default function ExtensionsBody() {
     </>
   )
 
+  // The head ends in the way to the dialog that says how each of these is made: it opens in place of this one.
+  const head = (
+    <>
+      {headOf(kinds)} {MAKE_YOUR_OWN}{' '}
+      <Button size="sm" onClick={() => runCommand(EXTEND_GUIDE)}>
+        {EXTEND_GUIDE_TITLE}
+      </Button>
+    </>
+  )
+
   return (
-    <Dialog open onClose={closeExtensions} title="Extensions" description={headOf(kinds)} width={640} className="xt-dialog" footer={footer}>
+    <Dialog open onClose={closeExtensions} title="Extensions" description={head} width={640} className="xt-dialog" footer={footer}>
       <div className="xt" data-extend-dialog ref={panel}>
         <div className="xt__about" data-extend-shipped>{comesWith(SHIPPED_PACKS)}</div>
         {kinds.map((kind) => {
