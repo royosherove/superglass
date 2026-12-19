@@ -14,6 +14,7 @@ import { PLAYS_NO_RUN_WHILE_MARKED } from '../factory/picture'
 import { baselineReader, graphOfRun, openScenario, phaseOfRun, pickScenario, runReader, useRun, whatIfIdleInRun } from '../factory/runStore'
 import { chainOfCard, stageWaits, waitCard } from '../factory/stage'
 import { chipWords, nameNow, workName } from '../factory/words'
+import { FLOWS_PLAYED_ALONE, FLOWS_PLAYED_ONCE, LOOPS_PLAYED_ALONE } from '../factory/words/nothingPlays'
 import { flattenToRoot } from '../model/diagrams'
 import { hasLoad, scenarioIdFromOutside, scenariosOf } from '../model/factory'
 import { connectorIn, shapeIn } from '../model/neighbours'
@@ -21,9 +22,11 @@ import { cleared, clearedAll, inBasicPlay, NONE_AHEAD, putBack, tooMany } from '
 import { bridge } from '../scene/bridge'
 import { closeDiagram, openDiagramOf } from '../scene/diagramTransition'
 import { stageShowsFrom } from '../scene/poseShows'
-import { flowStandsDown } from '../sim/runtime'
+import { useLoopsAlone } from '../sim/loopsPlay'
+import { wouldPlayAlone } from '../sim/playsAlone'
+import { basicIsAway, flowStandsDown } from '../sim/runtime'
 import { showExactly, useShownAlone } from '../sim/shownAlone'
-import { BASIC_ONLY, flowAtRest, linesWhileFlowing, sourcesToShow, useSim, whyNoPlay } from '../sim/simStore'
+import { BASIC_ONLY, endPlayingAlone, flowAtRest, linesWhileFlowing, playAlone, sourcesToShow, useSim, waveUnderWay, whyNoPlay } from '../sim/simStore'
 import { programBegins } from './byProgram'
 import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
@@ -166,7 +169,8 @@ function waitingWords(): string | null {
 
 /**
  * How the data flow of this page stands: whether it is playing, paused or stopped, and the labels of the rows of
- * its colour legend that are shown alone, each on one line. Null in AI factory, where the data flow stands down.
+ * its colour legend that are shown alone, each on one line. Null in AI factory, where the data flow stands down,
+ * but while the flows of the drawing play alone there: then it is playing.
  */
 function flowWords(): NonNullable<ViewState['flow']> | null {
   if (flowStandsDown()) return null
@@ -899,10 +903,29 @@ async function applyFactory(a: Record<string, unknown>, doc: ArchDocument, ui: U
 const MAKES_A_RUN: readonly unknown[] = ['play', 'step', 'back']
 
 /**
+ * Plays what a person's press of Play plays where it makes no run (../sim/playsAlone.ts): the flows and the loops
+ * of the drawing, alone. Flows that play already play on, a wave to its own end; where none plays, because a
+ * wave has ended or none was sent yet, they are sent, also beside loops that travel on. The sentence that says
+ * what plays (../factory/words/nothingPlays.ts), or null where a run is to be played: one is on the stage, a
+ * piece of work would take a step, or nothing would move alone. It is asked of the drawing as it is now, also
+ * while something plays alone: where a piece of work would take a step since, the run is played, and the dots
+ * leave as it comes.
+ */
+function playedAlone(): string | null {
+  if (!wouldPlayAlone()) return null
+  if (!useLoopsAlone.getState().flows && playAlone() !== null) return null
+  if (!useLoopsAlone.getState().flows) return LOOPS_PLAYED_ALONE
+  return waveUnderWay() ? FLOWS_PLAYED_ONCE : FLOWS_PLAYED_ALONE
+}
+
+/**
  * Plays a `playback` action on the run of this tab: the piece of work to follow, the step or the moment, the verb
  * and, last, the shape picked. False for a verb that is not one. On a picture, where the action would make the
- * first run (../factory/picture.ts), it makes none and answers the sentence that says so. Where the pick brought
- * back a layer that the person had hidden themselves, the answer says so after its word, as `show` says it.
+ * first run (../factory/picture.ts), it makes none and answers the sentence that says so. A `play` that names no
+ * piece of work, step or moment plays what a person's press of Play plays: where that makes no run the flows and
+ * the loops play alone and the answer says so after its word (`playedAlone`); `pause` and `restart` end them.
+ * Where the pick brought back a layer that the person had hidden themselves, the answer says so too, as `show`
+ * says it.
  */
 async function applyPlayback(a: Record<string, unknown>): Promise<boolean | string> {
   // Playback belongs to the AI factory interface: in Basic there is no run to play.
@@ -931,14 +954,19 @@ async function applyPlayback(a: Record<string, unknown>): Promise<boolean | stri
   if (beat !== null) run.seekBeat(beat)
   else if (time !== null) run.seek(time)
   let understood = true
+  let alone: string | null = null
   switch (a.do) {
     case 'play':
-      useRun.getState().play()
+      // What is named is of a run, which is then on the stage: only a bare `play` can find that none is to be made.
+      alone = follow === undefined && beat === null && time === null ? playedAlone() : null
+      if (alone === null) useRun.getState().play()
       break
     case 'pause':
+      endPlayingAlone()
       useRun.getState().pause()
       break
     case 'restart':
+      endPlayingAlone()
       useRun.getState().restart()
       break
     case 'step':
@@ -953,20 +981,21 @@ async function applyPlayback(a: Record<string, unknown>): Promise<boolean | stri
       understood = false
   }
   // Last, so that the row Observe picks for the shape is what stays in hand.
-  const back = pick === null ? [] : backSaid(await pickShape(pick))
-  return back.length === 0 ? understood : [understood ? DID.done : NOT_UNDERSTOOD, ...back].join('; ')
+  const more = [...(alone === null ? [] : [alone]), ...(pick === null ? [] : backSaid(await pickShape(pick)))]
+  return more.length === 0 ? understood : [understood ? DID.done : NOT_UNDERSTOOD, ...more].join('; ')
 }
 
 /**
  * Obeys a `flow` action on the data flow of Basic, as the buttons of its bar and a press on its list of colours
  * do: the verb first, then the sources shown alone. Where a part of it cannot be done nothing of it is, and the
- * answer is the refusal with its sentence; nothing is shown to the person. False for a form that is none.
+ * answer is the refusal with its sentence; nothing is shown to the person. False for a form that is none. Outside
+ * Basic it is refused, also while the flows of the drawing play alone in AI factory: a `playback` ends those.
  */
 function applyFlow(a: Record<string, unknown>): boolean | string {
   const verb = FLOW_VERBS.find((one) => one === a.do)
   const names = Array.isArray(a.only) ? a.only.filter((name): name is string => typeof name === 'string') : null
   if ((a.do !== undefined && verb === undefined) || (a.only !== undefined && names === null) || (verb === undefined && names === null)) return false
-  if (flowStandsDown()) return refusedBecause(BASIC_ONLY)
+  if (basicIsAway()) return refusedBecause(BASIC_ONLY)
   const sim = useSim.getState()
   const sources = names === null ? null : sourcesToShow(names, verb === 'play' || (verb !== 'stop' && !flowAtRest()))
   if (sources !== null && 'refused' in sources) return refusedBecause(sources.refused)

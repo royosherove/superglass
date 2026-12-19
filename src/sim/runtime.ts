@@ -59,7 +59,7 @@ function sameFlowInputs(a: ArchDocument, b: ArchDocument): boolean {
 }
 
 /** The connectors of `doc` that are still drawing themselves right now ('' when none is, which is nearly always). */
-function arrivingNow(doc: ArchDocument): string {
+export function arrivingNow(doc: ArchDocument): string {
   if (!liveChangesActive()) return ''
   let ids = ''
   for (const id in doc.edges) if (edgeArrival(id) < 1) ids += `${id} `
@@ -67,7 +67,7 @@ function arrivingNow(doc: ArchDocument): string {
 }
 
 /** Whether a connector can carry data right now, as far as the stage is concerned. */
-function carriesFlow(edge: EdgeItem): boolean {
+export function carriesFlow(edge: EdgeItem): boolean {
   return isEdgeShown(edge) && edgeArrival(edge.id) >= 1
 }
 

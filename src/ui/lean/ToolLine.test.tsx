@@ -14,7 +14,10 @@ import { CONNECT, MORE, NOTHING_TO_PLAY, nothingToPlayFrom, PLAY, PRESSED_WORDS_
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { asSentence, kindName } from '../../model/shapeWords'
 import { LESS_MOTION_HOLDS_LOOPS } from '../../factory/words/nothingPlays'
+import { useLoopsAlone } from '../../sim/loopsPlay'
+import { advanceFlow, WAVE_BOUND_SECONDS, waveUnderWay } from '../../sim/simStore'
 import { somethingPlays } from '../../sim/pulse'
+import { docOf } from '../../sim/testkit'
 import { useDoc } from '../../store/docStore'
 import { breakpointsNow } from '../../store/runDebug'
 import { chooseShell, startShell } from '../../store/shellChoice'
@@ -335,6 +338,11 @@ describe('“Play” on the tool line of the simple UI', () => {
   /** A drawing of the engine's test kit on the stage: its shapes take part in a run, and its connectors are hand-offs. */
   const drawn = (shapes: readonly string[], connectors: readonly (readonly [string, string])[] = []) =>
     act(() => useDoc.getState().setDocument(factoryDoc(shapes.map((id) => ({ id })), connectors.map(([from, to]) => ({ id: `${from}-${to}`, from, to })))))
+  /** The drawing on the stage with the data flow of every connector off: no dot would travel along one, so its flows do not play alone. */
+  const noDataFlows = () =>
+    act(() => {
+      for (const id of Object.keys(useDoc.getState().doc.edges)) useDoc.getState().updateEdge(id, { flow: { enabled: false } })
+    })
   const CONNECTED = [['a', 'b'], [['a', 'b']]] as const
   /** A lone shape that stands first in reading order, where work then starts, and two connected ones. */
   const LONE_FIRST = [['alone', 'a', 'b'], [['a', 'b']]] as const
@@ -467,6 +475,63 @@ describe('“Play” on the tool line of the simple UI', () => {
     expect([grey(), isLit(), somethingPlays(), run().run, said()]).toEqual([false, false, false, null, []])
   })
 
+  /** A box that uses a database on the stage: a resource in use hands no work on, and data flows along it unless it is turned off. */
+  const boxUsesDatabase = (flow: 'data flows' | 'data flow off' = 'data flows') =>
+    act(() => {
+      const doc = docOf([{ id: 'box', label: 'Box', sim: { rate: 4 } }, { id: 'data', x: 240, label: 'Database' }], [{ id: 'uses', source: 'box', target: 'data' }])
+      doc.edges.uses.factory = { role: 'uses' }
+      if (flow === 'data flow off') doc.edges.uses.flow = { ...doc.edges.uses.flow, enabled: false }
+      useDoc.getState().setDocument(doc)
+    })
+
+  it('is live on a box that uses a database, where no piece of work would take a step and the connector carries data: a press plays the flows alone and lights it, with no run made and nothing said; the next press ends them', () => {
+    act(() => page.root.render(<ToolLine />))
+    boxUsesDatabase()
+    expect([grey(), isLit(), atRest(play()!)]).toEqual([false, false, tipOf(PLAY_OR_PAUSE)])
+    press(play()!)
+    expect([grey(), isLit(), useLoopsAlone.getState().flows, ran, run().run, said()]).toEqual([false, true, true, [PLAY_OR_PAUSE], null, []])
+    press(play()!)
+    expect([grey(), isLit(), useLoopsAlone.getState().flows, run().run, said()]).toEqual([false, false, false, null, []])
+  })
+
+  it('is live and unlit again once the wave of that press has ended by itself, as the full interface shows Play then; a press plays the wave again and lights it', () => {
+    act(() => page.root.render(<ToolLine />))
+    boxUsesDatabase()
+    press(play()!)
+    expect([grey(), isLit(), waveUnderWay()]).toEqual([false, true, true])
+    act(() => {
+      for (let frame = 0; frame < (WAVE_BOUND_SECONDS / 2) * 30; frame++) advanceFlow(1 / 30, true)
+    })
+    expect([grey(), isLit(), waveUnderWay(), useLoopsAlone.getState(), getCommand(PLAY_OR_PAUSE)?.checked?.(), atRest(play()!), said()]).toEqual([false, false, false, { playing: false, flows: false }, false, tipOf(PLAY_OR_PAUSE), []])
+    press(play()!)
+    expect([grey(), isLit(), waveUnderWay(), run().run, said()]).toEqual([false, true, true, null, []])
+  })
+
+  it('is grey on that drawing while a run with no step stands on the stage, where a press would move nothing: its tip ends in why and a press says that sentence; live again once the run is off the stage', () => {
+    act(() => page.root.render(<ToolLine />))
+    boxUsesDatabase()
+    act(() => run().stepForward())
+    expect([run().run !== null, grey(), isLit(), atRest(play()!)]).toEqual([true, true, false, tipOf(PLAY_OR_PAUSE).replace(' | ', ` ${NOTHING_TO_PLAY} | `)])
+    press(play()!)
+    expect([said(), ran, run().playing, useLoopsAlone.getState().playing]).toEqual([[NOTHING_TO_PLAY], [], false, false])
+    act(() => takeRunOff())
+    expect([grey(), isLit()]).toEqual([false, false])
+  })
+
+  it('is grey on that drawing where nothing could move: with the data flow of its one connector off, and while the database is not among the shapes that are shown; live again with everything shown', () => {
+    act(() => page.root.render(<ToolLine />))
+    boxUsesDatabase('data flow off')
+    expect([grey(), atRest(play()!)]).toEqual([true, tipOf(PLAY_OR_PAUSE).replace(' | ', ` ${NOTHING_TO_PLAY} | `)])
+    press(play()!)
+    expect([said(), ran, run().run, useLoopsAlone.getState().playing]).toEqual([[NOTHING_TO_PLAY], [], null, false])
+    boxUsesDatabase()
+    expect(grey()).toBe(false)
+    act(() => useUI.setState({ shownNodeIds: ['box'] }))
+    expect(grey()).toBe(true)
+    act(() => useUI.setState({ shownNodeIds: null }))
+    expect(grey()).toBe(false)
+  })
+
   it('plays that drawing in the 3D view too and through a turn of the view; it is grey where less motion is asked of the system, with the sentence that says so', () => {
     act(() => page.root.render(<ToolLine />))
     drawn(['a', 'b'])
@@ -487,22 +552,35 @@ describe('“Play” on the tool line of the simple UI', () => {
     vi.unstubAllGlobals()
   })
 
-  it('is grey where the work would start at a shape that leads nowhere, a lone shape before two connected ones: its tip ends in the sentence that names that shape; a press says that sentence, once however often it is pressed, runs no command and makes no run; once a hand-off leaves the lone shape it is live', () => {
+  it('is grey where the work would start at a shape that leads nowhere, a lone shape before two connected ones, and no connector carries data: its tip ends in the sentence that names that shape; a press says that sentence, once however often it is pressed, runs no command and makes no run; once a hand-off leaves the lone shape it is live', () => {
     act(() => page.root.render(<ToolLine />))
     drawn(...LONE_FIRST)
+    noDataFlows()
     const why = nothingToPlayFrom('“alone”')
     expect([grey(), play()!.disabled, isLit(), atRest(play()!)]).toEqual([true, false, false, tipOf(PLAY_OR_PAUSE).replace(' | ', ` ${why} | `)])
     press(play()!)
     press(play()!)
     expect([said(), ran, run().run, run().playing]).toEqual([[why], [], null, false])
     drawn(LONE_FIRST[0], [...LONE_FIRST[1], ['alone', 'a']])
+    noDataFlows()
     expect(grey()).toBe(false)
+  })
+
+  it('is live on that drawing while its hand-off carries data: a press plays the flows alone, makes no run and says nothing', () => {
+    act(() => page.root.render(<ToolLine />))
+    drawn(...LONE_FIRST)
+    expect([grey(), atRest(play()!)]).toEqual([false, tipOf(PLAY_OR_PAUSE)])
+    press(play()!)
+    expect([isLit(), useLoopsAlone.getState().flows, run().run, said()]).toEqual([true, true, null, []])
+    press(play()!)
+    expect([isLit(), grey()]).toEqual([false, false])
   })
 
   it('names that shape by the word of its kind where its name shows nothing: no name, blanks alone, a mark that nobody sees; a name of two lines is said on one, between quotation marks', () => {
     act(() => page.root.render(<ToolLine />))
     const tipWith = (label: string) => {
       act(() => useDoc.getState().setDocument(factoryDoc([{ id: 'alone', label }, { id: 'a' }, { id: 'b' }], [{ id: 'a-b', from: 'a', to: 'b' }])))
+      noDataFlows()
       return atRest(play()!)
     }
     const says = (shape: string) => tipOf(PLAY_OR_PAUSE).replace(' | ', ` ${nothingToPlayFrom(shape)} | `)
@@ -513,6 +591,7 @@ describe('“Play” on the tool line of the simple UI', () => {
   it('hears the scenario in hand as well as the drawing: on that drawing it is live once a scenario whose work starts at a connected shape is taken in hand, and grey again with the scenario that was in hand before', () => {
     act(() => page.root.render(<ToolLine />))
     drawn(...LONE_FIRST)
+    noDataFlows()
     const before = openScenario().id
     let fromA = ''
     act(() => void (fromA = useDoc.getState().addScenario({ name: 'From a', starts: [{ at: { node: 'a' }, when: 0 }] })))

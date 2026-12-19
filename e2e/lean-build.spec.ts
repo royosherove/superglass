@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { saidName } from '../src/drop/words.ts'
-import { BASIC, CLASSIC_BARS_HERE, CONNECT, EXAMPLE_IN_FRONT, landsConnected, landsInTheMiddle, MORE_ROWS, NOTHING_TO_PLAY, nothingToPlayFrom, PLACE_SAYS, PLAY, scenarioIs, SHAPE, TEXT, TOOLS, TYPE_ADDS_A_SHAPE, typeItsName } from '../src/factory/words/leanLines.ts'
+import { BASIC, CLASSIC_BARS_HERE, CONNECT, EXAMPLE_IN_FRONT, landsConnected, landsInTheMiddle, MORE_ROWS, NOTHING_TO_PLAY, PLACE_SAYS, PLAY, scenarioIs, SHAPE, TEXT, TOOLS, TYPE_ADDS_A_SHAPE, typeItsName } from '../src/factory/words/leanLines.ts'
 import { TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { shippedPacks } from '../src/testing/packFolders.ts'
 import { ALONE_KEY, byCategory, drag, edgeCount, ENTER_WORD, gridStep, lastNodeIds, nodeCount, nodePosition, onDrawing, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
@@ -1021,7 +1020,7 @@ test('“Play” is grey on an empty drawing, with one shape and with two that n
   expect(errors).toEqual([])
 })
 
-test('“Play” is grey where the one piece of work would start at a shape that leads nowhere: a first shape alone and two others connected: a press says at which shape the work starts and that it has nowhere to go, and makes no run; once the first shape is connected to one of them “Play” is live, and a press makes a run that has a step', async ({ page }) => {
+test('“Play” is live where the one piece of work would start at a shape that leads nowhere while a connector carries data: a first shape alone and two others connected: a press plays the flows as dots, lights the button, makes no run and says nothing, and a second press ends them; once the first shape is connected to one of them a press makes a run that has a step and brings the run bar onto the drawing', async ({ page }) => {
   const errors = await opened(page, `shell=lean&${FACTORY}`)
   await emptied(page)
   const play = page.locator(PLAY_BUTTON)
@@ -1032,10 +1031,17 @@ test('“Play” is grey where the one piece of work would start at a shape that
   const tests = await addByTheList(page, 'test', 'Tests')
   expect([coder.said, tests.said, await nodeCount(page), await edgeCount(page)], 'the second shape lands joined to nothing, and the third connected from it').toEqual([landsInTheMiddle(ENTER_WORD), connectsFrom('Coder'), 3, 1])
 
-  expect(await playIsGrey(page), 'the work would start at the first shape, which nothing leaves: “Play” is grey').toBe(true)
+  const dots = (): Promise<number> => page.evaluate(() => window.__app.sim.flowEngine.packets.length)
+  const said = (): Promise<string[]> => page.evaluate(() => window.__app.useUI.getState().toasts.map((toast: { message: string }) => toast.message))
+  expect(await playIsGrey(page), 'the work would start at the first shape, which nothing leaves, and a dot would travel from the second to the third: “Play” is live').toBe(false)
   await press(page, play)
-  await expect(page.locator(SAID), 'a press says at which shape the work starts').toHaveText(nothingToPlayFrom(saidName('Planner', '')))
-  expect([await runNow(page), await page.locator(RUN_BAR).count()], 'no run was made, and no run bar is on the drawing').toEqual([[false, false], 0])
+  await expect.poll(dots, { message: 'a press plays the flows: a dot is on the connector' }).toBeGreaterThan(0)
+  await expect(play, 'the button is lit while they play').toHaveAttribute('aria-pressed', 'true')
+  expect([await runNow(page), await page.locator(RUN_BAR).count(), await said()], 'no run was made, no run bar is on the drawing, and nothing was said').toEqual([[false, false], 0, []])
+  await press(page, play)
+  await expect.poll(dots, { message: 'a second press ends them' }).toBe(0)
+  await expect(play).toHaveAttribute('aria-pressed', 'false')
+  expect(await runNow(page), 'and still no run was made').toEqual([false, false])
 
   await viewAtRest(page)
   await press(page, tool(page, CONNECT))

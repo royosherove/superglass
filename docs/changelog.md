@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- A video of a drawing whose dots play on their own shows the wave of dots from its first moment, and plays
+  it again until the video is as long as you asked. An agent that plays such a drawing is told that the dots
+  play once and end by themselves, and its next play sends them again.
+- Dots that play on their own stop once the drawing has no connector left that carries data: you deleted
+  it, turned its data flow off, or hid a shape at its end. In the simple interface, Play is grey while a run
+  with no steps is on the stage. An agent's play starts the run as soon as work can move, also while the dots
+  still play.
+- In the simple interface, Play is grey only where nothing could move. On a drawing where no work would
+  move but a connector carries data, such as a box that uses a database, a press plays the dots. A video of
+  such a drawing shows the dots travelling. An agent that plays such a drawing in your tab plays the dots
+  too, is told that no run was made, and ends them with pause.
 - Settings does not close over a style guide that could not be kept: it stays on the tab Agent with your
   text in the field and says Not kept. Close it again and it asks once: Go back to it, or Close without it.
   A text you close without is in the field when Settings opens next, until the page is reloaded, and its

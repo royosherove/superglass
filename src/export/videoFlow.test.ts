@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { advanceFlow, flowEngine, useSim } from '../sim/simStore'
+import { takeRunOff, useRun } from '../factory/runStore'
+import { useLoopsAlone } from '../sim/loopsPlay'
+import type { ArchDocument } from '../model/types'
+import { loadSample } from '../samples'
+import { advanceFlow, endPlayingAlone, flowEngine, playAlone, useSim, WAVE_BOUND_SECONDS, waveUnderWay } from '../sim/simStore'
 import { docOf, snapshot as packetsOf } from '../sim/testkit'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
-import { directFlow } from './video'
+import { directFlow, filmsAlone, waveAgain } from './video'
 
 /** What a clip does to the data flow, and what it leaves behind (finding flow-9). */
 
@@ -123,7 +127,7 @@ describe('directFlow', () => {
     useUI.getState().setAppMode('factory')
     try {
       const restore: Array<() => void> = []
-      directFlow(true, restore)
+      directFlow(false, restore)
       expect(useSim.getState().playing).toBe(false)
       expect(flowEngine.stats.time).toBe(0)
       expect(restore).toEqual([])
@@ -135,7 +139,6 @@ describe('directFlow', () => {
       useSim.getState().pause()
       const paused = state()
       useUI.getState().setAppMode('factory')
-      directFlow(true, restore)
       directFlow(false, restore)
       expect(restore).toEqual([])
       expect(useSim.getState().playing).toBe(false)
@@ -145,3 +148,177 @@ describe('directFlow', () => {
     }
   })
 })
+
+describe('a clip in AI factory of a drawing where Play makes no run', () => {
+  const alone = () => useLoopsAlone.getState()
+
+  beforeEach(() => {
+    takeRunOff()
+    endPlayingAlone()
+    // Each connector is a resource in use, which hands no work on: no piece of work would take a step.
+    const doc = flowDoc()
+    for (const edge of Object.values(doc.edges)) edge.factory = { role: 'uses' }
+    useDoc.getState().setDocument(doc)
+    // A run that Basic left paused, with packets on the connectors: not this interface's.
+    useSim.getState().play()
+    run(1)
+    useSim.getState().pause()
+    useUI.getState().setAppMode('factory')
+    return () => {
+      endPlayingAlone()
+      takeRunOff()
+      useUI.getState().setAppMode('basic')
+    }
+  })
+
+  it('films what plays alone: asked where no run is on the stage, a clip that shows the run moving and is no story', () => {
+    expect(filmsAlone({ format: 'mp4' })).toBe(true)
+    expect([filmsAlone({ format: 'mp4', run: false }), filmsAlone({ format: 'mp4', motion: { playback: 'still' } }), filmsAlone({ format: 'mp4', motion: { playback: 'story' } })]).toEqual([false, false, false])
+    useRun.getState().stepForward()
+    expect(filmsAlone({ format: 'mp4' })).toBe(false)
+    takeRunOff()
+    useUI.getState().setAppMode('basic')
+    expect(filmsAlone({ format: 'mp4' })).toBe(false)
+  })
+
+  /** The frames of a clip that films a wave, as the recorder steps them: the wave is asked for again before each. */
+  function film(seconds: number, eachFrame: () => void = () => {}): void {
+    for (let i = 0; i < Math.round(seconds / STEP); i++) {
+      waveAgain()
+      advanceFlow(STEP, true)
+      eachFrame()
+    }
+  }
+
+  /** A clip that films what plays alone: what `seen` reads of each frame, and the way back taken at its end. */
+  function clip<T>(seconds: number, seen: () => T): T[] {
+    const restore: Array<() => void> = []
+    const frames: T[] = []
+    directFlow(true, restore)
+    film(seconds, () => frames.push(seen()))
+    for (const step of restore.reverse()) step()
+    return frames
+  }
+
+  it('plays the flows alone for the clip as a wave from its start: none of it is played ahead, the first frame shows its dots leave, no run is made, and afterwards the dots are gone and the run that Basic keeps is as it was', () => {
+    const kept = state()
+    const restore: Array<() => void> = []
+    directFlow(true, restore)
+    expect([alone(), useSim.getState().playing, waveUnderWay(), flowEngine.stats.time, useRun.getState().run]).toEqual([{ playing: true, flows: true }, true, true, 0, null])
+    film(STEP)
+    const first = packetsOf(flowEngine.packets)
+    expect(first.map((packet) => packet.edgeId)).toEqual(['ab'])
+    film(0.5)
+    expect(packetsOf(flowEngine.packets)).not.toEqual(first)
+    for (const step of restore.reverse()) step()
+    expect([alone(), useSim.getState().playing, waveUnderWay(), state()]).toEqual([{ playing: false, flows: false }, false, false, kept])
+  })
+
+  it('sends the wave again from its start each time it has ended, for as long as the clip lasts: the same dots at the same places, and the clip leaves nothing playing', () => {
+    const kept = state()
+    /** The frames at which a wave began, and the dots of every frame. */
+    const began: number[] = []
+    let frame = 0
+    const frames = clip(8, () => {
+      if (flowEngine.stats.time <= STEP + 1e-9) began.push(frame)
+      frame++
+      return packetsOf(flowEngine.packets)
+    })
+    expect(frames.length).toBe(240)
+    expect(began[0]).toBe(0)
+    expect(began.length).toBeGreaterThan(2)
+    const [, second, third] = began
+    const lap = third - second
+    expect(lap).toBe(second)
+    expect(frames.slice(second, third)).toEqual(frames.slice(0, lap))
+    // Dots travel in most frames of the clip: only the last arrival's rest stands between two waves.
+    expect(frames.filter((dots) => dots.length > 0).length).toBeGreaterThan(frames.length / 2)
+    expect([alone(), useSim.getState().playing, state()]).toEqual([{ playing: false, flows: false }, false, kept])
+  })
+
+  it('records the same clip twice of the same drawing', () => {
+    const seen = () => state()
+    expect(clip(4, seen)).toEqual(clip(4, seen))
+  })
+
+  it('starts a wave over that is on its way when the clip begins, so the clip opens where the wave does; after the clip the wave plays to its own end', () => {
+    const kept = state()
+    const fresh = clip(STEP, () => packetsOf(flowEngine.packets))
+    playAlone()
+    run(0.5)
+    expect(packetsOf(flowEngine.packets)).not.toEqual(fresh[0])
+    const restore: Array<() => void> = []
+    directFlow(true, restore)
+    film(STEP)
+    expect([restore, packetsOf(flowEngine.packets)]).toEqual([[], fresh[0]])
+    film(1)
+    expect([alone(), waveUnderWay()]).toEqual([{ playing: true, flows: true }, true])
+    run(WAVE_BOUND_SECONDS)
+    expect([alone(), useSim.getState().playing, waveUnderWay(), state()]).toEqual([{ playing: false, flows: false }, false, false, kept])
+  })
+
+  it('lets a wave that is on its way play on through a clip that does not film it', () => {
+    playAlone()
+    run(0.5)
+    const before = state()
+    const restore: Array<() => void> = []
+    directFlow(false, restore)
+    expect([restore, alone(), useSim.getState().playing, state()]).toEqual([[], { playing: true, flows: true }, true, before])
+  })
+
+  it('sends a wave that the bound cut again as one that ended by itself', () => {
+    // A chain too long to be played to its end within the bound: 400 connectors of 400 units each.
+    const shapes = Array.from({ length: 401 }, (_, i) => ({ id: `s${i}`, x: i * 400, sim: { delay: 0.1 } }))
+    const chain = docOf(shapes, shapes.slice(1).map((shape, i) => ({ id: `e${i}`, source: `s${i}`, target: shape.id })))
+    for (const edge of Object.values(chain.edges)) edge.factory = { role: 'uses' }
+    useDoc.getState().setDocument(chain)
+    const restore: Array<() => void> = []
+    directFlow(true, restore)
+    film(WAVE_BOUND_SECONDS - 1)
+    const far = flowEngine.packets[0]?.edgeId
+    expect([far === 'e0', flowEngine.packets.length]).toEqual([false, 1])
+    film(1 + 4 * STEP)
+    expect([waveUnderWay(), flowEngine.packets.map((packet) => packet.edgeId)]).toEqual([true, ['e0']])
+    for (const step of restore.reverse()) step()
+    expect([alone(), flowEngine.packets.length]).toEqual([{ playing: false, flows: false }, 0])
+  })
+})
+
+describe('a clip in AI factory of a drawing where a band of a Sankey plays and Play makes no run', () => {
+  beforeEach(() => {
+    takeRunOff()
+    endPlayingAlone()
+    const doc = loadSample('household-budget') as ArchDocument
+    for (const edge of Object.values(doc.edges)) edge.factory = { role: 'uses' }
+    useDoc.getState().setDocument(doc)
+    useSim.getState().stop()
+    useUI.getState().setAppMode('factory')
+    return () => {
+      endPlayingAlone()
+      useUI.getState().setAppMode('basic')
+    }
+  })
+
+  it('plays the dots ahead as a clip of Basic does, on and on through the clip with none sent again, and afterwards nothing plays', () => {
+    const restore: Array<() => void> = []
+    directFlow(true, restore)
+    expect([useLoopsAlone.getState().flows, waveUnderWay(), flowEngine.stats.time > 2, flowEngine.packets.length > 3]).toEqual([true, false, true, true])
+    const time = flowEngine.stats.time
+    run(3)
+    expect(flowEngine.stats.time).toBeCloseTo(time + 3, 5)
+    for (const step of restore.reverse()) step()
+    expect([useLoopsAlone.getState(), useSim.getState().playing, flowEngine.packets.length]).toEqual([{ playing: false, flows: false }, false, 0])
+  })
+
+  it('lets dots that play on and on already play on, through the clip and after it, whether the clip films them or not', () => {
+    playAlone()
+    run(1)
+    for (const films of [true, false]) {
+      const before = state()
+      const restore: Array<() => void> = []
+      directFlow(films, restore)
+      expect([restore, useLoopsAlone.getState(), useSim.getState().playing, state()], String(films)).toEqual([[], { playing: true, flows: true }, true, before])
+    }
+  })
+})
+

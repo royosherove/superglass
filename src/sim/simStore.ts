@@ -497,6 +497,9 @@ export const WAVE_BOUND_SECONDS = 60
 /** Where `watched` stands when the wave that plays is cut; null while no wave plays. */
 let waveCutAt: number | null = null
 
+/** True while the flows that play alone are a wave, which ends by itself; false while none plays, and where they play on and on. */
+export const waveUnderWay = (): boolean => waveCutAt !== null
+
 /** Whether a band of a Sankey plays in the graph: its dots say an amount by how many they are. */
 const bandPlays = (topology: FlowTopology): boolean => [...topology.edges.values()].some((edge) => edge.band)
 
@@ -648,6 +651,26 @@ useUI.subscribe((state, prev) => {
   syncFlowTopology()
   publishStats()
   wakeScene()
+})
+
+/**
+ * Ends what plays alone and can play no more on the stage as it is now: the dots where no shape sends along a
+ * connector that carries data, the arrowheads where no loop travels. A loop that travels goes on as the dots leave.
+ */
+function endWhatPlaysNoMore(): void {
+  const { playing, flows } = useLoopsAlone.getState()
+  if (!playing || (flows && syncFlowTopology().sources.length > 0)) return
+  if (whyNoLoopTravels() !== null) endPlayingAlone()
+  else if (flows) putBasicRunBack(true)
+}
+
+// A change of the drawing or of the shapes that are shown may take the last thing that played alone. These follow
+// the two above, so the engine has followed the change by now.
+useDoc.subscribe((state, prev) => {
+  if (state.doc !== prev.doc) endWhatPlaysNoMore()
+})
+useUI.subscribe((state, prev) => {
+  if (state.shownNodeIds !== prev.shownNodeIds) endWhatPlaysNoMore()
 })
 
 /* ------------------------------------------------------- following the interface */

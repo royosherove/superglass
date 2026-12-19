@@ -19,8 +19,10 @@ import type { PathPlan } from '../scene/movie/path'
 import { framing as filmFraming, poseOnStage } from '../scene/movie/views'
 import type { FilmFraming } from '../scene/movie/views'
 import { layerSheet } from '../scene/stage/sheets/sheetBox'
-import { flowStandsDown } from '../sim/runtime'
-import { flowEngine, prerollFlow, restoreFlow, snapshotFlow, useSim } from '../sim/simStore'
+import { useLoopsAlone } from '../sim/loopsPlay'
+import { wouldPlayAlone } from '../sim/playsAlone'
+import { basicIsAway } from '../sim/runtime'
+import { endPlayingAlone, flowEngine, playAlone, prerollFlow, restoreFlow, snapshotFlow, useSim, waveUnderWay } from '../sim/simStore'
 import { buildTopology } from '../sim/topology'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -259,6 +261,8 @@ export interface VideoContext {
   maxTextureSize?: number
   /** True in the AI factory interface: the data flow stands down there, and a clip records the playback. Default false. */
   factory?: boolean
+  /** AI factory: true where Play makes no run and the clip films what plays alone instead (`filmsAlone`). Default false. */
+  alone?: boolean
   /** AI factory: how the playback is recorded (`planPlayback`); null or absent when nothing of it moves. */
   playback?: PlaybackPlan | null
 }
@@ -279,6 +283,8 @@ const MAX_GIF_FPS = 50
 const MIN_SIDE = 16
 /** Seconds the simulation runs before the first frame, so the clip opens with packets already travelling. */
 const FLOW_PREROLL = 2.5
+/** Seconds into a wave of dots at which the palette of a GIF is sampled: its dots are between their first shapes. */
+const WAVE_SAMPLED_AT = 0.25
 /** The simulation and the dive ignore anything beyond 0.1 s of a frame's delta, so slower frame rates step the scene more than once. */
 const MAX_SCENE_STEP = 0.1
 /**
@@ -501,8 +507,9 @@ export function planVideo(options: RecordVideoOptions, context: VideoContext): V
     duration: frames / fps,
     // The 2D view looks straight down: there is nothing to turn around. A dive is the camera's whole move.
     orbit: context.viewMode === '3d' && !dive && !travels ? clamp(orbit, -3600, 3600) : 0,
-    // The data flow belongs to Basic: in AI factory it stands down, whatever was asked.
-    flow: factory ? false : typeof motion.flow === 'boolean' ? motion.flow : context.hasFlow,
+    // The data flow belongs to Basic: in AI factory it stands down, whatever was asked, but where the clip films
+    // what plays alone, which is planned as a clip of the data flow is.
+    flow: factory ? run && context.alone === true : typeof motion.flow === 'boolean' ? motion.flow : context.hasFlow,
     // Seen from straight above, layers moving apart do not move at all; and a dive needs the stack open.
     spread: motion.spread === true && context.viewMode === '3d' && !dive && !travels,
     dive,
@@ -1136,15 +1143,53 @@ function breathe(): Promise<void> {
 }
 
 /**
+ * Whether a clip films what plays alone (../sim/playsAlone.ts): asked in AI factory where a press of Play makes no
+ * run, of a clip in which the run would move and which tells no story. Such a clip makes no run either: the
+ * flows of the drawing and its loops play in it, as they do at that press. (Exported for its tests.)
+ */
+export function filmsAlone(options: RecordVideoOptions): boolean {
+  if (basicIsAway() && options.run !== false && options.motion?.playback !== 'still' && options.motion?.playback !== 'story') return wouldPlayAlone()
+  return false
+}
+
+/**
+ * Plays what plays alone for a clip that films it, and adds the way back to `restore`: where nothing played
+ * before the clip, afterwards the dots are gone and the run that Basic keeps is as it was. The flows are a wave,
+ * which the clip shows from its start: none of it is played ahead, and a wave that is on its way already starts
+ * over. Dots that play on and on (a band of a Sankey) are on their way in the first frame, and where they play
+ * already they play on. What plays alone already goes on after the clip, a wave to its own end.
+ */
+function directAlone(restore: Array<() => void>): void {
+  const before = useLoopsAlone.getState()
+  if (before.flows && !waveUnderWay()) return
+  if (before.flows) endPlayingAlone()
+  if (playAlone() !== null) return
+  if (!before.playing) restore.push(() => void endPlayingAlone())
+  if (useLoopsAlone.getState().flows && !waveUnderWay()) prerollFlow(FLOW_PREROLL)
+}
+
+/**
+ * Sends the wave of a clip again from its start once it has ended, by itself or at its bound: the clip shows
+ * dots for as long as it lasts. Asked before each frame of a clip that films a wave. (Exported for its tests.)
+ */
+export function waveAgain(): void {
+  if (!useLoopsAlone.getState().flows) playAlone()
+}
+
+/**
  * Starts (or freezes) the data-flow simulation for the clip, adding the way back to `restore` first: afterwards
  * a run that was playing plays on, one that was paused is paused at the same instant, one that was stopped is
  * stopped. (Exported for its tests.)
  *
- * In the AI factory interface the data flow stands down (core, 1.5): nothing of it is drawn there, so nothing
- * of it is started, stepped or stopped for a clip either, and the run Basic keeps stays as it is.
+ * In the AI factory interface the data flow stands down (core, 1.5): nothing of it is started, stepped or
+ * stopped for a clip, and the run Basic keeps stays as it is. Only a clip that films what plays alone
+ * (`filmsAlone`) plays that there.
  */
 export function directFlow(run: boolean, restore: Array<() => void>): void {
-  if (flowStandsDown()) return
+  if (basicIsAway()) {
+    if (run) directAlone(restore)
+    return
+  }
   const sim = useSim.getState()
   if (run === sim.playing) return
   if (!run) {
@@ -1879,7 +1924,9 @@ async function record(
   // What there is to record of the run: asked only when something of it is to move in the clip.
   const moves = held !== null && options.run !== false && options.motion?.playback !== 'still'
   const format: VideoFormat = options.format === 'webm' || options.format === 'gif' ? options.format : 'mp4'
-  const facts = moves ? await playbackFacts(held, signal, options.motion?.playback === 'story') : null
+  // Where Play makes no run the clip asks for none: it films what plays alone.
+  const alone = filmsAlone(options)
+  const facts = moves && !alone ? await playbackFacts(held, signal, options.motion?.playback === 'story') : null
   const playback = moves ? planPlayback(options.motion, facts, format) : null
   // A movie's film has the movie's own time line: its opening, the story's stops, its ending.
   const filmed = film ? filmOnStage(film, playback, stopsOnStage(), facts?.title ?? '', format) : null
@@ -1889,6 +1936,7 @@ async function record(
     canDive: documentCanDive(useDoc.getState().doc),
     maxTextureSize: maxTextureSize() ?? undefined,
     factory: held !== null,
+    alone,
     playback: filmed ? filmed.told : playback,
   })
   throwIfAborted(signal)
@@ -2007,6 +2055,10 @@ async function record(
         if (stops) place(divePose(diveAt(index, frames, stops), heading))
       }
       directFlow(plan.flow, restore)
+      const filmsWave = plan.flow && waveUnderWay()
+      // The palette of a GIF learns the dots of a wave from a moment after its start, where they have left their shapes.
+      const sampledAhead = filmsWave && sink.samples > 1
+      if (sampledAhead) prerollFlow(WAVE_SAMPLED_AT)
 
       const told = plan.playback
       // The palette of a GIF is made from moments spread over the run, read in time: no step is taken for
@@ -2031,6 +2083,11 @@ async function record(
       }
       // Off again before the playback is set going: the steps tell their own words from here on.
       unsay?.()
+      // The clip opens where the wave does all the same.
+      if (sampledAhead) {
+        endPlayingAlone()
+        playAlone()
+      }
 
       const spread = plan.spread ? directSpread(plan.frames) : null
       if (spread) restore.push(spread.restore)
@@ -2103,6 +2160,7 @@ async function record(
         if (onPath) place(onPath)
         else if (stops) diveTo(Math.min(index, last), plan.frames)
         else turnTo(orbitAt(Math.min(index, last), plan.frames, plan.orbit))
+        if (filmsWave) waveAgain()
         for (let s = 0; s < substeps; s++) session.render(step / substeps)
         // The frame came to a step that is told inside a shape (or back outside one): the stage goes there
         // first, the step waiting for it, and the frame is drawn again, of the diagram the step is told in.

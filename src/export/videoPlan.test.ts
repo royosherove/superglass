@@ -169,6 +169,25 @@ describe('planVideo in the AI factory interface', () => {
     expect(plan).toMatchObject({ orbit: 0, spread: false, dive: false })
   })
 
+  it('films what plays alone where Play makes no run, planned as a clip of the data flow is: the seconds asked for, 8 where none are, and the turn in 3D; with the run left out nothing of it plays', () => {
+    const alone: VideoContext = { ...IN_FACTORY, alone: true }
+    expect(planVideo({ format: 'mp4' }, alone)).toMatchObject({ flow: true, playback: null, run: true, duration: 8, orbit: 360 })
+    expect(planVideo({ format: 'mp4', duration: 3 }, alone)).toMatchObject({ flow: true, duration: 3, frames: 90 })
+    expect(planVideo({ format: 'mp4' }, { ...alone, viewMode: '2d' })).toMatchObject({ flow: true, orbit: 0 })
+    expect(planVideo({ format: 'mp4', run: false }, alone)).toMatchObject({ flow: false, run: false })
+  })
+
+  it('is never longer and never larger than a clip of a run may be, whatever is asked: two minutes and 3,600 frames at the most, and the picture of a clip of a run', () => {
+    const alone: VideoContext = { ...IN_FACTORY, alone: true }
+    for (const format of ['mp4', 'webm', 'gif'] as const) {
+      const asked = { format, duration: 100_000, fps: 240, width: 100_000, height: 100_000 }
+      const ofFlows = planVideo(asked, alone)
+      const ofRun = planVideo(asked, { ...IN_FACTORY, playback: planPlayback({ playback: 'time' }, { ...IN_TIME, ended: 1e9 }, format) })
+      expect([ofFlows.duration <= 120, ofFlows.frames <= 3600, ofFlows.fps <= 60], format).toEqual([true, true, true])
+      expect([ofFlows.width, ofFlows.height], format).toEqual([ofRun.width, ofRun.height])
+    }
+  })
+
   it('records nothing of a run that is left out, and says the run is out', () => {
     const plan = planVideo({ format: 'mp4', run: false }, { ...IN_FACTORY, playback: run })
     expect(plan).toMatchObject({ run: false, playback: null, duration: 8, orbit: 360 })

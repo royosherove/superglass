@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { describeView, DID, workToFollow } from '../api/view'
+import { describeView, DID, refusedBecause, workToFollow } from '../api/view'
 import { startPresenting } from '../commands/present'
 import { registerCommands, unregisterCommands } from '../commands/registry'
 import type { CaseSummary } from '../factory/engine'
@@ -11,10 +11,15 @@ import { factoryDoc, scenario as scenarioOf } from '../factory/engine/testkit'
 import { factoryGraph, openScenario, runReader, takeRunOff, useRun } from '../factory/runStore'
 import { advancePlayback } from '../factory/stage'
 import { chipWords, FREE_THEIR_PLACE_FOR_PEOPLE, workName } from '../factory/words'
+import { FLOWS_PLAYED_ALONE, FLOWS_PLAYED_ONCE, LOOPS_PLAYED_ALONE } from '../factory/words/nothingPlays'
 import { createLayer } from '../model/defaults'
 import { subDiagramsOf } from '../model/diagrams'
+import { loadSample } from '../samples'
 import type { ArchDocument, CameraPose, Scenario } from '../model/types'
 import { bridge } from '../scene/bridge'
+import { useLoopsAlone } from '../sim/loopsPlay'
+import { advanceFlow, BASIC_ONLY, endPlayingAlone, flowEngine, syncFlowTopology, useSim, WAVE_BOUND_SECONDS } from '../sim/simStore'
+import { docOf } from '../sim/testkit'
 import type { CameraApi } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -325,6 +330,161 @@ describe('playback on a drawing that carries the mark `factory.picture`', () => 
     useDoc.getState().updateFactory({ picture: false })
     expect((await applyAndTell([{ type: 'playback', do: 'step' }]))[0].did).toBe(DID.done)
     expect(run().run).not.toBeNull()
+  })
+})
+
+describe('playback where no piece of work would take a step', () => {
+  /** A box that uses a database: a resource in use hands no work on, and data flows along it. */
+  const boxUsesDatabase = (): void => {
+    const doc = docOf(
+      [
+        { id: 'box', label: 'Box', sim: { rate: 4 } },
+        { id: 'data', x: 240, label: 'Database' },
+      ],
+      [{ id: 'uses', source: 'box', target: 'data' }],
+    )
+    doc.edges.uses.factory = { role: 'uses' }
+    useDoc.getState().setDocument(doc)
+  }
+  /** Two shapes that nothing connects, with a loop from one to the other where asked. */
+  const twoShapes = (loop: 'with a loop' | 'with no loop'): void => {
+    useDoc.getState().setDocument(factoryDoc([{ id: 'a' }, { id: 'b' }], []))
+    if (loop === 'with a loop') useDoc.getState().addHomeLoop({ home: 'a', end: 'b' })
+  }
+  const alone = () => useLoopsAlone.getState()
+  const play = async () => (await applyAndTell([{ type: 'playback', do: 'play' }]))[0]
+  /** What the tab then reports of what plays. */
+  const reports = () => {
+    const { playing, run: onStage, flow } = currentViewState()
+    return { playing, run: onStage.status, flow: flow?.state }
+  }
+
+  beforeEach(() => {
+    undo.push(() => void endPlayingAlone())
+  })
+
+  /** The frames of the stage, a thirtieth of a second each. */
+  const frames = (seconds: number): void => {
+    for (let i = 0; i < Math.round(seconds * 30); i++) advanceFlow(1 / 30, true)
+  }
+  const dots = () => flowEngine.packets.map(({ edgeId, t }) => ({ edgeId, t }))
+
+  it('`play` makes no run where a connector carries data: the flows play alone as one wave, the answer says in one sentence after its word that they play once and end by themselves, and the tab reports no run and the data flow playing', async () => {
+    boxUsesDatabase()
+    expect(await play()).toEqual({ understood: true, did: `${DID.done}; ${FLOWS_PLAYED_ONCE}` })
+    expect([alone(), run().run, reports()]).toEqual([{ playing: true, flows: true }, null, { playing: false, run: 'none', flow: 'playing' }])
+    // Asked again while the wave is on its way: the same answer, and the wave goes on from where it is.
+    frames(0.2)
+    const onItsWay = dots()
+    expect(onItsWay.length).toBe(1)
+    expect((await play()).did).toBe(`${DID.done}; ${FLOWS_PLAYED_ONCE}`)
+    expect([alone().flows, run().run, dots()]).toEqual([true, null, onItsWay])
+  })
+
+  it('once the wave has ended by itself the tab reports nothing playing and no data flow, `pause` changes nothing, and `play` sends the wave again with the same answer', async () => {
+    boxUsesDatabase()
+    syncFlowTopology()
+    const kept = flowEngine.snapshot()
+    await play()
+    frames(0.2)
+    const onItsWay = dots()
+    frames(WAVE_BOUND_SECONDS / 2)
+    expect([alone(), useSim.getState().playing, reports(), flowEngine.snapshot()]).toEqual([{ playing: false, flows: false }, false, { playing: false, run: 'none', flow: undefined }, kept])
+    expect(await applyAndTell([{ type: 'playback', do: 'pause' }])).toEqual([{ understood: true, did: DID.done }])
+    expect([alone(), run().run, flowEngine.snapshot()]).toEqual([{ playing: false, flows: false }, null, kept])
+    expect((await play()).did).toBe(`${DID.done}; ${FLOWS_PLAYED_ONCE}`)
+    frames(0.2)
+    expect([alone(), reports().flow, dots()]).toEqual([{ playing: true, flows: true }, 'playing', onItsWay])
+  })
+
+  it('`play` sends the wave again beside loops that travel on since it ended, and says so of the flows', async () => {
+    boxUsesDatabase()
+    useDoc.getState().addHomeLoop({ home: 'box', end: 'data' })
+    expect((await play()).did).toBe(`${DID.done}; ${FLOWS_PLAYED_ONCE}`)
+    frames(WAVE_BOUND_SECONDS / 2)
+    expect([alone(), reports().flow]).toEqual([{ playing: true, flows: false }, undefined])
+    expect((await play()).did).toBe(`${DID.done}; ${FLOWS_PLAYED_ONCE}`)
+    frames(0.2)
+    expect([alone(), reports().flow, dots().length]).toEqual([{ playing: true, flows: true }, 'playing', 1])
+  })
+
+  it('`play` says of a drawing in which a band of a Sankey plays that its flows play, with no word of an end: they play on past the bound of a wave', async () => {
+    const doc = loadSample('household-budget') as ArchDocument
+    for (const edge of Object.values(doc.edges)) edge.factory = { role: 'uses' }
+    useDoc.getState().setDocument(doc)
+    expect(await play()).toEqual({ understood: true, did: `${DID.done}; ${FLOWS_PLAYED_ALONE}` })
+    frames(WAVE_BOUND_SECONDS + 1)
+    expect([alone(), reports().flow, dots().length > 3]).toEqual([{ playing: true, flows: true }, 'playing', true])
+    expect((await play()).did).toBe(`${DID.done}; ${FLOWS_PLAYED_ALONE}`)
+  })
+
+  it('`play` plays the loops alone where they are all that would travel, and says so of the loops', async () => {
+    twoShapes('with a loop')
+    expect(await play()).toEqual({ understood: true, did: `${DID.done}; ${LOOPS_PLAYED_ALONE}` })
+    expect([alone(), run().run, reports()]).toEqual([{ playing: true, flows: false }, null, { playing: false, run: 'none', flow: undefined }])
+  })
+
+  it.each(['pause', 'restart'] as const)('`%s` ends what plays alone, answers as on every drawing and makes no run; the run that Basic keeps is as it was', async (verb) => {
+    boxUsesDatabase()
+    // As Basic keeps it once the stage has read the drawing: its graph, and no dot sent yet.
+    syncFlowTopology()
+    const kept = flowEngine.snapshot()
+    await play()
+    expect(await applyAndTell([{ type: 'playback', do: verb }])).toEqual([{ understood: true, did: DID.done }])
+    expect([alone(), useSim.getState().playing, run().run, reports().flow, flowEngine.snapshot()]).toEqual([{ playing: false, flows: false }, false, null, undefined, kept])
+  })
+
+  it('`play` plays a run as before where nothing would move alone, where the action names a step, a moment or a piece of work, and where a run is on the stage', async () => {
+    twoShapes('with no loop')
+    expect(await play()).toEqual({ understood: true, did: DID.done })
+    expect([alone().playing, run().run !== null]).toEqual([false, true])
+    for (const asked of [{ beat: 0 }, { time: 1 }, { follow: 'lead' }] as const) {
+      takeRunOff()
+      boxUsesDatabase()
+      expect((await applyAndTell([{ type: 'playback', do: 'play', ...asked }]))[0], JSON.stringify(asked)).toEqual({ understood: true, did: DID.done })
+      expect([alone().playing, run().run !== null], JSON.stringify(asked)).toEqual([false, true])
+    }
+    takeRunOff()
+    boxUsesDatabase()
+    await applyAndTell([{ type: 'playback', do: 'step' }])
+    expect(await play()).toEqual({ understood: true, did: DID.done })
+    expect([alone().playing, run().playing]).toEqual([false, true])
+  })
+
+  it('a run that an action asks for while the flows play alone takes the stage: the dots leave', async () => {
+    boxUsesDatabase()
+    await play()
+    expect((await applyAndTell([{ type: 'playback', do: 'step' }]))[0].did).toBe(DID.done)
+    expect([alone().flows, run().run !== null, reports().flow]).toEqual([false, true, undefined])
+  })
+
+  it('`play` makes the run once a piece of work would take a step, also where the flows play alone since before the drawing changed: it answers its plain word, the run plays and the dots leave', async () => {
+    boxUsesDatabase()
+    await play()
+    useDoc.getState().apply((draft) => {
+      draft.edges.uses.factory = { role: 'flow' }
+    })
+    expect(await play()).toEqual({ understood: true, did: DID.done })
+    expect([alone(), run().run !== null, run().playing, reports().flow]).toEqual([{ playing: false, flows: false }, true, true, undefined])
+  })
+
+  it('`play` says nothing of flows once the one connector that carried data is gone: what played alone has ended, the tab reports no data flow, and the action answers its plain word', async () => {
+    boxUsesDatabase()
+    await play()
+    useDoc.getState().apply((draft) => {
+      delete draft.edges.uses
+    })
+    expect([alone(), useSim.getState().playing, reports().flow]).toEqual([{ playing: false, flows: false }, false, undefined])
+    expect((await play()).did).toBe(DID.done)
+    expect(alone()).toEqual({ playing: false, flows: false })
+  })
+
+  it('a `flow` action is refused in AI factory with the sentence of Basic while the flows play alone too, whatever its verb, and they play on', async () => {
+    boxUsesDatabase()
+    await play()
+    const refused = { understood: true, did: refusedBecause(BASIC_ONLY) }
+    expect(await applyAndTell([{ type: 'flow', do: 'pause' }, { type: 'flow', do: 'stop' }, { type: 'flow', do: 'play' }, { type: 'flow', only: ['Box'] }])).toEqual([refused, refused, refused, refused])
+    expect([alone(), useSim.getState().playing]).toEqual([{ playing: true, flows: true }, true])
   })
 })
 
