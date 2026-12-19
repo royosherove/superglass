@@ -2384,6 +2384,24 @@ const A_PERSONS_PACKS: FirstRows[] = [
 ]
 
 /*
+ * WHAT A PERSON CAN ADD OF THEIR OWN is said by a command of Help whose title begins with “Extend”: the word typed whole leads with it, in the five views and
+ * in Basic, and what was found before it came stands under it as it stood (“Add to selection”, then the two commands of File for extensions). On the way to
+ * the word (“ext”, “exte”) and for what a person might call it by (“plugin”, “plug-in”, “add-on”) the first rows are what they were: the command is in the
+ * list, behind what was found, until “extend” is typed whole (./stepsAside.ts).
+ */
+const EXTEND_TYPED_WHOLE_LEADS = '“extend” typed whole leads with the command of Help that says what a person can add; what was found before stands under it'
+const BEHIND_UNTIL_EXTEND_IS_TYPED = 'the command of Help that says what a person can add stands behind until “extend” is typed whole: what led leads'
+const WHERE_EXTENDING_IS_ASKED_FOR = ['B0', 'SIM', 'STORY', 'OBSERVE', 'BOTTLENECK', 'BASIC'] as const
+const THE_GUIDE_TO_EXTENDING = 'help.extend'
+const HOW_THE_APP_IS_EXTENDED: FirstRows[] = [
+  ...inStates(WHERE_EXTENDING_IS_ASKED_FOR, 'extend', [THE_GUIDE_TO_EXTENDING, 'select.add', 'extend.manage', 'extend.addFile'], EXTEND_TYPED_WHOLE_LEADS, { whole: true }),
+  ...inStates(WHERE_EXTENDING_IS_ASKED_FOR, 'ext', ['extend.manage', c('external')], BEHIND_UNTIL_EXTEND_IS_TYPED),
+  ...inStates(WHERE_EXTENDING_IS_ASKED_FOR, 'exte', ['extend.manage', c('external')], BEHIND_UNTIL_EXTEND_IS_TYPED, { listed: [THE_GUIDE_TO_EXTENDING] }),
+  ...inStates(WHERE_EXTENDING_IS_ASKED_FOR, 'plugin', [c('plugin'), THE_GUIDE_TO_EXTENDING], BEHIND_UNTIL_EXTEND_IS_TYPED, { whole: true }),
+  ...['plug-in', 'add-on'].flatMap((typed) => inStates(WHERE_EXTENDING_IS_ASKED_FOR, typed, ['extend.manage', 'extend.addFile', THE_GUIDE_TO_EXTENDING], BEHIND_UNTIL_EXTEND_IS_TYPED, { whole: true })),
+]
+
+/*
  * THE FIVE COMMANDS ABOUT THE KEPT COPY OF A LINKED DIAGRAM stand behind until “linked”, their own word, is typed whole (`STANDS_BEHIND` of ./stepsAside.ts).
  * Typed, the check leads and the update stands right under it (their pair): the update changes which copy is kept, and Enter must not take it where the typing
  * did not ask for it. The switch of the check that the app makes by itself stands under that pair, and the command that forgets the copy under the switch: it leads no typing but its own title. With nothing selected the five are greyed, in both interfaces.
@@ -2865,6 +2883,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...FILES_FOR_A_MESSAGE,
   ...GOING_OUTSIDE_A_DIAGRAM,
   ...HOLD,
+  ...HOW_THE_APP_IS_EXTENDED,
   ...INTO_THE_DIAGRAM_INSIDE,
   ...KIRO_AND_STRANDS,
   ...MAKER_PACKS,

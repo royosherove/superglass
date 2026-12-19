@@ -6,6 +6,7 @@ import { listOpened } from '../palette/openedFor'
 import { chordThatRuns, letterDoes, setSingleKeysEnabled, singleKeysEnabled } from '../registry'
 import type { LetterDoes } from '../../ui/chrome/leanPlace'
 import { BY_NAME_DIALOG } from '../../ui/connectTo/words'
+import { extendGuideCommands } from '../../ui/extendGuide/guideCommand'
 import { tutorialCommands } from '../../ui/tutorials/commands'
 
 /** The command that opens the list of every command ("Find a command"): what names it in a sentence reads its title and its key from it. */
@@ -117,5 +118,6 @@ export function helpCommands(): CommandDef[] {
       },
     },
     ...tutorialCommands(),
+    ...extendGuideCommands(),
   ]
 }

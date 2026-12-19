@@ -1,0 +1,26 @@
+import { kinds } from '../../extend/kinds'
+import type { WayRow } from '../../extend/ways'
+import { NAME } from '../../name.mjs'
+
+/** The words of the dialog that says what a person can add of their own. Its title is the command's (`./guideCommand`). */
+
+/** “a, b and c”. */
+function listedInWords(things: readonly string[]): string {
+  return things.length < 2 ? things.join('') : `${things.slice(0, -1).join(', ')} and ${things[things.length - 1]}`
+}
+
+/** The two lines under the title: what can be added, read from the registry of kinds, and that none of it is code. */
+export function guideSays(): string {
+  const things = ['shapes', ...kinds().map((kind) => kind.plural.toLowerCase())]
+  return `Add your own ${listedInWords(things)}. Each is a file of data: ${NAME.display} runs no code from it.`
+}
+
+/** Who makes what a row names. A pack is a folder of files: the agent of the chat writes no file, so its row names no chat. */
+export function whoMakesSays(row: Pick<WayRow, 'whoMakes' | 'ask'>): string {
+  return row.whoMakes === 'chat' ? `Ask in the chat: “${row.ask}”` : 'Ask an agent of your own that has a terminal, or make it by hand.'
+}
+
+/** What a row's button is called for someone who hears it: three rows open the same manager. */
+export const doorFor = (door: string, name: string): string => `${door}: ${name}`
+
+export const CLOSE = 'Close'

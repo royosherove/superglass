@@ -1605,6 +1605,11 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The command that opens Settings at its tab "Icon packs" is titled by the tab’s name, a shorter title than an icon set’s that begins with "icon": it led "ic", "ico" and "icon", where the icon set "Icon tiles" led, stood right under the shape "Package" for "pac", and by its second line it led "installed", where two shapes of AWS led. A new command takes no leading row from a typing that led before it came: it stands behind until "pack" or "packs" is typed whole. There it is asked for (the wordings of ./alsoSaid.ts) and leads: the tab says what is installed and where, and "My shapes…", which led those words, stands right under it. After "/", the key that adds a shape, "My shapes…" keeps the first row (./order.ts).',
   },
   {
+    commands: ['help.extend'],
+    words: ['extend'],
+    why: 'The command of Help that says what a person can add of their own is found by "plugin", "plug-in" and "add-on", and its title begins with "ext": each of those typings led with another row before it came (the two commands of File for extensions, the shape Plugin). It stands behind them, and leads once "extend" is typed whole.',
+  },
+  {
     commands: ['insert.concept.c4-deployment-node', 'insert.concept.c4-infrastructure-node'],
     words: ['c4'],
     why: 'The names of the two nodes of the C4 model hold "deployment", "infrastructure" and "node", and each of those words led with other rows before the shapes came: "node" with the commands that add a connected shape and, where those are greyed, with the Rounded box; "deployment" with Smoke tests; "infrastructure" with a service of AWS. The two stand behind for every typing but "c4": each of those words leads with what it led with, and the two nodes follow. "deployment node" and "infrastructure node" find nothing else: there the shape leads.',

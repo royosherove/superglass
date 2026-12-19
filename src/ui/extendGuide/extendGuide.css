@@ -1,0 +1,42 @@
+/* Help, the dialog that says what a person can add of their own. Built of the kit's parts and the design tokens. */
+
+.xg {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row: its words, and the one button to where it is added. */
+.xg__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--sp-4);
+  align-items: center;
+  padding: var(--sp-3) 0;
+}
+
+.xg__row + .xg__row {
+  border-top: 1px solid var(--line);
+}
+
+.xg__name {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.xg__about,
+.xg__who {
+  margin: var(--sp-1) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+
+/* What to say is the line a person acts on: it reads as the name does. */
+.xg__who {
+  color: var(--text);
+}

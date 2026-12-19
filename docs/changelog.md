@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Help has a new last row, Extend Superglass. It lists what you can add of your own: a pack of shapes and
+  icons, a view, an icon set, a rule. Each row says who makes it and has a button to the place where you
+  add it. You can also type "extend" in the list of commands.
 - When you drop or open a Visio drawing, Superglass says that it does not open it and names a way that
   works: draw.io opens `.vsdx` files, and a `.drawio` file saved there opens in Superglass. The command line
   and an agent's tool say the same.

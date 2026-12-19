@@ -852,6 +852,7 @@ const OWED: AgentWayTable['owed'] = {
   // The action of the data flow plays, pauses and stops it, and sends no burst.
   'flow.burst': 'unplanned',
   // No action opens a window of the app on the page of the person: the shortcuts, the tutorials. A family: one command for each tutorial.
+  'help.extend': 'open',
   'help.shortcuts': 'open',
   'help.tutorials': 'open',
   'help.learnView': 'open',
