@@ -26,7 +26,7 @@ import { useLoopsAlone } from '../sim/loopsPlay'
 import { wouldPlayAlone } from '../sim/playsAlone'
 import { basicIsAway, flowStandsDown } from '../sim/runtime'
 import { showExactly, useShownAlone } from '../sim/shownAlone'
-import { BASIC_ONLY, endPlayingAlone, flowAtRest, linesWhileFlowing, playAlone, sourcesToShow, useSim, waveUnderWay, whyNoPlay } from '../sim/simStore'
+import { BASIC_ONLY, clipSendsWave, endPlayingAlone, flowAtRest, linesWhileFlowing, playAlone, sourcesToShow, useSim, VIDEO_PLAYS_FLOWS, waveUnderWay, whyNoPlay } from '../sim/simStore'
 import { programBegins } from './byProgram'
 import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
@@ -923,7 +923,8 @@ function playedAlone(): string | null {
  * and, last, the shape picked. False for a verb that is not one. On a picture, where the action would make the
  * first run (../factory/picture.ts), it makes none and answers the sentence that says so. A `play` that names no
  * piece of work, step or moment plays what a person's press of Play plays: where that makes no run the flows and
- * the loops play alone and the answer says so after its word (`playedAlone`); `pause` and `restart` end them.
+ * the loops play alone and the answer says so after its word (`playedAlone`); `pause` and `restart` end them,
+ * but for a `pause` of a wave that a clip films, which is refused with its sentence until the clip is made.
  * Where the pick brought back a layer that the person had hidden themselves, the answer says so too, as `show`
  * says it.
  */
@@ -937,6 +938,8 @@ async function applyPlayback(a: Record<string, unknown>): Promise<boolean | stri
   const time = typeof a.time === 'number' && Number.isFinite(a.time) && a.time >= 0 ? a.time : null
   const makesRun = follow !== undefined || beat !== null || time !== null || MAKES_A_RUN.includes(a.do)
   if (makesRun && playStartsNoRunHere()) return PLAYS_NO_RUN_WHILE_MARKED
+  // A clip that films the wave would send it again before its next frame: nothing of the action is done, and the answer says why.
+  if (a.do === 'pause' && !makesRun && clipSendsWave()) return refusedBecause(VIDEO_PLAYS_FLOWS)
   if (follow !== undefined) {
     // The piece of work is found in the run: one that is not there yet is made first, and waited for.
     useRun.getState().ensure()

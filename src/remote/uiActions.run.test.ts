@@ -18,7 +18,7 @@ import { loadSample } from '../samples'
 import type { ArchDocument, CameraPose, Scenario } from '../model/types'
 import { bridge } from '../scene/bridge'
 import { useLoopsAlone } from '../sim/loopsPlay'
-import { advanceFlow, BASIC_ONLY, endPlayingAlone, flowEngine, syncFlowTopology, useSim, WAVE_BOUND_SECONDS } from '../sim/simStore'
+import { advanceFlow, BASIC_ONLY, endPlayingAlone, flowEngine, syncFlowTopology, useSim, VIDEO_PLAYS_FLOWS, WAVE_BOUND_SECONDS, waveFilmedByClip, waveUnderWay } from '../sim/simStore'
 import { docOf } from '../sim/testkit'
 import type { CameraApi } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
@@ -432,6 +432,30 @@ describe('playback where no piece of work would take a step', () => {
     await play()
     expect(await applyAndTell([{ type: 'playback', do: verb }])).toEqual([{ understood: true, did: DID.done }])
     expect([alone(), useSim.getState().playing, run().run, reports().flow, flowEngine.snapshot()]).toEqual([{ playing: false, flows: false }, false, null, undefined, kept])
+  })
+
+  it('`pause` while a clip films the wave is refused with the sentence that the video plays the flows, and ends nothing: the wave goes on as it was; once the clip is made a pause ends it as always', async () => {
+    boxUsesDatabase()
+    await play()
+    const made = waveFilmedByClip()
+    undo.push(made)
+    frames(0.2)
+    const onTheirWay = dots()
+    const pause = async () => (await applyAndTell([{ type: 'playback', do: 'pause', pick: 'Database' }]))[0]
+    expect(await pause()).toEqual({ understood: true, did: refusedBecause(VIDEO_PLAYS_FLOWS) })
+    expect([alone(), waveUnderWay(), dots(), reports().flow, ui().selection.nodeIds]).toEqual([{ playing: true, flows: true }, true, onTheirWay, 'playing', []])
+    made()
+    expect((await pause()).did).toBe(DID.done)
+    expect([alone(), waveUnderWay(), reports().flow]).toEqual([{ playing: false, flows: false }, false, undefined])
+  })
+
+  it('`pause` while a clip films the wave pauses as always where the clip would send no wave again: in a tab whose run has the stage, and with a piece of work to follow, which makes one', async () => {
+    boxUsesDatabase()
+    await play()
+    undo.push(waveFilmedByClip())
+    expect((await applyAndTell([{ type: 'playback', do: 'pause', follow: 'lead' }]))[0].did).toBe(DID.done)
+    expect([alone(), run().run !== null]).toEqual([{ playing: false, flows: false }, true])
+    expect((await applyAndTell([{ type: 'playback', do: 'pause' }]))[0].did).toBe(DID.done)
   })
 
   it('`play` plays a run as before where nothing would move alone, where the action names a step, a moment or a piece of work, and where a run is on the stage', async () => {

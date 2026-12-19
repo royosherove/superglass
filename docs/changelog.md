@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- In AI factory, where Build's list says that findings about running a drawing are not listed, the line now
+  has a button, List them. Press it, or reach it with Tab and press Enter, and they are listed until you open
+  another drawing. Fixing one keeps the others listed, and nothing is saved in the file. The line is not shown
+  where there is nothing to list, and the list no longer says "Nothing starts work yet." beside it.
 - An agent can write a sticky note as a small document and read it back. `addShape` and `updateShape` take
   `"labelAs": "markdown"` on a sticky note, and `null` makes the note plain again. The outline shows such a
   note with `label as markdown` and its label with the line breaks, so what was read can be changed and sent

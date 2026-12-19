@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { TECH } from '../src/name.mjs'
+import { openByKeys } from './fileKit.ts'
 import { openApp, saysNoDiagram, viewAtRest } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -38,15 +39,6 @@ const PLAN = drawn(
 const CUT = '<mxfile><diagram name="Page-1">7VhNc5swEP01HN0BBMQ+Jk7aHtqZzOTQ9KjAGjQViJHl2M6vrwQSIMCJ7ThOO9OLvPu0+tp9vEV20Dzf</diagram></mxfile>'
 
 const OPENED = `Opened “plan.drawio” as a new diagram. Left out: 1 picture, now a plain box; 1 connector that ends on no shape. The draw.io file stays as it is.`
-
-/** File, Open diagram by its keys, answered with a file of that name. */
-async function openByKeys(page: Page, file: string, text: string): Promise<void> {
-  const chooser = page.waitForEvent('filechooser')
-  // A scripted browser closes a dialog by itself until the page has had the word to hand it over: the page answers the view's rest after it.
-  await viewAtRest(page)
-  await page.keyboard.press('ControlOrMeta+o')
-  await (await chooser).setFiles({ name: file, mimeType: '', buffer: Buffer.from(text) })
-}
 
 /** The tabs as a person reads them: each by its name, the one in front marked. */
 const tabs = (page: Page) => page.locator(TAB).evaluateAll((all) => all.map((tab) => `${tab.querySelector('.doc-tabs__label')?.textContent}${tab.getAttribute('aria-selected') === 'true' ? '*' : ''}`))

@@ -58,6 +58,21 @@
   overflow-wrap: anywhere;
 }
 
+/* The line that says how many findings are not listed, with its button: above the list, in the room of its lines.
+   In a narrow dock the button goes under the sentence. */
+.build-dock__rest {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3) 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
 /* ------------------------------------------------------------------- the list */
 
 .build-fix {

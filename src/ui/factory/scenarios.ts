@@ -1,5 +1,6 @@
 import { formatCount, openScenario, pickScenario } from '../../factory'
 import { factoryOf, hasLoad, isTour, lastsWords, loadWords } from '../../model/factory'
+import { nameTyped } from '../../model/line'
 import { scenariosListed } from '../../model/scenarioNamed'
 import type { ArchDocument, ID, Scenario } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -155,7 +156,7 @@ export function deleteScenarioInHand(): boolean {
 export function renameScenario(id: ID, name: string): boolean {
   const store = useDoc.getState()
   const scenario = factoryOf(store.doc).scenarios.find((candidate) => candidate.id === id)
-  const next = name.trim()
+  const next = nameTyped(name)
   if (!scenario || !next || next === scenario.name) return false
   store.updateScenario(id, { name: next })
   return true

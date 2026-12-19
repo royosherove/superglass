@@ -65,14 +65,32 @@ const OF_AWS_RESOURCES = /^aws-res-/
 
 /** What a row is, by its command's id: the one place that reads an id. */
 export function whatRowIs(id: string): RowIs {
-  if (id.startsWith(ARMS_CONCEPT)) {
-    const concept = id.slice(ARMS_CONCEPT.length)
-    if (OF_AWS_RESOURCES.test(concept)) return { kind: 'aws', concept, resource: true }
-    return { kind: OF_AWS.test(concept) ? 'aws' : 'catalogue', concept }
-  }
+  if (id.startsWith(ARMS_CONCEPT)) return keptRowOfShape(id)
   const outline = id.startsWith(ARMS_OUTLINE) ? id.slice(ARMS_OUTLINE.length) : ''
   if (isOutline(outline)) return { kind: 'outline', outline }
   return isSetCommand(id) ? { kind: 'command', iconSet: true } : { kind: 'command' }
+}
+
+/** What the row of a shape's command is, read from the concept that its id names. */
+function rowOfShape(concept: string): RowIs {
+  if (OF_AWS_RESOURCES.test(concept)) return { kind: 'aws', concept, resource: true }
+  return { kind: OF_AWS.test(concept) ? 'aws' : 'catalogue', concept }
+}
+
+/** What the command of each shape is, by its id. Every caller is handed the one answer, so it is frozen. */
+const SHAPE_ROWS = new Map<string, Readonly<RowIs>>()
+
+/**
+ * What the row of a shape's command is. The id alone says it, so it is read once and kept: the list asks at every key, for every command.
+ * What any other row is depends on what there is right now, and is asked each time.
+ */
+function keptRowOfShape(id: string): Readonly<RowIs> {
+  let is = SHAPE_ROWS.get(id)
+  if (is === undefined) {
+    is = Object.freeze(rowOfShape(id.slice(ARMS_CONCEPT.length)))
+    SHAPE_ROWS.set(id, is)
+  }
+  return is
 }
 
 function isOutline(name: string): name is ShapeKind {

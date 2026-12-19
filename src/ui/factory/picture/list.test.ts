@@ -6,7 +6,7 @@ import { gapsDoc } from '../../../factory/advice/testkit'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import '../build/index'
-import { restLine, setRunsAsFactory } from './actions'
+import { findingsNotListed, setRunsAsFactory } from './actions'
 import { pictureCommands } from './commands'
 import { restWords } from './words'
 
@@ -44,16 +44,15 @@ describe('the list of findings when the mark turns', () => {
   })
 
   it('gives Build\'s dock one line that says how many findings are not listed, and none for a drawing without the mark', () => {
-    expect(restLine(useDoc.getState().doc, factoryGraph())).toBeNull()
+    expect(findingsNotListed(useDoc.getState().doc, factoryGraph())).toBe(0)
     setRunsAsFactory(false)
     const resting = findingsAtRest(useDoc.getState().doc, factoryGraph())
     expect(resting).toBeGreaterThan(1)
-    expect(restLine(useDoc.getState().doc, factoryGraph())).toBe(`${resting} findings about running this drawing are not listed.`)
+    expect(findingsNotListed(useDoc.getState().doc, factoryGraph())).toBe(resting)
   })
 
   it('counts one finding as one, and names no kind of drawing', () => {
-    expect([0, 1, 2].map(restWords)).toEqual([
-      '0 findings about running this drawing are not listed.',
+    expect([1, 2].map(restWords)).toEqual([
       '1 finding about running this drawing is not listed.',
       '2 findings about running this drawing are not listed.',
     ])

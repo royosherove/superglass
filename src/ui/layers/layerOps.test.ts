@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getCommand } from '../../commands/registry'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
+import { MARKS_ALONE, PAYMENTS_WITH_MARKS } from '../../model/testing/namesTyped'
 import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { startStoreSync } from '../../store/sync'
@@ -182,6 +183,19 @@ describe('renaming', () => {
     commitRename('mid', 'Mid')
     expect(undoSteps()).toBe(0)
     expect(ui().renamingLayerId).toBeNull()
+  })
+
+  it('commits a pasted name without the letters that nobody sees', () => {
+    renameLayer('mid')
+    commitRename('mid', PAYMENTS_WITH_MARKS)
+    expect(doc().layers[1].name).toBe('Payments')
+  })
+
+  it('keeps the old name for a name of nothing but such letters, without an undo step', () => {
+    renameLayer('mid')
+    commitRename('mid', MARKS_ALONE)
+    expect(doc().layers[1].name).toBe('Mid')
+    expect(undoSteps()).toBe(0)
   })
 
   it('cancels without touching the document', () => {

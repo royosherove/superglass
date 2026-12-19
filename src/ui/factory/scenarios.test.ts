@@ -3,6 +3,7 @@ import { editableScenario, openScenario } from '../../factory'
 import { readFactory, readRun, simulate } from '../../factory/engine'
 import { createDocument } from '../../model/defaults'
 import { BUILT_IN_SCENARIOS, createScenario, factoryOf, loadWords } from '../../model/factory'
+import { MARKS_ALONE, PAYMENTS_WITH_MARKS } from '../../model/testing/namesTyped'
 import type { ScenarioStep } from '../../model/types'
 import { loadSample, SAMPLES } from '../../samples'
 import { useDoc } from '../../store/docStore'
@@ -213,6 +214,13 @@ describe('the actions, on the stores', () => {
     expect(renameScenario(BUILT_IN_SCENARIOS[0].id, 'Mine')).toBe(false)
     useDoc.getState().undo()
     expect(names()).toEqual(['Night shift'])
+  })
+
+  it('renames a scenario to a pasted name without the letters that nobody sees, and refuses a name of nothing but such letters', () => {
+    const id = useDoc.getState().addScenario({ name: 'Night shift' })
+    expect(renameScenario(id, PAYMENTS_WITH_MARKS)).toBe(true)
+    expect(renameScenario(id, MARKS_ALONE)).toBe(false)
+    expect(names()).toEqual(['Payments'])
   })
 
   it('duplicates the scenario in hand and takes the copy in hand', () => {

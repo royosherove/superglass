@@ -84,7 +84,7 @@ function cellId(uid: string, row: number, cell: number): string {
   return `${uid}row${row}cell${cell}`
 }
 
-function useDocFacts(findings: readonly Finding[], unfolded: ReadonlySet<string>): DocFacts {
+function useDocFacts(findings: readonly Finding[], unfolded: ReadonlySet<string>, notListed: boolean): DocFacts {
   const quiet = countFindings(findings).toFix === 0
   const json = useDoc((s) =>
     JSON.stringify({
@@ -92,7 +92,7 @@ function useDocFacts(findings: readonly Finding[], unfolded: ReadonlySet<string>
       names: findings.map((finding) =>
         finding.all.length > NAMES_AFTER && unfolded.has(findingKey(finding.id)) ? finding.all.map((ref) => nameOfRef(s.doc, ref)) : null,
       ),
-      empty: quiet ? emptyWords(drawingOfRun(s.doc), graphOfRun()) : null,
+      empty: quiet ? emptyWords(drawingOfRun(s.doc), graphOfRun(), notListed) : null,
     } satisfies DocFacts),
   )
   return useMemo(() => JSON.parse(json) as DocFacts, [json])
@@ -425,8 +425,9 @@ function EmptyRowView({ index, uid, inHand, words, chord, enabled, onAct }: Empt
 /**
  * `children`: what stands above the findings and scrolls with them (the dock's lines that read the drawing),
  * as rows of the grid. The list is the scroller itself, so that taking the keyboard never scrolls it.
+ * `notListed`: the dock says above the list that findings are not listed (`emptyWords`).
  */
-export function FixList({ children }: { children?: ReactNode }) {
+export function FixList({ children, notListed = false }: { children?: ReactNode; notListed?: boolean }) {
   const findings = useFindings()
   const showIdeas = useBuild((s) => s.showIdeas)
   const open = useBuild((s) => s.openFinding)
@@ -443,7 +444,7 @@ export function FixList({ children }: { children?: ReactNode }) {
   /** Counts what changes a row without changing the rows: the list's own width, the fonts arriving, a window grown narrow or wide. */
   const [laidOut, setLaidOut] = useState(0)
 
-  const facts = useDocFacts(findings, unfolded)
+  const facts = useDocFacts(findings, unfolded, notListed)
   const rows = useMemo(() => {
     const where = new Map<Finding, string>()
     const names = new Map<NodeRef | EdgeRef, string>()

@@ -94,6 +94,26 @@ export type NoCable = CableCause | 'spreadZones' | 'nearZones' | 'noneCurved' | 
 /** The causes that one connector falls out for, in the order in which they are said. */
 const FELL: readonly CableCause[] = ['layers', 'bends', 'round', 'inside', 'upDown', 'short']
 
+/**
+ * Why the connector between `a` and `b` fell out: the first cause in the order of `FELL` that holds of it, or
+ * nothing. `route`: the router's line of it; `short`: that line leaves no room for its two gates.
+ */
+function causeOf(edge: EdgeItem, a: NodeItem, b: NodeItem, route: RoutedEdge | undefined, short: boolean): CableCause | null {
+  return a.layerId !== b.layerId
+    ? 'layers'
+    : edge.waypoints?.length
+      ? 'bends'
+      : route && route.reach === undefined && route.points.length > 2
+        ? 'round'
+        : edge.source.inside !== undefined || edge.target.inside !== undefined
+          ? 'inside'
+          : route && !(PLAN_SIDES.has(route.sourceSide) && PLAN_SIDES.has(route.targetSide))
+            ? 'upDown'
+            : short
+              ? 'short'
+              : null
+}
+
 /** The like curved connectors between the same two areas, those that fell out counted with those that stayed. */
 interface CableGroup {
   count: number
@@ -250,6 +270,29 @@ function areaOf(node: NodeItem, over: readonly NodeItem[], other: NodeItem, over
   return area
 }
 
+/** The two areas that a connector joins, the one of the lesser id first. `turned`: the first is the area of the connector's target. */
+interface AreasJoined {
+  first: NodeItem
+  second: NodeItem
+  turned: boolean
+}
+
+/**
+ * The two areas that a connector between `a` and `b` joins. 'past' where a layer of the two has more zones than
+ * are looked at, or the zones over an end lie deeper inside each other; null where both ends stand in one area.
+ */
+function areasJoined(zones: Zones, a: NodeItem, b: NodeItem, tally: CableHands['tally']): AreasJoined | 'past' | null {
+  if (Math.max(zones.get(a.layerId)?.list.length ?? 0, zones.get(b.layerId)?.list.length ?? 0) > CABLE.zonesOfLayer) return 'past'
+  const overA = zonesOver(zones, a, tally)
+  const overB = zonesOver(zones, b, tally)
+  if (!overA || !overB) return 'past'
+  const areaA = areaOf(a, overA, b, overB)
+  const areaB = areaOf(b, overB, a, overA)
+  if (areaA === areaB) return null
+  const turned = areaB.id < areaA.id
+  return turned ? { first: areaB, second: areaA, turned } : { first: areaA, second: areaB, turned }
+}
+
 function outside(room: Rect2, p: Vec2): boolean {
   return p.x < room.minX || p.x > room.maxX || p.z < room.minZ || p.z > room.maxZ
 }
@@ -400,31 +443,12 @@ export function withCables(doc: ArchDocument, routes: Map<ID, RoutedEdge>, hands
     const a = doc.nodes[edge.source.nodeId]
     const b = doc.nodes[edge.target.nodeId]
     if (!a || !b || a === b) return
-    const route = routes.get(edge.id)
-    const cause: CableCause | null =
-      a.layerId !== b.layerId
-        ? 'layers'
-        : edge.waypoints?.length
-          ? 'bends'
-          : route && route.reach === undefined && route.points.length > 2
-            ? 'round'
-            : edge.source.inside !== undefined || edge.target.inside !== undefined
-              ? 'inside'
-              : route && !(PLAN_SIDES.has(route.sourceSide) && PLAN_SIDES.has(route.targetSide))
-                ? 'upDown'
-                : short
-                  ? 'short'
-                  : null
+    const cause = causeOf(edge, a, b, routes.get(edge.id), short)
     if (!cause) return
     zones ??= zonesOf(doc)
-    if (Math.max(zones.get(a.layerId)?.list.length ?? 0, zones.get(b.layerId)?.list.length ?? 0) > CABLE.zonesOfLayer) return
-    const overA = zonesOver(zones, a, tally)
-    const overB = zonesOver(zones, b, tally)
-    if (!overA || !overB) return
-    const areaA = areaOf(a, overA, b, overB)
-    const areaB = areaOf(b, overB, a, overA)
-    if (areaA === areaB) return
-    const group = areaB.id < areaA.id ? groupOf(why, areaB, areaA, edge) : groupOf(why, areaA, areaB, edge)
+    const joined = areasJoined(zones, a, b, tally)
+    if (!joined || joined === 'past') return
+    const group = groupOf(why, joined.first, joined.second, edge)
     group.count++
     if (!group.fell || FELL.indexOf(cause) < FELL.indexOf(group.fell)) group.fell = cause
   }
@@ -464,21 +488,13 @@ export function withCables(doc: ArchDocument, routes: Map<ID, RoutedEdge>, hands
       continue
     }
     zones ??= zonesOf(doc)
-    if ((zones.get(a.layerId)?.list.length ?? 0) > CABLE.zonesOfLayer) {
+    const joined = areasJoined(zones, a, b, tally)
+    if (joined === 'past') {
       if (why) why.past = true
       continue
     }
-    const overA = zonesOver(zones, a, tally)
-    const overB = zonesOver(zones, b, tally)
-    if (!overA || !overB) {
-      if (why) why.past = true
-      continue
-    }
-    const areaA = areaOf(a, overA, b, overB)
-    const areaB = areaOf(b, overB, a, overA)
-    if (areaA === areaB) continue
-    const turned = areaB.id < areaA.id
-    const [first, second] = turned ? [areaB, areaA] : [areaA, areaB]
+    if (!joined) continue
+    const { first, second, turned } = joined
     const firstGate = gateOf(route, turned, footprintBounds(first))
     const secondGate = gateOf(route, !turned, footprintBounds(second))
     if (!firstGate || !secondGate || !(firstGate.at + secondGate.at < route.length)) {

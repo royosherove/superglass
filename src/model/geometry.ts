@@ -123,6 +123,17 @@ export function footprintCorners(node: NodeItem): [Vec2, Vec2, Vec2, Vec2] {
   return [at(-hw, -hd), at(hw, -hd), at(hw, hd), at(-hw, hd)]
 }
 
+/** The least and the most of some numbers, read one by one so that the list may be of any length: Infinity and -Infinity for none. */
+export function leastAndMost(numbers: Iterable<number>): { least: number; most: number } {
+  let least = Infinity
+  let most = -Infinity
+  for (const number of numbers) {
+    least = Math.min(least, number)
+    most = Math.max(most, number)
+  }
+  return { least, most }
+}
+
 export interface Rect2 {
   minX: number
   maxX: number

@@ -2,7 +2,7 @@ import { FIT_MARGIN } from '../geometry/fitMargin'
 import { exactRoutes } from '../geometry/routing'
 import { nodeLabelPlacement } from '../model/defaults'
 import { contentOf, diagramAsDocument, flattenToRoot } from '../model/diagrams'
-import { footprintBounds } from '../model/geometry'
+import { footprintBounds, leastAndMost } from '../model/geometry'
 import { visibleEdges, visibleNodes } from '../model/layers'
 import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { isSmall, lineWidth, nameBlock, NAME_FLOOR, readableSize } from '../scene/names/nameRules'
@@ -64,8 +64,10 @@ export function smallNamesIn(view: ArchDocument, picture: { width: number; heigh
   const corners = visibleEdges(view).flatMap((edge) => routes.get(edge.id)?.points ?? [])
   const xs = [...bounds.flatMap((r) => [r.minX, r.maxX]), ...corners.map((corner) => corner.x)]
   const zs = [...bounds.flatMap((r) => [r.minZ, r.maxZ]), ...corners.map((corner) => corner.z)]
-  const across = Math.max(...xs) - Math.min(...xs)
-  const deep = Math.max(...zs) - Math.min(...zs)
+  const [across, deep] = [xs, zs].map((places) => {
+    const { least, most } = leastAndMost(places)
+    return most - least
+  })
   const scale = (1 - FIT_MARGIN) * Math.min(picture.width / Math.max(across, 1), picture.height / Math.max(deep, 1))
   return faceNamed(view).filter((node) => {
     const variant = fontVariant(node.style.bold, node.style.italic)

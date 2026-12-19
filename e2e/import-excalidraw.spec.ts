@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { letGo, openByKeys, said, TAB, tabs } from './fileKit.ts'
 import { openApp, viewAtRest } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -9,11 +10,6 @@ test.use({ viewport: { width: 1280, height: 720 } })
  * picks it; a library of shapes is no drawing and is said so. The files are made here, a few lines each, and a
  * file that is let go is handed to the element under a point of the stage, as a drag hands it.
  */
-
-/** Where a person reads a message: a pop-up in the classic UI, the right of the line at the top in the simple UI. */
-const SAID = { full: '.chrome-toast', lean: '[data-testid="lean-place"] [data-testid="lean-said"] .lean-said__words' }
-
-const TAB = '.doc-tabs [role="tab"]'
 
 type Element = Record<string, unknown>
 
@@ -48,39 +44,6 @@ const LIBRARY_IS = 'is a library of Excalidraw shapes, not a drawing'
 /** What the stage holds once the plan is opened under a name: every box as far from the first as in the file. */
 const plan = (name: string) => ({ name, labels: ['Orders', 'Billing', 'Ledger'], kinds: ['box'], apart: [[0, 0], [300, 0], [700, 200]], connectors: 2, unsaved: true })
 
-interface Carried {
-  name: string
-  text: string
-}
-
-/** Lets files go on the stage, with Alt held where asked. */
-async function letGo(page: Page, files: Carried[], alt = false): Promise<void> {
-  await page.evaluate(
-    ([carriedFiles, altKey]) => {
-      const carried = new DataTransfer()
-      for (const file of carriedFiles) carried.items.add(new File([file.text], file.name, { type: '' }))
-      const under = document.elementFromPoint(600, 380)!
-      const event = (type: string) => new DragEvent(type, { bubbles: true, cancelable: true, clientX: 600, clientY: 380, dataTransfer: carried, altKey })
-      under.dispatchEvent(event('dragenter'))
-      under.dispatchEvent(event('dragover'))
-      under.dispatchEvent(event('drop'))
-    },
-    [files, alt] as const,
-  )
-}
-
-/** File, Open diagram by its keys, answered with a file of that name. */
-async function openByKeys(page: Page, file: string, text: string): Promise<void> {
-  const chooser = page.waitForEvent('filechooser')
-  // A scripted browser closes a dialog by itself until the page has had the word to hand it over: the page answers the view's rest after it.
-  await viewAtRest(page)
-  await page.keyboard.press('ControlOrMeta+o')
-  await (await chooser).setFiles({ name: file, mimeType: '', buffer: Buffer.from(text) })
-}
-
-/** The tabs as a person reads them: each by its name, the one in front marked. */
-const tabs = (page: Page) => page.locator(TAB).evaluateAll((all) => all.map((tab) => `${tab.querySelector('.doc-tabs__label')?.textContent}${tab.getAttribute('aria-selected') === 'true' ? '*' : ''}`))
-
 /** What the stage holds, as the page tells it: the shapes, a kept file among them, with how far each stands from the first, and the connectors. */
 const onStage = (page: Page) =>
   page.evaluate(() => {
@@ -96,9 +59,6 @@ const onStage = (page: Page) =>
       unsaved: dirty as boolean,
     }
   })
-
-/** The message of these words, where a person reads it. */
-const said = (page: Page, shell: keyof typeof SAID, words: string) => page.locator(SAID[shell]).filter({ hasText: words }).first()
 
 for (const [ui, shell] of [
   ['the classic UI', 'full'],

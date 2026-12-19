@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { openByKeys } from './fileKit.ts'
 import { openApp, viewAtRest } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -38,15 +39,6 @@ const PLAN = `<mxfile><diagram name="Page-1"><mxGraphModel><root><mxCell id="0"/
 ].join('')}</root></mxGraphModel></diagram></mxfile>`
 
 const OPENED = `Opened “plan.drawio” as a new diagram. Left out: 1 other thing that was not read. The draw.io file stays as it is.`
-
-/** The key of Open diagram, and the file that a person then chooses. */
-async function openByKeys(page: Page, file: string, text: string): Promise<void> {
-  const chooser = page.waitForEvent('filechooser')
-  // A scripted browser closes a dialog by itself until the page has had the word to hand it over: the page answers the view's rest after it.
-  await viewAtRest(page)
-  await page.keyboard.press('ControlOrMeta+o')
-  await (await chooser).setFiles({ name: file, mimeType: '', buffer: Buffer.from(text) })
-}
 
 /** What the drawing holds, as the page tells it: the layers from the bottom up, each shape with the layer that it stands on, and the count of connectors. */
 const onStage = (page: Page) =>

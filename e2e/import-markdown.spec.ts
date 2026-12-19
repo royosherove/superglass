@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { letGo, openByKeys, said, tabs } from './fileKit.ts'
 import { openApp, viewAtRest } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -9,11 +10,6 @@ test.use({ viewport: { width: 1280, height: 720 } })
  * picked in File, Open diagram. A Markdown file with no such block, and one that is let go among other files, is
  * the kept file that it always was. The files are made here, a few lines each.
  */
-
-/** Where a person reads a message: a pop-up in the classic UI, the right of the line at the top in the simple UI. */
-const SAID = { full: '.chrome-toast', lean: '[data-testid="lean-place"] [data-testid="lean-said"] .lean-said__words' }
-
-const TAB = '.doc-tabs [role="tab"]'
 
 /** A fence, made from the number of its mark. */
 const FENCE = String.fromCharCode(96).repeat(3)
@@ -34,46 +30,6 @@ const DOT = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwA
 const opened = (file: string): string => `Opened “${file}” as a new diagram, laid out by Superglass in its own colours. The Markdown file stays as it is.`
 const NO_BLOCK = 'holds no diagram in a fenced block that Superglass opens, so nothing was opened.'
 
-interface Carried {
-  name: string
-  text?: string
-  /** The bytes of a picture, in base64. */
-  picture?: string
-  /** The type that the browser gives the file; none where it gives none. */
-  type?: string
-}
-
-/** Lets files go on the stage, with Alt held where asked. */
-async function letGo(page: Page, files: Carried[], alt = false): Promise<void> {
-  await page.evaluate(
-    ([carriedFiles, altKey]) => {
-      const carried = new DataTransfer()
-      for (const file of carriedFiles) {
-        const picture = file.picture === undefined ? undefined : Uint8Array.from(atob(file.picture), (letter) => letter.charCodeAt(0))
-        carried.items.add(new File([picture ?? file.text ?? ''], file.name, { type: picture ? 'image/png' : (file.type ?? '') }))
-      }
-      const under = document.elementFromPoint(600, 380)!
-      const event = (type: string) => new DragEvent(type, { bubbles: true, cancelable: true, clientX: 600, clientY: 380, dataTransfer: carried, altKey })
-      under.dispatchEvent(event('dragenter'))
-      under.dispatchEvent(event('dragover'))
-      under.dispatchEvent(event('drop'))
-    },
-    [files, alt] as const,
-  )
-}
-
-/** File, Open diagram by its keys, answered with a file of that name. */
-async function openByKeys(page: Page, file: string, text: string): Promise<void> {
-  const chooser = page.waitForEvent('filechooser')
-  // A scripted browser closes a dialog by itself until the page has had the word to hand it over: the page answers the view's rest after it.
-  await viewAtRest(page)
-  await page.keyboard.press('ControlOrMeta+o')
-  await (await chooser).setFiles({ name: file, mimeType: '', buffer: Buffer.from(text) })
-}
-
-/** The tabs as a person reads them: each by its name, the one in front marked. */
-const tabs = (page: Page) => page.locator(TAB).evaluateAll((all) => all.map((tab) => `${tab.querySelector('.doc-tabs__label')?.textContent}${tab.getAttribute('aria-selected') === 'true' ? '*' : ''}`))
-
 /** What the stage holds, as the page tells it: its shapes by their words and kinds in the order of the letters, and the files that the drawing keeps. */
 const onStage = (page: Page) =>
   page.evaluate(() => {
@@ -89,9 +45,6 @@ const onStage = (page: Page) =>
       unsaved: dirty as boolean,
     }
   })
-
-/** The message of these words, where a person reads it. */
-const said = (page: Page, shell: keyof typeof SAID, words: string) => page.locator(SAID[shell]).filter({ hasText: words }).first()
 
 /** The diagram that the flowchart opens as, under the name of its file. */
 const plan = (name: string) => ({ name, labels: ['Ledger', 'Orders', 'Paid'], kinds: ['box', 'cylinder', 'diamond'], connectors: 2, files: [], unsaved: true })

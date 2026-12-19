@@ -21,11 +21,14 @@ import { ICON_SET, NEXT_ICON_SET, OLD_NAME, OLD_WORDS } from './themeWords'
  * finds these rows by it.
  */
 
+/** How the id of a theme's command begins. */
+const OF_A_THEME = 'theme.'
+
 /** The command that steps through the themes. A theme may not take its id. */
-const NEXT = 'theme.next'
+const NEXT = `${OF_A_THEME}next`
 
 function commandId(theme: ShapeTheme): string {
-  return `theme.${theme.id}`
+  return `${OF_A_THEME}${theme.id}`
 }
 
 /** The themes that have a command of their own. */
@@ -33,9 +36,12 @@ function listedThemes(): ShapeTheme[] {
   return shapeThemes().filter((theme) => commandId(theme) !== NEXT)
 }
 
-/** True for the id of the command of a set there is right now. The order of the list of commands asks it what a row is (../palette/order.ts): the id's form is `commandId`'s alone. */
+/**
+ * True for the id of the command of a set there is right now. The order of the list of commands asks it what a row is (../palette/order.ts): the id's form is `commandId`'s alone.
+ * It is asked for every command at every key, so the sets are listed only for an id that begins as theirs do.
+ */
 export function isSetCommand(id: string): boolean {
-  return listedThemes().some((theme) => commandId(theme) === id)
+  return id.startsWith(OF_A_THEME) && listedThemes().some((theme) => commandId(theme) === id)
 }
 
 function currentTheme(): ShapeTheme | undefined {

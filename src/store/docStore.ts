@@ -23,6 +23,7 @@ import { newId } from '../model/ids'
 import { withoutLostInsides } from '../model/insideEnds'
 import { applyLayerMerge, layerIndex, planLayerMerge } from '../model/layers'
 import { dropEmptyLayers, layersLeftEmpty, thingsOnLayers } from '../model/layersLeft'
+import { nameTyped } from '../model/line'
 import type { Movie } from '../model/movie'
 import { diagramIn, ownEntry } from '../model/ownEntry'
 import { editFromPhase } from '../model/phaseEdit'
@@ -944,7 +945,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   renameDocument: (name) =>
     get().apply((d) => {
-      d.name = name.trim() || 'Untitled diagram'
+      d.name = nameTyped(name) || 'Untitled diagram'
     }),
 
   updateSettings: (patch) =>
@@ -1287,7 +1288,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
   saveView: (name, pose) => {
     const id = newId('v')
     get().apply((d) => {
-      d.views.push({ id, name: name.trim() || `View ${d.views.length + 1}`, pose })
+      d.views.push({ id, name: nameTyped(name) || `View ${d.views.length + 1}`, pose })
     })
     return id
   },
@@ -1300,7 +1301,8 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
   renameView: (id, name) =>
     get().apply((d) => {
       const view = d.views.find((v) => v.id === id)
-      if (view && name.trim()) view.name = name.trim()
+      const next = nameTyped(name)
+      if (view && next) view.name = next
     }),
 
   setStartView: (to) => {
@@ -1556,7 +1558,8 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
   renameSubDiagram: (diagramId, name) =>
     get().apply((d) => {
       const sub = ownEntry(d.diagrams, diagramId)
-      if (sub && name.trim()) sub.name = name.trim()
+      const next = nameTyped(name)
+      if (sub && next) sub.name = next
     }),
 
   explain: (nodeIds, edgeIds, what) => get().apply((d) => explainItems(d as ArchDocument, d as ArchDocument, nodeIds, edgeIds, what)),

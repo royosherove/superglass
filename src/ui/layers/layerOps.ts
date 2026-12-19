@@ -2,6 +2,7 @@ import { pruneSelection } from '../../commands/context'
 import { getCommand, runCommand, shortcutLabel } from '../../commands/registry'
 import { forgetSolo } from '../../commands/solo'
 import { layerById, layerIndex, nodesOnLayer } from '../../model/layers'
+import { nameTyped } from '../../model/line'
 import type { Color, ID } from '../../model/types'
 import { cutNow } from '../../scene/stage/sheets/layerCut'
 import { useDoc } from '../../store/docStore'
@@ -96,7 +97,7 @@ export function endRename(id: ID): void {
 
 /** Takes the typed name (an empty one keeps the old name) and stops editing. */
 export function commitRename(id: ID, name: string): void {
-  const next = name.trim()
+  const next = nameTyped(name)
   const layer = layerById(useDoc.getState().doc, id)
   if (layer && next && next !== layer.name) useDoc.getState().updateLayer(id, { name: next })
   endRename(id)

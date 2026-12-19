@@ -355,6 +355,9 @@ export function cleanText(value: string, mode: 'label' | 'name' | 'line'): strin
   return mode === 'label' ? AS_A_LABEL(value) : AS_A_LINE(value)
 }
 
+/** A name that a person typed or pasted, as a file keeps a name: one line, no space at either end; empty where nothing of it is kept. */
+export const nameTyped = (typed: string): string => cleanText(typed, 'name').trim()
+
 /** A text of a file with each separator of lines or of paragraphs written as the line break that it is. */
 export const withLineBreaks = cleanerOf({ lineEnds: SEPARATORS })
 

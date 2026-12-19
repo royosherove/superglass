@@ -463,8 +463,11 @@ export function findingsAtRest(doc: ArchDocument, graph: FactoryGraph): number {
   return whileMarked(doc, everyFinding(doc, graph)).resting.length
 }
 
-/** `adviseFactory` before the mark of a drawing that is not meant to run is asked: every finding there is. */
-function everyFinding(doc: ArchDocument, graph: FactoryGraph, scenario?: Scenario): Finding[] {
+/**
+ * `adviseFactory` before the mark of a drawing that is not meant to run is asked: every finding there is, in the
+ * same order. What the window lists once a person has asked for the findings that rest (src/ui/factory/picture).
+ */
+export function everyFinding(doc: ArchDocument, graph: FactoryGraph, scenario?: Scenario): Finding[] {
   const seen: Sighting[] = []
   // Said once: several shapes inside one diagram end badly at the same shape it is inside, and the engine may say that shape itself.
   const said = new Set<string>()

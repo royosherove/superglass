@@ -2,7 +2,8 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
-import { cleanerOf, cleanText, cutTo, cutToBytes, oneLine, withLineBreaks, withoutTagMarks, withSingleSpaces } from './line'
+import { cleanerOf, cleanText, cutTo, cutToBytes, nameTyped, oneLine, withLineBreaks, withoutTagMarks, withSingleSpaces } from './line'
+import { MARKS_ALONE, PAYMENTS_WITH_MARKS } from './testing/namesTyped'
 import { regionFlag as flagOf, tagLetters as tags } from './testing/tagBlock'
 
 const marks = (from: number, to = from): string => Array.from({ length: to - from + 1 }, (_, at) => String.fromCodePoint(from + at)).join('')
@@ -471,5 +472,17 @@ describe('a cut inside a flag written with the tag block', () => {
 
   it('cuts a black flag with other tag letters after it as any other letters', () => {
     expect(cutTo(`ab${BLACK_FLAG}${tags('xy')}`, 6)).toBe(`ab${BLACK_FLAG}${tags('x')}`)
+  })
+})
+
+describe('a name as it was typed', () => {
+  it.each<[string, string, string]>([
+    ['an honest name loses the blanks at its ends and nothing else', '  Orders of the day  ', 'Orders of the day'],
+    ['a tab inside a name is one blank', 'a\tb', 'a b'],
+    ['a pasted name loses the letters that nobody sees', PAYMENTS_WITH_MARKS, 'Payments'],
+    ['a name of nothing but such letters is no name', MARKS_ALONE, ''],
+    ['a name of blanks is no name', '   ', ''],
+  ])('%s', (_, typed, kept) => {
+    expect(nameTyped(typed)).toBe(kept)
   })
 })

@@ -356,9 +356,10 @@ function namedOrCounted(stations: readonly Station[]): string {
  * notes, zones and texts) there is nothing to check: "Nothing to check yet". Else "Nothing to fix", with where
  * work starts and where it can get to in the diagram on the stage, said as the lines above it say it
  * (`readDrawing`): in reading order, more than four counted, a comma after a list of starts, and "Nothing
- * starts work yet." for as long as those lines say so (`nothingStarts`).
+ * starts work yet." for as long as those lines say so (`nothingStarts`). `notListed`: the dock says above the
+ * list that findings are not listed; that nothing starts work is one of them, and is not said beside that line.
  */
-export function emptyWords(doc: ArchDocument, graph: FactoryGraph): EmptyWords {
+export function emptyWords(doc: ArchDocument, graph: FactoryGraph, notListed = false): EmptyWords {
   if (!Object.values(doc.nodes).some((node) => resolveNodeFactory(doc, node).role !== 'none')) {
     return { title: 'Nothing to check yet', hint: 'Draw a few parts, or open an example.', action: 'examples', invites: false }
   }
@@ -367,7 +368,7 @@ export function emptyWords(doc: ArchDocument, graph: FactoryGraph): EmptyWords {
   // A shape that only stands in as the start is not one, and the list says so as a thing to fix, until a
   // person says that it is meant to start work: then it is named here as in the lines above.
   if (starts.length === 0 || (scope === '' && nothingStarts(doc, graph))) {
-    return { title: 'Nothing to fix', hint: 'Nothing starts work yet.', action: 'try', invites: false }
+    return { title: 'Nothing to fix', hint: notListed ? '' : 'Nothing starts work yet.', action: 'try', invites: false }
   }
   const ends = readingOrder(doc, endsOf(graph, scope))
   const from = namedOrCounted(starts)

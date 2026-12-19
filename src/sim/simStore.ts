@@ -500,6 +500,23 @@ let waveCutAt: number | null = null
 /** True while the flows that play alone are a wave, which ends by itself; false while none plays, and where they play on and on. */
 export const waveUnderWay = (): boolean => waveCutAt !== null
 
+/** How many clips film the wave now (../export/video.ts): each sends it again before a frame that finds it ended. */
+let clipsOfWave = 0
+
+/** Says that a clip films the wave from here on; what comes back says that this clip is made. */
+export function waveFilmedByClip(): () => void {
+  clipsOfWave += 1
+  return () => {
+    clipsOfWave -= 1
+  }
+}
+
+/**
+ * True while a clip would send the wave again before its next frame, so that nothing else can pause it: a clip
+ * films the wave, the interface is not Basic, and no run has the stage (`playAlone`).
+ */
+export const clipSendsWave = (): boolean => clipsOfWave > 0 && basicIsAway() && useRun.getState().run === null
+
 /** Whether a band of a Sankey plays in the graph: its dots say an amount by how many they are. */
 const bandPlays = (topology: FlowTopology): boolean => [...topology.edges.values()].some((edge) => edge.band)
 
@@ -707,6 +724,8 @@ useUI.subscribe((state, prev) => {
 
 /** What a script is told when it asks the data flow to move while it stands down. */
 export const BASIC_ONLY = 'Data flow is part of the Basic interface. Switch to Basic to use it.'
+/** What a script is told when it asks to pause the flows that play as a wave which a clip films and would send again (`clipSendsWave`). */
+export const VIDEO_PLAYS_FLOWS = 'A video is being recorded in this tab and plays the flows of this drawing until it is made, so nothing was paused. Send pause again after it.'
 
 /**
  * True when the data flow may be put in motion. While it stands down, says why not instead: a script that

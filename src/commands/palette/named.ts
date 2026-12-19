@@ -1,4 +1,5 @@
 import { conceptById } from '../../model/defaults'
+import type { ConceptSpec } from '../../model/defaults'
 import { ownNameOfCopiedShape } from '../../ui/myShapes/copiedShapes'
 import { fold, typedWords } from '../fuzzy'
 import type { Command } from '../registry'
@@ -15,24 +16,38 @@ import { whatRowIs } from './order'
 /** A name as it is held against what was typed: its words with one space between them, as the list compares letters. */
 const asCompared = (text: string): string => fold(typedWords(text).join(' '))
 
+/** The name and the label of each shape as they are compared, kept by the shape's own object: a shape that a copied pack lays anew is another object. */
+const COMPARED = new WeakMap<ConceptSpec, { name: string; label: string }>()
+
+function comparedOf(shape: ConceptSpec): { name: string; label: string } {
+  let compared = COMPARED.get(shape)
+  if (compared === undefined) {
+    compared = { name: asCompared(shape.name), label: asCompared(shape.label) }
+    COMPARED.set(shape, compared)
+  }
+  return compared
+}
+
 /**
- * The names that a shape's command is typed whole by: the shape's name and the label it is laid with, and of a
- * copied pack's shape the name of its own file, which its pack's name follows in the list. A resource icon of
- * AWS counts by its name alone: its label is a word that many share ("Rule", "Agent"), and such an icon is
- * listed only where the typing begins its own words.
+ * The names that a shape's command is typed whole by, as they are compared: the shape's name and the label it is
+ * laid with, and of a copied pack's shape the name of its own file, which its pack's name follows in the list. A
+ * resource icon of AWS counts by its name alone: its label is a word that many share ("Rule", "Agent"), and such
+ * an icon is listed only where the typing begins its own words. The list asks at every key, for every command:
+ * the name and the label stand with the shape and are folded once; a copied shape's own name is read each time.
  */
 function namesOf(command: Command): string[] {
   const { concept, resource } = whatRowIs(command.id)
   const shape = conceptById(concept)
   if (concept === undefined || shape === undefined) return []
+  const { name, label } = comparedOf(shape)
   const own = ownNameOfCopiedShape(concept)
-  return [shape.name, ...(resource ? [] : [shape.label]), ...(own === undefined ? [] : [own])]
+  return [name, ...(resource ? [] : [label]), ...(own === undefined ? [] : [asCompared(own)])]
 }
 
 /** The commands whose shape what was typed names whole. */
 export function shapesNamed(commands: readonly Command[], typed: string): Set<Command> {
   const said = asCompared(typed)
-  return new Set(said === '' ? [] : commands.filter((command) => namesOf(command).some((name) => asCompared(name) === said)))
+  return new Set(said === '' ? [] : commands.filter((command) => namesOf(command).includes(said)))
 }
 
 /** The first `most` rows, and behind them every later row that `stays`. */

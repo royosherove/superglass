@@ -22,7 +22,7 @@ import { layerSheet } from '../scene/stage/sheets/sheetBox'
 import { useLoopsAlone } from '../sim/loopsPlay'
 import { wouldPlayAlone } from '../sim/playsAlone'
 import { basicIsAway } from '../sim/runtime'
-import { endPlayingAlone, flowEngine, playAlone, prerollFlow, restoreFlow, snapshotFlow, useSim, waveUnderWay } from '../sim/simStore'
+import { endPlayingAlone, flowEngine, playAlone, prerollFlow, restoreFlow, snapshotFlow, useSim, waveFilmedByClip, waveUnderWay } from '../sim/simStore'
 import { buildTopology } from '../sim/topology'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -1169,11 +1169,24 @@ function directAlone(restore: Array<() => void>): void {
 }
 
 /**
+ * Whether the clip films a wave, asked once its flow is directed. The wave is the clip's from then on: the flow
+ * is told so, which a script that asks to pause is answered by, and the way back is added to `restore`.
+ * (Exported for its tests.)
+ */
+export function takesWave(run: boolean, restore: Array<() => void>): boolean {
+  if (!run || !waveUnderWay()) return false
+  restore.push(waveFilmedByClip())
+  return true
+}
+
+/**
  * Sends the wave of a clip again from its start once it has ended, by itself or at its bound: the clip shows
- * dots for as long as it lasts. Asked before each frame of a clip that films a wave. (Exported for its tests.)
+ * dots for as long as it lasts. Only while Basic is away: in Basic the dots are of its own run, which a clip
+ * that began in AI factory leaves as it is. Asked before each frame of a clip that films a wave. (Exported for
+ * its tests.)
  */
 export function waveAgain(): void {
-  if (!useLoopsAlone.getState().flows) playAlone()
+  if (basicIsAway() && !useLoopsAlone.getState().flows) playAlone()
 }
 
 /**
@@ -2055,7 +2068,7 @@ async function record(
         if (stops) place(divePose(diveAt(index, frames, stops), heading))
       }
       directFlow(plan.flow, restore)
-      const filmsWave = plan.flow && waveUnderWay()
+      const filmsWave = takesWave(plan.flow, restore)
       // The palette of a GIF learns the dots of a wave from a moment after its start, where they have left their shapes.
       const sampledAhead = filmsWave && sink.samples > 1
       if (sampledAhead) prerollFlow(WAVE_SAMPLED_AT)

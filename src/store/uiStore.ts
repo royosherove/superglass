@@ -121,6 +121,12 @@ export interface UIState {
    * and never with it. Kept true by `store/sync.ts`.
    */
   pickedHomeLoopId: ID | null
+  /**
+   * The drawing, by its id, whose findings a person asked to have listed where they are not listed unasked
+   * ("List them" in Build's dock; src/ui/factory/picture/actions.ts reads and ends it). A choice of this window:
+   * it is in no file and in no memory of the browser, and is null again when another drawing is opened.
+   */
+  findingsListedOf: ID | null
   hoveredNodeId: ID | null
   hoveredEdgeId: ID | null
   /** New items are created on this layer. Kept valid by `store/sync.ts`. */
@@ -272,6 +278,8 @@ export interface UIState {
   clearSelection: () => void
   /** Picks a loop, which empties the selection; null lets the picked loop go. Every `select` and `clearSelection` lets it go too. */
   pickHomeLoop: (id: ID | null) => void
+  /** Lists the findings of the drawing with this id (`findingsListedOf`); null takes the choice back. */
+  listFindingsOf: (drawing: ID | null) => void
   setHovered: (hover: { nodeId?: ID | null; edgeId?: ID | null }) => void
   /** Makes a layer the active one because the user asked for it, and pins it for the dive (see `pinnedLayerId`). */
   setActiveLayer: (id: ID) => void
@@ -496,6 +504,7 @@ export function freshSession() {
     placing: null,
     selection: { nodeIds: [], edgeIds: [] },
     pickedHomeLoopId: null,
+    findingsListedOf: null,
     hoveredNodeId: null,
     hoveredEdgeId: null,
     soloRestore: null,
@@ -597,6 +606,10 @@ export const useUI = create<UIState>()((set, get) => ({
   pickHomeLoop: (id) => {
     if (id === null) set({ pickedHomeLoopId: null })
     else set({ pickedHomeLoopId: id, selection: { nodeIds: [], edgeIds: [] } })
+  },
+
+  listFindingsOf: (drawing) => {
+    if (get().findingsListedOf !== drawing) set({ findingsListedOf: drawing })
   },
 
   setHovered: (hover) =>

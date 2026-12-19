@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { letGo, openByKeys, said, tabs } from './fileKit.ts'
 import { openApp, viewAtRest } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -9,11 +10,6 @@ test.use({ viewport: { width: 1280, height: 720 } })
  * kind that is not opened is kept as a file on a drop, and opens nothing in Open; one sentence says which. The
  * files are made here, a few lines each.
  */
-
-/** Where a person reads a message: a pop-up in the classic UI, the right of the line at the top in the simple UI. */
-const SAID = { full: '.chrome-toast', lean: '[data-testid="lean-place"] [data-testid="lean-said"] .lean-said__words' }
-
-const TAB = '.doc-tabs [role="tab"]'
 
 const file = (...lines: string[]): string => ['@startuml', ...lines, '@enduml'].join('\n')
 
@@ -38,34 +34,6 @@ const KEPT = {
 
 const ON_STAGE = { name: 'orders', labels: ['Buyer', 'Checkout', 'Orders', 'Pay', 'Receipt', 'Shop'], connectors: 3, unsaved: true }
 
-/** Lets a file go on the stage, with Alt held where asked. */
-async function letGo(page: Page, name: string, text: string, alt = false): Promise<void> {
-  await page.evaluate(
-    ([fileName, fileText, altKey]) => {
-      const carried = new DataTransfer()
-      carried.items.add(new File([fileText], fileName, { type: '' }))
-      const under = document.elementFromPoint(600, 380)!
-      const event = (type: string) => new DragEvent(type, { bubbles: true, cancelable: true, clientX: 600, clientY: 380, dataTransfer: carried, altKey })
-      under.dispatchEvent(event('dragenter'))
-      under.dispatchEvent(event('dragover'))
-      under.dispatchEvent(event('drop'))
-    },
-    [name, text, alt] as const,
-  )
-}
-
-/** File, Open diagram by its keys, answered with a file of that name. */
-async function openByKeys(page: Page, name: string, text: string): Promise<void> {
-  const chooser = page.waitForEvent('filechooser')
-  // A scripted browser closes a dialog by itself until the page has had the word to hand it over: the page answers the view's rest after it.
-  await viewAtRest(page)
-  await page.keyboard.press('ControlOrMeta+o')
-  await (await chooser).setFiles({ name, mimeType: '', buffer: Buffer.from(text) })
-}
-
-/** The tabs as a person reads them: each by its name, the one in front marked. */
-const tabs = (page: Page) => page.locator(TAB).evaluateAll((all) => all.map((tab) => `${tab.querySelector('.doc-tabs__label')?.textContent}${tab.getAttribute('aria-selected') === 'true' ? '*' : ''}`))
-
 /** What the stage holds, as the page tells it: the labels in the order of the alphabet. */
 const onStage = (page: Page) =>
   page.evaluate(() => {
@@ -73,9 +41,6 @@ const onStage = (page: Page) =>
     const labels = Object.values(doc.nodes as Record<string, { label: string }>).map((node) => node.label)
     return { name: doc.name as string, labels: labels.sort(), connectors: Object.keys(doc.edges).length, unsaved: dirty as boolean }
   })
-
-/** The message of these words, where a person reads it. */
-const said = (page: Page, shell: keyof typeof SAID, words: string) => page.locator(SAID[shell]).filter({ hasText: words }).first()
 
 for (const [ui, shell] of [
   ['the classic UI', 'full'],
@@ -86,7 +51,7 @@ for (const [ui, shell] of [
     await viewAtRest(page)
     const first = await onStage(page)
 
-    await letGo(page, 'orders.puml', ORDERS)
+    await letGo(page, [{ name: 'orders.puml', text: ORDERS }])
     await expect(said(page, shell, 'orders.puml')).toContainText(OPENED, { timeout: 60_000 })
     await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual(ON_STAGE)
     expect(await tabs(page)).toEqual([first.name, 'orders*'])
@@ -94,12 +59,12 @@ for (const [ui, shell] of [
     await expect(page.locator('[role="dialog"], [role="alertdialog"]')).toHaveCount(0)
 
     // With Alt held the file is kept in the drawing in front as the file it is, and no tab is added.
-    await letGo(page, 'held.puml', ORDERS, true)
+    await letGo(page, [{ name: 'held.puml', text: ORDERS }], true)
     await expect.poll(async () => (await onStage(page)).labels, { timeout: 60_000 }).toEqual([...ON_STAGE.labels, 'Held'].sort())
 
     // A file of a kind that is not opened is kept as a file too, and the sentence says why.
     for (const [name, text] of [['seq.puml', SEQUENCE], ['kit.puml', MACROS]] as const) {
-      await letGo(page, name, text)
+      await letGo(page, [{ name, text }])
       await expect(said(page, shell, name)).toContainText(KEPT[name], { timeout: 60_000 })
     }
     await expect.poll(async () => (await onStage(page)).labels, { timeout: 60_000 }).toEqual([...ON_STAGE.labels, 'Held', 'Kit', 'Seq'].sort())

@@ -3,11 +3,11 @@ import { takeRunOff, useRun } from '../factory/runStore'
 import { useLoopsAlone } from '../sim/loopsPlay'
 import type { ArchDocument } from '../model/types'
 import { loadSample } from '../samples'
-import { advanceFlow, endPlayingAlone, flowEngine, playAlone, useSim, WAVE_BOUND_SECONDS, waveUnderWay } from '../sim/simStore'
+import { advanceFlow, clipSendsWave, endPlayingAlone, flowEngine, playAlone, useSim, WAVE_BOUND_SECONDS, waveUnderWay } from '../sim/simStore'
 import { docOf, snapshot as packetsOf } from '../sim/testkit'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
-import { directFlow, filmsAlone, waveAgain } from './video'
+import { directFlow, filmsAlone, takesWave, waveAgain } from './video'
 
 /** What a clip does to the data flow, and what it leaves behind (finding flow-9). */
 
@@ -281,6 +281,45 @@ describe('a clip in AI factory of a drawing where Play makes no run', () => {
     expect([waveUnderWay(), flowEngine.packets.map((packet) => packet.edgeId)]).toEqual([true, ['e0']])
     for (const step of restore.reverse()) step()
     expect([alone(), flowEngine.packets.length]).toEqual([{ playing: false, flows: false }, 0])
+  })
+
+  it('takes the wave for as long as the clip lasts, which a pause asked by a script is answered by, and takes none where it films no wave', () => {
+    const restore: Array<() => void> = []
+    directFlow(true, restore)
+    const before = restore.length
+    expect([takesWave(false, restore), restore.length, clipSendsWave()]).toEqual([false, before, false])
+    expect([takesWave(true, restore), restore.length, clipSendsWave()]).toEqual([true, before + 1, true])
+    for (const step of restore.reverse()) step()
+    expect([clipSendsWave(), takesWave(true, restore), restore.length]).toEqual([false, false, before + 1])
+  })
+
+  it('sends the wave again only while Basic is away: once the interface is Basic in mid clip no dot is sent there, through the clip and after it, and the run that Basic keeps is as it was', () => {
+    const kept = state()
+    const restore: Array<() => void> = []
+    directFlow(true, restore)
+    film(0.5)
+    useUI.getState().setAppMode('basic')
+    const inBasic = () => [alone(), useSim.getState().playing, waveUnderWay(), state()]
+    const atRest = [{ playing: false, flows: false }, false, false, kept]
+    expect(inBasic()).toEqual(atRest)
+    film(4)
+    expect(inBasic()).toEqual(atRest)
+    for (const step of restore.reverse()) step()
+    expect(inBasic()).toEqual(atRest)
+  })
+
+  it('sends the wave again once the interface is back from Basic in the same clip, and the clip leaves nothing playing', () => {
+    const kept = state()
+    const restore: Array<() => void> = []
+    directFlow(true, restore)
+    film(0.5)
+    useUI.getState().setAppMode('basic')
+    film(0.5)
+    useUI.getState().setAppMode('factory')
+    film(STEP)
+    expect([alone(), waveUnderWay(), flowEngine.stats.time]).toEqual([{ playing: true, flows: true }, true, STEP])
+    for (const step of restore.reverse()) step()
+    expect([alone(), useSim.getState().playing, waveUnderWay(), state()]).toEqual([{ playing: false, flows: false }, false, false, kept])
   })
 })
 

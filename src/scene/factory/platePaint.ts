@@ -484,45 +484,8 @@ export function paintLegend(plate: Plate, spec: LegendSpec): CalloutSize {
   const room = LEGEND_WIDEST - LEGEND_PAD_X * 2
   const measure = (text: string): number => context.measureText(text).width
   const fitted = (text: string, wide: number): string => wrapText(text, wide, measure, 1)[0] ?? ''
-
-  // The groups: the title, then a swatch, a name and a count on each line.
   let wide = 0
-  let title = ''
-  const rows: Array<{ name: string; count: string; color: Color | null; lit: boolean }> = []
-  if (groups.length > 0) {
-    context.font = plateFont(700, LEGEND_FONT)
-    title = fitted(spec.title, room)
-    wide = Math.max(wide, measure(title))
-    for (const group of groups) {
-      context.font = plateFont(700, LEGEND_FONT)
-      const count = String(group.count)
-      const countWide = measure(count)
-      context.font = plateFont(500, LEGEND_FONT)
-      const name = fitted(group.name, room - LEGEND_SWATCH - LEGEND_GAP * 2 - countWide)
-      wide = Math.max(wide, LEGEND_SWATCH + LEGEND_GAP + measure(name) + LEGEND_GAP + countWide)
-      rows.push({ name, count, color: group.color, lit: group.lit !== false })
-    }
-  }
-  // The kinds: tiles with their names, one after the other, on as many rows as it takes.
-  context.font = plateFont(500, LEGEND_FONT)
-  const placed: Array<{ name: string; color: Color; glyph: string; form?: MarkForm; x: number; row: number }> = []
-  let x = 0
-  let kindRows = 0
-  for (const kind of kinds) {
-    const name = fitted(kind.name, room - LEGEND_TILE - LEGEND_GAP)
-    const taken = LEGEND_TILE + LEGEND_GAP + measure(name)
-    if (kindRows === 0) kindRows = 1
-    else if (x + LEGEND_BETWEEN + taken > room) {
-      kindRows++
-      x = 0
-    } else x += LEGEND_BETWEEN
-    placed.push({ name, color: kind.color, glyph: kind.glyph, form: kind.form, x, row: kindRows - 1 })
-    x += taken
-    wide = Math.max(wide, x)
-  }
-  const rule = rows.length > 0 && kindRows > 0
-  // What work waits for: the signs that are listed with their words, then each glyph on the stage with its word, one after
-  // the other on as many rows as it takes; how many ties are shown; and the sentence, which is never left out.
+  /** Things one after the other on as many rows as it takes, each as wide as `taken` measures it under the font that is set. */
   const flow = <T,>(items: readonly T[], taken: (item: T) => number): { at: Array<{ item: T; x: number; row: number }>; rows: number } => {
     const at: Array<{ item: T; x: number; row: number }> = []
     let across = 0
@@ -540,6 +503,36 @@ export function paintLegend(plate: Plate, spec: LegendSpec): CalloutSize {
     }
     return { at, rows: count }
   }
+  /** A line of a mark `markWide` wide, a word and its count at the right edge: the word fitted to what the count leaves. */
+  const counted = (word: string, count: number, markWide: number): { word: string; count: string } => {
+    context.font = plateFont(700, LEGEND_FONT)
+    const figure = String(count)
+    const figureWide = measure(figure)
+    context.font = plateFont(500, LEGEND_FONT)
+    const fits = fitted(word, room - markWide - LEGEND_GAP * 2 - figureWide)
+    wide = Math.max(wide, markWide + LEGEND_GAP + measure(fits) + LEGEND_GAP + figureWide)
+    return { word: fits, count: figure }
+  }
+
+  // The groups: the title, then a swatch, a name and a count on each line.
+  let title = ''
+  const rows: Array<{ word: string; count: string; color: Color | null; lit: boolean }> = []
+  if (groups.length > 0) {
+    context.font = plateFont(700, LEGEND_FONT)
+    title = fitted(spec.title, room)
+    wide = Math.max(wide, measure(title))
+    for (const group of groups) rows.push({ ...counted(group.name, group.count, LEGEND_SWATCH), color: group.color, lit: group.lit !== false })
+  }
+  // The kinds: tiles with their names, one after the other, on as many rows as it takes.
+  context.font = plateFont(500, LEGEND_FONT)
+  const tiles = flow(
+    kinds.map((kind) => ({ ...kind, name: fitted(kind.name, room - LEGEND_TILE - LEGEND_GAP) })),
+    (kind) => LEGEND_TILE + LEGEND_GAP + measure(kind.name),
+  )
+  const kindRows = tiles.rows
+  const rule = rows.length > 0 && kindRows > 0
+  // What work waits for: the signs that are listed with their words, then each glyph on the stage with its word, one after
+  // the other on as many rows as it takes; how many ties are shown; and the sentence, which is never left out.
   context.font = plateFont(500, LEGEND_FONT)
   const signs = flow(
     (waits?.signs ?? []).map((sign) => {
@@ -569,15 +562,7 @@ export function paintLegend(plate: Plate, spec: LegendSpec): CalloutSize {
     context.font = plateFont(700, LEGEND_FONT)
     statesTitle = fitted(states.title, room)
     wide = Math.max(wide, measure(statesTitle))
-    for (const row of states.rows) {
-      context.font = plateFont(700, LEGEND_FONT)
-      const count = String(row.count)
-      const countWide = measure(count)
-      context.font = plateFont(500, LEGEND_FONT)
-      const word = fitted(row.word, room - LEGEND_MARK - LEGEND_GAP * 2 - countWide)
-      wide = Math.max(wide, LEGEND_MARK + LEGEND_GAP + measure(word) + LEGEND_GAP + countWide)
-      stateRows.push({ form: row.form, word, count })
-    }
+    for (const row of states.rows) stateRows.push({ form: row.form, ...counted(row.word, row.count, LEGEND_MARK) })
     context.font = plateFont(500, LEGEND_FONT)
     statesMore = states.more ? fitted(states.more, room) : ''
     wide = Math.max(wide, measure(statesMore))
@@ -615,6 +600,17 @@ export function paintLegend(plate: Plate, spec: LegendSpec): CalloutSize {
   const right = width - LEGEND_PAD_X
   const baseline = LEGEND_LINE - 5
   let top = LEGEND_PAD_Y
+  /** Prints the word of a counted line after its mark and its count at the right edge, on the line that begins at `lineTop`. */
+  const paintCounted = (line: { word: string; count: string }, markWide: number, lineTop: number): void => {
+    paint.textAlign = 'left'
+    paint.font = plateFont(500, LEGEND_FONT)
+    paint.fillStyle = PANEL_INK
+    paint.fillText(line.word, left + markWide + LEGEND_GAP, lineTop + baseline)
+    paint.textAlign = 'right'
+    paint.font = plateFont(700, LEGEND_FONT)
+    paint.fillStyle = PANEL_MUTED
+    paint.fillText(line.count, right, lineTop + baseline)
+  }
   if (rows.length > 0) {
     paint.textAlign = 'left'
     paint.font = plateFont(700, LEGEND_FONT)
@@ -637,14 +633,7 @@ export function paintLegend(plate: Plate, spec: LegendSpec): CalloutSize {
         paint.arc(cx, cy, LEGEND_SWATCH / 2 - 0.6, 0, Math.PI * 2)
         paint.stroke()
       }
-      paint.textAlign = 'left'
-      paint.font = plateFont(500, LEGEND_FONT)
-      paint.fillStyle = PANEL_INK
-      paint.fillText(row.name, left + LEGEND_SWATCH + LEGEND_GAP, top + baseline)
-      paint.textAlign = 'right'
-      paint.font = plateFont(700, LEGEND_FONT)
-      paint.fillStyle = PANEL_MUTED
-      paint.fillText(row.count, right, top + baseline)
+      paintCounted(row, LEGEND_SWATCH, top)
       top += LEGEND_LINE
     }
     paint.globalAlpha = 1
@@ -655,9 +644,9 @@ export function paintLegend(plate: Plate, spec: LegendSpec): CalloutSize {
     paint.fillRect(left, top, width - LEGEND_PAD_X * 2, 1)
     top += 1 + LEGEND_RULE
   }
-  for (const kind of placed) {
-    const tileX = left + kind.x
-    const tileY = top + kind.row * LEGEND_LINE + (LEGEND_LINE - LEGEND_TILE) / 2
+  for (const { item: kind, x: across, row } of tiles.at) {
+    const tileX = left + across
+    const tileY = top + row * LEGEND_LINE + (LEGEND_LINE - LEGEND_TILE) / 2
     paint.fillStyle = kind.color
     traceTile(paint, kind.form, tileX, tileY)
     paint.fill()
@@ -675,7 +664,7 @@ export function paintLegend(plate: Plate, spec: LegendSpec): CalloutSize {
     paint.textAlign = 'left'
     paint.font = plateFont(500, LEGEND_FONT)
     paint.fillStyle = PANEL_INK
-    paint.fillText(kind.name, tileX + LEGEND_TILE + LEGEND_GAP, top + kind.row * LEGEND_LINE + baseline)
+    paint.fillText(kind.name, tileX + LEGEND_TILE + LEGEND_GAP, top + row * LEGEND_LINE + baseline)
   }
   top += kindRows * LEGEND_LINE
   if (waitRule) {
@@ -730,14 +719,7 @@ export function paintLegend(plate: Plate, spec: LegendSpec): CalloutSize {
   top += LEGEND_LINE
   for (const row of stateRows) {
     if (row.form) paintStateMark(paint, row.form, left, top + LEGEND_LINE / 2)
-    paint.textAlign = 'left'
-    paint.font = plateFont(500, LEGEND_FONT)
-    paint.fillStyle = PANEL_INK
-    paint.fillText(row.word, left + LEGEND_MARK + LEGEND_GAP, top + baseline)
-    paint.textAlign = 'right'
-    paint.font = plateFont(700, LEGEND_FONT)
-    paint.fillStyle = PANEL_MUTED
-    paint.fillText(row.count, right, top + baseline)
+    paintCounted(row, LEGEND_MARK, top)
     top += LEGEND_LINE
   }
   if (statesMore !== '') {

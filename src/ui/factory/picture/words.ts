@@ -28,7 +28,20 @@ export const SWITCH_OFF = 'Findings about running it are not listed and no load 
 export const NOW_NOT_LISTED = 'Findings about running this drawing are no longer listed, and no load is worked out.'
 export const NOW_A_FACTORY = 'This drawing runs as a factory again.'
 
-/** The one line Build's dock opens with while the mark stands: how many findings about running the drawing are not listed. */
+/** So many findings about running the drawing, one or more: the line of Build's dock and the name of its button share it. */
+function findingsAboutRunning(resting: number): string {
+  return `${resting === 1 ? '1 finding' : `${resting} findings`} about running this drawing`
+}
+
+/** The one line Build's dock opens with while the mark stands and findings rest: how many findings about running the drawing are not listed. */
 export function restWords(resting: number): string {
-  return `${resting === 1 ? '1 finding' : `${resting} findings`} about running this drawing ${resting === 1 ? 'is' : 'are'} not listed.`
+  return `${findingsAboutRunning(resting)} ${resting === 1 ? 'is' : 'are'} not listed.`
+}
+
+/** The button of that line, which lists them until another drawing is opened. */
+export const LIST_THEM = 'List them'
+
+/** The button's name for a reader of the screen, which hears it apart from its line: what a press lists. */
+export function listThemName(resting: number): string {
+  return `${LIST_THEM}: ${findingsAboutRunning(resting)}`
 }

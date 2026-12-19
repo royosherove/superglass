@@ -5,6 +5,7 @@ import { dataFlows } from '../samples/bikeShare/dataFlows'
 import { cableDrawing, cableRows as rows } from '../testing/cableDrawing'
 import { cableWhy, noCableCause, withCables } from './bundles'
 import type { CableHands, NoCable } from './bundles'
+import type { RoutedEdge } from './routeTypes'
 import { getRoutes, laysCable, whyNoCable } from './routing'
 
 /** The same drawing without the setting: what the router alone draws. */
@@ -184,5 +185,39 @@ describe('why a drawing that says bundles lays no cable', () => {
     const fresh = rows(3, 60)
     expect(whyNoCable(fresh)).toBe('spreadZones')
     expect(laysCable(fresh)).toBe(false)
+  })
+})
+
+describe('a connector that fell out for more than one cause', () => {
+  const bent = (edge: EdgeItem): void => void (edge.waypoints = [{ x: 300, z: -150 }])
+  const endsInside = (edge: EdgeItem): void => void (edge.target.inside = 'part')
+  const twoLayers = (doc: ArchDocument): void => {
+    doc.layers.push(createLayer('Above', 1, 'above'))
+    for (const id of ['east', 'e0', 'e1', 'e2']) doc.nodes[id].layerId = 'above'
+  }
+  const ledRound = (route: RoutedEdge): RoutedEdge => ({ ...route, points: [route.points[0], { x: 300, y: 0, z: -200 }, route.points[route.points.length - 1]] })
+  const leavesUp = (route: RoutedEdge): RoutedEdge => ({ ...route, sourceSide: 'up' })
+
+  /** What is said of three rows changed by `change`, each laid by the router alone and then led as `led` says. */
+  const said = (change: (doc: ArchDocument) => void, led: (route: RoutedEdge) => RoutedEdge = (route) => route): NoCable | null => {
+    const doc = rows(3, 600, change)
+    const routes = new Map([...getRoutes(alone(doc))].map(([id, route]) => [id, led(route)]))
+    const why = cableWhy()
+    expect(withCables(doc, routes, { ...plain(), why })).toBe(routes)
+    return noCableCause(why)
+  }
+
+  it.each<[NoCable, string, (doc: ArchDocument) => void, ((route: RoutedEdge) => RoutedEdge)?]>([
+    ['layers', 'joins shapes on two layers and keeps a bend point', (doc) => (twoLayers(doc), each(bent)(doc))],
+    ['bends', 'keeps a bend point and is led round a shape', each(bent), ledRound],
+    ['round', 'is led round a shape and ends inside its shape', each(endsInside), ledRound],
+    ['inside', 'ends inside its shape and leaves by a side that points up', each(endsInside), leavesUp],
+  ])('says %s where each of the three %s', (cause, _, change, led) => {
+    expect(said(change, led)).toBe(cause)
+  })
+
+  it('a group whose connectors fell out for different causes says the earliest of them, wherever its connector stands in the document', () => {
+    expect(said((doc) => (bent(doc.edges.c0), endsInside(doc.edges.c1)))).toBe('bends')
+    expect(said((doc) => (endsInside(doc.edges.c0), bent(doc.edges.c1)))).toBe('bends')
   })
 })

@@ -767,7 +767,7 @@ for (const { name, facts, layers, shapes, lines } of FOLDER_CARDS) {
       const key = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((one) => one.id === 'factory.dock')!.keys![0])
       await pressChord(page, key, 'windows')
     }
-    const notListed = dock.getByTestId('build-dock-lines').locator('.build-dock__line').first()
+    const notListed = dock.locator('.build-dock__rest-words')
     await expect(notListed).toHaveText(restWords(Number.parseInt(await notListed.innerText(), 10)))
     await expect(dock.locator('.build-fix__empty .k-empty__title')).toHaveText('Nothing to fix')
     await expect(dock.locator('.build-fix__empty')).toHaveAttribute('data-empty', 'try')

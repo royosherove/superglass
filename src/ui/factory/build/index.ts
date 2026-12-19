@@ -2,11 +2,12 @@ import { registerViewCommands } from '../../../commands/defs/factory'
 import { shapeTheNextJoins } from '../../../commands/place'
 import { shortcutLabel } from '../../../commands/registry'
 import { registerAdvice } from '../../../factory'
-import { adviseFactory, onRulesChanged } from '../../../factory/advice'
+import { onRulesChanged } from '../../../factory/advice'
 import { useUI } from '../../../store/uiStore'
 import { labelsConnector, startsDrawing } from '../../chrome/hints'
 import { paletteKeyLabel } from '../../chrome/usePaletteChord'
 import { asOfPhaseOnStage, onPhaseOnStageChanged } from '../../phases/advice'
+import { adviseAsListed, onFindingsListedChanged } from '../picture/actions'
 import { DOCK_STANDARD, DOCK_START_LOW, LOW_WINDOW } from '../dockSize'
 import { registerFactoryView, registerInspectorSections } from '../slots'
 import { applyFix } from './actions'
@@ -121,13 +122,16 @@ registerFactoryView('build', {
 registerInspectorSections({ Shape: ShapeRunSections, Connector: ConnectorRunSections, Diagram: FactorySections, ShapeQuick, ConnectorQuick })
 registerViewCommands('build', buildCommands())
 // The one list (8.5, 5.2): the advice module's own function, handed to the runtime, which asks it when the drawing,
-// the scenario in hand or a mark of "intended" changes. Build keeps no list of its own.
-const adviseOnStage = asOfPhaseOnStage(adviseFactory)
+// the scenario in hand or a mark of "intended" changes. Build keeps no list of its own. Where findings rest, the
+// list has them once a person asked for them (`adviseAsListed`).
+const adviseOnStage = asOfPhaseOnStage(adviseAsListed)
 registerAdvice(adviseOnStage)
 // A rule that comes or goes changes the list of the same drawing: handed over again, the function is asked again.
 onRulesChanged(() => registerAdvice(adviseOnStage))
 // So does the phase that holds the stage: the list is of the drawing as of it (src/ui/phases/advice.ts).
 onPhaseOnStageChanged(() => registerAdvice(adviseOnStage))
+// So does a press of "List them" in the dock, and the next drawing that is opened, which takes the press back.
+onFindingsListedChanged(() => registerAdvice(adviseOnStage))
 publish()
 // Once more a tick later: the app fills in `factory` of its handle when its own import of the runtime resolves.
 globalThis.setTimeout(publish, 0)

@@ -191,3 +191,26 @@ describe('the legend\'s block of what work waits for, in its plate', () => {
     expect(paint(legendWaits(run, true, { ...nothing, seen: ['waits', 'tie'] })).words).toEqual(['Pull request', 'waits (blocked)', 'waits for'])
   })
 })
+
+describe('the kinds of work in the legend\'s plate', () => {
+  const laid = (names: readonly string[]): { width: number; height: number; names: Printed[] } => {
+    printed = []
+    const size = paintLegend(plateStandIn(), { title: '', groups: [], kinds: names.map((name) => ({ ...KINDS[0], name })), resolution: 1 })
+    return { ...size, names: [...printed] }
+  }
+
+  it('begins a row at the left edge with the first kind that does not fit, and is one line taller for it', () => {
+    // At six pixels a letter the first two take 91 and 103 with 12 between: 206 of the 220 that the widest plate holds.
+    const two = laid(['Pull request', 'Review comment'])
+    const three = laid(['Pull request', 'Review comment', 'Task'])
+    const [first, second, third] = three.names
+    expect(three.names.map((one) => one.text)).toEqual(['Pull request', 'Review comment', 'Task'])
+    expect(second.y).toBe(first.y)
+    expect(second.x - first.x).toBe(91 + 12)
+    expect(third.x).toBe(first.x)
+    expect(third.y).toBe(first.y + 17)
+    expect(three.height).toBe(two.height + 17)
+    expect(three.width).toBe(two.width)
+    expect(two.names).toEqual(three.names.slice(0, 2))
+  })
+})

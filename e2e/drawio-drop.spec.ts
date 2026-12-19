@@ -1,6 +1,7 @@
 import { deflateRawSync } from 'node:zlib'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { letGo, said, TAB, tabs } from './fileKit.ts'
 import { openApp, viewAtRest } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -9,11 +10,6 @@ test.use({ viewport: { width: 1280, height: 720 } })
  * A draw.io file that is let go on the drawing opens as a new diagram, as File, Open diagram opens it. The files
  * are made here, a few lines each, and handed to the element under a point of the stage, as a drag hands them.
  */
-
-/** Where a person reads a message: a pop-up in the classic UI, the right of the line at the top in the simple UI. */
-const SAID = { full: '.chrome-toast', lean: '[data-testid="lean-place"] [data-testid="lean-said"] .lean-said__words' }
-
-const TAB = '.doc-tabs [role="tab"]'
 
 const cell = (attributes: string, geometry: string): string => `<mxCell ${attributes}><mxGeometry ${geometry} as="geometry"/></mxCell>`
 const box = (id: string, label: string, x: number): string => cell(`id="${id}" value="${label}" style="rounded=0;html=1;" vertex="1" parent="1"`, `x="${x}" y="40" width="120" height="60"`)
@@ -30,31 +26,6 @@ const PLAN = filed(PLAN_PAGE)
 
 const opened = (file: string): string => `Opened “${file}” as a new diagram. The draw.io file stays as it is.`
 
-interface Carried {
-  name: string
-  text: string
-  type?: string
-}
-
-/** Lets files go on the stage, with Alt held where asked. */
-async function letGo(page: Page, files: Carried[], alt = false): Promise<void> {
-  await page.evaluate(
-    ([carriedFiles, altKey]) => {
-      const carried = new DataTransfer()
-      for (const file of carriedFiles) carried.items.add(new File([file.text], file.name, { type: file.type ?? '' }))
-      const under = document.elementFromPoint(600, 380)!
-      const event = (type: string) => new DragEvent(type, { bubbles: true, cancelable: true, clientX: 600, clientY: 380, dataTransfer: carried, altKey })
-      under.dispatchEvent(event('dragenter'))
-      under.dispatchEvent(event('dragover'))
-      under.dispatchEvent(event('drop'))
-    },
-    [files, alt] as const,
-  )
-}
-
-/** The tabs as a person reads them: each by its name, the one in front marked. */
-const tabs = (page: Page) => page.locator(TAB).evaluateAll((all) => all.map((tab) => `${tab.querySelector('.doc-tabs__label')?.textContent}${tab.getAttribute('aria-selected') === 'true' ? '*' : ''}`))
-
 /** What the stage holds, as the page tells it. */
 const onStage = (page: Page) =>
   page.evaluate(() => {
@@ -62,9 +33,6 @@ const onStage = (page: Page) =>
     const nodes = Object.values(doc.nodes as Record<string, { label: string; kind: string }>)
     return { name: doc.name as string, labels: nodes.map((node) => node.label), kinds: [...new Set(nodes.map((node) => node.kind))], connectors: Object.keys(doc.edges).length, unsaved: dirty as boolean }
   })
-
-/** The message of these words, where a person reads it. */
-const said = (page: Page, shell: keyof typeof SAID, words: string) => page.locator(SAID[shell]).filter({ hasText: words }).first()
 
 for (const [ui, shell] of [
   ['the classic UI', 'full'],
