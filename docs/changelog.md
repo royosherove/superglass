@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Settings does not close over a style guide that could not be kept: it stays on the tab Agent with your
+  text in the field and says Not kept. Close it again and it asks once: Go back to it, or Close without it.
+  A text you close without is in the field when Settings opens next, until the page is reloaded, and its
+  heading stays open while it is not kept. Settings tries to keep it again when it closes only after you
+  have seen it on the tab Agent. If the style guide had been changed by the time Settings opened, Settings
+  says so and you choose: Keep mine, or Keep what is there now. At the largest text size the opened style guide shows
+  down to Put back the app's own.
+- Ask your agent to move a bar of a Sankey or to make it taller, and the bar stays where the agent put it:
+  its bands follow, and it keeps its distance when the amounts change. The agent can read the place back and
+  put the bar back where the Sankey lays it, and it tells you when a place cannot be kept.
 - In AI factory, the dots that Play sends where no work would move now cross the drawing once and stop. One
   dot leaves every starting shape and takes every way at a fork. When the last one has arrived, or after a
   minute, Play is no longer lit: press it to see them again. A Sankey keeps playing by its amounts and loops

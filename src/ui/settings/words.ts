@@ -35,7 +35,13 @@ export const SAVED_WITH_THE_DRAWING = 'Saved with the drawing. Undo takes a chan
 export const RESET = 'Reset to defaults'
 export const DONE = 'Done'
 
-/** Said beside the reset, once and politely, after it was pressed: the one thing the foot says. */
+/** Said in the foot while Settings waits to close: the parts are keeping what was typed, for longer than a blink. */
+export const KEEPING = 'Keeping what you typed…'
+
+/** The blink: a keep that is answered within it shows nothing new before Settings closes. */
+export const SAYS_KEEPING_AFTER_MS = 400
+
+/** Said beside the reset, once and politely, after it was pressed. */
 export const DEFAULTS_ARE_BACK = 'The defaults are back.'
 
 /** The button beside the heading "Mouse" of the shortcuts sheet. */

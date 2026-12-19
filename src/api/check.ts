@@ -26,7 +26,7 @@ import { LONGEST_SHOWN, show, showSome } from './fields'
 import { homeLoopCrowded, homeLoopUnseen } from './homeLoopSaid'
 import type { LoopFound } from './homeLoopSaid'
 import { opened, PICTURE_SIZE, smallNamesIn, smallWords } from './pictureNames'
-import { fullestColumn, namesRoom, sankeyCrowded, sankeysSaid, sankeyUneven, thinBands, unevenBars } from './sankeyRead'
+import { barsNotFollowed, fullestColumn, namesRoom, sankeyCrowded, sankeyNotFollowed, sankeysSaid, sankeyUneven, thinBands, unevenBars } from './sankeyRead'
 
 /**
  * A check of the picture, in words: the things a person would see at once and a program cannot see at all
@@ -79,8 +79,8 @@ export interface Finding {
 
 /** What the check says beside its findings: nothing to fix, and worth a look. */
 export interface CheckNote {
-  /** A Sankey has bars that take in and send on unequal amounts. */
-  kind: 'sankey-uneven'
+  /** A Sankey has bars that take in and send on unequal amounts; a Sankey says a place by hand for bars and does not follow it. */
+  kind: 'sankey-uneven' | 'sankey-not-followed'
   /** One sentence, naming the Sankey by its id and its bars by label and id. */
   message: string
   shapes: ID[]
@@ -633,12 +633,19 @@ function sankeysCrowded(doc: ArchDocument, diagram: ID | undefined): Finding[] {
   })
 }
 
-/** The notes of one diagram: of each Sankey with bars that take in and send on unequal amounts, one. Nothing is measured for a note, so the diagram is read as it stands. */
+/**
+ * The notes of one diagram: of each Sankey with bars that take in and send on unequal amounts, one, and one of
+ * each that says a place by hand for bars and does not follow it. Nothing is measured for a note, so the
+ * diagram is read as it stands.
+ */
 function notesOf(content: DiagramContent, diagram: ID | undefined): CheckNote[] {
   return sankeysSaid(content).laid.flatMap((laid) => {
     const uneven = unevenBars(content, laid)
-    if (uneven.length === 0) return []
-    return [inDiagram({ kind: 'sankey-uneven' as const, message: sankeyUneven(laid.sankey, uneven, name), shapes: uneven.map((one) => one.bar.id) }, diagram)]
+    const notFollowed = barsNotFollowed(laid)
+    return [
+      ...(uneven.length === 0 ? [] : [inDiagram({ kind: 'sankey-uneven' as const, message: sankeyUneven(laid.sankey, uneven, name), shapes: uneven.map((one) => one.bar.id) }, diagram)]),
+      ...(notFollowed.length === 0 ? [] : [inDiagram({ kind: 'sankey-not-followed' as const, message: sankeyNotFollowed(laid.sankey, notFollowed, name), shapes: notFollowed.map((bar) => bar.id) }, diagram)]),
+    ]
   })
 }
 

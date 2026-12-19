@@ -157,6 +157,8 @@ export function TextArea({
     if (!el || maxRows === undefined) return
     const fit = () => {
       el.style.height = 'auto'
+      // A field without a box (behind a closed heading) measures nothing: it stays as tall as its rows until it shows.
+      if (el.checkVisibility?.() === false) return
       const border = el.offsetHeight - el.clientHeight
       const wanted = el.scrollHeight + border
       const most = heightForRows(el, Math.max(rows, maxRows))

@@ -19,6 +19,12 @@ export const STYLE_WHOSE = 'What the agent in the chat is told about drawing.'
 /** The part's own way back: the file goes, and the app's own text is told again. */
 export const PUT_BACK_OWN = 'Put back the app’s own'
 
+/**
+ * Said under the field, after "Not kept.", where the file took another text while a typed one was held: the
+ * person then chooses which of the two stays, and no closing of Settings chooses for them.
+ */
+export const STYLE_CHANGED_SINCE = 'The style guide was changed after you typed this.'
+
 /** The button beside the chat's line "Changed the style guide": the way back for that turn. */
 export const PUT_BACK = 'Put back'
 

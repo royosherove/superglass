@@ -337,6 +337,7 @@ setSankey columns (a name): refused
 setSankey columns: refused
 setSankey diagram: refused
 setSankey fall: refused
+setSankey hand: refused
 setSankey id: refused
 setSankey layer: refused
 setSankey links: refused

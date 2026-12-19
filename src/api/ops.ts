@@ -35,10 +35,10 @@ import { nameNow } from '../factory/words/callWaits'
 import { LINES_ANSWERED, linesTurned } from '../freehand/words'
 import { copyOffsetAmong } from '../geometry/copyBeside'
 import { getRoutes, whyNoCable } from '../geometry/routing'
-import { sankeyLaid, sankeysForgotten } from '../geometry/sankeyLaid'
+import { hundredth, sankeyLaid, sankeysForgotten, settledOf } from '../geometry/sankeyLaid'
 import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { sankeyOrder } from '../geometry/sankeyOrder'
-import { withSankeysSettled } from '../geometry/sankeySettle'
+import { withBarsInHand, withSankeysSettled } from '../geometry/sankeySettle'
 import { glyphIds, hasGlyph } from '../glyphs'
 import { keepFont, keepIconMode, lookLinesAtEnd, present, readFont, readIconMode, sayCameInLook, sayFontWraps } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
@@ -82,7 +82,7 @@ import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopsOf, isHomeLoopW
 import type { HomeLoopCounts, HomeLoopTrip, LeftMember } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
-import { SANKEY_LIMITS, asPlainConnector, createSankey, isSankeyUnit, patchedSankey, readSankeys, sankeysMadeTrue, sankeysOf, withSankey, withoutSankeys } from '../model/sankey'
+import { SANKEY_LIMITS, asPlainConnector, createSankey, isSankey, isSankeyUnit, patchedSankey, readSankeys, sankeyHandOf, sankeysCarried, sankeysHeld, sankeysMadeTrue, sankeysOf, withSankey, withoutSankeys } from '../model/sankey'
 import type { Band, SankeyPatch, SankeysRead } from '../model/sankey'
 import { themeDealt } from '../model/sankeyColours'
 import { barKey, sankeyMade, sankeyMerged, withSankeyParts } from '../model/sankeyMade'
@@ -142,6 +142,7 @@ import type {
   SavedView,
   Scenario,
   Sankey,
+  SankeyHand,
   ScenarioChange,
   ScenarioCheck,
   ScenarioClock,
@@ -184,6 +185,11 @@ import { farEndSaid, isLoop } from './loopSaid'
 import {
   BACK_NEEDS_VALUE,
   backNeedsBand,
+  barCarriedSaid,
+  barHeldSaid,
+  barWentCarriedSaid,
+  barsGoBackSaid,
+  barsTallSaid,
   backsOpenedSaid,
   bandCarriesSaid,
   bandIsPlainSaid,
@@ -196,6 +202,7 @@ import {
   connectorIsBandSaid,
   diagramFull,
   goesBackSaid,
+  handLaidSaid,
   keepsItsId,
   linkFitsSeveral,
   linkNoObject,
@@ -206,10 +213,13 @@ import {
   linkToItself,
   MOST_LINKS_SAID,
   NO_COLUMNS,
+  NO_HAND,
   NO_ORDER,
   NO_UNIT,
   noBarCalled,
   noColumn,
+  noPlaceByHand,
+  notFollowedSaid,
   noLinkLaid,
   noLinks,
   noSankeyCalled,
@@ -219,12 +229,15 @@ import {
   orderNamesTooMany,
   orderOfSeveralColumns,
   orderSaid,
+  placesGivenUpSaid,
   RECORD_NOT_LAID,
   recordSaid,
   setByHandReplacedSaid,
   REPLACE_NEEDS_LINKS,
   replaceNeedsEveryLink,
   SANKEY_NOT_MADE,
+  sankeyCarriedSaid,
+  sankeyWentCarriedSaid,
   sankeyChangedSaid,
   sankeyMadeSaid,
   sankeyRemoved,
@@ -236,7 +249,9 @@ import {
   valueNeedsBars,
   wordsKeptSaid,
 } from './sankeySaid'
+import { barsOfSankeys, type BarsOfSankeys } from './sankeyBarsAmong'
 import type { BarSaid, LinksLeftOut } from './sankeySaid'
+import { barsNotFollowed, handOfBar } from './sankeyRead'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
 import { SIDES_WORK_AT_MOST, sidesNotChosen } from './reroute'
@@ -722,6 +737,12 @@ export interface SetSankeyOp extends Targeted {
   size?: { width: number; depth: number }
   /** Only beside `sankey`: the column of a bar, by its id or its label: a whole number from 0 to 63, or null for the column that its flows give it. Null for all gives every bar back to its flows. */
   columns?: Record<string, number | null> | null
+  /**
+   * Only beside `sankey`: where a bar stands by hand, by its id or its label: how far from where the Sankey lays it,
+   * `x` along the flow and `z` across it, each within 40,000 either way, and its upright `height`, 2 to 100,000;
+   * what an entry leaves out, the Sankey says. Null puts that bar back; null for all puts every bar back.
+   */
+  hand?: Record<string, { x?: number; z?: number; height?: number } | null> | null
   /** Only beside `sankey`: "tidy" searches every column for an order with few crossings; a list of bars of one column (ids or labels) gives those bars, from the top, the places that they hold among them. */
   order?: 'tidy' | string[]
   /** The layer of its new bars. Left out: the ground layer, or the layer of the first bar of the Sankey that `sankey` names. */
@@ -1560,6 +1581,46 @@ const REPLACE_WORK = { link: 600, made: 7_000, gone: 150 }
  */
 const THEME_BAR_WORK = 25
 
+/**
+ * What `setSankey` tells that budget besides where it says "hand": it reads the shapes and the connectors of
+ * its diagram so many times more for the bars, and it lays the Sankey once to say which place is not followed,
+ * which is told for each band of the Sankey. Settled by the clock: a batch of 2,000 such operations on a
+ * Sankey of 2,000 bands is refused within seconds, and one operation that places 2,000 bars is carried out.
+ */
+const HAND_WORK = { readings: 2, band: 85 }
+
+/**
+ * What `updateShape` tells that budget where it places a bar of a Sankey: it reads the shapes and the
+ * connectors of its diagram so many times (three times by the writer of a place by hand, and once as the bar
+ * is left), and it lays the Sankey twice, as it lay and as it lies with the bar by hand, which is told for each
+ * band of that Sankey. Settled by the clock: a batch of 2,000 placements on a Sankey of 2,000 bands is refused
+ * within seconds, at its 140th operation with the laying that follows each (`BARS_LAID_WORK`), and 2,000
+ * placements on a Sankey of twenty bars are carried out.
+ */
+const BAR_PLACED_WORK = { readings: 4, band: 170 }
+
+/**
+ * What `updateShape` tells it in a diagram that holds a Sankey, where the operation says a place, a size, a
+ * turn or a lift: so much for each connector that is walked to see which shapes are bars, and so much for
+ * each bar that it makes another height. The connectors are walked once while one `updateShape` follows
+ * another, and told then; an operation that names a bar tells the walk again, one that names none tells
+ * nothing more. Settled by the clock: 10,000 such operations on plain shapes beside 40,000 connectors are
+ * carried out; a batch that makes the 2,001 bars of a Sankey another height again and again is refused at
+ * its 198th operation.
+ */
+const BAR_SOUGHT_WORK = { connector: 3, tall: 250 }
+
+/**
+ * What `updateShape` tells it where it lays the Sankeys of a diagram before the batch ends, so that the next
+ * operation reads each bar where one operation a batch has it: one reading of the shapes and the connectors,
+ * and one laying, told for each band. A Sankey of which every bar has been placed is laid twice more, as it
+ * lay before the moves and as it lies carried, told for each of its bands.
+ */
+const BARS_LAID_WORK = { readings: 1, band: 85 }
+
+/** Numbers are written to a hundredth: a bar stands at a place that it stands no further from than this, along the flow and across it. */
+const WRITTEN_WITHIN = 0.006
+
 /** Said by an `alignShapes` that passes the budget with nothing told before it in its batch: no smaller batch would carry it out. */
 export const TOO_MUCH_LINING_UP = 'this one operation asks for more arranging than one batch may do: too many zones would move, each with the shapes inside it. Nothing is moved.'
 
@@ -1689,6 +1750,8 @@ class Ids {
 interface Context {
   /** The working copy: root diagram open, free to change. */
   doc: ArchDocument
+  /** The drawing as it stood before the batch, root diagram open: never changed. */
+  start: ArchDocument
   ids: Ids
   /** Shapes this batch put in the next free spot: a diagram that holds any of them is a first draft, not an arrangement someone made. */
   placedForYou: Set<ID>
@@ -1710,6 +1773,18 @@ interface Context {
   hand: BatchHand
   /** The first shape of each label, a diagram at a time, while one addShape follows another: any other operation may change a label or take a shape. Only addShape reads it. */
   labelled: Map<DiagramContent, Map<string, NodeItem>>
+  /** Which shapes of a diagram are bars of a Sankey, with the count of the connectors walked for it, while one updateShape follows another: none makes a band or takes one. Only updateShape reads it. */
+  barsSought: Map<DiagramContent, BarsOfSankeys>
+  /** What updateShape said of one bar of a Sankey: said anew as the batch ends, where the batch carried that Sankey whole after it was said (`sayBarsCarried`). */
+  barsNoted: BarNoted[]
+  /** The bars of each Sankey that updateShape placed in this batch, a diagram at a time: a Sankey of which every bar was put one same step away is carried (`carriedByMoves`). */
+  barsMoved: Map<DiagramContent, Map<ID, Map<ID, BarMoved>>>
+  /** The diagrams whose Sankeys lie in the working copy as their records say, while one updateShape follows another: any other operation may change a record, and moves no bar. Only updateShape reads it. */
+  barsTrue: Set<DiagramContent>
+  /** The diagrams in which an operation said a bar by hand, gave one a column or set an order: their Sankeys are laid before the next operation (`laySankeysNow`), and by the end of the batch after the last. */
+  barsBehind: Set<DiagramContent>
+  /** The diagrams whose Sankeys this batch laid before it ended, each as it was last laid (`laySankeysNow`): the step that ends the batch takes a Sankey as carried by where its bars stand since then. */
+  sankeysLaid: Map<DiagramContent, SankeyTables>
   /** The copy of each diagram that the arrowheads given back are read in, while one restyle of a connector follows another (`restylesAConnector`); absent in any other operation, which reads a copy of its own. Only `giveHeadsBack` reads it. */
   headsRead?: Map<DiagramContent, DiagramContent>
   /** The loops of the working copy counted once, while one addLoop follows another; absent, a loop is counted as it comes. Only addLoop reads it. */
@@ -4743,8 +4818,8 @@ function makeSankey(c: Context, f: Fields, scope: Scope): OpResult {
   const layer = layerSent === undefined ? groundLayerOf(content).id : resolveLayer(c, scope, layerSent, 'layer').id
   const said = { ...recordSent(c, f), id: idFor(c, f, 'sk') }
   // What changes a Sankey that stands is refused of a new one by its name, with the way.
-  const ofOneThatStands = { replace: f.boolean('replace') === true, columns: f.peek('columns') !== undefined, order: f.peek('order') !== undefined }
-  for (const field of ['replace', 'columns', 'order'] as const) if (ofOneThatStands[field]) c.fail(onlyBesideSankey(field))
+  const ofOneThatStands = { replace: f.boolean('replace') === true, columns: f.peek('columns') !== undefined, hand: f.peek('hand') !== undefined || f.isNull('hand'), order: f.peek('order') !== undefined }
+  for (const field of ['replace', 'columns', 'hand', 'order'] as const) if (ofOneThatStands[field]) c.fail(onlyBesideSankey(field))
   f.finish()
 
   const made = sankeyMade(content, { rows: links, layer, newId: (prefix: 'n' | 'e') => c.ids.make(prefix), drawing: c.doc.settings, at: said.at ?? freeCorner(content), unit: said.unit })
@@ -4805,9 +4880,11 @@ function dropUnnamed(c: Context, scope: Scope, sankey: ID, links: readonly LinkS
 /**
  * Tells the budget of arranging of the batch so many readings of the shapes and the connectors of a diagram
  * (`SANKEY_READ_WORK`) and what an operation did `besides`, and refuses the operation once the batch passed it.
+ * The shapes and the connectors are counted only where a reading is told.
  */
 function tellSankeyWork(c: Context, content: DiagramContent, readings: number, besides = 0): void {
-  c.arranging.work += readings * SANKEY_READ_WORK * (Object.keys(content.nodes).length + Object.keys(content.edges).length) + besides
+  const read = readings === 0 ? 0 : readings * SANKEY_READ_WORK * (Object.keys(content.nodes).length + Object.keys(content.edges).length)
+  c.arranging.work += read + besides
   if (c.arranging.work > BATCH_LAYOUT_WORK_AT_MOST) c.fail(TOO_MUCH_ARRANGING)
 }
 
@@ -4843,20 +4920,103 @@ function sankeyKeptTrue(content: DiagramContent, sankey: ID): { columns: number;
 function columnsLaid(c: Context, sankey: Sankey, bars: readonly NodeItem[], asked: Record<string, unknown> | null): Record<ID, number> | null {
   const stands = new Set(bars.map((bar) => bar.id))
   const columns = Object.fromEntries(Object.entries((asked && sankey.columns) ?? {}).filter(([bar]) => stands.has(bar)))
-  const named = shapesMatcher(bars)
-  const seen = new Set<ID>()
-  for (const [key, column] of Object.entries(asked ?? {})) {
-    const found = named(key)
-    if (found.length === 0) return c.fail(noBarCalled('columns', show(key), sankey.id))
-    if (found.length > 1) return c.fail(linkFitsSeveral('columns', show(key), found.map((bar) => bar.id)))
-    const [{ id }] = found
-    if (seen.has(id)) return c.fail(barNamedTwice('columns', id))
-    seen.add(id)
+  forBarsNamed(c, sankey.id, bars, 'columns', asked ?? {}, (id, key, column) => {
     if (column === null) delete columns[id]
     else if (typeof column === 'number' && Number.isInteger(column) && column >= 0 && column < SANKEY_LIMITS.columns) columns[id] = column
-    else return c.fail(noColumn(show(key), show(column)))
-  }
+    else c.fail(noColumn(show(key), show(column)))
+  })
   return Object.keys(columns).length > 0 ? columns : null
+}
+
+/**
+ * Walks what `field` of `setSankey` says of bars: each key is one bar of the Sankey by its id or its label, and
+ * `lay` is handed the bar, the key as sent and what is said of it, in the order sent. Refused where a key names
+ * no bar or several, and where two keys name one bar.
+ */
+function forBarsNamed(c: Context, sankey: ID, bars: readonly NodeItem[], field: 'columns' | 'hand', asked: Record<string, unknown>, lay: (bar: ID, key: string, said: unknown) => void): void {
+  const named = shapesMatcher(bars)
+  const seen = new Set<ID>()
+  for (const [key, said] of Object.entries(asked)) {
+    const found = named(key)
+    if (found.length === 0) return c.fail(noBarCalled(field, show(key), sankey))
+    if (found.length > 1) return c.fail(linkFitsSeveral(field, show(key), found.map((bar) => bar.id)))
+    const [{ id }] = found
+    if (seen.has(id)) return c.fail(barNamedTwice(field, id))
+    seen.add(id)
+    lay(id, key, said)
+  }
+}
+
+/**
+ * The bars by hand of a Sankey as an operation leaves them: what the record says of its bars that stand, and
+ * over that the entry of each bar that `asked` names by its id or its label, laid whole as the record keeps one
+ * (`sankeyHandOf`: the bounds of the reader of a file), or none where it says null or nothing; with null for
+ * all, none. Undefined where no bar is left by hand. Refused where an entry is no object of "x", "z" and
+ * "height" alone, and where a value breaks its bound.
+ */
+function handLaid(c: Context, sankey: Sankey, bars: readonly NodeItem[], asked: Record<string, unknown> | null): Record<ID, SankeyHand> | undefined {
+  const stands = new Set(bars.map((bar) => bar.id))
+  const hand = new Map(Object.entries((asked && sankey.hand) ?? {}).filter(([bar]) => stands.has(bar)))
+  forBarsNamed(c, sankey.id, bars, 'hand', asked ?? {}, (id, key, said) => {
+    const { x, z, height, ...others } = isRecord(said) ? said : {}
+    const entry = said === null ? undefined : isRecord(said) && Object.keys(others).length === 0 ? sankeyHandOf({ x, z, height }) : null
+    if (entry === null) return c.fail(noPlaceByHand(show(key), show(said)))
+    if (entry) hand.set(id, entry)
+    else hand.delete(id)
+  })
+  return hand.size > 0 ? Object.fromEntries(hand) : undefined
+}
+
+/** The record with what it says by hand in the place of what it said; undefined where the record cannot hold that. */
+function withHand(sankey: Sankey, hand: Record<ID, SankeyHand> | undefined): Sankey | undefined {
+  const { hand: _before, ...rest } = sankey
+  const record: Sankey = hand ? { ...rest, hand } : rest
+  return isSankey(record) ? record : undefined
+}
+
+const samePlace = (one: SankeyHand | undefined, other: SankeyHand | undefined): boolean => one?.x === other?.x && one?.z === other?.z
+
+/** How many bars that stand are said another way by hand than before, and how many that were said so are said so no more. */
+function handChanged(was: Sankey, now: Sankey, bars: readonly NodeItem[]): { set: number; back: number } {
+  let set = 0
+  let back = 0
+  for (const { id } of bars) {
+    const [before, after] = [handOfBar(was, id), handOfBar(now, id)]
+    if (!after) back += before ? 1 : 0
+    else if (!samePlace(before, after) || before?.height !== after.height) set++
+  }
+  return { set, back }
+}
+
+/**
+ * The record in which these bars stand where the Sankey lays them: what it says of each along the flow and
+ * across it is gone, and a height by hand stays. `sankey` itself where it says no place of any of them.
+ */
+function withoutPlaces(sankey: Sankey, bars: Iterable<ID>): { record: Sankey; gaveUp: number } {
+  const hand = new Map(Object.entries(sankey.hand ?? {}))
+  let gaveUp = 0
+  for (const bar of bars) {
+    const said = hand.get(bar)
+    if (!said || (said.x === undefined && said.z === undefined)) continue
+    gaveUp++
+    if (said.height === undefined) hand.delete(bar)
+    else hand.set(bar, { height: said.height })
+  }
+  return { record: gaveUp === 0 ? sankey : (withHand(sankey, hand.size > 0 ? Object.fromEntries(hand) : undefined) ?? sankey), gaveUp }
+}
+
+/** The bars that stand whose column by hand is another than before, or none where it was one. */
+function barsOfAnotherColumn(was: Sankey, now: Sankey, bars: readonly NodeItem[]): ID[] {
+  const columnOf = (sankey: Sankey, bar: ID): number | undefined => (sankey.columns && Object.hasOwn(sankey.columns, bar) ? sankey.columns[bar] : undefined)
+  return bars.flatMap(({ id }) => (columnOf(was, id) === columnOf(now, id) ? [] : [id]))
+}
+
+/** The bars of a Sankey whose place by hand its layout does not follow now. The tables of a batch are changed in place: the layout is read once and forgotten. */
+function notFollowedNow(content: DiagramContent, sankey: ID): NodeItem[] {
+  sankeysForgotten(content)
+  const laid = sankeyLaid(content, sankey)
+  sankeysForgotten(content)
+  return laid ? barsNotFollowed(laid) : []
 }
 
 /** How many bars of a Sankey have another column by hand than before, and how many that had one have none now; a bar that went is not counted. */
@@ -4903,35 +5063,45 @@ function barsOrdered(c: Context, laid: SankeyLaid, names: readonly string[]): ID
  * crossings; names give the bars named, from the top, the places that they hold among them. Answers how many
  * bars stand elsewhere, and the column where the order names bars.
  */
-function layOrder(c: Context, content: DiagramContent, sankey: ID, order: OrderSent): { moved: number; column?: number } {
+function layOrder(c: Context, content: DiagramContent, sankey: ID, order: OrderSent): { moved: number; column?: number; gaveUp: number } {
   // The tables of a batch are changed in place: the layout is read once of what they hold now, and forgotten.
   sankeysForgotten(content)
   const laid = sankeyLaid(content, sankey)
   sankeysForgotten(content)
-  if (!laid) return { moved: 0 }
+  if (!laid) return { moved: 0, gaveUp: 0 }
   const places = laid.layout.bars
+  // A bar by hand holds the place of its column at which it is laid, not the one at which it stands.
+  const laidZ = (bar: ID): number => laid.hand.get(bar)?.laid.z ?? places.get(bar)?.z ?? 0
+  const byHandZ = (bar: ID): number => (laid.hand.get(bar)?.followed ? (handOfBar(laid.sankey, bar)?.z ?? 0) : 0)
   const stacks = new Map<number, ID[]>()
-  for (const [bar, place] of [...places].sort(([, one], [, other]) => one.z - other.z)) {
+  for (const [bar, place] of [...places].sort(([one], [other]) => laidZ(one) - laidZ(other))) {
     const stack = stacks.get(place.column)
     if (stack) stack.push(bar)
     else stacks.set(place.column, [bar])
   }
-  let moved = 0
+  const elsewhere: ID[] = []
   const lay = (stack: readonly ID[], next: readonly ID[]): void => {
-    const elsewhere = next.filter((bar, at) => bar !== stack[at]).length
-    if (elsewhere === 0) return
-    moved += elsewhere
+    const moves = next.filter((bar, at) => bar !== stack[at])
+    if (moves.length === 0) return
+    elsewhere.push(...moves)
     // Every bar of the column is placed, not only those that move: a drawing that was never settled has them all at one place.
+    // A bar that keeps its place among them keeps what it says by hand; one that moves gives it up (`leave`).
     next.forEach((bar, at) => {
       const { position } = content.nodes[bar]
-      content.nodes[bar].position = { x: position.x, z: laid.sankey.at.z + (places.get(stack[at])?.z ?? 0) }
+      content.nodes[bar].position = { x: position.x, z: laid.sankey.at.z + laidZ(stack[at]) + (bar === stack[at] ? byHandZ(bar) : 0) }
     })
+  }
+  /** What the order leaves: the bars that stand elsewhere, each laid by the Sankey from now on. */
+  const leave = (column?: number): { moved: number; column?: number; gaveUp: number } => {
+    const { record, gaveUp } = withoutPlaces(laid.sankey, elsewhere)
+    if (gaveUp > 0) layInto(content, withSankey(content, record))
+    return { moved: elsewhere.length, ...(column !== undefined && { column }), gaveUp }
   }
   if (order === 'tidy') {
     const columns = [...stacks.values()]
     const bands = laid.bands.map((band) => ({ from: band.source.nodeId, to: band.target.nodeId, value: band.value, ...(laid.layout.bands.get(band.id)?.back && { back: true as const }) }))
     sankeyOrder(columns, bands).forEach((next, at) => lay(columns[at], next))
-    return { moved }
+    return leave()
   }
   const ordered = barsOrdered(c, laid, order)
   const column = places.get(ordered[0])?.column ?? 0
@@ -4943,7 +5113,7 @@ function layOrder(c: Context, content: DiagramContent, sankey: ID, order: OrderS
     stack,
     stack.map((bar) => (named.has(bar) ? ordered[next++] : bar)),
   )
-  return { moved, column }
+  return leave(column)
 }
 
 /**
@@ -4962,12 +5132,17 @@ function changeSankey(c: Context, f: Fields, scope: Scope, read: SankeysRead, wa
   const record: SankeyPatch = { ...recordSent(c, f), ...(f.isNull('unit') && { unit: null }) }
   const columnsAsked = f.isNull('columns') ? null : f.peek('columns')
   if (columnsAsked !== undefined && columnsAsked !== null && !isRecord(columnsAsked)) return c.fail(NO_COLUMNS)
+  const handAsked = f.isNull('hand') ? null : f.peek('hand')
+  if (handAsked !== undefined && handAsked !== null && !isRecord(handAsked)) return c.fail(NO_HAND)
   const order = orderSent(c, f)
   if (f.peek('id') !== undefined) return c.fail(keepsItsId(was.id))
   f.finish()
-  const linksAlone = !replace && Object.keys(record).length === 0 && columnsAsked === undefined && order === undefined
+  const linksAlone = !replace && Object.keys(record).length === 0 && columnsAsked === undefined && handAsked === undefined && order === undefined
   if (links.length === 0 && linksAlone) return c.fail(NOTHING_TO_LAY)
-  if (!linksAlone) tellSankeyWork(c, content, 2 + (columnsAsked === undefined ? 0 : 1) + (record.theme === undefined ? 0 : 1) + (order === undefined ? 0 : order === 'tidy' ? 3 : 2), replace ? links.length * REPLACE_WORK.link : 0)
+  if (!linksAlone) {
+    const readings = 2 + (columnsAsked === undefined ? 0 : 1) + (handAsked === undefined ? 0 : HAND_WORK.readings) + (record.theme === undefined ? 0 : 1) + (order === undefined ? 0 : order === 'tidy' ? 3 : 2)
+    tellSankeyWork(c, content, readings, (replace ? links.length * REPLACE_WORK.link : 0) + (handAsked === undefined ? 0 : read.bandsOf(was.id).length * HAND_WORK.band))
+  }
 
   const parts: string[] = []
   const result: Pick<OpResult, 'ids' | 'removedShapes' | 'removedConnectors' | 'removedLoops'> = { ids: [] }
@@ -4990,14 +5165,19 @@ function changeSankey(c: Context, f: Fields, scope: Scope, read: SankeysRead, wa
     }
   }
   // A column is said of a bar that stands now, a bar that the links made among them; and no column is kept for a bar that went.
-  const barsNow = columnsAsked !== undefined || result.removedShapes ? readSankeys(content).barsOf(was.id) : bars
+  const barsNow = columnsAsked !== undefined || handAsked !== undefined || result.removedShapes ? readSankeys(content).barsOf(was.id) : bars
   const columns = columnsAsked !== undefined || result.removedShapes ? columnsLaid(c, was, barsNow, columnsAsked === undefined ? {} : columnsAsked) : undefined
   const patch: SankeyPatch = { ...record, ...(columns !== undefined && { columns }) }
-  const now = Object.keys(patch).length > 0 ? (patchedSankey(content, was.id, patch) ?? c.fail(RECORD_NOT_LAID)) : was
+  const patched = Object.keys(patch).length > 0 ? (patchedSankey(content, was.id, patch) ?? c.fail(RECORD_NOT_LAID)) : was
+  // A bar that stands in another column gives up its place by hand, and then "hand" is laid: what it says of a bar holds.
+  const inColumn = withoutPlaces(patched, columns === undefined ? [] : barsOfAnotherColumn(was, patched, barsNow))
+  let gaveUp = inColumn.gaveUp
+  const now = handAsked === undefined ? inColumn.record : (withHand(inColumn.record, handLaid(c, inColumn.record, barsNow, handAsked)) ?? c.fail(RECORD_NOT_LAID))
   if (now !== was) {
     layInto(content, withSankey(content, now))
     const { given, freed } = columnsChanged(was, now, barsNow)
-    parts.push(...recordSaid(was, now), ...columnsSaid(given, freed))
+    const byHand = handAsked === undefined ? { set: 0, back: 0 } : handChanged(inColumn.record, now, barsNow)
+    parts.push(...recordSaid(was, now), ...columnsSaid(given, freed), ...handLaidSaid(byHand.set, byHand.back))
   }
   // Another theme deals every bar that stands now, a bar that the links made among them.
   const own = now.theme === was.theme ? 0 : dealTheme(c, content, readSankeys(content).barsOf(was.id), was.theme, now.theme)
@@ -5006,9 +5186,14 @@ function changeSankey(c: Context, f: Fields, scope: Scope, read: SankeysRead, wa
   if (order !== undefined) {
     const stood = layOrder(c, content, was.id, order)
     parts.push(...orderSaid(stood.moved, stood.column))
+    gaveUp += stood.gaveUp
   }
+  parts.push(...placesGivenUpSaid(gaveUp))
+  const notFollowed = handAsked ? notFollowedSaid(notFollowedNow(content, was.id)) : []
   const letGo = result.removedShapes ? letGoOfWays(c.doc).say : undefined
-  const say = [sankeyChangedSaid(was.id, parts, links.length > 0 && linksAlone), ...setByHandReplacedSaid(own), ...wordsKeptSaid(was, now), ...(letGo ? [letGo] : [])].join(' ')
+  const say = [sankeyChangedSaid(was.id, parts, links.length > 0 && linksAlone), ...setByHandReplacedSaid(own), ...notFollowed, ...wordsKeptSaid(was, now), ...(letGo ? [letGo] : [])].join(' ')
+  // The bars follow before the next operation: the layout reads the order of a column from where its bars stand.
+  if (now !== was && (handAsked !== undefined || columns !== undefined || order !== undefined)) c.barsBehind.add(content)
   return { op: 'setSankey', id: was.id, created: false, ...result, say }
 }
 
@@ -5017,6 +5202,395 @@ const setSankey: Handler = (c, f, scope) => {
   if (named === undefined) return makeSankey(c, f, scope)
   const read = readSankeys(scope.content)
   return changeSankey(c, f, scope, read, resolveSankey(c, scope, read, named, 'sankey'))
+}
+
+/** The records of the Sankeys of a diagram, read as they are kept and without walking a shape or a connector. */
+const recordsOf = (content: DiagramContent): readonly Sankey[] => sankeysOf(sankeysCarried(content))
+
+/** The record of one Sankey of a diagram (`recordsOf`). */
+const recordOf = (content: DiagramContent, sankey: ID): Sankey | undefined => recordsOf(content).find((one) => one.id === sankey)
+
+/**
+ * After an operation took a shape or a band away: a Sankey that says a column for a shape that is no bar of it
+ * any more keeps what a file keeps of it (`sankeyKeptTrue`), and the answer says how many columns went and
+ * which bands go back no more. Only a Sankey that says columns is asked, in one pass over the connectors, and
+ * the diagram is read only where a shape of a column has no band of its Sankey left: that reading is told to
+ * the budget as the one of a band that is made a plain connector.
+ */
+function columnsOfBarsAlone(c: Context, content: DiagramContent): string[] {
+  const noBand = new Map<ID, Set<ID>>()
+  for (const { id, columns } of recordsOf(content)) if (columns) noBand.set(id, new Set(Object.keys(columns)))
+  if (noBand.size === 0) return []
+  for (const id in content.edges) {
+    const { sankey, source, target } = content.edges[id]
+    const shapes = sankey === undefined ? undefined : noBand.get(sankey)
+    if (!shapes) continue
+    shapes.delete(source.nodeId)
+    shapes.delete(target.nodeId)
+  }
+  const said: string[] = []
+  for (const [sankey, shapes] of noBand) {
+    if (shapes.size === 0) continue
+    tellSankeyWork(c, content, 2)
+    const kept = sankeyKeptTrue(content, sankey)
+    said.push(...columnsLetGoSaid(sankey, kept.columns), ...kept.forward.map((band) => goesBackSaid(band, false)))
+  }
+  return said
+}
+
+/** The answer of an operation with these sentences after what it says. */
+const sayingToo = (result: OpResult, said: readonly string[]): OpResult => (said.length > 0 ? { ...result, say: [...(result.say ? [result.say] : []), ...said].join(' ') } : result)
+
+/** A handler that takes shapes away, after which no Sankey says a column for a shape that went or that is left without a band of it. A diagram without a Sankey is not read. */
+const takingBarsToo =
+  (takes: Handler): Handler =>
+  (c, f, scope) => {
+    const result = takes(c, f, scope)
+    return sankeysHeld(scope.content) === 0 ? result : sayingToo(result, columnsOfBarsAlone(c, scope.content))
+  }
+
+/** `removeConnector`, after which no Sankey says a column for a bar that the band left without one. Only a band is asked. */
+const removeConnectorOrBand: Handler = (c, f, scope) => {
+  const band = sankeysHeld(scope.content) > 0 && resolveConnector(c, scope, f.peek('connector'), 'connector').sankey !== undefined
+  const result = removeConnector(c, f, scope)
+  return band ? sayingToo(result, columnsOfBarsAlone(c, scope.content)) : result
+}
+
+/** A bar as it stood before an `updateShape` that names it: where, and how tall. */
+interface BarStood {
+  id: ID
+  sankey: ID
+  position: Vec2
+  height: number
+}
+
+/** What `updateShape` said of one bar of a Sankey, noted for the end of its batch. */
+interface BarNoted {
+  /** The place of the operation in its batch. */
+  index: number
+  content: DiagramContent
+  sankey: ID
+  bar: ID
+  /** The bar by its name, as the operation named it. */
+  named: Pick<NodeItem, 'id' | 'label'>
+  /** The sentences that the operation said of the bar, as they stand in its answer. */
+  said: string
+  /** Whether the operation gave the bar a place, and whether it made the bar a height by hand. */
+  placed: boolean
+  tall: boolean
+  /** Whether the batch carried the Sankey whole with this move among those that put every bar one same step away. */
+  carried?: boolean
+  /** Whether this is the operation that completed the step: it says the Sankey, not its bar. */
+  whole?: boolean
+}
+
+/**
+ * The bars of Sankeys among these shapes as they stand, each with the Sankey of a band at it. Which shapes of
+ * the diagram are bars is asked once while one `updateShape` follows another (`barsSought`): the connectors are
+ * walked then and the budget is told. An operation that names a bar tells the same again, as where each walked;
+ * one that names none costs what it costs without a Sankey beside it.
+ */
+function barsAmong(c: Context, content: DiagramContent, shapes: readonly NodeItem[]): BarStood[] {
+  let sought = c.barsSought.get(content)
+  const walkedNow = sought === undefined
+  if (!sought) c.barsSought.set(content, (sought = barsOfSankeys(content)))
+  const { sankeyOf, walked } = sought
+  const bars = shapes.flatMap(({ id, position, size }) => {
+    const sankey = sankeyOf.get(id)
+    return sankey === undefined ? [] : [{ id, sankey, position: { ...position }, height: size.height }]
+  })
+  if (walkedNow || bars.length > 0) tellSankeyWork(c, content, 0, walked * BAR_SOUGHT_WORK.connector)
+  return bars
+}
+
+/** The three tables of a diagram that say its Sankeys. */
+type SankeyTables = Pick<DiagramContent, 'nodes' | 'edges' | 'sankeys'>
+
+/** What is noted of a bar that `updateShape` placed, until its Sankey is carried or the batch ends. */
+interface BarMoved {
+  /** The place asked of the bar last. */
+  asked: Vec2
+  /** What the record said of the bar by hand before the first of its moves. */
+  said: SankeyHand | undefined
+  /** What its last move left of it in the record: where another operation says the bar another way since, that is the last word of the bar. */
+  left: SankeyHand | undefined
+  /** The place in the batch of the first of its moves. */
+  since: number
+}
+
+/** The id of a diagram of the working copy of a batch: null for the one at the top, undefined where the copy holds it no more. */
+function diagramIdIn(work: ArchDocument, content: DiagramContent): ID | null | undefined {
+  return content === work ? null : Object.keys(work.diagrams ?? {}).find((one) => work.diagrams![one] === content)
+}
+
+/** The diagram of `doc` that a diagram of the working copy of a batch is: by its place in `work`. */
+function diagramIn(doc: ArchDocument, work: ArchDocument, content: DiagramContent): DiagramContent | undefined {
+  const id = diagramIdIn(work, content)
+  if (id === null) return doc
+  return id !== undefined && doc.diagrams && Object.hasOwn(doc.diagrams, id) ? doc.diagrams[id] : undefined
+}
+
+/**
+ * Lays the Sankeys of a diagram of the working copy as their records say now, by the step that ends a batch
+ * (`withSankeysSettled`). An operation changes a record and leaves the bars to the end of its batch, while
+ * the layout reads the order of a column from where its bars stand and `updateShape` reads where a bar
+ * stands: laid before such a reading, the operation meets the drawing that one operation a batch leaves. A Sankey whose
+ * bars another operation moved whole since the diagram was last laid, or since the batch began, is carried.
+ * The diagram is kept as it is laid, each bar as a copy of its own: the working copy is changed in place.
+ */
+function laySankeysNow(c: Context, content: DiagramContent): void {
+  let bands = 0
+  const ends = new Set<ID>()
+  for (const id in content.edges) {
+    const { sankey, source, target } = content.edges[id]
+    if (sankey === undefined) continue
+    bands++
+    ends.add(source.nodeId).add(target.nodeId)
+  }
+  tellSankeyWork(c, content, BARS_LAID_WORK.readings, bands * BARS_LAID_WORK.band)
+  const { sankeys: _root, trail: _trail, diagrams: _inside, ...top } = c.doc
+  const tablesOf = (diagram: SankeyTables): ArchDocument => ({ ...top, nodes: diagram.nodes, edges: diagram.edges, ...sankeysCarried(diagram) })
+  const stood = c.sankeysLaid.get(content) ?? diagramIn(c.start, c.doc, content)
+  const made = withSankeysSettled(stood && tablesOf(stood), tablesOf(content))
+  const { sankeys: _was, ...rest } = content
+  layInto(content, { ...rest, nodes: made.nodes, edges: made.edges, ...sankeysCarried(made) })
+  const nodes = { ...content.nodes }
+  for (const id of ends) if (Object.hasOwn(nodes, id)) nodes[id] = { ...nodes[id], position: { ...nodes[id].position } }
+  c.sankeysLaid.set(content, { nodes, edges: content.edges, ...sankeysCarried(content) })
+  sankeysForgotten(content)
+  c.barsTrue.add(content)
+}
+
+/** Notes the place that `updateShape` asked of a bar. A bar of which no other operation spoke since its last move keeps what the record said of it before the first one. */
+function noteBarMoved(c: Context, content: DiagramContent, sankey: ID, bar: ID, asked: Vec2, said: SankeyHand | undefined, left: SankeyHand | undefined): void {
+  const sankeys = c.barsMoved.get(content) ?? new Map<ID, Map<ID, BarMoved>>()
+  c.barsMoved.set(content, sankeys)
+  const moved = sankeys.get(sankey) ?? new Map<ID, BarMoved>()
+  sankeys.set(sankey, moved)
+  const had = moved.get(bar)
+  const goesOn = had !== undefined && samePlace(had.left, said)
+  moved.set(bar, { asked, said: goesOn ? had.said : said, left, since: goesOn ? had.since : c.index })
+}
+
+/**
+ * The record of a Sankey of which this batch placed every bar one same step away, with its corner that step
+ * on and each bar by hand as the record said it before its moves; a height by hand stays. The step is the one
+ * that separates each place asked from where its bar lies once the record says the bars as before their moves:
+ * carried by it, every bar stands at the place asked. Undefined where a bar was not placed, where another
+ * operation said a bar by hand since its last move, where there is no such step, and where the corner would
+ * stand past its bound.
+ */
+function carriedByMoves(c: Context, content: DiagramContent, sankey: Sankey, bars: readonly NodeItem[], bands: number): Sankey | undefined {
+  const moved = c.barsMoved.get(content)?.get(sankey.id)
+  if (!moved || !bars.every(({ id }) => moved.has(id) && samePlace(moved.get(id)!.left, handOfBar(sankey, id)))) return undefined
+  tellSankeyWork(c, content, 0, 2 * bands * BARS_LAID_WORK.band)
+  const hand = new Map(Object.entries(sankey.hand ?? {}))
+  for (const { id } of bars) {
+    const { said } = moved.get(id)!
+    const entry = sankeyHandOf({ x: said?.x, z: said?.z, height: hand.get(id)?.height })
+    if (entry) hand.set(id, entry)
+    else hand.delete(id)
+  }
+  const before = withHand(sankey, hand.size > 0 ? Object.fromEntries(hand) : undefined)
+  if (!before) return undefined
+  const nodes = { ...content.nodes }
+  for (const { id } of bars) nodes[id] = { ...nodes[id], position: moved.get(id)!.asked }
+  /** How far the place asked of each bar is from where the bar lies with this record. */
+  const askedFrom = (record: Sankey): Vec2[] | undefined => {
+    const lies = settledOf(withSankey({ nodes, edges: content.edges, ...sankeysCarried(content) }, record), record.id)?.bars
+    const away = bars.map(({ id }) => {
+      const at = lies?.get(id)?.position
+      const { asked } = moved.get(id)!
+      return at && { x: asked.x - at.x, z: asked.z - at.z }
+    })
+    return away.every((by) => by !== undefined) ? away : undefined
+  }
+  const steps = askedFrom(before)?.map(({ x, z }) => ({ x: hundredth(x), z: hundredth(z) }))
+  const step = steps?.[0]
+  if (!steps || !step || (step.x === 0 && step.z === 0) || !steps.every(({ x, z }) => x === step.x && z === step.z)) return undefined
+  const carried = { ...before, at: { x: hundredth(before.at.x + step.x), z: hundredth(before.at.z + step.z) } }
+  if (!isSankey(carried)) return undefined
+  return askedFrom(carried)?.every(({ x, z }) => Math.abs(x) < WRITTEN_WITHIN && Math.abs(z) < WRITTEN_WITHIN) ? carried : undefined
+}
+
+/** Marks what `updateShape` said of the bars of a Sankey, since the first move of each, as said before the batch carried that Sankey, and forgets those moves. */
+function noteCarried(c: Context, content: DiagramContent, sankey: ID): void {
+  const moved = c.barsMoved.get(content)?.get(sankey)
+  if (!moved) return
+  for (const note of c.barsNoted) {
+    if (note.content !== content || note.sankey !== sankey) continue
+    const since = moved.get(note.bar)?.since
+    if (since !== undefined && note.index >= since) note.carried = true
+  }
+  c.barsMoved.get(content)!.delete(sankey)
+}
+
+/**
+ * Says anew, as a batch ends, what `updateShape` said of a bar whose Sankey the batch then carried whole: an
+ * operation answers for its one bar, and only the operation that completes the step knows that every bar went
+ * it. Where the batch leaves no bar of that Sankey a place by hand that the record did not say before the
+ * batch, the bar stands where the batch left it and is not placed by hand; a height that the operation gave it
+ * stays said. Where another operation of the batch placed a bar of it, the answer says that the Sankey was
+ * carried and nothing of how the batch leaves it. `start` and `after` are the drawing before and
+ * after the batch, `work` the copy whose diagrams the notes name. Each diagram with such a note is read once.
+ */
+function sayBarsCarried(start: ArchDocument, work: ArchDocument, after: ArchDocument, results: OpResult[], noted: readonly BarNoted[]): void {
+  const ends = new Map<DiagramContent, { left?: DiagramContent; carriedAlone: Map<ID, Sankey | undefined> }>()
+  for (const { index, content, sankey, bar, named, said, placed, tall, carried, whole } of noted) {
+    if (!carried) continue
+    let end = ends.get(content)
+    if (!end) ends.set(content, (end = { left: diagramIn(after, work, content), carriedAlone: new Map() }))
+    const { left, carriedAlone } = end
+    if (left && !carriedAlone.has(sankey)) {
+      const stood = diagramIn(start, work, content)
+      const was = stood && recordOf(stood, sankey)
+      const now = was && recordOf(left, sankey)
+      const placesNone = ({ id }: NodeItem): boolean => {
+        const says = handOfBar(now!, id)
+        return (says?.x === undefined && says?.z === undefined) || samePlace(handOfBar(was!, id), says)
+      }
+      carriedAlone.set(sankey, was && now && readSankeys(left).barsOf(sankey).every(placesNone) ? now : undefined)
+    }
+    const record = left && carriedAlone.get(sankey)
+    const stands = left && Object.hasOwn(left.nodes, bar) ? left.nodes[bar] : undefined
+    const answer = results[index]
+    if (answer?.say === undefined || !answer.say.includes(said)) continue
+    if (record && stands && whole) continue
+    const anew = record && stands ? [...(placed ? [barCarriedSaid(stands, sankey)] : []), ...barHeldSaid(stands, sankey, { hand: handOfBar(record, bar), byHandNow: tall })].join(' ') : whole ? sankeyWentCarriedSaid(sankey) : barWentCarriedSaid(named, sankey)
+    results[index] = { ...answer, say: answer.say.replace(said, () => anew) }
+  }
+}
+
+/** Lays one record into the working copy of a batch, which forgets what it remembered of the layout: the tables are changed in place. */
+function layRecord(content: DiagramContent, record: Sankey): void {
+  layInto(content, withSankey(content, record))
+  sankeysForgotten(content)
+}
+
+/**
+ * The record of a Sankey of which every bar is said one same step away by hand, with its corner that step on
+ * and no place by hand: the Sankey is carried, as where a person drags all its bars. Undefined in every other
+ * case, and where the corner would stand past its bound.
+ */
+function carriedByHand(sankey: Sankey, bars: readonly NodeItem[]): Sankey | undefined {
+  const first = handOfBar(sankey, bars[0].id)
+  if (!first || (first.x === undefined && first.z === undefined) || !bars.every((bar) => handOfBar(sankey, bar.id) && samePlace(handOfBar(sankey, bar.id), first))) return undefined
+  const { record } = withoutPlaces(sankey, bars.map((bar) => bar.id))
+  const carried = { ...record, at: { x: hundredth(sankey.at.x + (first.x ?? 0)), z: hundredth(sankey.at.z + (first.z ?? 0)) } }
+  return isSankey(carried) ? carried : undefined
+}
+
+/**
+ * A bar that `updateShape` put elsewhere stands there by hand, as where a person drags it: the one writer of a
+ * place by hand works what the record says (`withBarsInHand`), from the drawing as it stood before the
+ * operation. Where the record then says no other place of the bar, the bar is not held: one that stood by hand
+ * stands where it stood, and any other is laid by its Sankey. The place asked is noted, and where every bar of
+ * the Sankey has then been put one same step away, the Sankey is carried in this operation (`carriedByMoves`,
+ * `carriedByHand`): what follows in the batch meets a carried Sankey. Answers the place that was asked where
+ * the bar is not held there, and that the move carried the Sankey whole.
+ */
+function barPlaced(c: Context, content: DiagramContent, bar: NodeItem, stood: BarStood): { notAt?: Vec2; carried?: boolean } {
+  const tables = (nodes: DiagramContent['nodes']): ArchDocument => ({ ...c.doc, nodes, edges: content.edges, ...sankeysCarried(content) })
+  const before = recordOf(content, stood.sankey)
+  const bands = Object.values(content.edges).filter((edge) => edge.sankey === stood.sankey).length
+  tellSankeyWork(c, content, BAR_PLACED_WORK.readings, bands * BAR_PLACED_WORK.band)
+  const asked = { ...bar.position }
+  const left = withBarsInHand(tables({ ...content.nodes, [bar.id]: { ...bar, position: stood.position } }), tables(content.nodes), new Set([bar.id]))
+  layInto(content, { ...content, ...sankeysCarried(left) })
+  sankeysForgotten(content)
+  const read = readSankeys(content)
+  const now = read.sankeyOf(stood.sankey)
+  const [said, says] = [before && handOfBar(before, bar.id), now && handOfBar(now, bar.id)]
+  const held = now !== undefined && !samePlace(said, says) && (says?.x !== undefined || says?.z !== undefined)
+  if (!held && says && samePlace(said, says)) bar.position = stood.position
+  if (!now) return { notAt: asked }
+  noteBarMoved(c, content, now.id, bar.id, asked, said, says)
+  const bars = read.barsOf(now.id)
+  const byMoves = carriedByMoves(c, content, now, bars, bands)
+  const carried = byMoves ?? (held ? carriedByHand(now, bars) : undefined)
+  if (!carried) return held ? {} : { notAt: asked }
+  if (byMoves) for (const { id } of bars) content.nodes[id].position = { ...c.barsMoved.get(content)!.get(now.id)!.get(id)!.asked }
+  noteCarried(c, content, now.id)
+  layRecord(content, carried)
+  return { carried: true }
+}
+
+/**
+ * The bars of one Sankey that `updateShape` made another height are that tall by hand: the record says so,
+ * within the bounds of the reader of a file. False where the height breaks them: the bars are then as tall as
+ * their Sankey lays them.
+ */
+function barsMadeTall(c: Context, content: DiagramContent, sankey: ID, bars: readonly NodeItem[]): boolean {
+  const record = recordOf(content, sankey)
+  if (!record) return false
+  const hand = new Map(Object.entries(record.hand ?? {}))
+  for (const bar of bars) {
+    const entry = sankeyHandOf({ ...hand.get(bar.id), height: bar.size.height })
+    if (!entry) return false
+    hand.set(bar.id, entry)
+  }
+  tellSankeyWork(c, content, 0, bars.length * BAR_SOUGHT_WORK.tall)
+  const tall = withHand(record, Object.fromEntries(hand))
+  if (tall) layRecord(content, tall)
+  return tall !== undefined
+}
+
+/**
+ * What of a bar an `updateShape` says: the Sankey lays each, or the record says it by hand. Read from what was
+ * sent and not marked as read: `updateShape` reads its fields in its own order, and a refusal lists them so.
+ */
+function saidOfBars(f: Fields): { place: boolean; height: boolean; goBack: string[] } {
+  const sent = f.source()
+  const said = (key: string): boolean => Object.hasOwn(sent, key) && sent[key] !== undefined && sent[key] !== null
+  const size = said('size') ? sent.size : undefined
+  const sized = (key: string): boolean => isRecord(size) && size[key] !== undefined
+  const goBack = [...(sized('width') ? ['width'] : []), ...(sized('depth') ? ['depth'] : []), ...(said('rotation') ? ['turn'] : []), ...(said('lift') ? ['lift'] : [])]
+  return { place: said('position'), height: sized('height'), goBack }
+}
+
+/**
+ * `updateShape`, which may name bars of Sankeys. A bar stands where its Sankey lays it, unless the record says
+ * it by hand: so a place that the operation gives one bar is held by hand (`barPlaced`), and a height that it
+ * gives bars too (`barsMadeTall`). A width, a depth, a turn and a lift are the Sankey's: they go back when the
+ * batch ends, and the answer says so. An operation that says none of these, or that names no bar, is
+ * `updateShape` as it is, and a diagram without a Sankey is not read.
+ */
+const updateShapeOrBar: Handler = (c, f, scope) => {
+  const { content } = scope
+  const asked = sankeysHeld(content) === 0 ? undefined : saidOfBars(f)
+  if (!asked || (!asked.place && !asked.height && asked.goBack.length === 0)) return updateShape(c, f, scope)
+  let stood = barsAmong(c, content, f.peek('shapes') === 'all' ? Object.values(content.nodes) : shapesOf(c, f, scope))
+  if (stood.length > 0 && !c.barsTrue.has(content)) {
+    laySankeysNow(c, content)
+    stood = stood.map((bar) => ({ ...bar, position: { ...content.nodes[bar.id].position }, height: content.nodes[bar.id].size.height }))
+  }
+  const result = updateShape(c, f, scope)
+  if (stood.length === 0) return result
+  const placed = asked.place && stood.length === 1 ? barPlaced(c, content, content.nodes[stood[0].id], stood[0]) : undefined
+  const madeTall = new Map<ID, NodeItem[]>()
+  for (const was of asked.height ? stood : []) {
+    const bar = content.nodes[was.id]
+    if (bar.size.height !== was.height) madeTall.set(was.sankey, [...(madeTall.get(was.sankey) ?? []), bar])
+  }
+  let tall = 0
+  let tooTall = false
+  for (const [sankey, bars] of madeTall) {
+    if (barsMadeTall(c, content, sankey, bars)) tall += bars.length
+    else tooTall = true
+  }
+  // The bars lie as the record says before the next operation reads one, and what the Sankey lays goes back.
+  // A height that the record keeps moves no bar.
+  if (placed || tooTall || asked.goBack.length > 0) laySankeysNow(c, content)
+  const said: string[] = []
+  if (stood.length === 1) {
+    const [{ id, sankey }] = stood
+    const named = content.nodes[id]
+    const record = !placed?.carried && (placed || tall > 0) ? recordOf(content, sankey) : undefined
+    const ofBar = placed?.carried ? [sankeyCarriedSaid(sankey)] : barHeldSaid(named, sankey, { hand: record && handOfBar(record, id), byHandNow: tall > 0 || (placed !== undefined && !placed.notAt), notAt: placed?.notAt })
+    if (ofBar.length > 0) c.barsNoted.push({ index: c.index, content, sankey, bar: id, named: { id, label: named.label }, said: ofBar.join(' '), placed: placed !== undefined, tall: tall > 0, ...(placed?.carried && { carried: true, whole: true }) })
+    said.push(...ofBar)
+  } else if (tall > 0) said.push(barsTallSaid(tall, content.nodes[stood[0].id].size.height))
+  return sayingToo(result, [...said, ...barsGoBackSaid(stood.length, [...(tooTall ? ['height'] : []), ...asked.goBack])])
 }
 
 /** What an operation of a connector says of a band: its amount, that it is a plain connector again, and whether it goes back. */
@@ -7522,16 +8096,16 @@ const removePhase: Handler = (c, f, scope) => {
 const HANDLERS: Record<OpName, Handler> = {
   addLayer,
   updateLayer,
-  removeLayer,
+  removeLayer: takingBarsToo(removeLayer),
   mergeLayers,
   addShape,
-  updateShape,
+  updateShape: updateShapeOrBar,
   updateWhere,
-  removeShape,
+  removeShape: takingBarsToo(removeShape),
   moveToLayer,
   connect,
   updateConnector,
-  removeConnector,
+  removeConnector: removeConnectorOrBand,
   addLoop,
   updateLoop,
   removeLoop,
@@ -7809,6 +8383,12 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const hand = batchHand(start)
   let loopCounts: HomeLoopCounts | undefined
   const labelled: Context['labelled'] = new Map()
+  const barsSought: Context['barsSought'] = new Map()
+  const barsNoted: BarNoted[] = []
+  const barsMoved: Context['barsMoved'] = new Map()
+  const barsTrue: Context['barsTrue'] = new Set()
+  const barsBehind: Context['barsBehind'] = new Set()
+  const laidNow: Context['sankeysLaid'] = new Map()
   const headsRead: NonNullable<Context['headsRead']> = new Map()
 
   ops.forEach((raw, index) => {
@@ -7829,12 +8409,20 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     // any other operation may bend a connector.
     if (name !== 'layout') loopsFound.clear()
     if (name !== 'addShape') labelled.clear()
+    // Which shapes are bars is true only while one updateShape follows another: any other operation may make a band or take one.
+    if (name !== 'updateShape') barsSought.clear()
     // The copy that the heads given back are read in is true only while one restyle of a connector follows another:
     // a style changes nothing of what a connector is read as, and any other operation may (a shape, an end, a role,
     // a meaning, a data flow, a turn, a logic, a way through, a rule over many, a layout).
     const restyle = restylesAConnector(name, raw as Record<string, unknown>)
     if (!restyle) headsRead.clear()
-    const c: Context = { doc: work, ids, placedForYou, reachesOutSaid, scenariosSet, connectorsNoted, unexplained, written, arranging, loopsFound, laidOnOriginals, hand, loopCounts, labelled, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+    const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, scenariosSet, connectorsNoted, unexplained, written, arranging, loopsFound, laidOnOriginals, hand, loopCounts, labelled, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+    // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
+    // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
+    for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)
+    barsBehind.clear()
+    // The bars lie as their records say only while one updateShape follows another: any other operation may change a record.
+    if (name !== 'updateShape') barsTrue.clear()
     const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : name === 'updateWhere' ? UPDATE_WHERE_ROADS : ROADS)
     f.peek('op')
     const stood = takesNothingOffALayer(name, f.source()) ? undefined : thingsStanding(work)
@@ -7886,7 +8474,14 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   if (tooManySankeys) throw new OpError(0, 'batch', holdsNoMore(tooManySankeys))
   // And a decision keeps the name that each thing it is about has now, as it does after every edit on the page.
   // A Sankey follows last, so that its places win: its bars and bands lie as its amounts say.
-  const after = withSankeysSettled(start, followDecisions(start, left))
+  // In a diagram whose Sankeys the batch laid itself, it carried what was carried until then: the last step takes a Sankey as carried from there on.
+  const laidAs = new Map<ID | null, SankeyTables>()
+  for (const [content, laid] of laidNow) {
+    const id = diagramIdIn(work, content)
+    if (id !== undefined) laidAs.set(id, laid)
+  }
+  const after = withSankeysSettled(start, followDecisions(start, left), false, laidAs)
+  sayBarsCarried(start, work, after, results, barsNoted)
   // Nor is a file read that is longer than so many characters: a batch may not leave a drawing that is written longer.
   const tooLong = writtenTooLong(after)
   if (tooLong) throw new OpError(0, 'batch', batchTooLong(tooLong))

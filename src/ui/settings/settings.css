@@ -242,6 +242,27 @@
   line-height: 1.4;
 }
 
+/* What a closing waits for or asks, on a line of its own above the foot's buttons. */
+.settings__asks {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--text-md);
+}
+
+.settings--asks .k-dialog__foot {
+  flex-wrap: wrap;
+}
+
+/* The two answers stay side by side: under a question too long for them they go to the next line together. */
+.settings__answers {
+  display: inline-flex;
+  flex: none;
+  gap: var(--sp-2);
+}
+
 .settings__defaults {
   margin-right: auto;
   color: var(--text-muted);

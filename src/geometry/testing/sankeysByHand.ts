@@ -42,10 +42,23 @@ export function fanOf(count: number, first = 1, across = 40_000): ArchDocument {
   return opened(doc)
 }
 
-/** The fed bars of a fan from the top, each with the middle at which it is laid across the flow. */
-function fedOf(doc: ArchDocument): { id: ID; z: number }[] {
-  return [...sankeyLaid(doc, 'sk1')!.layout.bars].flatMap(([id, { z }]) => (id === 'hub' ? [] : [{ id, z }])).sort((one, other) => one.z - other.z)
+/** One bar that feeds a column of so many bars, opened and read from its file, in a frame this far across. */
+export function columnOf(count: number, across: number, amountOf: (nth: number) => number = () => 1): ArchDocument {
+  const doc = withSankeyOf(createDocument('Column'), Array.from({ length: count }, (_, nth): Link => ['hub', `t${nth}`, amountOf(nth)]))
+  doc.sankeys = { sk1: { ...doc.sankeys!.sk1, across } }
+  return throughFile(opened(doc))
 }
+
+/** The fed bars of a fan or a column from the top, each with the middle at which it is laid across the flow and its length. */
+export function fedOf(doc: ArchDocument): { id: ID; z: number; length: number }[] {
+  return [...sankeyLaid(doc, 'sk1')!.layout.bars].flatMap(([id, { z, length }]) => (id === 'hub' ? [] : [{ id, z, length }])).sort((one, other) => one.z - other.z)
+}
+
+/** One pass of the opening: the text of a file read, settled and written. */
+export const pass = (text: string): string => serializeDocument(opened(parseDocument(text).doc))
+
+/** What the record of `sk1` says by hand, as one line. */
+export const recordOf = (doc: ArchDocument): string => JSON.stringify(doc.sankeys?.sk1?.hand ?? null)
 
 /**
  * A fan in which every fed bar but the first says by hand the laid place of the bar before it. A bar lies over

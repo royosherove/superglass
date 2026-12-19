@@ -3,9 +3,12 @@ import type { MouseEvent } from 'react'
 import { useLeanInUse } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { saidInUse } from '../chrome/leanPlace'
-import { Button, Dialog, TabPanel, Tabs } from '../kit'
+import { Button, cx, Dialog, TabPanel, Tabs } from '../kit'
 import { FieldContext } from '../kit/fieldContext'
 import { tabbables } from '../kit/focus'
+import { CLOSE_WITHOUT, GO_BACK } from '../shapeOptions/words'
+import { ASKS_CLASS, useClosingKept } from './closingKept'
+import type { ClosingKept } from './closingKept'
 import { FoldLine, FoldRows } from './Fold'
 import { askedPart, askedTab, forgetAskedPart } from './openAt'
 import { PacksTab } from './PacksTab'
@@ -13,7 +16,7 @@ import type { SettingsPart } from './part'
 import { onPartsChange, partsAtDefaults, partsThere, resetParts } from './parts'
 import { PACKS_TAB, resetReaches, SETTINGS_TABS } from './tabs'
 import type { PartsBehindHeading, SettingsTabId } from './tabs'
-import { DEFAULTS_ARE_BACK, DONE, DRAWINGS_OWN_LOOK, RESET, SETTINGS } from './words'
+import { DEFAULTS_ARE_BACK, DONE, DRAWINGS_OWN_LOOK, KEEPING, RESET, SETTINGS } from './words'
 import './settings.css'
 
 /**
@@ -21,8 +24,11 @@ import './settings.css'
  * defaults, and the way out. `resets` names the parts that the reset brings back (./tabs.ts): where it names
  * none, the reset and its line are not drawn. The line is empty until a press on the reset has brought the
  * defaults back. The dialog draws a foot anew for each tab, so what one tab's foot says never stands on another.
+ * Above the buttons, on a line of its own, stands what a closing waits for or asks (./closingKept.ts): that
+ * the typed text is being kept, or the question over a field that does not take its words, with its two
+ * answers. The line is in the page only while it says something.
  */
-function Foot({ resets, onDone }: { resets: readonly string[]; onDone: () => void }) {
+function Foot({ resets, closing: { leave, question, keeping, goBack }, onCloseWithout }: { resets: readonly string[]; closing: ClosingKept; onCloseWithout: () => void }) {
   const onChange = useCallback((reader: () => void) => onPartsChange(resets, reader), [resets])
   const atDefaults = useSyncExternalStore(onChange, () => partsAtDefaults(resets))
   /** True from a press on the reset until the next choice: what the greyed button's line says to who cannot see it. */
@@ -37,6 +43,25 @@ function Foot({ resets, onDone }: { resets: readonly string[]; onDone: () => voi
   }
   return (
     <>
+      {(question || keeping) && (
+        <span className={ASKS_CLASS} role="alert">
+          {question ? (
+            <>
+              {question}
+              <span className="settings__answers">
+                <Button size="sm" variant="primary" onClick={goBack}>
+                  {GO_BACK}
+                </Button>
+                <Button size="sm" onClick={onCloseWithout}>
+                  {CLOSE_WITHOUT}
+                </Button>
+              </span>
+            </>
+          ) : (
+            KEEPING
+          )}
+        </span>
+      )}
       {resets.length > 0 && (
         <>
           <span className="settings__defaults" role="status" aria-live="polite">
@@ -48,7 +73,7 @@ function Foot({ resets, onDone }: { resets: readonly string[]; onDone: () => voi
           </Button>
         </>
       )}
-      <Button variant="primary" onClick={onDone}>
+      <Button variant={question ? 'default' : 'primary'} onClick={leave}>
         {DONE}
       </Button>
     </>
@@ -81,12 +106,13 @@ function useBehindHeading(rows: string, openAtFirst: boolean) {
  * stand behind the heading (`folds`), the heading is the line of a fold: a button in the heading, so that it
  * stays a heading to a screen reader. Such a part is closed as the dialog is drawn, but for the part that
  * Settings was asked to open at (./openAt.ts). What stands beside the heading is outside the button: a press on
- * it does not open the rows. Rows that say what a person must not miss open by themselves (`onMustShow`).
+ * it does not open the rows. Rows that say what a person must not miss open by themselves (`onMustShow`), and
+ * the heading does not close over them while they say it (`mustShow`).
  */
-function Part({ part: { id, title, Beside, Body, folds = false, onMustShow }, strip }: { part: SettingsPart; strip: string }) {
+function Part({ part: { id, title, Beside, Body, folds = false, mustShow, onMustShow }, strip }: { part: SettingsPart; strip: string }) {
   const head = `${strip}-head-${id}`
   const rows = `${strip}-rows-${id}`
-  const { open, section, press, show } = useBehindHeading(rows, folds && askedPart() === id)
+  const { open, section, press, show } = useBehindHeading(rows, folds && (askedPart() === id || (mustShow?.() ?? false)))
   useEffect(() => onMustShow?.(show), [onMustShow, show])
   return (
     <section ref={section} className="settings__part" aria-label={title} data-settings-part={id}>
@@ -94,7 +120,7 @@ function Part({ part: { id, title, Beside, Body, folds = false, onMustShow }, st
         <div className="settings__part-line">
           <h3 id={head} className="settings__part-head">
             {folds ? (
-              <FoldLine open={open} rows={rows} onPress={press}>
+              <FoldLine open={open} rows={rows} onPress={(pressed) => !(open && mustShow?.()) && press(pressed)}>
                 {title}
               </FoldLine>
             ) : (
@@ -163,7 +189,8 @@ const ENDS_WITH_DRAWINGS_LOOK: SettingsTabId = 'look'
  * of the icon packs is rows of words with a fold among them: its panel is itself a stop of the Tab key, so that
  * the keys that scroll have somewhere to work. The foot is the tab's own: its reset reaches the parts of the tab
  * that shows and no other. No sentence stands under the title: the one line that is no part's own ends a tab, in
- * the words of the interface in use.
+ * the words of the interface in use. Every door of the dialog leaves by one way, which keeps what was typed
+ * before Settings closes (./closingKept.ts).
  */
 function Opened({ onClose }: { onClose: () => void }) {
   const strip = useId()
@@ -171,8 +198,16 @@ function Opened({ onClose }: { onClose: () => void }) {
   // The interface may change under the open dialog: the parts that are there now are drawn, and the foot is laid
   // anew so that it counts, hears and resets those parts and no other.
   const lean = useLeanInUse()
+  const closing = useClosingKept(onClose, setShown)
   return (
-    <Dialog open onClose={onClose} title={SETTINGS} width={600} className="settings" footer={<Foot key={`${shown} ${lean}`} resets={resetReaches(shown)} onDone={onClose} />}>
+    <Dialog
+      open
+      onClose={closing.leave}
+      title={SETTINGS}
+      width={600}
+      className={cx('settings', closing.question && 'settings--asks')}
+      footer={<Foot key={`${shown} ${lean}`} resets={resetReaches(shown)} closing={closing} onCloseWithout={onClose} />}
+    >
       <Tabs id={strip} value={shown} tabs={SETTINGS_TABS.map(({ id, title }) => ({ value: id, label: title }))} onChange={setShown} aria-label={SETTINGS} />
       {SETTINGS_TABS.map((tab) => (
         <TabPanel key={tab.id} tabs={strip} value={tab.id} hidden={tab.id !== shown} className="settings__panel" tabIndex={tab.id === PACKS_TAB ? 0 : undefined}>

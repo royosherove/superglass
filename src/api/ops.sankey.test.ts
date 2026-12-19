@@ -38,14 +38,15 @@ describe('a Sankey after a batch of operations', () => {
     expect(Object.keys(doc.nodes)).toHaveLength(9)
   })
 
-  it('changes the order where a batch moves one bar across the flow, and puts back one moved along it', () => {
+  it('changes the order where a batch moves one bar across the flow, and holds one moved along it by hand', () => {
     const was = settledBudget()
     const { doc } = applyOps(was, [
       { op: 'updateShape', shape: 'Rent', position: { z: was.nodes.Spending.position.z + 50 } },
       { op: 'updateShape', shape: 'Salary', position: { x: was.nodes.Salary.position.x - 70 } },
     ])
     expect(doc.nodes.Rent.position.z).toBeGreaterThan(doc.nodes.Spending.position.z)
-    expect(doc.nodes.Salary.position).toEqual(was.nodes.Salary.position)
+    expect(doc.nodes.Salary.position).toEqual({ x: was.nodes.Salary.position.x - 70, z: was.nodes.Salary.position.z })
+    expect(doc.sankeys!.sk1.hand).toEqual({ Salary: { x: -70 } })
   })
 
   it('carries the frame where a batch moves every bar by the same step', () => {

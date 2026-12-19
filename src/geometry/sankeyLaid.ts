@@ -18,9 +18,14 @@ import { sankeyLayout, type SankeyBarPlace, type SankeyLayout } from './sankeyLa
  * Every entry is asked of one layout, and a drawing that is settled is read as it stands (`lessTheirEntry`): a
  * bar that is not followed keeps its place in the order of its column, however many bars of the column stand by
  * hand, so the same drawing asked again is answered the same, and a Sankey with bars by hand is laid twice at
- * the most. One column is read otherwise: bars of one length whose places by hand say whole slots of each
- * other (four bars and more; a file can say them, a drag does not). Such a column can be laid another way at
- * the second, third and fourth asking, and stands from then on.
+ * the most. One column can be read in more ways than one: bars of one length whose places by hand say whole
+ * slots of each other (four bars and more; a file can say them, a drag does not). So what is laid is read once
+ * more as it would be written, and laid as it is read then, until it is read as it is laid (`BY_HAND.again`):
+ * such a column is laid the same at every asking where that is reached within `BY_HAND.again` readings, with
+ * one more layout for each time that it was read otherwise. Every column of nine bars and fewer reaches it; a
+ * long column in which many bars say slots of each other may not: what was laid last stands then, and a later
+ * asking can lay it another way (every bar is drawn once, and the record is the same). Every reading counts
+ * down the same looks (`BY_HAND.heldToRead`): once they are used up, what is laid is not read again.
  *
  * Nothing is worked twice. An answer is remembered for the very tables it was asked with (the shapes, the
  * connectors and the Sankeys of a diagram), so another object that holds the same three tables is answered from
@@ -47,8 +52,10 @@ export const BY_HAND = {
   halvings: 8,
   /** How often bars by hand give way to each other, round after round: where some still give way after that, every bar that is left does. */
   rounds: 12,
-  /** How often at the most a place at which a bar may have its slot is held against another to read which bars of a Sankey stand by hand, over all its columns: the columns that are left after that are read all less their entry. */
+  /** How often at the most a place at which a bar may have its slot is held against another to read which bars of a Sankey stand by hand, over all its columns and every reading of it: the columns that are left after that are read all less their entry. */
   heldToRead: 400_000,
+  /** How often at the most a Sankey with bars by hand is read again as it would be written, until it is read as it is laid or its looks are used up. */
+  again: 6,
   /** How far a column that was written stands from an exact stack at the most: the rounding of its places and lengths to a hundredth. */
   written: 0.04,
 } as const
@@ -312,13 +319,32 @@ function withPlacesByHand(layout: SankeyLayout, bands: readonly Band[], followed
 /** Where the settle step writes the middle of a bar that the layout lays at `place`, and that stands `by` away from there by hand. */
 const writtenAt = (sankey: Sankey, place: Vec2, by?: Vec2): Vec2 => inDrawing(sankey, by ? { x: place.x + by.x, z: place.z + by.z } : place)
 
+/** How long the settle step writes a bar that the layout lays at `place`. */
+const writtenLong = (place: SankeyBarPlace): number => hundredth(place.length)
+
+/** What the reading of a drawing asks of a bar: where it stands and how long it is. */
+type BarStanding = Pick<NodeItem, 'id' | 'position' | 'size'>
+
+/** The bars as the settle step writes them once they are laid so and these stand by hand. */
+function asWritten(sankey: Sankey, bars: readonly BarStanding[], laid: SankeyLayout, followed: ReadonlyMap<ID, Vec2>): BarStanding[] {
+  return bars.map(({ id, size }) => {
+    const place = laid.bars.get(id)!
+    return { id, position: writtenAt(sankey, place, followed.get(id)), size: { ...size, depth: writtenLong(place) } }
+  })
+}
+
+/** Whether bars that are read so stand in the slots of this layout, to the rounding of written places: laid again, they are laid the same. */
+function readAsLaid(sankey: Sankey, bars: readonly BarStanding[], less: ReadonlyMap<ID, Vec2>, laid: SankeyLayout): boolean {
+  return bars.every(({ id, position }) => Math.abs(position.z - (less.get(id)?.z ?? 0) - sankey.at.z - laid.bars.get(id)!.z) <= BY_HAND.written)
+}
+
 /**
  * Whether the bars of one column stand as the layout stacks a column (./sankeyLayout.ts), once each bar is read
  * `by(bar)` back: one after the other across the flow with one same gap, the whole stack in the middle of the
  * frame. Each bar is as long as it was written, so a column that was settled before its amounts changed still
  * stands so. To the rounding of written places (`BY_HAND.written`).
  */
-function standsStacked({ at, across }: Sankey, bars: readonly NodeItem[], by: (bar: ID) => Vec2 | undefined): boolean {
+function standsStacked({ at, across }: Sankey, bars: readonly BarStanding[], by: (bar: ID) => Vec2 | undefined): boolean {
   const lie = bars.map(({ id, position, size }) => ({ from: position.z - (by(id)?.z ?? 0) - size.depth / 2, to: position.z - (by(id)?.z ?? 0) + size.depth / 2 })).sort((one, other) => one.from + one.to - other.from - other.to)
   const near = (one: number, other: number): boolean => Math.abs(one - other) <= BY_HAND.written
   if (!near(lie[0].from + lie[lie.length - 1].to, 2 * at.z + across)) return false
@@ -353,7 +379,7 @@ interface SlotRead {
  * A place is held against the places of each size (bars of one size are as long as each other to the double)
  * that lie within reach of it, found by halving.
  */
-function onTheirSlots(sankey: Sankey, bars: readonly NodeItem[], open: ReadonlySet<ID>, less: ReadonlyMap<ID, Vec2>, gap: number, looks: { left: number }): Set<ID> | undefined {
+function onTheirSlots(sankey: Sankey, bars: readonly BarStanding[], open: ReadonlySet<ID>, less: ReadonlyMap<ID, Vec2>, gap: number, looks: { left: number }): Set<ID> | undefined {
   const NONE = -1
   const places: SlotRead[] = []
   /** The first place of each bar. An open bar has two: where it stands, then where it stands less its entry. */
@@ -496,14 +522,15 @@ function onTheirSlots(sankey: Sankey, bars: readonly NodeItem[], open: ReadonlyS
  *
  * So a drawing that is settled is read as it stands, however many bars of a column are open: a bar that is not
  * followed is read at the place in the order of its column at which it was laid, and the same drawing asked
- * again is laid the same, but for the column of bars of one length that the head of this file names: there an
- * open bar whose place less its entry is the slot of another bar can be read on either.
+ * again is laid the same. In the column of bars of one length that the head of this file names, an open bar
+ * whose place less its entry is the slot of another open bar can be read on either: whoever lays the Sankey
+ * reads what it would write once more (`laidOut`), as often as the head of this file says.
  * `first` is a layout of the Sankey in any order: the line of a column and the gap of
- * its stack are the same in every order.
+ * its stack are the same in every order. `looks` are the looks that are left for the Sankey (`BY_HAND.heldToRead`).
  */
-function lessTheirEntry(sankey: Sankey, bars: readonly NodeItem[], said: ReadonlyMap<ID, Vec2>, first: SankeyLayout): ReadonlyMap<ID, Vec2> {
+function lessTheirEntry(sankey: Sankey, bars: readonly BarStanding[], said: ReadonlyMap<ID, Vec2>, first: SankeyLayout, looks: { left: number }): ReadonlyMap<ID, Vec2> {
   const less = new Map(said)
-  const columns = new Map<number, { bars: NodeItem[]; open: Set<ID>; from: number; to: number; lengths: number }>()
+  const columns = new Map<number, { bars: BarStanding[]; open: Set<ID>; from: number; to: number; lengths: number }>()
   for (const bar of bars) {
     const place = first.bars.get(bar.id)!
     let column = columns.get(place.column)
@@ -518,7 +545,6 @@ function lessTheirEntry(sankey: Sankey, bars: readonly NodeItem[], said: Readonl
     if (writtenAt(sankey, place, by).x === line) column.open.add(bar.id)
     else if (bar.position.x === line) less.delete(bar.id)
   }
-  const looks = { left: BY_HAND.heldToRead }
   for (const { bars: inColumn, open, from, to, lengths } of columns.values()) {
     if (open.size === 0) continue
     const gap = inColumn.length > 1 ? (to - from - lengths) / (inColumn.length - 1) : 0
@@ -534,24 +560,34 @@ function laidOut(read: SankeysRead, sankey: Sankey): SankeyLaid {
   const bands = read.bandsOf(sankey.id)
   const thickness = sankeyStyleOf(sankey.style).barThickness
   const columns = new Map(Object.entries(sankey.columns ?? {}))
-  /** The layout of the bars as they are laid: each bar of `less` is asked where it would stand without its entry. */
-  const lay = (less: ReadonlyMap<ID, Vec2>): SankeyLayout =>
+  /** The layout of bars that stand so: each bar of `less` is asked where it would stand without its entry. */
+  const lay = (standing: readonly BarStanding[], less: ReadonlyMap<ID, Vec2>): SankeyLayout =>
     sankeyLayout({
-      bars: bars.map((bar) => ({ id: bar.id, thickness, stands: bar.position.z - (less.get(bar.id)?.z ?? 0), column: columns.get(bar.id) })),
+      bars: standing.map((bar) => ({ id: bar.id, thickness, stands: bar.position.z - (less.get(bar.id)?.z ?? 0), column: columns.get(bar.id) })),
       bands: bands.map((band) => ({ id: band.id, from: band.source.nodeId, to: band.target.nodeId, amount: band.value, back: band.back })),
       along: sankey.along,
       across: sankey.across,
     })
   const said = placesByHand(sankey, bars)
-  const first = lay(said)
+  const first = lay(bars, said)
   const columnLines = new Map<number, number>()
   for (const place of first.bars.values()) columnLines.set(place.column, place.x)
   if (said.size === 0) return { sankey, bars, bands, thickness, layout: first, columnLines, hand: NO_BAR_BY_HAND }
-  // Every entry is asked of this one layout, and a bar that is not followed keeps its place in it: nothing is laid again for what is asked.
-  const less = lessTheirEntry(sankey, bars, said, first)
-  const laid = less.size === said.size ? first : lay(less)
-  const stops = new Map<ID, NotFollowed>()
-  const followed = followedOf(laid, bands, said, sankey, thickness, stops)
+  // Every entry is asked of this one layout, and a bar that is not followed keeps its place in it.
+  const looks = { left: BY_HAND.heldToRead }
+  const less = lessTheirEntry(sankey, bars, said, first, looks)
+  let laid = less.size === said.size ? first : lay(bars, less)
+  let stops = new Map<ID, NotFollowed>()
+  let followed = followedOf(laid, bands, said, sankey, thickness, stops)
+  // What is laid is read again as it would be written, and laid as it is read then, until it is read as it is laid (the next asking then reads it so) or the readings are used up.
+  for (let again = 0; again < BY_HAND.again && looks.left > 0; again++) {
+    const written = asWritten(sankey, bars, laid, followed)
+    const read = lessTheirEntry(sankey, written, said, laid, looks)
+    if (readAsLaid(sankey, written, read, laid)) break
+    laid = lay(written, read)
+    stops = new Map()
+    followed = followedOf(laid, bands, said, sankey, thickness, stops)
+  }
   const hand = new Map<ID, BarByHand>()
   for (const bar of said.keys()) {
     const { x, z } = laid.bars.get(bar)!
@@ -775,7 +811,7 @@ export function settledOf(content: Tables, id: ID): SankeySettled | undefined {
   for (const [bar, place] of layout.bars) {
     bars.set(bar, {
       position: inDrawing(sankey, place),
-      size: { width: thickness, depth: hundredth(place.length), height: hundredth(byHand.get(bar)?.height ?? SANKEY_PICTURE.barHeight + step * (last - place.column)) },
+      size: { width: thickness, depth: writtenLong(place), height: hundredth(byHand.get(bar)?.height ?? SANKEY_PICTURE.barHeight + step * (last - place.column)) },
       rotation: 0,
       lift: 0,
     })

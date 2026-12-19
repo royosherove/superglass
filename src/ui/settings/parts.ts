@@ -122,6 +122,15 @@ export function resetParts(ids: readonly string[]): void {
   for (const part of partsNamed(ids)) part.reset()
 }
 
+/**
+ * Has every part that is there keep what a person typed into it; the answer is whether all of it is kept, and
+ * null where no part holds anything unkept.
+ */
+export function partsKeepTyped(): Promise<boolean> | null {
+  const keeps = partsThere().flatMap((part) => part.keepsAtClosing?.() ?? [])
+  return keeps.length > 0 ? Promise.all(keeps).then((kept) => kept.every(Boolean)) : null
+}
+
 /** Tells a reader whenever a choice of one of these parts changes; the answer ends the telling. */
 export function onPartsChange(ids: readonly string[], reader: () => void): () => void {
   const ends = partsNamed(ids).map((part) => part.onChange(reader))

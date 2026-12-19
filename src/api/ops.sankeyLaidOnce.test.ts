@@ -50,11 +50,15 @@ describe('the layout of a Sankey in a batch', () => {
     expect(asked).toHaveBeenCalledTimes(1)
   })
 
-  it('is asked for no operation that lays the record of a Sankey, and once more for each that sets an order', () => {
+  it('is asked for no operation that lays a line of the record, once more after each that gives a bar a column and is followed by another, and once more for each that sets an order', () => {
     const start = budget()
     asked.mockClear()
-    applyOps(start, Array.from({ length: 20 }, (_, at) => ({ op: 'setSankey', sankey: 'sk1', fall: at, columns: { Rent: 3 + (at % 2) } })))
+    applyOps(start, Array.from({ length: 20 }, (_, at) => ({ op: 'setSankey', sankey: 'sk1', fall: at, at: { x: at, z: 0 } })))
     expect(asked).toHaveBeenCalledTimes(1)
+    asked.mockClear()
+    // The layout reads the order of a column from where its bars stand: they are laid before the next operation.
+    applyOps(start, Array.from({ length: 20 }, (_, at) => ({ op: 'setSankey', sankey: 'sk1', fall: at, columns: { Rent: 3 + (at % 2) } })))
+    expect(asked).toHaveBeenCalledTimes(20)
     asked.mockClear()
     applyOps(start, [{ op: 'setSankey', sankey: 'sk1', order: ['Other', 'Salary'] }, { op: 'setSankey', sankey: 'sk1', order: 'tidy' }])
     expect(asked).toHaveBeenCalledTimes(3)

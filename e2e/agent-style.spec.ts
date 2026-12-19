@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { MOST_STYLE, OWN_STYLE, STYLE_CHANGED } from '../src/api/agentStyle.ts'
 import { TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
-import { AGENT_STYLE_PART_ID, AGENT_STYLE_TITLE, PUT_BACK, PUT_BACK_OWN, STYLE_GUIDE_ROW, STYLE_IS_BACK, WAS_PUT_BACK } from '../src/ui/settings/agentStyleWords.ts'
+import { AGENT_STYLE_PART_ID, AGENT_STYLE_TITLE, PUT_BACK, PUT_BACK_OWN, STYLE_CHANGED_SINCE, STYLE_GUIDE_ROW, STYLE_IS_BACK, WAS_PUT_BACK } from '../src/ui/settings/agentStyleWords.ts'
 import { AGENT_VOICE_TITLE } from '../src/ui/settings/agentVoiceWords.ts'
+import { DONE } from '../src/ui/settings/words.ts'
 import { CONNECTIONS_TITLE } from '../src/ui/settings/connectionsWords.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { openApp, openSettingsHeading, servedByTheServer, toSettingsTab, viewAtRest } from './helpers.ts'
@@ -37,21 +38,24 @@ const VOICE = '.chrome-toast, [data-testid="lean-said"] .lean-said__words'
 /**
  * The style guide's address as the server keeps it: the text of the person's file (null: no file), every body
  * the page sent, and what the file held before the agent's tool changed it in a turn, for "Put back". While it
- * is `down` it answers no change and keeps none.
+ * is `down` it answers no change and keeps none; `asked` counts every change that the page asked for, answered
+ * or not.
  */
 interface StyleServer {
   text: string | null
   sent: unknown[]
+  asked: number
   was: string | null
   down: boolean
 }
 
 async function styleServer(page: Page): Promise<StyleServer> {
-  const server: StyleServer = { text: null, sent: [], was: null, down: false }
+  const server: StyleServer = { text: null, sent: [], asked: 0, was: null, down: false }
   await page.route(
     (url) => url.pathname === '/api/agent/style',
     (route) => {
       if (route.request().method() === 'PUT') {
+        server.asked++
         if (server.down) return route.abort()
         const body = route.request().postDataJSON() as { text?: string | null; back?: unknown }
         server.sent.push(body)
@@ -307,5 +311,203 @@ test('the card\'s question that the box\'s own undo brings back after another me
   await box.press('Enter')
   await expect.poll(() => standIn.turns.length).toBe(2)
   expect(standIn.turns[1]).toMatchObject({ message: question, suggested: [question] })
+  expect(errors).toEqual([])
+})
+
+/*
+ * SETTINGS DOES NOT CLOSE OVER A STYLE GUIDE THAT IS NOT KEPT. Where the server does not take the text as
+ * Settings closes, Settings stays with the text in the field, or comes back with it where it was closed by its
+ * own chord; closed again over the same text it asks once, and a text closed without is in the field when
+ * Settings opens next.
+ */
+// The words of every dialog over a field that does not take what was typed, as a person reads them: their file
+// (src/ui/shapeOptions/words.ts) reads the inspector, which only the bundler can load.
+const NOT_TAKEN = `“${AGENT_STYLE_TITLE}” does not take what you typed.`
+const GO_BACK = 'Go back to it'
+const CLOSE_WITHOUT = 'Close without it'
+// The two choices over a text that was changed elsewhere, as the dialog "Explain" says them
+// (src/ui/explain/words.ts, which reads the inspector as well).
+const KEEP_MINE = 'Keep mine'
+const KEEP_THERE = 'Keep what is there now'
+
+for (const shell of SHELLS) {
+  /** Settings on the style guide, opened, with a text typed over the app's own and the keyboard in the field. */
+  const typeInto = async (page: Page, text: string): Promise<void> => {
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await toSettingsTab(page, 'Agent')
+    await openSettingsHeading(page, AGENT_STYLE_TITLE)
+    await field(page).click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type(text)
+  }
+  const notKeptLine = (page: Page) => page.locator(PART).getByRole('status')
+  const asks = (page: Page) => page.locator('.k-dialog.settings .settings__asks')
+
+  test(`${shell} UI: Esc over a style guide that the server does not keep leaves Settings open with the text; the next closing asks once, and a text closed without is in the field when Settings opens again`, async ({ page }) => {
+    const { server, errors } = await open(page, shell)
+    await typeInto(page, 'Teal for every gate.')
+    server.down = true
+    await page.keyboard.press('Escape')
+    await expect(notKeptLine(page)).toContainText('Not kept.')
+    await expect(field(page)).toHaveValue('Teal for every gate.')
+    await expect(field(page)).toBeFocused()
+    await expect(field(page)).toBeInViewport()
+    await expect(asks(page)).toBeHidden()
+    // The heading does not close over a text that is not kept.
+    await heading(page).click()
+    await expect(heading(page)).toHaveAttribute('aria-expanded', 'true')
+    await field(page).click()
+
+    await page.keyboard.press('Escape')
+    await expect(asks(page)).toContainText(NOT_TAKEN)
+    await expect(asks(page)).toBeInViewport()
+    await asks(page).getByRole('button', { name: GO_BACK }).click()
+    await expect(asks(page)).toBeHidden()
+    await expect(field(page)).toBeFocused()
+
+    await page.locator('.k-dialog.settings').getByRole('button', { name: DONE, exact: true }).click()
+    await asks(page).getByRole('button', { name: CLOSE_WITHOUT }).click()
+    await expect(page.locator(PART)).toHaveCount(0)
+    expect(server.sent).toEqual([])
+
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await toSettingsTab(page, 'Agent')
+    await expect(heading(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(field(page)).toHaveValue('Teal for every gate.')
+    await expect(notKeptLine(page)).toContainText('Not kept.')
+    // The server answers again: the text is kept as Settings closes.
+    server.down = false
+    await page.keyboard.press('Escape')
+    await expect(page.locator(PART)).toHaveCount(0)
+    await expect.poll(() => server.sent).toEqual([{ text: 'Teal for every gate.' }])
+    expect(errors).toEqual([])
+  })
+
+  test(`${shell} UI: Settings closed by its own chord over a style guide that the server does not keep comes back with the text, the keyboard in the field`, async ({ page }) => {
+    const { server, errors } = await open(page, shell)
+    await typeInto(page, 'Teal for every gate.')
+    server.down = true
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await expect(notKeptLine(page)).toContainText('Not kept.')
+    await expect(heading(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(field(page)).toHaveValue('Teal for every gate.')
+    await expect(field(page)).toBeFocused()
+    // Closed so again over the same text, Settings stays closed and holds it.
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await expect(page.locator(PART)).toHaveCount(0)
+    server.down = false
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await toSettingsTab(page, 'Agent')
+    await expect(field(page)).toHaveValue('Teal for every gate.')
+    await page.keyboard.press('Escape')
+    await expect(page.locator(PART)).toHaveCount(0)
+    await expect.poll(() => server.sent).toEqual([{ text: 'Teal for every gate.' }])
+    expect(errors).toEqual([])
+  })
+
+  /** A text typed over the app's own that the server did not keep, and Settings closed without it. */
+  const closeWithout = async (page: Page, server: StyleServer, text: string): Promise<void> => {
+    await typeInto(page, text)
+    server.down = true
+    await page.keyboard.press('Escape')
+    await expect(notKeptLine(page)).toContainText('Not kept.')
+    await page.locator('.k-dialog.settings').getByRole('button', { name: DONE, exact: true }).click()
+    await asks(page).getByRole('button', { name: CLOSE_WITHOUT }).click()
+    await expect(page.locator(PART)).toHaveCount(0)
+    expect([server.asked, server.sent]).toEqual([1, []])
+    server.down = false
+  }
+  /** Settings opened by its chord, as it always opens: on its first tab, the style guide not in sight. */
+  const openElsewhere = async (page: Page): Promise<void> => {
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await expect(page.locator('.k-dialog.settings').getByRole('tab', { name: 'General', selected: true })).toBeVisible()
+    await expect(inPage(page)).toBeHidden()
+  }
+
+  test(`${shell} UI: Settings opened on another tab and closed asks the server nothing about a style guide that was closed without; once the text was in sight on its tab, a closing sends it`, async ({ page }) => {
+    const { server, errors } = await open(page, shell)
+    await closeWithout(page, server, 'Teal for every gate.')
+    // By a door of the dialog, then by its chord: the server answers again, and is asked nothing.
+    for (const way of ['Escape', 'ControlOrMeta+Comma']) {
+      await openElsewhere(page)
+      await page.keyboard.press(way)
+      await expect(page.locator(PART)).toHaveCount(0)
+    }
+    await viewAtRest(page)
+    expect([server.asked, server.sent, server.text]).toEqual([1, [], null])
+
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await toSettingsTab(page, 'Agent')
+    await expect(field(page)).toHaveValue('Teal for every gate.')
+    await expect(field(page)).toBeInViewport()
+    await expect(notKeptLine(page)).toContainText('Not kept.')
+    await expect(notKeptLine(page)).toBeInViewport()
+    // Seen on its tab, it is sent by a closing from another tab as well.
+    await toSettingsTab(page, 'General')
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await expect(page.locator(PART)).toHaveCount(0)
+    await expect.poll(() => server.sent).toEqual([{ text: 'Teal for every gate.' }])
+    expect(server.asked).toBe(2)
+    expect(errors).toEqual([])
+  })
+
+  for (const [choice, sent, kept] of [
+    [KEEP_MINE, [{ text: 'Teal for every gate.' }], 'Teal for every gate.'],
+    [KEEP_THERE, [], 'Purple for every store.'],
+  ] as const) {
+    test(`${shell} UI: a style guide that was changed while a typed one was held: Settings says so, no closing sends the typed text, and "${choice}" settles it`, async ({ page }) => {
+      const { server, errors } = await open(page, shell)
+      await closeWithout(page, server, 'Teal for every gate.')
+      // Another hand writes the file meanwhile.
+      server.text = 'Purple for every store.'
+      const choices = page.locator(PART).getByRole('button', { name: /^Keep / })
+
+      await page.keyboard.press('ControlOrMeta+Comma')
+      await toSettingsTab(page, 'Agent')
+      await expect(notKeptLine(page)).toHaveText(`Not kept. ${STYLE_CHANGED_SINCE}`)
+      await expect(field(page)).toHaveValue('Teal for every gate.')
+      await expect(choices).toHaveText([KEEP_MINE, KEEP_THERE])
+      await expect(choices.last()).toBeInViewport()
+      // A closing stays over it, the next asks once, and "Close without it" leaves both texts where they are.
+      await page.keyboard.press('Escape')
+      await expect(field(page)).toBeFocused()
+      await expect(asks(page)).toBeHidden()
+      await page.keyboard.press('Escape')
+      await expect(asks(page)).toContainText(NOT_TAKEN)
+      await asks(page).getByRole('button', { name: CLOSE_WITHOUT }).click()
+      await expect(page.locator(PART)).toHaveCount(0)
+      // By its chord, with the text in sight, Settings closes and stays closed.
+      await page.keyboard.press('ControlOrMeta+Comma')
+      await toSettingsTab(page, 'Agent')
+      await expect(choices).toHaveCount(2)
+      await page.keyboard.press('ControlOrMeta+Comma')
+      await expect(page.locator(PART)).toHaveCount(0)
+      await viewAtRest(page)
+      expect([server.asked, server.sent, server.text]).toEqual([1, [], 'Purple for every store.'])
+
+      await page.keyboard.press('ControlOrMeta+Comma')
+      await toSettingsTab(page, 'Agent')
+      await choices.filter({ hasText: choice }).click()
+      await expect(choices).toHaveCount(0)
+      await expect(field(page)).toHaveValue(kept)
+      await expect(notKeptLine(page)).toHaveText(`Yours, kept as the file ${FILE}.`)
+      await page.keyboard.press('Escape')
+      await expect(page.locator(PART)).toHaveCount(0)
+      expect([server.asked, server.sent, server.text]).toEqual([1 + sent.length, sent, kept])
+      expect(errors).toEqual([])
+    })
+  }
+}
+
+test('at the largest interface text size the opened style guide comes into sight down to "Put back the app\'s own"', async ({ page }) => {
+  const { server, errors } = await open(page, 'classic')
+  server.text = 'Teal for every gate.\nOne layer for each team, named for the team.\nNames of two words at the most.'
+  for (const _ of TEXT_STEPS.slice(1)) await page.evaluate((larger) => window.__app.runCommand(larger), TEXT_LARGER)
+  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-text-size'))).toBe(TEXT_STEPS[TEXT_STEPS.length - 1].step)
+  await page.keyboard.press('ControlOrMeta+Comma')
+  await toSettingsTab(page, 'Agent')
+  await openSettingsHeading(page, AGENT_STYLE_TITLE)
+  // The field is as tall as its six lines the moment the heading opens, so the part is brought into sight whole.
+  await expect(page.locator(PART).getByRole('button', { name: PUT_BACK_OWN })).toBeInViewport({ ratio: 1 })
   expect(errors).toEqual([])
 })

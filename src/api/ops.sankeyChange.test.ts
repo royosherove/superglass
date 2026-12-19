@@ -78,8 +78,8 @@ describe('setSankey lays what it says of the record on the Sankey that it names'
 
   it('refuses the id of a new Sankey beside "sankey", a field that it does not know, and an operation that sends nothing to lay', () => {
     expect(refusal(budget(), { op: 'setSankey', sankey: 'sk1', fall: 10, id: 'sk7' })).toBe('ops[0] (setSankey): "id" names a new Sankey, and the Sankey sk1 keeps its id: leave "id" out, or leave "sankey" out to make a new one.')
-    expect(refusal(budget(), { op: 'setSankey', sankey: 'sk1', fall: 10, colour: 'red' })).toBe('ops[0] (setSankey): unknown field "colour". Fields here: "sankey", "replace", "links", "layer", "unit", "style", "theme", "fall", "at", "size", "columns", "order", "id".')
-    expect(refusal(budget(), { op: 'setSankey', sankey: 'sk1' })).toBe('ops[0] (setSankey): beside "sankey" send "links", or what changes the Sankey: "unit", "style", "theme", "fall", "at", "size", "columns" or "order".')
+    expect(refusal(budget(), { op: 'setSankey', sankey: 'sk1', fall: 10, colour: 'red' })).toBe('ops[0] (setSankey): unknown field "colour". Fields here: "sankey", "replace", "links", "layer", "unit", "style", "theme", "fall", "at", "size", "columns", "hand", "order", "id".')
+    expect(refusal(budget(), { op: 'setSankey', sankey: 'sk1' })).toBe('ops[0] (setSankey): beside "sankey" send "links", or what changes the Sankey: "unit", "style", "theme", "fall", "at", "size", "columns", "hand" or "order".')
   })
 })
 

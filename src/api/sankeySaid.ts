@@ -9,10 +9,12 @@
  * app's own ids, and of a link that is left out its place in the list and the reason that the reader of the
  * operations gave, which shows what was sent cut and in quotes.
  */
+import { BY_HAND } from '../geometry/sankeyLaid'
 import { SANKEY_LIMITS, amountSaid, isMoneySign } from '../model/sankey'
 import { sankeyStyleDrawn } from '../model/sankeyStyle'
-import type { ID, NodeItem, Sankey } from '../model/types'
+import type { ID, NodeItem, Sankey, SankeyHand, Vec2 } from '../model/types'
 import { quoted, sayShape } from './labelSaid'
+import { byHandSaid, MOST_BARS_NOTED } from './sankeyRead'
 
 /** How many links that were left out a warning names; of the rest it says the count. */
 export const MOST_LINKS_SAID = 5
@@ -101,6 +103,24 @@ export function orderSaid(moved: number, column: number | undefined): string[] {
   return [column === undefined ? `order tidied, ${stand}` : `${stand} in column ${column}`]
 }
 
+/** The bars of which `setSankey` laid what its "hand" says, and the bars that it put back where the Sankey lays them. */
+export function handLaidSaid(set: number, back: number): string[] {
+  return [...(set > 0 ? [`${counted(set, 'bar')} set by hand`] : []), ...(back > 0 ? [`${counted(back, 'bar')} put back`] : [])]
+}
+
+/** The bars by hand that another column or another order moved: each stands where the Sankey lays it. */
+export function placesGivenUpSaid(bars: number): string[] {
+  return bars > 0 ? [`${counted(bars, 'bar')} by hand laid again`] : []
+}
+
+/** The bars whose place by hand the layout does not follow: the entry of each stays in the record. */
+export function notFollowedSaid(bars: readonly Named[]): string[] {
+  if (bars.length === 0) return []
+  const more = bars.length - MOST_BARS_NOTED
+  const names = `${bars.slice(0, MOST_BARS_NOTED).map(sayShape).join(', ')}${more > 0 ? ` and ${more} more` : ''}`
+  return [`Set by hand and not followed now: ${names}. A bar stays ${BY_HAND.clear} clear of a bar that it feeds and of one that feeds it.`]
+}
+
 /** A theme replaced colours that were set by hand on bars: how many, said where the app says it after the same colours are chosen there. */
 export function setByHandReplacedSaid(own: number): string[] {
   return own > 0 ? [`${counted(own, 'colour')} set by hand ${own === 1 ? 'was' : 'were'} replaced.`] : []
@@ -130,7 +150,7 @@ const COUNT = '\\d{1,7}'
 const NUMBER = '-?\\d+(?:\\.\\d+)?(?:e[+-]?\\d+)?'
 /**
  * Every other part of the sentence of a changed Sankey, whole, as `linksLaidSaid`, `recordSaid`, `columnsSaid`,
- * `backsOpenedSaid` and `orderSaid` write them. A place and a tidied order are two parts each, and `unit ` is
+ * `backsOpenedSaid`, `orderSaid`, `handLaidSaid` and `placesGivenUpSaid` write them. A place and a tidied order are two parts each, and `unit ` is
  * where a unit in quotes begins.
  */
 const OTHER_PART = new RegExp(
@@ -150,6 +170,9 @@ const OTHER_PART = new RegExp(
     `${COUNT} bands? (?:goes|go) back no more`,
     'order tidied',
     `${COUNT} bars? stands? elsewhere(?: in column ${COUNT})?`,
+    `${COUNT} bars? set by hand`,
+    `${COUNT} bars? put back`,
+    `${COUNT} bars? by hand laid again`,
   ].join('|')})$`,
 )
 
@@ -251,7 +274,7 @@ export const linkNotTaken = (path: string): string => `"${path}" cannot be laid 
 export const SANKEY_NOT_MADE = 'no Sankey can be made of these links.'
 
 /** Beside `sankey` an operation sent nothing to lay. */
-export const NOTHING_TO_LAY = 'beside "sankey" send "links", or what changes the Sankey: "unit", "style", "theme", "fall", "at", "size", "columns" or "order".'
+export const NOTHING_TO_LAY = 'beside "sankey" send "links", or what changes the Sankey: "unit", "style", "theme", "fall", "at", "size", "columns", "hand" or "order".'
 
 /** `id` beside `sankey`: an id is given to a new Sankey alone. */
 export const keepsItsId = (sankey: ID): string => `"id" names a new Sankey, and the Sankey ${sankey} keeps its id: leave "id" out, or leave "sankey" out to make a new one.`
@@ -272,6 +295,50 @@ export const NO_COLUMNS = `"columns" must be an object like { "Rent": 2 }: a bar
 
 /** A column that is none. `bar` and `column` are what was sent, as `show` says them. */
 export const noColumn = (bar: string, column: string): string => `"columns" gives ${bar} ${column}: a column is a whole number from 0 to ${LAST_COLUMN}, or null for the column of its flows.`
+
+/** What "hand" takes of one bar, with the bounds that the reader of a file holds. */
+const A_PLACE_BY_HAND = `how far the bar stands from where the Sankey lays it, along the flow ("x") and across it ("z"), each from -${SANKEY_LIMITS.hand} to ${SANKEY_LIMITS.hand}, and its "height" from ${SANKEY_LIMITS.handHeightLeast} to ${SANKEY_LIMITS.handHeightMost}, each left out where the Sankey says it; or null, which puts the bar back`
+
+/** `hand` is no object of bars. */
+export const NO_HAND = `"hand" must be an object like { "Rent": { "x": 90, "z": 70, "height": 60 } }: a bar of this Sankey by its id or its label, and ${A_PLACE_BY_HAND}. Null for all puts every bar back.`
+
+/** `hand` says of a bar what the record cannot keep. `bar` and `entry` are what was sent, as `show` says it. */
+export const noPlaceByHand = (bar: string, entry: string): string => `"hand" gives ${bar} ${entry}: it takes ${A_PLACE_BY_HAND}.`
+
+/** What `updateShape` leaves of a bar of a Sankey: by hand what the record now says of it, and the place that was asked where the bar is not held there. */
+export function barHeldSaid(bar: Named, sankey: ID, held: { hand?: SankeyHand; byHandNow: boolean; notAt?: Vec2 }): string[] {
+  const { hand, byHandNow, notAt } = held
+  const stands = hand ? `by hand${byHandNow ? ' now' : ' as before'}: ${byHandSaid(hand)}` : 'where the Sankey lays it'
+  if (notAt) return [`${sayShape(bar)}, a bar of the Sankey ${sankey}, is not held at (${notAt.x}, ${notAt.z}): it stands ${stands}.`]
+  return byHandNow ? [`${sayShape(bar)}, a bar of the Sankey ${sankey}, stands ${stands}.`] : []
+}
+
+/** `updateShape` made several bars as tall as it says. */
+export const barsTallSaid = (bars: number, height: number): string => `${counted(bars, 'bar')} of a Sankey ${bars === 1 ? 'is' : 'are'} ${height} tall by hand now.`
+
+/** What `updateShape` said of bars and their Sankey lays: each goes back when the batch ends. `what`: "width", "depth", "turn", "lift", "height". */
+export function barsGoBackSaid(bars: number, what: readonly string[]): string[] {
+  if (bars === 0 || what.length === 0) return []
+  const listed = what.length === 1 ? `The ${what[0]}` : `The ${what.slice(0, -1).join(', the ')} and the ${what[what.length - 1]}`
+  const tall = what.includes('height') ? ` A height by hand is ${SANKEY_LIMITS.handHeightLeast} to ${SANKEY_LIMITS.handHeightMost}.` : ''
+  return [`${listed} of ${bars === 1 ? 'a bar' : `${bars} bars`} of a Sankey ${what.length === 1 ? 'goes' : 'go'} back: ${bars === 1 ? 'its' : 'their'} Sankey lays ${what.length === 1 ? 'it' : 'them'}.${tall}`]
+}
+
+/** Every bar of a Sankey was put one same step away: the Sankey is carried, as when a person drags all its bars. */
+export const sankeyCarriedSaid = (sankey: ID): string => `Every bar of the Sankey ${sankey} stands one same step away now: the Sankey is carried there, and no bar is placed by hand.`
+
+/** `updateShape` put a bar where the batch then left its whole Sankey carried: said of that bar as the batch ends, in place of what the operation said of it alone. */
+export const barCarriedSaid = (bar: Named & { position: Vec2 }, sankey: ID): string =>
+  `${sayShape(bar)}, a bar of the Sankey ${sankey}, stands at (${bar.position.x}, ${bar.position.z}): every bar of that Sankey was put one same step away, so the Sankey is carried there and this batch places no bar of it by hand.`
+
+/** What follows where another operation of the batch places a bar of a Sankey that the batch carried: the answer then says nothing of how the batch leaves it. */
+const PLACED_TOO = 'Another operation of this batch places a bar of that Sankey by hand, and says so.'
+
+/** `updateShape` put a bar where its whole Sankey was then carried, in a batch that places a bar of that Sankey by hand otherwise too. */
+export const barWentCarriedSaid = (bar: Named, sankey: ID): string => `${sayShape(bar)}, a bar of the Sankey ${sankey}, was put one same step away with every other bar of it, so the Sankey was carried there. ${PLACED_TOO}`
+
+/** `updateShape` put the last bar of a Sankey one same step away, in a batch that places a bar of that Sankey by hand otherwise too. */
+export const sankeyWentCarriedSaid = (sankey: ID): string => `Every bar of the Sankey ${sankey} was put one same step away, so the Sankey was carried there. ${PLACED_TOO}`
 
 /** `columns` or `order` names what is no bar of the Sankey. `shown` is what was sent, as `show` says it. */
 export const noBarCalled = (path: string, shown: string, sankey: ID): string => `"${path}" ${shown} is no bar of the Sankey ${sankey}.`

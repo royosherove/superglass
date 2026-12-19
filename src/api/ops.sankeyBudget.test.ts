@@ -62,11 +62,18 @@ describe('what an operation on a Sankey that stands tells the budget of its batc
     ['an amount of a band: the diagram once', 1, amount],
     ['the mark "back" of a band: once', 1, off],
     ['a line of the record: twice', 2, fall],
-    ['a column: three times', 3, column],
     ['an order found by a search: five times', 5, tidy],
   ] as const)('%s', (_, readings, make) => {
     const most = carried(readings)
     refusedAt(doc, batch(most + 1, make), most)
+  }, 240_000)
+
+  it('a column: three times, and the bars are laid for the operation that follows it: the diagram once more, and 85 for each of the ten bands', () => {
+    const [column3, laid] = [3 * 10 * THINGS, 10 * THINGS + 85 * 10]
+    // Every operation but the first is told with the laying before it.
+    const most = Math.floor((BATCH_LAYOUT_WORK_AT_MOST + laid) / (column3 + laid))
+    expect(most).toBeLessThan(carried(3))
+    refusedAt(doc, batch(most + 1, column), most)
   }, 240_000)
 
   it('a connector made with an amount tells the diagram once, and a plain connector nothing', () => {

@@ -1,12 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
+import { useUI } from '../../store/uiStore'
 import { formatCount } from '../../factory/words'
-import { agentApi } from '../../remote/agent'
 import type { AgentStyleGuide } from '../../remote/agent'
 import { mayAskServer } from '../agent/agent'
+import { KEEP_MINE, KEEP_THERE } from '../explain/words'
 import { Button, TextArea } from '../kit'
 import { AGENT_STYLE_PART_ID, AGENT_STYLE_TITLE, PUT_BACK_OWN, STYLE_WHOSE } from './agentStyleWords'
-import { askedPart } from './openAt'
+import { askedPart, openSettingsAt } from './openAt'
 import type { SettingsPart } from './part'
+import {
+  closedOverRefusal,
+  closingSendsAgain,
+  draftRefused,
+  dropStyleDraft,
+  forgetStyle,
+  keepStyle,
+  keepStyleDraft,
+  onStyleRefused,
+  readStyle,
+  styleOutOfSight,
+  styleSeen,
+  styleTyped,
+  useStyleHeld,
+} from './styleDraftHeld'
 
 /** Said while the server is asked. */
 const READING = 'Reading the style guide…'
@@ -22,61 +38,67 @@ function styleSays(held: AgentStyleGuide): string {
   return held.own ? `This is the app’s own text. Change it, and yours is kept as the file ${held.file}.` : `Yours, kept as the file ${held.file}.`
 }
 
-/** Who hears that the server refused a keep: the dialog, which then has the part's rows in sight (./part.ts). */
-const hearsRefusal = new Set<() => void>()
-
 /** A failure in the server's own sentence. */
 function sentenceOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+/** How many of the part stand in the page: one that React takes out and lays again in the same breath has not gone. */
+let standing = 0
+
+/**
+ * The part has gone from the page with Settings. A change that the server has not been asked to keep is sent as
+ * leaving the field sends it, and where the server refuses it while no Settings stands, Settings comes back at
+ * the part with the text. Over a text that was refused already Settings stays closed: the text is held. It is
+ * tried once more where a closing by a door would try it (./styleDraftHeld.ts `closingSendsAgain`), which no
+ * door did here: a door that tried leaves a refusal of this opening, or none.
+ */
+function goneWithSettings(): void {
+  const held = useStyleHeld.getState()
+  styleOutOfSight()
+  if (held.draft === null) return held.onItsWay ? undefined : forgetStyle()
+  if (!draftRefused(held)) {
+    return void keepStyle(held.draft).then((kept) => {
+      if (!kept && useUI.getState().dialog !== 'settings') openSettingsAt(AGENT_STYLE_PART_ID)
+    })
+  }
+  if (!closingSendsAgain(held)) return closedOverRefusal()
+  void keepStyle(held.draft).then((kept) => {
+    if (!kept && standing === 0) closedOverRefusal()
+  })
 }
 
 /**
  * The part "Agent's style guide" of Settings (what the agent is told can be changed here, and as a file on
  * disk as well): a field of several lines with what the chat's agent is
  * told about drawing. The text is the server's, a file of the workspace: it is read when the part is drawn and
- * kept when the field is left (a part of Settings has no "Save") or the dialog closes under a change. The rows
+ * kept when the field is left (a part of Settings has no "Save") or Settings closes under a change. The rows
  * stand behind the part's heading and stay in the page while it is closed: the field keeps what was typed, and
  * the heading closed over the field is the field left. Where the server refuses a keep the heading opens again:
- * a text that was not kept is never left behind a closed heading.
+ * a text that was not kept is never left behind a closed heading. What the server holds and what a person
+ * typed live beside the part (./styleDraftHeld.ts): a text that is not kept is in the field, marked as a field
+ * that does not take its words, for as long as the page lives.
  */
 function AgentStylePart() {
-  /** What the server holds, once it has answered. */
-  const [held, setHeld] = useState<AgentStyleGuide | null>(null)
-  const [draft, setDraft] = useState('')
-  /** Why the server's text is not here, or why a change was not kept. */
-  const [failed, setFailed] = useState<string | null>(null)
-  /** The typed text that is not kept yet and the text the server holds, for the moment the part goes with the dialog. */
-  const unkept = useRef<string | null>(null)
-  const kept = useRef<string | null>(null)
+  const { server: held, draft, refusal } = useStyleHeld()
+  /** Why the server's text is not here. */
+  const [unread, setUnread] = useState<string | null>(null)
+  /** The server has said what it holds since the part was drawn. */
+  const [read, setRead] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
-
-  const take = (style: AgentStyleGuide): void => {
-    kept.current = style.text
-    unkept.current = null
-    setHeld(style)
-    setDraft(style.text)
-    setFailed(null)
-  }
-  /** Has the server make the style guide this text (null: the app's own) and shows what it then holds. */
-  const set = (text: string | null): void => {
-    agentApi.setStyle(text).then(take, (error: unknown) => {
-      setFailed(`Not kept. ${sentenceOf(error)}`)
-      // The press that left the field may have closed the heading over it: the sentence and the text are shown.
-      hearsRefusal.forEach((tell) => tell())
-    })
-  }
 
   useEffect(() => {
     if (!mayAskServer()) return
     let here = true
-    agentApi.style().then(
-      (style) => here && take(style),
-      (error: unknown) => here && setFailed(`The style guide is kept by the app’s server. ${sentenceOf(error)}`),
+    standing++
+    readStyle().then(
+      () => here && setRead(true),
+      (error: unknown) => here && setUnread(`The style guide is kept by the app’s server. ${sentenceOf(error)}`),
     )
     return () => {
       here = false
-      // The dialog closed under a change (Esc leaves no field): it is kept as leaving the field would have kept it.
-      if (unkept.current !== null && unkept.current !== kept.current) void agentApi.setStyle(unkept.current).catch(() => undefined)
+      standing--
+      queueMicrotask(() => standing === 0 && goneWithSettings())
     }
   }, [])
 
@@ -85,11 +107,24 @@ function AgentStylePart() {
   useEffect(() => {
     if (!there || askedPart() !== AGENT_STYLE_PART_ID) return
     field.current?.closest('section')?.scrollIntoView({ block: 'start' })
-    field.current?.focus({ preventScroll: true })
+    // Once the dialog has laid the keyboard where it opens: the text may be here before the dialog is.
+    queueMicrotask(() => field.current?.focus({ preventScroll: true }))
   }, [there])
 
-  if (held === null) return <p className="settings__flag-whose">{failed ?? (mayAskServer() ? READING : NO_SERVER_HERE)}</p>
-  const atOwn = held.own && held.problem === undefined && draft === held.text
+  // The text that an earlier closing left unkept is in sight once its tab shows and the server has said what
+  // it holds, which the line under the field then tells: the heading stays open over the text, and the rows
+  // are brought up where the tab is longer than its room. Asked after every drawing, since the tab is changed
+  // above the part.
+  const marked = draftRefused({ draft, refusal })
+  const closedOver = marked && refusal?.closedOver === true
+  useEffect(() => {
+    if (!closedOver || !read || !field.current || field.current.closest('[hidden]') || useStyleHeld.getState().seen) return
+    field.current.closest('section')?.scrollIntoView({ block: 'nearest' })
+    styleSeen()
+  })
+
+  if (held === null) return <p className="settings__flag-whose">{unread ?? (mayAskServer() ? READING : NO_SERVER_HERE)}</p>
+  const atOwn = held.own && held.problem === undefined && draft === null
   return (
     <>
       <p className="settings__flag-whose">{STYLE_WHOSE}</p>
@@ -99,20 +134,29 @@ function AgentStylePart() {
         rows={6}
         maxRows={9}
         maxLength={held.most}
-        value={draft}
-        onChange={(text) => {
-          unkept.current = text
-          setDraft(text)
-        }}
+        value={draft ?? held.text}
+        invalid={marked}
+        onChange={styleTyped}
         onCommit={(text) => {
-          if (text !== held.text) set(text)
+          // A text that the server refused is sent again once it is changed, never by the field left as it is.
+          if (text !== held.text && text !== refusal?.text) void keepStyle(text)
         }}
       />
       <p className="settings__flag-whose" role="status">
-        {failed ?? styleSays(held)}
+        {refusal?.says ?? styleSays(held)}
       </p>
+      {marked && refusal?.changed && (
+        <span className="settings__answers settings__flag-reset">
+          <Button size="sm" onClick={() => void keepStyle(draft)}>
+            {KEEP_MINE}
+          </Button>
+          <Button size="sm" onClick={dropStyleDraft}>
+            {KEEP_THERE}
+          </Button>
+        </span>
+      )}
       {/* Greyed and not switched off, as the dialog's own reset: a button switched off under the hand drops the keyboard to the page. */}
-      <Button size="sm" className="settings__flag-reset" aria-disabled={atOwn || undefined} onClick={() => !atOwn && set(null)}>
+      <Button size="sm" className="settings__flag-reset" aria-disabled={atOwn || undefined} onClick={() => !atOwn && void keepStyle(null)}>
         {PUT_BACK_OWN}
       </Button>
     </>
@@ -129,10 +173,9 @@ export const AGENT_STYLE_PART: SettingsPart = {
   id: AGENT_STYLE_PART_ID,
   title: AGENT_STYLE_TITLE,
   folds: true,
-  onMustShow: (reader) => {
-    hearsRefusal.add(reader)
-    return () => void hearsRefusal.delete(reader)
-  },
+  mustShow: () => draftRefused(useStyleHeld.getState()),
+  onMustShow: onStyleRefused,
+  keepsAtClosing: keepStyleDraft,
   Body: AgentStylePart,
   atDefaults: () => true,
   reset: () => undefined,

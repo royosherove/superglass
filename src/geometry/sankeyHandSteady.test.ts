@@ -1,35 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { createDocument } from '../model/defaults'
-import { withSankeyOf, type Link } from '../model/testing/sankeys'
 import type { ArchDocument, ID, SankeyHand } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { countingItems } from '../testing/countingItems'
 import { BY_HAND, hundredth, sankeyLaid } from './sankeyLaid'
 import { withSankeysSettled } from './sankeySettle'
-import { opened } from './testing/sankeys'
-import { saidByHand, seeded, throughFile } from './testing/sankeysByHand'
+import { columnOf, fedOf, pass, recordOf, saidByHand, seeded, throughFile } from './testing/sankeysByHand'
 
 /**
  * A column in which many bars say a place by hand across the flow alone, some followed and some not, is the
  * same drawing however often it is opened, and an edit of something else moves none of its bars.
  */
-
-/** One bar that feeds a column of so many bars, opened, in a frame this far across. */
-function columnOf(count: number, across: number, amountOf: (nth: number) => number = () => 1): ArchDocument {
-  const doc = withSankeyOf(createDocument('Column'), Array.from({ length: count }, (_, nth): Link => ['hub', `t${nth}`, amountOf(nth)]))
-  doc.sankeys = { sk1: { ...doc.sankeys!.sk1, across } }
-  return throughFile(opened(doc))
-}
-
-/** The fed bars of such a column from the top, as they are laid. */
-function fedOf(doc: ArchDocument): { id: ID; z: number; length: number }[] {
-  return [...sankeyLaid(doc, 'sk1')!.layout.bars].flatMap(([id, { z, length }]) => (id === 'hub' ? [] : [{ id, z, length }])).sort((one, other) => one.z - other.z)
-}
-
-/** One pass of the opening: the text of a file read, settled and written. */
-const pass = (text: string): string => serializeDocument(withSankeysSettled(undefined, parseDocument(text).doc))
-
-const recordOf = (doc: ArchDocument): string => JSON.stringify(doc.sankeys?.sk1?.hand ?? null)
 
 /** Which bars by hand are followed, and whether some are and some are not. */
 function followedOf(text: string): { followed: number; not: number } {

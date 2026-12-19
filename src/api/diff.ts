@@ -1,6 +1,7 @@
 import { decisionParts, homeLoopsCompared } from '../flags/whatChanged'
 import type { DecisionPart } from '../flags/whatChanged'
 import { inLookOf } from '../look/inLookOf'
+import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { DRAWING_LOOKS } from '../model/choices'
 import { isHexColor } from '../model/colors'
 import { decisionsOf, tagOf } from '../model/decisions'
@@ -27,7 +28,7 @@ import { show } from './fields'
 import { homeLoopChangedLine, homeLoopListedChange, homeLoopsCounted } from './homeLoopSaid'
 import { quotedWhole, sayShapeInside } from './labelSaid'
 import { farEndSaid } from './loopSaid'
-import { amountChanged, bandListed, bandsCounted, laidAnew, nowBand, nowPlain, sankeyAdded, sankeyRemoved, sankeysSaid, turnedCounted } from './sankeyRead'
+import { amountChanged, bandListed, bandsCounted, barByHandListed, barsByHandCounted, handOfBar, laidAnew, MOST_BARS_NOTED, nowBand, nowPlain, sankeyAdded, sankeyRemoved, sankeysSaid, turnedCounted } from './sankeyRead'
 import type { SankeysSaid } from './sankeyRead'
 
 /**
@@ -964,17 +965,32 @@ function sankeyLines(before: DiagramContent, { was, is }: SankeysCompared): stri
   const then = new Map(was.laid.map((laid) => [laid.sankey.id, laid]))
   const now = new Set(is.laid.map((laid) => laid.sankey.id))
   const ends = (edge: EdgeItem): unknown => [edge.source.side, edge.source.offset, edge.target.side, edge.target.offset]
+  /** A bar that stood before and of which the record says another thing by hand now: it stands elsewhere, or is another height, because somebody said so. */
+  const byHandAnew = (laid: SankeyLaid, bar: NodeItem): boolean => {
+    const stood = then.get(laid.sankey.id)
+    return stood !== undefined && before.nodes[bar.id] !== undefined && !same(handOfBar(stood.sankey, bar.id), handOfBar(laid.sankey, bar.id))
+  }
   const laidElsewhere = is.laid.filter(
     (laid) =>
       then.has(laid.sankey.id) &&
-      (laid.bars.some((bar) => before.nodes[bar.id] && (!same(before.nodes[bar.id].position, bar.position) || !same(before.nodes[bar.id].size, bar.size))) ||
+      (laid.bars.some((bar) => before.nodes[bar.id] && !byHandAnew(laid, bar) && (!same(before.nodes[bar.id].position, bar.position) || !same(before.nodes[bar.id].size, bar.size))) ||
         laid.bands.some((band) => before.edges[band.id] && !same(ends(before.edges[band.id]), ends(band)))),
   )
   return [
     ...is.laid.flatMap((laid, at) => (then.has(laid.sankey.id) ? [] : [sankeyAdded(is.lines[at])])),
     ...was.laid.flatMap((laid) => (now.has(laid.sankey.id) ? [] : [sankeyRemoved(laid.sankey.id)])),
+    ...is.laid.flatMap((laid) => byHandLines(laid, laid.bars.filter((bar) => byHandAnew(laid, bar)))),
     ...laidElsewhere.map((laid) => laidAnew(laid.sankey.id)),
   ]
+}
+
+/** The lines of the bars of one Sankey of which the record says another thing by hand: those that it says by hand now and those that it put back, the first few one by one and the rest by their count. */
+function byHandLines(laid: SankeyLaid, bars: readonly NodeItem[]): string[] {
+  const { id } = laid.sankey
+  const [set, back] = [bars.filter((bar) => handOfBar(laid.sankey, bar.id)), bars.filter((bar) => !handOfBar(laid.sankey, bar.id))]
+  const listed = (some: readonly NodeItem[], how: 'set' | 'put back'): string[] =>
+    some.length > MOST_BARS_NOTED ? [barsByHandCounted(how, some.length, id)] : some.map((bar) => barByHandListed(shapeName(bar), id, handOfBar(laid.sankey, bar.id), laid.hand.get(bar.id)?.followed !== false))
+  return [...listed(set, 'set'), ...listed(back, 'put back')]
 }
 
 function contentLines(before: DiagramContent, after: DiagramContent, doc?: ArchDocument): string[] {

@@ -588,7 +588,8 @@ is never passed over.
 | `too-large` | the drawing is too large to check whole: the check counts its work and stops at a bound. This finding is the first of `findings`; after it comes what the check found until it stopped, 100,000 findings of shapes and connectors at the most, and where a loop has no room or a Sankey is crowded in the diagram where it stopped. A diagram that it did not reach is in `notChecked`: `diagram` checks it alone |
 
 **Notes.** `notes` (left out where there is none) is what is worth a look and is nothing to fix, each with
-`kind`, `message` and `shapes`: `sankey-uneven`, a Sankey with bars that take in and send on unequal amounts.
+`kind`, `message` and `shapes`: `sankey-uneven`, a Sankey with bars that take in and send on unequal amounts;
+`sankey-not-followed`, a Sankey with bars whose place by hand it does not follow.
 The text says them under `Noted, nothing to fix:`.
 
 A finding in a sub-diagram carries `"diagram": "g1"`. Hidden layers are left out. An empty `findings` means the
@@ -1400,12 +1401,13 @@ warning asks for the id.
 
 Beside `sankey` you can leave `links` out and change the rest. `unit`, `style`, `theme`, `fall`, `at`, `size`
 and `layer` are as above, and `"unit": null` goes back to plain numbers. `id` is refused: the Sankey keeps its
-id. Three more fields are taken only beside `sankey`:
+id. Four more fields are taken only beside `sankey`:
 
 | Field | Meaning |
 | --- | --- |
 | `replace` | `true`, with `links`: the Sankey is left with these links alone. A band between two bars that no link names is removed. A bar that is left without a band is removed too, with every connector at it. |
 | `columns` | `{ "Rent": 3 }`: the column of a bar, by its id or label, 0 to 63. `null` for a bar gives it back the column of its flows, and `"columns": null` does that for every bar. |
+| `hand` | `{ "Rent": { "x": 90, "z": 70, "height": 60 } }`: where a bar stands by hand, by its id or label. `x` is how far it stands along the flow from where the Sankey lays it and `z` how far across, each from -40,000 to 40,000; `height` is its upright height, 2 to 100,000. Leave out what the Sankey should say. `null` for a bar puts it back, and `"hand": null` puts every bar back. |
 | `order` | `"tidy"` searches every column for an order with few crossings. A list of bars of one column, by id or label, puts those bars in that order from the top, in the places they hold among them. |
 
 ```json
@@ -1421,8 +1423,34 @@ stays in the drawing under its own word, and the result says which style is draw
 Changing a large Sankey many times in one batch counts towards the arranging that one batch may do, as its
 layouts do. A batch past that is refused whole; the same changes go through in smaller batches.
 
+**A bar by hand.** The Sankey lays every bar. `hand` moves a bar away from that place and keeps it there: its
+bands follow, and when the amounts change the bar stays as far from its new laid place.
+
+```json
+{ "op": "setSankey", "sankey": "sk1", "hand": { "Rent": { "x": 90, "z": 70 }, "Food": null } }
+```
+
+The result says `Changed the Sankey sk1: 1 bar set by hand, 1 bar put back.` An entry replaces what was said of
+that bar before, so `{ "height": 60 }` alone makes the bar 60 tall where the Sankey lays it. A bar stays 24 clear
+of a bar that it feeds and of one that feeds it. An entry that would bring it nearer is kept and not followed,
+and the result names the bar: `Set by hand and not followed now: "Rent".` A bar that `columns` gives another
+column, or that `order` moves, is laid again, and the result counts those bars.
+
+`updateShape` does the same from a place on the page. `position` on one bar holds it there, and the result says
+how far that is from its laid place: `"Rent", a bar of the Sankey sk1, stands by hand now: 90 along, 70 across.`
+A place within half a grid step of the laid place is the laid place. `size.height` on bars makes them that tall.
+A width, a depth, a `rotation` or a `lift` on a bar goes back when the batch ends, because the Sankey lays
+those, and the result says so. Moving every bar of a Sankey by the same step in one batch carries the Sankey:
+its corner moves by that step, the moves place no bar by hand, and each result says where its bar stands, or
+that the Sankey is carried. A `hand` later in the same batch then places a bar of the carried Sankey.
+
+The outline says a bar by hand on its line (`bar of sk1, column 2, by hand: 90 along, 70 across, 60 tall`), the
+list of changes says `set n4 "Rent" of the Sankey sk1 by hand: 90 along, 70 across`, and the check notes a place
+that is not followed.
+
 A bar is an ordinary shape and a band an ordinary connector: `updateShape` renames or recolours a bar,
-`updateConnector` changes the amount of a band (`value`), and `removeConnector` removes a band.
+`updateConnector` changes the amount of a band (`value`), and `removeConnector` removes a band. When a bar goes,
+or loses its last band, what the Sankey said of it goes too: its column and its place by hand.
 
 ### removeSankey
 

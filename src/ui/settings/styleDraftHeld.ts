@@ -1,0 +1,181 @@
+import { create } from 'zustand'
+import { agentApi } from '../../remote/agent'
+import type { AgentStyleGuide } from '../../remote/agent'
+import { STYLE_CHANGED_SINCE } from './agentStyleWords'
+
+/** A keep that the server did not take. */
+export interface StyleRefusal {
+  /** The text that was not kept: what the field held; null where the app's own was asked back over no typed text. */
+  text: string | null
+  /** Why, in a sentence that begins with "Not kept". */
+  says: string
+  /** What the server held, as far as the page knew, when the keep was refused. */
+  stood?: string
+  /** Settings has closed over it since: a person who closed without the text is not asked about it again. */
+  closedOver?: boolean
+  /** The server holds another text than it did then: which of the two stays is the person's to choose. */
+  changed?: boolean
+}
+
+/**
+ * The agent's style guide as Settings knows it: what the server holds, and the text of a person that the server
+ * does not hold: typed and not sent yet, on its way, or refused. It is held here while the page lives, in no
+ * drawing and no store of the browser, so that the part of Settings (./AgentStylePart.tsx) can go from the
+ * page and come back without the text: a text that was not kept is in the field whenever Settings opens.
+ */
+export interface StyleHeld {
+  /** What the server holds, once it has answered. */
+  server: AgentStyleGuide | null
+  /** What a person typed that the server does not hold; null where the field shows the server's text. */
+  draft: string | null
+  /** The last keep that the server did not take, until it takes one. */
+  refusal: StyleRefusal | null
+  /** The keep that the server has not answered yet, and its text: asked for the same text, it is the same keep. */
+  onItsWay: { text: string | null; kept: Promise<boolean> } | null
+  /** How many keeps were sent: each has its number. */
+  sent: number
+  /** The number of the newest keep whose answer was taken. An answer older than it is not: the newer stands. */
+  taken: number
+  /** The text that Settings closed over stood in sight, in its field, since Settings opened last and the server said what it holds. */
+  seen: boolean
+}
+
+export const useStyleHeld = create<StyleHeld>(() => ({ server: null, draft: null, refusal: null, onItsWay: null, sent: 0, taken: 0, seen: false }))
+
+/** How long the server may take over a keep before the text is said to be not kept yet. */
+export const KEEP_BOUND_MS = 5_000
+
+/** Said where the server has not answered a keep within the bound; its answer is still taken when it comes. */
+export const NOT_KEPT_YET = 'Not kept yet. The app’s server has not answered.'
+
+/** The draft is the very text that the server refused last. */
+export function draftRefused({ draft, refusal }: Pick<StyleHeld, 'draft' | 'refusal'>): boolean {
+  return draft !== null && refusal?.text === draft
+}
+
+/**
+ * A closing of Settings may send the text that an earlier closing left unkept: the person had it in sight
+ * since Settings opened, and the server holds what it held when the text was refused.
+ */
+export function closingSendsAgain({ refusal, seen }: Pick<StyleHeld, 'refusal' | 'seen'>): boolean {
+  return refusal?.closedOver === true && seen && !refusal.changed
+}
+
+/**
+ * Asks the server for its text. A draft that says the same is none. The answer is not taken where a keep was
+ * answered since it was asked: that answer says what the server holds now. Where the server holds another text
+ * than it did when the draft that Settings closed over was refused, the refusal says so from then on.
+ */
+export function readStyle(): Promise<void> {
+  const { taken } = useStyleHeld.getState()
+  return agentApi.style().then((server) => {
+    if (useStyleHeld.getState().taken !== taken) return
+    useStyleHeld.setState((held) => {
+      if (held.draft === server.text) return { server, draft: null, refusal: null }
+      const { refusal } = held
+      const changedSince = draftRefused(held) && refusal?.closedOver && refusal.stood !== undefined && refusal.stood !== server.text
+      return changedSince ? { server, refusal: { ...refusal, says: `Not kept. ${STYLE_CHANGED_SINCE}`, changed: true } } : { server }
+    })
+  })
+}
+
+/** The held text was in sight in its field: a closing of this opening may send it. */
+export function styleSeen(): void {
+  useStyleHeld.setState({ seen: true })
+}
+
+/** The person chose what the server holds over what they typed: the typed text goes, and nothing is sent. */
+export function dropStyleDraft(): void {
+  useStyleHeld.setState({ draft: null, refusal: null })
+}
+
+/** Nothing is unkept and nothing on its way: nothing is held, and Settings reads the server anew when it opens. */
+export function forgetStyle(): void {
+  useStyleHeld.setState(({ sent, taken }) => ({ ...useStyleHeld.getInitialState(), sent, taken }))
+}
+
+/** A person changed the field: what differs from the server's text is a draft. */
+export function styleTyped(text: string): void {
+  useStyleHeld.setState(({ server }) => ({ draft: text === server?.text ? null : text }))
+}
+
+/**
+ * Has the server make the style guide this text (null: the app's own) and answers whether it is kept. A text
+ * that the server refuses, or does not answer for within the bound, stays the draft and is said to be not kept.
+ */
+export function keepStyle(text: string | null): Promise<boolean> {
+  const { onItsWay, sent } = useStyleHeld.getState()
+  if (onItsWay?.text === text) return onItsWay.kept
+  const nth = sent + 1
+  const kept = new Promise<boolean>((answer) => {
+    const latest = (): boolean => useStyleHeld.getState().onItsWay?.kept === kept
+    const refuse = (says: string): void => {
+      // Where a later keep is on its way, what is said of the text is that keep's to say. The app's own asked
+      // back over a typed text and refused: the text in the field is the one that is not kept.
+      if (latest()) useStyleHeld.setState(({ draft, server }) => ({ refusal: { text: text ?? draft, says, stood: server?.text } }))
+      answer(false)
+    }
+    const bound = setTimeout(() => refuse(NOT_KEPT_YET), KEEP_BOUND_MS)
+    const answered = (): void => {
+      clearTimeout(bound)
+      if (latest()) useStyleHeld.setState({ onItsWay: null })
+    }
+    agentApi.setStyle(text).then(
+      (server) => {
+        // What was typed on since the text was sent stays the draft, and what a later keep was told stays said.
+        if (nth > useStyleHeld.getState().taken)
+          useStyleHeld.setState(({ draft, refusal }) => ({
+            server,
+            taken: nth,
+            draft: text === null || draft === text || draft === server.text ? null : draft,
+            refusal: latest() ? null : refusal,
+          }))
+        answered()
+        answer(true)
+      },
+      (error: unknown) => {
+        refuse(`Not kept. ${error instanceof Error ? error.message : String(error)}`)
+        answered()
+      },
+    )
+  })
+  useStyleHeld.setState({ onItsWay: { text, kept }, sent: nth })
+  return kept
+}
+
+/**
+ * Keeps the draft before Settings closes, and answers whether Settings may; null where nothing is unkept. A
+ * draft that was refused while Settings stood is not sent again: the refusal is said again to who hears one.
+ * A draft that Settings closed over before, and that was not in sight since Settings opened, is not sent and
+ * nothing is said of it: Settings closes, the text stays held, and the file keeps what it holds. In sight, it
+ * is tried once more and Settings may close whatever the answer (the person closed without it already),
+ * unless the server holds another text than it did then: that is said again, and the person chooses.
+ */
+export function keepStyleDraft(): Promise<boolean> | null {
+  const held = useStyleHeld.getState()
+  if (held.draft === null) return null
+  if (held.onItsWay?.text === held.draft) return held.onItsWay.kept
+  if (!draftRefused(held) || !held.refusal) return keepStyle(held.draft)
+  if (closingSendsAgain(held)) return keepStyle(held.draft).then(() => true)
+  if (held.refusal.closedOver && !held.seen) return null
+  useStyleHeld.setState({ refusal: { ...held.refusal } })
+  return Promise.resolve(false)
+}
+
+/** Settings has gone from the page: the held text is in sight no longer. */
+export function styleOutOfSight(): void {
+  useStyleHeld.setState({ seen: false })
+}
+
+/** Settings has closed over the draft that the server refused: the text stays held, and is not asked about again. */
+export function closedOverRefusal(): void {
+  const { refusal } = useStyleHeld.getState()
+  if (refusal) useStyleHeld.setState({ refusal: { ...refusal, closedOver: true } })
+}
+
+/** Tells a reader whenever a keep is refused, or a refusal is said again. The answer ends the telling. */
+export function onStyleRefused(reader: () => void): () => void {
+  return useStyleHeld.subscribe((now, was) => {
+    if (now.refusal && now.refusal !== was.refusal && !now.refusal.closedOver) reader()
+  })
+}

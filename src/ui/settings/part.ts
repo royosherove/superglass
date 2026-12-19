@@ -21,10 +21,20 @@ export interface SettingsPart {
    */
   folds?: boolean
   /**
-   * Hears when the part's rows say something that a person must not miss, such as a text of theirs that was not
-   * kept: where the rows stand behind the heading, the dialog opens them then. The answer ends the hearing.
+   * Whether the part's rows say, now, something that a person must not miss, such as a text of theirs that was
+   * not kept: where the rows stand behind the heading, they are open as Settings opens, and the heading does
+   * not close over them.
    */
+  mustShow?: () => boolean
+  /** Hears when the rows come to say such a thing: the dialog opens them then. The answer ends the hearing. */
   onMustShow?: (reader: () => void) => () => void
+  /**
+   * Keeps what a person typed into the part's rows, before Settings closes, and answers whether all of it is
+   * kept; null where nothing is unkept, and Settings closes without a wait. Where a text is not kept, the part
+   * says so in its rows, marks the field as one that does not take its words (the kit's `invalid`) and tells
+   * who hears `onMustShow`. A part without it holds nothing that closing loses.
+   */
+  keepsAtClosing?: () => Promise<boolean> | null
   /** The part's rows. Each choice holds at once: a part has no "Save". */
   Body: ComponentType
   /**

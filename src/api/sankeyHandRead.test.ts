@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest'
+import { createDocument } from '../model/defaults'
+import { BUDGET, sankeyRecord } from '../model/testing/sankeys'
+import type { ArchDocument, NodeItem } from '../model/types'
+import { checkReport } from './check'
+import { describeChanges } from './diff'
+import { applyOps } from './ops'
+import { describeDocument } from './outline'
+import { sankeyNotFollowed } from './sankeyRead'
+
+/*
+ * What an agent reads back of a bar by hand: the outline, the list of changes and the check say the numbers
+ * that `hand` of `setSankey` takes. The budget is made as an agent makes it: n4 "Rent" is the first of the six
+ * bars of its third column, which n2 "Budget" feeds.
+ */
+
+const made = (): ArchDocument => applyOps(createDocument('Budget'), [{ op: 'setSankey', unit: '$', links: BUDGET.map(([from, to, value]) => ({ from, to, value })) }]).doc
+const byHand = (doc: ArchDocument, hand: object | null): ArchDocument => applyOps(doc, [{ op: 'setSankey', sankey: 'sk1', hand }]).doc
+const lineOf = (doc: ArchDocument, shape: string): string => describeDocument(doc).split('\n').find((line) => line.trim().startsWith(`${shape} `)) ?? ''
+
+describe('the outline says a bar by hand', () => {
+  it('says how far a bar stands from its laid place and how tall it is, after its column', () => {
+    const doc = byHand(made(), { Rent: { x: 40, z: 30, height: 60 }, Food: { height: 44 } })
+    expect(lineOf(doc, 'n4')).toContain(', bar of sk1, column 2, by hand: 40 along, 30 across, 60 tall, size ')
+    expect(lineOf(doc, 'n5')).toContain(', bar of sk1, column 2, by hand: 44 tall, size ')
+    expect(lineOf(doc, 'n6')).toContain(', bar of sk1, column 2, size ')
+  })
+
+  it('says a place that the layout does not follow with that', () => {
+    expect(lineOf(byHand(made(), { Rent: { x: -500, height: 60 } }), 'n4')).toContain(', bar of sk1, column 2, by hand: -500 along (not followed now), 60 tall, size ')
+  })
+})
+
+describe('the list of changes says a bar by hand', () => {
+  it('says the bar that was set by hand and no line of a layout that did not change', () => {
+    const before = made()
+    expect(describeChanges(before, byHand(before, { Rent: { x: 40, z: 30 } }))).toEqual(['set n4 "Rent" of the Sankey sk1 by hand: 40 along, 30 across'])
+  })
+
+  it('says the bar that was put back', () => {
+    const before = byHand(made(), { Rent: { x: 40, z: 30 } })
+    expect(describeChanges(before, byHand(before, null))).toEqual(['put n4 "Rent" of the Sankey sk1 back where the Sankey lays it'])
+  })
+
+  it('counts more bars than three', () => {
+    const before = made()
+    const after = byHand(before, { Rent: { x: 40 }, Food: { x: 40 }, Travel: { x: 40 }, Savings: { height: 50 } })
+    expect(describeChanges(before, after)).toEqual(['set 4 bars of the Sankey sk1 by hand'])
+    expect(describeChanges(after, before)).toEqual(['put 4 bars of the Sankey sk1 back where the Sankey lays them'])
+  })
+
+  it('says the place of an agent that put a bar elsewhere with updateShape', () => {
+    const before = made()
+    const { x, z } = before.nodes.n4.position
+    const after = applyOps(before, [{ op: 'updateShape', shape: 'n4', position: { x: x + 40, z } }]).doc
+    expect(describeChanges(before, after)).toEqual(['set n4 "Rent" of the Sankey sk1 by hand: 40 along'])
+  })
+})
+
+describe('the check notes a place by hand that is not followed', () => {
+  it('notes nothing of a bar that stands as its entry says', () => {
+    expect(checkReport(byHand(made(), { Rent: { x: 40, z: 30 } })).notes).toBeUndefined()
+  })
+
+  it('notes the Sankey and the bar, with the way to put the bar back', () => {
+    const { notes } = checkReport(byHand(made(), { Rent: { x: -500 } }))
+    expect(notes).toEqual([
+      {
+        kind: 'sankey-not-followed',
+        message:
+          'Sankey sk1: set by hand and not followed now: "Rent" (n4). It would stand less than 24 clear of a bar that it feeds or that feeds it: give it another place, or put a bar back with { "op": "setSankey", "sankey": "sk1", "hand": { "n4": null } }.',
+        shapes: ['n4'],
+      },
+    ])
+  })
+
+  it('writes an id that is not of the plain alphabet in letters alone', () => {
+    const turn = String.fromCodePoint(0x202e)
+    const bar = { id: `n${turn}4`, label: 'Rent' } as NodeItem
+    const said = sankeyNotFollowed(sankeyRecord(`sk${turn}`), [bar], (one) => one.label)
+    expect(said).not.toContain(turn)
+    expect(said).toContain('{ "op": "setSankey", "sankey": "sk\\u202e", "hand": { "n\\u202e4": null } }')
+  })
+})

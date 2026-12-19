@@ -10,13 +10,13 @@
  * is no sign of money stands in quotes that it cannot close (`quoted`), an id that is not of the plain alphabet
  * as JSON writes it (`idToCopy`), and a word of a style or of colours that this build does not know in quotes.
  */
-import { sankeysLaid } from '../geometry/sankeyLaid'
+import { BY_HAND, sankeysLaid } from '../geometry/sankeyLaid'
 import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { amountSaid, barAmounts, isMoneySign, SANKEY_USUAL } from '../model/sankey'
 import type { Band } from '../model/sankey'
 import { isSankeyStyle, isSankeyTheme, SANKEY_PICTURE, sankeyStyleDrawn, sankeyThemeDrawn } from '../model/sankeyStyle'
 import type { SankeyStyleWord, SankeyThemeWord } from '../model/sankeyStyle'
-import type { DiagramContent, EdgeItem, ID, NodeItem, Sankey } from '../model/types'
+import type { DiagramContent, EdgeItem, ID, NodeItem, Sankey, SankeyHand } from '../model/types'
 import { idToCopy } from './fields'
 import { quoted } from './labelSaid'
 
@@ -81,6 +81,28 @@ export function sankeyLine(laid: SankeyLaid): string {
   return `${sankeyNamed(sankey.id)}: ${parts.join(', ')}`
 }
 
+
+/** What the record of a Sankey says by hand of one of its bars; undefined where it says nothing of it. */
+export const handOfBar = (sankey: Sankey, bar: ID): SankeyHand | undefined => (sankey.hand && Object.hasOwn(sankey.hand, bar) ? sankey.hand[bar] : undefined)
+
+/**
+ * A bar by hand as a person and an agent read it, each number as the record says it: how far the bar stands
+ * from where its Sankey lays it, along the flow and across it, and how tall it is. A place that the layout does
+ * not follow is said with that.
+ */
+export function byHandSaid({ x, z, height }: SankeyHand, followed = true): string {
+  const place = [...(x === undefined ? [] : [`${x} along`]), ...(z === undefined ? [] : [`${z} across`])]
+  const placed = place.length > 0 ? [`${place.join(', ')}${followed ? '' : ' (not followed now)'}`] : []
+  return [...placed, ...(height === undefined ? [] : [`${height} tall`])].join(', ')
+}
+
+/** What the outline says of a bar beside its shape: its Sankey, its column, and what the record says of it by hand. */
+function barNote(of: SankeyLaid, bar: ID): string {
+  const note = `bar of ${idToCopy(of.sankey.id)}, column ${of.layout.bars.get(bar)?.column ?? 0}`
+  const hand = handOfBar(of.sankey, bar)
+  return hand ? `${note}, by hand: ${byHandSaid(hand, of.hand.get(bar)?.followed !== false)}` : note
+}
+
 /** What a band says of itself among the notes of its connector: its Sankey, that it goes back, its amount. */
 function bandNote(laid: SankeyLaid, band: Band): string {
   return `band of ${idToCopy(laid.sankey.id)}${laid.layout.bands.get(band.id)?.back ? ' that goes back' : ''}, ${amountWith(band.value, laid.sankey.unit)}`
@@ -122,7 +144,7 @@ export function sankeysSaid(content: Pick<DiagramContent, 'nodes' | 'edges' | 's
     },
     bar: (shape) => {
       const of = bars.get(shape)
-      return of && `bar of ${idToCopy(of.sankey.id)}, column ${of.layout.bars.get(shape)?.column ?? 0}`
+      return of && barNote(of, shape)
     },
     band: (edge) => {
       const found = bands.get(edge)
@@ -156,6 +178,23 @@ export function sankeyUneven(sankey: Sankey, bars: readonly UnevenBar[], named: 
   const said = bars.slice(0, MOST_BARS_NOTED).map((one) => `${named(one.bar)} takes in ${amountWith(one.in, sankey.unit)} and sends on ${amountWith(one.out, sankey.unit)}`)
   const more = bars.length > MOST_BARS_NOTED ? `, and ${bars.length - MOST_BARS_NOTED} more` : ''
   return `${sankeyNamed(sankey.id)}: ${said.join('; ')}${more}. A bar may keep or add an amount; where it should not, set the amounts of its bands.`
+}
+
+/** An id as an operation that is written out names it: in quotes, and one that is not of the plain alphabet in letters alone (`idToCopy`). */
+function idInJson(id: ID): string {
+  const said = idToCopy(id)
+  return said === id ? `"${id}"` : said
+}
+
+/** The bars of a Sankey whose place by hand its layout does not follow. */
+export const barsNotFollowed = (laid: SankeyLaid): NodeItem[] => laid.bars.filter((bar) => laid.hand.get(bar.id)?.followed === false)
+
+/** The note of a Sankey that says a place by hand for bars and does not follow it: the first few by name, the rest counted, with the way to put one back. */
+export function sankeyNotFollowed(sankey: Sankey, bars: readonly NodeItem[], named: (bar: NodeItem) => string): string {
+  const more = bars.length > MOST_BARS_NOTED ? `, and ${bars.length - MOST_BARS_NOTED} more` : ''
+  const one = bars.length === 1
+  const back = `{ "op": "setSankey", "sankey": ${idInJson(sankey.id)}, "hand": { ${idInJson(bars[0].id)}: null } }`
+  return `${sankeyNamed(sankey.id)}: set by hand and not followed now: ${bars.slice(0, MOST_BARS_NOTED).map(named).join('; ')}${more}. ${one ? 'It' : 'Each'} would stand less than ${BY_HAND.clear} clear of a bar that it feeds or that feeds it: give ${one ? 'it' : 'each'} another place, or put a bar back with ${back}.`
 }
 
 /** The bands of a Sankey that carry an amount and are thinner than the thinnest band that is drawn as one. */
@@ -206,6 +245,14 @@ export const nowPlain = (edge: EdgeItem, route: string, sankey: Sankey): string 
 
 /** More connectors that became bands, or bands that became plain connectors, than a list names. */
 export const turnedCounted = (to: 'bands' | 'plain connectors', count: number): string => (to === 'bands' ? `${count} connectors are now bands` : `${count} bands are plain connectors now`)
+
+/** A bar that the record of its Sankey says another way by hand than it did, or says by hand no more. `bar`: the shape as the list names one. */
+export const barByHandListed = (bar: string, sankey: ID, hand: SankeyHand | undefined, followed: boolean): string =>
+  hand ? `set ${bar} of the ${sankeyNamed(sankey)} by hand: ${byHandSaid(hand, followed)}` : `put ${bar} of the ${sankeyNamed(sankey)} back where the Sankey lays it`
+
+/** More bars than are worth a line each that the record says another way by hand, and that it says by hand no more. */
+export const barsByHandCounted = (how: 'set' | 'put back', count: number, sankey: ID): string =>
+  how === 'set' ? `set ${count} bars of the ${sankeyNamed(sankey)} by hand` : `put ${count} bars of the ${sankeyNamed(sankey)} back where the Sankey lays them`
 
 /** A Sankey that is new, by its line (`sankeyLine`). */
 export const sankeyAdded = (line: string): string => `added ${line}`

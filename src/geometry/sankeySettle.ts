@@ -56,8 +56,9 @@ function carriedBy(sankey: Sankey, step: Vec2): Sankey | undefined {
 /**
  * The record of a Sankey that was carried whole, with its corner where it was carried to: every one of its
  * bars stands away from its place before the edit by one same step, and the record still says the corner that
- * it said before (`recordBefore`). Undefined in every other case, and where the corner would stand past its
- * bound: the layout then puts each bar where the record says.
+ * it said before (`recordBefore`). The step is in the corner alone: what the record says by hand stays as the
+ * edit left it. Undefined in every other case, and where the corner would stand past its bound: the layout
+ * then puts each bar where the record says.
  */
 function carriedWhole(before: Diagram, { sankey, bars }: SankeyLaid, recordBefore: (id: ID) => Sankey | undefined): Sankey | undefined {
   const step = oneStep(before, bars)
@@ -405,13 +406,18 @@ export function withBarsInHand<T extends ArchDocument>(start: ArchDocument, held
  * Where the edit holds steps that are no hand's as well, `byHand` is the shapes that the hand moved: every
  * other bar is laid again.
  *
+ * `laidAs` holds the diagrams, by their ids and `null` for the one at the top, whose Sankeys the caller laid
+ * itself since `prev`, each as it was last laid (a batch of operations lays them after an operation that
+ * changes one): there the bars stand where the records put them, so a Sankey is taken as carried only where
+ * every bar stands one same step from where it was last laid.
+ *
  * `next` itself comes back where nothing differs, so a second pass changes nothing; otherwise a document of
  * its own, in which only the tables that hold a changed item are new.
  */
-export function withSankeysSettled<T extends ArchDocument>(prev: ArchDocument | undefined, next: T, byHand: boolean | ReadonlySet<ID> = false): T {
+export function withSankeysSettled<T extends ArchDocument>(prev: ArchDocument | undefined, next: T, byHand: boolean | ReadonlySet<ID> = false, laidAs?: ReadonlyMap<ID | null, Diagram>): T {
   // The tables at the top are those of the diagram that is open: they say the same diagram only while it stays open.
   const open = sameOpen(prev, next) ? prev : undefined
-  let made = settled(open, next, byHand ? reachOf(next.settings) : undefined, typeof byHand === 'boolean' ? undefined : byHand)
+  let made = settled((open && laidAs?.get(next.openDiagramId ?? null)) ?? open, next, byHand ? reachOf(next.settings) : undefined, typeof byHand === 'boolean' ? undefined : byHand)
   const { trail, diagrams } = next
   if (trail && trail !== prev?.trail) {
     const frames = trail.map((frame, at) => settled(prev?.trail?.[at]?.diagramId === frame.diagramId ? prev.trail[at] : undefined, frame))
@@ -420,7 +426,7 @@ export function withSankeysSettled<T extends ArchDocument>(prev: ArchDocument | 
   if (diagrams && diagrams !== prev?.diagrams) {
     let inside: typeof diagrams | undefined
     for (const id of Object.keys(diagrams)) {
-      const diagram = settled(prev?.diagrams && Object.hasOwn(prev.diagrams, id) ? prev.diagrams[id] : undefined, diagrams[id])
+      const diagram = settled(laidAs?.get(id) ?? (prev?.diagrams && Object.hasOwn(prev.diagrams, id) ? prev.diagrams[id] : undefined), diagrams[id])
       if (diagram !== diagrams[id]) (inside ??= { ...diagrams })[id] = diagram
     }
     if (inside) made = { ...made, diagrams: inside }
