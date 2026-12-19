@@ -21,6 +21,7 @@ import { startStoreSync } from '../../store/sync'
 import { useUI } from '../../store/uiStore'
 import { layEscDoor } from '../../ui/chrome/leanPlace'
 import type { LetGo } from '../../ui/chrome/leanPlace'
+import { NOTE_DOC, NOTE_EDIT, noteDocCommands } from '../../ui/noteDoc/noteDocCommands'
 import { EDIT_OPTIONS, shapeOptionsCommands } from '../../ui/shapeOptions/commands'
 import { OPTIONS } from '../../ui/shapeOptions/store'
 import { bridge } from '../bridge'
@@ -251,8 +252,8 @@ beforeEach(() => {
 })
 
 /** "Options…" as the app registers it: a double click on a shape runs the command. */
-beforeAll(() => registerCommands(splitDefs(shapeOptionsCommands())))
-afterAll(() => unregisterCommands([EDIT_OPTIONS]))
+beforeAll(() => registerCommands(splitDefs([...shapeOptionsCommands(), ...noteDocCommands()])))
+afterAll(() => unregisterCommands([EDIT_OPTIONS, NOTE_EDIT]))
 
 afterEach(() => {
   kept.gestures = null
@@ -1185,12 +1186,24 @@ describe('double-clicking a shape', () => {
     expect(openDiagramOf).not.toHaveBeenCalled()
   })
 
-  it.each(['text', 'note'] as const)('on a %s opens its words in place, as it always did: its words are all it is', (kind) => {
-    useDoc.getState().updateNode('a', { kind })
+  it.each([
+    ['a text', { kind: 'text' }],
+    ['a note of a pack', { kind: 'note', concept: 'pack-note' }],
+  ] as const)('on %s opens its words in place, as it always did: its words are all it is', (_, patch) => {
+    useDoc.getState().updateNode('a', patch)
     scene = onShape('a')
     doubleClick(0, 0)
     expect(ui().editing).toEqual({ type: 'node', id: 'a' })
     expect(ui().dialog).toBeNull()
+  })
+
+  it('on a sticky note opens the note as Markdown, about that note, and no text for typing', () => {
+    useDoc.getState().updateNode('a', { kind: 'note' })
+    scene = onShape('a')
+    doubleClick(0, 0)
+    expect(ui().dialog).toBe(NOTE_DOC)
+    expect(selected()).toEqual(['a'])
+    expect(ui().editing).toBeNull()
   })
 
   it('opens nothing where "Options…" cannot run: what greys the command greys the double click', () => {

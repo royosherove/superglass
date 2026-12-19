@@ -16,6 +16,7 @@ import { DEFAULT_EDGE_FACTORY, DEFAULT_NODE_FACTORY, factoryOf } from '../model/
 import { meaningOf } from '../model/lineMeaning'
 import { loopLogicOf } from '../model/loopLogic'
 import { notMeantToRun } from '../model/notMeantToRun'
+import { isStickyNote, readsAsMarkdown } from '../model/noteDoc'
 import { phasesOf } from '../model/phases'
 import type { Phased } from '../model/phases'
 import { reversedEdge } from '../model/reverse'
@@ -465,6 +466,12 @@ function shapeLines(before: DiagramContent, after: DiagramContent, sankeys: Sank
       (p) => `renamed ${shapeName(p.old)} to ${quotedWhole(p.now.label)}`,
       (all) => `renamed ${all.length} shapes: ${names(all.map((p) => `${p.now.id} to ${quotedWhole(p.now.label)}`))}`,
       NAME_UP_TO,
+    ),
+    // A note that became another shape is told by what it is now, not by the word that it lost with that.
+    ...listed(
+      kept.filter((p) => isStickyNote(p.now) && readsAsMarkdown(p.old) !== readsAsMarkdown(p.now)),
+      (p) => `${shapeName(p.now)} ${readsAsMarkdown(p.now) ? 'now reads as Markdown' : 'is a plain note again'}`,
+      (all) => `changed whether ${all.length} notes read as Markdown`,
     ),
     ...listed(
       kept.filter((p) => p.old.kind !== p.now.kind || (p.old.concept ?? null) !== (p.now.concept ?? null) || (p.old.art ?? null) !== (p.now.art ?? null)),

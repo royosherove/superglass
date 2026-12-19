@@ -178,6 +178,9 @@ echo '[{"op":"updateWhere","connectors":{"to":{"concept":"queue"}},"set":{"style
 echo '[{"op":"setSettings","shapeTheme":"classic"}]' | superglass apply checkout -
 # turn a shape into another concept; move a connector end to another shape, or along its side
 echo '[{"op":"updateShape","shape":"Sessions","concept":"rag-db"},{"op":"updateConnector","connector":"e4","to":"Billing DB","toSide":"n","toOffset":-0.5}]' | superglass apply checkout -
+# a sticky note that reads as Markdown: line breaks are \n in the label, and superglass outline says the label back
+# the same way (printf, because echo in zsh turns \n into a line break)
+printf '%s' '[{"op":"addShape","kind":"note","label":"# Plan\n\n- first\n- second","labelAs":"markdown"}]' | superglass apply checkout -
 # wrap shapes in one new shape that holds them as its diagram inside; unwrap such a shape again (the reverse)
 # (an unwrap's line says what the app's toast says, and ends "1 story has steps that cannot happen now" where a scenario's story went through the shape in one step)
 echo '[{"op":"wrapShapes","shapes":["Orders","Payments"],"label":"Ordering"}]' | superglass apply checkout -

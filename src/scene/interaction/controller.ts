@@ -11,6 +11,7 @@ import { pressPicks } from '../../model/group'
 import type { HomeLoopTrip } from '../../model/homeLoop'
 import { isNodeEditable, layerElevation } from '../../model/layers'
 import type { ID, Vec2, Vec3 } from '../../model/types'
+import { isStickyNote } from '../../model/noteDoc'
 import { wordsAreAll } from '../../model/wordsAreAll'
 import { getDoc, useDoc } from '../../store/docStore'
 import type { DocState } from '../../store/docStore'
@@ -20,6 +21,7 @@ import { useUI } from '../../store/uiStore'
 import type { UIState } from '../../store/uiStore'
 import { escLetGo, nameLeads } from '../../ui/chrome/leanPlace'
 import { isFileShape } from '../../ui/fileShape/fileShape'
+import { NOTE_EDIT } from '../../ui/noteDoc/noteDocCommands'
 import { EDIT_OPTIONS } from '../../ui/shapeOptions/commands'
 import { gesturesInUse } from '../../ui/settings/choices'
 import { bridge, worldToScreen } from '../bridge'
@@ -896,9 +898,11 @@ export function nodeDoubleClick(e: ThreeEvent<MouseEvent>, nodeId: ID): void {
     return
   }
   // A text and a note are their words: the double-click goes on opening them in place (Enter opens their options,
-  // or where the name leads their words too).
+  // or where the name leads their words too). But a sticky note opens as Markdown with how it reads beside it
+  // (ui/noteDoc), by its command; the rename goes on typing in it in place.
   if (wordsAreAll(node)) {
-    ui.setEditing({ type: 'node', id: nodeId })
+    if (isStickyNote(node)) runCommand(NOTE_EDIT)
+    else ui.setEditing({ type: 'node', id: nodeId })
     return
   }
   // Every other shape opens its options, in the simple UI too, where Enter opens its name: the dialog opens with the

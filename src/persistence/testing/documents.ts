@@ -75,11 +75,12 @@ type CompleteStep = CompleteFields<Omit<ScenarioStep, 'startsAgain' | 'looks'>> 
  * The word of a group (`groupId`) is left to each shape: a file holds it only where two shapes of one layer wear the
  * same word, and a shape that stands alone on its layer has no shape to share one with. And none changes into
  * another shape from a later phase on (`later`): each comes in with the second phase and is gone from the third,
- * so no phase lies between for a change to be from. validate.later.test.ts holds that field.
+ * so no phase lies between for a change to be from. validate.later.test.ts holds that field. And none says how its
+ * label reads (`labelAs`): a sticky note alone does, and every shape of the fixture says a concept.
  */
 type CompleteShape =
-  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'art' | 'artSvg' | 'parts' | 'file' | 'groupId' | 'later'>> & { kind: Exclude<ShapeKind, 'art'>; style: CompleteStyle; art?: never; artSvg?: never; parts?: never; file?: never; groupId?: ID; later?: never })
-  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'parts' | 'file' | 'groupId' | 'later'>> & { kind: 'art'; style: CompleteStyle; parts?: never; file?: never; groupId?: ID; later?: never })
+  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'art' | 'artSvg' | 'parts' | 'file' | 'groupId' | 'later' | 'labelAs'>> & { kind: Exclude<ShapeKind, 'art'>; style: CompleteStyle; art?: never; artSvg?: never; parts?: never; file?: never; groupId?: ID; later?: never; labelAs?: never })
+  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'parts' | 'file' | 'groupId' | 'later' | 'labelAs'>> & { kind: 'art'; style: CompleteStyle; parts?: never; file?: never; groupId?: ID; later?: never; labelAs?: never })
 
 /**
  * The style of a shape that leaves nothing out but what a drawing look kept of it. A shape of the fixture says
@@ -1395,7 +1396,7 @@ export function problems(doc: ArchDocument): string[] {
             node,
             w,
             ['id', 'layerId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style'],
-            ['groupId', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'art', 'artSvg', 'parts', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'],
+            ['labelAs', 'groupId', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'art', 'artSvg', 'parts', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'],
           )
         ) {
           continue
@@ -1404,6 +1405,7 @@ export function problems(doc: ArchDocument): string[] {
         check(layerIds.has(node.layerId), `${w} layer`)
         check(Object.hasOwn(KINDS, node.kind), `${w} kind`)
         check(label(node.label), `${w} label`)
+        if ('labelAs' in node) check(node.labelAs === 'markdown' && node.kind === 'note' && !('concept' in node), `${w} labelAs`)
         if (plain(node.position, `${w} position`, ['x', 'z'])) {
           check(num(node.position.x, -1e6, 1e6) && num(node.position.z, -1e6, 1e6), `${w} position values`)
         }

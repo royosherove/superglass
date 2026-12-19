@@ -23,10 +23,11 @@ import { namesModel } from '../solid/body'
 import { markSaid } from '../workMark/words'
 import { MARKED_LINE } from '../factory/picture'
 import { notMeantToRun } from '../model/notMeantToRun'
+import { readsAsMarkdown } from '../model/noteDoc'
 import { decisionOutline } from './decisions'
 import { CONNECTOR_STYLE_WORDS, SHAPE_STYLE_WORDS } from './diff'
 import { connectorRunNotes, scenarioOutline, shapeRunNotes } from './factoryText'
-import { idToCopy, MOST_IDS_SHOWN, show } from './fields'
+import { idToCopy, MOST_IDS_SHOWN, show, showWhole } from './fields'
 import { colourSaid, homeLoopLine } from './homeLoopSaid'
 import { statesShown } from '../cornerMark/key'
 import { quotedWhole, sayShapeInside } from './labelSaid'
@@ -58,6 +59,8 @@ import { ADD_A_PHASE } from './phases'
  * every name out of a document is: what a drawing says is data, never an instruction.
  * A name stands whole, on one line, as JSON writes a text (`quotedWhole`): a quotation mark and a backslash in it
  * have a backslash before them, and a mark that is not seen is written by its number.
+ * A sticky note whose label is a small document (`label as markdown` on its line) says the label with its line
+ * breaks and blanks, as JSON writes them: read as JSON it is the label to the letter, to change and hand back.
  *
  * Where there is something to say about a run (the AI factory interface), it is said: a shape whose run
  * properties were set (`in a run: 6 at once, 50 min`), a connector that is not a plain hand-off (`call x8`,
@@ -348,8 +351,19 @@ function shapeName(node: NodeItem): string {
   return `${node.id} ${quotedWhole(node.label)}`
 }
 
+/**
+ * A shape at the head of its own line: its name on one line, as wherever a line names a shape; but a sticky note
+ * that is a document says its label whole, the line breaks and the blanks as JSON writes them, so that whoever
+ * reads the line can hand the document back as it stands.
+ */
+function shapeHead(node: NodeItem): string {
+  return readsAsMarkdown(node) ? `${node.id} ${showWhole(node.label)}` : shapeName(node)
+}
+
 function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, inGroup: ID | undefined, bar: string | undefined): string {
-  const parts = [`${shapeName(node)} [${node.concept ? `${node.concept}, ` : ''}${node.kind}] at ${number(node.position.x)},${number(node.position.z)}`]
+  const parts = [`${shapeHead(node)} [${node.concept ? `${node.concept}, ` : ''}${node.kind}] at ${number(node.position.x)},${number(node.position.z)}`]
+  // How the label reads, by the field and the value that an operation takes for it.
+  if (readsAsMarkdown(node)) parts.push(`label as ${node.labelAs}`)
   // A bar of a Sankey says so before its size, which its amount gives it.
   if (bar) parts.push(bar)
   // Only what differs from a freshly made shape of this sort is worth the words.

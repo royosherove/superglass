@@ -62,6 +62,7 @@ import { TraceDialog } from './ui/factory/traces/TraceDialog'
 import { ExtensionsDialog } from './ui/extend/ExtensionsDialog'
 import { ExplainDialog } from './ui/explain/ExplainDialog'
 import { ExplainViewer } from './ui/explain/Viewer'
+import { NoteDocDialog } from './ui/noteDoc/NoteDocDialog'
 import { ConnectToDialog } from './ui/connectTo/ConnectToDialog'
 import { TurnIntoDialog } from './ui/turnInto/TurnIntoDialog'
 import { ChatHistoryDialog } from './ui/agent/history/ChatHistoryDialog'
@@ -428,6 +429,7 @@ export default function App() {
         <TutorialsDialog />
         <ExtensionsDialog />
         <ExplainDialog />
+        <NoteDocDialog />
         <ConnectToDialog />
         <TurnIntoDialog />
         <PutInMenu />

@@ -1,4 +1,5 @@
 import { conceptById, KINDS, runsLike } from '../model/defaults'
+import { labelWords } from '../model/noteDocPlain'
 import { nameKey } from '../model/shapeFilter'
 import { kindName } from '../model/shapeWords'
 import type { ArchDocument, DiagramContent, ID, NodeItem } from '../model/types'
@@ -112,7 +113,7 @@ function itemsIn(content: Drawing, said: Said): Item[] {
   const twins = new Map<string, Item[]>()
   const items = said.order(content, Object.keys(content.nodes)).map((node) => {
     const made = `${node.concept ?? ''}|${node.kind}`
-    const name = node.label.replace(/\s+/g, ' ').trim()
+    const name = labelWords(node).replace(/\s+/g, ' ').trim()
     const explained = explainedOf(node, content)
     const item: Item = {
       id: node.id,

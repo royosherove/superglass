@@ -6,7 +6,8 @@ import { isEmbeddedImage } from './validate'
  * How an explanation is read from outside: a file, an operation, the clipboard, the dialog. Pure: the one
  * reader of what comes from outside (`readExplanation`) with its limits, the one rule of a link (`linkOf`)
  * and the one rule of a picture (`pictureOf`). What an explanation is in a document, which items show it and
- * how long it lives is `explanation.ts`.
+ * how long it lives is `explanation.ts`. The same reader reads the words of a note, by a note's bounds and in
+ * a note's sentences (`ReadAs`).
  *
  * Nothing here keeps what it was handed: every block and run is a fresh object of the known fields, in the
  * order a file writes them.
@@ -17,6 +18,13 @@ export const EXPLAIN_LIMITS = {
   blocks: 40,
   /** Characters of words in one explanation, every run of every block together. */
   text: 4_000,
+  /**
+   * Characters of one explanation as it is typed, marks and addresses counted: twenty-five times its words, so
+   * that the words are what cuts an explanation with long addresses: it takes forty-nine addresses of the
+   * longest kind to pass it. Past it, what is typed is cut before a mark is read: the dialog reads again
+   * after every key.
+   */
+  typed: 100_000,
   /** Runs in one paragraph, heading or list item. */
   runs: 80,
   /** Items in one list. */
@@ -31,6 +39,8 @@ export const EXPLAIN_LIMITS = {
   picture: 1_500_000,
   /** Characters that say what a picture shows. */
   alt: 200,
+  /** Characters of the name of a property this app does not know, as it is said. */
+  key: 60,
 } as const
 
 /* ------------------------------------------------------------------- words */
@@ -60,12 +70,16 @@ const spacedLines = cleanerOf({ blanks: BLANKS, tagBlock: true, lineFeedsStay: t
  */
 const wordsOf = (value: string, lines = false): string => (lines ? spacedLines(value) : spaced(value))
 
+const isFirstHalf = (unit: number): boolean => unit >= 0xd800 && unit <= 0xdbff
+
 /** Words cut to `max` characters. */
 function cutWords(words: string, max: number): string {
   const cut = cutTo(words, max)
-  // Never half of a pair at the end: it would be drawn as a broken character.
-  const last = cut.charCodeAt(cut.length - 1)
-  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut
+  // Never the first half of a pair at the end, however many stand there: it would be drawn as a broken
+  // character, and what was read once must be read again as itself.
+  let end = cut.length
+  while (end > 0 && isFirstHalf(cut.charCodeAt(end - 1))) end -= 1
+  return end === cut.length ? cut : cut.slice(0, end)
 }
 
 type Raw = Record<string, unknown>
@@ -86,11 +100,17 @@ export interface Link {
 export const TYPED_SCHEME = /^(https?:\/\/|mailto:)/i
 const MAILBOX = /^[^\s@?#,;]+@[^\s@?#,;]+$/
 
-/** A `mailto:` is its one mailbox alone: no query rides behind it (a hidden "bcc" or "body"), and a broken escape is no address. */
+/**
+ * A `mailto:` is its one mailbox alone: no query rides behind it (a hidden "bcc" or "body"), and a broken escape
+ * is no address. A mail program reads the escapes of an address before it reads the address, so the address
+ * with its escapes read is held to one mailbox too, with nothing unseen in it: an escaped comma, at sign,
+ * question mark, space or line break names no second mailbox and no header.
+ */
 function mailbox(url: URL): Link | null {
   const address = url.pathname
   if (!MAILBOX.test(address)) return null
-  decodeURIComponent(address)
+  const read = decodeURIComponent(address)
+  if (!MAILBOX.test(read) || read.search(UNSEEN) !== -1) return null
   return { href: `mailto:${address}`, host: address }
 }
 
@@ -159,8 +179,71 @@ export function pictureOf(value: unknown): string | null {
 
 /** The button of the dialog that adds a picture: said here, where the marks' reader can name it in a sentence of its own. */
 export const ADD_PICTURE = 'Add a picture'
+
+/* ------------------------------------------------------------ what is read */
+
+/** The bounds that differ by what is read. A link's address and a picture have one rule for all (`linkOf`, `pictureOf`). */
+interface ReadBounds {
+  /** Characters of words, every run of every block together. */
+  readonly text: number
+  /** Characters of what is typed, marks and addresses counted: what the reader of marks reads at the most. A bound of what one reading costs. */
+  readonly typed: number
+  readonly blocks: number
+  /** Items in one list. */
+  readonly items: number
+  /** Runs in one paragraph, heading or list item. */
+  readonly runs: number
+}
+
+/** What is read, as a sentence names it after its first word. */
+type Named = 'an explanation' | 'a note'
+
+/** What the one reader is asked to read: its bounds, and how the sentences about what was left out name it. */
+export interface ReadAs {
+  /** What is read, as a sentence begins with it. */
+  readonly noun: string
+  /** What is read, as a sentence ends with it: what carries a property this app does not know. */
+  readonly named: Named
+  /** Where it is shown, as a sentence names it. */
+  readonly shown: string
+  /** The button that adds a picture itself, where what shows it has one. */
+  readonly addPicture?: string
+  readonly bounds: ReadBounds
+}
+
+/** What is read as it stays while the app runs: nothing can change it or its bounds. */
+const asRead = (as: ReadAs): ReadAs => Object.freeze({ ...as, bounds: Object.freeze({ ...as.bounds }) })
+
+/** An explanation: what the reader reads for whoever does not say. */
+export const AS_EXPLANATION: ReadAs = asRead({
+  noun: 'An explanation',
+  named: 'an explanation',
+  shown: 'a card',
+  addPicture: ADD_PICTURE,
+  bounds: { text: EXPLAIN_LIMITS.text, typed: EXPLAIN_LIMITS.typed, blocks: EXPLAIN_LIMITS.blocks, items: EXPLAIN_LIMITS.items, runs: EXPLAIN_LIMITS.runs },
+})
+
+/**
+ * The words of a sticky note. As many characters as a label holds (`LIMITS.label` of validate.ts, which reads
+ * this file as it loads: the number is said here a second time and a test holds the two equal), and more of
+ * what is drawn than a card has room for. What is typed in a note is the label itself, marks and all: one
+ * number bounds both.
+ */
+export const AS_NOTE: ReadAs = asRead({ noun: 'A note', named: 'a note', shown: 'a note', bounds: { text: 10_000, typed: 10_000, blocks: 200, items: 100, runs: EXPLAIN_LIMITS.runs } })
+
+/** Said by the reader of words where what is read holds more characters of words than its bound. */
+export const tooLong = (as: ReadAs): string => `${as.noun} has ${as.bounds.text.toLocaleString('en-US')} characters at most: the rest was left out.`
+
+/**
+ * Said by the reader of marks where it cut what was typed before it read a mark, and the words did not say so
+ * themselves. Where one number bounds the words and what is typed, it is the sentence of the words.
+ */
+export const typedTooLong = (as: ReadAs): string =>
+  as.bounds.typed === as.bounds.text ? tooLong(as) : `${as.noun} is read up to ${as.bounds.typed.toLocaleString('en-US')} typed characters: the rest was left out.`
+
+const picturesAtMost = (as: ReadAs): string => `${as.noun} has ${EXPLAIN_LIMITS.pictures} pictures at most: the rest were left out.`
 /** What is said where an explanation is given more pictures than it may hold: by the reader, and by the dialog, which lays no line for a picture that would not be kept. */
-export const PICTURES_AT_MOST = `An explanation has ${EXPLAIN_LIMITS.pictures} pictures at most: the rest were left out.`
+export const PICTURES_AT_MOST = picturesAtMost(AS_EXPLANATION)
 
 /** The drawing's allowance for the pictures of its explanations, held in the order the explanations are read. */
 export interface PictureAllowance {
@@ -199,20 +282,26 @@ export function pictureAllowance(characters: number): PictureAllowance {
 /* -------------------------------------------------------------- the reader */
 
 /** What can carry a property this app does not know, in the words a warning ends with. */
-export type UnknownOn = 'an explanation' | 'a block of an explanation' | 'a run of an explanation'
+export type UnknownOn = Named | `a block of ${Named}` | `a run of ${Named}`
 
 export interface ReadExplanation {
   /** What can be shown: fresh blocks of known fields. Empty when nothing can: then there is no explanation. */
   blocks: ExplanationBlock[]
   /** One sentence for each thing that was left out or read another way than it was written. */
   notes: string[]
-  /** The properties this app does not know, which were left out: what carried one, and its name. Each pair once. */
+  /**
+   * The properties this app does not know, which were left out: what carried one, and its name as it is said
+   * (cleaned as words are, `EXPLAIN_LIMITS.key` characters at the most: a name is a stranger's text). Each pair once.
+   */
   unknown: Array<{ on: UnknownOn; key: string }>
 }
 
+/** The name of a property as it is said: what is not seen in it is a space, and it is cut as words are. */
+const keySaid = (key: string): string => cutWords(wordsOf(key.slice(0, 2 * EXPLAIN_LIMITS.key)).trim(), EXPLAIN_LIMITS.key)
+
 const RUN_FIELDS = ['text', 'strong', 'em', 'code', 'link']
 const MARKS = ['strong', 'em', 'code'] as const
-const notRead = (): ReadExplanation => ({ blocks: [], notes: ['An explanation is a list of blocks.'], unknown: [] })
+const notRead = (as: ReadAs): ReadExplanation => ({ blocks: [], notes: [`${as.noun} is a list of blocks.`], unknown: [] })
 
 /**
  * Reads an explanation as a file, an operation, the clipboard or the dialog hands it over: a list of blocks,
@@ -222,19 +311,22 @@ const notRead = (): ReadExplanation => ({ blocks: [], notes: ['An explanation is
  *
  * Where runs are expected, a bare string is one run and one run alone is a list of one, so the JSON an agent
  * writes first is read (`"items": ["one", "two"]`, `"runs": "words"`).
+ *
+ * `as` says what is read where it is no explanation: its bounds, and the noun of its sentences.
  */
-export function readExplanation(raw: unknown): ReadExplanation {
+export function readExplanation(raw: unknown, as: ReadAs = AS_EXPLANATION): ReadExplanation {
   try {
-    return read(raw)
+    return read(raw, as)
   } catch {
     // Only reachable with what never was JSON (a getter that throws, a revoked proxy).
-    return notRead()
+    return notRead(as)
   }
 }
 
-function read(raw: unknown): ReadExplanation {
+function read(raw: unknown, as: ReadAs): ReadExplanation {
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? own(raw, 'blocks') : undefined
-  if (!Array.isArray(list)) return notRead()
+  if (!Array.isArray(list)) return notRead(as)
+  const { bounds } = as
   const notes: string[] = []
   const unknown: ReadExplanation['unknown'] = []
   const note = (sentence: string): void => {
@@ -247,14 +339,15 @@ function read(raw: unknown): ReadExplanation {
     once.add(sentence)
   }
   const unknownFields = (entry: Raw, known: readonly string[], on: UnknownOn): void => {
-    for (const key of Object.keys(entry)) {
-      if (known.includes(key) || unknown.length >= EXPLAIN_LIMITS.notes || unknown.some((one) => one.on === on && one.key === key)) continue
-      unknown.push({ on, key })
+    for (const name of Object.keys(entry)) {
+      if (known.includes(name) || unknown.length >= EXPLAIN_LIMITS.notes) continue
+      const key = keySaid(name)
+      if (!unknown.some((one) => one.on === on && one.key === key)) unknown.push({ on, key })
     }
   }
-  let left: number = EXPLAIN_LIMITS.text
+  let left = bounds.text
   let picturesLeft: number = EXPLAIN_LIMITS.pictures
-  const TOO_LONG = `An explanation has ${EXPLAIN_LIMITS.text.toLocaleString('en-US')} characters at most: the rest was left out.`
+  const TOO_LONG = tooLong(as)
   const UNSEEN_READ = 'A line break or a mark that is not seen was read as a space.'
 
   const runOf = (entry: unknown, where: string, lines: boolean): ExplanationRun | null => {
@@ -272,7 +365,7 @@ function read(raw: unknown): ReadExplanation {
     left -= words.length
     const run: ExplanationRun = { text: words }
     if (!isRecord(entry)) return run
-    unknownFields(entry, RUN_FIELDS, 'a run of an explanation')
+    unknownFields(entry, RUN_FIELDS, `a run of ${as.named}`)
     for (const mark of MARKS) {
       const value = own(entry, mark)
       if (value === true) run[mark] = true
@@ -298,8 +391,8 @@ function read(raw: unknown): ReadExplanation {
       note(`${where} has no runs: its words are "runs", a list of { "text": "words" }. It was left out.`)
       return null
     }
-    if (entries.length > EXPLAIN_LIMITS.runs) note(`${where} has more than ${EXPLAIN_LIMITS.runs} runs: the rest was left out.`)
-    const runs = entries.slice(0, EXPLAIN_LIMITS.runs).flatMap((entry) => runOf(entry, where, lines) ?? [])
+    if (entries.length > bounds.runs) note(`${where} has more than ${bounds.runs} runs: the rest was left out.`)
+    const runs = entries.slice(0, bounds.runs).flatMap((entry) => runOf(entry, where, lines) ?? [])
     if (runs.length > 0) return runs
     // Past the bound of characters every block is empty: that was said once.
     if (left > 0) note(`${where} has no words: it was left out.`)
@@ -321,7 +414,7 @@ function read(raw: unknown): ReadExplanation {
    * picture that is not there, and keeps its place (the browser's copy of a large drawing is written so).
    */
   const pictureBlock = (entry: Raw, where: string): ExplanationBlock | null => {
-    unknownFields(entry, ['block', 'src', 'alt'], 'a block of an explanation')
+    unknownFields(entry, ['block', 'src', 'alt'], `a block of ${as.named}`)
     const written = own(entry, 'src')
     const src = written === undefined ? undefined : pictureOf(written)
     if (src === null) {
@@ -329,7 +422,7 @@ function read(raw: unknown): ReadExplanation {
       return null
     }
     if (picturesLeft === 0) {
-      noteOnce(PICTURES_AT_MOST)
+      noteOnce(picturesAtMost(as))
       return null
     }
     picturesLeft -= 1
@@ -344,20 +437,20 @@ function read(raw: unknown): ReadExplanation {
     }
     const kind = own(entry, 'block')
     if (kind === 'text' || kind === 'heading') {
-      unknownFields(entry, ['block', 'runs'], 'a block of an explanation')
+      unknownFields(entry, ['block', 'runs'], `a block of ${as.named}`)
       const runs = runsOf(own(entry, 'runs'), where, kind === 'text')
       return runs ? { block: kind, runs } : null
     }
     if (kind === 'list') {
-      unknownFields(entry, ['block', 'ordered', 'items'], 'a block of an explanation')
+      unknownFields(entry, ['block', 'ordered', 'items'], `a block of ${as.named}`)
       const written = own(entry, 'items')
       if (!Array.isArray(written)) {
         note(`${where} has no items: a list's words are "items", a list of lists of runs. It was left out.`)
         return null
       }
-      if (written.length > EXPLAIN_LIMITS.items) note(`${where} has more than ${EXPLAIN_LIMITS.items} items: the rest was left out.`)
+      if (written.length > bounds.items) note(`${where} has more than ${bounds.items} items: the rest was left out.`)
       const items = written
-        .slice(0, EXPLAIN_LIMITS.items)
+        .slice(0, bounds.items)
         .flatMap((item, n) => {
           const runs = runsOf(item, `${where}, item ${n + 1}`)
           return runs ? [runs] : []
@@ -369,9 +462,9 @@ function read(raw: unknown): ReadExplanation {
     return null
   }
 
-  if (isRecord(raw)) unknownFields(raw, ['id', 'blocks'], 'an explanation')
-  if (list.length > EXPLAIN_LIMITS.blocks) note(`An explanation has ${EXPLAIN_LIMITS.blocks} blocks at most: the rest was left out.`)
-  const blocks = list.slice(0, EXPLAIN_LIMITS.blocks).flatMap((entry, i) => blockOf(entry, `Block ${i + 1}`) ?? [])
+  if (isRecord(raw)) unknownFields(raw, ['id', 'blocks'], as.named)
+  if (list.length > bounds.blocks) note(`${as.noun} has ${bounds.blocks} blocks at most: the rest was left out.`)
+  const blocks = list.slice(0, bounds.blocks).flatMap((entry, i) => blockOf(entry, `Block ${i + 1}`) ?? [])
   return { blocks, notes, unknown }
 }
 

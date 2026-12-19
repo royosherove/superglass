@@ -39,6 +39,8 @@ export interface SelectionSummary {
   hasDiagram?: boolean
   /** True when exactly one shape is selected and a double click on it gives its file back: a file shape that holds no diagram inside. */
   givesFile?: boolean
+  /** True when exactly one shape is selected and it is a sticky note: a double click on it opens it as Markdown (ui/noteDoc). */
+  stickyNote?: boolean
   /** What of a group the selection holds: a whole group, one shape of a group, or neither (null or absent). */
   group?: GroupHeld
 }
@@ -488,6 +490,8 @@ function selectionHint(ctx: HintContext, keys: KeyNames): string {
       return 'Drag to move it on its layer. Hold Shift and drag up or down to move it to another layer. Drag the upright arrow to lift it. Press Enter for its options.'
     }
     const rename = ctx.commandKeys?.rename
+    // A sticky note opens as Markdown at a double click, and the rename's chord types in it. The side dot is not said: with that chord written out the line has no room for it.
+    if (ctx.selection.stickyNote) return `Drag to move it. Double-click to edit it as Markdown${rename ? `, ${rename} to type in it` : ''}, Enter for its options.`
     // A text and a note are their words: a double click types into them, where it opens every other shape's options.
     if (onlyKind !== undefined && wordsAreAll({ kind: onlyKind })) {
       return `Drag to move it. Double-click${rename ? ` or press ${rename}` : ''} to type in it, Enter for its options. Drag a side dot to connect it.`

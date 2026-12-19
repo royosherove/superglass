@@ -63,6 +63,7 @@ addShape image: refused
 addShape in: refused
 addShape kind: refused
 addShape label: kept
+addShape labelAs: refused
 addShape layer: refused
 addShape lift: refused
 addShape locked: refused
@@ -823,6 +824,7 @@ updateShape flow: refused
 updateShape in: refused
 updateShape kind: refused
 updateShape label: kept
+updateShape labelAs: refused
 updateShape layer: refused
 updateShape lift: refused
 updateShape locked: refused

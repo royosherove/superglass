@@ -815,3 +815,36 @@ describe('buildGlb', () => {
     expect(json.nodes.some((node) => node.name === 'Nothing yet')).toBe(true)
   })
 })
+
+describe('a sticky note in the model', () => {
+  const typed = '# Plan\n\nBuy **fresh** milk at [the shop](https://shop.example/milk)\n\n- call *Ada*'
+  const words = 'Plan\nBuy fresh milk at the shop\n- call Ada'
+
+  /** What is painted for one sticky note with these words, and the names of the objects made for it. */
+  function modelOf(labelAs?: 'markdown'): { painted: string[]; names: string[] } {
+    const doc = createDocument('A note')
+    doc.nodes.note = createNode({ id: 'note', layerId: doc.layers[0].id, kind: 'note', label: typed })
+    if (labelAs) doc.nodes.note.labelAs = labelAs
+    const painted: string[] = []
+    const paint: LabelPainter = (spec: LabelSpec) => {
+      painted.push(spec.text)
+      return { image: {} as HTMLCanvasElement, width: spec.fontSize * 4, height: spec.fontSize, padX: 0, padY: 0, textHeight: spec.fontSize }
+    }
+    const { root, dispose } = buildModel(doc, {}, paint)
+    const names: string[] = []
+    root.traverse((object) => void names.push(object.name))
+    dispose()
+    return { painted, names }
+  }
+
+  it('that is a small document is painted and named by its words, without its marks and without the address of a link', () => {
+    const { painted, names } = modelOf('markdown')
+    expect(painted).toContain(words)
+    expect(names).toEqual(expect.arrayContaining(['Plan Buy fresh milk at the shop - call Ada', 'Plan Buy fresh milk at the shop - call Ada label']))
+    expect([...painted, ...names].filter((said) => /\*\*|# Plan|shop\.example/.test(said))).toEqual([])
+  })
+
+  it('that is a plain note is painted to the letter, stars and all', () => {
+    expect(modelOf().painted).toContain(typed)
+  })
+})

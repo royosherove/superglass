@@ -680,6 +680,13 @@ describe('the rule of the keys on the status line: Enter or a double click for t
     expect(contextHint(ctx({ selection }))).toBe('Drag to move it. Double-click to type in it, Enter for its options. Drag a side dot to connect it.')
   })
 
+  it('says of a sticky note that a double click edits it as Markdown and that the chord of the rename types in it, within 120 letters', () => {
+    const selection = { nodes: 1, edges: 0, onlyKind: 'note' as const, stickyNote: true }
+    expect(contextHint(ctx({ selection, commandKeys: { rename: '⇧⏎' } }))).toBe('Drag to move it. Double-click to edit it as Markdown, ⇧⏎ to type in it, Enter for its options.')
+    expect(contextHint(ctx({ selection }))).toBe('Drag to move it. Double-click to edit it as Markdown, Enter for its options.')
+    expect(contextHint(ctx({ selection, commandKeys: { rename: 'Shift+Enter' } })).length).toBeLessThanOrEqual(120)
+  })
+
   it('says of a file shape that a double click gives its file back: its options are on Enter', () => {
     const selection = { nodes: 1, edges: 0, onlyKind: 'image' as const, givesFile: true }
     expect(contextHint(ctx({ selection, commandKeys: { rename: '⇧⏎' } }))).toBe(

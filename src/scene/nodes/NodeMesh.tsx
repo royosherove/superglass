@@ -16,6 +16,7 @@ import { hoverColor, inkFor, isDark, labelOnBackground, resolveTextColor, select
 import { nodeLabelPlacement } from '../../model/defaults'
 import { nodeRotationY, nodeStandingHeight } from '../../model/geometry'
 import { isLayerLocked, layerElevation } from '../../model/layers'
+import { readsAsMarkdown } from '../../model/noteDoc'
 import type { ArchDocument, Color, ID, NodeItem } from '../../model/types'
 import { nodePulse, nodeWorking } from '../../sim/pulse'
 import { bodyParts, namesModel } from '../../solid/body'
@@ -383,6 +384,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             standing={standing}
             in3d={in3d}
             billboard={billboardLabels}
+            asDocument={readsAsMarkdown(node)}
             opacity={dim}
             face={face && standingFaceSpot(node, face)}
             nodeId={leaving ? undefined : id}

@@ -7,7 +7,7 @@ import { EXPLAIN_LIMITS, PICTURES_AT_MOST } from '../../model/explanationRead'
 import { newId } from '../../model/ids'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { Button, Dialog, isImeKey, Switch, TextArea, Toolbar } from '../kit'
+import { Button, Dialog, isImeKey, Switch, TextArea, Toolbar, useModEnter } from '../kit'
 import { audienceSizes } from '../whatIs/sizes'
 // The look wears the card's own face.
 import '../whatIs/whatIs.css'
@@ -207,24 +207,8 @@ export default function ExplainBody({ typedAhead }: { typedAhead: string }) {
     } else if (changed) setAsking(true)
     else close()
   }
-  const latest = useRef({ done })
-  useEffect(() => {
-    latest.current = { done }
-  })
-
-  // Mod+Enter writes from anywhere in the dialog, before the control it was pressed on hears it.
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || isImeKey(e) || e.repeat) return
-      const surface = root.current?.closest('[role="dialog"]')
-      if (!surface || !(e.target instanceof Node) || !surface.contains(e.target)) return
-      e.preventDefault()
-      e.stopPropagation()
-      latest.current.done()
-    }
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => document.removeEventListener('keydown', onKeyDown, true)
-  }, [])
+  // Mod+Enter writes, as Done does.
+  useModEnter(root, done)
 
   // The press that first finds another's write leaves the keyboard on the first of the two choices. Where it was
   // changed again the keyboard stays on the choice the person pressed, so that their next Return never takes the

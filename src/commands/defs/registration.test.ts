@@ -738,6 +738,7 @@ const KEYS: Record<string, string[]> = {
   'explain.applySimilar.shape': [],
   'explain.applySimilar.text': [],
   'explain.applySimilar.colour': [],
+  'note.edit': [],
   'phase.start': [],
   'phase.next': [],
   'phase.back': [],

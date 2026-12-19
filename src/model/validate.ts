@@ -80,6 +80,7 @@ import { framesNamed, isAmount, isBandBow, isSankeyUnit, isSankeyWord, readSanke
 import type { SankeyRepair } from './sankey'
 import { emptyName, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, LOOK_LETS_IN, lookWritten, readDiffers, unknownInPlace } from './shapeDiffers'
 import type { DifferFields } from './shapeDiffers'
+import { isStickyNote, readsAsMarkdown } from './noteDoc'
 import { isState, STATE_MAX_LENGTH, stateOf } from './shapeState'
 import { ACCOUNT_ID_MAX_LENGTH, accountIdOf, isAccountId } from './accountId'
 import { isCopiedShapeId } from '../packs/id'
@@ -1601,6 +1602,12 @@ function buildNode(
   if (dash !== undefined && dash !== 'solid') node.style.dash = dash
   if (style) readDrawn(report, style, node.style, SHAPE_DRAWN)
   if (conceptId !== undefined) node.concept = conceptId
+  // How the label reads is the word of a sticky note alone (./noteDoc.ts), and it has one value.
+  const labelAs = r.optional('labelAs', choice(['markdown'] as const))
+  if (labelAs !== undefined) {
+    if (isStickyNote(node)) node.labelAs = labelAs
+    else r.warn('"labelAs" is the word of a sticky note, which this shape is not; ignored.')
+  }
   const sim = buildNodeSim(r)
   if (sim) node.sim = sim
   const run = r.optionalChild('factory', 'the run properties of a shape')
@@ -4789,7 +4796,7 @@ const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 
 const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly', ...SHEET_BOX_NAMES])
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start'])
 const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoom'])
-const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
+const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
 const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn'])
@@ -4932,6 +4939,8 @@ function eachValue<T>(record: Record<ID, T>, order: (item: T) => T): Record<ID, 
 function orderedNode(node: NodeItem): NodeItem {
   const out = ordered(node, NODE_KEYS)
   if (typeof out !== 'object' || out === null) return out
+  // Only a sticky note says how its label reads: a note that became another shape, as a change of shape can leave one, writes no word.
+  if (!readsAsMarkdown(out)) delete out.labelAs
   out.position = ordered(out.position, VEC2_KEYS)
   out.size = ordered(out.size, SIZE_KEYS)
   out.style = orderedKeeping(out.style, NODE_STYLE_KEYS)

@@ -1279,3 +1279,57 @@ describe('a zone that says a dash', () => {
     expect([box.stroke === null, box.dash]).toEqual([false, undefined])
   })
 })
+
+describe('a sticky note', () => {
+  const typed = '# Plan\n\nBuy **fresh** milk at [the shop](https://shop.example/milk)\n\n- call *Ada*\n- `ship` it'
+  const words = 'Plan\nBuy fresh milk at the shop\n- call Ada\n- ship it'
+
+  /** A drawing of one sticky note with these words, wide enough for its longest line: a small document, or a plain note. */
+  function noteDrawing(label: string, labelAs?: 'markdown'): ArchDocument {
+    const doc = createDocument('A note')
+    doc.nodes.note = createNode({ id: 'note', layerId: doc.layers[0].id, kind: 'note', label, size: { width: 900, depth: 600 } })
+    if (labelAs) doc.nodes.note.labelAs = labelAs
+    return doc
+  }
+
+  const noteOf = (doc: ArchDocument) => buildFlatDiagram(doc).layers[0].shapes.find((shape) => shape.id === 'note')!
+
+  it('that is a small document is written by its words: a line a block, a list with its dashes, no mark and no address of a link', () => {
+    const doc = noteDrawing(typed, 'markdown')
+    const note = noteOf(doc)
+    expect([note.label?.text, note.name]).toEqual([words, 'Plan Buy fresh milk at the shop - call Ada - ship it'])
+    const { svg } = renderSvg(doc)
+    expect(['**', '# Plan', '`', 'shop.example', 'https'].filter((mark) => svg.includes(mark))).toEqual([])
+    expect(svg).toContain('- call Ada')
+  })
+
+  it('that is a small document gives its words to the name of a connector that leads from it', () => {
+    const doc = noteDrawing(typed, 'markdown')
+    doc.nodes.box = createNode({ id: 'box', layerId: doc.layers[0].id, kind: 'box', label: 'Shelf', x: 1400 })
+    doc.edges.e = createEdge({ id: 'e', source: 'note', target: 'box' })
+    expect(buildFlatDiagram(doc).layers[0].connectors[0].name).toBe('Plan Buy fresh milk at the shop - call Ada - ship it to Shelf')
+  })
+
+  it('that is a plain note is written to the letter, stars, hashes and the address and all', () => {
+    const doc = noteDrawing(typed)
+    expect(noteOf(doc).label?.text).toBe(typed)
+    expect(renderSvg(doc).svg).toContain('**fresh**')
+  })
+
+  it('that is a small document and set in the monospace font is written by its words in that font', () => {
+    const doc = noteDrawing('Buy **fresh** milk', 'markdown')
+    doc.nodes.note.style.font = 'mono'
+    expect([noteOf(doc).label?.text, noteOf(doc).label?.font]).toEqual(['Buy fresh milk', 'mono'])
+  })
+
+  it('that is a small document of words that would be markup is written as text: escaped, and without what no file can carry', () => {
+    const [lt, gt, amp, quote, bell] = [60, 62, 38, 34, 7].map((code) => String.fromCodePoint(code))
+    const [turnsLeft, markLeft] = [0x202e, 0x200f].map((code) => String.fromCodePoint(code))
+    const doc = noteDrawing(`${lt}b onload=${quote}x${quote}${gt} ${amp} **co${bell}unted** ${turnsLeft}ti${markLeft}`, 'markdown')
+    const { svg } = renderSvg(doc)
+    expect(svg).toContain(`&lt;b onload=${quote}x${quote}&gt; &amp; co unted`)
+    // The reader of marks leaves out what turns the direction of writing, and reads a control character as a space.
+    expect([`${lt}b `, bell, '**', turnsLeft, markLeft].filter((raw) => svg.includes(raw))).toEqual([])
+    expect(noteOf(doc).label?.text).toBe(`${lt}b onload=${quote}x${quote}${gt} ${amp} co unted ti`)
+  })
+})

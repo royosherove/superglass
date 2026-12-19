@@ -12,6 +12,7 @@ import { explanationOf } from '../../model/explanation'
 import { factoryOf, hasLoad, isTour } from '../../model/factory'
 import { offersFor } from '../../model/goesWith'
 import { blocksOf, group, isOneGroup, matesOf } from '../../model/group'
+import { isStickyNote } from '../../model/noteDoc'
 import { phasesOf } from '../../model/phases'
 import { isNodeEditable, layerById } from '../../model/layers'
 import { roomThatShows } from '../../model/layerRoom'
@@ -165,6 +166,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^\d+ tabs are open, the most there can be: close one first$/, () => isFull(useDocTabs.getState().strip)],
   [/^A practice drawing has no tabs$/, () => inPractice()],
   // An explanation's rows (src/ui/explain/commands.ts): taking one off, and using one shape's for the shapes like it.
+  // A sticky note as Markdown (src/ui/noteDoc/noteDocCommands.ts): one sticky note and nothing else.
+  [/^Select one sticky note first$/, () => !(shapes().length === 1 && connectors().length === 0 && isStickyNote(shapes()[0]))],
   [/^Nothing selected shows an explanation$/, () => [...shapes(), ...connectors()].every((item) => item.explainedBy === undefined)],
   [/^Select one shape that shows an explanation$/, () => !(shapes().length === 1 && connectors().length === 0 && shapes()[0].explainedBy !== undefined)],
   [/^No other shape (of the same (type|shape|colour)|with the same text) is left$/, () => shapes().length === 1 && shapes()[0].explainedBy !== undefined],

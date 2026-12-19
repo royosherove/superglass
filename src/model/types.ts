@@ -150,6 +150,11 @@ export interface NodeItem {
   groupId?: ID
   kind: ShapeKind
   label: string
+  /**
+   * How the label reads. 'markdown': the label of a sticky note is a small document, as typed (`readsAsMarkdown` of
+   * model/noteDoc.ts answers for it). Absent: plain words.
+   */
+  labelAs?: 'markdown'
   /** Centre of the footprint on the layer plane. */
   position: Vec2
   /** Extra elevation of the node's base above its layer plane (usually 0). */

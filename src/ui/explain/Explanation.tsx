@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { neighbours, wordsOfRuns } from '../../model/explanation'
 import { linkOf, linkWords, readExplanation } from '../../model/explanationRead'
+import type { ReadAs } from '../../model/explanationRead'
 import { measureOf } from '../../model/pictureMeasure'
 import type { ExplanationBlock, ExplanationRun } from '../../model/types'
 import { Tooltip } from '../kit'
@@ -28,10 +29,12 @@ export interface ExplanationProps {
    * that shows it large. False (the card): a link is its words, a picture the picture alone.
    */
   live: boolean
+  /** What is drawn where it is no explanation (a note): the bounds by which the blocks are read again. */
+  as?: ReadAs
 }
 
-export function Explanation({ blocks, live }: ExplanationProps) {
-  const read = useMemo(() => readExplanation(blocks).blocks, [blocks])
+export function Explanation({ blocks, live, as }: ExplanationProps) {
+  const read = useMemo(() => readExplanation(blocks, as).blocks, [blocks, as])
   // A press on one picture hands the viewer all of them, so that the arrows go on to the next.
   const pictures = useMemo(() => largeOf(read), [read])
   return (

@@ -182,7 +182,7 @@ describe('what the server tells a model', () => {
     const add = await toolNamed('add_shapes')
     const { items: shape } = add.inputSchema.properties.shapes as { items: { properties: Record<string, { enum?: string[] }> } }
     expect(shape.properties.kind.enum).toEqual(catalogue().kinds.map((kind) => kind.kind))
-    expect(Object.keys(shape.properties)).toEqual(['concept', 'kind', 'label', 'explanation', 'layer', 'position', 'in', 'parts', 'size', 'style', 'factory', 'mark', 'state', 'accountId', 'id'])
+    expect(Object.keys(shape.properties)).toEqual(['concept', 'kind', 'label', 'labelAs', 'explanation', 'layer', 'position', 'in', 'parts', 'size', 'style', 'factory', 'mark', 'state', 'accountId', 'id'])
   })
 })
 
@@ -275,6 +275,22 @@ describe('drawing a diagram', () => {
     expect(twice.text).toContain('ops[0] (addLoop): a loop goes from one shape out to another and back. To connect "Orders" (n3) to itself, use "connect" with "from" and "to" the same.')
     expect((await call('apply_ops', { id, ops: [{ op: 'addLoop', home: 'Orders DB', end: 'Orders' }] })).text).toContain('ops[0] (addLoop): there is already a loop from "Orders DB" (n4) to "Orders" (n3) (h1).')
     expect((await call('apply_ops', { id, ops: [{ op: 'removeLoop', loop: { home: 'Orders DB', end: 'Orders' } }] })).text).toContain('1. Removed the loop from "Orders DB" to "Orders" (h1)')
+  })
+
+  it('add_shapes makes a sticky note a document, get_diagram says its label back with the line breaks, and apply_ops makes it plain again', async () => {
+    const id = 'checkout-flow'
+    const label = '# Plan\n\n- first\n- second'
+    const added = await call('add_shapes', { id, shapes: [{ kind: 'note', id: 'n_plan', label, labelAs: 'markdown', layer: 'Services' }] })
+    expect(added.isError).toBeFalsy()
+    const line = (await call('get_diagram', { id })).text.split('\n').find((row) => row.trim().startsWith('n_plan '))!
+    expect(line.trim().startsWith(`n_plan ${JSON.stringify(label)} [note] at `)).toBe(true)
+    expect(line).toContain(', label as markdown')
+    const refused = await call('apply_ops', { id, ops: [{ op: 'updateShape', shape: 'Orders', labelAs: 'markdown' }] })
+    expect(refused.isError).toBe(true)
+    expect(refused.text).toContain('ops[0] (updateShape): "labelAs" is the word of a sticky note ("kind": "note" and no concept), which "Orders" (n3) is not: leave "labelAs" out, or name sticky notes alone.')
+    expect((await call('apply_ops', { id, ops: [{ op: 'updateShape', shape: 'n_plan', labelAs: null }] })).isError).toBeFalsy()
+    expect((await call('get_diagram', { id })).text).toMatch(/\n +n_plan "# Plan - first - second" \[note\] at /)
+    expect((await call('apply_ops', { id, ops: [{ op: 'removeShape', shapes: ['n_plan'] }] })).isError).toBeFalsy()
   })
 
   it('apply_ops makes a loop of five shapes and get_diagram reads its line back; a list that cannot stand is an error that changes nothing', async () => {

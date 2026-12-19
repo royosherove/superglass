@@ -25,6 +25,7 @@ import { openDiagramName } from '../model/diagrams'
 import { nodeRotationY } from '../model/geometry'
 import { layerElevation, visibleEdges } from '../model/layers'
 import { nodeStandingHeight } from '../model/nodeStanding'
+import { labelWords } from '../model/noteDocPlain'
 import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument, EdgeItem, ID, Layer, NodeItem } from '../model/types'
 import { CELL_PIXELS, paintMark, PLATE_SHARE } from '../scene/cornerMarks/markPaint'
@@ -809,14 +810,15 @@ function buildLabel(
   artwork: { art: Artwork; parts: ArtworkParts } | null,
   signSide: number,
 ): THREE.Object3D[] {
-  if (!kit.paint || node.label.trim() === '') return []
+  const words = labelWords(node)
+  if (!kit.paint || words.trim() === '') return []
   const { kind, size, style } = node
   const { width, depth, height } = size
   const { fontSize, bold, italic } = style
   const face = artwork?.art.label === 'face' ? artFaceSpot(artwork.parts.relief, size, fontSize) : null
   // A name on the face of a picture is read against the picture's body, not against the diagram's background.
   const color = face && style.textColor === 'auto' ? inkFor(style.fill) : resolveTextColor(node, kit.background)
-  const text = { text: node.label, bold, italic, color }
+  const text = { text: words, bold, italic, color }
   const labelName = `${name} label`
   const placement = kind === 'text' || face ? 'face' : KINDS[kind].labelPlacement
 
@@ -864,7 +866,7 @@ function buildLabel(
   const box = face ?? faceLabelBox(kind, size, fontSize)
   const paint = (scale: number) =>
     labelMesh(kit, { ...text, fontSize: fontSize * scale, maxWidth: box.maxWidth, align: 'center' }, labelName)
-  let scale = fitScale(node.label, fontSize, box.maxWidth, box.maxHeight, fontVariant(bold, italic))
+  let scale = fitScale(words, fontSize, box.maxWidth, box.maxHeight, fontVariant(bold, italic))
   let label = paint(scale)
   // The estimate does not know the real letter widths; when the painted text still comes out too tall, step down once more.
   if (label && Number.isFinite(box.maxHeight) && label.textHeight > box.maxHeight + 0.5 && scale > MIN_FIT + 1e-3) {
@@ -971,7 +973,7 @@ function buildMarks(kit: Kit): THREE.Group | null {
 }
 
 function buildNode(kit: Kit, node: NodeItem): THREE.Group {
-  const name = plainName(node.label, KINDS[node.kind].name)
+  const name = plainName(labelWords(node), KINDS[node.kind].name)
   const group = new THREE.Group()
   group.name = name
   at(group, node.position.x, liftOf(kit, node), node.position.z)

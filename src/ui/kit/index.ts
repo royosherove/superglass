@@ -71,6 +71,8 @@ export type { ToolbarGroupProps, ToolbarProps } from './Toolbar'
 
 /** For a key handler of your own on a kit field: true for a key that belongs to an input method composing a word. */
 export { isImeKey } from './chord'
+/** For a dialog whose main button says Mod+Enter: the chord runs it from any control of the dialog. */
+export { useModEnter } from './useModEnter'
 /** For a control of your own whose key stands in its tooltip and not beside its word: the chord as `aria-keyshortcuts` says it. */
 export { ariaKeyShortcut } from './chord'
 

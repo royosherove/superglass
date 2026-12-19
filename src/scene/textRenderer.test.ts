@@ -21,4 +21,11 @@ describe('text handed to the text renderer', () => {
     expect(files).not.toEqual([])
     expect(files.filter((file) => !/\bneedsSystemFont\(/.test(readFileSync(path.resolve(ROOT, file), 'utf8')))).toEqual([])
   })
+
+  it('is never handed over by a file of a note that is a document: every block goes through the text of a label, which asks first', () => {
+    const files = sourcesOf('src/scene/noteDoc')
+    expect(files).not.toEqual([])
+    expect(files.filter((file) => handsTextOver(file) || importsOf(file).some((line) => line.from === 'troika-three-text'))).toEqual([])
+    expect(importsOf('src/scene/noteDoc/NoteDocPage.tsx').some((line) => line.from === '../nodes/NodeLabel' && /\bLabelText\b/.test(line.takes))).toBe(true)
+  })
 })

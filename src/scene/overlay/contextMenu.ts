@@ -25,6 +25,7 @@ import { useDoc } from '../../store/docStore'
 import { stands } from '../../store/stands'
 import { useUI } from '../../store/uiStore'
 import { explainRows } from '../../ui/explain/menuRows'
+import { NOTE_EDIT } from '../../ui/noteDoc/noteDocCommands'
 import { GROUP, UNGROUP } from '../../ui/groups/commands'
 import { insideRows } from '../../ui/inside/insideMenu'
 import { moveToLayer } from '../../ui/inspector/edits'
@@ -278,7 +279,8 @@ function shapeMenu(at: Point): MenuItem[] {
   const sankey = sankeyRows(at)
   const turnInto = present([ofRegistry(TURN_INTO, at)])
   const explainAndPlay = grouped([
-    explainRows(at),
+    // A sticky note's own row, in its command's words and on a sticky note alone: the note as Markdown (ui/noteDoc).
+    [...present([ofRegistry(NOTE_EDIT, at)]).filter((row) => !row.disabled), ...explainRows(at)],
     inFactory() ? runItems(at) : [],
     // Where a run starts and ends, as a person says it (ui/startEnd): the two commands' rows, in the commands' words.
     startEndRows(at),

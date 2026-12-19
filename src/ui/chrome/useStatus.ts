@@ -8,6 +8,7 @@ import type { RunState } from '../../factory'
 import { canEnter, isInsideSubDiagram, openDiagramName } from '../../model/diagrams'
 import { homeLoopsOf } from '../../model/homeLoop'
 import { roomThatShows } from '../../model/layerRoom'
+import { isStickyNote } from '../../model/noteDoc'
 import type { ArchDocument, ID } from '../../model/types'
 import { frameCorner, handleFamily, useHandleState } from '../../scene/handles/handleStore'
 import { homeLoopShapedByHand } from '../../geometry/homeLoopShape'
@@ -248,6 +249,10 @@ function useHintContext(): HintContext {
     const node = only === null ? undefined : s.doc.nodes[only]
     return node !== undefined && isFileShape(s.doc, node) && !node.explodesTo
   })
+  const stickyNote = useDoc((s) => {
+    const node = only === null ? undefined : s.doc.nodes[only]
+    return node !== undefined && isStickyNote(node)
+  })
   // Adding to the selection from the keyboard is a mode the commands module keeps; it says when it changes.
   const adding = useSyncExternalStore(onHoldChanged, isHoldingSelection)
   const joinsAfter = useJoinedName()
@@ -264,7 +269,7 @@ function useHintContext(): HintContext {
     // Asked at each render: the interaction module marks the spec as the store takes it, before this runs.
     staysArmed: staysArmed(placing),
     joinsAfter,
-    selection: { nodes, edges, onlyKind, locked, hasDiagram, givesFile, group },
+    selection: { nodes, edges, onlyKind, locked, hasDiagram, givesFile, stickyNote, group },
     empty: total === 0,
     inside,
     showing: shown === null ? null : { shown, total: there ?? total },

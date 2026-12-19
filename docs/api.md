@@ -821,7 +821,10 @@ than two different layers, a layer that is not there, or an `into` that is not o
 
 ### addShape
 
-Any of: `kind`, `concept` (id or name from the catalogue), `label`, `layer` (default: the ground layer),
+Any of: `kind`, `concept` (id or name from the catalogue), `label`, `labelAs` (`"markdown"`, on a sticky note
+alone, which is `kind` `"note"` with no concept: the label is then a small document, read as Markdown with
+headings, lists, strong words, code and links, and it keeps its line breaks; a link is shown and never opened;
+any other shape refuses it), `layer` (default: the ground layer),
 `position` (`{ "x", "z" }`, or `"auto"`, the default: the next free spot), `size` (`width`, `depth`,
 `height`), `style` (`fill`, `stroke`, `strokeWidth`, `textColor`, `fontSize`, `bold`, `italic`, `opacity`;
 `markColor`, the colour of the mark drawn on the shape, which is the sign of an icon tile or a picture's own
@@ -951,7 +954,9 @@ Leave the placing to `"auto"` and finish the batch with `layout`: that is the ea
 
 ### updateShape
 
-`shape` (or `shapes`: a list, or `"all"`), then any of `label`, `artSvg`, `kind`, `concept`, `position` (`x` and /
+`shape` (or `shapes`: a list, or `"all"`), then any of `label`, `labelAs` (as in [`addShape`](#addshape), on sticky
+notes alone; `null` makes the note plain again, and is nothing to any other shape; `label` alone never changes
+it, so a note that reads as Markdown stays one), `artSvg`, `kind`, `concept`, `position` (`x` and /
 or `z`), `size`, `style`, `lift`, `rotation`, `flow`, `mark` (as in [`addShape`](#addshape): the parts given are set and the
 rest of the mark stays; `null` for `glyph` or `form` takes that part off again, `null` for `mark` takes the mark
 away; a shape with no mark needs `color`), `locked`, `state` (as in [`addShape`](#addshape); `null` takes it
@@ -3071,7 +3076,8 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
 - Layers from the top of the stack down. After the name and id: `top`, `ground`, `hidden`, `locked` where they
   apply, then the number of shapes (or `empty`), then `colour #rrggbb` where the layer's colour is not the one
   that a new layer gets at its place in the stack.
-- A shape line: `id "label" [concept, kind] at x,z`, then only what differs from a fresh shape of its sort:
+- A shape line: `id "label" [concept, kind] at x,z`, then `label as markdown` for a sticky note that reads as
+  Markdown, then only what differs from a fresh shape of its sort:
   `size WxDxH`, `fill #rrggbb`, `outline colour`, `outline width`, `text colour`, `text size`, `bold` or
   `not bold`, `italic` and `opacity` where one was set, `dashed` or `dotted` for an outline in dashes or in dots, `lift`, `rotated`, `locked`, `state "<word>"` for a shape that has a state, `account id "<id>"` for a shape that keeps an account id, `in group <group id>` (a
   shape that is in a group says so on its line: `in group u1`), `explodes into <sub-diagram id>`,
@@ -3173,7 +3179,9 @@ as JSON writes a text: a quotation mark or a backslash of the name has a backsla
 not seen (a mark of direction, a blank of no width) is written as a backslash, `u` and four digits. Read what
 stands in the quotation marks as JSON and it is the name to the letter, with one exception: a line break, a tab or
 any other blank (a no-break blank, a wide blank, U+FEFF), or a run of them, is said as one plain blank, and blanks
-at a name's ends are not said. The two joiners and an emoji's two selectors stand as they are. The descriptions of
+at a name's ends are not said. Only the label of a sticky note that reads as Markdown (`label as markdown` on its
+line) keeps them: a line break stands as `\n` and a tab as `\t`, so read as JSON it is the label to the letter,
+ready to change and send back as `label`. The two joiners and an emoji's two selectors stand as they are. The descriptions of
 a factory and of a scenario say a name in quotation marks the same way. Where a sentence of theirs or of a run's
 text says a name, or a caller's own words, with no quotation marks around them (where work starts and ends, what
 is left to fix, what a scenario is about, its changes and what it expects, a step's title and its caption, the

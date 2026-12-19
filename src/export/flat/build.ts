@@ -19,6 +19,7 @@ import { KINDS, nodeLabelPlacement } from '../../model/defaults'
 import type { LabelPlacement } from '../../model/defaults'
 import { subDiagramsOf } from '../../model/diagrams'
 import { halfShownEdges } from '../../model/halfShown'
+import { labelWords } from '../../model/noteDocPlain'
 import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../../model/textSize'
 import { unrotateLocal } from '../../model/geometry'
 import type { ArchDocument, Color, EdgeItem, ID, Layer, NodeItem, ShapeKind, SubDiagram } from '../../model/types'
@@ -158,6 +159,9 @@ function displayName(label: string, fallback: string): string {
   return name.length > 60 ? `${name.slice(0, 59)}…` : name
 }
 
+/** The short name of a shape: the words of its label, else the name of its outline. */
+const shapeName = (node: NodeItem): string => displayName(labelWords(node), KINDS[node.kind].name)
+
 function labelBlock(label: FlatLabel): Box {
   const left = label.align === 'middle' ? label.x - label.width / 2 : label.x
   const top = label.valign === 'middle' ? label.y - label.height / 2 : label.y
@@ -210,8 +214,9 @@ function fromTheLeft(box: LabelBox, width: number): Pick<FlatLabel, 'x' | 'align
 
 /** The words a shape shows as its name: its own words in the monospace font (`mono`), else its label. */
 function nameOf(node: NodeItem): { mono: string | null; text: string } {
-  const mono = monoWords(node)
-  return { mono, text: mono ?? cleanLabel(node.label) }
+  const words = labelWords(node)
+  const mono = monoWords(words === node.label ? node : { ...node, label: words })
+  return { mono, text: mono ?? cleanLabel(words) }
 }
 
 /** How high a line of these words stands for each unit of their size. */
@@ -401,7 +406,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   return {
     id: node.id,
     kind: node.kind,
-    name: displayName(node.label, KINDS[node.kind].name),
+    name: shapeName(node),
     layerId: node.layerId,
     cx: node.position.x,
     cy: node.position.z,
@@ -515,7 +520,7 @@ function lineLabel(text: string, anchor: Pt, color: Color, plate: Color, fontSiz
 function connectorLook(edge: EdgeItem, source: NodeItem, target: NodeItem, inkBackground: Color): Omit<FlatConnector, 'points' | 'label'> {
   return {
     id: edge.id,
-    name: `${displayName(source.label, KINDS[source.kind].name)} to ${displayName(target.label, KINDS[target.kind].name)}`,
+    name: `${shapeName(source)} to ${shapeName(target)}`,
     sourceId: source.id,
     targetId: target.id,
     crossLayer: source.layerId !== target.layerId,
@@ -760,7 +765,7 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
 
   // The texts of a loop are labels of a line, at the size of the text on a connector that says none of its own.
   const loopLabel: LineLabelMaker = (text, at, color) => lineLabel(cleanLabel(text), at, color, inkBackground, homeLoopTextSize(doc.settings))
-  for (const { layerId, loop } of flatHomeLoops(doc, nodes, inkBackground, (shape) => displayName(shape.label, KINDS[shape.kind].name), loopLabel)) {
+  for (const { layerId, loop } of flatHomeLoops(doc, nodes, inkBackground, shapeName, loopLabel)) {
     byId.get(layerId)?.homeLoops.push(loop)
     box = unionBox(box, homeLoopBox(loop))
   }

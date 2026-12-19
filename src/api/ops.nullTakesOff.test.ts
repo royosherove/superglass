@@ -21,9 +21,10 @@ const PLAIN = 'ePlain'
 const BAND = 'eBand'
 /** The fields that are said of a band, each with the connector that it is tried on and a value that lays what its null takes off. */
 const OF_A_BAND: Record<string, { connector: string; laid: unknown }> = { value: { connector: PLAIN, laid: 7 }, back: { connector: BAND, laid: true } }
-/** An account zone, and the field that is said of one alone, with a value that lays what its null takes off. */
+/** An account zone and a sticky note, and the fields that are said of one such shape alone, each with the shape that it is tried on and a value that lays what its null takes off. */
 const ACCOUNT = 'Billing account'
-const OF_AN_ACCOUNT: Record<string, unknown> = { accountId: 'acct-prod-01' }
+const NOTE = 'Shift notes'
+const OF_ONE_SHAPE: Record<string, { shape: string; laid: unknown }> = { accountId: { shape: ACCOUNT, laid: 'acct-prod-01' }, labelAs: { shape: NOTE, laid: 'markdown' } }
 /** How each of the two operations names what it changes. */
 const NAMED: Record<Update, Record<string, string>> = { updateShape: { shape: CODE }, updateConnector: { connector: TRIAL } }
 
@@ -32,6 +33,7 @@ function factory(): ArchDocument {
   return applyOps(loadSample('ai-software-factory') as ArchDocument, [
     { op: 'addShape', kind: 'zone', label: 'Team', size: { width: 400, depth: 300 } },
     { op: 'addShape', concept: 'aws-account', label: ACCOUNT },
+    { op: 'addShape', kind: 'note', label: NOTE },
     { op: 'connect', from: 'CI pipeline', to: 'Deploy pipeline', id: TRIAL, label: 'Ready', fromSide: 'e', toSide: 'w' },
     { op: 'setPhase', name: 'Today' },
     { op: 'setPhase', name: 'Pilot' },
@@ -50,9 +52,9 @@ const laid = (doc: ArchDocument): Record<Update, Record<string, unknown>> => ({
   updateConnector: { fromOffset: 0.5, toOffset: -0.5, factory: { share: 2 }, fromInside: 'Ready for review', toInside: insideDeploy(doc).id, labelAlong: 0.3, means: 'trusts', waypoints: [{ x: 40, z: 40 }], phase: 'Pilot', until: 'Scale' },
 })
 
-/** How an update names what it changes where it tries one field: a field of a band is tried on a connector between two bars, and a field of an account zone on one. */
+/** How an update names what it changes where it tries one field: a field of a band is tried on a connector between two bars, and a field of one sort of shape on such a shape. */
 const namedFor = (op: Update, field: string): Record<string, string> =>
-  op === 'updateConnector' && Object.hasOwn(OF_A_BAND, field) ? { connector: OF_A_BAND[field].connector } : op === 'updateShape' && Object.hasOwn(OF_AN_ACCOUNT, field) ? { shape: ACCOUNT } : NAMED[op]
+  op === 'updateConnector' && Object.hasOwn(OF_A_BAND, field) ? { connector: OF_A_BAND[field].connector } : op === 'updateShape' && Object.hasOwn(OF_ONE_SHAPE, field) ? { shape: OF_ONE_SHAPE[field].shape } : NAMED[op]
 
 /** The shape or the connector the update is of, as the drawing holds it. */
 function changed(doc: ArchDocument, op: Update, connector = TRIAL, shape = CODE): NodeItem | EdgeItem {
@@ -77,7 +79,7 @@ describe('the fields of an update where null takes a thing off', () => {
   it.each(LISTED)('%s: null in "%s" takes off what a value laid there', (op, field) => {
     const base = factory()
     const named = namedFor(op, field)
-    const value = named === NAMED[op] ? laid(base)[op][field] : op === 'updateShape' ? OF_AN_ACCOUNT[field] : OF_A_BAND[field].laid
+    const value = named === NAMED[op] ? laid(base)[op][field] : op === 'updateShape' ? OF_ONE_SHAPE[field].laid : OF_A_BAND[field].laid
     const withIt = applyOps(base, [{ op, ...named, [field]: value }]).doc
     expect(changed(withIt, op, named.connector, named.shape)).not.toEqual(changed(base, op, named.connector, named.shape))
     const without = applyOps(withIt, [{ op, ...named, [field]: null }]).doc

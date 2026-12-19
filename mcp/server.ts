@@ -20,7 +20,7 @@ import type { Opening } from '../cli/openOnce'
 import { pathSaid } from '../cli/pathSaid'
 import { packageVersion } from '../cli/paths'
 import { isReadAsInstructions } from '../cli/readAsInstructions'
-import { ACCOUNT_ID_IS, OPS_RULES, opsAsked, STATE_KEPT_AND_DRAWN } from '../cli/vocabulary'
+import { ACCOUNT_ID_IS, LABEL_AS_IS, OPS_RULES, opsAsked, STATE_KEPT_AND_DRAWN } from '../cli/vocabulary'
 import { expandHome, forgivingId } from '../cli/where'
 import { EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
@@ -399,6 +399,7 @@ const shapeSchema = z.looseObject({
     .describe('A concept id from get_catalogue, such as "service", "database", "queue", "claude-code", "orchestrator". Brings the shape, colour, size and a default label. Prefer this to "kind".'),
   kind: z.enum(SHAPE_KINDS).optional().describe('A bare shape, when no concept fits (get_catalogue says what each is for). With a concept: overrides its shape.'),
   label: z.string().optional().describe('The text on the shape. Keep it short (one to three words). Later calls can refer to the shape by this label, so make labels unique.'),
+  labelAs: z.unknown().optional().describe(`How the label reads: ${LABEL_AS_IS}.`),
   explanation: z
     .string()
     .optional()

@@ -14,6 +14,9 @@ import { labelFont } from '../fonts'
 import { registerSmallName } from '../names'
 import type { SmallName } from '../names'
 import { seenAcross } from '../names/nameRules'
+import { tagWords } from '../noteDoc/noteDocCut'
+import { firstLineOf } from '../noteDoc/noteDocRows'
+import { NoteDocPage, useNoteDocRows } from '../noteDoc/NoteDocPage'
 import { noRaycast } from './constants'
 import {
   CAPTION_GAP,
@@ -76,6 +79,11 @@ export interface NodeLabelProps {
   lit?: RefObject<NameLit | null>
   /** How wide the picture before the title of a zone is, where the zone wears one: the title begins past it. */
   signWidth?: number
+  /**
+   * A sticky note whose words are a small document (`readsAsMarkdown`): `label` is its Markdown as typed, drawn
+   * as a page of headings, lists and paragraphs from the top left of the note (`../noteDoc`).
+   */
+  asDocument?: boolean
 }
 
 /** How far its shape is lit while someone presents, 0 to 1, as a name is told. */
@@ -87,7 +95,7 @@ const FLAT: [number, number, number] = [-Math.PI / 2, 0, 0]
 type BlockBounds = [number, number, number, number]
 
 /** What the text renderer reports once it has laid a text out. */
-interface LaidOutText {
+export interface LaidOutText {
   textRenderInfo?: { blockBounds: BlockBounds } | null
 }
 
@@ -157,7 +165,7 @@ function TextBody({ text, style, fontSize, color, opacity, maxWidth, anchorX, an
  * Text the label font covers is vector text. Anything else is painted with the system's fonts (systemText.tsx):
  * the text renderer would fetch fonts for it from a public CDN, and Superglass never asks the network for a font.
  */
-function LabelText(props: LabelTextProps) {
+export function LabelText(props: LabelTextProps) {
   const { text, style, fontSize, color, opacity, maxWidth, anchorX, anchorY, pickable, onSync } = props
   if (needsSystemFont(text, style.font)) {
     return (
@@ -343,6 +351,11 @@ function plateGeometry(width: number, height: number, radius: number): ShapeGeom
   return new ShapeGeometry(shape, 5)
 }
 
+/** How wide the words on a shape's tag may run: a caption is not confined to its shape's width lying down, and is not standing up. */
+function tagWidth({ placement, size, style }: NodeLabelProps): number {
+  return placement === 'below' ? captionWidth(size) : floatingLabelWidth(size, style.fontSize)
+}
+
 /**
  * Floating above the shape, always facing the camera. Away from its face the text could land on anything,
  * so it sits on a small tag in the shape's own colours, which keeps it readable and says whose label it is.
@@ -350,10 +363,9 @@ function plateGeometry(width: number, height: number, radius: number): ShapeGeom
  * behind the shape from half the viewpoints.
  */
 function FloatingLabel(props: NodeLabelProps) {
-  const { label, size, style, placement, tagColor, fill, stroke, standing, opacity, face } = props
+  const { label, style, tagColor, fill, stroke, standing, opacity, face } = props
   const variant = fontVariant(style.bold, style.italic)
-  // A caption is not confined to its shape's width lying down, and is not standing up.
-  const maxWidth = placement === 'below' ? captionWidth(size) : floatingLabelWidth(size, style.fontSize)
+  const maxWidth = tagWidth(props)
   const estimate = useMemo(() => layoutText(label, style.fontSize, maxWidth, variant, style.font), [label, style.fontSize, maxWidth, variant, style.font])
   // The tag is as large as the text on it. For text in the label font that is known before it is drawn, so
   // the tag is right from its first frame. Text painted with the system's fonts is as wide as those fonts make
@@ -565,6 +577,22 @@ function StandingText(props: NodeLabelProps) {
 }
 
 /**
+ * A sticky note that is a small document: a page on its face, never shrunk. Where names stand up, a page
+ * cannot be read lying down nor carried whole on a tag: the tag carries its first line, a long one cut.
+ */
+function DocumentLabel(props: NodeLabelProps & { upright: boolean }) {
+  const { kind, label, size, style, color, opacity, upright } = props
+  const rows = useNoteDocRows(label, style.font)
+  if (rows.length === 0) return null
+  if (upright) return <FloatingLabel {...props} label={tagWords(firstLineOf(rows), style, tagWidth(props))} />
+  return (
+    <group position={[0, size.height + LABEL_LIFT, 0]} rotation={FLAT}>
+      <NoteDocPage rows={rows} room={faceLabelBox(kind, size, style.fontSize)} style={style} color={color} opacity={opacity} turn={turnOf(props)} />
+    </group>
+  )
+}
+
+/**
  * A shape's name, placed the way the shape asks for: on its face, under it or in its corner.
  *
  * In the 3D view names follow the reader. One that lies flat turns half round when the camera is on its far
@@ -582,6 +610,8 @@ export const NodeLabel = memo(function NodeLabel(props: NodeLabelProps) {
   if (label === '' || bar) return null
   const shown = { ...props, label }
   const upright = standsUp(low, in3d, billboard)
+  // A document is read from its marks as typed, not from the words as a name is drawn.
+  if (props.asDocument) return <DocumentLabel {...props} upright={upright} />
   // Free text is its label, and a zone's title belongs to its corner: neither has a body to float above.
   if (kind === 'text') return upright ? <StandingText {...shown} /> : <FaceLabel {...shown} />
   if (placement === 'corner') return upright ? <StandingText {...shown} /> : <CornerTitle {...shown} />

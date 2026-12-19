@@ -1,5 +1,6 @@
 import { deletedSays, loopDeletedSays } from '../../factory/words/deleted'
 import { isNodeEditable } from '../../model/layers'
+import { readsAsMarkdown } from '../../model/noteDoc'
 import { readSankeys } from '../../model/sankey'
 import { leftEmptyTold } from '../../model/layersLeft'
 import { inSeveralPhases, phasesOf } from '../../model/phases'
@@ -13,6 +14,7 @@ import { arrowsMoveViewHere, nameLeads } from '../../ui/chrome/leanPlace'
 import { lineSpeaks } from '../../ui/chrome/leanStands'
 import { leftEmptyBy } from '../../ui/layers/leftEmpty'
 import { shownAlone } from '../../ui/layers/tickedOps'
+import { NOTE_DOC } from '../../ui/noteDoc/noteDocCommands'
 import { FROM_EVERY_PHASE, staysBeforeSays, undoPutsBack } from '../../ui/phases/words'
 import { applyBurst } from '../burst'
 import { canMakeSankey, canPasteAsText, copyFromMenu, cutFromMenu, duplicateSelection, MAKE_SANKEY, makeSankeyInstead, PASTE_AS_TEXT, pasteAsTextInstead, pasteFromMenu } from '../clipboard'
@@ -199,11 +201,18 @@ export function passOverRepeatsOfEnter(): void {
   window.addEventListener('keyup', hear, true)
 }
 
-/** "Rename": the name of the one selected shape, the label of the one selected connector, or the text on the way out of the picked loop opens in place. */
+/**
+ * "Rename": the name of the one selected shape, the label of the one selected connector, or the text on the way out of the picked loop opens in place.
+ * A sticky note that reads as Markdown opens in its dialog: it is laid as a page, which the field in place is not.
+ */
 function editText(): void {
   const ui = useUI.getState()
   const { nodeIds, edgeIds } = ui.selection
-  if (nodeIds.length === 1 && edgeIds.length === 0) ui.setEditing({ type: 'node', id: nodeIds[0] })
+  if (nodeIds.length === 1 && edgeIds.length === 0) {
+    const node = currentDoc().nodes[nodeIds[0]]
+    if (node !== undefined && readsAsMarkdown(node)) ui.openDialog(NOTE_DOC)
+    else ui.setEditing({ type: 'node', id: nodeIds[0] })
+  }
   else if (edgeIds.length === 1 && nodeIds.length === 0) ui.setEditing({ type: 'edge', id: edgeIds[0] })
   // Nothing is selected while a loop is picked: its text on the way out opens.
   else if (nodeIds.length + edgeIds.length > 0 || !editLoopText('out')) return

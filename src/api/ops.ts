@@ -20,6 +20,7 @@ import type { SentFile } from './files'
 import { callAloneWords } from '../factory/advice/callAlone'
 import { startsAgainAt } from '../factory/advice/startAgain'
 import { markNotMeantToRun } from '../model/notMeantToRun'
+import { isStickyNote } from '../model/noteDoc'
 import { endElsewhereFirst, phasesOf, placeSaidFrom } from '../model/phases'
 import { markPatch } from '../model/shapeColours'
 import { cutWarnings } from '../factory/story/captionFit'
@@ -437,6 +438,11 @@ export interface AddShapeOp extends Targeted {
   /** A concept id or name from the catalogue: brings its shape, colour, size, label and flow behaviour. */
   concept?: string
   label?: string
+  /**
+   * On a sticky note alone (`kind` "note" and no concept): `"markdown"` makes its label a small document, read as
+   * Markdown; null or nothing, a plain note. `label` alone never changes it.
+   */
+  labelAs?: 'markdown' | null
   /** Default: the ground layer. */
   layer?: LayerRef
   /** Centre of the shape on its layer, or `"auto"` (default): the next free spot. */
@@ -487,6 +493,11 @@ export interface UpdateShapeOp extends Targeted {
   shape?: ShapeRef
   shapes?: ShapeRef[] | 'all'
   label?: string
+  /**
+   * On a sticky note alone (`kind` "note" and no concept): `"markdown"` makes its label a small document, read as
+   * Markdown; null makes the note plain again. `label` alone never changes it.
+   */
+  labelAs?: 'markdown' | null
   /**
    * A new picture for ONE shape that is artwork (kind "art"), as SVG text, judged as `addShape` judges it. The
    * shape keeps its id, its connectors and its places in the scenarios; its size follows the picture where it
@@ -1815,6 +1826,30 @@ interface LaidOnOriginals {
   pairs: [original: ID, copy: ID][]
   /** How many letters the first sentence of its answer has: how many of them lie so is said after it. */
   first: number
+}
+
+/** The values of a sticky note's word, `labelAs` (../model/noteDoc.ts). */
+const LABEL_AS: ReadonlyArray<NonNullable<NodeItem['labelAs']>> = ['markdown']
+
+/** What an operation says of a sticky note's word: a value of it, null for a plain note, undefined where it says nothing. */
+type LabelAsSaid = NonNullable<NodeItem['labelAs']> | null | undefined
+
+const readLabelAs = (f: Fields): LabelAsSaid => (f.isNull('labelAs') ? null : f.oneOf('labelAs', LABEL_AS))
+
+/**
+ * Lays what an operation says of the word on a shape as the operation leaves it. The word is a sticky note's
+ * alone, as the reader of a file holds it: on any other shape it is refused, with `isNot` for which shape and
+ * what to send instead. Null takes the word off whatever shape holds one, and is nothing to a shape with none.
+ * The label is not read: what a note's words are is the note's to say, never its text's.
+ */
+function layLabelAs(c: Context, node: NodeItem, said: LabelAsSaid, isNot: string): void {
+  if (said === undefined) return
+  if (said === null) {
+    delete node.labelAs
+    return
+  }
+  if (!isStickyNote(node)) c.fail(`"labelAs" is the word of a sticky note ("kind": "note" and no concept), which ${isNot}.`)
+  node.labelAs = said
 }
 
 function nameShape(node: NodeItem): string {
@@ -3235,6 +3270,7 @@ const addShape: Handler = (c, f, scope) => {
   const conceptName = f.text('concept')
   const concept = conceptName === undefined ? undefined : findConcept(c.fail, conceptName)
   const label = f.text('label', { max: LABEL_MAX, kept: 'label' })
+  const labelAs = readLabelAs(f)
   const layerReference = f.peek('layer')
   const layer = layerReference === undefined ? groundLayerOf(scope.content) : resolveLayer(c, scope, layerReference, 'layer')
   const placing = f.peek('position')
@@ -3284,6 +3320,7 @@ const addShape: Handler = (c, f, scope) => {
   keepIconMode(c, node, style)
   sayColumns(c, node)
   if (file !== undefined) node.file = file
+  layLabelAs(c, node, labelAs, 'this shape is not: leave "labelAs" out')
   if (locked) node.locked = true
   if (state !== undefined) node.state = state
   if (accountId !== undefined) {
@@ -3371,7 +3408,7 @@ function layMark(c: Context, node: NodeItem, change: MarkChange): void {
  * written. For whoever says in a line what an update did (server/agent/activity.ts).
  */
 export const NULL_TAKES_OFF: Readonly<Record<'updateShape' | 'updateConnector', readonly string[]>> = {
-  updateShape: ['concept', 'factory', 'mark', 'state', 'accountId', 'in', 'phase', 'until'],
+  updateShape: ['concept', 'factory', 'mark', 'state', 'accountId', 'labelAs', 'in', 'phase', 'until'],
   updateConnector: ['fromOffset', 'toOffset', 'factory', 'fromInside', 'toInside', 'labelAlong', 'means', 'waypoints', 'value', 'back', 'phase', 'until'],
 }
 
@@ -3589,6 +3626,7 @@ const updateShape: Handler = (c, f, scope) => {
   const nodes = every ? Object.values(scope.content.nodes) : shapesOf(c, f, scope)
   if (every && f.peek('shape') !== undefined) c.fail('give either "shape" or "shapes", not both.')
   const label = f.text('label', { max: LABEL_MAX, kept: 'label' })
+  const labelAs = readLabelAs(f)
   const sentSvg = readSentArtwork(f)
   const sentFigure = readSentParts(f)
   const sized = f.peek('size') !== undefined
@@ -3623,6 +3661,8 @@ const updateShape: Handler = (c, f, scope) => {
     if (artSvg !== undefined) repaint(c, node, artSvg)
     if (parts !== undefined) takeParts(node, parts)
     change?.(node)
+    // After the change: a shape that becomes a sticky note in this operation may take the word with it.
+    layLabelAs(c, node, labelAs, `${nameShape(node)} is not: leave "labelAs" out, or name sticky notes alone`)
     if (label !== undefined || change) sayColumns(c, node)
     // A figure stands on its base: reckoned again where its parts or its size came.
     if (parts !== undefined || sized) standOnBase(node)

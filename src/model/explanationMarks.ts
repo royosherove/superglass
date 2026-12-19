@@ -1,8 +1,8 @@
 import { linesOf, neighbours } from './explanation'
 import type { SharedMark } from './explanation'
-import { ADD_PICTURE, linkOf, readExplanation } from './explanationRead'
-import type { ReadExplanation } from './explanationRead'
-import { cleanerOf } from './line'
+import { AS_EXPLANATION, EXPLAIN_LIMITS, linkOf, readExplanation, tooLong, typedTooLong } from './explanationRead'
+import type { ReadAs, ReadExplanation } from './explanationRead'
+import { cleanerOf, cutTo } from './line'
 import type { ExplanationBlock, ExplanationRun } from './types'
 
 /**
@@ -38,8 +38,11 @@ interface Found extends Read {
   end: number
 }
 
-// A link's words may go on in the next line of their paragraph: a line break may stand among them.
-const LINK = /^\[([^\]]{1,200})\]\(([^()\s]{1,2048})\)/
+// A link's words may go on in the next line of their paragraph: a line break may stand among them. Sticky: it is
+// asked at a bracket where the bracket stands, so the rest of the line is not cut out for every bracket.
+const LINK = /\[([^\]]{1,200})\]\(([^()\s]{1,2048})\)/y
+/** The most characters of a link's words, as the pattern says them. */
+const LINK_WORDS = 200
 const isWordCharacter = (character: string | undefined): boolean => character !== undefined && /[\p{L}\p{N}]/u.test(character)
 /** A star that stands against a space marks nothing, and the break between two lines is such a space. */
 const isSpace = (character: string | undefined): boolean => character === ' ' || character === '\n'
@@ -78,20 +81,53 @@ function strongAt(line: string, i: number): Found | null {
   return { ...marked(line.slice(i + 2, end), { strong: true }), end: end + 2 }
 }
 
-/** Where the star stands that ends the emphasis begun at `i`: the next one that is not of strong words inside it ("*one **two** three*"). */
-function emphasisEnd(line: string, i: number): number {
+/** What a line remembers while it is read, so that it is walked once however many marks ask. */
+interface Remembered {
+  /** Where the walk over strong words ended, by the star it passed: the walk from a star is the same whoever asks. */
+  readonly walked: Map<number, number>
+  /** The closing bracket that was last looked for: from where, and where it stands (-1: none after that place). */
+  closeFrom: number
+  close: number
+}
+
+const nothingYet = (): Remembered => ({ walked: new Map(), closeFrom: Number.POSITIVE_INFINITY, close: -1 })
+
+/** Where the next closing bracket after `i` stands, or -1: looked for once for all the brackets that open before it. */
+function closingBracket(line: string, i: number, at: Remembered): number {
+  const known = i >= at.closeFrom && (at.close < 0 || i < at.close)
+  if (!known) {
+    at.closeFrom = i
+    at.close = line.indexOf(']', i + 1)
+  }
+  return at.close
+}
+
+/**
+ * Where the star stands that ends the emphasis begun at `i`: the next one that is not of strong words inside it
+ * ("*one **two** three*"). Every star that the walk passes remembers where it ended (`walked`, of this line), so
+ * that a line is walked once however many stars ask.
+ */
+function emphasisEnd(line: string, i: number, { walked }: Remembered): number {
+  const passed: number[] = []
   let end = line.indexOf('*', i + 1)
   while (end > 0 && line[end + 1] === '*') {
+    const known = walked.get(end)
+    if (known !== undefined) {
+      end = known
+      break
+    }
     const pair = strongPair(line, end)
     if (pair < 0) break
+    passed.push(end)
     end = line.indexOf('*', pair + 2)
   }
+  for (const star of passed) walked.set(star, end)
   return end
 }
 
 /** `*words*`: one star on each side of the words and none inside a word ("5*3*2" is arithmetic). */
-function emphasisAt(line: string, i: number): Found | null {
-  const end = emphasisEnd(line, i)
+function emphasisAt(line: string, i: number, at: Remembered): Found | null {
+  const end = emphasisEnd(line, i, at)
   if (end <= i + 1 || isSpace(line[i + 1]) || isSpace(line[end - 1])) return null
   if (isWordCharacter(line[i - 1]) || isWordCharacter(line[end + 1])) return null
   return { ...marked(line.slice(i + 1, end), { em: true }), end: end + 1 }
@@ -101,15 +137,22 @@ function emphasisAt(line: string, i: number): Found | null {
  * Three stars open strong words that stand out ("***both***", "***Never* merges**"), or words that stand out
  * and begin with strong words ("***Never** merges*"): the second where the first would leave a star as a word.
  */
-function threeStarsAt(line: string, i: number): Found | null {
+function threeStarsAt(line: string, i: number, at: Remembered): Found | null {
   const strong = strongAt(line, i)
   const starLeft = !strong?.runs[0]?.em
-  return (starLeft ? emphasisAt(line, i) : null) ?? strong
+  return (starLeft ? emphasisAt(line, i, at) : null) ?? strong
 }
 
-/** `[words](address)`: a link where the address may be opened (`linkOf`); else the whole of it stays as typed. */
-function linkAt(line: string, i: number): Found | null {
-  const found = LINK.exec(line.slice(i))
+/**
+ * `[words](address)`: a link where the address may be opened (`linkOf`); else the whole of it stays as typed.
+ * The pattern is asked only where it can be found: where the next closing bracket ends words of a link's length
+ * and a round bracket follows it.
+ */
+function linkAt(line: string, i: number, at: Remembered): Found | null {
+  const close = closingBracket(line, i, at)
+  if (close < i + 2 || close > i + 1 + LINK_WORDS || line[close + 1] !== '(') return null
+  LINK.lastIndex = i
+  const found = LINK.exec(line)
   if (!found) return null
   const link = linkOf(found[2])
   const end = i + found[0].length
@@ -117,31 +160,34 @@ function linkAt(line: string, i: number): Found | null {
 }
 
 /** `![words](address)`: a picture by its address is never loaded. It is a link to the picture, which says where it goes. */
-function pictureByAddressAt(line: string, i: number): Found | null {
-  const link = linkAt(line, i + 1)
+function pictureByAddressAt(line: string, i: number, at: Remembered): Found | null {
+  const link = linkAt(line, i + 1, at)
   return link?.runs[0]?.link === undefined ? null : { ...link, byAddress: true }
 }
 
-function markAt(line: string, i: number): Found | null {
+function markAt(line: string, i: number, at: Remembered): Found | null {
   if (line[i] === '`') {
     const end = line.indexOf('`', i + 1)
     return end > i + 1 ? { runs: [{ text: line.slice(i + 1, end), code: true }], byAddress: false, end: end + 1 } : null
   }
-  if (line.startsWith('![', i)) return pictureByAddressAt(line, i)
-  if (line.startsWith('***', i)) return threeStarsAt(line, i)
+  if (line.startsWith('![', i)) return pictureByAddressAt(line, i, at)
+  if (line.startsWith('***', i)) return threeStarsAt(line, i, at)
   if (line.startsWith('**', i)) return strongAt(line, i)
-  if (line[i] === '*') return emphasisAt(line, i)
-  return line[i] === '[' ? linkAt(line, i) : null
+  if (line[i] === '*') return emphasisAt(line, i, at)
+  return line[i] === '[' ? linkAt(line, i, at) : null
 }
 
 /** One line of a person's words as it is read. A mark without its partner stays as typed. */
 function readLine(line: string): Read {
   const runs: ExplanationRun[] = []
+  const at = nothingYet()
   let byAddress = false
   let i = 0
   while (i < line.length) {
-    const found = markAt(line, i)
-    runs.push(...(found ? found.runs : [{ text: line[i] }]))
+    const found = markAt(line, i, at)
+    // One at a time: a line may hold more runs than a call takes arguments.
+    if (found) for (const run of found.runs) runs.push(run)
+    else runs.push({ text: line[i] })
     byAddress ||= found?.byAddress === true
     i = found ? found.end : i + 1
   }
@@ -165,8 +211,11 @@ function begun(row: string): { begins: 'heading' | 'bullet' | 'number'; words: s
   return numbered ? { begins: 'number', words: numbered[1] } : null
 }
 
-/** Said where a picture is written by its address. */
-export const PICTURE_BY_ADDRESS = `A picture by its address is shown as a link: nothing is loaded from elsewhere when a card shows. To show the picture itself, use "${ADD_PICTURE}".`
+/** Said where a picture is written by its address: what shows it loads nothing, and says its button for the picture itself where it has one. */
+const pictureByAddress = ({ shown, addPicture }: ReadAs): string =>
+  `A picture by its address is shown as a link: nothing is loaded from elsewhere when ${shown} shows.${addPicture === undefined ? '' : ` To show the picture itself, use "${addPicture}".`}`
+/** The same, as an explanation says it. */
+export const PICTURE_BY_ADDRESS = pictureByAddress(AS_EXPLANATION)
 
 /** Said where a line names a picture the dialog does not have in its hand. */
 export const noSuchPicture = (n: number): string => `There is no picture ${n}: that line is kept as words.`
@@ -193,20 +242,26 @@ const withLineFeeds = cleanerOf({ lineEnds: /\r\n?/g })
 
 /**
  * What a person typed in the field as an explanation, through the one reader: its blocks, and a sentence for
- * whatever the reader left out or read another way than it was written. Lines that follow each other are the
+ * whatever the reader left out or read another way than it was written (`EXPLAIN_LIMITS.notes` at the most). Lines that follow each other are the
  * lines of one paragraph; a blank line ends it. A line that is only the mark of a picture in hand (`pictures`) is that picture.
+ * `as` says what was typed where it is no explanation (a note): the reader's bounds and the noun of every sentence.
+ *
+ * The bound of what is typed (`bounds.typed`) is held before a mark is read: what was typed is cut to it, marks
+ * and addresses counted, at a whole letter, and a sentence says so. A text of any length costs what its
+ * characters within that bound cost. The words are cut by their own bound, by the one reader.
  */
-export function blocksOfMarks(text: string, pictures: PicturesInHand = []): ReadExplanation {
+export function blocksOfMarks(text: string, pictures: PicturesInHand = [], as: ReadAs = AS_EXPLANATION): ReadExplanation {
+  const typed = cutTo(text, as.bounds.typed)
   const blocks: ExplanationBlock[] = []
   const said: string[] = []
-  /** Each sentence once, however many lines it is true of. */
+  /** Each sentence once, however many lines it is true of, and no more of them than one reading says. */
   const say = (sentence: string): void => {
-    if (!said.includes(sentence)) said.push(sentence)
+    if (said.length < EXPLAIN_LIMITS.notes && !said.includes(sentence)) said.push(sentence)
   }
   let paragraph: string[] = []
   const runsOf = (words: string): ExplanationRun[] => {
     const read = readLine(words)
-    if (read.byAddress) say(PICTURE_BY_ADDRESS)
+    if (read.byAddress) say(pictureByAddress(as))
     return read.runs
   }
   const endParagraph = (): void => {
@@ -230,8 +285,8 @@ export function blocksOfMarks(text: string, pictures: PicturesInHand = []): Read
     const src = pictures[n - 1]
     blocks.push(src === undefined ? { block: 'picture', alt } : { block: 'picture', src, alt })
   }
-  for (const typed of withLineFeeds(text).split('\n')) {
-    const row = typed.trim()
+  for (const line of withLineFeeds(typed).split('\n')) {
+    const row = line.trim()
     const mark = begun(row)
     const picture = PICTURE.exec(row)
     if (!picture && NEARLY_PICTURE.test(row)) say(NOT_A_PICTURE_LINE)
@@ -244,8 +299,10 @@ export function blocksOfMarks(text: string, pictures: PicturesInHand = []): Read
     } else addItem(mark.begins === 'number', mark.words)
   }
   endParagraph()
-  const read = readExplanation(blocks)
-  return said.length === 0 ? read : { ...read, notes: [...read.notes, ...said] }
+  const read = readExplanation(blocks, as)
+  const cut = typed.length < text.length && !read.notes.includes(tooLong(as)) ? [typedTooLong(as)] : []
+  // One bound for the sentences of one reading: those of the words first, then those of the marks.
+  return cut.length + said.length === 0 ? read : { ...read, notes: [...cut, ...read.notes, ...said].slice(0, EXPLAIN_LIMITS.notes) }
 }
 
 /**

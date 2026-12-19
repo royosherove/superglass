@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { createNode } from '../model/defaults'
 import { homeLoopsOf, putHomeLoop } from '../model/homeLoop'
 import { withManyHomeLoops } from '../model/testing/homeLoops'
 import type { ArchDocument, HomeLoop } from '../model/types'
@@ -29,6 +30,18 @@ describe('what others changed, item by item', () => {
     expect(told(base, [{ op: 'updateShape', shape: 'CI', factory: { workers: 4 } }])).toEqual(['shape changed CI run'])
     expect(told(base, [{ op: 'updateShape', shape: 'CI', lift: 40 }])).toEqual(['shape changed CI other'])
     expect(told(base, [{ op: 'updateShape', shape: 'CI', label: 'Checks', style: { fill: '#112233' } }])).toEqual(['shape changed Checks renamed restyled'])
+  })
+
+  it('tells a sticky note whose text was kept anew as renamed, whether or not it reads as Markdown from then on, and a note that only reads otherwise as changed', () => {
+    const withNote = (label: string, labelAs?: 'markdown'): ArchDocument => {
+      const drawing = structuredClone(base)
+      drawing.nodes.memo = { ...createNode({ id: 'memo', layerId: drawing.layers[0].id, kind: 'note', label }), ...(labelAs && { labelAs }) }
+      return drawing
+    }
+    expect(whatChanged(withNote('Rota'), withNote('# Rota', 'markdown')).map(line)).toEqual(['shape changed # Rota renamed'])
+    expect(whatChanged(withNote('# Rota', 'markdown'), withNote('Rota')).map(line)).toEqual(['shape changed Rota renamed'])
+    expect(whatChanged(withNote('- milk'), withNote('- milk', 'markdown')).map(line)).toEqual(['shape changed - milk other'])
+    expect(whatChanged(withNote('- milk', 'markdown'), withNote('- milk', 'markdown'))).toEqual([])
   })
 
   it('tells a shape sent to another layer as a change of the shape, and the new layer as added', () => {

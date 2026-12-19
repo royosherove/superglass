@@ -41,6 +41,31 @@ describe('a link an explanation may open', () => {
     expect(linkOf('mailto:a@b.example,c@d.example')).toBeNull()
   })
 
+  it('a mailto is one mailbox as a mail program reads it, its escapes read: no second mailbox, no header and no line break behind percent signs', () => {
+    const AT = u('40')
+    const escaped = (hex: string): string => `%${hex}`
+    const first = `mailto:first${AT}x.example`
+    const hidden = [
+      `${first}${escaped('2C')}second${escaped('40')}y.example`,
+      `${first}${escaped('3B')}second${escaped('40')}y.example`,
+      `${first}${escaped('3F')}bcc=second${escaped('40')}y.example`,
+      `${first}${escaped('0D')}${escaped('0A')}Bcc:second${escaped('40')}y.example`,
+      `${first}${escaped('0A')}Bcc:x`,
+      `${first}${escaped('20')}second`,
+      `${first}${escaped('09')}second`,
+      `${first}${escaped('00')}`,
+      `${first}${escaped('23')}top`,
+      `${first}${escaped('E2')}${escaped('80')}${escaped('AE')}`,
+      `mailto:first${escaped('40')}x.example`,
+    ]
+    for (const address of hidden) expect(linkOf(address), address).toBeNull()
+    for (const address of hidden) expect(readExplanation(text('Mail', { link: address })).blocks, address).toEqual(text('Mail'))
+    // An escape that hides nothing stays as it was written.
+    const tagged = `mailto:first${escaped('2B')}news${AT}x.example`
+    expect(linkOf(tagged)).toEqual({ href: tagged, host: tagged.slice('mailto:'.length) })
+    expect(linkOf(first)).toEqual({ href: first, host: first.slice('mailto:'.length) })
+  })
+
   it('shows a host in look-alike letters as the browser asks for it', () => {
     const link = linkOf(`https://p${u('430')}ypal.com/`)
     expect(link?.host).toMatch(/^xn--/)
@@ -184,6 +209,17 @@ describe('explanations that arrive with items that show them (a paste)', () => {
 })
 
 describe('the words of a card and the marks that nobody sees', () => {
+  it('a run never ends in the first half of a pair, however many stand at its end: what was read is read again as itself', () => {
+    const [first, second] = [u('d83d'), u('de00')]
+    for (const halves of [first, first + first, first + first + first]) {
+      const read = readExplanation(text(`words${halves}`))
+      expect(read.blocks).toEqual(text('words'))
+      expect(readExplanation(read.blocks)).toEqual({ blocks: read.blocks, notes: [], unknown: [] })
+    }
+    expect(readExplanation(text(`words${first}${second}`)).blocks).toEqual(text(`words${first}${second}`))
+    expect(readExplanation(text(`${first}${first} words`)).blocks).toEqual(text(`${first}${first} words`))
+  })
+
   const UNSEEN_READ = 'A line break or a mark that is not seen was read as a space.'
 
   it('keeps no tag letter of a run: the words stand as they are seen', () => {

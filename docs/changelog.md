@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- An agent can write a sticky note as a small document and read it back. `addShape` and `updateShape` take
+  `"labelAs": "markdown"` on a sticky note, and `null` makes the note plain again. The outline shows such a
+  note with `label as markdown` and its label with the line breaks, so what was read can be changed and sent
+  back. Sending `label` alone never changes whether a note reads as Markdown.
+- A sticky note can be a small Markdown document. Double-click a note, or choose "Edit with a preview…" in
+  its right-click menu or in the list of commands, and type headings, lists, strong words, code and links in
+  a field. Beside the field you see how the note reads, up to the 10,000 characters a note holds, and under
+  it what is shown another way than you wrote it or left out. Done, Ctrl+Enter (Cmd+Enter on a Mac) or Esc
+  keeps the text, and one Undo takes it back. Keep a note that has a heading, a list, strong or
+  emphasised words, code or a link and it is a document from then on: the canvas draws its headings, lists
+  and paragraphs in 2D and in 3D, Shift+Enter opens the dialog for it, and Find and the exports show its
+  words without the marks. A link shows its words and where it leads and is not opened: copy its address
+  from the field, because an exported file leaves it out. A document that is longer than its note shows
+  the lines that fit and ends with three dots: the note keeps its size, and a double click shows all of
+  it. A long address or path wraps inside the note. Strong words inside a line are not bold on the canvas
+  yet, and from far away a document shows only its first block. A note of plain words is typed in place
+  with Shift+Enter, and is shown, found and exported as you typed it. In the file a document note has
+  `"labelAs": "markdown"`.
+- An explanation is read up to 100,000 typed characters. A longer one shows that much and says that the
+  rest was left out.
+- A mail link in an explanation or a sticky note names one mailbox. An address that names a second mailbox,
+  a header or a line break, written out or with percent signs, stays plain words and is not a link.
 - A video of a drawing whose dots play on their own shows the wave of dots from its first moment, and plays
   it again until the video is as long as you asked. An agent that plays such a drawing is told that the dots
   play once and end by themselves, and its next play sends them again.

@@ -744,6 +744,8 @@ const WAYS: AgentWayTable['ways'] = {
   // What a shape stands for in AWS is a fact written on it: "factory".
   'aws.standsFor': { op: 'updateShape' },
   // The explanation of a shape is a field of the shape; an agent names the shapes that are alike.
+  // The words of a sticky note are its label.
+  'note.edit': { op: 'updateShape' },
   'explain.write': { op: 'updateShape' },
   'explain.remove': { op: 'updateShape' },
   'explain.applySimilar.type': { op: 'updateShape' },

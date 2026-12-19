@@ -1,0 +1,265 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { bundledAdvance, UNITS_PER_EM } from '../nodes/fontMetrics'
+import { needsSystemFont } from '../nodes/labelText'
+import { fontVariant, layoutText } from '../nodes/textFit'
+import { cutPage, DOTS, TAG_LINES, tagWords } from './noteDocCut'
+import type { LaidRow } from './noteDocCut'
+import { BLOCK_GAP, HEADING_SCALE } from './noteDocRows'
+import type { NoteDocRow } from './noteDocRows'
+
+/** How many letters the layout was asked to walk. */
+const layout = vi.hoisted(() => ({ letters: 0 }))
+
+vi.mock('../nodes/textFit', async (original) => {
+  const real = await original<typeof import('../nodes/textFit')>()
+  const counted: typeof real.layoutText = (text, ...rest) => {
+    layout.letters += text.length
+    return real.layoutText(text, ...rest)
+  }
+  return { ...real, layoutText: counted }
+})
+
+const STYLE = { fontSize: 10, bold: false, italic: false }
+const WIDTH = 100
+/** A line of the note's own text, and of a heading. */
+const LINE = 12
+const HEADING_LINE = LINE * HEADING_SCALE
+const GAP = STYLE.fontSize * BLOCK_GAP
+/** A letter that the label font lacks: the system's fonts paint a block that holds it. */
+const ARROW = String.fromCodePoint(0x2192)
+
+const text = (words: string): NoteDocRow => ({ text: words, scale: 1, bold: false })
+const heading = (words: string): NoteDocRow => ({ text: words, scale: HEADING_SCALE, bold: true })
+const many = (count: number): string => Array.from({ length: count }, (_, index) => `word${index}`).join(' ')
+const page = (rows: readonly NoteDocRow[], height: number, said: readonly (number | undefined)[] = []): LaidRow[] =>
+  cutPage(rows, { maxWidth: WIDTH, maxHeight: height }, STYLE, said)
+
+/** The block that the tables say a row is as it is laid. */
+const blockOf = (row: NoteDocRow) => layoutText(row.text, STYLE.fontSize * row.scale, WIDTH, fontVariant(row.bold, false))
+const heightOf = (row: NoteDocRow): number => blockOf(row).height
+/** A word of forty letters: wider than the page at any size of these rows. */
+const WIDE = 'abcdefghij'.repeat(4)
+const linesOf = (row: NoteDocRow): number => Math.round(heightOf(row) / (LINE * row.scale))
+const texts = (laid: readonly LaidRow[]): string[] => laid.map((one) => one.row.text)
+
+beforeEach(() => {
+  layout.letters = 0
+})
+
+describe('a page that fits its note', () => {
+  it('lays every row whole, one under the other by its height and the gap, and no dots', () => {
+    const rows = [heading('Plan'), text('Ship it.'), text('one\ntwo')]
+    expect(page(rows, 200)).toEqual([
+      { row: rows[0], top: 0, whole: 0 },
+      { row: rows[1], top: HEADING_LINE + GAP, whole: 1 },
+      { row: rows[2], top: HEADING_LINE + GAP + LINE + GAP, whole: 2 },
+    ])
+  })
+
+  it('fits to the line: a room as high as its rows cuts nothing', () => {
+    const rows = [text('one'), text('two')]
+    expect(texts(page(rows, LINE + GAP + LINE))).toEqual(['one', 'two'])
+  })
+})
+
+describe('a page that is longer than its note', () => {
+  it('is cut in the row that runs over: the lines that fit, the last of them ending with the three dots', () => {
+    const long = text(many(60))
+    const laid = page([heading('Plan'), long], HEADING_LINE + GAP + 3.5 * LINE)
+    expect(laid).toHaveLength(2)
+    expect(laid[0]).toEqual({ row: heading('Plan'), top: 0, whole: 0 })
+    const cut = laid[1].row
+    expect(cut.text.endsWith(DOTS)).toBe(true)
+    expect(linesOf(cut)).toBe(3)
+    // Whole words from the beginning of the row, then the dots.
+    const kept = cut.text.slice(0, -DOTS.length)
+    expect(long.text.startsWith(`${kept} `)).toBe(true)
+    expect(kept.startsWith('word0 word1 word2')).toBe(true)
+  })
+
+  it('counts out every row under the cut', () => {
+    expect(page([text(many(60)), text('after'), heading('More')], 2 * LINE)).toHaveLength(1)
+  })
+
+  it('ends the row before with the dots where not one line of the next fits, without the mark that ended its clause', () => {
+    expect(page([text('Done today.'), text(many(60))], LINE + GAP + LINE / 2)).toEqual([{ row: text(`Done today${DOTS}`), top: 0 }])
+  })
+
+  it('sets the dots on a line of their own where a line of the note fits and the heading that follows does not', () => {
+    expect(page([text('one two'), heading('Next part')], LINE + GAP + LINE + 1)).toEqual([
+      { row: text('one two'), top: 0, whole: 0 },
+      { row: text(DOTS), top: LINE + GAP },
+    ])
+  })
+
+  it('gives a row that is cut, and the dots, no place among the rows of the document: neither says a height for one', () => {
+    const cut = page([text(many(60))], 2 * LINE)
+    expect(cut[0].whole).toBeUndefined()
+    const dots = page([text('one two'), heading('Next part')], LINE + GAP + LINE + 1)
+    expect(dots[1].whole).toBeUndefined()
+  })
+
+  it('does not leave the mark of a list item alone before the dots', () => {
+    // The second item begins with a word wider than a line: only its number would fit on the second line.
+    const list = text(`1. a\n2. ${'abcdefghij'.repeat(3)} b`)
+    expect(texts(page([list], 2 * LINE))).toEqual([`1. a${DOTS}`])
+  })
+
+  it('drops words until the lines fit where a shorter beginning stands on higher lines: a frame in the monospace font', () => {
+    // Sixteen letters a line. The third line fits at the line distance of a frame, which only its last word holds.
+    const frame = String.fromCodePoint(0x2500)
+    const row = text(`aaaa bbbb cccc\ndddd eeee ffff\ngggg hhhh ii${frame}iiiiiii jjjj`)
+    const laid = cutPage([row], { maxWidth: WIDTH, maxHeight: 35 }, { ...STYLE, font: 'mono' }, [])
+    expect(texts(laid)).toEqual([`aaaa bbbb cccc\ndddd eeee ffff${DOTS}`])
+  })
+
+  it('lays nothing in a room that is lower than one line', () => {
+    expect(page([text('one two')], LINE - 1)).toEqual([])
+    expect(page([text(many(60))], LINE - 1)).toEqual([])
+  })
+
+  it('never lays a half line nor a text past the foot of the note, and shows the dots exactly where something is left out', () => {
+    const documents = [
+      [heading('Plan'), text(many(40)), text('one\ntwo\nthree'), text(many(9))],
+      [text(many(3)), heading(many(6)), text(`${ARROW} ${many(12)}`), text(many(30))],
+      [text(`${ARROW} first`), text(many(25))],
+      [text(`see ${WIDE} now ${many(20)}`), heading(`${WIDE} ${WIDE}`), text(WIDE.repeat(9))],
+    ]
+    for (const rows of documents) {
+      for (let height = 0; height <= 420; height += 7) {
+        const laid = page(rows, height)
+        for (const one of laid) {
+          expect(one.top + heightOf(one.row)).toBeLessThanOrEqual(height + 1e-6)
+          // The tables know the width of a row that the label font draws.
+          if (!needsSystemFont(one.row.text)) expect(blockOf(one.row).width).toBeLessThanOrEqual(WIDTH + 1e-6)
+        }
+        const all = laid.length === rows.length && laid.every((one) => one.whole !== undefined)
+        const dotted = laid.some((one) => one.row.text.endsWith(DOTS))
+        if (laid.length > 0) expect(dotted).toBe(!all)
+        laid.forEach((one, index) => {
+          if (one.whole !== undefined) expect(one.row.text.replace(/\n/g, '')).toBe(rows[index].text.replace(/\n/g, ''))
+        })
+      }
+    }
+  })
+})
+
+describe('a word that is wider than the page', () => {
+  it('stands on lines of its own pieces, none wider than the page, and the row is still that row of the document', () => {
+    const row = text(`see ${WIDE} now`)
+    const [laid] = page([row], 200)
+    expect(laid.whole).toBe(0)
+    expect(laid.row.text.split('\n').length).toBeGreaterThan(1)
+    expect(laid.row.text.replace(/\n/g, '')).toBe(row.text)
+    expect(blockOf(laid.row)).toMatchObject({ wideWords: 0 })
+    expect(blockOf(laid.row).width).toBeLessThanOrEqual(WIDTH)
+  })
+
+  it('is a word with its no-break spaces, as the layout takes it', () => {
+    const joined = ['abcdefgh', 'abcdefgh', 'abcdefgh'].join(String.fromCodePoint(0xa0))
+    const row = text(`${joined} now`)
+    expect(blockOf(row).wideWords).toBe(1)
+    const [laid] = page([row], 200)
+    expect(blockOf(laid.row)).toMatchObject({ wideWords: 0 })
+    expect(blockOf(laid.row).width).toBeLessThanOrEqual(WIDTH)
+  })
+
+  it('leaves a row without one as it is: the same row', () => {
+    const row = text(many(12))
+    expect(page([row], 200)[0].row).toBe(row)
+  })
+
+  it('is cut with the page: the pieces that fit, then the dots', () => {
+    const [laid] = page([text(WIDE.repeat(9))], 3 * LINE)
+    expect(laid.row.text.endsWith(DOTS)).toBe(true)
+    expect(laid.row.text.split('\n')).toHaveLength(3)
+    expect(blockOf(laid.row).width).toBeLessThanOrEqual(WIDTH)
+  })
+
+  it('is asked only where it has more letters than the page is sizes across: no letter of the label font is wider than its size', () => {
+    for (const variant of ['regular', 'bold', 'italic', 'boldItalic'] as const) {
+      for (let code = 32; code < 0x3000; code++) expect(bundledAdvance(code, variant) ?? 0).toBeLessThanOrEqual(UNITS_PER_EM)
+    }
+  })
+})
+
+describe('a block that the system fonts paint', () => {
+  const painted = text(`${ARROW} ${many(12)}`)
+
+  it('is one that the label font does not cover', () => {
+    expect(needsSystemFont(painted.text)).toBe(true)
+    expect(needsSystemFont(DOTS)).toBe(false)
+  })
+
+  it('is kept whole where it fits', () => {
+    expect(page([text('one'), painted], LINE + GAP + heightOf(painted))).toEqual([
+      { row: text('one'), top: 0, whole: 0 },
+      { row: painted, top: LINE + GAP, whole: 1 },
+    ])
+  })
+
+  it('is left out whole where it does not, and the dots stand on a line of their own', () => {
+    expect(page([text('one'), painted], LINE + GAP + heightOf(painted) - 1)).toEqual([
+      { row: text('one'), top: 0, whole: 0 },
+      { row: text(DOTS), top: LINE + GAP },
+    ])
+  })
+
+  it('gives its place to the dots where it is the last that fits and nothing fits under it', () => {
+    const short = text(`${ARROW} go`)
+    expect(page([short, text(many(60))], LINE + GAP + LINE / 2)).toEqual([{ row: text(DOTS), top: 0 }])
+  })
+})
+
+describe('the heights that the drawn texts say', () => {
+  it('stack the rows: a row that says it is higher than the tables know pushes out what follows', () => {
+    const rows = [text('one'), text('two')]
+    const height = LINE + GAP + LINE
+    expect(texts(page(rows, height))).toEqual(['one', 'two'])
+    expect(page(rows, height, [LINE + 8])).toEqual([{ row: text(`one${DOTS}`), top: 0 }])
+  })
+
+  it('stack the rows: a row that says it is lower than the tables know leaves room for more', () => {
+    const rows = [text(many(8)), text('two')]
+    const height = heightOf(rows[0]) + GAP + LINE - 6
+    expect(page(rows, height).at(-1)?.whole).toBeUndefined()
+    expect(page(rows, height, [heightOf(rows[0]) - LINE])).toEqual([
+      { row: rows[0], top: 0, whole: 0 },
+      { row: rows[1], top: heightOf(rows[0]) - LINE + GAP, whole: 1 },
+    ])
+  })
+})
+
+describe('the cost of a cut', () => {
+  it('is of what fits, not of what the document holds: the layout walks a small part of a very long row', () => {
+    const long = text(many(20_000))
+    expect(long.text.length).toBeGreaterThan(100_000)
+    const laid = page([long, text(many(20_000))], 10 * LINE)
+    expect(linesOf(laid[0].row)).toBe(10)
+    // `linesOf` above asked once more, of the cut row alone.
+    expect(layout.letters).toBeLessThan(long.text.length / 5)
+  })
+})
+
+describe('the first line on a tag', () => {
+  const tag = (line: string): string => tagWords(line, STYLE, WIDTH)
+
+  it('is carried whole where it stands on the lines of a tag', () => {
+    expect(tag('Launch plan')).toBe('Launch plan')
+    const two = many(4)
+    expect(linesOf(text(two))).toBe(TAG_LINES)
+    expect(tag(two)).toBe(two)
+  })
+
+  it('is cut at the last line of a tag with the dots where it is longer', () => {
+    const cut = tag(many(60))
+    expect(cut.endsWith(DOTS)).toBe(true)
+    expect(linesOf(text(cut))).toBe(TAG_LINES)
+    expect(many(60).startsWith(`${cut.slice(0, -DOTS.length)} `)).toBe(true)
+  })
+
+  it('is carried whole where the system fonts paint it: nobody knows its lines', () => {
+    const painted = `${ARROW} ${many(60)}`
+    expect(tag(painted)).toBe(painted)
+  })
+})

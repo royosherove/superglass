@@ -22,6 +22,7 @@ import { HEADS_SAID } from '../model/headsSaid'
 import type { Rect2 } from '../model/geometry'
 import { newId } from '../model/ids'
 import { layerById, layerIndex } from '../model/layers'
+import { isStickyNote } from '../model/noteDoc'
 import { connectorIn, shapeIn } from '../model/neighbours'
 import { diagramIn, ownEntry } from '../model/ownEntry'
 import { drawnInHand, readCopiedMarks } from '../model/phases'
@@ -391,6 +392,8 @@ function parseNode(raw: unknown, theme: string): NodeItem | null {
   // The state of the shape travels with it, read as a file's is and with no word: a copied text brings no state that a file would not.
   const state = readState(raw.state)
   if (state !== undefined) node.state = state
+  // How a sticky note's label reads travels with the note, read as a file's is: the one value, on a sticky note alone.
+  if (raw.labelAs === 'markdown' && isStickyNote(node)) node.labelAs = 'markdown'
   // So does the account id of an account zone.
   const accountId = readAccountId(raw.accountId)
   if (accountId !== undefined) node.accountId = accountId

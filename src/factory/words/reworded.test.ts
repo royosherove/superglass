@@ -165,6 +165,9 @@ describe('the table of rewordings of the simple UI', () => {
         "Press Tab to move through the shapes, Enter for a shape's options, ⇧⏎ to rename it, and the question mark for every keyboard shortcut.",
         "Press Tab to move through the shapes, Return for a shape's name, and the question mark for every keyboard shortcut.",
       ],
+      // A sticky note, with the rename's chord and without: the double click edits it as Markdown, and the key types in it.
+      ['Drag to move it. Double-click to edit it as Markdown, ⇧⏎ to type in it, Enter for its options.', 'Drag to move it. Double-click to edit it as Markdown, press Return to type in it.'],
+      ['Drag to move it. Double-click to edit it as Markdown, Enter for its options.', 'Drag to move it. Double-click to edit it as Markdown, press Return to type in it.'],
     ]
     for (const [classic, simple] of table) expect([saysWhereTheNameLeads(classic), saysWhereTheNameLeads(saysWhereTheNameLeads(classic))], classic).toEqual([simple, simple])
     // Handed “Enter”, as Windows and Linux say the key, each differs by that word alone; and said twice it is said once: no row reads what a row laid.
@@ -189,7 +192,7 @@ describe('the table of rewordings of the simple UI', () => {
     }
     for (const [classic] of table) expect(saysByToolLine(classic), classic).toBe(asItWas[classic] ?? classic)
     // No row of it is asked where the key is not handed in: each holds the key's mark.
-    expect(REWORDINGS.filter((row) => row.id === 'R15').map((row) => row.says.includes('$enter'))).toEqual(Array(9).fill(true))
+    expect(REWORDINGS.filter((row) => row.id === 'R15').map((row) => row.says.includes('$enter'))).toEqual(Array(10).fill(true))
     // Several things, a zone and a locked shape are not told of the key: their sentences are as they were.
     for (const stays of ['Restyle them together from the toolbar. Press Delete to remove them.', 'This shape is locked: it stays where it is. Unlock it from Menu, Edit to move or resize it.']) expect(saysWhereTheNameLeads(stays), stays).toBe(stays)
   })

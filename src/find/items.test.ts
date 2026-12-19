@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { conceptById, KINDS } from '../model/defaults'
 import type { ExplanationBlock } from '../model/types'
+import { findItems } from './find'
 import { indexItems } from './items'
 import { drawingOf, explain, indexOf, SAID, withInside } from './testkit'
 
@@ -120,5 +121,33 @@ describe('the items of the document’s other drawings', () => {
 
   it('are none in a document with no diagram inside', () => {
     expect(indexOf([{ id: 'a', concept: 'queue' }]).elsewhere).toEqual([])
+  })
+})
+
+describe('a sticky note among the items', () => {
+  const typed = '# Plan\n\nBuy **fresh** milk at [the shop](https://shop.example/milk)\n\n- call *Ada*'
+  const found = (index: ReturnType<typeof indexItems>, words: string): string[] => findItems(index, words, { limit: 10, away: () => false }).rows.map((row) => row.item.id)
+
+  /** The index of one sticky note with these words: a small document, or a plain note. */
+  function noteIndex(labelAs?: 'markdown'): ReturnType<typeof indexItems> {
+    const doc = drawingOf([{ id: 'n', kind: 'note', label: typed }])
+    if (labelAs) doc.nodes.n.labelAs = labelAs
+    return indexItems(doc, SAID)
+  }
+
+  it('is named by its words on one line, without its marks, where it is a small document', () => {
+    const [item] = noteIndex('markdown').items
+    expect([item.name, item.key]).toEqual(['Plan Buy fresh milk at the shop - call Ada', 'plan buy fresh milk at the shop - call ada'])
+  })
+
+  it('is found by words that wear stars or stand in a link, and not by the address of the link', () => {
+    const index = noteIndex('markdown')
+    expect([found(index, 'fresh milk'), found(index, 'call ada'), found(index, 'the shop'), found(index, 'shop.example')]).toEqual([['n'], ['n'], ['n'], []])
+  })
+
+  it('is named as it was typed, stars and all, where it is a plain note', () => {
+    const index = noteIndex()
+    expect(index.items[0].name).toBe('# Plan Buy **fresh** milk at [the shop](https://shop.example/milk) - call *Ada*')
+    expect([found(index, '**fresh**'), found(index, 'shop.example')]).toEqual([['n'], ['n']])
   })
 })

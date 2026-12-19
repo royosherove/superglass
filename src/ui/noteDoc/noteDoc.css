@@ -1,0 +1,100 @@
+/*
+ * The dialog of a sticky note (./NoteDocBody.tsx): the note as Markdown in a field and, beside it, how it reads.
+ * The look is drawn by the explanation's renderer (src/ui/explain/Explanation.tsx), whose rules of the sheet go with it.
+ */
+.note-doc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+
+.note-doc__write,
+.note-doc__see {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+/* Marks are read letter by letter: a face in which a star, a dash and a space are each as wide as a letter. */
+.note-doc__write textarea {
+  min-height: 16em;
+  font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+}
+
+.note-doc__label {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.note-doc__help {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* What was left out: said where the eye is, in the colour of a thing to mind. */
+.note-doc__mind {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* As high as the field at its least, and no higher than the window leaves: a long note scrolls inside it. */
+.note-doc__look {
+  box-sizing: border-box;
+  min-height: 16em;
+  max-height: 55vh;
+  padding: var(--sp-3);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-inset);
+  font-size: var(--text-md);
+}
+
+.note-doc__look:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.note-doc__empty {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* A heading reads as one beside the paragraphs: the renderer makes it heavier, and here it is larger too. */
+.note-doc__look .explain__heading {
+  font-size: 1.2em;
+}
+
+/*
+ * Told that nothing can be pressed, the renderer draws a link as its words alone, with no rule of its own sheet.
+ * In a note's look it reads as a link; it is a span, and a press on it does nothing.
+ */
+.note-doc__look .explain__link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+@media (max-width: 720px) {
+  .note-doc {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .note-doc__write textarea,
+  .note-doc__look {
+    min-height: 8em;
+  }
+
+  /* One under the other: the field keeps to a third of the window, so that the look under it is in sight. */
+  .note-doc__write textarea {
+    max-height: 34vh;
+  }
+}

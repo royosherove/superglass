@@ -64,6 +64,7 @@ import { decisionCommands } from '../../ui/decisions/commands'
 import { definitionCommands } from '../../ui/definition/commands'
 import { deliverCommands } from '../../ui/deliver/commands'
 import { explainCommands } from '../../ui/explain/commands'
+import { noteDocCommands } from '../../ui/noteDoc/noteDocCommands'
 import { whatIsCommands } from '../../ui/whatIs/commands'
 import { traceCommands } from '../../ui/factory/traces/commands'
 import { lucksCommands } from '../../ui/factory/lucks/commands'
@@ -166,6 +167,8 @@ export function commandDefs(): CommandDef[] {
     ...moveIntoCommands(),
     // An explanation of a person's own on any shape or connector, and for the shapes that are the same.
     ...explainCommands(),
+    // A sticky note as Markdown, with how it reads beside it.
+    ...noteDocCommands(),
     ...decisionCommands(),
     ...deliverCommands(),
     ...definitionCommands(),

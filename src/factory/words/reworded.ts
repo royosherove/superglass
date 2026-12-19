@@ -104,6 +104,8 @@ export const REWORDINGS: readonly Rewording[] = [
   { id: 'R15', holds: /\bDouble-click or press Enter for its options(?:, \S+ to rename it)?/g, says: 'Double-click for its options, press $enter for its name' },
   { id: 'R15', holds: /\b([Pp])ress Enter for its options(?:, \S+ to rename it)?/g, says: '$1ress $enter for its name' },
   { id: 'R15', holds: /\bDouble-click(?: or press \S+)? to type in it, Enter for its options\b/g, says: 'Double-click or press $enter to type in it' },
+  // A sticky note: its double click edits it as Markdown, and the key types in it as the rename's chord did.
+  { id: 'R15', holds: /\bDouble-click to edit it as Markdown(?:, \S+ to type in it)?, Enter for its options\b/g, says: 'Double-click to edit it as Markdown, press $enter to type in it' },
   { id: 'R15', holds: /^Enter opens its options\.(.*?) \S+ labels it\.$/, says: '$enter opens its label.$1' },
   { id: 'R15', holds: /^(.+?) Enter opens its options\.(?= |$)/, says: '$enter opens its name. $1' },
   { id: 'R15', holds: /\bEnter opens its options\./g, says: '$enter opens its name.' },

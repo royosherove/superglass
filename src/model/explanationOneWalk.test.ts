@@ -19,8 +19,10 @@ const BREAKS = / *\n[ \n]*/g
 function wordsAsTheyWere(value: string, max: number, lines: boolean): string {
   const out = lines ? value.split('\n').map(spaced).join('\n').replace(BREAKS, '\n') : spaced(value)
   const cut = cutTo(out, max)
-  const last = cut.charCodeAt(cut.length - 1)
-  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut
+  // Every first half of a pair at the end of the words goes, where the replaces took one off at a reading.
+  let end = cut.length
+  while (end > 0 && cut.charCodeAt(end - 1) >= 0xd800 && cut.charCodeAt(end - 1) <= 0xdbff) end -= 1
+  return cut.slice(0, end)
 }
 const UNSEEN_READ = 'A line break or a mark that is not seen was read as a space.'
 const TOO_LONG = `An explanation has ${EXPLAIN_LIMITS.text.toLocaleString('en-US')} characters at most: the rest was left out.`
