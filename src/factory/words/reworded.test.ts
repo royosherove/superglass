@@ -11,7 +11,7 @@ import { FOOT_REWORDINGS, LET_THROUGH, PARTS, reworded, rewordedFoot, REWORDINGS
 
 const MENU = 'Menu'
 /** The words the table is handed, as the lines' folder hands them on a Mac where no tool line stands: neither the word of that line's first button nor the Hand's name, nor the word that opens the look of what is pressed. */
-const HANDED = { menu: MENU, name: 'the drawing’s name', recent: 'Recent', back: '⌥⌘Z brings it back.', chat: 'the chat', properties: 'Properties', more: 'More', shape: '', hand: '', enter: '', does: '', look: '', typing: '' }
+const HANDED = { menu: MENU, name: 'the drawing’s name', recent: 'Recent', back: '⌥⌘Z brings it back.', chat: 'the chat', properties: 'Properties', shape: '', hand: '', enter: '', does: '', look: '', typing: '' }
 const says = (sentence: string): string => reworded(sentence, HANDED)
 /** The same where the tool line stands: both are handed in. */
 const BY_TOOL_LINE = { ...HANDED, shape: 'Shape…', hand: 'Hand tool' }
@@ -228,9 +228,8 @@ describe('the table of rewordings of the simple UI', () => {
       ['Say "add a lego figure" in the Agent tab: it stands up', 'Say "add a lego figure" in the chat: it stands up'],
       ['Grid size, shadows, labels and the icon set, in the Design tab', 'Grid size, shadows, labels and the icon set, in Properties'],
       ['Goes to its row "Stands for" in the Design tab', 'Goes to its row "Stands for" in Properties'],
-      // The three that a part draws itself (Story's note, the chip's tip, the Settings dialog's sentence).
+      // The two that a part draws itself (Story's note, the Settings dialog's sentence).
       ['Opens the Agent tab, where you say what the story should tell.', 'Opens the chat, where you say what the story should tell.'],
-      ['Turn it back with "Run this drawing as a factory", in the Design tab or the list of commands.', 'Turn it back with "Run this drawing as a factory", in Properties, by More, or the list of commands.'],
       ['They are not part of the drawing: what belongs to the drawing is in the Design tab, with nothing selected.', 'They are not part of the drawing: what belongs to the drawing is in Properties, with nothing selected.'],
       // A view's own tab: three second lines, a reason and a tip.
       ['In the Simulate tab', 'On the page “Simulate”'],

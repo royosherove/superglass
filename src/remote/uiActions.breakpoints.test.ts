@@ -8,7 +8,6 @@ import { getCommand, onCommandRan, runCommand, shortcutLabel } from '../commands
 import { useRun } from '../factory'
 import { breakNumber, goToNextBreak } from '../factory/breakStop'
 import { advancePlayback } from '../factory/playback'
-import { PLAYS_NO_RUN_WHILE_MARKED } from '../factory/picture'
 import { drawing, sample } from '../factory/traces/testkit'
 import { createNode } from '../model/defaults'
 import { nodeCenter } from '../model/geometry'
@@ -24,7 +23,6 @@ import { quoted } from '../api/labelSaid'
 import { BREAKPOINT_VERBS, describeView, DID, HELD_PRESENTING, MOST_BREAKPOINTS_SAID, readViewState, refusedBecause } from '../api/view'
 import { BACK_TO_BREAKPOINT, BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from '../ui/breakpoints/ids'
 import { installBreakStops } from '../ui/breakpoints/onStop'
-import { playStartsNoRunHere } from '../ui/factory/picture/actions'
 import { closeRecordedRun, finish, openText } from '../ui/factory/traces/open'
 import { enterObserve, leaveObserve, resetTraces, useTraces } from '../ui/factory/traces/store'
 import { FREE_HAND } from './hand'
@@ -286,14 +284,13 @@ describe('an action of a breakpoint on a tab', () => {
     expect(await told({ do: 'clear', shape: 'b' })).toBe(`${DID.done}; ${cleared(1)}`)
   })
 
-  it('on a picture that has no run yet makes none: the jump is refused as a playback is', async () => {
+  it('on a drawing that carries the mark `factory.picture` and has no run yet, makes the run and jumps as on every drawing', async () => {
     setBreakpoints(doc(), ['b'], true)
     useDoc.getState().updateFactory({ picture: true })
     ui().setFactoryView('build')
     useRun.setState({ run: null })
-    expect(playStartsNoRunHere()).toBe(true)
-    expect(await told({ do: 'next' })).toBe(refusedBecause(PLAYS_NO_RUN_WHILE_MARKED))
-    expect([pressed(), run().run]).toEqual([[], null])
+    expect(await told({ do: 'next' })).toBe(DID.done)
+    expect([pressed(), run().run !== null, currentViewState().stop?.shape]).toEqual([[TO_BREAKPOINT], true, 'b'])
   })
 
   it('does none of the six while a recorded run is on the stage: one sentence, the same wherever its work arrives and whatever stands, and nothing is set, cleared, moved, selected or run', async () => {

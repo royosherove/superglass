@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
+import { startedSomething } from '../../commands/defs/startedTestkit'
 import { resetApp } from '../../commands/defs/testkit'
 import { commandHint, commandUnavailable } from '../../commands/meta'
 import { formatChord, getCommand, isFunctionKey, liveChord, onCommandRan, registerCommands, runCommand } from '../../commands/registry'
@@ -384,43 +385,43 @@ describe('“Play” on the tool line of the simple UI', () => {
     }
   })
 
-  /** Marks the drawing on the stage as a picture, not a factory. */
+  /** Lays the mark `factory.picture` on the drawing on the stage. */
   const marked = () => act(() => useDoc.getState().updateFactory({ picture: true }))
 
-  it('is grey on a drawing marked as a picture that shows no loop: its tip ends in what Play says there; a press says that one sentence once, runs no command and makes no run', () => {
+  it('is live on a drawing that carries the mark, with its tip as on every drawing: a press runs its command, starts something, lights it and says no sentence', () => {
     act(() => page.root.render(<ToolLine />))
     drawn(...CONNECTED)
-    expect(grey()).toBe(false)
+    const tip = atRest(play()!)
     marked()
-    expect([grey(), play()!.disabled, isLit(), atRest(play()!)]).toEqual([true, false, false, tipOf(PLAY_OR_PAUSE).replace(' | ', ` ${PLAY_STARTS_NO_RUN} | `)])
+    expect([grey(), isLit(), atRest(play()!)]).toEqual([false, false, tip])
     press(play()!)
-    press(play()!)
-    expect([said(), ran, run().run, run().playing]).toEqual([[PLAY_STARTS_NO_RUN], [], null, false])
+    expect([ran, startedSomething(), isLit(), said()]).toEqual([[PLAY_OR_PAUSE], true, true, []])
   })
 
-  it('is live on a picture that shows a loop: a press moves the loops and lights it, with no run made and nothing said', () => {
+  it('is live on a drawing that carries the mark and shows a loop: a press starts something and lights it, the next press pauses it, and no sentence is said', () => {
     act(() => page.root.render(<ToolLine />))
     drawn(...CONNECTED)
     act(() => void useDoc.getState().addHomeLoop({ home: 'a', end: 'b' }))
     marked()
     expect([grey(), isLit()]).toEqual([false, false])
     press(play()!)
-    expect([grey(), isLit(), somethingPlays(), run().run, said()]).toEqual([false, true, true, null, []])
+    expect([grey(), isLit(), startedSomething(), somethingPlays(), said()]).toEqual([false, true, true, true, []])
     press(play()!)
-    expect([grey(), isLit(), somethingPlays(), run().run, said()]).toEqual([false, false, false, null, []])
+    expect([grey(), isLit(), somethingPlays(), said()]).toEqual([false, false, false, []])
   })
 
-  it('hears the mark turn and a run come and go on a picture: live with a run on the stage or with the mark off, grey again without either', () => {
+  it('stays live on a drawing that carries the mark while a run comes and goes and while the mark turns', () => {
     act(() => page.root.render(<ToolLine />))
     drawn(...CONNECTED)
     marked()
-    expect(grey()).toBe(true)
+    const live = [grey()]
     act(() => run().stepForward())
-    expect([run().run !== null, grey()]).toEqual([true, false])
+    live.push(grey())
     act(() => takeRunOff())
-    expect(grey()).toBe(true)
+    live.push(grey())
     act(() => setRunsAsFactory(true))
-    expect(grey()).toBe(false)
+    live.push(grey())
+    expect(live).toEqual([false, false, false, false])
     press(play()!)
     expect([ran, run().playing]).toEqual([[PLAY_OR_PAUSE], true])
   })

@@ -1,4 +1,4 @@
-import { CARD_TITLE, RUN_IT } from '../factory/picture/words'
+import { SWITCH } from '../factory/picture/words'
 
 /** The words of the business case's dialog, its two commands and its button: each said once, here. */
 
@@ -25,8 +25,8 @@ const KEYS = 'Enter saves the PDF · Tab goes from field to field'
 export const KEYS_LINE = { close: `${KEYS} · Esc closes and changes nothing`, leave: KEYS } as const
 /** The one question of the dialog that is left with typed numbers; its button says the decisions' own "Discard them". */
 export const NOT_KEPT = `What you typed is not kept yet. "${DONE}" keeps it in the drawing; Esc again closes without it.`
-/** A drawing marked as not meant to run, said to a person: the way back is the button they have, never an operation. */
-export const MARKED_SAYS = `${CARD_TITLE} Nothing is worked out about running it, so there is no business case of it. To have one: close this, then press "${RUN_IT}" on the card in Simulate.`
+/** A drawing marked as not meant to run, said to a person: the way back is the command they have, never an operation. */
+export const MARKED_SAYS = `Nothing is worked out about running this drawing, so there is no business case of it. To have one: close this, then choose "${SWITCH}" in the list of commands.`
 export const WORKING = 'Working it out…'
 export const COPIED = 'The business case is copied as text.'
 export const savedSays = (file: string): string => `Saved "${file}".`

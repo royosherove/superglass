@@ -9,8 +9,8 @@ import { playStartsNoRunHere, sayOfPicture } from './actions'
 import { A_PICTURE_PLAYS_IN_STORY, PLAY_STARTS_NO_RUN } from './words'
 
 /*
- * Whether a press of Play would start the first run of a picture, read from the stage as it stands: the open
- * drawing, the run on the stage and the view in hand.
+ * Whether a press of Play would start no run, read from the stage as it stands: the open drawing, the run on the
+ * stage and the view in hand. It never is so.
  */
 
 let takeBack: Array<() => void> = []
@@ -38,22 +38,11 @@ function stage(mark: 'marked' | 'not marked', view: FactoryView, run: 'a run' | 
   return playStartsNoRunHere()
 }
 
-describe('whether Play would start the first run of a picture, on the stage as it stands', () => {
-  it('is so on a marked drawing with no run, in Build and in Phases', () => {
-    expect([stage('marked', 'build', 'no run'), stage('marked', 'phases', 'no run')]).toEqual([true, true])
-  })
-
-  it('is not so once a run stands, in Build and in Phases', () => {
-    expect([stage('marked', 'build', 'a run'), stage('marked', 'phases', 'a run')]).toEqual([false, false])
-  })
-
-  it('is not so in Story, with a run or with none', () => {
-    expect([stage('marked', 'story', 'no run'), stage('marked', 'story', 'a run')]).toEqual([false, false])
-  })
-
-  it('is never so on a drawing that is not marked', () => {
+describe('whether Play would start no run, on the stage as it stands', () => {
+  it('is never so: with the mark `factory.picture` or without it, with a run or with none, in Build, in Phases and in Story', () => {
     const views: FactoryView[] = ['build', 'phases', 'story']
-    expect(views.flatMap((view) => [stage('not marked', view, 'no run'), stage('not marked', view, 'a run')])).toEqual([false, false, false, false, false, false])
+    const asked = (['marked', 'not marked'] as const).flatMap((mark) => views.flatMap((view) => [stage(mark, view, 'no run'), stage(mark, view, 'a run')]))
+    expect(asked).toEqual(asked.map(() => false))
   })
 })
 

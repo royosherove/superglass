@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { describeView, DID, toldBack, workToFollow } from '../api/view'
+import { describeView, DID, workToFollow } from '../api/view'
 import { startPresenting } from '../commands/present'
 import { registerCommands, unregisterCommands } from '../commands/registry'
 import type { CaseSummary } from '../factory/engine'
@@ -8,8 +8,7 @@ import { readFactory, readRun, simulate } from '../factory/engine'
 import { recordEnd } from '../factory/engine/measures'
 import { batchWithInbox, doorway, lineWithReviewer } from '../factory/engine/testcases'
 import { factoryDoc, scenario as scenarioOf } from '../factory/engine/testkit'
-import { factoryGraph, openScenario, runReader, useRun } from '../factory/runStore'
-import { PLAYS_NO_RUN_WHILE_MARKED } from '../factory/picture'
+import { factoryGraph, openScenario, runReader, takeRunOff, useRun } from '../factory/runStore'
 import { advancePlayback } from '../factory/stage'
 import { chipWords, FREE_THEIR_PLACE_FOR_PEOPLE, workName } from '../factory/words'
 import { createLayer } from '../model/defaults'
@@ -285,7 +284,7 @@ describe('presenting', () => {
   })
 })
 
-describe('playback on a drawing that is marked as not meant to run as a factory', () => {
+describe('playback on a drawing that carries the mark `factory.picture`', () => {
   const marked = (): void => useDoc.getState().updateFactory({ picture: true })
   /** Build and Phases wait for the first press of Play; Story shows a run as it opens. */
   const withViews = async (): Promise<void> => {
@@ -293,20 +292,16 @@ describe('playback on a drawing that is marked as not meant to run as a factory'
     await Promise.resolve()
   }
 
-  it.each([{ do: 'play' }, { do: 'step' }, { do: 'back' }, { do: 'seek', beat: 1 }, { do: 'seek', time: 5 }, { do: 'pause', follow: 'lead' }])('$do makes no run in Build or in Phases, and the answer says so in one sentence', async (asked) => {
+  it.each([{ do: 'play' }, { do: 'step' }, { do: 'back' }, { do: 'seek', beat: 1 }, { do: 'seek', time: 5 }, { do: 'pause', follow: 'lead' }])('$do starts something in Build and in Phases, and the answer says no sentence', async (asked) => {
     await withViews()
     marked()
     for (const view of ['build', 'phases'] as const) {
+      takeRunOff()
       ui().setFactoryView(view)
       await Promise.resolve()
       const [told] = await applyAndTell([{ type: 'playback', ...asked }])
-      expect([view, told, run().run]).toEqual([view, { understood: true, did: PLAYS_NO_RUN_WHILE_MARKED }, null])
+      expect([view, told, run().run !== null]).toEqual([view, { understood: true, did: DID.done }, true])
     }
-  })
-
-  it('says the sentence to an agent whole: the mark, where the stories play and the operation that takes the mark off', () => {
-    expect(PLAYS_NO_RUN_WHILE_MARKED).toBe('This drawing is marked as not meant to run as a factory, so nothing is played or stepped in Build or Phases: its stories play in the Story view, and { "op": "setFactory", "picture": false } runs it as a factory.')
-    expect(toldBack({ did: [PLAYS_NO_RUN_WHILE_MARKED] })).toBe(`What became of it: ${PLAYS_NO_RUN_WHILE_MARKED}`)
   })
 
   it('pause and restart, which make no run, answer as on every drawing', async () => {

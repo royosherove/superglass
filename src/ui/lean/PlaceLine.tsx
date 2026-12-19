@@ -16,7 +16,6 @@ import { lineStandsAgain, placeLineFailed } from '../chrome/leanStands'
 import { countsLabel } from '../chrome/statusText'
 import { useCommand } from '../chrome/useCommand'
 import { useCounts } from '../chrome/useStatus'
-import { RestChip } from '../factory/picture/RestChip'
 import { flowStands, runStands } from '../factory/readout'
 import { RunChip } from '../factory/RunChip'
 import { ScenarioPicker } from '../factory/ScenarioPicker'
@@ -217,7 +216,6 @@ function WhatGivesWay() {
       {factory && (
         <div className="factory-strip lean-place__run">
           {view !== 'build' && <ScenarioPicker />}
-          <RestChip />
           <RunChip />
         </div>
       )}

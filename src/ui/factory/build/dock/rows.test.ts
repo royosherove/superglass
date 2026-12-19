@@ -30,7 +30,6 @@ import {
   stopsOf,
   whereWords,
 } from './rows'
-import { STORIES_PLAY_IN_STORY } from '../../picture/words'
 import type { DockRow, FindingRow, ListOptions } from './rows'
 
 /**
@@ -639,17 +638,19 @@ describe('emptyWords', () => {
     })
   })
 
-  it('says on a drawing marked as a picture where its stories play, and offers nothing to try', () => {
+  it('says the same with the mark `factory.picture` as without it: where work starts and ends, and offers to try it', () => {
     const doc = gapsDoc()
+    const unmarked = emptyWords(doc, readFactory(doc))
     doc.factory = { ...factoryOf(doc), picture: true }
-    expect(emptyWords(doc, readFactory(doc))).toEqual({ title: 'Nothing to fix', hint: STORIES_PLAY_IN_STORY, action: null, invites: false })
+    expect(emptyWords(doc, readFactory(doc))).toEqual(unmarked)
+    expect(unmarked).toMatchObject({ action: 'try', invites: true })
   })
 
-  it('says the same on a marked drawing where nothing starts work', () => {
+  it('says on a marked drawing where nothing starts work that nothing does, as without the mark', () => {
     const doc = createDocument('Test')
     doc.nodes.box = createNode({ id: 'box', kind: 'box', layerId: doc.layers[0].id, x: 0, z: 0, label: 'A box' })
     doc.factory = { ...factoryOf(doc), picture: true }
-    expect(emptyWords(doc, readFactory(doc))).toEqual({ title: 'Nothing to fix', hint: STORIES_PLAY_IN_STORY, action: null, invites: false })
+    expect(emptyWords(doc, readFactory(doc))).toEqual({ title: 'Nothing to fix', hint: 'Nothing starts work yet.', action: 'try', invites: false })
   })
 
   it('still offers the examples on a marked drawing where no shape takes part in a run', () => {

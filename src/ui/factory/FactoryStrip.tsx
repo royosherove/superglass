@@ -1,5 +1,4 @@
 import { startViewLifecycle } from './lifecycle'
-import { RestChip } from './picture/RestChip'
 import { RunChip } from './RunChip'
 import { ScenarioPicker } from './ScenarioPicker'
 import { VisitedArrows } from '../visited/Arrows'
@@ -22,7 +21,6 @@ export function FactoryStrip() {
       <ViewTabs />
       <VisitedArrows />
       <ScenarioPicker />
-      <RestChip />
       <RunChip />
     </div>
   )

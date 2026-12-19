@@ -6,9 +6,9 @@ import type { ProblemCode } from './engine/types'
 /**
  * WHAT RESTS while a drawing is marked as not meant to run as a factory (`factory.picture`, an architecture
  * drawing; src/model/notMeantToRun.ts has the mark's reader and writer): the findings about RUNNING the drawing
- * are not said and no load is worked out, at every door alike, and Play starts no run where none is on the stage.
- * What a story cannot do is still said (a marked drawing has stories), and so is what is broken in the drawing
- * itself.
+ * are not said and no load is worked out, at every door alike. Play and every other door of a run start a run as
+ * on every drawing. What a story cannot do is still said (a marked drawing has stories), and so is what is broken
+ * in the drawing itself.
  *
  * In a sentence anyone reads the mark is "marked as not meant to run as a factory", never the field's name
  * alone: "picture" is also what a screenshot takes.
@@ -74,20 +74,20 @@ export function whileMarked<F extends Pick<Finding, 'code' | 'at'>>(doc: ArchDoc
 }
 
 /**
- * True where a run has no place on the stage: the drawing is marked and the view in hand waits for the first press
- * of Play before it shows one (Build, Phases). No run is asked: a run that stands there leaves the stage.
+ * Whether a run has no place on the stage. A run has a place on every drawing, marked or not, in every view: the
+ * answer is no. Whoever asks still passes the drawing and the view, which decide nothing.
  */
-export function runHasNoPlace(doc: Pick<ArchDocument, 'factory'>, viewWaitsForPlay: boolean): boolean {
-  return notMeantToRun(doc) && viewWaitsForPlay
+export function runHasNoPlace(_doc: Pick<ArchDocument, 'factory'>, _viewWaitsForPlay: boolean): boolean {
+  return false
 }
 
 /**
- * THE ONE ANSWER to "would this press of Play start the first run of a picture": true where a run has no place on
- * the stage and none is on it. There Play starts no run. A run that a view put on the stage as it opened plays as
- * on every other drawing.
+ * THE ONE ANSWER to "would this press of Play start no run": no, on every drawing. Play, the step keys, work sent
+ * by hand and the address that plays start a run whether the drawing is marked or not. Whoever asks still passes
+ * the drawing, the stage and the view, which decide nothing.
  */
-export function playStartsNoRun(doc: Pick<ArchDocument, 'factory'>, runOnStage: boolean, viewWaitsForPlay: boolean): boolean {
-  return runHasNoPlace(doc, viewWaitsForPlay) && !runOnStage
+export function playStartsNoRun(_doc: Pick<ArchDocument, 'factory'>, _runOnStage: boolean, _viewWaitsForPlay: boolean): boolean {
+  return false
 }
 
 /**

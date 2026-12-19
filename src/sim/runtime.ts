@@ -11,6 +11,7 @@ import { comingIn } from './comesIn'
 import type { WayIn } from './comesIn'
 import { FlowEngine } from './engine'
 import type { FlowSnapshot } from './engine'
+import { useLoopsAlone } from './loopsPlay'
 import { buildTopology, EMPTY_TOPOLOGY } from './topology'
 import type { FlowTopology } from './topology'
 
@@ -30,13 +31,21 @@ import type { FlowTopology } from './topology'
 export const flowEngine = new FlowEngine()
 
 /**
+ * True while the interface in use is not Basic, which the data flow belongs to: its bar, its live feed and what
+ * a script asks of it are Basic's alone, whatever the stage plays.
+ */
+export function basicIsAway(): boolean {
+  return useUI.getState().appMode !== 'basic'
+}
+
+/**
  * True while the data flow stands down: whenever the interface in use is not Basic, which the flow belongs to
- * (docs/design/ai-factory-core.md, 1.5). The AI factory interface shows work with a run of its own; of the data
- * flow nothing is drawn, stepped or put in motion there, and the run the engine holds is kept as it stands
- * until Basic is back.
+ * (docs/design/ai-factory-core.md, 1.5), unless the flows of the drawing play alone there (./loopsPlay.ts). The
+ * AI factory interface shows work with a run of its own; of the data flow nothing is drawn, stepped or put in
+ * motion there but those flows, and the run that Basic holds is kept as it stands until Basic is back.
  */
 export function flowStandsDown(): boolean {
-  return useUI.getState().appMode !== 'basic'
+  return basicIsAway() && !useLoopsAlone.getState().flows
 }
 
 let synced: ArchDocument | null = null

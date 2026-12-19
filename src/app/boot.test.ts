@@ -315,14 +315,15 @@ describe('the fifth view’s id in the address (ai-factory-toc.md, T3.1)', () =>
   })
 })
 
-describe('a step, a moment or Play in the address, on an example that is marked as a picture, not a factory', () => {
+describe('a step, a moment or Play in the address, on an example that carries the mark `factory.picture`', () => {
   // A run is AI factory's, where a page of the classic UI starts.
   beforeEach(keepsClassicUI)
 
-  /** Starts the page and says whether a run was on the stage at any moment until the view had opened and settled. */
-  async function runsMade(address: string): Promise<{ made: boolean; view: string; step: number; said: string[] }> {
+  /** Starts the page and says whether a run was on the stage at any moment until the view had opened and settled, and whether something had started by then: a run, or something that plays. */
+  async function runsMade(address: string): Promise<{ made: boolean; started: boolean; view: string; step: number; said: string[] }> {
     const page = await load(address, { lifecycle: true })
     const { useRun } = await import('../factory')
+    const { somethingPlays } = await import('../sim/pulse')
     const { factoryViewParts } = await import('../ui/factory/slots')
     let made = useRun.getState().run !== null
     const unwatch = useRun.subscribe((state) => {
@@ -332,24 +333,23 @@ describe('a step, a moment or Play in the address, on an example that is marked 
     await vi.dynamicImportSettled()
     await new Promise((settled) => setTimeout(settled, 50))
     unwatch()
-    return { made, view: page.where().view, step: useRun.getState().beat, said: page.useUI.getState().toasts.map((toast) => toast.message) }
+    return { made, started: made || somethingPlays(), view: page.where().view, step: useRun.getState().beat, said: page.useUI.getState().toasts.map((toast) => toast.message) }
   }
 
-  it.each(['beat=1', 'at=5'])('?%s makes no run in Build, at no moment of the start, and says nothing', async (asked) => {
-    expect(await runsMade(`/?sample=open-factory-ticket-line&${asked}`)).toMatchObject({ made: false, view: 'build', said: [] })
+  it.each(['beat=1', 'at=5'])('?%s makes its run in Build and says no sentence', async (asked) => {
+    expect(await runsMade(`/?sample=open-factory-ticket-line&${asked}`)).toMatchObject({ made: true, view: 'build', said: [] })
   })
 
-  it('?play=1 makes no run in Build and says what the key of Play says there', async () => {
-    const { PLAY_STARTS_NO_RUN } = await import('../ui/factory/picture/words')
-    expect(await runsMade('/?sample=open-factory-ticket-line&play=1')).toMatchObject({ made: false, view: 'build', said: [PLAY_STARTS_NO_RUN] })
+  it('?play=1 starts something in Build and says no sentence', async () => {
+    expect(await runsMade('/?sample=open-factory-ticket-line&play=1')).toMatchObject({ started: true, view: 'build', said: [] })
   })
 
-  it('?view=phases&beat=1 makes no run in Phases', async () => {
-    expect(await runsMade('/?sample=open-factory-ticket-line&view=phases&beat=1')).toMatchObject({ made: false, view: 'phases' })
+  it('?view=phases&beat=1 makes its run in Phases and says no sentence', async () => {
+    expect(await runsMade('/?sample=open-factory-ticket-line&view=phases&beat=1')).toMatchObject({ made: true, view: 'phases', said: [] })
   })
 
   it('?view=story&beat=1 stands on that step of the story, whether the view or the address is read first', async () => {
-    expect(await runsMade('/?sample=open-factory-ticket-line&view=story&beat=1')).toEqual({ made: true, view: 'story', step: 1, said: [] })
+    expect(await runsMade('/?sample=open-factory-ticket-line&view=story&beat=1')).toEqual({ made: true, started: true, view: 'story', step: 1, said: [] })
   })
 
   it('?beat=1 on an example that runs as a factory makes its run in Build, as it always did', async () => {

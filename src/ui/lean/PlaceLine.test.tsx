@@ -22,7 +22,6 @@ import type { FactoryView } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { asWhereNoFolderCame, folderHasCome, placeLineFailed, placeLineStands } from '../chrome/leanStands'
 import * as onStop from '../breakpoints/onStop'
-import { CHIP } from '../factory/picture/words'
 import { leanGivesDocksBack } from '../factory/leanDocks'
 import { registerFactoryView } from '../factory/slots'
 import { HOVER_DELAY } from '../kit/Tooltip'
@@ -649,7 +648,7 @@ describe('the place line of the simple UI', () => {
     expect(inside()?.querySelector('.lean-place__where')?.textContent).toBe(`${INSIDE} this shape`)
   })
 
-  it('holds at its right the classic UI’s scenario’s picker in every place of AI factory but Build, where the scenario is a row of “More”; the words “A picture, not a factory” on a marked drawing alone, and the run’s chip; no 2D and 3D switch (it is the foot line’s “3D”), no tab and no arrow of the classic row', () => {
+  it('holds at its right the classic UI’s scenario’s picker in every place of AI factory but Build, where the scenario is a row of “More”; no word of a kind of drawing, with the mark `factory.picture` or without it; and the run’s chip; no 2D and 3D switch (it is the foot line’s “3D”), no tab and no arrow of the classic row', () => {
     draw()
     const marked = () => line().querySelector('[data-testid="factory-rest-chip"]')?.textContent ?? null
     const picker = () => line().querySelector('[data-testid="scenario-picker"]')
@@ -662,7 +661,8 @@ describe('the place line of the simple UI', () => {
     expect(picker()).toBeNull()
     expect(marked()).toBeNull()
     act(() => useDoc.getState().updateFactory({ picture: true }))
-    expect(marked()).toBe(CHIP)
+    expect(marked()).toBeNull()
+    expect(line().querySelector('[data-testid="run-chip"]')).not.toBeNull()
     act(() => useDoc.getState().updateFactory({ picture: false }))
     // The 2D and 3D switch has left the line: "3D" is one button of the foot line (./FootLine.test.tsx).
     expect(line().querySelectorAll('[role="radio"]').length).toBe(0)

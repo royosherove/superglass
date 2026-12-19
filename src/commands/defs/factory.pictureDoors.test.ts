@@ -11,24 +11,22 @@ import type { FactoryView } from '../../store/uiStore'
 import { startViewLifecycle } from '../../ui/factory/lifecycle'
 import { TO_BREAKPOINT } from '../../ui/breakpoints/ids'
 import { setRunsAsFactory } from '../../ui/factory/picture/actions'
-import { A_PICTURE_PLAYS_IN_STORY, PLAY_STARTS_NO_RUN } from '../../ui/factory/picture/words'
 import { registerFactoryView } from '../../ui/factory/slots'
 import { getCommand, installHotkeys, runCommand } from '../registry'
 import { registerAllCommands } from './index'
+import { cameOfDoor, startedSomething } from './startedTestkit'
 import { press, resetApp, toasts } from './testkit'
 
 /*
- * The doors of a run other than Space, on a drawing that is marked as a picture, not a factory: the step keys,
- * Page Down and Page Up, work sent by hand, a run with other chances, a path kept as a story and the next breakpoint. In Build and in
- * Phases, with no run on the stage, none of them makes one and one sentence says where the stories play. A run
- * that a view put on the stage is stepped as on every drawing.
+ * The doors of a run other than Space, on a drawing that carries the mark `factory.picture`: the step keys, Page
+ * Down and Page Up, work sent by hand, a run with other chances, a path kept as a story and the next breakpoint.
+ * In Build and in Phases each starts something as on every drawing and says no sentence.
  */
 
 vi.mock('../../export', async () => (await import('./standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('./standIns')).persistenceStandIn())
 vi.mock('../../scene/interaction', async () => (await import('./standIns')).interactionStandIn())
 
-const SENTENCE = `${A_PICTURE_PLAYS_IN_STORY}.`
 /** Each door, by what a person calls it: a key as they press it, or a command of the list. */
 const DOORS: ReadonlyArray<readonly [string, () => void]> = [
   ['the key of "Next step"', () => press("'")],
@@ -97,39 +95,61 @@ afterEach(() => {
   useUI.setState({ appMode: 'basic', factoryView: 'build', viewMode: '2d' })
 })
 
-describe('on a drawing marked as a picture, with no run on the stage', () => {
-  it.each(DOORS)('%s makes no run in Build and says in one sentence where its stories play', (_name, door) => {
+/** Takes the stage back to where a row begins: no run, no breakpoint. */
+function stageCleared(): void {
+  run().pause()
+  takeRunOff()
+  clearAllBreakpoints(useDoc.getState().doc)
+}
+
+describe('on a drawing that carries the mark, with no run on the stage', () => {
+  it.each(RUN_AT_ONCE)('%s starts something in Build and says no sentence', (_name, door) => {
     drawing('marked')
     door()
-    expect([run().run, run().playing, toasts()]).toEqual([null, false, [SENTENCE]])
+    expect(cameOfDoor()).toEqual([true, []])
   })
 
-  it.each(DOORS)('%s makes no run in Phases either', async (_name, door) => {
+  it.each(RUN_AT_ONCE)('%s starts something in Phases too', async (_name, door) => {
     drawing('marked')
     await open('phases')
     door()
-    expect([run().run, toasts()]).toEqual([null, [SENTENCE]])
+    expect(cameOfDoor()).toEqual([true, []])
   })
 
-  it('says the sentence once for a key that is held and for a second press, while it still stands', () => {
+  it.each(DOORS)('%s comes to what it comes to on the same drawing without the mark, in Build and in Phases', async (_name, door) => {
+    for (const view of ['build', 'phases'] as const) {
+      drawing('not marked')
+      await open(view)
+      door()
+      const withoutMark = cameOfDoor()
+      stageCleared()
+      drawing('marked')
+      await open(view)
+      door()
+      expect(cameOfDoor(), view).toEqual(withoutMark)
+      stageCleared()
+    }
+  })
+
+  it('a step key that is pressed again steps the run and says no sentence', () => {
     drawing('marked')
     press("'")
+    const from = run().beat
     press("'")
-    press('PageDown')
-    expect(toasts()).toEqual([SENTENCE])
+    expect([run().beat, toasts()]).toEqual([from + 1, []])
   })
 
-  it('the key that sets a run beside another makes no run while a what-if is on the stage, and says the sentence', () => {
+  it('the key that sets a run beside another starts something while a what-if is on the stage, and says no sentence', () => {
     drawing('marked')
     const id = useDoc.getState().addScenario({ name: 'With a what-if', whatIfs: [{ id: 'w1', name: 'A second pair of hands', changes: [{ target: { node: 'b' }, set: { workers: 2 } }] }] })
     useUI.getState().setScenario(id)
     run().setWhatIf('w1')
     expect([run().run, run().whatIf]).toEqual([null, 'w1'])
     press('Shift+M')
-    expect([run().run, run().comparing, toasts()]).toEqual([null, null, [SENTENCE]])
+    expect(cameOfDoor()).toEqual([true, []])
   })
 
-  it('an undo that puts a person back on the scenario they came from makes no run in Build and says nothing', async () => {
+  it('an undo that puts a person back on the scenario they came from says no sentence in Build', async () => {
     drawing('marked')
     await open('story')
     press("'")
@@ -138,30 +158,23 @@ describe('on a drawing marked as a picture, with no run on the stage', () => {
     expect(useUI.getState().scenarioId).not.toBe('builtin:day')
     await open('build')
     useUI.setState({ toasts: [] })
-    expect(run().run).toBeNull()
     useDoc.getState().undo()
-    expect([factoryOf(useDoc.getState().doc).scenarios, run().run, toasts()]).toEqual([[], null, []])
+    expect([factoryOf(useDoc.getState().doc).scenarios, toasts()]).toEqual([[], []])
   })
 
-  it('Space and then a step key leave one message, what the last press says; and the other way round', () => {
+  it('Space and then a step key say no sentence; nor the other way round', () => {
     drawing('marked')
     press('Space')
-    expect(toasts()).toEqual([PLAY_STARTS_NO_RUN])
     press("'")
-    expect(toasts()).toEqual([SENTENCE])
-    press('Alt+.')
-    expect(toasts()).toEqual([SENTENCE])
+    expect(cameOfDoor()).toEqual([true, []])
+    stageCleared()
+    press("'")
     press('Space')
-    expect(toasts()).toEqual([PLAY_STARTS_NO_RUN])
-  })
-
-  it('says the sentence with its full stop, in 120 letters at the most', () => {
-    expect(SENTENCE.endsWith('Story.')).toBe(true)
-    expect(SENTENCE.length).toBeLessThanOrEqual(120)
+    expect(cameOfDoor()).toEqual([true, []])
   })
 })
 
-describe('on a drawing marked as a picture, where a run stands', () => {
+describe('on a drawing that carries the mark, where a run stands', () => {
   it('the step keys step the run that Story put on the stage and say nothing', async () => {
     drawing('marked')
     await open('story')
@@ -173,13 +186,13 @@ describe('on a drawing marked as a picture, where a run stands', () => {
     expect([run().beat, toasts()]).toEqual([from, []])
   })
 
-  it('back in Build the run is gone, and the key of "Next step" says the sentence again', async () => {
+  it('back in Build the run still stands, and the key of "Next step" steps it and says no sentence', async () => {
     drawing('marked')
     await open('story')
     await open('build')
-    expect(run().run).toBeNull()
+    const from = run().beat
     press("'")
-    expect([run().run, toasts()]).toEqual([null, [SENTENCE]])
+    expect([startedSomething(), run().beat, toasts()]).toEqual([true, from + 1, []])
   })
 })
 

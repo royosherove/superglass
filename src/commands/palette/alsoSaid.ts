@@ -97,9 +97,6 @@ export const ALSO_ASKED: Readonly<Record<string, readonly string[]>> = {
   // no word of that command says so (a keyword there turned a pinned row). Typed whole, each of the three finds “Settings…”: what led for them was found by
   // scattered letters. In Basic as well (`ASKED_IN_BASIC_TOO`): the command is of both interfaces.
   'file.settings': ['marker', 'map marker', 'you are here'],
-  // The mark “not meant to run as a factory”: a person who has drawn an architecture asks for it by that
-  // word. The shapes of an architecture are found by it too, and led: the first of them leads still, and the command stands right under it (./stepsAside.ts).
-  'factory.runsAsFactory': ['architecture'],
   // The hand-offs between teams: three questions a person asks the command by, which no word of it says in that
   // order; what led for them was found by scattered letters. (“hand-offs”, “between teams” and its title lead with it by its own words; “handoffs” is under
   // the row that led: a pair of ./stepsAside.ts.)

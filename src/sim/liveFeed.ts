@@ -7,7 +7,7 @@ import { browserKey, readItem, readTabItem, writeItem, writeTabItem } from '../s
 import { useDoc } from '../store/docStore'
 import { resolveFlowEvent } from './flowEvents'
 import type { FlowEvent } from './flowEvents'
-import { flowEngine, flowStandsDown, syncFlowTopology, wakeScene } from './runtime'
+import { basicIsAway, flowEngine, syncFlowTopology, wakeScene } from './runtime'
 
 /**
  * The live feed: the diagram driven by real events instead of the simulation's own sources.
@@ -181,8 +181,8 @@ function show(event: unknown): boolean {
     return false
   }
   const { action } = result
-  if (flowStandsDown()) {
-    // Nothing draws or steps the flow now. Put on the diagram all the same, the event would wait there with
+  if (basicIsAway()) {
+    // Nothing draws or steps the flow now but the flows that play alone, which report no moment. Put on the diagram all the same, the event would wait there with
     // every other one for Basic to come back, and all of them would set off together as if they had only just
     // happened. An event reports a moment, and the stage shows that moment its own way: the shape pulses, the
     // connector glows. No packet is made, so the event's `count` and `color` have nothing to say here.

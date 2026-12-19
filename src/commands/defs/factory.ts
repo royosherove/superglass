@@ -14,7 +14,8 @@ import { scenariosListed } from '../../model/scenarioNamed'
 import type { FactoryRun, ID, Scenario, ScenarioChange, ScenarioStart, ScenarioStep, Selection, StationId } from '../../model/types'
 import { FACTORY_LIMITS, LIMITS } from '../../model/validate'
 import { saveRunToFile } from '../../persistence'
-import { playLoopsAlone, useLoopsAlone, whyNoLoopTravels } from '../../sim/loopsPlay'
+import { useLoopsAlone } from '../../sim/loopsPlay'
+import { endPlayingAlone, playAlone } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { FACTORY_LENSES, FACTORY_VIEWS, isBuiltInView, useUI } from '../../store/uiStore'
 import type { AnyView, FactoryLens, FactoryView } from '../../store/uiStore'
@@ -1486,32 +1487,32 @@ function shellCommands(): CommandDef[] {
 }
 
 /**
- * Play or pause, the key Space: what plays is paused, the run and the loops alike. Where nothing plays, a drawing
- * marked as a picture with no run on the stage starts none (../../factory/picture.ts): its loops play alone if one
- * would travel (../../sim/loopsPlay.ts), a loop that is held says what holds it, and with no loop one sentence
- * says why nothing runs. On every other drawing the run plays as always wherever a piece of work would take a step
- * (../../factory/playable.ts); where it would take none the loops are asked in the same way, with no run made,
- * and with no loop the run's own Play answers.
+ * Play or pause, the key Space: what plays is paused, the run and what plays alone alike. Where nothing plays, a
+ * drawing marked as a picture with no run on the stage starts none (../../factory/picture.ts), and on every other
+ * drawing the run plays as always wherever a piece of work would take a step (../../factory/playable.ts). Where
+ * no run is to be made the flows and the loops of the drawing play alone (`playAlone` of ../../sim/simStore.ts):
+ * dots along every connector that carries data and arrowheads round every loop that would travel. Where neither
+ * would move, a loop that is held says what holds it, a picture says in one sentence why nothing runs, and on
+ * every other drawing the run's own Play answers.
  */
 function playOrPause(): void {
   const run = useRun.getState()
-  const loopsPlayed = playLoopsAlone(false)
+  const alonePlayed = endPlayingAlone()
   if (run.playing) run.pause()
-  else if (!loopsPlayed) {
+  else if (!alonePlayed) {
     const picture = playStartsNoRunHere()
-    // The loops are asked where a run is not to be made: on a picture, and where no piece of work would take a step.
-    const loops = picture || !playable(factoryGraph(), openScenario()).can ? whyNoLoopTravels() : 'none'
-    if (loops === null) playLoopsAlone(true)
-    else if (loops === 'lessMotion') toast(LESS_MOTION_HOLDS_LOOPS)
-    else if (picture) sayOfPicture(PLAY_STARTS_NO_RUN)
-    else run.play()
+    // The flows and the loops are asked where a run is not to be made: on a picture, and where no piece of work would take a step.
+    const held = picture || !playable(factoryGraph(), openScenario()).can ? playAlone() : 'none'
+    if (held === 'lessMotion') toast(LESS_MOTION_HOLDS_LOOPS)
+    else if (held === 'none' && picture) sayOfPicture(PLAY_STARTS_NO_RUN)
+    else if (held === 'none') run.play()
   }
 }
 
-/** Back to the start, Shift+P. Loops that played alone stop, and no run is made for that: a run is taken back where one is on the stage, or nothing played. */
+/** Back to the start, Shift+P. What played alone stops, and no run is made for that: a run is taken back where one is on the stage, or nothing played. */
 function backToStart(): void {
-  const loopsPlayed = playLoopsAlone(false)
-  if (!loopsPlayed || useRun.getState().run) useRun.getState().restart()
+  const alonePlayed = endPlayingAlone()
+  if (!alonePlayed || useRun.getState().run) useRun.getState().restart()
 }
 
 /**

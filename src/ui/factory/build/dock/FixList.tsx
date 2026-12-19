@@ -406,17 +406,15 @@ function EmptyRowView({ index, uid, inHand, words, chord, enabled, onAct }: Empt
       words.hint
     )
   return (
-    <div role="row" className="build-fix__empty" data-row={index} data-empty={words.action ?? undefined}>
+    <div role="row" className="build-fix__empty" data-row={index} data-empty={words.action}>
       <div role="gridcell" id={cellId(uid, index, 0)} data-in-hand={inHand ? '' : undefined}>
         <EmptyState
           title={words.title}
           hint={hint}
           action={
-            words.action && (
-              <Button size="sm" tabIndex={-1} shortcut={chord} disabled={!enabled} onClick={onAct}>
-                {words.action === 'try' ? 'Try it' : 'Examples'}
-              </Button>
-            )
+            <Button size="sm" tabIndex={-1} shortcut={chord} disabled={!enabled} onClick={onAct}>
+              {words.action === 'try' ? 'Try it' : 'Examples'}
+            </Button>
           }
         />
       </div>
@@ -605,8 +603,6 @@ export function FixList({ children }: { children?: ReactNode }) {
 
   const press = (row: DockRow, cell: number): void => {
     if (row.type === 'empty') {
-      // The row of a picture offers nothing: it is read, and takes no press.
-      if (facts.empty?.action === null) return
       const command = facts.empty?.action === 'examples' ? examplesCommand : tryCommand
       if (!command.enabled) return
       if (facts.empty?.action === 'examples') openExamples()

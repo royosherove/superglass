@@ -11,17 +11,18 @@ import { useUI } from '../../store/uiStore'
 import type { FactoryView } from '../../store/uiStore'
 import { startViewLifecycle } from '../../ui/factory/lifecycle'
 import { setRunsAsFactory } from '../../ui/factory/picture/actions'
-import { A_PICTURE_PLAYS_IN_STORY, PLAY_STARTS_NO_RUN } from '../../ui/factory/picture/words'
 import { STEP_INTO, STEP_OVER } from '../../ui/runDebug/ids'
 import { registerFactoryView } from '../../ui/factory/slots'
 import { commandUnavailable } from '../meta'
 import { allCommands, installHotkeys, isEnabled, shortcutLabel } from '../registry'
 import { registerAllCommands } from './index'
+import { cameOfDoor } from './startedTestkit'
 import { press, resetApp, toasts } from './testkit'
 
 /*
- * A drawing that is marked as a picture, not a factory, in the views that wait for the first press of Play (Build
- * and Phases): a run that Story put on the stage leaves it there, so the key Space starts none.
+ * A drawing that carries the mark `factory.picture`, in the views that wait for the first press of Play (Build and
+ * Phases): a run that Story put on the stage stays there as on every drawing, the key Space plays it, and the
+ * commands that wait for a run send a person to Play.
  */
 
 vi.mock('../../export', async () => (await import('./standIns')).exportStandIn())
@@ -70,13 +71,13 @@ afterEach(() => {
 })
 
 describe('the key Space back in Build or Phases, after Story put a run on the stage', () => {
-  it.each(['build', 'phases'] as const)('says once on a picture that Play starts no run, and makes none, in %s', (view) => {
+  it.each(['build', 'phases'] as const)('starts something on a drawing that carries the mark and says no sentence, in %s', (view) => {
     drawing('marked')
     open('story')
     expect(run().run).not.toBeNull()
     open(view)
     press('Space')
-    expect([run().run, run().playing, toasts()]).toEqual([null, false, [PLAY_STARTS_NO_RUN]])
+    expect(cameOfDoor()).toEqual([true, []])
   })
 
   it('plays the story again from Story, where a run stands once more', () => {
@@ -125,28 +126,13 @@ describe('the commands that wait for a run, in Build with no run on the stage', 
     return new Map(sendToPlay(said).map((id) => [id, said.get(id)!]))
   }
 
-  it('name the Story view on a picture where they named the key of Play: after their first sentence, or alone', () => {
+  it.each(['build', 'phases'] as const)('send a person to Play on a drawing that carries the mark, to the letter as on one that does not, in %s', (view) => {
     const before = waitingForPlay()
     expect([...before.keys()]).toEqual(expect.arrayContaining(['run.keep', 'run.save', 'run.follow', 'factory.waits.next', 'factory.waits.previous', ...GO_ON]))
     drawing('marked')
+    open(view)
     const said = greyedSay()
-    expect(sendToPlay(said)).toEqual([])
-    // The two steps that go on are not grey on a picture, as "Next step" is: their press says where its stories play.
-    for (const id of GO_ON) expect([said.has(id), before.delete(id)], id).toEqual([false, true])
-    for (const [id, was] of before) {
-      const first = /^(There is no run yet\. |This is read from a run\. )/.exec(was)?.[0] ?? ''
-      expect(said.get(id), id).toBe(`${first}${A_PICTURE_PLAYS_IN_STORY}`)
-    }
-  })
-
-  it('say the clause in 120 letters at the most, with no full stop and no key', () => {
-    drawing('marked')
-    for (const why of new Set(greyedSay().values())) {
-      if (!why.endsWith(A_PICTURE_PLAYS_IN_STORY)) continue
-      expect(why.length, why).toBeLessThanOrEqual(120)
-    }
-    expect(A_PICTURE_PLAYS_IN_STORY.endsWith('.')).toBe(false)
-    expect(PLAY_STARTS_NO_RUN.endsWith(`${A_PICTURE_PLAYS_IN_STORY.slice(A_PICTURE_PLAYS_IN_STORY.indexOf('stories'))}.`)).toBe(true)
+    for (const [id, was] of before) expect(said.get(id), id).toBe(was)
   })
 
   it('name the key of Play again, to the letter, the moment the mark is taken off', () => {
@@ -156,24 +142,20 @@ describe('the commands that wait for a run, in Build with no run on the stage', 
     const said = greyedSay()
     for (const [id, was] of before) expect(said.get(id), id).toBe(was)
   })
-
-  it('say what they always said in Story, where a run stands, and in Phases name the Story view', () => {
-    drawing('marked')
-    open('phases')
-    expect(sendToPlay(greyedSay())).toEqual([])
-    expect(greyedSay().get('run.keep')).toBe(`There is no run yet. ${A_PICTURE_PLAYS_IN_STORY}`)
-    open('story')
-    expect([...greyedSay().values()].filter((why) => why.endsWith(A_PICTURE_PLAYS_IN_STORY))).toEqual([])
-  })
 })
 
-describe('every example that is marked as a picture, in Build with no run on the stage', () => {
-  it('has no greyed command that sends a person to Play', () => {
+describe('every example that carries the mark, in Build with no run on the stage', () => {
+  it('greys the commands that send a person to Play as it does with the mark taken off, in the same words', () => {
     const marked = SAMPLES.map(({ id }) => ({ id, doc: loadSample(id) as ArchDocument })).filter(({ doc }) => notMeantToRun(doc))
     expect(marked.length).toBeGreaterThan(0)
     for (const { id, doc } of marked) {
       inBuild(doc)
-      expect(sendToPlay(greyedSay()), id).toEqual([])
+      const said = greyedSay()
+      const toPlay = sendToPlay(said).map((command) => [command, said.get(command)])
+      expect(toPlay.length, id).toBeGreaterThan(0)
+      setRunsAsFactory(true)
+      const without = greyedSay()
+      expect(toPlay, id).toEqual(sendToPlay(without).map((command) => [command, without.get(command)]))
     }
   })
 })

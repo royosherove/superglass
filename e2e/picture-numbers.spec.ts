@@ -106,7 +106,7 @@ test('on a drawing marked as a picture no usual number comes under a shape: not 
   for (const mode of ['2d', '3d']) {
     errors.push(...(await openApp(page, `${EXAMPLE}&mode=${mode}`)))
     await viewAtRest(page)
-    await expect(page.getByTestId('factory-rest-chip')).toBeVisible()
+    expect(await page.evaluate(() => window.__app.useDoc.getState().doc.factory?.picture), mode).toBe(true)
     const before = await still(page, AGENT)
     expect(before.name, mode).not.toBeNull()
 

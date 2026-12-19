@@ -14,6 +14,8 @@ import { useSim } from './simStore'
  * What the shapes read every frame to flash and bump, and what the scene asks to know whether it has to keep
  * rendering. Each of the two interfaces has its own source for both (docs/design/ai-factory-core.md, 1.5 and 5.2):
  * the data flow in Basic, the run on the stage in AI factory. Whoever calls these does not have to know which.
+ * While the flows of a drawing play alone in AI factory (./loopsPlay.ts) the data flow is the source there, as
+ * `flowStandsDown` says.
  */
 
 /**

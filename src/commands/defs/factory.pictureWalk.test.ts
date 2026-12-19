@@ -7,10 +7,11 @@ import { notMeantToRun } from '../../model/notMeantToRun'
 import type { ArchDocument } from '../../model/types'
 import { loadSample, SAMPLES } from '../../samples'
 import { useUI } from '../../store/uiStore'
-import { A_PICTURE_PLAYS_IN_STORY } from '../../ui/factory/picture/words'
+import { setRunsAsFactory } from '../../ui/factory/picture/actions'
 import { installHotkeys } from '../registry'
 import { registerAllCommands } from './index'
-import { press, resetApp, toasts } from './testkit'
+import { cameOfDoor } from './startedTestkit'
+import { press, resetApp } from './testkit'
 
 /*
  * Every example that is marked as a picture, not a factory, walked once: the text of the factory says no figure
@@ -80,15 +81,27 @@ describe('every example that is marked as a picture, not a factory', () => {
     }
   })
 
-  it('makes no run in Build by a key of a run, and says once where its stories play', () => {
-    for (const { id, doc } of MARKED) {
-      resetApp(doc)
-      useUI.setState({ appMode: 'factory', factoryView: 'build', viewMode: '2d', shownNodeIds: null, toasts: [] })
-      for (const key of KEYS) {
-        press(key)
-        expect([id, key, useRun.getState().run]).toEqual([id, key, null])
-      }
-      expect(toasts(), id).toEqual([`${A_PICTURE_PLAYS_IN_STORY}.`])
+  /** Presses the key on the example in Build and says what came of it, with the mark as the example has it or taken off first. */
+  function pressedOn(doc: ArchDocument, key: string, mark: 'as it is' | 'taken off'): ReturnType<typeof cameOfDoor> {
+    resetApp(doc)
+    useUI.setState({ appMode: 'factory', factoryView: 'build', viewMode: '2d', shownNodeIds: null })
+    if (mark === 'taken off') setRunsAsFactory(true)
+    useUI.setState({ toasts: [] })
+    press(key)
+    const came = cameOfDoor()
+    useRun.getState().pause()
+    takeRunOff()
+    return came
+  }
+
+  it('comes at each key of a run in Build to what it comes to with the mark taken off, and most of them start something', () => {
+    for (const key of KEYS) {
+      const started = MARKED.filter(({ id, doc }) => {
+        const came = pressedOn(doc, key, 'as it is')
+        expect(came, `${id} ${key}`).toEqual(pressedOn(doc, key, 'taken off'))
+        return came[0]
+      })
+      expect(started.length, key).toBeGreaterThan(MARKED.length / 2)
     }
   })
 })

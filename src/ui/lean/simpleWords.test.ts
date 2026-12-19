@@ -5,7 +5,7 @@ import type { PaletteItem } from '../../commands/palette/model'
 import { registerCommands, setSingleKeysEnabled, shortcutLabel, unregisterCommands } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
 import { closedWithChanges, notOpenAgain } from '../../docTabs/words'
-import { bringsItBack, MENU, MORE, NAME_LIST, SHAPE, SHEET_NAMES, THE_CHAT, THE_NAME, TYPE_ADDS_A_SHAPE } from '../../factory/words/leanLines'
+import { bringsItBack, MENU, NAME_LIST, SHAPE, SHEET_NAMES, THE_CHAT, THE_NAME, TYPE_ADDS_A_SHAPE } from '../../factory/words/leanLines'
 import { ACTIONS, offered, read } from '../../pointer/gestures'
 import type { Gestures } from '../../pointer/gestures'
 import { startShell } from '../../store/shellChoice'
@@ -232,9 +232,9 @@ describe('a sentence of the classic UI in the simple UI’s words', () => {
     expect(inSimpleWords(HAND_SAYS)).toBe('Pan tool: drag to pan. Scroll to zoom. Esc goes back to selecting.')
   })
 
-  it('is handed the simple UI’s own names of what stands where the two tabs stood: the chat, the page “Properties”, and “More”, which brings it', () => {
+  it('is handed the simple UI’s own names of what stands where the two tabs stood: the chat and the page “Properties”', () => {
     expect(inSimpleWords('Say "add a lego figure" in the Agent tab: it stands up')).toBe(`Say "add a lego figure" in ${THE_CHAT}: it stands up`)
-    expect(inSimpleWords('Turn it back with "Run", in the Design tab or the list of commands.')).toBe(`Turn it back with "Run", in ${SHEET_NAMES.properties}, by ${MORE}, or the list of commands.`)
+    expect(inSimpleWords('Grid size and shadows, in the Design tab')).toBe(`Grid size and shadows, in ${SHEET_NAMES.properties}`)
   })
 })
 

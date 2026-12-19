@@ -139,6 +139,15 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('how the drawing runs', () => {
+  it('has no switch for it, with the mark `factory.picture` as without it', () => {
+    const switches = () => host.querySelectorAll('[data-testid="factory-runs"]').length
+    expect(switches()).toBe(0)
+    act(() => useDoc.getState().updateFactory({ picture: true }))
+    expect(switches()).toBe(0)
+  })
+})
+
 describe('where the keyboard lands', () => {
   it('marks its root and its two first rows for Shift+Q and for the two commands', () => {
     expect(section()).toBe(host.firstElementChild)

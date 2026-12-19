@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- In AI factory, Play sends dots along the connectors of a drawing where no work would move, such as a box
+  that uses a database, the way Basic does. Play stays lit while they travel. Press it again, or Shift+P, and
+  they are gone. Loops travel with them.
+- In AI factory, Simulate, Bottleneck and Observe open on a drawing that is marked as not meant to run as a
+  factory: each shows its own panel and the first piece of work of the scenario, where one card stood before.
+  The Design tab has no switch for the mark. The command "This drawing runs as a factory" still turns it: find
+  it by its title, by "not meant to run" or by "findings rest". On such a drawing the list of what to fix in
+  Build opens with a line such as "6 findings about running this drawing are not listed." and offers Try it.
+- Play starts on every drawing: on every example and on a drawing opened from a draw.io, Mermaid or other
+  file, as on one of your own. The step keys, "Send one piece of work now" and a link with `?play=1` work
+  there too.
 - In the 3D view, drag a layer by its name to move it across its plane: its shapes go with it in steps of the
   grid, Esc puts it back and one Undo takes the move back. To raise a layer, hold Shift and drag its name: a
   drag without Shift no longer raises it. The status bar says so while you hold the name.

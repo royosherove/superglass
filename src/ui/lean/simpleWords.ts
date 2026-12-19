@@ -1,5 +1,5 @@
 import { getCommand, keyWord, shortcutLabel } from '../../commands/registry'
-import { bringsItBack, dragsAtRest, MENU, MORE, NAME_LIST, SHAPE, SHEET_NAMES, THE_CHAT, THE_NAME, TYPE_ADDS_A_SHAPE, WHAT_IT_DOES, WHAT_IT_IS } from '../../factory/words/leanLines'
+import { bringsItBack, dragsAtRest, MENU, NAME_LIST, SHAPE, SHEET_NAMES, THE_CHAT, THE_NAME, TYPE_ADDS_A_SHAPE, WHAT_IT_DOES, WHAT_IT_IS } from '../../factory/words/leanLines'
 import { reworded, rewordedFoot } from '../../factory/words/reworded'
 import type { HandedWords } from '../../factory/words/reworded'
 import type { Gestures } from '../../pointer/gestures'
@@ -40,7 +40,6 @@ function handed(): HandedWords {
     back: key ? bringsItBack(key) : '',
     chat: THE_CHAT,
     properties: SHEET_NAMES.properties,
-    more: MORE,
     shape: byToolLine ? SHAPE : '',
     hand: byToolLine ? (getCommand(HAND_TOOL)?.title ?? '') : '',
     // Where names lead the key opens the name of the one pressed thing; everywhere else its options, and the classic sentence is the true one.

@@ -2,7 +2,6 @@ import { useDoc } from '../../store/docStore'
 import { isBuiltInView, useUI } from '../../store/uiStore'
 import { Boundary } from '../Boundary'
 import { cx } from '../kit'
-import { useViewRests } from './picture/actions'
 import { useFactoryViewParts } from './slots'
 import { FACTORY_VIEW_INFO, viewName } from './views'
 import './factory.css'
@@ -16,9 +15,7 @@ export function StageCard() {
   const view = useUI((s) => s.factoryView)
   const inner = useDoc((s) => (s.doc.openDiagramId ?? null) !== null)
   const { Card } = useFactoryViewParts(view)
-  // A view that rests has no card on the stage: the one card in its panel says why (./picture).
-  const rests = useViewRests(view)
-  if (!Card || rests) return null
+  if (!Card) return null
   const name = isBuiltInView(view) ? FACTORY_VIEW_INFO[view].name : viewName(view)
 
   return (

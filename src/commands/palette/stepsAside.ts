@@ -564,9 +564,9 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     aside: 'factory.runsAsFactory',
     for: THE_ROW_UNDER_IT,
     when: 'whether or not the other can run',
-    upTo: ['drawing', 'as draw', 'this', 'diagram only', 'findings', 'architecture', 'not a', 'runs', 'stop run'],
+    upTo: ['drawing', 'as draw', 'this', 'findings', 'not a', 'runs', 'stop run'],
     inBasicToo: true,
-    why: 'The command of the mark that a drawing is a picture and not meant to run is found by everyday words of its title and keywords: it took the first row for "this", for "dra" to "drawing", for "as dr" to "as draw", for "diagram only" and, where no factory is being built, for "findings", from rows that led before it came (the view that is saved, the lesson on drawing, the comparison of a run, the row that shows every layer again, a shape of AWS). Those rows lead again and it stands right under them. "architecture", which a person asks for it by (./alsoSaid.ts), is the word of the shapes an architecture is drawn with: the first of them leads, as it did, and the command stands right under it. Its own phrases lead with it: "not a factory", "not meant to run", "findings rest". In Basic too, where it is listed greyed and led for "not a", "runs" and "stop run" as well: those are held there with the rest.',
+    why: 'The command of the mark that a drawing is a picture and not meant to run is found by everyday words of its title and keywords: it took the first row for "this", for "dra" to "drawing", for "as dr" to "as draw" and, where no factory is being built, for "findings", from rows that led before it came (the view that is saved, the lesson on drawing, the comparison of a run, a shape of AWS). Those rows lead again and it stands right under them. Its own phrases lead with it: "not a factory", "not meant to run", "findings rest". In Basic too, where it is listed greyed and led for "not a", "runs" and "stop run" as well: those are held there with the rest.',
   },
   {
     aside: 'insert.file',

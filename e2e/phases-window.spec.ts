@@ -1063,14 +1063,14 @@ const newsRead = (page: Page) =>
     })
 
 for (const { ui } of INTERFACES) {
-  test(`in the ${ui} UI at 1280 x 720, on a drawing marked as a picture, the window says what the phase brings, whole, and nothing about a number; the top bar still says the mark`, async ({ page }) => {
+  test(`in the ${ui} UI at 1280 x 720, on a drawing marked as a picture, the window says what the phase brings, whole, and nothing about a number; the top bar says nothing of the mark`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     const errors = await openApp(page, EXAMPLE)
     await inInterface(page, ui)
     await page.evaluate(() => window.__app.useDoc.getState().updateFactory({ picture: true }))
     await win(page).locator('[role="radio"]', { hasText: PHASES[0] }).click()
     await viewAtRest(page)
-    await expect(page.getByText('A picture, not a factory', { exact: true })).toBeVisible()
+    await expect(page.getByTestId('factory-rest-chip')).toHaveCount(0)
     await expect(win(page).locator('.ph-plate__fact, [data-roadmap="number"]')).toHaveCount(0)
     await expect(win(page)).not.toContainText('No number')
     expect(await newsRead(page)).toEqual({ says: expect.stringMatching(/^Today: \d+ shapes and \d+ connectors$/), scrolls: 0, cut: false })

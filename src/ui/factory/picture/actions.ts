@@ -8,10 +8,7 @@ import { notMeantToRun } from '../../../model/notMeantToRun'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { factoryViewParts, useFactoryViewParts } from '../slots'
-import { A_PICTURE_PLAYS_IN_STORY, NOW_A_FACTORY, NOW_A_PICTURE, PLAY_STARTS_NO_RUN, restWords } from './words'
-
-/** The views that work a load out: Story plays one piece of work and Build draws, so neither rests. */
-const VIEWS_THAT_RUN: readonly string[] = ['simulate', 'bottleneck', 'observe']
+import { A_PICTURE_PLAYS_IN_STORY, NOW_A_FACTORY, NOW_NOT_LISTED, PLAY_STARTS_NO_RUN, restWords } from './words'
 
 /** True while the open document is marked as not meant to run as a factory; whoever draws with it is drawn again when the mark turns. */
 export function useNotMeantToRun(): boolean {
@@ -70,11 +67,6 @@ export function unlessFirstRunOfPicture(door: () => void): () => void {
   }
 }
 
-/** True while `view` rests: it works a load out and the open document is marked as not meant to run. Its panel and its card on the stage give way to the one card that says why. */
-export function useViewRests(view: string): boolean {
-  return useNotMeantToRun() && VIEWS_THAT_RUN.includes(view)
-}
-
 /** What Build's dock opens with in place of how the drawing runs, while the mark stands; null for a drawing that runs. */
 export function restLine(doc: ArchDocument, graph: FactoryGraph): string | null {
   return notMeantToRun(doc) ? restWords(findingsAtRest(doc, graph)) : null
@@ -84,5 +76,5 @@ export function restLine(doc: ArchDocument, graph: FactoryGraph): string | null 
 export function setRunsAsFactory(runs: boolean): void {
   if (notMeantToRun(useDoc.getState().doc) === !runs) return
   useDoc.getState().updateFactory({ picture: !runs })
-  toast(runs ? NOW_A_FACTORY : NOW_A_PICTURE)
+  toast(runs ? NOW_A_FACTORY : NOW_NOT_LISTED)
 }

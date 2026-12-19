@@ -1506,9 +1506,8 @@ const A_BREAKPOINT: FirstRows[] = [
  * The mark “not meant to run as a factory”: one command,
  * “This drawing runs as a factory”, ticked while it does. ITS PHRASES FIND IT IN THE FIRST THREE ROWS AND TAKE NO ROW
  * THAT LED: “not a factory”, “not meant to run” and “findings rest” lead with it (its own words: what led for them
- * was found by a word or by letters of other titles); “diagram only” is the row that shows every layer again, as it
- * was, the command right under it; “architecture” is the first shape of an architecture, the command right under
- * it (a wording of ./alsoSaid.ts and a pair of ./stepsAside.ts); “picture” lists it among the rows of a picture.
+ * was found by a word or by letters of other titles). No word of a kind of drawing finds it: “architecture”,
+ * “diagram only” and “picture” are the rows they were before it came.
  * AND THE EVERYDAY WORDS OF ITS TITLE keep what they led with, the command right under: “this” (the view that is
  * saved), “drawing” (the lesson on drawing), “findings” in a view that is not Build (a shape of AWS). In Basic it
  * is listed greyed, under the same rows.
@@ -1519,13 +1518,9 @@ const THE_PICTURES_MARK: FirstRows[] = [
   // WHERE THE COMMANDS OF A SHAPE'S COLOURS LIE TOO (they came first): “dra” and “draw” are the lesson on drawing, as they were, and under it the two that came,
   // in the order they came: “Colours as drawn”, then this command, then the icon set “Hand-drawn”, whose title says “drawn”. (One shape selected: the rows of nothing selected are the colours' own.)
   ...(['dra', 'draw'] as const).flatMap((typed) => inStates(['B1'], typed, ['help.tutorial.drawing', 'shape.coloursAsDrawn', 'factory.runsAsFactory', 'theme.hand-drawn'], UNDER_WHAT_LED_FOR_THE_MARK, { greyed: ['shape.coloursAsDrawn'] })),
-  ...(['B0', ...OTHER_VIEWS] as const).map((state): FirstRows => ({ typed: 'architecture', state, first: [c('database'), 'factory.runsAsFactory'], rule: 'also asked; steps aside for the row under it: the shape of an architecture leads' })),
   { typed: 'not a factory', state: 'B0', first: ['factory.runsAsFactory', 'build.status.none'], greyed: ['build.status.none'], rule: THE_MARKS_OWN_WORDS },
   { typed: 'not a factory', state: 'SIM', first: ['factory.runsAsFactory', 'scenario.fromHere'], greyed: ['scenario.fromHere'], rule: THE_MARKS_OWN_WORDS },
   ...(['not meant to run', 'findings rest'] as const).flatMap((typed) => inStates(['B0', 'SIM'], typed, ['factory.runsAsFactory'], THE_MARKS_OWN_WORDS, { whole: true })),
-  ...inStates(['B0', 'SIM'], 'diagram only', ['view.showAll', 'factory.runsAsFactory'], UNDER_WHAT_LED_FOR_THE_MARK, { greyed: ['view.showAll'] }),
-  { typed: 'diagram only', state: 'BASIC', first: ['view.showAll', 'factory.runsAsFactory'], greyed: ['view.showAll', 'factory.runsAsFactory'], rule: UNDER_WHAT_LED_FOR_THE_MARK },
-  { typed: 'picture', state: 'B0', first: [], listed: ['factory.runsAsFactory'], rule: 'the rows of a picture, the command of the mark among them' },
   ...(['B0', 'SIM'] as const).flatMap((state): FirstRows[] => [
     { typed: 'drawing', state, first: ['help.tutorial.drawing', 'factory.runsAsFactory'], rule: UNDER_WHAT_LED_FOR_THE_MARK },
     { typed: 'this', state, first: ['view.saveView', 'factory.runsAsFactory'], rule: UNDER_WHAT_LED_FOR_THE_MARK },

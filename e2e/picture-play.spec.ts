@@ -1,21 +1,28 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { CHIP, PLAY_STARTS_NO_RUN, STORIES_PLAY_IN_STORY } from '../src/ui/factory/picture/words.ts'
+import { restWords } from '../src/ui/factory/picture/words.ts'
 import { homeLoopTravellers, openApp, viewAtRest } from './helpers.ts'
 import { PLAY_KEY, pressChord } from './keys.ts'
 
 /**
- * Play on a drawing that is marked as a picture, not a factory. In AI factory, where no run is on the stage, Space
- * starts none: the loops that the picture shows travel alone, and a picture with no loop says why nothing runs.
- * A run that a view puts on the stage plays as on every drawing, and Basic plays the data flow.
+ * Play on a drawing that carries the mark `factory.picture`. In AI factory Space starts something as on every
+ * drawing and says no sentence; the strip says nothing of the mark; the loops of a drawing travel while its run
+ * plays. A run that Story put on the stage stays in Build, and Basic plays the data flow.
  */
 
 const RUN_BAR = '[data-testid="playback-bar"]'
+const REST_CHIP = '[data-testid="factory-rest-chip"]'
 const travellers = async (page: Page): Promise<number> => (await homeLoopTravellers(page)).count
 const run = (page: Page) =>
   page.evaluate(() => {
     const { run, playing } = window.__app.factory.useRun.getState()
     return { made: run !== null, playing }
+  })
+/** True once something started: a run stands on the stage, or something plays and Play is lit. */
+const started = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const play = (window.__app.allCommands() as Array<{ id: string; checked?: () => boolean }>).find((one) => one.id === 'run.toggle')
+    return window.__app.factory.useRun.getState().run !== null || play?.checked?.() === true
   })
 const said = (page: Page): Promise<string[]> => page.evaluate(() => window.__app.useUI.getState().toasts.map((toast: { message: string }) => toast.message))
 
@@ -31,46 +38,34 @@ async function seeThemMove(page: Page): Promise<void> {
     .toBe(true)
 }
 
-test('on a drawing marked as a picture Space starts no run: the ticket line of a factory folder says why in one message and plays its story in Story, the loops of a failed run travel alone, and in Basic the data flow plays', async ({ page }) => {
+test('on a drawing that carries the mark Space starts something and says no sentence: on the ticket line of a factory folder, and on a failed run, whose loops travel while it plays; the strip says nothing of the mark; in Basic the data flow plays', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
 
-  // A picture with no loop: one message, and no run until Story puts one on the stage.
+  // A drawing with no loop: the press starts something, the bar shows it and nothing is said.
   const errors = await openApp(page, 'sample=open-factory-ticket-line&mode=2d')
   await viewAtRest(page)
-  await expect(page.getByTestId('factory-rest-chip')).toBeVisible()
+  await expect(page.locator(REST_CHIP)).toHaveCount(0)
   expect(await run(page)).toEqual({ made: false, playing: false })
   expect(await said(page)).toEqual([])
   await page.keyboard.press(PLAY_KEY)
-  await expect.poll(() => said(page)).toEqual([PLAY_STARTS_NO_RUN])
-  expect(await run(page)).toEqual({ made: false, playing: false })
-  await expect(page.locator(RUN_BAR)).toHaveAttribute('data-run', 'none')
-  expect(await travellers(page)).toBe(0)
-
-  await page.locator('.factory-tabs [role="tab"]', { hasText: /^Story$/ }).click()
-  await page.waitForFunction(() => window.__app.factory.useRun.getState().run !== null)
-  await viewAtRest(page)
-  await page.keyboard.press(PLAY_KEY)
-  await expect.poll(async () => (await run(page)).playing).toBe(true)
+  await expect.poll(() => started(page)).toBe(true)
+  await expect(page.locator(RUN_BAR)).not.toHaveAttribute('data-run', 'none')
+  expect(await said(page)).toEqual([])
   await page.keyboard.press(PLAY_KEY)
   await expect.poll(async () => (await run(page)).playing).toBe(false)
-  // The message of the first press may have gone by now: no other one came.
-  expect((await said(page)).filter((message) => message !== PLAY_STARTS_NO_RUN)).toEqual([])
-  expect((await said(page)).length).toBeLessThanOrEqual(1)
 
-  // A picture with loops: the arrowheads travel, with no run and no message, and the next press takes them away.
-  // The address names Build, where the app would open in the view of the last visit, Story.
+  // A drawing with loops: the arrowheads travel while it plays, and nothing is said.
+  // The address names Build, where the app would open in the view of the last visit.
   errors.push(...(await openApp(page, 'sample=failed-run&mode=2d&view=build')))
   await viewAtRest(page)
-  await expect(page.getByTestId('factory-rest-chip')).toBeVisible()
+  await expect(page.locator(REST_CHIP)).toHaveCount(0)
   expect(await run(page)).toEqual({ made: false, playing: false })
   await page.keyboard.press(PLAY_KEY)
+  await expect.poll(() => started(page)).toBe(true)
   await seeThemMove(page)
-  expect(await run(page)).toEqual({ made: false, playing: false })
   expect(await said(page)).toEqual([])
-  await expect(page.locator(RUN_BAR)).toHaveAttribute('data-run', 'none')
   await page.keyboard.press(PLAY_KEY)
-  await expect.poll(() => travellers(page)).toBe(0)
-  expect(await run(page)).toEqual({ made: false, playing: false })
+  await expect.poll(async () => (await run(page)).playing).toBe(false)
 
   // In Basic the mark has no say: the data flow of the same drawing plays.
   errors.push(...(await openApp(page, 'app=basic&sample=open-factory-ticket-line&mode=2d')))
@@ -82,12 +77,12 @@ test('on a drawing marked as a picture Space starts no run: the ticket line of a
   expect(errors).toEqual([])
 })
 
-test('on a drawing marked as a picture nothing invites a run in Build: the dock names Story and offers nothing to try, a run that Story made leaves the stage on the way back, and the Play of the simple interface is grey with the sentence', async ({ page }) => {
+test('on a drawing that carries the mark a run that Story made stays on the stage back in Build, at the stop it was left at, and Space plays it there; the Play of the simple interface is live and starts something; no sentence is said', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   const tab = (name: string) => page.locator('.factory-tabs [role="tab"]', { hasText: new RegExp(`^${name}$`) })
   const stop = (): Promise<number> => page.evaluate(() => window.__app.factory.useRun.getState().beat)
 
-  // The classic interface: the list of what to fix says where the stories play, and offers nothing.
+  // The classic interface: the list of what to fix opens with how many findings are not listed, and offers to try the drawing.
   const errors = await openApp(page, 'sample=open-factory-ticket-line&mode=2d&view=build')
   await viewAtRest(page)
   const dock = page.getByTestId('build-dock')
@@ -95,13 +90,12 @@ test('on a drawing marked as a picture nothing invites a run in Build: the dock 
     const key = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((one) => one.id === 'factory.dock')!.keys![0])
     await pressChord(page, key, 'windows')
   }
-  await expect(dock).toContainText(`${CHIP}: `)
-  await expect(dock.locator('.build-fix__empty .k-empty__title')).toHaveText('Nothing to fix')
-  await expect(dock.locator('.build-fix__empty .k-empty__hint')).toHaveText(STORIES_PLAY_IN_STORY)
-  await expect(dock.locator('.build-fix__empty button')).toHaveCount(0)
+  const notListed = dock.getByTestId('build-dock-lines').locator('.build-dock__line').first()
+  await expect(notListed).toHaveText(restWords(Number.parseInt(await notListed.innerText(), 10)))
+  await expect(dock.locator('.build-fix__empty')).toHaveAttribute('data-empty', 'try')
   expect(await run(page)).toEqual({ made: false, playing: false })
 
-  // Story puts a run on the stage and plays it; back in Build the drawing is at rest.
+  // Story puts a run on the stage and plays it; back in Build the run stands where the story was left.
   await tab('Story').click()
   await page.waitForFunction(() => window.__app.factory.useRun.getState().run !== null)
   await viewAtRest(page)
@@ -111,29 +105,23 @@ test('on a drawing marked as a picture nothing invites a run in Build: the dock 
   await expect.poll(async () => (await run(page)).playing).toBe(false)
   const left = await stop()
   await tab('Build').click()
-  await expect.poll(() => run(page)).toEqual({ made: false, playing: false })
-  await expect(page.locator(RUN_BAR)).toHaveAttribute('data-run', 'none')
-  await expect(page.getByTestId('build-dock-run')).toHaveCount(0)
   await viewAtRest(page)
+  expect([await run(page), await stop()]).toEqual([{ made: true, playing: false }, left])
+  await expect(page.locator(RUN_BAR)).not.toHaveAttribute('data-run', 'none')
   await page.keyboard.press(PLAY_KEY)
-  await expect.poll(() => said(page)).toEqual([PLAY_STARTS_NO_RUN])
-  expect(await run(page)).toEqual({ made: false, playing: false })
+  await expect.poll(async () => (await run(page)).playing).toBe(true)
+  expect(await said(page)).toEqual([])
+  await page.keyboard.press(PLAY_KEY)
 
-  // Back in Story the story stands where it was left.
-  await tab('Story').click()
-  await page.waitForFunction(() => window.__app.factory.useRun.getState().run !== null)
-  await expect.poll(stop).toBe(left)
-
-  // The simple interface: Play is grey, says the sentence once and starts nothing.
+  // The simple interface: Play is live, and a press starts something and says nothing.
   errors.push(...(await openApp(page, 'shell=lean&sample=open-factory-ticket-line&mode=2d&view=build')))
   await viewAtRest(page)
   const play = page.locator('button.lean-tools__play')
-  await expect(play).toHaveAttribute('aria-disabled', 'true')
-  // A grey button is not disabled for the browser: the pointer still presses it.
-  await play.click({ force: true })
-  await expect.poll(() => said(page)).toEqual([PLAY_STARTS_NO_RUN])
-  await play.click({ force: true })
-  expect(await said(page)).toEqual([PLAY_STARTS_NO_RUN])
-  expect(await run(page)).toEqual({ made: false, playing: false })
+  await expect(play).not.toHaveAttribute('aria-disabled', 'true')
+  await play.click()
+  await expect.poll(() => started(page)).toBe(true)
+  await expect(play).toHaveAttribute('aria-pressed', 'true')
+  expect(await said(page)).toEqual([])
+  await play.click()
   expect(errors).toEqual([])
 })

@@ -10,7 +10,6 @@ import { IS_CLASSIC, IS_SIMPLE, TUTORIAL_IS_CLASSIC } from '../../factory/words/
 import { decisionsOf } from '../../model/decisions'
 import { explanationOf } from '../../model/explanation'
 import { factoryOf, hasLoad, isTour } from '../../model/factory'
-import { notMeantToRun } from '../../model/notMeantToRun'
 import { offersFor } from '../../model/goesWith'
 import { blocksOf, group, isOneGroup, matesOf } from '../../model/group'
 import { phasesOf } from '../../model/phases'
@@ -47,7 +46,6 @@ import { isUsual, larger } from '../../ui/settings/textSizeChoice'
 import { textSizeInUse } from '../../ui/settings/textSizeChoices'
 import { NO_DECISIONS } from '../../ui/decisions/words'
 import { useDocTabs } from '../../ui/docTabs/store'
-import { A_PICTURE_PLAYS_IN_STORY } from '../../ui/factory/picture/words'
 import { factoryViewParts } from '../../ui/factory/slots'
 import { tickedIds } from '../../ui/layers/ticks'
 import { useVisited } from '../../ui/visited/store'
@@ -208,9 +206,6 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   // A debugger's steps for the piece of work in hand (src/ui/runDebug/step.ts): no run yet; no piece to take in hand; nothing to step
   // out of on the main diagram; nowhere to go back to from the first stop; nothing after the last, of a piece that is done or is still open where the record stops.
   [/^Play a run first(: press .+)?$/, () => inFactory() && useRun.getState().run === null],
-  // On a drawing marked as a picture, in a view that waits for the first press of Play, Play starts no run: what waits
-  // for a run names the Story view where it named the key of Play, after its own first sentence or alone.
-  [new RegExp(`^(There is no run yet\\. |This is read from a run\\. )?${A_PICTURE_PLAYS_IN_STORY}$`), () => inFactory() && notMeantToRun(doc()) && useRun.getState().run === null && !factoryViewParts(ui().factoryView).needsRun],
   [/^The stepping card stays away while a tutorial is in hand$/, () => told() !== null],
   [/^No piece of work is on the stage yet$/, () => useRun.getState().run !== null && (runReader()?.cases().length ?? 0) === 0],
   [/^The stage is on the main diagram: there is nothing to step out of$/, () => useRun.getState().run !== null && stageScope() === ''],

@@ -20,7 +20,6 @@ import { applyFix } from '../actions'
 import { goToFinding } from '../goTo'
 import * as store from '../store'
 import { BuildDock } from './BuildDock'
-import { STORIES_PLAY_IN_STORY } from '../../picture/words'
 import { FixList } from './FixList'
 
 /**
@@ -944,7 +943,7 @@ describe('the empty states', () => {
     expect(tried).toHaveBeenCalledTimes(1)
   })
 
-  it('says on a drawing marked as a picture where its stories play, with no button and no key cap', () => {
+  it('says the same on a drawing with the mark `factory.picture`, and offers to try it with the key of Play', () => {
     command('run.toggle', ['P'])
     const doc = gapsDoc()
     doc.factory = { ...factoryOf(doc), picture: true }
@@ -952,39 +951,23 @@ describe('the empty states', () => {
     setFindings([])
     render()
     expect(q('.k-empty__title')!.textContent).toBe('Nothing to fix')
-    expect(q('.k-empty__hint')!.textContent).toBe(STORIES_PLAY_IN_STORY)
-    expect([q('.k-empty__action'), q('.build-fix__empty button'), q('.build-fix__empty kbd')]).toEqual([null, null, null])
+    expect(q('.k-empty__hint')!.textContent).toBe('Work starts at Chat message and can reach Production. Press P to try it.')
+    expect(q<HTMLButtonElement>('.k-empty__action button')!.getAttribute('aria-keyshortcuts')).toBe('P')
   })
 
-  it('takes no press on the row of a picture: Enter and Space there do nothing, and the keys still reach it', () => {
+  it('tries it at Enter on the row of a drawing with the mark, as on every drawing', () => {
     const tried = vi.fn()
-    const toggle = vi.fn()
     command('run.toggle', ['P'], tried)
-    act(() => useRun.setState({ toggle }))
     const doc = gapsDoc()
     doc.factory = { ...factoryOf(doc), picture: true }
     act(() => useDoc.getState().setDocument(doc))
     setFindings([])
     render()
-    act(() => useUI.setState({ toasts: [] }))
     focusList()
     key('ArrowDown')
     expect(inHand()).toBe('empty')
-    expect([key('Enter').defaultPrevented, key(' ').defaultPrevented]).toEqual([true, true])
-    expect([tried.mock.calls.length, toggle.mock.calls.length, useUI.getState().toasts.length]).toEqual([0, 0, 0])
-  })
-
-  it('offers to try it again the moment the mark is taken off', () => {
-    command('run.toggle', ['P'])
-    const doc = gapsDoc()
-    doc.factory = { ...factoryOf(doc), picture: true }
-    act(() => useDoc.getState().setDocument(doc))
-    setFindings([])
-    render()
-    expect(q('.k-empty__action')).toBeNull()
-    act(() => useDoc.getState().updateFactory({ picture: false }))
-    expect(q('.k-empty__action button .k-btn__label')!.textContent).toBe('Try it')
-    expect(q('.k-empty__hint')!.textContent).toBe('Work starts at Chat message and can reach Production. Press P to try it.')
+    key('Enter')
+    expect(tried).toHaveBeenCalledTimes(1)
   })
 
   it('plays the scenario itself where the command is not there, and names no key', () => {

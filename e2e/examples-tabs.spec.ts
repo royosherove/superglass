@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { CATEGORIES } from '../src/samples/categories.ts'
-import { CHIP, STORIES_PLAY_IN_STORY } from '../src/ui/factory/picture/words.ts'
+import { restWords } from '../src/ui/factory/picture/words.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { exampleCard } from './exampleCard.ts'
 import { edgeCount, homeLoopCount, layerCount, nodeCount, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
@@ -761,15 +761,16 @@ for (const { name, facts, layers, shapes, lines } of FOLDER_CARDS) {
     await viewAtRest(page)
     await expect.poll(async () => [await layerCount(page), await nodeCount(page), await edgeCount(page)]).toEqual([layers, shapes, lines])
 
-    // The drawing of a factory folder is marked as a picture: the list of what to fix in Build is empty and says where its stories play.
+    // The drawing of a factory folder carries the mark: the list of what to fix in Build opens with how many findings are not listed, is empty and offers to try it.
     const dock = page.getByTestId('build-dock')
     if (!(await dock.isVisible())) {
       const key = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((one) => one.id === 'factory.dock')!.keys![0])
       await pressChord(page, key, 'windows')
     }
-    await expect(dock).toContainText(`${CHIP}: `)
+    const notListed = dock.getByTestId('build-dock-lines').locator('.build-dock__line').first()
+    await expect(notListed).toHaveText(restWords(Number.parseInt(await notListed.innerText(), 10)))
     await expect(dock.locator('.build-fix__empty .k-empty__title')).toHaveText('Nothing to fix')
-    await expect(dock.locator('.build-fix__empty .k-empty__hint')).toHaveText(STORIES_PLAY_IN_STORY)
+    await expect(dock.locator('.build-fix__empty')).toHaveAttribute('data-empty', 'try')
     expect(errors).toEqual([])
   })
 }

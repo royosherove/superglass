@@ -9,7 +9,6 @@ import { prefersReducedMotion } from '../scene/stage/sheets/pulse'
 import { getDoc } from '../store/docStore'
 import { shapesShownIn } from '../store/selectors'
 import { useUI } from '../store/uiStore'
-import { wakeScene } from './runtime'
 
 /*
  * WHETHER A LOOP WOULD TRAVEL ON THE STAGE NOW: what Play asks where nothing else would play, and on a drawing
@@ -62,18 +61,10 @@ export function playRefused(otherwise: string): string | null {
 }
 
 /**
- * In AI factory, whether the loops alone play: Play was pressed where no piece of work would take a step, or on a
- * drawing marked as a picture with no run on the stage, and a loop would travel. No run is made for it. On a
- * plain diagram the data flow's own Play says it (./simStore.ts).
+ * In AI factory, what plays with no run made: Play was pressed where no piece of work would take a step, or on a
+ * drawing marked as a picture with no run on the stage (./simStore.ts plays and ends it).
+ * - `playing`: something plays alone, the loops, the flows or both: Play is lit.
+ * - `flows`: the data flow plays among it, as Basic plays it: dots along every connector that carries.
+ * On a plain diagram the data flow's own Play says it.
  */
-export const useLoopsAlone = create<{ playing: boolean }>(() => ({ playing: false }))
-
-/** Plays the loops alone in AI factory, or ends that; true where they played until now. */
-export function playLoopsAlone(playing: boolean): boolean {
-  const played = useLoopsAlone.getState().playing
-  if (played !== playing) {
-    useLoopsAlone.setState({ playing })
-    wakeScene()
-  }
-  return played
-}
+export const useLoopsAlone = create<{ playing: boolean; flows: boolean }>(() => ({ playing: false, flows: false }))

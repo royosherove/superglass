@@ -27,6 +27,7 @@ vi.mock('./FlowDriver', () => ({ FlowDriver: part('driver') }))
 vi.mock('./PacketCloud', () => ({ PacketCloud: part('packets') }))
 vi.mock('./FlowCounters', () => ({ FlowCounters: part('counters') }))
 
+import { useLoopsAlone } from '../../sim/loopsPlay'
 import { useUI } from '../../store/uiStore'
 import { PacketsView } from '../PacketsView'
 
@@ -51,6 +52,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   host.remove()
+  useLoopsAlone.setState({ playing: false, flows: false })
 })
 
 describe('PacketsView', () => {
@@ -80,6 +82,21 @@ describe('PacketsView', () => {
     act(() => useUI.getState().setAppMode('basic'))
     expect(mounted()).toEqual(['driver', 'packets', 'counters'])
     expect(seen.log.filter((entry) => entry === 'driver on')).toHaveLength(2)
+  })
+
+  it('mounts the clock and the packets in AI factory while the flows play alone there, and no counter', () => {
+    open('factory')
+    act(() => useLoopsAlone.setState({ playing: true, flows: true }))
+    expect(mounted()).toEqual(['driver', 'packets'])
+    act(() => useLoopsAlone.setState({ playing: false, flows: false }))
+    expect(host.innerHTML).toBe('')
+    expect(seen.log).toEqual(['driver on', 'packets on', 'driver off', 'packets off'])
+  })
+
+  it('mounts nothing in AI factory while the loops alone play', () => {
+    open('factory')
+    act(() => useLoopsAlone.setState({ playing: true, flows: false }))
+    expect(host.innerHTML).toBe('')
   })
 
   it('does not mind the AI factory view that is open: the data flow stands down in all four', () => {

@@ -1039,14 +1039,14 @@ describe('the command of the hand-offs between teams takes no row that led, and 
 
 describe('the command of the mark “not meant to run as a factory” takes no row that led before it came', () => {
   const defs = [
-    command('factory.runsAsFactory', 'This drawing runs as a factory', { group: 'Factory', keywords: 'picture architecture diagram only not a factory not meant to run rest findings mark drawing stop running load' }),
+    command('factory.runsAsFactory', 'This drawing runs as a factory', { group: 'Factory', keywords: 'not meant to run rest findings mark drawing stop running load' }),
     command('help.tutorial.drawing', 'Learn: your first drawing', { keywords: 'tutorial lesson' }),
     shape('database', 'Database', { keywords: 'architecture store' }),
   ]
 
-  it('“drawing” keeps the row that led and “architecture” the shape, the command right under each; its own phrases lead with it', () => {
+  it('“drawing” keeps the row that led, the command right under it; “architecture” finds the shape alone; its own phrases lead with it', () => {
     expect(found(defs, 'drawing').slice(0, 2)).toEqual(['help.tutorial.drawing', 'factory.runsAsFactory'])
-    expect(found(defs, 'architecture')).toEqual(['insert.concept.database', 'factory.runsAsFactory'])
+    expect(found(defs, 'architecture')).toEqual(['insert.concept.database'])
     expect(found(defs, 'not a factory')[0]).toBe('factory.runsAsFactory')
     expect(found(defs, 'not meant to run')[0]).toBe('factory.runsAsFactory')
     inBasic()

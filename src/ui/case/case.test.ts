@@ -12,7 +12,7 @@ import { CASE_OPEN, CASE_SAVE, caseCommands } from './commands'
 import { caseOf, ranFor, scenariosFor, withToday } from './make'
 import { caseFileName } from './save'
 import { todayTyped, typedOf } from './typed'
-import { RUN_IT } from '../factory/picture/words'
+import { SWITCH } from '../factory/picture/words'
 import { KEYWORDS, MARKED_SAYS, mostSays, NO_UNIT, NOT_WHOLE, TWO_WAYS } from './words'
 
 const SOFTWARE = 'ai-software-factory'
@@ -165,12 +165,12 @@ describe('the page of the dialog and of the one press (make.ts)', () => {
     expect(caseOf(doc, { refused: 'never asked' }, MADE)).toEqual({ missing: 'Type what a change takes today, or choose a kept run.' })
   })
 
-  it('a drawing marked as not meant to run tells a person the way back as the button they have, never as an operation', () => {
+  it('a drawing with the mark `factory.picture` tells a person the way back as the command they have, never as an operation or a button', () => {
     const doc = example(SOFTWARE)
     doc.factory = { ...factoryOf(doc), picture: true }
     expect(caseOf(doc, { refused: 'never asked' }, MADE)).toEqual({ missing: MARKED_SAYS })
-    expect(MARKED_SAYS).toContain(`"${RUN_IT}"`)
-    expect(MARKED_SAYS).not.toMatch(/[{}]|setFactory/)
+    expect(MARKED_SAYS).toContain(`"${SWITCH}" in the list of commands`)
+    expect(MARKED_SAYS).not.toMatch(/[{}]|setFactory|\bpress\b|\bcard\b|\bSimulate\b|\bpicture\b/)
   })
 
   it('a scenario that cannot be run says the engine\'s own sentence', () => {

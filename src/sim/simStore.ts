@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { shortcutLabel } from '../commands/registry'
 import { pauseFlowAtBreak } from '../factory/breakStop'
+import { useRun } from '../factory/runStore'
 import { NOTHING_TO_PLAY } from '../factory/words/nothingPlays'
 import type { ID } from '../model/types'
 import { useDoc } from '../store/docStore'
@@ -13,7 +14,8 @@ import type { FlowLine } from './flowLines'
 import { sourcesNamed } from './flowNamed'
 import type { SourcesNamed } from './flowNamed'
 import { layHandle } from './handle'
-import { playRefused, whyNoLoopTravels } from './loopsPlay'
+import { playRefused, useLoopsAlone, whyNoLoopTravels } from './loopsPlay'
+import type { NoLoopTravels } from './loopsPlay'
 import { showAll, showExactly } from './shownAlone'
 import {
   connectLiveFeed,
@@ -28,8 +30,8 @@ import {
 } from './liveFeed'
 import type { FlowEvent } from './liveFeed'
 import {
+  basicIsAway,
   flowEngine,
-  flowStandsDown,
   forgetParkedRuns,
   restoreFlowRun,
   switchFlowDiagram,
@@ -248,6 +250,11 @@ export const useSim = create<SimState>()((set, get) => ({
   toggle: () => (get().playing ? get().pause() : get().play()),
 
   stop: () => {
+    // Flows that play alone in AI factory are no run of Basic's: they end, and Basic's own run stays as it is kept.
+    if (useLoopsAlone.getState().flows) {
+      endPlayingAlone()
+      return
+    }
     syncFlowTopology()
     flowEngine.reset()
     // Stop means stop: the runs set aside for this document's other diagrams are not kept either.
@@ -294,7 +301,7 @@ export const useSim = create<SimState>()((set, get) => ({
   },
 
   toggleLiveFeed: () => {
-    if (flowStandsDown()) turnLiveFeedOver()
+    if (basicIsAway()) turnLiveFeedOver()
     else set({ liveFeedOpen: !get().liveFeedOpen })
   },
 }))
@@ -381,7 +388,7 @@ function turnLiveFeedOver(): void {
 // once for each thing that goes wrong, however often the feed tries again.
 useLiveFeed.subscribe((state, prev) => {
   if (state.problem === null || state.problem === prev.problem) return
-  if (flowStandsDown()) sayOfFeed(spokenProblem(state.problem, state.url))
+  if (basicIsAway()) sayOfFeed(spokenProblem(state.problem, state.url))
 })
 
 /* ------------------------------------------------------------- frame driver */
@@ -432,7 +439,8 @@ export function advanceFlow(delta: number, exact = false): void {
     else flowEngine.stepLive(dt)
     if (playing || flowEngine.active) watched += dt
     // Where a packet reached a shape that has a breakpoint in this step, the flow stands there (src/factory/breakStop.ts).
-    if (playing) pauseFlowAtBreak(flowEngine, useSim.getState().pause)
+    // Flows that play alone are no run to stop at a shape.
+    if (playing && !useLoopsAlone.getState().flows) pauseFlowAtBreak(flowEngine, useSim.getState().pause)
   }
   const animating = playing || flowEngine.active
   sinceStats += dt
@@ -474,6 +482,74 @@ export function restoreFlow(snapshot: FlowSnapshot): void {
   wakeScene()
 }
 
+/* ------------------------------------------------------- playing alone, in AI factory */
+
+/** The run that Basic keeps, set aside for as long as the flows play alone in AI factory. */
+let basicRun: FlowSnapshot | null = null
+
+/**
+ * Plays what plays in AI factory with no run made: dots along every connector that carries data, from every
+ * shape that sends by itself, as Basic plays them, and the loops. Null where something plays; else why no loop
+ * travels, and nothing plays. The run that Basic keeps is set aside first and the dots start from scratch; they
+ * play on at the speed that the drawing keeps for its data flow, also where less motion is asked, as in Basic.
+ */
+export function playAlone(): NoLoopTravels | null {
+  const loops = whyNoLoopTravels()
+  // A run on the stage has the stage: Play is its own there, and no dot of the data flow is sent beside it.
+  const flows = useRun.getState().run === null && syncFlowTopology().sources.length > 0
+  if (!flows && loops !== null) return loops
+  if (flows) {
+    basicRun = flowEngine.snapshot()
+    flowEngine.reset()
+    forgetLimit()
+  }
+  useLoopsAlone.setState({ playing: true, flows })
+  if (flows) useSim.setState({ playing: true, stats: readStats(true) })
+  wakeScene()
+  return null
+}
+
+/**
+ * Ends the flows that play alone: their dots leave, and the run that Basic keeps is in the engine again as it
+ * was set aside. `stageStands` false: another diagram or drawing took the stage since, so the run is put back
+ * on the graph it was kept on, for whoever follows that change to find it whole.
+ */
+function putBasicRunBack(stageStands: boolean): void {
+  const run = basicRun
+  basicRun = null
+  useLoopsAlone.setState({ flows: false })
+  useSim.setState({ playing: false })
+  if (!run) return
+  if (stageStands) restoreFlow(run)
+  else {
+    flowEngine.restore(run)
+    publishStats()
+  }
+}
+
+/** Ends what plays alone in AI factory, the flows and the loops; true where something played until now. */
+export function endPlayingAlone(stageStands = true): boolean {
+  const { playing, flows } = useLoopsAlone.getState()
+  if (flows) putBasicRunBack(stageStands)
+  if (playing) {
+    useLoopsAlone.setState({ playing: false })
+    wakeScene()
+  }
+  return playing
+}
+
+// Whatever pauses the data flow while its flows play alone ends them: the interface that changes, a script.
+useSim.subscribe((state, prev) => {
+  if (prev.playing && !state.playing && useLoopsAlone.getState().flows) endPlayingAlone()
+})
+
+// A run that comes onto the stage has the stage: the dots leave, and a loop that travels goes on as before.
+useRun.subscribe((state, prev) => {
+  if (state.run === null || prev.run !== null || !useLoopsAlone.getState().flows) return
+  putBasicRunBack(true)
+  useLoopsAlone.setState({ playing: whyNoLoopTravels() === null })
+})
+
 /* --------------------------------------------------------------------- speed */
 
 /** The speeds the transport offers, slowest first. */
@@ -506,6 +582,9 @@ export function stepFlowSpeed(direction: 1 | -1): number {
 
 useDoc.subscribe((state, prev) => {
   if (state.doc === prev.doc) return
+  const anotherStage = state.doc.id !== prev.doc.id || (state.doc.openDiagramId ?? null) !== (prev.doc.openDiagramId ?? null)
+  // Flows that played alone were of the diagram that left: Basic's run is back first, and is followed as always.
+  if (anotherStage && useLoopsAlone.getState().flows) endPlayingAlone(false)
   const { playing } = useSim.getState()
   if (state.doc.id !== prev.doc.id) {
     // Another document altogether: nothing of the old run means anything now.
@@ -585,7 +664,7 @@ export const BASIC_ONLY = 'Data flow is part of the Basic interface. Switch to B
  * started it now would see nothing happen, and find the flow changed behind its back when Basic returns.
  */
 function flowIsUp(): boolean {
-  if (!flowStandsDown()) return true
+  if (!basicIsAway()) return true
   say(BASIC_ONLY)
   return false
 }

@@ -29,8 +29,6 @@ export interface HandedWords {
   chat: string
   /** `$properties`: the name of the page that holds what the classic UI's tab named Design holds beside the layers. */
   properties: string
-  /** `$more`: the word of the place line's button whose list brings that page. */
-  more: string
   /** `$shape`: the word of the tool line's first button, which leads to the shapes; empty where no tool line stands, and the rail of tools and shapes is the way. */
   shape: string
   /** `$hand`: the Hand tool by its command's own title: it has no button on the tool line; empty where no tool line stands, and the rail's lit button names it. */
@@ -81,7 +79,6 @@ export const REWORDINGS: readonly Rewording[] = [
   { id: 'R10', holds: /\bthe Agent tab\b/g, says: '$chat' },
   { id: 'R10', holds: /\bAgain for Design\b/g, says: 'Again puts it away' },
   // R11: the tab named Design: what it holds beside the layers is the page of the drawing's and a shape's properties, which the place line's list brings.
-  { id: 'R11', holds: /\bin the Design tab or the list of commands\b/g, says: 'in $properties, by $more, or the list of commands' },
   { id: 'R11', holds: /\bthe Design tab\b/g, says: '$properties' },
   // R12: a view's own tab of the side panel: the simple UI shows it as a page under a head that says the view's name, and a thing is on a page.
   { id: 'R12', holds: /\bIn the ([A-Z][a-z]+) tab\b/g, says: 'On the page “$1”' },
@@ -119,7 +116,7 @@ export const REWORDINGS: readonly Rewording[] = [
 ]
 
 /** What a row says, with the words that were handed in at their marks. */
-function filled(says: string, { menu, name, recent, back, chat, properties, more, shape, hand, enter, look, typing }: HandedWords): string {
+function filled(says: string, { menu, name, recent, back, chat, properties, shape, hand, enter, look, typing }: HandedWords): string {
   return says
     .replace('$menu', menu)
     .replace('$name', name)
@@ -127,7 +124,6 @@ function filled(says: string, { menu, name, recent, back, chat, properties, more
     .replace('$back', back === '' ? '' : ` ${back}`)
     .replace('$chat', chat)
     .replace('$properties', properties)
-    .replace('$more', more)
     .replace('$shape', shape)
     .replace('$hand', hand)
     .replace('$enter', enter)

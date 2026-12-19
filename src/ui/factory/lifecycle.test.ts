@@ -427,7 +427,8 @@ describe('opening a view, with the store as it is', () => {
   })
 })
 
-describe('a run on a drawing marked as a picture, with the store as it is', () => {
+describe('a run that Story made, on a drawing that carries the mark `factory.picture` as on one that does not, with the store as it is', () => {
+  const MARKS = ['marked', 'not marked'] as const
   const run = () => useRun.getState()
 
   /** Two shapes joined by a connector that carries work, with Build, Phases and Story as the app registers them. */
@@ -451,20 +452,23 @@ describe('a run on a drawing marked as a picture, with the store as it is', () =
     run().follow(run().run!.items[0].case)
   }
 
-  it.each(['build', 'phases'] as const)('takes the run that Story made off the stage when %s is entered: no run stands, nothing plays and nothing is followed', (view) => {
-    drawing('marked')
+  it.each(MARKS)('stays on the stage with its piece of work followed when Build or Phases is entered, on a drawing that is %s', (mark) => {
+    drawing(mark)
     inStoryWithARun()
-    useUI.getState().setFactoryView(view)
-    expect([run().run, run().playing, run().followCase, run().beat]).toEqual([null, false, null, -1])
+    const followed = run().followCase
+    for (const view of ['build', 'phases'] as const) {
+      useUI.getState().setFactoryView(view)
+      expect([view, run().run !== null, run().followCase]).toEqual([view, true, followed])
+    }
   })
 
-  it('plays no more in Build a story that played when Build was entered', () => {
-    drawing('marked')
+  it.each(MARKS)('still stands in Build, paused, where its story played when Build was entered, on a drawing that is %s', (mark) => {
+    drawing(mark)
     inStoryWithARun()
     run().play()
     expect(run().playing).toBe(true)
     useUI.getState().setFactoryView('build')
-    expect([run().run, run().playing]).toEqual([null, false])
+    expect([run().run !== null, run().playing]).toEqual([true, false])
   })
 
   it('has a run again back in Story, at the stop the story was left at', () => {
@@ -477,18 +481,18 @@ describe('a run on a drawing marked as a picture, with the store as it is', () =
     expect([run().run !== null, run().beat, run().playing]).toEqual([true, 0, false])
   })
 
-  it('starts the story at its start back in Story once the drawing was changed in between', () => {
-    drawing('marked')
+  it.each(MARKS)('stands back in Story at the stop it was left at once a shape was given another name in between, on a drawing that is %s', (mark) => {
+    drawing(mark)
     inStoryWithARun()
     run().seekBeat(0)
     useUI.getState().setFactoryView('build')
     useDoc.getState().updateNode('a', { label: 'Another name' })
     useUI.getState().setFactoryView('story')
-    expect([run().run !== null, run().beat]).toEqual([true, -1])
+    expect([run().run !== null, run().beat]).toEqual([true, 0])
   })
 
-  it('keeps the run in Build and in Phases on a drawing that is not marked', () => {
-    drawing('not marked')
+  it.each(MARKS)('stays in Build and in Phases at the stop the story was left at, on a drawing that is %s', (mark) => {
+    drawing(mark)
     inStoryWithARun()
     run().seekBeat(0)
     useUI.getState().setFactoryView('build')

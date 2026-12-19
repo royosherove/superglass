@@ -54,7 +54,8 @@ const sim = vi.hoisted(() => ({ playing: false, toggle: vi.fn(), stop: vi.fn(), 
 vi.mock('../../export', async () => (await import('./standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('./standIns')).persistenceStandIn())
 vi.mock('../../scene/interaction', async () => (await import('./standIns')).interactionStandIn())
-vi.mock('../../sim/simStore', () => ({ useSim: { getState: () => sim } }))
+// The data flow is stood in for: its transport, and nothing of it that plays alone in AI factory.
+vi.mock('../../sim/simStore', () => ({ useSim: { getState: () => sim }, endPlayingAlone: () => false, playAlone: () => 'none' }))
 // Story's two ways from a path to steps (9.6), as they are: wrapped, so that a test can have one answer nothing.
 vi.mock('../../factory/story', async (original) => {
   const real = await original<typeof import('../../factory/story')>()

@@ -9,7 +9,6 @@ import { PALETTE } from '../../../../model/defaults'
 import { DEFAULT_FACTORY_DOC, factoryOf } from '../../../../model/factory'
 import type { WorkKind, WorkKindId } from '../../../../model/types'
 import { FACTORY_LIMITS, LIMITS } from '../../../../model/validate'
-import { RunsSwitch } from '../../picture/RunsSwitch'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
 import { chordOf, oneUndoStep } from '../../../inspector/bind'
@@ -184,7 +183,6 @@ export function FactorySections(): ReactNode {
   const takesPart = takesPartWords(graph, stageScope())
   return (
     <div ref={section} className="bc-rows" data-build-run="" {...pressed}>
-      <RunsSwitch />
       <OfficeRows office={factory.office} graph={graph} />
       <KindRows own={factory.kinds} />
       {takesPart === null ? (
