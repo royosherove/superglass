@@ -5,6 +5,7 @@ import { registerShapeTheme, shapeThemes } from '../../art'
 import robot from '../../art/testing/robot.svg?raw'
 import { PLAY_ALL_TITLE } from '../../factory/words/loadTitles'
 import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, BACKGROUNDS, CONCEPTS, KINDS, LINE_COLORS, PALETTE } from '../../model/defaults'
+import { SHEET_SHAPES } from '../../model/layerSheet'
 import { NAME } from '../../name.mjs'
 import { useDoc } from '../../store/docStore'
 import { FACTORY_LENSES, FACTORY_VIEWS, useUI } from '../../store/uiStore'
@@ -13,6 +14,7 @@ import appMenus from '../../ui/chrome/AppMenus.tsx?raw'
 import { FOLLOW_TITLE, WAITS_TITLE } from '../../ui/factory/shellWords'
 import { registerFactoryView } from '../../ui/factory/slots'
 import leanCommands from '../../ui/lean/leanCommands.ts?raw'
+import { sheetShapeName } from '../../ui/layers/sheetShapes'
 import { LOOK_NAMES } from '../../ui/look/words'
 import toastsSource from '../../ui/Toasts.tsx?raw'
 import { shortcutSections } from '../cheatsheet/model'
@@ -336,6 +338,8 @@ describe('the command set', () => {
         ...shapeThemes().flatMap((t) => t.name.split(/\s+/)),
         // The looks of a whole drawing are named as their choices are ("Drawing look: As drawn").
         ...Object.values(LOOK_NAMES).flatMap((name) => name.split(/\s+/)),
+        // The outlines of a sheet are named as the rows of their menu are ("Sheet shape: Square").
+        ...SHEET_SHAPES.map(sheetShapeName),
         'Automatic',
         // The two interfaces, the four views and the side panel's tab are names (ai-factory-core.md, section 0).
         'Basic',

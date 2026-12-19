@@ -1,17 +1,19 @@
+import { pointInOutline } from '../../../geometry/outline'
 import type { Rect2 } from '../../../model/geometry'
 import { layerElevation } from '../../../model/layers'
-import type { ArchDocument, ID, Vec3 } from '../../../model/types'
+import type { ArchDocument, ID, Vec2, Vec3 } from '../../../model/types'
 import { isLayerCutAway, layerPresence } from '../../layerDive'
 import { stageView } from '../viewState'
 import { solidity } from './palette'
-import { layerSheet } from './sheetBox'
+import { layerRim, layerSheet } from './sheetBox'
 
 /**
  * Solid sheets, for whoever has to know what one hides (a layer can be made opaque).
  * A layer keeps how solid its sheet is (`Layer.solid`, 0 … 1); LayerSheet.tsx draws it. This is
  * the same answer in numbers, with no mesh: where a ray from the eye meets a sheet that is a floor. What lies
  * further along the ray than that cannot be seen, and so must not be pointed at, caught by a marquee, lined up
- * with or dropped onto.
+ * with or dropped onto. A sheet with an outline of its own (`Layer.sheetShape`) is met inside its rim alone: the
+ * corners of its box that the outline leaves bare hide nothing and take no pointer.
  */
 
 /** How far under its layer's plane a sheet lies, in world units: a hair, so shapes resting on the layer never z-fight with it. */
@@ -75,18 +77,30 @@ export function hidingSheets(doc: ArchDocument, stage: SheetStage = STAGE): ID[]
     .map((layer) => layer.id)
 }
 
-/** A sheet that is a floor right now, as a ray meets it: how high the sheet lies and its box. */
-export interface Floor {
-  y: number
+/** Where a sheet lies on its plane: its box and, where it has an outline of its own, the rim of that in the box. */
+interface SheetReach {
   rect: Rect2
+  /** Null for the square, whose rim is its box. */
+  rim: readonly Vec2[] | null
+}
+
+/** A sheet that is a floor right now, as a ray meets it: how high the sheet lies and where. */
+export interface Floor extends SheetReach {
+  y: number
+}
+
+/** True where a place of the plane of a sheet lies on the sheet: in its box and, where it has a rim of its own, inside that. */
+function onSheet({ rect, rim }: SheetReach, x: number, z: number): boolean {
+  if (!(x >= rect.minX && x <= rect.maxX && z >= rect.minZ && z <= rect.maxZ)) return false
+  return rim === null || pointInOutline(rim, { x, z })
 }
 
 /**
- * The floors of a drawing right now, bottom → top (`hidingSheets`), each with the height and the box of its
- * sheet. Whoever asks many points in one walk reads them once and holds each point against them (`behindFloors`).
+ * The floors of a drawing right now, bottom → top (`hidingSheets`), each with the height, the box and the rim of
+ * its sheet. Whoever asks many points in one walk reads them once and holds each point against them (`behindFloors`).
  */
 export function floorsNow(doc: ArchDocument, stage: SheetStage = STAGE): Floor[] {
-  return hidingSheets(doc, stage).map((id) => ({ y: layerElevation(doc, id) - SHEET_DROP, rect: layerSheet(doc, id) }))
+  return hidingSheets(doc, stage).map((id) => ({ y: layerElevation(doc, id) - SHEET_DROP, rect: layerSheet(doc, id), rim: layerRim(doc, id) }))
 }
 
 /** How far along the ray it first meets one of those floors, or null when it meets none. */
@@ -96,9 +110,7 @@ function firstMet(floors: readonly Floor[], ray: SheetRay): number | null {
   for (const floor of floors) {
     const t = (floor.y - ray.origin.y) / ray.direction.y
     if (!(t > 0) || (first !== null && t >= first)) continue
-    const x = ray.origin.x + ray.direction.x * t
-    const z = ray.origin.z + ray.direction.z * t
-    if (x >= floor.rect.minX && x <= floor.rect.maxX && z >= floor.rect.minZ && z <= floor.rect.maxZ) first = t
+    if (onSheet(floor, ray.origin.x + ray.direction.x * t, ray.origin.z + ray.direction.z * t)) first = t
   }
   return first
 }
@@ -128,10 +140,8 @@ export function shownThrough(doc: ArchDocument, eye: Vec3, point: Vec3, stage: S
     const t = (layerElevation(doc, layer.id) - SHEET_DROP - eye.y) / rise
     // A hair short of the point itself, as for a floor: what stands on a sheet is not under it.
     if (!(t > 0) || t >= 1 - 1e-6) continue
-    const rect = layerSheet(doc, layer.id)
-    const x = eye.x + (point.x - eye.x) * t
-    const z = eye.z + (point.z - eye.z) * t
-    if (x >= rect.minX && x <= rect.maxX && z >= rect.minZ && z <= rect.maxZ) through *= 1 - Math.min(1, cover)
+    const sheet = { rect: layerSheet(doc, layer.id), rim: layerRim(doc, layer.id) }
+    if (onSheet(sheet, eye.x + (point.x - eye.x) * t, eye.z + (point.z - eye.z) * t)) through *= 1 - Math.min(1, cover)
   }
   return through
 }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The sheet of a layer can be square, rounded, a circle, a diamond or a hexagon. Right-click the name of a
+  layer, or its row in Layers, and choose Sheet shape. The sheet is made large enough to keep the shapes of
+  the layer inside it, and the shape is saved with the drawing. The list of commands has the same five, such
+  as "Sheet shape: Circle".
 - Extend Superglass, in Help, says what each thing is for: a view is a tab of your own that shows the
   numbers of a run, an icon set is icons of your own for the shapes the app already has, and a rule is a
   check of your own that marks the shapes that break it. To ask for a view, say "make me a view that ..."

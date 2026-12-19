@@ -816,6 +816,11 @@ In the file of a drawing a layer may also say where its sheet lies and how large
 sheet, and makes it larger on a side where a shape of the layer would stand outside it. A layer that says none
 of the four has the sheet that fits its shapes. No operation sets the four yet.
 
+A layer may also say the outline of its sheet in the file: `sheetShape` is `rounded`, `circle`, `diamond` or
+`hexagon`, and a layer that says none has a square sheet. The 3D view makes such a sheet large enough to keep the
+shapes of the layer inside its outline. A word that this version does not know stays in the file and its sheet is
+drawn square. No operation sets it yet.
+
 ### removeLayer
 
 `layer`. Its shapes go with it, and so do their connectors and their loops (`removedShapes`,

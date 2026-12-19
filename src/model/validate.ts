@@ -66,7 +66,7 @@ import { dropLooseWords } from './group'
 import { HOME_LOOP_BENDS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, homeLoopBends, homeLoopBendsKey, homeLoopsOf, isHomeLoopWide, tallyHomeLoops, trueHomeLoop, trueHomeLoopBends } from './homeLoop'
 import type { HomeLoopTrip, LostMember, NoHomeLoop } from './homeLoop'
 import { newId } from './ids'
-import { keepSheet, keepSheetBox, SHEET_BOX_NAMES, sheetBoxKept } from './layerSheet'
+import { keepSheet, keepSheetBox, keepSheetShape, SHEET_BOX_NAMES, SHEET_SHAPES, sheetBoxKept } from './layerSheet'
 import type { SheetBox } from './layerSheet'
 import { CLEANED_SAYS, cleanText, cutTo } from './line'
 import { isLinkText, LINK_MAX_LENGTH } from './linkedDiagram'
@@ -1440,9 +1440,16 @@ function buildLayer(report: Report, raw: Raw, id: ID, index: number): Layer {
   // from before that field draws from the same file, so one file reads one way everywhere.
   keepSheet(layer, { solid: r.optional('solid', number(0, 1)), outlineOnly: r.optional('outlineOnly', boolean) || undefined })
   keepSheetBox(layer, readSheetBox(r))
+  keepSheetShape(layer, r.optional('sheetShape', sheetShape))
   r.finish(layer)
   return layer
 }
+
+/** The outline of a layer's sheet: a short plain word, as the style of a grid is. Whether this build draws such an outline is not asked. */
+const sheetShape: Coerce<string> = (value) =>
+  typeof value === 'string' && isThemeId(value)
+    ? { ok: true, value }
+    : { ok: false, note: `was ${describe(value)}, not an outline of a sheet like "${SHEET_SHAPES.join('" or "')}"` }
 
 /** How each number of the box that a layer keeps of its sheet is read: the middle as a place, the size as a side of a shape. */
 const SHEET_BOX_READERS: Readonly<Record<(typeof SHEET_BOX_NAMES)[number], Coerce<number>>> = {
@@ -4799,8 +4806,9 @@ const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name'
 const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys'])
 const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'bundles', 'sim'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
-// The box of its sheet last, in the order in which a build that does not know the four writes them back (by name).
-const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly', ...SHEET_BOX_NAMES])
+// The box of its sheet, in the order in which a build that does not know the four writes them back (by name), then
+// the outline of the sheet: last, where a build that knows the box and not the outline writes it back.
+const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly', ...SHEET_BOX_NAMES, 'sheetShape'])
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start'])
 const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoom'])
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])

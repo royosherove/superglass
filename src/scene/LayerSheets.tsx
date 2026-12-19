@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { rectUnion } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
+import { sheetShapeOf } from '../model/layerSheet'
 import type { ID, Layer } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { usePartOnStage } from '../store/shapeOnStage'
@@ -39,7 +40,7 @@ import { stageView } from './stage/viewState'
 const SHEETS_FRAME_PRIORITY = -0.25
 
 /** What a sheet is handed of its layer, whether the layer is in the document or has just left it. */
-const sheetOf = (layer: Layer) => ({ layerId: layer.id, name: layer.name, tint: layer.color, solid: layer.solid ?? 0, outlineOnly: layer.outlineOnly === true })
+const sheetOf = (layer: Layer) => ({ layerId: layer.id, name: layer.name, tint: layer.color, solid: layer.solid ?? 0, outlineOnly: layer.outlineOnly === true, shape: sheetShapeOf(layer) })
 
 /** A sheet that has left has no name tab, and so no width to report. */
 const noTab = { tabColumn: null, onTabWidth: () => {} }

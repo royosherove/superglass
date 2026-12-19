@@ -420,7 +420,7 @@ const BASIC: FirstRows[] = [
   { typed: 'agent', state: 'BASIC', first: ['agent.chat', 'agent.newChat', 'agent.stop', c('agent-loop'), c('agent-step')], greyed: ['agent.stop'], rule: AS_IT_WAS },
   // The list as any door but “/” opens it is for anything: “data” may mean the flow. After “/” the shape leads (./shapeBegun.test.ts).
   { typed: 'data', state: 'BASIC', first: ['flow.toggle', 'flow.faster', 'flow.slower', 'flow.stop', c('database')], rule: AS_IT_WAS },
-  { typed: 'ci', state: 'BASIC', first: [c('ci-fixer-agent'), c('ci-pipeline'), c('cicd-system'), c('gitlab-ci'), 'file.copyImage'], rule: AS_IT_WAS },
+  { typed: 'ci', state: 'BASIC', first: [c('ci-fixer-agent'), c('ci-pipeline'), c('cicd-system'), c('gitlab-ci'), 'layer.sheetShape.circle', 'file.copyImage'], rule: AS_IT_WAS },
   { typed: 'pr', state: 'BASIC', first: ['factory.present', c('production'), c('product-person'), c('production-issue'), c('preview-environment')], rule: AS_IT_WAS },
   { typed: 'tool', state: 'BASIC', first: [c('tool-call'), c('tool-gateway'), c('mcp-server'), 'tool.hand', 'tool.select'], rule: AS_IT_WAS },
   { typed: 'chat', state: 'BASIC', first: [c('chat-message'), 'agent.chat', c('web-chat'), 'agent.history', 'agent.newChat'], rule: 'as it was, and the chat history where its title says the word' },

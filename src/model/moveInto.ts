@@ -4,6 +4,7 @@ import { footprintBounds, footprintUnion, rectCenter } from './geometry'
 import type { Rect2 } from './geometry'
 import { newId } from './ids'
 import { insideShape } from './insideEnds'
+import { layLayers } from './layerList'
 import { sheetKept } from './layerSheet'
 import { nameByWords } from './nameByWords'
 import { placesMoved } from './shapeDiffers'
@@ -331,7 +332,7 @@ function carryOut(content: Pick<DiagramContent, 'layers' | 'groundLayerId' | 'no
   if (plan.makes) inner.groundLayerId = layerOf.get(content.groundLayerId) ?? added[0].id
   const onto = (shape: NodeItem): ID => layerOf.get(shape.layerId) ?? inner.groundLayerId
   const takes = new Set(going.map(onto))
-  inner.layers = [...inner.layers.map((layer) => (takes.has(layer.id) && !layer.visible ? { ...layer, visible: true } : layer)), ...added]
+  layLayers(inner, [...inner.layers.map((layer) => (takes.has(layer.id) && !layer.visible ? { ...layer, visible: true } : layer)), ...added])
 
   // M3, M4: the shapes under their ids (a new one where G has that id), with all they are, the block moved as one.
   const moved = newIds.move.x !== 0 || newIds.move.z !== 0

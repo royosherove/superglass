@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createLayer } from './defaults'
-import { keepSheet, keepSheetBox, OUTLINE_ONLY, SHEET_BOX_NAMES, sheetBoxKept, sheetKept, sheetMark } from './layerSheet'
+import { keepSheet, keepSheetBox, keepSheetShape, OUTLINE_ONLY, SHEET_BOX_NAMES, SHEET_SHAPES, sheetBoxKept, sheetKept, sheetMark, sheetShapeOf } from './layerSheet'
 
 describe('what a layer keeps of its sheet', () => {
   // What is said of a sheet (by a file, an operation, another layer), what a layer keeps of it, and its mark.
@@ -59,5 +59,40 @@ describe('the box that a layer keeps of its sheet', () => {
     keepSheetBox(layer, null)
     expect(layer).toEqual({ ...createLayer('Mid', 1, 'mid'), solid: 0.6 })
     expect(SHEET_BOX_NAMES.some((name) => name in layer)).toBe(false)
+  })
+})
+
+describe('the outline that a layer keeps of its sheet', () => {
+  it('offers the square first, then the four that a layer says by a word', () => {
+    expect(SHEET_SHAPES).toEqual(['square', 'rounded', 'circle', 'diamond', 'hexagon'])
+  })
+
+  it('a layer with no word has the square, and the square is kept as no word', () => {
+    const layer = createLayer('Mid', 1, 'mid')
+    expect(sheetShapeOf(layer)).toBe('square')
+    keepSheetShape(layer, 'circle')
+    expect(layer.sheetShape).toBe('circle')
+    expect(sheetShapeOf(layer)).toBe('circle')
+    keepSheetShape(layer, 'square')
+    expect(layer).toEqual(createLayer('Mid', 1, 'mid'))
+    keepSheetShape(layer, undefined)
+    expect('sheetShape' in layer).toBe(false)
+  })
+
+  it('a word this build does not know is kept and reads as the square', () => {
+    const layer = createLayer('Mid', 1, 'mid')
+    keepSheetShape(layer, 'star')
+    expect(layer.sheetShape).toBe('star')
+    expect(sheetShapeOf(layer)).toBe('square')
+  })
+
+  it('the outline goes beside what else the sheet keeps: its look and its box stay', () => {
+    const layer = createLayer('Mid', 1, 'mid')
+    keepSheet(layer, { solid: 0.6 })
+    keepSheetBox(layer, { x: 1, z: 2, width: 300, depth: 200 })
+    keepSheetShape(layer, 'hexagon')
+    expect(layer).toMatchObject({ solid: 0.6, sheetShape: 'hexagon', sheetWidth: 300 })
+    keepSheet(layer, { outlineOnly: true })
+    expect(layer.sheetShape).toBe('hexagon')
   })
 })

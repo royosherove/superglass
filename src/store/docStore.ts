@@ -22,6 +22,7 @@ import { noteHeadsSaid } from '../model/headsSaid'
 import type { SaidHeads } from '../model/headsSaid'
 import { newId } from '../model/ids'
 import { withoutLostInsides } from '../model/insideEnds'
+import { addLayerAt, moveLayerAt, takeLayerAt } from '../model/layerList'
 import { applyLayerMerge, layerIndex, planLayerMerge } from '../model/layers'
 import { keepSheetBox } from '../model/layerSheet'
 import type { SheetBox } from '../model/layerSheet'
@@ -1040,7 +1041,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
       const anchor = refIndex >= 0 ? refIndex : where === 'above' ? d.layers.length - 1 : 0
       const index = where === 'above' ? anchor + 1 : anchor
       const name = opts?.name ? uniqueLayerName(d as ArchDocument, opts.name) : nextLayerName(d as ArchDocument)
-      d.layers.splice(index, 0, createLayer(name, d.layers.length, id))
+      addLayerAt(d.layers, index, createLayer(name, d.layers.length, id))
     })
     return id
   },
@@ -1060,7 +1061,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
       for (const e of Object.values(d.edges)) {
         if (removed.has(e.source.nodeId) || removed.has(e.target.nodeId)) delete d.edges[e.id]
       }
-      d.layers.splice(index, 1)
+      takeLayerAt(d.layers, index)
       if (d.groundLayerId === id) d.groundLayerId = d.layers[Math.min(index, d.layers.length - 1)].id
     }),
 
@@ -1083,8 +1084,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
       if (from < 0) return
       const to = Math.max(0, Math.min(d.layers.length - 1, toIndex))
       if (to === from) return
-      const [layer] = d.layers.splice(from, 1)
-      d.layers.splice(to, 0, layer)
+      moveLayerAt(d.layers, from, to)
     }),
 
   mergeLayers: (ids, into) => {
@@ -1100,7 +1100,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     const newLayerId = newId('l')
     get().apply((d) => {
       const index = d.layers.findIndex((l) => l.id === id)
-      d.layers.splice(index + 1, 0, {
+      addLayerAt(d.layers, index + 1, {
         ...source,
         id: newLayerId,
         name: uniqueLayerName(d as ArchDocument, `${source.name} copy`),

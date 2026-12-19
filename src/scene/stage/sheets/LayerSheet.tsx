@@ -5,6 +5,8 @@ import { Suspense, useMemo, useRef } from 'react'
 import type { ComponentRef } from 'react'
 import * as THREE from 'three'
 import type { Rect2 } from '../../../model/geometry'
+import type { SheetShape } from '../../../model/layerSheet'
+import { rectSheetBox, sheetOutline } from '../../../model/sheetPlace'
 import type { Color, ID } from '../../../model/types'
 import { useLayerOutOfFocus } from '../../../store/selectors'
 import { layerPresence, presenceOpacity } from '../../layerDive'
@@ -58,9 +60,20 @@ const FLOOR_HANDLERS = {
   onContextMenu: keep,
 } as const
 
+/**
+ * The surface of a sheet, one unit wide and deep about its middle: the plane of a square sheet, else what its
+ * outline holds.
+ */
+function Surface({ inside }: { inside: THREE.Shape | null }) {
+  return inside ? <shapeGeometry args={[inside]} /> : <planeGeometry />
+}
+
 export interface LayerSheetProps {
   layerId: ID
+  /** The box of the sheet: a sheet with an outline of its own lies in it and touches its four sides. */
   rect: Rect2
+  /** The outline of the sheet (`Layer.sheetShape`): the surface, the mask, the shadows and every line along the edge take it. */
+  shape: SheetShape
   /** World height of the layer's plane. */
   elevation: number
   name: string
@@ -127,6 +140,11 @@ export interface LayerSheetProps {
  * striped line whose stripes lie still in the world, and the name tab is as it always is. Such a sheet has no
  * `sheet-fill`, and the pointer goes through it as it goes through the glass sheet.
  *
+ * A layer can give its sheet an OUTLINE other than the square (`Layer.sheetShape`; model/sheetPlace.ts,
+ * `sheetOutline`): the surface, the mask, the shadows, the border, the line of light and the rims of a field are
+ * then cut or drawn by that outline, which lies in the box of the sheet. A square sheet is the plane and the four
+ * corners of its box, as it always was.
+ *
  * Its parts are named for whoever reads the scene: the group `layer-sheet` carries `userData.layerId` and
  * `userData.active`, and holds `sheet-fill`, `sheet-glow` (the active sheet only) and `sheet-border`. In the
  * flat view no sheet is drawn, the active layer's neither: every one of them is gone there.
@@ -147,7 +165,7 @@ export interface LayerSheetProps {
  * is this same component under the name `layer-sheet-leaving`, never `layer-sheet`. And a layer that stands at
  * another height because the stack changed slides there. At rest every number is the sheet's own.
  */
-export function LayerSheet({ layerId, rect, elevation, name, tint, background, active, lit, gone, hidden, bare, solid, outlineOnly, shadows, index, tabColumn, onTabWidth }: LayerSheetProps) {
+export function LayerSheet({ layerId, rect, shape, elevation, name, tint, background, active, lit, gone, hidden, bare, solid, outlineOnly, shadows, index, tabColumn, onTabWidth }: LayerSheetProps) {
   const dimmed = useLayerOutOfFocus(layerId)
   /** How much of the sheet shows right now, for the name tab: the 2D ↔ 3D fade times the layer's presence. */
   const showing = useRef(0)
@@ -182,16 +200,27 @@ export function LayerSheet({ layerId, rect, elevation, name, tint, background, a
   const width = rect.maxX - rect.minX
   const depth = rect.maxZ - rect.minZ
   const centre: [number, number, number] = [(rect.minX + rect.maxX) / 2, 0, (rect.minZ + rect.maxZ) / 2]
+  /** The corners of an outline that is not the square; null for the square. */
+  const rim = useMemo(() => sheetOutline(shape, rect), [shape, rect])
   const outline = useMemo<[number, number, number][]>(
-    () => [
-      [rect.minX, 0, rect.minZ],
-      [rect.maxX, 0, rect.minZ],
-      [rect.maxX, 0, rect.maxZ],
-      [rect.minX, 0, rect.maxZ],
-      [rect.minX, 0, rect.minZ],
-    ],
-    [rect],
+    () =>
+      rim
+        ? [...rim, rim[0]].map((point) => [point.x, 0, point.z])
+        : [
+            [rect.minX, 0, rect.minZ],
+            [rect.maxX, 0, rect.minZ],
+            [rect.maxX, 0, rect.maxZ],
+            [rect.minX, 0, rect.maxZ],
+            [rect.minX, 0, rect.minZ],
+          ],
+    [rect, rim],
   )
+  /** What that outline holds, as the surface is laid: one unit wide and deep about its middle, north up. */
+  const inside = useMemo(() => {
+    if (!rim) return null
+    const { x, z, width: across, depth: deep } = rectSheetBox(rect)
+    return new THREE.Shape(rim.map((point) => new THREE.Vector2((point.x - x) / across, (z - point.z) / deep)))
+  }, [rect, rim])
 
   // Opacities are set here rather than as props: they follow the camera every frame while the view switches.
   useFrame(({ invalidate }) => {
@@ -267,20 +296,20 @@ export function LayerSheet({ layerId, rect, elevation, name, tint, background, a
               renderOrder={order}
               {...(floor && !gone ? FLOOR_HANDLERS : null)}
             >
-              <planeGeometry />
+              <Surface inside={inside} />
               <meshBasicMaterial ref={fill} color={look.fill} transparent depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
             </mesh>
           )}
           {/* What a floor hides of the things drawn after it: depth alone, no colour (see the note above). */}
           {floor && !gone && (
             <mesh ref={mask} name="sheet-mask" position={centre} rotation-x={-Math.PI / 2} scale={[width, depth, 1]} raycast={noRaycast} renderOrder={order + MASK_ORDER}>
-              <planeGeometry />
+              <Surface inside={inside} />
               <meshBasicMaterial transparent colorWrite={false} depthWrite side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
             </mesh>
           )}
           {shadows && !outlineOnly && (
             <mesh position={centre} rotation-x={-Math.PI / 2} scale={[width, depth, 1]} raycast={noRaycast} renderOrder={order + 1} receiveShadow>
-              <planeGeometry />
+              <Surface inside={inside} />
               <shadowMaterial ref={shadow} depthWrite={false} />
             </mesh>
           )}
